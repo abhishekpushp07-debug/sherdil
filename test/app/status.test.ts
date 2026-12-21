@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENDLESS, loadoutFor, missionById } from '../../src/core/data/missions.ts';
-import { updateGoal } from '../../src/core/goals.ts';
+import { STOP_R, updateGoal } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { missionClock, objectiveStatus } from '../../src/render/status.ts';
 
@@ -46,4 +46,34 @@ test('status: delivery shows the next stop, remaining stops and hold progress re
   assert.deepEqual(objectiveStatus(world), { kind: 'deliver', stop: 2, total: 3, remainingStops: 2, holdSeconds: 5.75 });
   world.goal.step = 3;
   assert.deepEqual(objectiveStatus(world), { kind: 'deliver', stop: null, total: 3, remainingStops: 0, holdSeconds: 0 });
+});
+
+test('status: rescue follows the approach, lift and return for two casualties', () => {
+  const world = worldFor(14);
+  const { objective } = world.m;
+  assert.equal(objective.kind, 'rescue');
+  const [first, second] = objective.casualties;
+  assert.ok(first && second);
+  assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'approach', casualty: 1, total: 2, liftSeconds: 5 });
+
+  world.p.pos = { x: first.x + STOP_R, y: first.y };
+  world.goal.hold = 2;
+  assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'lift', casualty: 1, total: 2, liftSeconds: 3 });
+  world.p.pos.x++;
+  assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'approach', casualty: 1, total: 2, liftSeconds: 3 });
+  world.p.pos = first;
+  world.goal.hold = objective.liftSeconds - DT / 2;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'return', casualty: 1, total: 2, liftSeconds: 0 });
+
+  world.p.pos = objective.base;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'approach', casualty: 2, total: 2, liftSeconds: 5 });
+  world.p.pos = second;
+  world.goal.hold = objective.liftSeconds - DT / 2;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'return', casualty: 2, total: 2, liftSeconds: 0 });
+  world.p.pos = objective.base;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'complete', casualty: null, total: 2, liftSeconds: 0 });
 });

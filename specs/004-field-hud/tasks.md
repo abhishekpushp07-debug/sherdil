@@ -13,7 +13,7 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [ ] P004.09 [SOL] Connect the cue to drawWorld with no new frame loop or touch target. Check mission 2 startup and transition to a visible stop.
 - [x] P004.10 [SOL] Status. Derive consistent remaining and elapsed clocks including the Endless sentinel and final second. Test exact boundaries and long survival.
 - [x] P004.11 [SOL] Status. Show delivery progress with active stop number and remaining hold time. Test partially filled progress after leaving a stop.
-- [ ] P004.12 [SOL] Status. Distinguish approaching, lifting and returning with a casualty. Test carry changes and two sequential rescues.
+- [x] P004.12 [SOL] Status. Distinguish approaching, lifting and returning with a casualty. Test carry changes and two sequential rescues.
 - [ ] P004.13 [SOL] Status. Show bridge leaks and the remaining grace period while outside. Check the exact failure boundary against goals.ts.
 - [ ] P004.14 [SOL] Status. Identify remaining fixed targets and boss shield state without exposing other enemies. Check destruction and shield transitions.
 - [ ] P004.15 [SOL] Status. Derive consistent summit distance for play and pause. Check near-zero and finished distances.
