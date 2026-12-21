@@ -2,7 +2,7 @@
 
 Read spec.md and the matching row. The first row in each group specifies the module and tests for that group. Typecheck TypeScript changes. Run the named suite for changed logic, or build and inspect the affected screen for visual work. UI integration may touch src/web/main.ts and localized rows in src/core/data/strings.ts and design/data.json. Work in independent commits, preserving the saved profile and simulation.
 
-- [ ] P003.01 [SOL] Derive campaign progress for the record book in src/app/records.ts from src/app/progress.ts and src/app/save.ts. Add test/app/records.test.ts. Check empty, legacy, full and out-of-range star keys with npm run test:one -- "records: campaign".
+- [x] P003.01 [SOL] Derive campaign progress for the record book in src/app/records.ts from src/app/progress.ts and src/app/save.ts. Add test/app/records.test.ts. Check empty, legacy, full and out-of-range star keys with npm run test:one -- "records: campaign".
 - [ ] P003.02 [SOL] Derive lifetime counts and an honest win percentage in records. Test no attempts, mixed runs and rounding.
 - [ ] P003.03 [SOL] Format lifetime play duration in records. Test below a minute, hour boundaries and multi-day counters.
 - [ ] P003.04 [SOL] Derive the per-kind breakdown in stable game order in records. Test ties, zeros and all tracked kinds.
