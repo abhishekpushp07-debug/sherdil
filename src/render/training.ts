@@ -1,7 +1,7 @@
 import { GOLD, NIGHT } from './cover.ts';
 import { box, disc, drawEnemy, drawObstacle, drawPickup, drawSoldier, hash, line, PAL, type Ctx } from './draw.ts';
 
-type Lesson = 'tut.move' | 'tut.josh' | 'tut.cover';
+type Lesson = 'tut.move' | 'tut.josh' | 'tut.cover' | 'tut.red';
 
 const WIDTH = 620;
 const HEIGHT = 360;
@@ -128,6 +128,18 @@ function cover(c: Ctx): void {
   disc(c, 371, 180, 6, GOLD, NIGHT, 2);
 }
 
+function danger(c: Ctx): void {
+  disc(c, 224, 181, 122, 'rgba(214,48,49,0.13)', PAL.warn, 5);
+  disc(c, 224, 181, 55, 'rgba(214,48,49,0.30)');
+  soldier(c, 272, 183);
+
+  line(c, 335, 183, 493, 183, PAL.white, 12);
+  c.setLineDash([11, 9]);
+  line(c, 335, 183, 493, 183, NIGHT, 6);
+  c.setLineDash([]);
+  arrowHead(c, 497, 183, 0, NIGHT);
+}
+
 export function drawLesson(c: Ctx, key: Lesson): void {
   c.save();
   c.setLineDash([]);
@@ -141,6 +153,7 @@ export function drawLesson(c: Ctx, key: Lesson): void {
     case 'tut.move': movement(c); break;
     case 'tut.josh': josh(c); break;
     case 'tut.cover': cover(c); break;
+    case 'tut.red': danger(c); break;
   }
 
   c.restore();

@@ -16,7 +16,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [x] P002.12 Draw the movement and auto-fire diagram in src/render/training.ts. Inspect the canvas.
 - [x] P002.13 Show josh and the level bar in training. Inspect the changed illustration.
 - [x] P002.14 Illustrate cover against enemy fire in training. Inspect the sight lines.
-- [ ] P002.15 Draw a red warning and escape direction in training. Inspect the route.
+- [x] P002.15 Draw a red warning and escape direction in training. Inspect the route.
 - [ ] P002.16 Add a localized, navigable field guide to main and render. Check all four pages and return to the briefing.
 - [ ] P002.17 Mark a completed guide once and show an invitation on first use in main. Check cancellation and reload.
 - [ ] P002.18 Show keyboard equivalents in the guide in main and render. Check switching between touch and keyboard.
