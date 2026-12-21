@@ -1,7 +1,7 @@
 import { GOLD, NIGHT } from './cover.ts';
-import { box, disc, drawEnemy, drawPickup, drawSoldier, hash, line, PAL, type Ctx } from './draw.ts';
+import { box, disc, drawEnemy, drawObstacle, drawPickup, drawSoldier, hash, line, PAL, type Ctx } from './draw.ts';
 
-type Lesson = 'tut.move' | 'tut.josh';
+type Lesson = 'tut.move' | 'tut.josh' | 'tut.cover';
 
 const WIDTH = 620;
 const HEIGHT = 360;
@@ -103,6 +103,31 @@ function josh(c: Ctx): void {
   line(c, 200, 76, 365, 76, GOLD, 3);
 }
 
+function cover(c: Ctx): void {
+  soldier(c, 147, 180);
+  drawObstacle(c, 'rock', 298, 180, 75);
+
+  c.save();
+  c.translate(518, 192);
+  c.scale(2.3, 2.3);
+  drawEnemy(c, 'sipahi', 0, 0, Math.PI, 1, false, false);
+  c.restore();
+
+  c.setLineDash([5, 9]);
+  line(c, 459, 180, 395, 180, PAL.warn, 4);
+  c.setLineDash([]);
+  disc(c, 395, 180, 9, PAL.red, PAL.bloodDark, 2);
+
+  // The impact marks end at this side of the rock.
+  for (const [x, y] of [[384, 152], [385, 208], [357, 159], [356, 201]] as const) {
+    const startX = 371 + (x - 371) * 0.38;
+    const startY = 180 + (y - 180) * 0.38;
+    line(c, startX, startY, x, y, NIGHT, 7);
+    line(c, startX, startY, x, y, GOLD, 3);
+  }
+  disc(c, 371, 180, 6, GOLD, NIGHT, 2);
+}
+
 export function drawLesson(c: Ctx, key: Lesson): void {
   c.save();
   c.setLineDash([]);
@@ -115,6 +140,7 @@ export function drawLesson(c: Ctx, key: Lesson): void {
   switch (key) {
     case 'tut.move': movement(c); break;
     case 'tut.josh': josh(c); break;
+    case 'tut.cover': cover(c); break;
   }
 
   c.restore();
