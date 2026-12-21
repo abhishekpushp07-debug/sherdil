@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DT } from '../../src/core/data/arsenal.ts';
+import { ENDLESS, loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { createWorld } from '../../src/core/sim.ts';
+import { missionClock } from '../../src/render/status.ts';
+
+function worldFor(id: number) {
+  return createWorld(missionById(id), 1, loadoutFor([], 0));
+}
+
+test('status: survival and hold clocks show the final second through the finish', () => {
+  const world = worldFor(1);
+  assert.deepEqual(missionClock(world), { kind: 'remaining', seconds: 180 });
+  world.tick = Math.round(179 / DT);
+  assert.deepEqual(missionClock(world), { kind: 'remaining', seconds: 1 });
+  world.tick = Math.round(180 / DT) - 1;
+  assert.equal(missionClock(world).seconds, 1);
+  world.tick++;
+  assert.equal(missionClock(world).seconds, 0);
+  world.tick++;
+  assert.equal(missionClock(world).seconds, 0);
+  assert.deepEqual(missionClock(worldFor(6)), { kind: 'remaining', seconds: 210 });
+});
+
+test('status: other missions and long Endless runs show whole elapsed seconds', () => {
+  const delivery = worldFor(2);
+  delivery.tick = Math.round(25 / DT) - 1;
+  assert.deepEqual(missionClock(delivery), { kind: 'elapsed', seconds: 24 });
+  delivery.tick++;
+  assert.equal(missionClock(delivery).seconds, 25);
+
+  const endless = worldFor(ENDLESS.id);
+  assert.deepEqual(missionClock(endless), { kind: 'elapsed', seconds: 0 });
+  endless.tick = Math.round(359999 / DT) + 1;
+  assert.deepEqual(missionClock(endless), { kind: 'elapsed', seconds: 359999 });
+});
