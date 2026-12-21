@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Mesh, PerspectiveCamera, Raycaster, Vector3, type Intersection } from 'three';
+import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Raycaster, Vector3, type Intersection } from 'three';
 import { makeLandscape } from '../../src/render/valley/landscape.ts';
 
 test('snow and exposed rock flank the low title camera without closing its skyline', () => {
@@ -48,4 +48,34 @@ test('the long mission floor stays level and texture coordinates remain anchored
     const x = pos.getX(i), z = pos.getZ(i);
     if (x >= 0 && x <= 23 && z >= 0 && z <= 700) assert.ok(Math.abs(pos.getY(i)) < .02);
   }
+});
+
+test('one instanced forest frames both banks while the whole playable lane stays open', () => {
+  const width = 23, depth = 700;
+  const land = makeLandscape(width, depth);
+  const forest = land.getObjectByName('Valley pines');
+  assert.ok(forest instanceof InstancedMesh);
+  const point = new Vector3(), matrix = new Matrix4();
+  const pos = forest.geometry.getAttribute('position');
+  let left = 0, right = 0, beyond = 0;
+  for (let i = 0; i < forest.count; i++) {
+    forest.getMatrixAt(i, matrix);
+    point.setFromMatrixPosition(matrix);
+    if (point.z < 0) beyond++;
+    else if (point.x < 0) left++;
+    else if (point.x > width) right++;
+    for (let j = 0; j < pos.count; j++) {
+      point.fromBufferAttribute(pos, j).applyMatrix4(matrix);
+      assert.ok(point.x < 0 || point.x > width || point.z < 0 || point.z > depth);
+    }
+  }
+  assert.ok(left > 10 && right > 10 && beyond > 10);
+  let draws = 0;
+  land.traverse(node => {
+    if (node instanceof Mesh) {
+      assert.ok(!Array.isArray(node.material));
+      draws++;
+    }
+  });
+  assert.ok(draws <= 4);
 });
