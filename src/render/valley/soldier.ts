@@ -1,0 +1,77 @@
+import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
+import { tailor, type Tailor } from './soldier-mesh.ts';
+
+type Role = 'hero' | 'ally' | 'foe' | 'heavy';
+
+function rig() {
+  const root = new Group();
+  const bones: Bone[] = [];
+  function joint(parent: Group | Bone, name: string, x: number, y: number, z = 0) {
+    const bone = new Bone();
+    bone.name = name;
+    bone.position.set(x, y, z);
+    parent.add(bone);
+    bones.push(bone);
+    return bone;
+  }
+  const hips = joint(root, 'hips', 0, 0.965);
+  const chest = joint(hips, 'chest', 0, 0.105);
+  const head = joint(chest, 'head', 0, 0.45, -0.016);
+  function limb(side: number) {
+    const prefix = side < 0 ? 'left.' : 'right.';
+    const thigh = joint(hips, prefix + 'thigh', side * 0.102, 0);
+    const shin = joint(thigh, prefix + 'shin', 0, -0.45);
+    const foot = joint(shin, prefix + 'foot', 0, -0.435);
+    const upperArm = joint(chest, prefix + 'upperArm', side * 0.199, 0.389);
+    const forearm = joint(upperArm, prefix + 'forearm', 0, -0.307);
+    return { side, thigh, shin, foot, upperArm, forearm };
+  }
+  const limbs = [limb(-1), limb(1)];
+  root.updateMatrixWorld(true);
+  return { root, bones, hips, chest, head, limbs };
+}
+export type Rig = ReturnType<typeof rig>;
+
+function uniform({ loft }: Tailor, { hips, chest, head, limbs }: Rig) {
+  const cotton = 0x787960, canvas = 0x555747;
+  loft(hips, canvas, [[-0.079, 0, 0], [-0.062, 0.145, 0.102], [0.012, 0.19, 0.137, 0.017],
+    [0.1, 0.175, 0.119], [0.136, 0.165, 0.103], [0.14, 0, 0]], 0.86, true);
+  loft(chest, cotton, [[-0.059, 0, 0], [-0.044, 0.183, 0.132], [0.005, 0.191, 0.134],
+    [0.068, 0.162, 0.114], [0.108, 0.168, 0.126], [0.232, 0.194, 0.136],
+    [0.331, 0.207, 0.131], [0.395, 0.223, 0.108], [0.442, 0.112, 0.082], [0.46, 0, 0]], 0.88, true);
+  loft(head, 0x514838, [[-0.046, 0.063, 0.069], [0.07, 0.064, 0.07], [0.112, 0, 0]]);
+  loft(head, 0x835a43, [[0.023, 0, 0, -0.061], [0.039, 0.046, 0.062, -0.039],
+    [0.07, 0.076, 0.087, -0.018], [0.134, 0.084, 0.105], [0.198, 0.082, 0.098],
+    [0.25, 0.055, 0.068], [0.268, 0, 0]]);
+  for (const { thigh, shin, foot, upperArm, forearm } of limbs) {
+    loft(thigh, cotton, [[-0.504, 0, 0], [-0.482, 0.061, 0.072], [-0.446, 0.084, 0.088, -0.009],
+      [-0.405, 0.085, 0.086], [-0.375, 0.078, 0.079], [-0.308, 0.089, 0.093],
+      [-0.17, 0.104, 0.111], [-0.077, 0.102, 0.121], [0.036, 0.096, 0.117, 0.012], [0.085, 0, 0]], 0.92, true);
+    loft(shin, cotton, [[-0.382, 0, 0], [-0.337, 0.063, 0.07], [-0.302, 0.081, 0.082],
+      [-0.279, 0.072, 0.077], [-0.242, 0.079, 0.08], [-0.134, 0.083, 0.09, 0.008],
+      [-0.083, 0.077, 0.083], [-0.058, 0.085, 0.081], [-0.021, 0.081, 0.085], [0.043, 0, 0]], 0.93, true);
+    loft(foot, 0x443b31, [[-0.08, 0, 0, -0.065], [-0.08, 0.062, 0.149, -0.065],
+      [-0.045, 0.065, 0.149, -0.066], [-0.003, 0.064, 0.142, -0.071], [0.018, 0.06, 0.113, -0.046],
+      [0.064, 0.06, 0.079], [0.145, 0.064, 0.078], [0.163, 0, 0]], 0.64);
+    loft(upperArm, cotton, [[-0.355, 0, 0], [-0.324, 0.063, 0.072], [-0.273, 0.069, 0.074],
+      [-0.247, 0.065, 0.07], [-0.162, 0.081, 0.086], [-0.072, 0.089, 0.093],
+      [0.012, 0.084, 0.084], [0.06, 0.053, 0.071], [0.073, 0, 0]], 1, true);
+    loft(forearm, cotton, [[-0.266, 0, 0], [-0.251, 0.049, 0.055], [-0.209, 0.058, 0.06],
+      [-0.192, 0.055, 0.054], [-0.134, 0.062, 0.067], [-0.088, 0.073, 0.078],
+      [-0.034, 0.069, 0.071], [0.013, 0.064, 0.064], [0.048, 0, 0]], 1, true);
+  }
+}
+
+export function makeSoldier(role: Role) {
+  const r = rig();
+  const cut = tailor(r.bones, role === 'hero');
+  uniform(cut, r);
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
+  const mesh = new SkinnedMesh(cut.geometry(), material);
+  mesh.name = 'uniform';
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
+  r.root.add(mesh);
+  mesh.bind(new Skeleton(r.bones));
+  return { root: r.root, dispose: () => mesh.skeleton.dispose() };
+}
