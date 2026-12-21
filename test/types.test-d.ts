@@ -1,5 +1,5 @@
 import type { assertNever as coreAssertNever } from '../src/core/assert.ts';
-import type { Choice, EnemyDef, EnemyKind, GameEvent, Modifiers, Objective, Obstacle, Status, Wave, WeaponDef, WeaponId } from '../src/core/types.ts';
+import type { Choice, EnemyDef, EnemyKind, GameEvent, MissionDef, Modifiers, Objective, Obstacle, Status, Wave, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 declare const assertNever: typeof coreAssertNever;
 
@@ -76,3 +76,17 @@ wave.batch = 3;
 
 // @ts-expect-error The collision radius belongs to the authored obstacle.
 obstacle.r = 25;
+
+declare const mission: MissionDef;
+
+// @ts-expect-error Mission width is fixed.
+mission.size.w = 1200;
+
+// @ts-expect-error The kill bonus target is fixed.
+mission.par.kills = 100;
+
+// @ts-expect-error Mission HP scaling is fixed.
+mission.scale.hp = 1;
+
+// @ts-expect-error The mission start stays fixed as the soldier moves.
+mission.start.x = 10;

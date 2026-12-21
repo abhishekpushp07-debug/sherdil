@@ -135,19 +135,24 @@ export type Reward =
 
 /** The mission layout in pixels, scenario rules and rewards, and par targets for bonus stars. */
 export type MissionDef = {
-  id: number; key: string; name: string; part: 1 | 2;
-  size: { w: number; h: number }; start: Vec;
-  objective: Objective; modifiers: Modifiers;
-  waves: readonly Wave[]; placed: readonly Placed[];
-  obstacles: readonly Obstacle[]; boxes: readonly Box[];
-  drops: readonly Drop[]; radio: readonly Radio[];
-  scale: { hp: number; dmg: number; growth: number }; maxAlive: number;
-  par: { seconds: number; kills: number; hpLoss: number };
-  reward: Reward; coins: number;
+  readonly id: number; readonly key: string; readonly name: string; readonly part: 1 | 2;
+  readonly size: { readonly w: number; readonly h: number }; readonly start: Readonly<Vec>;
+  readonly objective: Objective; readonly modifiers: Modifiers;
+  readonly waves: readonly Wave[]; readonly placed: readonly Placed[];
+  readonly obstacles: readonly Obstacle[]; readonly boxes: readonly Box[];
+  readonly drops: readonly Drop[]; readonly radio: readonly Radio[];
+  readonly scale: { readonly hp: number; readonly dmg: number; readonly growth: number };
+  readonly maxAlive: number;
+  readonly par: { readonly seconds: number; readonly kills: number; readonly hpLoss: number };
+  readonly reward: Reward; readonly coins: number;
 };
 
 /** The weapons, passive upgrades, and Saathi available at mission start. */
-export type Loadout = { weapons: readonly WeaponId[]; passives: readonly PassiveId[]; saathi: readonly SaathiKind[] };
+export type Loadout = {
+  readonly weapons: readonly WeaponId[];
+  readonly passives: readonly PassiveId[];
+  readonly saathi: readonly SaathiKind[];
+};
 
 // ---- live state ----
 /** Live player state, with cd, gussa, goli, reveal, and tiranga counting down in seconds. */
