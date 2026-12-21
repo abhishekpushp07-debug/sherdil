@@ -1,5 +1,5 @@
 // Small 2D helpers. Math.sqrt only (exact on every engine), never Math.hypot.
-import type { Vec } from './types.ts';
+import type { Rect, Vec } from './types.ts';
 
 export const v = (x: number, y: number): Vec => ({ x, y });
 export const dist2 = (a: Vec, b: Vec): number => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
@@ -12,6 +12,10 @@ export const angleTo = (a: Vec, b: Vec): number => Math.atan2(b.y - a.y, b.x - a
 export function rotate(a: Vec, angle: number): Vec {
   const cos = Math.cos(angle), sin = Math.sin(angle);
   return { x: a.x * cos - a.y * sin, y: a.x * sin + a.y * cos };
+}
+
+export function pointInRect(p: Vec, r: Rect): boolean {
+  return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 
 export function norm(x: number, y: number): Vec {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { angleDiff, clamp, dist, dist2, norm, rotate, segDist } from '../../src/core/geom.ts';
+import { angleDiff, clamp, dist, dist2, norm, pointInRect, rotate, segDist } from '../../src/core/geom.ts';
 import { rndRange, rngNew } from '../../src/core/rng.ts';
 
 test('geom: norm of zero is zero', () => {
@@ -111,4 +111,10 @@ test('geom: rotate keeps length', () => {
       assert.ok(Math.abs(restored.y - start.y) < 1e-9);
     }
   }
+});
+
+test('geom: pointInRect inside and outside', () => {
+  const rect = { x: -4, y: 6, w: 10, h: 4 };
+  assert.equal(pointInRect({ x: 1, y: 8 }, rect), true);
+  assert.equal(pointInRect({ x: 7, y: 8 }, rect), false);
 });
