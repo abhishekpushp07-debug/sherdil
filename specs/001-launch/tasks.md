@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # 001 • Launch and offline play
 
 Use the phase acceptance criteria in spec.md. Each row names the scope to read/change and the outcome to check. For TypeScript run typecheck. For app unit rows, use node --test test/app/<module>.test.ts with matching module name. Inspect visual rows in the built game. Integrate independent worktrees only after their own checks pass.
@@ -26,6 +28,6 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [x] P001.22 Improve mission selection in main and render. Inspect names, lock states and navigation at both ends.
 - [x] P001.23 Enable keyboard operation of canvas buttons in main. Check focus, activation and repeated keys.
 - [x] P001.24 Stop continuous frame work on static screens in main. Check redraw on input and return to play.
-- [ ] P001.25 Check the integrated phase against spec.md, record evidence and identify the next open phase.
+- [x] P001.25 Check the integrated phase against spec.md, record evidence and identify the next open phase.
 
 Check paths are relative to the repository root. Interface text belongs in the shared strings table and its design mirror. Keep each code change in its own commit with its pocket ID.
