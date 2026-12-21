@@ -20,3 +20,7 @@ test('exhaustive: updateEnemies', () => {
 test('exhaustive: updateGoal', () => {
   assert.match(body('goals', 'updateGoal'), /^\s*default:\s*return assertNever\(o\);/m);
 });
+
+test('exhaustive: applyChoice', () => {
+  assert.match(body('levelup', 'applyChoice'), /^\s*default:\s*return assertNever\(c\);/m);
+});

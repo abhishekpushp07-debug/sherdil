@@ -1,4 +1,5 @@
 // Josh (XP), level-ups and the three cards.
+import { assertNever } from './assert.ts';
 import { MAX_SAATHI_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPON_SLOTS, PASSIVES, WEAPON_IDS, joshNeed } from './data/arsenal.ts';
 import { must } from './geom.ts';
 import { rnd } from './rng.ts';
@@ -68,5 +69,6 @@ export function applyChoice(w: World, c: Choice): void {
       else w.saathiLevel = c.toLevel;
       break;
     case 'heal': p.hp = Math.min(p.maxHp, p.hp + 25); break;
+    default: return assertNever(c);
   }
 }
