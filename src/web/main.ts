@@ -256,15 +256,25 @@ function draw(): void {
     wrap(L(`m${mission.id}.brief`), 360, 210, 632, 25, '#c5d7df');
     drawIntel(c, L('brief.objective'), objectiveLines(screen.info.objective),
       L('brief.hazards'), screen.info.hazards.map(key => L('hazard.' + key)));
-    const criteria = screen.info.starCriteria;
-    if (criteria) {
-      const [, bonus, damage] = criteria;
+    const info = screen.info;
+    if (info.kind === 'mission') {
+      const [, bonus, damage] = info.starCriteria;
       drawConditions(c, [
         L('brief.win'),
         bonus.kind === 'time' ? L('brief.time') + ' ≤ ' + clock(bonus.seconds) : L('brief.kills') + ' ≥ ' + bonus.kills,
         L('brief.damage') + ' ≤ ' + damage.maxDamage,
       ]);
-    } else drawConditions(c, [L('brief.endless')]);
+      const earned = '★'.repeat(info.stars) + '☆'.repeat(3 - info.stars);
+      text(c, earned, 360, 1009, 40, GOLD, 'center');
+      if (info.best) {
+        const best = [L('result.best'), info.best.seconds ? clock(info.best.seconds) : '',
+          L('brief.kills') + ' ' + info.best.kills].filter(Boolean);
+        text(c, best.join('  ·  '), 360, 1067, 24, PAPER, 'center');
+      }
+    } else {
+      drawConditions(c, [L('brief.endless')]);
+      if (info.endlessBest) text(c, L('result.best') + '  ·  ' + clock(info.endlessBest), 360, 998, 30, GOLD, 'center');
+    }
     button(L('brief.start'), 320, 1126, 364, 104, () => start(mission.id));
     button(L('menu.back'), 36, 1126, 250, 104, () => { screen = { at: 'missions' }; }, '#294558');
   } else if (screen.at === 'result') {

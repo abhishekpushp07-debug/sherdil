@@ -12,7 +12,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [x] P002.08 Route mission selection through a briefing in src/web/main.ts. Check start, back, next and retry semantics.
 - [x] P002.09 Display localized star conditions in src/render/briefing.ts and main. Check a clock, a kill target and Endless.
 - [x] P002.10 Show relevant hazards and objective details in the briefing. Check long labels across languages.
-- [ ] P002.11 Show earned stars, personal records and Endless best in the briefing. Inspect new and returning profiles.
+- [x] P002.11 Show earned stars, personal records and Endless best in the briefing. Inspect new and returning profiles.
 - [x] P002.12 Draw the movement and auto-fire diagram in src/render/training.ts. Inspect the canvas.
 - [x] P002.13 Show josh and the level bar in training. Inspect the changed illustration.
 - [x] P002.14 Illustrate cover against enemy fire in training. Inspect the sight lines.
