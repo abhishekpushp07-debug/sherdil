@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # P002 Specs and the constitution: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P002.22 [SOL] [T1] Lint the format of one task file
 - [x] P002.23 [SOL] [T1] Make the linter name each fault
 - [x] P002.24 [SOL] [T0] Lint all one hundred phases
-- [ ] P002.25 [SOL] [T2] Phase gate: confirm phase 2 is complete
+- [x] P002.25 [SOL] [T2] Phase gate: confirm phase 2 is complete
 
 ### P002.01  Flag the type any in source text   [ASTRA] [T1]
 Goal:   A function reports each line where the type any is used in a source file.
@@ -252,3 +254,10 @@ Do:     1. Walk the success list in spec.md and point at the code or test that m
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Which may print nothing after commits, so also pass it the files this phase changed, taken from the git log.
+
+## Phase evidence
+
+- `npm run check` passed on the source tree. `test/app/constitution.test.ts` covers a planted fault with its path and line, forbidden types and declarations, nondeterministic core calls, and core imports.
+- `node tools/next-pocket.ts` printed only the P002.12 block when checked at that step. The parser has a fixture in `test/app/next-pocket.test.ts`.
+- `test/app/tick.test.ts` verifies ordering, rejected operations and an isolated command-line update. From P002.16 the real checklist used that tool.
+- `node tools/spec-lint.ts` reported 100 phases OK. `test/app/spec-lint.test.ts` covers malformed cards. The scan checks structure, not whether every proposed change is valid.
