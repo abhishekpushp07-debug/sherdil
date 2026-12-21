@@ -12,8 +12,9 @@ const html = `<!doctype html><html lang="hi-Latn"><head><meta charset="utf-8">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;touch-action:none;background:#091923}
 body{display:grid;place-items:center;height:100dvh;background:radial-gradient(ellipse at 50% 32%,#264353,transparent 70%)}
-canvas{display:block;width:min(100vw,56.25vh);width:min(100vw,56.25dvh);height:auto;aspect-ratio:9/16;
+canvas{grid-area:1/1;display:block;width:min(100vw,56.25vh);width:min(100vw,56.25dvh);height:auto;aspect-ratio:9/16;
 box-shadow:0 0 72px #030a1280;touch-action:none;user-select:none;-webkit-user-select:none}
+#valley{pointer-events:none;box-shadow:none}
 </style>
 </head><body><canvas id="game" width="720" height="1280"></canvas><script>${js}</script></body></html>`;
 mkdirSync('out', { recursive: true });

@@ -1,3 +1,4 @@
+import { prepareValley } from './valley.ts';
 import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
@@ -44,6 +45,7 @@ syncLanguage();
 const L = (key: string): string => tr(save.lang)(key);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
+const valley = prepareValley(canvas, invalidate);
 let screen: Screen = { at: 'title' };
 let world: World | null = null;
 let fx: Fx = fxNew(save.blood);
@@ -251,7 +253,7 @@ function draw(): void {
   }
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
-    drawCover(c, L('app.title'), L('app.operation'));
+    if (!valley.title(c, L('app.title'), L('app.operation'))) drawCover(c, L('app.title'), L('app.operation'));
     wrap(L('app.tribute'), 360, 768, 604, 26, PAPER);
     wrap(L('app.fiction'), 360, 883, 600, 21, '#acc0cc');
     const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
