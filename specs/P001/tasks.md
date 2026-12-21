@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P001.16 [SOL] [T5] Write the README quickstart
 - [x] P001.17 [SOL] [T5] Verify the README on a clean copy
 - [x] P001.18 [SOL] [T5] List every npm script in docs
-- [ ] P001.19 [SOL] [T1] Guard the command list with a test
+- [x] P001.19 [SOL] [T1] Guard the command list with a test
 - [ ] P001.20 [SOL] [T1] Detect binary asset files
 - [ ] P001.21 [SOL] [T1] Run the asset check on the repository
 - [ ] P001.22 [SOL] [T5] Add the licence file
