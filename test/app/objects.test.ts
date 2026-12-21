@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Box3, Mesh, MeshStandardMaterial, type Object3D } from 'three';
-import { makeCover } from '../../src/render/valley/objects.ts';
+import { makeCover, makeMachine } from '../../src/render/valley/objects.ts';
 
 function meshes(model: Object3D): Mesh[] {
   const found: Mesh[] = [];
@@ -56,4 +56,21 @@ test('ice lies flat with a bright surface while wire remains raised', () => {
   assert.equal(iceMesh.castShadow, false);
   assert.ok(coverBounds(ice, 3).max.y < 0.05);
   assert.ok(coverBounds(wire, 2.1).max.y > 0.6);
+});
+
+test('the three machine models share a placement origin and turn about the vertical axis', () => {
+  for (const kind of ['bunker', 'top', 'drone'] as const) {
+    const model = makeMachine(kind);
+    const parts = meshes(model);
+    assert.equal(parts.length, 1, `draw budget for ${kind}`);
+    assert.ok(parts[0]?.material instanceof MeshStandardMaterial);
+    const bounds = new Box3().setFromObject(model, true);
+    assert.ok(kind === 'drone' ? bounds.min.y > 1.6 && bounds.max.y < 2.1 : Math.abs(bounds.min.y) < 0.02);
+    model.position.set(5, 0, -8);
+    model.rotation.y = Math.PI / 2;
+    const turned = new Box3().setFromObject(model, true);
+    assert.ok(Math.abs(turned.min.x - (5 + bounds.min.z)) < 1e-5);
+    assert.ok(Math.abs(turned.max.z - (-8 - bounds.min.x)) < 1e-5);
+    assert.ok(Math.abs(turned.min.y - bounds.min.y) < 1e-5);
+  }
 });
