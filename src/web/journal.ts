@@ -1,13 +1,13 @@
-import { campaignRecords, formatPlayTime, lifetimeRecords } from '../app/records.ts';
+import { campaignRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../app/records.ts';
 import { equipmentFor, nextMilestone } from '../app/unlocks.ts';
 import { drawCollection, type CollectionGroup } from '../render/collection.ts';
 import type { Save } from '../app/save.ts';
-import { drawLifetimeRecords } from '../render/records.ts';
+import { drawEnemyRecords, drawLifetimeRecords } from '../render/records.ts';
 import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, text, type Ctx } from '../render/draw.ts';
 
 type Button = (label: string, x: number, y: number, width: number, height: number, go: () => void, color?: string) => void;
-type Page = 'overview' | CollectionGroup;
+type Page = 'overview' | 'enemies' | CollectionGroup;
 export type Journal = { at: 'records'; page: Page };
 
 export function drawJournal(
@@ -15,7 +15,7 @@ export function drawJournal(
   select: (page: Page) => void, back: () => void,
 ): void {
   box(c, 0, 0, 720, 1280, NIGHT);
-  const gear = page !== 'overview';
+  const gear = page === 'weapons' || page === 'support' || page === 'milestones';
   const tabs = (choices: readonly Page[]): void => {
     const step = 660 / choices.length;
     choices.forEach((choice, i) => {
@@ -30,7 +30,9 @@ export function drawJournal(
     tabs(['weapons', 'support', 'milestones']);
     drawCollection(c, page, equipmentFor(save), nextMilestone(save), L);
   } else {
-    drawLifetimeRecords(c, lifetimeRecords(save), campaignRecords(save), L, formatPlayTime);
+    tabs(['overview', 'enemies']);
+    if (page === 'enemies') drawEnemyRecords(c, killBreakdown(save), L);
+    else drawLifetimeRecords(c, lifetimeRecords(save), campaignRecords(save), L, formatPlayTime);
   }
   button(L('menu.back'), 36, 1130, 648, 100, back, '#294558');
 }

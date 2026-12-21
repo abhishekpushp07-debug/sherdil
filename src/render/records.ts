@@ -1,5 +1,6 @@
 import { GOLD, NIGHT, PAPER } from './cover.ts';
-import { box, line, text, type Ctx } from './draw.ts';
+import { box, disc, drawEnemy, line, text, type Ctx } from './draw.ts';
+import type { EnemyKind } from '../core/types.ts';
 
 type Labels = (key: string) => string;
 type TimeLabel = (seconds: number | null) => string | null;
@@ -9,6 +10,7 @@ type Lifetime = Readonly<{
 type Campaign = Readonly<{
   stars: number; maxStars: number; missionsWon: number; missionCount: number;
 }>;
+type EnemyRecord = Readonly<{ kind: EnemyKind; kills: number }>;
 
 const LEFT = 36;
 const WIDTH = 648;
@@ -17,11 +19,12 @@ const EDGE = '#345264';
 const PANEL = '#152e3d';
 const TRACK = '#2a4757';
 const MUTED = '#bed1da';
+const FONT = 'system-ui, "Noto Sans", "Inter", sans-serif';
 const counts = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 
 function fitted(c: Ctx, label: string, x: number, y: number, width: number, size: number,
   color: string, align: CanvasTextAlign = 'left', bold = false): void {
-  c.font = `${bold ? '700' : '500'} ${size}px system-ui, "Noto Sans", "Inter", sans-serif`;
+  c.font = `${bold ? '700' : '500'} ${size}px ${FONT}`;
   c.fillStyle = color;
   c.textAlign = align;
   c.textBaseline = 'middle';
@@ -80,5 +83,40 @@ export function drawLifetimeRecords(c: Ctx, life: Lifetime, campaign: Campaign, 
   line(c, x, y + 162, x + w, y + 162, EDGE, 2);
   fitted(c, L('records.missionsWon'), x, y + 200, w - 164, 24, PAPER);
   fitted(c, `${campaign.missionsWon} / ${campaign.missionCount}`, x + w, y + 200, 156, 28, PAPER, 'right', true);
+  c.restore();
+}
+
+function enemyName(c: Ctx, name: string, x: number, y: number, w: number): void {
+  c.font = `700 26px ${FONT}`;
+  const split = Math.max(name.lastIndexOf(' ', name.length / 2), name.indexOf(' '));
+  if (c.measureText(name).width <= w || split < 1) {
+    fitted(c, name, x, y + 28, w, 26, PAPER, 'left', true);
+    return;
+  }
+  fitted(c, name.slice(0, split), x, y + 19, w, 23, PAPER, 'left', true);
+  fitted(c, name.slice(split + 1), x, y + 43, w, 23, PAPER, 'left', true);
+}
+
+export function drawEnemyRecords(c: Ctx, rows: readonly EnemyRecord[], L: Labels): void {
+  c.save();
+  section(c, L('records.breakdown'), 245);
+  const highest = Math.max(0, ...rows.map(({ kills }) => kills));
+  const icon = LEFT + 47;
+  const x = LEFT + 92;
+  const right = LEFT + WIDTH - INSET;
+  for (const [i, { kind, kills }] of rows.entries()) {
+    const y = 277 + 93 * i;
+    box(c, LEFT, y, WIDTH, 81, PANEL, EDGE, 12);
+    disc(c, icon, y + 41, 29, '#c7d9dd', '#527385');
+    c.save();
+    c.translate(icon, y + 41);
+    const scale = kind === 'bunker' || kind === 'boss' ? 0.62 : 1;
+    c.scale(scale, scale);
+    drawEnemy(c, kind, 0, 0, 0, 1, false, false);
+    c.restore();
+    enemyName(c, L(`enemy.${kind}`), x, y, right - x - 218);
+    fitted(c, counts.format(kills), right, y + 28, 210, 29, PAPER, 'right', true);
+    progress(c, x, y + 59, right - x, kills, highest, '#92bed0');
+  }
   c.restore();
 }
