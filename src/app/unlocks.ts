@@ -1,6 +1,6 @@
-import { loadoutFor, STAR_UNLOCKS } from '../core/data/missions.ts';
+import { ENDLESS, loadoutFor, STAR_UNLOCKS } from '../core/data/missions.ts';
 import type { Loadout, Reward } from '../core/types.ts';
-import { totalStars, wonIds } from './progress.ts';
+import { totalStars, unlocked, wonIds } from './progress.ts';
 import type { Save } from './save.ts';
 
 type Progress = Pick<Save, 'stars'>;
@@ -17,11 +17,14 @@ export function nextMilestone(save: Progress): Milestone | null {
   return next ? { ...next, remaining: next.stars - total } : null;
 }
 
-export function newUnlocks(before: Progress, after: Progress): Loadout {
+export type Unlocks = Loadout & { endless: boolean };
+
+export function newUnlocks(before: Progress, after: Progress): Unlocks {
   const old = equipmentFor(before), current = equipmentFor(after);
   return {
     weapons: current.weapons.filter(id => !old.weapons.includes(id)),
     passives: current.passives.filter(id => !old.passives.includes(id)),
     saathi: current.saathi.filter(id => !old.saathi.includes(id)),
+    endless: !unlocked(before, ENDLESS.id) && unlocked(after, ENDLESS.id),
   };
 }

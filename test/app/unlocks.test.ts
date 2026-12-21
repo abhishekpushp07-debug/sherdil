@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ENDLESS, loadoutFor, MISSIONS } from '../../src/core/data/missions.ts';
+import { recordResult } from '../../src/app/progress.ts';
+import { newSave } from '../../src/app/save.ts';
 import { equipmentFor, newUnlocks, nextMilestone } from '../../src/app/unlocks.ts';
 
 test('unlocks: starting equipment matches the core and ignores noncampaign slots', () => {
@@ -34,7 +36,7 @@ test('unlocks: each milestone shows remaining stars until exactly the reward thr
   for (const total of [14, 15, 60]) assert.equal(nextMilestone(campaign(total)), null);
 });
 
-const none = { weapons: [], passives: [], saathi: [] };
+const none = { weapons: [], passives: [], saathi: [], endless: false };
 
 test('unlocks: first clear and a star milestone can award two weapons in one run', () => {
   const before = campaign(3), after = campaign(6);
@@ -55,4 +57,25 @@ test('unlocks: both companions and the star passive appear once on the same firs
     ...none, passives: ['dawai'], saathi: ['gunner', 'medic'],
   });
   assert.deepEqual(newUnlocks(after, { stars: { ...stars, 9: 3 } }), none);
+});
+
+test('unlocks: only the first mission 10 win opens Endless, even alongside equipment', () => {
+  const save = newSave();
+  for (let id = 1; id < 10; id++) save.stars[id] = 1;
+
+  function finish(won: boolean, stars: number) {
+    const before = { stars: { ...save.stars } };
+    recordResult(save, { missionId: 10, won, stars, seconds: 100, kills: 0, byKind: save.totals.byKind });
+    return newUnlocks(before, save);
+  }
+
+  assert.deepEqual(finish(false, 0), none);
+  assert.deepEqual(finish(true, 1), { ...none, passives: ['helmet'], endless: true });
+  assert.deepEqual(finish(true, 3), none);
+  assert.deepEqual(finish(false, 0), none);
+});
+
+test('unlocks: Endless can open without any new equipment', () => {
+  const before = { stars: { ...campaign(24).stars, 9: 3 } };
+  assert.deepEqual(newUnlocks(before, { stars: { ...before.stars, 10: 2 } }), { ...none, endless: true });
 });
