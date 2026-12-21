@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { API } from 'typescript/sync';
+import { isArrowFunction, isBinaryExpression, isCallExpression, isPropertyAccessExpression, SyntaxKind, type Node } from 'typescript/ast';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { botInput } from '../../src/core/bot.ts';
@@ -79,4 +83,41 @@ test('order: live enemies keep rising ids', () => {
     }
   }
   assert.ok(sawMultiple);
+});
+
+test('order: every core sort has a tie breaker', () => {
+  const api = new API();
+  const sorts: string[] = [];
+  try {
+    for (const entry of readdirSync('src/core', { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
+      const path = join(entry.parentPath, entry.name);
+      const text = readFileSync(path, 'utf8');
+      const source = api.createSourceFile(resolve(path), text);
+      try {
+        const visit = (node: Node): void => {
+          if (isCallExpression(node) && isPropertyAccessExpression(node.expression) && node.expression.name.text === 'sort') {
+            const loc = path + ':' + text.slice(0, node.expression.name.pos).split('\n').length;
+            const fn = node.arguments[0];
+            assert.ok(fn && isArrowFunction(fn) && isBinaryExpression(fn.body) &&
+              fn.body.operatorToken.kind === SyntaxKind.BarBarToken, loc + ' needs an explicit secondary comparison');
+            const comparison = fn.body.right;
+            assert.ok(isBinaryExpression(comparison) && comparison.operatorToken.kind === SyntaxKind.MinusToken,
+              loc + ' needs a numeric tie breaker');
+            if (entry.name === 'combat.ts') {
+              assert.match(fn.body.getText().replace(/\s+/g, ''), /^b\.hp-a\.hp\|\|a\.id-b\.id$/, loc);
+            }
+            sorts.push(entry.name);
+          }
+          node.forEachChild(visit);
+        };
+        visit(source.sourceFile);
+      } finally {
+        source.dispose();
+      }
+    }
+  } finally {
+    api.close();
+  }
+  assert.ok(sorts.includes('combat.ts'), 'Expected the target sort in combat.ts');
 });
