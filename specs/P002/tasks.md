@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P002.01 [ASTRA] [T1] Flag the type any in source text
+- [x] P002.01 [ASTRA] [T1] Flag the type any in source text
 - [ ] P002.02 [ASTRA] [T1] Ignore comments and strings when checking
 - [ ] P002.03 [SOL] [T1] Flag classes and enums
 - [ ] P002.04 [ASTRA] [T1] Flag random numbers and dates in core
