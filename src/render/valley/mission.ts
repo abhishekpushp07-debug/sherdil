@@ -10,6 +10,7 @@ import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
 import { makeSoldier } from './soldier.ts';
+import { footTracks } from './tracks.ts';
 
 export function missionScene(image: HTMLImageElement, world: World) {
   const sky = atmosphere(image, false);
@@ -21,7 +22,8 @@ export function missionScene(image: HTMLImageElement, world: World) {
   const cover = missionCover(world.m);
   const landscape = makeLandscape(size.w / METRE, size.h / METRE);
   const bridge = missionBridge(world.m, landscape);
-  scene.add(landscape, player.root, actors.root, effects.root, cover.root);
+  const tracks = footTracks(player.root, landscape, world.m, bridge);
+  scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh);
   if (bridge) scene.add(bridge);
 
   const rescue = objective.kind === 'rescue' ? makeSoldier('ally') : null;
@@ -35,6 +37,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
     const illumination = Math.max(0, goal.flare, p.reveal);
     sky.light(p.pos, sight, !!m.modifiers.night, illumination);
     player.update(world);
+    tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);
     actors.update(world);
     effects.update(world, fx);
