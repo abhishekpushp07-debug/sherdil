@@ -44,3 +44,16 @@ test('timber posts and disabled trucks have grounded distinct cover footprints',
   assert.ok(truck.max.z - truck.min.z > post.max.z - post.min.z);
   assert.ok(truck.max.y > 1.45 && post.max.y > 1.75);
 });
+
+test('ice lies flat with a bright surface while wire remains raised', () => {
+  const ice = makeCover('ice', 3, 22);
+  const wire = makeCover('wire', 2.1, 22);
+  const iceMesh = meshes(ice)[0];
+  const wireMesh = meshes(wire)[0];
+  assert.ok(iceMesh?.material instanceof MeshStandardMaterial);
+  assert.ok(wireMesh?.material instanceof MeshStandardMaterial);
+  assert.ok(iceMesh.material.roughness < wireMesh.material.roughness);
+  assert.equal(iceMesh.castShadow, false);
+  assert.ok(coverBounds(ice, 3).max.y < 0.05);
+  assert.ok(coverBounds(wire, 2.1).max.y > 0.6);
+});

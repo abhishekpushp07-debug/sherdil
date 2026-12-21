@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, Color, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type Parts = BufferGeometry[];
@@ -28,6 +28,17 @@ export function part(parts: Parts, geometry: BufferGeometry, paint: string | Pai
 
 export function block(parts: Parts, size: Triple, at: Triple, paint: string | Paint, yaw = 0): void {
   part(parts, new BoxGeometry(...size).rotateY(yaw).translate(...at), paint);
+}
+
+export function link(parts: Parts, from: Triple, to: Triple, radius: number, paint: string | Paint, sides = 6): void {
+  const start = new Vector3(...from);
+  const end = new Vector3(...to);
+  const axis = end.clone().sub(start);
+  const cylinder = new CylinderGeometry(radius, radius, axis.length(), sides);
+  cylinder.rotateX(Math.atan2(Math.hypot(axis.x, axis.z), axis.y));
+  cylinder.rotateY(Math.atan2(axis.x, axis.z));
+  const midpoint = start.lerp(end, 0.5);
+  part(parts, cylinder.translate(midpoint.x, midpoint.y, midpoint.z), paint);
 }
 
 export function object(parts: Parts, name: string, roughness = 0.9, metalness = 0): Mesh {
