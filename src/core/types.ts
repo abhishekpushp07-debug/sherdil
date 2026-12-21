@@ -1,17 +1,28 @@
 // Every shape the game uses. No classes, no enums: plain data and unions.
 import type { Rng } from './rng.ts';
 
+/** A two-dimensional point or vector in screen or world pixel space, where y grows downward. */
 export type Vec = { x: number; y: number };
+/** An axis-aligned rectangle measured in pixels from its top-left corner. */
 export type Rect = { x: number; y: number; w: number; h: number };
 
+/** A key for a weapon definition or an equipped weapon's level. */
 export type WeaponId = 'insas' | 'lmg' | 'sniper' | 'grenade' | 'mortar' | 'bofors' | 'bayonet';
+/** A key for a passive upgrade definition or its current level. */
 export type PassiveId = 'jacket' | 'helmet' | 'dawai';
+/** The role of a Saathi companion. */
 export type SaathiKind = 'rifle' | 'marksman' | 'gunner' | 'medic';
+/** The enemy kind used to look up its definition. */
 export type EnemyKind = 'sipahi' | 'tez' | 'bhaari' | 'bunker' | 'sniper' | 'top' | 'drone' | 'boss';
+/** The terrain obstacle kind used by collision, movement, and drawing. */
 export type ObstacleKind = 'rock' | 'sandbag' | 'post' | 'truck' | 'wire' | 'ice';
+/** The kind of Josh, supply, or power pickup. */
 export type PickupKind = 'josh' | 'dawai' | 'goli' | 'hawai' | 'roshni' | 'gussa' | 'tiranga';
+/** The firing behavior selected by a weapon definition. */
 export type Pattern = 'aimed' | 'radial' | 'rail' | 'lob' | 'sky' | 'barrage' | 'orbit';
+/** The map edge or surrounding ring used to place a spawn. */
 export type SpawnSide = 'ring' | 'north' | 'south' | 'east' | 'west';
+/** The source of a blast recorded by the simulation. */
 export type BlastTag = 'grenade' | 'mortar' | 'bofors' | 'shell' | 'hawai' | 'drone';
 
 // ---- static data ----
