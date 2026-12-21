@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.01 [SOL] [T5] Document the fixed order of one tick
 - [x] P004.02 [SOL] [T1] Snapshot event types for sixty ticks
 - [x] P004.03 [SOL] [T1] Check that a waiting card freezes time
-- [ ] P004.04 [ASTRA] [T1] Forbid Math.hypot under core
+- [x] P004.04 [ASTRA] [T1] Forbid Math.hypot under core
 - [ ] P004.05 [ASTRA] [T1] Forbid Date.now under core
 - [ ] P004.06 [ASTRA] [T1] Forbid performance.now under core
 - [ ] P004.07 [SOL] [T5] List the forbidden calls in the document

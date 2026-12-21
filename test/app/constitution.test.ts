@@ -118,3 +118,15 @@ test('constitution: scan fails on a planted fault', t => {
   assert.equal(good.status, 0, good.stdout + good.stderr);
   assert.equal(good.stdout.trim(), 'constitution OK');
 });
+
+test('constitution: core has no hypot', () => {
+  const text = [
+    '// Math.sqrt only (exact on every engine), never Math.hypot.',
+    'const length = Math.hypot(dx, dy);',
+    'const distance = Math /* comment */ .hypot;',
+    'const helper = Math["hypot"];',
+    'const hint = "Math.hypot"; const key = Math.hypothetical;',
+  ].join('\n');
+  assert.deepEqual(checkSource(core, text), [2, 3, 4].map(line => ({ path: core, line, rule: 'Math.hypot' })));
+  assert.deepEqual(checkSource('test/core.test.ts', text), []);
+});

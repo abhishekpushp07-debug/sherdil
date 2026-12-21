@@ -117,8 +117,11 @@ export function checkSource(path: string, text: string): Violation[] {
     }
     if (value === 'Date') report(line, 'Date');
     if (value === 'Math') {
-      const member = i + (code[i + 1]?.value === '?' ? 2 : 1);
-      if (code[member]?.value === '.' && code[member + 1]?.value === 'random') report(line, 'Math.random');
+      const dot = i + (code[i + 1]?.value === '?' ? 2 : 1);
+      const key = code[dot]?.value === '.' ? dot + 1 : dot;
+      const member = code[key]?.value === '[' && code[key + 2]?.value === ']'
+        ? quoted(code[key + 1]?.value) : key !== dot ? code[key]?.value : undefined;
+      if (member === 'random' || member === 'hypot') report(line, `Math.${member}`);
     }
   }
   return issues;
