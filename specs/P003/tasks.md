@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.13 [SOL] [T5] Add event and choice type cases
 - [x] P003.14 [ASTRA] [T5] Make weapon definitions readonly
 - [x] P003.15 [ASTRA] [T5] Make helper and enemy definitions readonly
-- [ ] P003.16 [ASTRA] [T5] Make goals and modifiers readonly
+- [x] P003.16 [ASTRA] [T5] Make goals and modifiers readonly (repaired)
 - [ ] P003.17 [ASTRA] [T5] Make wave and placement shapes readonly
 - [ ] P003.18 [ASTRA] [T5] Make MissionDef deeply readonly
 - [ ] P003.19 [ASTRA] [T3] Prove readonly changes left the rules unchanged
@@ -166,7 +166,7 @@ If stuck: Each member of the union needs its own readonly marks; one mark on the
 ### P003.16  Make goals and modifiers readonly   [ASTRA] [T5]
 Goal:   Mission goals and weather settings cannot be changed during a run.
 Read:   src/core/types.ts, test/types.test-d.ts
-Change: src/core/types.ts, test/types.test-d.ts
+Change: src/core/types.ts, test/types.test-d.ts, test/app/navigation.test.ts
 Do:     1. Add ts-expect-error cases assigning to a hold zone width and a night vision value. 2. Mark every Objective and Modifiers field readonly, including nested objects. 3. Use Readonly<Vec> and Readonly<Rect> here; leave Vec itself writable. 4. Report any write the compiler finds.
 Check:  LOOK: run npm run typecheck, then open src/core/types.ts; every Objective and Modifiers field is readonly, with two expect-error cases.
 Expect: Exit code 0, every field readonly, the cases present.

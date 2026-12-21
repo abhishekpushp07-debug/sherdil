@@ -1,5 +1,5 @@
 import type { assertNever as coreAssertNever } from '../src/core/assert.ts';
-import type { Choice, EnemyDef, EnemyKind, GameEvent, Objective, Status, WeaponDef, WeaponId } from '../src/core/types.ts';
+import type { Choice, EnemyDef, EnemyKind, GameEvent, Modifiers, Objective, Status, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 declare const assertNever: typeof coreAssertNever;
 
@@ -53,4 +53,17 @@ enemy.hp = 100;
 if (enemy.attack.kind === 'mg') {
   // @ts-expect-error Attack damage is fixed by the enemy definition.
   enemy.attack.damage = 10;
+}
+
+declare const objective: Objective;
+declare const modifiers: Modifiers;
+
+if (objective.kind === 'hold') {
+  // @ts-expect-error The hold zone dimensions belong to the static objective.
+  objective.zone.w = 200;
+}
+
+if (modifiers.night) {
+  // @ts-expect-error Night vision belongs to the static weather settings.
+  modifiers.night.vision = 250;
 }

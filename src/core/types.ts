@@ -81,21 +81,30 @@ export type EnemyDef = {
 
 /** The mission's win conditions and goal settings, with positions in pixels and durations in seconds. */
 export type Objective =
-  | { kind: 'survive'; seconds: number }
-  | { kind: 'deliver'; stops: readonly Vec[]; holdSeconds: number }
-  | { kind: 'destroy' }
-  | { kind: 'rescue'; casualties: readonly Vec[]; base: Vec; liftSeconds: number }
-  | { kind: 'hold'; zone: Rect; seconds: number; maxLeaks: number; graceSeconds: number }
-  | { kind: 'climb'; summitY: number; speed: number }
-  | { kind: 'boss' };
+  | { readonly kind: 'survive'; readonly seconds: number }
+  | { readonly kind: 'deliver'; readonly stops: readonly Readonly<Vec>[]; readonly holdSeconds: number }
+  | { readonly kind: 'destroy' }
+  | {
+    readonly kind: 'rescue'; readonly casualties: readonly Readonly<Vec>[];
+    readonly base: Readonly<Vec>; readonly liftSeconds: number;
+  }
+  | {
+    readonly kind: 'hold'; readonly zone: Readonly<Rect>; readonly seconds: number;
+    readonly maxLeaks: number; readonly graceSeconds: number;
+  }
+  | { readonly kind: 'climb'; readonly summitY: number; readonly speed: number }
+  | { readonly kind: 'boss' };
 
 /** Optional visibility, weather, and hazard rules, with distances in pixels and durations in seconds. */
 export type Modifiers = {
-  night: null | { vision: number; flareEvery: number; flareFor: number };
-  shelling: null | { every: number; count: number; radius: number; damage: number; fuse: number };
-  blizzard: null | { playerSpeed: number; enemySpeed: number; vision: number };
-  rockfall: null | { every: number; damage: number; speed: number };
-  march: boolean;
+  readonly night: null | { readonly vision: number; readonly flareEvery: number; readonly flareFor: number };
+  readonly shelling: null | {
+    readonly every: number; readonly count: number; readonly radius: number;
+    readonly damage: number; readonly fuse: number;
+  };
+  readonly blizzard: null | { readonly playerSpeed: number; readonly enemySpeed: number; readonly vision: number };
+  readonly rockfall: null | { readonly every: number; readonly damage: number; readonly speed: number };
+  readonly march: boolean;
 };
 
 /** An enemy spawn schedule with start and end in seconds since mission start and batch intervals in seconds. */

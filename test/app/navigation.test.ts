@@ -71,17 +71,18 @@ test('navigation: target never follows a moving boss or points to ordinary bunke
 });
 
 test('navigation: target respects night, flares, reveal and storm visibility', () => {
-  const w = world(17);
+  const base = world(17);
   const night = { vision: 200, flareEvery: 30, flareFor: 5 };
-  w.m = { ...w.m, modifiers: { ...w.m.modifiers, night } };
+  const w = { ...base, m: { ...base.m, modifiers: { ...base.m.modifiers, night } } };
   assert.equal(knownTarget(w), null);
   w.goal.flare = 2;
   assert.deepEqual(knownTarget(w), w.m.placed[0]?.pos);
   w.goal.flare = 0;
   w.p.reveal = 1;
   assert.deepEqual(knownTarget(w), w.m.placed[0]?.pos);
-  w.m.modifiers.blizzard = { vision: 200, playerSpeed: 1, enemySpeed: 1 };
-  assert.equal(knownTarget(w), null);
+  const blizzard = { vision: 200, playerSpeed: 1, enemySpeed: 1 };
+  const storm = { ...w, m: { ...w.m, modifiers: { ...w.m.modifiers, blizzard } } };
+  assert.equal(knownTarget(storm), null);
 });
 
 test('navigation: target is hidden for inactive and unrelated objectives', () => {
@@ -91,8 +92,7 @@ test('navigation: target is hidden for inactive and unrelated objectives', () =>
     assert.equal(knownTarget(w), null);
   }
   w.status = 'playing';
-  w.m = { ...w.m, objective: { kind: 'survive', seconds: 30 } };
-  assert.equal(knownTarget(w), null);
+  assert.equal(knownTarget({ ...w, m: { ...w.m, objective: { kind: 'survive', seconds: 30 } } }), null);
 });
 
 test('navigation: field uses the actual narrow bridge camera and hides visible or inactive goals', () => {
