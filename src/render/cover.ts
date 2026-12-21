@@ -1,5 +1,5 @@
 // The opening poster is drawn in logical canvas units. No bitmap or font downloads.
-import { disc, hash, line, type Ctx } from './draw.ts';
+import { disc, hash, line, type Ctx } from './primitives.ts';
 
 export const NIGHT = '#0b1d29';
 export const GOLD = '#ffc265';

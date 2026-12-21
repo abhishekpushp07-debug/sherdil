@@ -1,6 +1,6 @@
 # 004 • Field navigation and HUD
 
-Read spec.md, the active row and relevant functions only. The navigation group owns src/render/navigation.ts and test/app/navigation.test.ts. The status group owns src/render/status.ts and test/app/status.test.ts. Run the focused named tests plus typecheck, using npm run build for visual changes. Visual rows can integrate via src/render/draw.ts, dedicated render modules, localized strings and the mirrored design table. Keep changes isolated in one commit per checked ID.
+Read spec.md, the active row and relevant functions only. The navigation group owns src/render/navigation.ts, src/render/destination.ts and their tests in test/app/. The status group owns src/render/status.ts and test/app/status.test.ts. Run the focused named tests plus typecheck, using npm run build for visual changes. Visual rows can integrate via src/render/draw.ts, dedicated render modules, localized strings and the mirrored design table. Keep changes isolated in one commit per checked ID.
 
 - [x] P004.01 [ASTRA] Navigation. Project a goal point into the current camera view, distinguish visible from offscreen, and intersect the direction with an inset cue rectangle. Check all edges, corners, zero vector and noncentral origins with npm run test:one -- "navigation: edge".
 - [x] P004.02 [SOL] Navigation. Derive the active delivery target from goal.step. Test first, intermediate and finished routes.
@@ -9,7 +9,7 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [x] P004.05 [SOL] Navigation. Guide a climb toward the summit line without forcing a side route. Check camera scroll, visible finish and completed climb.
 - [x] P004.06 [ASTRA] Navigation. Limit target guidance to designated mission objectives where location is already known. Check destroyed, inactive, ordinary and unseen units. Preserve night visibility.
 - [x] P004.07 [ASTRA] Navigation. Resolve marker placement against the actual reserved HUD rectangles and narrow-map cameras. Check readability and non-overlap at corners.
-- [ ] P004.08 [SOL] Draw a compact direction cue and distinguish arrival, rescue and return symbols in render. Inspect cardinal and diagonal cases.
+- [x] P004.08 [SOL] Draw a compact direction cue and distinguish arrival, rescue and return symbols in render. Inspect cardinal and diagonal cases.
 - [ ] P004.09 [SOL] Connect the cue to drawWorld with no new frame loop or touch target. Check mission 2 startup and transition to a visible stop.
 - [x] P004.10 [SOL] Status. Derive consistent remaining and elapsed clocks including the Endless sentinel and final second. Test exact boundaries and long survival.
 - [x] P004.11 [SOL] Status. Show delivery progress with active stop number and remaining hold time. Test partially filled progress after leaving a stop.
@@ -27,3 +27,4 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [ ] P004.23 [ASTRA] Reuse status values on pause in src/web/main.ts. Check paused delivery, hold and Endless clocks retain exact progress and no stale controls.
 - [ ] P004.24 [ASTRA] Verify repeated HUD draws leave world state, RNG and input unchanged with a focused integration test. Check no queued frames while paused or choosing.
 - [ ] P004.25 [ASTRA] Check the phase acceptance criteria, record receipts, and choose the next unblocked work. No changes to mission tuning or replay fixtures.
+- [ ] P004.26 [ASTRA] Keep captions clear of the soldier and rescue base when missions start near the bottom. Verify cue and drag clearance with both caption positions and the transition between them.
