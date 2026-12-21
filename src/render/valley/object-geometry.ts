@@ -1,8 +1,9 @@
-import { BufferAttribute, Color, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, Color, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type Parts = BufferGeometry[];
-type Paint = (out: Color, x: number, y: number, z: number, up: number) => void;
+export type Paint = (out: Color, x: number, y: number, z: number, up: number) => void;
+type Triple = readonly [number, number, number];
 
 export function grain(x: number, y: number, z: number, seed: number): number {
   const n = Math.sin(x * 21.49 + y * 31.27 + z * 11.09 + seed * 7.13) * 43758.5453;
@@ -23,6 +24,10 @@ export function part(parts: Parts, geometry: BufferGeometry, paint: string | Pai
   }
   flat.setAttribute('color', new BufferAttribute(rgb, 3));
   parts.push(flat);
+}
+
+export function block(parts: Parts, size: Triple, at: Triple, paint: string | Paint, yaw = 0): void {
+  part(parts, new BoxGeometry(...size).rotateY(yaw).translate(...at), paint);
 }
 
 export function object(parts: Parts, name: string, roughness = 0.9, metalness = 0): Mesh {

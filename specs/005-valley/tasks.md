@@ -12,7 +12,7 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 - [x] P005.08 [ASTRA] Add detailed playable terrain with snow, earth and stony variation aligned to simulation coordinates. Check anchoring during movement.
 - [ ] P005.09 [ASTRA] Add three-dimensional evergreen forest clusters, distant depth and open playable lanes. Check tree placement and draw budget.
 - [x] P005.10 [SOL] Model rock and sandbag cover at simulation radii with shaded faces. Check obstacle alignment.
-- [ ] P005.11 [SOL] Model the timber post and disabled truck. Check silhouettes and placement.
+- [x] P005.11 [SOL] Model the timber post and disabled truck. Check silhouettes and placement.
 - [ ] P005.12 [SOL] Model ice and barbed wire with separate surface treatments. Verify close and distant views.
 - [ ] P005.13 [SOL] Provide distinct bunker, artillery and drone models with pivoting direction. Check kind coverage.
 - [x] P005.14 [ASTRA] Project mission coordinates to a perspective view with an inverse bearing for offscreen objectives. Verify axes, near plane and off-centre goals.

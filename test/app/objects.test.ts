@@ -36,3 +36,11 @@ test('cover boulders and sandbags match the obstacle radius and sit on the groun
     assert.notDeepEqual(values(first), values(changed));
   }
 });
+
+test('timber posts and disabled trucks have grounded distinct cover footprints', () => {
+  const post = coverBounds(makeCover('post', 2.3, 16), 2.3);
+  const truck = coverBounds(makeCover('truck', 2.1, 18), 2.1);
+  assert.ok(post.max.x - post.min.x > truck.max.x - truck.min.x);
+  assert.ok(truck.max.z - truck.min.z > post.max.z - post.min.z);
+  assert.ok(truck.max.y > 1.45 && post.max.y > 1.75);
+});
