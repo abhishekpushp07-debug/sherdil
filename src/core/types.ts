@@ -28,7 +28,7 @@ export type BlastTag = 'grenade' | 'mortar' | 'bofors' | 'shell' | 'hawai' | 'dr
 // ---- static data ----
 /** Weapon stats at one level, with cooldown in seconds and area in pixels. */
 export type WeaponLevel = { damage: number; cooldown: number; count: number; area: number; pierce: number };
-/** A weapon's firing behavior and levels, with range in pixels, speed in pixels per second, and fuse in seconds. */
+/** A weapon's behavior and levels, with fuse in seconds and speed in pixels per second or radians per second for orbit. */
 export type WeaponDef = {
   id: WeaponId; name: string; pattern: Pattern;
   range: number; speed: number; fuse: number;
@@ -129,12 +129,14 @@ export type Saathi = { kind: SaathiKind; pos: Vec; cd: number };
 /** A collectible with position in pixels and a value used for the amount of Josh. */
 export type Pickup = { kind: PickupKind; pos: Vec; value: number };
 
+/** An upgrade or heal offered on a level-up card. */
 export type Choice =
   | { kind: 'weapon'; id: WeaponId; toLevel: number }
   | { kind: 'passive'; id: PassiveId; toLevel: number }
   | { kind: 'saathi'; add: SaathiKind | null; toLevel: number }
   | { kind: 'heal' };
 
+/** An event from the simulation, whose event list is emptied at the start of each playing tick. */
 export type GameEvent =
   | { type: 'fire'; weapon: WeaponId }
   | { type: 'rail'; a: Vec; b: Vec; side: 'us' | 'them' }
@@ -148,12 +150,18 @@ export type GameEvent =
   | { type: 'goal'; step: number }
   | { type: 'end'; won: boolean };
 
+/** Whether the mission is running, waiting for a card choice, won, or lost. */
 export type Status = 'playing' | 'choosing' | 'won' | 'lost';
+/** Objective progress with step and leak counts, plus hold, outside, and remaining flare time in seconds. */
 export type Goal = { step: number; hold: number; outside: number; leaks: number; flare: number };
+/** The source of damage taken by the player. */
 export type HurtBy = 'touch' | 'bullet' | 'sniper' | 'shell' | 'rock';
+/** Mission totals for kills, damage in HP, and Josh collected. */
 export type Stats = { hurtBy: Record<HurtBy, number>; kills: number; byKind: Record<EnemyKind, number>; damageTaken: number; damageDealt: number; joshCollected: number };
+/** Script state with elapsed seconds for shells, flares, and rocks, plus indices for the next drop and radio line. */
 export type Timers = { shell: number; flare: number; rock: number; drop: number; radio: number };
 
+/** The full mutable simulation state for one run, including its random state and tick counter. */
 export type World = {
   tick: number; rng: Rng; m: MissionDef; loadout: Loadout;
   p: Player; enemies: Enemy[]; shots: Shot[]; blasts: Blast[];
@@ -162,7 +170,9 @@ export type World = {
   nextId: number; stats: Stats; acc: number[]; timers: Timers;
 };
 
+/** Movement direction components and a zero-based card index, with pick equal to -1 when no card was selected. */
 export type Input = { mx: number; my: number; pick: number };
+/** The mission and seed, run outcome, elapsed seconds, and final performance totals. */
 export type RunResult = {
   mission: number; seed: number; won: boolean; seconds: number; kills: number;
   damageTaken: number; hpLeft: number; level: number; leaks: number; stars: number;
