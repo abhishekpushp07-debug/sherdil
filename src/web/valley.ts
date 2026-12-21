@@ -31,6 +31,8 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let portrait: ReturnType<typeof establish> | undefined;
 
   let field: ReturnType<typeof missionScene> | undefined;
+  let titleStart: number | undefined;
+  let titleSettled = false;
   let tactical = false;
   let drawnTick = -1;
   let sizeDirty = true;
@@ -79,7 +81,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     if (available()) tactical = !tactical;
     drawnTick = -1;
   }
-  function title(c: Ctx, name: string, operation: string): boolean {
+  function title(c: Ctx, name: string, operation: string, now: number): boolean {
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
@@ -87,7 +89,12 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
         if (field) dismiss();
         portrait ??= establish(image);
         fit(renderer);
+        titleStart ??= now;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) titleSettled = true;
+        const moving = portrait.advance(titleSettled ? Infinity : (now - titleStart) / 1000);
         renderer.render(portrait.scene, portrait.camera);
+        titleSettled = !moving;
+        if (moving) invalidate();
       }
     } catch (error) {
       disabled(error);

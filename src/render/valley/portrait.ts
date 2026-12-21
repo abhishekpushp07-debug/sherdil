@@ -20,5 +20,20 @@ export function establish(image: HTMLImageElement) {
   sky.scene.add(rim);
   sky.scene.add(makeLandscape(28, 36), figure.root);
   sky.light({ x: 280, y: 109 }, 10000, false);
-  return { ...sky, camera, figure };
+  const head = figure.root.getObjectByName('head')!;
+  // A single short physical camera move. The sentry shifts his gaze toward the
+  // pass as he exhales, then the whole title can return to on-demand rendering.
+  function advance(seconds: number): boolean {
+    const duration = 3.25;
+    const t = Math.min(duration, Math.max(0, seconds));
+    const progress = t / duration;
+    const remaining = 1 - progress * progress * (3 - 2 * progress);
+    camera.position.set(14 - .22 * remaining, 1.04 - .13 * remaining, 8 + .55 * remaining);
+    const gaze = Math.min(1, Math.max(0, (t - .42) / 1.74));
+    figure.pose(t, 0, 0, false);
+    head.rotation.y -= .31 * (1 - gaze * gaze * (3 - 2 * gaze));
+    head.rotation.x += .055 * Math.sin(gaze * Math.PI);
+    return t < duration;
+  }
+  return { ...sky, camera, figure, advance };
 }
