@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.07 [SOL] [T5] List the forbidden calls in the document
 - [x] P004.08 [ASTRA] [T1] Write a failing fingerprint test for saathi
 - [x] P004.09 [ASTRA] [T1] Add enemy count to the fingerprint
-- [ ] P004.10 [ASTRA] [T3] Re-record the golden file once
+- [x] P004.10 [ASTRA] [T3] Re-record the golden file once
 - [ ] P004.11 [SOL] [T1] Prove filtering keeps insertion order
 - [ ] P004.12 [SOL] [T1] Keep enemy ids rising through a run
 - [ ] P004.13 [ASTRA] [T1] Check the target sort has a tie breaker
