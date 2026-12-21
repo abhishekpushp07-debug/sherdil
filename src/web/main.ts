@@ -269,7 +269,7 @@ function draw(): void {
     text(c, L(returning ? 'menu.missions' : 'menu.play'), 36 + width / 2, 1015, 36, NIGHT, 'center', true);
     buttons.push({ x: 36, y: 963, w: width, h: 104, go: returning ? () => { screen = { at: 'missions' }; } : story });
     button(L('records.title'), 52 + width, 963, returning ? 176 : 214, 104, () => {
-      screen = { at: 'records' };
+      screen = { at: 'records', page: 'overview' };
     }, '#264557');
     if (returning) button(L('menu.story'), 516, 963, 168, 104, story, '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
@@ -283,7 +283,9 @@ function draw(): void {
     });
     if (profile.status !== 'ok') text(c, L(`save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
   } else if (screen.at === 'records') {
-    drawJournal(c, save, L, button, () => { screen = { at: 'title' }; });
+    drawJournal(c, save, screen.page, L, button,
+      page => { screen = { at: 'records', page }; },
+      () => { screen = { at: 'title' }; });
   } else if (screen.at === 'story') {
     const n = screen.line;
     button(L('menu.back'), 40, 30, 178, 90, () => {

@@ -16,7 +16,7 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [x] P003.12 [SOL] Identify the next star milestone and remaining stars in unlocks. Check all exact boundaries and max state.
 - [x] P003.13 [ASTRA] Compare before and after loadouts in unlocks. Exclude repeats and show simultaneous first-clear and star unlocks.
 - [x] P003.14 [SOL] Detect the first Endless unlock independently from equipment in unlocks. Test mission 10 win, replay and loss.
-- [ ] P003.15 [SOL] Show earned weapon cards in src/render/collection.ts from existing localized rows. Verify all owned entries.
+- [x] P003.15 [SOL] Show earned weapon cards in src/render/collection.ts from existing localized rows. Verify all owned entries.
 - [ ] P003.16 [SOL] Show earned passives and companions in collection. Verify long text and empty sections.
 - [ ] P003.17 [SOL] Display how far the next star reward is in collection. Check zero, near and complete states.
 - [x] P003.18 [ASTRA] Capture a single result snapshot in main and src/app/summary.ts before recording progress. Test repeated reads and no second settlement in test/app/summary.test.ts.
