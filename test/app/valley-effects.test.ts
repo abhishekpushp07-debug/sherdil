@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, InstancedMesh, Matrix4, Mesh } from 'three';
+import { Color, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
+import { WEAPONS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { fxNew } from '../../src/render/draw.ts';
@@ -115,4 +116,94 @@ test('valley: pickups are reused, culled in darkness, and cleared when collected
   effects.update(world, fx);
   assert.equal(cases.count, 0);
   assert.equal(canisters.count, 0);
+});
+
+test('valley: hostile and friendly effects use world positions and respect night sight', () => {
+  const world = worldFor(12);
+  const { x, y } = world.p.pos;
+  const shot = { pos: { x: x + 30, y }, vel: { x: 700, y: 0 }, damage: 1, pierce: 0, life: 0.5, r: 4, hit: [] };
+  world.shots = [
+    { ...shot, side: 'us' },
+    { ...shot, side: 'them', pos: { x: x - 30, y } },
+    { ...shot, side: 'them', pos: { x: x + 290, y } },
+    { ...shot, side: 'rock', r: 24 },
+  ];
+  world.blasts = [
+    { side: 'them', pos: { x, y }, r: 80, fuse: 0.5, total: 1, damage: 4, tag: 'shell' },
+    { side: 'us', pos: { x, y: y - 350 }, r: 80, fuse: 0.5, total: 1, damage: 4, tag: 'grenade' },
+  ];
+  const enemy = worldFor(10).enemies[0];
+  assert.ok(enemy);
+  world.enemies = [
+    { ...enemy, pos: { x: x + 30, y }, aimAt: { x: x + 500, y } },
+    { ...enemy, pos: { x: x + 290, y }, aimAt: { x, y } },
+  ];
+  const fx = fxNew(false);
+  fx.rails.push({ side: 'us', a: { x, y }, b: { x: x + 500, y }, age: 0.02 });
+  const effects = makeEffects();
+  effects.update(world, fx);
+
+  const tracers = instanced(effects.root, 'shot-tracers');
+  const us = new Color();
+  const them = new Color();
+  assert.equal(tracers.count, 2);
+  tracers.getColorAt(0, us);
+  tracers.getColorAt(1, them);
+  assert.ok(us.g > them.g);
+  assert.equal(instanced(effects.root, 'rockfall').count, 1);
+  assert.equal(instanced(effects.root, 'blast-warning').count, 1);
+  assert.equal(instanced(effects.root, 'blast-charge').count, 1);
+
+  for (const name of ['aim-warning', 'rail-streaks']) {
+    const line = instanced(effects.root, name);
+    assert.equal(line.count, 1);
+    const endpoint = new Vector3(0, 0, 0.5).applyMatrix4(matrixOf(line));
+    assert.ok(Math.abs(endpoint.x - (x + 260) / 20) < 0.00001);
+    assert.ok(Math.abs(endpoint.z - y / 20) < 0.00001);
+  }
+});
+
+test('valley: pooled combat effects age out without rewriting snapshots', () => {
+  const world = worldFor(1);
+  const { x, y } = world.p.pos;
+  world.shots = [{ side: 'us', pos: { x, y }, vel: { x: 450, y: 0 }, damage: 1, pierce: 0, life: 0.25, r: 4, hit: [] }];
+  world.blasts = [{ side: 'them', pos: { x, y }, r: 100, fuse: 0.5, total: 1, damage: 3, tag: 'shell' }];
+  world.p.weapons.bayonet = 1;
+  const fx = fxNew(false);
+  fx.booms.push({ x, y, r: 60, age: 0.05 });
+  fx.rails.push({ side: 'them', a: { x, y }, b: { x: x + 40, y }, age: 0.05 });
+  fx.sparks.push({ x, y, vx: 0, vy: 0, life: 0.05, color: '#887766', r: 3 });
+  const effects = makeEffects();
+  const worldBefore = structuredClone(world);
+  const fxBefore = structuredClone(fx);
+  effects.update(world, fx);
+  assert.deepEqual(world, worldBefore);
+  assert.deepEqual(fx, fxBefore);
+
+  const live: [string, number][] = [
+    ['shot-tracers', 1], ['blast-warning', 1], ['blast-charge', 1], ['blast-plumes', 2],
+    ['rail-streaks', 1], ['impact-sparks', 2], ['bayonet-orbit', (WEAPONS.bayonet.levels[0]?.count ?? 0) * 2],
+  ];
+  for (const [name, count] of live) assert.equal(instanced(effects.root, name).count, count);
+
+  const shot = world.shots[0];
+  const blast = world.blasts[0];
+  const boom = fx.booms[0];
+  const rail = fx.rails[0];
+  const spark = fx.sparks[0];
+  assert.ok(shot && blast && boom && rail && spark);
+  const tracers = instanced(effects.root, 'shot-tracers');
+  world.shots = Array.from({ length: 300 }, () => ({ ...shot }));
+  effects.update(world, fx);
+  assert.equal(tracers.count, tracers.instanceMatrix.count);
+
+  world.shots = [{ ...shot, life: 0 }];
+  blast.fuse = 0;
+  boom.age = 0.4;
+  rail.age = 0.18;
+  spark.life = 0;
+  world.p.weapons.bayonet = 0;
+  effects.update(world, fx);
+  for (const [name] of live) assert.equal(instanced(effects.root, name).count, 0);
+  assert.equal(instanced(effects.root, tracers.name), tracers);
 });
