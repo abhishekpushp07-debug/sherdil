@@ -7,7 +7,7 @@ const curve = (v: number, power: number) => Math.sign(v) * Math.abs(v) ** power;
 // Work in local joint axes. Bake each part once in bind space into a single indexed skin.
 export function tailor(bones: Bone[], detail: boolean) {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
-  const joints: number[] = [], weights: number[] = [];
+  const joints: number[] = [], weights: number[] = [], joins: number[] = [];
   const offset = new Vector3(), color = new Color();
   let joint = 0;
 
@@ -32,21 +32,43 @@ export function tailor(bones: Bone[], detail: boolean) {
     }
   }
 
+  // Insert fabric sections where a loose sleeve or trouser leg compresses around a joint.
+  function gathered(rings: Ring[]): Ring[] {
+    const result: Ring[] = [];
+    for (const [y, w, d, z = 0, x = 0] of rings) {
+      const prev = result.at(-1);
+      if (prev && w > .04 && prev[1] > .04) {
+        const n = Math.ceil((y - prev[0]) / .04);
+        for (let i = 1; i < n; i++) {
+          const t = i / n, q = 1 - t;
+          result.push([y*t + prev[0]*q, w*t + prev[1]*q, d*t + prev[2]*q,
+            z*t + (prev[3] ?? 0)*q, x*t + (prev[4] ?? 0)*q]);
+        }
+      }
+      result.push([y,w,d,z,x]);
+    }
+    return result;
+  }
+
   // Elliptical horizontal sections, bottom to top. Values are half-widths in metres.
-  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth = false, count = detail ? 20 : 8, weave = false) {
+  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth = false, count = detail ? 16 : 8, weave = false) {
     bind(bone, tint);
+    const folds = detail && cloth && bone.name.includes('.');
+    if (folds) rings = gathered(rings);
     for (let j = 0; j < rings.length; j++) {
       const [y, w, d, z = 0, x = 0] = rings[j]!;
       const base = positions.length / 3;
       for (let i = 0; i <= count; i++) {
         const a = (i / count) * 2 * Math.PI;
-        const wrinkle = cloth && detail && w > 0.04 ? Math.sin(3 * a + j * 1.7) * Math.sin(6 * a - j) : 0;
-        const r = 1 + 0.036 * wrinkle;
-        const light = (j === 0 ? 0.64 : j === 1 ? 0.84 : 1) + 0.12 * wrinkle;
-        vertex(x + w * curve(Math.cos(a), power) * r, y + 0.006 * wrinkle,
-          z + d * curve(Math.sin(a), power) * r, light, cloth ? i / count * 0.49 + 0.005 : weave ? 0.51 + i / count * 0.48 : 0,
+        const phase = folds ? 92*y + joint*1.89 + 2.4*Math.sin(2*a + 12*y) + 1.6*Math.cos(a + joint) : 0;
+        const crease = folds && w > .04 ? Math.sin(phase) + .45*Math.cos(3*a - y*24) : 0;
+        const r = 1 + .07*crease;
+        const light = (j === 0 ? .64 : j === 1 ? .84 : 1) + .208*crease;
+        vertex(x + w * curve(Math.cos(a), power) * r, y + .0045 * crease,
+          z + d * curve(Math.sin(a), power) * r, light, cloth ? i / count * .49 + .005 : weave ? .51 + i / count * .48 : 0,
           cloth ? y * 2.1 : weave ? y * 3 : 0);
       }
+      if (detail) joins.push(base,base+count);
       if (j > 0) stitch(base - count - 1, count);
     }
   }
@@ -57,14 +79,39 @@ export function tailor(bones: Bone[], detail: boolean) {
       loft(bone, tint, [[y-h,0,0,z,x],[y-h,w,d,z,x],[y+h,w,d,z,x],[y+h,0,0,z,x]],0.43,false,8);
       return;
     }
-    const edge = Math.min(h, w, d) * (soft ? 0.56 : 0.18);
-    loft(bone, tint, [[y-h, 0, 0, z, x], [y-h, w-edge, d-edge, z, x], [y-h+edge, w, d, z, x],
-      [y+h-edge, w, d, z, x], [y+h, w-edge, d-edge, z, x], [y+h, 0, 0, z, x]],
-      soft ? 0.48 : 0.24, false, soft ? 16 : 10, soft);
+    // Round the loaded centre of each pocket. Tight rolled edges catch light at the flap.
+    bind(bone, tint);
+    const count = soft ? (Math.max(w,h,d) > .14 ? 16 : 12) : 8;
+    const edge = Math.min(h, w, d) * (soft ? .66 : .24);
+    const rim = edge / h;
+    const profile = soft ? [-1, -1 + rim*.42, -.73 + rim*.62, .73 - rim*.62, 1 - rim*.42, 1]
+      : [-1, -1 + rim, 1 - rim, 1];
+    const start = positions.length / 3;
+    for (let k = 0; k < profile.length; k++) {
+      const t = profile[k]!, base = positions.length / 3;
+      const end = k === 0 || k === profile.length-1;
+      const indent = end ? edge : soft && Math.abs(t) > .74 ? edge*.22 : 0;
+      for (let i = 0; i <= count; i++) {
+        const a = 2*Math.PI*(i + .5) / count;
+        const wrinkle = soft && !end ? Math.sin(3*a + 5*t + 91*z) + .45*Math.sin(a*6 - t*9 + x) : 0;
+        const bulge = soft ? .044*(1-t*t) + .022*wrinkle : 0;
+        const light = (end ? .48 : 1.08) + .15*t + .18*wrinkle;
+        vertex(x + (w-indent)*curve(Math.cos(a),soft ? .46 : .18)*(1+bulge),
+          y + h*t + .07*edge*wrinkle, z + (d-indent)*curve(Math.sin(a),soft ? .46 : .18)*(1+bulge),
+          light,soft ? .51 + .48*i/count : 0,soft ? .5 + .49*t : 0);
+      }
+      joins.push(base, base+count);
+      if (k > 0) stitch(base-count-1,count);
+    }
+    // Cap the rings directly, with no degenerate triangles at a collapsed pole.
+    const top = positions.length / 3 - count - 1;
+    for (let i = 1; i < count-1; i++) {
+      indices.push(start,start+i,start+i+1,top,top+i+1,top+i);
+    }
   }
 
   const axis = new Vector3(), u = new Vector3(), v = new Vector3();
-  function tube(bone: Bone, tint: number, a: Point, b: Point, radius: number, count = detail ? 8 : 5) {
+  function tube(bone: Bone, tint: number, a: Point, b: Point, radius: number, count = detail ? 6 : 5) {
     bind(bone, tint);
     axis.set(b[0]-a[0], b[1]-a[1], b[2]-a[2]).normalize();
     if (Math.abs(axis.z) > 0.9) u.set(0, 1, 0);
@@ -86,6 +133,44 @@ export function tailor(bones: Bone[], detail: boolean) {
     }
   }
 
+  // Conformal webbing. The path runs along the strap, the vector spans its full width.
+  // Rolled selvages catch the light beside the slightly recessed stitching.
+  function tape(bone: Bone, tint: number, path: Point[], across: Point) {
+    bind(bone, tint);
+    u.set(...across);
+    let distance = 0;
+    for (let i = 0; i < path.length; i++) {
+      const p = path[i]!, prev = path[i-1] ?? p, next = path[i+1] ?? p;
+      distance += Math.hypot(p[0]-prev[0],p[1]-prev[1],p[2]-prev[2]);
+      axis.set(next[0]-prev[0],next[1]-prev[1],next[2]-prev[2]);
+      v.crossVectors(axis,u).normalize().multiplyScalar(Math.min(.002, u.length()*.086));
+      const base = positions.length/3;
+      for (const t of [-.5,-.41,-.34,.34,.41,.5]) {
+        const edge = Math.abs(t) === .5, welt = Math.abs(t) === .41;
+        const rise = edge ? -.65 : welt ? 1 : 0;
+        vertex(p[0] + u.x*t + v.x*rise, p[1] + u.y*t + v.y*rise, p[2] + u.z*t + v.z*rise,
+          edge ? .22 : welt ? 1.48 : .85, .75 + t*.19, .14 + distance*5);
+      }
+      if (i > 0) stitch(base-6,5);
+    }
+  }
+
+  // A curved anti-glare lens, with a narrow cold horizon reflected under the brow.
+  function lens(bone: Bone, side: number) {
+    const shades = [0x101a1d,0x19292a,0x1c363b,0x556a67,0x32474e,0x101718];
+    const levels = [-1,-.8,-.18,.04,.39,1];
+    for (let row = 0; row < shades.length; row++) {
+      bind(bone, shades[row]!);
+      const start = positions.length/3;
+      for (let i = 0; i <= 10; i++) {
+        const p = i/5-1, h = levels[row]!;
+        vertex(side*.042 + .039*p, .137 + .021*h*(1-.29*p**4) + .002*p*side,
+          -.13 + .009*p*p + .002*h*h, .89 + .35*Math.cos(p*2), 0, 0);
+      }
+      if (row) stitch(start-11,10);
+    }
+  }
+
   function geometry() {
     const result = new BufferGeometry();
     result.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -95,9 +180,17 @@ export function tailor(bones: Bone[], detail: boolean) {
     result.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4));
     result.setIndex(indices);
     result.computeVertexNormals();
+    // UV seams split vertices but should not split the smooth lighting on helmets and sleeves.
+    const normals = result.getAttribute('normal');
+    for (let i = 0; i < joins.length; i += 2) {
+      const a = joins[i]!, b = joins[i+1]!;
+      u.fromBufferAttribute(normals, a).add(v.fromBufferAttribute(normals, b)).normalize();
+      normals.setXYZ(a,u.x,u.y,u.z);
+      normals.setXYZ(b,u.x,u.y,u.z);
+    }
     return result;
   }
-  return { loft, pad, tube, geometry, detail };
+  return { loft, pad, tube, tape, lens, geometry, detail };
 }
 
 export type Tailor = ReturnType<typeof tailor>;

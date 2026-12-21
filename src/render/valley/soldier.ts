@@ -44,7 +44,7 @@ const fabricTints = {
   foe: [0x9e765d, 0x725041], heavy: [0x666a71, 0x464850],
 } as const;
 
-function uniform({ loft }: Tailor, { hips, chest, head, limbs }: Rig, role: Role) {
+function uniform({ loft, detail }: Tailor, { hips, chest, head, limbs }: Rig, role: Role) {
   const [cotton, canvas] = fabricTints[role];
   loft(hips, canvas, [[-0.079, 0, 0], [-0.062, 0.145, 0.102], [0.012, 0.19, 0.137, 0.017],
     [0.1, 0.175, 0.119], [0.136, 0.165, 0.103], [0.14, 0, 0]], 0.86, true);
@@ -67,7 +67,7 @@ function uniform({ loft }: Tailor, { hips, chest, head, limbs }: Rig, role: Role
       [0.064, 0.06, 0.079], [0.145, 0.064, 0.078], [0.163, 0, 0]], 0.64);
     loft(upperArm, cotton, [[-0.355, 0, 0], [-0.324, 0.063, 0.072], [-0.273, 0.069, 0.074],
       [-0.247, 0.065, 0.07], [-0.162, 0.081, 0.086], [-0.072, 0.089, 0.093],
-      [0.012, 0.084, 0.084], [0.06, 0.053, 0.071], [0.073, 0, 0]], 1, true);
+      [0.012, 0.084, 0.084], [0.06, 0.053, 0.071], [0.073, 0, 0]], 1, true, detail ? 20 : 8);
     loft(forearm, cotton, [[-0.266, 0, 0], [-0.251, 0.049, 0.055], [-0.209, 0.058, 0.06],
       [-0.192, 0.055, 0.054], [-0.134, 0.062, 0.067], [-0.088, 0.073, 0.078],
       [-0.034, 0.069, 0.071], [0.013, 0.064, 0.064], [0.048, 0, 0]], 1, true);
@@ -93,7 +93,8 @@ function pattern(r: Rig, role: Role) {
 export function makeSoldier(role: Role) {
   const r = rig();
   if (!material) {
-    material = new MeshStandardMaterial({ vertexColors: true, map: fabric(), roughness: 0.86 });
+    const map = fabric();
+    material = new MeshStandardMaterial({ vertexColors: true, map, bumpMap: map, bumpScale: .00052, roughness: .86 });
     material.addEventListener('dispose', () => { material = undefined; });
   }
   const mesh = new SkinnedMesh(pattern(r, role), material);
