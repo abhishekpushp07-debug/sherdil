@@ -1,4 +1,7 @@
-import type { EnemyKind, Objective, WeaponId } from '../src/core/types.ts';
+import type { assertNever as coreAssertNever } from '../src/core/assert.ts';
+import type { Choice, EnemyKind, GameEvent, Objective, Status, WeaponId } from '../src/core/types.ts';
+
+declare const assertNever: typeof coreAssertNever;
 
 export const weaponId: WeaponId = 'insas';
 export const enemyKind: EnemyKind = 'sipahi';
@@ -12,3 +15,27 @@ export const unknownEnemyKind: EnemyKind = 'unknown-enemy';
 
 // @ts-expect-error A survive goal requires seconds.
 export const survivalWithoutSeconds: Objective = { kind: 'survive' };
+
+export const fireEvent: GameEvent = { type: 'fire', weapon: 'insas' };
+export const heal: Choice = { kind: 'heal' };
+export const gameStatus: Status = 'playing';
+
+// @ts-expect-error A fire event requires a weapon.
+export const fireWithoutWeapon: GameEvent = { type: 'fire' };
+
+// @ts-expect-error A heal choice has no equipment ID.
+export const healWithId: Choice = { kind: 'heal', id: 'insas' };
+
+// @ts-expect-error Paused is not a simulation status.
+export const unknownStatus: Status = 'paused';
+
+export function incompleteStatus(status: Status): Status {
+  switch (status) {
+    case 'playing':
+    case 'choosing':
+    case 'won': return status;
+    default:
+      // @ts-expect-error The lost status still reaches this branch.
+      return assertNever(status);
+  }
+}
