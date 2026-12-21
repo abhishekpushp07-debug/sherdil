@@ -1,9 +1,13 @@
 // Small 2D helpers. Math.sqrt only (exact on every engine), never Math.hypot.
 import type { Rect, Vec } from './types.ts';
 
+/** Creates a vector from two coordinates. `v(1, 2)` returns `{ x: 1, y: 2 }`. */
 export const v = (x: number, y: number): Vec => ({ x, y });
+/** Measures squared distance between two points. `dist2(v(0, 0), v(3, 4))` returns `25`. */
 export const dist2 = (a: Vec, b: Vec): number => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+/** Measures straight-line distance between two points. `dist(v(0, 0), v(3, 4))` returns `5`. */
 export const dist = (a: Vec, b: Vec): number => Math.sqrt(dist2(a, b));
+/** Limits a value to an inclusive range, given lower then upper bounds. `clamp(12, 0, 10)` returns `10`. */
 export const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > hi ? hi : x);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const angleTo = (a: Vec, b: Vec): number => Math.atan2(b.y - a.y, b.x - a.x);
