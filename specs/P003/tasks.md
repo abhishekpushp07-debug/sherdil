@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.04 [SOL] [T0] Document the mission shapes
 - [x] P003.05 [SOL] [T0] Document the live entity shapes
 - [x] P003.06 [SOL] [T0] Document events and world state
-- [ ] P003.07 [ASTRA] [T1] Add the assertNever helper
+- [x] P003.07 [ASTRA] [T1] Add the assertNever helper
 - [ ] P003.08 [ASTRA] [T1] Make weapon firing switch exhaustive
 - [ ] P003.09 [ASTRA] [T1] Make enemy brain switch exhaustive
 - [ ] P003.10 [ASTRA] [T1] Make goal update switch exhaustive
