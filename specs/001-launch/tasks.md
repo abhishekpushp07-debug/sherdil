@@ -13,7 +13,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [ ] P001.09 Draw a code-only mountain cover and tribute in src/render/cover.ts and main. Inspect the opening frame.
 - [ ] P001.10 Add sound, language and blood controls to the cover and main. Verify mute and preference persistence.
 - [x] P001.11 Map the contained view in src/app/controls.ts and its test. Check letterbox and edges.
-- [ ] P001.12 Own a single joystick pointer in controls. Check radius, second pointer, cancel and reset.
+- [x] P001.12 Own a single joystick pointer in controls. Check radius, second pointer, cancel and reset.
 - [ ] P001.13 Normalize independent keyboard movement in controls. Check opposing keys, release and touch priority.
 - [ ] P001.14 Wire capture and input reset into main. Check multi-touch, cancellation and card choice isolation.
 - [ ] P001.15 Define mission availability and star totals in src/app/progress.ts and tests. Check campaign and Endless separately.

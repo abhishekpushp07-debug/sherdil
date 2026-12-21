@@ -1,4 +1,4 @@
-type Point = { x: number; y: number };
+type Point = Readonly<{ x: number; y: number }>;
 type ClientPoint = { clientX: number; clientY: number };
 type Bounds = { left: number; top: number; width: number; height: number };
 type View = { w: number; h: number };
@@ -24,4 +24,37 @@ export function toView(
   if (clientX < viewLeft || clientX > viewLeft + viewWidth ||
       clientY < viewTop || clientY > viewTop + viewHeight) return null;
   return { x: Math.min(x, w), y: Math.min(y, h) };
+}
+
+type Stick = Readonly<{ pointerId: number; origin: Point; handle: Point }>;
+export type Controls = Readonly<{ stick: Stick | null }>;
+
+const STICK_RADIUS = 60;
+
+export function createControls(): Controls {
+  return { stick: null };
+}
+
+export function startStick(controls: Controls, pointerId: number, { x, y }: Point): Controls {
+  if (controls.stick) return controls;
+  const origin = { x, y };
+  return { ...controls, stick: { pointerId, origin, handle: origin } };
+}
+
+export function moveStick(controls: Controls, pointerId: number, { x, y }: Point): Controls {
+  const { stick } = controls;
+  if (stick?.pointerId !== pointerId) return controls;
+  const dx = x - stick.origin.x;
+  const dy = y - stick.origin.y;
+  const distance = Math.hypot(dx, dy);
+  const handle = distance <= STICK_RADIUS ? { x, y } : {
+    x: stick.origin.x + dx / distance * STICK_RADIUS,
+    y: stick.origin.y + dy / distance * STICK_RADIUS,
+  };
+  return { ...controls, stick: { ...stick, handle } };
+}
+
+export function releaseStick(controls: Controls, pointerId: number): Controls {
+  if (controls.stick?.pointerId !== pointerId) return controls;
+  return { ...controls, stick: null };
 }
