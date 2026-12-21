@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
 type MessageCheck = { ok: true } | { ok: false; reason: string };
 
 export function checkMessage(text: string): MessageCheck {
@@ -8,3 +11,25 @@ export function checkMessage(text: string): MessageCheck {
   if ([...subject].length > 72) return { ok: false, reason: 'First line exceeds 72 characters' };
   return { ok: true };
 }
+
+function main(): void {
+  let message = process.argv[2];
+  if (message === undefined) {
+    try {
+      message = execFileSync('git', ['log', '-1', '--format=%s'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      console.error('Could not read the latest Git commit subject');
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  const result = checkMessage(message);
+  if (result.ok) console.log('OK');
+  else {
+    console.error(result.reason);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();
