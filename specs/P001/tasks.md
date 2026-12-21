@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P001.10 [SOL] [T0] Check that the four skills are loadable
 - [x] P001.11 [SOL] [T5] Write down that there are no git hooks
 - [x] P001.12 [SOL] [T1] Set editor rules and check them
-- [ ] P001.13 [SOL] [T1] Accept a correct pocket commit message
+- [x] P001.13 [SOL] [T1] Accept a correct pocket commit message
 - [ ] P001.14 [SOL] [T1] Reject badly formed commit messages
 - [ ] P001.15 [SOL] [T5] Run the commit check from the command line
 - [ ] P001.16 [SOL] [T5] Write the README quickstart
