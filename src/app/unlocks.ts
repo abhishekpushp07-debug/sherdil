@@ -16,3 +16,12 @@ export function nextMilestone(save: Progress): Milestone | null {
   const next = STAR_UNLOCKS.find(item => item.stars > total);
   return next ? { ...next, remaining: next.stars - total } : null;
 }
+
+export function newUnlocks(before: Progress, after: Progress): Loadout {
+  const old = equipmentFor(before), current = equipmentFor(after);
+  return {
+    weapons: current.weapons.filter(id => !old.weapons.includes(id)),
+    passives: current.passives.filter(id => !old.passives.includes(id)),
+    saathi: current.saathi.filter(id => !old.saathi.includes(id)),
+  };
+}

@@ -14,7 +14,7 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [ ] P003.10 [SOL] Add mission record inspection in the records screen. Preserve the caller when leaving and prevent a locked start.
 - [x] P003.11 [ASTRA] Derive available equipment via loadoutFor in src/app/unlocks.ts and test/app/unlocks.test.ts. Verify starting and advanced profiles match the core exactly.
 - [x] P003.12 [SOL] Identify the next star milestone and remaining stars in unlocks. Check all exact boundaries and max state.
-- [ ] P003.13 [ASTRA] Compare before and after loadouts in unlocks. Exclude repeats and show simultaneous first-clear and star unlocks.
+- [x] P003.13 [ASTRA] Compare before and after loadouts in unlocks. Exclude repeats and show simultaneous first-clear and star unlocks.
 - [ ] P003.14 [SOL] Detect the first Endless unlock independently from equipment in unlocks. Test mission 10 win, replay and loss.
 - [ ] P003.15 [SOL] Show earned weapon cards in src/render/collection.ts from existing localized rows. Verify all owned entries.
 - [ ] P003.16 [SOL] Show earned passives and companions in collection. Verify long text and empty sections.
