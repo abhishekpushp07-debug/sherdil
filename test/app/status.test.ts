@@ -135,3 +135,21 @@ test('status: target counts and boss shield state change independently', () => {
   boss.hp = 0;
   assert.deepEqual(objectiveStatus(world), { kind: 'boss', remaining: 0, shielded: false });
 });
+
+test('status: summit distance displays one meter until reaching the finish line', () => {
+  const world = worldFor(9);
+  const { objective } = world.m;
+  assert.equal(objective.kind, 'climb');
+  world.p.pos.y = objective.summitY + 10;
+  assert.deepEqual(objectiveStatus(world), { kind: 'climb', meters: 1 });
+  world.p.pos.y = objective.summitY + 0.01;
+  assert.deepEqual(objectiveStatus(world), { kind: 'climb', meters: 1 });
+  updateGoal(world, 0);
+  assert.equal(world.status, 'playing');
+  world.p.pos.y = objective.summitY;
+  assert.deepEqual(objectiveStatus(world), { kind: 'climb', meters: 0 });
+  updateGoal(world, 0);
+  assert.equal(world.status, 'won');
+  world.p.pos.y--;
+  assert.deepEqual(objectiveStatus(world), { kind: 'climb', meters: 0 });
+});

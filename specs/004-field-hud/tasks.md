@@ -16,7 +16,7 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [x] P004.12 [SOL] Status. Distinguish approaching, lifting and returning with a casualty. Test carry changes and two sequential rescues.
 - [x] P004.13 [SOL] Status. Show bridge leaks and the remaining grace period while outside. Check the exact failure boundary against goals.ts.
 - [x] P004.14 [SOL] Status. Identify remaining fixed targets and boss shield state without exposing other enemies. Check destruction and shield transitions.
-- [ ] P004.15 [SOL] Status. Derive consistent summit distance for play and pause. Check near-zero and finished distances.
+- [x] P004.15 [SOL] Status. Derive consistent summit distance for play and pause. Check near-zero and finished distances.
 - [ ] P004.16 [SOL] Render the objective strip with the checked status values and language-specific labels. Inspect all objective types in three languages.
 - [ ] P004.17 [SOL] Improve legibility of HP and level progress in the HUD. Check depleted, critical, full and capped bars at phone size.
 - [ ] P004.18 [SOL] Align timer, kill count and pause control without collisions, including the web button region in src/web/main.ts. Test pointer and keyboard pause.

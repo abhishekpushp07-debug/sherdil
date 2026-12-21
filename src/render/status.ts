@@ -6,11 +6,12 @@ import { seconds } from '../core/sim.ts';
 import type { World } from '../core/types.ts';
 
 export type ObjectiveStatus =
-  | { kind: 'survive' | 'endless' | 'climb' }
+  | { kind: 'survive' | 'endless' }
   | { kind: 'deliver'; stop: number | null; total: number; remainingStops: number; holdSeconds: number }
   | { kind: 'hold'; leaks: number; maxLeaks: number; graceSeconds: number | null; failed: boolean }
   | { kind: 'destroy'; remaining: number }
   | { kind: 'boss'; remaining: number; shielded: boolean }
+  | { kind: 'climb'; meters: number }
   | { kind: 'rescue'; phase: 'approach' | 'lift' | 'return' | 'complete'; casualty: number | null; total: number; liftSeconds: number };
 
 export function missionClock(world: World): { kind: 'remaining' | 'elapsed'; seconds: number } {
@@ -64,6 +65,9 @@ export function objectiveStatus(world: World): ObjectiveStatus {
     }
     if (objective.kind === 'destroy') return { kind: 'destroy', remaining };
     return { kind: 'boss', remaining, shielded: bossAlive && bossShielded(world) };
+  }
+  if (objective.kind === 'climb') {
+    return { kind: 'climb', meters: Math.max(0, Math.ceil((p.pos.y - objective.summitY) / 10)) };
   }
   return { kind: objective.kind };
 }
