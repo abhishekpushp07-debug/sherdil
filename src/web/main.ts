@@ -11,7 +11,7 @@ import { STILL_KEYS, drawStill } from '../render/stills.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
 import { openProfile } from '../platform/storage.ts';
-type Screen = { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' } | { at: 'play' } | { at: 'result'; won: boolean; stars: number };
+type Screen = { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' } | { at: 'play' } | { at: 'paused' } | { at: 'result'; won: boolean; stars: number };
 
 const profile = openProfile(() => localStorage);
 const { save, persist } = profile;
@@ -41,6 +41,16 @@ function resetInput(): void {
   pick = -1;
 }
 
+function pause(): void {
+  if (screen.at !== 'play') return;
+  resetInput();
+  acc = 0;
+  screen = { at: 'paused' };
+}
+function resume(): void {
+  prev = performance.now();
+  screen = { at: 'play' };
+}
 function start(id: number): void {
   resetInput();
   missionId = id;
@@ -84,8 +94,21 @@ const cardText = (ch: Choice): [string, string] => {
 
 function draw(): void {
   buttons = [];
-  if (screen.at === 'play' && world) {
+  if ((screen.at === 'play' || screen.at === 'paused') && world) {
     drawWorld(c, world, fx, L);
+    if (screen.at === 'paused') {
+      box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
+      text(c, L('pause.title'), 360, 435, 54, PAPER, 'center', true);
+      text(c, L(world.m.id === ENDLESS.id ? 'menu.endless' : `m${world.m.id}.name`), 360, 515, 28, GOLD, 'center');
+      button(L('pause.resume'), 110, 604, 500, 108, resume);
+      button(L('pause.exit'), 110, 752, 500, 96, () => { world = null; screen = { at: 'missions' }; }, '#34495e');
+      return;
+    }
+    if (world.status === 'playing') {
+      box(c, 598, 106, 98, 90, '#0b1d29dc', undefined, 16);
+      for (const x of [629, 654]) box(c, x, 132, 11, 38, PAPER, undefined, 2);
+      buttons.push({ x: 598, y: 106, w: 98, h: 90, go: pause });
+    }
     if (controls.stick) {
       const { origin, handle } = controls.stick;
       box(c, origin.x - 70, origin.y - 70, 140, 140, 'rgba(255,255,255,0.25)', PAL.white, 70);
@@ -218,7 +241,13 @@ canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
-  if (screen.at !== 'play' || e.repeat) return;
+  if (e.repeat) return;
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+    if (screen.at === 'paused') resume();
+    else pause();
+    return;
+  }
+  if (screen.at !== 'play') return;
   if (world?.status === 'playing') controls = setMovementKey(controls, e.key, true);
   if (world?.status === 'choosing' && pick < 0 && ['1', '2', '3'].includes(e.key)) pick = Number(e.key) - 1;
 });

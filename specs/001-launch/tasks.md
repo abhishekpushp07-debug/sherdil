@@ -20,7 +20,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [x] P001.16 Track best mission and Endless records in progress. Check losses and weaker replays.
 - [x] P001.17 Accumulate completed run totals in progress. Check per-kind and cumulative counters.
 - [x] P001.18 Connect run settlement and record display to main. Check one write per result and persisted bests.
-- [ ] P001.19 Add pause, resume and exit in main and strings. Check held inputs and abandoned runs.
+- [x] P001.19 Add pause, resume and exit in main and strings. Check held inputs and abandoned runs.
 - [ ] P001.20 Suspend gameplay on visibility loss in main. Check return waits for explicit resume.
 - [ ] P001.21 Make the story replayable and skippable from main. Check first launch and returning paths.
 - [ ] P001.22 Improve mission selection in main and render. Inspect names, lock states and navigation at both ends.
