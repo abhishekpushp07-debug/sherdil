@@ -25,6 +25,7 @@ The first 3D build covers the launch tribute and live missions. Story illustrati
 ## Quickstart
 
 Use Node.js 24 and npm from the project root.
+Verified on a clean clone with Node.js v24.22.3.
 
 ```sh
 npm install
