@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test test/core.test.ts",
-    "test:one": "node --test test/core.test.ts --test-name-pattern",
+    "test:one": "node tools/test-one.ts",
     "test:golden": "node --test test/golden.test.ts",
     "test:all": "node --test \"test/*.test.ts\"",
     "which": "node tools/which-tests.ts",
