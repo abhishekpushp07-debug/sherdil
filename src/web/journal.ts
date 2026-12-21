@@ -1,13 +1,13 @@
-import { campaignRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../app/records.ts';
+import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../app/records.ts';
 import { equipmentFor, nextMilestone } from '../app/unlocks.ts';
 import { drawCollection, type CollectionGroup } from '../render/collection.ts';
 import type { Save } from '../app/save.ts';
-import { drawEnemyRecords, drawLifetimeRecords } from '../render/records.ts';
+import { drawChapterRecords, drawEnemyRecords, drawLifetimeRecords } from '../render/records.ts';
 import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, text, type Ctx } from '../render/draw.ts';
 
 type Button = (label: string, x: number, y: number, width: number, height: number, go: () => void, color?: string) => void;
-type Page = 'overview' | 'enemies' | CollectionGroup;
+type Page = 'overview' | 'enemies' | 'chapters' | CollectionGroup;
 export type Journal = { at: 'records'; page: Page };
 
 export function drawJournal(
@@ -30,8 +30,9 @@ export function drawJournal(
     tabs(['weapons', 'support', 'milestones']);
     drawCollection(c, page, equipmentFor(save), nextMilestone(save), L);
   } else {
-    tabs(['overview', 'enemies']);
+    tabs(['overview', 'enemies', 'chapters']);
     if (page === 'enemies') drawEnemyRecords(c, killBreakdown(save), L);
+    else if (page === 'chapters') drawChapterRecords(c, campaignRecords(save).chapters, endlessRecords(save), L, formatPlayTime);
     else drawLifetimeRecords(c, lifetimeRecords(save), campaignRecords(save), L, formatPlayTime);
   }
   button(L('menu.back'), 36, 1130, 648, 100, back, '#294558');

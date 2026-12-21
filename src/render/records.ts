@@ -11,6 +11,8 @@ type Campaign = Readonly<{
   stars: number; maxStars: number; missionsWon: number; missionCount: number;
 }>;
 type EnemyRecord = Readonly<{ kind: EnemyKind; kills: number }>;
+type Chapter = Campaign & Readonly<{ part: 1 | 2 }>;
+type Endless = Readonly<{ unlocked: boolean; bestSeconds: number | null }>;
 
 const LEFT = 36;
 const WIDTH = 648;
@@ -118,5 +120,34 @@ export function drawEnemyRecords(c: Ctx, rows: readonly EnemyRecord[], L: Labels
     fitted(c, counts.format(kills), right, y + 28, 210, 29, PAPER, 'right', true);
     progress(c, x, y + 59, right - x, kills, highest, '#92bed0');
   }
+  c.restore();
+}
+
+export function drawChapterRecords(c: Ctx, chapters: readonly Chapter[], endless: Endless, L: Labels, time: TimeLabel): void {
+  c.save();
+  section(c, L('records.chapters'), 245);
+  const x = LEFT + INSET;
+  const w = WIDTH - INSET * 2;
+  for (const [i, chapter] of chapters.entries()) {
+    const y = 277 + 226 * i;
+    box(c, LEFT, y, WIDTH, 212, PANEL, EDGE, 12);
+    fitted(c, L(`menu.part${chapter.part}`), x, y + 36, w, 30, PAPER, 'left', true);
+    line(c, x, y + 65, x + w, y + 65, EDGE, 2);
+    fitted(c, L('records.stars'), x, y + 93, w - 164, 24, MUTED);
+    fitted(c, `★  ${chapter.stars} / ${chapter.maxStars}`, x + w, y + 93, 156, 27, GOLD, 'right', true);
+    progress(c, x, y + 115, w, chapter.stars, chapter.maxStars, GOLD);
+    fitted(c, L('records.missionsWon'), x, y + 156, w - 164, 24, MUTED);
+    fitted(c, `${chapter.missionsWon} / ${chapter.missionCount}`, x + w, y + 156, 156, 27, PAPER, 'right', true);
+    progress(c, x, y + 179, w, chapter.missionsWon, chapter.missionCount, '#92bed0');
+  }
+
+  section(c, L('menu.endless'), 764);
+  const y = 796;
+  box(c, LEFT, y, WIDTH, 189, NIGHT, EDGE, 12);
+  const best = endless.unlocked ? time(endless.bestSeconds) : null;
+  const status = endless.unlocked ? L('records.unrecorded') : L('menu.endlessLock');
+  fitted(c, L('records.bestTime'), x, y + 43, w, 23, MUTED);
+  fitted(c, best ?? status, x, y + 112, w, best === null ? 29 : 56,
+    best === null ? MUTED : GOLD, 'left', true);
   c.restore();
 }

@@ -10,7 +10,7 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [x] P003.06 [SOL] Add local record-book entry and back navigation to main and src/render/records.ts. Check keyboard and touch.
 - [x] P003.07 [SOL] Draw the lifetime and campaign overview in the records screen. Inspect an empty profile and a veteran.
 - [x] P003.08 [SOL] Add the breakdown screen with localized enemy names in the records screen. Check all kinds and large counts.
-- [ ] P003.09 [SOL] Show chapter progression and Endless personal times separately in the records screen. Inspect all three languages.
+- [x] P003.09 [SOL] Show chapter progression and Endless personal times separately in the records screen. Inspect all three languages.
 - [ ] P003.10 [SOL] Add mission record inspection in the records screen. Preserve the caller when leaving and prevent a locked start.
 - [x] P003.11 [ASTRA] Derive available equipment via loadoutFor in src/app/unlocks.ts and test/app/unlocks.test.ts. Verify starting and advanced profiles match the core exactly.
 - [x] P003.12 [SOL] Identify the next star milestone and remaining stars in unlocks. Check all exact boundaries and max state.
