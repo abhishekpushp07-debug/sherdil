@@ -1,13 +1,16 @@
 import { ENDLESS } from '../core/data/missions.ts';
+import { bossShielded } from '../core/foes.ts';
 import { dist } from '../core/geom.ts';
 import { STOP_R } from '../core/goals.ts';
 import { seconds } from '../core/sim.ts';
 import type { World } from '../core/types.ts';
 
 export type ObjectiveStatus =
-  | { kind: 'survive' | 'endless' | 'destroy' | 'boss' | 'climb' }
+  | { kind: 'survive' | 'endless' | 'climb' }
   | { kind: 'deliver'; stop: number | null; total: number; remainingStops: number; holdSeconds: number }
   | { kind: 'hold'; leaks: number; maxLeaks: number; graceSeconds: number | null; failed: boolean }
+  | { kind: 'destroy'; remaining: number }
+  | { kind: 'boss'; remaining: number; shielded: boolean }
   | { kind: 'rescue'; phase: 'approach' | 'lift' | 'return' | 'complete'; casualty: number | null; total: number; liftSeconds: number };
 
 export function missionClock(world: World): { kind: 'remaining' | 'elapsed'; seconds: number } {
@@ -19,7 +22,8 @@ export function missionClock(world: World): { kind: 'remaining' | 'elapsed'; sec
   return { kind: 'elapsed', seconds: Math.floor(elapsed) };
 }
 
-export function objectiveStatus({ m, goal, p }: World): ObjectiveStatus {
+export function objectiveStatus(world: World): ObjectiveStatus {
+  const { m, goal, p } = world;
   if (m.id === ENDLESS.id) return { kind: 'endless' };
   const { objective } = m;
   if (objective.kind === 'deliver') {
@@ -48,6 +52,18 @@ export function objectiveStatus({ m, goal, p }: World): ObjectiveStatus {
       graceSeconds: goal.outside > 0 ? Math.max(0, objective.graceSeconds - goal.outside) : null,
       failed: goal.outside > objective.graceSeconds || goal.leaks >= objective.maxLeaks,
     };
+  }
+  if (objective.kind === 'destroy' || objective.kind === 'boss') {
+    let remaining = 0;
+    let bossAlive = false;
+    for (const enemy of world.enemies) {
+      if (enemy.fixed && enemy.target && enemy.hp > 0) {
+        remaining++;
+        if (enemy.kind === 'boss') bossAlive = true;
+      }
+    }
+    if (objective.kind === 'destroy') return { kind: 'destroy', remaining };
+    return { kind: 'boss', remaining, shielded: bossAlive && bossShielded(world) };
   }
   return { kind: objective.kind };
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENDLESS, loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { STOP_R, updateGoal } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { missionClock, objectiveStatus } from '../../src/render/status.ts';
@@ -105,4 +106,32 @@ test('status: the maximum leak count already loses the hold objective', () => {
   updateGoal(world, 0);
   assert.deepEqual(objectiveStatus(world), { kind: 'hold', leaks: 12, maxLeaks: 12, graceSeconds: null, failed: true });
   assert.equal(world.status, 'lost');
+});
+
+test('status: destroy objectives count only live fixed mission targets', () => {
+  const world = worldFor(3);
+  assert.deepEqual(objectiveStatus(world), { kind: 'destroy', remaining: 3 });
+  const first = world.enemies[0];
+  assert.ok(first);
+  first.hp = 0;
+  spawn(world, 'bunker', world.p.pos, 0, false);
+  world.tick = 1;
+  spawn(world, 'sipahi', world.p.pos, 0, true);
+  assert.deepEqual(objectiveStatus(world), { kind: 'destroy', remaining: 2 });
+});
+
+test('status: target counts and boss shield state change independently', () => {
+  const world = worldFor(10);
+  const boss = world.enemies.find(({ kind }) => kind === 'boss');
+  assert.ok(boss);
+  assert.deepEqual(objectiveStatus(world), { kind: 'boss', remaining: 1, shielded: true });
+
+  for (const enemy of world.enemies) if (enemy.kind === 'bunker') enemy.hp = 0;
+  assert.deepEqual(objectiveStatus(world), { kind: 'boss', remaining: 1, shielded: false });
+
+  world.tick = 1;
+  spawn(world, 'bunker', world.p.pos, 0, false);
+  assert.deepEqual(objectiveStatus(world), { kind: 'boss', remaining: 1, shielded: true });
+  boss.hp = 0;
+  assert.deepEqual(objectiveStatus(world), { kind: 'boss', remaining: 0, shielded: false });
 });
