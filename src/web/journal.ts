@@ -1,5 +1,5 @@
 import { campaignRecords, formatPlayTime, lifetimeRecords } from '../app/records.ts';
-import { equipmentFor } from '../app/unlocks.ts';
+import { equipmentFor, nextMilestone } from '../app/unlocks.ts';
 import { drawCollection, type CollectionGroup } from '../render/collection.ts';
 import type { Save } from '../app/save.ts';
 import { drawLifetimeRecords } from '../render/records.ts';
@@ -27,8 +27,8 @@ export function drawJournal(
   button(L(gear ? 'records.title' : 'collection.title'), 460, 20, 224, 86,
     () => select(gear ? 'overview' : 'weapons'), '#294558');
   if (gear) {
-    tabs(['weapons', 'support']);
-    drawCollection(c, page, equipmentFor(save), L);
+    tabs(['weapons', 'support', 'milestones']);
+    drawCollection(c, page, equipmentFor(save), nextMilestone(save), L);
   } else {
     drawLifetimeRecords(c, lifetimeRecords(save), campaignRecords(save), L, formatPlayTime);
   }

@@ -77,6 +77,11 @@ export const STRINGS: Record<string, Row> = {
   'collection.saathi': ['Saathi', 'साथी', 'Companions'],
   'collection.empty.passives': ['Abhi koi suraksha nahi mili', 'अभी कोई सुरक्षा नहीं मिली', 'No protection unlocked yet'],
   'collection.empty.saathi': ['Abhi koi saathi nahi mila', 'अभी कोई साथी नहीं मिला', 'No companions unlocked yet'],
+  'collection.milestones': ['Sitaare', 'सितारे', 'Milestones'],
+  'collection.next': ['Agla inaam', 'अगला इनाम', 'Next reward'],
+  'collection.remaining': ['Sitaare baaki', 'सितारे बाकी', 'Stars to go'],
+  'collection.complete': ['Saare inaam mil gaye', 'सभी इनाम मिल गए', 'All star rewards earned'],
+  'collection.rewards': ['Sitaaron ke inaam', 'सितारों के इनाम', 'Star rewards'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 

@@ -1,8 +1,10 @@
-import type { Loadout } from '../core/types.ts';
+import { STAR_UNLOCKS } from '../core/data/missions.ts';
+import type { Loadout, Reward } from '../core/types.ts';
 import { GOLD, NIGHT, PAPER } from './cover.ts';
 import { box, disc, drawSoldier, line, text, type Ctx } from './draw.ts';
 
-export type CollectionGroup = 'weapons' | 'support';
+export type CollectionGroup = 'weapons' | 'support' | 'milestones';
+export type CollectionMilestone = { stars: number; remaining: number; reward: Reward };
 
 type Localize = (key: string) => string;
 type EquipmentKind = 'weapon' | 'passive' | 'saathi';
@@ -59,14 +61,18 @@ function equipmentIcon(c: Ctx, cx: number, cy: number, kind: EquipmentKind): voi
   disc(c, cx, cy, 2.5, GOLD);
 }
 
+function cardName(label: string): string {
+  const separator = label.indexOf(':');
+  return separator < 0 ? label : label.slice(0, separator);
+}
+
 function card(c: Ctx, label: string, y: number, h: number, kind: EquipmentKind): void {
   box(c, LEFT + 1, y + 1, WIDTH - 2, h - 2, PANEL, EDGE, 16);
   const cy = y + h / 2;
   equipmentIcon(c, LEFT + 47, cy, kind);
 
-  const separator = label.indexOf(':');
-  const name = separator < 0 ? label : label.slice(0, separator);
-  const description = separator < 0 ? '' : label.slice(separator + 1).trim();
+  const name = cardName(label);
+  const description = label.slice(name.length + 1).trim();
   const rows = descriptionLines(c, description, WIDTH - 120);
   const titleY = cy - rows.length * 13;
   text(c, name, LEFT + 97, titleY, 30, PAPER, 'left', true);
@@ -91,7 +97,51 @@ function supportSection(c: Ctx, y: number, labels: readonly string[], kind: 'pas
   return start + Math.max(1, labels.length) * 100 + 8;
 }
 
-export function drawCollection(c: Ctx, group: CollectionGroup, loadout: Loadout, L: Localize): void {
+function rewardName(reward: Reward, L: Localize): string {
+  switch (reward.kind) {
+    case 'weapon':
+    case 'passive': return cardName(L(`card.${reward.id}`));
+    case 'saathi': return reward.kinds.map((kind) => cardName(L(`card.saathi.${kind}`))).join(' · ');
+    case 'mode': return L('menu.endless');
+    case 'coins': return `${reward.amount} ${L('reward.coins')}`;
+  }
+}
+
+function drawMilestone(c: Ctx, milestone: CollectionMilestone | null, L: Localize): void {
+  box(c, LEFT + 1, TOP + 1, WIDTH - 2, milestone ? 218 : 114, PANEL, EDGE, 16);
+  disc(c, LEFT + 57, TOP + 58, 32, NIGHT, GOLD, 2);
+  text(c, '★', LEFT + 57, TOP + 57, 34, GOLD, 'center');
+  const headerY = TOP + (milestone ? 285 : 185);
+  text(c, L('collection.rewards'), LEFT + 6, headerY, 28, GOLD, 'left', true);
+  STAR_UNLOCKS.forEach(({ stars, reward }, i) => {
+    const y = headerY + 40 + i * 116;
+    const earned = !milestone || stars < milestone.stars;
+    box(c, LEFT, y, WIDTH, 100, PANEL, EDGE, 14);
+    text(c, (earned ? '★ ' : '☆ ') + stars, LEFT + 26, y + 50, 32, earned ? GOLD : MUTED, 'left', true);
+    text(c, rewardName(reward, L), LEFT + 155, y + 50, 28, earned ? PAPER : MUTED, 'left', true);
+    if (earned) text(c, '✓', LEFT + WIDTH - 38, y + 50, 32, GOLD, 'center');
+  });
+  if (!milestone) {
+    text(c, L('collection.complete'), LEFT + 109, TOP + 58, 30, PAPER, 'left', true);
+    return;
+  }
+
+  const { stars, remaining, reward } = milestone;
+  const earned = stars - remaining;
+  const progressWidth = WIDTH - 52;
+  text(c, L('collection.next'), LEFT + 109, TOP + 38, 23, GOLD, 'left', true);
+  text(c, rewardName(reward, L), LEFT + 109, TOP + 75, 34, PAPER, 'left', true);
+  box(c, LEFT + 26, TOP + 118, progressWidth, 18, NIGHT, EDGE, 9);
+  if (earned > 0) box(c, LEFT + 26, TOP + 118, progressWidth * (earned / stars), 18, GOLD, undefined, 9);
+
+  const footerY = TOP + 174;
+  text(c, `${earned} / ${stars}`, LEFT + 26, footerY, 30, PAPER, 'left', true);
+  const right = LEFT + WIDTH - 26;
+  text(c, `${remaining}`, right, footerY, 30, GOLD, 'right', true);
+  text(c, L('collection.remaining'), right - c.measureText(`${remaining}`).width - 12, footerY, 26, MUTED, 'right');
+}
+
+export function drawCollection(c: Ctx, group: CollectionGroup, loadout: Loadout, milestone: CollectionMilestone | null, L: Localize): void {
   c.save();
   switch (group) {
     case 'weapons':
@@ -103,6 +153,7 @@ export function drawCollection(c: Ctx, group: CollectionGroup, loadout: Loadout,
       supportSection(c, nextY, loadout.saathi.map((id) => L(`card.saathi.${id}`)), 'saathi', L);
       break;
     }
+    case 'milestones': drawMilestone(c, milestone, L); break;
   }
   c.restore();
 }
