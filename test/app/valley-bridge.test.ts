@@ -1,31 +1,36 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3, InstancedMesh, Matrix4, Mesh } from 'three';
+import { Box3, BoxGeometry, DataTexture, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { missionById } from '../../src/core/data/missions.ts';
 import { missionBridge } from '../../src/render/valley/bridge.ts';
 import { METRE } from '../../src/render/valley/camera.ts';
 import { makeLandscape } from '../../src/render/valley/landscape.ts';
 import { release } from '../../src/render/valley/release.ts';
 
-test('valley bridge: Mission 16 deck carries the whole walkable route at simulation height', () => {
-  const mission = missionById(16);
+for (const id of [6, 16]) test(`valley bridge: Mission ${id} deck carries the whole walkable route at simulation height`, () => {
+  const mission = missionById(id);
   assert.equal(mission.objective.kind, 'hold');
   const width = mission.size.w / METRE;
   const landscape = makeLandscape(width, mission.size.h / METRE);
   const bridge = missionBridge(mission, landscape);
   assert.ok(bridge);
+  assert.equal(bridge.name, mission.name);
 
   const deck = bridge.getObjectByName('Weathered timber deck');
-  assert.ok(deck instanceof InstancedMesh);
+  assert.ok(deck instanceof Mesh && deck.material instanceof MeshStandardMaterial);
   const { zone } = mission.objective;
   const board = new Box3();
-  const matrix = new Matrix4();
-  deck.geometry.computeBoundingBox();
-  assert.ok(deck.geometry.boundingBox);
+  const point = new Vector3();
+  const positions = deck.geometry.getAttribute('position');
+  const box = new BoxGeometry();
+  const plankVertices = box.getAttribute('position').count;
+  box.dispose();
   const rows = new Map<number, Box3[]>();
-  for (let i = 0; i < deck.count; i++) {
-    deck.getMatrixAt(i, matrix);
-    board.copy(deck.geometry.boundingBox).applyMatrix4(matrix);
+  for (let i = 0; i < positions.count; i += plankVertices) {
+    board.makeEmpty();
+    for (let j = i; j < i + plankVertices; j++) {
+      board.expandByPoint(point.set(positions.getX(j), positions.getY(j), positions.getZ(j)));
+    }
     assert.ok(board.max.y > 0 && board.max.y < 0.04);
     const row = rows.get(board.min.z) ?? [];
     row.push(board.clone());
@@ -44,6 +49,17 @@ test('valley bridge: Mission 16 deck carries the whole walkable route at simulat
   }
   assert.ok(Math.abs(coveredZ - (zone.y + zone.h) / METRE) < 0.02);
 
+  const map = deck.material.map;
+  assert.ok(map instanceof DataTexture && deck.material.bumpMap === map);
+  const { data, width: pixels } = map.image;
+  assert.ok(data);
+  const bandMean = (u: number) => {
+    let total = 0;
+    for (let v = 0; v < pixels; v++) total += data[(v * pixels + Math.floor(u * pixels)) * 4 + 1]!;
+    return total / pixels;
+  };
+  assert.ok(bandMean(0.055) > bandMean(0.52) * 1.35, 'snow builds up on the deck side away from traffic');
+
   const trusses = bridge.getObjectByName('Steel trusses and cable rails');
   assert.ok(trusses instanceof Mesh);
   const beams = trusses.geometry.getAttribute('position');
@@ -55,7 +71,7 @@ test('valley bridge: Mission 16 deck carries the whole walkable route at simulat
   release(landscape);
 });
 
-test('valley bridge: only the designated mission gets a ravine, and the scenery releases with the view', () => {
+test('valley bridge: only bridge missions get a ravine, and the scenery releases with the view', () => {
   const mission = missionById(16);
   const width = mission.size.w / METRE;
   const landscape = makeLandscape(width, mission.size.h / METRE);
@@ -63,7 +79,7 @@ test('valley bridge: only the designated mission gets a ravine, and the scenery 
   assert.ok(floor instanceof Mesh);
   const floorVertices = floor.geometry.getAttribute('position');
   const unchanged = floorVertices.clone();
-  assert.equal(missionBridge(missionById(6), landscape), null);
+  assert.equal(missionBridge(missionById(7), landscape), null);
   assert.deepEqual(floorVertices.array, unchanged.array);
   const bridge = missionBridge(mission, landscape);
   assert.ok(bridge);
@@ -72,6 +88,8 @@ test('valley bridge: only the designated mission gets a ravine, and the scenery 
 
   const water = bridge.getObjectByName('Glacial whitewater');
   assert.ok(water instanceof Mesh && !Array.isArray(water.material));
+  const deck = bridge.getObjectByName('Weathered timber deck');
+  assert.ok(deck instanceof Mesh && deck.material instanceof MeshStandardMaterial && deck.material.map);
   const level = new Box3().setFromObject(water).max.y;
   assert.ok(level < -4);
   let bedPoints = 0;
@@ -81,9 +99,11 @@ test('valley bridge: only the designated mission gets a ravine, and the scenery 
     else if (floorVertices.getY(i) < level && floorVertices.getX(i) < 0) bedPoints++;
   }
   assert.ok(bedPoints > 0, 'carved river bed extends beyond the deck');
-  let disposed = false;
+  let disposed = false, weatherDisposed = false;
   water.geometry.addEventListener('dispose', () => { disposed = true; });
+  deck.material.map.addEventListener('dispose', () => { weatherDisposed = true; });
   release(landscape);
   assert.equal(disposed, true);
+  assert.equal(weatherDisposed, true);
   assert.equal(landscape.children.length, 0);
 });

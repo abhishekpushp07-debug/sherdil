@@ -1,12 +1,10 @@
-import { BoxGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 import type { MissionDef } from '../../core/types.ts';
+import { timberDeck, type Crossing } from './bridge-deck.ts';
 import { METRE } from './camera.ts';
 import { grain, tile } from './land-grain.ts';
 import { hash, noise, smooth } from './land-noise.ts';
-import { block, link, object, type Parts } from './object-geometry.ts';
-
-type Crossing = { width: number; north: number; south: number };
-const deckHeight = 0.032;
+import { block, link, object, part, type Parts } from './object-geometry.ts';
 
 function cutRavine(land: Group, { north, south }: Crossing): void {
   // The crossing covers the whole walkable strip at y = 0. The cut only
@@ -55,38 +53,6 @@ function river({ width, north, south }: Crossing): Mesh {
   return water;
 }
 
-function timber({ width, north, south }: Crossing): InstancedMesh {
-  const rows = Math.ceil((south - north) / 0.53);
-  const across = 5;
-  const board = (south - north) / rows;
-  const map = grain(128, (u, v) => {
-    const warp = tile(u, v, 8) * 0.065;
-    const fibres = tile(u * 0.19, v + warp, 32);
-    const split = smooth((fibres - 0.62) * 5);
-    return 0.57 + 0.24 * fibres + 0.23 * tile(u * 0.13, v * 2, 64) - 0.24 * split;
-  });
-  const boards = new InstancedMesh(new BoxGeometry(1, 0.17, 1),
-    new MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.023, roughness: 0.93 }), rows * across);
-  const matrix = new Matrix4();
-  const color = new Color(), warm = new Color(0x806b59), ash = new Color(0xa29688);
-  for (let row = 0; row < rows; row++) {
-    let left = -0.24;
-    const z = north + board * (row + 0.5);
-    for (let column = 0; column < across; column++) {
-      const i = row * across + column;
-      const right = column === across - 1 ? width + 0.24
-        : -0.24 + (width + 0.48) * (column + 1) / across + (hash(row, column) - 0.5) * 2.6;
-      matrix.makeScale(right - left - 0.011, 1, board - 0.014);
-      boards.setMatrixAt(i, matrix.setPosition((left + right) / 2, deckHeight - 0.085, z));
-      boards.setColorAt(i, color.copy(warm).lerp(ash, hash(i, 17)).multiplyScalar(0.81 + hash(i, 8) * 0.19));
-      left = right;
-    }
-  }
-  boards.name = 'Weathered timber deck';
-  boards.receiveShadow = true;
-  return boards;
-}
-
 function masonry({ width, north, south }: Crossing): Mesh {
   const parts: Parts = [];
   for (const [bank, direction] of [[north, 1], [south, -1]] as const) {
@@ -106,11 +72,21 @@ function masonry({ width, north, south }: Crossing): Mesh {
   return bed;
 }
 
-function structure({ width, north, south }: Crossing): Mesh {
+function structure({ width, north, south, seed }: Crossing): Mesh {
   const parts: Parts = [];
   const west = -0.61, east = width + 0.61, span = south - north;
   const middle = width / 2;
   const steel = '#515b5f', rust = '#725747', dark = '#424a4b', snow = '#afb9bd';
+  const stain = new Color('#79503b');
+  for (const z of [north + 0.37, south - 0.37]) {
+    for (const [y, h, depth, base] of [[4.64, 0.23, 0.39, dark], [5.49, 0.21, 0.44, steel]] as const) {
+      const beam = new BoxGeometry(east - west, h, depth, 15).translate(middle, y, z);
+      part(parts, beam, (paint, x, height, at) => {
+        const weathering = noise(seed + x * 0.8, at + height * 3);
+        paint.set(base).lerp(stain, smooth((weathering - 0.23) * 1.35));
+      });
+    }
+  }
   for (const x of [west, east]) {
     block(parts, [0.3, 0.75, span], [x, -0.42, (north + south) / 2], rust);
     block(parts, [0.13, 0.15, span], [x, 0.34, (north + south) / 2], dark);
@@ -130,8 +106,6 @@ function structure({ width, north, south }: Crossing): Mesh {
     }
   }
   for (const z of [north + 0.37, south - 0.37]) {
-    block(parts, [east - west, 0.23, 0.39], [middle, 4.64, z], dark);
-    block(parts, [east - west, 0.21, 0.44], [middle, 5.49, z], steel);
     block(parts, [east - west, 0.05, 0.43], [middle, 5.61, z], snow);
     for (let i = 0; i < 10; i++) {
       const x = west + i * (east - west) / 10, step = (east - west) / 10;
@@ -150,13 +124,13 @@ function structure({ width, north, south }: Crossing): Mesh {
   return object(parts, 'Steel trusses and cable rails', 0.83, 0.32);
 }
 
-export function missionBridge({ key, size, objective }: MissionDef, landscape: Group): Group | null {
-  if (key !== 'aakhripul' || objective.kind !== 'hold') return null;
+export function missionBridge({ id, key, name, size, objective }: MissionDef, landscape: Group): Group | null {
+  if (objective.kind !== 'hold' || (key !== 'pul' && key !== 'aakhripul')) return null;
   const { y, h } = objective.zone;
-  const crossing = { width: size.w / METRE, north: y / METRE, south: (y + h) / METRE };
+  const crossing = { width: size.w / METRE, north: y / METRE, south: (y + h) / METRE, seed: id };
   cutRavine(landscape, crossing);
   const bridge = new Group();
-  bridge.name = 'Aakhri Pul';
-  bridge.add(river(crossing), masonry(crossing), timber(crossing), structure(crossing));
+  bridge.name = name;
+  bridge.add(river(crossing), masonry(crossing), timberDeck(crossing), structure(crossing));
   return bridge;
 }
