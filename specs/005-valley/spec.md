@@ -1,0 +1,7 @@
+# 005 • Sherdil in three dimensions
+
+The revised brief prioritizes a lifelike 3D presentation of the fictional mountain campaign. Keep the simulation, controls, tribute, dignity rules, books, offline launch and save compatibility. Pause Phase 004 after .21 and retain its remaining IDs. Apply its status helpers to this new view, then finish the outstanding input and pause checks against both paths. No credit for planned work.
+
+Build one playable vertical slice first. A perspective camera, a grounded articulated soldier, lighting, animated movement, mountain relief and collision-aligned scenery must operate on the live mission. No substitute stills for moving characters. Original raster art is permitted for the distant skyline and materials. A pinned offline WebGL dependency is permitted. Keep simulation coordinates unchanged. Use +Y up, +X east, -Z north, 20 simulation units per metre. Keep rendering separate from core. The renderer must tolerate unsupported hardware and cleanup. A stable tactical view stays available while the new view is verified.
+
+Start with the title and playable combat. Campaign stills, mission menus, cinematics, advanced locomotion, art refinement, sound, accessibility and physical hardware validation need later passes. Track the 80 quality targets independently of pocket count. Do not infer artistic scores from tests. Check a 360×640 viewport, actual play and touch, a local standalone build and the affected contracts. Record limitations.
