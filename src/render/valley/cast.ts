@@ -1,0 +1,78 @@
+import { Group, type Object3D } from 'three';
+import { vision } from '../../core/combat.ts';
+import type { EnemyKind, Vec, World } from '../../core/types.ts';
+import { METRE, yaw } from './camera.ts';
+import { performer } from './movement.ts';
+import { makeSoldier } from './soldier.ts';
+import { makeMachine } from './objects.ts';
+
+type Role = 'ally' | 'foe' | 'heavy' | 'bunker' | 'top' | 'drone';
+type Member = { root: Object3D; role: Role; motion?: ReturnType<typeof performer> };
+
+function roleFor(kind: EnemyKind): Role {
+  if (kind === 'top' || kind === 'bunker' || kind === 'drone') return kind;
+  return kind === 'bhaari' || kind === 'boss' ? 'heavy' : 'foe';
+}
+
+export function inSight(w: World, point: Vec, limit = vision(w)): boolean {
+  const radius = Math.min(2200, limit);
+  return (point.x - w.p.pos.x) ** 2 + (point.y - w.p.pos.y) ** 2 <= radius * radius;
+}
+
+export function cast() {
+  const root = new Group();
+  root.name = 'actors';
+  const active = new Map<number, Member>();
+  const idle: Member[] = [];
+  const ids = new Set<number>();
+
+  function acquire(role: Role, id: number): Member {
+    const index = idle.findIndex(item => item.role === role);
+    if (index >= 0) {
+      const member = idle.splice(index, 1)[0]!;
+      member.motion?.reset();
+      return member;
+    }
+    if (role === 'bunker' || role === 'top' || role === 'drone') return { root: makeMachine(role), role };
+    const motion = performer(makeSoldier(role), (id * 0.137) % 2);
+    return { root: motion.root, role, motion };
+  }
+
+  function member(id: number, role: Role): Member {
+    let current = active.get(id);
+    if (!current) {
+      current = acquire(role, id);
+      current.root.visible = true;
+      current.root.name = role + '-' + id;
+      if (!current.root.parent) root.add(current.root);
+      active.set(id, current);
+    }
+    return current;
+  }
+
+  function update(w: World): void {
+    const limit = vision(w);
+    ids.clear();
+    for (const e of w.enemies) if (e.hp > 0 && inSight(w, e.pos, limit)) ids.add(e.id);
+    for (let i = 0; i < w.saathi.length; i++) ids.add(-i - 1);
+    for (const [id, actor] of active) {
+      if (ids.has(id)) continue;
+      actor.root.visible = false;
+      idle.push(actor);
+      active.delete(id);
+    }
+    for (const e of w.enemies) {
+      if (!ids.has(e.id)) continue;
+      const actor = member(e.id, roleFor(e.kind));
+      if (actor.motion) {
+        actor.motion.place(w.tick, e.pos, e.face, e.cd);
+        actor.root.scale.setScalar(e.kind === 'boss' ? 1.14 : e.kind === 'tez' ? 0.94 : 1);
+      } else {
+        actor.root.position.set(e.pos.x / METRE, e.kind === 'drone' ? 0.12 * Math.sin(w.tick * 0.18) : 0, e.pos.y / METRE);
+        actor.root.rotation.y = yaw(e.face);
+      }
+    }
+    w.saathi.forEach((s, i) => member(-i - 1, 'ally').motion!.place(w.tick, s.pos, w.p.face, s.cd));
+  }
+  return { root, update };
+}
