@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # 002 • Mission briefings and field guide
 
 Use the acceptance criteria in spec.md. The path in each row defines scope. Typecheck changed TypeScript. Check app modules with their named node --test test/app/<module>.test.ts suite. For UI use npm run build and inspect the affected path in the browser. UI rows may add localized keys in src/core/data/strings.ts and mirror them in design/data.json. Never modify simulation data. Isolate parallel work in separate worktrees.
@@ -26,5 +28,5 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [x] P002.22 Plot the start and objective markers in map and tests. Check the supported objective variants.
 - [x] P002.23 Add a localized map legend and distinct marker shapes in render. Inspect legibility in three languages.
 - [x] P002.24 Explain the active mission goal during pause in main and render. Check campaign, Endless and resume.
-- [ ] P002.25 Verify the integrated phase, record evidence for each acceptance criterion and identify the next open work.
+- [x] P002.25 Verify the integrated phase, record evidence for each acceptance criterion and identify the next open work.
 - [x] P002.26 Correct the Endless HUD in src/render/draw.ts. Check elapsed time against a fixed-duration mission without touching simulation time limits.
