@@ -1,4 +1,4 @@
-# Sherdil — "Sher Choti: Akela Fauji"
+# Sherdil
 
 Ek akela fauji, barf ka pahad, chaaro taraf se dushman. 20 mission + Endless Mode. Kahani kaalpanik hai (Operation Tilak).
 
@@ -7,18 +7,18 @@ A 2D survivor-arena game for phones. No engine, no image files, no sound files: 
 ## What is here
 | Path | What |
 |---|---|
-| `books/` | Book 1 (Game Bible), Book 2 (Code Book) and the one-file playable prototype |
+| `books/` | Book 1 (Game Bible) and the one-file playable prototype |
 | `src/core/` | the rules of the game: pure, seeded, tested |
 | `src/render/`, `src/web/` | drawing and the prototype shell |
 | `server/` | the database schema and its tests |
-| `specs/` | the build plan: 100 phases of 25 pockets |
+| `specs/` | the current phase and checked tasks |
 | `docs/`, `AGENTS.md` | how the coding agent must work |
 | `design/` | every table of the design as JSON |
 
 ## Try it
 ```
-npm install
-npm run build        # writes out/sher-choti.html : open it in any browser
+npm ci
+npm run build        # writes out/sherdil.html : open it in any browser
 npm test             # 20 rule tests, 3 s
 npm run sim -- all 5 # the bot plays every mission
 ```

@@ -2,7 +2,7 @@
 
 Use the phase acceptance criteria in spec.md. Each row names the scope to read/change and the outcome to check. For TypeScript run typecheck. For app unit rows, use node --test test/app/<module>.test.ts with matching module name. Inspect visual rows in the built game. Integrate independent worktrees only after their own checks pass.
 
-- [ ] P001.01 Rename the product across package metadata, build, README, strings and design table. Check both HTML filenames, all languages and story names.
+- [x] P001.01 Rename the product across package metadata, build, README, strings and design table. Check both HTML filenames, all languages and story names.
 - [ ] P001.02 Fit the web canvas to the viewport in tools/build.ts. Check phone and desktop aspect ratios and hit bounds.
 - [ ] P001.03 Define isolated v1 defaults per docs/SAVE_FORMAT.md in src/app/save.ts and its test.
 - [ ] P001.04 Migrate legacy and v0 profiles in save. Check saved choices and stars.
