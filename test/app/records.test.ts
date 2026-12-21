@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { campaignRecords } from '../../src/app/records.ts';
+import { campaignRecords, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 
@@ -49,4 +49,30 @@ test('records: campaign counts full chapters and distinguishes unknown time from
     { id: 1, stars: 3, unlocked: true, bestSeconds: 180, bestKills: 30 },
     { id: 2, stars: 3, unlocked: true, bestSeconds: null, bestKills: 0 },
   ]);
+});
+
+test('records: lifetime leaves time and win rate unknown without recorded attempts', () => {
+  const save = migrate({ stars: { 1: 3 }, blood: true, lang: 0 });
+  assert.ok(save);
+  assert.deepEqual(lifetimeRecords(save), { runs: 0, wins: 0, kills: 0, seconds: null, winPercent: null });
+});
+
+test('records: lifetime preserves recorded counts and rounds mixed win rates', () => {
+  const save = newSave();
+  Object.assign(save.totals, { runs: 3, wins: 2, kills: 37, seconds: 100.5 });
+  assert.deepEqual(lifetimeRecords(save), { runs: 3, wins: 2, kills: 37, seconds: 100.5, winPercent: 67 });
+
+  Object.assign(save.totals, { runs: 1, wins: 0, kills: 0, seconds: 0 });
+  assert.deepEqual(lifetimeRecords(save), { runs: 1, wins: 0, kills: 0, seconds: 0, winPercent: 0 });
+});
+
+test('records: lifetime reserves exact zero and one hundred percent for complete outcomes', () => {
+  const save = newSave();
+  save.totals.runs = 1000;
+  save.totals.wins = 1;
+  assert.equal(lifetimeRecords(save).winPercent, 1);
+  save.totals.wins = 999;
+  assert.equal(lifetimeRecords(save).winPercent, 99);
+  save.totals.wins = 1000;
+  assert.equal(lifetimeRecords(save).winPercent, 100);
 });
