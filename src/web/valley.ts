@@ -14,7 +14,6 @@ function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | null {
   const context = canvas.getContext('webgl2', options);
   if (!context || !('texImage3D' in context)) return null;
   const renderer = new WebGLRenderer({ canvas, context, ...options });
-  renderer.setSize(720, 1280, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   return renderer;
@@ -33,6 +32,20 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
 
   let field: ReturnType<typeof missionScene> | undefined;
   let tactical = false;
+  let drawnTick = -1;
+  let sizeDirty = true;
+
+  function fit(r: WebGLRenderer): void {
+    if (!sizeDirty) return;
+    const units = Math.max(50, Math.min(80, Math.ceil(ui.clientWidth * devicePixelRatio / 9)));
+    r.setSize(units * 9, units * 16, false);
+    sizeDirty = false;
+    drawnTick = -1;
+  }
+  window.addEventListener('resize', () => {
+    sizeDirty = true;
+    invalidate();
+  });
 
   function dismiss(): void {
     const view = field ?? portrait;
@@ -42,12 +55,16 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     renderer?.renderLists.dispose();
     portrait = undefined;
     field = undefined;
+    drawnTick = -1;
   }
   surface.addEventListener('webglcontextlost', e => {
     e.preventDefault();
     invalidate();
   });
-  surface.addEventListener('webglcontextrestored', invalidate);
+  surface.addEventListener('webglcontextrestored', () => {
+    drawnTick = -1;
+    invalidate();
+  });
 
   function disabled(error: unknown): void {
     console.warn('Using the tactical view', error);
@@ -60,6 +77,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   }
   function switchView(): void {
     if (available()) tactical = !tactical;
+    drawnTick = -1;
   }
   function title(c: Ctx, name: string, operation: string): boolean {
     if (!image.naturalWidth) return false;
@@ -68,6 +86,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       if (renderer && available()) {
         if (field) dismiss();
         portrait ??= establish(image);
+        fit(renderer);
         renderer.render(portrait.scene, portrait.camera);
       }
     } catch (error) {
@@ -87,8 +106,12 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
         dismiss();
         field = missionScene(image, w);
       }
-      field.update(fx);
-      renderer.render(field.scene, field.camera);
+      fit(renderer);
+      if (drawnTick !== w.tick) {
+        field.update(fx);
+        renderer.render(field.scene, field.camera);
+        drawnTick = w.tick;
+      }
       overlay(c, field.camera, w, fx, lang, stick);
       return true;
     } catch (error) {
