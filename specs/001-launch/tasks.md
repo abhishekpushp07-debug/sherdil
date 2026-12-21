@@ -15,7 +15,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [x] P001.11 Map the contained view in src/app/controls.ts and its test. Check letterbox and edges.
 - [x] P001.12 Own a single joystick pointer in controls. Check radius, second pointer, cancel and reset.
 - [x] P001.13 Normalize independent keyboard movement in controls. Check opposing keys, release and touch priority.
-- [ ] P001.14 Wire capture and input reset into main. Check multi-touch, cancellation and card choice isolation.
+- [x] P001.14 Wire capture and input reset into main. Check multi-touch, cancellation and card choice isolation.
 - [x] P001.15 Define mission availability and star totals in src/app/progress.ts and tests. Check campaign and Endless separately.
 - [x] P001.16 Track best mission and Endless records in progress. Check losses and weaker replays.
 - [x] P001.17 Accumulate completed run totals in progress. Check per-kind and cumulative counters.

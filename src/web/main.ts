@@ -1,3 +1,4 @@
+import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
 // The playable prototype: title, mission list, the game, the three cards, the result.
 import { DT, VIEW } from '../core/data/arsenal.ts';
 import { MISSIONS, loadoutFor, missionById } from '../core/data/missions.ts';
@@ -30,10 +31,18 @@ let screen: Screen = { at: 'title' };
 let world: World | null = null;
 let fx: Fx = fxNew(save.blood);
 let missionId = 1;
-const stick = { on: false, ox: 0, oy: 0, x: 0, y: 0 };
+let controls = createControls();
 let pick = -1;
 
+function resetInput(): void {
+  const id = controls.stick?.pointerId;
+  if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  controls = createControls();
+  pick = -1;
+}
+
 function start(id: number): void {
+  resetInput();
   missionId = id;
   world = createWorld(missionById(id), (Date.now() % 1e9) | 0, loadoutFor(wonIds(), totalStars()));
   fx = fxNew(save.blood);
@@ -71,7 +80,11 @@ function draw(): void {
   buttons = [];
   if (screen.at === 'play' && world) {
     drawWorld(c, world, fx, L);
-    if (stick.on) { c.globalAlpha = 0.5; box(c, stick.ox - 70, stick.oy - 70, 140, 140, 'rgba(255,255,255,0.25)', PAL.white, 70); box(c, stick.x - 30, stick.y - 30, 60, 60, PAL.white, undefined, 30); c.globalAlpha = 1; }
+    if (controls.stick) {
+      const { origin, handle } = controls.stick;
+      box(c, origin.x - 70, origin.y - 70, 140, 140, 'rgba(255,255,255,0.25)', PAL.white, 70);
+      box(c, handle.x - 30, handle.y - 30, 60, 60, PAL.white, undefined, 30);
+    }
     if (world.status === 'choosing') {
       box(c, 0, 0, VIEW.w, VIEW.h, 'rgba(10,16,24,0.72)');
       text(c, L('card.title'), 360, 300, 40, PAL.white, 'center', true);
@@ -139,11 +152,11 @@ function frame(now: number): void {
   if (screen.at === 'play' && world) {
     while (acc >= DT) {
       acc -= DT;
-      const dx = stick.on ? (stick.x - stick.ox) / 60 : 0, dy = stick.on ? (stick.y - stick.oy) / 60 : 0;
-      const input: Input = { mx: dx, my: dy, pick };
+      const { x: mx, y: my } = movement(controls);
+      const input: Input = { mx, my, pick };
       const was = world.status;
       step(world, input);
-      if (was === 'choosing' && pick >= 0) pick = -1;
+      if (world.status !== was) resetInput();
       if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
       if (world.status === 'won' || world.status === 'lost') {
         const s = stars(world);
@@ -157,26 +170,30 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-function toView(e: PointerEvent): { x: number; y: number } {
-  const r = canvas.getBoundingClientRect();
-  return { x: ((e.clientX - r.left) / r.width) * VIEW.w, y: ((e.clientY - r.top) / r.height) * VIEW.h };
-}
 canvas.addEventListener('pointerdown', (e) => {
-  const p = toView(e);
+  if (e.button !== 0) return;
+  const p = toView(e, canvas.getBoundingClientRect(), VIEW);
+  if (!p) return;
   const hit = buttons.find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
-  if (hit) { play('pickup'); hit.go(); return; }
-  if (screen.at === 'play') { stick.on = true; stick.ox = stick.x = p.x; stick.oy = stick.y = p.y; }
+  if (hit) { buttons = []; play('pickup'); hit.go(); return; }
+  if (screen.at === 'play' && world?.status === 'playing' && !controls.stick) {
+    canvas.setPointerCapture(e.pointerId);
+    controls = startStick(controls, e.pointerId, p);
+  }
 });
-canvas.addEventListener('pointermove', (e) => { if (stick.on) { const p = toView(e); stick.x = p.x; stick.y = p.y; } });
-const release = (): void => { stick.on = false; };
+canvas.addEventListener('pointermove', (e) => {
+  if (controls.stick?.pointerId !== e.pointerId) return;
+  const p = toView(e, canvas.getBoundingClientRect(), VIEW, true);
+  if (p) controls = moveStick(controls, e.pointerId, p);
+});
+const release = (e: PointerEvent): void => { controls = releaseStick(controls, e.pointerId); };
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
-const keys = new Set<string>();
-addEventListener('keydown', (e) => { keys.add(e.key); syncKeys(); if (world?.status === 'choosing' && ['1', '2', '3'].includes(e.key)) pick = Number(e.key) - 1; });
-addEventListener('keyup', (e) => { keys.delete(e.key); syncKeys(); });
-function syncKeys(): void {
-  const x = (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0);
-  const y = (keys.has('ArrowDown') || keys.has('s') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') ? 1 : 0);
-  stick.on = x !== 0 || y !== 0; stick.ox = 0; stick.oy = 0; stick.x = x * 60; stick.y = y * 60;
-}
+canvas.addEventListener('lostpointercapture', release);
+addEventListener('keydown', (e) => {
+  if (screen.at !== 'play' || e.repeat) return;
+  if (world?.status === 'playing') controls = setMovementKey(controls, e.key, true);
+  if (world?.status === 'choosing' && pick < 0 && ['1', '2', '3'].includes(e.key)) pick = Number(e.key) - 1;
+});
+addEventListener('keyup', (e) => { controls = setMovementKey(controls, e.key, false); });
 requestAnimationFrame(frame);
