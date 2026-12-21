@@ -26,10 +26,14 @@ export type SpawnSide = 'ring' | 'north' | 'south' | 'east' | 'west';
 export type BlastTag = 'grenade' | 'mortar' | 'bofors' | 'shell' | 'hawai' | 'drone';
 
 // ---- static data ----
+/** Number of shots or orbiting blades at one weapon level. */
+export type Count = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+/** Piercing allowance for a projectile. The rail weapon uses 99. */
+export type Pierce = 0 | 1 | 2 | 3 | 99;
 /** Weapon stats at one level, with cooldown in seconds and area in pixels. */
 export type WeaponLevel = {
-  readonly damage: number; readonly cooldown: number; readonly count: number;
-  readonly area: number; readonly pierce: number;
+  readonly damage: number; readonly cooldown: number; readonly count: Count;
+  readonly area: number; readonly pierce: Pierce;
 };
 /** A weapon's behavior and levels, with fuse in seconds and speed in pixels per second or radians per second for orbit. */
 export type WeaponDef = {

@@ -1,5 +1,5 @@
 import type { assertNever as coreAssertNever } from '../src/core/assert.ts';
-import type { Choice, EnemyDef, EnemyKind, GameEvent, MissionDef, Modifiers, Objective, Obstacle, Status, Wave, WeaponDef, WeaponId } from '../src/core/types.ts';
+import type { Choice, EnemyDef, EnemyKind, GameEvent, MissionDef, Modifiers, Objective, Obstacle, Status, Wave, WeaponDef, WeaponId, WeaponLevel } from '../src/core/types.ts';
 
 declare const assertNever: typeof coreAssertNever;
 
@@ -90,3 +90,9 @@ mission.scale.hp = 1;
 
 // @ts-expect-error The mission start stays fixed as the soldier moves.
 mission.start.x = 10;
+
+export const baseLevel: WeaponLevel = { damage: 9, cooldown: .42, count: 1, area: 0, pierce: 0 };
+// @ts-expect-error No weapon level fires 15 simultaneous shots.
+export const tooMany: WeaponLevel = { ...baseLevel, count: 15 };
+// @ts-expect-error The piercing scale jumps from 3 to the unlimited sentinel.
+export const badPierce: WeaponLevel = { ...baseLevel, pierce: 4 };

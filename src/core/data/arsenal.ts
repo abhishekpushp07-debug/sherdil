@@ -1,5 +1,6 @@
 // Everything the soldier can carry: 7 weapons, 3 passives, 4 saathi.
-import type { PassiveDef, PassiveId, SaathiDef, SaathiKind, WeaponDef, WeaponId, WeaponLevel } from '../types.ts';
+import { must } from '../geom.ts';
+import type { Count, Pierce, PassiveDef, PassiveId, SaathiDef, SaathiKind, WeaponDef, WeaponId, WeaponLevel } from '../types.ts';
 
 export const DT = 1 / 30;
 export const VIEW = { w: 720, h: 1280 } as const;
@@ -14,12 +15,20 @@ const ramp = (p: Pair, i: number, digits: number): number => {
   const k = 10 ** digits;
   return Math.round((p[0] + (p[1] - p[0]) * (i / (MAX_WEAPON_LEVEL - 1))) * k) / k;
 };
+const counts: readonly Count[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const piercing: readonly Pierce[] = [0, 1, 2, 3, 99];
 /** Eight levels from level-1 and level-8 values. Printed in full in the Game Bible. */
 function levels(damage: Pair, cooldown: Pair, count: Pair, area: Pair, pierce: Pair): WeaponLevel[] {
-  return Array.from({ length: MAX_WEAPON_LEVEL }, (_, i) => ({
-    damage: ramp(damage, i, 0), cooldown: ramp(cooldown, i, 2), count: ramp(count, i, 0),
-    area: ramp(area, i, 0), pierce: ramp(pierce, i, 0),
-  }));
+  return Array.from({ length: MAX_WEAPON_LEVEL }, (_, i) => {
+    const shots = ramp(count, i, 0);
+    const hits = ramp(pierce, i, 0);
+    return {
+      damage: ramp(damage, i, 0), cooldown: ramp(cooldown, i, 2),
+      count: must(counts.find(n => n === shots), `weapon count ${shots} at level ${i + 1}`),
+      area: ramp(area, i, 0),
+      pierce: must(piercing.find(n => n === hits), `pierce value ${hits} at level ${i + 1}`),
+    };
+  });
 }
 
 export const WEAPON_IDS: readonly WeaponId[] = ['insas', 'lmg', 'sniper', 'grenade', 'mortar', 'bofors', 'bayonet'];
