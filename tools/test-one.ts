@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { run } from 'node:test';
+import { spec } from 'node:test/reporters';
 
 const [, , pattern] = process.argv;
 if (!pattern || process.argv.length !== 3) {
@@ -6,8 +7,12 @@ if (!pattern || process.argv.length !== 3) {
   process.exit(2);
 }
 
-const { error, status } = spawnSync(process.execPath, [
-  '--test', '--test-name-pattern', pattern, 'test/core.test.ts', 'test/app/**/*.test.ts',
-], { stdio: 'inherit' });
-if (error) throw error;
-process.exitCode = status ?? 1;
+// In a shared process Node can count matching tests without counting empty test files.
+run({
+  testNamePatterns: pattern,
+  globPatterns: ['test/core.test.ts', 'test/app/**/*.test.ts'],
+  isolation: 'none',
+}).on('test:summary', ({ success, counts }) => {
+  if (!success || counts.passed === 0) process.exitCode = 1;
+  if (success && counts.passed === 0) console.error(`No runnable test matches: ${pattern}`);
+}).compose(spec).pipe(process.stdout);

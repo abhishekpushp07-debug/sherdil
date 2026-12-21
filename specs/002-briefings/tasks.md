@@ -3,7 +3,7 @@
 Use the acceptance criteria in spec.md. The path in each row defines scope. Typecheck changed TypeScript. Check app modules with their named node --test test/app/<module>.test.ts suite. For UI use npm run build and inspect the affected path in the browser. UI rows may add localized keys in src/core/data/strings.ts and mirror them in design/data.json. Never modify simulation data. Isolate parallel work in separate worktrees.
 
 - [x] P002.01 Fix package.json test:one. Select one app and one core test by name.
-- [ ] P002.02 Include nested suites in package.json and expose test:app. Verify app discovery.
+- [x] P002.02 Include nested suites in package.json and expose test:app. Verify app discovery.
 - [ ] P002.03 Teach tools/which-tests.ts to include untracked sources and affected app checks. Test routing without weakening any existing gate.
 - [ ] P002.04 Document real game controls, build and available test commands in README.md. Verify references.
 - [x] P002.05 Derive a safe selected mission in src/app/briefing.ts and tests. Include past records, exclude locked and invalid missions.
