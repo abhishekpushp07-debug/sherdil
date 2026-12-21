@@ -1,4 +1,5 @@
 // Damage, the soldier's weapons, bullets, blasts and the saathi.
+import { assertNever } from './assert.ts';
 import {
   BLADE_R, DT, PASSIVES, PLAYER, POWERS, SAATHI, SAATHI_SLOTS, VIEW, WEAPONS, WEAPON_IDS,
 } from './data/arsenal.ts';
@@ -143,6 +144,7 @@ function fire(w: World, def: WeaponDef, L: WeaponLevel, mul: number): boolean {
       if (cut) w.events.push({ type: 'fire', weapon: 'bayonet' });   // the blades are silent until they touch someone
       return true;
     }
+    default: return assertNever(def.pattern);
   }
 }
 

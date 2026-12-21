@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+function body(file: string, name: string): string {
+  const source = readFileSync(new URL(`../../src/core/${file}.ts`, import.meta.url), 'utf8');
+  const start = source.indexOf(`function ${name}(`);
+  assert.notEqual(start, -1);
+  return source.slice(start, source.indexOf('\n}', start));
+}
+
+test('exhaustive: fire', () => {
+  assert.match(body('combat', 'fire'), /^\s*default:\s*return assertNever\(def\.pattern\);/m);
+});
