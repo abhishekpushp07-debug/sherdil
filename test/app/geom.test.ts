@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { angleDiff, clamp, dist, dist2, norm, segDist } from '../../src/core/geom.ts';
+import { angleDiff, clamp, dist, dist2, norm, rotate, segDist } from '../../src/core/geom.ts';
 import { rndRange, rngNew } from '../../src/core/rng.ts';
 
 test('geom: norm of zero is zero', () => {
@@ -85,4 +85,15 @@ test('geom: dist2 is symmetric', () => {
     assert.equal(dist2(a, a), 0);
     assert.equal(dist(a, a), 0);
   }
+});
+
+test('geom: rotate turns a quarter', () => {
+  const start = { x: 1, y: 0 };
+  const turned = rotate(start, Math.PI / 2);
+  assert.notEqual(turned, start);
+  assert.deepEqual(start, { x: 1, y: 0 });
+  assert.ok(Math.abs(turned.x) < 1e-9);
+  assert.ok(Math.abs(turned.y - 1) < 1e-9);
+  const diagonal = rotate({ x: 3, y: 4 }, Math.PI / 2);
+  assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.y) - 5) < 1e-9);
 });

@@ -8,6 +8,12 @@ export const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const angleTo = (a: Vec, b: Vec): number => Math.atan2(b.y - a.y, b.x - a.x);
 
+/** Radians about the origin. Positive angles turn clockwise on the screen. */
+export function rotate(a: Vec, angle: number): Vec {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  return { x: a.x * cos - a.y * sin, y: a.x * sin + a.y * cos };
+}
+
 export function norm(x: number, y: number): Vec {
   const l = Math.sqrt(x * x + y * y);
   return l < 1e-9 ? { x: 0, y: 0 } : { x: x / l, y: y / l };
