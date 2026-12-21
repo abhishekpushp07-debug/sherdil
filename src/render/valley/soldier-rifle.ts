@@ -1,0 +1,65 @@
+import { Quaternion, Vector3 } from 'three';
+import type { Tailor } from './soldier-mesh.ts';
+import type { Rig } from './soldier.ts';
+
+export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig) {
+  const black = 0x202124, steel = 0x393b3b, stock = 0x474438;
+  pad(b, black, [0,-0.013,0],[0.047,0.117,0.019],true);
+  tube(b,stock,[0,-0.026,0],[0,-0.005,-0.184],0.028);
+  tube(b,stock,[0,0.01,0],[0,0.01,-0.175],0.024);
+  pad(b,steel,[0,0,-0.263],[0.055,0.076,0.262]);
+  tube(b,black,[0,-0.12,-0.201],[0,0,-0.236],0.023);
+  tube(b,steel,[0,0,-0.387],[0,0,-0.83],0.012);
+  pad(b,stock,[0,0.006,-0.495],[0.061,0.06,0.222],true);
+  pad(b,black,[0,-0.078,-0.336],[0.042,0.122,0.072]);
+  tube(b,black,[0,-0.125,-0.336],[0,-0.201,-0.362],0.029);
+  tube(b,black,[0,0,-0.8],[0,0,-0.862],0.02);
+  pad(b,steel,[0,0.041,-0.666],[0.019,0.085,0.023]);
+  pad(b,black,[0,0.055,-0.247],[0.034,0.033,0.107]);
+  tube(b,black,[0,0.083,-0.18],[0,0.083,-0.321],0.026);
+  if (detail) {
+    tube(b,steel,[0,0.083,-0.308],[0,0.083,-0.353],0.035);
+    tube(b,0x263e44,[0,0.083,-0.351],[0,0.083,-0.356],0.025);
+    tube(b,steel,[0,0.083,-0.211],[0,0.083,-0.161],0.032);
+    tube(b,black,[0,0.083,-0.166],[0,0.083,-0.157],0.025);
+    tube(b,black,[0,0.031,-0.45],[0,0.031,-0.664],0.01);
+    for (let i = 0; i < 9; i++) pad(b,steel,[0,0.008,-0.394-0.024*i],[0.065,0.066,0.008]);
+    for (const s of [-1,1]) {
+      for (let i = 0; i < 3; i++) tube(b,steel,[s*0.021,-0.06,-0.351+0.015*i],[s*0.021,-0.137,-0.351+0.015*i],0.003);
+      pad(b,black,[s*0.028,0.013,-0.299],[0.008,0.02,0.095]);
+      tube(b,black,[s*0.024,0.009,-0.263],[s*0.045,0.009,-0.263],0.007);
+    }
+  }
+  for (const { grip, side } of limbs) {
+    pad(grip,0x36352e,[0,0,0],[0.091,0.09,0.085],true);
+    if (!detail) continue;
+    pad(grip,stock,[side*0.032,-0.002,0],[0.051,0.074,0.068],true);
+    for (let i = 0; i < 4; i++) {
+      const y = 0.031-0.019*i;
+      tube(grip,0x292921,[-0.027,y,-0.039],[0.029,y,-0.038],0.011);
+    }
+    tube(grip,0x464534,[side*0.04,0.014,-0.02],[side*0.012,0.038,0.016],0.016);
+  }
+}
+
+// Solve each elbow from a fixed upper-arm length, the grip position and an outward pole.
+export function gripPose({ rifle, limbs }: Rig) {
+  const down = new Vector3(0,-1,0), axis = new Vector3(), elbow = new Vector3();
+  const lower = new Quaternion();
+  return (run: number, recoil: number, carrying: boolean) => {
+    rifle.rotation.set(-0.17 - run*0.18 + recoil*0.18 - (carrying ? 0.29 : 0), 0.195 + run*0.15, 0, 'YXZ');
+    rifle.position.z = -0.107 + recoil*0.033;
+    for (const { upperArm, forearm, side, grip } of limbs) {
+      axis.copy(grip.position).applyQuaternion(rifle.quaternion).add(rifle.position).sub(upperArm.position);
+      const length = axis.length(), upper = -forearm.position.y;
+      const along = (length*length + upper*upper - 0.308*0.308)/(2*length);
+      axis.normalize();
+      elbow.set(side*0.52,-1,0.16);
+      elbow.addScaledVector(axis,-elbow.dot(axis)).setLength(Math.sqrt(Math.max(0,upper*upper-along*along)));
+      elbow.addScaledVector(axis,along);
+      lower.setFromUnitVectors(down,axis.multiplyScalar(length).sub(elbow).normalize());
+      upperArm.quaternion.setFromUnitVectors(down,elbow.normalize());
+      forearm.quaternion.copy(upperArm.quaternion).invert().multiply(lower);
+    }
+  };
+}

@@ -2,6 +2,8 @@ import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vecto
 import { fabric, fieldGear } from './soldier-gear.ts';
 import { tailor, type Tailor } from './soldier-mesh.ts';
 
+import { gripPose, weapon } from './soldier-rifle.ts';
+
 type Role = 'hero' | 'ally' | 'foe' | 'heavy';
 
 function rig() {
@@ -18,6 +20,7 @@ function rig() {
   const hips = joint(root, 'hips', 0, 0.965);
   const chest = joint(hips, 'chest', 0, 0.105);
   const head = joint(chest, 'head', 0, 0.45, -0.016);
+  const rifle = joint(chest, 'rifle', 0.129, 0.354, -0.107);
   function limb(side: number) {
     const prefix = side < 0 ? 'left.' : 'right.';
     const thigh = joint(hips, prefix + 'thigh', side * 0.102, 0);
@@ -25,11 +28,13 @@ function rig() {
     const foot = joint(shin, prefix + 'foot', 0, -0.435);
     const upperArm = joint(chest, prefix + 'upperArm', side * 0.199, 0.389);
     const forearm = joint(upperArm, prefix + 'forearm', 0, -0.307);
-    return { side, thigh, shin, foot, upperArm, forearm };
+    const grip = side < 0 ? joint(rifle, prefix+'grip', -0.018, -0.034, -0.446)
+      : joint(rifle, prefix+'grip', 0, -0.073, -0.218);
+    return { side, thigh, shin, foot, upperArm, forearm, grip };
   }
   const limbs = [limb(-1), limb(1)];
   root.updateMatrixWorld(true);
-  return { root, bones, hips, chest, head, limbs };
+  return { root, bones, hips, chest, head, limbs, rifle };
 }
 export type Rig = ReturnType<typeof rig>;
 
@@ -68,6 +73,7 @@ export function makeSoldier(role: Role) {
   const cut = tailor(r.bones, role === 'hero');
   uniform(cut, r);
   fieldGear(cut, r);
+  weapon(cut, r);
   const material = new MeshStandardMaterial({ vertexColors: true, map: fabric(), roughness: 0.86 });
   const mesh = new SkinnedMesh(cut.geometry(), material);
   mesh.name = 'uniform';
@@ -75,5 +81,10 @@ export function makeSoldier(role: Role) {
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
   r.root.add(mesh);
   mesh.bind(new Skeleton(r.bones));
-  return { root: r.root, dispose: () => mesh.skeleton.dispose() };
+  const aim = gripPose(r);
+  function pose(_timeSeconds: number, runAmount: number, recoil: number, carrying: boolean) {
+    aim(runAmount, recoil, carrying);
+  }
+  pose(0, 0, 0, false);
+  return { root: r.root, pose, dispose: () => mesh.skeleton.dispose() };
 }

@@ -39,3 +39,21 @@ test('soldier: continuous fitted field gear and generated fabric need just one d
     assert.ok(mesh.geometry.getAttribute(key).array.every(Number.isFinite));
   }
 });
+
+test('soldier: both wrists stay seated on the rifle through recoil, running and low ready', () => {
+  const { root, pose } = makeSoldier('hero');
+  for (const [time, run, recoil, carrying] of [[0,0,0,false],[0.2,1,1,false],[1,0.7,0,true]] as const) {
+    pose(time,run,recoil,carrying);
+    root.updateMatrixWorld(true);
+    const rifle = root.getObjectByName('rifle')!;
+    const butt = rifle.getWorldPosition(new Vector3());
+    const muzzle = rifle.localToWorld(new Vector3(0,0,-0.86));
+    assert.ok(muzzle.z < butt.z - 0.61);
+    assert.ok(butt.distanceTo(root.getObjectByName('right.upperArm')!.getWorldPosition(new Vector3())) < 0.16);
+    for (const side of ['left','right']) {
+      const wrist = root.getObjectByName(side + '.forearm')!.localToWorld(new Vector3(0,-0.308,0));
+      const grip = root.getObjectByName(side + '.grip')!.getWorldPosition(new Vector3());
+      assert.ok(wrist.distanceTo(grip) < 0.001);
+    }
+  }
+});
