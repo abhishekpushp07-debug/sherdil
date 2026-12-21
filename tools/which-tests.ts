@@ -1,14 +1,34 @@
-// npm run which  -> prints the cheapest set of checks that covers the files you changed.
-// Rule: never run more than this prints. Never run less.
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { relative, sep } from 'node:path';
 
-const changed = (process.argv.slice(2).length > 0 ? process.argv.slice(2) : execSync('git diff --name-only HEAD', { encoding: 'utf8' }).split('\n')).filter(Boolean);
-const any = (re: RegExp): boolean => changed.some((f) => re.test(f));
-const out: string[] = [];
-if (any(/\.ts$/)) out.push('npm run typecheck            # 2 s, every time a .ts file changes');
-if (any(/^src\/core\//)) out.push('npm test                     # 1 s, the rules changed', 'npm run test:golden          # 10 s, the rules changed: replays all 20 missions');
-else if (any(/^test\/core/)) out.push('npm test                     # 1 s');
-if (any(/^src\/core\/data\/missions/)) out.push('npm run sim -- all 10        # 90 s, mission numbers changed: bot must still win every mission');
-if (any(/^src\/(render|web)\//)) out.push('npm run build                # 1 s, then open out/sher-choti.html once');
-if (any(/^server\//)) out.push('npm run test:server          # the database tests');
-console.log(out.length > 0 ? out.join('\n') : 'Nothing to run: no code changed.');
+function changedFiles(): string[] {
+  const explicit = process.argv.slice(2);
+  if (explicit.length > 0) return explicit.map((file) => relative(process.cwd(), file).split(sep).join('/'));
+
+  return execFileSync('git', ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'], {
+    encoding: 'utf8',
+  }).split('\0').filter(Boolean).map((entry) => entry.slice(3));
+}
+
+function appSuite(file: string): string | null {
+  const path = file.replace(/^src\/(?:app|platform)\/([\w./-]+)\.ts$/, 'test/app/$1.test.ts');
+  return /^test\/app\/[\w./-]+\.test\.ts$/.test(path) && existsSync(path) ? path : null;
+}
+
+const changed = changedFiles();
+const has = (pattern: RegExp): boolean => changed.some((file) => pattern.test(file));
+const checks: string[] = [];
+if (has(/\.ts$/)) checks.push('npm run typecheck');
+if (has(/^src\/core\//)) checks.push('npm test', 'npm run test:golden');
+else if (has(/^test\/core/)) checks.push('npm test');
+if (has(/^src\/core\/data\/missions/)) checks.push('npm run sim -- all 10');
+
+const appSuites = new Set(changed.filter((file) => /^(src\/(app|platform)|test\/app)\//.test(file)).map(appSuite));
+if (appSuites.has(null)) checks.push('npm run test:app');
+else for (const suite of appSuites) checks.push(`node --test ${suite}`);
+
+if (has(/^src\/(app|platform|render|web)\/|^tools\/build\.ts$/)) checks.push('npm run build');
+if (has(/^server\//)) checks.push('npm run test:server');
+if (has(/^(tools\/which-tests|test\/tools\/which-tests\.test)\.ts$/)) checks.push('node --test test/tools/which-tests.test.ts');
+console.log(checks.length > 0 ? checks.join('\n') : 'No checks matched the selected files.');
