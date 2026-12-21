@@ -25,3 +25,4 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `node tools/constitution-check.ts [folder]` | Scan TypeScript under src or the specified folder for code conventions and core isolation. |
 | `node tools/tick.ts P002.13 [specs folder]` | Mark the next task after its check succeeds. Refuse unknown, skipped or repeated IDs. |
 | `node tools/phase-report.ts P002` | Show task IDs by status, then count the checks specified for completed work. |
+| `node tools/spec-lint.ts` | Validate the required files and card format across all 100 phases. |

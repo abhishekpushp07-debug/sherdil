@@ -1,3 +1,6 @@
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
 type Card = { title: string; fields: Map<string, string> };
 
 const requiredFields = ['Goal', 'Read', 'Change', 'Do', 'Check', 'Expect', 'If stuck'];
@@ -56,3 +59,29 @@ export function lint(phase: string, text: string): string[] {
   }
   return problems;
 }
+
+function main(): void {
+  const problems: string[] = [];
+  for (let n = 1; n <= 100; n++) {
+    const phase = `P${String(n).padStart(3, '0')}`;
+    const specPath = join('specs', phase, 'spec.md');
+    const tasksPath = join('specs', phase, 'tasks.md');
+    if (!statSync(specPath, { throwIfNoEntry: false })?.isFile()) problems.push(`${phase} missing ${specPath}`);
+    if (!statSync(tasksPath, { throwIfNoEntry: false })?.isFile()) {
+      problems.push(`${phase} missing ${tasksPath}`);
+      continue;
+    }
+    for (const problem of lint(phase, readFileSync(tasksPath, 'utf8'))) {
+      problems.push(`${problem} (${tasksPath})`);
+    }
+  }
+
+  if (problems.length === 0) {
+    console.log('100 phases OK');
+    return;
+  }
+  for (const problem of problems) console.error(problem);
+  process.exitCode = 1;
+}
+
+if (import.meta.main) main();
