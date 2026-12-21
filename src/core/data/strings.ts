@@ -11,6 +11,7 @@ export const STRINGS: Record<string, Row> = {
   'save.recovered': ['Backup se save mil gaya.', 'बैकअप से सेव मिल गया।', 'Progress restored from backup.'],
   'save.future': ['Update karo. Tab tak save band hai.', 'अपडेट करें। तब तक सेव बंद है।', 'Update Sherdil to save your progress.'],
   'save.unavailable': ['Abhi progress save nahi hogi.', 'अभी प्रगति सेव नहीं होगी।', 'Progress cannot be saved right now.'],
+  'settings.on': ['On', 'चालू', 'On'], 'settings.off': ['Off', 'बंद', 'Off'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 

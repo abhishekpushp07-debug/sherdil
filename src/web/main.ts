@@ -2,19 +2,24 @@ import { createControls, moveStick, movement, releaseStick, setMovementKey, star
 // The playable prototype: title, mission list, the game, the three cards, the result.
 import { DT, VIEW } from '../core/data/arsenal.ts';
 import { MISSIONS, loadoutFor, missionById } from '../core/data/missions.ts';
-import { STRINGS, tr, type Lang } from '../core/data/strings.ts';
+import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
-import { play, playEvents } from './audio.ts';
+import { play, playEvents, setSound } from './audio.ts';
 
 import { openProfile } from '../platform/storage.ts';
 type Screen = { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' } | { at: 'play' } | { at: 'result'; won: boolean; stars: number };
 
 const profile = openProfile(() => localStorage);
 const { save, persist } = profile;
+setSound(save.sound);
+function syncLanguage(): void {
+  document.documentElement.lang = ['hi-Latn', 'hi', 'en'][save.lang]!;
+}
+syncLanguage();
 const L = (key: string): string => tr(save.lang)(key);
 const wonIds = (): number[] => Object.keys(save.stars).map(Number).filter((id) => (save.stars[id] ?? 0) > 0);
 const totalStars = (): number => Object.values(save.stars).reduce((a, b) => a + b, 0);
@@ -50,6 +55,12 @@ function button(label: string, x: number, y: number, w: number, h: number, go: (
   box(c, x, y, w, h, color, PAL.ink, 14);
   text(c, label, x + w / 2, y + h / 2, 26, PAL.white, 'center', true);
   buttons.push({ x, y, w, h, go });
+}
+function setting(x: number, name: string, value: string, go: () => void): void {
+  box(c, x, 1100, 204, 100, '#193443', '#31505f', 12);
+  text(c, name, x + 102, 1130, 22, '#c5d5db', 'center');
+  text(c, value, x + 102, 1170, 26, PAPER, 'center', true);
+  buttons.push({ x, y: 1100, w: 204, h: 100, go });
 }
 function wrap(s: string, x: number, y: number, width: number, size: number, color: string): number {
   c.font = `500 ${size}px system-ui, sans-serif`;
@@ -103,8 +114,15 @@ function draw(): void {
     box(c, 80, 963, 560, 104, GOLD, undefined, 12);
     text(c, L('menu.play'), 360, 1015, 36, NIGHT, 'center', true);
     buttons.push({ x: 80, y: 963, w: 560, h: 104, go: () => { screen = { at: 'story', line: 1 }; } });
-    button(STRINGS['settings.lang']?.[save.lang] ?? '', 60, 1130, 280, 70, () => { save.lang = ((save.lang + 1) % 3) as Lang; persist(); }, '#34495e');
-    button(`${L('settings.blood')}: ${save.blood ? 'ON' : 'OFF'}`, 380, 1130, 280, 70, () => { save.blood = !save.blood; persist(); }, '#34495e');
+    setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
+      save.lang = ((save.lang + 1) % 3) as Lang; syncLanguage(); persist();
+    });
+    setting(258, L('settings.sound'), L(save.sound ? 'settings.on' : 'settings.off'), () => {
+      save.sound = !save.sound; setSound(save.sound); persist();
+    });
+    setting(480, L('settings.blood'), L(save.blood ? 'settings.on' : 'settings.off'), () => {
+      save.blood = !save.blood; persist();
+    });
     if (profile.status !== 'ok') text(c, L(`save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
   } else if (screen.at === 'story') {
     const n = screen.line;
