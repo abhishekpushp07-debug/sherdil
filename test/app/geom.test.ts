@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clamp, norm } from '../../src/core/geom.ts';
+import { angleDiff, clamp, norm } from '../../src/core/geom.ts';
 
 test('geom: norm of zero is zero', () => {
   for (const result of [norm(0, 0), norm(1e-12, 0)]) {
@@ -34,4 +34,12 @@ test('geom: clamp checks low first', () => {
   // Callers must pass the lower bound first.
   assert.equal(clamp(5, 10, 0), 10);
   assert.equal(clamp(20, 10, 0), 0);
+});
+
+test('geom: angleDiff at the half turn', () => {
+  const epsilon = 1e-6;
+  assert.equal(angleDiff(Math.PI, 0), Math.PI);
+  assert.equal(angleDiff(-Math.PI, 0), -Math.PI);
+  assert.ok(Math.abs(angleDiff(Math.PI + epsilon, 0) - (-Math.PI + epsilon)) < 1e-12);
+  assert.ok(Math.abs(angleDiff(-Math.PI - epsilon, 0) - (Math.PI - epsilon)) < 1e-12);
 });
