@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+
 export type Violation = { path: string; line: number; rule: string };
 type Token = { value: string; line: number };
 
@@ -5,7 +7,7 @@ type Token = { value: string; line: number };
 // Template bodies are opaque too, but nested placeholders switch back to code.
 function tokens(text: string): Token[] {
   const source = text.replace(/\r\n?|[\u2028\u2029]/g, '\n');
-  const code = /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|[$_\p{ID_Start}][$\p{ID_Continue}]*|\s+|./uy;
+  const code = /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|`(?:\\[\s\S]|[^`\\$]|\$(?!\{))*`|[$_\p{ID_Start}][$\p{ID_Continue}]*|\s+|./uy;
   const raw = /(?:\\[\s\S]|[^`\\$]|\$(?!\{))+|\$\{|./uy;
   const result: Token[] = [];
   const placeholders: number[] = [];
@@ -47,6 +49,45 @@ function declaration(code: Token[], index: number): boolean {
   return !before || before.line < code[start]!.line || /^[{};]$/.test(before.value);
 }
 
+function quoted(value: string | undefined): string | undefined {
+  if (value && value.length > 1 && /^['"`]/.test(value) && value.at(-1) === value[0]) {
+    return value.slice(1, -1);
+  }
+  return undefined;
+}
+
+// Read the original literal token for side effects, dynamic imports, type imports and re-exports.
+function specifier(code: Token[], i: number): string | undefined {
+  if (code[i - 1]?.value === '.') return;
+  const at = (j: number) => code[j]?.value;
+  const next = at(i + 1);
+  if (at(i) === 'import') {
+    if (next === '(') {
+      // A computed specifier cannot prove that the imported module stays in core.
+      return at(i + 3) === ')' || at(i + 3) === ',' ? quoted(at(i + 2)) ?? '' : '';
+    }
+    const literal = quoted(next);
+    if (literal !== undefined) return literal;
+    if (at(i + 2) === '=' && at(i + 3) === 'require' && at(i + 4) === '(') return quoted(at(i + 5));
+  }
+  let j = i + 1;
+  if (at(j) === 'type' && at(j + 1) !== 'from') j++;
+  if (at(i) === 'import' && /^[$_\p{ID_Start}]/u.test(at(j) ?? '')) {
+    j++;
+    if (at(j) === ',') j++;
+  }
+  if (at(j) === '{') {
+    while (j < code.length && at(j) !== '}') j++;
+    j++;
+  } else if (at(j) === '*') j += at(j + 1) === 'as' ? 3 : 1;
+  return at(j) === 'from' ? quoted(at(j + 1)) : undefined;
+}
+
+function insideCore(file: string, spec: string): boolean {
+  if (!/^\.\.?\//.test(spec) || spec.includes('\\')) return false;
+  return posix.join(posix.dirname(file), spec.replace(/%2e/gi, '.')).startsWith('src/core/');
+}
+
 export function checkSource(path: string, text: string): Violation[] {
   const issues: Violation[] = [];
   const last = new Map<string, number>();
@@ -55,7 +96,8 @@ export function checkSource(path: string, text: string): Violation[] {
     last.set(rule, line);
     issues.push({ path, line, rule });
   }
-  const core = path.startsWith('src/core/');
+  const file = posix.normalize(path.replaceAll('\\', '/'));
+  const core = file.startsWith('src/core/');
   const code = tokens(text);
   let angles = 0;
   for (const [i, { value, line }] of code.entries()) {
@@ -66,6 +108,10 @@ export function checkSource(path: string, text: string): Violation[] {
     if (value === 'any' && (previous === ':' || previous === 'as' || angles > 0)) report(line, 'any');
     if ((value === 'class' || value === 'enum') && declaration(code, i)) report(line, value);
     if (!core) continue;
+    if (value === 'import' || value === 'export') {
+      const spec = specifier(code, i);
+      if (spec !== undefined && !insideCore(file, spec)) report(line, 'core-import');
+    }
     if (value === 'Date') report(line, 'Date');
     if (value === 'Math') {
       const member = i + (code[i + 1]?.value === '?' ? 2 : 1);

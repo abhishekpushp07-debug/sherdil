@@ -69,3 +69,29 @@ test('constitution: core has no random or Date', () => {
   assert.deepEqual(checkSource('src/web/main.ts', text), []);
   assert.deepEqual(checkSource('src/core-extra/main.ts', text), []);
 });
+
+test('constitution: core imports stay inside core', () => {
+  const path = 'src/core/data/sample.ts';
+  const text = [
+    'import type { Vec } from "../types.ts";',
+    'export { ammo } from "./arsenal.ts";',
+    'import "../combat.ts";',
+    'import type { Item } from "package-name";',
+    'export type { Web } from "../../web/main.ts";',
+  ].join('\n');
+  const bad = (line: number) => ({ path, line, rule: 'core-import' });
+  assert.deepEqual(checkSource(path, text), [bad(4), bad(5)]);
+  assert.deepEqual(checkSource(app, text), []);
+  const edges = [
+    '// import "not-code";',
+    'const note = "export * from \'outside\'";',
+    'export * as kit from /* local */ ".././data/arsenal.ts";',
+    'import {',
+    '  type Label as Name,',
+    '} from "../../core-extra/label.ts";',
+    'const data = import("../types.ts");',
+    'const other = import("node:fs");',
+    'import "../../web/settings.ts";',
+  ].join('\n');
+  assert.deepEqual(checkSource(path, edges), [bad(4), bad(8), bad(9)]);
+});
