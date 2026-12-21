@@ -22,7 +22,7 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [x] P004.18 [SOL] Align timer, kill count and pause control without collisions, including the web button region in src/web/main.ts. Test pointer and keyboard pause.
 - [x] P004.19 [SOL] Display remaining timed powers with readable numbers and distinguishable symbols. Inspect simultaneous effects and expiration.
 - [x] P004.20 [SOL] Make the equipped weapon strip readable and localized at four slots. Check a full loadout and long localized names.
-- [ ] P004.21 [SOL] Wrap long radio lines inside the safe area. Inspect representative captions in each language and their expiry.
+- [x] P004.21 [SOL] Wrap long radio lines inside the safe area. Inspect representative captions in each language and their expiry.
 - [ ] P004.22 [SOL] Keep the joystick, active objective and bottom HUD legible together during drags. Check a captured edge drag and release in the browser.
 - [ ] P004.23 [ASTRA] Reuse status values on pause in src/web/main.ts. Check paused delivery, hold and Endless clocks retain exact progress and no stale controls.
 - [ ] P004.24 [ASTRA] Verify repeated HUD draws leave world state, RNG and input unchanged with a focused integration test. Check no queued frames while paused or choosing.

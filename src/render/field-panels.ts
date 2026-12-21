@@ -1,3 +1,4 @@
+import type { Fx } from './draw.ts';
 import { MAX_WEAPON_SLOTS, POWERS, WEAPON_IDS } from '../core/data/arsenal.ts';
 import type { World } from '../core/types.ts';
 import { GOLD, NIGHT, PAPER } from './cover.ts';
@@ -120,5 +121,30 @@ export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
     text(c, `${lang('hud.level')} ${level}`, mid, 1247, 21, GOLD, 'center', true);
     slot++;
   }
+  c.restore();
+}
+
+export function drawRadio(c: Ctx, fx: Fx, lang: Localize): void {
+  if (!fx.radio) return;
+  c.save();
+  const rows = wrap(c, lang(fx.radio.key), 562, 28);
+  const step = Math.min(29, 88 / Math.max(1, rows.length));
+  const height = 45 + step * rows.length;
+  const top = 1159 - height;
+  box(c, 29, top, 662, height, PANEL, GOLD, 15);
+
+  const signalY = top + 37;
+  disc(c, 58, signalY, 3, GOLD);
+  c.strokeStyle = GOLD;
+  c.lineWidth = 2.5;
+  c.lineCap = 'round';
+  for (const r of [8, 15]) {
+    c.beginPath();
+    c.arc(58, signalY, r, -Math.PI * 0.8, -Math.PI * 0.2);
+    c.stroke();
+  }
+  line(c, 85, top + 15, 85, 1144, EDGE, 2);
+  text(c, lang('radio.tag'), 106, top + 22, 21, GOLD, 'left', true);
+  rows.forEach((row, i) => text(c, row, 106, top + 45 + step * (i + 0.25), step - 1, PAPER));
   c.restore();
 }

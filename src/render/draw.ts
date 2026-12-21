@@ -7,11 +7,11 @@ import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
 import { fieldCue, knownTarget } from './navigation.ts';
-import { drawPowers, drawWeapons } from './field-panels.ts';
+import { drawPowers, drawRadio, drawWeapons } from './field-panels.ts';
 import { drawObjective } from './field-objective.ts';
 import { drawHeader } from './field-header.ts';
 import { drawFieldCue } from './field-cue.ts';
-import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
+import { box, disc, hash, line, PAL, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 
@@ -242,5 +242,5 @@ function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
   drawObjective(c, w, lang);
   drawWeapons(c, w, lang);
   drawPowers(c, w, lang);
-  if (fx.radio) { box(c, 60, 1090, 600, 76, 'rgba(20,28,38,0.82)', PAL.josh, 10); text(c, lang('radio.tag'), 80, 1110, 14, PAL.josh, 'left', true); text(c, lang(fx.radio.key), 80, 1140, 19, PAL.white, 'left'); }
+  drawRadio(c, fx, lang);
 }
