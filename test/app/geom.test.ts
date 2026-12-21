@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { angleDiff, clamp, norm, segDist } from '../../src/core/geom.ts';
+import { angleDiff, clamp, dist, dist2, norm, segDist } from '../../src/core/geom.ts';
+import { rndRange, rngNew } from '../../src/core/rng.ts';
 
 test('geom: norm of zero is zero', () => {
   for (const result of [norm(0, 0), norm(1e-12, 0)]) {
@@ -72,4 +73,16 @@ test('geom: segDist with a point segment', () => {
   const atPoint = segDist(point, point, point);
   assert.equal(atPoint, 0);
   assert.ok(!Number.isNaN(atPoint));
+});
+
+test('geom: dist2 is symmetric', () => {
+  const rng = rngNew(42);
+  for (let pair = 0; pair < 20; pair++) {
+    const a = { x: rndRange(rng, -1000, 1000), y: rndRange(rng, -1000, 1000) };
+    const b = { x: rndRange(rng, -1000, 1000), y: rndRange(rng, -1000, 1000) };
+    assert.equal(dist2(a, b), dist2(b, a));
+    assert.equal(dist(a, b), dist(b, a));
+    assert.equal(dist2(a, a), 0);
+    assert.equal(dist(a, a), 0);
+  }
 });
