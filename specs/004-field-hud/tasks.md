@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # 004 • Field navigation and HUD
 
 Read spec.md, the active row and relevant functions only. The navigation group owns src/render/navigation.ts, src/render/destination.ts and their tests in test/app/. The status group owns src/render/status.ts and test/app/status.test.ts. Run the focused named tests plus typecheck, using npm run build for visual changes. Visual rows can integrate via src/render/draw.ts, dedicated render modules, localized strings and the mirrored design table. Keep changes isolated in one commit per checked ID.
@@ -26,5 +28,5 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [x] P004.22 [SOL] Keep the joystick, active objective and bottom HUD legible together during drags. Check a captured edge drag and release in the browser.
 - [x] P004.23 [ASTRA] Reuse status values on pause in src/web/main.ts. Check paused delivery, hold and Endless clocks retain exact progress and no stale controls.
 - [x] P004.24 [ASTRA] Verify repeated HUD draws leave world state, RNG and input unchanged with a focused integration test. Check no queued frames while paused or choosing.
-- [ ] P004.25 [ASTRA] Check the phase acceptance criteria, record receipts, and choose the next unblocked work. No changes to mission tuning or replay fixtures.
+- [x] P004.25 [ASTRA] Check the phase acceptance criteria, record receipts, and choose the next unblocked work. No changes to mission tuning or replay fixtures.
 - [x] P004.26 [ASTRA] Keep captions clear of the soldier and rescue base when missions start near the bottom. Verify cue and drag clearance with both caption positions and the transition between them.
