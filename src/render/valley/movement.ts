@@ -1,6 +1,7 @@
 import { DT, PLAYER } from '../../core/data/arsenal.ts';
 import type { Vec, World } from '../../core/types.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
+import type { TravelPose } from './soldier-motion.ts';
 import { makeSoldier } from './soldier.ts';
 
 type Figure = ReturnType<typeof makeSoldier>;
@@ -8,11 +9,16 @@ type Figure = ReturnType<typeof makeSoldier>;
 // Only the simulation clock moves the skeleton. Redrawing a pause frame is idempotent.
 export function performer(figure: Figure, offset = 0) {
   let last = -1, lastFire = -100, run = 0, cooldown = 0;
+  let gait: TravelPose | undefined;
+  let travelX = 0, travelZ = -1, travelSpeed = 0;
   const root = figure.root;
   function reset(): void {
     last = -1;
     lastFire = -100;
     cooldown = run = 0;
+    gait = undefined;
+    travelX = travelSpeed = 0;
+    travelZ = -1;
   }
   function place(tick: number, pos: Vec, face: number, cd: number, carrying = false, travelHeading = false): void {
     if (tick === last) return;
@@ -30,9 +36,28 @@ export function performer(figure: Figure, offset = 0) {
     const turn = yaw(direction) - root.rotation.y;
     root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (elapsed ? Math.min(1, 20 * elapsed) : 1);
     root.position.set(x, 0, z);
-    run += (speed - run) * Math.min(1, elapsed * 14);
+    const response = Math.min(1, elapsed * 14);
+    run += (speed - run) * response;
     if (run < 0.01) run = 0;
-    figure.pose(tick * DT + offset, run, recoil, carrying);
+    if (travelHeading) {
+      gait ??= { phase: 0, cycleLength: 0, stance: 0.53, x: 0, z: -1, blend: 0 };
+      if (moving) {
+        const redirect = travelSpeed > 0 ? response : 1;
+        travelX += (dx / distance - travelX) * redirect;
+        travelZ += (dz / distance - travelZ) * redirect;
+        travelSpeed = speed;
+        gait.cycleLength = 0.48 + 2.55 * run;
+        gait.stance = 0.53 - 0.19 * run;
+        gait.phase = (gait.phase + distance / gait.cycleLength) % 1;
+      }
+      const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
+      gait.x = cos * travelX - sin * travelZ;
+      gait.z = sin * travelX + cos * travelZ;
+      gait.blend = travelSpeed > 0 ? Math.min(1, run / travelSpeed) : 0;
+      figure.pose(tick * DT + offset, run, recoil, carrying, gait);
+    } else {
+      figure.pose(tick * DT + offset, run, recoil, carrying);
+    }
     last = tick;
     cooldown = cd;
   }

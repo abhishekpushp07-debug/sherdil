@@ -1,35 +1,99 @@
+import { Quaternion, Vector3 } from 'three';
 import type { Rig } from './soldier.ts';
 import { gripPose } from './soldier-rifle.ts';
 
 const unit = (n: number) => Math.max(0, Math.min(1, n));
 
+export type TravelPose = { phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number };
+
+function travelLegs({ hips, limbs }: Rig) {
+  const feet = limbs.map((leg) => ({ ...leg, target: new Vector3() }));
+  const down = new Vector3(0, -1, 0), up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0);
+  const axis = new Vector3(), knee = new Vector3(), shinDirection = new Vector3();
+  const shinTurn = new Quaternion(), footTurn = new Quaternion(), pitch = new Quaternion();
+
+  return (travel: TravelPose, run: number): void => {
+    for (const { side, thigh, shin, foot, target } of feet) {
+      const phase = (travel.phase + (side < 0 ? 0.5 : 0)) % 1;
+      const half = travel.cycleLength * travel.stance / 2;
+      let reach = half - phase * travel.cycleLength;
+      let lift = 0;
+      if (phase > travel.stance) {
+        const swing = (phase - travel.stance) / (1 - travel.stance);
+        const ease = swing * swing * (3 - 2 * swing);
+        // Match the stance's backwards foot velocity at both ends of the swing.
+        reach = -half + 2 * half * ease - travel.cycleLength * (1 - travel.stance) * swing * (1 - swing) * (1 - 2 * swing);
+        lift = Math.sin(Math.PI * swing) ** 2 * (0.05 + 0.19 * run) * travel.blend;
+      }
+      reach *= travel.blend;
+      const lateral = Math.abs(travel.x) * travel.blend;
+      target.set(side * (0.102 + 0.027 * lateral) + travel.x * reach,
+        0.08 + lift, side * (0.044 * (1 - travel.blend) + 0.102 * lateral) + travel.z * reach);
+
+      // Lower the hips as needed so a long cross-step keeps its boot on the snow.
+      const extension = -shin.position.y - foot.position.y - 0.002;
+      const across = target.x - hips.position.x - thigh.position.x;
+      const forward = target.z - hips.position.z;
+      const height = Math.sqrt(Math.max(0, extension * extension - across * across - forward * forward));
+      hips.position.y = Math.min(hips.position.y, target.y + height);
+    }
+
+    for (const { side, thigh, shin, foot, target } of feet) {
+      axis.copy(target).sub(hips.position).sub(thigh.position);
+      const distance = axis.length();
+      const upper = -shin.position.y, lower = -foot.position.y;
+      axis.multiplyScalar(1 / distance);
+      const along = (upper * upper + distance * distance - lower * lower) / (2 * distance);
+      knee.set(0, 0, -1).addScaledVector(axis, axis.z)
+        .setLength(Math.sqrt(Math.max(0, upper * upper - along * along))).addScaledVector(axis, along);
+      shinDirection.copy(axis).multiplyScalar(distance).sub(knee).normalize();
+      thigh.quaternion.setFromUnitVectors(down, knee.normalize());
+      shinTurn.setFromUnitVectors(down, shinDirection);
+      shin.quaternion.copy(thigh.quaternion).invert().multiply(shinTurn);
+      footTurn.setFromAxisAngle(up, -0.42 * travel.x * travel.blend - side * 0.07);
+      pitch.setFromAxisAngle(right, -(target.y - 0.08) * 2.4);
+      foot.quaternion.copy(shinTurn).invert().multiply(footTurn).multiply(pitch);
+    }
+  };
+}
+
 export function movement(r: Rig) {
   const aim = gripPose(r);
+  let plant: ReturnType<typeof travelLegs> | undefined;
   const { hips, chest, head, limbs } = r;
-  return function pose(timeSeconds: number, runAmount: number, recoil: number, carrying: boolean) {
+  return function pose(timeSeconds: number, runAmount: number, recoil: number, carrying: boolean, travel?: TravelPose) {
     const run = unit(runAmount), kick = unit(recoil);
-    const phase = timeSeconds * (2 * Math.PI / 0.54);
+    const phase = travel ? travel.phase * (2 * Math.PI) : timeSeconds * (2 * Math.PI / 0.54);
     const stride = Math.sin(phase), swing = Math.cos(phase);
     const breath = Math.sin(timeSeconds * 2.8) * (1 - 0.75 * run);
-    hips.position.x = -0.024 * swing * run;
-    hips.position.y = 0.962 - run * (0.123 + 0.032 * Math.cos(2 * phase));
+    const height = 0.962 - run * (0.123 + 0.032 * Math.cos(2 * phase));
     chest.position.y = 0.105 + breath * 0.004;
-    chest.rotation.set(-0.04 - 0.2 * run - 0.008 * breath + 0.045 * kick - (carrying ? 0.1 : 0),
-      0.136 * stride * run, 0.039 * swing * run);
+    const pitch = -0.04 - 0.008 * breath + 0.045 * kick - (carrying ? 0.1 : 0);
+
+    if (travel && travel.blend > 0) {
+      const support = Math.cos(phase - travel.stance * Math.PI);
+      hips.position.set((0.032 * support + 0.015 * travel.x) * run, height, 0.025 * travel.z * run);
+      chest.rotation.set(pitch + 0.15 * travel.z * run,
+        (0.092 * stride - 0.045 * travel.x) * run, (-0.034 * support - 0.085 * travel.x) * run);
+      (plant ??= travelLegs(r))(travel, run);
+    } else {
+      hips.position.set(-0.024 * swing * run, height, 0);
+      chest.rotation.set(pitch - 0.2 * run, 0.136 * stride * run, 0.039 * swing * run);
+      for (const { side, thigh, shin, foot } of limbs) {
+        const lift = run * Math.max(0, side * swing) * (0.193 - 0.082 * side * stride);
+        const ankleHeight = height - 0.08 - lift;
+        const reach = side * (0.355 * stride * run - 0.044 * (1 - run));
+        const a = -shin.position.y, b = -foot.position.y;
+        const d = Math.sqrt(ankleHeight * ankleHeight + reach * reach);
+        const bend = Math.acos(Math.min(1, (d*d - a*a - b*b) / (2*a*b)));
+        const turn = Math.atan2(reach, ankleHeight) + Math.atan2(b * Math.sin(bend), a + b * Math.cos(bend));
+        thigh.rotation.set(turn, 0, 0);
+        shin.rotation.set(-bend, 0, 0);
+        foot.rotation.set(bend - turn - lift * 2.95, 0, 0);
+      }
+    }
+
     head.rotation.set(-0.8 * chest.rotation.x + 0.01 * breath, -0.77 * chest.rotation.y, -0.65 * chest.rotation.z);
     aim(run, kick, carrying);
-
-    for (const { side, thigh, shin, foot } of limbs) {
-      // Ankle path in the sagittal plane. Invert the two leg segments to keep stance feet planted.
-      const lift = run * Math.max(0, side * swing) * (0.193 - 0.082 * side * stride);
-      const height = hips.position.y - 0.08 - lift;
-      const reach = side * (0.355 * stride * run - 0.044 * (1 - run));
-      const a = -shin.position.y, b = -foot.position.y;
-      const d = Math.sqrt(height * height + reach * reach);
-      const bend = Math.acos(Math.min(1, (d*d - a*a - b*b) / (2*a*b)));
-      thigh.rotation.x = Math.atan2(reach, height) + Math.atan2(b * Math.sin(bend), a + b * Math.cos(bend));
-      shin.rotation.x = -bend;
-      foot.rotation.x = bend - thigh.rotation.x - lift * 2.95;
-    }
   };
 }
