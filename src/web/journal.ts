@@ -15,11 +15,19 @@ export function drawJournal(
   select: (page: Page) => void, back: () => void,
 ): void {
   box(c, 0, 0, 720, 1280, NIGHT);
-  const gear = page === 'weapons';
+  const gear = page !== 'overview';
+  const tabs = (choices: readonly Page[]): void => {
+    const step = 660 / choices.length;
+    choices.forEach((choice, i) => {
+      button(L((gear ? 'collection.' : 'records.') + choice), 36 + i * step, 117, step - 12, 76,
+        () => select(choice), choice === page ? '#905125' : '#183543');
+    });
+  };
   text(c, L(gear ? 'collection.title' : 'records.title'), 36, 62, 44, PAPER, 'left', true);
   button(L(gear ? 'records.title' : 'collection.title'), 460, 20, 224, 86,
     () => select(gear ? 'overview' : 'weapons'), '#294558');
   if (gear) {
+    tabs(['weapons', 'support']);
     drawCollection(c, page, equipmentFor(save), L);
   } else {
     drawLifetimeRecords(c, lifetimeRecords(save), campaignRecords(save), L, formatPlayTime);
