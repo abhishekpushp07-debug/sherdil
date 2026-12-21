@@ -7,6 +7,7 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
+import { drawConditions } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
@@ -239,6 +240,15 @@ function draw(): void {
     text(c, marker, 360, 60, 25, GOLD, 'center', true);
     text(c, L(`m${mission.id}.name`), 360, 130, 46, PAPER, 'center', true);
     wrap(L(`m${mission.id}.brief`), 360, 210, 632, 25, '#c5d7df');
+    const criteria = screen.info.starCriteria;
+    if (criteria) {
+      const [, bonus, damage] = criteria;
+      drawConditions(c, [
+        L('brief.win'),
+        bonus.kind === 'time' ? L('brief.time') + ' ≤ ' + clock(bonus.seconds) : L('brief.kills') + ' ≥ ' + bonus.kills,
+        L('brief.damage') + ' ≤ ' + damage.maxDamage,
+      ]);
+    } else drawConditions(c, [L('brief.endless')]);
     button(L('brief.start'), 320, 1126, 364, 104, () => start(mission.id));
     button(L('menu.back'), 36, 1126, 250, 104, () => { screen = { at: 'missions' }; }, '#294558');
   } else if (screen.at === 'result') {
