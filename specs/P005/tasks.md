@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P005.01 [SOL] [T1] Test normalising the zero vector
 - [x] P005.02 [SOL] [T1] Test normalised length and direction
-- [ ] P005.03 [SOL] [T1] Test clamp inside and outside bounds
+- [x] P005.03 [SOL] [T1] Test clamp inside and outside bounds
 - [ ] P005.04 [SOL] [T1] Pin clamp behaviour with reversed bounds
 - [ ] P005.05 [SOL] [T1] Test angle difference at plus and minus pi
 - [ ] P005.06 [SOL] [T1] Test angle difference over many turns

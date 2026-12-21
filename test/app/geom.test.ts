@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { norm } from '../../src/core/geom.ts';
+import { clamp, norm } from '../../src/core/geom.ts';
 
 test('geom: norm of zero is zero', () => {
   for (const result of [norm(0, 0), norm(1e-12, 0)]) {
@@ -20,4 +20,12 @@ test('geom: norm has length one', () => {
     assert.equal(Math.sign(unit.x), Math.sign(x));
     assert.equal(Math.sign(unit.y), Math.sign(y));
   }
+});
+
+test('geom: clamp keeps values in range', () => {
+  assert.equal(clamp(5, 0, 10), 5);
+  assert.equal(clamp(-2, 0, 10), 0);
+  assert.equal(clamp(12, 0, 10), 10);
+  assert.equal(clamp(0, 0, 10), 0);
+  assert.equal(clamp(10, 0, 10), 10);
 });
