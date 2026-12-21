@@ -62,6 +62,13 @@ export const STRINGS: Record<string, Row> = {
   'records.campaign': ['Abhiyaan', 'अभियान', 'Campaign'],
   'records.missionsWon': ['Mission jeete', 'जीते हुए मिशन', 'Missions won'],
   'records.stars': ['Sitaare', 'सितारे', 'Stars'],
+  'records.overview': ['Saar', 'सारांश', 'Overview'],
+  'records.lifetime': ['Ab tak ka khel', 'अब तक का खेल', 'All runs'],
+  'records.attempts': ['Koshishein', 'प्रयास', 'Attempts'],
+  'records.wins': ['Jeet', 'जीत', 'Wins'],
+  'records.winRate': ['Jeet ka pratishat', 'जीत का प्रतिशत', 'Win rate'],
+  'records.playTime': ['Khel ka samay', 'खेल का समय', 'Play time'],
+  'records.unrecorded': ['Abhi record nahi', 'कोई रिकॉर्ड नहीं', 'No record yet'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 
