@@ -19,7 +19,8 @@ import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
-import { STILL_KEYS, drawStill } from '../render/stills.ts';
+import { drawPrologue } from '../render/prologue.ts';
+import prologueArt from '../../art/valley/prologue.webp';
 import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
 import { play, playEvents, setSound } from './audio.ts';
@@ -47,6 +48,9 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
 const valley = prepareValley(canvas, invalidate);
 let screen: Screen = { at: 'title' };
+const stills = new Image();
+stills.onload = stills.onerror = () => { if (screen.at === 'story') invalidate(); };
+stills.src = prologueArt;
 let world: World | null = null;
 let fx: Fx = fxNew(save.blood);
 let controls = createControls();
@@ -286,15 +290,16 @@ function draw(): void {
       (id, rect) => buttons.push({ ...rect, go: () => preview(id, journal) }));
   } else if (screen.at === 'story') {
     const n = screen.line;
+    drawPrologue(c, stills, n, L('menu.story'));
     button(L('menu.back'), 40, 30, 178, 90, () => {
       screen = n === 1 ? { at: 'title' } : { at: 'story', line: n - 1 };
-    }, '#294558');
-    button(L('menu.skip'), 502, 30, 178, 90, finishIntro, '#294558');
-    const key = STILL_KEYS[n - 1];
-    if (key) { c.save(); c.translate(40, 150); drawStill(c, key); c.restore(); }
-    wrap(L(`story.${n}`), 360, 760, 600, 30, PAL.white);
-    text(c, `${n} / 6`, 360, 1000, 20, '#8fa1b3', 'center');
-    button(n < 6 ? '›' : L('menu.missions'), 210, 1060, 300, 90, n < 6 ? () => { screen = { at: 'story', line: n + 1 }; } : finishIntro);
+    }, '#193443');
+    button(L('menu.skip'), 502, 30, 178, 90, finishIntro, '#193443');
+    wrap(L(`story.${n}`), 360, 790, 610, 31, PAPER);
+    box(c, 180, 1056, 360, 100, GOLD, undefined, 12);
+    text(c, L(n < 6 ? 'guide.next' : 'menu.missions'), 360, 1106, 32, NIGHT, 'center', true);
+    buttons.push({ x: 180, y: 1056, w: 360, h: 100,
+      go: n < 6 ? () => { screen = { at: 'story', line: n + 1 }; } : finishIntro });
   } else if (screen.at === 'missions') {
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     const chapterStars = (part: number): number => MISSIONS.reduce((sum, m) =>
