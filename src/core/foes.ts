@@ -1,4 +1,5 @@
 // Spawning the dushman and running their very simple brains.
+import { assertNever } from './assert.ts';
 import { addBlast, hurtPlayer, vision } from './combat.ts';
 import { DT, PLAYER } from './data/arsenal.ts';
 import { COVER, ENEMIES, MARCH_AGGRO, SOLID, WARMUP_SECONDS, isContact } from './data/enemies.ts';
@@ -187,6 +188,7 @@ export function updateEnemies(w: World): void {
         }
         break;
       }
+      default: return assertNever(a);
     }
     if (isContact(e.kind) && def.touch > 0 && e.touchCd <= 0 && d < def.radius + PLAYER.r + 2) {
       hurtPlayer(w, def.touch, 'touch');

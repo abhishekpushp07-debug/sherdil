@@ -12,3 +12,7 @@ function body(file: string, name: string): string {
 test('exhaustive: fire', () => {
   assert.match(body('combat', 'fire'), /^\s*default:\s*return assertNever\(def\.pattern\);/m);
 });
+
+test('exhaustive: updateEnemies', () => {
+  assert.match(body('foes', 'updateEnemies'), /^\s*default:\s*return assertNever\(a\);/m);
+});
