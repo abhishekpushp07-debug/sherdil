@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P001.08 [SOL] [T5] Record the build time and file size
 - [x] P001.09 [SOL] [T5] Confirm AGENTS.md loads in a fresh session
 - [x] P001.10 [SOL] [T0] Check that the four skills are loadable
-- [ ] P001.11 [SOL] [T5] Write down that there are no git hooks
+- [x] P001.11 [SOL] [T5] Write down that there are no git hooks
 - [ ] P001.12 [SOL] [T1] Set editor rules and check them
 - [ ] P001.13 [SOL] [T1] Accept a correct pocket commit message
 - [ ] P001.14 [SOL] [T1] Reject badly formed commit messages
