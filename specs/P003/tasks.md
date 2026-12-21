@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # P003 Type contracts: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.22 [SOL] [T1] List and guard the strict compiler flags
 - [x] P003.23 [SOL] [T1] Find exports nobody uses
 - [x] P003.24 [SOL] [T0] Remove the unused exports
-- [ ] P003.25 [SOL] [T2] Phase gate: confirm phase 3 is complete
+- [x] P003.25 [SOL] [T2] Phase gate: confirm phase 3 is complete
 
 ### P003.01  Report exported types without doc comments   [SOL] [T1]
 Goal:   A script lists every exported type in the types file that lacks a doc comment.
@@ -252,3 +254,10 @@ Do:     1. Walk the success list in spec.md and point at the code or test that m
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Which may print nothing after commits, so also pass it the files this phase changed, taken from the git log.
+
+## Phase evidence
+
+- `node tools/doc-check.ts` reports docs OK for all exported shapes in `src/core/types.ts`, including Count and Pierce.
+- The negative examples in `test/types.test-d.ts` make TypeScript flag a missing constraint. `npm run typecheck` passed with the documented errors and required branches. `test/app/exhaustive.test.ts` covers each named dispatch point.
+- Mission definitions, weapon levels, modifiers, nested placement records and loadout arrays are read-only at compile time. Writable state remains on each world. The navigation fixture builds fresh weather records. Its 11 runtime tests passed. The audit found no cast stripping readonly. Existing array assertions in progress and the sprite tool concern fresh lists of keys.
+- The P003.19 replay test matched all 20 previous fingerprints for seed 1999 without regenerating the fixture. The phase gate checks again after the range validation in P003.20.
