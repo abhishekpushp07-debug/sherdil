@@ -19,7 +19,7 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [ ] P003.15 [SOL] Show earned weapon cards in src/render/collection.ts from existing localized rows. Verify all owned entries.
 - [ ] P003.16 [SOL] Show earned passives and companions in collection. Verify long text and empty sections.
 - [ ] P003.17 [SOL] Display how far the next star reward is in collection. Check zero, near and complete states.
-- [ ] P003.18 [ASTRA] Capture a single result snapshot in main and src/app/summary.ts before recording progress. Test repeated reads and no second settlement in test/app/summary.test.ts.
+- [x] P003.18 [ASTRA] Capture a single result snapshot in main and src/app/summary.ts before recording progress. Test repeated reads and no second settlement in test/app/summary.test.ts.
 - [ ] P003.19 [ASTRA] Resolve bonus conditions in summary from the existing briefing criteria. Check equality, fractional values and a defeat against the core.
 - [ ] P003.20 [SOL] Present individual star results in src/render/summary.ts. Check success, loss and Endless.
 - [ ] P003.21 [SOL] Show newly unlocked items in summary, preserving retry and next actions. Inspect simultaneous rewards.

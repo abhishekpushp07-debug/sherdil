@@ -1,11 +1,13 @@
 import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
-import { recordResult, totalStars, unlocked, wonIds } from '../app/progress.ts';
+import { summarize, type ResultSummary } from '../app/summary.ts';
+import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
+import { recordResult, unlocked, wonIds } from '../app/progress.ts';
 import { DT, VIEW } from '../core/data/arsenal.ts';
-import { ENDLESS, MISSIONS, loadoutFor, missionById } from '../core/data/missions.ts';
+import { ENDLESS, MISSIONS, missionById } from '../core/data/missions.ts';
 import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
-import { createWorld, stars, step } from '../core/sim.ts';
+import { createWorld, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { drawLesson } from '../render/training.ts';
@@ -21,10 +23,11 @@ import { openProfile } from '../platform/storage.ts';
 const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type BriefScreen = { at: 'brief'; info: MissionBrief };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
+type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks };
 type Screen =
   | { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' }
   | BriefScreen | Guide | Journal
-  | { at: 'play' } | { at: 'paused' } | { at: 'result'; won: boolean; stars: number };
+  | { at: 'play' } | { at: 'paused' } | ResultScreen;
 
 const profile = openProfile(() => localStorage);
 const { save, persist } = profile;
@@ -43,7 +46,6 @@ const c = canvas.getContext('2d') as Ctx;
 let screen: Screen = { at: 'title' };
 let world: World | null = null;
 let fx: Fx = fxNew(save.blood);
-let missionId = 1;
 let controls = createControls();
 let pick = -1;
 let guidePending = false;
@@ -102,8 +104,7 @@ function start(id: number): void {
   resetInput();
   acc = 0;
   prev = performance.now();
-  missionId = id;
-  world = createWorld(missionById(id), (Date.now() % 1e9) | 0, loadoutFor(wonIds(save), totalStars(save)));
+  world = createWorld(missionById(id), (Date.now() % 1e9) | 0, equipmentFor(save));
   fx = fxNew(save.blood);
   screen = { at: 'play' };
   buttons = [];
@@ -360,24 +361,26 @@ function draw(): void {
       screen = { at: 'guide', page: 0, from };
     }, invite ? '#90461f' : '#294558');
   } else if (screen.at === 'result') {
-    const secs = world ? Math.floor(world.tick * DT) : 0;
+    const { summary } = screen;
+    const { missionId, seconds: secs, won } = summary;
     const endless = missionId === ENDLESS.id;
-    const head = endless ? L('menu.endless') : L(screen.won ? 'result.won' : 'result.lost');
-    text(c, head, 360, 280, 52, screen.won || endless ? GOLD : '#ff897b', 'center', true);
-    const score = endless ? clock(secs) : '★'.repeat(screen.stars) + '☆'.repeat(3 - screen.stars);
+    const head = endless ? L('menu.endless') : L(won ? 'result.won' : 'result.lost');
+    text(c, head, 360, 280, 52, won || endless ? GOLD : '#ff897b', 'center', true);
+    const score = endless ? clock(secs) : '★'.repeat(summary.stars) + '☆'.repeat(3 - summary.stars);
     text(c, score, 360, 390, 76, GOLD, 'center');
-    const best = save.best[missionId];
-    const record = endless ? clock(save.endlessBest)
+    const best = summary.kind === 'mission' ? summary.after : null;
+    const record = summary.kind === 'endless' ? clock(summary.after)
       : [best?.seconds ? clock(best.seconds) : '', `${L('hud.kills')} ${best?.kills ?? 0}`].filter(Boolean).join('  ·  ');
     text(c, `${L('result.best')}  ·  ${record}`, 360, 475, 25, '#bad3df', 'center');
-    if (world) { text(c, `${L('hud.kills')}: ${world.stats.kills}`, 360, 560, 30, PAL.white, 'center'); text(c, `${L('hud.level')}: ${world.p.level}`, 360, 610, 30, PAL.white, 'center'); }
-    if (screen.won && missionId === 10) wrap(L('story.end1'), 360, 700, 600, 26, '#cfd8e3');
-    if (screen.won && missionId === 20) wrap(L('story.end2'), 360, 700, 600, 26, '#cfd8e3');
+    text(c, L('hud.kills') + ': ' + summary.kills, 360, 560, 30, PAL.white, 'center');
+    text(c, L('hud.level') + ': ' + summary.level, 360, 610, 30, PAL.white, 'center');
+    if (won && missionId === 10) wrap(L('story.end1'), 360, 700, 600, 26, '#cfd8e3');
+    if (won && missionId === 20) wrap(L('story.end2'), 360, 700, 600, 26, '#cfd8e3');
     if (profile.status === 'future' || profile.status === 'unavailable') {
       text(c, L(`save.${profile.status}`), 360, 820, 23, GOLD, 'center');
     }
     button(L('result.again'), 110, 880, 500, 96, () => start(missionId));
-    if (screen.won && missionId < 20) button(L('result.next'), 110, 1000, 500, 96, () => preview(missionId + 1), '#b9770e');
+    if (won && missionId < 20) button(L('result.next'), 110, 1000, 500, 96, () => preview(missionId + 1), '#b9770e');
     button(L('menu.missions'), 110, 1120, 500, 80, () => { screen = { at: 'missions' }; }, '#34495e');
   }
 }
@@ -405,14 +408,13 @@ function frame(now: number): void {
       if (world.status !== was) resetInput();
       if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
       if (world.status === 'won' || world.status === 'lost') {
-        const s = stars(world);
-        recordResult(save, {
-          missionId, won: world.status === 'won', stars: s, seconds: Math.floor(world.tick * DT),
-          kills: world.stats.kills, byKind: world.stats.byKind,
-        });
+        const summary = summarize(save, world);
+        const before = { stars: { ...save.stars } };
+        recordResult(save, summary);
         persist();
         guidePending = false;
-        screen = { at: 'result', won: world.status === 'won', stars: s };
+        screen = { at: 'result', summary, unlocked: newUnlocks(before, save) };
+        world = null;
         break;
       }
     }
