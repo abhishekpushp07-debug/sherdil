@@ -1,4 +1,5 @@
 // Mission goals, weather and scripted moments, pick-ups.
+import { assertNever } from './assert.ts';
 import { addBlast } from './combat.ts';
 import { DT, PLAYER, POWERS } from './data/arsenal.ts';
 import { angleTo, clamp, dist } from './geom.ts';
@@ -63,6 +64,7 @@ export function updateGoal(w: World, t: number): void {
     case 'climb':
       if (p.pos.y <= o.summitY) finish(w, true);
       break;
+    default: return assertNever(o);
   }
 }
 

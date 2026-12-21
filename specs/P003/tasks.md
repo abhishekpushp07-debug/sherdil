@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.07 [ASTRA] [T1] Add the assertNever helper
 - [x] P003.08 [ASTRA] [T1] Make weapon firing switch exhaustive
 - [x] P003.09 [ASTRA] [T1] Make enemy brain switch exhaustive
-- [ ] P003.10 [ASTRA] [T1] Make goal update switch exhaustive
+- [x] P003.10 [ASTRA] [T1] Make goal update switch exhaustive
 - [ ] P003.11 [ASTRA] [T1] Make card choice switch exhaustive
 - [ ] P003.12 [SOL] [T5] Start the type test file
 - [ ] P003.13 [SOL] [T5] Add event and choice type cases

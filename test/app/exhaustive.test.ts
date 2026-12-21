@@ -16,3 +16,7 @@ test('exhaustive: fire', () => {
 test('exhaustive: updateEnemies', () => {
   assert.match(body('foes', 'updateEnemies'), /^\s*default:\s*return assertNever\(a\);/m);
 });
+
+test('exhaustive: updateGoal', () => {
+  assert.match(body('goals', 'updateGoal'), /^\s*default:\s*return assertNever\(o\);/m);
+});
