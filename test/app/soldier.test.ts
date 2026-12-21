@@ -81,3 +81,25 @@ test('soldier: alternating lifted feet, planted soles and deterministic idle bre
   assert.deepEqual(state(2.375,0.81),sample);
   assert.deepEqual(state(0,0),idle);
 });
+
+test('soldier: roles have distinct kit and share resources without sharing poses', () => {
+  const mesh = (actor: ReturnType<typeof makeSoldier>) => {
+    const item = actor.root.getObjectByName('uniform');
+    assert.ok(item instanceof SkinnedMesh);
+    return item;
+  };
+  const actors = (['hero','ally','foe','heavy'] as const).map(makeSoldier);
+  const models = actors.map(mesh);
+  const a = makeSoldier('foe'), b = makeSoldier('foe');
+  assert.equal(mesh(a).geometry, mesh(b).geometry);
+  assert.notEqual(mesh(a).skeleton, mesh(b).skeleton);
+  assert.equal(new Set(models.map(m => m.material)).size, 1);
+  assert.equal(new Set(models.map(m => m.geometry)).size, 4);
+  assert.equal(new Set(models.map(m => m.geometry.getAttribute('color').getX(0))).size, 4);
+  for (const model of models.slice(1)) assert.ok(model.geometry.index!.count / 3 < 4600);
+  a.pose(0.24,1,0.2,false);
+  assert.notEqual(a.root.getObjectByName('chest')!.rotation.x, b.root.getObjectByName('chest')!.rotation.x);
+  a.dispose();
+  b.pose(0.4,1,0,false);
+  assert.equal(mesh(b).geometry, models[2]!.geometry);
+});

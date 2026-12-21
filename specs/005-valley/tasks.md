@@ -7,7 +7,7 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 - [x] P005.03 [ASTRA] Equip the soldier with layered fabric, field gear, fitted helmet, boots and gloves. Inspect front and back.
 - [x] P005.04 [ASTRA] Fit the carried rifle to the shoulders and hands. Verify the weapon and grip during poses.
 - [x] P005.05 [ASTRA] Animate breathing, stepping and run cycles with individual joint pose and foot lift. Check repeatability at equal times.
-- [ ] P005.06 [ASTRA] Provide visually distinct neutral opponents and allies with shared reusable rig resources. Verify separation and reuse.
+- [x] P005.06 [ASTRA] Provide visually distinct neutral opponents and allies with shared reusable rig resources. Verify separation and reuse.
 - [x] P005.07 [ASTRA] Create layered 3D ridges, rock strata and snow caps with differentiated light and shadow. Check geometry and silhouette.
 - [x] P005.08 [ASTRA] Add detailed playable terrain with snow, earth and stony variation aligned to simulation coordinates. Check anchoring during movement.
 - [ ] P005.09 [ASTRA] Add three-dimensional evergreen forest clusters, distant depth and open playable lanes. Check tree placement and draw budget.

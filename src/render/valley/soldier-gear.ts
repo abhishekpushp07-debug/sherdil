@@ -1,6 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import type { Tailor } from './soldier-mesh.ts';
-import type { Rig } from './soldier.ts';
+import type { Rig, Role } from './soldier.ts';
 
 // Soft-edged, staggered patches and a fine twill. Non-cloth vertices sample the white corner.
 export function fabric() {
@@ -42,7 +42,7 @@ export function fabric() {
 const web = 0x726b4f, edge = 0x968662, seam = 0x3e3c30, dark = 0x282923, rubber = 0x272622;
 const olive = 0x545840, canvas = 0x68674e;
 
-function helmet({ loft, pad, tube, detail }: Tailor, { head }: Rig) {
+function helmet({ loft, pad, tube, detail }: Tailor, { head }: Rig, role: Role) {
   // High collar, wrapped lower face and anti-glare goggles.
   loft(head, seam, [[-0.06,0.114,0.102],[-0.01,0.098,0.108],[0.048,0.1,0.111],[0.056,0,0]],0.93,true);
   loft(head, canvas, [[0.014,0.09,0.094,-0.019],[0.046,0.089,0.12,-0.019],
@@ -59,11 +59,17 @@ function helmet({ loft, pad, tube, detail }: Tailor, { head }: Rig) {
       tube(head,seam,[side*0.098,0.119,-0.021],[side*0.056,0.026,-0.093],0.009);
     }
   }
-  loft(head, 0x77785a, [[0.147,0.109,0.131,0.008],[0.164,0.119,0.15,-0.004],
+  if (role === 'foe') {
+    loft(head,0x4e3930,[[0.144,0.103,0.126],[0.183,0.107,0.129],[0.239,0.09,0.11],
+      [0.278,0.049,0.065],[0.291,0,0]]);
+    loft(head,0x865740,[[0.146,0.104,0.13],[0.196,0.11,0.13]]);
+    return;
+  }
+  loft(head, role === 'heavy' ? 0x464953 : 0x77785a, [[0.147,0.109,0.131,0.008],[0.164,0.119,0.15,-0.004],
     [0.203,0.12,0.146],[0.235,0.111,0.136],[0.26,0.095,0.118],[0.281,0.071,0.087],
     [0.296,0.037,0.045],[0.299,0,0]],0.93,true,detail ? 36 : 12);
   loft(head,dark,[[0.149,0.119,0.145,-0.002],[0.157,0.124,0.151,-0.004],[0.166,0.121,0.152,-0.004]]);
-  loft(head,web,[[0.18,0.129,0.158],[0.207,0.128,0.156]]);
+  loft(head,role === 'ally' ? 0xbcad7d : web,[[0.18,0.129,0.158],[0.207,0.128,0.156]]);
   if (!detail) return;
   pad(head,seam,[0,0.195,-0.15],[0.054,0.049,0.019]);
   pad(head,dark,[0,0.192,0.148],[0.092,0.039,0.034]);
@@ -76,11 +82,25 @@ function helmet({ loft, pad, tube, detail }: Tailor, { head }: Rig) {
   }
 }
 
-function pack({ loft, pad, tube, detail }: Tailor, { chest, hips }: Rig) {
+function pack({ loft, pad, tube, detail }: Tailor, { chest, hips }: Rig, role: Role) {
   // Carrier, belt and paired shoulder straps.
-  loft(chest, olive, [[0.021,0.18,0.138],[0.085,0.182,0.144],[0.26,0.206,0.15],
+  loft(chest, role === 'foe' ? 0x5f4031 : role === 'heavy' ? 0x36383c : olive, [[0.021,0.18,0.138],[0.085,0.182,0.144],[0.26,0.206,0.15],
     [0.367,0.197,0.141],[0.409,0.143,0.114],[0.42,0,0]],0.69);
   loft(hips, seam, [[0.042,0.195,0.142],[0.104,0.193,0.142]],0.8);
+  if (!detail) {
+    if (role === 'ally') {
+      pad(chest,olive,[0,0.202,0.196],[0.329,0.406,0.184]);
+      tube(chest,0xaa9c75,[-0.184,0.37,0.214],[0.184,0.37,0.214],0.071,8);
+    } else if (role === 'heavy') {
+      pad(chest,0x37393a,[0,0.212,0.198],[0.392,0.442,0.161]);
+      pad(chest,0x56534d,[0,0.227,-0.138],[0.324,0.333,0.084]);
+    }
+    for (const s of [-1,1]) {
+      pad(chest,role === 'foe' ? 0x734433 : web,[s*0.08,0.167,-0.153],[0.132,0.167,0.061]);
+      tube(chest,web,[s*0.124,0.39,0.09],[s*0.126,0.417,-0.072],0.036);
+    }
+    return;
+  }
   pad(hips,dark,[0,0.072,-0.144],[0.087,0.054,0.022]);
   for (const s of [-1,1]) {
     tube(chest,web,[s*0.143,0.414,0.099],[s*0.144,0.421,-0.061],0.036);
@@ -142,12 +162,13 @@ function pack({ loft, pad, tube, detail }: Tailor, { chest, hips }: Rig) {
   tube(chest,dark,[-0.19,0.48,0.247],[-0.196,0.651,0.257],0.0038);
 }
 
-export function fieldGear(cut: Tailor, r: Rig) {
-  helmet(cut, r);
-  pack(cut, r);
+export function fieldGear(cut: Tailor, r: Rig, role: Role) {
+  helmet(cut, r, role);
+  pack(cut, r, role);
   const { loft, pad, tube, detail } = cut;
   for (const { side: s, upperArm, forearm, thigh, shin, foot } of r.limbs) {
-    pad(upperArm,olive,[s*0.076,-0.107,0],[0.045,0.146,0.132],true);
+    if (role === 'heavy') pad(upperArm,0x393e44,[s*0.063,-0.054,0],[0.139,0.227,0.224],true);
+    else pad(upperArm,role === 'foe' ? 0x663726 : olive,[s*0.076,-0.107,0],[0.045,0.146,0.132],true);
     pad(thigh,olive,[s*0.091,-0.233,0],[0.068,0.183,0.181],true);
     pad(thigh,canvas,[s*0.114,-0.174,0],[0.039,0.065,0.177],true);
     pad(shin,seam,[0,-0.021,-0.076],[0.14,0.155,0.058],true);

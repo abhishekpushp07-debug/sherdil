@@ -33,7 +33,7 @@ export function tailor(bones: Bone[], detail: boolean) {
   }
 
   // Elliptical horizontal sections, bottom to top. Values are half-widths in metres.
-  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth = false, count = detail ? 20 : 9, weave = false) {
+  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth = false, count = detail ? 20 : 8, weave = false) {
     bind(bone, tint);
     for (let j = 0; j < rings.length; j++) {
       const [y, w, d, z = 0, x = 0] = rings[j]!;
@@ -53,10 +53,14 @@ export function tailor(bones: Bone[], detail: boolean) {
 
   function pad(bone: Bone, tint: number, [x,y,z]: Point, [width,height,depth]: Point, soft = false) {
     const w = width / 2, h = height / 2, d = depth / 2;
+    if (!detail) {
+      loft(bone, tint, [[y-h,0,0,z,x],[y-h,w,d,z,x],[y+h,w,d,z,x],[y+h,0,0,z,x]],0.43,false,8);
+      return;
+    }
     const edge = Math.min(h, w, d) * (soft ? 0.56 : 0.18);
     loft(bone, tint, [[y-h, 0, 0, z, x], [y-h, w-edge, d-edge, z, x], [y-h+edge, w, d, z, x],
       [y+h-edge, w, d, z, x], [y+h, w-edge, d-edge, z, x], [y+h, 0, 0, z, x]],
-      soft ? 0.48 : 0.24, false, detail ? (soft ? 16 : 10) : 8, soft);
+      soft ? 0.48 : 0.24, false, soft ? 16 : 10, soft);
   }
 
   const axis = new Vector3(), u = new Vector3(), v = new Vector3();

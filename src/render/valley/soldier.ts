@@ -1,11 +1,11 @@
-import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
+import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
 import { fabric, fieldGear } from './soldier-gear.ts';
 import { tailor, type Tailor } from './soldier-mesh.ts';
 
 import { movement } from './soldier-motion.ts';
 import { weapon } from './soldier-rifle.ts';
 
-type Role = 'hero' | 'ally' | 'foe' | 'heavy';
+export type Role = 'hero' | 'ally' | 'foe' | 'heavy';
 
 function rig() {
   const root = new Group();
@@ -39,8 +39,13 @@ function rig() {
 }
 export type Rig = ReturnType<typeof rig>;
 
-function uniform({ loft }: Tailor, { hips, chest, head, limbs }: Rig) {
-  const cotton = 0x787960, canvas = 0x73745a;
+const fabricTints = {
+  hero: [0x787960, 0x73745a], ally: [0x8c9771, 0x6f795c],
+  foe: [0x9e765d, 0x725041], heavy: [0x666a71, 0x464850],
+} as const;
+
+function uniform({ loft }: Tailor, { hips, chest, head, limbs }: Rig, role: Role) {
+  const [cotton, canvas] = fabricTints[role];
   loft(hips, canvas, [[-0.079, 0, 0], [-0.062, 0.145, 0.102], [0.012, 0.19, 0.137, 0.017],
     [0.1, 0.175, 0.119], [0.136, 0.165, 0.103], [0.14, 0, 0]], 0.86, true);
   loft(chest, cotton, [[-0.059, 0, 0], [-0.044, 0.183, 0.132], [0.005, 0.191, 0.134],
@@ -69,14 +74,29 @@ function uniform({ loft }: Tailor, { hips, chest, head, limbs }: Rig) {
   }
 }
 
+const patterns = new Map<Role, BufferGeometry>();
+let material: MeshStandardMaterial | undefined;
+
+function pattern(r: Rig, role: Role) {
+  const existing = patterns.get(role);
+  if (existing) return existing;
+  const cut = tailor(r.bones, role === 'hero');
+  uniform(cut, r, role);
+  fieldGear(cut, r, role);
+  weapon(cut, r);
+  const geometry = cut.geometry();
+  patterns.set(role, geometry);
+  geometry.addEventListener('dispose', () => patterns.delete(role));
+  return geometry;
+}
+
 export function makeSoldier(role: Role) {
   const r = rig();
-  const cut = tailor(r.bones, role === 'hero');
-  uniform(cut, r);
-  fieldGear(cut, r);
-  weapon(cut, r);
-  const material = new MeshStandardMaterial({ vertexColors: true, map: fabric(), roughness: 0.86 });
-  const mesh = new SkinnedMesh(cut.geometry(), material);
+  if (!material) {
+    material = new MeshStandardMaterial({ vertexColors: true, map: fabric(), roughness: 0.86 });
+    material.addEventListener('dispose', () => { material = undefined; });
+  }
+  const mesh = new SkinnedMesh(pattern(r, role), material);
   mesh.name = 'uniform';
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
