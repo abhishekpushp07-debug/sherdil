@@ -49,7 +49,7 @@ function movePlayer(w: World, input: Input): void {
   p.pos.y += input.my * k * speed * DT;
   const pushOut = (cx: number, cy: number, r: number): void => {
     const dx = p.pos.x - cx, dy = p.pos.y - cy;
-    const d = Math.sqrt(dx * dx + dy * dy);
+    const d = dist(p.pos, { x: cx, y: cy });
     if (d < r + PLAYER.r && d > 1e-6) { p.pos.x = cx + (dx / d) * (r + PLAYER.r); p.pos.y = cy + (dy / d) * (r + PLAYER.r); }
   };
   for (const o of w.m.obstacles) if (SOLID[o.kind]) pushOut(o.pos.x, o.pos.y, o.r);
