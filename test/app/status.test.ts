@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENDLESS, loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { updateGoal } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { missionClock } from '../../src/render/status.ts';
+import { missionClock, objectiveStatus } from '../../src/render/status.ts';
 
 function worldFor(id: number) {
   return createWorld(missionById(id), 1, loadoutFor([], 0));
@@ -34,4 +35,15 @@ test('status: other missions and long Endless runs show whole elapsed seconds', 
   assert.deepEqual(missionClock(endless), { kind: 'elapsed', seconds: 0 });
   endless.tick = Math.round(359999 / DT) + 1;
   assert.deepEqual(missionClock(endless), { kind: 'elapsed', seconds: 359999 });
+});
+
+test('status: delivery shows the next stop, remaining stops and hold progress retained outside', () => {
+  const world = worldFor(2);
+  assert.deepEqual(objectiveStatus(world), { kind: 'deliver', stop: 1, total: 3, remainingStops: 3, holdSeconds: 8 });
+  world.goal.step = 1;
+  world.goal.hold = 2.25;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'deliver', stop: 2, total: 3, remainingStops: 2, holdSeconds: 5.75 });
+  world.goal.step = 3;
+  assert.deepEqual(objectiveStatus(world), { kind: 'deliver', stop: null, total: 3, remainingStops: 0, holdSeconds: 0 });
 });
