@@ -23,3 +23,16 @@
 While the world is `choosing`, `step` waits for a card index. A valid selection applies the card, clears the choices, and restores `playing`. The tick counter and playing-tick sequence wait until the next call. Won and lost worlds ignore further input.
 
 Reordering any call changes the replay contract and requires re-recording the golden file.
+
+## Forbidden in core
+
+`npm run check` enforces these restrictions in `src/core`.
+
+| Forbidden | Use instead |
+| --- | --- |
+| `Math.random` | Draw from the seeded world state with `rnd(world.rng)`. |
+| `Math.hypot` | Use `Math.sqrt(dx * dx + dy * dy)` or the existing `dist` helper. |
+| `Date` | Derive elapsed simulation time from `world.tick * DT`. |
+| `performance` | Measure simulation intervals by the difference in tick counts, multiplied by `DT` for seconds. |
+
+When sorting, always break ties explicitly, for example with the entity ID.
