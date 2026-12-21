@@ -50,6 +50,7 @@ export type Attack =
 /** An enemy's base stats and attack, with radius in pixels and movement speed in pixels per second. */
 export type EnemyDef = { kind: EnemyKind; name: string; hp: number; speed: number; radius: number; touch: number; xp: number; attack: Attack };
 
+/** The mission's win conditions and goal settings, with positions in pixels and durations in seconds. */
 export type Objective =
   | { kind: 'survive'; seconds: number }
   | { kind: 'deliver'; stops: readonly Vec[]; holdSeconds: number }
@@ -59,6 +60,7 @@ export type Objective =
   | { kind: 'climb'; summitY: number; speed: number }
   | { kind: 'boss' };
 
+/** Optional visibility, weather, and hazard rules, with distances in pixels and durations in seconds. */
 export type Modifiers = {
   night: null | { vision: number; flareEvery: number; flareFor: number };
   shelling: null | { every: number; count: number; radius: number; damage: number; fuse: number };
@@ -67,13 +69,20 @@ export type Modifiers = {
   march: boolean;
 };
 
+/** An enemy spawn schedule with start and end in seconds since mission start and batch intervals in seconds. */
 export type Wave = { from: number; to: number; kind: EnemyKind; every: number; batch: number; where: SpawnSide };
+/** An enemy placed at mission start, with position in pixels, facing in radians, and an objective-target flag. */
 export type Placed = { kind: EnemyKind; pos: Vec; facing: number; target: boolean };
+/** A terrain obstacle's kind, center position, and radius in pixels. */
 export type Obstacle = { kind: ObstacleKind; pos: Vec; r: number };
+/** A medical or ammo box placed at a world position in pixels. */
 export type Box = { kind: 'dawai' | 'goli'; pos: Vec };
+/** A power pickup scheduled at a time in seconds since mission start. */
 export type Drop = { t: number; kind: 'hawai' | 'roshni' | 'gussa' | 'tiranga' };
+/** A localized radio line scheduled at a time in seconds since mission start. */
 export type Radio = { t: number; key: string };
 
+/** The unlock or coins granted for a mission victory. */
 export type Reward =
   | { kind: 'weapon'; id: WeaponId }
   | { kind: 'passive'; id: PassiveId }
@@ -81,6 +90,7 @@ export type Reward =
   | { kind: 'mode'; id: 'endless' }
   | { kind: 'coins'; amount: number };
 
+/** The mission layout in pixels, scenario rules and rewards, and par targets for bonus stars. */
 export type MissionDef = {
   id: number; key: string; name: string; part: 1 | 2;
   size: { w: number; h: number }; start: Vec;
@@ -93,6 +103,7 @@ export type MissionDef = {
   reward: Reward; coins: number;
 };
 
+/** The weapons, passive upgrades, and Saathi available at mission start. */
 export type Loadout = { weapons: readonly WeaponId[]; passives: readonly PassiveId[]; saathi: readonly SaathiKind[] };
 
 // ---- live state ----
