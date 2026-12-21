@@ -65,3 +65,11 @@ test('geom: segDist at the ends', () => {
   assert.equal(segDist({ x: 9, y: 12 }, a, b), 5);
   assert.equal(segDist({ x: 7, y: 1 }, a, b), 5);
 });
+
+test('geom: segDist with a point segment', () => {
+  const point = { x: 2, y: -4 };
+  assert.equal(segDist({ x: 5, y: 0 }, point, point), 5);
+  const atPoint = segDist(point, point, point);
+  assert.equal(atPoint, 0);
+  assert.ok(!Number.isNaN(atPoint));
+});
