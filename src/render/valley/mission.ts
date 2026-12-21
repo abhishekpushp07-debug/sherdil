@@ -2,6 +2,7 @@ import { vision } from '../../core/combat.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx } from '../draw.ts';
 import { atmosphere } from './atmosphere.ts';
+import { missionBridge } from './bridge.ts';
 import { METRE } from './camera.ts';
 import { cast, inSight } from './cast.ts';
 import { makeEffects } from './effects.ts';
@@ -18,7 +19,10 @@ export function missionScene(image: HTMLImageElement, world: World) {
   const actors = cast();
   const effects = makeEffects();
   const cover = missionCover(world.m);
-  scene.add(makeLandscape(size.w / METRE, size.h / METRE), player.root, actors.root, effects.root, cover.root);
+  const landscape = makeLandscape(size.w / METRE, size.h / METRE);
+  const bridge = missionBridge(world.m, landscape);
+  scene.add(landscape, player.root, actors.root, effects.root, cover.root);
+  if (bridge) scene.add(bridge);
 
   const rescue = objective.kind === 'rescue' ? makeSoldier('ally') : null;
   if (rescue) {
