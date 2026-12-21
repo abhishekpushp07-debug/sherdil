@@ -5,3 +5,11 @@ export function seedFor(mission: number, attempt: number, salt: number): number 
   mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
   return (mixed ^ (mixed >>> 16)) >>> 0;
 }
+
+export function nextAttempt(counts: Readonly<Record<number, number>>, mission: number): {
+  counts: Record<number, number>;
+  attempt: number;
+} {
+  const attempt = (counts[mission] ?? 0) + 1;
+  return { counts: { ...counts, [mission]: attempt }, attempt };
+}

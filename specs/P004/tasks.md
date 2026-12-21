@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.19 [SOL] [T1] Add one entropy source in platform
 - [x] P004.20 [SOL] [T1] Make a seed from mission and attempt
 - [x] P004.21 [SOL] [T1] Prove different attempts get different seeds
-- [ ] P004.22 [SOL] [T1] Count attempts for each mission
+- [x] P004.22 [SOL] [T1] Count attempts for each mission
 - [ ] P004.23 [ASTRA] [T1] Use the new seed in the app
 - [ ] P004.24 [ASTRA] [T1] Refuse other randomness sources in the app
 - [ ] P004.25 [SOL] [T2] Phase gate: confirm phase 4 is complete
