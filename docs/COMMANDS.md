@@ -5,6 +5,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | Script | What it does | Seconds | When to run |
 | --- | --- | ---: | --- |
 | `typecheck` | Check TypeScript without writing output | 0.69 | After editing TypeScript contracts |
+| `check` | Check TypeScript and scan sources for convention violations | 1.57 | After changing a source file |
 | `test` | Run core, rules and top-level app tests | 6.78 | For a phase check or a change shared across suites |
 | `test:one` | Run real tests matching a name, failing on an empty match | not measured | For a focused edit, e.g. `-- "rng: same seed"` |
 | `test:app` | Run all app suites including subfolders | not measured | When several app modules change together |

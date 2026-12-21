@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && node tools/constitution-check.ts",
     "test": "node --test test/core.test.ts \"test/rules/*.test.ts\" \"test/app/*.test.ts\"",
     "test:one": "node tools/one.ts",
     "test:app": "node --test \"test/app/**/*.test.ts\"",
