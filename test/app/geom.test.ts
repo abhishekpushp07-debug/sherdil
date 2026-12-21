@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { angleDiff, clamp, dist, dist2, norm, pointInRect, rotate, segDist } from '../../src/core/geom.ts';
+import { angleDiff, angleTo, clamp, dist, dist2, lerp, must, norm, pointInRect, rotate, segDist, v } from '../../src/core/geom.ts';
 import { rndRange, rngNew } from '../../src/core/rng.ts';
 
 test('geom: norm of zero is zero', () => {
@@ -130,4 +130,23 @@ test('geom: pointInRect counts edges', () => {
   for (const [x, y] of [[-4.01, 8], [1, 5.99], [6.01, 8], [1, 10.01]] as const) {
     assert.equal(pointInRect({ x, y }, rect), false, `outside (${x}, ${y})`);
   }
+});
+
+test('geom: doc examples are true', () => {
+  assert.deepEqual(v(1, 2), { x: 1, y: 2 });
+  assert.equal(dist2(v(0, 0), v(3, 4)), 25);
+  assert.equal(dist(v(0, 0), v(3, 4)), 5);
+  assert.equal(clamp(12, 0, 10), 10);
+
+  assert.equal(lerp(0, 10, 0.5), 5);
+  assert.ok(Math.abs(angleTo(v(0, 0), v(0, 1)) - Math.PI / 2) < 1e-9);
+  const unit = norm(3, 4);
+  assert.ok(Math.abs(unit.x - 0.6) < 1e-9 && Math.abs(unit.y - 0.8) < 1e-9);
+  assert.ok(Math.abs(angleDiff(0.5, 0.2) - 0.3) < 1e-9);
+
+  assert.equal(segDist(v(5, 3), v(0, 0), v(10, 0)), 3);
+  const turned = rotate(v(1, 0), Math.PI / 2);
+  assert.ok(Math.abs(turned.x) < 1e-9 && Math.abs(turned.y - 1) < 1e-9);
+  assert.equal(pointInRect(v(2, 1), { x: 0, y: 0, w: 2, h: 2 }), true);
+  assert.equal(must(5, 'x'), 5);
 });
