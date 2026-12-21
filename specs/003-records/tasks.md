@@ -22,7 +22,7 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [x] P003.18 [ASTRA] Capture a single result snapshot in main and src/app/summary.ts before recording progress. Test repeated reads and no second settlement in test/app/summary.test.ts.
 - [x] P003.19 [ASTRA] Resolve bonus conditions in summary from the existing briefing criteria. Check equality, fractional values and a defeat against the core.
 - [x] P003.20 [SOL] Present individual star results in src/render/summary.ts. Check success, loss and Endless.
-- [ ] P003.21 [SOL] Show newly unlocked items in summary, preserving retry and next actions. Inspect simultaneous rewards.
+- [x] P003.21 [SOL] Show newly unlocked items in summary, preserving retry and next actions. Inspect simultaneous rewards.
 - [ ] P003.22 [SOL] Distinguish a first record from an improved result in summary. Check ties and unplayed missions.
 - [ ] P003.23 [SOL] Show the difference between the current and best Endless run in summary. Check positive and negative deltas.
 - [ ] P003.24 [SOL] Add a direct path from results to the record book and back. Verify state survives the round trip without extra writes.

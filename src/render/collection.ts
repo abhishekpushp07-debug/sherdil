@@ -61,7 +61,7 @@ function equipmentIcon(c: Ctx, cx: number, cy: number, kind: EquipmentKind): voi
   disc(c, cx, cy, 2.5, GOLD);
 }
 
-function cardName(label: string): string {
+export function cardName(label: string): string {
   const separator = label.indexOf(':');
   return separator < 0 ? label : label.slice(0, separator);
 }

@@ -367,7 +367,7 @@ function draw(): void {
     }, invite ? '#90461f' : '#294558');
   } else if (screen.at === 'result') {
     const { missionId, won } = screen.summary;
-    drawReport(c, screen.summary, L);
+    drawReport(c, screen.summary, L, screen.unlocked);
     if (won && missionId === 10) wrap(L('story.end1'), 360, 750, 626, 23, '#cfd8e3');
     if (won && missionId === 20) wrap(L('story.end2'), 360, 750, 626, 23, '#cfd8e3');
     if (profile.status === 'future' || profile.status === 'unavailable') {

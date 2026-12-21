@@ -2,6 +2,8 @@ import type { MissionBrief } from '../app/briefing.ts';
 import type { ResultSummary } from '../app/summary.ts';
 import { formatPlayTime } from '../app/records.ts';
 import type { Ctx } from '../render/draw.ts';
+import type { Unlocks } from '../app/unlocks.ts';
+import { cardName } from '../render/collection.ts';
 import { drawSummary } from '../render/summary.ts';
 
 type Label = (key: string) => string;
@@ -16,7 +18,13 @@ export function goalLabel(criterion: Criterion, L: Label): string {
   }
 }
 
-export function drawReport(c: Ctx, run: ResultSummary, L: Label): void {
+export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unlocks): void {
+  const rewards = [
+    ...unlocked.weapons.map(id => cardName(L('card.' + id))),
+    ...unlocked.passives.map(id => cardName(L('card.' + id))),
+    ...unlocked.saathi.map(id => cardName(L('card.saathi.' + id))),
+  ];
+  if (unlocked.endless) rewards.push(L('menu.endless'));
   const endless = run.kind === 'endless';
   const time = formatPlayTime(run.seconds)!;
   const best = endless ? formatPlayTime(run.after)
@@ -33,6 +41,7 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label): void {
         : { label: L('brief.time'), value: time },
     ],
     goals: run.criteria?.map(item => ({ label: goalLabel(item, L), earned: item.earned })) ?? [],
+    rewards: rewards.length ? L('reward.unlocked') + ' ' + rewards.join('  ·  ') : '',
     best: L('result.best') + '  ·  ' + best,
   });
 }

@@ -5,7 +5,7 @@ type Report = {
   title: string; headline: string; success: boolean; score: string;
   stats: readonly { label: string; value: string }[];
   goals: readonly { label: string; earned: boolean }[];
-  best: string;
+  best: string; rewards: string;
 };
 
 export function drawSummary(c: Ctx, report: Report): void {
@@ -27,5 +27,13 @@ export function drawSummary(c: Ctx, report: Report): void {
     text(c, earned ? '★' : '☆', 93, y, 35, earned ? GOLD : '#adc5d0', 'center');
     text(c, label, 143, y, 26, earned ? PAPER : '#adc5d0');
   });
+  if (report.rewards) {
+    box(c, 36, 676, 648, 52, '#213e43', undefined, 12);
+    c.font = 'bold 25px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = GOLD;
+    c.fillText(report.rewards, 360, 702, 618);
+  }
   text(c, report.best, 360, report.goals.length ? 647 : 490, 25, '#bbd9e3', 'center', true);
 }
