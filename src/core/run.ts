@@ -25,5 +25,5 @@ export function runMission(id: number, seed: number, sampleEvery = 0, pilot: (w:
 /** A short fingerprint of the final world. Two runs with the same seed must give the same string. */
 export function fingerprint(w: World): string {
   const p = w.p;
-  return [w.tick, w.status, w.stats.kills, Math.round(w.stats.damageTaken * 100), Math.round(p.pos.x * 100), Math.round(p.pos.y * 100), p.level, w.rng.s].join(':');
+  return [w.tick, w.status, w.stats.kills, Math.round(w.stats.damageTaken * 100), Math.round(p.pos.x * 100), Math.round(p.pos.y * 100), p.level, w.rng.s, w.saathi.length].join(':');
 }
