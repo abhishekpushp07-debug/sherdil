@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P002.11 [SOL] [T1] Find the first unticked pocket block
 - [x] P002.12 [SOL] [T0] Print the next pocket from the specs folder
 - [x] P002.13 [SOL] [T1] Tick a pocket in a task file
-- [ ] P002.14 [SOL] [T1] Refuse to tick out of order
+- [x] P002.14 [SOL] [T1] Refuse to tick out of order
 - [ ] P002.15 [SOL] [T1] Tick from the command line
 - [ ] P002.16 [SOL] [T1] Count done and blocked pockets
 - [ ] P002.17 [SOL] [T1] List checks run in the phase report
