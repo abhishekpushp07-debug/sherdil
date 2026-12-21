@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P002.20 [SOL] [T5] Write the glossary of game words
 - [x] P002.21 [SOL] [T5] Add builder words to the glossary
 - [x] P002.22 [SOL] [T1] Lint the format of one task file
-- [ ] P002.23 [SOL] [T1] Make the linter name each fault
+- [x] P002.23 [SOL] [T1] Make the linter name each fault
 - [ ] P002.24 [SOL] [T0] Lint all one hundred phases
 - [ ] P002.25 [SOL] [T2] Phase gate: confirm phase 2 is complete
 

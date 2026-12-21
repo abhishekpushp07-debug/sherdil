@@ -15,14 +15,18 @@ export function lint(phase: string, text: string): string[] {
 
   for (const line of text.split(/\r?\n/)) {
     const row = /^- \[[ xX]\][ \t]+(P\d{3}\.\d{2})(?=[ \t]|$)(.*)/.exec(line);
-    if (row?.[1]) checklist.set(row[1], row[2] ?? '');
+    if (row?.[1]) {
+      if (checklist.has(row[1])) problems.push(`${row[1]} repeated checklist line`);
+      else checklist.set(row[1], row[2] ?? '');
+    }
 
     if (/^#{1,6}(?:[ \t]|$)/.test(line)) {
       const heading = /^###[ \t]+(P\d{3}\.\d{2})(?=[ \t]|$)(.*)/.exec(line);
       current = undefined;
       if (heading?.[1]) {
         current = { title: heading[2] ?? '', fields: new Map() };
-        cards.set(heading[1], current);
+        if (cards.has(heading[1])) problems.push(`${heading[1]} repeated block`);
+        else cards.set(heading[1], current);
       }
     }
     const field = /^(Goal|Read|Change|Do|Check|Expect|If stuck):(.*)/.exec(line);
@@ -44,6 +48,10 @@ export function lint(phase: string, text: string): string[] {
       if (!card.fields.has(name) || (name !== 'Read' && !card.fields.get(name))) {
         problems.push(`${id} missing ${name} field`);
       }
+    }
+    for (const name of ['Read', 'Change']) {
+      const files = card.fields.get(name)?.split(',').filter((file) => file.trim());
+      if (files && files.length > 3) problems.push(`${id} ${name} lists more than three files`);
     }
   }
   return problems;
