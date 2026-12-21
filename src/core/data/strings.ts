@@ -55,6 +55,9 @@ export const STRINGS: Record<string, Row> = {
   'keys.josh': ['Power chuno  ·  1, 2, 3', 'पावर चुनें  ·  1, 2, 3', 'Choose a power  ·  1, 2, 3'],
   'keys.cover': ['Roko ya jaari rakho  ·  Esc', 'रोकें या जारी रखें  ·  Esc', 'Pause or resume  ·  Esc'],
   'keys.red': ['Button chuno  ·  Tab aur Enter', 'बटन चुनें  ·  Tab और Enter', 'Select a button  ·  Tab and Enter'],
+  'pause.elapsed': ['Samay beeta', 'बीता समय', 'Survived'],
+  'pause.remaining': ['Samay baaki', 'बाकी समय', 'Time left'],
+  'pause.return': ['Chowki lauto', 'चौकी लौटें', 'Return to base'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 

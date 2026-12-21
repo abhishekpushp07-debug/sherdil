@@ -25,5 +25,5 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [x] P002.21 Draw terrain from mission geometry in src/render/map.ts and integrate into the briefing. Inspect wide and tall terrain.
 - [x] P002.22 Plot the start and objective markers in map and tests. Check the supported objective variants.
 - [x] P002.23 Add a localized map legend and distinct marker shapes in render. Inspect legibility in three languages.
-- [ ] P002.24 Explain the active mission goal during pause in main and render. Check campaign, Endless and resume.
+- [x] P002.24 Explain the active mission goal during pause in main and render. Check campaign, Endless and resume.
 - [ ] P002.25 Verify the integrated phase, record evidence for each acceptance criterion and identify the next open work.

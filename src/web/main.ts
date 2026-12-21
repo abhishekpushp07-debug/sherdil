@@ -193,14 +193,32 @@ function drawGuide(guide: Guide): void {
   }, '#294558');
 }
 
+function missionStatus(w: World): string {
+  const elapsed = w.tick * DT;
+  if (w.m.id === ENDLESS.id) return L('pause.elapsed') + '  ' + clock(elapsed);
+  const o = w.m.objective;
+  switch (o.kind) {
+    case 'survive': return L('pause.remaining') + '  ' + clock(Math.ceil(o.seconds - elapsed));
+    case 'deliver': return L('brief.deliver') + '  ' + w.goal.step + ' / ' + o.stops.length;
+    case 'hold': return L('goal.hold') + ' ' + w.goal.leaks + ' / ' + o.maxLeaks;
+    case 'rescue': return w.p.carrying ? L('pause.return')
+      : L('brief.rescue') + '  ' + Math.floor(w.goal.step / 2) + ' / ' + o.casualties.length;
+    case 'climb': return L('goal.climb') + ' ' + Math.ceil((w.p.pos.y - o.summitY) / 10) + ' m';
+    case 'destroy': return L('goal.destroy') + ' ' + w.enemies.filter(e => e.target && e.hp > 0).length;
+    case 'boss': return L('brief.boss');
+  }
+}
+
 function draw(): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
     drawWorld(c, world, fx, L);
     if (screen.at === 'paused') {
       box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
-      text(c, L('pause.title'), 360, 435, 54, PAPER, 'center', true);
-      text(c, L(world.m.id === ENDLESS.id ? 'menu.endless' : `m${world.m.id}.name`), 360, 515, 28, GOLD, 'center');
+      text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);
+      text(c, L(`m${world.m.id}.name`), 360, 303, 33, GOLD, 'center', true);
+      wrap(L(`m${world.m.id}.brief`), 360, 380, 605, 25, PAPER);
+      text(c, missionStatus(world), 360, 534, 26, GOLD, 'center', true);
       button(L('pause.resume'), 110, 604, 500, 108, resume);
       button(L('pause.exit'), 110, 752, 500, 96, () => {
         world = null;
