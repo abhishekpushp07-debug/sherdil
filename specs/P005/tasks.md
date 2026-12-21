@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P005.18 [ASTRA] [T3] Use dist for the push out in movement
 - [x] P005.19 [ASTRA] [T3] Use dist for the stick length
 - [x] P005.20 [SOL] [T5] Document the basic helpers with examples
-- [ ] P005.21 [SOL] [T5] Document the angle helpers with examples
+- [x] P005.21 [SOL] [T5] Document the angle helpers with examples
 - [ ] P005.22 [SOL] [T5] Document the shape helpers with examples
 - [ ] P005.23 [SOL] [T5] Document the random helpers with examples
 - [ ] P005.24 [SOL] [T1] Prove the written examples are true
