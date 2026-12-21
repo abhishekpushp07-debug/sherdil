@@ -1,3 +1,4 @@
+import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import { MISSIONS } from '../core/data/missions.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
 import type { Save } from './save.ts';
@@ -47,4 +48,8 @@ export function formatPlayTime(seconds: number | null): string | null {
   const minutes = Math.floor((elapsed % 3600) / 60);
   const remainder = String(elapsed % 60).padStart(2, '0');
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
+}
+
+export function killBreakdown({ totals: { byKind } }: Pick<Save, 'totals'>) {
+  return ENEMY_KINDS.map((kind) => ({ kind, kills: byKind[kind] }));
 }

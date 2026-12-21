@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { campaignRecords, formatPlayTime, lifetimeRecords } from '../../src/app/records.ts';
+import { campaignRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 
@@ -90,4 +90,19 @@ test('records: duration switches to hours and handles multiple days without wrap
   assert.equal(formatPlayTime(3600), '1:00:00');
   assert.equal(formatPlayTime(3661), '1:01:01');
   assert.equal(formatPlayTime(5 * 86400 + 65), '120:01:05');
+});
+
+test('records: breakdown returns every tracked kind in game order despite ties and zeros', () => {
+  const save = newSave();
+  save.totals.byKind = { boss: 0, drone: 5, top: 0, sniper: 14, bunker: 5, bhaari: 0, tez: 0, sipahi: 150000 };
+  assert.deepEqual(killBreakdown(save), [
+    { kind: 'sipahi', kills: 150000 },
+    { kind: 'tez', kills: 0 },
+    { kind: 'bhaari', kills: 0 },
+    { kind: 'bunker', kills: 5 },
+    { kind: 'sniper', kills: 14 },
+    { kind: 'top', kills: 0 },
+    { kind: 'drone', kills: 5 },
+    { kind: 'boss', kills: 0 },
+  ]);
 });
