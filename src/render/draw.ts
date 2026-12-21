@@ -6,7 +6,7 @@ import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
-import { fieldCue, knownTarget } from './navigation.ts';
+import { fieldCue, knownTarget, radioTopFor } from './navigation.ts';
 import { drawPowers, drawRadio, drawWeapons } from './field-panels.ts';
 import { drawObjective } from './field-objective.ts';
 import { drawHeader } from './field-header.ts';
@@ -16,6 +16,7 @@ import { box, disc, hash, line, PAL, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 export type { Stick } from './field-stick.ts';
+export { radioTopFor } from './navigation.ts';
 
 function turned(c: Ctx, x: number, y: number, a: number, f: () => void): void {
   c.save(); c.translate(x, y); c.rotate(a); f(); c.restore();
@@ -230,20 +231,21 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
   if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) { const x = (hash(i, 3) * 900 + w.tick * (6 + hash(i, 5) * 5)) % 900 - 90, y = (hash(i, 9) * 1400 + w.tick * (9 + hash(i, 4) * 6)) % 1400 - 60; line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2); }
   c.restore();
   if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
-  if (stick) drawStick(c, stick, fx.radio ? 1024 : null);
+  const radioTop = radioTopFor(w.p.pos.y - cam.y, fx.radio !== null);
+  if (stick) drawStick(c, stick, radioTop);
   const next = destination(w);
   const point = next?.pos ?? knownTarget(w);
   if (point) {
-    const cue = fieldCue(w, cam, point, !!fx.radio);
+    const cue = fieldCue(w, cam, point, radioTop);
     if (cue) drawFieldCue(c, cue, next?.kind ?? 'target');
   }
-  hud(c, w, fx, lang);
+  hud(c, w, fx, lang, radioTop);
 }
 
-export function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
+export function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null): void {
   drawHeader(c, w, lang);
   drawObjective(c, w, lang);
   drawWeapons(c, w, lang);
   drawPowers(c, w, lang);
-  drawRadio(c, fx, lang);
+  drawRadio(c, fx, lang, radioTop);
 }

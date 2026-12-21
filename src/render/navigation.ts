@@ -47,7 +47,7 @@ export function knownTarget(w: World): Vec | null {
 }
 
 const field = { x: 0, y: 164, w: VIEW.w, h: 1172 - 164 };
-const captioned = { ...field, h: 1024 - field.y };
+const RADIO_TOP = 1024;
 const top = field.y + radius, right = field.w - radius;
 const powerLeft = 490 - radius - 6, powerBottom = 404 + radius + 6;
 const clearance = 120;
@@ -58,9 +58,15 @@ function slide(value: number, player: number, low: number, high: number): number
   return after > high || (value < player && before >= low) ? before : after;
 }
 
-export function fieldCue(w: World, cam: Vec, goal: Vec, radio: boolean): Cue | null {
+export function radioTopFor(playerScreenY: number, hasRadio: boolean): number | null {
+  if (!hasRadio) return null;
+  return playerScreenY >= 980 ? 800 : RADIO_TOP;
+}
+
+export function fieldCue(w: World, cam: Vec, goal: Vec, radio: number | boolean | null): Cue | null {
   if (w.status !== 'playing') return null;
-  const safe = radio ? captioned : field;
+  const radioTop = radio === true ? RADIO_TOP : typeof radio === 'number' ? radio : null;
+  const safe = radioTop === null ? field : { ...field, h: radioTop - field.y };
   const p = w.p;
   const cue = edgeCue(p.pos, goal, cam, safe);
   if (!cue) return null;

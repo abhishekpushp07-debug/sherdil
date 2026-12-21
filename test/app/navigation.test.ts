@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { camera as cameraFor } from '../../src/render/draw.ts';
-import { edgeCue, fieldCue, knownTarget } from '../../src/render/navigation.ts';
+import { edgeCue, fieldCue, knownTarget, radioTopFor } from '../../src/render/navigation.ts';
 
 const camera = { x: 800, y: 1000 };
 const safe = { x: 0, y: 164, w: 720, h: 1008 };
@@ -125,7 +125,8 @@ test('navigation: field allows space beside active powers and uses the original 
 
 test('navigation: field keeps the entire cue clear of HUD corners, active powers and the player', () => {
   const w = world(3);
-  for (const radio of [true, false]) for (const active of [true, false]) {
+  const radioBounds = [[true, 1024], [false, 1172], [800, 800], [1024, 1024], [null, 1172]] as const;
+  for (const [radio, bottom] of radioBounds) for (const active of [true, false]) {
     w.p.gussa = active ? 1 : 0;
     for (const px of [14, 38, 360, 448, 675, 706]) for (const py of [14, 202, 380, 448, 704, 986, 1134, 1266]) {
       w.p.pos = worldPoint(px, py);
@@ -135,11 +136,28 @@ test('navigation: field keeps the entire cue clear of HUD corners, active powers
         assert.ok(cue);
         const { x, y, angle } = cue;
         assert.ok(x - 38 >= 0 && x + 38 <= 720);
-        assert.ok(y - 38 >= 164 && y + 38 <= (radio ? 1024 : 1172));
+        assert.ok(y - 38 >= 164 && y + 38 <= bottom);
         assert.ok(!active || x + 38 < 490 || y - 38 > 404);
         assert.ok(Math.hypot(px - x, py - y) >= 120);
         assert.equal(angle, Math.atan2(gy - y, gx - x));
       }
+    }
+  }
+});
+
+test('navigation: radio lifts at the screen threshold and clears the delivery and rescue starts', () => {
+  assert.equal(radioTopFor(979.99, true), 1024);
+  assert.equal(radioTopFor(980, true), 800);
+  assert.equal(radioTopFor(980, false), null);
+  for (const id of [2, 4]) {
+    const w = world(id);
+    const cam = cameraFor(w);
+    const playerScreenY = w.p.pos.y - cam.y;
+    const radioTop = radioTopFor(playerScreenY, true);
+    assert.equal(radioTop, 800);
+    assert.ok(radioTop + 135 < playerScreenY - 27);
+    if (w.m.objective.kind === 'rescue') {
+      assert.ok(radioTop + 135 < w.m.objective.base.y - cam.y - 50);
     }
   }
 });

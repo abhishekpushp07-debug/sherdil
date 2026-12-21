@@ -27,4 +27,4 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [x] P004.23 [ASTRA] Reuse status values on pause in src/web/main.ts. Check paused delivery, hold and Endless clocks retain exact progress and no stale controls.
 - [x] P004.24 [ASTRA] Verify repeated HUD draws leave world state, RNG and input unchanged with a focused integration test. Check no queued frames while paused or choosing.
 - [ ] P004.25 [ASTRA] Check the phase acceptance criteria, record receipts, and choose the next unblocked work. No changes to mission tuning or replay fixtures.
-- [ ] P004.26 [ASTRA] Keep captions clear of the soldier and rescue base when missions start near the bottom. Verify cue and drag clearance with both caption positions and the transition between them.
+- [x] P004.26 [ASTRA] Keep captions clear of the soldier and rescue base when missions start near the bottom. Verify cue and drag clearance with both caption positions and the transition between them.

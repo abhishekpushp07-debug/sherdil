@@ -124,13 +124,14 @@ export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
   c.restore();
 }
 
-export function drawRadio(c: Ctx, fx: Fx, lang: Localize): void {
-  if (!fx.radio) return;
+export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | null): void {
+  if (!fx.radio || radioTop === null) return;
   c.save();
   const rows = wrap(c, lang(fx.radio.key), 562, 28);
   const step = Math.min(29, 88 / Math.max(1, rows.length));
   const height = 45 + step * rows.length;
-  const top = 1159 - height;
+  const bottom = radioTop + 135;
+  const top = bottom - height;
   box(c, 29, top, 662, height, PANEL, GOLD, 15);
 
   const signalY = top + 37;
@@ -143,7 +144,7 @@ export function drawRadio(c: Ctx, fx: Fx, lang: Localize): void {
     c.arc(58, signalY, r, -Math.PI * 0.8, -Math.PI * 0.2);
     c.stroke();
   }
-  line(c, 85, top + 15, 85, 1144, EDGE, 2);
+  line(c, 85, top + 15, 85, bottom - 15, EDGE, 2);
   text(c, lang('radio.tag'), 106, top + 22, 21, GOLD, 'left', true);
   rows.forEach((row, i) => text(c, row, 106, top + 45 + step * (i + 0.25), step - 1, PAPER));
   c.restore();

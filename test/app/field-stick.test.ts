@@ -19,7 +19,7 @@ test('field stick: captured drags clear all screen edges and radio without chang
     { origin: { x: VIEW.w, y: 600 }, handle: { x: VIEW.w + 60, y: 600 } },
   ];
 
-  for (const radioTop of [null, 1024, 855]) {
+  for (const radioTop of [null, 1024, 800]) {
     for (const stick of drags) {
       Object.freeze(stick.origin);
       Object.freeze(stick.handle);
