@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
+
+const byKind = { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 };
+
+function blankProgress() {
+  return {
+    stars: {} as Record<number, number>,
+    best: {} as Record<number, { seconds: number; kills: number }>,
+    endlessBest: 0,
+  };
+}
 
 test('story missions unlock after a win on the previous mission', () => {
   const save = { stars: { 1: 0 } };
@@ -24,4 +34,36 @@ test('progress reads ignore Endless and unknown mission ids', () => {
   assert.equal(unlocked(save, 22), false);
   assert.equal(unlocked(save, 0), false);
   assert.equal(unlocked(save, 1.5), false);
+});
+
+test('mission records keep best stars, fastest wins and most kills', () => {
+  const save = blankProgress();
+  const missionId = 1;
+  recordResult(save, { missionId, won: false, stars: 0, seconds: 10, kills: 12, byKind });
+  assert.deepEqual(save.stars, {});
+  assert.deepEqual(save.best[1], { seconds: 0, kills: 12 });
+
+  recordResult(save, { missionId, won: true, stars: 2, seconds: 90, kills: 18, byKind });
+  recordResult(save, { missionId, won: true, stars: 3, seconds: 92, kills: 16, byKind });
+  recordResult(save, { missionId, won: true, stars: 1, seconds: 80, kills: 15, byKind });
+  recordResult(save, { missionId, won: false, stars: 0, seconds: 20, kills: 17, byKind });
+
+  assert.deepEqual(save.stars, { 1: 3 });
+  assert.deepEqual(save.best[1], { seconds: 80, kills: 18 });
+});
+
+test('Endless records only its longest survival and awards no stars', () => {
+  const save = blankProgress();
+  const missionId = ENDLESS.id;
+  recordResult(save, { missionId, won: false, stars: 0, seconds: 120, kills: 30, byKind });
+  recordResult(save, { missionId, won: true, stars: 3, seconds: 90, kills: 40, byKind });
+  assert.equal(save.endlessBest, 120);
+  assert.deepEqual(save.stars, {});
+  assert.deepEqual(save.best, {});
+});
+
+test('recording an unknown mission leaves progression intact', () => {
+  const save = blankProgress();
+  recordResult(save, { missionId: 22, won: true, stars: 3, seconds: 20, kills: 12, byKind });
+  assert.deepEqual(save, blankProgress());
 });
