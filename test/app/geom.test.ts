@@ -118,3 +118,16 @@ test('geom: pointInRect inside and outside', () => {
   assert.equal(pointInRect({ x: 1, y: 8 }, rect), true);
   assert.equal(pointInRect({ x: 7, y: 8 }, rect), false);
 });
+
+test('geom: pointInRect counts edges', () => {
+  const rect = { x: -4, y: 6, w: 10, h: 4 };
+  for (const [x, y] of [
+    [-4, 6], [6, 6], [6, 10], [-4, 10],
+    [-4, 8], [1, 6], [6, 8], [1, 10],
+  ] as const) {
+    assert.equal(pointInRect({ x, y }, rect), true, `boundary (${x}, ${y})`);
+  }
+  for (const [x, y] of [[-4.01, 8], [1, 5.99], [6.01, 8], [1, 10.01]] as const) {
+    assert.equal(pointInRect({ x, y }, rect), false, `outside (${x}, ${y})`);
+  }
+});
