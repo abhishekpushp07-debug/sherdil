@@ -5,8 +5,9 @@ import { seconds } from '../core/sim.ts';
 import type { World } from '../core/types.ts';
 
 export type ObjectiveStatus =
-  | { kind: 'survive' | 'endless' | 'hold' | 'destroy' | 'boss' | 'climb' }
+  | { kind: 'survive' | 'endless' | 'destroy' | 'boss' | 'climb' }
   | { kind: 'deliver'; stop: number | null; total: number; remainingStops: number; holdSeconds: number }
+  | { kind: 'hold'; leaks: number; maxLeaks: number; graceSeconds: number | null; failed: boolean }
   | { kind: 'rescue'; phase: 'approach' | 'lift' | 'return' | 'complete'; casualty: number | null; total: number; liftSeconds: number };
 
 export function missionClock(world: World): { kind: 'remaining' | 'elapsed'; seconds: number } {
@@ -39,6 +40,13 @@ export function objectiveStatus({ m, goal, p }: World): ObjectiveStatus {
     return {
       kind: 'rescue', phase: dist(p.pos, target) <= STOP_R ? 'lift' : 'approach',
       casualty: index + 1, total, liftSeconds: Math.max(0, objective.liftSeconds - goal.hold),
+    };
+  }
+  if (objective.kind === 'hold') {
+    return {
+      kind: 'hold', leaks: goal.leaks, maxLeaks: objective.maxLeaks,
+      graceSeconds: goal.outside > 0 ? Math.max(0, objective.graceSeconds - goal.outside) : null,
+      failed: goal.outside > objective.graceSeconds || goal.leaks >= objective.maxLeaks,
     };
   }
   return { kind: objective.kind };

@@ -77,3 +77,32 @@ test('status: rescue follows the approach, lift and return for two casualties', 
   updateGoal(world, 0);
   assert.deepEqual(objectiveStatus(world), { kind: 'rescue', phase: 'complete', casualty: null, total: 2, liftSeconds: 0 });
 });
+
+test('status: bridge grace hits zero at the exact boundary and fails after it', () => {
+  const world = worldFor(6);
+  const { objective } = world.m;
+  assert.equal(objective.kind, 'hold');
+  assert.deepEqual(objectiveStatus(world), { kind: 'hold', leaks: 0, maxLeaks: 12, graceSeconds: null, failed: false });
+  world.p.pos.x = objective.zone.x - 1;
+  world.goal.outside = 1.5;
+  assert.deepEqual(objectiveStatus(world), { kind: 'hold', leaks: 0, maxLeaks: 12, graceSeconds: 2.5, failed: false });
+
+  world.goal.outside = objective.graceSeconds - DT;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'hold', leaks: 0, maxLeaks: 12, graceSeconds: 0, failed: false });
+  assert.equal(world.status, 'playing');
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'hold', leaks: 0, maxLeaks: 12, graceSeconds: 0, failed: true });
+  assert.equal(world.status, 'lost');
+});
+
+test('status: the maximum leak count already loses the hold objective', () => {
+  const world = worldFor(6);
+  world.goal.leaks = 11;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'hold', leaks: 11, maxLeaks: 12, graceSeconds: null, failed: false });
+  world.goal.leaks++;
+  updateGoal(world, 0);
+  assert.deepEqual(objectiveStatus(world), { kind: 'hold', leaks: 12, maxLeaks: 12, graceSeconds: null, failed: true });
+  assert.equal(world.status, 'lost');
+});
