@@ -141,3 +141,14 @@ test('constitution: core has no Date.now', () => {
   assert.deepEqual(checkSource(core, text), [2, 3, 4].map(line => ({ path: core, line, rule: 'Date' })));
   assert.deepEqual(checkSource('src/web/main.ts', text), []);
 });
+
+test('constitution: core has no performance', () => {
+  const text = [
+    'const start = performance.now();',
+    'const clock = performance;',
+    'const end = globalThis.performance.now();',
+    'const performanceNote = "performance.now"; // performance',
+  ].join('\n');
+  assert.deepEqual(checkSource(core, text), [1, 2, 3].map(line => ({ path: core, line, rule: 'performance' })));
+  assert.deepEqual(checkSource('src/web/main.ts', text), []);
+});

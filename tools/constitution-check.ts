@@ -115,7 +115,8 @@ export function checkSource(path: string, text: string): Violation[] {
       const spec = specifier(code, i);
       if (spec !== undefined && !insideCore(file, spec)) report(line, 'core-import');
     }
-    if (value === 'Date') report(line, 'Date');
+    // Use simulation ticks in place of new Date(), Date.now() or performance.now().
+    if (value === 'Date' || value === 'performance') report(line, value);
     if (value === 'Math') {
       const dot = i + (code[i + 1]?.value === '?' ? 2 : 1);
       const key = code[dot]?.value === '.' ? dot + 1 : dot;
