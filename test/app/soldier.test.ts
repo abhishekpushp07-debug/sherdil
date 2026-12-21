@@ -57,3 +57,27 @@ test('soldier: both wrists stay seated on the rifle through recoil, running and 
     }
   }
 });
+
+test('soldier: alternating lifted feet, planted soles and deterministic idle breathing', () => {
+  const { root, pose } = makeSoldier('hero');
+  const state = (time: number, run: number, carrying = false) => {
+    pose(time,run,0,carrying);
+    root.updateMatrixWorld(true);
+    const y = (name: string) => root.getObjectByName(name)!.getWorldPosition(new Vector3()).y;
+    return [y('left.foot'),y('right.foot'),y('head'),root.getObjectByName('chest')!.rotation.x] as const;
+  };
+  const idle = state(0,0);
+  assert.notEqual(state(1,0)[3],idle[3]);
+  assert.ok(state(0,1)[1] > state(0,1)[0] + 0.1);
+  assert.ok(state(0.27,1)[0] > state(0.27,1)[1] + 0.1);
+  for (const run of [0,0.25,0.5,0.75,1]) {
+    for (let i = 0; i < 32; i++) {
+      const [left,right] = state(i*0.54/32,run);
+      assert.ok(Math.abs(Math.min(left,right) - 0.08) < 0.00001);
+    }
+  }
+  const sample = state(2.375,0.81);
+  assert.notDeepEqual(state(2.375,0.81,true),sample);
+  assert.deepEqual(state(2.375,0.81),sample);
+  assert.deepEqual(state(0,0),idle);
+});

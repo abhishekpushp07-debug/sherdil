@@ -2,7 +2,8 @@ import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vecto
 import { fabric, fieldGear } from './soldier-gear.ts';
 import { tailor, type Tailor } from './soldier-mesh.ts';
 
-import { gripPose, weapon } from './soldier-rifle.ts';
+import { movement } from './soldier-motion.ts';
+import { weapon } from './soldier-rifle.ts';
 
 type Role = 'hero' | 'ally' | 'foe' | 'heavy';
 
@@ -81,10 +82,7 @@ export function makeSoldier(role: Role) {
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
   r.root.add(mesh);
   mesh.bind(new Skeleton(r.bones));
-  const aim = gripPose(r);
-  function pose(_timeSeconds: number, runAmount: number, recoil: number, carrying: boolean) {
-    aim(runAmount, recoil, carrying);
-  }
+  const pose = movement(r);
   pose(0, 0, 0, false);
   return { root: r.root, pose, dispose: () => mesh.skeleton.dispose() };
 }

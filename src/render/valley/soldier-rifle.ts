@@ -47,7 +47,7 @@ export function gripPose({ rifle, limbs }: Rig) {
   const down = new Vector3(0,-1,0), axis = new Vector3(), elbow = new Vector3();
   const lower = new Quaternion();
   return (run: number, recoil: number, carrying: boolean) => {
-    rifle.rotation.set(-0.17 - run*0.18 + recoil*0.18 - (carrying ? 0.29 : 0), 0.195 + run*0.15, 0, 'YXZ');
+    rifle.rotation.set(-0.13 - run*0.06 + recoil*0.14 - (carrying ? 0.125 : 0), 0.195 + run*0.1, 0, 'YXZ');
     rifle.position.z = -0.107 + recoil*0.033;
     for (const { upperArm, forearm, side, grip } of limbs) {
       axis.copy(grip.position).applyQuaternion(rifle.quaternion).add(rifle.position).sub(upperArm.position);
