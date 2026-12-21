@@ -44,3 +44,5 @@ Addition, subtraction, multiplication, division, and `Math.sqrt` are the core's 
 `Math.sin`, `Math.cos`, and `Math.atan2` can differ in their last digits across engines. The golden replays use one engine. Compare replays on the same engine version.
 
 Simulation time advances by whole ticks, each representing 1/30 of a second. The seeded random generator stores its state as an unsigned 32-bit integer.
+
+The slow repeatability test in `test/slow/repeat.test.ts` runs every story mission and Endless with seed 2024 in forward and reverse order, then compares the final fingerprints by mission ID.
