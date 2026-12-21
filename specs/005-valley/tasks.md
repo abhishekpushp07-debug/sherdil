@@ -20,7 +20,7 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 - [ ] P005.16 [ASTRA] Render a close establishing view of the soldier facing the valley behind the launch tribute. Inspect all languages and title legibility.
 - [ ] P005.17 [ASTRA] Drive player motion and facing from live simulation, including idle, travel and stopping. Verify camera tracking.
 - [ ] P005.18 [ASTRA] Synchronize visible enemy and companion actors with world identities, positions and night sight. Check spawning and removal.
-- [ ] P005.19 [SOL] Render pickups and active mission zones in world space. Check progress, rescue and summit.
+- [x] P005.19 [SOL] Render pickups and active mission zones in world space. Check progress, rescue and summit.
 - [ ] P005.20 [SOL] Draw live shots, blast hazards, aim lines and effects in the scene. Check expiration.
 - [ ] P005.21 [ASTRA] Composite gameplay with existing localized HUD and perspective navigation. Verify pause, resumed play and choices.
 - [ ] P005.22 [ASTRA] Keep a tactical alternative and recover from context or initialization failure. Verify forced WebGL loss and unsupported devices.
