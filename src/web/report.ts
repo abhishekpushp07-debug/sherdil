@@ -1,0 +1,38 @@
+import type { MissionBrief } from '../app/briefing.ts';
+import type { ResultSummary } from '../app/summary.ts';
+import { formatPlayTime } from '../app/records.ts';
+import type { Ctx } from '../render/draw.ts';
+import { drawSummary } from '../render/summary.ts';
+
+type Label = (key: string) => string;
+type Criterion = NonNullable<MissionBrief['starCriteria']>[number];
+
+export function goalLabel(criterion: Criterion, L: Label): string {
+  switch (criterion.kind) {
+    case 'win': return L('brief.win');
+    case 'kills': return L('brief.kills') + ' ≥ ' + criterion.kills;
+    case 'time': return L('brief.time') + ' ≤ ' + formatPlayTime(criterion.seconds);
+    case 'damage': return L('brief.damage') + ' ≤ ' + criterion.maxDamage;
+  }
+}
+
+export function drawReport(c: Ctx, run: ResultSummary, L: Label): void {
+  const endless = run.kind === 'endless';
+  const time = formatPlayTime(run.seconds)!;
+  const best = endless ? formatPlayTime(run.after)
+    : [formatPlayTime(run.after.seconds), L('hud.kills') + ' ' + run.after.kills].filter(Boolean).join('  ·  ');
+  drawSummary(c, {
+    title: L(endless ? 'app.operation' : 'm' + run.missionId + '.name'),
+    headline: L(endless ? 'menu.endless' : run.won ? 'result.won' : 'result.lost'),
+    success: run.won || endless,
+    score: endless ? time : '★'.repeat(run.stars) + '☆'.repeat(3 - run.stars),
+    stats: [
+      { label: L('hud.kills'), value: String(run.kills) },
+      { label: L('hud.level'), value: String(run.level) },
+      endless ? { label: L('report.damage'), value: String(Math.ceil(run.damageTaken)) }
+        : { label: L('brief.time'), value: time },
+    ],
+    goals: run.criteria?.map(item => ({ label: goalLabel(item, L), earned: item.earned })) ?? [],
+    best: L('result.best') + '  ·  ' + best,
+  });
+}

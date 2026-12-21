@@ -1,0 +1,31 @@
+import { GOLD, NIGHT, PAPER } from './cover.ts';
+import { box, line, text, type Ctx } from './draw.ts';
+
+type Report = {
+  title: string; headline: string; success: boolean; score: string;
+  stats: readonly { label: string; value: string }[];
+  goals: readonly { label: string; earned: boolean }[];
+  best: string;
+};
+
+export function drawSummary(c: Ctx, report: Report): void {
+  box(c, 0, 0, 720, 1280, NIGHT);
+  text(c, report.title, 360, 53, 25, '#afcbd5', 'center', true);
+  text(c, report.headline, 360, 123, 48, report.success ? PAPER : '#ff9d83', 'center', true);
+  text(c, report.score, 360, 218, 80, GOLD, 'center', true);
+
+  report.stats.forEach(({ label, value }, i) => {
+    const x = 36 + i * 220;
+    box(c, x, 302, 208, 100, '#193745', undefined, 12);
+    text(c, label, x + 104, 329, 22, '#c5d7df', 'center');
+    text(c, value, x + 104, 370, 30, PAPER, 'center', true);
+  });
+
+  report.goals.forEach(({ label, earned }, i) => {
+    const y = 458 + i * 62;
+    if (i > 0) line(c, 64, y - 31, 656, y - 31, '#274657', 1);
+    text(c, earned ? '★' : '☆', 93, y, 35, earned ? GOLD : '#adc5d0', 'center');
+    text(c, label, 143, y, 26, earned ? PAPER : '#adc5d0');
+  });
+  text(c, report.best, 360, report.goals.length ? 647 : 490, 25, '#bbd9e3', 'center', true);
+}

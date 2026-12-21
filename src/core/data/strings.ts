@@ -91,6 +91,7 @@ export const STRINGS: Record<string, Row> = {
   'records.part2': ['Hissa 2', 'भाग 2', 'Part 2'],
   'records.fastest': ['Kam samay', 'न्यूनतम समय', 'Fastest'],
   'records.locked': ['Band', 'बंद', 'Locked'],
+  'report.damage': ['Chot', 'चोट', 'Damage'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 

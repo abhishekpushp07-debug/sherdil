@@ -16,6 +16,7 @@ import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
+import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Journal } from './journal.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
@@ -346,12 +347,7 @@ function draw(): void {
       L('brief.hazards'), screen.info.hazards.map(key => L('hazard.' + key)));
     const info = screen.info;
     if (info.kind === 'mission') {
-      const [, bonus, damage] = info.starCriteria;
-      drawConditions(c, [
-        L('brief.win'),
-        bonus.kind === 'time' ? L('brief.time') + ' ≤ ' + clock(bonus.seconds) : L('brief.kills') + ' ≥ ' + bonus.kills,
-        L('brief.damage') + ' ≤ ' + damage.maxDamage,
-      ]);
+      drawConditions(c, info.starCriteria.map(item => goalLabel(item, L)));
       const earned = '★'.repeat(info.stars) + '☆'.repeat(3 - info.stars);
       text(c, earned, 360, 1009, 40, GOLD, 'center');
       if (info.best) {
@@ -370,23 +366,12 @@ function draw(): void {
       screen = { at: 'guide', page: 0, from: briefing };
     }, invite ? '#90461f' : '#294558');
   } else if (screen.at === 'result') {
-    const { summary } = screen;
-    const { missionId, seconds: secs, won } = summary;
-    const endless = missionId === ENDLESS.id;
-    const head = endless ? L('menu.endless') : L(won ? 'result.won' : 'result.lost');
-    text(c, head, 360, 280, 52, won || endless ? GOLD : '#ff897b', 'center', true);
-    const score = endless ? clock(secs) : '★'.repeat(summary.stars) + '☆'.repeat(3 - summary.stars);
-    text(c, score, 360, 390, 76, GOLD, 'center');
-    const best = summary.kind === 'mission' ? summary.after : null;
-    const record = summary.kind === 'endless' ? clock(summary.after)
-      : [best?.seconds ? clock(best.seconds) : '', `${L('hud.kills')} ${best?.kills ?? 0}`].filter(Boolean).join('  ·  ');
-    text(c, `${L('result.best')}  ·  ${record}`, 360, 475, 25, '#bad3df', 'center');
-    text(c, L('hud.kills') + ': ' + summary.kills, 360, 560, 30, PAL.white, 'center');
-    text(c, L('hud.level') + ': ' + summary.level, 360, 610, 30, PAL.white, 'center');
-    if (won && missionId === 10) wrap(L('story.end1'), 360, 700, 600, 26, '#cfd8e3');
-    if (won && missionId === 20) wrap(L('story.end2'), 360, 700, 600, 26, '#cfd8e3');
+    const { missionId, won } = screen.summary;
+    drawReport(c, screen.summary, L);
+    if (won && missionId === 10) wrap(L('story.end1'), 360, 750, 626, 23, '#cfd8e3');
+    if (won && missionId === 20) wrap(L('story.end2'), 360, 750, 626, 23, '#cfd8e3');
     if (profile.status === 'future' || profile.status === 'unavailable') {
-      text(c, L(`save.${profile.status}`), 360, 820, 23, GOLD, 'center');
+      text(c, L(`save.${profile.status}`), 360, 854, 22, GOLD, 'center');
     }
     button(L('result.again'), 110, 880, 500, 96, () => start(missionId));
     if (won && missionId < 20) button(L('result.next'), 110, 1000, 500, 96, () => preview(missionId + 1), '#b9770e');
