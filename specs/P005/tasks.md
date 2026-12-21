@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P005.12 [SOL] [T1] Test that pick refuses an empty list
 - [x] P005.13 [SOL] [T1] Test the bounds of rndRange
 - [x] P005.14 [ASTRA] [T1] Add a function that rotates a vector
-- [ ] P005.15 [SOL] [T1] Test that rotation keeps length and undoes
+- [x] P005.15 [SOL] [T1] Test that rotation keeps length and undoes
 - [ ] P005.16 [ASTRA] [T1] Add a point in rectangle test
 - [ ] P005.17 [SOL] [T1] Test rectangle edges and corners
 - [ ] P005.18 [ASTRA] [T3] Use dist for the push out in movement

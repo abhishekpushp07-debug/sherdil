@@ -97,3 +97,18 @@ test('geom: rotate turns a quarter', () => {
   const diagonal = rotate({ x: 3, y: 4 }, Math.PI / 2);
   assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.y) - 5) < 1e-9);
 });
+
+test('geom: rotate keeps length', () => {
+  const vectors = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: -3, y: 4 }, { x: 2.75, y: -1800.5 }];
+  for (const start of vectors) {
+    const length = Math.hypot(start.x, start.y);
+    for (let i = -10; i < 10; i++) {
+      const angle = i * Math.PI / 7;
+      const turned = rotate(start, angle);
+      assert.ok(Math.abs(Math.hypot(turned.x, turned.y) - length) < 1e-9);
+      const restored = rotate(turned, -angle);
+      assert.ok(Math.abs(restored.x - start.x) < 1e-9);
+      assert.ok(Math.abs(restored.y - start.y) < 1e-9);
+    }
+  }
+});
