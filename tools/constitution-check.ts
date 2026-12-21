@@ -38,8 +38,23 @@ function tokens(text: string): Token[] {
   return result;
 }
 
+function declaration(code: Token[], index: number): boolean {
+  const next = code[index + 1]?.value ?? '';
+  if (!/^[$_\p{ID_Start}]/u.test(next) && !(next === '{' && code[index - 1]?.value === 'default')) return false;
+  let start = index;
+  while (start > 0 && /^(export|default|declare|abstract|const)$/.test(code[start - 1]!.value)) start--;
+  const before = code[start - 1];
+  return !before || before.line < code[start]!.line || /^[{};]$/.test(before.value);
+}
+
 export function checkSource(path: string, text: string): Violation[] {
   const issues: Violation[] = [];
+  const last = new Map<string, number>();
+  function report(line: number, rule: string) {
+    if (last.get(rule) === line) return;
+    last.set(rule, line);
+    issues.push({ path, line, rule });
+  }
   const code = tokens(text);
   let angles = 0;
   for (const [i, { value, line }] of code.entries()) {
@@ -47,8 +62,8 @@ export function checkSource(path: string, text: string): Violation[] {
     if (value === '<') angles++;
     if (value === '>') angles = Math.max(0, angles - 1);
     if (value === ';') angles = 0;
-    if (value === 'any' && (previous === ':' || previous === 'as' || angles > 0)
-      && issues.at(-1)?.line !== line) issues.push({ path, line, rule: 'any' });
+    if (value === 'any' && (previous === ':' || previous === 'as' || angles > 0)) report(line, 'any');
+    if ((value === 'class' || value === 'enum') && declaration(code, i)) report(line, value);
   }
   return issues;
 }

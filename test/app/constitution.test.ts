@@ -27,3 +27,23 @@ test('constitution: ignores comments and strings', () => {
   ].join('\r\n');
   assert.deepEqual(checkSource(app, text), [7, 8].map(line => ({ path: app, line, rule: 'any' })));
 });
+
+test('constitution: flags class and enum', () => {
+  const text = [
+    'export class Pilot {}',
+    'export default abstract class Field {}',
+    'declare class Vehicle {}',
+    'enum Kind { One }',
+    'export const enum Heading { North }',
+    'declare enum Level { Low }',
+    'const labels = { className: 1, enumValue: 2, class: "name", enum: "type" };',
+    'const item = sample.className + sample.enumValue;',
+    'class A {} export enum B {}',
+  ].join('\n');
+  assert.deepEqual(checkSource(app, text), [
+    ...[1, 2, 3].map(line => ({ path: app, line, rule: 'class' })),
+    ...[4, 5, 6].map(line => ({ path: app, line, rule: 'enum' })),
+    { path: app, line: 9, rule: 'class' },
+    { path: app, line: 9, rule: 'enum' },
+  ]);
+});
