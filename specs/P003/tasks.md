@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.11 [ASTRA] [T1] Make card choice switch exhaustive
 - [x] P003.12 [SOL] [T5] Start the type test file
 - [x] P003.13 [SOL] [T5] Add event and choice type cases
-- [ ] P003.14 [ASTRA] [T5] Make weapon definitions readonly
+- [x] P003.14 [ASTRA] [T5] Make weapon definitions readonly
 - [ ] P003.15 [ASTRA] [T5] Make helper and enemy definitions readonly
 - [ ] P003.16 [ASTRA] [T5] Make goals and modifiers readonly
 - [ ] P003.17 [ASTRA] [T5] Make wave and placement shapes readonly

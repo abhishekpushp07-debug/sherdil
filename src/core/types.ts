@@ -27,12 +27,15 @@ export type BlastTag = 'grenade' | 'mortar' | 'bofors' | 'shell' | 'hawai' | 'dr
 
 // ---- static data ----
 /** Weapon stats at one level, with cooldown in seconds and area in pixels. */
-export type WeaponLevel = { damage: number; cooldown: number; count: number; area: number; pierce: number };
+export type WeaponLevel = {
+  readonly damage: number; readonly cooldown: number; readonly count: number;
+  readonly area: number; readonly pierce: number;
+};
 /** A weapon's behavior and levels, with fuse in seconds and speed in pixels per second or radians per second for orbit. */
 export type WeaponDef = {
-  id: WeaponId; name: string; pattern: Pattern;
-  range: number; speed: number; fuse: number;
-  levels: readonly WeaponLevel[];
+  readonly id: WeaponId; readonly name: string; readonly pattern: Pattern;
+  readonly range: number; readonly speed: number; readonly fuse: number;
+  readonly levels: readonly WeaponLevel[];
 };
 /** A passive upgrade's effect per level and its level cap. */
 export type PassiveDef = { id: PassiveId; name: string; perLevel: number; maxLevel: number };

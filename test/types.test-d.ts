@@ -1,5 +1,5 @@
 import type { assertNever as coreAssertNever } from '../src/core/assert.ts';
-import type { Choice, EnemyKind, GameEvent, Objective, Status, WeaponId } from '../src/core/types.ts';
+import type { Choice, EnemyKind, GameEvent, Objective, Status, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 declare const assertNever: typeof coreAssertNever;
 
@@ -39,3 +39,8 @@ export function incompleteStatus(status: Status): Status {
       return assertNever(status);
   }
 }
+
+declare const weapon: WeaponDef;
+
+// @ts-expect-error Weapon range is fixed by its definition.
+weapon.range = 300;
