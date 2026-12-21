@@ -16,12 +16,12 @@ import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
-import { drawJournal, type Journal } from './journal.ts';
+import { backPage, drawJournal, type Journal } from './journal.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
 import { openProfile } from '../platform/storage.ts';
 const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
-type BriefScreen = { at: 'brief'; info: MissionBrief };
+type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
 type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks };
 type Screen =
@@ -95,9 +95,14 @@ function objectiveLines(o: MissionBrief['objective']): string[] {
   }
 }
 
-function preview(id: number): void {
+function leaveJournal(journal: Journal): Screen {
+  const page = backPage(journal.page);
+  return page ? { ...journal, page } : { at: 'title' };
+}
+
+function preview(id: number, from: BriefScreen['from'] = { at: 'missions' }): void {
   const info = getBriefing(save, id);
-  if (info) screen = { at: 'brief', info };
+  if (info) screen = { at: 'brief', info, from };
 }
 
 function start(id: number): void {
@@ -283,9 +288,11 @@ function draw(): void {
     });
     if (profile.status !== 'ok') text(c, L(`save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
   } else if (screen.at === 'records') {
-    drawJournal(c, save, screen.page, L, button,
-      page => { screen = { at: 'records', page }; },
-      () => { screen = { at: 'title' }; });
+    const journal = screen;
+    drawJournal(c, save, journal.page, L, button,
+      page => { screen = { ...journal, page }; },
+      () => { screen = leaveJournal(journal); },
+      (id, rect) => buttons.push({ ...rect, go: () => preview(id, journal) }));
   } else if (screen.at === 'story') {
     const n = screen.line;
     button(L('menu.back'), 40, 30, 178, 90, () => {
@@ -318,7 +325,7 @@ function draw(): void {
   } else if (screen.at === 'guide') {
     drawGuide(screen);
   } else if (screen.at === 'brief') {
-    const from = screen;
+    const briefing = screen;
     const { mission } = screen.info;
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     const marker = mission.id === ENDLESS.id ? L('app.operation') : L('brief.mission') + ' ' + String(mission.id).padStart(2, '0');
@@ -357,10 +364,10 @@ function draw(): void {
       if (info.endlessBest) text(c, L('result.best') + '  ·  ' + clock(info.endlessBest), 360, 998, 30, GOLD, 'center');
     }
     button(L('brief.start'), 320, 1126, 364, 104, () => start(mission.id));
-    button(L('menu.back'), 36, 1126, 250, 104, () => { screen = { at: 'missions' }; }, '#294558');
+    button(L('menu.back'), 36, 1126, 250, 104, () => { screen = briefing.from; }, '#294558');
     const invite = !save.seen.includes('guide.basic');
     button(L(invite ? 'guide.invite' : 'guide.open'), 448, 16, 236, 84, () => {
-      screen = { at: 'guide', page: 0, from };
+      screen = { at: 'guide', page: 0, from: briefing };
     }, invite ? '#90461f' : '#294558');
   } else if (screen.at === 'result') {
     const { summary } = screen;
@@ -451,7 +458,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
     if ((screen.at === 'brief' || screen.at === 'guide' || screen.at === 'records') && e.key === 'Escape') {
-      screen = screen.at === 'guide' ? screen.from : screen.at === 'records' ? { at: 'title' } : { at: 'missions' };
+      screen = screen.at === 'records' ? leaveJournal(screen) : screen.from;
       focus = -1;
       buttons = [];
       invalidate();

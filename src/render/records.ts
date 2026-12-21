@@ -151,3 +151,32 @@ export function drawChapterRecords(c: Ctx, chapters: readonly Chapter[], endless
     best === null ? MUTED : GOLD, 'left', true);
   c.restore();
 }
+
+type MissionRow = {
+  id: number; stars: number; bestSeconds: number | null; bestKills: number | null; unlocked: boolean;
+};
+export function drawMissionRecords(
+  c: Ctx, rows: readonly MissionRow[], L: Labels, time: TimeLabel,
+  onRow: (id: number, rect: { x: number; y: number; w: number; h: number }) => void,
+): void {
+  c.save();
+  fitted(c, L('brief.mission'), 55, 240, 270, 22, MUTED);
+  fitted(c, L('records.stars'), 374, 240, 106, 22, MUTED, 'center');
+  fitted(c, L('records.fastest'), 508, 240, 124, 22, MUTED, 'center');
+  fitted(c, L('brief.kills'), 659, 240, 104, 22, MUTED, 'right');
+  rows.forEach((row, i) => {
+    const y = 272 + i * 83;
+    box(c, LEFT, y, WIDTH, 75, row.unlocked ? PANEL : NIGHT, EDGE, 10);
+    const name = row.id + '. ' + L('m' + row.id + '.name');
+    fitted(c, name, 53, y + 38, 260, 24, row.unlocked ? PAPER : MUTED, 'left', true);
+    if (!row.unlocked) {
+      fitted(c, L('records.locked'), 658, y + 38, 240, 22, MUTED, 'right');
+      return;
+    }
+    fitted(c, '★'.repeat(row.stars) + '☆'.repeat(3 - row.stars), 374, y + 38, 105, 25, GOLD, 'center');
+    fitted(c, time(row.bestSeconds) ?? '—', 508, y + 38, 118, 23, PAPER, 'center');
+    fitted(c, row.bestKills === null ? '—' : counts.format(row.bestKills), 659, y + 38, 88, 23, PAPER, 'right');
+    onRow(row.id, { x: LEFT, y, w: WIDTH, h: 75 });
+  });
+  c.restore();
+}
