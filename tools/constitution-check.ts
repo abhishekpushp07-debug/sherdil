@@ -91,6 +91,13 @@ function insideCore(file: string, spec: string): boolean {
   return posix.join(posix.dirname(file), spec.replace(/%2e/gi, '.')).startsWith('src/core/');
 }
 
+function memberName(code: Token[], i: number): string | undefined {
+  const dot = i + (code[i + 1]?.value === '?' ? 2 : 1);
+  const key = code[dot]?.value === '.' ? dot + 1 : dot;
+  if (code[key]?.value === '[' && code[key + 2]?.value === ']') return quoted(code[key + 1]?.value);
+  return key !== dot ? code[key]?.value : undefined;
+}
+
 export function checkSource(path: string, text: string): Violation[] {
   const issues: Violation[] = [];
   const last = new Map<string, number>();
@@ -101,6 +108,8 @@ export function checkSource(path: string, text: string): Violation[] {
   }
   const file = posix.normalize(path.replaceAll('\\', '/'));
   const core = file.startsWith('src/core/');
+  const forbidEntropy = file.startsWith('src/') && file !== 'src/platform/entropy.ts';
+  const forbidClock = file.startsWith('src/app/') || file.startsWith('src/web/');
   const code = tokens(text);
   let angles = 0;
   for (const [i, { value, line }] of code.entries()) {
@@ -110,6 +119,8 @@ export function checkSource(path: string, text: string): Violation[] {
     if (value === ';') angles = 0;
     if (value === 'any' && (previous === ':' || previous === 'as' || angles > 0)) report(line, 'any');
     if ((value === 'class' || value === 'enum') && declaration(code, i)) report(line, value);
+    if (forbidEntropy && value === 'crypto' && memberName(code, i) === 'getRandomValues') report(line, 'crypto.getRandomValues');
+    if (forbidClock && value === 'Date' && memberName(code, i) === 'now') report(line, 'Date.now');
     if (!core) continue;
     if (value === 'import' || value === 'export') {
       const spec = specifier(code, i);
@@ -118,10 +129,7 @@ export function checkSource(path: string, text: string): Violation[] {
     // Use simulation ticks in place of new Date(), Date.now() or performance.now().
     if (value === 'Date' || value === 'performance') report(line, value);
     if (value === 'Math') {
-      const dot = i + (code[i + 1]?.value === '?' ? 2 : 1);
-      const key = code[dot]?.value === '.' ? dot + 1 : dot;
-      const member = code[key]?.value === '[' && code[key + 2]?.value === ']'
-        ? quoted(code[key + 1]?.value) : key !== dot ? code[key]?.value : undefined;
+      const member = memberName(code, i);
       if (member === 'random' || member === 'hypot') report(line, `Math.${member}`);
     }
   }

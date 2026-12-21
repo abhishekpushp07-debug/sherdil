@@ -46,3 +46,7 @@ Addition, subtraction, multiplication, division, and `Math.sqrt` are the core's 
 Simulation time advances by whole ticks, each representing 1/30 of a second. The seeded random generator stores its state as an unsigned 32-bit integer.
 
 The slow repeatability test in `test/slow/repeat.test.ts` runs every story mission and Endless with seed 2024 in forward and reverse order, then compares the final fingerprints by mission ID.
+
+## Seeds
+
+On page load, `installSalt` in `src/platform/entropy.ts` draws one unsigned 32-bit word. Each mission has its own attempt count in memory, starting at one on the first launch. The app combines the mission ID, attempt and session salt into the seed passed to the simulation. Retries advance only that mission. Reloading the page starts a fresh session. The frame clock and synthesized sound never supply game randomness.

@@ -70,7 +70,8 @@ test('constitution: core has no random or Date', () => {
     { path: core, line: 6, rule: 'Date' },
     { path: core, line: 6, rule: 'Math.random' },
   ]);
-  assert.deepEqual(checkSource('src/web/main.ts', text), []);
+  const web = 'src/web/main.ts';
+  assert.deepEqual(checkSource(web, text), [4, 6].map(line => ({ path: web, line, rule: 'Date.now' })));
   assert.deepEqual(checkSource('src/core-extra/main.ts', text), []);
 });
 
@@ -139,7 +140,8 @@ test('constitution: core has no Date.now', () => {
     'const milliseconds = Date.now();',
   ].join('\n');
   assert.deepEqual(checkSource(core, text), [2, 3, 4].map(line => ({ path: core, line, rule: 'Date' })));
-  assert.deepEqual(checkSource('src/web/main.ts', text), []);
+  const web = 'src/web/main.ts';
+  assert.deepEqual(checkSource(web, text), [3, 4].map(line => ({ path: web, line, rule: 'Date.now' })));
 });
 
 test('constitution: core has no performance', () => {
@@ -151,4 +153,30 @@ test('constitution: core has no performance', () => {
   ].join('\n');
   assert.deepEqual(checkSource(core, text), [1, 2, 3].map(line => ({ path: core, line, rule: 'performance' })));
   assert.deepEqual(checkSource('src/web/main.ts', text), []);
+});
+
+test('constitution: one entropy source', () => {
+  const text = [
+    'const note = "crypto.getRandomValues"; // Date.now()',
+    'globalThis.crypto.getRandomValues(words);',
+    'crypto?.["getRandomValues"](words);',
+    'Date /* clock */ .now();',
+    'const clock = Date["now"];',
+    'performance.now(); Math.random();',
+  ].join('\n');
+  const random = (path: string) => [2, 3].map(line => ({ path, line, rule: 'crypto.getRandomValues' }));
+  for (const path of [app, 'src/web/main.ts']) {
+    assert.deepEqual(checkSource(path, text), [
+      ...random(path),
+      ...[4, 5].map(line => ({ path, line, rule: 'Date.now' })),
+    ]);
+  }
+  for (const path of ['src/platform/other.ts', 'src/render/scene.ts']) {
+    assert.deepEqual(checkSource(path, text), random(path));
+  }
+  assert.deepEqual(checkSource('src/platform/entropy.ts', text), []);
+  assert.deepEqual(checkSource('test/app/entropy.test.ts', text), []);
+  assert.deepEqual(checkSource(core, 'crypto.getRandomValues(words);'), [
+    { path: core, line: 1, rule: 'crypto.getRandomValues' },
+  ]);
 });

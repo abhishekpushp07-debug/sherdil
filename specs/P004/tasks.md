@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.21 [SOL] [T1] Prove different attempts get different seeds
 - [x] P004.22 [SOL] [T1] Count attempts for each mission
 - [x] P004.23 [ASTRA] [T1] Use the new seed in the app
-- [ ] P004.24 [ASTRA] [T1] Refuse other randomness sources in the app
+- [x] P004.24 [ASTRA] [T1] Refuse other randomness sources in the app
 - [ ] P004.25 [SOL] [T2] Phase gate: confirm phase 4 is complete
 
 ### P004.01  Document the fixed order of one tick   [SOL] [T5]
