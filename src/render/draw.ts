@@ -6,6 +6,9 @@ import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
+import { destination } from './destination.ts';
+import { fieldCue, knownTarget } from './navigation.ts';
+import { drawFieldCue } from './field-cue.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
@@ -223,6 +226,12 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
   if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) { const x = (hash(i, 3) * 900 + w.tick * (6 + hash(i, 5) * 5)) % 900 - 90, y = (hash(i, 9) * 1400 + w.tick * (9 + hash(i, 4) * 6)) % 1400 - 60; line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2); }
   c.restore();
   if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
+  const next = destination(w);
+  const point = next?.pos ?? knownTarget(w);
+  if (point) {
+    const cue = fieldCue(w, cam, point, !!fx.radio);
+    if (cue) drawFieldCue(c, cue, next?.kind ?? 'target');
+  }
   hud(c, w, fx, lang);
 }
 

@@ -10,7 +10,7 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [x] P004.06 [ASTRA] Navigation. Limit target guidance to designated mission objectives where location is already known. Check destroyed, inactive, ordinary and unseen units. Preserve night visibility.
 - [x] P004.07 [ASTRA] Navigation. Resolve marker placement against the actual reserved HUD rectangles and narrow-map cameras. Check readability and non-overlap at corners.
 - [x] P004.08 [SOL] Draw a compact direction cue and distinguish arrival, rescue and return symbols in render. Inspect cardinal and diagonal cases.
-- [ ] P004.09 [SOL] Connect the cue to drawWorld with no new frame loop or touch target. Check mission 2 startup and transition to a visible stop.
+- [x] P004.09 [SOL] Connect the cue to drawWorld with no new frame loop or touch target. Check mission 2 startup and transition to a visible stop.
 - [x] P004.10 [SOL] Status. Derive consistent remaining and elapsed clocks including the Endless sentinel and final second. Test exact boundaries and long survival.
 - [x] P004.11 [SOL] Status. Show delivery progress with active stop number and remaining hold time. Test partially filled progress after leaving a stop.
 - [x] P004.12 [SOL] Status. Distinguish approaching, lifting and returning with a casualty. Test carry changes and two sequential rescues.
