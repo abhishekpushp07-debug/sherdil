@@ -67,3 +67,72 @@ export function migrate(value: unknown): Save | null {
   if (!validStars(stars) || !language(lang) || typeof blood !== 'boolean') return null;
   return { ...newSave(), stars: { ...stars }, lang, blood };
 }
+
+function seconds(value: unknown): boolean {
+  return typeof value === 'number' && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
+}
+
+function nonempty(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(nonempty);
+}
+
+function day(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+function timestamp(value: unknown): boolean {
+  return typeof value === 'string' && day(value.slice(0, 10))
+    && /^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(value)
+    && Number.isFinite(Date.parse(value));
+}
+
+const enemyKinds = Object.keys(newSave().totals.byKind);
+
+function validTotals(value: unknown): boolean {
+  if (!record(value)) return false;
+  const { runs, wins, kills, seconds: time, byKind } = value;
+  return count(runs) && count(wins) && wins <= runs && count(kills) && seconds(time)
+    && record(byKind) && Object.keys(byKind).length === enemyKinds.length
+    && enemyKinds.every(kind => count(byKind[kind]));
+}
+
+function validEquipment(owned: unknown, wearing: unknown): boolean {
+  return record(owned) && record(wearing)
+    && strings(owned.uniforms) && nonempty(wearing.uniform) && owned.uniforms.includes(wearing.uniform)
+    && strings(owned.guns) && nonempty(wearing.gun) && owned.guns.includes(wearing.gun)
+    && strings(owned.helmets) && nonempty(wearing.helmet) && owned.helmets.includes(wearing.helmet);
+}
+
+function validV1(s: Record<string, unknown>): s is Save {
+  const { best, medals, daily, birthYear } = s;
+  return s.v === 1 && (s.playerId === null || nonempty(s.playerId)) && language(s.lang)
+    && [s.blood, s.sound, s.music, s.vibrate, s.adsPersonal].every(v => typeof v === 'boolean')
+    && (birthYear === null || (count(birthYear) && birthYear >= 1000 && birthYear <= 9999))
+    && validStars(s.stars) && record(best) && Object.entries(best).every(([id, run]) =>
+      missionId(id) && record(run) && seconds(run.seconds) && count(run.kills))
+    && seconds(s.endlessBest) && count(s.coins) && validTotals(s.totals)
+    && validEquipment(s.owned, s.wearing)
+    && record(medals) && Object.entries(medals).every(([id, date]) => nonempty(id) && (day(date) || timestamp(date)))
+    && record(daily) && (daily.lastDay === null || day(daily.lastDay))
+    && count(daily.streakDay) && count(daily.claims)
+    && strings(s.seen) && count(s.cloudVersion) && timestamp(s.updatedAt);
+}
+
+type Decoded = { kind: 'empty' } | { kind: 'invalid' } | { kind: 'future' } | { kind: 'ok'; save: Save };
+
+export function decodeSave(raw: string | null): Decoded {
+  if (raw === null) return { kind: 'empty' };
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { return { kind: 'invalid' }; }
+  if (!record(value)) return { kind: 'invalid' };
+  if (typeof value.v === 'number' && Number.isInteger(value.v) && value.v > 1) return { kind: 'future' };
+  if (validV1(value)) return { kind: 'ok', save: value };
+  const save = migrate(value);
+  return save ? { kind: 'ok', save } : { kind: 'invalid' };
+}

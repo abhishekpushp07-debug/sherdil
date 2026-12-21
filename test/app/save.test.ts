@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { migrate, newSave, type Save } from '../../src/app/save.ts';
+import { decodeSave, migrate, newSave, type Save } from '../../src/app/save.ts';
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
@@ -64,4 +64,59 @@ test('migration validates all stars before accepting progress', () => {
     [], null, '3', { 1: -1 }, { 1: 2.5 }, { 1: 4 }, { 1: '2' }, { 0: 1 },
     { bad: 1 }, { '01': 2 }, { '1e1': 1 }, { '9007199254740992': 3 },
   ]) assert.equal(migrate({ ...prototype, stars }), null);
+});
+
+test('decode separates absent, corrupt, legacy and newer records', () => {
+  assert.deepEqual(decodeSave(null), { kind: 'empty' });
+  for (const raw of ['', '{', 'null', '[]', '42', '{}', '{"v":"2"}', '{"v":-1}', '{"v":1.5}']) {
+    assert.deepEqual(decodeSave(raw), { kind: 'invalid' });
+  }
+  assert.deepEqual(decodeSave('{"v":2}'), { kind: 'future' });
+  assert.deepEqual(decodeSave(JSON.stringify(prototype)), { kind: 'ok', save: migrate(prototype) });
+  assert.deepEqual(decodeSave(JSON.stringify({ ...prototype, v: 0 })), { kind: 'ok', save: migrate(prototype) });
+});
+
+test('decode preserves populated v1 profiles including fractional times and leap days', () => {
+  const save = newSave();
+  save.playerId = 'id';
+  save.lang = 1;
+  save.birthYear = 2002;
+  save.stars[1] = 3;
+  save.best[1] = { seconds: 122.5, kills: 2 };
+  save.endlessBest = 9.1;
+  save.coins = 20;
+  save.totals = { runs: 1, wins: 1, kills: 2, seconds: 122.5, byKind: { ...save.totals.byKind, top: 2 } };
+  save.owned.uniforms.push('new');
+  save.wearing.uniform = 'new';
+  save.medals = { first: '2024-02-29', second: '2024-02-29T11:00:00Z' };
+  save.daily = { lastDay: '2024-02-29', streakDay: 1, claims: 1 };
+  save.seen = ['intro'];
+  save.cloudVersion = 1;
+  save.updatedAt = '2024-02-29T12:00:00+01:00';
+  for (const profile of [save, newSave()]) {
+    assert.deepEqual(decodeSave(JSON.stringify(profile)), { kind: 'ok', save: profile });
+  }
+});
+
+test('missing fields and malformed v1 values never reach the UI', () => {
+  const save = newSave();
+  for (const key of Object.keys(save)) {
+    assert.equal(decodeSave(JSON.stringify({ ...save, [key]: undefined })).kind, 'invalid', key);
+  }
+  for (const bad of [
+    { playerId: 4 }, { lang: 3 }, { birthYear: 0 }, { birthYear: 2001.5 }, { blood: null },
+    { sound: 1 }, { music: 'true' }, { vibrate: [] }, { adsPersonal: 'false' },
+    { coins: -1 }, { coins: 0.1 }, { cloudVersion: Number.MAX_SAFE_INTEGER + 1 },
+    { stars: { 1: 4 } }, { endlessBest: -0.1 }, { best: [] }, { best: { 0: { kills: 0, seconds: 0 } } },
+    { best: { 1: { kills: -1, seconds: 1 } } }, { best: { 1: { kills: 2 } } },
+    { totals: { ...save.totals, wins: 1 } }, { totals: { ...save.totals, seconds: -1 } },
+    { totals: { ...save.totals, byKind: {} } },
+    { totals: { ...save.totals, byKind: { ...save.totals.byKind, drone: '1' } } },
+    { owned: { ...save.owned, guns: [42] } }, { wearing: { ...save.wearing, helmet: 'absent' } },
+    { medals: { award: '2023-02-29' } }, { daily: { ...save.daily, claims: 0.5 } },
+    { daily: { ...save.daily, lastDay: 'today' } }, { seen: [null] },
+    { updatedAt: '2026-01-01' }, { updatedAt: '2026-01-01T33:00:00Z' },
+  ]) assert.equal(decodeSave(JSON.stringify({ ...save, ...bad })).kind, 'invalid', JSON.stringify(bad));
+  const huge = JSON.stringify(save).replace('"endlessBest":0', '"endlessBest":1e400');
+  assert.equal(decodeSave(huge).kind, 'invalid');
 });

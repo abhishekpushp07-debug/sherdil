@@ -6,7 +6,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [x] P001.02 Fit the web canvas to the viewport in tools/build.ts. Check phone and desktop aspect ratios and hit bounds.
 - [x] P001.03 Define isolated v1 defaults per docs/SAVE_FORMAT.md in src/app/save.ts and its test.
 - [x] P001.04 Migrate legacy and v0 profiles in save. Check saved choices and stars.
-- [ ] P001.05 Validate v1 and classify future saves in save. Check malformed values and round trips.
+- [x] P001.05 Validate v1 and classify future saves in save. Check malformed values and round trips.
 - [ ] P001.06 Load with backup recovery in src/platform/storage.ts and storage tests. Check missing, corrupt and protected data.
 - [ ] P001.07 Write with backup and stale-write protection in storage. Check failed reads and writes.
 - [ ] P001.08 Connect the profile to src/web/main.ts and localized warnings. Check reload, future and denied storage.
