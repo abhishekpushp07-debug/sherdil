@@ -4,7 +4,7 @@ import { box, line, text, type Ctx } from './draw.ts';
 type Report = {
   title: string; headline: string; success: boolean; score: string;
   stats: readonly { label: string; value: string }[];
-  goals: readonly { label: string; earned: boolean }[];
+  goals: readonly { label: string; earned: boolean; actual: string }[];
   best: string; rewards: string;
   comparison: { label: string; value: string } | null;
 };
@@ -22,11 +22,12 @@ export function drawSummary(c: Ctx, report: Report): void {
     text(c, value, x + 104, 370, 30, PAPER, 'center', true);
   });
 
-  report.goals.forEach(({ label, earned }, i) => {
+  report.goals.forEach(({ label, earned, actual }, i) => {
     const y = 458 + i * 62;
     if (i > 0) line(c, 64, y - 31, 656, y - 31, '#274657', 1);
     text(c, earned ? '★' : '☆', 93, y, 35, earned ? GOLD : '#adc5d0', 'center');
     text(c, label, 143, y, 26, earned ? PAPER : '#adc5d0');
+    if (actual) text(c, actual, 642, y, 24, earned ? GOLD : '#adc5d0', 'right', true);
   });
   if (report.comparison) {
     const { label, value } = report.comparison;

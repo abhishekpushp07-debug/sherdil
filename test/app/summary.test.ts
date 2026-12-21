@@ -86,6 +86,9 @@ test('one tick beyond par loses the time bonus even when saved seconds match', (
   world.tick++;
   const late = checkStars(world, [true, false, true]);
   assert.equal(onTime.seconds, late.seconds);
+  assert.equal(onTime.elapsed, seconds);
+  assert.equal(late.elapsed, world.tick * DT);
+  assert.ok(late.elapsed > seconds);
 });
 
 test('defeat and Endless never award campaign stars', () => {

@@ -27,3 +27,4 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [x] P003.23 [SOL] Show the difference between the current and best Endless run in summary. Check positive and negative deltas.
 - [x] P003.24 [SOL] Add a direct path from results to the record book and back. Verify state survives the round trip without extra writes.
 - [ ] P003.25 [ASTRA] Verify the integrated phase against spec.md. Record changed-file checks, browser evidence and any remaining gaps.
+- [x] P003.26 [ASTRA] Close the time display gap in app/summary, web/report and render/summary. Show sub-second results and actual damage against the goals. Preserve existing whole-second save values. Check par and one tick late in the summary test and rendered result.

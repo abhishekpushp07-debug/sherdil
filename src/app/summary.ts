@@ -13,6 +13,7 @@ export type ResultSummary = Readonly<{
   won: boolean;
   stars: number;
   seconds: number;
+  elapsed: number;
   kills: number;
   byKind: Readonly<Stats['byKind']>;
   damageTaken: number;
@@ -45,8 +46,9 @@ export function summarize(save: Save, world: World): ResultSummary {
   const brief = getBriefing(save, world.m.id);
   if (!brief) throw new Error('Mission is locked');
   const { kills, byKind, damageTaken } = world.stats;
+  const elapsed = seconds(world);
   const run = {
-    missionId: world.m.id, won: world.status === 'won', seconds: Math.floor(seconds(world)),
+    missionId: world.m.id, won: world.status === 'won', elapsed, seconds: Math.floor(elapsed),
     kills, byKind: { ...byKind }, damageTaken, level: world.p.level,
   };
   if (brief.kind === 'endless') {

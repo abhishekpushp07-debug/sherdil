@@ -26,7 +26,8 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
   ];
   if (unlocked.endless) rewards.push(L('menu.endless'));
   const endless = run.kind === 'endless';
-  const time = formatPlayTime(run.seconds)!;
+  const fraction = Math.round((run.elapsed - run.seconds) * 100);
+  const time = formatPlayTime(run.seconds)! + (fraction && !endless ? '.' + String(fraction).padStart(2, '0') : '');
   const best = endless ? formatPlayTime(run.after) : [
     run.after.stars ? '★ ' + run.after.stars : null,
     formatPlayTime(run.after.seconds),
@@ -51,7 +52,11 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
       endless ? { label: L('report.damage'), value: String(Math.ceil(run.damageTaken)) }
         : { label: L('brief.time'), value: time },
     ],
-    goals: run.criteria?.map(item => ({ label: goalLabel(item, L), earned: item.earned })) ?? [],
+    goals: run.criteria?.map(item => ({
+      label: goalLabel(item, L), earned: item.earned,
+      actual: item.kind === 'damage' ? String(Math.ceil(run.damageTaken * 100) / 100)
+        : item.kind === 'time' ? time : item.kind === 'kills' ? String(run.kills) : '',
+    })) ?? [],
     rewards: rewards.length ? L('reward.unlocked') + ' ' + rewards.join('  ·  ') : '',
     best: L(recordLabel) + '  ·  ' + best,
   });
