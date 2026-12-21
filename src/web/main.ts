@@ -14,6 +14,7 @@ import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
+import { drawJournal, type Journal } from './journal.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
 import { openProfile } from '../platform/storage.ts';
@@ -22,7 +23,7 @@ type BriefScreen = { at: 'brief'; info: MissionBrief };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
 type Screen =
   | { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' }
-  | BriefScreen | Guide
+  | BriefScreen | Guide | Journal
   | { at: 'play' } | { at: 'paused' } | { at: 'result'; won: boolean; stars: number };
 
 const profile = openProfile(() => localStorage);
@@ -261,12 +262,15 @@ function draw(): void {
     wrap(L('app.tribute'), 360, 768, 604, 26, PAPER);
     wrap(L('app.fiction'), 360, 883, 600, 21, '#acc0cc');
     const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
-    const width = returning ? 337 : 560;
+    const width = returning ? 272 : 418;
     const story = (): void => { screen = { at: 'story', line: 1 }; };
-    box(c, 80, 963, width, 104, GOLD, undefined, 12);
-    text(c, L(returning ? 'menu.missions' : 'menu.play'), 80 + width / 2, 1015, 36, NIGHT, 'center', true);
-    buttons.push({ x: 80, y: 963, w: width, h: 104, go: returning ? () => { screen = { at: 'missions' }; } : story });
-    if (returning) button(L('menu.story'), 435, 963, 205, 104, story, '#264557');
+    box(c, 36, 963, width, 104, GOLD, undefined, 12);
+    text(c, L(returning ? 'menu.missions' : 'menu.play'), 36 + width / 2, 1015, 36, NIGHT, 'center', true);
+    buttons.push({ x: 36, y: 963, w: width, h: 104, go: returning ? () => { screen = { at: 'missions' }; } : story });
+    button(L('records.title'), 52 + width, 963, returning ? 176 : 214, 104, () => {
+      screen = { at: 'records' };
+    }, '#264557');
+    if (returning) button(L('menu.story'), 516, 963, 168, 104, story, '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
       save.lang = ((save.lang + 1) % 3) as Lang; syncLanguage(); persist();
     });
@@ -277,6 +281,8 @@ function draw(): void {
       save.blood = !save.blood; persist();
     });
     if (profile.status !== 'ok') text(c, L(`save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
+  } else if (screen.at === 'records') {
+    drawJournal(c, save, L, button, () => { screen = { at: 'title' }; });
   } else if (screen.at === 'story') {
     const n = screen.line;
     button(L('menu.back'), 40, 30, 178, 90, () => {
@@ -440,8 +446,8 @@ canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
-    if ((screen.at === 'brief' || screen.at === 'guide') && e.key === 'Escape') {
-      screen = screen.at === 'guide' ? screen.from : { at: 'missions' };
+    if ((screen.at === 'brief' || screen.at === 'guide' || screen.at === 'records') && e.key === 'Escape') {
+      screen = screen.at === 'guide' ? screen.from : screen.at === 'records' ? { at: 'title' } : { at: 'missions' };
       focus = -1;
       buttons = [];
       invalidate();

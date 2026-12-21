@@ -58,6 +58,10 @@ export const STRINGS: Record<string, Row> = {
   'pause.elapsed': ['Samay beeta', 'बीता समय', 'Survived'],
   'pause.remaining': ['Samay baaki', 'बाकी समय', 'Time left'],
   'pause.return': ['Chowki lauto', 'चौकी लौटें', 'Return to base'],
+  'records.title': ['Record', 'रिकॉर्ड', 'Records'],
+  'records.campaign': ['Abhiyaan', 'अभियान', 'Campaign'],
+  'records.missionsWon': ['Mission jeete', 'जीते हुए मिशन', 'Missions won'],
+  'records.stars': ['Sitaare', 'सितारे', 'Stars'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 
