@@ -23,6 +23,8 @@ export function destination({ m, goal, p, status }: World): Destination | null {
       const y = clamp(p.pos.y, zone.y, zone.y + zone.h);
       return x === p.pos.x && y === p.pos.y ? null : { kind: 'hold', pos: { x, y } };
     }
+    case 'climb':
+      return p.pos.y <= objective.summitY ? null : { kind: 'summit', pos: { x: p.pos.x, y: objective.summitY } };
     default: return null;
   }
 }

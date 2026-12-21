@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { VIEW } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { updateGoal } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { destination } from '../../src/render/destination.ts';
+import { camera } from '../../src/render/draw.ts';
 
 const worldFor = (id: number) => createWorld(missionById(id), 1999, loadoutFor([], 0));
 
@@ -82,5 +84,29 @@ test('navigation: hold guides to the nearest safe point from every side', () => 
   world.p.pos = { x: midX, y: midY };
   assert.equal(destination(world), null);
   world.p.pos = { x: left, y: top };
+  assert.equal(destination(world), null);
+});
+
+test('navigation: summit follows the player across the line as the camera scrolls', () => {
+  const world = worldFor(9);
+  const { objective } = world.m;
+  assert.equal(objective.kind, 'climb');
+  const farCamera = camera(world);
+  const far = destination(world);
+  assert.deepEqual(far, { kind: 'summit', pos: { x: world.p.pos.x, y: objective.summitY } });
+  assert.ok(far.pos.y < farCamera.y);
+
+  world.p.pos = { x: world.m.size.w - 60, y: objective.summitY + 10 };
+  const nearCamera = camera(world);
+  const near = destination(world);
+  assert.deepEqual(near, { kind: 'summit', pos: { x: world.p.pos.x, y: objective.summitY } });
+  assert.ok(nearCamera.y < farCamera.y);
+  assert.ok(near.pos.x >= nearCamera.x && near.pos.x <= nearCamera.x + VIEW.w);
+  assert.ok(near.pos.y >= nearCamera.y && near.pos.y <= nearCamera.y + VIEW.h);
+
+  world.p.pos.y = objective.summitY;
+  assert.equal(destination(world), null);
+  updateGoal(world, 0);
+  assert.equal(world.status, 'won');
   assert.equal(destination(world), null);
 });
