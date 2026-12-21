@@ -6,6 +6,7 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
+import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
 import { play, playEvents, setSound } from './audio.ts';
@@ -171,17 +172,22 @@ function draw(): void {
     text(c, `${n} / 6`, 360, 1000, 20, '#8fa1b3', 'center');
     button(n < 6 ? '›' : L('menu.missions'), 210, 1060, 300, 90, n < 6 ? () => { screen = { at: 'story', line: n + 1 }; } : finishIntro);
   } else if (screen.at === 'missions') {
-    text(c, L('menu.part1'), 360, 70, 30, PAL.josh, 'center', true);
-    text(c, L('menu.part2'), 360, 650, 30, PAL.josh, 'center', true);
-    if (unlocked(save, ENDLESS.id)) button(L('menu.endless'), 460, 1214, 240, 56, () => start(ENDLESS.id), '#b9770e');
+    box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
+    const chapterStars = (part: number): number => MISSIONS.reduce((sum, m) =>
+      sum + (m.part === part ? save.stars[m.id] ?? 0 : 0), 0);
+    chapter(c, L('menu.part1'), 42, chapterStars(1));
+    chapter(c, L('menu.part2'), 611, chapterStars(2));
     for (const m of MISSIONS) {
-      const col = (m.id - 1) % 2, row = Math.floor(((m.id - 1) % 10) / 2);
-      const x = 40 + col * 330, y = (m.part === 1 ? 110 : 690) + row * 102;
       const open = unlocked(save, m.id);
-      box(c, x, y, 310, 90, open ? PAL.olive : '#3a4652', PAL.ink, 12);
-      text(c, `${m.id}. ${L(`m${m.id}.name`)}`, x + 16, y + 32, 22, open ? PAL.white : '#8fa1b3', 'left', true);
-      text(c, open ? '★'.repeat(save.stars[m.id] ?? 0) + '☆'.repeat(3 - (save.stars[m.id] ?? 0)) : L('menu.locked'), x + 16, y + 66, open ? 24 : 16, open ? '#f9ca24' : '#8fa1b3');
-      if (open) buttons.push({ x, y, w: 310, h: 90, go: () => start(m.id) });
+      const tile = missionTile(c, m.id, L(`m${m.id}.name`), L('menu.locked'), open ? save.stars[m.id] ?? 0 : null);
+      if (open) buttons.push({ ...tile, go: () => start(m.id) });
+    }
+    button(L('menu.back'), 28, 1164, 240, 90, () => { screen = { at: 'title' }; }, '#294558');
+    if (unlocked(save, ENDLESS.id)) {
+      button(L('menu.endless'), 286, 1164, 406, 90, () => start(ENDLESS.id), '#935020');
+    } else {
+      text(c, L('menu.endless'), 490, 1186, 25, '#adc3ce', 'center', true);
+      text(c, L('menu.endlessLock'), 490, 1226, 20, '#a1bac8', 'center');
     }
   } else if (screen.at === 'result') {
     const secs = world ? Math.floor(world.tick * DT) : 0;

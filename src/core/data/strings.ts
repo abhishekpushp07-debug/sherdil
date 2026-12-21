@@ -17,6 +17,7 @@ export const STRINGS: Record<string, Row> = {
   'pause.resume': ['Jaari rakho', 'जारी रखें', 'Resume'],
   'pause.exit': ['Mission chhodo', 'मिशन छोड़ें', 'Leave mission'],
   'menu.story': ['Kahani', 'कहानी', 'Story'], 'menu.skip': ['Chhodo', 'छोड़ें', 'Skip'],
+  'menu.endlessLock': ['Mission 10 jeeto', 'मिशन 10 जीतें', 'Win mission 10 to unlock'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 
