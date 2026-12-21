@@ -10,6 +10,7 @@ function blankProgress() {
     stars: {} as Record<number, number>,
     best: {} as Record<number, { seconds: number; kills: number }>,
     endlessBest: 0,
+    totals: { runs: 0, wins: 0, kills: 0, seconds: 0, byKind: { ...byKind } },
   };
 }
 
@@ -66,4 +67,20 @@ test('recording an unknown mission leaves progression intact', () => {
   const save = blankProgress();
   recordResult(save, { missionId: 22, won: true, stars: 3, seconds: 20, kills: 12, byKind });
   assert.deepEqual(save, blankProgress());
+});
+
+test('totals include both outcomes and Endless runs', () => {
+  const save = blankProgress();
+  const won = { ...byKind, sipahi: 9, tez: 3, boss: 1 };
+  const lost = { ...byKind, sipahi: 2, tez: 1 };
+  const endless = { ...byKind, bhaari: 1, bunker: 2, sniper: 3, top: 4, drone: 5 };
+  recordResult(save, { missionId: 1, won: false, stars: 0, seconds: 10.5, kills: 3, byKind: lost });
+  recordResult(save, { missionId: 1, won: true, stars: 2, seconds: 50.5, kills: 13, byKind: won });
+  recordResult(save, { missionId: ENDLESS.id, won: false, stars: 0, seconds: 100, kills: 15, byKind: endless });
+
+  assert.deepEqual(save.totals, {
+    runs: 3, wins: 1, kills: 31, seconds: 161,
+    byKind: { sipahi: 11, tez: 4, bhaari: 1, bunker: 2, sniper: 3, top: 4, drone: 5, boss: 1 },
+  });
+  assert.deepEqual(won, { ...byKind, sipahi: 9, tez: 3, boss: 1 });
 });

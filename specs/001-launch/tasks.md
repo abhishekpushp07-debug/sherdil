@@ -18,7 +18,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [ ] P001.14 Wire capture and input reset into main. Check multi-touch, cancellation and card choice isolation.
 - [x] P001.15 Define mission availability and star totals in src/app/progress.ts and tests. Check campaign and Endless separately.
 - [x] P001.16 Track best mission and Endless records in progress. Check losses and weaker replays.
-- [ ] P001.17 Accumulate completed run totals in progress. Check per-kind and cumulative counters.
+- [x] P001.17 Accumulate completed run totals in progress. Check per-kind and cumulative counters.
 - [ ] P001.18 Connect run settlement and record display to main. Check one write per result and persisted bests.
 - [ ] P001.19 Add pause, resume and exit in main and strings. Check held inputs and abandoned runs.
 - [ ] P001.20 Suspend gameplay on visibility loss in main. Check return waits for explicit resume.

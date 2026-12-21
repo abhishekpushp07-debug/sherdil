@@ -1,5 +1,5 @@
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
-import type { Stats } from '../core/types.ts';
+import type { EnemyKind, Stats } from '../core/types.ts';
 
 type StarProgress = { stars: Readonly<Record<number, number>> };
 
@@ -7,6 +7,7 @@ type Progress = {
   stars: Record<number, number>;
   best: Record<number, { seconds: number; kills: number }>;
   endlessBest: number;
+  totals: Pick<Stats, 'kills' | 'byKind'> & { runs: number; wins: number; seconds: number };
 };
 
 type FinishedResult = Pick<Stats, 'kills' | 'byKind'> & {
@@ -31,12 +32,21 @@ export function totalStars(save: StarProgress): number {
   return missionIds.reduce((total, id) => total + (save.stars[id] ?? 0), 0);
 }
 
-export function recordResult(save: Progress, { missionId, won, stars, seconds, kills }: FinishedResult): void {
-  if (missionId === ENDLESS.id) {
+export function recordResult(save: Progress, { missionId, won, stars, seconds, kills, byKind }: FinishedResult): void {
+  const endless = missionId === ENDLESS.id;
+  if (!endless && !missionIds.includes(missionId)) return;
+
+  const { totals } = save;
+  totals.runs++;
+  if (won) totals.wins++;
+  totals.seconds += seconds;
+  totals.kills += kills;
+  for (const kind of Object.keys(totals.byKind) as EnemyKind[]) totals.byKind[kind] += byKind[kind];
+
+  if (endless) {
     save.endlessBest = Math.max(save.endlessBest, seconds);
     return;
   }
-  if (!missionIds.includes(missionId)) return;
 
   const previous = save.best[missionId];
   // Zero denotes a mission with no completion time yet.
