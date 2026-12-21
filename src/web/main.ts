@@ -177,6 +177,7 @@ function drawGuide(guide: Guide): void {
   drawLesson(c, lesson);
   c.restore();
   wrap(L(lesson), 360, 714, 580, 31, PAPER);
+  text(c, L(lesson.replace('tut.', 'keys.')), 360, 918, 24, '#adc8d6', 'center');
   text(c, (page + 1) + ' / ' + lessons.length, 360, 1014, 26, GOLD, 'center', true);
   button(L(last ? 'guide.done' : 'guide.next'), 325, 1100, 345, 104, () => {
     if (last && !save.seen.includes('guide.basic')) {
