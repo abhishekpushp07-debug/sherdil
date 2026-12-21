@@ -1,6 +1,7 @@
 import { PCFShadowMap, WebGLRenderer } from 'three';
 import type { World } from '../core/types.ts';
 import type { Fx, Stick } from '../render/draw.ts';
+import { release } from '../render/valley/release.ts';
 import { missionScene } from '../render/valley/mission.ts';
 import { overlay } from '../render/valley/overlay.ts';
 import { establish } from '../render/valley/portrait.ts';
@@ -30,7 +31,18 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let renderer: WebGLRenderer | null | undefined;
   let portrait: ReturnType<typeof establish> | undefined;
 
+  let field: ReturnType<typeof missionScene> | undefined;
   let tactical = false;
+
+  function dismiss(): void {
+    const view = field ?? portrait;
+    if (!view) return;
+    view.dispose();
+    release(view.scene);
+    renderer?.renderLists.dispose();
+    portrait = undefined;
+    field = undefined;
+  }
   surface.addEventListener('webglcontextlost', e => {
     e.preventDefault();
     invalidate();
@@ -39,6 +51,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
 
   function disabled(error: unknown): void {
     console.warn('Using the tactical view', error);
+    dismiss();
     renderer?.dispose();
     renderer = null;
   }
@@ -53,6 +66,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (renderer && available()) {
+        if (field) dismiss();
         portrait ??= establish(image);
         renderer.render(portrait.scene, portrait.camera);
       }
@@ -64,13 +78,15 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     masthead(c, name, operation);
     return true;
   }
-  let field: ReturnType<typeof missionScene> | undefined;
   function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null): boolean {
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (!renderer || tactical || !available()) return false;
-      if (field?.world !== w) field = missionScene(image, w);
+      if (field?.world !== w) {
+        dismiss();
+        field = missionScene(image, w);
+      }
       field.update(fx);
       renderer.render(field.scene, field.camera);
       overlay(c, field.camera, w, fx, lang, stick);
@@ -80,5 +96,5 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       return false;
     }
   }
-  return { title, play, switchView, available, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
+  return { title, play, switchView, available, dismiss, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
 }
