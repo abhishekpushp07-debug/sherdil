@@ -3,7 +3,7 @@ import { decodeSave, newSave, type Save } from '../app/save.ts';
 const key = 'sher-choti-save-v1', bak = key + '-bak';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
-type Profile = { save: Save; readonly status: Status };
+type Profile = { readonly save: Save; readonly status: Status; persist(): boolean };
 
 // null is an empty slot. An unreadable slot may contain progress and must be protected.
 function read(store: Store | undefined, name: string): string | null | undefined {
@@ -14,7 +14,7 @@ export function openProfile(getStorage: () => Store): Profile {
   let store: Store | undefined;
   try { store = getStorage(); } catch { /* Accessing window.localStorage can itself throw. */ }
 
-  const raw = read(store, key), backup = read(store, bak);
+  let raw = read(store, key), backup = read(store, bak);
   const main = decodeSave(raw ?? null), spare = decodeSave(backup ?? null);
   const save = main.kind === 'ok' ? main.save
     : main.kind !== 'future' && spare.kind === 'ok' ? spare.save : newSave();
@@ -25,5 +25,48 @@ export function openProfile(getStorage: () => Store): Profile {
   else if (main.kind !== 'ok' && spare.kind === 'ok') status = 'recovered';
   else if (main.kind !== 'ok' && (main.kind === 'invalid' || spare.kind === 'invalid')) status = 'reset';
 
-  return { save, status };
+  let validPrimary = main.kind === 'ok';
+
+  // A tab with a stale snapshot cannot safely rotate either slot.
+  function matches(expected: string | null | undefined, copy: string | null | undefined): boolean {
+    const a = read(store, key), b = read(store, bak);
+    if (a === expected && b === copy) return true;
+    status = decodeSave(a ?? null).kind === 'future' || decodeSave(b ?? null).kind === 'future'
+      ? 'future' : 'unavailable';
+    return false;
+  }
+
+  function persist(): boolean {
+    if (!store || status === 'future' || status === 'unavailable') return false;
+    try {
+      const next = { ...save, stars: { ...save.stars }, updatedAt: new Date().toISOString() };
+      const previous = decodeSave((validPrimary ? raw : backup) ?? null);
+      if (previous.kind === 'ok') {
+        for (const [id, stars] of Object.entries(previous.save.stars)) {
+          next.stars[Number(id)] = Math.max(next.stars[Number(id)] ?? 0, stars);
+        }
+        next.medals = { ...save.medals, ...previous.save.medals };
+      }
+      const text = JSON.stringify(next);
+      if (decodeSave(text).kind !== 'ok' || !matches(raw, backup)) return false;
+
+      if (validPrimary && raw != null) {
+        store.setItem(bak, raw);
+        if (!matches(raw, raw)) return false;
+        backup = raw;
+      }
+      store.setItem(key, text);
+      if (!matches(text, backup)) return false;
+      raw = text;
+      validPrimary = true;
+      status = 'ok';
+      Object.assign(save, next);
+      return true;
+    } catch {
+      status = 'unavailable';
+      return false;
+    }
+  }
+
+  return { save, get status() { return status; }, persist };
 }

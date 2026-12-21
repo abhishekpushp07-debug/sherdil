@@ -73,3 +73,120 @@ test('blocked storage or reads cannot prevent opening the game', () => {
     assert.deepEqual(store.writes, []);
   }
 });
+
+test('first write stamps v1, later writes rotate the exact previous primary', () => {
+  const store = memory();
+  const profile = openProfile(() => store);
+  const { save, persist } = profile;
+  const start = Date.now();
+  save.coins = 7;
+  assert.equal(persist(), true);
+  const first = JSON.stringify(save);
+  assert.equal(store.data.get(key), first);
+  assert.ok(Date.parse(save.updatedAt) >= start);
+  assert.deepEqual(store.writes, [key]);
+  save.coins = 8;
+  assert.equal(persist(), true);
+  assert.deepEqual(store.writes, [key, bak, key]);
+  assert.equal(store.data.get(bak), first);
+  assert.equal(openProfile(() => store).save.coins, 8);
+});
+
+test('migration keeps the exact prototype backup and recovery never copies damaged bytes over it', () => {
+  for (const store of [memory(old), memory('bad', old), memory(undefined, old)]) {
+    const profile = openProfile(() => store);
+    profile.save.music = false;
+    assert.equal(profile.persist(), true);
+    assert.equal(profile.status, 'ok');
+    assert.equal(store.data.get(bak), old);
+    assert.deepEqual(openProfile(() => store).save, profile.save);
+    const first = store.data.get(key);
+    assert.equal(profile.persist(), true);
+    assert.equal(store.data.get(bak), first);
+  }
+});
+
+test('persistent history retains star highs and original medal dates while rejecting invalid balances', () => {
+  const store = memory('broken', old);
+  const profile = openProfile(() => store);
+  const { save, persist } = profile;
+  save.stars[1] = 1;
+  save.stars[2] = 2;
+  save.medals.first = '2024-05-01';
+  assert.equal(persist(), true);
+  save.stars = { 2: 3 };
+  save.medals.first = '2024-05-03';
+  assert.equal(persist(), true);
+  assert.deepEqual(save.stars, { 1: 3, 2: 3 });
+  assert.equal(save.medals.first, '2024-05-01');
+  assert.deepEqual(openProfile(() => store).save, save);
+  const before = new Map(store.data);
+  save.coins = -1;
+  assert.equal(persist(), false);
+  assert.deepEqual(store.data, before);
+});
+
+test('newer versions and unreadable slots always stay read-only', () => {
+  for (const store of [memory(future, old), memory('bad', future), memory(current, future), memory(current)]) {
+    if (!store.data.has(bak)) store.getItem = () => { throw new Error('blocked'); };
+    const profile = openProfile(() => store);
+    profile.save.coins++;
+    assert.equal(profile.persist(), false);
+    assert.deepEqual(store.writes, []);
+  }
+  assert.equal(openProfile(() => { throw new Error('blocked'); }).persist(), false);
+});
+
+test('quota failures keep a usable profile and never report a successful write', () => {
+  for (const [store, failed] of [
+    [memory(current, old), bak], [memory(current, old), key], [memory('bad', old), key],
+  ] as const) {
+    const before = store.data.get(key);
+    const profile = openProfile(() => ({
+      ...store,
+      setItem(name, value) {
+        if (name === failed) throw new Error('quota');
+        store.setItem(name, value);
+      },
+    }));
+    const stamp = profile.save.updatedAt;
+    profile.save.coins++;
+    assert.equal(profile.persist(), false);
+    assert.equal(profile.status, 'unavailable');
+    assert.equal(profile.save.updatedAt, stamp);
+    assert.equal(store.data.get(key), before);
+    assert.equal(store.data.get(bak), before === current && failed === key ? current : old);
+    assert.equal(profile.persist(), false);
+  }
+});
+
+test('a stale tab cannot overwrite a changed primary or backup', () => {
+  for (const slot of [key, bak]) {
+    for (const changed of [old, future, undefined]) {
+      const store = memory(current, current);
+      const profile = openProfile(() => store);
+      if (changed === undefined) store.data.delete(slot);
+      else store.data.set(slot, changed);
+      assert.equal(profile.persist(), false);
+      assert.equal(profile.status, changed === future ? 'future' : 'unavailable');
+      assert.deepEqual(store.writes, []);
+    }
+  }
+});
+
+test('a failed read, dropped write or changed primary during rotation stops the write', () => {
+  for (const failure of ['read', 'backup', 'primary', 'changed']) {
+    const store = memory(current);
+    const profile = openProfile(() => store);
+    const write = store.setItem.bind(store);
+    if (failure === 'read') store.getItem = () => { throw new Error('blocked'); };
+    store.setItem = (name, value) => {
+      if (failure === 'backup' && name === bak || failure === 'primary' && name === key) return;
+      write(name, value);
+      if (failure === 'changed' && name === bak) store.data.set(key, future);
+    };
+    assert.equal(profile.persist(), false);
+    assert.equal(profile.status, failure === 'changed' ? 'future' : 'unavailable');
+    assert.equal(store.data.get(key), failure === 'changed' ? future : current);
+  }
+});
