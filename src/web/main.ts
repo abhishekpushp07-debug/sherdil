@@ -10,6 +10,8 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
+import { clock } from '../render/status.ts';
+import { PAUSE_BUTTON } from '../render/field-header.ts';
 import { drawLesson } from '../render/training.ts';
 import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
@@ -39,10 +41,6 @@ function syncLanguage(): void {
 }
 syncLanguage();
 const L = (key: string): string => tr(save.lang)(key);
-function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-}
-
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
 let screen: Screen = { at: 'title' };
@@ -239,11 +237,7 @@ function draw(): void {
       }, '#294558');
       return;
     }
-    if (world.status === 'playing') {
-      box(c, 598, 106, 98, 90, '#0b1d29dc', undefined, 16);
-      for (const x of [629, 654]) box(c, x, 132, 11, 38, PAPER, undefined, 2);
-      buttons.push({ x: 598, y: 106, w: 98, h: 90, go: pause });
-    }
+    if (world.status === 'playing') buttons.push({ ...PAUSE_BUTTON, go: pause });
     if (controls.stick) {
       const { origin, handle } = controls.stick;
       box(c, origin.x - 70, origin.y - 70, 140, 140, 'rgba(255,255,255,0.25)', PAL.white, 70);

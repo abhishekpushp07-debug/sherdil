@@ -19,7 +19,7 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 - [x] P004.15 [SOL] Status. Derive consistent summit distance for play and pause. Check near-zero and finished distances.
 - [ ] P004.16 [SOL] Render the objective strip with the checked status values and language-specific labels. Inspect all objective types in three languages.
 - [x] P004.17 [SOL] Improve legibility of HP and level progress in the HUD. Check depleted, critical, full and capped bars at phone size.
-- [ ] P004.18 [SOL] Align timer, kill count and pause control without collisions, including the web button region in src/web/main.ts. Test pointer and keyboard pause.
+- [x] P004.18 [SOL] Align timer, kill count and pause control without collisions, including the web button region in src/web/main.ts. Test pointer and keyboard pause.
 - [ ] P004.19 [SOL] Display remaining timed powers with readable numbers and distinguishable symbols. Inspect simultaneous effects and expiration.
 - [ ] P004.20 [SOL] Make the equipped weapon strip readable and localized at four slots. Check a full loadout and long localized names.
 - [ ] P004.21 [SOL] Wrap long radio lines inside the safe area. Inspect representative captions in each language and their expiry.
