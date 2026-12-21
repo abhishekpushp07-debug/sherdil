@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { campaignRecords, lifetimeRecords } from '../../src/app/records.ts';
+import { campaignRecords, formatPlayTime, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 
@@ -75,4 +75,19 @@ test('records: lifetime reserves exact zero and one hundred percent for complete
   assert.equal(lifetimeRecords(save).winPercent, 99);
   save.totals.wins = 1000;
   assert.equal(lifetimeRecords(save).winPercent, 100);
+});
+
+test('records: duration distinguishes unknown time from zero and keeps whole elapsed seconds', () => {
+  assert.equal(formatPlayTime(null), null);
+  assert.equal(formatPlayTime(0), '0:00');
+  assert.equal(formatPlayTime(5.9), '0:05');
+  assert.equal(formatPlayTime(59.9), '0:59');
+  assert.equal(formatPlayTime(60), '1:00');
+});
+
+test('records: duration switches to hours and handles multiple days without wrapping', () => {
+  assert.equal(formatPlayTime(3599.9), '59:59');
+  assert.equal(formatPlayTime(3600), '1:00:00');
+  assert.equal(formatPlayTime(3661), '1:01:01');
+  assert.equal(formatPlayTime(5 * 86400 + 65), '120:01:05');
 });

@@ -39,3 +39,12 @@ export function lifetimeRecords({ totals: { runs, wins, kills, seconds } }: Pick
   const winPercent = wins > 0 && wins < runs ? Math.min(99, Math.max(1, rounded)) : rounded;
   return { runs, wins, kills, seconds, winPercent };
 }
+
+export function formatPlayTime(seconds: number | null): string | null {
+  if (seconds === null) return null;
+  const elapsed = Math.floor(seconds);
+  const hours = Math.floor(elapsed / 3600);
+  const minutes = Math.floor((elapsed % 3600) / 60);
+  const remainder = String(elapsed % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
+}
