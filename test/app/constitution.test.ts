@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkSource } from '../../tools/constitution-check.ts';
@@ -94,4 +98,23 @@ test('constitution: core imports stay inside core', () => {
     'import "../../web/settings.ts";',
   ].join('\n');
   assert.deepEqual(checkSource(path, edges), [bad(4), bad(8), bad(9)]);
+});
+
+test('constitution: scan fails on a planted fault', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'sherdil-constitution-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, 'nested'));
+  writeFileSync(join(folder, 'nested', 'bad.ts'), '// ignored\nclass Problem {}');
+  writeFileSync(join(folder, 'second.ts'), 'let value: any;');
+  writeFileSync(join(folder, 'other.md'), 'enum Ignore {}');
+  const run = (...paths: string[]) => spawnSync(process.execPath, ['tools/constitution-check.ts', ...paths], { encoding: 'utf8' });
+  const bad = run(folder);
+  assert.equal(bad.status, 1);
+  const output = bad.stdout + bad.stderr;
+  assert.match(output, /nested\/bad\.ts:2: class/);
+  assert.match(output, /second\.ts:1: any/);
+  assert.doesNotMatch(output, /other\.md/);
+  const good = run();
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.equal(good.stdout.trim(), 'constitution OK');
 });

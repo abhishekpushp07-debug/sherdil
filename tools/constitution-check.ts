@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { posix } from 'node:path';
 
 export type Violation = { path: string; line: number; rule: string };
@@ -120,3 +123,24 @@ export function checkSource(path: string, text: string): Violation[] {
   }
   return issues;
 }
+
+function main(folder: string): void {
+  const issues: Violation[] = [];
+  const entries = readdirSync(folder, { recursive: true, withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
+    const file = join(entry.parentPath, entry.name);
+    const path = relative(process.cwd(), file).split(sep).join('/');
+    issues.push(...checkSource(path, readFileSync(file, 'utf8')));
+  }
+  if (!issues.length) {
+    console.log('constitution OK');
+    return;
+  }
+  for (const problem of issues.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)) {
+    console.error(`${problem.path}:${problem.line}: ${problem.rule}`);
+  }
+  process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv[2] ?? 'src');
