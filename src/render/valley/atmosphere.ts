@@ -9,10 +9,10 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
   plate.colorSpace = SRGBColorSpace;
   plate.wrapT = MirroredRepeatWrapping;
   plate.needsUpdate = true;
-  const span = portrait ? 840 : 510;
+  const span = portrait ? 840 : 545;
   const width = 720 / (span * 1.5);
   plate.repeat.set(width, 1280 / span);
-  plate.offset.set(Math.min(1 - width, 0.59 - width / 2), 1 - (1280 - (portrait ? 0 : 134)) / span);
+  plate.offset.set(Math.min(1 - width, 0.59 - width / 2), 1 - (1280 - (portrait ? 0 : 149)) / span);
   scene.background = plate;
   const fog = new FogExp2(0xbad3df, 0.009);
   scene.fog = fog;

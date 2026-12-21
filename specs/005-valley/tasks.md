@@ -26,3 +26,6 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 - [x] P005.22 [ASTRA] Keep a tactical alternative and recover from context or initialization failure. Verify forced WebGL loss and unsupported devices.
 - [x] P005.23 [ASTRA] Check clean transitions, stable resource counts and no simulation mutation while rendering.
 - [ ] P005.24 [ASTRA] Verify integrated gameplay in the built file. Record image evidence, profiling limits and remaining gaps.
+- [x] P005.25 [ASTRA] Improve framing after the first field review. Keep the entire moving figure visible, show more of the treeline and check forward and rear cues at the new pitch.
+- [ ] P005.26 [ASTRA] Reduce fragment work on small screens without compromising HUD sharpness. Measure the actual backing surfaces and deduplicate repeated same-tick draws.
+- [ ] P005.27 [ASTRA] Keep the centred character visible behind tall cover and distinguish the edge of the traversable map. Check near, far and facing-away transitions.

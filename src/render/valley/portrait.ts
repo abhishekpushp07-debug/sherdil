@@ -13,8 +13,8 @@ export function establish(image: HTMLImageElement) {
   camera.fov = 52;
   camera.updateProjectionMatrix();
   const figure = makeSoldier('hero');
-  figure.root.position.set(14.30, 0, 5.45);
-  figure.root.rotation.y = 0.86;
+  figure.root.position.set(13.73, 0, 5.45);
+  figure.root.rotation.y = -0.86;
   const rim = new DirectionalLight(0xffd09b, 2.1);
   rim.position.set(-8, 2, -3);
   sky.scene.add(rim);

@@ -10,8 +10,8 @@ export function valleyCamera(): PerspectiveCamera {
 }
 
 export function follow(camera: PerspectiveCamera, pos: Vec): void {
-  camera.position.set(pos.x / METRE, 7.25, pos.y / METRE + 12.3);
-  camera.rotation.set(-Math.PI / 12, 0, 0);
+  camera.position.set(pos.x / METRE, 4.65, pos.y / METRE + 10.1);
+  camera.rotation.set(-Math.PI / 19, 0, 0);
   camera.updateMatrixWorld();
 }
 
