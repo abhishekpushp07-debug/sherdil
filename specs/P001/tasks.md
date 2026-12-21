@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P001.13 [SOL] [T1] Accept a correct pocket commit message
 - [x] P001.14 [SOL] [T1] Reject badly formed commit messages
 - [x] P001.15 [SOL] [T5] Run the commit check from the command line
-- [ ] P001.16 [SOL] [T5] Write the README quickstart
+- [x] P001.16 [SOL] [T5] Write the README quickstart
 - [ ] P001.17 [SOL] [T5] Verify the README on a clean copy
 - [ ] P001.18 [SOL] [T5] List every npm script in docs
 - [ ] P001.19 [SOL] [T1] Guard the command list with a test

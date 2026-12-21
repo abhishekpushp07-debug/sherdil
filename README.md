@@ -22,12 +22,14 @@ The first 3D build covers the launch tribute and live missions. Story illustrati
 | `docs/`, `AGENTS.md` | how the coding agent must work |
 | `design/` | every table of the design as JSON |
 
-## Build and play
+## Quickstart
 
 Use Node.js 24 and npm from the project root.
 
 ```sh
-npm ci
+npm install
+npm run typecheck
+npm test
 npm run build
 ```
 
@@ -59,7 +61,7 @@ The commands `npm run which` and `npm run gate` select and run the relevant phas
 
 ## For the coding agent
 
-Read `AGENTS.md`. Then do the first unticked pocket in the lowest-numbered unfinished `specs/Pnnn` folder. See [the pocket protocol](docs/POCKET_PROTOCOL.md) for verification and repairs.
+Read [AGENTS.md](AGENTS.md). Then do the first unticked pocket in the lowest-numbered unfinished `specs/Pnnn` folder. See [the pocket protocol](docs/POCKET_PROTOCOL.md) for verification and repairs.
 
 ## Code Book review history
 
