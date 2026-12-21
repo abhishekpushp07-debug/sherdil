@@ -108,25 +108,30 @@ export type Modifiers = {
 };
 
 /** An enemy spawn schedule with start and end in seconds since mission start and batch intervals in seconds. */
-export type Wave = { from: number; to: number; kind: EnemyKind; every: number; batch: number; where: SpawnSide };
+export type Wave = {
+  readonly from: number; readonly to: number; readonly kind: EnemyKind;
+  readonly every: number; readonly batch: number; readonly where: SpawnSide;
+};
 /** An enemy placed at mission start, with position in pixels, facing in radians, and an objective-target flag. */
-export type Placed = { kind: EnemyKind; pos: Vec; facing: number; target: boolean };
+export type Placed = {
+  readonly kind: EnemyKind; readonly pos: Readonly<Vec>; readonly facing: number; readonly target: boolean;
+};
 /** A terrain obstacle's kind, center position, and radius in pixels. */
-export type Obstacle = { kind: ObstacleKind; pos: Vec; r: number };
+export type Obstacle = { readonly kind: ObstacleKind; readonly pos: Readonly<Vec>; readonly r: number };
 /** A medical or ammo box placed at a world position in pixels. */
-export type Box = { kind: 'dawai' | 'goli'; pos: Vec };
+export type Box = { readonly kind: 'dawai' | 'goli'; readonly pos: Readonly<Vec> };
 /** A power pickup scheduled at a time in seconds since mission start. */
-export type Drop = { t: number; kind: 'hawai' | 'roshni' | 'gussa' | 'tiranga' };
+export type Drop = { readonly t: number; readonly kind: 'hawai' | 'roshni' | 'gussa' | 'tiranga' };
 /** A localized radio line scheduled at a time in seconds since mission start. */
-export type Radio = { t: number; key: string };
+export type Radio = { readonly t: number; readonly key: string };
 
 /** The unlock or coins granted for a mission victory. */
 export type Reward =
-  | { kind: 'weapon'; id: WeaponId }
-  | { kind: 'passive'; id: PassiveId }
-  | { kind: 'saathi'; kinds: readonly SaathiKind[] }
-  | { kind: 'mode'; id: 'endless' }
-  | { kind: 'coins'; amount: number };
+  | { readonly kind: 'weapon'; readonly id: WeaponId }
+  | { readonly kind: 'passive'; readonly id: PassiveId }
+  | { readonly kind: 'saathi'; readonly kinds: readonly SaathiKind[] }
+  | { readonly kind: 'mode'; readonly id: 'endless' }
+  | { readonly kind: 'coins'; readonly amount: number };
 
 /** The mission layout in pixels, scenario rules and rewards, and par targets for bonus stars. */
 export type MissionDef = {

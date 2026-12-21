@@ -1,5 +1,5 @@
 import type { assertNever as coreAssertNever } from '../src/core/assert.ts';
-import type { Choice, EnemyDef, EnemyKind, GameEvent, Modifiers, Objective, Status, WeaponDef, WeaponId } from '../src/core/types.ts';
+import type { Choice, EnemyDef, EnemyKind, GameEvent, Modifiers, Objective, Obstacle, Status, Wave, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 declare const assertNever: typeof coreAssertNever;
 
@@ -67,3 +67,12 @@ if (modifiers.night) {
   // @ts-expect-error Night vision belongs to the static weather settings.
   modifiers.night.vision = 250;
 }
+
+declare const wave: Wave;
+declare const obstacle: Obstacle;
+
+// @ts-expect-error A spawn batch belongs to the authored wave.
+wave.batch = 3;
+
+// @ts-expect-error The collision radius belongs to the authored obstacle.
+obstacle.r = 25;

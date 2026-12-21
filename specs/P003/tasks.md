@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.14 [ASTRA] [T5] Make weapon definitions readonly
 - [x] P003.15 [ASTRA] [T5] Make helper and enemy definitions readonly
 - [x] P003.16 [ASTRA] [T5] Make goals and modifiers readonly (repaired)
-- [ ] P003.17 [ASTRA] [T5] Make wave and placement shapes readonly
+- [x] P003.17 [ASTRA] [T5] Make wave and placement shapes readonly
 - [ ] P003.18 [ASTRA] [T5] Make MissionDef deeply readonly
 - [ ] P003.19 [ASTRA] [T3] Prove readonly changes left the rules unchanged
 - [ ] P003.20 [ASTRA] [T5] Narrow weapon count and pierce values
