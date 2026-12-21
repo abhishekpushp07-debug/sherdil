@@ -1,0 +1,25 @@
+# Determinism
+
+## One playing tick
+
+`step` clears the previous events, increments the tick counter, and computes elapsed time at 30 ticks per second before running this sequence.
+
+1. Move the soldier with `movePlayer`.
+2. Decrease the remaining Gussa, Goli, Roshni reveal, and Tiranga durations, stopping each at zero.
+3. Restore health from the Dawai passive, up to maximum HP.
+4. Fire the soldier's weapons with `fireWeapons`.
+5. Update the Saathi with `updateSaathi`.
+6. Spawn enemy waves with `spawnWaves`.
+7. Update enemy behavior with `updateEnemies`.
+8. Advance shots and resolve their hits with `updateShots`.
+9. Advance blast fuses and resolve detonations with `updateBlasts`.
+10. Remove enemies whose HP is zero or lower.
+11. Move and collect pickups with `updatePickups`.
+12. Run the mission's timed scripts with `updateScript`.
+13. Update objective progress and check the goal with `updateGoal`.
+14. If the soldier has zero HP or less and the mission is still playing, record a loss.
+15. Check for a level-up with `checkLevelUp`.
+
+While the world is `choosing`, `step` waits for a card index. A valid selection applies the card, clears the choices, and restores `playing`. The tick counter and playing-tick sequence wait until the next call. Won and lost worlds ignore further input.
+
+Reordering any call changes the replay contract and requires re-recording the golden file.
