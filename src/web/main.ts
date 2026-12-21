@@ -1,7 +1,7 @@
 import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
-// The playable prototype: title, mission list, the game, the three cards, the result.
+import { recordResult, totalStars, unlocked, wonIds } from '../app/progress.ts';
 import { DT, VIEW } from '../core/data/arsenal.ts';
-import { MISSIONS, loadoutFor, missionById } from '../core/data/missions.ts';
+import { ENDLESS, MISSIONS, loadoutFor, missionById } from '../core/data/missions.ts';
 import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
@@ -21,9 +21,9 @@ function syncLanguage(): void {
 }
 syncLanguage();
 const L = (key: string): string => tr(save.lang)(key);
-const wonIds = (): number[] => Object.keys(save.stars).map(Number).filter((id) => (save.stars[id] ?? 0) > 0);
-const totalStars = (): number => Object.values(save.stars).reduce((a, b) => a + b, 0);
-const unlocked = (id: number): boolean => id === 1 || (save.stars[id - 1] ?? 0) > 0;
+function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
@@ -44,7 +44,7 @@ function resetInput(): void {
 function start(id: number): void {
   resetInput();
   missionId = id;
-  world = createWorld(missionById(id), (Date.now() % 1e9) | 0, loadoutFor(wonIds(), totalStars()));
+  world = createWorld(missionById(id), (Date.now() % 1e9) | 0, loadoutFor(wonIds(save), totalStars(save)));
   fx = fxNew(save.blood);
   screen = { at: 'play' };
 }
@@ -134,11 +134,11 @@ function draw(): void {
   } else if (screen.at === 'missions') {
     text(c, L('menu.part1'), 360, 70, 30, PAL.josh, 'center', true);
     text(c, L('menu.part2'), 360, 650, 30, PAL.josh, 'center', true);
-    if ((save.stars[10] ?? 0) > 0) button(L('menu.endless'), 460, 1214, 240, 56, () => start(21), '#b9770e');
+    if (unlocked(save, ENDLESS.id)) button(L('menu.endless'), 460, 1214, 240, 56, () => start(ENDLESS.id), '#b9770e');
     for (const m of MISSIONS) {
       const col = (m.id - 1) % 2, row = Math.floor(((m.id - 1) % 10) / 2);
       const x = 40 + col * 330, y = (m.part === 1 ? 110 : 690) + row * 102;
-      const open = unlocked(m.id);
+      const open = unlocked(save, m.id);
       box(c, x, y, 310, 90, open ? PAL.olive : '#3a4652', PAL.ink, 12);
       text(c, `${m.id}. ${L(`m${m.id}.name`)}`, x + 16, y + 32, 22, open ? PAL.white : '#8fa1b3', 'left', true);
       text(c, open ? '★'.repeat(save.stars[m.id] ?? 0) + '☆'.repeat(3 - (save.stars[m.id] ?? 0)) : L('menu.locked'), x + 16, y + 66, open ? 24 : 16, open ? '#f9ca24' : '#8fa1b3');
@@ -146,9 +146,15 @@ function draw(): void {
     }
   } else if (screen.at === 'result') {
     const secs = world ? Math.floor(world.tick * DT) : 0;
-    const head = missionId === 21 ? `${L('menu.endless')}: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : L(screen.won ? 'result.won' : 'result.lost');
-    text(c, head, 360, 330, 54, screen.won || missionId === 21 ? '#f9ca24' : PAL.red, 'center', true);
-    text(c, '★'.repeat(screen.stars) + '☆'.repeat(3 - screen.stars), 360, 440, 80, '#f9ca24', 'center');
+    const endless = missionId === ENDLESS.id;
+    const head = endless ? L('menu.endless') : L(screen.won ? 'result.won' : 'result.lost');
+    text(c, head, 360, 280, 52, screen.won || endless ? GOLD : '#ff897b', 'center', true);
+    const score = endless ? clock(secs) : '★'.repeat(screen.stars) + '☆'.repeat(3 - screen.stars);
+    text(c, score, 360, 390, 76, GOLD, 'center');
+    const best = save.best[missionId];
+    const record = endless ? clock(save.endlessBest)
+      : [best?.seconds ? clock(best.seconds) : '', `${L('hud.kills')} ${best?.kills ?? 0}`].filter(Boolean).join('  ·  ');
+    text(c, `${L('result.best')}  ·  ${record}`, 360, 475, 25, '#bad3df', 'center');
     if (world) { text(c, `${L('hud.kills')}: ${world.stats.kills}`, 360, 560, 30, PAL.white, 'center'); text(c, `${L('hud.level')}: ${world.p.level}`, 360, 610, 30, PAL.white, 'center'); }
     if (screen.won && missionId === 10) wrap(L('story.end1'), 360, 700, 600, 26, '#cfd8e3');
     if (screen.won && missionId === 20) wrap(L('story.end2'), 360, 700, 600, 26, '#cfd8e3');
@@ -177,7 +183,11 @@ function frame(now: number): void {
       if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
       if (world.status === 'won' || world.status === 'lost') {
         const s = stars(world);
-        if (s > (save.stars[missionId] ?? 0)) { save.stars[missionId] = s; persist(); }
+        recordResult(save, {
+          missionId, won: world.status === 'won', stars: s, seconds: Math.floor(world.tick * DT),
+          kills: world.stats.kills, byKind: world.stats.byKind,
+        });
+        persist();
         screen = { at: 'result', won: world.status === 'won', stars: s };
         break;
       }
