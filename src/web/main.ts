@@ -40,6 +40,7 @@ function resetInput(): void {
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   controls = createControls();
   pick = -1;
+  focus = -1;
 }
 
 function finishIntro(): void {
@@ -57,6 +58,7 @@ function pause(): void {
   screen = { at: 'paused' };
 }
 function resume(): void {
+  resetInput();
   prev = performance.now();
   screen = { at: 'play' };
 }
@@ -70,6 +72,28 @@ function start(id: number): void {
 
 type Btn = { x: number; y: number; w: number; h: number; go: () => void };
 let buttons: Btn[] = [];
+let focus = -1;
+function activate(btn: Btn): void {
+  focus = -1;
+  buttons = [];
+  play('pickup');
+  btn.go();
+}
+
+function menuKey(e: KeyboardEvent): boolean {
+  if (!buttons.length || (screen.at === 'play' && world?.status !== 'choosing')) return false;
+  const first = screen.at === 'story' ? 2 : 0;
+  if (e.key === 'Enter' || e.key === ' ') {
+    const target = buttons[focus < 0 ? first : focus];
+    if (target) activate(target);
+  } else if (e.key === 'Tab' || e.key.startsWith('Arrow')) {
+    const backwards = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+    focus = focus < 0 ? first : (focus + (backwards ? -1 : 1) + buttons.length) % buttons.length;
+  } else return false;
+  e.preventDefault();
+  return true;
+}
+
 function button(label: string, x: number, y: number, w: number, h: number, go: () => void, color: string = PAL.olive): void {
   box(c, x, y, w, h, color, PAL.ink, 14);
   text(c, label, x + w / 2, y + h / 2, 26, PAL.white, 'center', true);
@@ -239,6 +263,8 @@ function frame(now: number): void {
     }
   } else acc = 0;
   draw();
+  const btn = buttons[focus];
+  if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
   requestAnimationFrame(frame);
 }
 
@@ -247,7 +273,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const p = toView(e, canvas.getBoundingClientRect(), VIEW);
   if (!p) return;
   const hit = buttons.find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
-  if (hit) { buttons = []; play('pickup'); hit.go(); return; }
+  if (hit) { activate(hit); return; }
   if (screen.at === 'play' && world?.status === 'playing' && !controls.stick) {
     canvas.setPointerCapture(e.pointerId);
     controls = startStick(controls, e.pointerId, p);
@@ -263,7 +289,7 @@ canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
     if (screen.at === 'paused') resume();
     else pause();
