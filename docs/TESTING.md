@@ -12,7 +12,7 @@ Tests cost time and credits. The rule is: run the cheapest check that could catc
 | T4 | `npm run sim -- all 10` | 90 s | a mission the bot can no longer win | mission or balance numbers changed; release gates |
 | T5 | a person with a phone | minutes | fun, feel, readability, speed on a real device | the YOU pockets in phases 94, 96, 97 |
 
-`npm run which` reads the changed files and prints exactly which of these to run. Never run more than it prints.
+`npm run which` reads the changed files and prints exactly which of these to run. Never run more than it prints. `npm run gate` runs that list for the whole phase and is the check of every phase gate (pocket 25).
 
 ## What must not be done
 - Do not run T3 or T4 "to be safe" after changing a screen, a string or a sound. They cannot be affected.

@@ -1,0 +1,73 @@
+// node tools/bench.ts [mission] [seconds] [--weapon <id> --level <n>] [--only <enemy kind> --count <n>]
+// Times the rules (step only) while the test player plays, and prints the mean and the slowest-1-percent tick in ms.
+// --weapon: the soldier holds only that weapon at that level.  --only: the map sends only that enemy, up to <count> alive.
+// seconds is an upper limit: the run also stops when the mission ends, so 1200 means "the whole mission".
+import { fileURLToPath } from 'node:url';
+import { botInput } from '../src/core/bot.ts';
+import { DT, WEAPON_IDS } from '../src/core/data/arsenal.ts';
+import { ENEMY_KINDS } from '../src/core/data/enemies.ts';
+import { MISSIONS, expectedLoadout, missionById } from '../src/core/data/missions.ts';
+import { createWorld, step } from '../src/core/sim.ts';
+import type { EnemyKind, MissionDef, WeaponId } from '../src/core/types.ts';
+
+export type BenchArgs = { mission: number; seconds: number; weapon: WeaponId | null; level: number; only: EnemyKind | null; count: number };
+
+export function parseArgs(argv: readonly string[]): BenchArgs {
+  const a: BenchArgs = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200 };
+  const plain: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i]!; const v = argv[i + 1] ?? '';
+    if (k === '--weapon') { if (!WEAPON_IDS.includes(v as WeaponId)) throw new Error(`unknown weapon "${v}"`); a.weapon = v as WeaponId; i++; }
+    else if (k === '--level') { a.level = Number(v); i++; }
+    else if (k === '--only') { if (!ENEMY_KINDS.includes(v as EnemyKind)) throw new Error(`unknown enemy "${v}"`); a.only = v as EnemyKind; i++; }
+    else if (k === '--count') { a.count = Number(v); i++; }
+    else plain.push(k);
+  }
+  if (plain[0] !== undefined) a.mission = Number(plain[0]);
+  if (plain[1] !== undefined) a.seconds = Number(plain[1]);
+  if (!MISSIONS.some((m) => m.id === a.mission)) throw new Error(`unknown mission "${plain[0]}": use 1 to ${MISSIONS.length}`);
+  if (!(a.seconds >= 1)) throw new Error('seconds must be 1 or more');
+  if (!(a.level >= 1 && a.level <= 8)) throw new Error('level must be 1 to 8');
+  if (!(a.count >= 1)) throw new Error('count must be 1 or more');
+  return a;
+}
+
+export const mean = (xs: readonly number[]): number => (xs.length === 0 ? 0 : xs.reduce((s, x) => s + x, 0) / xs.length);
+export function percentile(xs: readonly number[], p: number): number {
+  if (xs.length === 0) return 0;
+  const s = [...xs].sort((x, y) => x - y);
+  return s[Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1))]!;
+}
+
+/** One time in ms for every tick in which the game was being played. Seed 1999, the test player at the stick. */
+/** Set by benchRun: the most enemies alive at once in the last run, so a reader can see the load was real. */
+export let mostAlive = 0;
+export function benchRun(a: BenchArgs): number[] {
+  const base = missionById(a.mission);
+  const m: MissionDef = a.only === null ? base
+    : { ...base, placed: [], maxAlive: a.count, waves: [{ from: 0, to: 99999, kind: a.only, every: 0.1, batch: 6, where: 'ring' }] };
+  const w = createWorld(m, 1999, expectedLoadout(a.mission));
+  if (a.weapon !== null) { for (const id of WEAPON_IDS) w.p.weapons[id] = 0; w.p.weapons[a.weapon] = a.level; }
+  if (a.only !== null) { w.p.hp = 1e9; w.p.maxHp = 1e9; }   // the crowd must build up: nobody may win or lose
+  const times: number[] = [];
+  mostAlive = 0;
+  const last = Math.round(a.seconds / DT);
+  while ((w.status === 'playing' || w.status === 'choosing') && w.tick < last) {
+    const input = botInput(w);
+    const playing = w.status === 'playing';
+    const t0 = performance.now();
+    step(w, input);
+    if (playing) times.push(performance.now() - t0);
+    if (w.enemies.length > mostAlive) mostAlive = w.enemies.length;
+  }
+  return times;
+}
+
+function main(): void {
+  const a = parseArgs(process.argv.slice(2));
+  const t = benchRun(a);
+  const what = [`mission ${a.mission}`, `${a.seconds} s`, a.weapon ? `${a.weapon} level ${a.level}` : '', a.only ? `only ${a.only} x ${a.count}` : ''].filter(Boolean).join(', ');
+  console.log(`${what}: ${t.length} ticks, most alive ${mostAlive}, mean ${mean(t).toFixed(3)} ms, slowest 1 percent ${percentile(t, 99).toFixed(3)} ms`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) { try { main(); } catch (e) { console.error(String(e instanceof Error ? e.message : e)); process.exit(2); } }

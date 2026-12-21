@@ -132,13 +132,15 @@ function fire(w: World, def: WeaponDef, L: WeaponLevel, mul: number): boolean {
       return true;
     }
     case 'orbit': {
+      let cut = false;
       for (let k = 0; k < L.count; k++) {
         const a = p.orbit + (k * 2 * Math.PI) / L.count;
         const blade = { x: p.pos.x + Math.cos(a) * L.area, y: p.pos.y + Math.sin(a) * L.area };
         for (const e of w.enemies) {
-          if (e.hp > 0 && dist(blade, e.pos) <= BLADE_R + ENEMIES[e.kind].radius) hurtEnemy(w, e, dmg);
+          if (e.hp > 0 && dist(blade, e.pos) <= BLADE_R + ENEMIES[e.kind].radius) { hurtEnemy(w, e, dmg); cut = true; }
         }
       }
+      if (cut) w.events.push({ type: 'fire', weapon: 'bayonet' });   // the blades are silent until they touch someone
       return true;
     }
   }

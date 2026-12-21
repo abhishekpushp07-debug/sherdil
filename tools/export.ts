@@ -1,5 +1,6 @@
-// node tools/export.ts -> out/data.json (everything the books print) and test/golden.json (fingerprints).
-import { writeFileSync } from 'node:fs';
+// node tools/export.ts -> design/data.json (every design number, and the reference runs) and test/golden.json (fingerprints).
+// Takes about two minutes: it plays every mission on ten seeds. Run it only after a rule or a mission number changed on purpose.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { botInput } from '../src/core/bot.ts';
 import * as A from '../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS, MARCH_AGGRO, WARMUP_SECONDS } from '../src/core/data/enemies.ts';
@@ -43,6 +44,8 @@ const data = {
   starUnlocks: STAR_UNLOCKS, missions: MISSIONS, endless: ENDLESS, strings: STRINGS, runs,
   hpTable: MISSIONS.map((m) => ({ id: m.id, rows: ENEMY_KINDS.filter((k) => k !== 'boss' && k !== 'bunker').map((k) => ({ kind: k, hp: [0, 1, 2, 3, 4, 5, 6].map((min) => hpAt(k, m.scale.growth, min)) })) })),
 };
+mkdirSync('out', { recursive: true });
 writeFileSync('out/data.json', JSON.stringify(data));
+writeFileSync('design/data.json', JSON.stringify(data));   // the committed copy that tests and tools read
 writeFileSync('test/golden.json', JSON.stringify(golden, null, 1));
 console.log('out/data.json', Math.round(JSON.stringify(data).length / 1024), 'KB');

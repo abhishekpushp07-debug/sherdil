@@ -101,6 +101,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := (select auth.uid()); b public.mission_bounds; wk date := '1970-01-05'; better boolean;
 begin
   if me is null then raise exception 'not signed in'; end if;
+  if p_value is null or p_value = 'NaN'::numeric then return false; end if;   -- NaN sorts above every number: never accept it
   if p_board in ('time', 'kills', 'endless', 'endless_week') then
     select * into b from public.mission_bounds where mission = p_mission;
     if not found then return false; end if;

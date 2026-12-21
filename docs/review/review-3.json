@@ -1,0 +1,650 @@
+[
+ {
+  "id": "P002.21",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Look sees all nine words and three tags."
+ },
+ {
+  "id": "P003.08",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test only greps for assertNever(def.pattern); it never proves the switch still type-checks or that a missed case stops the check."
+ },
+ {
+  "id": "P003.17",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Look reads all seven types; typecheck fails on unused expect-error cases."
+ },
+ {
+  "id": "P004.09",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves enemy count alone changes the fingerprint."
+ },
+ {
+  "id": "P004.23",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Test proves seed varies by attempt and main.ts no longer calls Date.now."
+ },
+ {
+  "id": "P006.22",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Do steps require only one broken copy, so length, loudness and duplicate-name rules need not each be tested."
+ },
+ {
+  "id": "P007.11",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Look shows machine line in the baseline."
+ },
+ {
+  "id": "P007.15",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Running the command shows six verdict lines."
+ },
+ {
+  "id": "P009.16",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Changes unpackLog's return type but never says to update earlier round-trip tests, which the one-test check will not run."
+ },
+ {
+  "id": "P010.01",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test exercises the in-memory store."
+ },
+ {
+  "id": "P010.05",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test calls the silent haptics."
+ },
+ {
+  "id": "P011.10",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "60 timestamps 16.67 ms apart span only 983 ms, so a once-per-second update never fires; the test needs 61."
+ },
+ {
+  "id": "P015.19",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "No font size is defined for screen elements and drawScreen is not in Read; any output passes, so overflow results can be meaningless."
+ },
+ {
+  "id": "P016.18",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves totals and per-kind counts."
+ },
+ {
+  "id": "P023.04",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves the capped fraction."
+ },
+ {
+  "id": "P024.25",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Gate checks ticks, tests and the word Converged, never that success lines point at code or tests."
+ },
+ {
+  "id": "P026.09",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Saathi key form card.name.saathi.<kind> is not given and strings.ts is unread; a self-written test accepts missing keys like card.name.medic."
+ },
+ {
+  "id": "P027.05",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves best time and kills are kept."
+ },
+ {
+  "id": "P027.23",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test replays all twenty wins and star unlocks."
+ },
+ {
+  "id": "P030.18",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Step 2 omits 'won', and the test never checks a loss, so a literal build pays the coin bonus on every first-time loss."
+ },
+ {
+  "id": "P030.22",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Look never tries a closed or unavailable ad or reloads, so 'only after earned' and saving are unproven."
+ },
+ {
+  "id": "P031.03",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves level 8 count and pierce."
+ },
+ {
+  "id": "P032.01",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test compares all eight LMG levels."
+ },
+ {
+  "id": "P032.12",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "LMG bible Look line has no colour, size or life; it only says same streak as INSAS."
+ },
+ {
+  "id": "P033.23",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Performance heading needs bench results from docs/BASELINE.md, which is not in Read, so the builder may invent them."
+ },
+ {
+  "id": "P035.01",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test compares all eight Mortar levels."
+ },
+ {
+  "id": "P035.21",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Bench command has no --only/--count; measured peak is 53 enemies, not the goal's 200."
+ },
+ {
+  "id": "P036.14",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Steps assert only that a sound name exists, never that the bofors fire row says whistle."
+ },
+ {
+  "id": "P044.12",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "'fall = kill (kill_big for the heavy)' is ambiguous for Bhaari, and asserting all named sounds exist passes even with no Bhaari row."
+ },
+ {
+  "id": "P046.08",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "separate() skips pairs at identical positions; 20 spawned on one point stay at distance 0 after 2 s (verified), and core is not editable."
+ },
+ {
+  "id": "P048.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves tick 1 and minute 2 health."
+ },
+ {
+  "id": "P048.09",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "frame_m11_14 has a drone but aiming 0 (verified), so no armed drone can ever be seen there."
+ },
+ {
+  "id": "P052.19",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Owner's six pasted answers are saved."
+ },
+ {
+  "id": "P055.10",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves reward once on first win."
+ },
+ {
+  "id": "P056.25",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Gate checks ticks, tests and the word Converged, never that success lines are met."
+ },
+ {
+  "id": "P059.21",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Playtest form records stars only, not kills or health lost, so par cannot be set; unchanged numbers still pass the check."
+ },
+ {
+  "id": "P061.23",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Deny words and civilians are two checks, not all ten izzat rules; mission tips it names do not exist."
+ },
+ {
+  "id": "P062.01",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Compare list omits obstacles, radio, par, reward and coins, yet the goal says the record equals the design table."
+ },
+ {
+  "id": "P062.17",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Benches only 120 s of a 240 s mission; 'top' arrives at 150 s, so the busiest minute is never measured."
+ },
+ {
+  "id": "P064.03",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves last target wins."
+ },
+ {
+  "id": "P064.25",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Gate checks ticks, tests and the word Converged, never that success lines are met."
+ },
+ {
+  "id": "P068.24",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Owner's verdict lives in playtest.md, which is not in Read; only tuning.md is."
+ },
+ {
+  "id": "P069.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test checks solid keep-outs and bounds."
+ },
+ {
+  "id": "P069.15",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "A 60 s run sees only sipahi, tez and bhaari; sniper, drone and top arrive at 90 to 180 s."
+ },
+ {
+  "id": "P070.07",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves four strings and radio length."
+ },
+ {
+  "id": "P071.18",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Look opens only frame 14 although the goal claims three readable pictures."
+ },
+ {
+  "id": "P072.16",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "weeklyRank returns null even on ok, so the test cannot show the lobby ever asks or redraws; main.ts is not changeable to pass net."
+ },
+ {
+  "id": "P076.14",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Bayonet (orbit) never emits a fire event (combat.ts), so the bayonet stays silent while the faked-event test passes."
+ },
+ {
+  "id": "P078.17",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Gun and helmet pictures need look.ts helpers, which are not in Read."
+ },
+ {
+  "id": "P078.18",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Look shows one sheet of 26 labelled pictures."
+ },
+ {
+  "id": "P080.01",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves 26 unique ids."
+ },
+ {
+  "id": "P080.02",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Stuck line calls a star item 'claimable', which is not among the five states the goal and steps define."
+ },
+ {
+  "id": "P080.15",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves second buy changes nothing."
+ },
+ {
+  "id": "P080.19",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves buy sound once and main.ts plays it."
+ },
+ {
+  "id": "P081.02",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": false,
+  "verdict": "MINOR",
+  "reason": "Typecheck passes with no change, so it cannot show the union has the three kinds and listed fields."
+ },
+ {
+  "id": "P082.09",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves claim persists and earns roz_7."
+ },
+ {
+  "id": "P083.17",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test covers offlineNote text only; drawing it on the records screen is never checked."
+ },
+ {
+  "id": "P084.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves secret keys are rejected."
+ },
+ {
+  "id": "P084.09",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "P001.23 already ignores .env.* with a .env.example exception; appending .env.* again would cancel that exception."
+ },
+ {
+  "id": "P090.07",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "check-ignore probes four ignores; node_modules, out, keystore.properties and tracked Android sources are unchecked."
+ },
+ {
+  "id": "P090.23",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test reads libraries from a made-up zip."
+ },
+ {
+  "id": "P091.25",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Gate checks ticks, tests and the word Converged, never that success lines are met."
+ },
+ {
+  "id": "P092.03",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "npm install and cap sync change package-lock.json and generated Android files that are not listed under Change."
+ },
+ {
+  "id": "P092.14",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves only every third press passes."
+ },
+ {
+  "id": "P093.19",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves all five keys leave both stores."
+ },
+ {
+  "id": "P094.01",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Owner check never confirms adb devices lists the phone, though the goal says the computer sees it."
+ },
+ {
+  "id": "P095.09",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves 2 fails and 3 passes."
+ },
+ {
+  "id": "P097.11",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "If row 9 is growth, missions.ts has no per-mission number (scale(id) computes it), so 'change that one number' is impossible."
+ },
+ {
+  "id": "P098.02",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": false,
+  "verdict": "MINOR",
+  "reason": "Comparing output with findings cannot show history is scanned; a broken scan printing nothing passes. A planted-key test would."
+ },
+ {
+  "id": "P099.17",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "'Matches the age screen' is never checked; the age screen code and under-18 behaviour are not in Read."
+ },
+ {
+  "id": "P099.21",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Must review story strings and pictures, but strings.ts is not in Read and Read is full; verdict can be written unseen."
+ },
+ {
+  "id": "P100.23",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Tag list and log name the same commit."
+ }
+]

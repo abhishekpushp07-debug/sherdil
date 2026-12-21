@@ -1,0 +1,650 @@
+[
+ {
+  "id": "P005.01",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Read lists test/app/geom.test.ts, which does not exist before this first pocket creates it."
+ },
+ {
+  "id": "P005.17",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Stuck says to make the function inclusive, but src/core/geom.ts is not in Change."
+ },
+ {
+  "id": "P007.14",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Names the two counts, the record and the timing trap; the named test can assert the crowd directly."
+ },
+ {
+  "id": "P007.10",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Check only reruns the 600 s bench, which never shows the BASELINE.md row exists, and it is a fourth run after the three in Do."
+ },
+ {
+  "id": "P008.24",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Golden proves nothing about the written after rows, and on the \"not needed\" path it still runs golden for no code change."
+ },
+ {
+  "id": "P008.02",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Check reruns all six benches but cannot show the before row was written; a LOOK at PERFORMANCE.md would, and \"not needed\" contradicts the Goal."
+ },
+ {
+  "id": "P009.06",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "One named test covers the pick rule and the same-stick-after-pick edge using files that earlier pockets create."
+ },
+ {
+  "id": "P009.10",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Compares fingerprints of the real run and its replay, which is exactly the Goal."
+ },
+ {
+  "id": "P012.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "The numbers in the test are correct and pin both bar directions."
+ },
+ {
+  "id": "P012.04",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test asserts only the backing size, not the scale and offsets that say where the picture sits."
+ },
+ {
+  "id": "P015.16",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Checks English only and never defines \"counted word\", though the Goal says all languages."
+ },
+ {
+  "id": "P015.20",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Do step 4 forbids changing any wording or box, which is the only way to reach the Goal of 0 overflows."
+ },
+ {
+  "id": "P019.23",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Stuck says playing missions 10, 11 and 20 unlocks every set, but replay (19.19) unlocks by story.* entries in seen."
+ },
+ {
+  "id": "P019.19",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Test with only the intro seen proves neither story order, return to credits, nor an unchanged save."
+ },
+ {
+  "id": "P022.04",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Injected canvas maker makes \"draws once\" directly testable in node."
+ },
+ {
+  "id": "P022.12",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Pure function, keys exist or are added earlier, and the two-kind saathi trap is called out."
+ },
+ {
+  "id": "P023.24",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Goal also claims typecheck and build pass, but Check runs only the hud tests; the pocket mostly duplicates the gate."
+ },
+ {
+  "id": "P023.01",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Typecheck cannot show the HUD looks exactly as before; it needs a look at the built page."
+ },
+ {
+  "id": "P026.12",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Win buttons are known by content (\"double coins (ad)\") in design/screens.json, which is not in Read."
+ },
+ {
+  "id": "P026.17",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Keys match tipKey and the three-language rule is tested by name (the 60-character limit is not)."
+ },
+ {
+  "id": "P027.24",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Test-only, asserts stars and loadout after worse replays."
+ },
+ {
+  "id": "P027.18",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Loops over every real reward and checks each key in all three languages."
+ },
+ {
+  "id": "P031.05",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Read omits tools/range.ts and says nothing on placing a dummy or holding off mission 5 waves."
+ },
+ {
+  "id": "P031.15",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "INSAS has no impact sound, yet the pocket talks of Bofors and bayonet rows and its test cannot show what the INSAS sounds like."
+ },
+ {
+  "id": "P033.09",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "tools/shots.ts has no \"icons\" mode and Change omits it, so out/fig/icons.png never appears; pocket 24.10 already draws this icon."
+ },
+ {
+  "id": "P033.10",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Same missing \"icons\" mode, and the Goal says the HUD row shows the icon but nothing in Change touches the HUD."
+ },
+ {
+  "id": "P035.03",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Count 4 and radius 126 match arsenal.ts and the range helper exists from phase 7."
+ },
+ {
+  "id": "P035.14",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test only asserts the sound name exists, not that mortar fire maps to \"whistle\"."
+ },
+ {
+  "id": "P036.05",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Read omits tools/range.ts, and random Bofors shells on mission 5 can muddy \"never hurt\"."
+ },
+ {
+  "id": "P036.23",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Note must name the proving test for each heading, but Read gives only the as-built file, and Check only looks for headings."
+ },
+ {
+  "id": "P046.07",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "One named test on rock, wire and map edge matches walk() in foes.ts."
+ },
+ {
+  "id": "P046.09",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Renders frames for all missions at bot-chosen moments that may never show the aim line, and the animations table is not in Read."
+ },
+ {
+  "id": "P047.20",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "text-fit.ts measures screen elements, story and briefs, never enemy.top, so \"no line marked\" passes without testing anything."
+ },
+ {
+  "id": "P047.07",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Top Wala has speed 30, so the rock and wire test is valid against walk()."
+ },
+ {
+  "id": "P051.22",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Shelling blasts are added after updateBlasts, so \"younger than 1.5 ticks\" is true on two ticks and warn plays twice; the test does not catch it."
+ },
+ {
+  "id": "P051.15",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Exercises both bridge missions and names the placed-enemy exclusion."
+ },
+ {
+  "id": "P052.07",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Asserts radio length but never runs a fit check on name or brief, though the Goal says they fit."
+ },
+ {
+  "id": "P052.03",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Copied mission with no waves isolates the 180 s clock, which matches the mission record."
+ },
+ {
+  "id": "P064.16",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Runs the sim after pockets that changed no rules (only tests, brief, strings, tables), so it cannot catch anything."
+ },
+ {
+  "id": "P064.10",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Mission 13 rewards coins, and pocket 27.10 skips coins in the unlocked list, so the asserted reward can never appear there."
+ },
+ {
+  "id": "P066.18",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "\"shots.ts frames\" makes 24 frames by default, so frame _28 never exists; it needs \"frames 28\"."
+ },
+ {
+  "id": "P066.10",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Mission 15 reward is coins, which never enters the unlocked list (27.10)."
+ },
+ {
+  "id": "P067.19",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "No step gives the owner a phone build (Android comes in phase 90) or unlocks mission 16."
+ },
+ {
+  "id": "P067.05",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Reads the 302 KB one-line design/data.json for a number already in Do, and omits bot.ts, which the test needs."
+ },
+ {
+  "id": "P068.19",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "No step gives the owner a phone build or unlocks mission 17."
+ },
+ {
+  "id": "P068.11",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Coin figures match 100 + 20 x 17 with the star and loss formulas."
+ },
+ {
+  "id": "P069.10",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Mission 18 reward is coins, which never enters the unlocked list (27.10)."
+ },
+ {
+  "id": "P069.08",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Builder must unlock and open mission 18 by hand to check generic brief code that a star-goal test would cover; Read also pulls in all of screens.json."
+ },
+ {
+  "id": "P073.12",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Typecheck proves no behaviour, phase 19 already plays end2 on leaving the result, and the won branch in main.ts is not in Change."
+ },
+ {
+  "id": "P073.18",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Check needs a hand-won mission 20 where a transition test would do, and popping when the roll ends likely needs credits.ts, absent from Change."
+ },
+ {
+  "id": "P077.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Seeded loop with a named test, and the layer wording matches design/music.json."
+ },
+ {
+  "id": "P077.22",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Tier T0 does not match a \"node tools/\" check."
+ },
+ {
+  "id": "P078.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Twelve ids, hex without hash and the patch id all match shop.json."
+ },
+ {
+  "id": "P078.10",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Exact geometry, four facings and the y-down trap are stated."
+ },
+ {
+  "id": "P080.09",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Tests the threshold on both sides without spending anything."
+ },
+ {
+  "id": "P080.13",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test covers the label only; wear-and-save is left unproved."
+ },
+ {
+  "id": "P082.05",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "If the test fails, the fix is in src/app/daily.ts, which is not in Change."
+ },
+ {
+  "id": "P082.19",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Fake timer proves the fallback cheaply and the late-answer trap is named."
+ },
+ {
+  "id": "P083.21",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Test covers only refusal, not the save default or old-save fill, and the new field is not added to SAVE_FORMAT.md."
+ },
+ {
+  "id": "P083.22",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Small data file plus a named test of the normalising rule (capitals not asserted)."
+ },
+ {
+  "id": "P086.23",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Asserts the fake net gets no call, which is the Goal."
+ },
+ {
+  "id": "P086.16",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "The \"marks\" save field added in 22.9 has no merge rule here or earlier, and Read omits save.ts."
+ },
+ {
+  "id": "P092.05",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Small union on an existing fake with a one-second test."
+ },
+ {
+  "id": "P092.12",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Reads SAVE_FORMAT.md and the 1156-line screens.json although the function takes every fact as input."
+ },
+ {
+  "id": "P093.17",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "The list omits player name, record scores and daily claims that the server stores, and the LOOK only checks columns are filled."
+ },
+ {
+  "id": "P093.07",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Test proves routing on a null birth year only, not that no network call starts before consent."
+ },
+ {
+  "id": "P096.15",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Append-only transcription with a proportionate spot check."
+ },
+ {
+  "id": "P096.01",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "All six questions are listed and the LOOK counts them."
+ },
+ {
+  "id": "P097.16",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "One row, one number, and the tool checks range and wins for that mission only."
+ },
+ {
+  "id": "P097.22",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Repair may need arsenal.ts or enemies.ts (weapon or enemy knobs), and neither is in Change."
+ },
+ {
+  "id": "P098.04",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "check-ignore covers release.jks and .env only, not signing property or service-account files."
+ },
+ {
+  "id": "P098.03",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": false,
+  "verdict": "FAIL",
+  "reason": "Says to move secrets into environment variables and reach 0 hits, but no code file is in Change."
+ }
+]

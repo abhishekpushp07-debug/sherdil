@@ -1,0 +1,1156 @@
+[
+ {
+  "id": "tribute",
+  "title": "Tribute (first screen, every launch)",
+  "how": "Shows for 3 seconds, then any touch continues. No ad may cover it.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 420,
+    "w": 600,
+    "h": 220,
+    "content": "app.tribute"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 700,
+    "w": 600,
+    "h": 80,
+    "content": "app.fiction"
+   },
+   {
+    "kind": "icon",
+    "x": 320,
+    "y": 240,
+    "w": 80,
+    "h": 120,
+    "content": "diya (a small lamp), drawn by code"
+   },
+   {
+    "kind": "text",
+    "x": 160,
+    "y": 1140,
+    "w": 400,
+    "h": 50,
+    "content": "menu.tap"
+   }
+  ]
+ },
+ {
+  "id": "title",
+  "title": "Title",
+  "how": "The game name over a slow-moving snow scene from mission 1 with no enemies.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 110,
+    "y": 220,
+    "w": 500,
+    "h": 50,
+    "content": "OPERATION TILAK"
+   },
+   {
+    "kind": "text",
+    "x": 40,
+    "y": 300,
+    "w": 640,
+    "h": 180,
+    "content": "app.title"
+   },
+   {
+    "kind": "button",
+    "x": 210,
+    "y": 900,
+    "w": 300,
+    "h": 100,
+    "content": "menu.play"
+   },
+   {
+    "kind": "button",
+    "x": 60,
+    "y": 1130,
+    "w": 280,
+    "h": 70,
+    "content": "settings.lang"
+   },
+   {
+    "kind": "button",
+    "x": 380,
+    "y": 1130,
+    "w": 280,
+    "h": 70,
+    "content": "menu.settings"
+   }
+  ]
+ },
+ {
+  "id": "story",
+  "title": "Story card",
+  "how": "Six cards before the first play, three before Part 2, one after missions 10 and 20. One line and one still picture per card. Tap to go on; hold to skip all.",
+  "elements": [
+   {
+    "kind": "panel",
+    "x": 40,
+    "y": 160,
+    "w": 640,
+    "h": 520,
+    "content": "still picture, drawn by code"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 740,
+    "w": 600,
+    "h": 220,
+    "content": "story.N"
+   },
+   {
+    "kind": "text",
+    "x": 310,
+    "y": 1000,
+    "w": 100,
+    "h": 40,
+    "content": "N / 6"
+   },
+   {
+    "kind": "button",
+    "x": 210,
+    "y": 1070,
+    "w": 300,
+    "h": 90,
+    "content": "next"
+   }
+  ]
+ },
+ {
+  "id": "home",
+  "title": "Chowki (home)",
+  "how": "The hub. The soldier stands in his current uniform. Badges show unclaimed rewards.",
+  "elements": [
+   {
+    "kind": "bar",
+    "x": 20,
+    "y": 20,
+    "w": 330,
+    "h": 60,
+    "content": "coins"
+   },
+   {
+    "kind": "bar",
+    "x": 370,
+    "y": 20,
+    "w": 330,
+    "h": 60,
+    "content": "stars"
+   },
+   {
+    "kind": "panel",
+    "x": 160,
+    "y": 140,
+    "w": 400,
+    "h": 400,
+    "content": "soldier, 6x size, turning slowly"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 600,
+    "w": 500,
+    "h": 120,
+    "content": "menu.missions"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 740,
+    "w": 500,
+    "h": 90,
+    "content": "menu.endless"
+   },
+   {
+    "kind": "button",
+    "x": 40,
+    "y": 870,
+    "w": 310,
+    "h": 90,
+    "content": "menu.shop"
+   },
+   {
+    "kind": "button",
+    "x": 370,
+    "y": 870,
+    "w": 310,
+    "h": 90,
+    "content": "menu.medals"
+   },
+   {
+    "kind": "button",
+    "x": 40,
+    "y": 980,
+    "w": 310,
+    "h": 90,
+    "content": "menu.records"
+   },
+   {
+    "kind": "button",
+    "x": 370,
+    "y": 980,
+    "w": 310,
+    "h": 90,
+    "content": "menu.daily"
+   },
+   {
+    "kind": "button",
+    "x": 40,
+    "y": 1130,
+    "w": 200,
+    "h": 70,
+    "content": "menu.settings"
+   }
+  ]
+ },
+ {
+  "id": "missions",
+  "title": "Mission list",
+  "how": "Two blocks of ten. A mission opens when the one before it is won. Each tile shows name and stars.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 40,
+    "w": 600,
+    "h": 50,
+    "content": "menu.part1"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 110,
+    "w": 640,
+    "h": 510,
+    "content": "10 tiles, 2 columns, 310 x 90 each"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 640,
+    "w": 600,
+    "h": 50,
+    "content": "menu.part2"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 690,
+    "w": 640,
+    "h": 510,
+    "content": "10 tiles; locked until mission 10 is won"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1210,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   }
+  ]
+ },
+ {
+  "id": "brief",
+  "title": "Mission brief",
+  "how": "Shown after a tile is tapped. The map plan is the same picture printed in this book.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 40,
+    "y": 40,
+    "w": 640,
+    "h": 70,
+    "content": "mN.name"
+   },
+   {
+    "kind": "panel",
+    "x": 110,
+    "y": 130,
+    "w": 500,
+    "h": 560,
+    "content": "map plan"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 710,
+    "w": 600,
+    "h": 120,
+    "content": "mN.brief"
+   },
+   {
+    "kind": "panel",
+    "x": 40,
+    "y": 850,
+    "w": 640,
+    "h": 150,
+    "content": "3 star goals with tick marks"
+   },
+   {
+    "kind": "panel",
+    "x": 40,
+    "y": 1010,
+    "w": 640,
+    "h": 70,
+    "content": "reward"
+   },
+   {
+    "kind": "button",
+    "x": 380,
+    "y": 1120,
+    "w": 300,
+    "h": 110,
+    "content": "menu.play"
+   },
+   {
+    "kind": "button",
+    "x": 40,
+    "y": 1140,
+    "w": 200,
+    "h": 70,
+    "content": "menu.back"
+   }
+  ]
+ },
+ {
+  "id": "hud",
+  "title": "Game screen (HUD)",
+  "how": "Drawn over the world. Nothing in the bottom 60 percent of the screen except the weapon row, so the thumb never covers information.",
+  "elements": [
+   {
+    "kind": "bar",
+    "x": 20,
+    "y": 18,
+    "w": 260,
+    "h": 22,
+    "content": "health"
+   },
+   {
+    "kind": "bar",
+    "x": 20,
+    "y": 50,
+    "w": 260,
+    "h": 12,
+    "content": "josh"
+   },
+   {
+    "kind": "text",
+    "x": 20,
+    "y": 66,
+    "w": 120,
+    "h": 22,
+    "content": "hud.level"
+   },
+   {
+    "kind": "text",
+    "x": 280,
+    "y": 10,
+    "w": 160,
+    "h": 50,
+    "content": "clock"
+   },
+   {
+    "kind": "text",
+    "x": 500,
+    "y": 14,
+    "w": 200,
+    "h": 28,
+    "content": "hud.kills"
+   },
+   {
+    "kind": "text",
+    "x": 380,
+    "y": 48,
+    "w": 320,
+    "h": 28,
+    "content": "goal line"
+   },
+   {
+    "kind": "list",
+    "x": 20,
+    "y": 110,
+    "w": 190,
+    "h": 150,
+    "content": "active power timers"
+   },
+   {
+    "kind": "panel",
+    "x": 60,
+    "y": 1090,
+    "w": 600,
+    "h": 76,
+    "content": "radio line, 4 s"
+   },
+   {
+    "kind": "list",
+    "x": 20,
+    "y": 1196,
+    "w": 400,
+    "h": 64,
+    "content": "weapon slots with level"
+   },
+   {
+    "kind": "button",
+    "x": 640,
+    "y": 100,
+    "w": 60,
+    "h": 60,
+    "content": "pause"
+   }
+  ]
+ },
+ {
+  "id": "cards",
+  "title": "Level-up cards",
+  "how": "The world freezes. Three cards. Tap one. No timer, no way to close without choosing.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 270,
+    "w": 600,
+    "h": 60,
+    "content": "card.title"
+   },
+   {
+    "kind": "panel",
+    "x": 60,
+    "y": 400,
+    "w": 600,
+    "h": 190,
+    "content": "card 1: tag, text, small picture"
+   },
+   {
+    "kind": "panel",
+    "x": 60,
+    "y": 620,
+    "w": 600,
+    "h": 190,
+    "content": "card 2"
+   },
+   {
+    "kind": "panel",
+    "x": 60,
+    "y": 840,
+    "w": 600,
+    "h": 190,
+    "content": "card 3"
+   }
+  ]
+ },
+ {
+  "id": "pause",
+  "title": "Pause",
+  "how": "Opens on the pause button, on the Android back key, and whenever the app loses focus.",
+  "elements": [
+   {
+    "kind": "panel",
+    "x": 90,
+    "y": 380,
+    "w": 540,
+    "h": 520,
+    "content": "dim panel"
+   },
+   {
+    "kind": "text",
+    "x": 160,
+    "y": 410,
+    "w": 400,
+    "h": 60,
+    "content": "paused"
+   },
+   {
+    "kind": "button",
+    "x": 160,
+    "y": 500,
+    "w": 400,
+    "h": 90,
+    "content": "resume"
+   },
+   {
+    "kind": "button",
+    "x": 160,
+    "y": 610,
+    "w": 400,
+    "h": 90,
+    "content": "restart"
+   },
+   {
+    "kind": "button",
+    "x": 160,
+    "y": 720,
+    "w": 400,
+    "h": 90,
+    "content": "leave mission"
+   },
+   {
+    "kind": "list",
+    "x": 160,
+    "y": 830,
+    "w": 400,
+    "h": 50,
+    "content": "sound / music toggles"
+   }
+  ]
+ },
+ {
+  "id": "revive",
+  "title": "Revive offer",
+  "how": "Once per mission, when health reaches zero. Five-second countdown ring. If refused or timed out, the lose screen follows.",
+  "elements": [
+   {
+    "kind": "panel",
+    "x": 90,
+    "y": 420,
+    "w": 540,
+    "h": 440,
+    "content": "dim panel"
+   },
+   {
+    "kind": "text",
+    "x": 140,
+    "y": 450,
+    "w": 440,
+    "h": 80,
+    "content": "result.revive"
+   },
+   {
+    "kind": "button",
+    "x": 160,
+    "y": 580,
+    "w": 400,
+    "h": 110,
+    "content": "watch ad: rise with 60% health, 3 s safe"
+   },
+   {
+    "kind": "button",
+    "x": 210,
+    "y": 730,
+    "w": 300,
+    "h": 70,
+    "content": "no thanks"
+   },
+   {
+    "kind": "icon",
+    "x": 320,
+    "y": 300,
+    "w": 80,
+    "h": 80,
+    "content": "countdown ring"
+   }
+  ]
+ },
+ {
+  "id": "win",
+  "title": "Result: won",
+  "how": "Stars fill one by one, 0.4 s apart, each with a rising tone. Then coins count up.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 280,
+    "w": 600,
+    "h": 90,
+    "content": "result.won"
+   },
+   {
+    "kind": "panel",
+    "x": 160,
+    "y": 400,
+    "w": 400,
+    "h": 120,
+    "content": "three stars"
+   },
+   {
+    "kind": "list",
+    "x": 110,
+    "y": 540,
+    "w": 500,
+    "h": 150,
+    "content": "kills, time, health lost"
+   },
+   {
+    "kind": "panel",
+    "x": 110,
+    "y": 710,
+    "w": 500,
+    "h": 110,
+    "content": "coins earned; reward.unlocked"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 880,
+    "w": 500,
+    "h": 96,
+    "content": "result.again"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 1000,
+    "w": 500,
+    "h": 96,
+    "content": "result.next"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 1120,
+    "w": 240,
+    "h": 80,
+    "content": "result.home"
+   },
+   {
+    "kind": "button",
+    "x": 370,
+    "y": 1120,
+    "w": 240,
+    "h": 80,
+    "content": "double coins (ad)"
+   }
+  ]
+ },
+ {
+  "id": "lose",
+  "title": "Result: lost",
+  "how": "The \"Ek Baar Aur\" button is the biggest thing on the screen. An interstitial ad may play after it is pressed, at most once every three presses.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 300,
+    "w": 600,
+    "h": 90,
+    "content": "result.lost"
+   },
+   {
+    "kind": "list",
+    "x": 110,
+    "y": 440,
+    "w": 500,
+    "h": 150,
+    "content": "kills, time, how far"
+   },
+   {
+    "kind": "text",
+    "x": 110,
+    "y": 610,
+    "w": 500,
+    "h": 80,
+    "content": "one tip chosen from what hurt most"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 760,
+    "w": 500,
+    "h": 130,
+    "content": "result.again"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 920,
+    "w": 500,
+    "h": 80,
+    "content": "result.home"
+   }
+  ]
+ },
+ {
+  "id": "unlock",
+  "title": "New item",
+  "how": "Appears over the win screen when a weapon, saathi, passive or mode opens.",
+  "elements": [
+   {
+    "kind": "panel",
+    "x": 90,
+    "y": 330,
+    "w": 540,
+    "h": 620,
+    "content": "panel with rays behind the item"
+   },
+   {
+    "kind": "text",
+    "x": 140,
+    "y": 360,
+    "w": 440,
+    "h": 60,
+    "content": "reward.unlocked"
+   },
+   {
+    "kind": "icon",
+    "x": 260,
+    "y": 460,
+    "w": 200,
+    "h": 200,
+    "content": "item picture, 6x"
+   },
+   {
+    "kind": "text",
+    "x": 120,
+    "y": 700,
+    "w": 480,
+    "h": 120,
+    "content": "card text"
+   },
+   {
+    "kind": "button",
+    "x": 210,
+    "y": 850,
+    "w": 300,
+    "h": 80,
+    "content": "ok"
+   }
+  ]
+ },
+ {
+  "id": "shop",
+  "title": "Dukaan",
+  "how": "Three tabs: uniforms, gun colours, helmets. The soldier at the top wears what is selected. Items cost coins or need stars.",
+  "elements": [
+   {
+    "kind": "bar",
+    "x": 20,
+    "y": 20,
+    "w": 330,
+    "h": 60,
+    "content": "coins"
+   },
+   {
+    "kind": "bar",
+    "x": 370,
+    "y": 20,
+    "w": 330,
+    "h": 60,
+    "content": "stars"
+   },
+   {
+    "kind": "panel",
+    "x": 210,
+    "y": 100,
+    "w": 300,
+    "h": 300,
+    "content": "soldier preview"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 420,
+    "w": 640,
+    "h": 70,
+    "content": "3 tabs"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 510,
+    "w": 640,
+    "h": 620,
+    "content": "grid of items, 3 columns, 200 x 190"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1200,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   },
+   {
+    "kind": "button",
+    "x": 400,
+    "y": 1170,
+    "w": 280,
+    "h": 90,
+    "content": "buy / wear"
+   }
+  ]
+ },
+ {
+  "id": "medals",
+  "title": "Medals",
+  "how": "A grid. Earned medals are in colour with the date; others are grey with their condition and a progress bar.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 30,
+    "w": 600,
+    "h": 60,
+    "content": "menu.medals"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 110,
+    "w": 640,
+    "h": 1070,
+    "content": "grid, 2 columns, 310 x 120"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1200,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   }
+  ]
+ },
+ {
+  "id": "records",
+  "title": "Record board",
+  "how": "Tabs for the four kinds of board. The player's own row is pinned at the bottom. Works offline with the last list fetched.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 30,
+    "w": 600,
+    "h": 60,
+    "content": "menu.records"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 100,
+    "w": 640,
+    "h": 70,
+    "content": "4 tabs"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 180,
+    "w": 640,
+    "h": 60,
+    "content": "mission picker"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 250,
+    "w": 640,
+    "h": 830,
+    "content": "rows: rank, name, value"
+   },
+   {
+    "kind": "panel",
+    "x": 40,
+    "y": 1090,
+    "w": 640,
+    "h": 80,
+    "content": "your row"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1200,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   }
+  ]
+ },
+ {
+  "id": "daily",
+  "title": "Roz ka inaam",
+  "how": "Seven boxes. Today's box pulses. A missed day does not reset the row; it only waits.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 120,
+    "w": 600,
+    "h": 60,
+    "content": "menu.daily"
+   },
+   {
+    "kind": "list",
+    "x": 40,
+    "y": 240,
+    "w": 640,
+    "h": 520,
+    "content": "7 boxes: 3 + 3 + 1 wide"
+   },
+   {
+    "kind": "button",
+    "x": 160,
+    "y": 840,
+    "w": 400,
+    "h": 110,
+    "content": "collect"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1200,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   }
+  ]
+ },
+ {
+  "id": "settings",
+  "title": "Settings",
+  "how": "Every switch takes effect at once and is saved on the phone.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 30,
+    "w": 600,
+    "h": 60,
+    "content": "menu.settings"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 140,
+    "w": 600,
+    "h": 90,
+    "content": "settings.sound"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 240,
+    "w": 600,
+    "h": 90,
+    "content": "settings.music"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 340,
+    "w": 600,
+    "h": 90,
+    "content": "settings.vibrate"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 440,
+    "w": 600,
+    "h": 90,
+    "content": "settings.blood"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 540,
+    "w": 600,
+    "h": 90,
+    "content": "settings.lang"
+   },
+   {
+    "kind": "button",
+    "x": 60,
+    "y": 680,
+    "w": 600,
+    "h": 80,
+    "content": "settings.privacy"
+   },
+   {
+    "kind": "button",
+    "x": 60,
+    "y": 780,
+    "w": 600,
+    "h": 80,
+    "content": "tribute and credits"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 1140,
+    "w": 600,
+    "h": 40,
+    "content": "version, player id"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1200,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   }
+  ]
+ },
+ {
+  "id": "consent",
+  "title": "Privacy and age",
+  "how": "First launch only, before any network call. Asks the year of birth and shows what is stored.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 160,
+    "w": 600,
+    "h": 80,
+    "content": "what we store, in three lines"
+   },
+   {
+    "kind": "list",
+    "x": 160,
+    "y": 320,
+    "w": 400,
+    "h": 90,
+    "content": "year of birth picker"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 460,
+    "w": 600,
+    "h": 240,
+    "content": "ads choice: personalised or not"
+   },
+   {
+    "kind": "button",
+    "x": 160,
+    "y": 780,
+    "w": 400,
+    "h": 100,
+    "content": "agree and play"
+   },
+   {
+    "kind": "button",
+    "x": 210,
+    "y": 910,
+    "w": 300,
+    "h": 60,
+    "content": "read the policy"
+   }
+  ]
+ },
+ {
+  "id": "endless",
+  "title": "Endless lobby",
+  "how": "Opens after mission 10. Shows best time, this week's rank and the full loadout that will be offered.",
+  "elements": [
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 60,
+    "w": 600,
+    "h": 70,
+    "content": "menu.endless"
+   },
+   {
+    "kind": "panel",
+    "x": 110,
+    "y": 170,
+    "w": 500,
+    "h": 220,
+    "content": "best time; weekly rank"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 430,
+    "w": 600,
+    "h": 420,
+    "content": "what the cards can offer"
+   },
+   {
+    "kind": "button",
+    "x": 160,
+    "y": 920,
+    "w": 400,
+    "h": 120,
+    "content": "menu.play"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1200,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   }
+  ]
+ },
+ {
+  "id": "flag",
+  "title": "The flag (end of mission 10)",
+  "how": "Not a button screen. The soldier walks to the top, the pole rises, the Tiranga unfolds upward over 2 s, snow stops, one long tone. Then the ending card.",
+  "elements": [
+   {
+    "kind": "panel",
+    "x": 40,
+    "y": 160,
+    "w": 640,
+    "h": 760,
+    "content": "peak scene: soldier, saathi, pole, Tiranga, sunrise band"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 960,
+    "w": 600,
+    "h": 140,
+    "content": "story.end1"
+   }
+  ]
+ },
+ {
+  "id": "credits",
+  "title": "Tribute and credits",
+  "how": "The tribute line, the fiction note, and the line \"Made with respect\".",
+  "elements": [
+   {
+    "kind": "icon",
+    "x": 320,
+    "y": 160,
+    "w": 80,
+    "h": 120,
+    "content": "diya"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 330,
+    "w": 600,
+    "h": 220,
+    "content": "app.tribute"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 600,
+    "w": 600,
+    "h": 100,
+    "content": "app.fiction"
+   },
+   {
+    "kind": "text",
+    "x": 60,
+    "y": 760,
+    "w": 600,
+    "h": 200,
+    "content": "credits"
+   },
+   {
+    "kind": "button",
+    "x": 20,
+    "y": 1200,
+    "w": 160,
+    "h": 60,
+    "content": "menu.back"
+   }
+  ]
+ }
+]

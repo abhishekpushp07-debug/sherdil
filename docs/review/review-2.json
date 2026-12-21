@@ -1,0 +1,650 @@
+[
+ {
+  "id": "P001.09",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Preload is unverifiable by LOOK, and by pocket nine the session has already read AGENTS.md, so \"fresh session\" is never arranged."
+ },
+ {
+  "id": "P003.12",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Typecheck plus file look proves the bad ids are compile errors."
+ },
+ {
+  "id": "P003.23",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Named test covers findUnused only; main printing file/name and the docs row are never checked."
+ },
+ {
+  "id": "P004.19",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves the 32-bit salt with fake and default fill."
+ },
+ {
+  "id": "P007.03",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves one timing per playing tick."
+ },
+ {
+  "id": "P008.17",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Golden guard test plus code look covers unchanged behaviour and removed allocations."
+ },
+ {
+  "id": "P008.22",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Check runs only the golden speed test; \"speed: shot hits are unchanged\", named in Do, is not part of the check."
+ },
+ {
+  "id": "P009.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves sixteenth-step quantising."
+ },
+ {
+  "id": "P009.11",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test compares mission 6 replay fingerprint."
+ },
+ {
+  "id": "P009.24",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "LOOK sees four measured rows with size and match."
+ },
+ {
+  "id": "P010.25",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "`npm run which` only prints commands; it cannot show success lines have evidence or Converged was written."
+ },
+ {
+  "id": "P013.22",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves source priority."
+ },
+ {
+  "id": "P014.06",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves box then label calls."
+ },
+ {
+  "id": "P014.19",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Goal says screen changes fade, but only fadeAlpha is written; no pocket found applying it to screen drawing, so done is false."
+ },
+ {
+  "id": "P014.23",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves Escape and GoBack call the handler."
+ },
+ {
+  "id": "P015.22",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves technical names pass and real words fail."
+ },
+ {
+  "id": "P017.01",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves every listed key in three languages."
+ },
+ {
+  "id": "P019.03",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves part two is requested once."
+ },
+ {
+  "id": "P020.11",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Goal says home view carries worn colours, but steps and test only add uniformLook; the view is never changed."
+ },
+ {
+  "id": "P020.12",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves 8 s rotation and range."
+ },
+ {
+  "id": "P023.16",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test only checks main.ts contains \"hudHit(\", not that it runs before the stick."
+ },
+ {
+  "id": "P027.25",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "`npm run which` only prints; success-line evidence and the Converged mark are not checked."
+ },
+ {
+  "id": "P029.19",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves refusal and timeout give lose."
+ },
+ {
+  "id": "P031.13",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Blast disc/core step is irrelevant to INSAS and needs the animations table, which is not in Read."
+ },
+ {
+  "id": "P031.17",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Row's title format (literal or string key) is undefined, and only the text key is asserted."
+ },
+ {
+  "id": "P032.11",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "P024.05 and P024.09 already build changed-value rows for every weapon, and \"one line\" clashes with multi-row numbers."
+ },
+ {
+  "id": "P032.22",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Game Bible is unreadable to the builder and pictures are not stored, so \"match\" or \"same as before\" cannot be verified; piercing is invisible."
+ },
+ {
+  "id": "P033.02",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Range dummies are identical, so \"most health\" is ambiguous and dummies may share the rail line; builder must invent the setup."
+ },
+ {
+  "id": "P033.25",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Read lacks spec.md and tasks.md, Change is a folder, and `npm run which` proves neither evidence nor Converged."
+ },
+ {
+  "id": "P034.12",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "\"Look line of the weapon's chapter\" exists only in the Game Bible, not readable; values must be invented and the test accepts any row."
+ },
+ {
+  "id": "P035.19",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Read omits tools/range.ts, needed for the firing range, and resetting dummies make \"health lost\" awkward to measure."
+ },
+ {
+  "id": "P036.04",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves no shot when empty and fast firing after."
+ },
+ {
+  "id": "P040.09",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves the toughest enemy is hit."
+ },
+ {
+  "id": "P042.03",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves approach at exact speed."
+ },
+ {
+  "id": "P043.14",
+  "alone": false,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Change lists no test file for the named test; \"touch\" damage source also cannot single out Tez Wala."
+ },
+ {
+  "id": "P044.17",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test matches the real mission list 3 to 20."
+ },
+ {
+  "id": "P053.06",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Drops emit no pick-up event; goals.ts only pushes into w.pickups, so the test must watch that list instead."
+ },
+ {
+  "id": "P054.20",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Tuning table and safe ranges live only in the Game Bible chapter; nothing readable gives knobs, so the builder invents them."
+ },
+ {
+  "id": "P054.25",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Read lacks spec.md and tasks.md, Change is a folder, and `npm run which` proves neither evidence nor Converged."
+ },
+ {
+  "id": "P056.21",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Knob changes break \"m5: record matches design\" (design/data.json never updated); golden test also passes if nothing was changed."
+ },
+ {
+  "id": "P058.05",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": false,
+  "verdict": "MINOR",
+  "reason": "\"Test player\" is undefined, and Read includes a 303 KB single-line design/data.json although the expected count is already given."
+ },
+ {
+  "id": "P058.13",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves mission 7 track row exists."
+ },
+ {
+  "id": "P060.05",
+  "alone": false,
+  "proves": true,
+  "fits": true,
+  "cheap": false,
+  "verdict": "MINOR",
+  "reason": "\"Test player\" is undefined, and Read includes a 303 KB single-line design/data.json although the expected count is already given."
+ },
+ {
+  "id": "P060.11",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves mission 9 payouts."
+ },
+ {
+  "id": "P060.20",
+  "alone": false,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Tuning table and safe ranges live only in the Game Bible chapter; nothing readable gives knobs, so the builder invents them."
+ },
+ {
+  "id": "P060.21",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Knob changes break \"m9: record matches design\" (design/data.json never updated); golden test also passes if nothing was changed."
+ },
+ {
+  "id": "P065.09",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves 0 to 3 stars."
+ },
+ {
+  "id": "P066.08",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves the three goals and targets."
+ },
+ {
+  "id": "P067.21",
+  "alone": true,
+  "proves": false,
+  "fits": false,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "Knob changes break \"m16: record matches design\" (design/data.json never updated); golden test also passes if nothing was changed."
+ },
+ {
+  "id": "P072.04",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test with fake context proves names drawn."
+ },
+ {
+  "id": "P076.02",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves oscillator uses table pitches."
+ },
+ {
+  "id": "P076.04",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test covers only silent cases; a play() that never sounds would still pass \"plays by name\"."
+ },
+ {
+  "id": "P076.10",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves mute and unmute by node count."
+ },
+ {
+  "id": "P077.14",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "fake-audio.ts is not in Change, though the fake may need ramp or disconnect support for this fade."
+ },
+ {
+  "id": "P079.15",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves blink rate and use in draw.ts."
+ },
+ {
+  "id": "P079.20",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "\"Check a clock time\" does not fit formatNumber(value, style), which takes a number."
+ },
+ {
+  "id": "P081.25",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "`npm run which` only prints; success-line evidence and the Converged mark are not checked."
+ },
+ {
+  "id": "P083.18",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves stale answers are dropped."
+ },
+ {
+  "id": "P087.04",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Test never checks tools/bounds.ts imports it, and no step says to re-export boundsFor for server/test.ts."
+ },
+ {
+  "id": "P087.23",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Script proves three plans name the index."
+ },
+ {
+  "id": "P089.05",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves the 18/19 year boundary gate."
+ },
+ {
+  "id": "P090.05",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Script proves webDir is dist."
+ },
+ {
+  "id": "P090.15",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "LOOK opens a PNG and styles.xml, not the opening screen; Android 12+ ignores that splash.png."
+ },
+ {
+  "id": "P091.07",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named test proves hud, pause and home actions."
+ },
+ {
+  "id": "P091.11",
+  "alone": false,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "FAIL",
+  "reason": "P025.12 already makes Escape pause and resume, so LOOK passes with nothing done; Read also lacks shell.ts and pause.ts."
+ },
+ {
+  "id": "P091.21",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "android-check also compares dist with synced assets; P091.11 rebuilt dist without cap sync, so exit 0 fails until synced."
+ },
+ {
+  "id": "P094.23",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Owner's line only says the scene stayed open; it does not show three readings or pass/fail in DEVICE.md."
+ },
+ {
+  "id": "P097.23",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "LOOK reads only export.md; server/bounds.sql matching the new numbers is never checked."
+ },
+ {
+  "id": "P098.21",
+  "alone": true,
+  "proves": false,
+  "fits": true,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "A ten-verdict table cannot show every string was read, and no typecheck follows string edits."
+ },
+ {
+  "id": "P099.04",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Named store tests prove length and deny-word failures."
+ },
+ {
+  "id": "P099.19",
+  "alone": true,
+  "proves": true,
+  "fits": false,
+  "cheap": true,
+  "verdict": "MINOR",
+  "reason": "Folder address is also written as the store \"Privacy URL\", which needs the actual policy page, not a folder."
+ },
+ {
+  "id": "P100.22",
+  "alone": true,
+  "proves": true,
+  "fits": true,
+  "cheap": true,
+  "verdict": "PASS",
+  "reason": "Owner screenshots give both readings for the go/halt line."
+ }
+]

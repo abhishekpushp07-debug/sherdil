@@ -48,7 +48,8 @@ export function spawnWaves(w: World, t: number): void {
     let acc = (w.acc[k] ?? 0) + DT * Math.min(1, 0.4 + (0.6 * t) / WARMUP_SECONDS);
     while (acc >= wave.every) {
       acc -= wave.every;
-      for (let b = 0; b < wave.batch && w.enemies.length < w.m.maxAlive; b++) spawn(w, wave.kind, spawnPoint(w, wave.where), Math.PI / 2, false);
+      // A Commander always arrives, even when the field is full.
+      for (let b = 0; b < wave.batch && (wave.kind === 'boss' || w.enemies.length < w.m.maxAlive); b++) spawn(w, wave.kind, spawnPoint(w, wave.where), Math.PI / 2, false);
     }
     w.acc[k] = acc;
   }

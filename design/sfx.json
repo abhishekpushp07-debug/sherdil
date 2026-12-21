@@ -1,0 +1,402 @@
+[
+ {
+  "name": "fire",
+  "when": "the soldier fires any gun",
+  "wave": "square",
+  "from": 520,
+  "to": 140,
+  "secs": 0.06,
+  "gain": 0.05,
+  "maxPerSecond": 14
+ },
+ {
+  "name": "fire_lmg",
+  "when": "LMG burst",
+  "wave": "square",
+  "from": 380,
+  "to": 110,
+  "secs": 0.09,
+  "gain": 0.06,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "rail",
+  "when": "sniper line, ours or theirs",
+  "wave": "sawtooth",
+  "from": 1400,
+  "to": 200,
+  "secs": 0.16,
+  "gain": 0.12,
+  "maxPerSecond": 6
+ },
+ {
+  "name": "lob",
+  "when": "grenade leaves the hand",
+  "wave": "sine",
+  "from": 300,
+  "to": 520,
+  "secs": 0.12,
+  "gain": 0.05,
+  "maxPerSecond": 6
+ },
+ {
+  "name": "whistle",
+  "when": "mortar or shell in the air",
+  "wave": "sine",
+  "from": 1500,
+  "to": 600,
+  "secs": 0.8,
+  "gain": 0.05,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "boom",
+  "when": "any blast",
+  "wave": "noise",
+  "from": 900,
+  "to": 60,
+  "secs": 0.45,
+  "gain": 0.35,
+  "maxPerSecond": 8
+ },
+ {
+  "name": "boom_big",
+  "when": "Bofors or air-strike blast",
+  "wave": "noise",
+  "from": 600,
+  "to": 40,
+  "secs": 0.8,
+  "gain": 0.5,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "blade",
+  "when": "bayonet bites",
+  "wave": "triangle",
+  "from": 1800,
+  "to": 900,
+  "secs": 0.05,
+  "gain": 0.04,
+  "maxPerSecond": 10
+ },
+ {
+  "name": "kill",
+  "when": "an enemy falls",
+  "wave": "triangle",
+  "from": 220,
+  "to": 90,
+  "secs": 0.09,
+  "gain": 0.07,
+  "maxPerSecond": 20
+ },
+ {
+  "name": "kill_big",
+  "when": "heavy, bunker or gun crew falls",
+  "wave": "noise",
+  "from": 500,
+  "to": 80,
+  "secs": 0.3,
+  "gain": 0.25,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "hurt",
+  "when": "the soldier is hit",
+  "wave": "sawtooth",
+  "from": 180,
+  "to": 70,
+  "secs": 0.2,
+  "gain": 0.2,
+  "maxPerSecond": 5
+ },
+ {
+  "name": "low",
+  "when": "health under 30 percent, once a second",
+  "wave": "sine",
+  "from": 90,
+  "to": 80,
+  "secs": 0.25,
+  "gain": 0.15,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "josh",
+  "when": "josh picked up",
+  "wave": "sine",
+  "from": 880,
+  "to": 1100,
+  "secs": 0.04,
+  "gain": 0.03,
+  "maxPerSecond": 12
+ },
+ {
+  "name": "pickup",
+  "when": "box or crate picked up",
+  "wave": "sine",
+  "from": 660,
+  "to": 990,
+  "secs": 0.12,
+  "gain": 0.12,
+  "maxPerSecond": 6
+ },
+ {
+  "name": "levelup",
+  "when": "the bar fills",
+  "wave": "triangle",
+  "from": 440,
+  "to": 1320,
+  "secs": 0.4,
+  "gain": 0.18,
+  "maxPerSecond": 2
+ },
+ {
+  "name": "card",
+  "when": "a card is chosen",
+  "wave": "triangle",
+  "from": 660,
+  "to": 880,
+  "secs": 0.1,
+  "gain": 0.12,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "gussa",
+  "when": "Gussa Mode starts",
+  "wave": "sawtooth",
+  "from": 110,
+  "to": 440,
+  "secs": 0.5,
+  "gain": 0.2,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "tiranga",
+  "when": "Tiranga Josh starts",
+  "wave": "sine",
+  "from": 523,
+  "to": 1047,
+  "secs": 0.9,
+  "gain": 0.2,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "plane",
+  "when": "air strike is called",
+  "wave": "sawtooth",
+  "from": 90,
+  "to": 240,
+  "secs": 1.0,
+  "gain": 0.15,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "flare",
+  "when": "a flare goes up",
+  "wave": "sine",
+  "from": 300,
+  "to": 1200,
+  "secs": 0.7,
+  "gain": 0.1,
+  "maxPerSecond": 2
+ },
+ {
+  "name": "warn",
+  "when": "red circle appears",
+  "wave": "square",
+  "from": 880,
+  "to": 880,
+  "secs": 0.08,
+  "gain": 0.06,
+  "maxPerSecond": 6
+ },
+ {
+  "name": "aim",
+  "when": "sniper line locks on",
+  "wave": "square",
+  "from": 1200,
+  "to": 1200,
+  "secs": 0.05,
+  "gain": 0.05,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "drone",
+  "when": "drone is close (loop while within 300 px)",
+  "wave": "sawtooth",
+  "from": 240,
+  "to": 260,
+  "secs": 0.2,
+  "gain": 0.04,
+  "maxPerSecond": 5
+ },
+ {
+  "name": "mg",
+  "when": "bunker burst",
+  "wave": "square",
+  "from": 300,
+  "to": 120,
+  "secs": 0.05,
+  "gain": 0.07,
+  "maxPerSecond": 10
+ },
+ {
+  "name": "boulder",
+  "when": "a boulder starts to roll",
+  "wave": "noise",
+  "from": 200,
+  "to": 60,
+  "secs": 0.6,
+  "gain": 0.12,
+  "maxPerSecond": 2
+ },
+ {
+  "name": "crack",
+  "when": "boulder breaks on a rock",
+  "wave": "noise",
+  "from": 1200,
+  "to": 200,
+  "secs": 0.2,
+  "gain": 0.2,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "goal",
+  "when": "a stop is done, a man is lifted",
+  "wave": "triangle",
+  "from": 523,
+  "to": 784,
+  "secs": 0.3,
+  "gain": 0.18,
+  "maxPerSecond": 2
+ },
+ {
+  "name": "leak",
+  "when": "an enemy slips past on the bridge",
+  "wave": "square",
+  "from": 200,
+  "to": 150,
+  "secs": 0.25,
+  "gain": 0.15,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "shield",
+  "when": "the boss loses his shield",
+  "wave": "sawtooth",
+  "from": 800,
+  "to": 100,
+  "secs": 0.7,
+  "gain": 0.2,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "win",
+  "when": "mission won",
+  "wave": "triangle",
+  "from": 392,
+  "to": 784,
+  "secs": 1.2,
+  "gain": 0.25,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "lose",
+  "when": "mission lost",
+  "wave": "sine",
+  "from": 330,
+  "to": 110,
+  "secs": 1.2,
+  "gain": 0.2,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "star",
+  "when": "a star fills",
+  "wave": "triangle",
+  "from": 660,
+  "to": 1320,
+  "secs": 0.25,
+  "gain": 0.18,
+  "maxPerSecond": 3
+ },
+ {
+  "name": "coin",
+  "when": "coins count up",
+  "wave": "sine",
+  "from": 1200,
+  "to": 1400,
+  "secs": 0.03,
+  "gain": 0.04,
+  "maxPerSecond": 20
+ },
+ {
+  "name": "tap",
+  "when": "any button",
+  "wave": "sine",
+  "from": 500,
+  "to": 700,
+  "secs": 0.05,
+  "gain": 0.08,
+  "maxPerSecond": 10
+ },
+ {
+  "name": "locked",
+  "when": "a locked tile is tapped",
+  "wave": "square",
+  "from": 160,
+  "to": 120,
+  "secs": 0.12,
+  "gain": 0.08,
+  "maxPerSecond": 4
+ },
+ {
+  "name": "buy",
+  "when": "an item is bought",
+  "wave": "triangle",
+  "from": 523,
+  "to": 1047,
+  "secs": 0.3,
+  "gain": 0.15,
+  "maxPerSecond": 2
+ },
+ {
+  "name": "medal",
+  "when": "a medal is earned",
+  "wave": "triangle",
+  "from": 659,
+  "to": 1319,
+  "secs": 0.6,
+  "gain": 0.2,
+  "maxPerSecond": 1
+ },
+ {
+  "name": "radio",
+  "when": "a radio line appears",
+  "wave": "noise",
+  "from": 3000,
+  "to": 2000,
+  "secs": 0.12,
+  "gain": 0.06,
+  "maxPerSecond": 2
+ },
+ {
+  "name": "step_snow",
+  "when": "the soldier walks (every 0.35 s)",
+  "wave": "noise",
+  "from": 700,
+  "to": 300,
+  "secs": 0.05,
+  "gain": 0.015,
+  "maxPerSecond": 3
+ },
+ {
+  "name": "wind",
+  "when": "blizzard (loop)",
+  "wave": "noise",
+  "from": 500,
+  "to": 300,
+  "secs": 2.0,
+  "gain": 0.05,
+  "maxPerSecond": 1
+ }
+]
