@@ -33,10 +33,12 @@ export function createWorld(m: MissionDef, seed: number, loadout: Loadout): Worl
 
 export const seconds = (w: World): number => w.tick * DT;
 
+const STICK_ORIGIN = Object.freeze({ x: 0, y: 0 });
+
 function movePlayer(w: World, input: Input): void {
   const p = w.p;
   const mod = w.m.modifiers;
-  const len = Math.sqrt(input.mx * input.mx + input.my * input.my);
+  const len = dist(STICK_ORIGIN, { x: input.mx, y: input.my });
   const k = len > 1 ? 1 / len : 1;
   const o = w.m.objective;
   let speed = PLAYER.speed * (o.kind === 'climb' ? o.speed : 1) * (p.carrying > 0 ? 0.6 : 1) * (mod.blizzard ? mod.blizzard.playerSpeed : 1) * (p.tiranga > 0 ? POWERS.tiranga.speed : 1);
