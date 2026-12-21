@@ -29,3 +29,9 @@ test('geom: clamp keeps values in range', () => {
   assert.equal(clamp(0, 0, 10), 0);
   assert.equal(clamp(10, 0, 10), 10);
 });
+
+test('geom: clamp checks low first', () => {
+  // Callers must pass the lower bound first.
+  assert.equal(clamp(5, 10, 0), 10);
+  assert.equal(clamp(20, 10, 0), 0);
+});
