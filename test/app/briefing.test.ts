@@ -36,5 +36,16 @@ test('story and Endless briefings show their own saved records', () => {
   assert.deepEqual(brief.best, { seconds: 180, kills: 300 });
 
   const endless = getBriefing(save, ENDLESS.id);
-  assert.deepEqual(endless, { kind: 'endless', mission: ENDLESS, endlessBest: 125.5 });
+  assert.deepEqual(endless, { kind: 'endless', mission: ENDLESS, endlessBest: 125.5, starCriteria: null });
+});
+
+test('star criteria use kills for fixed clocks and time for other objectives', () => {
+  const save = newSave();
+  save.stars[1] = 1;
+  save.stars[5] = 1;
+  const win = { kind: 'win' };
+
+  assert.deepEqual(getBriefing(save, 1)?.starCriteria, [win, { kind: 'kills', kills: 280 }, { kind: 'damage', maxDamage: 40 }]);
+  assert.deepEqual(getBriefing(save, 6)?.starCriteria, [win, { kind: 'kills', kills: 350 }, { kind: 'damage', maxDamage: 45 }]);
+  assert.deepEqual(getBriefing(save, 2)?.starCriteria, [win, { kind: 'time', seconds: 300 }, { kind: 'damage', maxDamage: 45 }]);
 });

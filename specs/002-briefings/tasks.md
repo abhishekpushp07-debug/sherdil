@@ -7,7 +7,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [ ] P002.03 Teach tools/which-tests.ts to include untracked sources and affected app checks. Test routing without weakening any existing gate.
 - [ ] P002.04 Document real game controls, build and available test commands in README.md. Verify references.
 - [x] P002.05 Derive a safe selected mission in src/app/briefing.ts and tests. Include past records, exclude locked and invalid missions.
-- [ ] P002.06 Match star goals to the actual scoring rules in briefing. Test speed versus kills and Endless.
+- [x] P002.06 Match star goals to the actual scoring rules in briefing. Test speed versus kills and Endless.
 - [ ] P002.07 Expose objective details and hazard identifiers in briefing. Check all mission types.
 - [x] P002.08 Route mission selection through a briefing in src/web/main.ts. Check start, back, next and retry semantics.
 - [ ] P002.09 Display localized star conditions in src/render/briefing.ts and main. Check a clock, a kill target and Endless.
