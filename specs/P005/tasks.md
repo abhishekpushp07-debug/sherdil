@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P005.07 [SOL] [T1] Test segment distance at and past the ends
 - [x] P005.08 [SOL] [T1] Test a segment with equal ends
 - [x] P005.09 [SOL] [T1] Test distance symmetry
-- [ ] P005.10 [SOL] [T1] Test the average of ten thousand draws
+- [x] P005.10 [SOL] [T1] Test the average of ten thousand draws
 - [ ] P005.11 [SOL] [T1] Test that rndInt never returns n
 - [ ] P005.12 [SOL] [T1] Test that pick refuses an empty list
 - [ ] P005.13 [SOL] [T1] Test the bounds of rndRange
