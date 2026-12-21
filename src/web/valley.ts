@@ -7,7 +7,7 @@ import { overlay } from '../render/valley/overlay.ts';
 import { establish } from '../render/valley/portrait.ts';
 import { masthead } from '../render/valley/masthead.ts';
 import type { Ctx } from '../render/primitives.ts';
-import dawn from '../render/valley/dawn.webp';
+import dawn from '../../art/valley/dawn.webp';
 
 function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | null {
   const options = { alpha: false, antialias: true, powerPreference: 'high-performance' } as const;

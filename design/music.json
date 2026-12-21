@@ -1,0 +1,79 @@
+[
+ {
+  "name": "chowki",
+  "where": "title, home, shop",
+  "bpm": 64,
+  "notes": [
+   196,
+   220,
+   262,
+   294,
+   330
+  ],
+  "layers": "a low held note; a soft flute-like sine walking the five notes, one note per beat, with long gaps"
+ },
+ {
+  "name": "ladai",
+  "where": "missions 1 to 4, 6 to 9",
+  "bpm": 104,
+  "notes": [
+   147,
+   175,
+   196,
+   220,
+   262
+  ],
+  "layers": "a drum of filtered noise on every beat; a square bass on beats 1 and 3; a short pluck pattern that changes every 8 bars"
+ },
+ {
+  "name": "raat",
+  "where": "night and blizzard missions",
+  "bpm": 76,
+  "notes": [
+   131,
+   156,
+   175,
+   196,
+   233
+  ],
+  "layers": "no drum; a slow pulse; single high notes far apart"
+ },
+ {
+  "name": "sarhad",
+  "where": "Part 2 missions",
+  "bpm": 116,
+  "notes": [
+   147,
+   165,
+   196,
+   220,
+   247
+  ],
+  "layers": "the ladai pattern, one layer more: a fast soft tick on every half beat"
+ },
+ {
+  "name": "commander",
+  "where": "both boss missions, from the moment the shield drops",
+  "bpm": 132,
+  "notes": [
+   110,
+   131,
+   147,
+   165,
+   196
+  ],
+  "layers": "drum on every beat and half beat; bass on every beat; the pluck doubles in speed below one third boss health"
+ },
+ {
+  "name": "jeet",
+  "where": "win screen and the flag scene, played once",
+  "bpm": 72,
+  "notes": [
+   262,
+   330,
+   392,
+   523
+  ],
+  "layers": "four rising notes held, each joined by the one before it"
+ }
+]

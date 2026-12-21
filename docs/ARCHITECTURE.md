@@ -6,7 +6,7 @@
         ^
  app: game loop, screens, save, progress, coins, medals, shop, daily, tutorial, audio
         ^
- render: draws a World on a canvas (draw.ts), story pictures (stills.ts), screens from a list
+ render: 3D valley, tactical view, shared HUD, story pictures and screens
         ^
  core: the rules. World + Input -> World. Pure. 30 ticks a second. Seeded. Tested.
 ```
@@ -17,8 +17,8 @@ Arrows point at what a layer may import. Nothing imports upward. `core` imports 
 |---|---|---|
 | `src/core/` | types, rng, geom, sim, combat, foes, goals, levelup, bot, run | done, 21 tests |
 | `src/core/data/` | arsenal, enemies, missions (20 + Endless), strings (3 languages) | done |
-| `src/render/` | draw.ts (world, sprites, HUD, effects), stills.ts (11 story pictures) | done |
-| `src/web/` | main.ts (prototype loop and plain menus), audio.ts (9 sounds) | prototype, replaced in phases 11-30 |
+| `src/render/` | valley/ (3D world, camera and animation), draw.ts (tactical view and shared HUD), stills.ts (story illustrations) | first playable 3D build |
+| `src/web/` | main.ts (loop, menus and input), valley.ts (WebGL lifecycle), audio.ts (synthesis) | playable prototype |
 | `src/app/` | loop, screens, save, progress, economy, medals, shop, daily, tutorial | to build |
 | `src/audio/` | sfx.ts (40 recipes), music.ts (6 generated loops) | to build |
 | `src/platform/` | storage, ads, haptics, net: one small interface each, two implementations | to build |
@@ -36,10 +36,16 @@ A `World` is plain data: the mission, the soldier, arrays of enemies, shots, bla
 - No classes, no enums, no `any`. Shapes are `type` aliases; choices are discriminated unions with a `kind` field.
 - A new kind of thing is a new union member plus one `case`; the compiler then lists every place that must handle it.
 - Data is data: weapons, enemies, missions, strings, screens, medals, shop items and sounds are tables. Code reads tables.
-- Screen coordinates are always the logical 720 x 1280. Only the canvas scales.
+- HUD and input coordinates stay at 720 × 1280. The 3D surface scales independently at the same aspect ratio.
 - Text is never written in code. Code asks for a key in the current language.
 - Anything that touches the phone (storage, ads, vibration, network) sits behind an interface in `src/platform` with a browser version and an Android version, so the whole game runs in a desktop browser.
 - The app works with no network. The server only adds record boards, cloud save and a checked daily reward.
+
+## Two views of the same world
+
+The web shell places a WebGL 2 canvas beneath the transparent control canvas. The simulation runs at 30 ticks per second. Three.js draws in metres with 20 game units per metre. World x maps to scene X, world y to Z, and Y is height. An original mountain skyline under `art/valley/` is embedded in the HTML. All nearer terrain and characters use geometry. Art, GPU resources and time outside the simulation stay out of saved state.
+
+The tactical renderer is available through pause and takes over if the GPU context is unavailable. Both views use the same localized HUD and the same `World` and `Fx`. The current view releases geometry, shared textures, skinning and instance buffers together when dismissed. The offline build includes the Three.js licence.
 
 ## What happens in one frame
 1. The browser calls the loop with the time. Time since the last frame is added to a bank (at most 0.1 s).

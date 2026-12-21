@@ -1,6 +1,6 @@
 // node tools/shots.ts  -> out/fig/*.png|jpg : every picture used in the two books, drawn by the game's own code.
 import { createCanvas, GlobalFonts, type Canvas } from '@napi-rs/canvas';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { botInput } from '../src/core/bot.ts';
 import { DT, SAATHI_ORDER, VIEW, WEAPONS, WEAPON_IDS } from '../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../src/core/data/enemies.ts';
@@ -11,6 +11,7 @@ import { STOP_R } from '../src/core/goals.ts';
 import { applyChoice } from '../src/core/levelup.ts';
 import { vision } from '../src/core/combat.ts';
 import { STILL_KEYS, drawStill } from '../src/render/stills.ts';
+import { ICON_IDS, drawIcon } from '../src/render/icons.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { MissionDef, ObstacleKind, PickupKind, WeaponId } from '../src/core/types.ts';
 import { PAL, box, disc, drawEnemy, drawObstacle, drawPickup, drawSoldier, drawWorld, fxNew, fxStep, line, text, type Ctx } from '../src/render/draw.ts';
@@ -147,18 +148,30 @@ if (only === 'all' || only === 'sprites') {
 if (only === 'all' || only === 'weapons') { for (const id of WEAPON_IDS) for (let lv = 1; lv <= 8; lv++) weaponShot(id, lv); console.log('weapon shots done'); }
 if (only === 'all' || only === 'maps') { for (const m of MISSIONS) mapPlan(m); console.log('maps done'); }
 if (only === 'all' || only === 'frames') {
-  const N = Number(process.argv[3] ?? 24);
+  const N = Number(process.argv[3] ?? 28); // 28 pictures per mission, as printed in the Game Bible
   const spread = (n: number): number[] => Array.from({ length: n }, (_, i) => 0.03 + (0.95 * i) / (n - 1));
-  for (const m of MISSIONS) frames(m.id, 1999, spread(N));
-  frames(21, 1999, spread(24));
+  const one = Number(process.argv[4] ?? 0);   // node tools/shots.ts frames 28 7  -> only mission 7 (a few seconds instead of minutes)
+  for (const m of MISSIONS) if (one === 0 || one === m.id) frames(m.id, 1999, spread(N));
+  if (one === 0 || one === 21) frames(21, 1999, spread(24));
   // The last moments of one lost run, for every mission the bot ever lost.
-  const data = JSON.parse(readFileSync('out/data.json', 'utf8')) as { runs: Record<string, { results: { seed: number; won: boolean }[] }> };
-  for (const m of MISSIONS) { const lost = data.runs[String(m.id)]?.results.find((r) => !r.won); if (lost) frames(m.id, lost.seed, [0.84, 0.9, 0.94, 0.97, 0.985, 0.998], 'L'); }
-  writeFileSync(`${OUT}/frames.json`, JSON.stringify(frameInfo));
+  const data = JSON.parse(readFileSync('design/data.json', 'utf8')) as { runs: Record<string, { results: { seed: number; won: boolean }[] }> };
+  for (const m of MISSIONS) { if (one !== 0 && one !== m.id) continue; const lost = data.runs[String(m.id)]?.results.find((r) => !r.won); if (lost) frames(m.id, lost.seed, [0.84, 0.9, 0.94, 0.97, 0.985, 0.998], 'L'); }
+  // One mission only: keep what is already recorded for the others.
+  const old = one !== 0 && existsSync(`${OUT}/frames.json`) ? (JSON.parse(readFileSync(`${OUT}/frames.json`, 'utf8')) as Record<string, unknown[]>) : {};
+  writeFileSync(`${OUT}/frames.json`, JSON.stringify({ ...old, ...frameInfo }));
 }
 if (only === 'all' || only === 'stills') {
   for (const key of STILL_KEYS) { const cv = createCanvas(640, 520); drawStill(ctxOf(cv), key); writeFileSync(`${OUT}/still_${key.replace(/\./g, '_')}.jpg`, cv.toBuffer('image/jpeg', 88)); }
   console.log('stills done');
+}
+// One sheet with every icon at card size (96) and at HUD size (40).
+if (only === 'all' || only === 'icons') {
+  const cv = createCanvas(ICON_IDS.length * 110 + 10, 170);
+  const c = ctxOf(cv);
+  box(c, 0, 0, cv.width, cv.height, '#ffffff');
+  ICON_IDS.forEach((id, i) => { drawIcon(c, id, 10 + i * 110, 10, 96); drawIcon(c, id, 38 + i * 110, 120, 40); });
+  savePng(cv, 'icons');
+  console.log('icons done');
 }
 // A tall "poster" frame for the covers: mission 10, late in the fight.
 if (only === 'all' || only === 'cover') {

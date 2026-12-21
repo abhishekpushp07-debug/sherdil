@@ -1,0 +1,22 @@
+[
+ {
+  "board": "Fastest win",
+  "rule": "One board per mission with a goal (2, 3, 4, 9, 10, 12, 13, 14, 17, 19, 20). Lower time is better.",
+  "value": "seconds, to one decimal"
+ },
+ {
+  "board": "Most kills",
+  "rule": "One board per mission with a fixed clock (1, 5, 6, 7, 8, 11, 15, 16, 18). Higher is better.",
+  "value": "kills"
+ },
+ {
+  "board": "Endless",
+  "rule": "How long you lasted. Resets every Monday 00:00 IST; an all-time board is kept as well.",
+  "value": "seconds"
+ },
+ {
+  "board": "Taare",
+  "rule": "Total stars, then total kills as the tie-break.",
+  "value": "stars"
+ }
+]

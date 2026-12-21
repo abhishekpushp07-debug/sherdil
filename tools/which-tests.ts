@@ -1,14 +1,46 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+// Explicit paths select focused checks. With no paths, include all work in the current phase.
+// --run executes that whole list (explicit paths are additive) and checks the canonical task file.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-function changedFiles(): string[] {
-  const explicit = process.argv.slice(2);
-  if (explicit.length > 0) return explicit.map((file) => relative(process.cwd(), file).split(sep).join('/'));
+function git(args: string[], input?: string): string {
+  return execFileSync('git', args, { input, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+}
 
-  return execFileSync('git', ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'], {
-    encoding: 'utf8',
-  }).split('\0').filter(Boolean).map((entry) => entry.slice(3));
+function workingFiles(): string[] {
+  return git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'])
+    .split('\0').filter(Boolean).map(entry => entry.slice(3));
+}
+
+function phaseHistory(files: string[]): string | undefined {
+  const dirty = files.flatMap(file => /^specs\/(P\d{3})\/tasks\.md$/.exec(file)?.[1] ?? []);
+  if (dirty.length > 1) return;
+  const head = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { encoding: 'utf8' });
+  if (head.status === 1) return dirty[0]; // An unborn branch still has working files.
+  if (head.status !== 0) throw new Error('Could not identify the current commit.');
+  const subject = git(['log', '-1', '--format=%s']);
+  const phase = dirty.length === 1 ? dirty[0] : /^(P\d{3})\.\d{2}: /.exec(subject)?.[1];
+  if (!phase) return;
+
+  // Provisional work reused the pocket IDs. Only first-parent commits updating the
+  // matching canonical checklist count. Read their complete diffs in a single batch.
+  const log = git(['log', '--first-parent', '--format=%H %P%x09%s', '--grep=^' + phase + '[.]',
+    '--', `specs/${phase}/tasks.md`]);
+  const commits: string[] = [];
+  for (const line of log.split('\n')) {
+    const [ids, title] = line.split('\t');
+    if (!ids || !title || /^(P\d{3})\.\d{2}: /.exec(title)?.[1] !== phase) continue;
+    commits.push(ids.trim().split(' ').slice(0, 2).join(' ')); // First parent even on merge commits.
+  }
+  if (!dirty.length && commits[0]?.split(' ')[0] !== head.stdout.trim()) return;
+  if (commits.length) {
+    const paths = git(['diff-tree', '--stdin', '--root', '--no-renames', '--no-commit-id', '-r', '-z', '--name-only'],
+      commits.join('\n') + '\n');
+    for (const path of paths.split('\0')) if (path) files.push(path);
+  }
+  return phase;
 }
 
 function appSuite(file: string): string | null {
@@ -16,19 +48,67 @@ function appSuite(file: string): string | null {
   return /^test\/app\/[\w./-]+\.test\.ts$/.test(path) && existsSync(path) ? path : null;
 }
 
-const changed = changedFiles();
-const has = (pattern: RegExp): boolean => changed.some((file) => pattern.test(file));
-const checks: string[] = [];
-if (has(/\.ts$/)) checks.push('npm run typecheck');
-if (has(/^src\/core\//)) checks.push('npm test', 'npm run test:golden');
-else if (has(/^test\/core/)) checks.push('npm test');
-if (has(/^src\/core\/data\/missions/)) checks.push('npm run sim -- all 10');
+export function checksFor(files: readonly string[], phaseWide = false): string[] {
+  const has = (pattern: RegExp): boolean => files.some(file => pattern.test(file));
+  const checks: string[] = [];
+  if (has(/\.ts$/)) checks.push('npm run typecheck');
+  if (phaseWide || has(/^(src\/(core|audio)\/|test\/core|test\/rules\/|design\/)/)) checks.push('npm test');
+  if (has(/^src\/core\/|^test\/golden/)) checks.push('npm run test:golden');
+  if (has(/^src\/core\/data\/missions/)) checks.push('npm run sim -- all 10');
 
-const appSuites = new Set(changed.filter((file) => /^(src\/(app|platform)|test\/app)\//.test(file)).map(appSuite));
-if (appSuites.has(null)) checks.push('npm run test:app');
-else for (const suite of appSuites) checks.push(`node --test ${suite}`);
+  const suites = new Set(files.filter(file => /^(src\/(app|platform)|test\/app)\//.test(file)).map(appSuite));
+  if (suites.has(null)) checks.push('npm run test:app');
+  else for (const suite of suites) {
+    // npm test includes top-level app suites on the merged branch. Nested suites still need a direct run.
+    if (phaseWide && suite && /^test\/app\/[^/]+$/.test(suite)) continue;
+    checks.push(`node --test ${suite}`);
+  }
 
-if (has(/^src\/(app|platform|render|web)\/|^tools\/build\.ts$/)) checks.push('npm run build');
-if (has(/^server\//)) checks.push('npm run test:server');
-if (has(/^(tools\/which-tests|test\/tools\/which-tests\.test)\.ts$/)) checks.push('node --test test/tools/which-tests.test.ts');
-console.log(checks.length > 0 ? checks.join('\n') : 'No checks matched the selected files.');
+  if (has(/^src\/(app|platform|render|web|audio)\/|^tools\/build\.ts$|^art\/valley\//)) checks.push('npm run build');
+  if (has(/^server\//)) checks.push('npm run test:server');
+  if (has(/^(tools\/which-tests|test\/tools\/which-tests\.test)\.ts$/)) checks.push('node --test test/tools/which-tests.test.ts');
+  return checks;
+}
+
+function fail(reason: string): never {
+  console.error(`GATE FAILED: ${reason}`);
+  process.exit(1);
+}
+
+function gate(checks: string[], phase: string | undefined) {
+  if (!phase) fail('No active canonical phase.');
+  let done = 0;
+  for (const command of checks) {
+    console.log(`\nGATE > ${command}`);
+    const [program, ...args] = command.split(' ');
+    const result = spawnSync(program === 'node' ? process.execPath : program!, args, { stdio: 'inherit' });
+    if (result.status !== 0) fail(`${command} (${done} of ${checks.length} passed)`);
+    done++;
+  }
+  const tasks = `specs/${phase}/tasks.md`;
+  if (!existsSync(tasks)) fail(`Missing ${tasks}`);
+  const lines = readFileSync(tasks, 'utf8').split(/\r?\n/);
+  const open = lines.filter(line => {
+    const item = /^\s*-\s+\[ \]\s*(\S*)/.exec(line);
+    return item && item[1] !== `${phase}.25`;
+  });
+  if (open.length) fail(`${open.length} unticked line(s) in ${tasks}, first: ${open[0]}`);
+  if (!/^Converged\b/.test(lines[0] ?? '')) fail(`${tasks} does not start with Converged`);
+  console.log(`\nGATE PASSED: ${done} of ${checks.length} checks`);
+}
+
+function main(args: string[]) {
+  const run = args.includes('--run');
+  const files = args.filter(arg => arg !== '--run').map(file => relative(process.cwd(), file).split(sep).join('/'));
+  let phase: string | undefined;
+  if (run || !files.length) {
+    const working = workingFiles();
+    phase = phaseHistory(working);
+    files.push(...working);
+  }
+  const checks = checksFor(files, !!phase);
+  console.log(checks.length ? checks.join('\n') : 'No checks matched the selected files.');
+  if (run) gate(checks, phase);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

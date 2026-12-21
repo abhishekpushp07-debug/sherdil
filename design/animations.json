@@ -1,0 +1,74 @@
+[
+ {
+  "name": "Walk",
+  "exactly": "The body bobs 1 px up and down every 0.35 s while moving. No leg frames."
+ },
+ {
+  "name": "Fire",
+  "exactly": "The rifle line jumps 3 px back for 2 frames."
+ },
+ {
+  "name": "Enemy hit",
+  "exactly": "The enemy is drawn white for 2 frames and pushed 2 px away from the shot."
+ },
+ {
+  "name": "Enemy falls",
+  "exactly": "Shrinks to 60 percent and fades over 0.25 s; the blood stain appears at once."
+ },
+ {
+  "name": "Blast",
+  "exactly": "A filled amber disc grows from 50 to 100 percent of the radius and fades over 0.4 s; a white core shrinks inside it."
+ },
+ {
+  "name": "Screen shake",
+  "exactly": "5 px for a normal blast, 9 px for a big one, 4 px when the soldier is hit; it dies away by 15 percent per tick."
+ },
+ {
+  "name": "Hurt flash",
+  "exactly": "A red glow at the screen edge for 0.35 s."
+ },
+ {
+  "name": "Level-up",
+  "exactly": "A ring of 16 josh-coloured sparks leaves the soldier; the world freezes on the next tick."
+ },
+ {
+  "name": "Card pick",
+  "exactly": "The chosen card grows 6 percent for 0.12 s; the other two slide down and fade."
+ },
+ {
+  "name": "Josh",
+  "exactly": "Diamonds within 95 px fly to the soldier at 420 px/s."
+ },
+ {
+  "name": "Crate",
+  "exactly": "Power crates bob 2 px and cast a round shadow."
+ },
+ {
+  "name": "Warning circle",
+  "exactly": "The outline is constant; a filled disc grows from the centre to the edge as the fuse burns."
+ },
+ {
+  "name": "Sniper line",
+  "exactly": "A red line 2.5 px wide, 75 percent opaque, for the 1.4 s of aiming; a bright 4 px line for 0.18 s on the shot."
+ },
+ {
+  "name": "Flare",
+  "exactly": "The dark fades out over 0.3 s, a warm 10 percent tint stays, and it fades back over 0.6 s."
+ },
+ {
+  "name": "Blizzard",
+  "exactly": "70 white streaks moving down-right at different speeds."
+ },
+ {
+  "name": "Boss shield",
+  "exactly": "A dashed grey ring 12 px outside the boss. When the last bunker falls it bursts into 24 sparks."
+ },
+ {
+  "name": "Stars",
+  "exactly": "Each star scales from 0 to 120 to 100 percent over 0.3 s, 0.4 s apart."
+ },
+ {
+  "name": "Buttons",
+  "exactly": "Pressed buttons shrink to 96 percent; released, they return in 0.08 s."
+ }
+]

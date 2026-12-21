@@ -40,6 +40,7 @@ test('scores: impossible values are refused, only the best is kept, boards are p
   assert.equal(await s(A, 'time', 3, 5), false);      // faster than any run can be
   assert.equal(await s(A, 'time', 1, 100), false);    // mission 1 has a fixed clock: no time board
   assert.equal(await s(A, 'kills', 1, 99999), false); // more than the waves can spawn
+  assert.equal((await as<{ ok: boolean }>(A, "select public.submit_score('time', 3::smallint, 'NaN'::numeric) as ok"))[0]?.ok, false); // not a number
   assert.equal(await s(A, 'time', 3, 160), true);
   assert.equal(await s(A, 'time', 3, 190), true);     // accepted but not better
   assert.equal(await s(B, 'time', 3, 150), true);

@@ -32,7 +32,7 @@ One JSON object under one key. See `docs/SAVE_FORMAT.md`.
 - The server never trusts the phone for a board: it only accepts what the mission could have produced.
 
 ## Merging a save
-When `save_put` returns a negative number the app fetches the server copy and merges field by field: stars and bests take the larger, coins and totals take the larger, owned items and medals take the union, settings take the phone's. Then it retries once.
+When `save_put` returns a negative number the app fetches the server copy and merges field by field: stars take the larger; a best time takes the smaller and best kills the larger; coins and totals take the larger; owned items and medals take the union, settings take the phone's. Then it retries once.
 
 ## Running it locally
 `npm run test:server` loads `server/local-stub.sql` (the two roles and `auth.uid()` that Supabase provides) and `server/schema.sql` into an in-process Postgres and runs five tests. Nothing needs installing and no account is needed.

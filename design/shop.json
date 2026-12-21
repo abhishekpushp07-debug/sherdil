@@ -1,0 +1,196 @@
+{
+ "uniforms": [
+  {
+   "id": "jungle",
+   "name": "Jungle Hara",
+   "body": "4F6B3A",
+   "dark": "34482A",
+   "coins": 0,
+   "stars": 0
+  },
+  {
+   "id": "snow",
+   "name": "Barfila Safed",
+   "body": "DDE3E8",
+   "dark": "9AA6B2",
+   "coins": 500,
+   "stars": 0
+  },
+  {
+   "id": "desert",
+   "name": "Registan Khaki",
+   "body": "B59A6A",
+   "dark": "7D6A45",
+   "coins": 500,
+   "stars": 0
+  },
+  {
+   "id": "night",
+   "name": "Raat Ka Neela",
+   "body": "2F4057",
+   "dark": "1B2738",
+   "coins": 800,
+   "stars": 0
+  },
+  {
+   "id": "mountain",
+   "name": "Pahadi Bhura",
+   "body": "7A5C43",
+   "dark": "4D3927",
+   "coins": 800,
+   "stars": 0
+  },
+  {
+   "id": "black",
+   "name": "Kaala",
+   "body": "30343A",
+   "dark": "16181B",
+   "coins": 1200,
+   "stars": 0
+  },
+  {
+   "id": "slate",
+   "name": "Slate",
+   "body": "6B7785",
+   "dark": "434C56",
+   "coins": 1500,
+   "stars": 0
+  },
+  {
+   "id": "forest",
+   "name": "Gehra Jungle",
+   "body": "2F4A2A",
+   "dark": "1B2E18",
+   "coins": 1500,
+   "stars": 0
+  },
+  {
+   "id": "patch",
+   "name": "Tiranga Patch",
+   "body": "4F6B3A",
+   "dark": "34482A",
+   "coins": 0,
+   "stars": 10
+  },
+  {
+   "id": "kesari",
+   "name": "Kesariya Kinaar",
+   "body": "5B6B3A",
+   "dark": "C56A00",
+   "coins": 0,
+   "stars": 20
+  },
+  {
+   "id": "whitecamo",
+   "name": "Safed Chhalawa",
+   "body": "F0F3F6",
+   "dark": "B8C2CC",
+   "coins": 0,
+   "stars": 30
+  },
+  {
+   "id": "veer",
+   "name": "Sona Kinaar",
+   "body": "4F6B3A",
+   "dark": "C9A227",
+   "coins": 0,
+   "stars": 60
+  }
+ ],
+ "guns": [
+  {
+   "id": "steel",
+   "name": "Faulad",
+   "colour": "22262B",
+   "coins": 0,
+   "stars": 0
+  },
+  {
+   "id": "sand",
+   "name": "Ret",
+   "colour": "8D7B55",
+   "coins": 300,
+   "stars": 0
+  },
+  {
+   "id": "olive",
+   "name": "Jaitun",
+   "colour": "3E4F2F",
+   "coins": 300,
+   "stars": 0
+  },
+  {
+   "id": "snow",
+   "name": "Barf",
+   "colour": "CCD4DB",
+   "coins": 500,
+   "stars": 0
+  },
+  {
+   "id": "blue",
+   "name": "Neela",
+   "colour": "27496D",
+   "coins": 700,
+   "stars": 0
+  },
+  {
+   "id": "kesari",
+   "name": "Kesari",
+   "colour": "D9822B",
+   "coins": 900,
+   "stars": 0
+  },
+  {
+   "id": "black",
+   "name": "Kaala",
+   "colour": "0F1113",
+   "coins": 1200,
+   "stars": 0
+  },
+  {
+   "id": "gold",
+   "name": "Sona",
+   "colour": "C9A227",
+   "coins": 0,
+   "stars": 45
+  }
+ ],
+ "helmets": [
+  {
+   "id": "standard",
+   "name": "Sadharan",
+   "coins": 0,
+   "stars": 0
+  },
+  {
+   "id": "net",
+   "name": "Jaali Wala",
+   "coins": 400,
+   "stars": 0
+  },
+  {
+   "id": "snowcover",
+   "name": "Barf Dhakkan",
+   "coins": 600,
+   "stars": 0
+  },
+  {
+   "id": "goggles",
+   "name": "Chashma",
+   "coins": 900,
+   "stars": 0
+  },
+  {
+   "id": "stripe",
+   "name": "Peeli Patti",
+   "coins": 1400,
+   "stars": 0
+  },
+  {
+   "id": "gold",
+   "name": "Sona",
+   "coins": 0,
+   "stars": 50
+  }
+ ]
+}

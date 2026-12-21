@@ -53,7 +53,7 @@ export function play(name: string): void {
 /** Turn one tick of game events into sounds. Gunfire is limited to one sound every 70 ms. */
 export function playEvents(events: readonly GameEvent[], nowMs: number): void {
   for (const e of events) {
-    if (e.type === 'fire') { if (nowMs - last > 70) { last = nowMs; play('fire'); } }
+    if (e.type === 'fire' && e.weapon !== 'bayonet') { if (nowMs - last > 70) { last = nowMs; play('fire'); } }
     else if (e.type === 'boom') play('boom');
     else if (e.type === 'kill') { if (nowMs - last > 40) play('kill'); }
     else if (e.type === 'hurt') play('hurt');

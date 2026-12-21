@@ -52,6 +52,7 @@ type Draft = {
   objective: Objective; modifiers?: Partial<Modifiers>; waves: Wave[]; placed?: Placed[];
   specs: Spec[]; fixed?: Obstacle[]; boxes: Box[]; drops: Drop[]; maxAlive: number;
   par: { seconds: number; kills: number; hpLoss: number }; reward: Reward; mid: number;
+  growth?: number;   // tuning only: replaces the growth the formula in scale() gives this mission
 };
 function mission(d: Draft): MissionDef {
   const placed = d.placed ?? [];
@@ -63,7 +64,7 @@ function mission(d: Draft): MissionDef {
     id: d.id, key: d.key, name: d.name, part: d.id <= 10 ? 1 : 2, size: d.size, start: d.start,
     objective: d.objective, modifiers: { ...NONE, ...d.modifiers }, waves: d.waves, placed,
     obstacles: [...(d.fixed ?? []), ...layout(1999 * d.id, d.specs, keep)], boxes: d.boxes, drops: d.drops,
-    radio: radio(d.id, d.mid), scale: scale(d.id), maxAlive: d.maxAlive, par: d.par, reward: d.reward,
+    radio: radio(d.id, d.mid), scale: { ...scale(d.id), ...(d.growth === undefined ? {} : { growth: d.growth }) }, maxAlive: d.maxAlive, par: d.par, reward: d.reward,
     coins: 100 + 20 * d.id,
   };
 }

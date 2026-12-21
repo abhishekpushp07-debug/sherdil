@@ -1,6 +1,6 @@
 # Sherdil quality rubric
 
-The target is **90/100 or higher on each of the 80 parameters**. Score the integrated build against the current release scope. Record the commit, artifact, test dates, device and graphics mode, language, cases, evidence links, reviewers where applicable, and score for each parameter. Mark a parameter **Unscored** when required evidence is missing. Keep emulator, browser, and physical-device receipts identified. [Valley specification](../specs/005-valley/spec.md) · [Izzat rules](./IZZAT.md)
+The target is **90/100 or higher on each of the 80 parameters**. Score the integrated build against the current release scope. Record the commit, artifact, test dates, device and graphics mode, language, cases, evidence links, reviewers where applicable, and score for each parameter. Mark a parameter **Unscored** when required evidence is missing. Keep emulator, browser, and physical-device receipts identified. [Valley specification](./history/pre-codebook/005-valley/spec.md) · [Izzat rules](./IZZAT.md)
 
 ## Scoring
 

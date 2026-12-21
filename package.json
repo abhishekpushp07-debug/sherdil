@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/core.test.ts",
+    "test": "node --test test/core.test.ts \"test/rules/*.test.ts\" \"test/app/*.test.ts\"",
     "test:one": "node tools/test-one.ts",
     "test:app": "node --test \"test/app/**/*.test.ts\"",
     "test:golden": "node --test test/golden.test.ts",
@@ -13,7 +13,8 @@
     "which": "node tools/which-tests.ts",
     "sim": "node tools/sim.ts",
     "build": "node tools/build.ts",
-    "test:server": "node --test server/test.ts"
+    "test:server": "node --test server/test.ts",
+    "gate": "node tools/which-tests.ts --run"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

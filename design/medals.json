@@ -1,0 +1,278 @@
+[
+ {
+  "id": "pehli_jeet",
+  "name": "Pehli Jeet",
+  "how": "Win any mission.",
+  "coins": 100
+ },
+ {
+  "id": "sher_choti",
+  "name": "Sher Choti",
+  "how": "Win mission 10.",
+  "coins": 500
+ },
+ {
+  "id": "tilak",
+  "name": "Operation Tilak",
+  "how": "Win mission 20.",
+  "coins": 1000
+ },
+ {
+  "id": "taare_15",
+  "name": "15 Taare",
+  "how": "Hold 15 stars in total.",
+  "coins": 200
+ },
+ {
+  "id": "taare_30",
+  "name": "30 Taare",
+  "how": "Hold 30 stars.",
+  "coins": 400
+ },
+ {
+  "id": "taare_45",
+  "name": "45 Taare",
+  "how": "Hold 45 stars.",
+  "coins": 600
+ },
+ {
+  "id": "taare_60",
+  "name": "Saare Taare",
+  "how": "Hold all 60 stars.",
+  "coins": 2000
+ },
+ {
+  "id": "dher_100",
+  "name": "Sau Dher",
+  "how": "Kill 100 enemies in total.",
+  "coins": 50
+ },
+ {
+  "id": "dher_1000",
+  "name": "Hazaar Dher",
+  "how": "Kill 1,000 in total.",
+  "coins": 150
+ },
+ {
+  "id": "dher_5000",
+  "name": "Paanch Hazaar",
+  "how": "Kill 5,000 in total.",
+  "coins": 400
+ },
+ {
+  "id": "dher_20000",
+  "name": "Bees Hazaar",
+  "how": "Kill 20,000 in total.",
+  "coins": 1000
+ },
+ {
+  "id": "dher_run_500",
+  "name": "Ek Daud Me 500",
+  "how": "Kill 500 in one mission.",
+  "coins": 200
+ },
+ {
+  "id": "dher_run_1000",
+  "name": "Ek Daud Me 1000",
+  "how": "Kill 1,000 in one mission.",
+  "coins": 400
+ },
+ {
+  "id": "bunker_20",
+  "name": "Bunker Tod",
+  "how": "Destroy 20 bunkers in total.",
+  "coins": 300
+ },
+ {
+  "id": "sniper_50",
+  "name": "Sniper Ka Shikaari",
+  "how": "Kill 50 snipers in total.",
+  "coins": 200
+ },
+ {
+  "id": "top_30",
+  "name": "Top Khamosh",
+  "how": "Kill 30 gun crews in total.",
+  "coins": 200
+ },
+ {
+  "id": "drone_100",
+  "name": "Aasman Saaf",
+  "how": "Shoot down 100 drones.",
+  "coins": 300
+ },
+ {
+  "id": "bhaari_100",
+  "name": "Bhaari Par Bhaari",
+  "how": "Kill 100 heavies.",
+  "coins": 200
+ },
+ {
+  "id": "tez_300",
+  "name": "Tez Se Tez",
+  "how": "Kill 300 runners.",
+  "coins": 200
+ },
+ {
+  "id": "boss_5",
+  "name": "Commander Paanch Baar",
+  "how": "Defeat a boss 5 times.",
+  "coins": 500
+ },
+ {
+  "id": "bina_kharonch",
+  "name": "Bina Kharonch",
+  "how": "Win any mission without losing health.",
+  "coins": 300
+ },
+ {
+  "id": "ek_saans",
+  "name": "Ek Saans Baaki",
+  "how": "Win with 10 health or less.",
+  "coins": 200
+ },
+ {
+  "id": "sehatmand_10",
+  "name": "Sehatmand",
+  "how": "Earn the low-damage star on 10 missions.",
+  "coins": 400
+ },
+ {
+  "id": "tezi_10",
+  "name": "Tezi",
+  "how": "Earn the speed star on 10 missions.",
+  "coins": 400
+ },
+ {
+  "id": "teen_taare_10",
+  "name": "Poore Teen",
+  "how": "Earn three stars on 10 missions.",
+  "coins": 600
+ },
+ {
+  "id": "insas_8",
+  "name": "INSAS Ustaad",
+  "how": "Take the INSAS to level 8 in a mission.",
+  "coins": 150
+ },
+ {
+  "id": "teen_ustaad",
+  "name": "Teen Hathiyaar Ustaad",
+  "how": "Have three weapons at level 8 in one mission.",
+  "coins": 500
+ },
+ {
+  "id": "sirf_insas",
+  "name": "Sirf INSAS",
+  "how": "Win a mission having taken no other weapon.",
+  "coins": 500
+ },
+ {
+  "id": "poori_toli",
+  "name": "Poori Toli",
+  "how": "Have all four saathi in one mission.",
+  "coins": 200
+ },
+ {
+  "id": "toli_5",
+  "name": "Mazboot Toli",
+  "how": "Take the squad to level 5.",
+  "coins": 300
+ },
+ {
+  "id": "akela",
+  "name": "Akela Hi Kaafi",
+  "how": "After mission 4, win a mission without taking a saathi.",
+  "coins": 500
+ },
+ {
+  "id": "kandha",
+  "name": "Kandha",
+  "how": "Win mission 4 without being hit while carrying.",
+  "coins": 400
+ },
+ {
+  "id": "do_kandhe",
+  "name": "Do Kandhe",
+  "how": "Win mission 14.",
+  "coins": 300
+ },
+ {
+  "id": "pul_band",
+  "name": "Pul Band",
+  "how": "Win a bridge mission with nobody slipping past.",
+  "coins": 500
+ },
+ {
+  "id": "patthar_se_bache",
+  "name": "Patthar Se Bache",
+  "how": "Win a climb without being hit by a boulder.",
+  "coins": 400
+ },
+ {
+  "id": "andhere_ka_raja",
+  "name": "Andhere Ka Raja",
+  "how": "Win mission 5 without picking up a Roshni Gola.",
+  "coins": 300
+ },
+ {
+  "id": "ghere_se_bahar",
+  "name": "Ghere Se Bahar",
+  "how": "Win mission 7 without being hit by a shell.",
+  "coins": 400
+ },
+ {
+  "id": "endless_5",
+  "name": "Paanch Minute",
+  "how": "Last 5 minutes in Endless Mode.",
+  "coins": 150
+ },
+ {
+  "id": "endless_10",
+  "name": "Das Minute",
+  "how": "Last 10 minutes in Endless.",
+  "coins": 400
+ },
+ {
+  "id": "endless_20",
+  "name": "Bees Minute",
+  "how": "Last 20 minutes in Endless.",
+  "coins": 1000
+ },
+ {
+  "id": "roz_7",
+  "name": "Saat Din",
+  "how": "Collect the daily reward 7 times.",
+  "coins": 200
+ },
+ {
+  "id": "roz_30",
+  "name": "Tees Din",
+  "how": "Collect the daily reward 30 times.",
+  "coins": 800
+ },
+ {
+  "id": "azaadi",
+  "name": "15 August",
+  "how": "Play on 15 August.",
+  "coins": 150
+ },
+ {
+  "id": "gantantra",
+  "name": "26 January",
+  "how": "Play on 26 January.",
+  "coins": 150
+ },
+ {
+  "id": "vijay_diwas",
+  "name": "Vijay Diwas",
+  "how": "Play on 26 July.",
+  "coins": 150
+ },
+ {
+  "id": "shraddhanjali",
+  "name": "Shraddhanjali",
+  "how": "Read the tribute page to the end.",
+  "coins": 50
+ }
+]
