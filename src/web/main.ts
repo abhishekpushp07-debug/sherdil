@@ -10,16 +10,11 @@ import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
 import { play, playEvents } from './audio.ts';
 
-type Save = { stars: Record<number, number>; blood: boolean; lang: Lang };
+import { openProfile } from '../platform/storage.ts';
 type Screen = { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' } | { at: 'play' } | { at: 'result'; won: boolean; stars: number };
 
-const KEY = 'sher-choti-save-v1';
-function load(): Save {
-  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw) as Save; } catch { /* private mode: play without saving */ }
-  return { stars: {}, blood: true, lang: 0 };
-}
-const save = load();
-const persist = (): void => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } };
+const profile = openProfile(() => localStorage);
+const { save, persist } = profile;
 const L = (key: string): string => tr(save.lang)(key);
 const wonIds = (): number[] => Object.keys(save.stars).map(Number).filter((id) => (save.stars[id] ?? 0) > 0);
 const totalStars = (): number => Object.values(save.stars).reduce((a, b) => a + b, 0);
@@ -110,6 +105,7 @@ function draw(): void {
     buttons.push({ x: 80, y: 963, w: 560, h: 104, go: () => { screen = { at: 'story', line: 1 }; } });
     button(STRINGS['settings.lang']?.[save.lang] ?? '', 60, 1130, 280, 70, () => { save.lang = ((save.lang + 1) % 3) as Lang; persist(); }, '#34495e');
     button(`${L('settings.blood')}: ${save.blood ? 'ON' : 'OFF'}`, 380, 1130, 280, 70, () => { save.blood = !save.blood; persist(); }, '#34495e');
+    if (profile.status !== 'ok') text(c, L(`save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
   } else if (screen.at === 'story') {
     const n = screen.line;
     const key = STILL_KEYS[n - 1];
@@ -138,6 +134,9 @@ function draw(): void {
     if (world) { text(c, `${L('hud.kills')}: ${world.stats.kills}`, 360, 560, 30, PAL.white, 'center'); text(c, `${L('hud.level')}: ${world.p.level}`, 360, 610, 30, PAL.white, 'center'); }
     if (screen.won && missionId === 10) wrap(L('story.end1'), 360, 700, 600, 26, '#cfd8e3');
     if (screen.won && missionId === 20) wrap(L('story.end2'), 360, 700, 600, 26, '#cfd8e3');
+    if (profile.status === 'future' || profile.status === 'unavailable') {
+      text(c, L(`save.${profile.status}`), 360, 820, 23, GOLD, 'center');
+    }
     button(L('result.again'), 110, 880, 500, 96, () => start(missionId));
     if (screen.won && missionId < 20) button(L('result.next'), 110, 1000, 500, 96, () => start(missionId + 1), '#b9770e');
     button(L('menu.missions'), 110, 1120, 500, 80, () => { screen = { at: 'missions' }; }, '#34495e');
