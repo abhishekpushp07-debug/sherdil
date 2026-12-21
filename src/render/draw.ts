@@ -1,6 +1,7 @@
 // All drawing. Every picture in the game is made here from circles, boxes and lines:
 // there are no image files. The same code draws the phone screen and the figures in the books.
 import { BLADE_R, DT, PLAYER, SAATHI_SLOTS, VIEW, WEAPONS, WEAPON_IDS, joshNeed } from '../core/data/arsenal.ts';
+import { ENDLESS } from '../core/data/missions.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
@@ -272,7 +273,8 @@ function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
   box(c, 20, 50, 260 * Math.min(1, p.xp / joshNeed(p.level)), 12, PAL.josh, undefined, 5);
   text(c, `${lang('hud.level')} ${p.level}`, 20, 77, 15, PAL.white, 'left', true);
   const o = w.m.objective;
-  const clock = o.kind === 'survive' || o.kind === 'hold' ? Math.max(0, o.seconds - t) : t;
+  const countdown = w.m.id !== ENDLESS.id && (o.kind === 'survive' || o.kind === 'hold');
+  const clock = countdown ? Math.max(0, o.seconds - t) : t;
   text(c, `${Math.floor(clock / 60)}:${String(Math.floor(clock % 60)).padStart(2, '0')}`, 360, 34, 34, PAL.white, 'center', true);
   text(c, `${lang('hud.kills')} ${w.stats.kills}`, 700, 28, 18, PAL.white, 'right', true);
   let goal = lang(`goal.${o.kind}`);
