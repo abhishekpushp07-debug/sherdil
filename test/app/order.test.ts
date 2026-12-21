@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { joshNeed } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import type { GameEvent, Input } from '../../src/core/types.ts';
@@ -16,4 +17,24 @@ test('order: mission 1 event types for sixty ticks', () => {
   }
   assert.ok(events.length > 0);
   assert.deepEqual(events, [[30, ['radio']]]);
+});
+
+test('order: choosing freezes tick and random state', () => {
+  const world = fresh(3);
+  world.p.xp = joshNeed(1);
+  step(world, still);
+  assert.equal(world.status, 'choosing');
+  const tick = world.tick;
+  const randomState = world.rng.s;
+
+  for (let i = 0; i < 30; i++) step(world, still);
+  assert.equal(world.status, 'choosing');
+  assert.equal(world.tick, tick);
+  assert.equal(world.rng.s, randomState);
+
+  step(world, { ...still, pick: 0 });
+  assert.equal(world.status, 'playing');
+  assert.equal(world.tick, tick);
+  step(world, still);
+  assert.equal(world.tick, tick + 1);
 });
