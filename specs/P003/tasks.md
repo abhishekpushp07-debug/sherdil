@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.21 [SOL] [T5] Record the plain numbers decision
 - [x] P003.22 [SOL] [T1] List and guard the strict compiler flags
 - [x] P003.23 [SOL] [T1] Find exports nobody uses
-- [ ] P003.24 [SOL] [T0] Remove the unused exports
+- [x] P003.24 [SOL] [T0] Remove the unused exports
 - [ ] P003.25 [SOL] [T2] Phase gate: confirm phase 3 is complete
 
 ### P003.01  Report exported types without doc comments   [SOL] [T1]

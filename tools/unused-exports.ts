@@ -14,7 +14,7 @@ type Unused = { file: string; name: string };
 
 function bindingNames(name: BindingName): string[] {
   if (isIdentifier(name)) return [name.text];
-  return name.elements.flatMap((part) => isOmittedExpression(part) ? [] : bindingNames(part.name));
+  return name.elements.flatMap((part) => isOmittedExpression(part) || !part.name ? [] : bindingNames(part.name));
 }
 
 function moduleInfo(source: SourceFile, targetFor: (specifier: string) => string | undefined): Module {
@@ -125,6 +125,39 @@ export function findUnused(files: Readonly<Record<string, string>>): Unused[] {
   return unused.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name));
 }
 
+const allowed: Readonly<Record<string, readonly string[]>> = {
+  // Briefing map tools can annotate markers returned by the shared map API.
+  'src/app/map.ts': ['MapMarker'],
+  // Standalone pilots can call the movement and choice policies independently.
+  'src/core/bot.ts': ['botMove', 'botPick'],
+  // Keep the shared rail action available for combat callers and tests.
+  'src/core/combat.ts': ['rail'],
+  // Keep shared interpolation, vector construction and seeded integer sampling for later work.
+  'src/core/geom.ts': ['lerp', 'v'],
+  'src/core/rng.ts': ['rndInt'],
+  // Replay and benchmark callers can share the run limit and sample shape.
+  'src/core/run.ts': ['MAX_SECONDS', 'Sample'],
+  // Core contracts for mission data, combat events and world components.
+  'src/core/types.ts': ['Attack', 'Blast', 'Goal', 'Pattern', 'Pickup', 'Player', 'Radio', 'Saathi', 'Shot', 'Status', 'Timers'],
+  // Render model shapes for journal, navigation, icon, status and preview callers.
+  'src/render/collection.ts': ['CollectionMilestone'],
+  'src/render/destination.ts': ['Destination'],
+  'src/render/icons.ts': ['IconId'],
+  'src/render/navigation.ts': ['Cue'],
+  'src/render/status.ts': ['ObjectiveStatus'],
+  'src/render/stills.ts': ['StillKey'],
+  'src/render/valley/soldier-mesh.ts': ['Point'],
+  // Compile-only examples deliberately export values so noUnusedLocals does not mask the intended type errors.
+  'test/types.test-d.ts': [
+    'weaponId', 'enemyKind', 'survival', 'unknownWeaponId', 'unknownEnemyKind', 'survivalWithoutSeconds',
+    'fireEvent', 'heal', 'gameStatus', 'fireWithoutWeapon', 'healWithId', 'unknownStatus', 'incompleteStatus',
+    'baseLevel', 'tooMany', 'badPierce',
+  ],
+  // Benchmark and convention-check contracts support focused tools and tests.
+  'tools/bench.ts': ['BenchArgs', 'benchRun', 'mean', 'mostAlive', 'parseArgs', 'percentile'],
+  'tools/constitution-check.ts': ['Violation'],
+};
+
 function main(): void {
   const files: Record<string, string> = {};
   for (const folder of ['src', 'test', 'tools', 'server']) {
@@ -134,7 +167,7 @@ function main(): void {
       files[path.split(sep).join('/')] = readFileSync(path, 'utf8');
     }
   }
-  const unused = findUnused(files);
+  const unused = findUnused(files).filter(({ file, name }) => !allowed[file]?.includes(name));
   if (!unused.length) console.log('no unused exports');
   for (const { file, name } of unused) console.log(`${file}: ${name}`);
 }

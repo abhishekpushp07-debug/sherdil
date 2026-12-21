@@ -2,7 +2,7 @@
 import type { GameEvent } from '../core/types.ts';
 
 type Recipe = { wave: OscillatorType | 'noise'; from: number; to: number; secs: number; gain: number };
-export const SFX: Record<string, Recipe> = {
+const SFX: Record<string, Recipe> = {
   fire: { wave: 'square', from: 520, to: 140, secs: 0.06, gain: 0.05 },
   boom: { wave: 'noise', from: 900, to: 60, secs: 0.45, gain: 0.35 },
   kill: { wave: 'triangle', from: 220, to: 90, secs: 0.09, gain: 0.07 },
@@ -16,7 +16,7 @@ export const SFX: Record<string, Recipe> = {
 
 let ac: AudioContext | null = null;
 let last = 0;
-export let soundOn = true;
+let soundOn = true;
 export const setSound = (on: boolean): void => { soundOn = on; };
 
 export function play(name: string): void {

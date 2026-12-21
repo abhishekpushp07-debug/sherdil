@@ -96,8 +96,8 @@ export function drawPickup(c: Ctx, kind: PickupKind, x: number, y: number, t: nu
 }
 
 // ---- effects that only the screen cares about (the rules never read these) ----
-export type Decal = { x: number; y: number; r: number; age: number; seed: number };
-export type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
+type Decal = { x: number; y: number; r: number; age: number; seed: number };
+type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
 export type Fx = {
   blood: boolean; decals: Decal[]; sparks: Spark[]; booms: { x: number; y: number; r: number; age: number }[];
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; hurt: number; radio: { key: string; age: number } | null; n: number;
