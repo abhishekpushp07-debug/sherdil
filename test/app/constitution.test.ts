@@ -47,3 +47,25 @@ test('constitution: flags class and enum', () => {
     { path: app, line: 9, rule: 'enum' },
   ]);
 });
+
+const core = 'src/core/rng.ts';
+
+test('constitution: core has no random or Date', () => {
+  const text = [
+    '// Seeded random numbers (mulberry32). The core never calls Math.random or Date.',
+    'const update = validate(lastDate); const value = Math.randomize();',
+    'const roll = Math /* seeded? */ .random();',
+    'const now = new Date(Date.now());',
+    'const label = `Date ${Math.random()}`;',
+    'const clock = Date.now(); const choose = Math.random;',
+  ].join('\n');
+  assert.deepEqual(checkSource(core, text), [
+    { path: core, line: 3, rule: 'Math.random' },
+    { path: core, line: 4, rule: 'Date' },
+    { path: core, line: 5, rule: 'Math.random' },
+    { path: core, line: 6, rule: 'Date' },
+    { path: core, line: 6, rule: 'Math.random' },
+  ]);
+  assert.deepEqual(checkSource('src/web/main.ts', text), []);
+  assert.deepEqual(checkSource('src/core-extra/main.ts', text), []);
+});

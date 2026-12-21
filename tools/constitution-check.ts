@@ -55,6 +55,7 @@ export function checkSource(path: string, text: string): Violation[] {
     last.set(rule, line);
     issues.push({ path, line, rule });
   }
+  const core = path.startsWith('src/core/');
   const code = tokens(text);
   let angles = 0;
   for (const [i, { value, line }] of code.entries()) {
@@ -64,6 +65,12 @@ export function checkSource(path: string, text: string): Violation[] {
     if (value === ';') angles = 0;
     if (value === 'any' && (previous === ':' || previous === 'as' || angles > 0)) report(line, 'any');
     if ((value === 'class' || value === 'enum') && declaration(code, i)) report(line, value);
+    if (!core) continue;
+    if (value === 'Date') report(line, 'Date');
+    if (value === 'Math') {
+      const member = i + (code[i + 1]?.value === '?' ? 2 : 1);
+      if (code[member]?.value === '.' && code[member + 1]?.value === 'random') report(line, 'Math.random');
+    }
   }
   return issues;
 }
