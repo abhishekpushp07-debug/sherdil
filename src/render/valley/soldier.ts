@@ -1,4 +1,5 @@
 import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
+import { fabric, fieldGear } from './soldier-gear.ts';
 import { tailor, type Tailor } from './soldier-mesh.ts';
 
 type Role = 'hero' | 'ally' | 'foe' | 'heavy';
@@ -33,7 +34,7 @@ function rig() {
 export type Rig = ReturnType<typeof rig>;
 
 function uniform({ loft }: Tailor, { hips, chest, head, limbs }: Rig) {
-  const cotton = 0x787960, canvas = 0x555747;
+  const cotton = 0x787960, canvas = 0x73745a;
   loft(hips, canvas, [[-0.079, 0, 0], [-0.062, 0.145, 0.102], [0.012, 0.19, 0.137, 0.017],
     [0.1, 0.175, 0.119], [0.136, 0.165, 0.103], [0.14, 0, 0]], 0.86, true);
   loft(chest, cotton, [[-0.059, 0, 0], [-0.044, 0.183, 0.132], [0.005, 0.191, 0.134],
@@ -66,7 +67,8 @@ export function makeSoldier(role: Role) {
   const r = rig();
   const cut = tailor(r.bones, role === 'hero');
   uniform(cut, r);
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
+  fieldGear(cut, r);
+  const material = new MeshStandardMaterial({ vertexColors: true, map: fabric(), roughness: 0.86 });
   const mesh = new SkinnedMesh(cut.geometry(), material);
   mesh.name = 'uniform';
   mesh.castShadow = mesh.receiveShadow = true;

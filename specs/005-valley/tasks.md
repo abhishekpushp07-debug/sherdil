@@ -4,7 +4,7 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 
 - [x] P005.01 [ASTRA] Pin a local Three.js renderer, declarations and redistribution notice. Check offline bundle feasibility and WebGL2 support.
 - [x] P005.02 [ASTRA] Build a proportioned human field rig with articulated limbs, head, joints and grounded feet. Test dimensions and mirrored limbs.
-- [ ] P005.03 [ASTRA] Equip the soldier with layered fabric, field gear, fitted helmet, boots and gloves. Inspect front and back.
+- [x] P005.03 [ASTRA] Equip the soldier with layered fabric, field gear, fitted helmet, boots and gloves. Inspect front and back.
 - [ ] P005.04 [ASTRA] Fit the carried rifle to the shoulders and hands. Verify the weapon and grip during poses.
 - [ ] P005.05 [ASTRA] Animate breathing, stepping and run cycles with individual joint pose and foot lift. Check repeatability at equal times.
 - [ ] P005.06 [ASTRA] Provide visually distinct neutral opponents and allies with shared reusable rig resources. Verify separation and reuse.
