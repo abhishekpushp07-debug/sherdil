@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pick, rnd, rndInt, rngNew } from '../../src/core/rng.ts';
+import { pick, rnd, rndInt, rndRange, rngNew } from '../../src/core/rng.ts';
 
 test('rng: mean is near one half', () => {
   const r = rngNew(42);
@@ -35,4 +35,15 @@ test('rng: pick throws on empty', () => {
 
   const items = ['first', 'second', 'third'];
   for (let i = 0; i < 10; i++) assert.ok(items.includes(pick(r, items)));
+});
+
+test('rng: rndRange stays in bounds', () => {
+  const r = rngNew(42);
+  for (let i = 0; i < 1_000; i++) {
+    const forward = rndRange(r, -5, 5);
+    assert.ok(forward >= -5 && forward < 5);
+    assert.equal(rndRange(r, 3, 3), 3);
+    const reversed = rndRange(r, 5, -5);
+    assert.ok(reversed >= -5 && reversed <= 5);
+  }
 });
