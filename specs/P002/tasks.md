@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P002.07 [SOL] [T0] Wire the checker into npm run check
 - [x] P002.08 [SOL] [T1] Suggest npm run check for source changes (repaired)
 - [x] P002.09 [SOL] [T5] Create the spec template
-- [ ] P002.10 [SOL] [T5] Create the tasks template
+- [x] P002.10 [SOL] [T5] Create the tasks template
 - [ ] P002.11 [SOL] [T1] Find the first unticked pocket block
 - [ ] P002.12 [SOL] [T0] Print the next pocket from the specs folder
 - [ ] P002.13 [SOL] [T1] Tick a pocket in a task file
