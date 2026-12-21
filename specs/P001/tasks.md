@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # P001 Open the Kit: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P001.22 [SOL] [T5] Add the licence file
 - [x] P001.23 [SOL] [T5] Ignore Android build output and secrets
 - [x] P001.24 [ASTRA] [T1] Verify which-tests on three sample diffs
-- [ ] P001.25 [SOL] [T2] Phase gate: confirm phase 1 is complete
+- [x] P001.25 [SOL] [T2] Phase gate: confirm phase 1 is complete
 
 ### P001.01  Pin the Node version in .nvmrc   [SOL] [T5]
 Goal:   A file named .nvmrc names the Node major version this project runs on.
@@ -252,3 +254,12 @@ Do:     1. Walk the success list in spec.md and point at the code or test that m
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Which may print nothing after commits, so also pass it the files this phase changed, taken from the git log.
+
+## Phase evidence
+
+- README Quickstart passed in a clean local clone of `2a5dd7a` on Node.js v24.22.3. Install, typecheck, test and build each exited 0. Both offline files built.
+- [Baseline](../../docs/BASELINE.md) records typecheck, test, golden, server and build times. [Commands](../../docs/COMMANDS.md) maps script names to use cases. Additional wall times on `705cccd` were 0.65 s for `test:one -- "rng: same seed"`, 0.32 s for `which -- src/core/rng.ts`, 0.71 s for `sim -- 1 1`, 4.47 s for `test:app` and 17.33 s for `test:all` (164 tests passed). These costs depend on inputs.
+- `test/app/one.test.ts` verifies a single real named test and rejects an empty match. The named RNG run reported 1 pass and 0 failures.
+- `node tools/no-assets.ts` found no media in src or design. `test/app/no-assets.test.ts` exercises both matching and nonmatching folders. The separate art directory holds the original mountain panorama.
+- The optional style scan found a missing final newline in the supplied `test/golden.json`. The replay fixture is unchanged.
+- `npm run gate` took 9.13 s. TypeScript and all 161 fast tests passed.
