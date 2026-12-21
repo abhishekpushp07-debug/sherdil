@@ -215,7 +215,7 @@ function pausedObjective(w: World): void {
 function draw(): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
-    drawWorld(c, world, fx, L);
+    drawWorld(c, world, fx, L, controls.stick);
     if (screen.at === 'paused') {
       box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
       text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);
@@ -234,11 +234,6 @@ function draw(): void {
       return;
     }
     if (world.status === 'playing') buttons.push({ ...PAUSE_BUTTON, go: pause });
-    if (controls.stick) {
-      const { origin, handle } = controls.stick;
-      box(c, origin.x - 70, origin.y - 70, 140, 140, 'rgba(255,255,255,0.25)', PAL.white, 70);
-      box(c, handle.x - 30, handle.y - 30, 60, 60, PAL.white, undefined, 30);
-    }
     if (world.status === 'choosing') {
       box(c, 0, 0, VIEW.w, VIEW.h, 'rgba(10,16,24,0.72)');
       text(c, L('card.title'), 360, 300, 40, PAL.white, 'center', true);

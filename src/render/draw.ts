@@ -11,9 +11,11 @@ import { drawPowers, drawRadio, drawWeapons } from './field-panels.ts';
 import { drawObjective } from './field-objective.ts';
 import { drawHeader } from './field-header.ts';
 import { drawFieldCue } from './field-cue.ts';
+import { drawStick, type Stick } from './field-stick.ts';
 import { box, disc, hash, line, PAL, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
+export type { Stick } from './field-stick.ts';
 
 function turned(c: Ctx, x: number, y: number, a: number, f: () => void): void {
   c.save(); c.translate(x, y); c.rotate(a); f(); c.restore();
@@ -171,7 +173,7 @@ function goalMarks(c: Ctx, w: World, cam: Vec, t: number): void {
 }
 
 /** Draw one whole frame of the game at 720 x 1280. */
-export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
+export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null = null): void {
   const t = w.tick * DT;
   const cam = camera(w);
   c.save();
@@ -228,6 +230,7 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
   if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) { const x = (hash(i, 3) * 900 + w.tick * (6 + hash(i, 5) * 5)) % 900 - 90, y = (hash(i, 9) * 1400 + w.tick * (9 + hash(i, 4) * 6)) % 1400 - 60; line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2); }
   c.restore();
   if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
+  if (stick) drawStick(c, stick, fx.radio ? 1024 : null);
   const next = destination(w);
   const point = next?.pos ?? knownTarget(w);
   if (point) {
@@ -237,7 +240,7 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
   hud(c, w, fx, lang);
 }
 
-function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
+export function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
   drawHeader(c, w, lang);
   drawObjective(c, w, lang);
   drawWeapons(c, w, lang);
