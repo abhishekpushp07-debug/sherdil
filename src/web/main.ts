@@ -2,6 +2,7 @@ import { prepareValley } from './valley.ts';
 import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
+import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
 import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { recordResult, unlocked, wonIds } from '../app/progress.ts';
@@ -25,6 +26,7 @@ import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
+import { installSalt } from '../platform/entropy.ts';
 import { openProfile } from '../platform/storage.ts';
 const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
@@ -37,6 +39,8 @@ type Screen =
   | { at: 'play' } | { at: 'paused' } | ResultScreen;
 
 const profile = openProfile(() => localStorage);
+const sessionSalt = installSalt();
+let attempts: Record<number, number> = {};
 const { save, persist } = profile;
 setSound(save.sound);
 function syncLanguage(): void {
@@ -116,7 +120,9 @@ function start(id: number): void {
   resetInput();
   acc = 0;
   prev = performance.now();
-  world = createWorld(missionById(id), (Date.now() % 1e9) | 0, equipmentFor(save));
+  const next = startSeed(attempts, id, sessionSalt);
+  world = createWorld(missionById(id), next.seed, equipmentFor(save));
+  attempts = next.counts;
   fx = fxNew(save.blood);
   screen = { at: 'play' };
   buttons = [];

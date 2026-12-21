@@ -13,3 +13,8 @@ export function nextAttempt(counts: Readonly<Record<number, number>>, mission: n
   const attempt = (counts[mission] ?? 0) + 1;
   return { counts: { ...counts, [mission]: attempt }, attempt };
 }
+
+export function startSeed(counts: Readonly<Record<number, number>>, mission: number, salt: number) {
+  const next = nextAttempt(counts, mission);
+  return { counts: next.counts, seed: seedFor(mission, next.attempt, salt) };
+}
