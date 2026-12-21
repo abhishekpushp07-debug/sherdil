@@ -107,20 +107,26 @@ export type MissionDef = {
 export type Loadout = { weapons: readonly WeaponId[]; passives: readonly PassiveId[]; saathi: readonly SaathiKind[] };
 
 // ---- live state ----
+/** Live player state, with cd, gussa, goli, reveal, and tiranga counting down in seconds. */
 export type Player = {
   pos: Vec; hp: number; maxHp: number; level: number; xp: number;
   weapons: Record<WeaponId, number>; passives: Record<PassiveId, number>;
   cd: Record<WeaponId, number>; orbit: number; face: number; carrying: number;
   gussa: number; goli: number; reveal: number; tiranga: number;
 };
+/** Live enemy state, with cd, aimT, touchCd, slow, summonCd, and shellCd counting down in seconds. */
 export type Enemy = {
   id: number; kind: EnemyKind; pos: Vec; hp: number; maxHp: number; face: number;
   cd: number; aimT: number; aimAt: Vec | null; touchCd: number; slow: number;
   target: boolean; fixed: boolean; summonCd: number; shellCd: number;
 };
+/** A moving shot or rock with position and radius in pixels, velocity in pixels per second, and life counting down in seconds. */
 export type Shot = { side: 'us' | 'them' | 'rock'; pos: Vec; vel: Vec; damage: number; pierce: number; life: number; r: number; hit: number[] };
+/** A pending blast with radius in pixels, fuse counting down in seconds, and total holding the original fuse duration. */
 export type Blast = { side: 'us' | 'them'; pos: Vec; r: number; damage: number; fuse: number; total: number; tag: BlastTag };
+/** A live Saathi with position in pixels and a shot cooldown that counts down in seconds. */
 export type Saathi = { kind: SaathiKind; pos: Vec; cd: number };
+/** A collectible with position in pixels and a value used for the amount of Josh. */
 export type Pickup = { kind: PickupKind; pos: Vec; value: number };
 
 export type Choice =
