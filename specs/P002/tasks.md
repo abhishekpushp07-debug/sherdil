@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P002.18 [SOL] [T5] Write the BLOCKED.md template
 - [x] P002.19 [SOL] [T5] Write the converge checklist template
 - [x] P002.20 [SOL] [T5] Write the glossary of game words
-- [ ] P002.21 [SOL] [T5] Add builder words to the glossary
+- [x] P002.21 [SOL] [T5] Add builder words to the glossary
 - [ ] P002.22 [SOL] [T1] Lint the format of one task file
 - [ ] P002.23 [SOL] [T1] Make the linter name each fault
 - [ ] P002.24 [SOL] [T0] Lint all one hundred phases

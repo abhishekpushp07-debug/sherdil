@@ -34,3 +34,20 @@
 | Hold | Defend the marked area and keep enemies from getting past. | `hold` |
 | Climb | Reach the summit. | `climb` |
 | Boss | Clear the bunkers, then defeat the Commander. | `boss` |
+
+## Builder words
+
+| Word | Plain meaning |
+| --- | --- |
+| Pocket | A pocket is one small job that ends with one check. |
+| Phase | A phase groups pockets that work toward one shared goal. |
+| Gate | The gate runs the required checks and confirms the phase is ready to close. |
+| Tier | A tier identifies the kind of check a change needs. |
+| Golden | The golden record holds saved mission results so new runs can be compared with them. |
+| Fingerprint | A fingerprint is a value used to tell whether a mission replay matches its saved result. |
+| Sim | The game’s bot plays missions to check whether they can still be won. |
+| Converge | Check completed work against the phase goals and record any gaps. |
+| Blocked | A blocked pocket cannot proceed, and its reason is recorded in `BLOCKED.md`. |
+| SOL | The lower-cost model handles this pocket. |
+| ASTRA | GPT-6.3 Astra handles this pocket. |
+| YOU | The owner completes this pocket. |
