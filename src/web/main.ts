@@ -19,7 +19,7 @@ import { play, playEvents, setSound } from './audio.ts';
 import { openProfile } from '../platform/storage.ts';
 const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type BriefScreen = { at: 'brief'; info: MissionBrief };
-type Guide = { at: 'guide'; page: number; from: BriefScreen };
+type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
 type Screen =
   | { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' }
   | BriefScreen | Guide
@@ -45,6 +45,7 @@ let fx: Fx = fxNew(save.blood);
 let missionId = 1;
 let controls = createControls();
 let pick = -1;
+let guidePending = false;
 
 function resetInput(): void {
   const id = controls.stick?.pointerId;
@@ -182,7 +183,8 @@ function drawGuide(guide: Guide): void {
   button(L(last ? 'guide.done' : 'guide.next'), 325, 1100, 345, 104, () => {
     if (last && !save.seen.includes('guide.basic')) {
       save.seen.push('guide.basic');
-      persist();
+      if (from.at === 'paused') guidePending = true;
+      else persist();
     }
     screen = last ? from : { ...guide, page: page + 1 };
   });
@@ -200,7 +202,14 @@ function draw(): void {
       text(c, L('pause.title'), 360, 435, 54, PAPER, 'center', true);
       text(c, L(world.m.id === ENDLESS.id ? 'menu.endless' : `m${world.m.id}.name`), 360, 515, 28, GOLD, 'center');
       button(L('pause.resume'), 110, 604, 500, 108, resume);
-      button(L('pause.exit'), 110, 752, 500, 96, () => { world = null; screen = { at: 'missions' }; }, '#34495e');
+      button(L('pause.exit'), 110, 752, 500, 96, () => {
+        world = null;
+        if (guidePending) { persist(); guidePending = false; }
+        screen = { at: 'missions' };
+      }, '#34495e');
+      button(L('guide.open'), 110, 884, 500, 96, () => {
+        screen = { at: 'guide', page: 0, from: { at: 'paused' } };
+      }, '#294558');
       return;
     }
     if (world.status === 'playing') {
@@ -378,6 +387,7 @@ function frame(now: number): void {
           kills: world.stats.kills, byKind: world.stats.byKind,
         });
         persist();
+        guidePending = false;
         screen = { at: 'result', won: world.status === 'won', stars: s };
         break;
       }

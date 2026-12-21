@@ -20,7 +20,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [x] P002.16 Add a localized, navigable field guide to main and render. Check all four pages and return to the briefing.
 - [x] P002.17 Mark a completed guide once and show an invitation on first use in main. Check cancellation and reload.
 - [x] P002.18 Show keyboard equivalents in the guide in main and render. Check switching between touch and keyboard.
-- [ ] P002.19 Make the guide reachable from pause in main. Check returning keeps the run paused.
+- [x] P002.19 Make the guide reachable from pause in main. Check returning keeps the run paused.
 - [x] P002.20 Fit real mission coordinates to the briefing panel in src/app/map.ts and tests. Check all aspect ratios.
 - [x] P002.21 Draw terrain from mission geometry in src/render/map.ts and integrate into the briefing. Inspect wide and tall terrain.
 - [x] P002.22 Plot the start and objective markers in map and tests. Check the supported objective variants.
