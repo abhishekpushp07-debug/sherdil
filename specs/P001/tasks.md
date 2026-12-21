@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P001.19 [SOL] [T1] Guard the command list with a test
 - [x] P001.20 [SOL] [T1] Detect binary asset files
 - [x] P001.21 [SOL] [T1] Run the asset check on the repository
-- [ ] P001.22 [SOL] [T5] Add the licence file
+- [x] P001.22 [SOL] [T5] Add the licence file
 - [ ] P001.23 [SOL] [T5] Ignore Android build output and secrets
 - [ ] P001.24 [ASTRA] [T1] Verify which-tests on three sample diffs
 - [ ] P001.25 [SOL] [T2] Phase gate: confirm phase 1 is complete

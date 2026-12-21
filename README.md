@@ -69,3 +69,5 @@ Read [AGENTS.md](AGENTS.md). Then do the first unticked pocket in the lowest-num
 The supplied plan originally assigned 2,139 tasks to Sol, 294 to Astra and 67 to the owner. Its three reviews sampled 72 different tasks each, with pass, minor and fail totals of 26/17/29, 34/27/11 and 32/29/11. The final repairs have not had another independent review. The original estimate of one remaining defect in seven tasks is an inference. Verify each card against current code.
 
 At the upstream baseline the bot won 178 of 200 runs, including three of ten in mission 20. These figures describe the supplied baseline. Browser checks and automated pilots cannot establish physical phone performance or human enjoyment.
+
+Licence — [All rights reserved](LICENSE).
