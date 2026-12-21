@@ -35,5 +35,9 @@ export function drawSummary(c: Ctx, report: Report): void {
     c.fillStyle = GOLD;
     c.fillText(report.rewards, 360, 702, 618);
   }
-  text(c, report.best, 360, report.goals.length ? 647 : 490, 25, '#bbd9e3', 'center', true);
+  c.fillStyle = '#bbd9e3';
+  c.font = 'bold 25px system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(report.best, 360, report.goals.length ? 647 : 490, 640);
 }

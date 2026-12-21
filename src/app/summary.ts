@@ -4,6 +4,7 @@ import { getBriefing, type MissionBrief } from './briefing.ts';
 import type { Save } from './save.ts';
 
 type Best = Readonly<{ seconds: number | null; kills: number | null; stars: number }>;
+type RecordChange = 'first' | 'improved' | null;
 type Criterion = NonNullable<MissionBrief['starCriteria']>[number];
 type StarResult = Readonly<Criterion & { earned: boolean }>;
 
@@ -17,9 +18,17 @@ export type ResultSummary = Readonly<{
   damageTaken: number;
   level: number;
 } & (
-  | { kind: 'mission'; before: Best; after: Best; criteria: readonly StarResult[] }
-  | { kind: 'endless'; before: number; after: number; criteria: null }
+  | {
+    kind: 'mission'; before: Best; after: Best;
+    criteria: readonly StarResult[]; records: Readonly<Record<keyof Best, RecordChange>>;
+  }
+  | { kind: 'endless'; before: number; after: number; criteria: null; record: RecordChange }
 )>;
+
+function change(before: number | null, after: number | null): RecordChange {
+  if (after === null || before === after) return null;
+  return before === null ? 'first' : 'improved';
+}
 
 function meets(world: World, criterion: Criterion): boolean {
   switch (criterion.kind) {
@@ -42,7 +51,11 @@ export function summarize(save: Save, world: World): ResultSummary {
   };
   if (brief.kind === 'endless') {
     const before = brief.endlessBest;
-    return { ...run, kind: 'endless', stars: 0, before, after: Math.max(before, run.seconds), criteria: null };
+    const after = Math.max(before, run.seconds);
+    return {
+      ...run, kind: 'endless', stars: 0, before, after, criteria: null,
+      record: change(before || null, after || null),
+    };
   }
 
   const earned = stars(world);
@@ -55,5 +68,10 @@ export function summarize(save: Save, world: World): ResultSummary {
     kills: Math.max(before.kills ?? 0, kills),
     stars: Math.max(before.stars, earned),
   };
-  return { ...run, kind: 'mission', stars: earned, before, after, criteria };
+  const records = {
+    seconds: change(before.seconds, after.seconds),
+    kills: change(before.kills, after.kills),
+    stars: change(before.stars || null, after.stars || null),
+  };
+  return { ...run, kind: 'mission', stars: earned, before, after, criteria, records };
 }

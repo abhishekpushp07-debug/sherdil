@@ -30,6 +30,7 @@ test('capturing and revisiting a result never settles a second run', () => {
   assert.equal(summary.kind, 'mission');
   assert.deepEqual(summary.before, { seconds: 110, kills: 10, stars: 1 });
   assert.deepEqual(summary.after, { seconds: 90, kills: 12, stars: 2 });
+  assert.deepEqual(summary.records, { seconds: 'improved', kills: 'improved', stars: 'improved' });
   assert.equal(summary.damageTaken, 5.25);
   assert.equal(summary.level, 4);
 
@@ -94,4 +95,49 @@ test('defeat and Endless never award campaign stars', () => {
   const summary = summarize(save, finished(ENDLESS.id));
   assert.equal(summary.criteria, null);
   assert.equal(summary.stars, 0);
+});
+
+test('first results become ties on replay and slower runs keep the previous bests', () => {
+  const save = newSave();
+  const world = finished();
+  const first = summarize(save, world);
+  assert.equal(first.kind, 'mission');
+  assert.deepEqual(first.before, { seconds: null, kills: null, stars: 0 });
+  assert.deepEqual(first.records, { seconds: 'first', kills: 'first', stars: 'first' });
+  recordResult(save, first);
+  const tie = summarize(save, world);
+  assert.equal(tie.kind, 'mission');
+  assert.deepEqual(tie.records, { seconds: null, kills: null, stars: null });
+  world.tick *= 2;
+  world.stats.kills--;
+  world.stats.damageTaken = world.m.par.hpLoss + 1;
+  const slower = summarize(save, world);
+  assert.equal(slower.kind, 'mission');
+  assert.deepEqual(slower.after, first.after);
+  assert.deepEqual(slower.records, tie.records);
+});
+
+test('a defeat records kills, including zero, without inventing a completion time', () => {
+  const save = newSave();
+  const world = finished(1, 'lost');
+  world.stats.byKind.sipahi = world.stats.kills = 0;
+  const loss = summarize(save, world);
+  assert.equal(loss.kind, 'mission');
+  assert.deepEqual(loss.after, { seconds: null, kills: 0, stars: 0 });
+  assert.deepEqual(loss.records, { seconds: null, kills: 'first', stars: null });
+  recordResult(save, loss);
+  const win = summarize(save, finished());
+  assert.equal(win.kind, 'mission');
+  assert.deepEqual(win.before, loss.after);
+  assert.deepEqual(win.records, { seconds: 'first', kills: 'improved', stars: 'first' });
+});
+
+test('legacy stars survive the first measured run', () => {
+  const save = newSave();
+  save.stars[1] = 3;
+  const summary = summarize(save, finished());
+  assert.equal(summary.kind, 'mission');
+  assert.deepEqual(summary.before, { seconds: null, kills: null, stars: 3 });
+  assert.deepEqual(summary.records, { seconds: 'first', kills: 'first', stars: null });
+  assert.equal(summary.after.stars, 3);
 });

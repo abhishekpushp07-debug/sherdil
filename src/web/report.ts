@@ -27,8 +27,14 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
   if (unlocked.endless) rewards.push(L('menu.endless'));
   const endless = run.kind === 'endless';
   const time = formatPlayTime(run.seconds)!;
-  const best = endless ? formatPlayTime(run.after)
-    : [formatPlayTime(run.after.seconds), L('hud.kills') + ' ' + run.after.kills].filter(Boolean).join('  ·  ');
+  const best = endless ? formatPlayTime(run.after) : [
+    run.after.stars ? '★ ' + run.after.stars : null,
+    formatPlayTime(run.after.seconds),
+    L('hud.kills') + ' ' + run.after.kills,
+  ].filter(Boolean).join('  ·  ');
+  const changes = endless ? [] : Object.values(run.records);
+  const recordLabel = changes.includes('improved') ? 'result.improved'
+    : changes.includes('first') ? 'result.first' : 'result.best';
   drawSummary(c, {
     title: L(endless ? 'app.operation' : 'm' + run.missionId + '.name'),
     headline: L(endless ? 'menu.endless' : run.won ? 'result.won' : 'result.lost'),
@@ -42,6 +48,6 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
     ],
     goals: run.criteria?.map(item => ({ label: goalLabel(item, L), earned: item.earned })) ?? [],
     rewards: rewards.length ? L('reward.unlocked') + ' ' + rewards.join('  ·  ') : '',
-    best: L('result.best') + '  ·  ' + best,
+    best: L(recordLabel) + '  ·  ' + best,
   });
 }
