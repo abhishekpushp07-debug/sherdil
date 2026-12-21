@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P005.04 [SOL] [T1] Pin clamp behaviour with reversed bounds
 - [x] P005.05 [SOL] [T1] Test angle difference at plus and minus pi
 - [x] P005.06 [SOL] [T1] Test angle difference over many turns
-- [ ] P005.07 [SOL] [T1] Test segment distance at and past the ends
+- [x] P005.07 [SOL] [T1] Test segment distance at and past the ends
 - [ ] P005.08 [SOL] [T1] Test a segment with equal ends
 - [ ] P005.09 [SOL] [T1] Test distance symmetry
 - [ ] P005.10 [SOL] [T1] Test the average of ten thousand draws

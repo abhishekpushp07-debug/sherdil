@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { angleDiff, clamp, norm } from '../../src/core/geom.ts';
+import { angleDiff, clamp, norm, segDist } from '../../src/core/geom.ts';
 
 test('geom: norm of zero is zero', () => {
   for (const result of [norm(0, 0), norm(1e-12, 0)]) {
@@ -53,4 +53,15 @@ test('geom: angleDiff stays in range', () => {
       assert.ok(Math.abs(Math.cos(reference + delta) - Math.cos(angle)) < 1e-9);
     }
   }
+});
+
+test('geom: segDist at the ends', () => {
+  const a = { x: 0, y: 0 };
+  const b = { x: 6, y: 8 };
+  assert.equal(segDist(a, a, b), 0);
+  assert.equal(segDist(b, a, b), 0);
+  assert.equal(segDist({ x: 3, y: 4 }, a, b), 0);
+  assert.equal(segDist({ x: -3, y: -4 }, a, b), 5);
+  assert.equal(segDist({ x: 9, y: 12 }, a, b), 5);
+  assert.equal(segDist({ x: 7, y: 1 }, a, b), 5);
 });
