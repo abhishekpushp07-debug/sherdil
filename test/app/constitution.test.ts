@@ -130,3 +130,14 @@ test('constitution: core has no hypot', () => {
   assert.deepEqual(checkSource(core, text), [2, 3, 4].map(line => ({ path: core, line, rule: 'Math.hypot' })));
   assert.deepEqual(checkSource('test/core.test.ts', text), []);
 });
+
+test('constitution: core has no Date.now', () => {
+  const text = [
+    'const candidate = updateAt + lastDate;',
+    'const stamp = new Date();',
+    'const clock = Date.now;',
+    'const milliseconds = Date.now();',
+  ].join('\n');
+  assert.deepEqual(checkSource(core, text), [2, 3, 4].map(line => ({ path: core, line, rule: 'Date' })));
+  assert.deepEqual(checkSource('src/web/main.ts', text), []);
+});
