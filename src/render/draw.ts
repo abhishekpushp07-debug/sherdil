@@ -1,5 +1,5 @@
 // Draw the world and its effects in logical canvas coordinates.
-import { BLADE_R, DT, PLAYER, SAATHI_SLOTS, VIEW, WEAPONS, WEAPON_IDS, joshNeed } from '../core/data/arsenal.ts';
+import { BLADE_R, DT, PLAYER, SAATHI_SLOTS, VIEW, WEAPONS, WEAPON_IDS } from '../core/data/arsenal.ts';
 import { ENDLESS } from '../core/data/missions.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
@@ -8,6 +8,7 @@ import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
 import { fieldCue, knownTarget } from './navigation.ts';
+import { drawVitals } from './field-header.ts';
 import { drawFieldCue } from './field-cue.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 
@@ -238,13 +239,8 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
 function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
   const p = w.p;
   const t = w.tick * DT;
-  box(c, 0, 0, VIEW.w, 92, 'rgba(20,28,38,0.72)');
-  box(c, 20, 18, 260, 22, 'rgba(255,255,255,0.18)', undefined, 6);
-  box(c, 20, 18, 260 * Math.max(0, p.hp / p.maxHp), 22, p.hp < p.maxHp * 0.3 ? PAL.red : PAL.green, undefined, 6);
-  text(c, `${Math.ceil(p.hp)} / ${p.maxHp}`, 150, 30, 15, PAL.white, 'center', true);
-  box(c, 20, 50, 260, 12, 'rgba(255,255,255,0.18)', undefined, 5);
-  box(c, 20, 50, 260 * Math.min(1, p.xp / joshNeed(p.level)), 12, PAL.josh, undefined, 5);
-  text(c, `${lang('hud.level')} ${p.level}`, 20, 77, 15, PAL.white, 'left', true);
+  box(c, 0, 0, VIEW.w, 106, '#0b1d29f5');
+  drawVitals(c, w, lang);
   const o = w.m.objective;
   const countdown = w.m.id !== ENDLESS.id && (o.kind === 'survive' || o.kind === 'hold');
   const clock = countdown ? Math.max(0, o.seconds - t) : t;
