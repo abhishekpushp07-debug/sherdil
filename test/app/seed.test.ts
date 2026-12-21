@@ -7,3 +7,18 @@ test('seed: same inputs give the same seed', () => {
   assert.equal(seed, seedFor(7, 14, 0xfedcba98));
   assert.equal(seed, seed >>> 0);
 });
+
+test('seed: attempts and missions differ', () => {
+  const salt = 0xfedcba98;
+  const seeds = new Set<number>();
+  for (let mission = 0; mission <= 20; mission++) {
+    for (let attempt = 1; attempt <= 500; attempt++) {
+      const seed = seedFor(mission, attempt, salt);
+      assert.ok(!seeds.has(seed), `Repeated seed for mission ${mission}, attempt ${attempt}`);
+      seeds.add(seed);
+    }
+  }
+  assert.equal(seeds.size, 10_500);
+  assert.ok(!seeds.has(seedFor(21, 1, salt)));
+  assert.notEqual(seedFor(10, 20, salt), seedFor(10, 20, salt + 1));
+});
