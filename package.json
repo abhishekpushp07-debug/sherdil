@@ -19,7 +19,11 @@
     "@electric-sql/pglite": "^0.6.4",
     "@napi-rs/canvas": "^1.2.1",
     "@types/node": "^26.6.12",
+    "@types/three": "0.188.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "three": "0.188.0"
   }
 }

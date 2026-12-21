@@ -1,9 +1,11 @@
-// npm run build -> out/sherdil.html : the whole prototype in ONE file (no images, no sounds, no network).
+// npm run build -> out/sherdil.html : offline game, including its renderer and licensed notices.
 import { buildSync } from 'esbuild';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const js = buildSync({ entryPoints: ['src/web/main.ts'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false }).outputFiles[0]?.text ?? '';
+const license = readFileSync('node_modules/three/LICENSE', 'utf8');
 const html = `<!doctype html><html lang="hi-Latn"><head><meta charset="utf-8">
+<!-- ${license} -->
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Sherdil</title>
 <meta name="theme-color" content="#091923">

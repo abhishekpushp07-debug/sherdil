@@ -2,7 +2,7 @@
 
 Use strict TypeScript, no core changes. Check each changed module with the relevant focused test or render and typecheck. Run the offline build for integrated visuals. Add code in src/render/valley and test/app, with src/web and tools/build.ts for integration. Do not check off work from separate branches until integrated and verified.
 
-- [ ] P005.01 [ASTRA] Pin a local Three.js renderer, declarations and redistribution notice. Check offline bundle feasibility and WebGL2 support.
+- [x] P005.01 [ASTRA] Pin a local Three.js renderer, declarations and redistribution notice. Check offline bundle feasibility and WebGL2 support.
 - [ ] P005.02 [ASTRA] Build a proportioned human field rig with articulated limbs, head, joints and grounded feet. Test dimensions and mirrored limbs.
 - [ ] P005.03 [ASTRA] Equip the soldier with layered fabric, field gear, fitted helmet, boots and gloves. Inspect front and back.
 - [ ] P005.04 [ASTRA] Fit the carried rifle to the shoulders and hands. Verify the weapon and grip during poses.
