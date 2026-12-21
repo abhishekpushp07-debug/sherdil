@@ -253,3 +253,8 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { controls = setMovementKey(controls, e.key, false); });
 requestAnimationFrame(frame);
+
+// A trip to the lock screen or another tab must never cost the player a mission.
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('pagehide', pause);
+addEventListener('blur', pause);
