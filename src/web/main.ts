@@ -7,7 +7,7 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
-import { drawConditions } from '../render/briefing.ts';
+import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
@@ -71,6 +71,20 @@ function resume(): void {
   buttons = [];
   invalidate();
 }
+function objectiveLines(o: MissionBrief['objective']): string[] {
+  const label = L('brief.' + o.kind);
+  switch (o.kind) {
+    case 'survive': return [label + '  ' + clock(o.seconds)];
+    case 'deliver': return [label + '  × ' + o.stopCount, L('brief.dropTime') + '  ' + clock(o.holdSeconds)];
+    case 'rescue': return [label + '  × ' + o.casualtyCount, L('brief.liftTime') + '  ' + clock(o.liftSeconds)];
+    case 'hold': return [label + '  ' + clock(o.seconds), L('brief.leaks').replace('{n}', String(o.failAtLeaks))];
+    case 'destroy': return [label + '  × ' + o.targetCount];
+    case 'boss':
+    case 'climb': return [label];
+    case 'endless': return [L('menu.endless')];
+  }
+}
+
 function preview(id: number): void {
   const info = getBriefing(save, id);
   if (info) screen = { at: 'brief', info };
@@ -240,6 +254,8 @@ function draw(): void {
     text(c, marker, 360, 60, 25, GOLD, 'center', true);
     text(c, L(`m${mission.id}.name`), 360, 130, 46, PAPER, 'center', true);
     wrap(L(`m${mission.id}.brief`), 360, 210, 632, 25, '#c5d7df');
+    drawIntel(c, L('brief.objective'), objectiveLines(screen.info.objective),
+      L('brief.hazards'), screen.info.hazards.map(key => L('hazard.' + key)));
     const criteria = screen.info.starCriteria;
     if (criteria) {
       const [, bonus, damage] = criteria;

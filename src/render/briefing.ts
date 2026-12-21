@@ -12,3 +12,14 @@ export function drawConditions(c: Ctx, conditions: readonly string[]): void {
     text(c, label, 130, mid, 26, PAPER, 'left', true);
   });
 }
+
+export function drawIntel(c: Ctx, label: string, goal: string[], warning: string, hazards: string[]): void {
+  text(c, label, 344, 375, 24, GOLD, 'left', true);
+  for (const [index, note] of goal.entries()) {
+    text(c, note, 344, 426 + index * 40, 26, PAPER);
+  }
+  if (hazards.length) {
+    text(c, warning, 344, 534, 24, '#ffa689', 'left', true);
+    hazards.forEach((hazard, i) => text(c, hazard, 344, 582 + i * 40, 25, PAPER));
+  }
+}
