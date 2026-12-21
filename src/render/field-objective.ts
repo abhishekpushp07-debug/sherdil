@@ -1,0 +1,50 @@
+import type { World } from '../core/types.ts';
+import { GOLD, PAPER } from './cover.ts';
+import { box, disc, type Ctx, text } from './primitives.ts';
+import { objectiveStatus } from './status.ts';
+
+type Localize = (key: string) => string;
+
+// Round up to a tenth so the last tick of an action never reads as complete early.
+function duration(seconds: number, lang: Localize): string {
+  return (Math.ceil(seconds * 10 - 1e-8) / 10).toFixed(1) + ' ' + lang('hud.seconds');
+}
+
+export function objectiveText(w: World, lang: Localize): [action: string, detail: string, urgent?: boolean] {
+  const s = objectiveStatus(w);
+  switch (s.kind) {
+    case 'survive': return [lang('goal.survive'), lang('brief.mission') + ' ' + w.m.id];
+    case 'endless': return [lang('goal.survive'), lang('menu.endless')];
+    case 'deliver': return [lang('goal.deliver') + '  ' + (s.stop ?? s.total) + '/' + s.total,
+      s.stop ? lang('hud.unload') + ' ' + duration(s.holdSeconds, lang) : ''];
+    case 'rescue': {
+      if (!s.casualty) return [lang('hud.safe'), ''];
+      const count = s.casualty + '/' + s.total;
+      if (s.phase === 'return') return [lang('pause.return'), count];
+      return [lang(s.phase === 'lift' ? 'hud.lift' : 'hud.find') + '  ' + count,
+        (s.phase === 'lift' ? '' : lang('brief.liftTime') + ' ') + duration(s.liftSeconds, lang)];
+    }
+    case 'hold': {
+      const outside = s.graceSeconds !== null;
+      const back = s.graceSeconds === null ? lang('hud.bridge') : lang('hud.back') + '  ' + duration(s.graceSeconds, lang);
+      return [back, lang('hud.past') + '  ' + s.leaks + '/' + s.maxLeaks, outside || s.leaks >= s.maxLeaks - 1];
+    }
+    case 'destroy': return [lang('hud.targets'), String(s.remaining)];
+    case 'boss': return s.shielded ? [lang('hud.bunkers'), lang('hud.shield')] : [lang('brief.boss'), lang('hud.exposed')];
+    case 'climb': return [lang('hud.summit'), s.meters + ' ' + lang('hud.meters')];
+  }
+}
+
+export function drawObjective(c: Ctx, w: World, lang: Localize): void {
+  const [action, detail, urgent] = objectiveText(w, lang);
+  const color = urgent ? '#ffb59e' : GOLD;
+  box(c, 0, 106, 720, 58, urgent ? '#5e2b28f5' : '#142f40ed');
+  c.save();
+  c.translate(32, 135);
+  c.rotate(Math.PI / 4);
+  box(c, -10, -10, 20, 20, 'transparent', color, 3);
+  disc(c, 0, 0, 4, color);
+  c.restore();
+  text(c, action, 60, 135, 26, PAPER, 'left', true);
+  text(c, detail, 697, 135, 26, color, 'right', true);
+}

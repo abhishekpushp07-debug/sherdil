@@ -7,6 +7,7 @@ import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
 import { fieldCue, knownTarget } from './navigation.ts';
+import { drawObjective } from './field-objective.ts';
 import { drawHeader } from './field-header.ts';
 import { drawFieldCue } from './field-cue.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
@@ -238,14 +239,7 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
 function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
   const p = w.p;
   drawHeader(c, w, lang);
-  const o = w.m.objective;
-  let goal = lang(`goal.${o.kind}`);
-  if (o.kind === 'deliver') goal += ` ${Math.min(w.goal.step + 1, o.stops.length)}/${o.stops.length}`;
-  if (o.kind === 'hold') goal += ` ${w.goal.leaks}/${o.maxLeaks}`;
-  if (o.kind === 'destroy') goal += ` ${w.enemies.filter((e) => e.target).length}`;
-  if (o.kind === 'climb') goal += ` ${Math.max(0, Math.round((p.pos.y - o.summitY) / 10))} m`;
-  box(c, 0, 106, VIEW.w, 58, '#142f40ed');
-  text(c, goal, 360, 135, 26, '#ffe9b0', 'center', true);
+  drawObjective(c, w, lang);
   let x = 20;
   for (const id of WEAPON_IDS) { const lv = p.weapons[id]; if (lv === 0) continue; box(c, x, 1196, 92, 64, 'rgba(20,28,38,0.72)', '#ffffff55', 8); text(c, WEAPONS[id].name.split(' ')[0] ?? '', x + 46, 1216, 15, PAL.white, 'center', true); text(c, `Lv ${lv}`, x + 46, 1242, 15, PAL.josh, 'center', true); x += 100; }
   const buffs: [number, string, string][] = [[p.gussa, 'power.gussa', PAL.red], [p.goli, 'power.goli', PAL.olive], [p.reveal, 'power.roshni', '#b7950b'], [p.tiranga, 'power.tiranga', PAL.saffron]];
