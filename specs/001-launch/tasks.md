@@ -22,7 +22,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [x] P001.18 Connect run settlement and record display to main. Check one write per result and persisted bests.
 - [x] P001.19 Add pause, resume and exit in main and strings. Check held inputs and abandoned runs.
 - [x] P001.20 Suspend gameplay on visibility loss in main. Check return waits for explicit resume.
-- [ ] P001.21 Make the story replayable and skippable from main. Check first launch and returning paths.
+- [x] P001.21 Make the story replayable and skippable from main. Check first launch and returning paths.
 - [ ] P001.22 Improve mission selection in main and render. Inspect names, lock states and navigation at both ends.
 - [ ] P001.23 Enable keyboard operation of canvas buttons in main. Check focus, activation and repeated keys.
 - [ ] P001.24 Stop continuous frame work on static screens in main. Check redraw on input and return to play.

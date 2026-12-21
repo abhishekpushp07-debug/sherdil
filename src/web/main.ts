@@ -41,6 +41,14 @@ function resetInput(): void {
   pick = -1;
 }
 
+function finishIntro(): void {
+  if (!save.seen.includes('story.intro')) {
+    save.seen.push('story.intro');
+    persist();
+  }
+  screen = { at: 'missions' };
+}
+
 function pause(): void {
   if (screen.at !== 'play') return;
   resetInput();
@@ -134,9 +142,13 @@ function draw(): void {
     drawCover(c, L('app.title'), L('app.operation'));
     wrap(L('app.tribute'), 360, 768, 604, 26, PAPER);
     wrap(L('app.fiction'), 360, 883, 600, 21, '#acc0cc');
-    box(c, 80, 963, 560, 104, GOLD, undefined, 12);
-    text(c, L('menu.play'), 360, 1015, 36, NIGHT, 'center', true);
-    buttons.push({ x: 80, y: 963, w: 560, h: 104, go: () => { screen = { at: 'story', line: 1 }; } });
+    const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
+    const width = returning ? 337 : 560;
+    const story = (): void => { screen = { at: 'story', line: 1 }; };
+    box(c, 80, 963, width, 104, GOLD, undefined, 12);
+    text(c, L(returning ? 'menu.missions' : 'menu.play'), 80 + width / 2, 1015, 36, NIGHT, 'center', true);
+    buttons.push({ x: 80, y: 963, w: width, h: 104, go: returning ? () => { screen = { at: 'missions' }; } : story });
+    if (returning) button(L('menu.story'), 435, 963, 205, 104, story, '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
       save.lang = ((save.lang + 1) % 3) as Lang; syncLanguage(); persist();
     });
@@ -149,11 +161,15 @@ function draw(): void {
     if (profile.status !== 'ok') text(c, L(`save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
   } else if (screen.at === 'story') {
     const n = screen.line;
+    button(L('menu.back'), 40, 30, 178, 90, () => {
+      screen = n === 1 ? { at: 'title' } : { at: 'story', line: n - 1 };
+    }, '#294558');
+    button(L('menu.skip'), 502, 30, 178, 90, finishIntro, '#294558');
     const key = STILL_KEYS[n - 1];
     if (key) { c.save(); c.translate(40, 150); drawStill(c, key); c.restore(); }
     wrap(L(`story.${n}`), 360, 760, 600, 30, PAL.white);
     text(c, `${n} / 6`, 360, 1000, 20, '#8fa1b3', 'center');
-    button(n < 6 ? '›' : L('menu.missions'), 210, 1060, 300, 90, () => { screen = n < 6 ? { at: 'story', line: n + 1 } : { at: 'missions' }; });
+    button(n < 6 ? '›' : L('menu.missions'), 210, 1060, 300, 90, n < 6 ? () => { screen = { at: 'story', line: n + 1 }; } : finishIntro);
   } else if (screen.at === 'missions') {
     text(c, L('menu.part1'), 360, 70, 30, PAL.josh, 'center', true);
     text(c, L('menu.part2'), 360, 650, 30, PAL.josh, 'center', true);
