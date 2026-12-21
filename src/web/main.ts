@@ -10,7 +10,8 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
-import { clock } from '../render/status.ts';
+import { clock, missionClock } from '../render/status.ts';
+import { objectiveText } from '../render/field-objective.ts';
 import { PAUSE_BUTTON } from '../render/field-header.ts';
 import { drawLesson } from '../render/training.ts';
 import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
@@ -200,20 +201,15 @@ function drawGuide(guide: Guide): void {
   }, '#294558');
 }
 
-function missionStatus(w: World): string {
-  const elapsed = w.tick * DT;
-  if (w.m.id === ENDLESS.id) return L('pause.elapsed') + '  ' + clock(elapsed);
-  const o = w.m.objective;
-  switch (o.kind) {
-    case 'survive': return L('pause.remaining') + '  ' + clock(Math.ceil(o.seconds - elapsed));
-    case 'deliver': return L('brief.deliver') + '  ' + w.goal.step + ' / ' + o.stops.length;
-    case 'hold': return L('goal.hold') + ' ' + w.goal.leaks + ' / ' + o.maxLeaks;
-    case 'rescue': return w.p.carrying ? L('pause.return')
-      : L('brief.rescue') + '  ' + Math.floor(w.goal.step / 2) + ' / ' + o.casualties.length;
-    case 'climb': return L('goal.climb') + ' ' + Math.ceil((w.p.pos.y - o.summitY) / 10) + ' m';
-    case 'destroy': return L('goal.destroy') + ' ' + w.enemies.filter(e => e.target && e.hp > 0).length;
-    case 'boss': return L('brief.boss');
-  }
+function pausedObjective(w: World): void {
+  const [action, detail, urgent] = objectiveText(w, L);
+  const time = missionClock(w);
+  const caption = time.kind === 'remaining' ? 'pause.remaining' : w.m.id === ENDLESS.id ? 'pause.elapsed' : 'brief.time';
+  box(c, 40, 471, 640, 110, '#102b3cf5', '#385269', 12);
+  text(c, action, 62, 506, 24, PAPER, 'left', true);
+  text(c, detail, 658, 506, 24, urgent ? '#ffb59e' : GOLD, 'right', true);
+  text(c, L(caption), 62, 550, 23, '#adcedc');
+  text(c, clock(time.seconds), 658, 550, 27, PAPER, 'right', true);
 }
 
 function draw(): void {
@@ -224,8 +220,8 @@ function draw(): void {
       box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
       text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);
       text(c, L(`m${world.m.id}.name`), 360, 303, 33, GOLD, 'center', true);
-      wrap(L(`m${world.m.id}.brief`), 360, 380, 605, 25, PAPER);
-      text(c, missionStatus(world), 360, 534, 26, GOLD, 'center', true);
+      wrap(L(`m${world.m.id}.brief`), 360, 361, 605, 24, PAPER);
+      pausedObjective(world);
       button(L('pause.resume'), 110, 604, 500, 108, resume);
       button(L('pause.exit'), 110, 752, 500, 96, () => {
         world = null;
