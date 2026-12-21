@@ -14,12 +14,13 @@ export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 /** Gives the direction from a to b in radians. `angleTo(v(0, 0), v(0, 1))` returns `Math.PI / 2`. */
 export const angleTo = (a: Vec, b: Vec): number => Math.atan2(b.y - a.y, b.x - a.x);
 
-/** Radians about the origin. Positive angles turn clockwise on the screen. */
+/** Rotates about the origin in radians, clockwise on screen for positive angles. `rotate(v(1, 0), Math.PI / 2)` returns about `{ x: 0, y: 1 }`. */
 export function rotate(a: Vec, angle: number): Vec {
   const cos = Math.cos(angle), sin = Math.sin(angle);
   return { x: a.x * cos - a.y * sin, y: a.x * sin + a.y * cos };
 }
 
+/** Tests whether a point is inside a rectangle, including its edges. `pointInRect(v(2, 1), { x: 0, y: 0, w: 2, h: 2 })` returns `true`. */
 export function pointInRect(p: Vec, r: Rect): boolean {
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
@@ -38,7 +39,7 @@ export function angleDiff(a: number, b: number): number {
   return d;
 }
 
-/** Distance from point p to the segment a-b. */
+/** Measures distance to the nearest point on a segment. `segDist(v(5, 3), v(0, 0), v(10, 0))` returns `3`. */
 export function segDist(p: Vec, a: Vec, b: Vec): number {
   const dx = b.x - a.x, dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
@@ -46,6 +47,7 @@ export function segDist(p: Vec, a: Vec, b: Vec): number {
   return dist(p, { x: a.x + dx * t, y: a.y + dy * t });
 }
 
+/** Returns the value or throws if it is undefined. `must(5, "x")` returns `5`. */
 export function must<T>(x: T | undefined, what: string): T {
   if (x === undefined) throw new Error(`missing ${what}`);
   return x;
