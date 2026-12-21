@@ -1,9 +1,11 @@
 import { seconds, stars } from '../core/sim.ts';
 import type { Stats, World } from '../core/types.ts';
-import { getBriefing } from './briefing.ts';
+import { getBriefing, type MissionBrief } from './briefing.ts';
 import type { Save } from './save.ts';
 
 type Best = Readonly<{ seconds: number | null; kills: number | null; stars: number }>;
+type Criterion = NonNullable<MissionBrief['starCriteria']>[number];
+type StarResult = Readonly<Criterion & { earned: boolean }>;
 
 export type ResultSummary = Readonly<{
   missionId: number;
@@ -15,9 +17,18 @@ export type ResultSummary = Readonly<{
   damageTaken: number;
   level: number;
 } & (
-  | { kind: 'mission'; before: Best; after: Best }
-  | { kind: 'endless'; before: number; after: number }
+  | { kind: 'mission'; before: Best; after: Best; criteria: readonly StarResult[] }
+  | { kind: 'endless'; before: number; after: number; criteria: null }
 )>;
+
+function meets(world: World, criterion: Criterion): boolean {
+  switch (criterion.kind) {
+    case 'win': return true;
+    case 'kills': return world.stats.kills >= criterion.kills;
+    case 'time': return seconds(world) <= criterion.seconds;
+    case 'damage': return world.stats.damageTaken <= criterion.maxDamage;
+  }
+}
 
 /** Capture once before recordResult. The snapshot owns all the data needed on a return visit. */
 export function summarize(save: Save, world: World): ResultSummary {
@@ -31,15 +42,18 @@ export function summarize(save: Save, world: World): ResultSummary {
   };
   if (brief.kind === 'endless') {
     const before = brief.endlessBest;
-    return { ...run, kind: 'endless', stars: 0, before, after: Math.max(before, run.seconds) };
+    return { ...run, kind: 'endless', stars: 0, before, after: Math.max(before, run.seconds), criteria: null };
   }
 
   const earned = stars(world);
+  const criteria = brief.starCriteria.map(criterion => ({
+    ...criterion, earned: run.won && meets(world, criterion),
+  }));
   const before = { seconds: brief.best?.seconds || null, kills: brief.best?.kills ?? null, stars: brief.stars };
   const after = {
     seconds: run.won ? Math.min(before.seconds ?? run.seconds, run.seconds) || null : before.seconds,
     kills: Math.max(before.kills ?? 0, kills),
     stars: Math.max(before.stars, earned),
   };
-  return { ...run, kind: 'mission', stars: earned, before, after };
+  return { ...run, kind: 'mission', stars: earned, before, after, criteria };
 }
