@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { joshNeed } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import type { GameEvent, Input } from '../../src/core/types.ts';
 
@@ -37,4 +38,18 @@ test('order: choosing freezes tick and random state', () => {
   assert.equal(world.tick, tick);
   step(world, still);
   assert.equal(world.tick, tick + 1);
+});
+
+test('order: filter keeps insertion order', () => {
+  const world = fresh(1);
+  const originals = Array.from({ length: 5 }, (_, index) =>
+    spawn(world, 'sipahi', { x: 300 + index * 130, y: 180 }, 0, false));
+  originals[1]!.hp = 0;
+  originals[3]!.hp = 0;
+  const originalIds = new Set(originals.map((enemy) => enemy.id));
+
+  step(world, still);
+
+  const survivors = world.enemies.filter((enemy) => originalIds.has(enemy.id)).map((enemy) => enemy.id);
+  assert.deepEqual(survivors, [originals[0]!.id, originals[2]!.id, originals[4]!.id]);
 });
