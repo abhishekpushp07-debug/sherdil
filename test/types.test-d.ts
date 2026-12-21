@@ -1,5 +1,5 @@
 import type { assertNever as coreAssertNever } from '../src/core/assert.ts';
-import type { Choice, EnemyKind, GameEvent, Objective, Status, WeaponDef, WeaponId } from '../src/core/types.ts';
+import type { Choice, EnemyDef, EnemyKind, GameEvent, Objective, Status, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 declare const assertNever: typeof coreAssertNever;
 
@@ -44,3 +44,13 @@ declare const weapon: WeaponDef;
 
 // @ts-expect-error Weapon range is fixed by its definition.
 weapon.range = 300;
+
+declare const enemy: EnemyDef;
+
+// @ts-expect-error The definition sets initial HP, independent of live damage.
+enemy.hp = 100;
+
+if (enemy.attack.kind === 'mg') {
+  // @ts-expect-error Attack damage is fixed by the enemy definition.
+  enemy.attack.damage = 10;
+}

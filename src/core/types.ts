@@ -38,20 +38,46 @@ export type WeaponDef = {
   readonly levels: readonly WeaponLevel[];
 };
 /** A passive upgrade's effect per level and its level cap. */
-export type PassiveDef = { id: PassiveId; name: string; perLevel: number; maxLevel: number };
+export type PassiveDef = {
+  readonly id: PassiveId; readonly name: string; readonly perLevel: number; readonly maxLevel: number;
+};
 /** A Saathi's combat or healing stats, with cooldown in seconds and range in pixels. */
-export type SaathiDef = { kind: SaathiKind; name: string; damage: number; cooldown: number; range: number; shots: number; heal: number };
+export type SaathiDef = {
+  readonly kind: SaathiKind; readonly name: string; readonly damage: number; readonly cooldown: number;
+  readonly range: number; readonly shots: number; readonly heal: number;
+};
 
 /** Enemy attack behavior, with distances in pixels, arcs in radians, and cooldowns, fuses, and aim times in seconds. */
 export type Attack =
-  | { kind: 'contact' }
-  | { kind: 'mg'; range: number; arc: number; burst: number; damage: number; cooldown: number; frontArmor: number }
-  | { kind: 'snipe'; range: number; keep: number; aim: number; damage: number; cooldown: number }
-  | { kind: 'shell'; range: number; keep: number; fuse: number; radius: number; damage: number; cooldown: number }
-  | { kind: 'dive'; trigger: number; fuse: number; radius: number; damage: number }
-  | { kind: 'boss'; burst: number; burstDamage: number; burstCooldown: number; summonEvery: number; summonCount: number; shellEvery: number; shellDamage: number };
+  | { readonly kind: 'contact' }
+  | {
+    readonly kind: 'mg'; readonly range: number; readonly arc: number;
+    readonly burst: number; readonly damage: number; readonly cooldown: number;
+    readonly frontArmor: number;
+  }
+  | {
+    readonly kind: 'snipe'; readonly range: number; readonly keep: number;
+    readonly aim: number; readonly damage: number; readonly cooldown: number;
+  }
+  | {
+    readonly kind: 'shell'; readonly range: number; readonly keep: number;
+    readonly fuse: number; readonly radius: number; readonly damage: number;
+    readonly cooldown: number;
+  }
+  | {
+    readonly kind: 'dive'; readonly trigger: number; readonly fuse: number;
+    readonly radius: number; readonly damage: number;
+  }
+  | {
+    readonly kind: 'boss'; readonly burst: number; readonly burstDamage: number;
+    readonly burstCooldown: number; readonly summonEvery: number; readonly summonCount: number;
+    readonly shellEvery: number; readonly shellDamage: number;
+  };
 /** An enemy's base stats and attack, with radius in pixels and movement speed in pixels per second. */
-export type EnemyDef = { kind: EnemyKind; name: string; hp: number; speed: number; radius: number; touch: number; xp: number; attack: Attack };
+export type EnemyDef = {
+  readonly kind: EnemyKind; readonly name: string; readonly hp: number; readonly speed: number;
+  readonly radius: number; readonly touch: number; readonly xp: number; readonly attack: Attack;
+};
 
 /** The mission's win conditions and goal settings, with positions in pixels and durations in seconds. */
 export type Objective =
