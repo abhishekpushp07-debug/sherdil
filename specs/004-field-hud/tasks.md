@@ -4,7 +4,7 @@ Read spec.md, the active row and relevant functions only. The navigation group o
 
 - [x] P004.01 [ASTRA] Navigation. Project a goal point into the current camera view, distinguish visible from offscreen, and intersect the direction with an inset cue rectangle. Check all edges, corners, zero vector and noncentral origins with npm run test:one -- "navigation: edge".
 - [x] P004.02 [SOL] Navigation. Derive the active delivery target from goal.step. Test first, intermediate and finished routes.
-- [ ] P004.03 [SOL] Navigation. Route to the next rescue pickup or back to base according to the current carry state. Test both casualties, return and completion.
+- [x] P004.03 [SOL] Navigation. Route to the next rescue pickup or back to base according to the current carry state. Test both casualties, return and completion.
 - [ ] P004.04 [SOL] Navigation. Identify the nearest safe point inside a hold zone after leaving it. Test every side and already inside.
 - [ ] P004.05 [SOL] Navigation. Guide a climb toward the summit line without forcing a side route. Check camera scroll, visible finish and completed climb.
 - [ ] P004.06 [ASTRA] Navigation. Limit target guidance to designated mission objectives where location is already known. Check destroyed, inactive, ordinary and unseen units. Preserve night visibility.
