@@ -15,3 +15,9 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `build` | Bundle the offline game into out/sherdil.html and its legacy alias | 0.50 | To try a browser change or package the game |
 | `test:server` | Test the schema and access rules in memory | 14.50 | After a database change |
 | `gate` | Run the checks selected for the phase and verify its checklist | not measured | At the end of a phase |
+
+## Tools
+
+| Command | Use |
+| --- | --- |
+| `node tools/no-assets.ts [folders...]` | Check src and design by default, print each raster, sound or font file and exit 1 if any are found. |

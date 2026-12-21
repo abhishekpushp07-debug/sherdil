@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ASSET_EXTENSIONS = new Set([
   '.apng', '.avif', '.bmp', '.dds', '.gif', '.heic', '.heif', '.ico', '.jfif', '.jpeg', '.jpg', '.jxl',
@@ -24,3 +25,15 @@ export function findAssets(folders: readonly string[]): string[] {
   for (const folder of folders) walk(folder);
   return [...found].sort();
 }
+
+function main(folders: string[]): void {
+  const assets = findAssets(folders.length ? folders : ['src', 'design']);
+  if (assets.length === 0) {
+    console.log('No assets found.');
+    return;
+  }
+  for (const path of assets) console.log(path);
+  process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
