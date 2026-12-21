@@ -22,7 +22,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [ ] P002.18 Show keyboard equivalents in the guide in main and render. Check switching between touch and keyboard.
 - [ ] P002.19 Make the guide reachable from pause in main. Check returning keeps the run paused.
 - [x] P002.20 Fit real mission coordinates to the briefing panel in src/app/map.ts and tests. Check all aspect ratios.
-- [ ] P002.21 Draw terrain from mission geometry in src/render/map.ts and integrate into the briefing. Inspect wide and tall terrain.
+- [x] P002.21 Draw terrain from mission geometry in src/render/map.ts and integrate into the briefing. Inspect wide and tall terrain.
 - [ ] P002.22 Plot the start and objective markers in map and tests. Check the supported objective variants.
 - [ ] P002.23 Add a localized map legend and distinct marker shapes in render. Inspect legibility in three languages.
 - [ ] P002.24 Explain the active mission goal during pause in main and render. Check campaign, Endless and resume.
