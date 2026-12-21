@@ -1,0 +1,70 @@
+import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } from 'three';
+import { hash, noise, smooth } from './land-noise.ts';
+import { granite } from './land-grain.ts';
+
+// North of the mission the valley curves inwards, leaving a saddle against the far skyline.
+export function relief(x: number, z: number, width: number, depth: number): number {
+  const bend = smooth(-z / 58);
+  const u = x - width / 2 + bend * Math.sin(z * .046) * 3;
+  const shoulder = Math.abs(u) - (width / 2 * (1 - bend) + 4 * bend)
+    - 8 * bend * noise(8 * Math.sign(u), z * .034);
+  const apron = Math.max(0, -z, z - depth);
+  const rise = smooth(apron / 52);
+  const edge = smooth(Math.max(0, shoulder) / 9);
+  if (edge === 0 && rise === 0) return 0;
+  const folds = noise(x * .046, z * .04) + .47 * noise(x * .094, z * .091);
+  const ravine = Math.abs(noise(u * .06 + 4, z * .08 + folds) - .5);
+  const crags = .16 * (noise(u * .35, z * .32) - .5) + .08 * (noise(u * .72, z * .75) - .5);
+  const foot = Math.min(1, Math.max(0, shoulder) / 18);
+  const crest = 1 - Math.abs(noise(u * .021 + 5, z * .018 + folds * .22) - .5) * 1.8;
+  const spurs = (3 + 11 * crest + 7 * folds) * foot * (.44 + ravine + crags);
+  const high = smooth((shoulder - 16) / 45) * (18 + 46 * crest) * (.48 + folds * .45 + crags);
+  return rise * (1 + folds * 2.2) + edge * (.4 + folds + spurs + high);
+}
+
+export function ridges(width: number, depth: number): Mesh {
+  const geometry = new BufferGeometry();
+  const pos: number[] = [], indices: number[] = [];
+  // Concentrate samples on the near slopes and the view down the valley.
+  const xs: number[] = [];
+  for (let x = width / 2; x < width + 124; x += x < width - 6 ? 1.8 : x < width + 20 ? 1 : x < width + 58 ? 2.5 : 5) xs.push(x);
+  xs.unshift(...xs.slice(1).reverse().map(x => width - x));
+  const stride = xs.length;
+  for (let z = -190, row = 0; z <= depth + 62; z += z < -115 ? 3 : z < 0 ? 1 : 3.5, row++) {
+    for (let col = 0; col < stride; col++) {
+      const i = row * stride + col;
+      const x = xs[col]! + (hash(col, row) - .5) * .5;
+      const v = z + (hash(row + 32, col) - .5) * .5;
+      const h = relief(x, v, width, depth);
+      pos.push(x, h - .18, v);
+      if (col && row) {
+        const a = i - stride - 1;
+        if (x < -1 || x > width || v < 2 || v > depth) indices.push(a, i - 1, i, a, i, a + 1);
+      }
+    }
+  }
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const normal = geometry.getAttribute('normal');
+  const color = new Color(), snow = new Color(0xe5eff7);
+  const colors = new Float32Array(pos.length);
+  const uv = new Float32Array(pos.length / 3 * 2);
+  for (let i = 0; i < pos.length / 3; i++) {
+    const x = pos[i * 3]!, h = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!;
+    const grain = hash(i, 75), streak = noise(x * .15, z * .13);
+    const bed = .5 + .5 * Math.sin(h * 2.9 + x * .76 + z * .22 + streak * 8);
+    const deposit = normal.getY(i) + Math.min(.28, h * .012) + streak * .25 + grain * .2;
+    color.setHex(0x656468).multiplyScalar(.42 + bed * .45 + grain * .48);
+    color.lerp(snow, smooth((deposit - .77) * 4)).multiplyScalar(.7 + .32 * streak);
+    color.toArray(colors, i * 3);
+    uv[i * 2] = (z + .2 * x) / 13;
+    uv[i * 2 + 1] = (.9 * h + Math.abs(x - width / 2) * .8) / 14;
+  }
+  geometry.setAttribute('color', new BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+  const map = granite();
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: .95, map, bumpMap: map, bumpScale: .55 }));
+  mesh.name = 'Valley ridges';
+  return mesh;
+}
