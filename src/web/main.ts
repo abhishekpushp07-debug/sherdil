@@ -179,6 +179,10 @@ function drawGuide(guide: Guide): void {
   wrap(L(lesson), 360, 714, 580, 31, PAPER);
   text(c, (page + 1) + ' / ' + lessons.length, 360, 1014, 26, GOLD, 'center', true);
   button(L(last ? 'guide.done' : 'guide.next'), 325, 1100, 345, 104, () => {
+    if (last && !save.seen.includes('guide.basic')) {
+      save.seen.push('guide.basic');
+      persist();
+    }
     screen = last ? from : { ...guide, page: page + 1 };
   });
   button(L('menu.back'), 50, 1100, 240, 104, () => {
@@ -317,9 +321,10 @@ function draw(): void {
     }
     button(L('brief.start'), 320, 1126, 364, 104, () => start(mission.id));
     button(L('menu.back'), 36, 1126, 250, 104, () => { screen = { at: 'missions' }; }, '#294558');
-    button(L('guide.open'), 448, 16, 236, 84, () => {
+    const invite = !save.seen.includes('guide.basic');
+    button(L(invite ? 'guide.invite' : 'guide.open'), 448, 16, 236, 84, () => {
       screen = { at: 'guide', page: 0, from };
-    }, '#294558');
+    }, invite ? '#90461f' : '#294558');
   } else if (screen.at === 'result') {
     const secs = world ? Math.floor(world.tick * DT) : 0;
     const endless = missionId === ENDLESS.id;
