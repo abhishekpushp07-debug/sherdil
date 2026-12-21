@@ -5,6 +5,7 @@ import { STRINGS, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
+import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
 import { play, playEvents } from './audio.ts';
 
@@ -88,11 +89,12 @@ function draw(): void {
   }
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
-    text(c, 'OPERATION TILAK', 360, 300, 30, PAL.josh, 'center', true);
-    wrap(L('app.title'), 360, 400, 640, 60, PAL.white);
-    wrap(L('app.tribute'), 360, 640, 560, 26, '#cfd8e3');
-    wrap(L('app.fiction'), 360, 820, 560, 20, '#8fa1b3');
-    button(L('menu.play'), 210, 940, 300, 96, () => { screen = { at: 'story', line: 1 }; });
+    drawCover(c, L('app.title'), L('app.operation'));
+    wrap(L('app.tribute'), 360, 768, 604, 26, PAPER);
+    wrap(L('app.fiction'), 360, 883, 600, 21, '#acc0cc');
+    box(c, 80, 963, 560, 104, GOLD, undefined, 12);
+    text(c, L('menu.play'), 360, 1015, 36, NIGHT, 'center', true);
+    buttons.push({ x: 80, y: 963, w: 560, h: 104, go: () => { screen = { at: 'story', line: 1 }; } });
     button(STRINGS['settings.lang']?.[save.lang] ?? '', 60, 1130, 280, 70, () => { save.lang = ((save.lang + 1) % 3) as Lang; persist(); }, '#34495e');
     button(`${L('settings.blood')}: ${save.blood ? 'ON' : 'OFF'}`, 380, 1130, 280, 70, () => { save.blood = !save.blood; persist(); }, '#34495e');
   } else if (screen.at === 'story') {

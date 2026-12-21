@@ -10,7 +10,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [ ] P001.06 Load with backup recovery in src/platform/storage.ts and storage tests. Check missing, corrupt and protected data.
 - [ ] P001.07 Write with backup and stale-write protection in storage. Check failed reads and writes.
 - [ ] P001.08 Connect the profile to src/web/main.ts and localized warnings. Check reload, future and denied storage.
-- [ ] P001.09 Draw a code-only mountain cover and tribute in src/render/cover.ts and main. Inspect the opening frame.
+- [x] P001.09 Draw a code-only mountain cover and tribute in src/render/cover.ts and main. Inspect the opening frame.
 - [ ] P001.10 Add sound, language and blood controls to the cover and main. Verify mute and preference persistence.
 - [x] P001.11 Map the contained view in src/app/controls.ts and its test. Check letterbox and edges.
 - [x] P001.12 Own a single joystick pointer in controls. Check radius, second pointer, cancel and reset.
