@@ -6,7 +6,7 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [x] P003.02 [SOL] Derive lifetime counts and an honest win percentage in records. Test no attempts, mixed runs and rounding.
 - [x] P003.03 [SOL] Format lifetime play duration in records. Test below a minute, hour boundaries and multi-day counters.
 - [x] P003.04 [SOL] Derive the per-kind breakdown in stable game order in records. Test ties, zeros and all tracked kinds.
-- [ ] P003.05 [SOL] Separate Endless records and locked state in records. Check previous progress, no attempt and time over one hour.
+- [x] P003.05 [SOL] Separate Endless records and locked state in records. Check previous progress, no attempt and time over one hour.
 - [x] P003.06 [SOL] Add local record-book entry and back navigation to main and src/render/records.ts. Check keyboard and touch.
 - [ ] P003.07 [SOL] Draw the lifetime and campaign overview in the records screen. Inspect an empty profile and a veteran.
 - [ ] P003.08 [SOL] Add the breakdown screen with localized enemy names in the records screen. Check all kinds and large counts.

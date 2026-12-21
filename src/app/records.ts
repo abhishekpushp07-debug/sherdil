@@ -1,5 +1,5 @@
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
-import { MISSIONS } from '../core/data/missions.ts';
+import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
 import type { Save } from './save.ts';
 
@@ -52,4 +52,11 @@ export function formatPlayTime(seconds: number | null): string | null {
 
 export function killBreakdown({ totals: { byKind } }: Pick<Save, 'totals'>) {
   return ENEMY_KINDS.map((kind) => ({ kind, kills: byKind[kind] }));
+}
+
+type EndlessRecord = { unlocked: false; bestSeconds: null } | { unlocked: true; bestSeconds: number | null };
+
+export function endlessRecords(save: Pick<Save, 'stars' | 'endlessBest'>): EndlessRecord {
+  if (!unlocked(save, ENDLESS.id)) return { unlocked: false, bestSeconds: null };
+  return { unlocked: true, bestSeconds: save.endlessBest || null };
 }

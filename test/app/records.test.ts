@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { campaignRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
+import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 
@@ -105,4 +105,25 @@ test('records: breakdown returns every tracked kind in game order despite ties a
     { kind: 'drone', kills: 5 },
     { kind: 'boss', kills: 0 },
   ]);
+});
+
+test('records: Endless distinguishes locked mode from an unlocked mode with no recorded attempt', () => {
+  const save = newSave();
+  save.stars[1] = 3;
+  save.stars[20] = 3;
+  assert.deepEqual(endlessRecords(save), { unlocked: false, bestSeconds: null });
+
+  save.stars[10] = 1;
+  assert.deepEqual(endlessRecords(save), { unlocked: true, bestSeconds: null });
+});
+
+test('records: Endless displays its separate best, including runs over an hour', () => {
+  const save = newSave();
+  save.stars[10] = 2;
+  save.endlessBest = 3899.75;
+  save.best[ENDLESS.id] = { seconds: 100, kills: 20 };
+  save.totals.seconds = 9000;
+  const endless = endlessRecords(save);
+  assert.deepEqual(endless, { unlocked: true, bestSeconds: 3899.75 });
+  assert.equal(formatPlayTime(endless.bestSeconds), '1:04:59');
 });
