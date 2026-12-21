@@ -17,11 +17,12 @@ import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { STILL_KEYS, drawStill } from '../render/stills.ts';
 import { drawReport, goalLabel } from './report.ts';
-import { backPage, drawJournal, type Journal } from './journal.ts';
+import { backPage, drawJournal, type Page } from './journal.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
 import { openProfile } from '../platform/storage.ts';
 const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
+type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
 type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
 type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks };
@@ -98,7 +99,7 @@ function objectiveLines(o: MissionBrief['objective']): string[] {
 
 function leaveJournal(journal: Journal): Screen {
   const page = backPage(journal.page);
-  return page ? { ...journal, page } : { at: 'title' };
+  return page ? { ...journal, page } : journal.from;
 }
 
 function preview(id: number, from: BriefScreen['from'] = { at: 'missions' }): void {
@@ -275,7 +276,7 @@ function draw(): void {
     text(c, L(returning ? 'menu.missions' : 'menu.play'), 36 + width / 2, 1015, 36, NIGHT, 'center', true);
     buttons.push({ x: 36, y: 963, w: width, h: 104, go: returning ? () => { screen = { at: 'missions' }; } : story });
     button(L('records.title'), 52 + width, 963, returning ? 176 : 214, 104, () => {
-      screen = { at: 'records', page: 'overview' };
+      screen = { at: 'records', page: 'overview', from: { at: 'title' } };
     }, '#264557');
     if (returning) button(L('menu.story'), 516, 963, 168, 104, story, '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
@@ -366,16 +367,21 @@ function draw(): void {
       screen = { at: 'guide', page: 0, from: briefing };
     }, invite ? '#90461f' : '#294558');
   } else if (screen.at === 'result') {
-    const { missionId, won } = screen.summary;
+    const result = screen;
+    const { missionId, won } = result.summary;
     drawReport(c, screen.summary, L, screen.unlocked);
     if (won && missionId === 10) wrap(L('story.end1'), 360, 750, 626, 23, '#cfd8e3');
     if (won && missionId === 20) wrap(L('story.end2'), 360, 750, 626, 23, '#cfd8e3');
     if (profile.status === 'future' || profile.status === 'unavailable') {
       text(c, L(`save.${profile.status}`), 360, 854, 22, GOLD, 'center');
     }
-    button(L('result.again'), 110, 880, 500, 96, () => start(missionId));
-    if (won && missionId < 20) button(L('result.next'), 110, 1000, 500, 96, () => preview(missionId + 1), '#b9770e');
-    button(L('menu.missions'), 110, 1120, 500, 80, () => { screen = { at: 'missions' }; }, '#34495e');
+    const hasNext = won && missionId < 20;
+    button(L('result.again'), 70, hasNext ? 884 : 954, 580, 96, () => start(missionId));
+    if (hasNext) button(L('result.next'), 70, 1000, 580, 96, () => preview(missionId + 1), '#935020');
+    button(L('menu.missions'), 70, 1120, 280, 94, () => { screen = { at: 'missions' }; }, '#294558');
+    button(L('records.title'), 370, 1120, 280, 94, () => {
+      screen = { at: 'records', page: 'overview', from: result };
+    }, '#294558');
   }
 }
 

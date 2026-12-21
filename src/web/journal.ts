@@ -7,8 +7,7 @@ import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, text, type Ctx } from '../render/draw.ts';
 
 type Button = (label: string, x: number, y: number, width: number, height: number, go: () => void, color?: string) => void;
-type Page = 'overview' | 'enemies' | 'chapters' | 'part1' | 'part2' | CollectionGroup;
-export type Journal = { at: 'records'; page: Page };
+export type Page = 'overview' | 'enemies' | 'chapters' | 'part1' | 'part2' | CollectionGroup;
 
 export function backPage(page: Page): Page | null {
   if (page === 'part1' || page === 'part2') return 'chapters';
