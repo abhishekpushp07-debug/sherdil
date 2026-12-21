@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P003.01 [SOL] [T1] Report exported types without doc comments
+- [x] P003.01 [SOL] [T1] Report exported types without doc comments
 - [ ] P003.02 [SOL] [T0] Document the basic id types
 - [ ] P003.03 [SOL] [T0] Document weapon, passive and enemy shapes
 - [ ] P003.04 [SOL] [T0] Document the mission shapes
