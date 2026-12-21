@@ -5,7 +5,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [x] P002.01 Fix package.json test:one. Select one app and one core test by name.
 - [x] P002.02 Include nested suites in package.json and expose test:app. Verify app discovery.
 - [x] P002.03 Teach tools/which-tests.ts to include untracked sources and affected app checks. Test routing without weakening any existing gate.
-- [ ] P002.04 Document real game controls, build and available test commands in README.md. Verify references.
+- [x] P002.04 Document real game controls, build and available test commands in README.md. Verify references.
 - [x] P002.05 Derive a safe selected mission in src/app/briefing.ts and tests. Include past records, exclude locked and invalid missions.
 - [x] P002.06 Match star goals to the actual scoring rules in briefing. Test speed versus kills and Endless.
 - [x] P002.07 Expose objective details and hazard identifiers in briefing. Check all mission types.
