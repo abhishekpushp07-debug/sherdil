@@ -7,22 +7,18 @@ import { cast, inSight } from './cast.ts';
 import { makeEffects } from './effects.ts';
 import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
-import { makeCover } from './objects.ts';
+import { missionCover } from './cover.ts';
 import { makeSoldier } from './soldier.ts';
 
 export function missionScene(image: HTMLImageElement, world: World) {
   const sky = atmosphere(image, false);
   const { scene } = sky;
-  const { size, obstacles, objective } = world.m;
+  const { size, objective } = world.m;
   const player = playerView();
   const actors = cast();
   const effects = makeEffects();
-  scene.add(makeLandscape(size.w / METRE, size.h / METRE), player.root, actors.root, effects.root);
-  obstacles.forEach(({ kind, pos, r }, i) => {
-    const item = makeCover(kind, r / METRE, i + 1);
-    item.position.set(pos.x / METRE, 0, pos.y / METRE);
-    scene.add(item);
-  });
+  const cover = missionCover(world.m);
+  scene.add(makeLandscape(size.w / METRE, size.h / METRE), player.root, actors.root, effects.root, cover.root);
 
   const rescue = objective.kind === 'rescue' ? makeSoldier('ally') : null;
   if (rescue) {
@@ -35,6 +31,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
     const dark = !!m.modifiers.night && goal.flare <= 0 && p.reveal <= 0;
     sky.light(p.pos, sight, dark);
     player.update(world);
+    cover.update(p.pos, player.camera.position);
     actors.update(world);
     effects.update(world, fx);
     if (rescue && objective.kind === 'rescue') {
