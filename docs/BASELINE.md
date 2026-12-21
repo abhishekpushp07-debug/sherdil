@@ -1,0 +1,8 @@
+# Sherdil development baseline
+
+Measured on 2026-12-21 with Node.js v24.22.3 in the Linux cloud workspace. Each duration is elapsed wall time from `time -p`.
+
+| Command | Seconds | Result |
+| --- | ---: | --- |
+| `npm run typecheck` | 0.69 | pass |
+| `npm test` | 6.78 | pass, 153 tests |

@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P001.02 [SOL] [T0] Install the packages from the lock file
 - [x] P001.03 [ASTRA] [T1] Make test:one run only the named test (repaired)
 - [x] P001.04 [SOL] [T1] Include app tests in npm test
-- [ ] P001.05 [SOL] [T5] Record typecheck and test times
+- [x] P001.05 [SOL] [T5] Record typecheck and test times
 - [ ] P001.06 [SOL] [T5] Record the golden replay time
 - [ ] P001.07 [SOL] [T5] Record the server test time
 - [ ] P001.08 [SOL] [T5] Record the build time and file size
