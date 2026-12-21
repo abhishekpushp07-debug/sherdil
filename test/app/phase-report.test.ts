@@ -18,3 +18,19 @@ test('phase-report: counts done and blocked', () => {
   assert.deepEqual(report(tasks, '').open, ['P010.03']);
   assert.deepEqual(report(tasks, '').blocked, []);
 });
+
+test('phase-report: lists checks of ticked pockets', () => {
+  const rows = [
+    ['x', 'npm run check'],
+    ['x', 'npm run check'],
+    ['x', 'LOOK: Open the template.'],
+    ['x', 'LOOK: Open the second template.'],
+    ['x', 'YOU: Check touch controls on a phone.'],
+    [' ', 'npm run typecheck'],
+  ];
+  const ids = rows.map((_, index) => `P010.0${index + 1}`);
+  const checklist = rows.map(([mark], index) => `- [${mark}] ${ids[index]} [SOL] [T0] Sample`).join('\n');
+  const blocks = rows.map(([, check], index) => `### ${ids[index]}  Sample   [SOL] [T0]\nCheck:  ${check}`).join('\n\n');
+
+  assert.deepEqual(report(`${checklist}\n\n${blocks}`, '').checks, { 'npm run check': 2, LOOK: 2, YOU: 1 });
+});
