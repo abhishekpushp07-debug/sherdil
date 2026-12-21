@@ -7,6 +7,7 @@ import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
 import { fieldCue, knownTarget } from './navigation.ts';
+import { drawPowers } from './field-panels.ts';
 import { drawObjective } from './field-objective.ts';
 import { drawHeader } from './field-header.ts';
 import { drawFieldCue } from './field-cue.ts';
@@ -242,8 +243,6 @@ function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
   drawObjective(c, w, lang);
   let x = 20;
   for (const id of WEAPON_IDS) { const lv = p.weapons[id]; if (lv === 0) continue; box(c, x, 1196, 92, 64, 'rgba(20,28,38,0.72)', '#ffffff55', 8); text(c, WEAPONS[id].name.split(' ')[0] ?? '', x + 46, 1216, 15, PAL.white, 'center', true); text(c, `Lv ${lv}`, x + 46, 1242, 15, PAL.josh, 'center', true); x += 100; }
-  const buffs: [number, string, string][] = [[p.gussa, 'power.gussa', PAL.red], [p.goli, 'power.goli', PAL.olive], [p.reveal, 'power.roshni', '#b7950b'], [p.tiranga, 'power.tiranga', PAL.saffron]];
-  let by = 110;
-  for (const [secs, key, color] of buffs) { if (secs <= 0) continue; box(c, 20, by, 190, 30, color, undefined, 8); text(c, `${lang(key)} ${Math.ceil(secs)}s`, 115, by + 15, 15, PAL.white, 'center', true); by += 38; }
+  drawPowers(c, w, lang);
   if (fx.radio) { box(c, 60, 1090, 600, 76, 'rgba(20,28,38,0.82)', PAL.josh, 10); text(c, lang('radio.tag'), 80, 1110, 14, PAL.josh, 'left', true); text(c, lang(fx.radio.key), 80, 1140, 19, PAL.white, 'left'); }
 }

@@ -1,0 +1,81 @@
+import { POWERS } from '../core/data/arsenal.ts';
+import type { World } from '../core/types.ts';
+import { GOLD, NIGHT, PAPER } from './cover.ts';
+import { box, disc, line, text, type Ctx } from './primitives.ts';
+
+type Localize = (key: string) => string;
+
+const PANEL = '#102635f2';
+const EDGE = '#4a6573';
+const TIMED_POWERS = [
+  ['gussa', 'gussa'], ['goli', 'goli'], ['roshni', 'reveal'], ['tiranga', 'tiranga'],
+] as const;
+type TimedPower = (typeof TIMED_POWERS)[number][0];
+
+function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
+  c.save();
+  c.translate(x, y);
+  switch (key) {
+    case 'gussa':
+      c.beginPath();
+      c.moveTo(0, -13);
+      c.quadraticCurveTo(1, -5, 8, -6);
+      c.quadraticCurveTo(16, 10, 1, 12);
+      c.quadraticCurveTo(-17, 10, -8, -3);
+      c.quadraticCurveTo(-8, 2, -4, 1);
+      c.quadraticCurveTo(-5, -7, 0, -13);
+      c.fillStyle = '#ffab75';
+      c.fill();
+      break;
+    case 'goli':
+      for (const dx of [-8, 0, 8]) {
+        box(c, dx - 2.5, -10, 5, 17, GOLD, undefined, 2.5);
+        line(c, dx - 2, 10, dx + 2, 10, GOLD, 3);
+      }
+      break;
+    case 'roshni':
+      disc(c, 0, 0, 5, PAPER);
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        const dx = Math.cos(a), dy = Math.sin(a);
+        line(c, 9 * dx, 9 * dy, 13 * dx, 13 * dy, GOLD, 2.5);
+      }
+      break;
+    case 'tiranga':
+      line(c, -10, -11, -10, 12, PAPER, 2.5);
+      box(c, -8, -10, 20, 5, '#ffa452');
+      box(c, -8, -5, 20, 5, PAPER);
+      box(c, -8, 0, 20, 5, '#54bc74');
+      disc(c, 2, -2.5, 1.5, NIGHT);
+      break;
+  }
+  c.restore();
+}
+
+export function drawPowers(c: Ctx, w: World, lang: Localize): void {
+  c.save();
+  let y = 179;
+  for (const [key, field] of TIMED_POWERS) {
+    const seconds = w.p[field];
+    if (seconds <= 0) continue;
+    const mid = y + 25;
+    box(c, 491, y, 218, 50, PANEL, EDGE, 13);
+    disc(c, 517, mid, 17, NIGHT);
+    powerIcon(c, key, 517, mid);
+    text(c, lang(`hud.power.${key}`), 542, mid, 26, PAPER, 'left', true);
+
+    const timerX = 681;
+    disc(c, timerX, mid, 18, NIGHT, EDGE, 2);
+    const start = -Math.PI / 2;
+    const progress = Math.min(1, seconds / POWERS[key].seconds);
+    c.beginPath();
+    c.arc(timerX, mid, 18, start, start + Math.PI * 2 * progress);
+    c.strokeStyle = GOLD;
+    c.lineWidth = 2.5;
+    c.lineCap = 'round';
+    c.stroke();
+    text(c, `${Math.ceil(seconds)}`, timerX, mid, 23, GOLD, 'center', true);
+    y += 56;
+  }
+  c.restore();
+}
