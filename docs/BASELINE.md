@@ -13,3 +13,5 @@ Measured on 2026-12-21 with Node.js v24.22.3 in the Linux cloud workspace. Each 
 The test database runs in memory without a network connection or an account.
 
 Chromium drew the opening tribute from the legacy path `out/sher-choti.html` over local HTTP. The offline file is byte-identical to `out/sherdil.html`.
+
+AGENTS.md preloaded **no** on 2026-12-21. The session began in `/workspace` and the nested repository rules required a manual read.
