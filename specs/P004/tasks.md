@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # P004 Determinism guard: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.23 [ASTRA] [T1] Use the new seed in the app
 - [x] P004.24 [ASTRA] [T1] Refuse other randomness sources in the app
 - [x] P004.26 [SOL] [T1] Verify the order of two events emitted in one tick
-- [ ] P004.25 [SOL] [T2] Phase gate: confirm phase 4 is complete
+- [x] P004.25 [SOL] [T2] Phase gate: confirm phase 4 is complete
 
 ### P004.01  Document the fixed order of one tick   [SOL] [T5]
 Goal:   The determinism document lists the steps of one tick in the order the code runs them.
@@ -262,3 +264,10 @@ Do:     Step mission 1 with the existing seed and still input. Reach the first l
 Check:  npm run test:one -- "order: same tick"
 Expect: 1 pass, 0 fail
 If stuck: Check that the level-up condition was set after the 29th step, before the 30th.
+
+## Phase evidence
+
+- `test/slow/repeat.test.ts` matched all 20 story missions and Endless with seed 2024 when rerun in reverse order. The reference run now also records companion and enemy counts. All eight previous fields per mission match the prior fixture exactly.
+- The ten-seed pilot check repeated the existing 178 wins across 200 campaign runs. Mission 20 had the lowest win count at three. The export ran in an isolated checkout. Only the two appended counts in each story replay entered the repository.
+- `test/app/order.test.ts` covers the original event snapshot and the added same-tick pair, freeze on choice, stable filtering, increasing live IDs and the explicit target tie breaker. A fixture without the secondary comparison failed at the combat sort.
+- `npm run check` and `test/app/constitution.test.ts` guard the simulation against clocks and device randomness. `test/app/seed.test.ts` checks 10,500 distinct mission and attempt combinations. `src/web/main.ts` uses one salt per page session. Counts remain in memory.
