@@ -15,7 +15,7 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 - [ ] P005.11 [SOL] Model the timber post and disabled truck. Check silhouettes and placement.
 - [ ] P005.12 [SOL] Model ice and barbed wire with separate surface treatments. Verify close and distant views.
 - [ ] P005.13 [SOL] Provide distinct bunker, artillery and drone models with pivoting direction. Check kind coverage.
-- [ ] P005.14 [ASTRA] Project mission coordinates to a perspective view with an inverse bearing for offscreen objectives. Verify axes, near plane and off-centre goals.
+- [x] P005.14 [ASTRA] Project mission coordinates to a perspective view with an inverse bearing for offscreen objectives. Verify axes, near plane and off-centre goals.
 - [ ] P005.15 [ASTRA] Integrate an original Kashmir mountain sky plate and atmospheric light in an offline 3D scene. Verify embedded output.
 - [ ] P005.16 [ASTRA] Render a close establishing view of the soldier facing the valley behind the launch tribute. Inspect all languages and title legibility.
 - [ ] P005.17 [ASTRA] Drive player motion and facing from live simulation, including idle, travel and stopping. Verify camera tracking.
