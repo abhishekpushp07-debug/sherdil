@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P001.01 [SOL] [T5] Pin the Node version in .nvmrc
 - [x] P001.02 [SOL] [T0] Install the packages from the lock file
-- [ ] P001.03 [ASTRA] [T1] Make test:one run only the named test
+- [x] P001.03 [ASTRA] [T1] Make test:one run only the named test (repaired)
 - [ ] P001.04 [SOL] [T1] Include app tests in npm test
 - [ ] P001.05 [SOL] [T5] Record typecheck and test times
 - [ ] P001.06 [SOL] [T5] Record the golden replay time
@@ -49,7 +49,7 @@ If stuck: A download error usually comes from the network proxy; report the exac
 ### P001.03  Make test:one run only the named test   [ASTRA] [T1]
 Goal:   npm run test:one runs only real tests matching the name, counts only those, and fails when nothing matches.
 Read:   tools/one.ts, package.json, docs/TESTING.md
-Change: tools/one.ts, test/app/one.test.ts
+Change: tools/one.ts, test/app/one.test.ts, package.json
 Do:     1. Write the test "one: finds only files holding the name": call filesFor, and spawn one.ts with "rng: same seed" and an unknown name. 2. Export filesFor(name): core, golden, rules, app and test/slow test files whose text holds the name; run main only when called directly. 3. Drop result lines that only name a .test.ts file, and print pass and fail counts from the lines left. 4. Exit 1 when no real test ran; expect "# pass 1" for the rng name and exit 1 for the unknown one.
 Check:  npm run test:one -- "one: finds only files"
 Expect: 1 pass, 0 fail
