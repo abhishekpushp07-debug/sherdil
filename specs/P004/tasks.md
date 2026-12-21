@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.13 [ASTRA] [T1] Check the target sort has a tie breaker
 - [x] P004.14 [SOL] [T1] Throw on a card index out of range
 - [x] P004.15 [SOL] [T1] Cover the other bad card picks
-- [ ] P004.16 [SOL] [T5] Write the number rules
+- [x] P004.16 [SOL] [T5] Write the number rules
 - [ ] P004.17 [ASTRA] [T1] Run each early mission twice and compare
 - [ ] P004.18 [ASTRA] [T1] Extend the repeat test to every mission
 - [ ] P004.19 [SOL] [T1] Add one entropy source in platform

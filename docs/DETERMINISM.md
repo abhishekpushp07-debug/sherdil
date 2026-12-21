@@ -36,3 +36,11 @@ Reordering any call changes the replay contract and requires re-recording the go
 | `performance` | Measure simulation intervals by the difference in tick counts, multiplied by `DT` for seconds. |
 
 When sorting, always break ties explicitly, for example with the entity ID.
+
+## Numbers
+
+Addition, subtraction, multiplication, division, and `Math.sqrt` are the core's reproducible arithmetic operations. They produce JavaScript `Number` results, with floating-point rounding where needed.
+
+`Math.sin`, `Math.cos`, and `Math.atan2` can differ in their last digits across engines. The golden replays use one engine. Compare replays on the same engine version.
+
+Simulation time advances by whole ticks, each representing 1/30 of a second. The seeded random generator stores its state as an unsigned 32-bit integer.
