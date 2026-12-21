@@ -43,3 +43,14 @@ test('geom: angleDiff at the half turn', () => {
   assert.ok(Math.abs(angleDiff(Math.PI + epsilon, 0) - (-Math.PI + epsilon)) < 1e-12);
   assert.ok(Math.abs(angleDiff(-Math.PI - epsilon, 0) - (Math.PI - epsilon)) < 1e-12);
 });
+
+test('geom: angleDiff stays in range', () => {
+  for (let angle = -20; angle <= 20; angle += 0.25) {
+    for (const reference of [-20, -Math.PI, 0, 1.25, 20]) {
+      const delta = angleDiff(angle, reference);
+      assert.ok(delta >= -Math.PI && delta <= Math.PI);
+      assert.ok(Math.abs(Math.sin(reference + delta) - Math.sin(angle)) < 1e-9);
+      assert.ok(Math.abs(Math.cos(reference + delta) - Math.cos(angle)) < 1e-9);
+    }
+  }
+});
