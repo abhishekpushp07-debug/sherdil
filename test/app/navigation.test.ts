@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { edgeCue, knownTarget } from '../../src/render/navigation.ts';
+import { camera as cameraFor } from '../../src/render/draw.ts';
+import { edgeCue, fieldCue, knownTarget } from '../../src/render/navigation.ts';
 
 const camera = { x: 800, y: 1000 };
 const safe = { x: 0, y: 164, w: 720, h: 1008 };
@@ -92,4 +93,53 @@ test('navigation: target is hidden for inactive and unrelated objectives', () =>
   w.status = 'playing';
   w.m = { ...w.m, objective: { kind: 'survive', seconds: 30 } };
   assert.equal(knownTarget(w), null);
+});
+
+test('navigation: field uses the actual narrow bridge camera and hides visible or inactive goals', () => {
+  const w = world(6);
+  const cam = cameraFor(w);
+  assert.equal(cam.x, -130);
+  assert.equal(fieldCue(w, cam, w.p.pos, false), null);
+  const goal = { x: 230, y: 1690 };
+  assert.deepEqual(fieldCue(w, cam, goal, false), { x: 360, y: 1134, angle: Math.PI / 2 });
+  assert.deepEqual(fieldCue(w, cam, goal, true), { x: 360, y: 986, angle: Math.PI / 2 });
+  w.status = 'won';
+  assert.equal(fieldCue(w, cam, goal, false), null);
+});
+
+test('navigation: field allows space beside active powers and uses the original bearing where possible', () => {
+  const w = world(3);
+  w.p.pos = worldPoint(360, 640);
+  const goal = worldPoint(1000, -640);
+  const clear = fieldCue(w, camera, goal, false);
+  assert.ok(clear && clear.x > 490 && clear.y < 404);
+  for (const power of ['gussa', 'goli', 'reveal', 'tiranga'] as const) {
+    w.p[power] = 1;
+    const cue = fieldCue(w, camera, goal, false);
+    assert.ok(cue && (cue.x + 38 < 490 || cue.y - 38 > 404));
+    assert.equal(cue.angle, clear.angle);
+    assert.deepEqual(fieldCue(w, camera, worldPoint(360, -100), false), { x: 360, y: 202, angle: -Math.PI / 2 });
+    w.p[power] = 0;
+  }
+});
+
+test('navigation: field keeps the entire cue clear of HUD corners, active powers and the player', () => {
+  const w = world(3);
+  for (const radio of [true, false]) for (const active of [true, false]) {
+    w.p.gussa = active ? 1 : 0;
+    for (const px of [14, 38, 360, 448, 675, 706]) for (const py of [14, 202, 380, 448, 704, 986, 1134, 1266]) {
+      w.p.pos = worldPoint(px, py);
+      for (const gx of [-2000, 360, 2300]) for (const gy of [-1000, 400, 2500]) {
+        if (gx === 360 && gy === 400) continue;
+        const cue = fieldCue(w, camera, worldPoint(gx, gy), radio);
+        assert.ok(cue);
+        const { x, y, angle } = cue;
+        assert.ok(x - 38 >= 0 && x + 38 <= 720);
+        assert.ok(y - 38 >= 164 && y + 38 <= (radio ? 1024 : 1172));
+        assert.ok(!active || x + 38 < 490 || y - 38 > 404);
+        assert.ok(Math.hypot(px - x, py - y) >= 120);
+        assert.equal(angle, Math.atan2(gy - y, gx - x));
+      }
+    }
+  }
 });

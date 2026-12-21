@@ -16,12 +16,13 @@ export function edgeCue(player: Vec, goal: Vec, cam: Vec, safe: Rect): Cue | nul
   if (right < left || bottom < top) return null;
 
   const px = player.x - cam.x, py = player.y - cam.y;
-  const tx = dx === 0 ? Infinity : ((dx > 0 ? right : left) - px) / dx;
-  const ty = dy === 0 ? Infinity : ((dy > 0 ? bottom : top) - py) / dy;
+  const side = dx > 0 ? right : left, cap = dy > 0 ? bottom : top;
+  const tx = dx === 0 ? Infinity : (side - px) / dx;
+  const ty = dy === 0 ? Infinity : (cap - py) / dy;
   // The player can be under a HUD strip, where a ray may miss the safe area.
   const t = Math.max(0, Math.min(tx, ty));
-  const x = Math.max(left, Math.min(right, px + t * dx));
-  const y = Math.max(top, Math.min(bottom, py + t * dy));
+  const x = tx <= ty ? side : Math.max(left, Math.min(right, px + t * dx));
+  const y = ty <= tx ? cap : Math.max(top, Math.min(bottom, py + t * dy));
   return { x, y, angle: Math.atan2(gy - y, gx - x) };
 }
 
@@ -43,4 +44,54 @@ export function knownTarget(w: World): Vec | null {
     nearest = placed.pos;
   }
   return nearest;
+}
+
+const field = { x: 0, y: 164, w: VIEW.w, h: 1172 - 164 };
+const captioned = { ...field, h: 1024 - field.y };
+const top = field.y + radius, right = field.w - radius;
+const powerLeft = 490 - radius - 6, powerBottom = 404 + radius + 6;
+const clearance = 120;
+
+// Slide along an edge, keeping enough space for the player and aim area.
+function slide(value: number, player: number, low: number, high: number): number {
+  const before = player - clearance, after = player + clearance;
+  return after > high || (value < player && before >= low) ? before : after;
+}
+
+export function fieldCue(w: World, cam: Vec, goal: Vec, radio: boolean): Cue | null {
+  if (w.status !== 'playing') return null;
+  const safe = radio ? captioned : field;
+  const p = w.p;
+  const cue = edgeCue(p.pos, goal, cam, safe);
+  if (!cue) return null;
+  const px = p.pos.x - cam.x, py = p.pos.y - cam.y;
+  const active = p.gussa > 0 || p.goli > 0 || p.reveal > 0 || p.tiranga > 0;
+  let { x, y } = cue;
+  if (active && x > powerLeft && y < powerBottom) {
+    // Stop where the bearing enters the power panel. If already inside, use the nearer side.
+    const tx = px < powerLeft ? (powerLeft - px) / (x - px) : 0;
+    const ty = py > powerBottom ? (powerBottom - py) / (y - py) : 0;
+    if (tx > ty) {
+      y = Math.max(top, py + tx * (y - py));
+      x = powerLeft;
+    } else if (ty > 0) {
+      x = Math.min(right, px + ty * (x - px));
+      y = powerBottom;
+    } else if (x - powerLeft < powerBottom - y) x = powerLeft;
+    else y = powerBottom;
+  }
+  const dx = x - px, dy = y - py;
+  if (dx * dx + dy * dy < clearance * clearance) {
+    if (x === radius || x === right || (active && x === powerLeft)) {
+      y = slide(y, py, active && x > powerLeft ? powerBottom : top, safe.y + safe.h - radius);
+    } else {
+      x = slide(x, px, radius, active && y < powerBottom ? powerLeft : right);
+    }
+  }
+  if (x !== cue.x || y !== cue.y) {
+    cue.x = x;
+    cue.y = y;
+    cue.angle = Math.atan2(goal.y - cam.y - y, goal.x - cam.x - x);
+  }
+  return cue;
 }
