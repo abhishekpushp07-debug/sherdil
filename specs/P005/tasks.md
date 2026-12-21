@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P005.09 [SOL] [T1] Test distance symmetry
 - [x] P005.10 [SOL] [T1] Test the average of ten thousand draws
 - [x] P005.11 [SOL] [T1] Test that rndInt never returns n
-- [ ] P005.12 [SOL] [T1] Test that pick refuses an empty list
+- [x] P005.12 [SOL] [T1] Test that pick refuses an empty list
 - [ ] P005.13 [SOL] [T1] Test the bounds of rndRange
 - [ ] P005.14 [ASTRA] [T1] Add a function that rotates a vector
 - [ ] P005.15 [SOL] [T1] Test that rotation keeps length and undoes

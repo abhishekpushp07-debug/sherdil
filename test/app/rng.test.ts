@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { rnd, rndInt, rngNew } from '../../src/core/rng.ts';
+import { pick, rnd, rndInt, rngNew } from '../../src/core/rng.ts';
 
 test('rng: mean is near one half', () => {
   const r = rngNew(42);
@@ -26,4 +26,13 @@ test('rng: rndInt stays below n', () => {
     }
     assert.equal(seen.size, limit);
   }
+});
+
+test('rng: pick throws on empty', () => {
+  const r = rngNew(42);
+  assert.throws(() => pick(r, []), /empty/);
+  assert.equal(pick(r, ['only']), 'only');
+
+  const items = ['first', 'second', 'third'];
+  for (let i = 0; i < 10; i++) assert.ok(items.includes(pick(r, items)));
 });
