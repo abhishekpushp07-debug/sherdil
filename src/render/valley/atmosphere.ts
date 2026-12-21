@@ -29,23 +29,29 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
   sun.shadow.bias = -0.00024;
   sun.shadow.normalBias = 0.025;
   scene.add(sky, sun, sun.target, fill);
-  const night = new Color(0x14243d);
+  const moon = new Color(0x14243d);
+  const night = moon.clone();
+  const embers = new Color(0x625658);
+  const flareLight = new Color(0xffd59c);
   const storm = new Color(0xc5d4de);
-  function light(pos: Vec, sight: number, dark: boolean): void {
+  function light(pos: Vec, sight: number, afterDusk: boolean, secondsLeft = 0): void {
     sun.target.position.set(pos.x / METRE, 0, pos.y / METRE);
     sun.position.copy(sun.target.position);
     sun.position.x -= 12;
     sun.position.y += 16;
     sun.position.z -= 10;
     const limited = sight < 9000;
-    scene.background = limited ? (dark ? night : storm) : plate;
-    fog.color.set(limited ? (dark ? night : storm) : 0xbad3df);
-    // The camera sits behind the soldier. Keep the foreground readable even in a storm.
-    fog.density = limited ? 0.83 / (14 + sight / METRE) : 0.009;
-    sky.intensity = dark ? 0.52 : 1.65;
-    sun.intensity = dark ? 0.28 : limited ? 1.2 : 2.65;
-    sun.color.set(dark ? 0xa0caff : 0xffe0ba);
-    fill.intensity = dark ? 0.24 : 0.55;
+    // A flare changes sight immediately in the rules. Keep the night sky and let
+    // the last half second of the warm illumination die out over the moonlight.
+    const flare = afterDusk ? Math.min(1, secondsLeft * 2) : 0;
+    night.copy(moon).lerp(embers, flare);
+    scene.background = afterDusk ? night : limited ? storm : plate;
+    fog.color.set(afterDusk ? night : limited ? storm : 0xbad3df);
+    fog.density = limited ? 0.83 / (14 + sight / METRE) : afterDusk ? .013 : .009;
+    sky.intensity = afterDusk ? .54 + .38 * flare : 1.65;
+    sun.intensity = afterDusk ? .36 + 2.15 * flare : limited ? 1.2 : 2.65;
+    sun.color.set(afterDusk ? 0xa0caff : 0xffe0ba).lerp(flareLight, flare);
+    fill.intensity = afterDusk ? .32 + .12 * flare : .55;
   }
   return { scene, light, dispose: () => { plate.dispose(); sun.shadow.dispose(); } };
 }

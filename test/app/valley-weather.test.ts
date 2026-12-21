@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Mesh, ShaderMaterial } from 'three';
+import { DirectionalLight, Mesh, ShaderMaterial } from 'three';
 import { createWorld } from '../../src/core/sim.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { fxNew } from '../../src/render/draw.ts';
 import { makeEffects } from '../../src/render/valley/effects.ts';
+import { missionScene } from '../../src/render/valley/mission.ts';
 import { release } from '../../src/render/valley/release.ts';
 
 const start = (id: number) => createWorld(missionById(id), 3, loadoutFor([], 0));
@@ -42,4 +43,31 @@ test('valley: snow follows storm, world position and simulation time, then relea
   for (const item of [sheet.geometry, sheet.material]) item.addEventListener('dispose', () => disposals++);
   release(effects.root);
   assert.equal(disposals, 2);
+});
+
+test('valley: flares light a night mission without replacing the sky with sunrise', () => {
+  const world = start(5);
+  const fx = fxNew(false);
+  const view = missionScene({ width: 1536, height: 1024 } as HTMLImageElement, world);
+  const { scene } = view;
+  const key = scene.children.find(o => o instanceof DirectionalLight && o.castShadow);
+  assert.ok(key instanceof DirectionalLight);
+  view.update(fx);
+  const cold = key.intensity;
+  const dark = scene.background;
+  world.goal.flare = 5;
+  view.update(fx);
+  assert.equal(scene.background, dark);
+  assert.ok(key.intensity > cold * 3);
+  assert.ok(key.color.r > key.color.b);
+  const bright = key.intensity;
+  world.goal.flare = .15;
+  view.update(fx);
+  assert.ok(key.intensity < bright && key.intensity > cold);
+  world.goal.flare = 0;
+  view.update(fx);
+  assert.equal(key.intensity, cold);
+  assert.ok(key.color.b > key.color.r);
+  view.dispose();
+  release(scene);
 });

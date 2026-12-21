@@ -32,8 +32,8 @@ export function missionScene(image: HTMLImageElement, world: World) {
   function update(fx: Fx): void {
     const { p, goal, m } = world;
     const sight = vision(world);
-    const dark = !!m.modifiers.night && goal.flare <= 0 && p.reveal <= 0;
-    sky.light(p.pos, sight, dark);
+    const illumination = Math.max(0, goal.flare, p.reveal);
+    sky.light(p.pos, sight, !!m.modifiers.night, illumination);
     player.update(world);
     cover.update(p.pos, player.camera.position);
     actors.update(world);
