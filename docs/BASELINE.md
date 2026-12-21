@@ -6,3 +6,4 @@ Measured on 2026-12-21 with Node.js v24.22.3 in the Linux cloud workspace. Each 
 | --- | ---: | --- |
 | `npm run typecheck` | 0.69 | pass |
 | `npm test` | 6.78 | pass, 153 tests |
+| `npm run test:golden` | 14.11 | pass, 20 mission fingerprints |
