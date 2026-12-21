@@ -8,7 +8,7 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
-import { drawPin, drawTerrain } from '../render/map.ts';
+import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
@@ -259,7 +259,9 @@ function draw(): void {
     const map = fitMap(mission.size, { x: 56, y: 351, w: 232, h: 344 });
     if (map) {
       drawTerrain(c, mission, map);
-      for (const marker of mapMarkers(mission).reverse()) {
+      const markers = mapMarkers(mission);
+      drawLegend(c, L('map.start'), markers.length > 1 ? L('map.goal') : null);
+      for (const marker of markers.reverse()) {
         drawPin(c, map.project(marker.pos), marker.kind === 'start',
           marker.kind === 'delivery' ? marker.order : undefined);
       }

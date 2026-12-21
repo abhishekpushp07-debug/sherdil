@@ -1,5 +1,5 @@
 import type { MissionDef, Rect, Vec } from '../core/types.ts';
-import { box, disc, line, type Ctx } from './draw.ts';
+import { box, disc, line, text, type Ctx } from './draw.ts';
 
 type Projection = { bounds: Rect; project(point: Vec): Vec };
 
@@ -33,13 +33,26 @@ export function drawTerrain(c: Ctx, m: MissionDef, { bounds, project }: Projecti
 
 export function drawPin(c: Ctx, at: Vec, start: boolean, order?: number): void {
   const { x, y } = at;
-  const ink = start ? '#ffbf58' : '#97f2e5';
-  disc(c, x, y, order ? 15 : 13, ink, '#0b1d29', 3);
-  if (order) {
-    c.font = 'bold 21px system-ui, sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillStyle = '#0b1d29';
-    c.fillText(String(order), x, y);
-  } else disc(c, x, y, 5, '#0b1d29');
+  const ink = '#081923';
+  if (start) {
+    disc(c, x, y, 11, '#ffbf58', ink, 3);
+    disc(c, x, y, 4, ink);
+    return;
+  }
+  // At the rescue base the start circle and the objective diamond share a center.
+  c.save();
+  c.translate(x, y);
+  c.rotate(Math.PI / 4);
+  box(c, -14, -14, 28, 28, '#97f2e5', ink, 3);
+  c.restore();
+  if (order) text(c, String(order), x, y, 20, ink, 'center', true);
+}
+
+export function drawLegend(c: Ctx, start: string, goal: string | null): void {
+  drawPin(c, { x: 355, y: 683 }, true);
+  text(c, start, 379, 683, 23, '#d7e9ec');
+  if (goal) {
+    drawPin(c, { x: 547, y: 683 }, false);
+    text(c, goal, 576, 683, 23, '#d7e9ec');
+  }
 }

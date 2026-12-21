@@ -42,6 +42,8 @@ export const STRINGS: Record<string, Row> = {
   'hazard.blizzard': ['Barfeela toofan', 'बर्फ़ीला तूफ़ान', 'Blizzard'],
   'hazard.rockfall': ['Girte patthar', 'गिरते पत्थर', 'Rockfall'],
   'hazard.march': ['Dushman ka march', 'दुश्मन का मार्च', 'Enemy march'],
+  'map.start': ['Shuruaat', 'शुरुआत', 'Start'],
+  'map.goal': ['Lakshya', 'लक्ष्य', 'Goal'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 
