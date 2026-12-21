@@ -56,18 +56,26 @@ function pause(): void {
   resetInput();
   acc = 0;
   screen = { at: 'paused' };
+  buttons = [];
+  invalidate();
 }
 function resume(): void {
   resetInput();
   prev = performance.now();
   screen = { at: 'play' };
+  buttons = [];
+  invalidate();
 }
 function start(id: number): void {
   resetInput();
+  acc = 0;
+  prev = performance.now();
   missionId = id;
   world = createWorld(missionById(id), (Date.now() % 1e9) | 0, loadoutFor(wonIds(save), totalStars(save)));
   fx = fxNew(save.blood);
   screen = { at: 'play' };
+  buttons = [];
+  invalidate();
 }
 
 type Btn = { x: number; y: number; w: number; h: number; go: () => void };
@@ -78,6 +86,7 @@ function activate(btn: Btn): void {
   buttons = [];
   play('pickup');
   btn.go();
+  invalidate();
 }
 
 function menuKey(e: KeyboardEvent): boolean {
@@ -90,6 +99,7 @@ function menuKey(e: KeyboardEvent): boolean {
     const backwards = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
     focus = focus < 0 ? first : (focus + (backwards ? -1 : 1) + buttons.length) % buttons.length;
   } else return false;
+  invalidate();
   e.preventDefault();
   return true;
 }
@@ -238,8 +248,16 @@ function draw(): void {
 
 let acc = 0;
 let prev = performance.now();
+// Static screens repaint on demand. Multiple events before a frame share one redraw.
+let pending = false;
+function invalidate(): void {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(frame);
+}
 function frame(now: number): void {
-  acc += Math.min(0.1, (now - prev) / 1000);
+  pending = false;
+  acc += Math.max(0, Math.min(0.1, (now - prev) / 1000));
   prev = now;
   if (screen.at === 'play' && world) {
     while (acc >= DT) {
@@ -265,7 +283,7 @@ function frame(now: number): void {
   draw();
   const btn = buttons[focus];
   if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
-  requestAnimationFrame(frame);
+  if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0)) invalidate();
 }
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -297,10 +315,15 @@ addEventListener('keydown', (e) => {
   }
   if (screen.at !== 'play') return;
   if (world?.status === 'playing') controls = setMovementKey(controls, e.key, true);
-  if (world?.status === 'choosing' && pick < 0 && ['1', '2', '3'].includes(e.key)) pick = Number(e.key) - 1;
+  if (world?.status === 'choosing' && pick < 0 && ['1', '2', '3'].includes(e.key)) {
+    pick = Number(e.key) - 1;
+    buttons = [];
+    invalidate();
+  }
 });
 addEventListener('keyup', (e) => { controls = setMovementKey(controls, e.key, false); });
-requestAnimationFrame(frame);
+canvas.addEventListener('contextrestored', invalidate);
+invalidate();
 
 // A trip to the lock screen or another tab must never cost the player a mission.
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });

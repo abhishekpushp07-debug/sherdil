@@ -25,7 +25,7 @@ Use the phase acceptance criteria in spec.md. Each row names the scope to read/c
 - [x] P001.21 Make the story replayable and skippable from main. Check first launch and returning paths.
 - [x] P001.22 Improve mission selection in main and render. Inspect names, lock states and navigation at both ends.
 - [x] P001.23 Enable keyboard operation of canvas buttons in main. Check focus, activation and repeated keys.
-- [ ] P001.24 Stop continuous frame work on static screens in main. Check redraw on input and return to play.
+- [x] P001.24 Stop continuous frame work on static screens in main. Check redraw on input and return to play.
 - [ ] P001.25 Check the integrated phase against spec.md, record evidence and identify the next open phase.
 
 Check paths are relative to the repository root. Interface text belongs in the shared strings table and its design mirror. Keep each code change in its own commit with its pocket ID.
