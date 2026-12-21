@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P002.12 [SOL] [T0] Print the next pocket from the specs folder
 - [x] P002.13 [SOL] [T1] Tick a pocket in a task file
 - [x] P002.14 [SOL] [T1] Refuse to tick out of order
-- [ ] P002.15 [SOL] [T1] Tick from the command line
+- [x] P002.15 [SOL] [T1] Tick from the command line
 - [ ] P002.16 [SOL] [T1] Count done and blocked pockets
 - [ ] P002.17 [SOL] [T1] List checks run in the phase report
 - [ ] P002.18 [SOL] [T5] Write the BLOCKED.md template

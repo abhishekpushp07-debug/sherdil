@@ -23,3 +23,4 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | --- | --- |
 | `node tools/no-assets.ts [folders...]` | Check src and design by default, print each raster, sound or font file and exit 1 if any are found. |
 | `node tools/constitution-check.ts [folder]` | Scan TypeScript under src or the specified folder for code conventions and core isolation. |
+| `node tools/tick.ts P002.13 [specs folder]` | Mark the next task after its check succeeds. Refuse unknown, skipped or repeated IDs. |
