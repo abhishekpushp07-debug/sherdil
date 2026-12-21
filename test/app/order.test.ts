@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { joshNeed } from '../../src/core/data/arsenal.ts';
+import { botInput } from '../../src/core/bot.ts';
+import { DT, joshNeed } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -52,4 +53,30 @@ test('order: filter keeps insertion order', () => {
 
   const survivors = world.enemies.filter((enemy) => originalIds.has(enemy.id)).map((enemy) => enemy.id);
   assert.deepEqual(survivors, [originals[0]!.id, originals[2]!.id, originals[4]!.id]);
+});
+
+test('order: live enemies keep rising ids', () => {
+  let sawMultiple = false;
+  for (const mission of [1, 8]) {
+    const world = fresh(mission);
+    while (world.tick < 60 / DT && (world.status === 'playing' || world.status === 'choosing')) {
+      const tick = world.tick;
+      const choosing = world.status === 'choosing';
+      step(world, botInput(world));
+      if (choosing) {
+        assert.equal(world.status, 'playing');
+        continue;
+      }
+      assert.equal(world.tick, tick + 1);
+      if (world.tick % 30 !== 0) continue;
+
+      let previousId = -Infinity;
+      for (const { id } of world.enemies) {
+        assert.ok(id > previousId, `Mission ${mission}, tick ${world.tick}: enemy ${id} followed ${previousId}`);
+        previousId = id;
+      }
+      sawMultiple ||= world.enemies.length >= 2;
+    }
+  }
+  assert.ok(sawMultiple);
 });

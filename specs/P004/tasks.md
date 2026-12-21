@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.09 [ASTRA] [T1] Add enemy count to the fingerprint
 - [x] P004.10 [ASTRA] [T3] Re-record the golden file once
 - [x] P004.11 [SOL] [T1] Prove filtering keeps insertion order
-- [ ] P004.12 [SOL] [T1] Keep enemy ids rising through a run
+- [x] P004.12 [SOL] [T1] Keep enemy ids rising through a run
 - [ ] P004.13 [ASTRA] [T1] Check the target sort has a tie breaker
 - [ ] P004.14 [SOL] [T1] Throw on a card index out of range
 - [ ] P004.15 [SOL] [T1] Cover the other bad card picks
