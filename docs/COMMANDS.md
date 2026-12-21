@@ -26,3 +26,4 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `node tools/tick.ts P002.13 [specs folder]` | Mark the next task after its check succeeds. Refuse unknown, skipped or repeated IDs. |
 | `node tools/phase-report.ts P002` | Show task IDs by status, then count the checks specified for completed work. |
 | `node tools/spec-lint.ts` | Validate the required files and card format across all 100 phases. |
+| `node tools/unused-exports.ts` | List the TypeScript exports that other project files do not import. |
