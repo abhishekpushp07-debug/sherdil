@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { edgeCue } from '../../src/render/navigation.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld } from '../../src/core/sim.ts';
+import { edgeCue, knownTarget } from '../../src/render/navigation.ts';
 
 const camera = { x: 800, y: 1000 };
 const safe = { x: 0, y: 164, w: 720, h: 1008 };
@@ -35,4 +37,59 @@ test('navigation: edge uses the player bearing even with a noncentral origin and
   assert.ok(high);
   assert.equal(high.x, 38);
   assert.equal(high.y, 202);
+});
+
+const world = (id: number) => createWorld(missionById(id), 42, expectedLoadout(id));
+
+test('navigation: target is the nearest living designated emplacement, independent of enemy order', () => {
+  const w = world(3);
+  w.enemies.reverse();
+  const before = structuredClone(w);
+  assert.deepEqual(knownTarget(w), w.m.placed[0]?.pos);
+  assert.deepEqual(w, before);
+  w.enemies[2]!.hp = 0;
+  assert.deepEqual(knownTarget(w), w.m.placed[1]?.pos);
+  w.enemies[1]!.fixed = false;
+  w.enemies[0]!.target = false;
+  assert.equal(knownTarget(w), null);
+});
+
+test('navigation: target never follows a moving boss or points to ordinary bunkers or random spawns', () => {
+  const w = world(10);
+  const boss = w.enemies[0]!;
+  assert.deepEqual(knownTarget(w), w.m.placed[0]?.pos);
+  boss.pos.y++;
+  assert.equal(knownTarget(w), null);
+  boss.pos.y--;
+  boss.hp = 0;
+  assert.equal(knownTarget(w), null);
+  w.enemies.push({ ...boss, hp: boss.maxHp, id: w.nextId });
+  assert.equal(knownTarget(w), null);
+  for (const e of w.enemies) e.target = true;
+  assert.equal(knownTarget(w), null);
+});
+
+test('navigation: target respects night, flares, reveal and storm visibility', () => {
+  const w = world(17);
+  const night = { vision: 200, flareEvery: 30, flareFor: 5 };
+  w.m = { ...w.m, modifiers: { ...w.m.modifiers, night } };
+  assert.equal(knownTarget(w), null);
+  w.goal.flare = 2;
+  assert.deepEqual(knownTarget(w), w.m.placed[0]?.pos);
+  w.goal.flare = 0;
+  w.p.reveal = 1;
+  assert.deepEqual(knownTarget(w), w.m.placed[0]?.pos);
+  w.m.modifiers.blizzard = { vision: 200, playerSpeed: 1, enemySpeed: 1 };
+  assert.equal(knownTarget(w), null);
+});
+
+test('navigation: target is hidden for inactive and unrelated objectives', () => {
+  const w = world(3);
+  for (const status of ['choosing', 'won', 'lost'] as const) {
+    w.status = status;
+    assert.equal(knownTarget(w), null);
+  }
+  w.status = 'playing';
+  w.m = { ...w.m, objective: { kind: 'survive', seconds: 30 } };
+  assert.equal(knownTarget(w), null);
 });
