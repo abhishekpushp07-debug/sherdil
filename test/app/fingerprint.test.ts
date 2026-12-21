@@ -12,3 +12,11 @@ test('fingerprint: counts saathi', () => {
   b.saathi.push({ kind: 'rifle', pos: { ...b.p.pos }, cd: 0 });
   assert.notEqual(fingerprint(a), fingerprint(b));
 });
+
+test('fingerprint: counts enemies', () => {
+  const a = fresh(), b = fresh();
+  assert.equal(fingerprint(a), fingerprint(b));
+  assert.ok(b.enemies.pop());
+  assert.notEqual(fingerprint(a), fingerprint(b));
+  assert.deepEqual(fingerprint(b).split(':').slice(-2), [String(b.saathi.length), String(b.enemies.length)]);
+});
