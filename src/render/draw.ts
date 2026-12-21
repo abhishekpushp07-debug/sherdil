@@ -1,5 +1,5 @@
 // Draw the world and its effects in logical canvas coordinates.
-import { BLADE_R, DT, PLAYER, SAATHI_SLOTS, VIEW, WEAPONS, WEAPON_IDS } from '../core/data/arsenal.ts';
+import { BLADE_R, DT, PLAYER, SAATHI_SLOTS, VIEW, WEAPONS } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
@@ -7,7 +7,7 @@ import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
 import { fieldCue, knownTarget } from './navigation.ts';
-import { drawPowers } from './field-panels.ts';
+import { drawPowers, drawWeapons } from './field-panels.ts';
 import { drawObjective } from './field-objective.ts';
 import { drawHeader } from './field-header.ts';
 import { drawFieldCue } from './field-cue.ts';
@@ -238,11 +238,9 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
 }
 
 function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
-  const p = w.p;
   drawHeader(c, w, lang);
   drawObjective(c, w, lang);
-  let x = 20;
-  for (const id of WEAPON_IDS) { const lv = p.weapons[id]; if (lv === 0) continue; box(c, x, 1196, 92, 64, 'rgba(20,28,38,0.72)', '#ffffff55', 8); text(c, WEAPONS[id].name.split(' ')[0] ?? '', x + 46, 1216, 15, PAL.white, 'center', true); text(c, `Lv ${lv}`, x + 46, 1242, 15, PAL.josh, 'center', true); x += 100; }
+  drawWeapons(c, w, lang);
   drawPowers(c, w, lang);
   if (fx.radio) { box(c, 60, 1090, 600, 76, 'rgba(20,28,38,0.82)', PAL.josh, 10); text(c, lang('radio.tag'), 80, 1110, 14, PAL.josh, 'left', true); text(c, lang(fx.radio.key), 80, 1140, 19, PAL.white, 'left'); }
 }

@@ -1,4 +1,4 @@
-import { POWERS } from '../core/data/arsenal.ts';
+import { MAX_WEAPON_SLOTS, POWERS, WEAPON_IDS } from '../core/data/arsenal.ts';
 import type { World } from '../core/types.ts';
 import { GOLD, NIGHT, PAPER } from './cover.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
@@ -76,6 +76,49 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
     c.stroke();
     text(c, `${Math.ceil(seconds)}`, timerX, mid, 23, GOLD, 'center', true);
     y += 56;
+  }
+  c.restore();
+}
+
+function wrap(c: Ctx, label: string, width: number, size: number, bold = false): string[] {
+  if (!label.includes(' ')) return [label];
+  c.font = `${bold ? 700 : 500} ${size}px system-ui, "Noto Sans", "Inter", sans-serif`;
+  const rows: string[] = [];
+  let row = '';
+  for (const word of label.split(/\s+/)) {
+    const next = row ? `${row} ${word}` : word;
+    if (row && c.measureText(next).width > width) {
+      rows.push(row);
+      row = word;
+    } else {
+      row = next;
+    }
+  }
+  if (row) rows.push(row);
+  return rows;
+}
+
+export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
+  c.save();
+  let slot = 0;
+  for (const id of WEAPON_IDS) {
+    const level = w.p.weapons[id];
+    if (level <= 0) continue;
+    if (slot === MAX_WEAPON_SLOTS) break;
+
+    const x = 15 + slot * 174;
+    const mid = x + 83;
+    box(c, x, 1173, 166, 95, PANEL, EDGE, 13);
+    const label = lang(`card.${id}`);
+    const colon = label.indexOf(':');
+    const name = colon < 0 ? label : label.slice(0, colon);
+    const rows = wrap(c, name, 146, 25, true);
+    const top = 1205 - (rows.length - 1) * 13;
+    rows.forEach((row, i) => text(c, row, mid, top + 26 * i, 25, PAPER, 'center', true));
+
+    box(c, x + 15, 1234, 136, 26, '#213c4b', undefined, 10);
+    text(c, `${lang('hud.level')} ${level}`, mid, 1247, 21, GOLD, 'center', true);
+    slot++;
   }
   c.restore();
 }
