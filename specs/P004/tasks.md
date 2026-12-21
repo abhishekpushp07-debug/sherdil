@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.11 [SOL] [T1] Prove filtering keeps insertion order
 - [x] P004.12 [SOL] [T1] Keep enemy ids rising through a run
 - [x] P004.13 [ASTRA] [T1] Check the target sort has a tie breaker
-- [ ] P004.14 [SOL] [T1] Throw on a card index out of range
+- [x] P004.14 [SOL] [T1] Throw on a card index out of range
 - [ ] P004.15 [SOL] [T1] Cover the other bad card picks
 - [ ] P004.16 [SOL] [T5] Write the number rules
 - [ ] P004.17 [ASTRA] [T1] Run each early mission twice and compare
