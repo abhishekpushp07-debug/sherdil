@@ -94,6 +94,9 @@ export const STRINGS: Record<string, Row> = {
   'report.damage': ['Chot', 'चोट', 'Damage'],
   'result.first': ['Pehla record', 'पहला रिकॉर्ड', 'First record'],
   'result.improved': ['Naya record', 'नया रिकॉर्ड', 'New best'],
+  'report.firstTime': ['Pehli baar ka samay', 'पहली बार का समय', 'First survival time'],
+  'report.matched': ['Record ki barabari', 'रिकॉर्ड की बराबरी', 'Matched best'],
+  'report.previous': ['Pichhle record se antar', 'पिछले रिकॉर्ड से अंतर', 'Compared with previous best'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 

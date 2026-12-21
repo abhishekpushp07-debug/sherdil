@@ -32,10 +32,15 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
     formatPlayTime(run.after.seconds),
     L('hud.kills') + ' ' + run.after.kills,
   ].filter(Boolean).join('  ·  ');
-  const changes = endless ? [] : Object.values(run.records);
+  const changes = endless ? [run.record] : Object.values(run.records);
   const recordLabel = changes.includes('improved') ? 'result.improved'
     : changes.includes('first') ? 'result.first' : 'result.best';
   drawSummary(c, {
+    comparison: endless ? {
+      label: run.before > 0 ? L('report.previous') : '',
+      value: !run.before ? L('report.firstTime') : run.delta === 0 ? L('report.matched')
+        : (run.delta > 0 ? '+' : '−') + formatPlayTime(Math.abs(run.delta)),
+    } : null,
     title: L(endless ? 'app.operation' : 'm' + run.missionId + '.name'),
     headline: L(endless ? 'menu.endless' : run.won ? 'result.won' : 'result.lost'),
     success: run.won || endless,

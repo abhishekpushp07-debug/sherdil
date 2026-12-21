@@ -24,6 +24,6 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [x] P003.20 [SOL] Present individual star results in src/render/summary.ts. Check success, loss and Endless.
 - [x] P003.21 [SOL] Show newly unlocked items in summary, preserving retry and next actions. Inspect simultaneous rewards.
 - [x] P003.22 [SOL] Distinguish a first record from an improved result in summary. Check ties and unplayed missions.
-- [ ] P003.23 [SOL] Show the difference between the current and best Endless run in summary. Check positive and negative deltas.
+- [x] P003.23 [SOL] Show the difference between the current and best Endless run in summary. Check positive and negative deltas.
 - [ ] P003.24 [SOL] Add a direct path from results to the record book and back. Verify state survives the round trip without extra writes.
 - [ ] P003.25 [ASTRA] Verify the integrated phase against spec.md. Record changed-file checks, browser evidence and any remaining gaps.

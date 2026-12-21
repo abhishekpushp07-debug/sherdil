@@ -141,3 +141,28 @@ test('legacy stars survive the first measured run', () => {
   assert.deepEqual(summary.records, { seconds: 'first', kills: 'first', stars: null });
   assert.equal(summary.after.stars, 3);
 });
+
+test('Endless compares whole seconds with the previous best before settlement', () => {
+  const save = newSave();
+  save.stars[10] = 1;
+  const world = finished(ENDLESS.id, 'lost');
+  for (const [before, after, delta, record] of [
+    [0, 90, 90, 'first'],
+    [70, 90, 20, 'improved'],
+    [90, 90, 0, null],
+    [105, 105, -15, null],
+  ] as const) {
+    save.endlessBest = before;
+    const summary = summarize(save, world);
+    assert.equal(summary.kind, 'endless');
+    assert.equal(save.endlessBest, before);
+    recordResult(save, summary);
+    assert.equal(summary.before, before);
+    assert.equal(summary.after, after);
+    assert.equal(summary.delta, delta);
+    assert.equal(summary.record, record);
+    assert.equal(save.endlessBest, after);
+    assert.deepEqual(save.best, {});
+    assert.deepEqual(save.stars, { 10: 1 });
+  }
+});

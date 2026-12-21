@@ -6,6 +6,7 @@ type Report = {
   stats: readonly { label: string; value: string }[];
   goals: readonly { label: string; earned: boolean }[];
   best: string; rewards: string;
+  comparison: { label: string; value: string } | null;
 };
 
 export function drawSummary(c: Ctx, report: Report): void {
@@ -27,6 +28,12 @@ export function drawSummary(c: Ctx, report: Report): void {
     text(c, earned ? '★' : '☆', 93, y, 35, earned ? GOLD : '#adc5d0', 'center');
     text(c, label, 143, y, 26, earned ? PAPER : '#adc5d0');
   });
+  if (report.comparison) {
+    const { label, value } = report.comparison;
+    box(c, 36, 540, 648, 143, '#193745', undefined, 12);
+    if (label) text(c, label, 360, 577, 23, '#c5d7df', 'center');
+    text(c, value, 360, label ? 633 : 612, 34, GOLD, 'center', true);
+  }
   if (report.rewards) {
     box(c, 36, 676, 648, 52, '#213e43', undefined, 12);
     c.font = 'bold 25px system-ui, sans-serif';

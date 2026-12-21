@@ -22,7 +22,7 @@ export type ResultSummary = Readonly<{
     kind: 'mission'; before: Best; after: Best;
     criteria: readonly StarResult[]; records: Readonly<Record<keyof Best, RecordChange>>;
   }
-  | { kind: 'endless'; before: number; after: number; criteria: null; record: RecordChange }
+  | { kind: 'endless'; before: number; after: number; criteria: null; record: RecordChange; delta: number }
 )>;
 
 function change(before: number | null, after: number | null): RecordChange {
@@ -54,7 +54,7 @@ export function summarize(save: Save, world: World): ResultSummary {
     const after = Math.max(before, run.seconds);
     return {
       ...run, kind: 'endless', stars: 0, before, after, criteria: null,
-      record: change(before || null, after || null),
+      record: change(before || null, after || null), delta: run.seconds - before,
     };
   }
 
