@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # 005 • First playable valley
 
 Use strict TypeScript, no core changes. Check each changed module with the relevant focused test or render and typecheck. Run the offline build for integrated visuals. Add code in src/render/valley and test/app, with src/web and tools/build.ts for integration. Do not check off work from separate branches until integrated and verified.
@@ -25,7 +27,7 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 - [x] P005.21 [ASTRA] Composite gameplay with existing localized HUD and perspective navigation. Verify pause, resumed play and choices.
 - [x] P005.22 [ASTRA] Keep a tactical alternative and recover from context or initialization failure. Verify forced WebGL loss and unsupported devices.
 - [x] P005.23 [ASTRA] Check clean transitions, stable resource counts and no simulation mutation while rendering.
-- [ ] P005.24 [ASTRA] Verify integrated gameplay in the built file. Record image evidence, profiling limits and remaining gaps.
+- [x] P005.24 [ASTRA] Verify integrated gameplay in the built file. Record image evidence, profiling limits and remaining gaps.
 - [x] P005.25 [ASTRA] Improve framing after the first field review. Keep the entire moving figure visible, show more of the treeline and check forward and rear cues at the new pitch.
 - [x] P005.26 [ASTRA] Reduce fragment work on small screens without compromising HUD sharpness. Measure the actual backing surfaces and deduplicate repeated same-tick draws.
 - [x] P005.27 [ASTRA] Keep the centred character visible behind tall cover and distinguish the edge of the traversable map. Check near, far and facing-away transitions.
