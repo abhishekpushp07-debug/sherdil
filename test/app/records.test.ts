@@ -66,13 +66,13 @@ test('records: lifetime preserves recorded counts and rounds mixed win rates', (
   assert.deepEqual(lifetimeRecords(save), { runs: 1, wins: 0, kills: 0, seconds: 0, winPercent: 0 });
 });
 
-test('records: lifetime reserves exact zero and one hundred percent for complete outcomes', () => {
+test('records: lifetime preserves exact counts even when rounded win rates reach the endpoints', () => {
   const save = newSave();
   save.totals.runs = 1000;
   save.totals.wins = 1;
-  assert.equal(lifetimeRecords(save).winPercent, 1);
+  assert.deepEqual(lifetimeRecords(save), { runs: 1000, wins: 1, kills: 0, seconds: 0, winPercent: 0 });
   save.totals.wins = 999;
-  assert.equal(lifetimeRecords(save).winPercent, 99);
+  assert.deepEqual(lifetimeRecords(save), { runs: 1000, wins: 999, kills: 0, seconds: 0, winPercent: 100 });
   save.totals.wins = 1000;
   assert.equal(lifetimeRecords(save).winPercent, 100);
 });

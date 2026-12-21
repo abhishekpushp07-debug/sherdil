@@ -36,9 +36,7 @@ export function campaignRecords(save: Pick<Save, 'stars' | 'best'>) {
 
 export function lifetimeRecords({ totals: { runs, wins, kills, seconds } }: Pick<Save, 'totals'>) {
   if (runs === 0) return { runs, wins, kills, seconds: null, winPercent: null };
-  const rounded = Math.round((wins / runs) * 100);
-  const winPercent = wins > 0 && wins < runs ? Math.min(99, Math.max(1, rounded)) : rounded;
-  return { runs, wins, kills, seconds, winPercent };
+  return { runs, wins, kills, seconds, winPercent: Math.round((wins / runs) * 100) };
 }
 
 export function formatPlayTime(seconds: number | null): string | null {
