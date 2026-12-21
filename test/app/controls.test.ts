@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createControls, moveStick, releaseStick, startStick, toView } from '../../src/app/controls.ts';
+import { createControls, movement, moveStick, releaseStick, setMovementKey, startStick, toView } from '../../src/app/controls.ts';
 
 test('maps the centered view and rejects horizontal letterboxing', () => {
   const bounds = { left: 10, top: 20, width: 500, height: 640 };
@@ -51,4 +51,46 @@ test('caps captured movement at a 60-pixel radius beyond the view', () => {
   const moved = moveStick(pressed, 1, outside);
   assert.deepEqual(moved.stick?.handle, { x: -28, y: 4 });
   assert.equal(createControls().stick, null);
+});
+
+test('keyboard directions normalize diagonals and resolve opposing keys', () => {
+  const idle = createControls();
+  assert.equal(setMovementKey(idle, '1', true), idle);
+  const up = setMovementKey(idle, 'W', true);
+  assert.deepEqual(movement(up), { x: 0, y: -1 });
+  assert.equal(setMovementKey(up, 'w', true), up);
+
+  const diagonal = setMovementKey(up, 'ArrowRight', true);
+  assert.deepEqual(movement(diagonal), { x: Math.SQRT1_2, y: -Math.SQRT1_2 });
+  const opposed = setMovementKey(diagonal, 'a', true);
+  assert.deepEqual(movement(opposed), { x: 0, y: -1 });
+
+  const down = setMovementKey(opposed, 's', true);
+  assert.deepEqual(movement(down), { x: 0, y: 0 });
+  assert.deepEqual(movement(setMovementKey(down, 'w', false)), { x: 0, y: 1 });
+  assert.deepEqual(movement(idle), { x: 0, y: 0 });
+});
+
+test('releasing a direction alias keeps its other key active', () => {
+  const arrow = setMovementKey(createControls(), 'ArrowLeft', true);
+  const both = setMovementKey(arrow, 'a', true);
+  const letter = setMovementKey(both, 'ArrowLeft', false);
+  assert.deepEqual(movement(letter), { x: -1, y: 0 });
+  assert.deepEqual(movement(setMovementKey(letter, 'a', false)), { x: 0, y: 0 });
+});
+
+test('the active stick has priority and releasing it restores held keyboard movement', () => {
+  const keyboard = setMovementKey(createControls(), 'ArrowDown', true);
+  const centered = startStick(keyboard, 4, { x: 100, y: 200 });
+  assert.deepEqual(movement(centered), { x: 0, y: 0 });
+  const moved = moveStick(centered, 4, { x: 130, y: 200 });
+  assert.deepEqual(movement(moved), { x: 0.5, y: 0 });
+
+  const keyboardDiagonal = setMovementKey(moved, 'd', true);
+  assert.deepEqual(movement(keyboardDiagonal), { x: 0.5, y: 0 });
+  assert.deepEqual(movement(releaseStick(keyboardDiagonal, 4)), { x: Math.SQRT1_2, y: Math.SQRT1_2 });
+
+  const reset = createControls();
+  assert.equal(reset.stick, null);
+  assert.deepEqual(movement(reset), { x: 0, y: 0 });
 });

@@ -27,12 +27,13 @@ export function toView(
 }
 
 type Stick = Readonly<{ pointerId: number; origin: Point; handle: Point }>;
-export type Controls = Readonly<{ stick: Stick | null }>;
+export type Controls = Readonly<{ stick: Stick | null; keys: ReadonlySet<string> }>;
 
 const STICK_RADIUS = 60;
+const MOVEMENT_KEYS = new Set(['arrowright', 'd', 'arrowleft', 'a', 'arrowdown', 's', 'arrowup', 'w']);
 
 export function createControls(): Controls {
-  return { stick: null };
+  return { stick: null, keys: new Set() };
 }
 
 export function startStick(controls: Controls, pointerId: number, { x, y }: Point): Controls {
@@ -57,4 +58,25 @@ export function moveStick(controls: Controls, pointerId: number, { x, y }: Point
 export function releaseStick(controls: Controls, pointerId: number): Controls {
   if (controls.stick?.pointerId !== pointerId) return controls;
   return { ...controls, stick: null };
+}
+
+export function setMovementKey(controls: Controls, key: string, down: boolean): Controls {
+  const normalized = key.toLowerCase();
+  if (!MOVEMENT_KEYS.has(normalized) || controls.keys.has(normalized) === down) return controls;
+  const keys = new Set(controls.keys);
+  if (down) keys.add(normalized);
+  else keys.delete(normalized);
+  return { ...controls, keys };
+}
+
+export function movement({ stick, keys }: Controls): Point {
+  if (stick) return {
+    x: (stick.handle.x - stick.origin.x) / STICK_RADIUS,
+    y: (stick.handle.y - stick.origin.y) / STICK_RADIUS,
+  };
+
+  const x = Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a'));
+  const y = Number(keys.has('arrowdown') || keys.has('s')) - Number(keys.has('arrowup') || keys.has('w'));
+  const scale = x !== 0 && y !== 0 ? Math.SQRT1_2 : 1;
+  return { x: x * scale, y: y * scale };
 }
