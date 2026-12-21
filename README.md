@@ -4,7 +4,7 @@ Ek akela fauji, barf ka pahad, chaaro taraf se dushman. 20 mission + Endless Mod
 
 Sherdil is a survival game for phones. A perspective 3D camera follows an animated soldier through a fictional, Kashmir-inspired valley. The WebGL 2 view and the overhead alternative use the same missions, controls and local saves. The game and synthesized audio run from one offline HTML file.
 
-The first 3D build covers the launch tribute and live missions. Story illustrations and most menus still use the original canvas presentation. [Quality criteria](docs/QUALITY.md) and [browser evidence](docs/history/pre-codebook/005-valley/verification.md) distinguish the prototype from a finished release.
+The [3D build notes](docs/VALLEY.md) describe the opening camera move, the six cinematic story stills, character movement, snow and bridge missions. The [quality criteria](docs/QUALITY.md) track the evidence still needed for release.
 
 ## What is here
 
@@ -18,7 +18,7 @@ The first 3D build covers the launch tribute and live missions. Story illustrati
 | `specs/P001` through `specs/P100` | The Code Book's 2,500 original tasks |
 | `docs/history/pre-codebook/` | Earlier work and evidence under a separate numbering system |
 | `docs/bible/` and `docs/review/` | Short game references and sampled plan reviews |
-| `art/valley/` | Original distant landscape artwork embedded at build time |
+| `art/valley/` | Original mountain panorama and six opening stills embedded at build time |
 | `docs/`, `AGENTS.md` | how the coding agent must work |
 | `design/` | every table of the design as JSON |
 
