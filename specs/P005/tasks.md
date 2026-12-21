@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P005.20 [SOL] [T5] Document the basic helpers with examples
 - [x] P005.21 [SOL] [T5] Document the angle helpers with examples
 - [x] P005.22 [SOL] [T5] Document the shape helpers with examples
-- [ ] P005.23 [SOL] [T5] Document the random helpers with examples
+- [x] P005.23 [SOL] [T5] Document the random helpers with examples
 - [ ] P005.24 [SOL] [T1] Prove the written examples are true
 - [ ] P005.25 [SOL] [T2] Phase gate: confirm phase 5 is complete
 
