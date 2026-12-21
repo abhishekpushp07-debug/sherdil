@@ -56,3 +56,31 @@ test('navigation: rescue alternates between each casualty and the base', () => {
   assert.equal(world.status, 'won');
   assert.equal(destination(world), null);
 });
+
+test('navigation: hold guides to the nearest safe point from every side', () => {
+  const world = worldFor(6);
+  const { objective } = world.m;
+  assert.equal(objective.kind, 'hold');
+  const { x: left, y: top, w, h } = objective.zone;
+  const right = left + w;
+  const bottom = top + h;
+  const midX = left + w / 2;
+  const midY = top + h / 2;
+
+  const cases = [
+    [{ x: left - 5, y: midY }, { x: left, y: midY }],
+    [{ x: right + 5, y: midY }, { x: right, y: midY }],
+    [{ x: midX, y: top - 5 }, { x: midX, y: top }],
+    [{ x: midX, y: bottom + 5 }, { x: midX, y: bottom }],
+    [{ x: right + 5, y: bottom + 5 }, { x: right, y: bottom }],
+  ] as const;
+  for (const [from, pos] of cases) {
+    world.p.pos = { ...from };
+    assert.deepEqual(destination(world), { kind: 'hold', pos });
+  }
+
+  world.p.pos = { x: midX, y: midY };
+  assert.equal(destination(world), null);
+  world.p.pos = { x: left, y: top };
+  assert.equal(destination(world), null);
+});
