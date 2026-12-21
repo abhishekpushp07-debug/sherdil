@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # P005 Geometry and random numbers: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P005.22 [SOL] [T5] Document the shape helpers with examples
 - [x] P005.23 [SOL] [T5] Document the random helpers with examples
 - [x] P005.24 [SOL] [T1] Prove the written examples are true
-- [ ] P005.25 [SOL] [T2] Phase gate: confirm phase 5 is complete
+- [x] P005.25 [SOL] [T2] Phase gate: confirm phase 5 is complete
 
 ### P005.01  Test normalising the zero vector   [SOL] [T1]
 Goal:   Normalising a zero or tiny vector gives zero and never a broken number.
@@ -252,3 +254,9 @@ Do:     1. Walk the success list in spec.md and point at the code or test that m
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Which may print nothing after commits, so also pass it the files this phase changed, taken from the git log.
+
+## Phase evidence
+
+- `test/app/geom.test.ts` covers zero and large vectors, clamp limits, wrapped angles, segment ends, coincident endpoints, seeded distance symmetry, rotation and inclusive rectangle edges. The documentation test runs all twelve exact examples.
+- `test/app/rng.test.ts` checks 10,000 unit draws, the mean bound of 0.49 to 0.51, integer coverage, empty selection and ranged draws.
+- All 20 golden mission replays passed independently after each movement change in P005.18 and P005.19. The fixture stayed unchanged. No speedup is inferred from equivalent results.
