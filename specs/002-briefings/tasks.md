@@ -9,7 +9,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [x] P002.05 Derive a safe selected mission in src/app/briefing.ts and tests. Include past records, exclude locked and invalid missions.
 - [ ] P002.06 Match star goals to the actual scoring rules in briefing. Test speed versus kills and Endless.
 - [ ] P002.07 Expose objective details and hazard identifiers in briefing. Check all mission types.
-- [ ] P002.08 Route mission selection through a briefing in src/web/main.ts. Check start, back, next and retry semantics.
+- [x] P002.08 Route mission selection through a briefing in src/web/main.ts. Check start, back, next and retry semantics.
 - [ ] P002.09 Display localized star conditions in src/render/briefing.ts and main. Check a clock, a kill target and Endless.
 - [ ] P002.10 Show relevant hazards and objective details in the briefing. Check long labels across languages.
 - [ ] P002.11 Show earned stars, personal records and Endless best in the briefing. Inspect new and returning profiles.

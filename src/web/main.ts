@@ -1,4 +1,5 @@
 import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
+import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { recordResult, totalStars, unlocked, wonIds } from '../app/progress.ts';
 import { DT, VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, MISSIONS, loadoutFor, missionById } from '../core/data/missions.ts';
@@ -12,7 +13,10 @@ import { STILL_KEYS, drawStill } from '../render/stills.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
 import { openProfile } from '../platform/storage.ts';
-type Screen = { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' } | { at: 'play' } | { at: 'paused' } | { at: 'result'; won: boolean; stars: number };
+type Screen =
+  | { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' }
+  | { at: 'brief'; info: MissionBrief }
+  | { at: 'play' } | { at: 'paused' } | { at: 'result'; won: boolean; stars: number };
 
 const profile = openProfile(() => localStorage);
 const { save, persist } = profile;
@@ -66,6 +70,11 @@ function resume(): void {
   buttons = [];
   invalidate();
 }
+function preview(id: number): void {
+  const info = getBriefing(save, id);
+  if (info) screen = { at: 'brief', info };
+}
+
 function start(id: number): void {
   resetInput();
   acc = 0;
@@ -214,15 +223,24 @@ function draw(): void {
     for (const m of MISSIONS) {
       const open = unlocked(save, m.id);
       const tile = missionTile(c, m.id, L(`m${m.id}.name`), L('menu.locked'), open ? save.stars[m.id] ?? 0 : null);
-      if (open) buttons.push({ ...tile, go: () => start(m.id) });
+      if (open) buttons.push({ ...tile, go: () => preview(m.id) });
     }
     button(L('menu.back'), 28, 1164, 240, 90, () => { screen = { at: 'title' }; }, '#294558');
     if (unlocked(save, ENDLESS.id)) {
-      button(L('menu.endless'), 286, 1164, 406, 90, () => start(ENDLESS.id), '#935020');
+      button(L('menu.endless'), 286, 1164, 406, 90, () => preview(ENDLESS.id), '#935020');
     } else {
       text(c, L('menu.endless'), 490, 1186, 25, '#adc3ce', 'center', true);
       text(c, L('menu.endlessLock'), 490, 1226, 20, '#a1bac8', 'center');
     }
+  } else if (screen.at === 'brief') {
+    const { mission } = screen.info;
+    box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
+    const marker = mission.id === ENDLESS.id ? L('app.operation') : L('brief.mission') + ' ' + String(mission.id).padStart(2, '0');
+    text(c, marker, 360, 60, 25, GOLD, 'center', true);
+    text(c, L(`m${mission.id}.name`), 360, 130, 46, PAPER, 'center', true);
+    wrap(L(`m${mission.id}.brief`), 360, 210, 632, 25, '#c5d7df');
+    button(L('brief.start'), 320, 1126, 364, 104, () => start(mission.id));
+    button(L('menu.back'), 36, 1126, 250, 104, () => { screen = { at: 'missions' }; }, '#294558');
   } else if (screen.at === 'result') {
     const secs = world ? Math.floor(world.tick * DT) : 0;
     const endless = missionId === ENDLESS.id;
@@ -241,7 +259,7 @@ function draw(): void {
       text(c, L(`save.${profile.status}`), 360, 820, 23, GOLD, 'center');
     }
     button(L('result.again'), 110, 880, 500, 96, () => start(missionId));
-    if (screen.won && missionId < 20) button(L('result.next'), 110, 1000, 500, 96, () => start(missionId + 1), '#b9770e');
+    if (screen.won && missionId < 20) button(L('result.next'), 110, 1000, 500, 96, () => preview(missionId + 1), '#b9770e');
     button(L('menu.missions'), 110, 1120, 500, 80, () => { screen = { at: 'missions' }; }, '#34495e');
   }
 }
@@ -309,7 +327,12 @@ canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
-    if (screen.at === 'paused') resume();
+    if (screen.at === 'brief' && e.key === 'Escape') {
+      screen = { at: 'missions' };
+      focus = -1;
+      buttons = [];
+      invalidate();
+    } else if (screen.at === 'paused') resume();
     else pause();
     return;
   }
