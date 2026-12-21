@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P003.16 [ASTRA] [T5] Make goals and modifiers readonly (repaired)
 - [x] P003.17 [ASTRA] [T5] Make wave and placement shapes readonly
 - [x] P003.18 [ASTRA] [T5] Make MissionDef deeply readonly
-- [ ] P003.19 [ASTRA] [T3] Prove readonly changes left the rules unchanged
+- [x] P003.19 [ASTRA] [T3] Prove readonly changes left the rules unchanged
 - [ ] P003.20 [ASTRA] [T5] Narrow weapon count and pierce values
 - [ ] P003.21 [SOL] [T5] Record the plain numbers decision
 - [ ] P003.22 [SOL] [T1] List and guard the strict compiler flags
