@@ -13,3 +13,17 @@ test('constitution: flags any type', () => {
   ].join('\n');
   assert.deepEqual(checkSource(app, text), [1, 2, 3].map(line => ({ path: app, line, rule: 'any' })));
 });
+
+test('constitution: ignores comments and strings', () => {
+  const text = [
+    '// const skipped: any = 3;',
+    '/* two lines',
+    '   of text as any */',
+    'const url = "https://host/a: any";',
+    "const quote = 'don\\'t flag: any';",
+    'const sample = `as any and \\${outside as any}',
+    '  ${format({ label: "as any", text: `${value as any}` })} raw: any`;',
+    'const next = "https://host" as /* allowed comment */ any;',
+  ].join('\r\n');
+  assert.deepEqual(checkSource(app, text), [7, 8].map(line => ({ path: app, line, rule: 'any' })));
+});

@@ -1,13 +1,40 @@
 export type Violation = { path: string; line: number; rule: string };
 type Token = { value: string; line: number };
 
+// Keep each quoted literal as one opaque token so that import checks can read its path.
+// Template bodies are opaque too, but nested placeholders switch back to code.
 function tokens(text: string): Token[] {
+  const source = text.replace(/\r\n?|[\u2028\u2029]/g, '\n');
+  const code = /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|[$_\p{ID_Start}][$\p{ID_Continue}]*|\s+|./uy;
+  const raw = /(?:\\[\s\S]|[^`\\$]|\$(?!\{))+|\$\{|./uy;
   const result: Token[] = [];
-  text.split(/\r\n?|\n|\u2028|\u2029/).forEach((line, i) => {
-    for (const value of line.match(/[$_\p{ID_Start}][$\p{ID_Continue}]*|\S/gu) ?? []) {
-      result.push({ value, line: i + 1 });
-    }
-  });
+  const placeholders: number[] = [];
+  let line = 1, depth = 0, template = false;
+  for (let i = 0; i < source.length;) {
+    const pattern = template ? raw : code;
+    pattern.lastIndex = i;
+    const value = pattern.exec(source)![0];
+    const start = line;
+    i += value.length;
+    for (const char of value) if (char === '\n') line++;
+
+    if (template) {
+      if (value === '${') {
+        placeholders.push(depth++);
+        template = false;
+      } else if (value === '`') template = false;
+      else continue;
+    } else if (value === '`') template = true;
+    else if (value === '{') depth++;
+    else if (value === '}') {
+      depth--;
+      if (depth === placeholders.at(-1)) {
+        placeholders.pop();
+        template = true;
+      }
+    } else if (/^(?:\s|\/\/|\/\*)/.test(value)) continue;
+    result.push({ value, line: start });
+  }
   return result;
 }
 
