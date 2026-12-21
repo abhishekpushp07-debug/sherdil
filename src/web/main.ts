@@ -233,6 +233,7 @@ function draw(): void {
       button(L('guide.open'), 110, 884, 500, 96, () => {
         screen = { at: 'guide', page: 0, from: { at: 'paused' } };
       }, '#294558');
+      if (valley.available()) button(L(valley.modeLabel()), 110, 1016, 500, 96, valley.switchView, '#294558');
       return;
     }
     if (world.status === 'playing') buttons.push({ ...PAUSE_BUTTON, go: pause });

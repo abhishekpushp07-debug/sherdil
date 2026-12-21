@@ -30,22 +30,37 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let renderer: WebGLRenderer | null | undefined;
   let portrait: ReturnType<typeof establish> | undefined;
 
+  let tactical = false;
+  surface.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    invalidate();
+  });
+  surface.addEventListener('webglcontextrestored', invalidate);
+
+  function disabled(error: unknown): void {
+    console.warn('Using the tactical view', error);
+    renderer?.dispose();
+    renderer = null;
+  }
+  function available(): boolean {
+    return !!renderer && !renderer.getContext().isContextLost();
+  }
+  function switchView(): void {
+    if (available()) tactical = !tactical;
+  }
   function title(c: Ctx, name: string, operation: string): boolean {
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
-      if (renderer && !renderer.getContext().isContextLost()) {
+      if (renderer && available()) {
         portrait ??= establish(image);
         renderer.render(portrait.scene, portrait.camera);
-        c.clearRect(0, 0, 720, 1280);
-      } else {
-        c.drawImage(image, 435, 0, 878, 1024, 0, 0, 720, 840);
       }
     } catch (error) {
-      console.warn('Unable to render the valley', error);
-      renderer = null;
-      c.drawImage(image, 435, 0, 878, 1024, 0, 0, 720, 840);
+      disabled(error);
     }
+    if (available()) c.clearRect(0, 0, 720, 1280);
+    else c.drawImage(image, 435, 0, 878, 1024, 0, 0, 720, 840);
     masthead(c, name, operation);
     return true;
   }
@@ -54,17 +69,16 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
-      if (!renderer || renderer.getContext().isContextLost()) return false;
+      if (!renderer || tactical || !available()) return false;
       if (field?.world !== w) field = missionScene(image, w);
       field.update(fx);
       renderer.render(field.scene, field.camera);
       overlay(c, field.camera, w, fx, lang, stick);
       return true;
     } catch (error) {
-      console.warn('Using the tactical view', error);
-      renderer = null;
+      disabled(error);
       return false;
     }
   }
-  return { title, play };
+  return { title, play, switchView, available, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
 }
