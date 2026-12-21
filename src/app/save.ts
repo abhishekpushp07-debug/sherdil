@@ -36,3 +36,34 @@ export function newSave(): Save {
     cloudVersion: 0, updatedAt: '1970-01-01T00:00:00.000Z',
   };
 }
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function missionId(key: string): boolean {
+  const id = Number(key);
+  return Number.isSafeInteger(id) && id > 0 && String(id) === key;
+}
+
+function validStars(value: unknown): value is Save['stars'] {
+  return record(value) && Object.entries(value).every(([id, stars]) =>
+    missionId(id) && count(stars) && stars <= 3);
+}
+
+function language(value: unknown): value is Lang {
+  return value === 0 || value === 1 || value === 2;
+}
+
+// Only the prototype lacked a version. Never discard extra progress from an unknown format.
+export function migrate(value: unknown): Save | null {
+  if (!record(value) || ('v' in value && value.v !== 0)) return null;
+  if (!Object.keys(value).every(key => ['v', 'stars', 'lang', 'blood'].includes(key))) return null;
+  const { stars, lang, blood } = value;
+  if (!validStars(stars) || !language(lang) || typeof blood !== 'boolean') return null;
+  return { ...newSave(), stars: { ...stars }, lang, blood };
+}

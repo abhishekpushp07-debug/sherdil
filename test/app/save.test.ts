@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newSave, type Save } from '../../src/app/save.ts';
+import { migrate, newSave, type Save } from '../../src/app/save.ts';
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
@@ -34,4 +34,34 @@ test('new profiles never share mutable progress, inventory or settings', () => {
   a.seen.push('tutorial');
   a.sound = false;
   assert.deepEqual(b, untouched);
+});
+
+const prototype = { stars: { 1: 0, 2: 3, 11: 2 }, blood: false, lang: 2 };
+
+test('prototype and v0 migrate one step without mutating or sharing old data', () => {
+  for (const input of [prototype, { ...prototype, v: 0 }]) {
+    const before = structuredClone(input);
+    const save = migrate(input);
+    assert.ok(save);
+    assert.deepEqual(save, { ...newSave(), ...prototype });
+    assert.deepEqual(save, migrate(input));
+    save.stars[1] = 3;
+    assert.deepEqual(input, before);
+  }
+  assert.deepEqual(migrate({ stars: {}, blood: true, lang: 0 }), newSave());
+});
+
+test('migration rejects incomplete or unrecognized formats and invalid settings', () => {
+  for (const bad of [
+    null, [], {}, { stars: {} }, { ...prototype, v: null }, { ...prototype, v: 1 },
+    { ...prototype, v: '0' }, { ...prototype, lang: 3 }, { ...prototype, lang: '2' },
+    { ...prototype, blood: 1 }, { ...prototype, coins: 25 },
+  ]) assert.equal(migrate(bad), null);
+});
+
+test('migration validates all stars before accepting progress', () => {
+  for (const stars of [
+    [], null, '3', { 1: -1 }, { 1: 2.5 }, { 1: 4 }, { 1: '2' }, { 0: 1 },
+    { bad: 1 }, { '01': 2 }, { '1e1': 1 }, { '9007199254740992': 3 },
+  ]) assert.equal(migrate({ ...prototype, stars }), null);
 });
