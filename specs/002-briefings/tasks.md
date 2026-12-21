@@ -14,7 +14,7 @@ Use the acceptance criteria in spec.md. The path in each row defines scope. Type
 - [ ] P002.10 Show relevant hazards and objective details in the briefing. Check long labels across languages.
 - [ ] P002.11 Show earned stars, personal records and Endless best in the briefing. Inspect new and returning profiles.
 - [x] P002.12 Draw the movement and auto-fire diagram in src/render/training.ts. Inspect the canvas.
-- [ ] P002.13 Show josh and the level bar in training. Inspect the changed illustration.
+- [x] P002.13 Show josh and the level bar in training. Inspect the changed illustration.
 - [ ] P002.14 Illustrate cover against enemy fire in training. Inspect the sight lines.
 - [ ] P002.15 Draw a red warning and escape direction in training. Inspect the route.
 - [ ] P002.16 Add a localized, navigable field guide to main and render. Check all four pages and return to the briefing.

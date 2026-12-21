@@ -1,7 +1,7 @@
 import { GOLD, NIGHT } from './cover.ts';
-import { box, disc, drawEnemy, drawSoldier, hash, line, PAL, type Ctx } from './draw.ts';
+import { box, disc, drawEnemy, drawPickup, drawSoldier, hash, line, PAL, type Ctx } from './draw.ts';
 
-type Lesson = 'tut.move';
+type Lesson = 'tut.move' | 'tut.josh';
 
 const WIDTH = 620;
 const HEIGHT = 360;
@@ -73,6 +73,36 @@ function movement(c: Ctx): void {
   }
 }
 
+function josh(c: Ctx): void {
+  soldier(c, 157, 235);
+  c.setLineDash([7, 11]);
+  line(c, 225, 235, 272, 235, TRAIL, 5);
+  c.setLineDash([]);
+  arrowHead(c, 272, 235, 0, TRAIL);
+
+  disc(c, 323, 235, 37, '#ffe7ad', '#d69c49', 2);
+  c.save();
+  c.translate(323, 235);
+  c.scale(3.5, 3.5);
+  drawPickup(c, 'josh', 0, 0, 0);
+  c.restore();
+
+  c.strokeStyle = TRAIL;
+  c.lineWidth = 5;
+  c.setLineDash([7, 11]);
+  c.beginPath();
+  c.moveTo(369, 229);
+  c.quadraticCurveTo(446, 209, 446, 131);
+  c.stroke();
+  c.setLineDash([]);
+  arrowHead(c, 446, 131, -Math.PI / 2, TRAIL);
+
+  box(c, 172, 55, 325, 52, NIGHT, GOLD, 16);
+  box(c, 188, 71, 293, 20, '#355164', undefined, 10);
+  box(c, 188, 71, 191, 20, PAL.josh, undefined, 10);
+  line(c, 200, 76, 365, 76, GOLD, 3);
+}
+
 export function drawLesson(c: Ctx, key: Lesson): void {
   c.save();
   c.setLineDash([]);
@@ -84,6 +114,7 @@ export function drawLesson(c: Ctx, key: Lesson): void {
 
   switch (key) {
     case 'tut.move': movement(c); break;
+    case 'tut.josh': josh(c); break;
   }
 
   c.restore();
