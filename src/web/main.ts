@@ -8,6 +8,7 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
+import { drawLesson } from '../render/training.ts';
 import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
@@ -16,9 +17,12 @@ import { STILL_KEYS, drawStill } from '../render/stills.ts';
 import { play, playEvents, setSound } from './audio.ts';
 
 import { openProfile } from '../platform/storage.ts';
+const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
+type BriefScreen = { at: 'brief'; info: MissionBrief };
+type Guide = { at: 'guide'; page: number; from: BriefScreen };
 type Screen =
   | { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' }
-  | { at: 'brief'; info: MissionBrief }
+  | BriefScreen | Guide
   | { at: 'play' } | { at: 'paused' } | { at: 'result'; won: boolean; stars: number };
 
 const profile = openProfile(() => localStorage);
@@ -161,6 +165,27 @@ const cardText = (ch: Choice): [string, string] => {
   }
 };
 
+function drawGuide(guide: Guide): void {
+  const { page, from } = guide;
+  const lesson = lessons[page]!;
+  const last = page === lessons.length - 1;
+  box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
+  text(c, L('guide.open'), 360, 79, 26, GOLD, 'center', true);
+  text(c, L(lesson.replace('tut.', 'guide.')), 360, 168, 47, PAPER, 'center', true);
+  c.save();
+  c.translate(50, 265);
+  drawLesson(c, lesson);
+  c.restore();
+  wrap(L(lesson), 360, 714, 580, 31, PAPER);
+  text(c, (page + 1) + ' / ' + lessons.length, 360, 1014, 26, GOLD, 'center', true);
+  button(L(last ? 'guide.done' : 'guide.next'), 325, 1100, 345, 104, () => {
+    screen = last ? from : { ...guide, page: page + 1 };
+  });
+  button(L('menu.back'), 50, 1100, 240, 104, () => {
+    screen = page ? { ...guide, page: page - 1 } : from;
+  }, '#294558');
+}
+
 function draw(): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
@@ -249,11 +274,14 @@ function draw(): void {
       text(c, L('menu.endless'), 490, 1186, 25, '#adc3ce', 'center', true);
       text(c, L('menu.endlessLock'), 490, 1226, 20, '#a1bac8', 'center');
     }
+  } else if (screen.at === 'guide') {
+    drawGuide(screen);
   } else if (screen.at === 'brief') {
+    const from = screen;
     const { mission } = screen.info;
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     const marker = mission.id === ENDLESS.id ? L('app.operation') : L('brief.mission') + ' ' + String(mission.id).padStart(2, '0');
-    text(c, marker, 360, 60, 25, GOLD, 'center', true);
+    text(c, marker, 40, 60, 25, GOLD, 'left', true);
     text(c, L(`m${mission.id}.name`), 360, 130, 46, PAPER, 'center', true);
     wrap(L(`m${mission.id}.brief`), 360, 210, 632, 25, '#c5d7df');
     const map = fitMap(mission.size, { x: 56, y: 351, w: 232, h: 344 });
@@ -289,6 +317,9 @@ function draw(): void {
     }
     button(L('brief.start'), 320, 1126, 364, 104, () => start(mission.id));
     button(L('menu.back'), 36, 1126, 250, 104, () => { screen = { at: 'missions' }; }, '#294558');
+    button(L('guide.open'), 448, 16, 236, 84, () => {
+      screen = { at: 'guide', page: 0, from };
+    }, '#294558');
   } else if (screen.at === 'result') {
     const secs = world ? Math.floor(world.tick * DT) : 0;
     const endless = missionId === ENDLESS.id;
@@ -375,8 +406,8 @@ canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
-    if (screen.at === 'brief' && e.key === 'Escape') {
-      screen = { at: 'missions' };
+    if ((screen.at === 'brief' || screen.at === 'guide') && e.key === 'Escape') {
+      screen = screen.at === 'guide' ? screen.from : { at: 'missions' };
       focus = -1;
       buttons = [];
       invalidate();
