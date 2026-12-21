@@ -121,3 +121,12 @@ test('order: every core sort has a tie breaker', () => {
   }
   assert.ok(sorts.includes('combat.ts'), 'Expected the target sort in combat.ts');
 });
+
+test('order: same tick radio precedes the level-up offer', () => {
+  const world = fresh(1);
+  for (let i = 0; i < 29; i++) step(world, still);
+  world.p.xp = joshNeed(1);
+  step(world, still);
+  assert.equal(world.tick, 30);
+  assert.deepEqual(world.events.map(event => event.type), ['radio', 'levelup']);
+});

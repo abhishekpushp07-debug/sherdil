@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P004.22 [SOL] [T1] Count attempts for each mission
 - [x] P004.23 [ASTRA] [T1] Use the new seed in the app
 - [x] P004.24 [ASTRA] [T1] Refuse other randomness sources in the app
+- [x] P004.26 [SOL] [T1] Verify the order of two events emitted in one tick
 - [ ] P004.25 [SOL] [T2] Phase gate: confirm phase 4 is complete
 
 ### P004.01  Document the fixed order of one tick   [SOL] [T5]
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in spec.md and point at the code or test that m
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Which may print nothing after commits, so also pass it the files this phase changed, taken from the git log.
+
+### P004.26  Verify the order of two events emitted in one tick   [SOL] [T1]
+Goal:   Catch a swap between script and level-up notifications, which the single event in P004.02 cannot detect.
+Read:   src/core/sim.ts, test/app/order.test.ts
+Change: test/app/order.test.ts
+Do:     Step mission 1 with the existing seed and still input. Reach the first level threshold just before the radio call at tick 30. Check both events in their observed order without sorting.
+Check:  npm run test:one -- "order: same tick"
+Expect: 1 pass, 0 fail
+If stuck: Check that the level-up condition was set after the 29th step, before the 30th.
