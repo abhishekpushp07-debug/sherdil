@@ -1,0 +1,24 @@
+{
+  "name": "tiger-hill-akela-fauji",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/core.test.ts",
+    "test:one": "node --test test/core.test.ts --test-name-pattern",
+    "test:golden": "node --test test/golden.test.ts",
+    "test:all": "node --test \"test/*.test.ts\"",
+    "which": "node tools/which-tests.ts",
+    "sim": "node tools/sim.ts",
+    "build": "node tools/build.ts",
+    "test:server": "node --test server/test.ts"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

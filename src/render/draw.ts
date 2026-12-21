@@ -1,0 +1,290 @@
+// All drawing. Every picture in the game is made here from circles, boxes and lines:
+// there are no image files. The same code draws the phone screen and the figures in the books.
+import { BLADE_R, DT, PLAYER, SAATHI_SLOTS, VIEW, WEAPONS, WEAPON_IDS, joshNeed } from '../core/data/arsenal.ts';
+import { ENEMIES } from '../core/data/enemies.ts';
+import { bossShielded } from '../core/foes.ts';
+import { STOP_R } from '../core/goals.ts';
+import { vision } from '../core/combat.ts';
+import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
+
+export type Ctx = CanvasRenderingContext2D;
+
+export const PAL = {
+  snow: '#e8eef3', snowShade: '#d9e2ea', snowDeep: '#c7d3de', voidBlue: '#33475b',
+  rock: '#7d8791', rockDark: '#5b646d', rockLight: '#a3adb6',
+  olive: '#4f6b3a', oliveDark: '#34482a', skin: '#c99a6b', gun: '#22262b',
+  foe: '#8a6f4d', foeDark: '#4a3a28', foeFast: '#7a2e2e', foeHeavy: '#3d3d46', foeSniper: '#39472f', foeGun: '#5c5340',
+  blood: '#9b1c1c', bloodDark: '#5e0f0f',
+  josh: '#f39c12', red: '#d63031', green: '#27ae60', white: '#ffffff', ink: '#1c2530',
+  saffron: '#ff9933', flagGreen: '#138808', navy: '#000080',
+  warn: 'rgba(214,48,49,0.9)', ours: 'rgba(243,156,18,0.9)', night: 'rgba(8,14,30,0.86)',
+  bag: '#c9b48a', bagDark: '#9c8963', wood: '#6b4a2f', burnt: '#2b2623', ice: 'rgba(170,215,240,0.55)',
+} as const;
+
+// ---- tiny helpers ----
+export function disc(c: Ctx, x: number, y: number, r: number, fill: string, stroke?: string, lw = 2): void {
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill();
+  if (stroke) { c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); }
+}
+export function box(c: Ctx, x: number, y: number, w: number, h: number, fill: string, stroke?: string, r = 0): void {
+  c.beginPath();
+  if (r > 0) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+  c.fillStyle = fill; c.fill();
+  if (stroke) { c.lineWidth = 2; c.strokeStyle = stroke; c.stroke(); }
+}
+export function line(c: Ctx, x1: number, y1: number, x2: number, y2: number, color: string, lw: number): void {
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineWidth = lw; c.strokeStyle = color; c.lineCap = 'round'; c.stroke();
+}
+export function text(c: Ctx, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', bold = false): void {
+  c.font = `${bold ? '700' : '500'} ${size}px system-ui, "Noto Sans", "Inter", sans-serif`;
+  c.fillStyle = color; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y);
+}
+/** Cheap repeatable noise in 0..1 from two integers. Used for snow patches and rock shapes. */
+export function hash(a: number, b: number): number {
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function turned(c: Ctx, x: number, y: number, a: number, f: () => void): void {
+  c.save(); c.translate(x, y); c.rotate(a); f(); c.restore();
+}
+
+// ---- sprites (all drawn facing +x, then rotated) ----
+export function drawSoldier(c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean): void {
+  disc(c, x + 2, y + 4, PLAYER.r, 'rgba(0,0,0,0.18)');
+  turned(c, x, y, face, () => {
+    box(c, -13, -7, 8, 14, PAL.oliveDark, undefined, 2);             // pack
+    line(c, 4, 6, 24, 6, PAL.gun, 4);                                 // rifle
+    disc(c, 0, 0, PLAYER.r, PAL.olive, PAL.oliveDark);               // body
+    disc(c, 3, 0, 8.5, PAL.oliveDark);                                // helmet
+    disc(c, 5, 0, 3, PAL.olive);
+    if (band) disc(c, -5, -9, 3.5, band, PAL.ink, 1);
+  });
+  if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
+}
+const BAND: Record<SaathiKind, string> = { rifle: '#ffffff', marksman: '#f1c40f', gunner: '#e67e22', medic: '#e74c3c' };
+
+export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: number, hpFrac: number, aiming: boolean, shielded: boolean): void {
+  const r = ENEMIES[kind].radius;
+  if (kind !== 'bunker') disc(c, x + 2, y + (kind === 'drone' ? 16 : 4), r * (kind === 'drone' ? 0.8 : 1), 'rgba(0,0,0,0.18)');
+  turned(c, x, y, face, () => {
+    switch (kind) {
+      case 'sipahi': line(c, 3, 5, 19, 5, PAL.gun, 3); disc(c, 0, 0, r, PAL.foe, PAL.foeDark); disc(c, 2, 0, 6.5, PAL.foeDark); break;
+      case 'tez': line(c, 6, -4, 18, -8, '#d0d5da', 3); disc(c, 0, 0, r, PAL.foeFast, PAL.foeDark); disc(c, 2, 0, 5.5, PAL.foeDark); line(c, -2, -5, -2, 5, PAL.red, 2); break;
+      case 'bhaari': line(c, 4, 8, 24, 8, PAL.gun, 5); disc(c, 0, 0, r, PAL.foeHeavy, PAL.ink, 3); disc(c, 0, 0, r - 6, PAL.foe); disc(c, 3, 0, 7, PAL.ink); break;
+      case 'sniper': line(c, 2, 4, 30, 4, PAL.gun, 2.5); disc(c, 0, 0, r, PAL.foeSniper, PAL.foeDark); disc(c, 1, 0, 6, '#2a3523'); break;
+      case 'top': box(c, -4, -5, 26, 10, PAL.foeGun, PAL.ink, 3); disc(c, -8, -9, 6, PAL.foe, PAL.foeDark); disc(c, -8, 9, 6, PAL.foe, PAL.foeDark); disc(c, 0, 0, 8, PAL.ink); break;
+      case 'drone': line(c, -9, -9, 9, 9, PAL.ink, 3); line(c, -9, 9, 9, -9, PAL.ink, 3); for (const [dx, dy] of [[-9, -9], [9, 9], [-9, 9], [9, -9]] as const) disc(c, dx, dy, 5, 'rgba(60,70,80,0.55)', PAL.ink, 1); disc(c, 0, 0, 5, aiming ? PAL.red : PAL.foeHeavy); break;
+      case 'bunker':
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; disc(c, Math.cos(a) * r, Math.sin(a) * r, 9, PAL.bag, PAL.bagDark, 1.5); }
+        disc(c, 0, 0, r - 5, PAL.foeDark); box(c, r - 16, -9, 14, 18, PAL.ink); line(c, r - 6, 0, r + 16, 0, PAL.gun, 4);
+        break;
+      case 'boss': line(c, 6, 10, 34, 10, PAL.gun, 5); disc(c, 0, 0, r, '#5a3b2e', PAL.ink, 3); disc(c, 0, 0, r - 8, PAL.foe); disc(c, 4, 0, 11, '#7b1e1e', PAL.ink, 2); box(c, -18, -20, 9, 5, PAL.josh); box(c, -18, 15, 9, 5, PAL.josh); break;
+    }
+  });
+  if (shielded) { c.setLineDash([6, 6]); disc(c, x, y, r + 12, 'rgba(255,255,255,0.0)', '#9fb3c8', 3); c.setLineDash([]); }
+  if (hpFrac < 1 && (kind === 'bunker' || kind === 'boss' || kind === 'bhaari' || kind === 'top')) {
+    box(c, x - r, y - r - 12, r * 2, 5, 'rgba(0,0,0,0.45)'); box(c, x - r, y - r - 12, r * 2 * Math.max(0, hpFrac), 5, PAL.red);
+  }
+}
+
+export function drawObstacle(c: Ctx, kind: ObstacleKind, x: number, y: number, r: number): void {
+  const seed = Math.round(x * 7 + y * 13);
+  switch (kind) {
+    case 'rock': {
+      disc(c, x + 5, y + 7, r, 'rgba(0,0,0,0.15)');
+      c.beginPath();
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const rr = r * (0.84 + 0.2 * hash(seed, i)); const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
+      c.closePath(); c.fillStyle = PAL.rock; c.fill(); c.lineWidth = 2.5; c.strokeStyle = PAL.rockDark; c.stroke();
+      disc(c, x - r * 0.25, y - r * 0.3, r * 0.42, PAL.rockLight); disc(c, x + r * 0.2, y - r * 0.55, r * 0.3, PAL.snow);
+      break;
+    }
+    case 'sandbag': for (const [dx, dy] of [[-0.45, -0.3], [0.45, -0.3], [0, 0.35], [-0.5, 0.45], [0.5, 0.45]] as const) { c.beginPath(); c.ellipse(x + dx * r, y + dy * r, r * 0.55, r * 0.34, 0, 0, Math.PI * 2); c.fillStyle = PAL.bag; c.fill(); c.lineWidth = 1.5; c.strokeStyle = PAL.bagDark; c.stroke(); } break;
+    case 'post': box(c, x - r, y - r, r * 2, r * 2, PAL.snowDeep, PAL.wood, 4); box(c, x - r, y - r, r * 2, 9, PAL.wood); box(c, x - r, y - r, 9, r * 2, PAL.wood); box(c, x + r - 9, y - r, 9, r * 1.1, PAL.wood); box(c, x - r * 0.2, y + r - 9, r * 1.2, 9, PAL.wood); disc(c, x + r * 0.3, y + r * 0.2, r * 0.3, PAL.burnt); break;
+    case 'truck': box(c, x - r, y - r * 0.55, r * 2, r * 1.1, PAL.burnt, PAL.ink, 5); box(c, x + r * 0.35, y - r * 0.45, r * 0.5, r * 0.9, '#3d3632', undefined, 3); for (const [dx, dy] of [[-0.6, -0.62], [0.6, -0.62], [-0.6, 0.62], [0.6, 0.62]] as const) box(c, x + dx * r - 8, y + dy * r - 5, 16, 10, PAL.ink, undefined, 3); disc(c, x - r * 0.3, y, r * 0.22, '#544a44'); break;
+    case 'wire': for (let i = -1; i <= 1; i++) { line(c, x + i * r * 0.7 - 6, y - 7, x + i * r * 0.7 + 6, y + 7, PAL.wood, 3); line(c, x + i * r * 0.7 + 6, y - 7, x + i * r * 0.7 - 6, y + 7, PAL.wood, 3); } c.beginPath(); for (let i = 0; i <= 16; i++) { const px = x - r + (i / 16) * r * 2, py = y + (i % 2 === 0 ? -5 : 5); if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); } c.lineWidth = 1.5; c.strokeStyle = '#6d7780'; c.stroke(); break;
+    case 'ice': c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); c.fillStyle = PAL.ice; c.fill(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.stroke(); line(c, x - r * 0.4, y - r * 0.2, x - r * 0.1, y - r * 0.45, PAL.white, 3); break;
+  }
+}
+
+export function drawPickup(c: Ctx, kind: PickupKind, x: number, y: number, t: number): void {
+  const bob = Math.sin(t * 4 + x) * 2;
+  if (kind === 'josh') { turned(c, x, y, Math.PI / 4, () => box(c, -4, -4, 8, 8, PAL.josh, '#b9770e')); return; }
+  disc(c, x, y + 6, 14, 'rgba(0,0,0,0.16)');
+  const yy = y + bob;
+  switch (kind) {
+    case 'dawai': box(c, x - 12, yy - 10, 24, 20, PAL.white, PAL.ink, 4); box(c, x - 3, yy - 7, 6, 14, PAL.red); box(c, x - 7, yy - 3, 14, 6, PAL.red); break;
+    case 'goli': box(c, x - 13, yy - 9, 26, 18, PAL.olive, PAL.oliveDark, 3); for (let i = -1; i <= 1; i++) box(c, x + i * 7 - 2, yy - 6, 4, 12, '#f1c40f', undefined, 2); break;
+    case 'hawai': disc(c, x, yy, 16, '#2d86c4', PAL.ink); line(c, x - 9, yy, x + 10, yy, PAL.white, 4); line(c, x + 1, yy - 9, x + 1, yy + 9, PAL.white, 3); line(c, x - 8, yy - 4, x - 8, yy + 4, PAL.white, 2.5); break;
+    case 'roshni': disc(c, x, yy, 16, '#f5d76e', PAL.ink); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; line(c, x + Math.cos(a) * 6, yy + Math.sin(a) * 6, x + Math.cos(a) * 12, yy + Math.sin(a) * 12, PAL.white, 2.5); } break;
+    case 'gussa': disc(c, x, yy, 16, PAL.red, PAL.ink); c.beginPath(); c.moveTo(x - 6, yy + 7); c.quadraticCurveTo(x - 10, yy - 4, x, yy - 11); c.quadraticCurveTo(x + 2, yy - 2, x + 7, yy - 5); c.quadraticCurveTo(x + 10, yy + 4, x + 5, yy + 8); c.closePath(); c.fillStyle = '#f9ca24'; c.fill(); break;
+    case 'tiranga': line(c, x - 9, yy - 16, x - 9, yy + 14, PAL.ink, 3); box(c, x - 8, yy - 16, 24, 6, PAL.saffron); box(c, x - 8, yy - 10, 24, 6, PAL.white); box(c, x - 8, yy - 4, 24, 6, PAL.flagGreen); disc(c, x + 4, yy - 7, 2.4, 'rgba(0,0,0,0)', PAL.navy, 1); break;
+  }
+}
+
+// ---- effects that only the screen cares about (the rules never read these) ----
+export type Decal = { x: number; y: number; r: number; age: number; seed: number };
+export type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
+export type Fx = {
+  blood: boolean; decals: Decal[]; sparks: Spark[]; booms: { x: number; y: number; r: number; age: number }[];
+  rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; hurt: number; radio: { key: string; age: number } | null; n: number;
+};
+export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, n: 0 });
+
+/** Feed one tick of game events into the effects. Enemy blood only: a spray and a stain where each one falls. */
+export function fxStep(fx: Fx, events: readonly GameEvent[]): void {
+  for (const e of events) {
+    switch (e.type) {
+      case 'kill':
+        if (fx.blood && e.kind !== 'drone' && e.kind !== 'bunker') {
+          fx.decals.push({ x: e.pos.x, y: e.pos.y, r: 9 + ENEMIES[e.kind].radius * 0.7, age: 0, seed: fx.n });
+          for (let i = 0; i < 6; i++) { const a = hash(fx.n, i) * Math.PI * 2, s = 40 + hash(i, fx.n) * 110; fx.sparks.push({ x: e.pos.x, y: e.pos.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35, color: PAL.blood, r: 2.6 }); }
+        } else for (let i = 0; i < 6; i++) { const a = hash(fx.n, i) * Math.PI * 2; fx.sparks.push({ x: e.pos.x, y: e.pos.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.3, color: '#555', r: 2.5 }); }
+        fx.n++;
+        break;
+      case 'boom': fx.booms.push({ x: e.pos.x, y: e.pos.y, r: e.r, age: 0 }); fx.shake = Math.max(fx.shake, e.r > 100 ? 9 : 5); break;
+      case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
+      case 'hurt': fx.hurt = 0.35; fx.shake = Math.max(fx.shake, 4); break;
+      case 'radio': fx.radio = { key: e.key, age: 0 }; break;
+      default: break;
+    }
+  }
+  for (const d of fx.decals) d.age += DT;
+  for (const s of fx.sparks) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
+  for (const b of fx.booms) b.age += DT;
+  for (const r of fx.rails) r.age += DT;
+  fx.decals = fx.decals.filter((d) => d.age < 25).slice(-220);
+  fx.sparks = fx.sparks.filter((s) => s.life > 0);
+  fx.booms = fx.booms.filter((b) => b.age < 0.4);
+  fx.rails = fx.rails.filter((r) => r.age < 0.18);
+  fx.shake *= 0.85; fx.hurt = Math.max(0, fx.hurt - DT);
+  if (fx.radio && (fx.radio.age += DT) > 4) fx.radio = null;
+}
+
+export function camera(w: World): Vec {
+  const { w: W, h: H } = w.m.size;
+  const cx = W <= VIEW.w ? (W - VIEW.w) / 2 : Math.min(Math.max(w.p.pos.x - VIEW.w / 2, 0), W - VIEW.w);
+  const cy = H <= VIEW.h ? (H - VIEW.h) / 2 : Math.min(Math.max(w.p.pos.y - VIEW.h * 0.55, 0), H - VIEW.h);
+  return { x: cx, y: cy };
+}
+
+function ground(c: Ctx, w: World, cam: Vec): void {
+  box(c, 0, 0, VIEW.w, VIEW.h, PAL.voidBlue);
+  const { w: W, h: H } = w.m.size;
+  box(c, -cam.x, -cam.y, W, H, PAL.snow);
+  c.save(); c.beginPath(); c.rect(-cam.x, -cam.y, W, H); c.clip();
+  const T = 160;
+  for (let gx = Math.floor(cam.x / T) - 1; gx <= Math.floor((cam.x + VIEW.w) / T) + 1; gx++) {
+    for (let gy = Math.floor(cam.y / T) - 1; gy <= Math.floor((cam.y + VIEW.h) / T) + 1; gy++) {
+      const h1 = hash(gx, gy), h2 = hash(gy, gx + 99);
+      disc(c, gx * T + h1 * T - cam.x, gy * T + h2 * T - cam.y, 40 + h1 * 60, h2 > 0.5 ? PAL.snowShade : '#f2f6f9');
+      if (h1 > 0.72) disc(c, gx * T + h2 * T - cam.x, gy * T + h1 * T - cam.y, 4 + h2 * 5, PAL.snowDeep);
+    }
+  }
+  c.restore();
+  c.lineWidth = 6; c.strokeStyle = PAL.rockDark; c.strokeRect(-cam.x, -cam.y, W, H);
+}
+
+function goalMarks(c: Ctx, w: World, cam: Vec, t: number): void {
+  const o = w.m.objective;
+  const ring = (x: number, y: number, r: number, frac: number, color: string): void => {
+    c.setLineDash([10, 8]); disc(c, x - cam.x, y - cam.y, r, 'rgba(39,174,96,0.10)', color, 3); c.setLineDash([]);
+    if (frac > 0) { c.beginPath(); c.arc(x - cam.x, y - cam.y, r - 8, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); c.lineWidth = 7; c.strokeStyle = PAL.green; c.stroke(); }
+  };
+  if (o.kind === 'deliver') o.stops.forEach((s, i) => { if (i >= w.goal.step) ring(s.x, s.y, STOP_R, i === w.goal.step ? w.goal.hold / o.holdSeconds : 0, PAL.green); });
+  if (o.kind === 'rescue') {
+    ring(o.base.x, o.base.y, 50, 0, PAL.green);
+    o.casualties.forEach((s, i) => { if (i * 2 >= w.goal.step) { ring(s.x, s.y, STOP_R, i * 2 === w.goal.step ? w.goal.hold / o.liftSeconds : 0, PAL.red); drawSoldier(c, s.x - cam.x, s.y - cam.y, 0.4, BAND.rifle, false); } });
+  }
+  if (o.kind === 'hold') { const z = o.zone; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeStyle = w.goal.outside > 0 && Math.floor(t * 6) % 2 === 0 ? PAL.red : PAL.green; c.strokeRect(z.x - cam.x, z.y - cam.y, z.w, z.h); c.setLineDash([]); }
+  if (o.kind === 'climb') { line(c, -cam.x, o.summitY - cam.y, w.m.size.w - cam.x, o.summitY - cam.y, PAL.green, 5); drawPickup(c, 'tiranga', w.m.size.w / 2 - cam.x, o.summitY - 40 - cam.y, 0); }
+}
+
+/** Draw one whole frame of the game at 720 x 1280. */
+export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
+  const t = w.tick * DT;
+  const cam = camera(w);
+  c.save();
+  if (fx.shake > 0.5) c.translate((hash(w.tick, 1) - 0.5) * fx.shake, (hash(w.tick, 2) - 0.5) * fx.shake);
+  ground(c, w, cam);
+  for (const o of w.m.obstacles) if (o.kind === 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
+  for (const d of fx.decals) { // blood stains under everything that walks
+    c.globalAlpha = Math.max(0, 0.75 * (1 - d.age / 25));
+    disc(c, d.x - cam.x, d.y - cam.y, d.r, PAL.bloodDark);
+    for (let i = 0; i < 4; i++) disc(c, d.x - cam.x + (hash(d.seed, i) - 0.5) * d.r * 2.4, d.y - cam.y + (hash(i, d.seed) - 0.5) * d.r * 2.4, d.r * (0.25 + 0.3 * hash(d.seed + i, 7)), PAL.blood);
+    c.globalAlpha = 1;
+  }
+  goalMarks(c, w, cam, t);
+  for (const o of w.m.obstacles) if (o.kind !== 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
+  for (const k of w.pickups) drawPickup(c, k.kind, k.pos.x - cam.x, k.pos.y - cam.y, t);
+
+  for (const b of w.blasts) { // warning circles: red = theirs (run), amber = ours
+    const x = b.pos.x - cam.x, y = b.pos.y - cam.y, f = 1 - b.fuse / b.total;
+    disc(c, x, y, b.r, b.side === 'them' ? 'rgba(214,48,49,0.13)' : 'rgba(243,156,18,0.10)', b.side === 'them' ? PAL.warn : PAL.ours, b.side === 'them' ? 3 : 1.5);
+    disc(c, x, y, b.r * f, b.side === 'them' ? 'rgba(214,48,49,0.30)' : 'rgba(243,156,18,0.18)');
+  }
+  const see = vision(w);
+  const shielded = bossShielded(w);
+  for (const e of w.enemies) {
+    const dx = e.pos.x - w.p.pos.x, dy = e.pos.y - w.p.pos.y;
+    if (dx * dx + dy * dy > (see + 30) * (see + 30) && e.kind !== 'bunker' && e.kind !== 'boss') continue; // hidden by night or storm
+    if (e.aimAt) { const a = Math.atan2(e.aimAt.y - e.pos.y, e.aimAt.x - e.pos.x); line(c, e.pos.x - cam.x, e.pos.y - cam.y, e.pos.x - cam.x + Math.cos(a) * 560, e.pos.y - cam.y + Math.sin(a) * 560, 'rgba(214,48,49,0.75)', 2.5); }
+    drawEnemy(c, e.kind, e.pos.x - cam.x, e.pos.y - cam.y, e.face, e.hp / e.maxHp, e.aimT > 0, e.kind === 'boss' && shielded);
+  }
+  let si = 0;
+  for (const s of w.saathi) { const slot = SAATHI_SLOTS[si++]; drawSoldier(c, s.pos.x - cam.x, s.pos.y - cam.y, slot ? w.p.face : 0, BAND[s.kind], false); }
+  const p = w.p;
+  const bay = p.weapons.bayonet;
+  if (bay > 0) { const L = WEAPONS.bayonet.levels[bay - 1]; if (L) for (let k = 0; k < L.count; k++) { const a = p.orbit + (k * 2 * Math.PI) / L.count; turned(c, p.pos.x - cam.x + Math.cos(a) * L.area, p.pos.y - cam.y + Math.sin(a) * L.area, a + Math.PI / 2, () => { line(c, -BLADE_R, 0, BLADE_R, 0, '#dfe6ec', 5); line(c, -BLADE_R, 0, -BLADE_R + 8, 0, PAL.wood, 6); }); } }
+  if (p.gussa > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 9, 'rgba(214,48,49,0.20)', PAL.red, 2);
+  if (p.tiranga > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 13, 'rgba(255,153,51,0.0)', PAL.saffron, 2.5);
+  drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0);
+  for (const s of w.shots) {
+    const x = s.pos.x - cam.x, y = s.pos.y - cam.y;
+    if (s.side === 'rock') { disc(c, x, y + 6, s.r, 'rgba(0,0,0,0.2)'); disc(c, x, y, s.r, PAL.rockDark, PAL.ink); disc(c, x - 6, y - 7, s.r * 0.4, PAL.rock); }
+    else if (s.side === 'us') { line(c, x, y, x - s.vel.x * 0.034, y - s.vel.y * 0.034, '#f39c12', 5); line(c, x, y, x - s.vel.x * 0.02, y - s.vel.y * 0.02, '#fff7cc', 2.5); }
+    else { disc(c, x, y, 5.5, PAL.red, '#5e0f0f', 1.5); }
+  }
+  for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? '#fff3b0' : PAL.red, 4); c.globalAlpha = 1; }
+  for (const s of fx.sparks) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
+  for (const b of fx.booms) { const f = b.age / 0.4; c.globalAlpha = 1 - f; disc(c, b.x - cam.x, b.y - cam.y, b.r * (0.5 + 0.5 * f), '#f6b93b'); disc(c, b.x - cam.x, b.y - cam.y, b.r * 0.4 * (1 - f), PAL.white); c.globalAlpha = 1; }
+
+  if (see < 9000) { // night and storm: dark outside what the soldier can see
+    const g = c.createRadialGradient(p.pos.x - cam.x, p.pos.y - cam.y, see * 0.55, p.pos.x - cam.x, p.pos.y - cam.y, see * 1.15);
+    const dark = w.m.modifiers.night && w.goal.flare <= 0 && p.reveal <= 0;
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, dark ? PAL.night : 'rgba(235,242,247,0.93)');
+    c.fillStyle = g; c.fillRect(-20, -20, VIEW.w + 40, VIEW.h + 40);
+  } else if (w.m.modifiers.night) box(c, -20, -20, VIEW.w + 40, VIEW.h + 40, 'rgba(255,240,200,0.10)'); // a flare is up
+  if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) { const x = (hash(i, 3) * 900 + w.tick * (6 + hash(i, 5) * 5)) % 900 - 90, y = (hash(i, 9) * 1400 + w.tick * (9 + hash(i, 4) * 6)) % 1400 - 60; line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2); }
+  c.restore();
+  if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
+  hud(c, w, fx, lang);
+}
+
+function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string): void {
+  const p = w.p;
+  const t = w.tick * DT;
+  box(c, 0, 0, VIEW.w, 92, 'rgba(20,28,38,0.72)');
+  box(c, 20, 18, 260, 22, 'rgba(255,255,255,0.18)', undefined, 6);
+  box(c, 20, 18, 260 * Math.max(0, p.hp / p.maxHp), 22, p.hp < p.maxHp * 0.3 ? PAL.red : PAL.green, undefined, 6);
+  text(c, `${Math.ceil(p.hp)} / ${p.maxHp}`, 150, 30, 15, PAL.white, 'center', true);
+  box(c, 20, 50, 260, 12, 'rgba(255,255,255,0.18)', undefined, 5);
+  box(c, 20, 50, 260 * Math.min(1, p.xp / joshNeed(p.level)), 12, PAL.josh, undefined, 5);
+  text(c, `${lang('hud.level')} ${p.level}`, 20, 77, 15, PAL.white, 'left', true);
+  const o = w.m.objective;
+  const clock = o.kind === 'survive' || o.kind === 'hold' ? Math.max(0, o.seconds - t) : t;
+  text(c, `${Math.floor(clock / 60)}:${String(Math.floor(clock % 60)).padStart(2, '0')}`, 360, 34, 34, PAL.white, 'center', true);
+  text(c, `${lang('hud.kills')} ${w.stats.kills}`, 700, 28, 18, PAL.white, 'right', true);
+  let goal = lang(`goal.${o.kind}`);
+  if (o.kind === 'deliver') goal += ` ${Math.min(w.goal.step + 1, o.stops.length)}/${o.stops.length}`;
+  if (o.kind === 'hold') goal += ` ${w.goal.leaks}/${o.maxLeaks}`;
+  if (o.kind === 'destroy') goal += ` ${w.enemies.filter((e) => e.target).length}`;
+  if (o.kind === 'climb') goal += ` ${Math.max(0, Math.round((p.pos.y - o.summitY) / 10))} m`;
+  text(c, goal, 700, 62, 17, '#ffe9b0', 'right', true);
+  let x = 20;
+  for (const id of WEAPON_IDS) { const lv = p.weapons[id]; if (lv === 0) continue; box(c, x, 1196, 92, 64, 'rgba(20,28,38,0.72)', '#ffffff55', 8); text(c, WEAPONS[id].name.split(' ')[0] ?? '', x + 46, 1216, 15, PAL.white, 'center', true); text(c, `Lv ${lv}`, x + 46, 1242, 15, PAL.josh, 'center', true); x += 100; }
+  const buffs: [number, string, string][] = [[p.gussa, 'power.gussa', PAL.red], [p.goli, 'power.goli', PAL.olive], [p.reveal, 'power.roshni', '#b7950b'], [p.tiranga, 'power.tiranga', PAL.saffron]];
+  let by = 110;
+  for (const [secs, key, color] of buffs) { if (secs <= 0) continue; box(c, 20, by, 190, 30, color, undefined, 8); text(c, `${lang(key)} ${Math.ceil(secs)}s`, 115, by + 15, 15, PAL.white, 'center', true); by += 38; }
+  if (fx.radio) { box(c, 60, 1090, 600, 76, 'rgba(20,28,38,0.82)', PAL.josh, 10); text(c, lang('radio.tag'), 80, 1110, 14, PAL.josh, 'left', true); text(c, lang(fx.radio.key), 80, 1140, 19, PAL.white, 'left'); }
+}

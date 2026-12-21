@@ -1,0 +1,35 @@
+// Small 2D helpers. Math.sqrt only (exact on every engine), never Math.hypot.
+import type { Vec } from './types.ts';
+
+export const v = (x: number, y: number): Vec => ({ x, y });
+export const dist2 = (a: Vec, b: Vec): number => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+export const dist = (a: Vec, b: Vec): number => Math.sqrt(dist2(a, b));
+export const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > hi ? hi : x);
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const angleTo = (a: Vec, b: Vec): number => Math.atan2(b.y - a.y, b.x - a.x);
+
+export function norm(x: number, y: number): Vec {
+  const l = Math.sqrt(x * x + y * y);
+  return l < 1e-9 ? { x: 0, y: 0 } : { x: x / l, y: y / l };
+}
+
+/** Signed smallest difference a-b, in -PI..PI. */
+export function angleDiff(a: number, b: number): number {
+  let d = a - b;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+
+/** Distance from point p to the segment a-b. */
+export function segDist(p: Vec, a: Vec, b: Vec): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 < 1e-9 ? 0 : clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1);
+  return dist(p, { x: a.x + dx * t, y: a.y + dy * t });
+}
+
+export function must<T>(x: T | undefined, what: string): T {
+  if (x === undefined) throw new Error(`missing ${what}`);
+  return x;
+}

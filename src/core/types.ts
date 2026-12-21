@@ -1,0 +1,135 @@
+// Every shape the game uses. No classes, no enums: plain data and unions.
+import type { Rng } from './rng.ts';
+
+export type Vec = { x: number; y: number };
+export type Rect = { x: number; y: number; w: number; h: number };
+
+export type WeaponId = 'insas' | 'lmg' | 'sniper' | 'grenade' | 'mortar' | 'bofors' | 'bayonet';
+export type PassiveId = 'jacket' | 'helmet' | 'dawai';
+export type SaathiKind = 'rifle' | 'marksman' | 'gunner' | 'medic';
+export type EnemyKind = 'sipahi' | 'tez' | 'bhaari' | 'bunker' | 'sniper' | 'top' | 'drone' | 'boss';
+export type ObstacleKind = 'rock' | 'sandbag' | 'post' | 'truck' | 'wire' | 'ice';
+export type PickupKind = 'josh' | 'dawai' | 'goli' | 'hawai' | 'roshni' | 'gussa' | 'tiranga';
+export type Pattern = 'aimed' | 'radial' | 'rail' | 'lob' | 'sky' | 'barrage' | 'orbit';
+export type SpawnSide = 'ring' | 'north' | 'south' | 'east' | 'west';
+export type BlastTag = 'grenade' | 'mortar' | 'bofors' | 'shell' | 'hawai' | 'drone';
+
+// ---- static data ----
+export type WeaponLevel = { damage: number; cooldown: number; count: number; area: number; pierce: number };
+export type WeaponDef = {
+  id: WeaponId; name: string; pattern: Pattern;
+  range: number; speed: number; fuse: number;
+  levels: readonly WeaponLevel[];
+};
+export type PassiveDef = { id: PassiveId; name: string; perLevel: number; maxLevel: number };
+export type SaathiDef = { kind: SaathiKind; name: string; damage: number; cooldown: number; range: number; shots: number; heal: number };
+
+export type Attack =
+  | { kind: 'contact' }
+  | { kind: 'mg'; range: number; arc: number; burst: number; damage: number; cooldown: number; frontArmor: number }
+  | { kind: 'snipe'; range: number; keep: number; aim: number; damage: number; cooldown: number }
+  | { kind: 'shell'; range: number; keep: number; fuse: number; radius: number; damage: number; cooldown: number }
+  | { kind: 'dive'; trigger: number; fuse: number; radius: number; damage: number }
+  | { kind: 'boss'; burst: number; burstDamage: number; burstCooldown: number; summonEvery: number; summonCount: number; shellEvery: number; shellDamage: number };
+export type EnemyDef = { kind: EnemyKind; name: string; hp: number; speed: number; radius: number; touch: number; xp: number; attack: Attack };
+
+export type Objective =
+  | { kind: 'survive'; seconds: number }
+  | { kind: 'deliver'; stops: readonly Vec[]; holdSeconds: number }
+  | { kind: 'destroy' }
+  | { kind: 'rescue'; casualties: readonly Vec[]; base: Vec; liftSeconds: number }
+  | { kind: 'hold'; zone: Rect; seconds: number; maxLeaks: number; graceSeconds: number }
+  | { kind: 'climb'; summitY: number; speed: number }
+  | { kind: 'boss' };
+
+export type Modifiers = {
+  night: null | { vision: number; flareEvery: number; flareFor: number };
+  shelling: null | { every: number; count: number; radius: number; damage: number; fuse: number };
+  blizzard: null | { playerSpeed: number; enemySpeed: number; vision: number };
+  rockfall: null | { every: number; damage: number; speed: number };
+  march: boolean;
+};
+
+export type Wave = { from: number; to: number; kind: EnemyKind; every: number; batch: number; where: SpawnSide };
+export type Placed = { kind: EnemyKind; pos: Vec; facing: number; target: boolean };
+export type Obstacle = { kind: ObstacleKind; pos: Vec; r: number };
+export type Box = { kind: 'dawai' | 'goli'; pos: Vec };
+export type Drop = { t: number; kind: 'hawai' | 'roshni' | 'gussa' | 'tiranga' };
+export type Radio = { t: number; key: string };
+
+export type Reward =
+  | { kind: 'weapon'; id: WeaponId }
+  | { kind: 'passive'; id: PassiveId }
+  | { kind: 'saathi'; kinds: readonly SaathiKind[] }
+  | { kind: 'mode'; id: 'endless' }
+  | { kind: 'coins'; amount: number };
+
+export type MissionDef = {
+  id: number; key: string; name: string; part: 1 | 2;
+  size: { w: number; h: number }; start: Vec;
+  objective: Objective; modifiers: Modifiers;
+  waves: readonly Wave[]; placed: readonly Placed[];
+  obstacles: readonly Obstacle[]; boxes: readonly Box[];
+  drops: readonly Drop[]; radio: readonly Radio[];
+  scale: { hp: number; dmg: number; growth: number }; maxAlive: number;
+  par: { seconds: number; kills: number; hpLoss: number };
+  reward: Reward; coins: number;
+};
+
+export type Loadout = { weapons: readonly WeaponId[]; passives: readonly PassiveId[]; saathi: readonly SaathiKind[] };
+
+// ---- live state ----
+export type Player = {
+  pos: Vec; hp: number; maxHp: number; level: number; xp: number;
+  weapons: Record<WeaponId, number>; passives: Record<PassiveId, number>;
+  cd: Record<WeaponId, number>; orbit: number; face: number; carrying: number;
+  gussa: number; goli: number; reveal: number; tiranga: number;
+};
+export type Enemy = {
+  id: number; kind: EnemyKind; pos: Vec; hp: number; maxHp: number; face: number;
+  cd: number; aimT: number; aimAt: Vec | null; touchCd: number; slow: number;
+  target: boolean; fixed: boolean; summonCd: number; shellCd: number;
+};
+export type Shot = { side: 'us' | 'them' | 'rock'; pos: Vec; vel: Vec; damage: number; pierce: number; life: number; r: number; hit: number[] };
+export type Blast = { side: 'us' | 'them'; pos: Vec; r: number; damage: number; fuse: number; total: number; tag: BlastTag };
+export type Saathi = { kind: SaathiKind; pos: Vec; cd: number };
+export type Pickup = { kind: PickupKind; pos: Vec; value: number };
+
+export type Choice =
+  | { kind: 'weapon'; id: WeaponId; toLevel: number }
+  | { kind: 'passive'; id: PassiveId; toLevel: number }
+  | { kind: 'saathi'; add: SaathiKind | null; toLevel: number }
+  | { kind: 'heal' };
+
+export type GameEvent =
+  | { type: 'fire'; weapon: WeaponId }
+  | { type: 'rail'; a: Vec; b: Vec; side: 'us' | 'them' }
+  | { type: 'boom'; pos: Vec; r: number; tag: BlastTag }
+  | { type: 'kill'; kind: EnemyKind; pos: Vec }
+  | { type: 'hurt'; amount: number }
+  | { type: 'pickup'; kind: PickupKind }
+  | { type: 'levelup'; level: number }
+  | { type: 'radio'; key: string }
+  | { type: 'flare' }
+  | { type: 'goal'; step: number }
+  | { type: 'end'; won: boolean };
+
+export type Status = 'playing' | 'choosing' | 'won' | 'lost';
+export type Goal = { step: number; hold: number; outside: number; leaks: number; flare: number };
+export type HurtBy = 'touch' | 'bullet' | 'sniper' | 'shell' | 'rock';
+export type Stats = { hurtBy: Record<HurtBy, number>; kills: number; byKind: Record<EnemyKind, number>; damageTaken: number; damageDealt: number; joshCollected: number };
+export type Timers = { shell: number; flare: number; rock: number; drop: number; radio: number };
+
+export type World = {
+  tick: number; rng: Rng; m: MissionDef; loadout: Loadout;
+  p: Player; enemies: Enemy[]; shots: Shot[]; blasts: Blast[];
+  saathi: Saathi[]; saathiLevel: number; pickups: Pickup[];
+  goal: Goal; status: Status; choices: Choice[]; events: GameEvent[];
+  nextId: number; stats: Stats; acc: number[]; timers: Timers;
+};
+
+export type Input = { mx: number; my: number; pick: number };
+export type RunResult = {
+  mission: number; seed: number; won: boolean; seconds: number; kills: number;
+  damageTaken: number; hpLeft: number; level: number; leaks: number; stars: number;
+};
