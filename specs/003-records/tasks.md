@@ -1,3 +1,5 @@
+Converged 2026-12-21
+
 # 003 • Personal records and unlocks
 
 Read spec.md and the matching row. The first row in each group specifies the module and tests for that group. Typecheck TypeScript changes. Run the named suite for changed logic, or build and inspect the affected screen for visual work. UI integration may touch src/web/main.ts and localized rows in src/core/data/strings.ts and design/data.json. Work in independent commits, preserving the saved profile and simulation.
@@ -26,5 +28,5 @@ Read spec.md and the matching row. The first row in each group specifies the mod
 - [x] P003.22 [SOL] Distinguish a first record from an improved result in summary. Check ties and unplayed missions.
 - [x] P003.23 [SOL] Show the difference between the current and best Endless run in summary. Check positive and negative deltas.
 - [x] P003.24 [SOL] Add a direct path from results to the record book and back. Verify state survives the round trip without extra writes.
-- [ ] P003.25 [ASTRA] Verify the integrated phase against spec.md. Record changed-file checks, browser evidence and any remaining gaps.
+- [x] P003.25 [ASTRA] Verify the integrated phase against spec.md. Record changed-file checks, browser evidence and any remaining gaps.
 - [x] P003.26 [ASTRA] Close the time display gap in app/summary, web/report and render/summary. Show sub-second results and actual damage against the goals. Preserve existing whole-second save values. Check par and one tick late in the summary test and rendered result.
