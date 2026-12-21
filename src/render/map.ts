@@ -30,3 +30,16 @@ export function drawTerrain(c: Ctx, m: MissionDef, { bounds, project }: Projecti
   }
   c.restore();
 }
+
+export function drawPin(c: Ctx, at: Vec, start: boolean, order?: number): void {
+  const { x, y } = at;
+  const ink = start ? '#ffbf58' : '#97f2e5';
+  disc(c, x, y, order ? 15 : 13, ink, '#0b1d29', 3);
+  if (order) {
+    c.font = 'bold 21px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#0b1d29';
+    c.fillText(String(order), x, y);
+  } else disc(c, x, y, 5, '#0b1d29');
+}

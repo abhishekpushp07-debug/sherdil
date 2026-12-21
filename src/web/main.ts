@@ -1,5 +1,5 @@
 import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
-import { fitMap } from '../app/map.ts';
+import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { recordResult, totalStars, unlocked, wonIds } from '../app/progress.ts';
 import { DT, VIEW } from '../core/data/arsenal.ts';
@@ -8,7 +8,7 @@ import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, stars, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
-import { drawTerrain } from '../render/map.ts';
+import { drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
 import { chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
@@ -257,7 +257,13 @@ function draw(): void {
     text(c, L(`m${mission.id}.name`), 360, 130, 46, PAPER, 'center', true);
     wrap(L(`m${mission.id}.brief`), 360, 210, 632, 25, '#c5d7df');
     const map = fitMap(mission.size, { x: 56, y: 351, w: 232, h: 344 });
-    if (map) drawTerrain(c, mission, map);
+    if (map) {
+      drawTerrain(c, mission, map);
+      for (const marker of mapMarkers(mission).reverse()) {
+        drawPin(c, map.project(marker.pos), marker.kind === 'start',
+          marker.kind === 'delivery' ? marker.order : undefined);
+      }
+    }
     drawIntel(c, L('brief.objective'), objectiveLines(screen.info.objective),
       L('brief.hazards'), screen.info.hazards.map(key => L('hazard.' + key)));
     const info = screen.info;
