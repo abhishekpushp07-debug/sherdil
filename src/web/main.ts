@@ -217,7 +217,7 @@ function pausedObjective(w: World): void {
 function draw(): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
-    drawWorld(c, world, fx, L, controls.stick);
+    if (!valley.play(c, world, fx, L, controls.stick)) drawWorld(c, world, fx, L, controls.stick);
     if (screen.at === 'paused') {
       box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
       text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);

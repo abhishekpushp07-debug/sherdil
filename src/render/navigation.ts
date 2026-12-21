@@ -64,13 +64,17 @@ export function radioTopFor(playerScreenY: number, hasRadio: boolean): number | 
 }
 
 export function fieldCue(w: World, cam: Vec, goal: Vec, radio: number | boolean | null): Cue | null {
+  return screenCue(w, cam, w.p.pos, goal, radio);
+}
+
+export function screenCue(w: World, cam: Vec, origin: Vec, goal: Vec, radio: number | boolean | null): Cue | null {
   if (w.status !== 'playing') return null;
   const radioTop = radio === true ? RADIO_TOP : typeof radio === 'number' ? radio : null;
   const safe = radioTop === null ? field : { ...field, h: radioTop - field.y };
   const p = w.p;
-  const cue = edgeCue(p.pos, goal, cam, safe);
+  const cue = edgeCue(origin, goal, cam, safe);
   if (!cue) return null;
-  const px = p.pos.x - cam.x, py = p.pos.y - cam.y;
+  const px = origin.x - cam.x, py = origin.y - cam.y;
   const active = p.gussa > 0 || p.goli > 0 || p.reveal > 0 || p.tiranga > 0;
   let { x, y } = cue;
   if (active && x > powerLeft && y < powerBottom) {

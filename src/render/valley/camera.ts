@@ -25,10 +25,10 @@ export function screenPoint(camera: PerspectiveCamera, point: Vec, height = 0): 
 }
 
 // Give goals behind opaque HUD bands the same treatment as offscreen goals.
-export function projectGoal(camera: PerspectiveCamera, player: Vec, goal: Vec, footer: number): Vec {
+export function projectGoal(camera: PerspectiveCamera, player: Vec, goal: Vec, footer: number, sight = 2200): Vec {
   const p = screenPoint(camera, player)!;
   const g = screenPoint(camera, goal);
-  if (g && g.y >= 164 && g.y <= footer) return g;
+  if (g && g.y >= 164 && g.y <= footer && Math.hypot(goal.x - player.x, goal.y - player.y) <= Math.min(sight, 2200)) return g;
   const dx = g ? g.x - p.x : goal.x - player.x;
   const dy = g ? g.y - p.y : goal.y - player.y;
   const factor = 2 * VIEW.h / (Math.hypot(dx, dy) || 1);

@@ -1,4 +1,8 @@
 import { PCFShadowMap, WebGLRenderer } from 'three';
+import type { World } from '../core/types.ts';
+import type { Fx, Stick } from '../render/draw.ts';
+import { missionScene } from '../render/valley/mission.ts';
+import { overlay } from '../render/valley/overlay.ts';
 import { establish } from '../render/valley/portrait.ts';
 import { masthead } from '../render/valley/masthead.ts';
 import type { Ctx } from '../render/primitives.ts';
@@ -45,5 +49,22 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     masthead(c, name, operation);
     return true;
   }
-  return { title };
+  let field: ReturnType<typeof missionScene> | undefined;
+  function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null): boolean {
+    if (!image.naturalWidth) return false;
+    try {
+      if (renderer === undefined) renderer = rendererFor(surface);
+      if (!renderer || renderer.getContext().isContextLost()) return false;
+      if (field?.world !== w) field = missionScene(image, w);
+      field.update(fx);
+      renderer.render(field.scene, field.camera);
+      overlay(c, field.camera, w, fx, lang, stick);
+      return true;
+    } catch (error) {
+      console.warn('Using the tactical view', error);
+      renderer = null;
+      return false;
+    }
+  }
+  return { title, play };
 }

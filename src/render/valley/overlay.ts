@@ -1,0 +1,49 @@
+import type { PerspectiveCamera } from 'three';
+import { vision } from '../../core/combat.ts';
+import type { World } from '../../core/types.ts';
+import { destination } from '../destination.ts';
+import { hud, radioTopFor, type Ctx, type Fx, type Stick } from '../draw.ts';
+import { drawFieldCue } from '../field-cue.ts';
+import { drawStick } from '../field-stick.ts';
+import { knownTarget, screenCue } from '../navigation.ts';
+import { disc, line } from '../primitives.ts';
+import { projectGoal, screenPoint } from './camera.ts';
+import { inSight } from './cast.ts';
+
+const origin = { x: 0, y: 0 };
+
+// A north-up locator covers the blind spot behind the fixed camera. Its range is capped by sight.
+function locator(c: Ctx, w: World): void {
+  const sight = Math.min(650, vision(w));
+  const cx = 77, cy = 242;
+  disc(c, cx, cy, 58, '#081b29b8', '#d7e4dfab', 2);
+  line(c, cx, cy - 59, cx, cy - 48, '#ffc265', 3);
+  disc(c, cx, cy, 29, 'transparent', '#d7e4df38', 1);
+  for (const e of w.enemies) {
+    if (e.hp <= 0 || !inSight(w, e.pos, sight)) continue;
+    const dx = (e.pos.x - w.p.pos.x) * 53 / sight, dy = (e.pos.y - w.p.pos.y) * 53 / sight;
+    disc(c, cx + dx, cy + dy, e.target ? 6 : 4, e.target ? '#ffca65' : '#ff9175', '#401f1a', 1);
+  }
+  disc(c, cx, cy, 5, '#f3fff9', '#1a3836', 2);
+}
+
+export function overlay(c: Ctx, camera: PerspectiveCamera, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null): void {
+  c.clearRect(0, 0, 720, 1280);
+  if (fx.hurt > 0) {
+    const pulse = c.createRadialGradient(360, 640, 340, 360, 640, 720);
+    pulse.addColorStop(0, '#9d292500');
+    pulse.addColorStop(1, `rgba(197,61,47,${fx.hurt * 1.8})`);
+    c.fillStyle = pulse;
+    c.fillRect(0, 0, 720, 1280);
+  }
+  const player = screenPoint(camera, w.p.pos)!;
+  const radioTop = radioTopFor(player.y, !!fx.radio);
+  const next = destination(w);
+  const goal = next?.pos ?? knownTarget(w);
+  const point = goal && projectGoal(camera, w.p.pos, goal, radioTop ?? 1172, vision(w));
+  const cue = point && screenCue(w, origin, player, point, radioTop);
+  if (!cue || Math.hypot(cue.x - 77, cue.y - 242) > 100) locator(c, w);
+  if (stick) drawStick(c, stick, radioTop);
+  if (cue) drawFieldCue(c, cue, next?.kind ?? 'target');
+  hud(c, w, fx, lang, radioTop);
+}

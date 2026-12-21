@@ -22,7 +22,7 @@ Use strict TypeScript, no core changes. Check each changed module with the relev
 - [x] P005.18 [ASTRA] Synchronize visible enemy and companion actors with world identities, positions and night sight. Check spawning and removal.
 - [x] P005.19 [SOL] Render pickups and active mission zones in world space. Check progress, rescue and summit.
 - [x] P005.20 [SOL] Draw live shots, blast hazards, aim lines and effects in the scene. Check expiration.
-- [ ] P005.21 [ASTRA] Composite gameplay with existing localized HUD and perspective navigation. Verify pause, resumed play and choices.
+- [x] P005.21 [ASTRA] Composite gameplay with existing localized HUD and perspective navigation. Verify pause, resumed play and choices.
 - [ ] P005.22 [ASTRA] Keep a tactical alternative and recover from context or initialization failure. Verify forced WebGL loss and unsupported devices.
 - [ ] P005.23 [ASTRA] Check clean transitions, stable resource counts and no simulation mutation while rendering.
 - [ ] P005.24 [ASTRA] Verify integrated gameplay in the built file. Record image evidence, profiling limits and remaining gaps.
