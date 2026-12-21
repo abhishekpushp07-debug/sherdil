@@ -26,15 +26,20 @@ export type SpawnSide = 'ring' | 'north' | 'south' | 'east' | 'west';
 export type BlastTag = 'grenade' | 'mortar' | 'bofors' | 'shell' | 'hawai' | 'drone';
 
 // ---- static data ----
+/** Weapon stats at one level, with cooldown in seconds and area in pixels. */
 export type WeaponLevel = { damage: number; cooldown: number; count: number; area: number; pierce: number };
+/** A weapon's firing behavior and levels, with range in pixels, speed in pixels per second, and fuse in seconds. */
 export type WeaponDef = {
   id: WeaponId; name: string; pattern: Pattern;
   range: number; speed: number; fuse: number;
   levels: readonly WeaponLevel[];
 };
+/** A passive upgrade's effect per level and its level cap. */
 export type PassiveDef = { id: PassiveId; name: string; perLevel: number; maxLevel: number };
+/** A Saathi's combat or healing stats, with cooldown in seconds and range in pixels. */
 export type SaathiDef = { kind: SaathiKind; name: string; damage: number; cooldown: number; range: number; shots: number; heal: number };
 
+/** Enemy attack behavior, with distances in pixels, arcs in radians, and cooldowns, fuses, and aim times in seconds. */
 export type Attack =
   | { kind: 'contact' }
   | { kind: 'mg'; range: number; arc: number; burst: number; damage: number; cooldown: number; frontArmor: number }
@@ -42,6 +47,7 @@ export type Attack =
   | { kind: 'shell'; range: number; keep: number; fuse: number; radius: number; damage: number; cooldown: number }
   | { kind: 'dive'; trigger: number; fuse: number; radius: number; damage: number }
   | { kind: 'boss'; burst: number; burstDamage: number; burstCooldown: number; summonEvery: number; summonCount: number; shellEvery: number; shellDamage: number };
+/** An enemy's base stats and attack, with radius in pixels and movement speed in pixels per second. */
 export type EnemyDef = { kind: EnemyKind; name: string; hp: number; speed: number; radius: number; touch: number; xp: number; attack: Attack };
 
 export type Objective =
