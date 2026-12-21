@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P002.05 [ASTRA] [T1] Refuse imports that leave the core
 - [x] P002.06 [SOL] [T1] Run the checker over the whole source
 - [x] P002.07 [SOL] [T0] Wire the checker into npm run check
-- [ ] P002.08 [SOL] [T1] Suggest npm run check for source changes
+- [x] P002.08 [SOL] [T1] Suggest npm run check for source changes (repaired)
 - [ ] P002.09 [SOL] [T5] Create the spec template
 - [ ] P002.10 [SOL] [T5] Create the tasks template
 - [ ] P002.11 [SOL] [T1] Find the first unticked pocket block
@@ -94,7 +94,7 @@ If stuck: The command list test fails if the script name in the doc lacks backti
 ### P002.08  Suggest npm run check for source changes   [SOL] [T1]
 Goal:   npm run which prints npm run check whenever a source file changed.
 Read:   tools/which-tests.ts, test/app/which-tests.test.ts
-Change: tools/which-tests.ts, test/app/which-tests.test.ts
+Change: tools/which-tests.ts, test/app/which-tests.test.ts, test/tools/which-tests.test.ts
 Do:     1. Write the test "which-tests: source change asks for check" using one app file. 2. When a changed file starts with src/ and ends in .ts, print npm run check. 3. Drop the separate typecheck line in that case, since check already runs it. 4. Update the earlier three-sample test to match the new lines, so all which-tests tests pass.
 Check:  npm run test:one -- "which-tests: "
 Expect: 3 pass, 0 fail

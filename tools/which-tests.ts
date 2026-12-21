@@ -51,7 +51,8 @@ function appSuite(file: string): string | null {
 export function checksFor(files: readonly string[], phaseWide = false): string[] {
   const has = (pattern: RegExp): boolean => files.some(file => pattern.test(file));
   const checks: string[] = [];
-  if (has(/\.ts$/)) checks.push('npm run typecheck');
+  if (has(/^src\/.*\.ts$/)) checks.push('npm run check');
+  else if (has(/\.ts$/)) checks.push('npm run typecheck');
   if (phaseWide || has(/^(src\/(core|audio)\/|test\/core|test\/rules\/|design\/)/)) checks.push('npm test');
   if (has(/^src\/core\/|^test\/golden/)) checks.push('npm run test:golden');
   if (has(/^src\/core\/data\/missions/)) checks.push('npm run sim -- all 10');

@@ -15,13 +15,13 @@ function checks(cwd: string, ...files: string[]): string[] {
 
 test('explicit app paths select only the relevant suites and deduplicate them', () => {
   assert.deepEqual(checks(project, './src/app/save.ts', 'src/platform/storage.ts', 'test/app/controls.test.ts', 'test/app/save.test.ts'), [
-    'npm run typecheck',
+    'npm run check',
     'node --test test/app/save.test.ts',
     'node --test test/app/storage.test.ts',
     'node --test test/app/controls.test.ts',
     'npm run build',
   ]);
-  assert.deepEqual(checks(project, 'src/app/future.ts'), ['npm run typecheck', 'npm run test:app', 'npm run build']);
+  assert.deepEqual(checks(project, 'src/app/future.ts'), ['npm run check', 'npm run test:app', 'npm run build']);
 });
 
 test('without arguments, staged, unstaged and non-ignored untracked files select checks', (t) => {
@@ -53,7 +53,7 @@ test('without arguments, staged, unstaged and non-ignored untracked files select
   git('add', 'src/core/data/missions.ts');
   write('src/platform/storage.ts', '');
   assert.deepEqual(checks(cwd), [
-    'npm run typecheck', 'npm test', 'npm run test:golden', 'npm run sim -- all 10',
+    'npm run check', 'npm test', 'npm run test:golden', 'npm run sim -- all 10',
     'node --test test/app/storage.test.ts', 'npm run build',
   ]);
   assert.deepEqual(checks(cwd, 'test/core.test.ts'), ['npm run typecheck', 'npm test']);

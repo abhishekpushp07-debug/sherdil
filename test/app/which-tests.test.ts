@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { checksFor } from '../../tools/which-tests.ts';
 
 test('which-tests: three sample diffs', () => {
-  assert.deepEqual(checksFor(['src/core/sim.ts']), ['npm run typecheck', 'npm test', 'npm run test:golden']);
-  assert.deepEqual(checksFor(['src/web/main.ts']), ['npm run typecheck', 'npm run build']);
+  assert.deepEqual(checksFor(['src/core/sim.ts']), ['npm run check', 'npm test', 'npm run test:golden']);
+  assert.deepEqual(checksFor(['src/web/main.ts']), ['npm run check', 'npm run build']);
   assert.deepEqual(checksFor(['server/test.ts']), ['npm run typecheck', 'npm run test:server']);
 });
 
@@ -27,5 +27,10 @@ test('which-tests: sees untracked files', t => {
   assert.equal(untracked, 'src/core/sim.ts\0');
   const tool = fileURLToPath(new URL('../../tools/which-tests.ts', import.meta.url));
   const output = execFileSync(process.execPath, [tool], { cwd, encoding: 'utf8' });
-  assert.deepEqual(output.trim().split('\n'), ['npm run typecheck', 'npm test', 'npm run test:golden']);
+  assert.deepEqual(output.trim().split('\n'), ['npm run check', 'npm test', 'npm run test:golden']);
+});
+
+test('which-tests: source change asks for check', () => {
+  const commands = checksFor(['src/app/save.ts']);
+  assert.deepEqual(commands, ['npm run check', 'node --test test/app/save.test.ts', 'npm run build']);
 });
