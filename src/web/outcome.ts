@@ -32,8 +32,8 @@ export type Outcome = {
 };
 
 export function outcome(world: World, seed: number, summary: ResultSummary,
-  payment: Pick<ReturnType<typeof settle>, 'earned' | 'missionBonus'>, sample = false): Outcome | null {
-  const { earned, missionBonus } = payment;
+  earnings: Pick<ReturnType<typeof settle>, 'earned' | 'missionBonus'>, sample = false): Outcome | null {
+  const { earned, missionBonus } = earnings;
   if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {

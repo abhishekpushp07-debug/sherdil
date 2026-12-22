@@ -1226,12 +1226,12 @@ function finishRun(): void {
     }
   }
   const summary = summarize(save, world);
-  const payment = settle(save, world.m, summary.won, summary.stars, summary.kills, summary.seconds);
-  const endless = summary.kind === 'endless' ? { ...endlessResult(save, summary.seconds), coins: payment.earned } : undefined;
-  const report = outcome(world, recorder?.log.seed ?? 0, summary, payment);
+  const earnings = settle(save, world.m, summary.won, summary.stars, summary.kills, summary.seconds);
+  const endless = summary.kind === 'endless' ? { ...endlessResult(save, summary.seconds), coins: earnings.earned } : undefined;
+  const report = outcome(world, recorder?.log.seed ?? 0, summary, earnings);
   const before = { stars: { ...save.stars } };
   const run = { ...summary, mission: summary.missionId };
-  const settled = endMission(payment.save, run, summary.byKind);
+  const settled = endMission(earnings.save, run, summary.byKind);
   Object.assign(save, tutSeen(tutorial, settled.save));
   Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
   const ending = afterWin(summary.missionId, summary.won, save);

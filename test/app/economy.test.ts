@@ -10,7 +10,7 @@ test('economy: main settles before progress', () => {
   const code = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   const pay = code.indexOf('settle(save, world.m, summary.won, summary.stars, summary.kills, summary.seconds)');
   assert.ok(pay > code.indexOf('runRecorded = true;') && pay > 0);
-  assert.ok(code.indexOf('endMission(payment.save, run, summary.byKind)') > pay);
+  assert.ok(code.indexOf('endMission(earnings.save, run, summary.byKind)') > pay);
   assert.equal(code.match(/\bsettle\(/g)?.length, 1);
 });
 

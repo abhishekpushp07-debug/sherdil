@@ -22,6 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.18 [SOL] [T1] Test the shop edge cases
 - [x] P080.19 [SOL] [T1] Play the buy sound on success (repaired)
 - [x] P080.20 [SOL] [T1] Play locked and say why (repaired)
+- [x] P080.26 [SOL] [T1] Name the mission settlement earnings in code and checks
 - [ ] P080.21 [ASTRA] [T1] Fail the build on any payment word
 - [ ] P080.22 [SOL] [T1] Check shop spends only coins and stars
 - [ ] P080.23 [SOL] [T5] Fit shop text in three languages
@@ -252,3 +253,12 @@ Do:     1. Walk the success list of the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; add new ones after the last.
+
+### P080.26  Name the mission settlement earnings in code and checks   [SOL] [T1]
+Goal:   Keep the coin calculation separate from store operations.
+Read:   src/web/main.ts, src/web/outcome.ts, test/app/economy.test.ts
+Change: src/web/main.ts, src/web/outcome.ts, test/app/economy.test.ts
+Do:     Rename the mission balance locally, then exercise coin ordering.
+Check:  node --test test/app/economy.test.ts
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
