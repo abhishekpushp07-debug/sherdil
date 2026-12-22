@@ -31,3 +31,28 @@ test('step: events last one tick and death ends the run', () => {
     assert.deepEqual(world, frozen);
   }
 });
+
+test('step: full stick walks 2.2 m in a second', () => {
+  const idle: Input2 = { mx: 0, my: 0, sprint: false, stance: null, holdFire: false, tap: null };
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const { x, y } = world.soldier.pos;
+  world.soldier.facing = Math.PI;
+
+  const east: Input2 = { ...idle, mx: 1 };
+  for (let tick = 0; tick < 30; tick++) step2(world, east);
+  assert.equal(world.tick, 30);
+  assert.ok(Math.abs(world.soldier.pos.x - x - 2.2) < 0.001);
+  assert.equal(world.soldier.pos.y, y);
+  assert.equal(world.soldier.facing, 0);
+
+  const eastX = world.soldier.pos.x;
+  step2(world, { ...idle, my: -0.5 });
+  assert.equal(world.soldier.pos.x, eastX);
+  assert.ok(Math.abs(y - world.soldier.pos.y - 2.2 * 0.5 / 30) < 0.001);
+  assert.equal(world.soldier.facing, -Math.PI / 2);
+
+  const moving = { ...world.soldier.pos };
+  step2(world, idle);
+  assert.deepEqual(world.soldier.pos, moving);
+  assert.equal(world.soldier.facing, -Math.PI / 2);
+});
