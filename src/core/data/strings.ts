@@ -7,6 +7,7 @@ type Row = readonly [string, string, string];
 export const STRINGS: Record<string, Row> = {
   'app.title': ['Sherdil', 'शेरदिल', 'Sherdil'],
   'app.operation': ['Operation Tilak', 'ऑपरेशन तिलक', 'Operation Tilak'],
+  'screen.turn': ['Phone seedha karo', 'फ़ोन सीधा करो', 'Turn your phone upright'],
   'save.reset': ['Save nahi khula. Nayi shuruaat.', 'सेव नहीं खुला। नई शुरुआत।', 'Save unreadable. Starting fresh.'],
   'save.recovered': ['Backup se save mil gaya.', 'बैकअप से सेव मिल गया।', 'Progress restored from backup.'],
   'save.future': ['Update karo. Tab tak save band hai.', 'अपडेट करें। तब तक सेव बंद है।', 'Update Sherdil to save your progress.'],

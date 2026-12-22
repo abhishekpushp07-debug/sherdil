@@ -10,3 +10,7 @@ test('strings: every key has three non-empty entries', () => {
 test('strings: every mission has a name, a brief and two radio lines', () => {
   for (const m of MISSIONS) for (const part of ['name', 'brief', 'start', 'mid']) assert.ok(STRINGS[`m${m.id}.${part}`], `m${m.id}.${part}`);
 });
+
+test('strings: screen.turn has three languages', () => {
+  assert.deepEqual(STRINGS['screen.turn'], ['Phone seedha karo', 'फ़ोन सीधा करो', 'Turn your phone upright']);
+});
