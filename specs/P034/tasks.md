@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P034 Weapon: Grenade: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.22 [SOL] [T5] Look at the range pictures
 - [x] P034.23 [SOL] [T5] Write the as-built note
 - [x] P034.24 [SOL] [T1] Run the izzat check on new text
-- [ ] P034.25 [SOL] [T2] Phase gate: Weapon: Grenade
+- [x] P034.25 [SOL] [T2] Phase gate: Weapon: Grenade
 
 ### P034.01  Check Grenade numbers against the design   [SOL] [T1]
 Goal:   A test proves all eight levels of the Grenade in the code equal the design table.
@@ -272,3 +274,10 @@ Do:     Use the full field width in the grenade range camera and preserve the ot
 Check:  LOOK: node tools/shots.ts weapons then review grenade levels 1, 4 and 8.
 Expect: The three complete level-eight rings fit the image.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/weapon-grenade.test.ts checks the table, fixed positions, blasts at both ends, night range, modifiers, descriptions and recorded damage.
+- tools/range.ts and test/app/range.test.ts separate the opening blast from every impact. docs/asbuilt/weapon-grenade.md records 10.40 at level one, 56.00 for the first blast per volley and 168.00 combined at level eight. The original level-eight total is outside tolerance. P097 owns balance.
+- The range pictures now contain the entire pattern. The design tests check both sound rows, effects, haptics, unlock, first hint and Izzat.
+- docs/BASELINE.md includes all three 200-opponent measurements. One passed the 4 ms threshold.
