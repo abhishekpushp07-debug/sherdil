@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isDev, readScreen, watchContext, watchPage, watchSize } from '../../src/platform/page.ts';
+import { toLogical } from '../../src/app/viewport.ts';
+import { isDev, readScreen, watchContext, watchPage, watchPointers, watchSize, type PagePointer } from '../../src/platform/page.ts';
 
 test('page: blur and hidden call onAway', () => {
   const win = new EventTarget();
@@ -94,4 +95,50 @@ test('page: context lost and restored are reported', () => {
     canvas.dispatchEvent(new Event('contextrestored'));
     assert.deepEqual(calls, ['lost', 'restored']);
   }
+});
+
+test('page: pointers arrive as stick events', () => {
+  const captured: number[] = [];
+  const canvas = Object.assign(new EventTarget(), { setPointerCapture: (id: number) => captured.push(id) });
+  const events: PagePointer[] = [];
+  const view = { scale: 2, x: 10, y: 20 };
+  watchPointers(canvas, (x, y) => toLogical(view, x, y), event => events.push(event));
+  const fire = (type: string, id: number, x: number, y: number, button = 0, pointerType = 'mouse') =>
+    canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: id, clientX: x, clientY: y, button, pointerType }));
+
+  fire('pointerdown', 1, 14, 24, 2);
+  fire('pointermove', 1, 14, 24);
+  fire('pointerdown', 2, 14, 24);
+  fire('pointermove', 2, 6, 16);
+  fire('pointerup', 2, 20, 30);
+  fire('lostpointercapture', 2, 0, 0);
+  fire('pointerdown', 3, 18, 26, -1, 'touch');
+  fire('pointercancel', 3, 22, 32);
+  assert.deepEqual(captured, [2, 3]);
+  assert.deepEqual(events, [
+    { kind: 'down', id: 2, x: 2, y: 2 },
+    { kind: 'move', id: 2, x: -2, y: -2 },
+    { kind: 'up', id: 2, x: 5, y: 5 },
+    { kind: 'down', id: 3, x: 4, y: 3 },
+    { kind: 'cancel', id: 3, x: 6, y: 6 },
+  ]);
+
+  fire('pointerdown', 4, 20, 30);
+  fire('pointermove', 4, 22, 34);
+  view.scale = 0;
+  fire('pointermove', 4, 24, 36);
+  fire('pointerup', 4, 24, 36);
+  fire('pointerdown', 5, 22, 34);
+  view.scale = 2;
+  fire('pointerdown', 6, 26, 40);
+  fire('lostpointercapture', 6, 0, 0);
+  fire('pointerup', 6, 26, 40);
+  assert.deepEqual(captured, [2, 3, 4, 6]);
+  assert.deepEqual(events.slice(5), [
+    { kind: 'down', id: 4, x: 5, y: 5 },
+    { kind: 'move', id: 4, x: 6, y: 7 },
+    { kind: 'up', id: 4, x: 6, y: 7 },
+    { kind: 'down', id: 6, x: 8, y: 10 },
+    { kind: 'cancel', id: 6, x: 8, y: 10 },
+  ]);
 });

@@ -59,3 +59,42 @@ export function blockGestures(target: Target): void {
     target.addEventListener(type, prevent, { passive: false });
   }
 }
+
+type Point = { x: number; y: number };
+export type PagePointer = Point & { kind: 'down' | 'move' | 'up' | 'cancel'; id: number };
+
+export function watchPointers(canvas: Target & { setPointerCapture?(id: number): void },
+  toGame: (x: number, y: number) => Point | null, onEvent: (event: PagePointer) => void): void {
+  const active = new Map<number, Point>();
+  const emit = (kind: PagePointer['kind'], id: number, { x, y }: Point): void => onEvent({ kind, id, x, y });
+
+  canvas.addEventListener('pointerdown', event => {
+    const { button, clientX, clientY, pointerId, pointerType } = event as PointerEvent;
+    if (button !== 0 && pointerType !== 'touch') return;
+    const point = toGame(clientX, clientY);
+    if (!point) return;
+    active.set(pointerId, point);
+    try { canvas.setPointerCapture?.(pointerId); }
+    catch { /* A detached canvas or a stale pointer can lose the capture race. */ }
+    emit('down', pointerId, point);
+  });
+  canvas.addEventListener('pointermove', event => {
+    const { clientX, clientY, pointerId } = event as PointerEvent;
+    if (!active.has(pointerId)) return;
+    const point = toGame(clientX, clientY);
+    if (!point) return;
+    active.set(pointerId, point);
+    emit('move', pointerId, point);
+  });
+  const finish = (kind: 'up' | 'cancel', event: Event): void => {
+    const { clientX, clientY, pointerId } = event as PointerEvent;
+    const previous = active.get(pointerId);
+    if (!previous) return;
+    active.delete(pointerId);
+    const point = event.type === 'lostpointercapture' ? previous : toGame(clientX, clientY) ?? previous;
+    emit(kind, pointerId, point);
+  };
+  canvas.addEventListener('pointerup', event => finish('up', event));
+  canvas.addEventListener('pointercancel', event => finish('cancel', event));
+  canvas.addEventListener('lostpointercapture', event => finish('cancel', event));
+}

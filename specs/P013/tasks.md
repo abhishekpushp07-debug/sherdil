@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P013.10 [SOL] [T1] Accept a fresh touch after release
 - [x] P013.11 [SOL] [T1] Treat both hands the same
 - [x] P013.12 [SOL] [T1] Replay a whole synthetic gesture
-- [ ] P013.13 [SOL] [T1] Deliver pointer events in game units
+- [x] P013.13 [SOL] [T1] Deliver pointer events in game units
 - [ ] P013.14 [SOL] [T1] Keep HUD buttons out of the stick
 - [ ] P013.15 [SOL] [T1] Disable the stick under cards and pause
 - [ ] P013.16 [SOL] [T5] Steer the prototype with the new stick
