@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P044.09 [SOL] [T5] Make it readable without colour
 - [x] P044.10 [SOL] [T5] Check its sprite
 - [x] P044.11 [SOL] [T1] Add its hit and fall rows
-- [ ] P044.12 [SOL] [T1] Map its sounds
+- [x] P044.12 [SOL] [T1] Map its sounds
 - [ ] P044.13 [SOL] [T1] Write its first-sight line
 - [ ] P044.14 [SOL] [T1] Test its tip on the lose screen
 - [ ] P044.15 [SOL] [T1] Count it in the save

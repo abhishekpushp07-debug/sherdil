@@ -14,5 +14,6 @@
  { "weapon": "bayonet", "event": "fire", "sound": "blade" },
  { "weapon": "bayonet", "event": "impact", "sound": "blade" },
  { "enemy": "sipahi", "event": "fall", "sound": "kill" },
- { "enemy": "tez", "event": "fall", "sound": "kill" }
+ { "enemy": "tez", "event": "fall", "sound": "kill" },
+ { "enemy": "bhaari", "event": "fall", "sound": "kill_big" }
 ]
