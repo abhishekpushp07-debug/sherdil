@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class ScenarioTest {
     private val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(5.0, 5.0, 2.0, 0.6), id = 1)
@@ -50,5 +51,23 @@ class ScenarioTest {
         }
         assertEquals(3, distances.size)
         listOf(15.0, 45.0, 90.0).zip(distances).forEach { (want, got) -> assert(abs(want - got) < 1e-9) { "$want is $got" } }
+    }
+
+    @Test
+    fun `Scenario · cover comes from known kinds`() {
+        val placed = fine.copy(cover = CoverKind.entries.map { ScenarioCover(it.id, wall.shape) })
+        assertEquals(emptyList(), placed.problems())
+        assertEquals(CoverKind.entries.map { it to it.hp }, placed.world(seed = 7).cover.map { it.kind to it.hp })
+
+        for (name in listOf("cloth_wall", "SANDBAG_WALL", "")) {
+            val broken = fine.copy(cover = listOf(wall, ScenarioCover(name, wall.shape)))
+            oneProblem("Cover #2 has unknown kind $name", broken)
+            assertFailsWith<IllegalArgumentException> { broken.world(seed = 7) }
+        }
+        // One bad piece can need two repairs, and the author hears of both.
+        assertEquals(
+            listOf("Cover 9 has unknown kind cloth_wall", "Cover 9 is outside the map"),
+            fine.copy(cover = listOf(ScenarioCover("cloth_wall", Shape.Circle(0.0, 0.0, 1.0), id = 9))).problems(),
+        )
     }
 }

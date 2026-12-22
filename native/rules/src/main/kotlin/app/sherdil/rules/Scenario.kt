@@ -1,6 +1,11 @@
 package app.sherdil.rules
 
-data class ScenarioCover(val kind: CoverKind, val shape: Shape, val id: Long? = null)
+/** Cover is named by its id in design2/cover.json, so a map file can hold a name the game does not know. */
+data class ScenarioCover(val kindId: String, val shape: Shape, val id: Long? = null) {
+    constructor(kind: CoverKind, shape: Shape, id: Long? = null) : this(kind.id, shape, id)
+
+    val kind get() = CoverKind.entries.find { it.id == kindId }
+}
 
 /** An itemId that names a weapon is a loaded gun. */
 data class ScenarioItem(val id: Long, val itemId: String, val pos: Vec2, val count: Int = 1)
@@ -31,6 +36,7 @@ data class Scenario(
             if (soldier !in map) add("Soldier starts outside the map")
             cover.forEachIndexed { index, piece ->
                 val label = piece.id ?: "#${index + 1}"
+                if (piece.kind == null) add("Cover $label has unknown kind ${piece.kindId}")
                 when {
                     !piece.shape.isSolid() -> add("Cover $label has invalid dimensions")
                     !piece.shape.fitsIn(map) -> add("Cover $label is outside the map")
@@ -55,7 +61,7 @@ data class Scenario(
         val problems = problems()
         require(problems.isEmpty()) { "Invalid scenario $id: ${problems.joinToString()}" }
         var nextId = maxOf(SOLDIER_ID, placedIds.maxOrNull() ?: SOLDIER_ID) + 1
-        val cover = cover.map { Cover(it.id ?: nextId++, it.kind, it.shape, it.kind.hp) }
+        val cover = cover.map { checkNotNull(it.kind).let { kind -> Cover(it.id ?: nextId++, kind, it.shape, kind.hp) } }
         val items = items.map { item ->
             val gun = Weapon.entries.find { it.id == item.itemId && it.firstMode != null }?.let { Gun(nextId++, it) }
             Item(item.id, item.itemId, item.pos, item.count, gun)
