@@ -203,6 +203,64 @@ class HandsAdverseTest {
         assertEquals(guns.filter { it.rpm > 0.0 }.toSet(), tally.fired, "Every gun that can fire did")
     }
 
+    @Test
+    fun `Replay · rough hands replay to the same end from the log and from any copy`() {
+        val shop = range.copy(id = "shop", cover = emptyList(), items = guns.mapIndexed { index, weapon ->
+            ScenarioItem(100L + index, weapon.id, Vec2(29.0 + index * 0.2, 110.5))
+        })
+        var busy = 0
+        for (seed in 1L..12L) {
+            val options = Options(autoReload = seed % 2 == 0L, autoSidearm = seed % 3 == 0L)
+            val world = shop.world(seed, options)
+            val log = InputLog("shop", seed, options = options)
+            val pilot = roughPilot(seed)
+            var twin: World? = null
+            repeat(900) { tick ->
+                val input = pilot(world)
+                log.record(world, input)
+                rules.step(world, input)
+                twin?.let {
+                    rules.step(it, input)
+                    assertEquals(world.fingerprint(), it.fingerprint(), "Seed $seed, the copy parts at tick ${world.tick}")
+                }
+                // A copy from the middle of a busy moment, so an unfinished swap or reload is in it.
+                if (twin == null && tick > 200 && world.soldier.action != null) {
+                    twin = world.copy()
+                    busy++
+                }
+            }
+            assertEquals(world.fingerprint(), log.play(shop, rules).fingerprint(), "Seed $seed")
+        }
+        assertTrue(busy >= 10, "Copies from busy moments: $busy")
+    }
+
+    @Test
+    fun `Replay · one round, one place or one gun out of order changes the fingerprint`() {
+        fun world() = field().also {
+            it.hold(Slot.SIDE, Weapon.PISTOL, 5)
+            it.hold(Slot.LONG1, Weapon.INSAS, 6)
+            it.hold(Slot.LONG0, Weapon.INSAS, 7)
+            it.lay(Weapon.INSAS, 8)
+            it.soldier.ammo.take(Calibre.MM556, 50)
+        }
+        val changes: List<Pair<String, (World) -> Unit>> = listOf(
+            "one round moved to the other gun" to { it.soldier[Slot.LONG0]!!.rounds--; it.soldier[Slot.LONG1]!!.rounds++ },
+            "one round moved to the pouch" to { it.soldier.gun!!.rounds--; it.soldier.ammo.add(Calibre.MM556, 1) },
+            "one round moved to the ground" to { it.soldier.gun!!.rounds--; it.items.single().gun!!.rounds++ },
+            "one round of another calibre" to { it.soldier.ammo.take(Calibre.MM9, 1) },
+            "guns in each other's places" to { val gun = it.soldier[Slot.LONG0]; it.soldier[Slot.LONG0] = it.soldier[Slot.LONG1]; it.soldier[Slot.LONG1] = gun },
+            "another hand" to { it.soldier.hand = Slot.LONG1 },
+            "a held drop" to { it.lastControls = Input(drop = true) },
+            "a held take" to { it.lastControls = Input(take = it.items.single().id) },
+            "a held swap" to { it.lastControls = Input(swap = Slot.SIDE) },
+            "a held reload" to { it.lastControls = Input(reload = true) },
+            "one more tick of reload" to { it.soldier.action = Action.Reload(it.soldier.gun!!.serial, ReloadStage.MID, 9) },
+            "a swap instead" to { it.soldier.action = Action.Swap(Slot.SIDE, 9) },
+        )
+        val prints = changes.map { (name, change) -> name to world().also(change).fingerprint() } + ("nothing" to world().fingerprint())
+        assertEquals(emptyList(), prints.groupBy({ it.second }, { it.first }).values.filter { it.size > 1 })
+    }
+
     // Rounds and reloads
 
     @Test
