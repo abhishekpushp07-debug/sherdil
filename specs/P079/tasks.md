@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.01 [SOL] [T1] Define the comfort settings and defaults
 - [x] P079.02 [ASTRA] [T1] Add comfort to the save as version 2 (repaired)
 - [x] P079.03 [SOL] [T1] Repair bad comfort values on load
-- [ ] P079.04 [SOL] [T1] Give danger circles a dashed outline
+- [x] P079.04 [SOL] [T1] Give danger circles a dashed outline
 - [ ] P079.05 [SOL] [T1] Give sniper aim lines the same cue
 - [ ] P079.06 [SOL] [T1] Calm the screen shake when asked
 - [ ] P079.07 [SOL] [T1] Hand comfort choices to the frame drawing

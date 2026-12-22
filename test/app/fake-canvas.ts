@@ -9,6 +9,8 @@ type Shape =
 type Mark = {
   mode: 'fill' | 'stroke';
   colour: string | null;
+  dash: readonly number[];
+  width: number;
   transform: DOMMatrix;
   path: readonly Shape[];
 };
@@ -29,8 +31,8 @@ export function fakeCanvas() {
   c.moveTo = (x, y) => { from = [x, y]; moveTo.call(c, x, y); };
   c.lineTo = (x, y) => { path.push({ kind: 'line', from, to: [x, y] }); from = [x, y]; lineTo.call(c, x, y); };
   const paint = (mode: Mark['mode'], style: Ctx['fillStyle']) =>
-    marks.push({ mode, colour: typeof style === 'string' ? style.toLowerCase() : null,
-      transform: c.getTransform(), path: path.slice() });
+    marks.push({ mode, colour: typeof style === 'string' ? style.replaceAll(' ', '').toLowerCase() : null,
+      dash: c.getLineDash(), width: c.lineWidth, transform: c.getTransform(), path: path.slice() });
   c.fill = (...args: unknown[]) => { paint('fill', c.fillStyle); Reflect.apply(fill, c, args); };
   c.stroke = (...args: unknown[]) => { paint('stroke', c.strokeStyle); Reflect.apply(stroke, c, args); };
   return { c, marks };
