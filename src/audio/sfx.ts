@@ -148,3 +148,15 @@ export function play(state: SfxState, name: string): boolean {
     return false;
   }
 }
+
+export type PlayTimes = Readonly<Partial<Record<SfxName, readonly number[]>>>;
+
+export function allow(times: PlayTimes, name: SfxName, nowMs: number): { allowed: boolean; times: PlayTimes } {
+  if (!Number.isFinite(nowMs)) return { allowed: false, times };
+  const previous = times[name] ?? [];
+  if (previous.some(at => at > nowMs)) return { allowed: false, times };
+  const recent = previous.filter(at => at > nowMs - 1000);
+  const allowed = recent.length < RECIPES[name].maxPerSecond;
+  if (allowed) recent.push(nowMs);
+  return { allowed, times: { ...times, [name]: recent } };
+}

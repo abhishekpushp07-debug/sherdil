@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { play, playRecipe, RECIPES, SFX_NAMES, sfxNew } from '../../src/audio/sfx.ts';
+import { allow, play, playRecipe, RECIPES, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -95,4 +95,19 @@ test('sfx: no context and unknown name stay silent', () => {
   const broken = sfxNew(() => ({ ...context, createGain() { throw new Error('Audio unavailable'); } }));
   assert.equal(play(broken, 'fire'), false);
   assert.deepEqual(oscillators.at(-1)?.starts, []);
+});
+
+test('sfx: throttle stops a sound over its limit', () => {
+  const input: PlayTimes = Object.freeze({ locked: Object.freeze([0, 100, 200, 300]) });
+  const refused = allow(input, 'locked', 999);
+  assert.equal(refused.allowed, false);
+  assert.deepEqual(refused.times, input);
+  assert.equal(allow(refused.times, 'tap', 999).allowed, true);
+
+  const accepted = allow(refused.times, 'locked', 1000);
+  assert.equal(accepted.allowed, true);
+  assert.deepEqual(accepted.times.locked, [100, 200, 300, 1000]);
+  assert.deepEqual(input.locked, [0, 100, 200, 300]);
+  assert.equal(allow(accepted.times, 'locked', NaN).allowed, false);
+  assert.equal(allow(accepted.times, 'locked', 400).allowed, false);
 });

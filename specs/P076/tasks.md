@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.02 [SOL] [T1] Play one tone recipe on a fake context
 - [x] P076.03 [SOL] [T1] Play noise recipes through a low-pass filter
 - [x] P076.04 [SOL] [T1] Create the engine that ignores bad input (repaired)
-- [ ] P076.05 [SOL] [T1] Write the per-second limit as a pure function
+- [x] P076.05 [SOL] [T1] Write the per-second limit as a pure function
 - [ ] P076.06 [SOL] [T1] Make play obey the limit
 - [ ] P076.07 [SOL] [T1] Make far sounds quieter beyond 500 px
 - [ ] P076.08 [SOL] [T1] Give play a place and a listener
