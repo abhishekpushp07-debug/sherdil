@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P077 Music: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.22 [SOL] [T0] Measure what the music costs the phone
 - [x] P077.23 [SOL] [T1] Guard against imitating a known tune
 - [x] P077.24 [SOL] [T5] Hear all six tracks and the fades
-- [ ] P077.25 [SOL] [T2] Phase gate: prove phase 77 is done
+- [x] P077.25 [SOL] [T2] Phase gate: prove phase 77 is done
 
 ### P077.01  Load the six tracks from the table   [SOL] [T1]
 Goal:   The music code knows the six tracks with their speed and notes.
@@ -252,3 +254,11 @@ Do:     1. Walk the success list of the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; add new ones after the last.
+
+## Verification
+
+- P077.01–.13 and .23 check the six seeded recipes in src/audio/music.ts. P077.24 exposed them to a single Chromium audio context. All six buttons scheduled notes and showed their own track names. Their rhythms, pitches and instruments are distinct. No known song was used. Recognition by a listener remains a human review.
+- P077.16–.20 in test/app/music-choice.test.ts and src/web/main.ts cover screen and mission routing, including the last bunker and the fast Commander pulse. The fast quarter beat measured 0.113636 seconds in the listening page.
+- P077.14–.15 and .21 cover interrupted crossfades, timing and gain. All five consecutive changes on the listening page ramped for 1.5 seconds. P077.20–.21 keep the saved setting across reload. A cold launch of Mission 1 with music disabled produced six effect starts and zero music starts. Turning off effects independently left the score playing.
+- P077.22 ran 1,200 simulated clock ticks over one minute on the build machine. The acceptance run averaged 0.005 ms with a maximum of 1.317 ms and at most six notes booked at once. A separate run under heavy concurrent browser load reached 8.25 ms. This measures scheduling overhead on this host, without a device timing guarantee.
+- A real-clock Chromium win report scheduled all four Jeet pitches at 262, 330, 392 and 523 Hz, alongside four independent result voices. The live mission resumed the same audio context on return from the background.
