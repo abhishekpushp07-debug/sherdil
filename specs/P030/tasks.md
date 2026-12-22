@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.13 [ASTRA] [T1] Leave helpers and air strikes out (repaired)
 - [x] P030.14 [ASTRA] [T3] Prove the golden file is unchanged (repaired)
 - [x] P030.15 [SOL] [T1] List the top weapons for results
-- [ ] P030.16 [SOL] [T5] Show weapon damage on the result
+- [x] P030.16 [SOL] [T5] Show weapon damage on the result (repaired)
 - [ ] P030.17 [SOL] [T1] Settle one run into the save
 - [ ] P030.18 [SOL] [T1] Pay mission bonus coins once
 - [ ] P030.19 [SOL] [T1] Keep lifetime totals in the save
@@ -166,7 +166,7 @@ If stuck: Card strings include a description, so show only the part before the c
 ### P030.16  Show weapon damage on the result   [SOL] [T5]
 Goal:   Both result screens show the top weapons under the stats.
 Read:   src/render/result.ts, src/web/main.ts, src/app/results.ts
-Change: src/app/results.ts, src/render/result.ts, src/web/main.ts
+Change: src/web/outcome.ts, src/render/result.ts, src/web/main.ts
 Do:     1. Put topWeapons of the world stats into the won and lost views. 2. Give both sample views from ?result= an insas damage of 500. 3. Draw up to three rows with drawStatRows, labelled with shortName of the card string. 4. Use two columns with smaller text so all six rows fit the stats box.
 Check:  LOOK: npm run build; ?result=won shows an INSAS row; with ?dev=1 kill enemies, press k, refuse, and the lost screen shows one.
 Expect: An INSAS damage row is visible on both screens and nothing overlaps the buttons.

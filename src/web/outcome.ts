@@ -1,5 +1,6 @@
+import { numberText } from '../app/format.ts';
 import { howFar, tipKey } from '../app/result-loss.ts';
-import { coinsShown, newBest, newStarBonus, resultView, rewardLine, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
+import { coinsShown, newBest, newStarBonus, resultView, rewardLine, shortName, topWeapons, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
 import { resultButtonId, resultScreen } from '../app/result-buttons.ts';
 import type { ResultSummary } from '../app/summary.ts';
 import { result } from '../core/sim.ts';
@@ -15,6 +16,7 @@ type Actions = { again: () => void; home: () => void; next: () => void };
 type Button = (label: string, x: number, y: number, w: number, h: number, go: () => void, color?: string) => void;
 export type Outcome = {
   view: ResultView;
+  weapons: ReturnType<typeof topWeapons>;
   reward: readonly string[] | null;
   loss: { progress: number; tip: string } | null;
   started: number | null;
@@ -27,6 +29,7 @@ export function outcome(world: World, seed: number, summary: ResultSummary): Out
   if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
+    weapons: topWeapons(world.stats.byWeapon),
     view: resultView(run, 0), best: newBest(summary.before, run),
     bonus: newStarBonus(summary.before.stars, run.stars),
     reward: run.won ? rewardLine(world.m.reward, summary.before.stars > 0) : null,
@@ -67,6 +70,10 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
   const rows = statRows(view).map(({ key, value }) => ({
     label: L(key), value, marker: key === best ? L('result.improved') : undefined,
   }));
+  const damage = {
+    title: L('card.num.damage'),
+    rows: state.weapons.map(({ key, value }) => ({ label: shortName(L(key)), value: numberText(value) })),
+  };
   let animating = false;
   if (view.kind === 'won') {
     state.started ??= now;
@@ -75,7 +82,7 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     if (!reduced) for (const cue of starCues(state.shown, filled)) playStar(cue.step);
     state.shown = filled;
     drawStars(c, area('three stars'), filled);
-    drawStatRows(c, area('kills, time, health lost'), rows);
+    drawStatRows(c, area('kills, time, health lost'), rows, damage);
     const coins = area('coins earned; reward.unlocked');
     const amount = coinsShown(view.coins, view.stars, elapsed);
     drawCoins(c, coins, L('reward.coins'), amount);
@@ -87,7 +94,7 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     animating = filled < view.stars || amount < view.coins;
   } else if (state.loss) {
     rows[2] = { label: L('result.far'), value: state.loss.progress + '%', marker: undefined };
-    drawLost(c, { stats: area('kills, time, how far'), tip: area('value:tip') }, rows, L(state.loss.tip));
+    drawLost(c, { stats: area('kills, time, how far'), tip: area('value:tip') }, rows, L(state.loss.tip), damage);
   }
   for (const { content, x, y, w, h } of elements) {
     const id = resultButtonId(content);

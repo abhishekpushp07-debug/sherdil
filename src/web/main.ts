@@ -771,6 +771,7 @@ if (inspected) {
   sample.status = sampleResult;
   const won = sampleResult === 'won';
   sample.tick = won ? 5400 : 3510;
+  sample.stats.byWeapon.insas = 500;
   sample.stats.kills = won ? 320 : 175;
   sample.stats.damageTaken = won ? 18 : 100;
   sample.stats.hurtBy.touch = sample.stats.damageTaken;

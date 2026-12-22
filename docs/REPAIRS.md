@@ -208,3 +208,5 @@ P030.12 | missing file | was: src/core/combat.ts, test/core.test.ts | now: src/c
 P030.13 | missing file | was: test/core.test.ts | now: test/app/weapon-damage.test.ts. Keep weapon damage checks next to the other run-stat tests and use the actual contributing sources.
 
 P030.14 | missing file | was: src/core/types.ts, src/core/combat.ts | now: src/core/types.ts. The damage sources were updated in the preceding cards. Document the display-only counters alongside the type.
+
+P030.16 | missing file | was: src/app/results.ts, src/render/result.ts, src/web/main.ts | now: src/web/outcome.ts, src/render/result.ts, src/web/main.ts. The result presenter owns the per-run screen data and the shared stats renderer owns the two columns.

@@ -2,6 +2,7 @@ import { GOLD, PAPER } from './cover.ts';
 import { disc, line, PAL, text, type Ctx } from './primitives.ts';
 
 type Area = { x: number; y: number; w: number; h: number };
+type Damage = { title: string; rows: readonly Row[] };
 type Row = { label: string; value: string; marker?: string | undefined };
 
 const divider = '#a4b6b947';
@@ -65,7 +66,7 @@ function fit(c: Ctx, value: string, x: number, y: number, width: number, size: n
   text(c, value, x, y, size * scale, color, align, bold);
 }
 
-export function drawStatRows(c: Ctx, area: Area, rows: readonly Row[]): void {
+export function drawStatRows(c: Ctx, area: Area, rows: readonly Row[], damage?: Damage): void {
   if (!rows.length) return;
   const { x, y, w, h } = area;
   const left = x + 24, right = x + w - 24;
@@ -73,6 +74,27 @@ export function drawStatRows(c: Ctx, area: Area, rows: readonly Row[]): void {
   const top = y + (h - step * rows.length) / 2;
   c.save();
   panel(c, area, '#253946f0', '#6a7c83');
+  if (damage?.rows.length) {
+    const mid = x + w * .53;
+    line(c, mid, y + 12, mid, y + h - 12, divider, 1.8);
+    rows.forEach(({ label, value, marker }, i) => {
+      const center = top + step * (i + .5);
+      const span = mid - x - 32;
+      if (i > 0) line(c, x + 16, center - step / 2, mid - 16, center - step / 2, divider, 1.2);
+      if (marker) fit(c, marker, x + 16, center - 11, span * .62, 17, GOLD, 'left', true);
+      fit(c, label, x + 16, center + (marker ? 9 : 0), span * .61, 22, '#e0e7e4');
+      fit(c, value, mid - 16, center, span * .37, 24, PAPER, 'right', true);
+    });
+    const span = x + w - mid - 32;
+    fit(c, damage.title, mid + 16, y + 21, span, 20, GOLD, 'left', true);
+    damage.rows.forEach(({ label, value }, i) => {
+      const center = y + 38 + (h - 43) * (i + .5) / 3;
+      fit(c, label, mid + 16, center, span * .55, 21, '#e0e7e4');
+      fit(c, value, x + w - 16, center, span * .43, 22, PAPER, 'right', true);
+    });
+    c.restore();
+    return;
+  }
   rows.forEach(({ label, value, marker }, i) => {
     const at = top + step * (i + .5);
     if (i > 0) line(c, left, at - step / 2, right, at - step / 2, divider, 1.2);
@@ -110,8 +132,8 @@ function tipLines(c: Ctx, copy: string, width: number, size: number): string[] {
   return split < 0 ? [copy] : [copy.slice(0, split), copy.slice(split + 1)];
 }
 
-export function drawLost(c: Ctx, { stats, tip }: { stats: Area; tip: Area }, rows: readonly Row[], tipText: string): void {
-  drawStatRows(c, stats, rows);
+export function drawLost(c: Ctx, { stats, tip }: { stats: Area; tip: Area }, rows: readonly Row[], tipText: string, damage?: Damage): void {
+  drawStatRows(c, stats, rows, damage);
   const copy = tipText.trim().replace(/\s+/g, ' ');
   if (!copy) return;
 
