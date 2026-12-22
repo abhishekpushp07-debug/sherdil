@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.10 [SOL] [T1] Sound a single note on the context (repaired)
 - [x] P077.11 [SOL] [T1] Pick the notes due in a time window
 - [x] P077.12 [SOL] [T1] Schedule notes slightly ahead of time
-- [ ] P077.13 [SOL] [T1] Start and stop the music clock
+- [x] P077.13 [SOL] [T1] Start and stop the music clock
 - [ ] P077.14 [ASTRA] [T1] Cross-fade between tracks in 1.5 seconds
 - [ ] P077.15 [SOL] [T1] Lower the music while cards are up
 - [ ] P077.16 [SOL] [T1] Choose the track for every screen

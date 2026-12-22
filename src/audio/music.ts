@@ -263,10 +263,13 @@ export type MusicState = {
   loop: MusicLoop | null;
   startedAt: number;
   nextBeat: number;
+  cancelTimer: (() => void) | undefined;
 };
 
 export function musicNew(context: BaseAudioContext, output: AudioNode = context.destination): MusicState {
-  return { context, output, voices: new Set(), loop: null, startedAt: context.currentTime, nextBeat: 0 };
+  return {
+    context, output, voices: new Set(), loop: null, startedAt: context.currentTime, nextBeat: 0, cancelTimer: undefined,
+  };
 }
 
 const LOOKAHEAD_SECONDS = 0.2;
@@ -288,4 +291,56 @@ export function musicTick(state: MusicState): void {
     });
     if (voice) voices.add(voice);
   }
+}
+
+function releaseVoices(state: MusicState): void {
+  const { context, voices } = state;
+  const now = context.currentTime;
+  if (context.state !== 'closed') {
+    for (const { source, gain, from, until } of voices) {
+      if (until <= now) continue;
+      if (from >= now || context.state !== 'running') {
+        source.stop(now);
+      } else {
+        const end = Math.min(until, now + 0.045);
+        const level = gain.gain;
+        if (typeof level.cancelAndHoldAtTime === 'function') level.cancelAndHoldAtTime(now);
+        else {
+          const value = level.value;
+          level.cancelScheduledValues(now);
+          level.setValueAtTime(value, now);
+        }
+        level.linearRampToValueAtTime(0, end);
+        source.stop(end);
+      }
+    }
+  }
+  voices.clear();
+}
+
+export function setTrack(state: MusicState, name: TrackName, seed: number): void {
+  if (state.loop?.name === name) return;
+  releaseVoices(state);
+  state.loop = makeLoop(name, seed);
+  state.startedAt = state.context.currentTime + 0.02;
+  state.nextBeat = 0;
+  if (state.cancelTimer) musicTick(state);
+}
+
+export type MusicTimer = (tick: () => void, intervalMs: number) => () => void;
+
+export function startMusic(state: MusicState, every: MusicTimer): void {
+  if (state.cancelTimer) return;
+  const cancel = every(() => {
+    if (state.cancelTimer) musicTick(state);
+  }, 50);
+  state.cancelTimer = cancel;
+  musicTick(state);
+}
+
+export function stopMusic(state: MusicState): void {
+  const cancel = state.cancelTimer;
+  state.cancelTimer = undefined;
+  cancel?.();
+  releaseVoices(state);
 }

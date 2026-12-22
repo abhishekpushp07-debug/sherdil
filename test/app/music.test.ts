@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
-import { envelope, makeLoop, musicNew, musicTick, notesDue, playNote, TRACKS } from '../../src/audio/music.ts';
+import { envelope, makeLoop, musicNew, musicTick, notesDue, playNote, setTrack, startMusic, stopMusic, TRACKS }
+  from '../../src/audio/music.ts';
 import type { NoteEvent, TrackName } from '../../src/audio/music.ts';
 import { fakeAudio } from './fake-music.ts';
 
@@ -203,4 +204,51 @@ test('music: tick books each note once', () => {
   musicTick(state);
   assert.ok(allStarts().length > 3);
   assert.ok(allStarts().slice(3).every(at => at >= 6.3 && at < 6.5));
+});
+
+test('music: same track does not restart', () => {
+  const fake = fakeAudio();
+  const state = musicNew(fake.context);
+  const ticks: (() => void)[] = [];
+  let cancellations = 0;
+  const every = (tick: () => void, ms: number) => {
+    assert.equal(ms, 50);
+    ticks.push(tick);
+    return () => { cancellations++; };
+  };
+
+  setTrack(state, 'ladai', 71);
+  const first = state.loop;
+  const startedAt = state.startedAt;
+  startMusic(state, every);
+  startMusic(state, every);
+  assert.equal(ticks.length, 1);
+  assert.equal(state.voices.size, 2);
+
+  fake.clock.now = 0.25;
+  ticks[0]?.();
+  assert.equal(state.voices.size, 3);
+  assert.equal(fake.oscillators.length, 2);
+  const nextBeat = state.nextBeat;
+  setTrack(state, 'ladai', 99);
+  assert.equal(state.loop, first);
+  assert.equal(state.startedAt, startedAt);
+  assert.equal(state.nextBeat, nextBeat);
+
+  const held: number[] = [];
+  Object.assign(fake.gains[1]!.gain, { cancelAndHoldAtTime: (time: number) => held.push(time) });
+  setTrack(state, 'raat', 99);
+  assert.equal(state.loop?.name, 'raat');
+  assert.ok(state.startedAt > startedAt);
+  assert.deepEqual(held, [0.25]);
+  assert.deepEqual(fake.gains[1]?.gain.points.at(-1), { kind: 'linear', value: 0, time: 0.25 + 0.045 });
+  assert.equal(fake.oscillators[1]?.stops.at(-1), 0.25);
+
+  stopMusic(state);
+  stopMusic(state);
+  assert.equal(cancellations, 1);
+  fake.clock.now = 3;
+  ticks[0]?.();
+  assert.equal(state.voices.size, 0);
+  assert.equal(fake.oscillators.length, 3);
 });
