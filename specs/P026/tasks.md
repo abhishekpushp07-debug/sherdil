@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.02 [SOL] [T1] Time the stars filling one by one
 - [x] P026.03 [SOL] [T1] Cue a rising tone for each new star
 - [x] P026.04 [SOL] [T1] Draw the three stars (repaired)
-- [ ] P026.05 [SOL] [T1] List the stats on a win
+- [x] P026.05 [SOL] [T1] List the stats on a win
 - [ ] P026.06 [SOL] [T1] Add the stat label words
 - [ ] P026.07 [SOL] [T1] Count the coins up
 - [ ] P026.08 [SOL] [T1] Draw the stats and coins

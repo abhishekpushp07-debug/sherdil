@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resultView, starCues, starsShown } from '../../src/app/results.ts';
+import { resultView, starCues, starsShown, statRows } from '../../src/app/results.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
 const won: Readonly<RunResult> = {
@@ -29,4 +29,12 @@ test('results: each new star cues one rising tone', () => {
   assert.deepEqual(starCues(2, 2), []);
   assert.deepEqual(starCues(3, 1), []);
   assert.deepEqual(starCues(-1, 9), [{ step: 0 }, { step: 1 }, { step: 2 }]);
+});
+
+test('results: win stats show kills, time and health lost', () => {
+  assert.deepEqual(statRows(resultView({ ...won, kills: 1234 })), [
+    { key: 'result.kills', value: '1,234' },
+    { key: 'result.time', value: '1:05' },
+    { key: 'result.hurt', value: '27' },
+  ]);
 });

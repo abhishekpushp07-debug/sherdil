@@ -1,5 +1,6 @@
 import { clamp } from '../core/geom.ts';
 import type { RunResult } from '../core/types.ts';
+import { clockText, numberText } from './format.ts';
 
 type ResultFacts = Readonly<Pick<RunResult, 'mission' | 'seconds' | 'kills' | 'damageTaken'>>;
 
@@ -30,4 +31,17 @@ const STAR_STEPS = [0, 1, 2] as const;
 
 export function starCues(before: number, after: number): StarCue[] {
   return STAR_STEPS.slice(starCount(before), starCount(after)).map(step => ({ step }));
+}
+
+export type StatRow = {
+  readonly key: 'result.kills' | 'result.time' | 'result.hurt';
+  readonly value: string;
+};
+
+export function statRows(view: ResultView): readonly StatRow[] {
+  return [
+    { key: 'result.kills', value: numberText(view.kills) },
+    { key: 'result.time', value: clockText(view.seconds) },
+    { key: 'result.hurt', value: numberText(view.damageTaken) },
+  ];
 }
