@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.22 [SOL] [T5] Draw the helmet on the soldier
 - [x] P038.23 [SOL] [T1] Add passive number strings in three languages (repaired)
 - [x] P038.24 [SOL] [T5] Put the translated stat lines on cards
+- [x] P038.26 [SOL] [T1] Protect the updated passive wording and units
 - [ ] P038.25 [SOL] [T2] Phase gate: the three passives
 
 ### P038.01  Test every Jacket level against the table   [SOL] [T1]
@@ -252,3 +253,18 @@ Do:     1. Walk the success list in the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no test or code to point at is missing work, so append it rather than ticking it.
+
+## Phase evidence
+
+- test/rules/passives.test.ts covers all three tables, five damage paths, immediate health on helmet pickup, healing caps and unlocks. The repeated scope corrections keep each check in one focused file. The original card set repeatedly points to the much larger core suite.
+- test/app/cards.test.ts and the passive-cards preview check icons, old and new values and all three languages. The existing layout already left the icons clear of the text.
+- test/app/gear.test.ts and the gear preview show the overhead plate and helmet. V003.26–28 add the visible kit to the 3D rig. test/app/soldier-armour.test.ts verifies pickup without advancing time, stable materials and release.
+
+### P038.26  Protect the updated passive wording and units   [SOL] [T1]
+Goal:   Verify both defensive stat strings as displayed in English, Hindi and Hinglish.
+Read:   test/app/card-values.test.ts
+Change: test/app/card-values.test.ts
+Do:     Check the actual values, arrows, percent and per-second units in the whole label.
+Check:  npm run test:one -- "cards: number line reads old arrow new"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

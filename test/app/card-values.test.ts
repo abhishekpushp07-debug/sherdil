@@ -126,8 +126,15 @@ test('cards: heal stops at the maximum', () => {
 test('cards: number line reads old arrow new', () => {
   const english = tr(2);
   assert.equal(numberLine({ key: 'card.num.wait', from: 0.42, to: 0.39, unit: 's' }, english), 'Wait 0.42 → 0.39s');
-  assert.equal(numberLine({ key: 'card.num.guard', from: 0, to: 8, unit: '%' }, english), 'Block 0 → 8%');
-  assert.equal(numberLine({ key: 'card.num.regen', to: 1.2, unit: '/s' }, english), 'Recovery 1.2/s');
+  assert.equal(numberLine({ key: 'card.num.guard', from: 0, to: 8, unit: '%' }, english), 'Damage blocked 0 → 8%');
+  assert.equal(numberLine({ key: 'card.num.regen', to: 1.2, unit: '/s' }, english), 'Health recovery 1.2/s');
+  for (const [lang, guard, regen] of [
+    [0, 'Roka gaya nuksan 8 → 16%', 'Sehat ki bharpai 0.4 → 0.8/s'],
+    [1, 'रोका गया नुकसान 8 → 16%', 'सेहत की भरपाई 0.4 → 0.8/s'],
+  ] as const) {
+    assert.equal(numberLine({ key: 'card.num.guard', from: 8, to: 16, unit: '%' }, tr(lang)), guard);
+    assert.equal(numberLine({ key: 'card.num.regen', from: 0.4, to: 0.8, unit: '/s' }, tr(lang)), regen);
+  }
   assert.equal(numberLine({ key: 'card.num.damage', to: 24.00 }, english), 'Damage 24');
 });
 
