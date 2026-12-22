@@ -1,10 +1,19 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 
+/** What a living foe is to the soldier, from no part in the fight at all to shooting at him. */
+enum class Threat {
+    /** He runs for a way out, has given up or is tied. */
+    OUT, CALM, SUSPICIOUS, ALERT, FIGHTING
+}
+
 /** Everything the director asks of the phases below it. Tests hand in a small one of their own. */
 interface Below {
+    fun threat(world: World, foe: Foe): Threat
+
     /** Squads whose time has come and who are not in the world yet, in the order they should arrive. */
     fun due(world: World): List<DueSquad>
 

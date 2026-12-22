@@ -3,6 +3,8 @@ package app.sherdil.ai.n027
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
@@ -33,6 +35,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -211,7 +214,7 @@ class DirectorTest {
 
         val rules = Rules.BASE.withDirector(FakeBelow)
         val world = field(wall)
-        FakeSquads.of(world).due += squad(seen, hidden)
+        Fake.of(world).due += squad(seen, hidden)
         rules.step(world, Input())
         assertEquals(listOf(hidden), world.foes.map { it.pos })
         assertEquals(listOf(Arrived(40, hidden)), world.events.filterIsInstance<Arrived>())
@@ -235,7 +238,7 @@ class DirectorTest {
         assertTrue(assertNotNull(fairEntry(cut, DueSquad(1, entry, listOf(entry), men = 6))).all { it.y < 271.0 }, "Nobody lands beyond the fence")
 
         val wide = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0))
-        FakeSquads.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5) }
+        Fake.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5) }
         Rules.BASE.withDirector(FakeBelow).step(wide, Input())
         assertEquals(10, wide.foes.size)
         for (man in wide.foes) {
@@ -248,15 +251,61 @@ class DirectorTest {
     fun `Director · a wall that breaks this tick no longer hides an arrival`() {
         val world = field(CoverKind.HUT_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
         val entry = Vec2(200.0, 270.0)
-        FakeSquads.of(world).due += DueSquad(1, entry, listOf(entry), men = 1)
+        Fake.of(world).due += DueSquad(1, entry, listOf(entry), men = 1)
         val breaking = Rules.BASE.with(Stage.DAMAGE) { damageCover(it, it.cover[0].id, 1_000.0) }.withDirector(FakeBelow)
         breaking.step(world, Input())
         assertTrue(world.foes.isEmpty() && world.events.none { it is Arrived })
-        assertEquals(1, FakeSquads.of(world).due.size, "The squad waits")
+        assertEquals(1, Fake.of(world).due.size, "The squad waits")
 
         world.addCover(CoverKind.HUT_WALL, Shape.Box(150.0, 260.0, 100.0, 1.0))
         Rules.BASE.withDirector(FakeBelow).step(world, Input())
         assertEquals(listOf(entry), world.foes.map { it.pos })
+    }
+
+    private fun World.threaten(threat: Threat, count: Int = 1): List<Foe> = List(count) {
+        val id = addFoe(FoeKind.BANDOOKCHI, Vec2(180.0 + it * 5.0, 180.0))
+        Fake.of(this).threats[id] = threat
+        checkNotNull(foe(id))
+    }
+
+    /** N010 rebuilds this event, so the tests make it in one place. */
+    private fun hit(target: Long, damage: Double) = Event.Hit(99, Weapon.AK, target, north(0.0), damage)
+
+    private val World.heat get() = Director.of(this).intensity
+
+    @Test
+    fun `Director · intensity rises with damage and fighters`() {
+        val world = field()
+        val fighters = world.threaten(Threat.FIGHTING, 3)
+        world.threaten(Threat.ALERT, 4)
+        world.threaten(Threat.OUT, 4)
+        feel(world, FakeBelow)
+        assertEquals(20.0 / 30, world.heat, 1e-9, "It rises by 20 a second")
+        repeat(60) { feel(world, FakeBelow) }
+        assertEquals(36.0, world.heat, 1e-9, "Twelve for each man who fights")
+
+        world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, Weapon.INSAS, fighters[0].id, north(0.0)))
+        feel(world, FakeBelow)
+        assertEquals(56.0, world.heat, 1e-9, "Only harm to the soldier counts")
+        world.events.clear()
+        repeat(30) { feel(world, FakeBelow) }
+        assertEquals(56.0, world.heat, 1e-9, "Fewer fighters never cool a fight")
+        world.events += hit(world.soldier.id, 90.0)
+        feel(world, FakeBelow)
+        assertEquals(100.0, world.heat)
+
+        val empty = field()
+        val gone = empty.threaten(Threat.FIGHTING, 2)
+        gone[0].hp = 0.0
+        gone[1].surrendered = true
+        repeat(60) { feel(empty, FakeBelow) }
+        assertEquals(0.0, empty.heat, "The dead and those who gave up do not fight")
+
+        val copy = world.copy()
+        assertEquals(world.fingerprint(), copy.fingerprint())
+        Director.of(copy).intensity = 55.0
+        assertEquals(100.0, world.heat, "A copy has a director of its own")
+        assertNotEquals(world.fingerprint(), copy.fingerprint())
     }
 
     private companion object {
