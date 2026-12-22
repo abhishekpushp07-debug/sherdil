@@ -553,4 +553,28 @@ class MoveTest {
         assertEquals(listOf(5L to Event.Tired), climber.news(Input(), 60))
         assertEquals(0.0, climber.soldier.stamina)
     }
+
+    @Test
+    fun `Move · being pushed round a corner never carries him into cover he had not reached`() {
+        // The corner turns him a little farther than he asked, which is just far enough to touch the boulder.
+        val shapes = arrayOf<Shape>(Shape.Box(9.0, 10.0, 1.0, 1.0), Shape.Circle(10.96339, 9.97042, 0.5))
+        val start = Vec2(10.06678, 9.65643)
+        val end = slide(field(start, *shapes), start, forward(117 * PI / 180) * 0.1).end
+        for (shape in shapes) assertTrue(metresTo(shape, end) >= 0.35 - 1e-6, "Inside $shape at $end")
+
+        // One long move turns many corners, and each adds a little.
+        val rng = Rng(11)
+        repeat(3000) { round ->
+            val heap = Array<Shape>(8) {
+                val x = rng.between(7.0, 12.0)
+                val y = rng.between(7.0, 12.0)
+                if (it % 2 == 0) Shape.Circle(x, y, rng.between(0.05, 1.0)) else Shape.Box(x, y, rng.between(0.05, 2.0), rng.between(0.05, 2.0))
+            }
+            val from = Vec2(rng.between(6.0, 14.0), rng.between(6.0, 14.0))
+            val by = forward(rng.between(0.0, 2 * PI)) * rng.between(0.1, 8.0)
+            if (heap.any { metresTo(it, from) < 0.35 }) return@repeat
+            val to = slide(field(from, *heap), from, by).end
+            for (shape in heap) assertTrue(metresTo(shape, to) >= 0.35 - 1e-6, "Round $round, inside $shape at $to")
+        }
+    }
 }
