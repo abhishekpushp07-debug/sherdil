@@ -69,6 +69,48 @@ test('watch: a new enemy blast warns once', () => {
   assert.deepEqual(watch(memory, w), [{ name: 'aim', pos }]);
 });
 
+test('watch: gussa, josh and a chosen card', () => {
+  const w = fresh();
+  const memory = watchNew(w);
+  w.tick = 1;
+  w.p.gussa = 2;
+  w.p.tiranga = 6;
+  w.stats.joshCollected = 4;
+  w.events = [
+    { type: 'pickup', kind: 'gussa' }, { type: 'pickup', kind: 'tiranga' },
+    { type: 'pickup', kind: 'josh' }, { type: 'pickup', kind: 'hawai' },
+    { type: 'pickup', kind: 'dawai' },
+  ];
+  const names = () => watch(memory, w).map(({ name }) => name);
+  assert.deepEqual(names(), ['gussa', 'tiranga', 'josh', 'plane', 'pickup']);
+  assert.deepEqual(names(), []);
+
+  w.tick++;
+  w.events = [{ type: 'pickup', kind: 'roshni' }, { type: 'flare' }];
+  assert.deepEqual(names(), []);
+  assert.deepEqual(soundFor({ type: 'flare' }), { name: 'flare' });
+
+  w.tick++;
+  w.events = [];
+  w.status = 'choosing';
+  assert.deepEqual(names(), []);
+  w.status = 'playing';
+  assert.deepEqual(names(), ['card']);
+  assert.deepEqual(names(), []);
+
+  const footsteps: number[] = [];
+  for (let i = 1; i <= 32; i++) {
+    w.p.pos.x++;
+    w.tick++;
+    if (names().includes('step_snow')) footsteps.push(i);
+  }
+  assert.deepEqual(footsteps, [11, 21, 32]);
+  for (let i = 0; i < 20; i++) {
+    w.tick++;
+    assert.deepEqual(names(), []);
+  }
+});
+
 test('watch: leak and shield sound once', () => {
   const w = createWorld(missionById(10), 1999, expectedLoadout(10));
   const memory = watchNew(w);

@@ -1,4 +1,4 @@
-import { type SfxName } from '../audio/sfx.ts';
+import { pickupSound, saathiSound, type SfxName } from '../audio/sfx.ts';
 import { DT } from '../core/data/arsenal.ts';
 import { bossShielded } from '../core/foes.ts';
 import { dist2 } from '../core/geom.ts';
@@ -116,11 +116,51 @@ function watchDanger(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]):
   }
 }
 
+const WALK_TICKS_PER_SOUND = 0.35 / DT;
+
+function watchProgress(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]): void {
+  if (memory.status === 'choosing' && w.status === 'playing') cues.push({ name: 'card' });
+  memory.status = w.status;
+  const elapsed = w.tick - memory.tick;
+  if (elapsed <= 0) return;
+  memory.tick = w.tick;
+
+  const { p } = w;
+  const gussa = p.gussa > 0;
+  const tiranga = p.tiranga > 0;
+  if (gussa && !memory.gussa) cues.push({ name: 'gussa', pos: { ...p.pos } });
+  if (tiranga && !memory.tiranga) cues.push({ name: 'tiranga', pos: { ...p.pos } });
+  if (w.stats.joshCollected > memory.josh) cues.push({ name: 'josh', pos: { ...p.pos } });
+  memory.gussa = gussa;
+  memory.tiranga = tiranga;
+  memory.josh = w.stats.joshCollected;
+  for (const event of w.events) {
+    if (event.type !== 'pickup') continue;
+    const name = pickupSound(event.kind);
+    if (name === 'gussa' || name === 'tiranga' || name === 'josh') continue;
+    if (name === 'flare' && w.events.some(({ type }) => type === 'flare')) continue;
+    cues.push({ name, pos: { ...p.pos } });
+  }
+
+  const moved = p.pos.x !== memory.position.x || p.pos.y !== memory.position.y;
+  memory.position.x = p.pos.x;
+  memory.position.y = p.pos.y;
+  if (w.status !== 'playing' || !moved) {
+    memory.walkTicks = 0;
+    return;
+  }
+  memory.walkTicks += elapsed;
+  if (memory.walkTicks >= WALK_TICKS_PER_SOUND) {
+    memory.walkTicks %= WALK_TICKS_PER_SOUND;
+    cues.push({ name: 'step_snow', pos: { ...p.pos } });
+  }
+}
+
 export function watch(memory: SoundMemory, w: Readonly<World>): SoundCue[] {
   const cues: SoundCue[] = [];
   if (w.status === 'won' || w.status === 'lost') return cues;
   watchDanger(memory, w, cues);
   watchField(memory, w, cues);
-  memory.tick = w.tick;
+  watchProgress(memory, w, cues);
   return cues;
 }
