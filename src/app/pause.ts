@@ -1,3 +1,4 @@
+import { applySettings, toggle, type SettingsHooks } from './settings.ts';
 import type { Save } from './save.ts';
 import type { Status } from '../core/types.ts';
 
@@ -53,4 +54,11 @@ export function cardsShown(status: Status, state: PauseState): boolean {
 
 export function leaveMission(save: Save) {
   return { screen: { at: 'missions' }, save } as const;
+}
+
+export function togglePauseSetting(save: Save, key: 'sound' | 'music', hooks: SettingsHooks, write: () => void): void {
+  const next = toggle(save, key);
+  applySettings(save, next, hooks);
+  Object.assign(save, next);
+  write();
 }

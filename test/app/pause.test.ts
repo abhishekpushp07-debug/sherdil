@@ -5,7 +5,7 @@ import { checkLevelUp } from '../../src/core/levelup.ts';
 import { watchBack } from '../../src/platform/page.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardsShown, leaveMission, countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
+import { cardsShown, togglePauseSetting, leaveMission, countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
 
 test('pause: only running lets the world move', () => {
   assert.equal(worldRuns({ kind: 'running' }), true);
@@ -105,4 +105,14 @@ test('pause: leaving changes no save', () => {
   assert.equal(next.screen.at, 'missions');
   assert.equal(next.save, save);
   assert.deepEqual(next.save, before);
+});
+
+test('pause: sound toggle flips the save and the mixer once', () => {
+  const save = newSave();
+  const applied: boolean[] = [];
+  let writes = 0;
+  togglePauseSetting(save, 'sound', { setSound: on => applied.push(on) }, () => writes++);
+  assert.equal(save.sound, false);
+  assert.deepEqual(applied, [false]);
+  assert.equal(writes, 1);
 });

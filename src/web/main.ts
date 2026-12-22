@@ -1,5 +1,5 @@
 import { drawPauseButton } from '../render/field-header.ts';
-import { cardsShown, leaveMission, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
+import { cardsShown, togglePauseSetting, leaveMission, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
 import { gateTicks } from '../app/pause-time.ts';
 import { drawPause, pauseAreas, pauseHit, type PauseAction } from '../app/pause-view.ts';
 import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts';
@@ -391,6 +391,9 @@ function pauseAction(action: PauseAction): void {
   focus = -1;
   buttons = [];
   if (action === 'resume') return resume();
+  if (action === 'sound' || action === 'music') {
+    togglePauseSetting(save, action, settingsHooks, persist);
+  }
   if (action === 'restart' || action === 'no' || action === 'yes') {
     const next = pauseStep(pauseState, action);
     if (pauseState.kind === 'confirm' && next.kind === 'running') {
