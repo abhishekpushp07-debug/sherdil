@@ -155,3 +155,21 @@ for (const [id, kind, target] of [
   test(`medals kind: ${id} earned`, () => assert.ok(reached(target)));
   test(`medals kind: ${id} not yet`, () => assert.ok(!reached(target - 1)));
 }
+
+test('medals health: bina_kharonch earned', () => {
+  assert.ok(check(newSave(), runFacts({ won: true, damageTaken: 0 })).includes('bina_kharonch'));
+});
+
+test('medals health: bina_kharonch not yet', () => {
+  assert.ok(!check(newSave(), runFacts({ won: true, damageTaken: .1 })).includes('bina_kharonch'));
+  assert.ok(!check(newSave(), runFacts({ damageTaken: 0 })).includes('bina_kharonch'));
+});
+
+test('medals health: ek_saans earned', () => {
+  assert.ok(check(newSave(), runFacts({ won: true, hpLeft: 10 })).includes('ek_saans'));
+});
+
+test('medals health: ek_saans not yet', () => {
+  assert.ok(!check(newSave(), runFacts({ won: true, hpLeft: 10.1 })).includes('ek_saans'));
+  assert.ok(!check(newSave(), runFacts({ hpLeft: 0 })).includes('ek_saans'));
+});

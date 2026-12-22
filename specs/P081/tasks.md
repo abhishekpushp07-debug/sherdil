@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.09 [SOL] [T1] Add the four total-star medals
 - [x] P081.10 [SOL] [T1] Add total kill and single-run kill medals
 - [x] P081.11 [SOL] [T1] Add the enemy-kind total medals
-- [ ] P081.12 [SOL] [T1] Add the health medals
+- [x] P081.12 [SOL] [T1] Add the health medals
 - [ ] P081.13 [SOL] [T1] Add the ten-mission star medals
 - [ ] P081.14 [SOL] [T1] Add the weapon medals
 - [ ] P081.15 [SOL] [T1] Add the squad medals

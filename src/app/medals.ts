@@ -128,6 +128,8 @@ const rules: Partial<Record<MedalId, Rule>> = {
   bunker_20: byKind('bunker', 20), sniper_50: byKind('sniper', 50), top_30: byKind('top', 30),
   drone_100: byKind('drone', 100), bhaari_100: byKind('bhaari', 100), tez_300: byKind('tez', 300),
   boss_5: byKind('boss', 5),
+  bina_kharonch: onRun(f => f.won && f.damageTaken === 0),
+  ek_saans: onRun(f => f.won && f.hpLeft <= 10),
   do_kandhe: onRun(f => f.won && f.mission === 14),
 };
 
