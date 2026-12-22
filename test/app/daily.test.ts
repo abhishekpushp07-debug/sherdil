@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { buttonFor, dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
+import { buttonFor, createDailyController, dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
 import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
-import { loadSave, newSave } from '../../src/app/save.ts';
+import { loadSave, newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { todayIst } from '../../src/platform/clock.ts';
@@ -210,4 +210,28 @@ test('daily button: claimed status disables collect', () => {
   assert.deepEqual(buttonFor({ kind: 'claimed', day: 1 }, false), { label: 'daily.done', enabled: false });
   assert.deepEqual(buttonFor({ kind: 'clockBack', lastDay: '2026-12-22' }, false),
     { label: 'daily.clock', enabled: false });
+});
+
+test('daily controller: collecting uses the date at the tap', () => {
+  let today = '2026-12-22';
+  let save = newSave();
+  const writes: { next: Save; day: string }[] = [];
+  const cues: string[] = [];
+  const controller = createDailyController({
+    getSave: () => save, today: () => today, t: key => key,
+    write(next, day) { writes.push({ next, day }); save = next; return { kind: 'ok' }; },
+    routeSound: sound => { cues.push(sound); },
+    invalidate() {},
+  });
+  controller.enter();
+  today = '2026-12-23';
+  assert.deepEqual(controller.action('daily.collect'), { kind: 'stay' });
+  assert.equal(writes[0]?.day, today);
+  assert.equal(save.daily.lastDay, today);
+  assert.equal(save.coins, 100);
+  assert.equal(buttonFor(statusFor(save.daily, today), false).label, 'daily.done');
+  controller.action('daily.collect');
+  assert.equal(writes.length, 1);
+  assert.deepEqual(cues, ['coin']);
+  assert.deepEqual(controller.action('menu.back'), { kind: 'pop' });
 });

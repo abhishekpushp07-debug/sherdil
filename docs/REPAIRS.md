@@ -1140,3 +1140,5 @@ P081.24 | missing file | Place the seven drawn shapes in medal-icon.ts and verif
 P082.12 | missing file | Keep the existing design boxes and cover the view in the native canvas test.
 
 P082.13 | missing file | Animate from the main scene clock and test the ready pulse in isolation.
+
+P082.15 | missing file | Use the verified storage adapter through the main controller, with its own repeat-tap test.

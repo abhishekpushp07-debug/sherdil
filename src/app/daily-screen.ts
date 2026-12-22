@@ -2,9 +2,10 @@ import { formatNumber } from '../render/comfort.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
 import { settingsBackdrop } from '../render/settings.ts';
-import { coinsForDay, DAILY_COINS, statusFor, type DailyStatus } from './daily.ts';
+import { claim, coinsForDay, DAILY_COINS, statusFor, type DailyStatus } from './daily.ts';
 import { drawScreen } from './drawScreen.ts';
-import type { Save } from './save.ts';
+import type { Controller } from './router.ts';
+import type { Save, WriteResult } from './save.ts';
 import { SCREENS, type Box } from './screens.ts';
 
 export function dailyBoxes({ x, y, w, h }: Box): Box[] {
@@ -80,4 +81,53 @@ export function drawDailyScreen(c: Ctx, save: Save, today: string, t: Label, now
   c.translate(-x, -y);
   drawDay(c, active, ready, false, save, t, true);
   c.restore();
+}
+
+export type DailyControllerOptions = {
+  getSave(): Save;
+  today(): string;
+  t: Label;
+  /** Publishes the new save only after persisting it successfully. */
+  write(next: Save, today: string): WriteResult;
+  routeSound(name: 'coin'): void;
+  invalidate(): void;
+  backdrop?: HTMLImageElement;
+  reducedMotion?(): boolean;
+};
+
+export function createDailyController({
+  getSave, today, t, write, routeSound, invalidate, backdrop, reducedMotion,
+}: DailyControllerOptions): Controller {
+  let busy = false;
+  const stay = { kind: 'stay' } as const;
+  return {
+    enter() { invalidate(); },
+    leave() {},
+    action(content) {
+      if (content === 'menu.back') return { kind: 'pop' };
+      if (content !== 'daily.collect' || busy) return stay;
+
+      const day = today();
+      const result = claim(getSave(), day);
+      if (result.kind === 'paid') {
+        busy = true;
+        try {
+          if (write(result.save, day).kind === 'ok') routeSound('coin');
+        } finally {
+          busy = false;
+        }
+      }
+      invalidate();
+      return stay;
+    },
+    draw(c, nowMs) {
+      const save = getSave();
+      const day = today();
+      const reduced = reducedMotion?.() ?? false;
+      drawDailyScreen(c, save, day, t, nowMs, {
+        busy, reducedMotion: reduced, ...(backdrop && { backdrop }),
+      });
+      if (!reduced && statusFor(save.daily, day).kind === 'ready') invalidate();
+    },
+  };
 }

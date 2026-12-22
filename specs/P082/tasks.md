@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.13 [SOL] [T5] Make today's box pulse (repaired)
 - [x] P082.14 [SOL] [T1] Choose the button's state from status
 - [x] P082.26 [SOL] [T1] Verify the daily wallet on disk before publishing the reward
-- [ ] P082.15 [SOL] [T5] Claim when the button is tapped
+- [x] P082.15 [SOL] [T5] Claim when the button is tapped (repaired)
 - [ ] P082.16 [SOL] [T1] Badge the home button when unclaimed
 - [ ] P082.17 [ASTRA] [T1] Give the server claim a typed result
 - [ ] P082.18 [ASTRA] [T1] Claim online with an offline fallback
@@ -159,7 +159,7 @@ If stuck: clockBack shows the warning and stays disabled, so the player knows wh
 ### P082.15  Claim when the button is tapped   [SOL] [T5]
 Goal:   Tapping collect adds coins, saves and ticks the box at once.
 Read:   src/app/daily-screen.ts, src/app/daily.ts, src/web/main.ts
-Change: src/app/daily-screen.ts, src/web/main.ts
+Change: src/app/daily-screen.ts, src/web/main.ts, test/app/daily.test.ts
 Do:     1. Route the collect button to claimAndSave with today from clock.ts and the storage main.ts provides. 2. Play the coin sound when paid. 3. Redraw with the new save. 4. Read today again at tap time, not when the screen opened.
 Check:  LOOK: npm run build, tap collect: the box ticks and the button reads done; Back shows home coins up by 100.
 Expect: the box is ticked and the button reads done
