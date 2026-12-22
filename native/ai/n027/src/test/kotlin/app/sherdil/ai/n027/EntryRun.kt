@@ -1,0 +1,92 @@
+package app.sherdil.ai.n027
+
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Rng
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
+import app.sherdil.rules.randomPilot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The soldier roams a fenced lane that looks onto the bait, an entry nearest every caller. Squads come from fakes. */
+class EntryRun {
+    private val bait = Vec2(80.0, 100.0)
+
+    /** Always hidden behind a wall, and often less than 25 m from the soldier. */
+    private val close = Vec2(80.0, 193.0)
+    private val lane = Shape.Box(70.0, 145.0, 20.0, 40.0)
+
+    private class Count(val squads: Int, val men: Int, val refused: Int, val used: Int, val tooNear: Int, val inSight: Int, val print: String)
+
+    @Test
+    fun `Run · five hundred seeds and nobody pops in`() {
+        val counts = eachSeed(1L..500L, ::play)
+        val men = counts.sumOf { it.men }
+        val refused = counts.sumOf { it.refused }
+        val used = counts.sumOf { it.used }
+        val bad = counts.sumOf { it.tooNear + it.inSight }
+        println("seeds=${counts.size} squads=${counts.sumOf { it.squads }} bait refused=$refused bait used=$used")
+        println("under 25 m=${counts.sumOf { it.tooNear }} in sight within 150 m=${counts.sumOf { it.inSight }}")
+        val sound = counts.size == 500 && used == 0 && bad == 0 && men >= 300 && refused >= 300
+        println("arena entry: ${if (sound) "OK" else "FAIL"} checked $men (squads from a fake N025)")
+        assertTrue(sound)
+        assertEquals(500, counts.map { it.print }.distinct().size, "Every seed is a run of its own")
+        assertEquals(counts[0].print, play(1).print, "A seed repeats exactly")
+    }
+
+    private fun play(seed: Long): Count {
+        val world = map(seed).world(seed)
+        val rules = Rules.BASE.withDirector(FakeBelow)
+        val pilot = randomPilot(seed)
+        val rng = Rng(seed + 10_000)
+        val due = FakeSquads.of(world).due
+        val entries = listOf(
+            bait, Vec2(80.0, 1.0), close, Vec2(150.0, 1.0), Vec2(1.0, 110.0), Vec2(159.0, 110.0), Vec2(1.0, 219.0), Vec2(159.0, 219.0),
+        )
+        var squads = 0
+        var men = 0
+        var refused = 0
+        var used = 0
+        var tooNear = 0
+        var inSight = 0
+        repeat(600) { tick ->
+            if (tick % 150 == 20) due += DueSquad(tick.toLong(), Vec2(bait.x + rng.between(-5.0, 5.0), bait.y + rng.between(-5.0, 5.0)), entries, 1 + rng.below(5))
+            val before = world.foes.size
+            rules.step(world, pilot(world))
+            val soldier = world.soldier.pos
+            for (arrival in world.events.filterIsInstance<Arrived>()) {
+                squads++
+                if (distance(arrival.at, bait) <= 4.5) used++ else if (plainSight(world, soldier, bait)) refused++
+            }
+            for (man in world.foes.drop(before)) {
+                men++
+                if (distance(soldier, man.pos) < 25.0) tooNear++
+                if (distance(soldier, man.pos) <= 150.0 && plainSight(world, soldier, man.pos)) inSight++
+            }
+        }
+        return Count(squads, men, refused, used, tooNear, inSight, world.fingerprint())
+    }
+
+    /** Walls and huts stand anywhere except in the lane and between it and the bait. */
+    private fun map(seed: Long): Scenario {
+        val rng = Rng(seed)
+        fun fence(x: Double, y: Double, w: Double, h: Double) = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(x, y, w, h))
+        val fences = with(lane) { listOf(fence(x, y, w, 0.5), fence(x, y + h, w, 0.5), fence(x, y, 0.5, h), fence(x + w, y, 0.5, h)) }
+        val screen = ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(62.0, 188.0, 36.0, 1.0))
+        val walls = List(30) {
+            val left = rng.next() < 0.5
+            val wide = rng.next() < 0.5
+            val kind = rng.pick(listOf(CoverKind.BRICK_WALL, CoverKind.HUT_WALL, CoverKind.STONE_WALL_HIGH, CoverKind.CRATE))
+            val x = if (left) rng.between(4.0, 48.0) else rng.between(100.0, 144.0)
+            ScenarioCover(kind, Shape.Box(x, rng.between(4.0, 204.0), if (wide) 12.0 else 1.0, if (wide) 1.0 else 12.0))
+        }
+        return Scenario("entry", Size(160.0, 220.0), soldier = Vec2(80.0, 165.0), cover = fences + screen + walls)
+    }
+}

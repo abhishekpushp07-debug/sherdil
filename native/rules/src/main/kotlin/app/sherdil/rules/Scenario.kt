@@ -48,7 +48,14 @@ data class Scenario(
                 }
                 for (foe in foes) if (foe.pos in piece.shape) add("Foe ${foe.id} starts inside cover $label")
             }
-            for (item in items) if (item.pos !in map) add("Item ${item.id} is outside the map")
+            for (item in items) {
+                if (item.pos !in map) add("Item ${item.id} is outside the map")
+                val row = itemRow(item.itemId)
+                if (row == null) add("Item ${item.id} has the unknown id ${item.itemId}")
+                // A weapon on the ground is one real gun with its own rounds, so a second one needs its own item.
+                if (item.count < 1) add("Item ${item.id} needs a count of 1 or more")
+                else if (row?.kind == ItemKind.WEAPON && item.count > 1) add("Item ${item.id} is a weapon, so its count must be 1")
+            }
             for (foe in foes) {
                 if (foe.pos !in map) add("Foe ${foe.id} is outside the map")
                 if (foe.routine is Routine.Patrol && foe.routine.points.any { it !in map }) {
