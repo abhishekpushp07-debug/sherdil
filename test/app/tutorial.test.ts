@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { tutSeen, tutStart, tutStep, type PromptTrigger } from '../../src/app/tutorial.ts';
+import { timeScale, tutSeen, tutStart, tutStep, type PromptTrigger } from '../../src/app/tutorial.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -246,4 +246,17 @@ test('tutorial: main keeps seen lines', () => {
   assert.match(confirm, /tutSeen\(tutorial, save\)[^]*?start\(world.m.id\)/);
   assert.match(confirm, /action === 'leave'[^]*?tutSeen\(tutorial, save\)[^]*?leaveMission\(save\)/);
   assert.match(source, /endMission\(save, run, summary.byKind\)[^]*?tutSeen\(tutorial, settled.save\)[^]*?persist\(\)/);
+});
+
+test('tutorial: first red warning halves time for one second', () => {
+  const world = tutorialWorld(2);
+  world.blasts.push({ side: 'them', pos: { ...world.p.pos }, r: 80, damage: 1, fuse: 2, total: 2, tag: 'shell' });
+  const warning = tutStep(tutStart([]), world, false, 0);
+  assert.equal(timeScale(warning), 0.5);
+  const halfSecond = tutStep(warning, world, false, 0.5);
+  assert.equal(timeScale(halfSecond), 0.5);
+  const oneSecond = tutStep(halfSecond, world, false, 0.5);
+  assert.equal(oneSecond.active, 'tut.red');
+  assert.equal(timeScale(oneSecond), 1);
+  assert.equal(timeScale(tutStep(tutStart(['tut.red']), world, false, 0)), 1);
 });
