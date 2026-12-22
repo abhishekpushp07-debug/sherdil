@@ -141,8 +141,9 @@ export function createSaver(
     const save = pending;
     if (!save) return;
     pending = undefined;
-    resetTimer();
-    write(save);
+    const token = resetTimer();
+    // A write may queue another update. Keep only the newest pending value.
+    if (write(save)?.kind === 'failed' && generation === token) pending = save;
   }
 
   return {
@@ -378,18 +379,23 @@ export function loadSave(storage: Pick<Storage, 'get'>, nowIso: string): LoadRes
 export type WriteResult = { kind: 'ok' } | { kind: 'failed' };
 
 export function writeSave(storage: Pick<Storage, 'get' | 'set'>, save: Save, nowIso: string): WriteResult {
-  const text = JSON.stringify({ ...save, updatedAt: nowIso });
-  if (decodeSave(text).kind !== 'ok') return { kind: 'failed' };
-  const raw = storage.get(SAVE_KEY), copy = storage.get(BACKUP_KEY);
-  const main = readSlot(raw);
-  if (main?.kind === 'newer' || readSlot(copy)?.kind === 'newer') return { kind: 'failed' };
-  // Only a complete save may displace the last known good backup.
-  if (raw !== null && main?.kind === 'valid') {
-    storage.set(BACKUP_KEY, raw);
-    if (storage.get(SAVE_KEY) !== raw || storage.get(BACKUP_KEY) !== raw) return { kind: 'failed' };
+  try {
+    const text = JSON.stringify({ ...save, updatedAt: nowIso });
+    if (decodeSave(text).kind !== 'ok') return { kind: 'failed' };
+    const raw = storage.get(SAVE_KEY), copy = storage.get(BACKUP_KEY);
+    const main = readSlot(raw);
+    if (main?.kind === 'newer' || readSlot(copy)?.kind === 'newer') return { kind: 'failed' };
+    // Only a complete save may displace the last known good backup.
+    if (raw !== null && main?.kind === 'valid') {
+      storage.set(BACKUP_KEY, raw);
+      if (storage.get(SAVE_KEY) !== raw || storage.get(BACKUP_KEY) !== raw) return { kind: 'failed' };
+    }
+    storage.set(SAVE_KEY, text);
+    if (storage.get(SAVE_KEY) !== text) return { kind: 'failed' };
+    save.updatedAt = nowIso;
+    return { kind: 'ok' };
+  } catch {
+    // Browser storage can be denied or full. The saver retains the latest changes.
+    return { kind: 'failed' };
   }
-  storage.set(SAVE_KEY, text);
-  if (storage.get(SAVE_KEY) !== text) return { kind: 'failed' };
-  save.updatedAt = nowIso;
-  return { kind: 'ok' };
 }

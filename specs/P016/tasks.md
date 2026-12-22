@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.18 [SOL] [T1] Update totals when a mission ends
 - [x] P016.19 [SOL] [T1] Export the save as text in dev
 - [x] P016.20 [SOL] [T5] Add dev keys for export and import
-- [ ] P016.21 [ASTRA] [T1] Survive a full or blocked storage
+- [x] P016.21 [ASTRA] [T1] Survive a full or blocked storage
 - [ ] P016.22 [SOL] [T1] Add the two save notice strings
 - [ ] P016.23 [ASTRA] [T5] Port the game to the new save
 - [ ] P016.24 [SOL] [T5] Save at the end of each mission

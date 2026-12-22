@@ -494,3 +494,38 @@ test('save migrate: v1 identity', () => {
   storage.set(BACKUP_KEY, JSON.stringify(newSave()));
   assert.deepEqual(loadSave(storage, full.updatedAt), { kind: 'ok', save: full });
 });
+
+test('save quota: keeps playing', () => {
+  const memory = memoryStorage();
+  let full = true;
+  const storage = {
+    get: memory.get,
+    set(name: string, raw: string) {
+      if (full) throw new Error('QuotaExceededError');
+      memory.set(name, raw);
+    },
+  };
+  const save = newSave();
+  const write = (value: Save) => writeSave(storage, value, repairTime);
+  const saver = createSaver(write, () => {});
+  assert.deepEqual(write(save), { kind: 'failed' });
+  assert.equal(save.updatedAt, newSave().updatedAt);
+  saver.change({ ...save, coins: 12 });
+  saver.flush();
+  assert.equal(memory.get(SAVE_KEY), null);
+  full = false;
+  saver.flush();
+  const first = memory.get(SAVE_KEY);
+  assert.equal(JSON.parse(first!).coins, 12);
+  full = true;
+  saver.change({ ...save, coins: 14 });
+  saver.flush();
+  assert.equal(memory.get(SAVE_KEY), first);
+  full = false;
+  saver.change({ ...save, coins: 17 });
+  saver.flush();
+  assert.equal(memory.get(BACKUP_KEY), first);
+  assert.equal(JSON.parse(memory.get(SAVE_KEY)!).coins, 17);
+  const blocked = { ...storage, get(): never { throw new Error('NotAllowedError'); } };
+  assert.equal(writeSave(blocked, save, repairTime).kind, 'failed');
+});
