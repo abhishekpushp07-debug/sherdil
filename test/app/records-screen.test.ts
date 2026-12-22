@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STRINGS } from '../../src/core/data/strings.ts';
+import { STRINGS, tr } from '../../src/core/data/strings.ts';
+import { drawRecordsScreen, recordsScreenNew } from '../../src/app/records-screen.ts';
+import { fakeCanvas } from './fake-canvas.ts';
 
 test('records words: every new key has three languages', () => {
   const keys = [
@@ -15,4 +17,16 @@ test('records words: every new key has three languages', () => {
     assert.match(row[1], /\p{Script=Devanagari}/u, key);
     if (key.startsWith('tab.')) assert.ok(row.every(label => !label.includes(' ') && label.length <= 10), key);
   }
+});
+
+test('records screen: fastest tab is selected first', () => {
+  const { c, marks } = fakeCanvas();
+  const words: string[] = [];
+  c.fillText = label => { words.push(label); };
+  const state = recordsScreenNew();
+  assert.equal(state.tab, 'time');
+  drawRecordsScreen(c, state, { source: 'loading', rows: [], time: null }, { name: 'Fauji', place: null, value: null }, tr(2));
+  for (const label of ['Leaderboard', 'Fastest', 'Kills', 'Endless', 'Stars', 'Back']) assert.ok(words.includes(label), label);
+  assert.ok(marks.some(mark => mark.colour === '#e2bd83' && mark.path.some(shape =>
+    shape.kind === 'box' && shape.x === 40 && shape.y === 100)));
 });

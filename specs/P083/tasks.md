@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.10 [SOL] [T1] Step through the picker choices
 - [x] P083.11 [SOL] [T1] Read the player's own value from the save
 - [x] P083.12 [SOL] [T1] Find the player's rank in the list
-- [ ] P083.13 [SOL] [T5] Draw the four tabs
+- [x] P083.13 [SOL] [T5] Draw the four tabs (repaired)
 - [ ] P083.14 [SOL] [T5] Draw the mission picker
 - [ ] P083.15 [SOL] [T5] Draw rank, name and value rows
 - [ ] P083.16 [SOL] [T5] Pin the player's own row
@@ -140,7 +140,7 @@ If stuck: The board function sends no player id, so never match on name alone.
 ### P083.13  Draw the four tabs   [SOL] [T5]
 Goal:   The record screen shows title, four tabs with one highlighted and Back.
 Read:   src/app/records.ts, src/app/screens.ts, src/web/main.ts
-Change: src/app/records-screen.ts, src/app/screens.ts, src/web/main.ts
+Change: src/app/records-screen.ts, test/app/records-screen.test.ts
 Do:     1. Draw screen id records with the existing screen routine. 2. Split the tab box into four equal tabs from the string table. 3. Highlight the current tab. 4. Start on the fastest tab.
 Check:  LOOK: run npm run build, open out/sher-choti.html, tap Record Board on home, and see four tabs.
 Expect: four tabs, the first highlighted
