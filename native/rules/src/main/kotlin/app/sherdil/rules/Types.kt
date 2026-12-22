@@ -149,6 +149,14 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var aim = Aim()
         private set
 
+    /** The level of the pack on his back. Zero is no pack. */
+    var pack = 0
+        set(level) {
+            require(level in 0..3) { "There is no pack of level $level" }
+            field = level
+        }
+    val bag = mutableListOf<Stack>()
+
     /** The gun in his hand. The khukri is always with him and is not a gun. */
     val gun: Gun? get() = this[hand]
 
@@ -176,6 +184,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
         it.aim = aim.copy()
+        it.pack = pack
+        bag.mapTo(it.bag) { stack -> stack.copy() }
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -205,6 +215,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
         aim.digest(this)
+        add(pack)
+        addAll(bag) { it.digest(this) }
     }
 }
 
@@ -294,6 +306,9 @@ data class Zone(val shape: Shape, val surface: Surface, val ground: Double) {
     }
 }
 
+/** Units to put down from the bag or the reserve. */
+data class DropPack(val itemId: String, val count: Int)
+
 /** One tick of player intent. mx points east, my points south, each from -1 to 1. */
 data class Input(
     val mx: Double = 0.0,
@@ -312,6 +327,7 @@ data class Input(
     val blind: Boolean = false,
     val roll: Boolean = false,
     val climb: Boolean = false,
+    val dropPack: DropPack? = null,
 ) {
     internal fun digest(into: Digest) = with(into) {
         add(mx)
@@ -329,6 +345,10 @@ data class Input(
         add(blind)
         add(roll)
         add(climb)
+        addOptional(dropPack) {
+            add(it.itemId)
+            add(it.count)
+        }
     }
 }
 
@@ -366,6 +386,9 @@ interface Event {
     data class ReloadMid(val weapon: Weapon) : Event
     data class ReloadDone(val weapon: Weapon) : Event
     data class ReloadCancelled(val weapon: Weapon) : Event
+
+    data class Picked(val itemId: String, val count: Int) : Event
+    data class PackRefused(val itemId: String, val reason: Refusal) : Event
 }
 
 /** Light and air decide how far anyone sees. The factor scales sight in the open. */
