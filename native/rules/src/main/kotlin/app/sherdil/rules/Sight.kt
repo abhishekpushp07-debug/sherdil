@@ -114,7 +114,7 @@ fun bulletPath(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight:
 val Body.eyes get() = stance.row.eyes
 
 fun heightFactor(world: World, from: Vec2, to: Vec2) =
-    if (world.terrain.height(from) - world.terrain.height(to) >= HIGH_GROUND) HIGH_GROUND_FACTOR else 1.0
+    if (towers(world.terrain.height(from), world.terrain.height(to))) HIGH_GROUND_FACTOR else 1.0
 
 /** Metres at which this viewer can see something at a place. A lamp beside it makes night as good as day. */
 fun visionRange(world: World, viewer: Body, at: Vec2): Double {
