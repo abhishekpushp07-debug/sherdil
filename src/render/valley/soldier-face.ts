@@ -35,9 +35,11 @@ export function gaiter({ panel }: Tailor, head: Bone, tint: number) {
     const relief = front**20;
     const slack = (1-relief)*(.004*Math.sin(3*a+46*height) + .002*Math.sin(6*a-50*height));
     const rise = side*(.007*Math.cos(24*height) + .004*Math.sin(a-52*height));
+    // Keep the centre of the gaiter over the canvas piping. Gather the
+    // weave at the front so stitches stay fine across the raised bridge.
     return [
       (width+slack)*side, height+rise, z-(depth+slack)*c-nose*relief,
-      tint, light + 18*slack, canvasU(.25+.74*i/24), .4 + height*2.8,
+      tint, light + 18*slack, canvasU(.5+.15*(arc+.52*Math.sin(arc))), .38 + height*3.25,
     ];
   },true);
 }

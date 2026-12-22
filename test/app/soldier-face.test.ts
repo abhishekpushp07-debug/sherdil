@@ -4,6 +4,7 @@ import { Color, SkinnedMesh, Vector3 } from 'three';
 import { DEFAULT_LOOK } from '../../src/render/look.ts';
 import { release } from '../../src/render/valley/release.ts';
 import { soldierArmour } from '../../src/render/valley/soldier-armour.ts';
+import { canvasU } from '../../src/render/valley/soldier-fabric.ts';
 import { makePlayerSoldier } from '../../src/render/valley/soldier.ts';
 
 function face(armour = false) {
@@ -71,4 +72,12 @@ test('soldier face: helmet webbing wraps under the chin with two strap slides', 
     assert.ok(slide.some(p => p.y < .055));
     assert.ok(slide.some(p => p.y > .063));
   }
+});
+
+test('soldier face: the stitched canvas seam follows the middle of the gaiter', () => {
+  const centre = face().filter(p => Math.abs(p.x) < .002 && p.z < -.085 && p.u > .5 && p.u < .875);
+  const seam = centre.filter(p => Math.abs(p.u-canvasU(.5)) < .0001);
+  assert.ok(seam.some(p => p.y > .095 && p.y < .105));
+  assert.ok(seam.some(p => p.y > .03 && p.y < .04));
+  assert.ok(seam.some(p => p.y < 0));
 });
