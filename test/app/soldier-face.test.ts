@@ -47,3 +47,14 @@ test('soldier face: both visor ends fasten to a woven strap beneath the rim', ()
     }
   }
 });
+
+test('soldier face: winter canvas follows a projecting nose, chin and tucked jaw', () => {
+  const cloth = face().filter(p => p.u > .5 && p.u < .875 && p.z < -.078);
+  const central = cloth.filter(p => Math.abs(p.x) < .002);
+  const depth = (h: number) => -Math.min(...central.filter(p => Math.abs(p.y-h)<.004).map(p => p.z));
+  assert.ok(depth(.1) >= .133 && depth(.1) < .14);
+  assert.ok(depth(.1) - depth(.077) > .01);
+  assert.ok(depth(.036) - depth(.007) > .012);
+  assert.ok(depth(.036) < depth(.1) - .012);
+  assert.ok(cloth.filter(p => p.y > .08 && Math.abs(p.x) > .03).every(p => p.z > -.127));
+});

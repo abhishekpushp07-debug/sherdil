@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
 import type { HelmetId } from '../look.ts';
+import { gaiter } from './soldier-face.ts';
 import { crown } from './soldier-helmet.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
 import type { Rig, Role } from './soldier.ts';
@@ -62,18 +63,17 @@ function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: num
   const { loft, pad, tube, tape, lens, detail } = cut;
   const { olive, canvas, web } = cloth;
   // High collar, wrapped lower face and anti-glare goggles.
-  loft(head, seam, [[-0.06,0.114,0.102],[-0.01,0.098,0.108],[0.048,0.1,0.111],[0.056,0,0]],0.93,true);
-  loft(head, canvas, [[0.014,0.09,0.094,-0.019],[0.046,0.089,0.12,-0.019],
-    [0.066,0.085,0.115,-0.016],[0.08,0.088,0.12,-0.013],[0.104,0.083,0.113,-0.011],
-    [0.115,0.067,0.113,-0.009],[0.127,0.036,0.112,-0.007],[0.13,0,0]],0.86,true);
   if (detail) {
-    // Turned gaiter folds sit under the ear cups, tucking the ends of the chin straps.
-    loft(head,olive,[[.002,.098,.113,-.005],[.011,.105,.121,-.009],[.027,.101,.112,-.012],
-      [.034,.105,.119,-.015],[.049,.098,.119,-.013],[.057,.102,.12,-.012],
-      [.076,.097,.115,-.007],[.11,.095,.107],[.147,.089,.099]],.94,true,24);
-    loft(head,seam,[[.114,.097,.111],[.123,.1,.113],[.143,.101,.113],[.16,.097,.111]],1,false,24,true);
+    gaiter(cut,head,canvas);
+    loft(head,seam,[[.114,.097,.111],[.135,.1,.113],[.16,.097,.111]],1,false,16,true);
     visor(cut,head);
-  } else loft(head,dark,[[.117,.093,.107],[.148,.093,.107]]);
+  } else {
+    loft(head, seam, [[-0.06,0.114,0.102],[-0.01,0.098,0.108],[0.048,0.1,0.111],[0.056,0,0]],0.93,true);
+    loft(head, canvas, [[0.014,0.09,0.094,-0.019],[0.046,0.089,0.12,-0.019],
+      [0.066,0.085,0.115,-0.016],[0.08,0.088,0.12,-0.013],[0.104,0.083,0.113,-0.011],
+      [0.115,0.067,0.113,-0.009],[0.127,0.036,0.112,-0.007],[0.13,0,0]],0.86,true);
+    loft(head,dark,[[.117,.093,.107],[.148,.093,.107]]);
+  }
   for (const side of [-1,1]) {
     if (!detail) pad(head, rubber,[side*0.041,0.137,-0.093],[0.093,0.063,0.051],true);
     if (detail) {
