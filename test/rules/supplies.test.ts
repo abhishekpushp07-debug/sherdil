@@ -4,7 +4,7 @@ import { fireWeapons, vision } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
-import { updatePickups } from '../../src/core/goals.ts';
+import { updatePickups, updateScript } from '../../src/core/goals.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import type { PickupKind, World } from '../../src/core/types.ts';
 
@@ -136,4 +136,33 @@ test('power timers expire', () => {
   assert.equal(world.p.pos.x - x, 5);
   world.p.cd.insas = 0;
   assertRifleEffect(world, 9, 1);
+});
+
+test('crate drop position', () => {
+  function drop(world: World) {
+    world.m = { ...world.m, drops: [{ t: 0, kind: 'gussa' }], obstacles: [] };
+    updateScript(world, 0);
+    assert.equal(world.pickups.length, 1);
+    assert.equal(world.timers.drop, 1);
+    return world.pickups[0]!.pos;
+  }
+
+  const center = fresh();
+  center.p.pos = { x: center.m.size.w / 2, y: center.m.size.h / 2 };
+  const mark = drop(center);
+  assert.ok(Math.abs(Math.hypot(mark.x - center.p.pos.x, mark.y - center.p.pos.y) - 190) < 1e-9);
+
+  const clamped = new Set<string>();
+  for (let seed = 0; seed < 50; seed++) {
+    const world = fresh(seed);
+    const { w, h } = world.m.size;
+    world.p.pos = { x: seed % 2 === 0 ? 14 : w - 14, y: seed % 4 < 2 ? 14 : h - 14 };
+    const { x, y } = drop(world);
+    assert.ok(x >= 40 && x <= w - 40 && y >= 40 && y <= h - 40, `seed ${seed}`);
+    if (x === 40) clamped.add('left');
+    if (x === w - 40) clamped.add('right');
+    if (y === 40) clamped.add('top');
+    if (y === h - 40) clamped.add('bottom');
+  }
+  assert.equal(clamped.size, 4);
 });

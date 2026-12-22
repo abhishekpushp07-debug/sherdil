@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.05 [SOL] [T1] Test the Hawai air strike (repaired)
 - [x] P041.06 [SOL] [T1] Test the Dawai medical box (repaired)
 - [x] P041.07 [SOL] [T1] Test that timed powers run out (repaired)
-- [ ] P041.08 [SOL] [T1] Test where a dropped crate lands
+- [x] P041.08 [SOL] [T1] Test where a dropped crate lands (repaired)
 - [ ] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover
 - [ ] P041.10 [SOL] [T1] Test the pickup radius
 - [ ] P041.11 [SOL] [T1] Move HUD timers into a pure function
@@ -94,7 +94,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Answer any le
 ### P041.08  Test where a dropped crate lands   [SOL] [T1]
 Goal:   A test proves a timed crate lands 190 pixels from the soldier and at least 40 inside the map.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "crate drop position" on a mission copy with one drop at time zero and no obstacles. 2. Call updateScript and assert the crate is 190 from a centred soldier. 3. Move the soldier to a corner, repeat over 50 seeds, and assert 40 or more inside.
 Check:  npm run test:one -- "crate drop position"
 Expect: 1 pass, 0 fail
