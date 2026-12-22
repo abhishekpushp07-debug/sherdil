@@ -267,6 +267,7 @@ export const STRINGS: Record<string, Row> = {
   'reward.unlocked': ['Naya khula:', 'नया खुला:', 'Unlocked:'], 'reward.coins': ['Sikke', 'सिक्के', 'Coins'],
 
   'settings.blood': ['Khoon dikhao', 'ख़ून दिखाओ', 'Show blood'], 'settings.sound': ['Awaaz', 'आवाज़', 'Sound'], 'settings.music': ['Sangeet', 'संगीत', 'Music'],
+  'settings.shake': ['Screen ka hilna', 'स्क्रीन का हिलना', 'Screen shake'],
   'settings.vibrate': ['Vibration', 'वाइब्रेशन', 'Vibration'], 'settings.lang': ['Bhasha', 'भाषा', 'Language'], 'settings.privacy': ['Privacy', 'प्राइवेसी', 'Privacy'],
   'settings.credits': ['Shraddhanjali aur credits', 'श्रद्धांजलि और श्रेय', 'Tribute and credits'],
   'settings.reset': ['Progress mitaao', 'प्रगति मिटाएँ', 'Reset progress'],
