@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.19 [SOL] [T5] Record the weapon range table
 - [x] P007.20 [ASTRA] [T1] Capture one CPU profile
 - [x] P007.21 [ASTRA] [T5] List the five hottest functions
-- [ ] P007.22 [ASTRA] [T1] Count new objects made each tick
+- [x] P007.22 [ASTRA] [T1] Count new objects made each tick
 - [ ] P007.23 [SOL] [T5] Record allocations for the busy cases
 - [ ] P007.24 [ASTRA] [T5] Decide whether crowd speed work is needed
 - [ ] P007.25 [SOL] [T2] Phase gate: converge phase 7
