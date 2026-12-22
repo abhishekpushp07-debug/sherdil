@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { meterFrame, meterNew } from '../../src/app/devOverlay.ts';
+import { drawMeter, meterFrame, meterNew } from '../../src/app/devOverlay.ts';
+import type { Ctx } from '../../src/render/primitives.ts';
 
 test('devOverlay: fps meter averages one second', () => {
   const start = 7400;
@@ -20,4 +21,27 @@ test('devOverlay: fps meter averages one second', () => {
     assert.equal(meter.fps, 60);
   }
   assert.equal(meterFrame(meter, nextWindow + 30 * 33.34).fps, 30);
+});
+
+test('devOverlay: drawMeter paints the rate', () => {
+  const boxes: [number, number][] = [];
+  const labels: [string, number][] = [];
+  let savedAlpha = 1;
+  let alpha = 0.8;
+  const ctx = {
+    get globalAlpha() { return alpha; },
+    set globalAlpha(value: number) { alpha = value; },
+    save() { savedAlpha = alpha; },
+    restore() { alpha = savedAlpha; },
+    beginPath() {},
+    rect(x, y) { boxes.push([x, y]); },
+    fill() {},
+    fillText(label) { labels.push([label, alpha]); },
+  } satisfies Partial<Ctx>;
+
+  drawMeter(ctx as unknown as Ctx, { ...meterNew(), fps: 60 });
+
+  assert.deepEqual(boxes, [[8, 1180]]);
+  assert.deepEqual(labels, [['60 fps', 0.5]]);
+  assert.equal(ctx.globalAlpha, 0.8);
 });

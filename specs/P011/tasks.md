@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.08 [SOL] [T1] Listen for the page going away
 - [x] P011.09 [SOL] [T5] Record that render interpolation is off
 - [x] P011.10 [SOL] [T1] Measure the frame rate
-- [ ] P011.11 [SOL] [T1] Draw the frame counter
+- [x] P011.11 [SOL] [T1] Draw the frame counter
 - [ ] P011.12 [SOL] [T1] Detect dev mode from the address
 - [ ] P011.13 [SOL] [T1] Add speed control to the loop
 - [ ] P011.14 [SOL] [T1] Map dev keys to speeds
