@@ -1,5 +1,6 @@
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
+import { boardFor } from './boards.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
 import type { Save } from './save.ts';
 
@@ -58,3 +59,14 @@ export function endlessRecords(save: Pick<Save, 'stars' | 'endlessBest'>): Endle
   if (!unlocked(save, ENDLESS.id)) return { unlocked: false, bestSeconds: null };
   return { unlocked: true, bestSeconds: save.endlessBest || null };
 }
+
+export const BOARD_TABS = ['time', 'kills', 'endless', 'stars'] as const;
+export type BoardTab = typeof BOARD_TABS[number];
+export type BoardChoice = number | 'week' | 'all';
+
+export const BOARD_CHOICES: Readonly<Record<BoardTab, readonly BoardChoice[]>> = {
+  time: MISSIONS.filter(m => boardFor(m) === 'time').map(m => m.id),
+  kills: MISSIONS.filter(m => boardFor(m) === 'kills').map(m => m.id),
+  endless: ['week', 'all'],
+  stars: [0],
+};

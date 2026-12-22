@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P083.01 [SOL] [T1] Define the four tabs and their missions
+- [x] P083.01 [SOL] [T1] Define the four tabs and their missions
 - [ ] P083.02 [SOL] [T1] Build the server key for a board
 - [ ] P083.03 [SOL] [T1] Format board times
 - [ ] P083.04 [SOL] [T1] Format kill and star values

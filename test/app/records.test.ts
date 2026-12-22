@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BOARD_CHOICES, BOARD_TABS } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -126,4 +127,12 @@ test('records: Endless displays its separate best, including runs over an hour',
   const endless = endlessRecords(save);
   assert.deepEqual(endless, { unlocked: true, bestSeconds: 3899.75 });
   assert.equal(formatPlayTime(endless.bestSeconds), '1:04:59');
+});
+
+test('records tabs: time and kills lists match the design', () => {
+  assert.deepEqual(BOARD_TABS, ['time', 'kills', 'endless', 'stars']);
+  assert.deepEqual(BOARD_CHOICES.time, [2,3,4,9,10,12,13,14,17,19,20]);
+  assert.deepEqual(BOARD_CHOICES.kills, [1,5,6,7,8,11,15,16,18]);
+  assert.deepEqual(BOARD_CHOICES.endless, ['week', 'all']);
+  assert.deepEqual(BOARD_CHOICES.stars, [0]);
 });
