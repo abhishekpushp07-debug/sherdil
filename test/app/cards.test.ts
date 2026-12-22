@@ -38,3 +38,13 @@ test('cards: every card has a name in three languages', () => {
     assert.ok(row?.every(label => label.trim().length > 0), key);
   }
 });
+
+test('cards: number labels exist', () => {
+  const ids = ['damage', 'wait', 'count', 'area', 'pierce', 'range', 'guard', 'maxhp', 'regen', 'heal', 'power'];
+  for (const id of ids) {
+    const key = `card.num.${id}`;
+    const row = STRINGS[key];
+    assert.equal(row?.length, 3, key);
+    assert.ok(row?.every(label => label.trim().length > 0), key);
+  }
+});
