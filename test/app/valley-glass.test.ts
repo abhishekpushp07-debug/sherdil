@@ -37,3 +37,29 @@ test('valley glass: the visor uses world reflection and scene light in the share
   assert.equal(mesh.material.envMap, null);
   release(root);
 });
+
+test('valley glass: smooth cylindrical wrap stays continuous across the raised nose and seals', () => {
+  const { root } = makeSoldier('hero');
+  const mesh = root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh);
+  const normal = mesh.geometry.getAttribute('normal'), uv = mesh.geometry.getAttribute('uv');
+  const rows = new Map<number, number[]>();
+  for (let i = 0; i < uv.count; i++) {
+    const h = -8 - uv.getY(i);
+    if (h <= .09 || h >= .92) continue;
+    const line = rows.get(h) ?? [];
+    const x = normal.getX(i), y = normal.getY(i), z = normal.getZ(i);
+    assert.ok(z < -.2 && Math.abs(Math.hypot(x,y,z)-1) < .0001);
+    assert.ok(Math.abs(y/z + .29*(2*h-1)) < .00001);
+    line.push(x);
+    rows.set(h, line);
+  }
+  assert.ok(rows.size >= 9);
+  for (const row of rows.values()) {
+    assert.equal(row.length, 21);
+    for (let i = 1; i < row.length; i++) {
+      assert.ok(row[i]! > row[i-1]! && row[i]!-row[i-1]! < .14);
+    }
+  }
+  release(root);
+});

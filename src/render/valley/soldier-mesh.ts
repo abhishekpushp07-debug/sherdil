@@ -7,6 +7,7 @@ const curve = (v: number, power: number) => Math.sign(v) * Math.abs(v) ** power;
 
 // Work in local joint axes. Bake each part once in bind space into a single indexed skin.
 export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, crowd = false) {
+  const optical: number[] = [];
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
   const joints: number[] = [], weights: number[] = [], joins: number[] = [];
   const offset = new Vector3(), color = new Color();
@@ -283,6 +284,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
       for (let i = 0; i <= across; i++) {
         const [x,y,z,tint,light = 1,texU = 0,texV = 0] = sample(i,j);
         color.setHex(tint);
+        if (texV < -8.09 && texV > -8.92) optical.push(base + i, x, -8-texV);
         vertex(x,y,z,light,texU,texV);
       }
       if (wrap) joins.push(base,base + across);
@@ -323,6 +325,15 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
       u.fromBufferAttribute(normals, a).add(v.fromBufferAttribute(normals, b)).normalize();
       normals.setXYZ(a,u.x,u.y,u.z);
       normals.setXYZ(b,u.x,u.y,u.z);
+    }
+    // Facet normals near the gasket would bend the reflected skyline into
+    // streaks. Follow the tangent to the molded lens across its clear aperture.
+    for (let i = 0; i < optical.length; i += 3) {
+      const x = optical[i+1]!, h = optical[i+2]!;
+      const t = Math.asin(x*Math.sin(1.2)/.097) / 1.2;
+      const slope = .128*t*Math.sin(1.2)/(.097*1.2*Math.cos(t*1.2));
+      u.set(slope,.29*(2*h-1),-1).normalize();
+      normals.setXYZ(optical[i]!,u.x,u.y,u.z);
     }
     return result;
   }
