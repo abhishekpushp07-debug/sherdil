@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DT, PLAYER } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(4);
 
@@ -28,3 +28,5 @@ test('m4: goal', () => {
   step(w, { mx: 1, my: 0, pick: -1 });
   assert.ok(Math.abs(w.p.pos.x - x - PLAYER.speed * 0.6 * DT) < 1e-8);
 });
+
+test('m4: weather', () => assertClearWeather(mission));
