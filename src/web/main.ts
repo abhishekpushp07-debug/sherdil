@@ -7,7 +7,7 @@ import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
 import { createControls, movement, setMovementKey } from '../app/controls.ts';
-import { FULL, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
+import { FULL, gateStick, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
@@ -467,6 +467,7 @@ function invalidate(): void {
 }
 function frame(now: number): void {
   pending = false;
+  if (world) stick = gateStick(stick, world.status, screen.at !== 'play');
   if (surfaceLost || !view.scale) return;
   // Cover the bars in backing pixels. Only the fitted rectangle may reveal WebGL.
   c.save();
@@ -586,6 +587,7 @@ layout();
 // A trip to the lock screen or another tab must never cost the player a mission.
 watchPage(window, document, () => {
   pageAway = true;
+  resetInput();
   syncAvailability();
 }, () => {
   pageAway = false;
