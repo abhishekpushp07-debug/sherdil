@@ -44,10 +44,9 @@ class ObjectivesTest {
     @Test
     fun `Objectives · a step is one of 12 kinds`() {
         assertEquals(12, StepKind.entries.size)
-        assertEquals("Unknown step kind dance", assertFailsWith<IllegalArgumentException> { StepKind.of("dance") }.message)
         val authored = JsonParser.parseString(File(System.getProperty("repo"), "design2/missions.json").readText()).asJsonArray
-        val used = authored.flatMap { it.asJsonObject["steps"].asJsonArray }.map { StepKind.of(it.asJsonArray[0].asString) }
-        assertEquals(StepKind.entries.toSet(), used.toSet())
+        val used = authored.flatMap { it.asJsonObject["steps"].asJsonArray }.map { it.asJsonArray[0].asString }
+        assertEquals(StepKind.entries.map { it.id }.toSet(), used.toSet())
     }
 
     @Test
@@ -58,6 +57,16 @@ class ObjectivesTest {
         assertContains(problems(Step.Reach("reach", Vec2(-1.0, 50.0))), "Step reach is outside the map")
         assertContains(problems(Step.Collect("collect", Yard.RADIO, scout = 99)), "Nobody has the scout's id 99")
         assertContains(problems(Step.Plant("plant", emptyList(), 60)), "Step plant has no spots")
+        val nobody = listOf(Yard.PROBES[0].copy(men = emptyList()))
+        assertContains(problems(Step.Defend("defend", Yard.HUT, nobody, 210)), "Step defend has a group with no men")
+    }
+
+    @Test
+    fun `Objectives · a step without rules is refused with a reason`() {
+        val vague = assertFailsWith<IllegalArgumentException> { Step.Planned("go", StepKind.REACH) }
+        assertEquals("Step go of kind reach needs its own places and times", vague.message)
+        val later = assertFailsWith<IllegalArgumentException> { Mission(Yard.SCENARIO, chain(5)).start(1) }
+        assertEquals("Only a chain of reach, plant, defend, collect, mark can be played", later.message)
     }
 
     @Test

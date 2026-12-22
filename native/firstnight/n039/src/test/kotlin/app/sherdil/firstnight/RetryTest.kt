@@ -81,6 +81,28 @@ class RetryTest {
         assertEquals(0, attempt.run)
     }
 
+    @Test
+    fun `Retry · a finger that was down when the post became safe does not take the radio`() {
+        val attempt = Attempt(Yard.mission, Rules.BASE, 7)
+        val hold = Input(take = Yard.RADIO, holdFire = true)
+        with(Night.of(attempt.world)) {
+            arrived = 0
+            pressure = -6300
+            spots.fill(SpotState.SPENT)
+            radioAt = attempt.world.soldier.pos
+        }
+        attempt.step(hold)
+        assertEquals("collect", Night.of(attempt.world).step?.id)
+        attempt.world.soldier.hp = 0.0
+        attempt.step(hold)
+        attempt.retry()
+        attempt.step(Input())
+        assertEquals("collect", Night.of(attempt.world).step?.id)
+        attempt.step(hold)
+        attempt.step(Input())
+        assertEquals("mark", Night.of(attempt.world).step?.id)
+    }
+
     /** Example values for fields that can be null. */
     private fun changed(now: Any?, type: Class<*>): Any = when {
         now is Boolean -> !now

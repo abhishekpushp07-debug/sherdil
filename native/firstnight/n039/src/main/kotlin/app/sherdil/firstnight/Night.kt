@@ -25,8 +25,6 @@ private const val ARRIVAL_METRES = 3.0
 private const val PLACE_TICKS = 60
 private const val LIGHT_TICKS = 90
 
-private val PLAYED = listOf(StepKind.REACH, StepKind.PLANT, StepKind.DEFEND, StepKind.COLLECT, StepKind.MARK)
-
 /** The map is flat, so the mission remembers which floor of the hut he is on. */
 enum class Floor { OUTSIDE, ROOM, ROOF }
 
@@ -159,7 +157,7 @@ private fun playMission(world: World) {
     val night = Night.of(world)
     val before = night.step
     night.takeRadio(world)
-    night.finishHold(world)
+    if (before !== night.collect) night.finishHold(world)
     if (before === night.reach && distance(world.soldier.pos, night.reach.at) <= ARRIVAL_METRES) night.arrived = world.tick
     if (night.step === night.plant && (night.ready || world.tick - night.arrived!! >= ticks(night.plant.seconds))) night.pressure = world.tick
     if (night.step === night.defend) night.attack(world)
@@ -212,20 +210,23 @@ private fun Night.disturbed(world: World): Boolean {
 
 /**
  * The radio lies where the scout fell, or where he stands when the post is safe.
- * He takes the radio by letting go of the button beside it. Before the post is safe the button only shows him the clue.
+ * He takes it by pressing the button beside it and letting go there. Before the post is safe the button only shows him the clue.
  */
 private fun Night.takeRadio(world: World) {
     val scout = world.foe(collect.scout)
     if (radioAt == null && scout != null && scout.hp <= 0.0) radioAt = scout.pos
     if (radioAt == null && step === collect) radioAt = scout?.pos ?: mission.roster.first { it.id == collect.scout }.pos
     val at = radioAt ?: return
-    if (distance(world.soldier.pos, at) > REACH) return
-    val pressed = world.controls.take == collect.radio
-    if (step === collect && !pressed && world.lastControls.take == collect.radio) radioHeld = true
+    val near = distance(world.soldier.pos, at) <= REACH
+    val pressed = near && world.controls.take == collect.radio
     if (step === defend && pressed && !clueSeen) {
         clueSeen = true
         world.events += NightEvent.ClueSeen
     }
+    if (step !== collect) return
+    if (near && !pressed && holding == collect.radio) radioHeld = true
+    // A finger that was down before this step does not count, also after a retry.
+    if (!pressed) holding = null else if (world.lastControls.take != collect.radio) holding = collect.radio
 }
 
 /**

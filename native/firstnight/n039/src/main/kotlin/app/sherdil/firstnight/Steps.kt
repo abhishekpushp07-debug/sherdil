@@ -22,12 +22,11 @@ enum class StepKind(val id: String) {
     KILL("kill"),
     EXTRACT("extract"),
     DEFUSE("defuse"),
-    SURVIVE("survive");
-
-    companion object {
-        fun of(id: String) = requireNotNull(entries.find { it.id == id }) { "Unknown step kind $id" }
-    }
+    SURVIVE("survive"),
 }
+
+/** The chain of this night. These five kinds have rules, and each has its own class of step. */
+internal val PLAYED = listOf(StepKind.REACH, StepKind.PLANT, StepKind.DEFEND, StepKind.COLLECT, StepKind.MARK)
 
 /** A marked place for one device. The heading points the device at whoever comes. */
 data class Spot(val id: Long, val at: Vec2, val heading: Double)
@@ -68,7 +67,11 @@ sealed interface Step {
     }
 
     /** A step of a later operation. It can be authored, but nothing plays it yet. */
-    data class Planned(override val id: String, override val kind: StepKind) : Step
+    data class Planned(override val id: String, override val kind: StepKind) : Step {
+        init {
+            require(kind !in PLAYED) { "Step $id of kind ${kind.id} needs its own places and times" }
+        }
+    }
 }
 
 internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
@@ -100,6 +103,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
         for (step in steps) when (step) {
             is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
             is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
+            is Step.Defend -> if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
             else -> {}
         }
