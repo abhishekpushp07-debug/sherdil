@@ -83,8 +83,8 @@ private const val PULL_SHARE = 0.15
 internal fun atRest(gun: Gun): Handling {
     val sockets = SOCKETS.getValue(gun.weapon)
     return Handling(
-        left = sockets.support!!,
-        right = sockets.grip,
+        left = sockets.support!!.at,
+        right = sockets.grip.at,
         oldBox = sockets.feed.takeIf { gun.weapon.feed == Feed.CLOSED_BOLT },
         // The slide stays back after the last round and runs forward on the tick that brings new ones.
         bolt = if (gun.weapon == Weapon.PISTOL && gun.rounds == 0) 1.0 else 0.0,
