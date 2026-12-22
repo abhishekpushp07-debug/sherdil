@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P073 The flag and the endings: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.23 [SOL] [T1] Apply the skip wait to cards and credits (repaired)
 - [x] P073.24 [SOL] [T1] Test every ending trigger
 - [x] P073.26 [SOL] [T5] Give the summit scene a heading and legible ending type
-- [ ] P073.25 [SOL] [T2] Phase gate: the flag and the endings
+- [x] P073.25 [SOL] [T2] Phase gate: the flag and the endings
 
 ### P073.01  Time the flag scene   [SOL] [T1]
 Goal:   Pure functions give the flag scene's stages for any time and allow skipping from 2 seconds.
@@ -262,3 +264,11 @@ Do:     Use the mission title and the existing story caption box, leaving its to
 Check:  LOOK: From Credits replay the summit in English, Hindi and Hinglish.
 Expect: No letters cross the picture, the button or the screen edge.
 If stuck: Keep the same indicators in both game views.
+
+## Verification
+
+- The summit geometry in `src/app/endings.ts` drives `src/render/flag.ts` and `src/render/valley/summit-mast.ts`. The lower edge stays at least 166 logical pixels above the crest. The reveal preserves the saffron, white and green order. No snow crosses the cloth.
+- `part2Due` and `markPart2` use the existing story key. The browser win check led to Part 2, stored the marker, and returned to the unlock queue. Credit replays left the entire stored profile unchanged.
+- `test/app/endings.test.ts` covers the ad exclusions, all win and loss triggers and replay plans. The result is recorded once before either ending. The Menu and Credits paths stay offline.
+- `test/app/flag.test.ts`, `test/app/credits.test.ts` and `test/app/story.test.ts` cover the first two seconds, held input and the next card. The post-win skip checks also passed in Chromium with a controlled clock. The sequence was started by the development win key.
+- Inspected the live WebGL ascent, grip, unfold and full flag. Compared the fallback at two and seven seconds. Both final texts and replay controls fit English, Hindi and Hinglish in the browser at 450 × 800.
