@@ -11,11 +11,25 @@ test('fresh v1 profiles contain all defaults and no personal details', () => {
       runs: 0, wins: 0, kills: 0, seconds: 0,
       byKind: { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
     },
-    owned: { uniforms: ['default'], guns: ['default'], helmets: ['default'] },
-    wearing: { uniform: 'default', gun: 'default', helmet: 'default' },
+    owned: { uniforms: ['jungle'], guns: ['steel'], helmets: ['standard'] },
+    wearing: { uniform: 'jungle', gun: 'steel', helmet: 'standard' },
     medals: {}, daily: { lastDay: null, streakDay: 0, claims: 0 }, seen: [],
     cloudVersion: 0, updatedAt: '1970-01-01T00:00:00.000Z',
   });
+});
+
+test('save: new save is empty', () => {
+  const now = '2026-01-02T03:04:05.000Z';
+  const save = newSave(now);
+  assert.equal(save.updatedAt, now);
+  assert.equal(save.coins, 0);
+  assert.deepEqual(save.stars, {});
+  assert.equal(save.totals.kills, 0);
+  assert.ok(save.blood && save.sound && save.music && save.vibrate);
+  assert.equal(save.lang, 0);
+  assert.equal(save.adsPersonal, false);
+  assert.deepEqual(save.owned, { uniforms: ['jungle'], guns: ['steel'], helmets: ['standard'] });
+  assert.deepEqual(save.wearing, { uniform: 'jungle', gun: 'steel', helmet: 'standard' });
 });
 
 test('new profiles never share mutable progress, inventory or settings', () => {
@@ -93,7 +107,12 @@ test('decode preserves populated v1 profiles including fractional times and leap
   save.seen = ['intro'];
   save.cloudVersion = 1;
   save.updatedAt = '2024-02-29T12:00:00+01:00';
-  for (const profile of [save, newSave()]) {
+  const legacyEquipment: Save = {
+    ...newSave(),
+    owned: { uniforms: ['default'], guns: ['default'], helmets: ['default'] },
+    wearing: { uniform: 'default', gun: 'default', helmet: 'default' },
+  };
+  for (const profile of [save, newSave(), legacyEquipment]) {
     assert.deepEqual(decodeSave(JSON.stringify(profile)), { kind: 'ok', save: profile });
   }
 });

@@ -1,3 +1,4 @@
+import shop from '../../design/shop.json' with { type: 'json' };
 import type { EnemyKind } from '../core/types.ts';
 import type { Lang } from '../core/data/strings.ts';
 
@@ -24,7 +25,14 @@ export type Save = {
   updatedAt: string; // ISO time of the last write
 };
 
-export function newSave(): Save {
+const freeEquipment: Save['wearing'] = {
+  uniform: shop.uniforms[0]?.id ?? 'default',
+  gun: shop.guns[0]?.id ?? 'default',
+  helmet: shop.helmets[0]?.id ?? 'default',
+};
+
+// Callers without a recorded write keep the prototype's epoch timestamp.
+export function newSave(nowIso = '1970-01-01T00:00:00.000Z'): Save {
   return {
     v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true,
     birthYear: null, adsPersonal: false, stars: {}, best: {}, endlessBest: 0, coins: 0,
@@ -32,11 +40,10 @@ export function newSave(): Save {
       runs: 0, wins: 0, kills: 0, seconds: 0,
       byKind: { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
     },
-    owned: { uniforms: ['default'], guns: ['default'], helmets: ['default'] },
-    wearing: { uniform: 'default', gun: 'default', helmet: 'default' },
+    owned: { uniforms: [freeEquipment.uniform], guns: [freeEquipment.gun], helmets: [freeEquipment.helmet] },
+    wearing: { ...freeEquipment },
     medals: {}, daily: { lastDay: null, streakDay: 0, claims: 0 }, seen: [],
-    // A new or migrated save has no recorded write yet.
-    cloudVersion: 0, updatedAt: '1970-01-01T00:00:00.000Z',
+    cloudVersion: 0, updatedAt: nowIso,
   };
 }
 
