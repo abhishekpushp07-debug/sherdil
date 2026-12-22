@@ -4,7 +4,7 @@ import { coinsShown, newBest, newStarBonus, resultView, rewardLine, starCues, st
 import { tipKey } from '../../src/app/result-loss.ts';
 import { ENDLESS, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
-import type { RunResult } from '../../src/core/types.ts';
+import type { HurtBy, RunResult } from '../../src/core/types.ts';
 
 const won: Readonly<RunResult> = {
   mission: 1, seed: 1, won: true, seconds: 65, kills: 350,
@@ -18,13 +18,16 @@ test('results: a won run gives a won view', () => {
   assert.deepEqual(resultView({ ...won, won: false, stars: 0 }, 140), { kind: 'lost', ...stats });
 });
 
-test('results: sipahi tip', () => {
-  const key = tipKey({ touch: 40, bullet: 0, sniper: 0, shell: 0, rock: 0 });
-  assert.equal(key, 'tip.touch');
+function checkDamageTip(source: HurtBy): void {
+  const key = tipKey({ touch: 0, bullet: 0, sniper: 0, shell: 0, rock: 0, [source]: 40 });
+  assert.equal(key, `tip.${source}`);
   const row = STRINGS[key];
   assert.equal(row?.length, 3);
   assert.ok(row?.every(line => line.trim().length > 0));
-});
+}
+
+test('results: sipahi tip', () => checkDamageTip('touch'));
+test('results: tez tip', () => checkDamageTip('touch'));
 
 test('results: stars appear 0.4 s apart', () => {
   assert.deepEqual([-1, 0, 0.399, 0.4, 0.7999999999, 1.2, 3].map(time => starsShown(3, time)),

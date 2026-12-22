@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P043.11 [SOL] [T1] Add its hit and fall rows
 - [x] P043.12 [SOL] [T1] Map its sounds
 - [x] P043.13 [SOL] [T1] Write its first-sight line (repaired)
-- [ ] P043.14 [SOL] [T1] Test its tip on the lose screen
+- [x] P043.14 [SOL] [T1] Test its tip on the lose screen
 - [ ] P043.15 [SOL] [T1] Count it in the save
 - [ ] P043.16 [SOL] [T1] Check the medals that count it
 - [ ] P043.17 [SOL] [T1] Test where it appears
