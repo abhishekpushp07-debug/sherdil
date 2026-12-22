@@ -73,6 +73,28 @@ class PictureTest {
     }
 
     @Test
+    fun `Picture · a foe looking the other way gets a grey line and a dead one gets none`() {
+        val soldier = scene.soldier
+        val lookout = scene.foe(2)!!.apply { pos = Vec2(44.0, 12.0) }
+        val away = Picture(scene).sightLine(lookout, soldier)
+        assertTrue(away.shows(Ink.FAR, lookout.pos, soldier.pos))
+        lookout.heading = headingOf(soldier.pos - lookout.pos)
+        assertTrue(Picture(scene).sightLine(lookout, soldier).shows(Ink.CLEAR, lookout.pos, soldier.pos))
+        lookout.hp = 0.0
+        val others = Picture(scene).cones(scene.foes - lookout).at(37.0, 16.0)
+        val dead = Picture(scene).cones().sightLines().people()
+        assertEquals(others, dead.at(37.0, 16.0))
+        assertTrue(!dead.shows(Ink.CLEAR, lookout.pos, soldier.pos))
+    }
+
+    @Test
+    fun `Picture · a cone never changes the shade of cover`() {
+        val picture = Picture(scene)
+        val boulder = picture.at(22.0, 21.0)
+        assertEquals(boulder, picture.cones().at(22.0, 21.0))
+    }
+
+    @Test
     fun `Picture · drawing changes nothing and the file opens again`() {
         val before = scene.fingerprint()
         val soldier = scene.soldier

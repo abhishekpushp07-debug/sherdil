@@ -3,8 +3,10 @@ package app.sherdil.rules.tools
 import app.sherdil.rules.Body
 import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
@@ -12,9 +14,12 @@ import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.bulletPath
 import app.sherdil.rules.canSee
+import app.sherdil.rules.contains
 import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.lineOfSight
+import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.randomPilot
 import app.sherdil.rules.scenarios.SCENARIOS
@@ -48,6 +53,8 @@ object Ink {
     val BULLET = Color(0xb45309)
     val SOLDIER = Color(0x1d4ed8)
     val FOE = Color(0x7c2d12)
+    val CONE = Color(0xb45309)
+    val DEAD = Color(0x9ca3af)
     val TEXT = Color(0x1f2937)
 }
 
@@ -62,7 +69,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
     private val pen: Graphics2D = image.createGraphics()
     private val map = Rectangle2D.Double(0.0, TOP.toDouble(), view.w * scale, view.h * scale)
 
-    private val labels = mutableListOf<Rectangle2D>()
+    private val labels = mutableListOf<Label>()
 
     init {
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -73,13 +80,21 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
         pen.clip = map
         ground()
         cover()
+        if (world.cover.size <= MOST_LABELS) for (piece in world.cover) {
+            label(corner(piece.shape), "${piece.kind.id}, ${piece.kind.height.name.lowercase()}")
+        }
     }
 
     fun x(at: Vec2) = (at.x - view.x) * scale
     fun y(at: Vec2) = (at.y - view.y) * scale + TOP
 
-    /** How far each foe sees a standing man in the open. A lamp shows its yellow circle from farther away. */
-    fun cones(foes: List<Foe> = world.foes) = apply {
+    private val living get() = world.foes.filter { it.hp > 0.0 }
+
+    /**
+     * How far each living foe sees a standing man in the open. Cover does not cut the cone, so ask sightLines who is hidden.
+     * A lamp shows its yellow circle from farther away.
+     */
+    fun cones(foes: List<Foe> = living) = apply {
         for (foe in foes) {
             val reach = foe.kind.sight * world.weather.sight * scale
             // Java measures from east, anticlockwise.
@@ -87,26 +102,35 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
                 x(foe.pos) - reach, y(foe.pos) - reach, reach * 2, reach * 2,
                 90 - foe.heading / DEGREE - foe.kind.cone / 2, foe.kind.cone, Arc2D.PIE,
             )
-            pen.color = Color(0xb4, 0x53, 0x09, 26)
+            pen.color = Color(Ink.CONE.red, Ink.CONE.green, Ink.CONE.blue, 26)
             pen.fill(wedge)
-            pen.color = Color(0xb4, 0x53, 0x09, 110)
+            pen.color = Color(Ink.CONE.red, Ink.CONE.green, Ink.CONE.blue, 110)
             pen.stroke = BasicStroke(1.2f)
             pen.draw(wedge)
         }
+        // Again, so a cone never tints the shade that tells the height.
+        cover()
     }
 
-    /** From the soldier to every foe, unless told otherwise. */
-    fun sightLines(viewers: List<Body> = listOf(world.soldier), targets: List<Body> = world.foes) = apply {
+    /** From the soldier to every living foe, unless told otherwise. */
+    fun sightLines(viewers: List<Body> = listOf(world.soldier), targets: List<Body> = living) = apply {
         for (viewer in viewers) for (target in targets) sightLine(viewer, target)
     }
 
-    /** Solid when seen. Dashed with a cross where something blocks it. Dotted when only distance, light or the view cone hides him. */
+    /** The arrow points from the viewer to the target. Solid when seen. Dashed with a cross where something blocks it. Dotted when only distance, light or the view cone hides him. */
     fun sightLine(viewer: Body, target: Body) = apply {
         when {
-            canSee(world, viewer, target) -> line(viewer.pos, target.pos, Ink.CLEAR)
-            lineOfSight(world, viewer.pos, viewer.eyes, target.pos, target.eyes) -> line(viewer.pos, target.pos, Ink.FAR, 2f, 6f)
+            canSee(world, viewer, target) -> {
+                line(viewer.pos, target.pos, Ink.CLEAR)
+                arrow(viewer.pos, target.pos, Ink.CLEAR)
+            }
+            lineOfSight(world, viewer.pos, viewer.eyes, target.pos, target.eyes) -> {
+                line(viewer.pos, target.pos, Ink.FAR, 3f, 5f)
+                arrow(viewer.pos, target.pos, Ink.FAR)
+            }
             else -> {
                 line(viewer.pos, target.pos, Ink.BLOCKED, 10f, 7f)
+                arrow(viewer.pos, target.pos, Ink.BLOCKED)
                 // Class 0 passes nothing, so a bullet of that class stops where sight does.
                 bulletPath(world, viewer.pos, viewer.eyes, target.pos, target.eyes, penetration = 0).stoppedAt
                     ?.let { cross(between(viewer.pos, target.pos, it), Ink.BLOCKED) }
@@ -114,22 +138,30 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
         }
     }
 
-    /** Solid up to where the round stops, with how many pieces it went through. */
+    /** Solid up to where the round stops, with how many pieces it went through. It runs beside the sight line, so both show. */
     fun bullet(from: Body, to: Body, penetration: Int) = apply {
         val path = bulletPath(world, from.pos, from.eyes, to.pos, to.eyes, penetration)
-        val end = path.stoppedAt?.let { between(from.pos, to.pos, it) } ?: to.pos
-        line(from.pos, end, Ink.BULLET)
+        val beside = forward(headingOf(to.pos - from.pos) + Math.PI / 2) * (5 / scale)
+        val start = from.pos + beside
+        val target = to.pos + beside
+        val end = between(start, target, path.stoppedAt ?: 1.0)
+        line(start, end, Ink.BULLET)
         if (path.blocked) {
-            line(end, to.pos, Ink.BULLET, 2f, 8f)
+            line(end, target, Ink.BULLET, 2f, 8f)
             cross(end, Ink.BULLET)
         }
         val passed = path.crossed.size - if (path.blocked) 1 else 0
         label(end, "class $penetration, passes $passed, damage x${path.scale}", Ink.BULLET)
     }
 
-    /** Everyone, with facing and a label. A crouched man is a smaller disc and a prone man a small ring. */
+    /** Everyone, with facing and a label. A crouched man is a smaller disc, a prone man a small ring and a dead man a grey cross. */
     fun people(name: (Body) -> String = ::nameOf) = apply {
+        val crowded = world.foes.count { it.pos in view } > MOST_LABELS
         for (body in world.foes + world.soldier) {
+            if (body.hp <= 0.0) {
+                cross(body.pos, Ink.DEAD)
+                continue
+            }
             val ink = if (body is Foe) Ink.FOE else Ink.SOLDIER
             line(body.pos, body.pos + forward(body.heading) * (20 / scale), ink)
             val size = if (body.stance == Stance.STAND) 9.0 else 6.5
@@ -139,7 +171,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
             pen.color = if (body.stance == Stance.PRONE) ink else Color.WHITE
             pen.stroke = BasicStroke(2f)
             pen.draw(disc)
-            label(body.pos, name(body), ink)
+            if (body.pos in view && (body is Soldier || !crowded)) label(body.pos, name(body), ink)
         }
     }
 
@@ -149,23 +181,29 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
         pen.draw(Line2D.Double(x(from), y(from), x(to), y(to)))
     }
 
+    private fun arrow(from: Vec2, to: Vec2, ink: Color) {
+        val back = headingOf(to - from) + Math.PI
+        val tip = between(from, to, 0.6)
+        for (side in listOf(-0.5, 0.5)) line(tip, tip + forward(back + side) * (12 / scale), ink)
+    }
+
     fun cross(at: Vec2, ink: Color) = apply {
         pen.color = ink
         pen.stroke = BasicStroke(3.2f)
         for (side in listOf(-7.0, 7.0)) pen.draw(Line2D.Double(x(at) - 7, y(at) - side, x(at) + 7, y(at) + side))
     }
 
-    /** Beside a place, inside the map and clear of earlier labels when there is room. */
+    /** Beside a place, inside the map and clear of earlier labels when there is room. Labels go on last, over everything. */
     fun label(at: Vec2, text: String, ink: Color = Ink.TEXT) = apply {
         val width = TextLayout(text, font(15), pen.fontRenderContext).advance.toDouble()
         val left = min(x(at) + 13, map.maxX - width - 6)
         val spots = LABEL_ROWS.map { row -> Rectangle2D.Double(left, (y(at) - 26 + row * 19).coerceIn(map.minY + 3, map.maxY - 22), width, 18.0) }
-        val spot = spots.firstOrNull { labels.none(it::intersects) } ?: spots.first()
-        labels += spot
-        write(text, left, spot.y + 15, 15, ink)
+        val spot = spots.firstOrNull { labels.none { label -> it.intersects(label.spot) } } ?: spots.first()
+        labels += Label(spot, text, ink)
     }
 
     fun write(file: File): File {
+        for ((spot, text, ink) in labels) write(text, spot.x, spot.y + 15, 15, ink)
         file.absoluteFile.parentFile.mkdirs()
         check(ImageIO.write(image, "png", file)) { "This Java cannot write PNG files" }
         return file
@@ -227,12 +265,12 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
                 CoverHeight.WALL -> Color(0x1c1917)
             }
             pen.fill(outline(piece.shape))
-            val corner = when (val shape = piece.shape) {
-                is Shape.Box -> Vec2(shape.x + shape.w, shape.y + shape.h)
-                is Shape.Circle -> Vec2(shape.x + shape.r, shape.y + shape.r)
-            }
-            if (world.cover.size <= MOST_LABELS) label(corner, "${piece.kind.id}, ${piece.kind.height.name.lowercase()}")
         }
+    }
+
+    private fun corner(shape: Shape) = when (shape) {
+        is Shape.Box -> Vec2(shape.x + shape.w, shape.y + shape.h)
+        is Shape.Circle -> Vec2(shape.x + shape.r, shape.y + shape.r)
     }
 
     private fun legend() {
@@ -244,27 +282,38 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
         var x = 12 + metres * scale + 10
         write("$metres m", x, y, 15, Ink.TEXT)
         x += 70
-        for ((text, ink) in listOf("seen" to Ink.CLEAR, "blocked at the cross" to Ink.BLOCKED, "out of range or view" to Ink.FAR, "bullet" to Ink.BULLET)) {
+        for ((text, ink) in listOf("seen" to Ink.CLEAR, "blocked at the cross" to Ink.BLOCKED, "out of range or view" to Ink.FAR, "bullet, beside" to Ink.BULLET, "cone ignores cover" to Ink.CONE)) {
             write(text, x, y, 15, ink)
             x += TextLayout(text, font(15), pen.fontRenderContext).advance + 26
         }
     }
+
+    private data class Label(val spot: Rectangle2D, val text: String, val ink: Color)
 
     private companion object {
         const val MOST_LABELS = 40
         val LABEL_ROWS = listOf(0, 1, -1, 2, -2)
 
         fun titleOf(world: World) = "${world.scenarioId ?: "world"}, tick ${world.tick}, ${world.weather.name.lowercase()}, seed ${world.seed}"
-        fun nameOf(body: Body) = if (body is Foe) "${body.kind.id} ${body.id}, ${body.stance.name.lowercase()}" else "soldier, ${body.stance.name.lowercase()}"
+        fun nameOf(body: Body): String {
+            val stance = body.stance.name.lowercase()
+            if (body !is Foe) return "soldier, $stance"
+            return listOfNotNull(
+                "${body.kind.id} ${body.id}", stance, body.posture.name.lowercase().takeIf { body.posture != Posture.OPEN },
+                "aiming".takeIf { body.aiming }, "surrendered".takeIf { body.surrendered },
+            ).joinToString()
+        }
     }
 }
 
-/** Plays a scenario with the random pilot for some ticks, then draws it: picture <scenario> [ticks] [seed]. */
+/** Plays a scenario with the random pilot for some ticks, then draws it: picture <scenario> [ticks] [seed] [west,north,width,height]. */
 fun main(args: Array<String>) {
-    val name = requireNotNull(args.getOrNull(0)) { "Use: picture <scenario> [ticks] [seed]. Scenarios: ${SCENARIOS.keys}" }
+    val name = requireNotNull(args.getOrNull(0)) { "Use: picture <scenario> [ticks] [seed] [west,north,width,height]. Scenarios: ${SCENARIOS.keys}" }
     val seed = args.getOrElse(2) { "1" }.toLong()
     val world = requireNotNull(SCENARIOS[name]) { "No scenario $name. Choose from ${SCENARIOS.keys}" }().world(seed)
     val pilot = randomPilot(seed)
     repeat(args.getOrElse(1) { "0" }.toInt()) { Rules.BASE.step(world, pilot(world)) }
-    println(Picture(world).cones().sightLines().people().write(File("build/$name.png")))
+    val view = args.getOrNull(3)?.split(',')?.map(String::toDouble)?.let { (x, y, w, h) -> Shape.Box(x, y, w, h) }
+        ?: Shape.Box(0.0, 0.0, world.size.w, world.size.h)
+    println(Picture(world, view).cones().sightLines().people().write(File("build/$name.png")))
 }
