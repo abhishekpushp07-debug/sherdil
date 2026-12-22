@@ -4,7 +4,7 @@ import type { Storage } from '../platform/storage.ts';
 import type { Board, BoardQuery, BoardRow, Net } from '../platform/net.ts';
 import { boardFor } from './boards.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
-import type { Save } from './save.ts';
+import { checkPlayerName, type Save } from './save.ts';
 
 export function campaignRecords(save: Pick<Save, 'stars' | 'best'>) {
   const won = new Set(wonIds(save));
@@ -231,4 +231,27 @@ export function boardLoader(net: Pick<Net, 'board'>, storage: BoardStorage) {
   };
 }
 
-export { checkPlayerName } from './save.ts';
+export { checkPlayerName };
+
+type RenameResult = { kind: 'ok'; save: Save } | { kind: 'length' | 'notAllowed' | 'failed' };
+
+export function renamePlayer(
+  save: Save, text: string, persist: (next: Save) => boolean, net: Pick<Net, 'setName'>, reload: () => void,
+): RenameResult {
+  const checked = checkPlayerName(text);
+  if (checked.kind !== 'ok') return checked;
+  const next = { ...save, name: checked.name };
+  try {
+    if (!persist(next)) return { kind: 'failed' };
+  } catch { return { kind: 'failed' }; }
+
+  // Only the accepted display name leaves this function. Offline replies
+  // never roll back the confirmed local change.
+  async function offer(name: string) {
+    try {
+      if ((await net.setName(name)).kind === 'ok') await reload();
+    } catch { /* The locally stored name remains authoritative. */ }
+  }
+  void offer(checked.name);
+  return { kind: 'ok', save: next };
+}

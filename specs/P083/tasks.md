@@ -28,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.22 [SOL] [T1] Refuse names on the bad-word list
 - [x] P083.28 [SOL] [T1] Apply the same display-name rules to saved imports
 - [x] P083.23 [SOL] [T5] Edit the name from your row (repaired)
-- [ ] P083.24 [ASTRA] [T1] Save the new name and send it
+- [x] P083.24 [ASTRA] [T1] Save the new name and send it (repaired)
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -241,7 +241,7 @@ If stuck: The prompt call belongs in src/platform, never in src/app.
 ### P083.24  Save the new name and send it   [ASTRA] [T1]
 Goal:   An accepted name survives a reload and is offered to the server.
 Read:   src/app/records-screen.ts, src/platform/net.ts, src/app/save.ts
-Change: src/app/records-screen.ts, src/platform/net.ts, test/app/records.test.ts
+Change: src/app/records.ts, src/platform/net.ts, test/app/records.test.ts
 Do:     1. Write the test "records rename: the accepted name reaches the fake net", also reloading the written save. 2. Add net.setName(name) returning ok or fail; the offline fake fails. 3. Write the save first, then call setName without waiting on it. 4. Reload the current board after ok.
 Check:  npm run test:one -- "records rename: the accepted"
 Expect: 1 pass, 0 fail

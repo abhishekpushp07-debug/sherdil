@@ -4,9 +4,14 @@ import banned from '../../design/bad_words.json' with { type: 'json' };
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import { type BoardResult, offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardLoader, boardQuery, checkPlayerName, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownRow, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
-import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
-import { checkName, decodeSave, importText, migrate, newSave, validate } from '../../src/app/save.ts';
+import {
+  BOARD_CHOICES, BOARD_TABS, boardLoader, boardQuery, campaignRecords, checkPlayerName, endlessRecords,
+  formatBoardTime, formatKills, formatPlayTime, formatValue, killBreakdown, lifetimeRecords, loadBoard,
+  newChoices, ownRow, ownValue, readCache, renamePlayer, step, writeCache,
+} from '../../src/app/records.ts';
+import {
+  checkName, decodeSave, importText, loadSave, migrate, newSave, type Save, validate, writeSave,
+} from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 
 test('records: campaign starts with zero progress and unknown personal records', () => {
@@ -341,4 +346,42 @@ test('records import: refused names fall back without changing progress', () => 
     assert.deepEqual(importText(JSON.stringify(old), save.updatedAt), { kind: 'ok', save });
     assert.deepEqual(decodeSave(JSON.stringify(old)), { kind: 'ok', save });
   }
+});
+
+test('records rename: the accepted name reaches the fake net', async () => {
+  const now = '2026-02-04T12:00:00.000Z', storage = memoryStorage(), save = newSave();
+  const net = scriptedNet({ setName: { kind: 'ok' } });
+  let reloads = 0, writes = 0;
+  const reload = () => { reloads++; };
+  const persist = (next: Save) => {
+    writes++;
+    assert.equal(net.calls.length, 0, 'write before offering the name');
+    return writeSave(storage, next, now).kind === 'ok';
+  };
+  assert.equal(renamePlayer(save, 'Admin', persist, net, reload).kind, 'notAllowed');
+  assert.equal(renamePlayer(save, 'ab', persist, net, reload).kind, 'length');
+  assert.equal(renamePlayer(save, 'Scout', () => false, net, reload).kind, 'failed');
+  assert.equal(writes, 0);
+  assert.deepEqual(net.calls, []);
+  const result = renamePlayer(save, ' Snow  Fox ', persist, net, reload);
+  assert.equal(result.kind, 'ok');
+  assert.equal(writes, 1);
+  assert.equal(save.name, 'Fauji');
+  assert.equal(result.save.name, 'Snow Fox');
+  assert.deepEqual(loadSave(storage, now), result);
+  assert.deepEqual(net.calls, [{ name: 'setName', args: ['Snow Fox'] }]);
+  assert.equal(reloads, 0);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(reloads, 1);
+
+  const rejected = { async setName(): Promise<never> { throw new Error('offline'); } };
+  assert.deepEqual(await offlineNet.setName('Scout'), { kind: 'fail' });
+  for (const down of [offlineNet, rejected]) {
+    const local = renamePlayer(save, 'Scout', next => writeSave(storage, next, now).kind === 'ok', down, reload);
+    assert.equal(local.kind, 'ok');
+    assert.equal(local.save.name, 'Scout');
+    assert.deepEqual(loadSave(storage, now), local);
+  }
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(reloads, 1);
 });

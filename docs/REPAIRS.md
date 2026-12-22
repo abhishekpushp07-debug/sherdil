@@ -1160,3 +1160,5 @@ P083.19 | missing file | Use the dedicated controller or screen test to verify t
 P083.20 | missing file | Connect the board in main.ts through its own controller and exercise both route transitions.
 
 P083.23 | missing file | Use the dedicated controller or screen test to verify the board independently.
+
+P083.24 | missing file | Persist through the board logic, leaving drawing free of side effects.
