@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.17 [STD] [T1] Make captures repeatable
 - [x] S001.18 [MAX] [T5] Watch a scenario as a clip (repaired)
 - [x] S001.19 [STD] [T5] Add a contact sheet to watch
-- [ ] S001.20 [MAX] [T1] Render sound cues to WAV
+- [x] S001.20 [MAX] [T1] Render sound cues to WAV
 - [ ] S001.21 [STD] [T5] Add the hear command
 - [ ] S001.22 [STD] [T1] Index the design files
 - [ ] S001.23 [MAX] [T1] Bring AGENTS.md in line with the new tools
