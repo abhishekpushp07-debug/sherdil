@@ -1,7 +1,11 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Stance
+import app.sherdil.rules.World
+import app.sherdil.rules.canSee
+import app.sherdil.rules.distance
 import app.sherdil.rules.row
 
 /** Seconds to notice a man who stands still in the open, by straight lines between the design's points. */
@@ -19,3 +23,10 @@ fun detectSeconds(metres: Double, range: Double): Double = with(Detect) {
 /** The same for a man in this stance who moves like this. */
 fun noticeSeconds(metres: Double, range: Double, stance: Stance, gait: Gait) =
     detectSeconds(metres, range) * stance.row.notice * gait.notice
+
+/** Seconds this foe needs to notice the soldier as things are now. It is infinite while he cannot see him. */
+internal fun noticeTime(world: World, foe: Foe): Double {
+    val soldier = world.soldier
+    if (!canSee(world, foe, soldier)) return Double.POSITIVE_INFINITY
+    return noticeSeconds(distance(foe.pos, soldier.pos), foe.kind.sight, soldier.stance, Gait.STILL) * Senses.of(world)[foe].noticeFactor
+}

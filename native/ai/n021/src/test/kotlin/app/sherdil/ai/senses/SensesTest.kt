@@ -1,13 +1,19 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weather
+import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import java.lang.reflect.Modifier
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -60,6 +66,34 @@ class SensesTest {
         // Both factors count for a man who creeps.
         check(0.64, Stance.CROUCH, Gait.WALK)
         assertEquals(Double.POSITIVE_INFINITY, noticeSeconds(45.1, 45.0, Stance.STAND, Gait.SPRINT))
+    }
+
+    @Test
+    fun `Senses · walls cone and night stop the fill`() {
+        fun check(seconds: Double, world: World, case: String) =
+            assertEquals(seconds, noticeTime(world, world.foes[0]), 1e-12, case)
+        fun behind(kind: CoverKind) = listOf(Cover(50, kind, Shape.Box(45.0, 249.0, 10.0, 0.4), kind.hp))
+        fun looking(degreesOff: Double) = duel(20.0).also { it.foes[0].heading += degreesOff * PI / 180 }
+        val never = Double.POSITIVE_INFINITY
+
+        check(0.8, duel(20.0), "in the open")
+        check(never, duel(20.0, cover = behind(CoverKind.HUT_WALL)), "behind a wall")
+        check(never, duel(20.0, cover = behind(CoverKind.STONE_WALL_HIGH)), "behind high cover")
+        check(0.8, duel(20.0, cover = behind(CoverKind.SANDBAG_WALL)), "standing behind low cover")
+        check(never, duel(20.0, cover = behind(CoverKind.SANDBAG_WALL)).also { it.soldier.stance = Stance.CROUCH }, "crouched behind low cover")
+        check(0.8, looking(50.0), "at the edge of his view")
+        check(never, looking(60.0), "outside his view")
+        check(never, looking(-60.0), "outside his view on the other side")
+        check(1.2, duel(30.0), "30 m by day")
+        check(never, duel(30.0, weather = Weather.NIGHT), "30 m by night")
+        check(1.2, duel(30.0, weather = Weather.NIGHT, lamps = listOf(Vec2(55.0, 250.0))), "beside a lamp at night")
+        check(never, duel(30.0, weather = Weather.NIGHT, lamps = listOf(Vec2(50.0, 220.0))), "the lamp is beside the foe")
+
+        val slow = duel(20.0)
+        Senses.of(slow)[1].noticeFactor = 2.0
+        check(1.6, slow, "a foe who needs twice as long")
+        Senses.of(slow)[1].noticeFactor = never
+        check(never, slow, "a foe who sees nothing")
     }
 
     @Test
