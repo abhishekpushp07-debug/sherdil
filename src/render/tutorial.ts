@@ -35,3 +35,25 @@ export function drawPrompt(c: Ctx, { x, y, w, h }: Area, copy: string): void {
   lines.forEach((str, i) => c.fillText(str, x + w / 2, mid + (i - (lines.length - 1) / 2) * gap, width));
   c.restore();
 }
+
+/** Point toward the middle card. The clock is in seconds. */
+export function drawArrow(c: Ctx, card: Area, time: number): void {
+  const right = Math.min(60, card.x) - 6;
+  const left = Math.max(6, right - 38);
+  if (right - left < 14) return;
+  const clock = Number.isFinite(time) ? time : 0;
+  const bounce = (Math.cos(clock * 2 * Math.PI / 1.4) - 1) * 5;
+  const y = card.y + card.h / 2 + bounce;
+  const head = right - Math.min(18, (right - left) / 2);
+
+  c.save();
+  c.beginPath();
+  c.moveTo(left, y - 5); c.lineTo(head, y - 5); c.lineTo(head, y - 14);
+  c.lineTo(right, y); c.lineTo(head, y + 14); c.lineTo(head, y + 5);
+  c.lineTo(left, y + 5); c.closePath();
+  const brass = c.createLinearGradient(0, y - 14, 0, y + 14);
+  brass.addColorStop(0, '#ffe6ac'); brass.addColorStop(1, '#c69550');
+  c.strokeStyle = '#091b27'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+  c.fillStyle = brass; c.fill();
+  c.restore();
+}
