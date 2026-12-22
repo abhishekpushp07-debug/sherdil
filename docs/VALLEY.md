@@ -262,3 +262,7 @@ V025.01–05 bring a bearded vulture across clear daylight briefings. Its 2.82 m
 ## V026 · Impressions in the snow
 
 V026.01–04 fit contact across the width of each boot. A granular six-chevron tread follows the outsole. Snow slowly softens the older tracks, faster during a blizzard. Each stays where it landed. Timber and ice retain their surface rules. The comparison held six footfall cues and the draw count constant. Each print uses two triangles, saving 576 triangles over six prints. The close inspection used reduced motion to isolate contact and tread from the powder spray.
+
+## V027–V029 · Field kit, watch and pass
+
+The [2,414-pocket review](review/2414/README.md) records the field cases, rest and rescue poses, close-view breath, daylight cedars and the moving skyline. It includes the graphics recovery receipt and a repeatable Mission 3 camera run. The distant summit is still painted. The valley walls, tree line, soldier and field gear are rendered in 3D.

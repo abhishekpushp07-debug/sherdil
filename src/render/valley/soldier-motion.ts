@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { Rig } from './soldier.ts';
 import { gripPose } from './soldier-rifle.ts';
 
+export const BREATH_RATE = 2.8; // radians per second
 const unit = (n: number) => Math.max(0, Math.min(1, n));
 
 function smooth(value: number) {
@@ -162,7 +163,7 @@ export function movement(r: Rig) {
     const phase = travel ? travel.phase * (2 * Math.PI) : timeSeconds * (2 * Math.PI / 0.54);
     load?.(phase, run, carrying, travel);
     const stride = Math.sin(phase), swing = Math.cos(phase);
-    let breath = Math.sin(timeSeconds * 2.8) * (1 - 0.75 * run);
+    let breath = Math.sin(timeSeconds * BREATH_RATE) * (1 - 0.75 * run);
     const watch = travel?.watch ? smooth(travel.watch) : 0;
     let scan = 0, shoulder = 0;
     if (watch) {

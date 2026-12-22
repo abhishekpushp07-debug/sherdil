@@ -1,5 +1,6 @@
 import { InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Object3D } from 'three';
 import { DT } from '../../core/data/arsenal.ts';
+import { BREATH_RATE } from './soldier-motion.ts';
 
 // Each wisp expands and loses opacity as it leaves the scarf. A single instanced
 // draw carries the whole breath. Only the field view has a crosswind.
@@ -71,28 +72,34 @@ export function coldBreath(head: Object3D) {
   return { mesh, update };
 }
 
-// A single close-range breath during the pullback. Wisps drift in the crosswind
-// from the point of emission, even when the soldier turns or runs past them.
-export function fieldBreath(head: Object3D, eye: Vector3) {
+// The first mission starts halfway through an exhale. Subsequent puffs
+// follow the peak of the rig's chest motion. Once released they stay in
+// world space, even if the soldier turns, runs or raises the weapon.
+export function fieldBreath(head: Object3D, eye: Vector3, opening = true) {
   const { mesh, elapsed, strength } = cloud(.5);
   const mouth = new Vector3();
-  let last = -1, emitting = true;
-  function update(tick: number): void {
-    if (tick === last) return;
-    const start = last < 0 || tick < last;
+  let last = -1, source = -1, emitting = false;
+  function update(tick: number, resting = false, light = 1): void {
+    if (tick < last) source = -1;
+    const advance = tick !== last;
     last = tick;
-    const time = (tick * DT + .04) * 1.65;
-    if (time >= 1.7) {
-      mesh.visible = false;
-      return;
-    }
-    if (start) {
+    const seconds = tick * DT;
+    const turn = Math.PI * 2;
+    const cycle = Math.max(0, Math.floor((seconds * BREATH_RATE - Math.PI / 2) / turn));
+    const age = cycle ? seconds - (cycle * turn + Math.PI / 2) / BREATH_RATE : seconds;
+    const time = (age + .04) * 1.65;
+    mesh.visible = false;
+    if ((!cycle && !opening) || time >= 1.7) return;
+    if (source !== cycle) {
+      // Allow a missed frame at the peak. Never attach an aged puff to a new position.
+      if (cycle && (!resting || age > 3 * DT)) return;
+      source = cycle;
       emitting = true;
       head.localToWorld(mesh.position.set(0, .066, -.135));
       head.getWorldQuaternion(mesh.quaternion);
-    } else if (emitting) {
+    } else if (advance && emitting) {
       head.localToWorld(mouth.set(0, .066, -.135));
-      emitting = mouth.distanceToSquared(mesh.position) <= .035 ** 2;
+      emitting = (!cycle || resting) && mouth.distanceToSquared(mesh.position) <= .035 ** 2;
     }
     if (emitting) {
       mesh.geometry.instanceCount = Math.min(8, Math.ceil(time / .052));
@@ -102,7 +109,7 @@ export function fieldBreath(head: Object3D, eye: Vector3) {
     mesh.visible = distanceSquared < 81;
     if (!mesh.visible) return;
     elapsed.value = time;
-    strength.value = .95 * Math.min(1, (81 - distanceSquared) / 45);
+    strength.value = .95 * light * Math.min(1, (81 - distanceSquared) / 45);
   }
   return { mesh, update };
 }

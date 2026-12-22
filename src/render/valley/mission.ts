@@ -23,10 +23,11 @@ export function missionScene(
   image: HTMLImageElement, world: World, onPlant?: (surface: FootSurface) => void, reducedMotion = false,
   look?: SoldierLook,
 ) {
-  const sky = atmosphere(image, false);
+  const player = playerView(reducedMotion, look);
+  const arrival = world.m.id === 1 && !reducedMotion ? player.camera : undefined;
+  const sky = atmosphere(image, false, player.camera.aspect, arrival);
   const { scene } = sky;
   const { size, objective } = world.m;
-  const player = playerView(reducedMotion, look);
   const actors = cast(look, reducedMotion);
   const effects = makeEffects(player.flash, reducedMotion);
   const brass = player.flash && spentCases(player.root, player.flash);
@@ -38,9 +39,8 @@ export function missionScene(
   const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant, reducedMotion);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh, health.mesh);
   if (bridge) scene.add(bridge);
-  const breath = world.m.id === 1 && !reducedMotion && !world.m.modifiers.blizzard
-    ? fieldBreath(player.root.getObjectByName('head')!, player.camera.position) : null;
-  if (breath) scene.add(breath.mesh);
+  const coldAir = !reducedMotion && !world.m.modifiers.blizzard;
+  let breath: ReturnType<typeof fieldBreath> | undefined;
 
   const rescue = objective.kind === 'rescue' ? rescueView(player.root, reducedMotion) : null;
   if (rescue) scene.add(rescue.root);
@@ -55,14 +55,20 @@ export function missionScene(
     const lift = objective.kind === 'rescue' ? goal.hold / objective.liftSeconds : 0;
     const brace = objective.kind === 'rescue' ? rescueBrace(p.pos, person, objective.base, lift, carrying) : 0;
     const illumination = Math.max(flareLight(world), Math.min(1, p.reveal * 2));
+    player.update(world, closeView, brace);
     sky.light(p.pos, sight, !!m.modifiers.night, illumination, !!m.modifiers.blizzard, nightRadius(world));
     const seconds = world.tick * DT;
     landscape.breeze(seconds, !!m.modifiers.blizzard);
     landscape.updateMist?.(seconds);
     bridge?.updateWater(world.tick);
-    player.update(world, closeView, brace);
     brass?.update(world.tick);
-    breath?.update(world.tick);
+    // Only Mission 1 opens near the player. Other wide views need no breath resources.
+    if (coldAir && !breath && (closeView || (m.id === 1 && seconds < 1.1))) {
+      breath = fieldBreath(player.root.getObjectByName('head')!, player.camera.position, m.id === 1);
+      scene.add(breath.mesh);
+    }
+    // Transparent vapor receives no scene lighting. Match the existing flare fade.
+    breath?.update(world.tick, closeView && player.atRest(), m.modifiers.night ? .27 + .57 * illumination : 1);
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);
     actors.update(world);

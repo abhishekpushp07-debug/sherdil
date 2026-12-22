@@ -2,15 +2,15 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P096.01 [SOL] [T5] Lay out the twenty answer forms
-- [ ] P096.02 [SOL] [T5] Write the play-session steps in Hinglish
+- [x] P096.01 [SOL] [T5] Lay out the twenty answer forms
+- [x] P096.02 [SOL] [T5] Write the play-session steps in Hinglish
 - [ ] P096.03 [YOU] [T5] Play missions 1 to 4 and answer
 - [ ] P096.04 [YOU] [T5] Play missions 5 to 8 and answer
 - [ ] P096.05 [YOU] [T5] Play missions 9 to 12 and answer
 - [ ] P096.06 [YOU] [T5] Play missions 13 to 16 and answer
 - [ ] P096.07 [YOU] [T5] Play missions 17 to 20 and answer
 - [ ] P096.08 [SOL] [T5] Check all twenty forms are complete
-- [ ] P096.09 [SOL] [T5] Make the watcher note sheet
+- [x] P096.09 [SOL] [T5] Make the watcher note sheet
 - [ ] P096.10 [YOU] [T5] Watch Player A on missions 1 to 5
 - [ ] P096.11 [YOU] [T5] Watch Player B on missions 1 to 5
 - [ ] P096.12 [YOU] [T5] Watch Player C on missions 1 to 5

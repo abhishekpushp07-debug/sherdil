@@ -3,6 +3,7 @@ import { DT, VIEW } from '../../core/data/arsenal.ts';
 import type { Vec } from '../../core/types.ts';
 
 export const METRE = 20;
+export const ARRIVAL_YAW = .21;
 export const yaw = (face: number): number => -face - Math.PI / 2;
 
 export function valleyCamera(): PerspectiveCamera {
@@ -23,7 +24,7 @@ export function follow(camera: PerspectiveCamera, pos: Vec, arrivalTick = Infini
     const close = 1 - t * t * (3 - 2 * t);
     const height = chaseHeight - (chaseHeight - 0.9) * close;
     const distance = chaseDistance - (chaseDistance - 3.8) * close;
-    const angle = 0.21 * close;
+    const angle = ARRIVAL_YAW * close;
     camera.position.set(pos.x / METRE + distance * Math.sin(angle), height, pos.y / METRE + distance * Math.cos(angle));
     camera.rotation.set(footAngle - Math.atan2(height, distance), angle, 0, 'YXZ');
   } else {

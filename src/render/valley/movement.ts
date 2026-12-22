@@ -116,7 +116,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       if (lookout && !reducedMotion && !brace) {
         // A retry at 0.1 is quiet. Any weapon firing, even without INSAS recoil,
         // draws the gaze straight back and delays the next glance.
-        if (moving || carrying || cd > .1 || lookout === 'fire') lastAlert = tick;
+        if (moving || carrying || assistance > 0 || cd > .1 || lookout === 'fire') lastAlert = tick;
         const clear = !run && (tick - lastAlert) * DT > .85;
         gait.watch = Math.min(1, Math.max(0, (gait.watch ?? 0) + elapsed * (clear ? 3 : -5)));
       } else gait.watch = 0;
@@ -129,7 +129,8 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     cooldown = cd;
     return last === lastFire;
   }
-  return { root, place, reset };
+  const atRest = () => gait?.watch === 1 && !gait.brace;
+  return { root, place, reset, atRest };
 }
 
 export function playerView(reducedMotion = false, look?: SoldierLook) {
@@ -158,7 +159,7 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
     const { m, p, tick, events, status, revived, safe } = world;
     equip(p.passives);
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined, closeView);
-    const lookout = m.id === 1 ? (!reducedMotion && shot(p, events) ? 'fire' : 'quiet') : undefined;
+    const lookout = !reducedMotion && shot(p, events) ? 'fire' : 'quiet';
     // Rise during the first half-second of the three-second protection window.
     const brace = status === 'lost' && p.hp <= 0 ? 1
       : revived && !reducedMotion && safe > 2.5 ? (safe - 2.5) * 2 : 0;
@@ -172,5 +173,5 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
     // Use the first recoil tick even when the shell has already consumed the fire event.
     if (flash) flash.visible = recoilStart && status === 'playing';
   }
-  return { root: player.root, camera, update, flash };
+  return { root: player.root, camera, update, flash, atRest: player.atRest };
 }

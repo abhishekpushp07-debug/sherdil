@@ -69,3 +69,45 @@ test('breath: a short exhale stays in the air as the player turns, runs, pauses 
   assert.equal(mesh.visible, false);
   release(mesh);
 });
+
+test('breath: cold air leaves on the falling chest, drifts after interruption and skips a missed exhale', () => {
+  const head = new Group();
+  head.position.set(2, 1.5, -4);
+  const camera = new Vector3(2, 1, 0);
+  const { mesh, update } = fieldBreath(head, camera, false);
+  for (let tick = 0; tick <= 84; tick++) {
+    update(tick, true);
+    assert.ok(!mesh.visible, 'no opening pullback or early breath at ' + tick);
+  }
+  update(85, true);
+  assert.ok(mesh.visible);
+  const point = mesh.position.clone(), bearing = mesh.quaternion.clone();
+  update(87, true);
+  const emitted = mesh.geometry.instanceCount;
+  assert.ok(emitted > 0 && emitted < 8);
+  head.position.x += .4;
+  head.rotation.y = .8;
+  update(88, false);
+  update(97, true);
+  assert.ok(mesh.visible && mesh.position.equals(point) && mesh.quaternion.equals(bearing));
+  assert.equal(mesh.geometry.instanceCount, emitted);
+  update(118, true);
+  assert.ok(!mesh.visible);
+  // A shot during the second peak must not release a late cloud.
+  for (let tick = 148; tick < 159; tick++) update(tick, false);
+  update(160, true);
+  assert.ok(!mesh.visible);
+  update(220, true);
+  assert.ok(mesh.visible && !mesh.position.equals(point) && !mesh.quaternion.equals(bearing));
+  const age = mesh.material.uniforms.elapsed!.value;
+  camera.z = 8;
+  update(220, true);
+  assert.ok(!mesh.visible);
+  camera.z = 0;
+  update(220, true);
+  assert.ok(mesh.visible);
+  assert.equal(mesh.material.uniforms.elapsed!.value, age);
+  update(86, true);
+  assert.ok(mesh.visible && mesh.geometry.instanceCount < emitted);
+  release(mesh);
+});

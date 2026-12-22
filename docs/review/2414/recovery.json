@@ -1,0 +1,179 @@
+{
+  "sha256": "fbf2db3faa437a7091ca32d42e667cd83e46227faf7341d22b340543cd2d0d86",
+  "recovery": {
+    "brief-webgl": {
+      "draws": 31,
+      "plans": 0,
+      "boundary": null,
+      "losses": [],
+      "restores": 0,
+      "seconds": null
+    },
+    "brief-lost": {
+      "draws": 31,
+      "plans": 1,
+      "boundary": null,
+      "losses": [
+        true
+      ],
+      "restores": 0,
+      "seconds": null
+    },
+    "brief-restored": {
+      "draws": 50,
+      "plans": 1,
+      "boundary": null,
+      "losses": [
+        true
+      ],
+      "restores": 1,
+      "seconds": null
+    },
+    "field-webgl": {
+      "draws": 100,
+      "plans": 1,
+      "boundary": null,
+      "losses": [
+        true
+      ],
+      "restores": 1,
+      "seconds": 180
+    },
+    "field-fallback": {
+      "draws": 100,
+      "plans": 1,
+      "boundary": [
+        -340,
+        -236
+      ],
+      "losses": [
+        true,
+        true
+      ],
+      "restores": 1,
+      "seconds": 180
+    },
+    "field-moved": {
+      "draws": 100,
+      "plans": 1,
+      "boundary": [
+        -525,
+        -236
+      ],
+      "losses": [
+        true,
+        true
+      ],
+      "restores": 1,
+      "seconds": 179
+    },
+    "field-paused": {
+      "draws": 100,
+      "plans": 1,
+      "boundary": [
+        -525,
+        -236
+      ],
+      "losses": [
+        true,
+        true
+      ],
+      "restores": 1,
+      "seconds": 179
+    },
+    "field-resumed-canvas": {
+      "draws": 100,
+      "plans": 1,
+      "boundary": [
+        -525,
+        -236
+      ],
+      "losses": [
+        true,
+        true
+      ],
+      "restores": 1,
+      "seconds": 178
+    },
+    "field-restored": {
+      "draws": 188,
+      "plans": 1,
+      "boundary": [
+        -525,
+        -236
+      ],
+      "losses": [
+        true,
+        true
+      ],
+      "restores": 2,
+      "seconds": 177
+    },
+    "preserved_profile": {
+      "stars": {
+        "1": 2
+      },
+      "coins": 137
+    }
+  },
+  "unavailable": {
+    "brief-fallback": {
+      "draws": 0,
+      "plans": 2,
+      "boundary": null,
+      "losses": [],
+      "restores": 0,
+      "seconds": null
+    },
+    "field-fallback": {
+      "draws": 0,
+      "plans": 2,
+      "boundary": [
+        -340,
+        -236
+      ],
+      "losses": [],
+      "restores": 0,
+      "seconds": 180
+    },
+    "field-moved": {
+      "draws": 0,
+      "plans": 2,
+      "boundary": [
+        -525,
+        -236
+      ],
+      "losses": [],
+      "restores": 0,
+      "seconds": 179
+    },
+    "field-paused": {
+      "draws": 0,
+      "plans": 2,
+      "boundary": [
+        -525,
+        -236
+      ],
+      "losses": [],
+      "restores": 0,
+      "seconds": 179
+    },
+    "field-resumed-canvas": {
+      "draws": 0,
+      "plans": 2,
+      "boundary": [
+        -525,
+        -236
+      ],
+      "losses": [],
+      "restores": 0,
+      "seconds": 178
+    },
+    "preserved_profile": {
+      "stars": {
+        "1": 2
+      },
+      "coins": 137
+    }
+  }
+}
