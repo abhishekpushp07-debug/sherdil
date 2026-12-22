@@ -28,6 +28,7 @@ export function overflows(
 }
 
 function screenKeys(content: string, keys: readonly string[]): readonly string[] {
+  if (content === 'tutorial prompt') return keys.filter(key => /^(tut|foe)\./.test(key));
   if (content === 'story.N') return STILL_KEYS;
   if (keys.includes(content)) return [content];
   if (content.startsWith('mN.')) return keys.filter(key => key.replace(/^m\d+\./, 'mN.') === content);
@@ -49,27 +50,30 @@ async function main(): Promise<void> {
   const storyKeys = new Set<string>();
   let checked = 0;
   let homeChecked = 0;
+  let lessonsChecked = 0;
   for (const screen of SCREENS) {
     const elements = screen.id === 'home' ? [...screen.elements, ...homePrompts] : screen.elements;
     for (const [index, element] of elements.entries()) {
       const storyLine = element.content === 'story.N';
       const homePrompt = screen.id === 'home' && index >= screen.elements.length;
+      const lesson = element.content === 'tutorial prompt';
       const largeCaption = storyLine || homePrompt;
       const bold = largeCaption || element.kind === 'button';
       // Same nominal sizes and horizontal padding as drawScreen, including inspector labels.
-      const size = largeCaption ? 40 : bold ? 30 : element.kind === 'text' ? 28 : 22;
-      const width = element.w - 2 * Math.min(12, element.w / 8);
+      const size = lesson ? 31 : largeCaption ? 40 : bold ? 30 : element.kind === 'text' ? 28 : 22;
+      const width = element.w - (lesson ? 50 : 2 * Math.min(12, element.w / 8));
       for (const key of screenKeys(element.content, keys)) {
         const row = STRINGS[key];
         if (!row) continue;
         for (const lang of [0, 1, 2] as const) {
           const measure: Measure = (line, px) => {
-            context.font = `${bold ? 700 : 500} ${px}px ${families}`;
+            context.font = `${lesson ? 600 : bold ? 700 : 500} ${px}px ${families}`;
             return context.measureText(line).width;
           };
           const fitted = fitLabel(measure, row[lang], width, element.h, size);
           checked++;
           if (homePrompt) homeChecked++;
+          if (lesson) lessonsChecked++;
           if (fittedOverflows(measure, fitted, width, element.h)) {
             issues.push(`${screen.id} element ${index + 1}, ${languages[lang]}, ${key}, ${fitted.size.toFixed(2)}px`);
           }
@@ -81,6 +85,8 @@ async function main(): Promise<void> {
   console.log(`checked ${checked} strings`);
   console.log(`${storyKeys.size} story keys checked`);
   if (storyKeys.size !== STILL_KEYS.length) issues.push(`story.N: expected to check ${STILL_KEYS.length} story keys`);
+  console.log(`${lessonsChecked} tutorial prompt translations checked`);
+  if (lessonsChecked !== 12 * languages.length) issues.push('Expected four instructions and eight enemy prompts in all three languages');
   const homeExpected = homePrompts.length * languages.length;
   console.log(`${homeChecked} home prompt translations checked`);
   if (homeChecked !== homeExpected) issues.push(`home prompts: expected to check ${homeExpected} translations`);

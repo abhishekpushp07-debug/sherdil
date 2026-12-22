@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.20 [SOL] [T1] Slow time for the first warning
 - [x] P028.21 [SOL] [T1] Apply the time scale in the loop
 - [x] P028.22 [SOL] [T1] Check the four lines in three languages (repaired)
-- [ ] P028.23 [SOL] [T2] Fit every prompt inside the panel
+- [x] P028.23 [SOL] [T2] Fit every prompt inside the panel
 - [ ] P028.24 [SOL] [T5] Play the first mission as a newcomer
 - [ ] P028.25 [SOL] [T2] Phase gate: converge phase 28
 

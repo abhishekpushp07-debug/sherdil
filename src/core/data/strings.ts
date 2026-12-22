@@ -266,9 +266,9 @@ export const STRINGS: Record<string, Row> = {
   'consent.agree': ['Sahmat ho kar khelo', 'सहमत होकर खेलें', 'Agree and play'],
   'consent.policy': ['Policy padho', 'नीति पढ़ें', 'Read the policy'],
 
-  'tut.move': ['Ungli ghumao, fauji chalega. Goli apne aap chalti hai.', 'उँगली घुमाओ, फौजी चलेगा। गोली अपने आप चलती है।', 'Drag your thumb to move. The gun fires by itself.'],
+  'tut.move': ['Ungli ghumao, fauji chalega. Goli apne aap chalti hai.', 'उँगली घुमाओ, फौजी चलेगा। गोली अपने आप चलती है।', 'Drag your thumb. Firing is automatic.'],
   'tut.josh': ['Narangi josh uthao. Bar bhara to nayi power.', 'नारंगी जोश उठाओ। बार भरा तो नई पावर।', 'Pick up the orange josh. Fill the bar for a new power.'],
-  'tut.cover': ['Patthar ke peeche unki goli nahi lagti. Tumhari goli sab paar karti hai.', 'पत्थर के पीछे उनकी गोली नहीं लगती। तुम्हारी गोली सब पार करती है।', 'Behind a rock their bullets cannot reach you. Yours pass over everything.'],
+  'tut.cover': ['Chattan unki goli rokti hai, tumhari nahi.', 'चट्टान उनकी गोली रोकती है, आपकी नहीं।', 'Rocks block enemy bullets. You can fire through cover.'],
   'tut.red': ['Laal ghera ya laal line dikhe to hat jao.', 'लाल घेरा या लाल लाइन दिखे तो हट जाओ।', 'Step away from any red circle or red line.'],
   'foe.sipahi': ['Aam Sipahi. Peeche hato, goli khud chalegi.', 'आम सिपाही। पीछे हटें, गोली अपने आप चलेगी।', 'Foot Soldier. Back away and let auto-fire work.'],
   'foe.tez': ['Tez Wala. Chalte raho.', 'तेज़ वाला। चलते रहें।', 'Runner. Keep moving.'],
