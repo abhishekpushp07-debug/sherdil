@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.21 [SOL] [T1] Map each saathi to a sound recipe
 - [x] P040.22 [SOL] [T1] Play saathi sounds in the game
 - [x] P040.23 [SOL] [T1] Add a saathi mode to the range tool
-- [ ] P040.24 [ASTRA] [T1] Compare measured damage with the table
+- [x] P040.24 [ASTRA] [T1] Compare measured damage with the table
 - [ ] P040.25 [SOL] [T2] Phase gate: the four saathi kinds
 
 ### P040.01  Test rifleman damage and rounds   [SOL] [T1]

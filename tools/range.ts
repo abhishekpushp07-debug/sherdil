@@ -1,5 +1,5 @@
 import { updateSaathi, updateShots } from '../src/core/combat.ts';
-import { DT, MAX_WEAPON_LEVEL, SAATHI_ORDER, SAATHI_SLOTS, WEAPON_IDS, WEAPONS } from '../src/core/data/arsenal.ts';
+import { DT, MAX_WEAPON_LEVEL, SAATHI, SAATHI_ORDER, SAATHI_SLOTS, WEAPON_IDS, WEAPONS } from '../src/core/data/arsenal.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { MissionDef, Placed, SaathiKind, WeaponId, World } from '../src/core/types.ts';
 
@@ -128,9 +128,21 @@ function printMeasurement(weapon: WeaponId, level: number): void {
 
 function main(name: string | undefined, levelText: string | undefined): number {
   if (name === 'saathi') {
+    if (levelText === 'all') {
+      let valid = true;
+      for (const kind of SAATHI_ORDER) {
+        const { damage, shots, cooldown } = SAATHI[kind];
+        const expected = damage * shots / cooldown;
+        const measured = measureSaathi(kind);
+        const gap = 100 * Math.abs(measured - expected) / expected;
+        if (!Number.isFinite(gap) || gap > 10) valid = false;
+        console.log(`saathi ${kind} ${measured.toFixed(2)} DPS, table ${expected.toFixed(2)}, gap ${gap.toFixed(2)}%`);
+      }
+      return valid ? 0 : 1;
+    }
     const kind = SAATHI_ORDER.find((candidate) => candidate === levelText);
     if (!kind) {
-      console.error(`Usage: node tools/range.ts saathi <kind>. Choose ${SAATHI_ORDER.join(', ')}.`);
+      console.error(`Usage: node tools/range.ts saathi <kind|all>. Choose ${SAATHI_ORDER.join(', ')}.`);
       return 1;
     }
     console.log(`saathi ${kind} ${measureSaathi(kind).toFixed(2)} DPS`);
@@ -143,7 +155,7 @@ function main(name: string | undefined, levelText: string | undefined): number {
 
   const weapon = WEAPON_IDS.find((id) => id === name);
   if (!weapon) {
-    console.error(name === undefined ? 'Usage: node tools/range.ts <weapon> <level>, all, or saathi <kind>' :
+    console.error(name === undefined ? 'Usage: node tools/range.ts <weapon> <level>, all, or saathi <kind|all>' :
       `Unknown weapon ${name}. Choose ${WEAPON_IDS.join(', ')} or all.`);
     return 1;
   }
