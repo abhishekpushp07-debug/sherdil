@@ -70,6 +70,17 @@ The clock asks for the player's input once for each tick that is really played: 
 
 When you need something that is not merged yet, first fetch its branch and merge it into yours. If it does not exist, write against the signature above with a small fake in your test, and note the pocket as waiting for a rerun.
 
+## Decisions of the lead
+
+These settle questions where a card was silent or two cards disagreed. Each one is a repaired card, so name it in your evidence.
+
+1. **The soldier fires at a man who peeks.** `fireAt` asks whether his aim is good enough, so it is compared with the chance before the peeking half. The round itself still has half the chance. Without this, a standing man with an INSAS has 0.37 at 30 m against a threshold of 0.40 and never answers a foe who peeks. (N008, `Fire.kt`)
+2. **Nobody shoots from a place where he cannot be shot.** A man who crouches or lies within 1.5 m of cover that hides him from his target may watch over it, but his chance to hit that target is 0 until he rises. It is one rule for both sides, in `targetFactor`: a direct shot needs a clear line in both directions. Blind fire has its own rule. (N008, `Aim.kt`)
+3. **Difficulty numbers live in the rules**, beside `Difficulty`. N010 adds the damage factor. `tuned()` in N023 reads it.
+4. **Walking takes its route from above.** N022 moves in a straight line by default and takes a route function in `withMinds(...)`. N023 passes its path finder there.
+5. `trigger` and `recover` in `Fire.kt` are public, so foes share the soldier's fire timing.
+6. **Blind fire** happens in the lost state (N023.18) and also on a squad's order to cover a flanker (N025.12). Both aim only at the last known place, at 15 percent. A foe without that order keeps N023.18 as written.
+
 ## One pocket at a time
 
 1. Three agents work on each machine: a **builder**, a **breaker** and a **reviewer**. The builder writes the failing test, sees it fail for the right reason, then writes the least code that passes. The breaker writes the adverse case and breaks the production code to see the proof fail. The reviewer reads the diff cold, against the acceptance line, and reruns the check. While one pocket is in review, the builder starts the next.
