@@ -30,7 +30,7 @@ internal fun startReload(world: World) {
     val calibre = gun.weapon.calibre ?: return
     if (!asked || soldier.hp <= 0.0 || soldier.action != null) return
     if (soldier.ammo[calibre] == 0 || gun.rounds >= gun.weapon.magazine) return
-    soldier.action = Action.Reload(ReloadStage.START, reloadTicks(gun.weapon))
+    soldier.action = Action.Reload(gun.serial, ReloadStage.START, reloadTicks(gun.weapon))
     world.events += Event.ReloadStarted(gun.weapon)
 }
 
@@ -38,7 +38,7 @@ internal fun startReload(world: World) {
 fun cancelReload(world: World): Boolean {
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return false
-    val weapon = soldier.gun?.weapon
+    val weapon = soldier.gun?.takeIf { it.serial == reload.gun }?.weapon
     if (weapon != null && weapon.feed == Feed.BELT && reload.ticksLeft * 2 < reloadTicks(weapon)) return false
     soldier.action = null
     if (weapon != null) world.events += Event.ReloadCancelled(weapon)
@@ -48,7 +48,8 @@ fun cancelReload(world: World): Boolean {
 internal fun advanceReload(world: World) {
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return
-    val gun = soldier.gun
+    if (soldier.hp <= 0.0) return
+    val gun = soldier.gun?.takeIf { it.serial == reload.gun }
     val calibre = gun?.weapon?.calibre
     if (gun == null || calibre == null) {
         soldier.action = null
@@ -59,7 +60,7 @@ internal fun advanceReload(world: World) {
     if (left > 0) {
         val stage = reloadStage(total, left)
         if (stage == ReloadStage.MID && reload.stage == ReloadStage.START) world.events += Event.ReloadMid(gun.weapon)
-        soldier.action = Action.Reload(stage, left)
+        soldier.action = reload.copy(stage = stage, ticksLeft = left)
         return
     }
     val chambered = if (gun.weapon.feed == Feed.CLOSED_BOLT && gun.rounds > 0) 1 else 0
@@ -67,7 +68,7 @@ internal fun advanceReload(world: World) {
     val oneByOne = gun.weapon.feed == Feed.PER_ROUND
     gun.rounds += soldier.ammo.take(calibre, if (oneByOne) minOf(1, room) else maxOf(0, room))
     if (oneByOne && gun.rounds < gun.weapon.magazine && soldier.ammo[calibre] > 0) {
-        soldier.action = Action.Reload(ReloadStage.START, total)
+        soldier.action = Action.Reload(gun.serial, ReloadStage.START, total)
         return
     }
     soldier.action = null

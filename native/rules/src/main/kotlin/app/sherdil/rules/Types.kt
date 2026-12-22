@@ -51,7 +51,10 @@ sealed interface Action {
     val ticksLeft: Int
 
     data class Swap(val to: Slot, override val ticksLeft: Int) : Action
-    data class Reload(val stage: ReloadStage, override val ticksLeft: Int) : Action
+
+    /** The serial names the gun he is loading, so a reload never carries over to another one. */
+    data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
+
     data class Roll(val heading: Double, override val ticksLeft: Int) : Action
     data class Climb(override val ticksLeft: Int) : Action
 }
@@ -164,7 +167,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         addOptional(action) {
             when (it) {
                 is Action.Swap -> { add(0); add(it.to) }
-                is Action.Reload -> { add(1); add(it.stage) }
+                is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
                 is Action.Roll -> { add(2); add(it.heading) }
                 is Action.Climb -> add(3)
             }
