@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { toLogical } from '../../src/app/viewport.ts';
-import { isDev, padAxes, readScreen, watchContext, watchPage, watchPointers, watchSize, type PagePointer } from '../../src/platform/page.ts';
+import { isDev, padAxes, readScreen, watchBack, watchContext, watchPage, watchPointers, watchSize, type PagePointer } from '../../src/platform/page.ts';
 
 test('page: blur and hidden call onAway', () => {
   const win = new EventTarget();
@@ -156,4 +156,19 @@ test('page: reads the first gamepad axes', () => {
   assert.deepEqual(padAxes({}), []);
   assert.deepEqual(padAxes(), []);
   assert.deepEqual(padAxes({ getGamepads() { throw new Error('Gamepad access blocked'); } }), []);
+});
+
+test('page: escape and back call onBack', () => {
+  const win = new EventTarget();
+  let calls = 0;
+  watchBack(win, () => calls++);
+  const key = (type: string, name: string) => win.dispatchEvent(Object.assign(new Event(type), { key: name }));
+  key('keydown', 'Escape');
+  assert.equal(calls, 1);
+  key('keydown', 'GoBack');
+  assert.equal(calls, 2);
+  key('keyup', 'Escape');
+  key('keydown', 'Backspace');
+  win.dispatchEvent(new Event('keydown'));
+  assert.equal(calls, 2);
 });

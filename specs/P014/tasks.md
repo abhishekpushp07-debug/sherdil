@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.21 [SOL] [T1] Route taps and ignore them mid-fade
 - [x] P014.26 [ASTRA] [T1] Fit labels inside shallow boxes
 - [x] P014.22 [SOL] [T5] Preview any screen in dev
-- [ ] P014.23 [SOL] [T1] Send the back key to the screen
+- [x] P014.23 [SOL] [T1] Send the back key to the screen
 - [ ] P014.24 [SOL] [T5] Number elements like the book wireframes
 - [ ] P014.25 [SOL] [T2] Phase gate: check the success list
 

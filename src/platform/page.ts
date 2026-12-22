@@ -23,6 +23,12 @@ export function watchPage(win: Target, doc: Target & { readonly hidden: boolean 
   });
 }
 
+export function watchBack(win: Target, onBack: () => void): void {
+  win.addEventListener('keydown', event => {
+    if ('key' in event && (event.key === 'Escape' || event.key === 'GoBack')) onBack();
+  });
+}
+
 export function isDev(query: string): boolean {
   return new URLSearchParams(query).get('dev') === '1';
 }
