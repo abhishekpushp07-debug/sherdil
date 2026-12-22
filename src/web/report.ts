@@ -12,9 +12,9 @@ type Criterion = NonNullable<MissionBrief['starCriteria']>[number];
 export function goalLabel(criterion: Criterion, L: Label): string {
   switch (criterion.kind) {
     case 'win': return L('brief.win');
-    case 'kills': return L('brief.kills') + ' ≥ ' + criterion.kills;
-    case 'time': return L('brief.time') + ' ≤ ' + formatPlayTime(criterion.seconds);
-    case 'damage': return L('brief.damage') + ' ≤ ' + criterion.maxDamage;
+    case 'kills': return L('brief.minimumKills').replace('{n}', String(criterion.kills));
+    case 'time': return L('brief.timeLimit') + ' ' + formatPlayTime(criterion.seconds);
+    case 'damage': return L('brief.damageLimit') + ' ' + criterion.maxDamage;
   }
 }
 
