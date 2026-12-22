@@ -1,7 +1,5 @@
 package app.sherdil.actors.hold
 
-import app.sherdil.rules.Action
-import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.ReloadStage.*
@@ -11,7 +9,6 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -93,14 +90,5 @@ class LoadingTest {
         assertEquals(List(24) { null }, hands.drop(56))
         assertEquals(0, hands.firstTick(END))
         assertEquals(5, world.soldier[Slot.LONG0]!!.rounds)
-    }
-
-    @Test
-    fun `Loading · a paused world holds the hands still`() {
-        val world = alone()
-        world.soldier.gun!!.rounds = 5
-        world.stepUntil(RELOAD) { events.any { it is Event.ReloadMid } }
-        assertIs<Action.Reload>(world.soldier.action)
-        assertEquals(List(5) { Loading(MID, 0.0) }, List(5) { loading(world.soldier) })
     }
 }

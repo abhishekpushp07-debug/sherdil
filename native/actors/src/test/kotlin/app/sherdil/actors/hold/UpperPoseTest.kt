@@ -142,9 +142,9 @@ class UpperPoseTest {
     fun `Pose · a roll or a climb keeps both hands, even when he is hit`() {
         val soldier = alone().soldier
         soldier.action = Action.Roll(heading = 0.0, ticksLeft = 5)
-        assertEquals(ROLLING, upperPose(soldier, sinceHurt = 0))
+        assertEquals(ROLLING, upperPose(soldier, sinceShot = null, sinceHurt = 0))
         soldier.action = Action.Climb(ticksLeft = 5)
-        assertEquals(CLIMBING, upperPose(soldier, sinceHurt = 0))
+        assertEquals(CLIMBING, upperPose(soldier, sinceShot = null, sinceHurt = 0))
     }
 
     @Test
