@@ -1,0 +1,45 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { botInput } from '../src/core/bot.ts';
+import { ENDLESS, expectedLoadout } from '../src/core/data/missions.ts';
+import { createRecorder, packLog, record } from '../src/core/replay.ts';
+import { fingerprint, runMission } from '../src/core/run.ts';
+
+function recordRun(missionText: string | undefined, seedText: string | undefined, path: string | undefined): void {
+  const mission = Number(missionText);
+  if (!Number.isInteger(mission) || mission < 1 || mission > ENDLESS.id) {
+    throw new Error(`Mission must be an integer from 1 to ${ENDLESS.id}`);
+  }
+  const seed = Number(seedText);
+  if (!seedText?.trim() || !Number.isFinite(seed)) throw new Error('Seed must be a finite number');
+  if (!path) throw new Error('Replay output file is required');
+
+  const recorder = createRecorder(mission, seed, expectedLoadout(mission));
+  const { world } = runMission(mission, seed, 0, current => {
+    const input = botInput(current);
+    record(recorder, current, input);
+    return input;
+  });
+  recorder.log.end = world.tick;
+  const packed = packLog(recorder.log);
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, packed, 'utf8');
+  } catch {
+    throw new Error('Could not write replay file');
+  }
+  console.log(`mission ${mission} ${world.status} fingerprint ${fingerprint(world)} ${Buffer.byteLength(packed)} bytes`);
+}
+
+function main(args: string[]): void {
+  try {
+    const [command, mission, seed, path] = args;
+    if (command !== 'record') throw new Error('Usage: node tools/replay.ts record <mission> <seed> <file>');
+    recordRun(mission, seed, path);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Replay command failed');
+    process.exitCode = 1;
+  }
+}
+
+if (import.meta.main) main(process.argv.slice(2));
