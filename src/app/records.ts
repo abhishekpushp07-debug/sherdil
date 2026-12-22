@@ -204,3 +204,8 @@ export function ownValue(
   if (tab === 'kills') return best?.kills ?? null;
   return (save.stars[choice] ?? 0) > 0 ? best?.seconds || null : null;
 }
+
+export function ownRow(rows: readonly BoardRow[], name: string, value: number | null) {
+  const match = value === null ? undefined : rows.find(row => row.name === name && row.value === value);
+  return { name, value, place: match?.place ?? null };
+}

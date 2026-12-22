@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownRow, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -251,4 +251,16 @@ test('records own: an unwon mission has no time', () => {
   assert.equal(ownValue(save, 'endless', 'week'), null);
   assert.equal(ownValue(save, 'endless', 'all'), 302);
   assert.equal(ownValue(save, 'stars', 0), 5);
+});
+
+test('records rank: a matching name and value gives the place', () => {
+  const rows = [
+    { place: 1, name: 'Fauji', value: 315 },
+    { place: 3, name: 'Scout', value: 290 },
+    { place: 3, name: 'Fauji', value: 290 },
+  ];
+  assert.deepEqual(ownRow(rows, 'Fauji', 290), rows[2]);
+  assert.deepEqual(ownRow(rows, 'Fauji', null), { place: null, name: 'Fauji', value: null });
+  assert.deepEqual(ownRow(rows, 'Fauji', 0), { place: null, name: 'Fauji', value: 0 });
+  assert.equal(ownRow(rows, 'Scout', 315).place, null);
 });
