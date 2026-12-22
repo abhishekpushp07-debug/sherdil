@@ -30,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.24 [SOL] [T1] Bind the rows and test they apply (repaired)
 - [x] P079.26 [SOL] [T1] Check old slot guards and settings contracts
 - [x] P079.27 [SOL] [T1] Preserve full radio text at both digit settings
-- [ ] P079.28 [SOL] [T1] Route both camera settings and the pause hit target
+- [x] P079.28 [SOL] [T1] Route both camera settings and the pause hit target
 - [ ] P079.29 [SOL] [T1] Keep the 3D locator clear when timers move
 - [ ] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
 
