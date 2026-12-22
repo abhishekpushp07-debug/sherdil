@@ -130,7 +130,7 @@ i18n.onChange(lang => {
 });
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
-const valley = prepareValley(canvas, invalidate);
+const valley = prepareValley(canvas, invalidate, () => uniformColors(save));
 let view = fit(0, 0);
 let landscape = false;
 let pageAway = false;

@@ -27,7 +27,7 @@ function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | null {
   return renderer;
 }
 
-export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
+export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uniform: () => SoldierLook) {
   const display = valleySurface(ui, dawn, invalidate, () => {
     sizeDirty = true;
     invalidate();
@@ -184,7 +184,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
         dismiss();
         field = missionScene(image, w, (material) => {
           if (footstepsActive) playFootstep(material);
-        }, display.reducedMotion());
+        }, display.reducedMotion(), uniform());
       }
       footstepsActive = playing;
       fit(renderer);

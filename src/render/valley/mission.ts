@@ -1,7 +1,7 @@
 import { DT } from '../../core/data/arsenal.ts';
 import { vision } from '../../core/combat.ts';
 import type { World } from '../../core/types.ts';
-import type { Fx } from '../draw.ts';
+import type { Fx, SoldierLook } from '../draw.ts';
 import { atmosphere } from './atmosphere.ts';
 import { fieldBreath } from './breath.ts';
 import { missionBridge } from './bridge.ts';
@@ -17,12 +17,13 @@ import { footTracks, type FootSurface } from './tracks.ts';
 
 export function missionScene(
   image: HTMLImageElement, world: World, onPlant?: (surface: FootSurface) => void, reducedMotion = false,
+  look?: SoldierLook,
 ) {
   const sky = atmosphere(image, false);
   const { scene } = sky;
   const { size, objective } = world.m;
-  const player = playerView(reducedMotion);
-  const actors = cast();
+  const player = playerView(reducedMotion, look);
+  const actors = cast(look);
   const effects = makeEffects(player.flash);
   const cover = missionCover(world.m);
   const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles);
