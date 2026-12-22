@@ -44,8 +44,18 @@ export function drawSoldier(
       box(c, -10, -8, 14, 16, dark, undefined, 2);
       for (const y of [-5, 0, 5]) line(c, -9, y, -5, y, PAL.bagDark, 1.4);
     }
-    disc(c, 3, 0, 8.5, dark);                       // helmet
-    disc(c, 5, 0, 3, body);
+    if (gear?.helmet) {
+      disc(c, 3, 0, 10, dark, PAL.ink, 1.6);
+      disc(c, 3.5, 0, 8.4, body);
+      c.beginPath();
+      c.arc(3.5, 0, 6.8, -1.25, -0.12);
+      c.strokeStyle = PAL.bag;
+      c.lineWidth = 1.8;
+      c.stroke();
+    } else {
+      disc(c, 3, 0, 8.5, dark);
+      disc(c, 5, 0, 3, body);
+    }
     if (band) disc(c, -5, -9, 3.5, band, PAL.ink, 1);
   });
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
