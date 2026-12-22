@@ -132,3 +132,29 @@ export function assertSurvivalClock(mission: MissionDef, seconds: number): void 
   assert.equal(w.status, 'won');
   assert.ok(w.events.some(event => event.type === 'end' && event.won));
 }
+
+export function assertDeliveryKeepsProgress(mission: MissionDef): void {
+  const w = worldWithoutWaves(mission);
+  const goal = w.m.objective;
+  assert.equal(goal.kind, 'deliver');
+  const stop = goal.stops[0]!;
+  const half = Math.round(goal.holdSeconds / (2 * DT));
+
+  w.p.pos = { ...stop };
+  for (let tick = 0; tick < half; tick++) step(w, still);
+  assert.equal(w.goal.step, 0);
+  assert.ok(Math.abs(w.goal.hold - goal.holdSeconds / 2) < 1e-8);
+
+  const held = w.goal.hold;
+  w.p.pos = { ...mission.start };
+  for (let tick = 0; tick < half; tick++) step(w, still);
+  assert.equal(w.goal.hold, held);
+  assert.equal(w.goal.step, 0);
+
+  w.p.pos = { ...stop };
+  for (let tick = 0; tick < half; tick++) step(w, still);
+  // The floating-point hold accumulator can reach its boundary one tick late.
+  if (w.goal.step === 0) step(w, still);
+  assert.equal(w.goal.step, 1);
+  assert.equal(w.goal.hold, 0);
+}

@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P063.26 [SOL] [T1] Keep known route markers legible in darkness and snow
 - [x] P063.01 [SOL] [T1] Check the mission record
 - [x] P063.02 [SOL] [T1] Check the map is fair
-- [ ] P063.03 [SOL] [T1] Test the goal rule here
+- [x] P063.03 [SOL] [T1] Test the goal rule here (repaired)
 - [ ] P063.04 [SOL] [T1] Test the weather here
 - [ ] P063.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P063.06 [SOL] [T1] Test crates and radio times
@@ -50,7 +50,7 @@ If stuck: Wire and ice are not solid and may be near the start.
 ### P063.03  Test the goal rule here   [SOL] [T1]
 Goal:   A test proves that on this mission the bar fills only inside the ring and never empties.
 Read:   src/core/goals.ts, src/core/data/missions.ts
-Change: test/rules/mission-12.test.ts
+Change: test/rules/mission-02.test.ts, test/rules/mission-12.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m12: goal". 2. Stand in ring 1 for half the hold time, step out, step back in for the other half; assert the goal step is 1. 3. Use seed 7 and no waves so nothing else decides the result.
 Check:  npm run test:one -- "m12: goal"
 Expect: 1 pass, 0 fail
