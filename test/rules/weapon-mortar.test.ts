@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -198,4 +199,14 @@ test('mortar: damage is counted under its name', () => {
   assert.ok(damage > 0);
   assert.equal(world.stats.byWeapon.mortar, damage);
   assert.equal(world.stats.damageDealt, damage);
+});
+
+test('mortar: seconds to kill match', () => {
+  // The nominal design estimate uses one shell hit per trigger and ignores the fuse.
+  for (const [level, enemy, expected] of [[1, 'sipahi', 1.1], [8, 'bhaari', 1.3]] as const) {
+    const row = WEAPONS.mortar.levels[level - 1];
+    assert.ok(row);
+    const seconds = ENEMIES[enemy].hp / (row.damage / row.cooldown);
+    assert.equal(Math.round(seconds * 10) / 10, expected, `level ${level} against ${enemy}`);
+  }
 });
