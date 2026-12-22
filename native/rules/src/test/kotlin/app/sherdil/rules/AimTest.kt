@@ -118,6 +118,24 @@ class AimTest {
     }
 
     @Test
+    fun `Aim · across and in front are measured from the line of the shot`() {
+        val world = duel()
+        val foe = world.foes[0]
+        foe.pos = Vec2(30.0, 20.0)
+        foe.velocity = Vec2(0.0, 2.0)
+        assertEquals(0.8, world.exposure(), "Crossing a shot that goes east")
+        foe.velocity = Vec2(2.0, 0.0)
+        assertEquals(1.0, world.exposure(), "Running straight away to the east")
+
+        foe.velocity = Vec2(0.0, 0.0)
+        foe.posture = Posture.SHIELD
+        foe.heading = -PI / 2
+        assertEquals(0.0, world.exposure(), "Shield towards the soldier in the west")
+        foe.heading = PI
+        assertEquals(1.0, world.exposure(), "Shield towards the empty south")
+    }
+
+    @Test
     fun `Aim · the lowest matching factor wins`() {
         val world = duel()
         val foe = world.foes[0]
@@ -151,6 +169,83 @@ class AimTest {
             wall.foes[0].posture = posture
             assertEquals(0.0, wall.exposure(), "$posture")
         }
+    }
+
+    @Test
+    fun `Aim · a man hidden behind cover can watch but not hit`() {
+        val close = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(19.0, 19.0, 2.0, 0.4)))
+        val far = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(19.0, 16.6, 2.0, 0.4)))
+        fun watched(cover: List<ScenarioCover>, stance: Stance, bothSides: (World, Body, Body) -> Unit) {
+            val world = duel(cover)
+            val (soldier, foe) = world.soldier to world.foes[0]
+            soldier.stance = stance
+            bothSides(world, soldier, foe)
+            // The same place and the same cover with the foe behind it.
+            soldier.pos = foe.pos.also { foe.pos = soldier.pos }
+            soldier.stance = Stance.STAND
+            foe.stance = stance
+            soldier.heading = PI
+            bothSides(world, foe, soldier)
+        }
+        fun chance(world: World, from: Body, to: Body) = hitChance(world, from, to, Weapon.INSAS)
+        watched(close, Stance.CROUCH) { world, hidden, open ->
+            assertTrue(lineOfSight(world, hidden.pos, hidden.eyes, open.pos, open.eyes))
+            assertEquals(0.0, chance(world, hidden, open))
+            hidden.stance = Stance.STAND
+            assertEquals(0.74, chance(world, hidden, open), 1e-12)
+        }
+        for (cover in listOf(emptyList(), far)) watched(cover, Stance.CROUCH) { world, low, open ->
+            assertEquals(0.851, chance(world, low, open), 1e-12, "$cover")
+        }
+
+        // A man who lies there can only see over his cover to someone on higher ground.
+        val rise = field.copy(
+            soldier = Vec2(20.0, 20.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 12.0))),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(19.0, 18.2, 2.0, 0.4))),
+            zones = listOf(Zone(Shape.Circle(20.0, 12.0, 2.0), Surface.GROUND, ground = 2.9)),
+        ).world(seed = 7)
+        rise.soldier.stance = Stance.PRONE
+        assertTrue(canSee(rise, rise.soldier, rise.foes[0]))
+        assertEquals(0.0, chance(rise, rise.soldier, rise.foes[0]))
+        rise.soldier.stance = Stance.STAND
+        assertEquals(0.74, chance(rise, rise.soldier, rise.foes[0]), 1e-12)
+    }
+
+    @Test
+    fun `Aim · on any ground a shot needs a clear line both ways`() {
+        val rng = Rng(11)
+        var oneWay = 0
+        var clear = 0
+        repeat(20_000) { index ->
+            fun place() = Vec2(rng.between(1.0, 19.0), rng.between(1.0, 19.0))
+            val zones = if (index % 4 == 0) emptyList() else List(3) {
+                val at = place()
+                Zone(Shape.Circle(at.x, at.y, rng.between(1.0, 6.0)), Surface.GROUND, ground = rng.between(0.0, 4.0))
+            }
+            val soldier = Soldier(0, place(), 100.0).apply { stance = rng.pick(Stance.entries) }
+            val foe = Foe(9, FoeKind.BANDOOKCHI, place(), 100.0, Routine.Stand).apply { stance = rng.pick(Stance.entries) }
+            val cover = List(3) { number ->
+                // The first piece stands close in front of the soldier, where cover matters most.
+                val way = foe.pos - soldier.pos
+                val at = if (number == 0) soldier.pos + way * (rng.between(0.5, 2.0) / way.length) else place()
+                val (w, h) = rng.between(0.2, 2.0) to rng.between(0.2, 2.0)
+                val shape = if (rng.next() < 0.5) Shape.Circle(at.x, at.y, w / 2) else Shape.Box(at.x - w / 2, at.y - h / 2, w, h)
+                Cover(number + 1L, rng.pick(CoverKind.entries), shape, hp = 0.0)
+            }.filter { piece ->
+                // Nobody can stand inside a piece.
+                val (west, north, east, south) = piece.shape.bounds
+                listOf(soldier, foe).none { it.pos.x in west - BODY_RADIUS..east + BODY_RADIUS && it.pos.y in north - BODY_RADIUS..south + BODY_RADIUS }
+            }
+            val world = World(1, Size(25.0, 25.0), soldier, nextId = 10, foes = listOf(foe), cover = cover, zones = zones)
+            val there = lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)
+            val back = lineOfSight(world, foe.pos, foe.eyes, soldier.pos, soldier.eyes)
+            if (there != back) oneWay++
+            if (there && back) clear++
+            val at = "World $index, ${soldier.stance} at ${soldier.pos}, ${foe.stance} at ${foe.pos}"
+            assertEquals(there && back, targetFactor(world, soldier, foe) > 0.0, at)
+            assertEquals(there && back, targetFactor(world, foe, soldier) > 0.0, at)
+        }
+        assertTrue(oneWay > 200 && clear > 2000, "Clear one way $oneWay times and both ways $clear times")
     }
 
     @Test
@@ -190,6 +285,10 @@ class AimTest {
         assertEquals(0.74 * 1.15 * 0.35, shot(130.0, ground = 3.0).chance(), 1e-12)
         assertEquals(0.0, shot(146.0, ground = 3.0).chance())
 
+        // A foe below gets nothing from the soldier's height.
+        val above = shot(45.0, ground = 3.0)
+        assertEquals(0.74, hitChance(above, above.foes[0], above.soldier, Weapon.INSAS), 1e-12)
+
         val all = crouched(shot(77.5))
         all.soldier.gait = Gait.WALK
         all.foes[0].posture = Posture.PEEK
@@ -213,6 +312,28 @@ class AimTest {
         assertEquals(0.0, hitChance(hidden, hidden.foes[0], hidden.soldier, Weapon.INSAS))
         val open = shot(45.0)
         assertEquals(0.74, hitChance(open, open.foes[0], open.soldier, Weapon.INSAS), 1e-12)
+    }
+
+    @Test
+    fun `Aim · peeking halves the round but not the aim`() {
+        val world = shot(45.0)
+        val foe = world.foes[0]
+        fun aim(bloom: Double = 0.0) = aimChance(world, world.soldier, foe, Weapon.INSAS, bloom)
+        for (stance in Stance.entries) for (velocity in listOf(Vec2(0.0, 0.0), Vec2(0.0, 2.0))) {
+            foe.stance = stance
+            foe.velocity = velocity
+            foe.posture = Posture.OPEN
+            val open = world.chance()
+            assertEquals(open, aim(), "$stance, $velocity")
+            foe.posture = Posture.PEEK
+            assertEquals(open, aim(), "Peeking, $stance, $velocity")
+            assertEquals(0.37, world.chance(), 1e-12)
+        }
+        // At either limit, twice the round's chance would be wrong.
+        assertEquals(0.02, aim(bloom = 0.999))
+        val high = shot(45.0, ground = 3.0).apply { soldier.stance = Stance.CROUCH; foes[0].posture = Posture.PEEK }
+        assertEquals(0.95, aimChance(high, high.soldier, high.foes[0], Weapon.INSAS))
+        assertEquals(0.74 * 1.15 * 1.15 / 2, high.chance(), 1e-12)
     }
 
     @Test
