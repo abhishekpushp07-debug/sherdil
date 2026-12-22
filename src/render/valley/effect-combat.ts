@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DT, WEAPONS } from '../../core/data/arsenal.ts';
 import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
-import type { Fx } from '../draw.ts';
+import { RAIL_SECONDS, type Fx } from '../fx.ts';
 import { warnFill } from '../weather.ts';
 import { planePos, PLANE_OUTLINE } from '../hudmath.ts';
 import { instances, METRES, seen, visibleLine } from './effect-pool.ts';
@@ -15,7 +15,6 @@ import type { Sight } from './effect-pool.ts';
 
 const FRIENDLY = 0xf4d591;
 const HOSTILE = 0xe48471;
-const RAIL_LIFE = 0.18;
 const BOOM_LIFE = 0.4;
 
 function blastRim() {
@@ -140,8 +139,8 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
 
   function bursts(fx: Fx, sight: Sight): void {
     for (const rail of fx.rails) {
-      if (rail.age >= RAIL_LIFE) continue;
-      const width = 0.1 * (1 - rail.age / RAIL_LIFE);
+      if (rail.age >= RAIL_SECONDS) continue;
+      const width = 0.1 * (1 - rail.age / RAIL_SECONDS);
       visibleLine(rails, sight, rail.a.x, rail.a.y, rail.b.x, rail.b.y, 1.14, width,
         rail.side === 'us' ? FRIENDLY : HOSTILE);
     }

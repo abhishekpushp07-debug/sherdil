@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.08 [SOL] [T5] Confirm josh diamonds fly in
 - [x] P075.09 [SOL] [T5] Bob power crates over a round shadow
 - [x] P075.10 [SOL] [T5] Fill warning circles as fuses burn (repaired)
-- [ ] P075.11 [SOL] [T5] Draw the sniper line to spec
+- [x] P075.11 [SOL] [T5] Draw the sniper line to spec (repaired)
 - [ ] P075.12 [SOL] [T5] Fade the flare in and out
 - [ ] P075.13 [SOL] [T5] Move blizzard streaks by seconds
 - [ ] P075.14 [SOL] [T5] Pop the result stars one by one
@@ -121,9 +121,9 @@ If stuck: The weather phase built most of this; change only what differs.
 ### P075.11  Draw the sniper line to spec   [SOL] [T5]
 Goal:   The sniper shows a thin red aim line, then a thicker bright flash, and its row is ticked.
 Read:   src/render/draw.ts, src/render/fx.ts, design/animations.json
-Change: src/render/draw.ts, src/render/fx.ts, docs/ANIMATIONS.md
+Change: src/render/valley/effect-combat.ts, docs/ANIMATIONS.md
 Do:     1. Check the aim line width 2.5 and opacity 0.75 in drawWorld. 2. Check the shot line is 4 px and lives 0.18 s by seconds. 3. Fix any difference and tick the row.
-Check:  LOOK: npm run build, face a sniper in mission 4: a thin red line, then one bright flash; then open docs/ANIMATIONS.md: the Sniper line row is ticked.
+Check:  LOOK: npm run build, face a sniper in mission 5: a thin red line, then one bright flash; then open docs/ANIMATIONS.md: the Sniper line row is ticked.
 Expect: a thin line followed by a short bright one, and a ticked row
 If stuck: The 1.4 s aim time comes from the enemy table; do not retime it.
 

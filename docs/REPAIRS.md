@@ -1052,3 +1052,7 @@ P074.13 | missing file | Guard the actual drawing transform. The localized label
 P074.15 | missing file | The fifth row also needs the settings renderer. Web input is covered in P074.27.
 
 P075.10 | missing file | Use the shared warnFill fraction in the tactical view and the 3D blast pool.
+
+P075.11 | missing file | Both views now use RAIL_SECONDS. Check the live 3D rail pool too.
+
+P075.11 | wrong fact | Mission 4 has no sniper wave. Mission 5 does.
