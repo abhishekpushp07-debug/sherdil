@@ -127,3 +127,4 @@ export const MATERIAL_CLASS = {
 } as const satisfies Record<CoverMaterial, number>;
 
 export const AIM_RANGE2 = { tail: 0.35, cutoffExtension: 0.15 } as const;
+export const AIM_RUN_FACTOR2 = 0.5;

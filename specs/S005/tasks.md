@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.01 [STD] [T1] Put twelve weapons in data
 - [x] S005.02 [STD] [T1] List each weapon's fire modes (repaired)
 - [x] S005.03 [STD] [T1] Cut hit chance with range (repaired)
-- [ ] S005.04 [STD] [T1] Raise chance by lying low
+- [x] S005.04 [STD] [T1] Raise chance by lying low (repaired)
 - [ ] S005.05 [STD] [T1] Cut chance on hidden targets
 - [ ] S005.06 [MAX] [T1] Join the terms into one chance
 - [ ] S005.07 [STD] [T1] Give the soldier a gun in hand
@@ -60,7 +60,7 @@ Criteria: D7.1
 ### S005.04  Raise chance by lying low   [STD] [T1]
 Goal:   Stance and movement factors follow the accuracy rule exactly.
 Read:   src/core2/aim.ts, src/core2/data/index.ts, docs/v2/ACCURACY.md
-Change: src/core2/aim.ts, test/core2/aim.test.ts
+Change: src/core2/aim.ts, test/core2/aim.test.ts, src/core2/data/index.ts
 Do:     1. Write the test "aim: stance and movement factors": stance 1.00, 1.15, 1.30; INSAS still 1, walking 0.7, running 0.35; sprinting 0. 2. Export stanceFactor(stance) from STANCE2 and moveFactor(weapon, gait). 3. Crouch-walking counts as walking.
 Check:  npm run test:one -- "aim: stance and movement factors"
 Expect: 1 pass, 0 fail

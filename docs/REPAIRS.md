@@ -1214,3 +1214,5 @@ S004.18 | missing file | was: the lamp sight radius data file was omitted from C
 S005.02 | wrong fact | was: the card treated its playable rhythm list as the authored modes list | now: keep the authored modes and their parity test intact; multi-round cadence adds burst to the playable modes of the SMG, AK, and LMG.
 
 S005.03 | missing file | was: no data file was listed for the range tail and cutoff | now: allow src/core2/data/index.ts to hold the documented 0.35 factor and 15% extension under rule 10.
+
+S005.04 | missing file | was: no data file was listed for the running accuracy multiplier | now: allow src/core2/data/index.ts to hold the documented 0.5 multiplier under rule 10.
