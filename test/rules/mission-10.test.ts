@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertMapFair, assertMissionRecord, worldWithoutWaves } from './mission-world.ts';
 import assert from 'node:assert/strict';
 import { hurtEnemy } from '../../src/core/combat.ts';
 
@@ -23,3 +23,5 @@ test('m10: goal', () => {
   hurtEnemy(w, boss, 500);
   assert.equal(boss.hp, hp - 500);
 });
+
+test('m10: weather', () => assertClearWeather(mission));
