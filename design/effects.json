@@ -22,7 +22,8 @@
   { "enemy": "bunker", "flash": "white", "flashFrames": 2 },
   { "enemy": "sniper", "flash": "white", "flashFrames": 2 },
   { "enemy": "top", "flash": "white", "flashFrames": 2 },
-  { "enemy": "drone", "flash": "white", "flashFrames": 2 }
+  { "enemy": "drone", "flash": "white", "flashFrames": 2 },
+  { "enemy": "boss", "flash": "white", "flashFrames": 2 }
  ],
  "fall": [
   { "enemy": "sipahi", "kind": "shrink-fade", "life": 0.25, "blood": true },
@@ -31,6 +32,7 @@
   { "enemy": "bunker", "kind": "shrink-fade", "life": 0.25, "blood": false },
   { "enemy": "sniper", "kind": "shrink-fade", "life": 0.25, "blood": true },
   { "enemy": "top", "kind": "shrink-fade", "life": 0.25, "blood": true },
-  { "enemy": "drone", "kind": "shrink-fade", "life": 0.25, "blood": false }
+  { "enemy": "drone", "kind": "shrink-fade", "life": 0.25, "blood": false },
+  { "enemy": "boss", "kind": "shrink-fade", "life": 0.25, "blood": true }
  ]
 }
