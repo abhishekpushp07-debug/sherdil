@@ -4,5 +4,6 @@
  { "weapon": "lmg", "event": "fire", "sound": "fire_lmg" },
  { "weapon": "lmg", "event": "impact", "sound": "none" },
  { "weapon": "sniper", "event": "fire", "sound": "rail" },
- { "weapon": "sniper", "event": "impact", "sound": "none" }
+ { "weapon": "sniper", "event": "impact", "sound": "none" },
+ { "weapon": "grenade", "event": "fire", "sound": "lob" }
 ]

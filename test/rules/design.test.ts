@@ -74,6 +74,7 @@ function checkSound(weapon: string, event: string, expected: string): void {
 test('sound map: insas fire', () => checkSound('insas', 'fire', 'fire'));
 test('sound map: lmg fire', () => checkSound('lmg', 'fire', 'fire_lmg'));
 test('sound map: sniper fire', () => checkSound('sniper', 'fire', 'rail'));
+test('sound map: grenade fire', () => checkSound('grenade', 'fire', 'lob'));
 
 test('sound map: insas impact', () => checkSound('insas', 'impact', 'none'));
 test('sound map: lmg impact', () => checkSound('lmg', 'impact', 'none'));
