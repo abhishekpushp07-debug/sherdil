@@ -4,5 +4,6 @@
  { "weapon": "sniper", "vibration": "none" },
  { "weapon": "grenade", "vibration": "light" },
  { "weapon": "mortar", "vibration": "light" },
- { "weapon": "bofors", "vibration": "medium" }
+ { "weapon": "bofors", "vibration": "medium" },
+ { "weapon": "bayonet", "vibration": "none" }
 ]

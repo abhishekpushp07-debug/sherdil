@@ -114,6 +114,7 @@ test('haptics: sniper row', () => checkVibration('sniper', 'none'));
 test('haptics: grenade row', () => checkVibration('grenade', 'light'));
 test('haptics: mortar row', () => checkVibration('mortar', 'light'));
 test('haptics: bofors row', () => checkVibration('bofors', 'medium'));
+test('haptics: bayonet row', () => checkVibration('bayonet', 'none'));
 
 function checkUnlock(id: WeaponId): void {
   const unlock = unlocks.find(row => row.id === id);
