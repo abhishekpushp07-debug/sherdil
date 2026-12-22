@@ -1,6 +1,6 @@
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import type { EnemyKind, Reward, RunResult, SaathiKind, Stats } from '../core/types.ts';
-import type { Save } from './save.ts';
+import { recordBest, type Save } from './save.ts';
 
 type StarProgress = { stars: Readonly<Record<number, number>> };
 
@@ -25,7 +25,7 @@ export type Unlock = Exclude<Reward, { kind: 'coins' | 'saathi' }> | { readonly 
 export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
   if (!run.won || !missionIds.includes(run.mission)) return { save: { ...save }, unlocked: [] };
   const stars = { ...save.stars, [run.mission]: Math.max(save.stars[run.mission] ?? 0, run.stars) };
-  return { save: { ...save, stars }, unlocked: [] };
+  return { save: recordBest({ ...save, stars }, run.mission, run.seconds, run.kills, true), unlocked: [] };
 }
 
 export function unlocked(save: StarProgress, id: number): boolean {

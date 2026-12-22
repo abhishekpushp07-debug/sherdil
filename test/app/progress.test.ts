@@ -133,3 +133,14 @@ test('progress: a loss changes no stars and unlocks nothing', () => {
   assert.deepEqual(save.stars, { 1: 2 });
   assert.deepEqual(unlocked, []);
 });
+
+test('progress: best keeps the better run', () => {
+  const initial = newSave();
+  const first = applyResult(initial, runResult({ won: true, stars: 2, seconds: 110, kills: 20 })).save;
+  const faster = applyResult(first, runResult({ won: true, stars: 2, seconds: 90, kills: 10 })).save;
+  const lost = applyResult(faster, runResult({ seconds: 30, kills: 50 })).save;
+  assert.deepEqual(initial.best, {});
+  assert.deepEqual(first.best, { 1: { seconds: 110, kills: 20 } });
+  assert.deepEqual(faster.best, { 1: { seconds: 90, kills: 20 } });
+  assert.deepEqual(lost.best, faster.best);
+});
