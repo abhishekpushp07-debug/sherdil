@@ -141,3 +141,16 @@ test('story fade: 300 ms', () => {
   assert.equal(STORY_FADE_MS, 300);
   assert.deepEqual([-5, 0, 150, 300, 900].map(fadeAlpha), [0, 0, .5, 1, 1]);
 });
+
+test('story flow: after intro', () => {
+  const events: string[] = [];
+  const controller = createStoryController('intro', set => events.push(set));
+  controller.start('intro', () => events.push('missions'));
+  for (let index = 0; index < 6; index++) {
+    assert.deepEqual(events, []);
+    controller.down(index * 100);
+    controller.up(index * 100 + 15);
+  }
+  controller.up(700);
+  assert.deepEqual(events, ['intro', 'missions']);
+});

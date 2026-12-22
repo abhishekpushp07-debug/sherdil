@@ -1,4 +1,4 @@
-import { createStoryController } from '../app/story.ts';
+import { createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import epilogueArt from '../../art/valley/epilogue.webp';
 import { startupText } from '../app/startup.ts';
 import { createTitleController } from '../app/title.ts';
@@ -30,7 +30,7 @@ import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
 import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
-import { unlocked, wonIds } from '../app/progress.ts';
+import { unlocked } from '../app/progress.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, MISSIONS, missionById } from '../core/data/missions.ts';
 import { createI18n, readLang } from '../app/i18n.ts';
@@ -47,7 +47,6 @@ import { drawConditions, drawIntel } from '../render/briefing.ts';
 import campaignArt from '../../art/valley/missions.webp';
 import { briefingView, chapter, missionTile } from '../render/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
-import { drawPrologue } from '../render/prologue.ts';
 import prologueArt from '../../art/valley/prologue.webp';
 import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
@@ -61,7 +60,7 @@ type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'mis
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
 type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks };
 type Screen =
-  | { at: 'title' } | { at: 'story'; line: number } | { at: 'missions' }
+  | { at: 'title' } | { at: 'missions' }
   | BriefScreen | Guide | Journal
   | { at: 'play' } | { at: 'paused' } | ResultScreen;
 
@@ -156,12 +155,14 @@ function resetInput(): void {
   focus = -1;
 }
 
-function finishIntro(): void {
-  if (!save.seen.includes('story.intro')) {
-    save.seen.push('story.intro');
-    persist();
-  }
-  screen = { at: 'missions' };
+function openStory(set: StorySet, destination: () => void): void {
+  resetInput();
+  buttons = [];
+  storyPointer = undefined;
+  storyCards.start(set, destination);
+  valley.dismiss();
+  route = { controllers, stack: ['story'], changedAt: performance.now() };
+  invalidate();
 }
 
 let autoPaused = false;
@@ -249,7 +250,7 @@ function activate(btn: Btn): void {
 
 function menuKey(e: KeyboardEvent): boolean {
   if (!buttons.length || (screen.at === 'play' && world?.status !== 'choosing')) return false;
-  const first = screen.at === 'story' ? 2 : 0;
+  const first = 0;
   if (e.key === 'Enter' || e.key === ' ') {
     const target = buttons[focus < 0 ? first : focus];
     if (target) activate(target);
@@ -384,18 +385,22 @@ function draw(now: number): void {
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
     title.draw(c, reducedMotion?.matches ? 0 : now / 1000, valley.title(c, now));
-    const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
+    const intro = setFor({ kind: 'play', mission: 1 }, save);
+    const returning = !intro;
     const width = returning ? 272 : 418;
-    const story = (): void => {
-      if (title.action('menu.play').kind === 'play') screen = { at: 'story', line: 1 };
+    const missions = (): void => { screen = { at: 'missions' }; };
+    const begin = (): void => {
+      if (title.action('menu.play').kind !== 'play') return;
+      if (intro) openStory(intro, missions);
+      else missions();
     };
     box(c, 36, 963, width, 104, GOLD, undefined, 12);
     text(c, L(returning ? 'menu.missions' : 'menu.play'), 36 + width / 2, 1015, 36, NIGHT, 'center', true);
-    buttons.push({ x: 36, y: 963, w: width, h: 104, go: returning ? () => { screen = { at: 'missions' }; } : story });
+    buttons.push({ x: 36, y: 963, w: width, h: 104, go: begin });
     button(L('records.title'), 52 + width, 963, returning ? 176 : 214, 104, () => {
       screen = { at: 'records', page: 'overview', from: { at: 'title' } };
     }, '#264557');
-    if (returning) button(L('menu.story'), 516, 963, 168, 104, story, '#264557');
+    if (returning) button(L('menu.story'), 516, 963, 168, 104, () => openStory('intro', missions), '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
       const result = title.action('settings.lang', save);
       if (result.kind === 'language') i18n.setLang(result.save.lang);
@@ -419,18 +424,6 @@ function draw(now: number): void {
       page => { screen = { ...journal, page }; },
       () => { screen = leaveJournal(journal); },
       (id, rect) => buttons.push({ ...rect, go: () => preview(id, journal) }));
-  } else if (screen.at === 'story') {
-    const n = screen.line;
-    drawPrologue(c, stills, n, L('menu.story'));
-    button(L('menu.back'), 40, 30, 178, 90, () => {
-      screen = n === 1 ? { at: 'title' } : { at: 'story', line: n - 1 };
-    }, '#193443');
-    button(L('menu.skip'), 502, 30, 178, 90, finishIntro, '#193443');
-    wrap(L(`story.${n}`), 360, 790, 610, 31, PAPER);
-    box(c, 180, 1056, 360, 100, GOLD, undefined, 12);
-    text(c, L(n < 6 ? 'guide.next' : 'menu.missions'), 360, 1106, 32, NIGHT, 'center', true);
-    buttons.push({ x: 180, y: 1056, w: 360, h: 100,
-      go: n < 6 ? () => { screen = { at: 'story', line: n + 1 }; } : finishIntro });
   } else if (screen.at === 'missions') {
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     const chapterStars = (part: number): number => MISSIONS.reduce((sum, m) =>
@@ -547,8 +540,15 @@ const resetGuard = createResetGuard(() => {
 });
 applySettings(null, preferences, settingsHooks);
 let storyPointer: number | undefined;
-const storyCards = createStoryController('intro', () => {
+const storyCards = createStoryController('intro', set => {
   storyPointer = undefined;
+  if (!inspected) {
+    const marked = markStory(save, set);
+    if (marked !== save) {
+      Object.assign(save, marked);
+      persist();
+    }
+  }
   route = undefined;
   invalidate();
 }, {
@@ -782,6 +782,13 @@ addEventListener('keydown', (e) => {
   unlockAudio();
   if (route && top(route.stack) === 'tribute') {
     if (!e.repeat && !landscape && !pageAway && !surfaceLost && (e.key === 'Enter' || e.key === ' ')) leaveTribute();
+    return;
+  }
+  if (route && top(route.stack) === 'story' && (e.key === 'Escape' || e.key === 'GoBack')) {
+    storyPointer = undefined;
+    storyCards.leave();
+    route = undefined;
+    invalidate();
     return;
   }
   if (route && top(route.stack) === 'story' && (e.key === ' ' || e.key === 'Enter')) {

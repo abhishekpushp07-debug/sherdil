@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.12 [SOL] [T5] Add next button and skip hint
 - [x] P019.13 [SOL] [T1] Work out the cross fade amount
 - [x] P019.14 [SOL] [T5] Cross fade between cards (repaired)
-- [ ] P019.15 [SOL] [T5] Play the intro before the first mission
+- [x] P019.15 [SOL] [T5] Play the intro before the first mission
 - [ ] P019.16 [SOL] [T5] Play part two before mission 11
 - [ ] P019.17 [SOL] [T1] Play an ending after missions 10 and 20
 - [ ] P019.18 [SOL] [T5] Add the replay button to credits

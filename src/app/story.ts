@@ -83,7 +83,7 @@ export function cancel(state: StoryState): StoryState {
 
 export type StoryController = Controller & {
   readonly state: StoryState;
-  start(set: StorySet): void;
+  start(set: StorySet, destination?: () => void): void;
   down(nowMs: number): void;
   up(nowMs: number): void;
   cancel(nowMs: number): void;
@@ -96,12 +96,18 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
   let state: StoryState = startStory(set);
   let previous: StoryCard | undefined;
   let changedAt = 0;
+  let destination: (() => void) | undefined;
   function update(nextState: StoryState, nowMs: number): void {
     if (nextState === state) return;
     previous = state.kind === 'card' && nextState.kind === 'card' ? state : undefined;
     changedAt = nowMs;
     state = nextState;
-    if (state.kind === 'done') onDone?.(state.set, nowMs);
+    if (state.kind === 'done') {
+      const go = destination;
+      destination = undefined;
+      onDone?.(state.set, nowMs);
+      go?.();
+    }
   }
 
   return {
@@ -128,7 +134,11 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       }
     },
     get state() { return state; },
-    start(nextSet) { previous = undefined; state = startStory(nextSet); },
+    start(nextSet, go) {
+      previous = undefined;
+      destination = go;
+      state = startStory(nextSet);
+    },
     enter() {},
     leave() { state = cancel(state); },
     action() { return { kind: 'stay' }; },
