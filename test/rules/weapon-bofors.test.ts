@@ -52,3 +52,24 @@ test('bofors: level 8 pattern', () => {
     assert.equal(tag, 'bofors');
   }
 });
+
+test('bofors: waits with no target', () => {
+  const world = boforsRange();
+  const [dummy] = world.enemies.splice(0);
+  assert.ok(dummy);
+  for (let tick = 0; tick < 2 / DT; tick++) {
+    tickRange(world);
+    assert.equal(world.shots.length, 0);
+    assert.equal(world.blasts.length, 0);
+    assert.ok(!world.events.some((event) => event.type === 'fire' || event.type === 'rail'));
+  }
+
+  world.enemies.push(dummy);
+  let triggers = 0;
+  for (let tick = 0; tick < 0.2 / DT; tick++) {
+    tickRange(world);
+    triggers += boforsTriggers(world);
+  }
+  assert.equal(triggers, 1);
+  assert.equal(world.blasts.length, 6);
+});
