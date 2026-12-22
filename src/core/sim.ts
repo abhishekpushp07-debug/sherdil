@@ -97,13 +97,18 @@ export function step(w: World, input: Input): void {
 }
 
 /** One star for the win, one for being quick (or for kills when the clock is fixed), one for staying healthy. */
-export function stars(w: World): number {
-  if (w.status !== 'won') return 0;
+export function starMarks(w: World) {
+  if (w.status !== 'won') return { win: false, quick: false, healthy: false };
   const k = w.m.objective.kind;
   const fixedClock = k === 'survive' || k === 'hold';
   const quick = fixedClock ? w.stats.kills >= w.m.par.kills : seconds(w) <= w.m.par.seconds;
   const healthy = w.stats.damageTaken <= w.m.par.hpLoss;
-  return 1 + (quick ? 1 : 0) + (healthy ? 1 : 0);
+  return { win: true, quick, healthy };
+}
+
+export function stars(w: World): number {
+  const { win, quick, healthy } = starMarks(w);
+  return Number(win) + Number(quick) + Number(healthy);
 }
 
 export function result(w: World, seed: number): RunResult {

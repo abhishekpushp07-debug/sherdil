@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
+import { MISSIONS, missionById, expectedLoadout } from '../../src/core/data/missions.ts';
 import { planCache, planFit } from '../../src/render/plan.ts';
 import { starGoals, goalText } from '../../src/app/brief.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
+import { DT } from '../../src/core/data/arsenal.ts';
+import { createWorld, starMarks, stars } from '../../src/core/sim.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
   assert.equal(MISSIONS.length, 20);
@@ -64,4 +66,27 @@ test('brief: star goal text for kills and time', () => {
   assert.deepEqual(labels(1), ['Win', 'Minimum kills 280', 'Damage limit 40']);
   assert.deepEqual(labels(2), ['Win', 'Time limit 5:00', 'Damage limit 45']);
   assert.equal(labels(3)[1], 'Time limit 3:00');
+});
+
+test('brief: star marks match the star count', () => {
+  for (const id of [1, 2, 6]) {
+    const w = createWorld(missionById(id), 1999, expectedLoadout(id));
+    const fixed = w.m.objective.kind === 'hold' || w.m.objective.kind === 'survive';
+    w.status = 'won';
+    for (const quick of [false, true]) for (const healthy of [false, true]) {
+      // The unused threshold is deliberately on the opposite side of par.
+      w.tick = Math.round(w.m.par.seconds / DT) + Number(quick === fixed);
+      w.stats.kills = w.m.par.kills - Number(quick !== fixed);
+      w.stats.damageTaken = w.m.par.hpLoss + Number(!healthy);
+      assert.deepEqual(starMarks(w), { win: true, quick, healthy });
+      assert.equal(stars(w), 1 + Number(quick) + Number(healthy));
+    }
+    w.tick = 0;
+    w.stats.kills = w.m.par.kills;
+    for (const status of ['playing', 'choosing', 'lost'] as const) {
+      w.status = status;
+      assert.deepEqual(starMarks(w), { win: false, quick: false, healthy: false });
+      assert.equal(stars(w), 0);
+    }
+  }
 });
