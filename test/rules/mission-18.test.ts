@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord } from './mission-world.ts';
+import { assertMapFair, assertMissionRecord, assertSurvivalClock } from './mission-world.ts';
 
 const mission = missionById(18);
 
@@ -13,3 +13,5 @@ test('m18: map is fair', () => {
   assert.equal(clippedIce?.r, 84);
   assertMapFair(mission, clippedIce);
 });
+
+test('m18: goal', () => assertSurvivalClock(mission, 300));
