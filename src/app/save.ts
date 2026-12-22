@@ -2,6 +2,7 @@ import shop from '../../design/shop.json' with { type: 'json' };
 import type { EnemyKind } from '../core/types.ts';
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import type { Lang } from '../core/data/strings.ts';
+import type { Storage } from '../platform/storage.ts';
 
 export const SAVE_KEY = 'sher-choti-save-v1';
 export const BACKUP_KEY = `${SAVE_KEY}-bak`;
@@ -216,4 +217,29 @@ export function validate(raw: unknown, nowIso: string): Save {
   }
   if (typeof raw.updatedAt === 'string') save.updatedAt = raw.updatedAt;
   return save;
+}
+
+type Slot = { kind: 'valid'; save: Save } | { kind: 'partial'; value: Record<string, unknown> };
+
+function readSlot(raw: string | null): Slot | undefined {
+  if (raw === null) return;
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { return; }
+  if (!record(value)) return;
+  if ('v' in value && value.v !== 0 && value.v !== 1) return;
+  const save = validV1(value) ? value : migrate(value);
+  return save ? { kind: 'valid', save } : { kind: 'partial', value };
+}
+
+export type LoadResult = { kind: 'ok' | 'backup' | 'fresh'; save: Save };
+
+export function loadSave(storage: Pick<Storage, 'get'>, nowIso: string): LoadResult {
+  const main = readSlot(storage.get(SAVE_KEY));
+  const backup = readSlot(storage.get(BACKUP_KEY));
+  // Keep intact inventories and records. Repair fields only if neither copy is complete.
+  if (main?.kind === 'valid') return { kind: 'ok', save: main.save };
+  if (backup?.kind === 'valid') return { kind: 'backup', save: backup.save };
+  if (main) return { kind: 'ok', save: validate(main.value, nowIso) };
+  if (backup) return { kind: 'backup', save: validate(backup.value, nowIso) };
+  return { kind: 'fresh', save: newSave(nowIso) };
 }

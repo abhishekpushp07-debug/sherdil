@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decodeSave, migrate, newSave, validate, type Save } from '../../src/app/save.ts';
+import { BACKUP_KEY, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, type Save } from '../../src/app/save.ts';
+import { memoryStorage } from '../../src/platform/storage.ts';
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
@@ -33,6 +34,28 @@ test('save: new save is empty', () => {
 });
 
 const repairTime = '2026-01-02T03:04:05.000Z';
+
+test('save load: backup', () => {
+  const storage = memoryStorage();
+  assert.deepEqual(loadSave(storage, repairTime), { kind: 'fresh', save: newSave(repairTime) });
+
+  const backup = { ...newSave(), coins: 17 };
+  storage.set(BACKUP_KEY, JSON.stringify(backup));
+  for (const raw of ['{', 'null', '{"v":1,"stars":{"1":9}}']) {
+    storage.set(SAVE_KEY, raw);
+    assert.deepEqual(loadSave(storage, repairTime), { kind: 'backup', save: backup });
+    assert.equal(storage.get(SAVE_KEY), raw);
+  }
+  const main = newSave();
+  main.owned.uniforms = ['default'];
+  main.wearing.uniform = 'default';
+  storage.set(SAVE_KEY, JSON.stringify(main));
+  assert.deepEqual(loadSave(storage, repairTime), { kind: 'ok', save: main });
+
+  storage.set(BACKUP_KEY, '{');
+  storage.set(SAVE_KEY, '{"v":1,"stars":{"1":9}}');
+  assert.deepEqual(loadSave(storage, repairTime), { kind: 'ok', save: { ...newSave(repairTime), stars: { 1: 3 } } });
+});
 
 test('save validate: flags', () => {
   for (const raw of [null, 12, []]) assert.deepEqual(validate(raw, repairTime), newSave(repairTime));
