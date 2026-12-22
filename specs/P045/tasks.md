@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P045.16 [SOL] [T1] Check the medals that count it
 - [x] P045.17 [SOL] [T1] Test where it appears
 - [x] P045.18 [SOL] [T1] Test that the bot avoids it
-- [ ] P045.19 [ASTRA] [T5] Bench two hundred of them
+- [x] P045.19 [ASTRA] [T5] Bench twelve stationary bunkers
 - [ ] P045.20 [SOL] [T1] Test its name is short enough
 - [ ] P045.21 [SOL] [T1] Check its health table
 - [ ] P045.22 [SOL] [T1] Run the izzat check
@@ -190,7 +190,7 @@ Check:  npm run test:one -- "bunker: the bot reacts"
 Expect: 1 pass, 0 fail
 If stuck: The bot is a test tool; do not make it smarter here.
 
-### P045.19  Bench two hundred of them   [ASTRA] [T5]
+### P045.19  Bench twelve stationary bunkers   [ASTRA] [T5]
 Goal:   A map with twelve Bunker Walas keeps the rules under the time budget.
 Read:   tools/bench.ts, docs/BASELINE.md
 Change: docs/BASELINE.md

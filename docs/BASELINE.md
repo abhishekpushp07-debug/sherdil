@@ -48,7 +48,7 @@ These measurements include local delivery through the test harness. They exclude
 
 ## Weapon crowd checks on 2026-12-22
 
-Each row uses three 60-second runs of Mission 8 in Node 24.22.3 on the cloud AMD EPYC 7763, with the level-eight weapon selected, only sipahi and a limit of 200. The mean and peak counts come from the run with the lowest p99. Timings cover the rules after warm-up. They exclude rendering and phone performance.
+Each row uses three 60-second runs of Mission 8 in Node 24.22.3 on the cloud AMD EPYC 7763, with the level-eight weapon selected, only sipahi and the stated peak limit of 200 or 12. The mean and peak counts come from the run with the lowest p99. Timings cover the rules after warm-up. They exclude rendering and phone performance.
 
 | Weapon | Peak enemies | Mean ms | p99 ms | All three p99 values in ms |
 | --- | ---: | ---: | ---: | --- |
@@ -70,7 +70,7 @@ P033.27 rejects obstacles outside a walker's possible overlap before looking up 
 
 ## Enemy crowd timings on 2026-12-22
 
-Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs with a single enemy kind and a limit of 200. The mean comes from the same run. These are simulation costs on the cloud machine, excluding rendering. Each run used CPUs 0 and 4.
+Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs with a single enemy kind and the stated peak limit of 200 or 12. The mean comes from the same run. These are simulation costs on the cloud machine, excluding rendering. Each run used CPUs 0 and 4.
 
 | Enemy | Peak alive | Mean ms | p99 ms | Three p99 readings in ms | Conditions |
 | --- | ---: | ---: | ---: | --- | --- |
@@ -78,3 +78,4 @@ Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs wi
 | Aam Sipahi | 200 | 0.514 | 3.184 | 3.184, 3.297, 3.432 | After encoding finished, same code |
 | Tez Wala | 200 | 0.473 | 3.653 | 11.651, 4.324, 3.653 | Two samples over budget, including concurrent 3D still capture |
 | Bhaari Wala | 200 | 0.357 | 1.610 | 1.771, 7.190, 1.610 | Middle sample over budget |
+| Bunker Wala | 12 | 0.013 | 0.067 | 0.108, 0.067, 0.210 | Stationary placement, peak shots 0. Measures idle overhead. |

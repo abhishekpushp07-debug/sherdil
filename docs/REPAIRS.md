@@ -386,3 +386,5 @@ P045.09 | missing file | was: src/render/draw.ts | now: src/render/draw.ts, tool
 P045.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.bunker. Validate all three shipped strings without duplicating the key.
 
 P045.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
+
+P045.19 | wrong fact | The card title said 200. The goal, command and expected result all specify 12 bunkers.
