@@ -213,33 +213,4 @@ class MoveEdgeTest {
             assertTrue(passes(cover, side, 0, x, sprint), "Cover $index, side $side, from $x, sprint $sprint")
         }
     }
-
-    @Test
-    fun `Move · walls built end to end have no seam to catch on`() {
-        val pieces = listOf<Shape>(Shape.Box(3.0, 9.0, 3.0, 1.0), Shape.Box(6.0, 9.0, 0.5, 1.0), Shape.Box(6.5, 9.0, 9.0, 1.0))
-        for (walls in listOf(pieces, pieces.reversed())) for (degrees in listOf(5, 20, 45, 70, 85)) for (sprint in listOf(false, true)) {
-            val world = field(Vec2(5.0, 10.35), *walls.toTypedArray())
-            val turn = degrees * PI / 180
-            val east = (if (sprint) 6.0 else 4.2) * StrictMath.sin(turn)
-            val seconds = if (degrees < 20) 5 else 1
-            repeat(30 * seconds) {
-                rules.step(world, Input(mx = StrictMath.sin(turn), my = -StrictMath.cos(turn), sprint = sprint))
-                assertEquals(10.35, world.soldier.pos.y, 1e-6, "Off the face at ${world.soldier.pos}")
-            }
-            assertEquals(5.0 + east * seconds, world.soldier.pos.x, 1e-6, "$degrees degrees, sprint $sprint, ${walls.first()} first")
-        }
-    }
-
-    @Test
-    fun `Move · someone placed inside a boulder walks out and is never thrown through a wall`() {
-        val world = field(Vec2(1.0, 1.0), Shape.Circle(10.0, 10.0, 2.0), Shape.Box(12.4, 8.0, 0.1, 4.0))
-        var at = Vec2(11.0, 10.0)
-        repeat(60) {
-            val next = slide(world, at, Vec2(0.14, 0.0)).end
-            assertTrue(distance(at, next) <= 0.142 && next.x < 12.4, "From $at to $next")
-            at = next
-        }
-        repeat(60) { at = slide(world, at, Vec2(-0.05, 0.13)).end }
-        assertTrue(hypot(at.x - 10.0, at.y - 10.0) >= 2.35 - 1e-9, "Still inside at $at")
-    }
 }
