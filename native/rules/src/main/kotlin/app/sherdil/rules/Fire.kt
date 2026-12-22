@@ -70,11 +70,13 @@ internal fun fire(world: World) {
     else soldier.aim.target?.let(world::foe)?.takeIf {
         it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit
     }
-    val chance = if (foe == null) 0.0 else hitChance(world, soldier, foe, gun.weapon, gun.bloom)
-    if (foe == null || chance <= 0.0 || chance < gun.weapon.fireAt) {
+    val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
+    if (foe == null || aim <= 0.0 || aim < gun.weapon.fireAt) {
         trigger(gun, held = false)
         return
     }
+    // The two differ only for a man who peeks, so nobody else is looked at twice.
+    val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom) else aim
     val low = floor(gun.weapon.magazine * LOW_MAGAZINE).toInt()
     trigger(gun, held = true) {
         cancelReload(world)

@@ -238,6 +238,28 @@ class AimTest {
     }
 
     @Test
+    fun `Aim · peeking halves the round but not the aim`() {
+        val world = shot(45.0)
+        val foe = world.foes[0]
+        fun aim(bloom: Double = 0.0) = aimChance(world, world.soldier, foe, Weapon.INSAS, bloom)
+        for (stance in Stance.entries) for (velocity in listOf(Vec2(0.0, 0.0), Vec2(0.0, 2.0))) {
+            foe.stance = stance
+            foe.velocity = velocity
+            foe.posture = Posture.OPEN
+            val open = world.chance()
+            assertEquals(open, aim(), "$stance, $velocity")
+            foe.posture = Posture.PEEK
+            assertEquals(open, aim(), "Peeking, $stance, $velocity")
+            assertEquals(0.37, world.chance(), 1e-12)
+        }
+        // At either limit, twice the round's chance would be wrong.
+        assertEquals(0.02, aim(bloom = 0.999))
+        val high = shot(45.0, ground = 3.0).apply { soldier.stance = Stance.CROUCH; foes[0].posture = Posture.PEEK }
+        assertEquals(0.95, aimChance(high, high.soldier, high.foes[0], Weapon.INSAS))
+        assertEquals(0.74 * 1.15 * 1.15 / 2, high.chance(), 1e-12)
+    }
+
+    @Test
     fun `Aim · every gun follows the formula at every range, stance, gait and height`() {
         for (weapon in Weapon.entries) for (share in listOf(0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0)) for (ground in listOf(0.0, 3.0)) {
             val metres = weapon.bestRange * share

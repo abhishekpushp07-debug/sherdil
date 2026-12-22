@@ -6,15 +6,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FireTest {
-    /** A soldier with one foe ten metres north of him who outlives any burst. */
-    private fun lane(weapon: Weapon = Weapon.INSAS): World {
-        val scenario = Scenario(
-            "lane", Size(60.0, 60.0), soldier = Vec2(20.0, 40.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 30.0))),
-        )
-        return scenario.world(seed = 7).apply {
-            foes[0].hp = 1e9
-            if (weapon != Weapon.INSAS) soldier[Slot.LONG0] = newGun(weapon)
-        }
+    /** A soldier with one foe to the north of him who outlives any burst. */
+    private fun lane(metres: Double = 10.0, seed: Long = 7): World {
+        val foe = ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 100.0 - metres))
+        val scenario = Scenario("lane", Size(60.0, 120.0), soldier = Vec2(20.0, 100.0), foes = listOf(foe))
+        return scenario.world(seed).apply { foes[0].hp = 1e9 }
     }
 
     /** Plays on and answers with the ticks at which the soldier fired, counting from 1. */
@@ -65,5 +61,41 @@ class FireTest {
             busy.start(world.soldier)
             assertFalse(world.soldier.ready, busy.name)
         }
+    }
+
+    private fun World.chance() = with(checkNotNull(soldier.gun)) { hitChance(this@chance, soldier, foes[0], weapon, bloom) }
+
+    @Test
+    fun `Fire · he answers a man who peeks, at half the chance`() {
+        fun peeking(metres: Double, seed: Long = 7) = lane(metres, seed).apply { foes[0].posture = Posture.PEEK }
+        assertEquals(0.37, peeking(30.0).chance(), 1e-12)
+        var saved = 0
+        for (seed in 1L..100L) {
+            val world = peeking(30.0, seed)
+            assertEquals(listOf(11), world.shots(11), "Seed $seed")
+            val draw = Rng(seed).next()
+            assertEquals(draw < 0.37, world.events.any { it is Event.Hit }, "Seed $seed drew $draw")
+            if (draw in 0.37..0.74) saved++
+        }
+        assertTrue(saved > 10, "Peeking saved him only $saved times, so the half chance is hardly tested")
+    }
+
+    @Test
+    fun `Fire · a peeking man too far, too low or too quick gets no shot`() {
+        fun shots(metres: Double, hand: Slot = Slot.LONG0, change: (Foe) -> Unit = {}) = lane(metres).apply {
+            soldier.hand = hand
+            foes[0].posture = Posture.PEEK
+            change(foes[0])
+        }.shots(30).size
+        val prone: (Foe) -> Unit = { it.stance = Stance.PRONE }
+        val crossing: (Foe) -> Unit = { it.velocity = Vec2(2.0, 0.0) }
+
+        assertTrue(shots(20.0, Slot.SIDE) > 0, "A pistol reaches 20 m")
+        assertEquals(0, shots(25.0, Slot.SIDE), "A pistol has 0.37 at 25 m even in the open")
+        assertTrue(shots(78.0) > 0)
+        assertTrue(shots(60.0, change = prone) > 0)
+        assertEquals(0, shots(70.0, change = prone))
+        assertTrue(shots(70.0, change = crossing) > 0)
+        assertEquals(0, shots(78.0, change = crossing))
     }
 }
