@@ -205,7 +205,7 @@ test('valley: pooled combat effects age out without rewriting snapshots', () => 
   const fx = fxNew(false);
   fx.booms.push({ x, y, r: 60, age: 0.05 });
   fx.rails.push({ side: 'them', a: { x, y }, b: { x: x + 40, y }, age: 0.05 });
-  fx.sparks.push({ x, y, vx: 0, vy: 0, life: 0.05, color: '#887766', r: 3 });
+  Object.assign(fx.sparks[0]!, { x, y, vx: 0, vy: 0, life: 0.05, color: '#887766', r: 3 });
   const effects = makeEffects();
   const worldBefore = structuredClone(world);
   const fxBefore = structuredClone(fx);
