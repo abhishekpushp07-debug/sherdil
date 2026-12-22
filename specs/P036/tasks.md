@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P036.03 [SOL] [T1] Test the level 8 firing pattern
 - [x] P036.04 [SOL] [T1] Test that it waits when nothing is near
 - [x] P036.05 [SOL] [T1] Test range and the night limit
-- [ ] P036.06 [SOL] [T1] Test that half the shells seek enemies
+- [x] P036.06 [SOL] [T1] Test that half the shells seek enemies
 - [ ] P036.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P036.08 [SOL] [T5] Measure real damage per second
 - [ ] P036.09 [SOL] [T5] Draw the card icon

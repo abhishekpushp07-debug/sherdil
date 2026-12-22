@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
-import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { DT, VIEW, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -115,4 +115,27 @@ test('bofors: range and night limit', () => {
     assert.equal(inside.maxHp - inside.hp, 95);
     assert.equal(outside.maxHp - outside.hp, 95, 'splash can reach an unselected dummy');
   }
+});
+
+test('bofors: even shells land on enemies', () => {
+  const world = boforsRange(8);
+  world.enemies.length = 1;
+  const target = { ...world.enemies[0]!.pos };
+  tickRange(world);
+  assert.equal(boforsTriggers(world), 1);
+  assert.equal(world.blasts.length, 14);
+
+  let distantUntargeted = 0;
+  for (const [i, { pos }] of world.blasts.entries()) {
+    const distance = Math.hypot(pos.x - target.x, pos.y - target.y);
+    if (i % 2 === 0) {
+      assert.ok(Math.abs(pos.x - target.x) <= 50 && Math.abs(pos.y - target.y) <= 50);
+      assert.ok(distance <= 71);
+    } else {
+      assert.ok(Math.abs(pos.x - world.p.pos.x) <= VIEW.w / 2 + 50);
+      assert.ok(Math.abs(pos.y - world.p.pos.y) <= VIEW.h / 2 + 50);
+      if (distance > 71) distantUntargeted++;
+    }
+  }
+  assert.ok(distantUntargeted > 0, 'at least one odd-index shell lands away from the only enemy');
 });
