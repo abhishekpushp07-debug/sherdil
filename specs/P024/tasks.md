@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.09 [SOL] [T1] Turn a number row into text (repaired)
 - [x] P024.10 [SOL] [T5] Draw icons for weapons
 - [x] P024.11 [SOL] [T5] Draw icons for passives and saathi
-- [ ] P024.12 [SOL] [T1] Keep the card boxes from the design
+- [x] P024.12 [SOL] [T1] Keep the card boxes from the design (repaired)
 - [ ] P024.13 [SOL] [T1] Draw the three cards
 - [ ] P024.14 [SOL] [T5] Replace the old card drawing
 - [ ] P024.15 [SOL] [T1] Find which card was tapped
@@ -130,7 +130,7 @@ If stuck: Reuse drawSoldier for saathi icons, and do not put a red cross on anyt
 ### P024.12  Keep the card boxes from the design   [SOL] [T1]
 Goal:   A function returns the three card boxes exactly as the screen design lists them.
 Read:   design/screens.json, src/app/screens.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/card-selection.ts, test/app/card-selection.test.ts
 Do:     1. Write the test "cards: boxes match the design list". 2. Add cardBoxes() returning 600 by 190 boxes at x 60, y 400, 620 and 840. 3. Compare them in the test with the cards screen in design/screens.json.
 Check:  npm run test:one -- "cards: boxes match"
 Expect: 1 pass, 0 fail

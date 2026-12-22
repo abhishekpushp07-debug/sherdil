@@ -106,3 +106,5 @@ P024.07 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: sr
 P024.08 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/cards.ts, test/app/card-values.test.ts. Keep card values and touch selection independently testable.
 
 P024.09 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/cards.ts, test/app/card-values.test.ts. Keep card values and touch selection independently testable.
+
+P024.12 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/card-selection.ts, test/app/card-selection.test.ts. Keep card values and touch selection independently testable.
