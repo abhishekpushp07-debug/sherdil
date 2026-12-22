@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { vision } from '../../src/core/combat.ts';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertSurvivalClock, worldWithoutWaves } from './mission-world.ts';
+import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertSurvivalClock, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(5);
 
@@ -25,3 +25,5 @@ test('m5: weather', () => {
 });
 
 test('m5: first arrivals', () => assertFirstArrivals(mission));
+
+test('m5: crates and radio', () => assertMissionSchedule(mission, [['roshni', 70], ['roshni', 170]], [1, 120]));
