@@ -1,11 +1,28 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MoveTest {
     private val player = Design.table("player").asJsonObject
     private val senses = Design.table("senses").asJsonObject
+
+    private val open = SCENARIOS.getValue("range")().copy(cover = emptyList(), foes = emptyList())
+    private val rules = Rules.BASE
+
+    private fun soldierIn(stance: Stance) = open.world(seed = 7).also { it.soldier.stance = stance }
+
+    /** Holds the controls for a second. The gait must be the same on every tick. */
+    private fun assertPace(metres: Double, gait: Gait, input: Input, world: World = open.world(seed = 7)) {
+        val from = world.soldier.pos
+        val what = "${world.soldier.stance} with $input"
+        repeat(30) {
+            rules.step(world, input)
+            assertEquals(gait, world.soldier.gait, "Tick ${world.tick}, $what")
+        }
+        assertEquals(metres, distance(from, world.soldier.pos), 1e-9, what)
+    }
 
     /** The number that follows a word in one of the written senses rules. */
     private fun sense(rule: String, words: String): Double {
@@ -36,5 +53,23 @@ class MoveTest {
             Surface.WOOD to sense("noise", "wood floor"), Surface.GRASS to sense("noise", "grass"),
         )
         for (surface in Surface.entries) assertEquals(surfaces[surface], surface.loudness, "$surface")
+    }
+
+    @Test
+    fun `Move · push picks walk or run`() {
+        val walk = player.number("walk")
+        val run = player.number("run")
+        assertPace(2.2, Gait.WALK, Input(mx = 0.4))
+        assertPace(4.2, Gait.RUN, Input(mx = 1.0))
+        for ((push, metres, gait) in listOf(
+            Triple(0.0, 0.0, Gait.STILL), Triple(0.1, 0.0, Gait.STILL), Triple(0.149, 0.0, Gait.STILL),
+            Triple(0.15, walk, Gait.WALK), Triple(0.649, walk, Gait.WALK),
+            Triple(0.65, run, Gait.RUN), Triple(1.0, run, Gait.RUN),
+        )) {
+            for (input in listOf(Input(mx = push), Input(mx = -push), Input(my = push), Input(my = -push))) assertPace(metres, gait, input)
+        }
+        // Each axis alone is too weak to run, but together they push hard enough.
+        assertPace(run, Gait.RUN, Input(mx = 0.5, my = 0.5))
+        assertPace(0.0, Gait.STILL, Input(mx = 0.1, my = 0.1))
     }
 }
