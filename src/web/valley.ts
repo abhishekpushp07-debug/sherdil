@@ -1,3 +1,5 @@
+import sunrise from '../../art/valley/summit.webp';
+import { summit } from '../render/valley/summit.ts';
 import sentry from '../../art/valley/chowki.webp';
 import { chowki } from '../render/valley/chowki.ts';
 import type { SoldierLook } from '../render/draw.ts';
@@ -34,6 +36,8 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
   });
   const { surface, image } = display;
   let renderer: WebGLRenderer | null | undefined;
+  let crest: ReturnType<typeof summit> | undefined;
+  let peaks: HTMLImageElement | undefined;
   let portrait: ReturnType<typeof establish> | undefined;
   let still: HTMLImageElement | undefined;
   let resting: HTMLImageElement | undefined;
@@ -73,11 +77,12 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
 
   function dismiss(): void {
     muteFootsteps();
-    const view = field ?? portrait ?? quarters;
+    const view = field ?? portrait ?? quarters ?? crest;
     if (!view) return;
     view.dispose();
     release(view.scene);
     renderer?.renderLists.dispose();
+    crest = undefined;
     portrait = undefined;
     quarters = undefined;
     field = undefined;
@@ -116,7 +121,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (renderer && available() && (!titleSettled || !portrait || sizeDirty)) {
-        if (field || quarters) dismiss();
+        if (field || quarters || crest) dismiss();
         portrait ??= establish(image);
         fit(renderer);
         titleStart ??= now;
@@ -206,5 +211,29 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
       return false;
     }
   }
-  return { layout, title, home, play, switchView, available, dismiss, muteFootsteps, mode: () => viewMode };
+  function onPeak(c: Ctx, seconds: number): boolean {
+    if (!peaks) {
+      peaks = new Image();
+      peaks.onload = invalidate;
+      peaks.src = sunrise;
+    }
+    if (!peaks.naturalWidth) return false;
+    try {
+      if (renderer === undefined) renderer = rendererFor(surface);
+      if (!renderer || !available()) return false;
+      if (!crest) {
+        dismiss();
+        crest = summit(peaks, uniform());
+      }
+      fit(renderer);
+      crest.advance(seconds);
+      renderer.render(crest.scene, crest.camera);
+      c.clearRect(40, 160, 640, 760);
+      return true;
+    } catch (error) {
+      disabled(error);
+      return false;
+    }
+  }
+  return { layout, title, home, onPeak, play, switchView, available, dismiss, muteFootsteps, mode: () => viewMode };
 }
