@@ -1,46 +1,65 @@
-import { InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, type Object3D } from 'three';
+import { InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Object3D } from 'three';
+import { DT } from '../../core/data/arsenal.ts';
 
-// One breath on the downward half of the sentry's chest movement. Each wisp
-// expands and loses opacity as it leaves the scarf. All twelve share a draw.
+// Each wisp expands and loses opacity as it leaves the scarf. A single instanced
+// draw carries the whole breath. Only the field view has a crosswind.
 const vertexShader = `
-uniform float elapsed;
+uniform float elapsed, wind, strength;
 varying vec2 local;
 varying float density;
+varying vec2 eddy;
 void main() {
   float id = float(gl_InstanceID);
   float t = clamp((elapsed - id * .052) / 1.32, 0., 1.);
   float forward = .56 * (1. - exp(-2.22 * t));
   float lift = .09 * t + .28 * t * t;
   float spin = 2.4 * id + t * 3.3;
+  eddy = vec2(spin, wind);
   vec3 center = vec3(.05 * t * cos(spin), lift + .037 * sin(spin) * t, -forward);
   vec4 view = modelViewMatrix * vec4(center, 1.);
+  view.xyz += viewMatrix[0].xyz * wind * t * (1. + .18 * cos(spin));
+  view.y += wind * t * (.19 + .23 * sin(1.9 * id + t * 5.5));
   float radius = .031 + .175 * t + .022 * t * sin(spin);
+  radius *= 1. + .52 * wind * sin(spin);
   local = position.xy;
   view.xy += local * vec2(1.4, 1.) * radius;
-  density = .155 * smoothstep(.0, .15, t) * (1. - smoothstep(.16, 1., t));
+  density = strength * .155 * smoothstep(.0, .15, t) * (1. - smoothstep(.16, 1., t));
   gl_Position = projectionMatrix * view;
 }`;
 const fragmentShader = `
 varying vec2 local;
 varying float density;
+varying vec2 eddy;
 void main() {
   float falloff = max(0., 1. - dot(local, local));
+  if (eddy.y > 0.) {
+    float curl = sin(local.x * 7. + eddy.x + 2. * local.y);
+    falloff *= .94 + .44 * sin(9. * local.y + eddy.x + 2. * curl) * curl;
+  }
   gl_FragColor = vec4(.84, .91, .98, density * falloff * falloff);
   #include <colorspace_fragment>
 }`;
 
-export function coldBreath(head: Object3D) {
+function cloud(crosswind: number) {
   const geometry = new InstancedBufferGeometry();
   const quad = new PlaneGeometry(2, 2);
   geometry.setAttribute('position', quad.getAttribute('position'));
   geometry.setIndex(quad.index);
   geometry.instanceCount = 12;
   const elapsed = { value: 0 };
-  const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms: { elapsed },
-    transparent: true, depthWrite: false });
+  const strength = { value: 1 };
+  const material = new ShaderMaterial({
+    vertexShader, fragmentShader, uniforms: { elapsed, wind: { value: crosswind }, strength },
+    transparent: true, depthWrite: false,
+  });
   const mesh = new Mesh(geometry, material);
   mesh.name = 'Cold breath';
   mesh.visible = false;
+  return { mesh, elapsed, strength };
+}
+
+export function coldBreath(head: Object3D) {
+  const { mesh, elapsed } = cloud(0);
   function update(seconds: number): void {
     const time = seconds - .58;
     mesh.visible = time > 0 && time < 1.90;
@@ -48,6 +67,42 @@ export function coldBreath(head: Object3D) {
     elapsed.value = time;
     head.localToWorld(mesh.position.set(0, .066, -.135));
     head.getWorldQuaternion(mesh.quaternion);
+  }
+  return { mesh, update };
+}
+
+// A single close-range breath during the pullback. Wisps drift in the crosswind
+// from the point of emission, even when the soldier turns or runs past them.
+export function fieldBreath(head: Object3D, eye: Vector3) {
+  const { mesh, elapsed, strength } = cloud(.5);
+  const mouth = new Vector3();
+  let last = -1, emitting = true;
+  function update(tick: number): void {
+    if (tick === last) return;
+    const start = last < 0 || tick < last;
+    last = tick;
+    const time = (tick * DT + .04) * 1.65;
+    if (time >= 1.7) {
+      mesh.visible = false;
+      return;
+    }
+    if (start) {
+      emitting = true;
+      head.localToWorld(mesh.position.set(0, .066, -.135));
+      head.getWorldQuaternion(mesh.quaternion);
+    } else if (emitting) {
+      head.localToWorld(mouth.set(0, .066, -.135));
+      emitting = mouth.distanceToSquared(mesh.position) <= .035 ** 2;
+    }
+    if (emitting) {
+      mesh.geometry.instanceCount = Math.min(8, Math.ceil(time / .052));
+      emitting = mesh.geometry.instanceCount < 8;
+    }
+    const distanceSquared = eye.distanceToSquared(mesh.position);
+    mesh.visible = distanceSquared < 81;
+    if (!mesh.visible) return;
+    elapsed.value = time;
+    strength.value = .95 * Math.min(1, (81 - distanceSquared) / 45);
   }
   return { mesh, update };
 }

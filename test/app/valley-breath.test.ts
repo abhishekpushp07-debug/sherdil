@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Group, Mesh, ShaderMaterial } from 'three';
-import { coldBreath } from '../../src/render/valley/breath.ts';
+import { Group, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { coldBreath, fieldBreath } from '../../src/render/valley/breath.ts';
 import { release } from '../../src/render/valley/release.ts';
 
 test('breath: a single exhale follows the opening gaze and leaves the resting portrait clear', () => {
@@ -30,4 +30,42 @@ test('breath: a single exhale follows the opening gaze and leaves the resting po
   mesh.material.addEventListener('dispose', () => disposed++);
   release(scene);
   assert.equal(disposed, 2);
+});
+
+test('breath: a short exhale stays in the air as the player turns, runs, pauses and retries', () => {
+  const head = new Group();
+  head.position.set(1, 1.5, -4);
+  const camera = new Vector3(1, 1, 0);
+  const vapor = fieldBreath(head, camera);
+  const { mesh, update } = vapor;
+  update(0);
+  update(3);
+  assert.ok(mesh.visible);
+  const start = mesh.position.clone(), facing = mesh.quaternion.clone();
+  const count = mesh.geometry.instanceCount;
+  assert.ok(count > 0 && count < 8);
+  head.rotation.y = 1.2;
+  update(4);
+  head.position.x += 2;
+  update(8);
+  assert.equal(mesh.geometry.instanceCount, count);
+  assert.ok(mesh.position.equals(start) && mesh.quaternion.equals(facing));
+  const age = mesh.material.uniforms.elapsed!.value;
+  update(8);
+  assert.equal(mesh.material.uniforms.elapsed!.value, age);
+  update(35);
+  assert.equal(mesh.visible, false);
+  update(135);
+  assert.equal(mesh.visible, false);
+  update(0);
+  assert.ok(mesh.visible && !mesh.position.equals(start));
+  const close = mesh.material.uniforms.strength!.value;
+  camera.z = 3;
+  update(8);
+  assert.equal(mesh.geometry.instanceCount, 8);
+  assert.ok(mesh.material.uniforms.strength!.value < close);
+  camera.z = 6;
+  update(10);
+  assert.equal(mesh.visible, false);
+  release(mesh);
 });

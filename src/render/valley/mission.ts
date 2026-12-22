@@ -3,6 +3,7 @@ import { vision } from '../../core/combat.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx } from '../draw.ts';
 import { atmosphere } from './atmosphere.ts';
+import { fieldBreath } from './breath.ts';
 import { missionBridge } from './bridge.ts';
 import { METRE } from './camera.ts';
 import { cast, inSight } from './cast.ts';
@@ -29,6 +30,9 @@ export function missionScene(
   const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh);
   if (bridge) scene.add(bridge);
+  const breath = world.m.id === 1 && !reducedMotion && !world.m.modifiers.blizzard
+    ? fieldBreath(player.root.getObjectByName('head')!, player.camera.position) : null;
+  if (breath) scene.add(breath.mesh);
 
   const rescue = objective.kind === 'rescue' ? rescueView(player.root) : null;
   if (rescue) scene.add(rescue.root);
@@ -42,6 +46,7 @@ export function missionScene(
     landscape.breeze(world.tick * DT, !!m.modifiers.blizzard);
     bridge?.updateWater(world.tick);
     player.update(world);
+    breath?.update(world.tick);
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);
     actors.update(world);
