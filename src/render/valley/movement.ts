@@ -1,4 +1,4 @@
-import { DT, PLAYER, WEAPON_IDS, WEAPONS } from '../../core/data/arsenal.ts';
+import { DT, PLAYER, SAATHI_SPEED, WEAPON_IDS, WEAPONS } from '../../core/data/arsenal.ts';
 import type { GameEvent, Vec, World } from '../../core/types.ts';
 import type { SoldierLook } from '../draw.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
@@ -28,7 +28,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
   // Return true on the first recoil tick, including repeat draws of that tick.
   function place(
     tick: number, pos: Vec, face: number, cd: number, carrying = false,
-    travelGait = false, turnMode: 'travel' | 'aim' = 'travel', lookout?: 'quiet' | 'fire', brace = 0,
+    travelGait = false, turnMode: 'travel' | 'aim' | 'ally' = 'travel', lookout?: 'quiet' | 'fire', brace = 0,
     player?: World,
   ): boolean {
     // A loss or revival can change the stance without advancing simulation time.
@@ -50,6 +50,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     if (!braced && cd > 0.1 && cd > cooldown) lastFire = tick;
     const since = (tick - lastFire) * DT;
     const recoil = Math.max(0, 1 - since / 0.16);
+    const heading = root.rotation.y;
     if (!player || braced) {
       const direction = travelGait && turnMode === 'travel' && moving && since > .35 ? Math.atan2(dz, dx) : face;
       const turn = yaw(direction) - root.rotation.y;
@@ -69,16 +70,16 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
         gait.cycleLength = 0.48 + 2.55 * run;
         gait.phase = (gait.phase + distance / gait.cycleLength) % 1;
       }
-      const heading = root.rotation.y;
       if (player && !braced) {
         root.rotation.y = playerHeading(player, gait, root.rotation.y, elapsed, since, moving, travelX, travelZ);
       } else if (player) gait.twist = 0;
       const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
-      if (player && !reducedMotion) {
+      if ((player || turnMode === 'ally') && !reducedMotion) {
         // Express a single normal stride increment in the new local frame.
         // A stop, seek or large displacement releases both contact points.
         const frame = gait.support ??= { x: 0, z: 0, turn: 0, active: false };
-        frame.active = moving && !brace && elapsed === DT && distance <= PLAYER.speed * DT * 1.25 / METRE;
+        const stride = player ? PLAYER.speed * DT * 1.25 / METRE : SAATHI_SPEED * DT / METRE + 1e-6;
+        frame.active = moving && !brace && elapsed === DT && distance <= stride;
         frame.x = cos*dx - sin*dz;
         frame.z = sin*dx + cos*dz;
         frame.turn = root.rotation.y - heading;

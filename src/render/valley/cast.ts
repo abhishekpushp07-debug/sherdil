@@ -47,7 +47,7 @@ export function cast(look?: SoldierLook, reducedMotion = false) {
     }
     if (role === 'bunker' || role === 'top' || role === 'drone') return { root: makeMachine(role), role };
     const soldier = role === 'foe' || role === 'heavy' ? makeSoldier(role) : makeSaathi(BAND[role],look);
-    const motion = performer(soldier, (id * 0.137) % 2);
+    const motion = performer(soldier, (id * 0.137) % 2, id < 0 && reducedMotion);
     return { root: motion.root, role, motion, issue: soldier.issue };
   }
 
@@ -106,7 +106,7 @@ export function cast(look?: SoldierLook, reducedMotion = false) {
     droneLights?.commit();
     for (let i = 0; i < w.saathi.length; i++) {
       const ally = w.saathi[i]!;
-      member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, w.p.face, ally.cd, false, true, 'aim');
+      member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, w.p.face, ally.cd, false, true, 'ally');
     }
   }
   return { root, update };
