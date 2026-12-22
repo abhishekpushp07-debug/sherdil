@@ -10,6 +10,8 @@ export type Stance = 'stand' | 'crouch' | 'prone';
 type Actor = { id: number; pos: Vec2; facing: number; stance: Stance; hp: number };
 export type Soldier = Actor & {
   gait?: 'still' | 'walk' | 'run' | 'sprint';
+  stamina?: number;
+  lockTicks?: number;
   lastFullTick?: number | null;
   tapArmed?: boolean;
   change?: { to: Stance; ticksLeft: number } | null;

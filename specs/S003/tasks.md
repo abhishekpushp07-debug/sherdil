@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.06 [STD] [T1] Crouch in a quarter second (repaired)
 - [x] S003.07 [STD] [T1] Go prone in 0.6 seconds (repaired)
 - [x] S003.08 [STD] [T1] Block firing during a change
-- [ ] S003.09 [MAX] [T1] Spend and refill stamina
+- [x] S003.09 [MAX] [T1] Spend and refill stamina (repaired)
 - [ ] S003.10 [STD] [T1] Charge stamina for rolling and climbing
 - [ ] S003.11 [STD] [T1] Lock out an empty soldier
 - [ ] S003.12 [STD] [T1] Charge more for weight
@@ -108,7 +108,7 @@ If stuck: Walking and running do not make the hands busy.
 ### S003.09  Spend and refill stamina   [MAX] [T1]
 Goal:   Sprinting drains 12 stamina a second and walking or standing refills 14 a second up to 100.
 Read:   src/core2/types.ts, src/core2/step.ts, design2/player.json
-Change: src/core2/stamina.ts, src/core2/types.ts, src/core2/step.ts, test/core2/stamina.test.ts
+Change: src/core2/stamina.ts, src/core2/world.ts, src/core2/step.ts, test/core2/stamina.test.ts
 Do:     1. Write the test "stamina: sprint drains and rest refills": 1 s sprint leaves 88; 0.5 s walking gives 95; 0.5 s standing gives 100, never above. 2. Add soldier.stamina 100 and lockTicks 0; create src/core2/stamina.ts as the stamina system. 3. Spend per tick from gait; refill when not sprinting, rolling or climbing.
 Check:  npm run test:one -- "stamina: sprint drains and rest refills"
 Expect: 1 pass, 0 fail

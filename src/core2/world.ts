@@ -41,7 +41,10 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
     nextId,
     scenarioId: scenario.id,
     size: { ...scenario.size },
-    soldier: { id: soldierId, pos: { ...scenario.soldier }, facing: 0, stance: 'stand', hp: PLAYER2.hp },
+    soldier: {
+      id: soldierId, pos: { ...scenario.soldier }, facing: 0, stance: 'stand',
+      hp: PLAYER2.hp, stamina: PLAYER2.stamina, lockTicks: 0,
+    },
     foes: scenario.foes.map(createFoe),
     civilians: [],
     items: scenario.items.map((item) => ({ ...item, pos: { ...item.pos } })),
