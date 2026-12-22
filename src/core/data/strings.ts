@@ -244,6 +244,8 @@ export const STRINGS: Record<string, Row> = {
   'result.revive': ['Ad dekho, wahi se uthho', 'ऐड देखो, वहीं से उठो', 'Watch an ad, get back up'],
   'revive.watch': ['Ad dekho: 60% health ke saath utho, 3 s tak surakshit', 'ऐड देखें: 60% हेल्थ के साथ उठें, 3 सेकंड सुरक्षित', 'Watch ad: rise with 60% health, 3 s safe'],
   'revive.decline': ['Nahi, shukriya', 'नहीं, शुक्रिया', 'No thanks'],
+  'revive.accept': ['Ad dekho, 60% health', 'ऐड देखो, 60% हेल्थ', 'Watch ad, 60% health'],
+  'revive.no': ['Nahi', 'नहीं', 'No thanks'],
   'result.double': ['Dugne sikke (ad)', 'दोगुने सिक्के (ऐड)', 'Double coins (ad)'],
   'tip.touch': ['Dushman se doori rakho.', 'दुश्मन से दूरी रखें।', 'Keep your distance from enemies.'],
   'tip.bullet': ['Goliyon se bachne ko chattan ki aad lo.', 'गोलियों से बचने के लिए चट्टान की आड़ लें।', 'Take cover behind rocks to block bullets.'],

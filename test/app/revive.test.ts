@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { offerStart, offerTick, shouldOffer, type Offer } from '../../src/app/revive.ts';
+import { SCREENS } from '../../src/app/screens.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
 function fallen() {
@@ -36,4 +38,12 @@ test('revive offer: times out after five seconds', () => {
   for (const state of [{ kind: 'accepted' }, { kind: 'refused' }] as const) {
     assert.equal(offerTick(state, 10), state);
   }
+});
+
+test('revive offer: every button has three languages', () => {
+  const screen = SCREENS.find(({ id }) => id === 'revive');
+  const buttons = screen?.elements.filter(({ kind }) => kind === 'button');
+  assert.deepEqual(buttons?.map(({ content }) => content), ['revive.accept', 'revive.no']);
+  assert.deepEqual(STRINGS['revive.accept'], ['Ad dekho, 60% health', 'ऐड देखो, 60% हेल्थ', 'Watch ad, 60% health']);
+  assert.deepEqual(STRINGS['revive.no'], ['Nahi', 'नहीं', 'No thanks']);
 });

@@ -561,7 +561,7 @@
     "y": 580,
     "w": 400,
     "h": 110,
-    "content": "revive.watch"
+    "content": "revive.accept"
    },
    {
     "kind": "button",
@@ -569,7 +569,7 @@
     "y": 730,
     "w": 300,
     "h": 70,
-    "content": "revive.decline"
+    "content": "revive.no"
    },
    {
     "kind": "icon",
