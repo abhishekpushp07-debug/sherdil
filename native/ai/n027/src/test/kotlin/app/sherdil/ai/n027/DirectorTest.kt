@@ -1,6 +1,7 @@
 package app.sherdil.ai.n027
 
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
@@ -271,8 +272,8 @@ class DirectorTest {
         checkNotNull(foe(id))
     }
 
-    /** N010 rebuilds this event, so the tests make it in one place. */
-    private fun hit(target: Long, damage: Double) = Event.Hit(99, Weapon.AK, target, north(0.0), damage)
+    private fun hit(target: Long, damage: Double) =
+        Event.Hit(99, target, north(0.0), damage, Cause.BULLET, from = north(20.0), Weapon.AK, gun = null, head = false)
 
     private val World.heat get() = Director.of(this).intensity
 
@@ -287,7 +288,7 @@ class DirectorTest {
         repeat(60) { feel(world, FakeBelow) }
         assertEquals(36.0, world.heat, 1e-9, "Twelve for each man who fights")
 
-        world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, Weapon.INSAS, fighters[0].id, north(0.0)))
+        world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, fighters[0].id, north(0.0), Cause.BULLET, from = north(20.0), Weapon.INSAS, gun = null, head = false))
         feel(world, FakeBelow)
         assertEquals(56.0, world.heat, 1e-9, "Only harm to the soldier counts")
         world.events.clear()
