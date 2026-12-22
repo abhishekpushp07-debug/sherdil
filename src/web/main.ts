@@ -607,7 +607,11 @@ function frame(now: number): void {
       tributeStart ??= now;
       drawTribute(c, tributeStart, now, L, mountain, !!reducedMotion?.matches);
       if (!pageAway && (!reducedMotion?.matches || now - tributeStart < TRIBUTE_MS)) invalidate();
-    } else if (draw) draw(c, now);
+    } else if (draw) {
+      const lamp = id === 'credits';
+      draw(c, lamp && reducedMotion?.matches ? 0 : now);
+      if (lamp && !pageAway && !reducedMotion?.matches) invalidate();
+    }
     else {
       const samples = {
         clock: clockText(180), goal: L('goal.survive'), tip: L('tut.move'), cardText: L('card.insas'),

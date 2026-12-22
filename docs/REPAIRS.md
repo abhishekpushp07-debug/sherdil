@@ -33,3 +33,5 @@ P016.22 | missing file | was: src/core/data/strings.ts, test/app/save.test.ts | 
 P016.23 | missing file | was: persistence is local to src/web/main.ts | now: integrate the shared loader and writer in src/platform/storage.ts and check them in test/app/storage.test.ts. Preserve the live stale-tab checks.
 
 P017.01 | missing file | was: src/core/data/strings.ts, test/app/settings.test.ts | now: include design/data.json so the new settings labels appear in the exported design.
+
+P018.06 | missing file | was: src/app/credits.ts | now: src/app/credits.ts, src/web/main.ts. Refresh the lamp after the screen stops fading.

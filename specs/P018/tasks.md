@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.03 [SOL] [T1] Draw the diya lamp by code
 - [x] P018.04 [SOL] [T5] Draw the tribute screen
 - [x] P018.05 [SOL] [T5] Open every launch on the tribute
-- [ ] P018.06 [SOL] [T5] Add the lamp to the credits screen
+- [x] P018.06 [SOL] [T5] Add the lamp to the credits screen (repaired)
 - [ ] P018.07 [SOL] [T0] Fit the tribute and fiction lines
 - [ ] P018.08 [SOL] [T1] Build a title scene without enemies
 - [ ] P018.09 [SOL] [T1] Let world drawing hide the HUD
@@ -76,7 +76,7 @@ If stuck: Do not remember that it was shown; it must appear on every launch.
 ### P018.06  Add the lamp to the credits screen   [SOL] [T5]
 Goal:   The credits screen shows the same lamp above the tribute line.
 Read:   src/app/credits.ts, src/app/tribute.ts, src/app/drawScreen.ts
-Change: src/app/credits.ts
+Change: src/app/credits.ts, src/web/main.ts
 Do:     1. Pass drawScreen the diya painter from the credits draw function. 2. Give the painter the current time so the flame moves. 3. Change nothing else on the credits screen.
 Check:  LOOK: after npm run build open out/sher-choti.html?dev=1&screen=credits; a flickering lamp shows above the text.
 Expect: a moving lamp at the top of credits

@@ -1,3 +1,4 @@
+import { drawDiya } from '../render/diya.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { box, disc, line } from '../render/primitives.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
@@ -18,7 +19,7 @@ const signaturePalette = { ...palette, text: saffron };
 export function createCreditsController({ t, getPressed }: CreditsOptions): Controller {
   const screen = SCREENS.find(({ id }) => id === 'credits');
   if (!screen) throw new Error('Missing credits screen in design/screens.json');
-  const body = { ...screen, elements: screen.elements.filter(({ kind, content }) => kind !== 'icon' && content !== 'credits.respect') };
+  const body = { ...screen, elements: screen.elements.filter(({ content }) => content !== 'credits.respect') };
   const signature = { ...screen, elements: screen.elements.filter(({ content }) => content === 'credits.respect') };
 
   return {
@@ -49,7 +50,10 @@ export function createCreditsController({ t, getPressed }: CreditsOptions): Cont
       line(c, 302, 767, 418, 767, '#9f8357', 1.4);
 
       const pressed = getPressed?.(nowMs);
-      drawScreen(c, body, t, { heading: 'app.tribute', palette, ...(pressed && { pressed }) });
+      drawScreen(c, body, t, {
+        heading: 'app.tribute', palette, ...(pressed && { pressed }),
+        icons: { diya: (ctx, a) => drawDiya(ctx, a.x, a.y, a.w, a.h, nowMs / 1000) },
+      });
       drawScreen(c, signature, t, { palette: signaturePalette });
       c.restore();
     },
