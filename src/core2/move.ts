@@ -33,7 +33,8 @@ export function move({ soldier, size, tick }: World2, { mx, my, sprint, stance: 
   const push = Math.sqrt(mx * mx + my * my);
   const { stance, change } = soldier;
   const standing = stance === 'stand' && !change;
-  const canSprint = standing && (requestedStance === null || requestedStance === stance);
+  const canSprint = standing && (requestedStance === null || requestedStance === stance)
+    && (soldier.lockTicks ?? 0) <= 0 && (soldier.stamina ?? PLAYER2.stamina) > 0;
   const full = canSprint && push >= STICK2.full;
   // Count centered ticks only. The second full push keeps the gesture armed while held.
   if (full) {

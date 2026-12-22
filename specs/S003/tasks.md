@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.09 [MAX] [T1] Spend and refill stamina (repaired)
 - [x] S003.26 [STD] [T1] Verify stamina and cooldown on a fresh spawn
 - [x] S003.10 [STD] [T1] Charge stamina for rolling and climbing (repaired)
-- [ ] S003.11 [STD] [T1] Lock out an empty soldier
+- [x] S003.11 [STD] [T1] Lock out an empty soldier (repaired)
 - [ ] S003.12 [STD] [T1] Charge more for weight
 - [ ] S003.13 [MAX] [T1] Stop at round cover
 - [ ] S003.14 [MAX] [T1] Stop at box cover and walls
@@ -129,7 +129,7 @@ Criteria: B6.1
 ### S003.11  Lock out an empty soldier   [STD] [T1]
 Goal:   At 0 stamina sprint and roll are refused for 1.5 s, then allowed again.
 Read:   src/core2/stamina.ts, src/core2/move.ts
-Change: src/core2/stamina.ts, src/core2/move.ts, test/core2/stamina.test.ts
+Change: src/core2/stamina.ts, src/core2/move.ts, src/core2/data/index.ts, test/core2/stamina.test.ts
 Do:     1. Write the test "stamina: empty means no sprint for 1.5 s": sprint to 0: gait is run for 45 ticks with the button held; canRoll false; after that sprint resumes. 2. At 0 set lockTicks 45 and count down. 3. move.ts refuses sprint while lockTicks > 0.
 Check:  npm run test:one -- "stamina: empty means no sprint for 1.5 s"
 Expect: 1 pass, 0 fail

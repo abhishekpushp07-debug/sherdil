@@ -1190,3 +1190,5 @@ S003.07 | missing file | was: the stance timing data file was omitted from Chang
 S003.09 | missing file | was: the world initializer was omitted from Change | now: allow src/core2/world.ts to initialize stamina and lockTicks at creation and add the two optional Soldier fields through the types register, preserving the original check.
 
 S003.10 | missing file | was: the climbing stamina data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 6 stamina per second and add optional Soldier.action through the types register, preserving the original check.
+
+S003.11 | missing file | was: the exhaustion timing data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 1.5-second lock under rule 10, preserving the original check.

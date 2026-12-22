@@ -90,3 +90,70 @@ test('stamina: rolling and climbing spend it', async () => {
   );
   assert.ok(gear.find(({ id }) => id === 'rope')?.effect.includes(`${CLIMB_COST2} stamina a second while climbing`));
 });
+
+test('stamina: empty means no sprint for 1.5 s', async () => {
+  const { canRoll, spendRoll } = await import('../../src/core2/stamina.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const { soldier } = world;
+  const push = { ...NEUTRAL, mx: 1 };
+  const sprint = { ...push, sprint: true };
+  soldier.stamina = 0.1;
+  step2(world, sprint);
+  assert.equal(soldier.gait, 'sprint');
+  assert.equal(soldier.stamina, 0);
+  assert.equal(soldier.lockTicks, 45);
+
+  for (let tick = 1; tick <= 45; tick++) {
+    assert.equal(canRoll(soldier), false);
+    step2(world, sprint);
+    assert.equal(soldier.gait, 'run');
+    assert.equal(soldier.lockTicks, 45 - tick);
+    assert.ok(Math.abs((soldier.stamina ?? NaN) - tick * 14 / 30) < 1e-10);
+  }
+  assert.equal(world.tick, 46);
+  assert.equal(canRoll(soldier), false);
+  step2(world, sprint);
+  assert.equal(soldier.gait, 'sprint');
+  assert.equal(soldier.lockTicks, 0);
+  assert.ok(Math.abs((soldier.stamina ?? NaN) - (21 - 12 / 30)) < 1e-10);
+
+  soldier.stamina = 35;
+  assert.equal(canRoll(soldier), true);
+  assert.equal(spendRoll(soldier), true);
+  assert.equal(soldier.stamina, 0);
+  assert.equal(soldier.lockTicks, 45);
+  soldier.action = 'roll';
+  step2(world, NEUTRAL);
+  assert.equal(soldier.lockTicks, 44);
+  assert.equal(soldier.stamina, 0);
+
+  const gesture = createWorld2(SCENARIOS.range(), 7);
+  gesture.soldier.stamina = 0.1;
+  step2(gesture, sprint);
+  step2(gesture, NEUTRAL);
+  assert.equal(gesture.soldier.tapArmed, false);
+  step2(gesture, push);
+  assert.equal(gesture.soldier.gait, 'run');
+  for (let tick = 0; tick < 43; tick++) step2(gesture, push);
+  step2(gesture, push);
+  assert.equal(gesture.soldier.gait, 'run');
+  step2(gesture, NEUTRAL);
+  step2(gesture, push);
+  assert.equal(gesture.soldier.gait, 'sprint');
+
+  const climb = createWorld2(SCENARIOS.range(), 7);
+  climb.soldier.action = 'climb';
+  climb.soldier.stamina = 0.1;
+  step2(climb, NEUTRAL);
+  assert.equal(climb.soldier.lockTicks, 45);
+  for (let tick = 1; tick <= 46; tick++) {
+    step2(climb, NEUTRAL);
+    assert.equal(climb.soldier.lockTicks, Math.max(0, 45 - tick));
+    assert.equal(climb.soldier.stamina, 0);
+  }
+  climb.soldier.action = 'none';
+  step2(climb, sprint);
+  assert.equal(climb.soldier.gait, 'run');
+  step2(climb, sprint);
+  assert.equal(climb.soldier.gait, 'sprint');
+});
