@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { afterResult, cardText, cancel, fadeAlpha, STORY_FADE_MS, createStoryController, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
+import { afterResult, cardText, cancel, fadeAlpha, STORY_FADE_MS, createStoryController, markStory, next, press, release, replayKeys, setFor, startStory, STORY_SETS, tick,
   type StoryCard, type StorySet, type StoryState } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
@@ -184,4 +184,29 @@ test('story flow: endings', () => {
   }
   assert.equal(afterResult({ missionId: 9, won: true }, save, go), go);
   assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /afterResult\(/);
+});
+
+test('story replay: unlocked only', () => {
+  const save = { ...newSave(), seen: ['story.end10', 'story.intro'] };
+  const before = structuredClone(save);
+  const controller = createStoryController('intro', () => assert.fail('Replay must not mark progress'));
+  const keys = [...STORY_SETS.intro, 'story.end1'];
+  assert.deepEqual(replayKeys(save), keys);
+  const destinations: string[] = [];
+  const credits = () => destinations.push('credits');
+  controller.replay(save, credits);
+  for (const [i, key] of keys.entries()) {
+    const card = controller.state;
+    assert.equal(card.kind, 'card');
+    assert.equal(card.key, key);
+    assert.equal(cardText(card, k => k).counter, `${i + 1} / 7`);
+    controller.down(i * 20);
+    controller.up(i * 20 + 1);
+  }
+  controller.replay(save, credits);
+  controller.down(900);
+  controller.tick(1900);
+  controller.up(1900);
+  assert.deepEqual(destinations, ['credits', 'credits']);
+  assert.deepEqual(save, before);
 });

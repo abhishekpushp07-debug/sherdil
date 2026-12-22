@@ -44,6 +44,7 @@ export type StoryCard = {
   readonly index: number;
   readonly key: StillKey;
   readonly pressedAt: number | null;
+  readonly replay?: readonly StillKey[];
 };
 
 type StoryDone = { readonly kind: 'done'; readonly set: StorySet };
@@ -53,10 +54,10 @@ export function startStory(set: StorySet): StoryCard {
   return { kind: 'card', set, index: 0, key: STORY_SETS[set][0], pressedAt: null };
 }
 
-export function next({ set, index }: StoryCard): StoryState {
+export function next({ set, index, replay }: StoryCard): StoryState {
   const following = index + 1;
-  const key = STORY_SETS[set][following];
-  return key ? { kind: 'card', set, index: following, key, pressedAt: null } : { kind: 'done', set };
+  const key = (replay ?? STORY_SETS[set])[following];
+  return key ? { kind: 'card', set, index: following, key, pressedAt: null, ...(replay && { replay }) } : { kind: 'done', set };
 }
 
 export const STORY_HOLD_MS = 1_000;
@@ -81,7 +82,13 @@ export function cancel(state: StoryState): StoryState {
   return { ...state, pressedAt: null };
 }
 
+export function replayKeys(save: Save): StillKey[] {
+  const order: StorySet[] = ['intro', 'end10', 'part2', 'end20'];
+  return order.flatMap<StillKey>(set => save.seen.includes('story.' + set) ? STORY_SETS[set] : []);
+}
+
 export type StoryController = Controller & {
+  replay(save: Save, back: () => void): void;
   readonly state: StoryState;
   start(set: StorySet, destination?: () => void): void;
   down(nowMs: number): void;
@@ -101,11 +108,12 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
     if (nextState === state) return;
     previous = state.kind === 'card' && nextState.kind === 'card' ? state : undefined;
     changedAt = nowMs;
+    const replay = state.kind === 'card' && state.replay;
     state = nextState;
     if (state.kind === 'done') {
       const go = destination;
       destination = undefined;
-      onDone?.(state.set, nowMs);
+      if (!replay) onDone?.(state.set, nowMs);
       go?.();
     }
   }
@@ -134,6 +142,13 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       }
     },
     get state() { return state; },
+    replay(save, back) {
+      const keys = replayKeys(save);
+      if (!keys[0]) return back();
+      previous = undefined;
+      destination = back;
+      state = { ...startStory('intro'), key: keys[0], replay: keys };
+    },
     start(nextSet, go) {
       previous = undefined;
       destination = go;
@@ -172,7 +187,7 @@ const hint = { ...layout, elements: layout.elements.filter(e => e.content === 's
 const copy = { ...layout, elements: layout.elements.filter(e => e.content === 'story.N' || e.content === 'N / 6') };
 
 export function cardText(card: StoryCard, t: (key: string) => string) {
-  return { line: t(card.key), counter: `${card.index + 1} / ${STORY_SETS[card.set].length}` };
+  return { line: t(card.key), counter: `${card.index + 1} / ${(card.replay ?? STORY_SETS[card.set]).length}` };
 }
 
 export const STORY_FADE_MS = 300;

@@ -13,7 +13,7 @@ import { webHaptics } from '../platform/haptics.ts';
 import { applyBlood, applySettings, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
 import { dispatch, tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
-import { fadeAlpha, FADE_MS, push, top } from '../app/stack.ts';
+import { fadeAlpha, FADE_MS, pop, push, top } from '../app/stack.ts';
 import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
@@ -730,6 +730,15 @@ function playTick(now: number): 'go' | 'stop' {
   return 'go';
 }
 
+function leaveReplay(): void {
+  if (!route) return;
+  storyPointer = undefined;
+  storyCards.leave();
+  route = { ...route, stack: pop(route.stack), changedAt: performance.now(), pressed: null };
+  controllers.credits?.enter();
+  invalidate();
+}
+
 function leaveTribute(): void {
   if (tributeStart === undefined || touch(tributeStart, performance.now()).kind !== 'replace') return;
   route = undefined;
@@ -771,6 +780,10 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     if (route) {
       if (route.changedAt === undefined) return;
       const next = tap(route, x, y, performance.now());
+      if (top(route.stack) === 'credits' && top(next.stack) === 'story') {
+        storyPointer = undefined;
+        storyCards.replay(save, leaveReplay);
+      }
       if (next !== route) invalidate();
       route = !inspected && top(next.stack) === 'title' ? undefined : next;
       return;
@@ -787,6 +800,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (route && top(route.stack) === 'story' && (e.key === 'Escape' || e.key === 'GoBack')) {
+    if (route.stack.length > 1) return leaveReplay();
     storyPointer = undefined;
     storyCards.leave();
     route = undefined;
