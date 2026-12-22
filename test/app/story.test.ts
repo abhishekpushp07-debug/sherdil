@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { cardText, cancel, createStoryController, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
+import { cardText, cancel, fadeAlpha, STORY_FADE_MS, createStoryController, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
   type StoryCard, type StorySet, type StoryState } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
@@ -135,4 +135,9 @@ test('story counter: text', () => {
   const card = next(startStory('part2'));
   assert.equal(card.kind, 'card');
   assert.deepEqual(cardText(card, key => 'line ' + key), { line: 'line story.p2.2', counter: '2 / 3' });
+});
+
+test('story fade: 300 ms', () => {
+  assert.equal(STORY_FADE_MS, 300);
+  assert.deepEqual([-5, 0, 150, 300, 900].map(fadeAlpha), [0, 0, .5, 1, 1]);
 });

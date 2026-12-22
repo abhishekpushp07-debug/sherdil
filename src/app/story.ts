@@ -143,3 +143,10 @@ const copy = { ...layout, elements: layout.elements.filter(e => e.content === 's
 export function cardText(card: StoryCard, t: (key: string) => string) {
   return { line: t(card.key), counter: `${card.index + 1} / ${STORY_SETS[card.set].length}` };
 }
+
+export const STORY_FADE_MS = 300;
+
+export function fadeAlpha(elapsed: number): number {
+  const t = Math.min(1, Math.max(0, elapsed / STORY_FADE_MS));
+  return t * t * (3 - 2 * t);
+}
