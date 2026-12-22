@@ -116,3 +116,12 @@ test('pause: sound toggle flips the save and the mixer once', () => {
   assert.deepEqual(applied, [false]);
   assert.equal(writes, 1);
 });
+
+test('pause: music toggle leaves sound alone and writes once', () => {
+  const save = newSave();
+  const before = structuredClone(save);
+  const writes: boolean[] = [];
+  togglePauseSetting(save, 'music', { setSound: () => assert.fail('sound changed') }, () => writes.push(save.music));
+  assert.deepEqual(writes, [!before.music]);
+  assert.deepEqual(save, { ...before, music: !before.music });
+});
