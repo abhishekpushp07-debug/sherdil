@@ -74,6 +74,10 @@ test('m6: brief star goals', () => {
   assert.deepEqual(starGoals(missionById(6)), [{ kind: 'win' }, { kind: 'kills', kills: 350 }, { kind: 'damage', maxDamage: 45 }]);
 });
 
+test('m7: brief star goals', () => {
+  assert.deepEqual(starGoals(missionById(7)), [{ kind: 'win' }, { kind: 'kills', kills: 470 }, { kind: 'damage', maxDamage: 55 }]);
+});
+
 test('brief: strings exist in three languages', () => {
   for (const key of ['brief.star.kills', 'brief.star.time', 'brief.star.hp', 'brief.best.time', 'brief.best.kills', 'brief.earned']) {
     const row = STRINGS[key];
