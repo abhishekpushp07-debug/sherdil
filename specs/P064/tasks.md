@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P064.13 [SOL] [T1] Choose its music
 - [x] P064.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [x] P064.15 [SOL] [T1] Check first-time lines fire here (repaired)
-- [ ] P064.16 [SOL] [T1] Test the reference run
+- [x] P064.16 [SOL] [T1] Test the reference run (repaired)
 - [ ] P064.17 [ASTRA] [T5] Bench the whole mission
 - [ ] P064.18 [SOL] [T5] Look at three pictures of the run
 - [ ] P064.19 [YOU] [T5] Ask the owner to play it
@@ -164,9 +164,9 @@ Expect: 1 pass, 0 fail
 If stuck: Seen keys are saved at mission end, also after a loss.
 
 ### P064.16  Test the reference run   [SOL] [T1]
-Goal:   A test proves the test player's run on seed 1999 still ends as recorded in design/data.json (today: won, 611 kills, level 15).
+Goal:   A test proves the test player's run on seed 1999 still ends as recorded in design/data.json (current export: won, 407 kills, level 12).
 Read:   src/core/run.ts
-Change: test/rules/mission-13.test.ts
+Change: test/rules/mission-13-results.test.ts
 Do:     1. Write the test "m13: reference run". 2. Call runMission(13, 1999) once and read its result. 3. Read runs[13].results[0] from design/data.json in the test; assert won, kills and level are equal to it.
 Check:  npm run test:one -- "m13: reference run"
 Expect: 1 pass, 0 fail
