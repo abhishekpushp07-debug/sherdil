@@ -20,5 +20,7 @@ export function tileBox(id: number): Box {
 }
 
 export function isOpen(stars: Readonly<Record<number, number>>, id: number): boolean {
+  const part2Open = (stars[10] ?? 0) > 0;
+  if (!part2Open && BLOCKS[1].includes(id)) return false;
   return id !== ENDLESS.id && unlocked({ stars }, id);
 }

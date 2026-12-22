@@ -52,3 +52,11 @@ test('missions: unlock rule previous mission won', () => {
   assert.equal(isOpen({ 10: 1, 19: 1 }, 20), true);
   assert.equal(isOpen({ 10: 1 }, ENDLESS.id), false);
 });
+
+test('missions: part 2 locked until mission 10', () => {
+  const [, second] = missionBlocks();
+  assert.deepEqual(second.filter(id => isOpen({ 12: 1, 19: 1 }, id)), []);
+  assert.deepEqual(second.filter(id => isOpen({ 10: 0, 12: 3 }, id)), []);
+  assert.deepEqual(second.filter(id => isOpen({ 10: 1 }, id)), [11]);
+  assert.equal(isOpen({ 10: 1, 12: 1 }, 13), true);
+});
