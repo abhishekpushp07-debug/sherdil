@@ -94,6 +94,7 @@ test('sound map: sniper fire', () => checkSound('sniper', 'fire', 'rail'));
 test('sound map: grenade fire', () => checkSound('grenade', 'fire', 'lob'));
 test('sound map: mortar fire', () => checkSound('mortar', 'fire', 'whistle'));
 test('sound map: bofors fire', () => checkSound('bofors', 'fire', 'whistle'));
+test('sound map: bayonet fire', () => checkSound('bayonet', 'fire', 'blade'));
 
 test('sound map: insas impact', () => checkSound('insas', 'impact', 'none'));
 test('sound map: lmg impact', () => checkSound('lmg', 'impact', 'none'));
