@@ -481,21 +481,6 @@ class HandsAdverseTest {
         }
     }
 
-    @Test
-    fun `Slots · a refused swap on a locked belt does not wait its turn`() {
-        val world = field()
-        val lmg = world.hold(Slot.LONG0, Weapon.LMG, 10)
-        world.hold(Slot.SIDE, Weapon.PISTOL)
-        world.soldier.hand = Slot.LONG0
-        world.play(1, Input(reload = true))
-        world.play(100)
-        assertTrue(world.play(3, Input(swap = Slot.SIDE)).isEmpty())
-        world.play(120)
-        assertEquals(Slot.LONG0, world.soldier.hand)
-        assertEquals(100, lmg.rounds)
-        assertNull(world.soldier.action)
-    }
-
     // The ground
 
     @Test
@@ -802,22 +787,6 @@ class HandsAdverseTest {
     }
 
     @Test
-    fun `Slots · a swap held through a locked belt never fires, and a new press does`() {
-        val world = field()
-        val lmg = world.hold(Slot.LONG0, Weapon.LMG, 10)
-        world.hold(Slot.SIDE, Weapon.PISTOL)
-        world.soldier.hand = Slot.LONG0
-        world.play(1, Input(reload = true))
-        world.play(100)
-        world.play(200, Input(swap = Slot.SIDE))
-        assertEquals(100, lmg.rounds)
-        assertEquals(Slot.LONG0, world.soldier.hand, "The refused swap waited for the belt")
-        world.play(1)
-        world.play(swapTicks(Weapon.PISTOL), Input(swap = Slot.SIDE))
-        assertEquals(Slot.SIDE, world.soldier.hand)
-    }
-
-    @Test
     fun `Slots · a second wish held through a swap is not queued`() {
         val world = field()
         world.hold(Slot.SIDE, Weapon.PISTOL)
@@ -1015,5 +984,32 @@ class HandsAdverseTest {
         world.play(1)
         world.play(1, Input(take = take))
         assertEquals(lying.serial, world.soldier[Slot.LONG0]?.serial, "A new press takes it")
+    }
+
+    @Test
+    fun `Slots · a late swap on a locked belt, tapped or held, never moves its reload to the new gun`() {
+        for (held in listOf(false, true)) for (late in listOf(91, 135, 178, 179)) {
+            val world = field()
+            // Both guns take 7.62, so rounds could go to the wrong one without a trace in the totals.
+            val rifle = world.hold(Slot.LONG1, Weapon.AK, 0)
+            val belt = world.hold(Slot.LONG0, Weapon.LMG, 10)
+            val name = "Held $held after $late ticks"
+            world.play(1, Input(reload = true))
+            world.play(late - 1)
+            assertTrue(world.play(1, Input(swap = Slot.LONG1)).none { it is Event.ReloadCancelled }, name)
+            val swap = if (held) Input(swap = Slot.LONG1) else Input()
+            world.play(180 - late - 1, swap)
+            assertEquals(listOf(100, 0), listOf(belt.rounds, rifle.rounds), name)
+            assertEquals(60, world.soldier.ammo[Calibre.MM762], name)
+
+            // Nor does the refused swap wait for the belt.
+            assertTrue(world.play(60, swap).isEmpty(), name)
+            assertEquals(belt.serial, world.soldier.gun?.serial, name)
+            world.play(1)
+            world.play(1, Input(swap = Slot.LONG1))
+            world.play(60)
+            assertEquals(rifle.serial, world.soldier.gun?.serial, "A new press works. $name")
+            assertEquals(listOf(100, 0), listOf(belt.rounds, rifle.rounds), name)
+        }
     }
 }
