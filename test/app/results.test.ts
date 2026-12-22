@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resultView, starsShown } from '../../src/app/results.ts';
+import { resultView, starCues, starsShown } from '../../src/app/results.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
 const won: Readonly<RunResult> = {
@@ -21,4 +21,12 @@ test('results: stars appear 0.4 s apart', () => {
   assert.equal(starsShown(2, 10), 2);
   assert.equal(starsShown(0, 10), 0);
   assert.equal(starsShown(4, 10), 3);
+});
+
+test('results: each new star cues one rising tone', () => {
+  assert.deepEqual(starCues(0, 1), [{ step: 0 }]);
+  assert.deepEqual(starCues(1, 3), [{ step: 1 }, { step: 2 }]);
+  assert.deepEqual(starCues(2, 2), []);
+  assert.deepEqual(starCues(3, 1), []);
+  assert.deepEqual(starCues(-1, 9), [{ step: 0 }, { step: 1 }, { step: 2 }]);
 });

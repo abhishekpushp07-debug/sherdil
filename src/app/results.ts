@@ -24,3 +24,10 @@ export function starsShown(stars: number, elapsedSeconds: number): number {
   if (!(elapsedSeconds > 0)) return 0;
   return Math.min(starCount(stars), Math.floor((elapsedSeconds + TIME_EPSILON) / STAR_SECONDS));
 }
+
+export type StarCue = { readonly step: 0 | 1 | 2 };
+const STAR_STEPS = [0, 1, 2] as const;
+
+export function starCues(before: number, after: number): StarCue[] {
+  return STAR_STEPS.slice(starCount(before), starCount(after)).map(step => ({ step }));
+}
