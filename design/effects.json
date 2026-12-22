@@ -5,7 +5,8 @@
   { "id": "sniper", "kind": "line", "colour": "rail", "size": 4, "life": 0.18 },
   { "id": "grenade", "kind": "disc", "colour": "josh", "size": 72, "life": 0.55 },
   { "id": "mortar", "kind": "disc", "colour": "josh", "size": 86, "life": 0.9 },
-  { "id": "bofors", "kind": "disc", "colour": "josh", "size": 120, "life": 1.6 }
+  { "id": "bofors", "kind": "disc", "colour": "josh", "size": 120, "life": 1.6 },
+  { "id": "bayonet", "kind": "blade", "colour": "snowShade", "size": 36, "life": 0.03333333333333333 }
  ],
  "hit": [
   { "id": "insas", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },

@@ -7,7 +7,7 @@ import haptics from '../../design/haptics.json' with { type: 'json' };
 import soundMap from '../../design/sound-map.json' with { type: 'json' };
 import sounds from '../../design/sfx.json' with { type: 'json' };
 import unlocks from '../../design/unlocks.json' with { type: 'json' };
-import { WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
+import { BLADE_R, DT, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { WeaponId } from '../../src/core/types.ts';
@@ -59,6 +59,12 @@ function checkWarningDisc(id: WeaponId): void {
 test('effects: grenade has a fire row', () => checkWarningDisc('grenade'));
 test('effects: mortar has a fire row', () => checkWarningDisc('mortar'));
 test('effects: bofors has a fire row', () => checkWarningDisc('bofors'));
+
+test('effects: bayonet has a fire row', () => {
+  const fire = checkFire('bayonet', 'blade');
+  assert.equal(fire.size, BLADE_R * 2);
+  assert.equal(fire.life, DT);
+});
 
 function checkHit(id: string, blast: boolean): void {
   const hit = effects.hit.find(row => row.id === id);
