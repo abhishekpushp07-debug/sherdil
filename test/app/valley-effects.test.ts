@@ -304,7 +304,7 @@ test('valley: 16 gold level-up flecks lift clear in each camera through the card
     assert.deepEqual(fx.sparks, before);
     assert.equal(pool.count, 16);
     let height = 0, radius = 0;
-    const positions = [];
+    const positions: Vector3[] = [];
     for (let i = 0; i < 16; i++) {
       const matrix = matrixOf(pool, i);
       const p = new Vector3().setFromMatrixPosition(matrix);
@@ -321,7 +321,7 @@ test('valley: 16 gold level-up flecks lift clear in each camera through the card
     previousHeight = height;
     for (const [tick, close] of [[4, false], [Infinity, false], [Infinity, true]] as const) {
       follow(camera, center, tick, close);
-      const projected = positions.map(p => p.clone().project(camera));
+      const projected: Vector3[] = positions.map(p => p.clone().project(camera));
       for (const [i, point] of projected.entries()) {
         assert.ok(Math.abs(point.x) < .94 && point.y < .74 && point.y > -.9, 'keep clear of the view edges and HUD');
         for (let j = 0; j < i; j++) {
