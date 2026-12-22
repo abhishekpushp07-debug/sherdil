@@ -85,3 +85,21 @@ test('tutorial: shown ids are added to seen', () => {
   assert.deepEqual(save.seen, ['from.newer.save', 'tut.move']);
   assert.deepEqual(merged.seen, ['from.newer.save', 'tut.move', 'prior']);
 });
+
+test('tutorial: move prompt starts on mission one', () => {
+  const start = tutStart([]);
+  const laterMission = tutorialWorld(2);
+  laterMission.tick = 1;
+  assert.equal(tutStep(start, laterMission, false, 0).active, null);
+  const world = tutorialWorld();
+  assert.equal(tutStep(start, world, false, 0).active, null);
+  world.tick = 1;
+  const move = tutStep(start, world, false, 0);
+  assert.equal(move.active, 'tut.move');
+
+  const ambling = tutStep(move, world, true, 0.5);
+  assert.equal(tutStep(ambling, world, false, 0.5).active, 'tut.move');
+  assert.equal(tutStep(ambling, world, true, 0.5).active, null);
+  assert.equal(tutStep(move, world, false, 7.99).active, 'tut.move');
+  assert.equal(tutStep(move, world, false, 8).active, null);
+});

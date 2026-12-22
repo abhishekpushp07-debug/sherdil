@@ -20,7 +20,13 @@ export type PromptTrigger = Readonly<{
   done?: (world: Readonly<World>, start: PromptStart, movedSeconds: number) => boolean;
 }>;
 
-const defaultTriggers: readonly PromptTrigger[] = [];
+const defaultTriggers: readonly PromptTrigger[] = [
+  {
+    id: 'tut.move', seconds: 8,
+    when: world => world.m.id === 1 && world.tick > 0,
+    done: (_world, start, movedSeconds) => movedSeconds - start.movedSeconds >= 1,
+  },
+];
 
 export function tutStart(seen: readonly string[]): TutState {
   return { active: null, age: 0, movedSeconds: 0, seen: [...new Set(seen)] };
