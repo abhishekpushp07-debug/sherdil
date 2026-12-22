@@ -25,6 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.21 [ASTRA] [T1] Call award at run end, claim and tribute
 - [x] P081.27 [SOL] [T1] Verify the mission journal uses the final tracked run
 - [x] P081.22 [SOL] [T1] Compute progress for each medal bar
+- [x] P081.26 [SOL] [T1] Localize all medal names and conditions
 - [ ] P081.23 [SOL] [T5] Draw the two-column medal grid
 - [ ] P081.24 [SOL] [T5] Draw medal icons by code
 - [ ] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
@@ -260,5 +261,14 @@ Read:   test/app/brief.test.ts
 Change: test/app/brief.test.ts
 Do:     Verify the browser sends the final world into medal settlement before saving the journal.
 Check:  npm run test:one -- "brief: app records"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P081.26  Localize all medal names and conditions   [SOL] [T1]
+Goal:   Show every medal title and condition in all three languages.
+Read:   src/core/data/medal-strings.ts, src/core/data/strings.ts, test/app/medals-screen.test.ts
+Change: src/core/data/medal-strings.ts, src/core/data/strings.ts, test/app/medals-screen.test.ts
+Do:     Add one name and one condition for each medal and verify the text table.
+Check:  npm run test:one -- "medals screen: all medal words"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.

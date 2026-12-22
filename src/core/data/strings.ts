@@ -1,10 +1,13 @@
 // Every word the player reads, in three languages: [Hinglish, Hindi, English].
 // The story is fiction. Phoolghati, Sher Choti and Operation Tilak are invented names.
+import { MEDAL_STRINGS } from './medal-strings.ts';
+
 export type Lang = 0 | 1 | 2;
 export const LANG_NAMES = ['Hinglish', 'हिन्दी', 'English'] as const;
 
 type Row = readonly [string, string, string];
 export const STRINGS: Record<string, Row> = {
+  ...MEDAL_STRINGS,
   'app.title': ['Sherdil', 'शेरदिल', 'Sherdil'],
   'app.operation': ['Operation Tilak', 'ऑपरेशन तिलक', 'Operation Tilak'],
   'title.op': ['OPERATION TILAK', 'ऑपरेशन तिलक', 'OPERATION TILAK'],
