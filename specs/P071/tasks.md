@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P071.01 [SOL] [T1] Check the mission record
 - [x] P071.02 [SOL] [T1] Check the map is fair
-- [ ] P071.03 [SOL] [T1] Test the goal rule here
+- [x] P071.03 [SOL] [T1] Test the goal rule here (repaired)
 - [ ] P071.04 [SOL] [T1] Test that the weather is clear
 - [ ] P071.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P071.06 [SOL] [T1] Test crates and radio times
@@ -49,7 +49,7 @@ If stuck: Wire and ice are not solid and may be near the start.
 ### P071.03  Test the goal rule here   [SOL] [T1]
 Goal:   A test proves that on this mission the boss is shielded until the bunkers fall.
 Read:   src/core/goals.ts, src/core/data/missions.ts
-Change: test/rules/mission-20.test.ts
+Change: test/rules/mission-10.test.ts, test/rules/mission-20.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m20: goal". 2. Hurt the boss with bunkers alive: no change. Remove the bunkers and hurt him: his health drops. 3. Use seed 7 and no waves so nothing else decides the result.
 Check:  npm run test:one -- "m20: goal"
 Expect: 1 pass, 0 fail

@@ -10,6 +10,7 @@ import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { PLAYER } from '../../src/core/data/arsenal.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
+import { hurtEnemy } from '../../src/core/combat.ts';
 import type { EnemyKind, Input, MissionDef, Obstacle, PickupKind } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
@@ -274,4 +275,18 @@ export function assertRockfall(mission: MissionDef, expected: NonNullable<Missio
   }
   assert.equal(w.tick, 10 / DT);
   assert.ok(rocks);
+}
+
+export function assertCampaignBossShield(mission: MissionDef): void {
+  const w = worldWithoutWaves(mission);
+  const boss = w.enemies.find(({ kind, target }) => kind === 'boss' && target);
+  assert.ok(boss);
+  const bunkers = w.enemies.filter(({ kind, hp }) => kind === 'bunker' && hp > 0);
+  assert.ok(bunkers.length > 0);
+  const hp = boss.hp;
+  hurtEnemy(w, boss, 500);
+  assert.equal(boss.hp, hp);
+  for (const bunker of bunkers) bunker.hp = 0;
+  hurtEnemy(w, boss, 500);
+  assert.equal(boss.hp, hp - 500);
 }

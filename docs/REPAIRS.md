@@ -992,3 +992,5 @@ P070.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three
 P070.21 | missing file | Record the explicit no-data outcome in specs/P070/playtest.md. Revisit after three phone results.
 
 P070.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-19-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P071.03 | missing file | was test/rules/mission-20.test.ts. Now test/rules/mission-10.test.ts, test/rules/mission-20.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.
