@@ -239,3 +239,46 @@ test('stamina: swapping keeps movement costs', () => {
     assert.equal(control.soldier.hand, 'long0');
   }
 });
+
+test('stamina: reloading keeps movement costs', () => {
+  const scenario = { ...SCENARIOS.range(), cover: [], foes: [] };
+  const still = { ...NEUTRAL, holdFire: true };
+  const cases = [
+    { input: { ...still, mx: 1, sprint: true }, gait: 'sprint', rate: -12, ticks: 1 },
+    { input: { ...still, mx: 0.4 }, gait: 'walk', rate: 14, ticks: 12 },
+    { input: still, gait: 'still', rate: 14, ticks: 12 },
+  ] as const;
+
+  for (const { input, gait, rate, ticks } of cases) {
+    const reload = createWorld2(scenario, 7);
+    const control = createWorld2(scenario, 7);
+    const gun = reload.soldier.gun;
+    const controlGun = control.soldier.gun;
+    assert.ok(gun && controlGun);
+    gun.mag = 8;
+    controlGun.mag = 8;
+    reload.soldier.stamina = 50;
+    control.soldier.stamina = 50;
+
+    step2(reload, { ...still, reload: true });
+    step2(control, still);
+    assert.deepEqual(reload.events, [{ type: 'reload_start', weapon: 'insas' }]);
+    assert.equal(reload.soldier.stamina, control.soldier.stamina);
+    const starting = control.soldier.stamina;
+    assert.ok(starting !== undefined);
+
+    for (let tick = 1; tick <= ticks; tick++) {
+      const { action } = reload.soldier;
+      assert.equal(typeof action === 'object' && action.k === 'reload', true);
+      assert.equal(control.soldier.action ?? 'none', 'none');
+      step2(reload, input);
+      step2(control, input);
+      assert.equal(reload.soldier.gait, gait);
+      assert.equal(control.soldier.gait, gait);
+      assert.deepEqual(reload.soldier.pos, control.soldier.pos);
+      assert.equal(reload.soldier.stamina, control.soldier.stamina, `${gait} at tick ${tick}`);
+      assert.ok(Math.abs((reload.soldier.stamina ?? NaN) - (starting + tick * rate / 30)) < 1e-10);
+      assert.equal(gun.mag, 8);
+    }
+  }
+});

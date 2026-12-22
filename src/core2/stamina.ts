@@ -30,7 +30,8 @@ export function spendRoll(soldier: Soldier): boolean {
 
 export function stamina({ soldier, events }: World2): void {
   const { gait, action = 'none', lockTicks = 0 } = soldier;
-  const usesGait = action === 'none' || (typeof action === 'object' && action.k === 'swap');
+  const usesGait = action === 'none'
+    || (typeof action === 'object' && (action.k === 'swap' || action.k === 'reload'));
   if (action === 'climb' || (usesGait && gait === 'sprint')) {
     const cost = action === 'climb' ? CLIMB_COST2 : PLAYER2.sprint_cost;
     spend(soldier, cost * DT2);

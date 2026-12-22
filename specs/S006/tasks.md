@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.32 [MAX] [T1] Measure reload stages in whole ticks
 - [x] S006.33 [STD] [T1] Keep optional reload controls in replays
 - [x] S006.10 [MAX] [T1] Reload in three stages
-- [ ] S006.34 [STD] [T1] Keep movement stamina active during a reload
+- [x] S006.34 [STD] [T1] Keep movement stamina active during a reload
 - [ ] S006.11 [STD] [T1] Cancel a reload cleanly
 - [ ] S006.12 [STD] [T1] Keep one in the chamber
 - [ ] S006.13 [MAX] [T1] Load shell by shell
