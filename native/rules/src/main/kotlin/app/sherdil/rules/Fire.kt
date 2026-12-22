@@ -15,6 +15,10 @@ private const val LOW_MAGAZINE = 0.25
 private const val MISS_NEAR = 0.5
 private const val MISS_FAR = 2.0
 
+/** The soldier holds his fire when a civilian is this close to the line, which runs on this far behind the target. */
+private const val CIVILIAN_ROOM = 1.0
+private const val LINE_BEYOND = 3.0
+
 internal fun recover(gun: Gun) {
     if (gun.weapon.rpm == 0.0 || gun.bloom <= 0.0) return
     gun.bloomIdleTicks++
@@ -60,9 +64,17 @@ private fun chooseMode(world: World, gun: Gun) {
     gun.cooldown = 0.0
 }
 
+private fun civilianInLine(world: World, from: Vec2, to: Vec2): Boolean {
+    if (world.civilians.isEmpty()) return false
+    val metres = distance(from, to)
+    val end = if (metres == 0.0) to else to + (to - from) * (LINE_BEYOND / metres)
+    return world.civilians.any { distanceToLine(it.pos, from, end) <= CIVILIAN_ROOM + HAIR }
+}
+
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
 internal fun fire(world: World) {
     val soldier = world.soldier
+    soldier.holding = null
     soldier.gun?.let { chooseMode(world, it) }
     settle(world)
     val gun = soldier.gun ?: return
@@ -72,6 +84,11 @@ internal fun fire(world: World) {
     }
     val chance = if (foe == null) 0.0 else hitChance(world, soldier, foe, gun.weapon, gun.bloom)
     if (foe == null || chance <= 0.0 || chance < gun.weapon.fireAt) {
+        trigger(gun, held = false)
+        return
+    }
+    if (civilianInLine(world, soldier.pos, foe.pos)) {
+        soldier.holding = Holding.CIVILIAN
         trigger(gun, held = false)
         return
     }

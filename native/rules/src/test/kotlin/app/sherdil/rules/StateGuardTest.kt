@@ -55,7 +55,7 @@ class StateGuardTest {
                 checked++
             }
         }
-        assertTrue(checked >= 45, "Only $checked fields were checked")
+        assertTrue(checked >= 47, "Only $checked fields were checked")
     }
 
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also { it.civilians += Civilian(90, Vec2(1.0, 1.0)) }

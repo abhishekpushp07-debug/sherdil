@@ -118,6 +118,9 @@ class Aim {
     }
 }
 
+/** Why the soldier holds his fire although his target is good enough to shoot. */
+enum class Holding { CIVILIAN }
+
 /** The soldier the player controls. */
 class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var gait = Gait.STILL
@@ -146,6 +149,9 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var aim = Aim()
         private set
 
+    /** What stopped him from shooting this tick, so the player can be told. */
+    var holding: Holding? = null
+
     /** The gun in his hand. The khukri is always with him and is not a gun. */
     val gun: Gun? get() = this[hand]
 
@@ -173,6 +179,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
         it.aim = aim.copy()
+        it.holding = holding
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -202,6 +209,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
         aim.digest(this)
+        add(holding)
     }
 }
 

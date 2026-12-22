@@ -659,4 +659,60 @@ class DamageTest {
         for (cause in Cause.entries) for (by in listOf(0L, 9L)) applyHit(village, blast.copy(target = 20, cause = cause, by = by))
         assertEquals(before to emptyList(), village.fingerprint() to village.events.toList(), "Nothing ever hurts a civilian")
     }
+
+    @Test
+    fun `Damage · a civilian in the line holds fire`() {
+        fun hold(vararg civilians: Vec2): Pair<Boolean, Holding?> {
+            val world = duelNear(*civilians)
+            return (world.shotsFired() == 0) to world.soldier.holding
+        }
+        // The soldier stands at (10, 15) and the foe at (10, 5).
+        val held = true to Holding.CIVILIAN
+        val free = false to null
+        assertEquals(held, hold(Vec2(10.5, 10.0)), "Half a metre off the line")
+        assertEquals(held, hold(Vec2(11.0, 10.0)), "Exactly one metre is too close")
+        assertEquals(free, hold(Vec2(11.01, 10.0)))
+        assertEquals(free, hold(Vec2(12.0, 10.0)), "Two metres aside is safe")
+        assertEquals(held, hold(Vec2(10.0, 3.0)), "Two metres behind the foe")
+        assertEquals(held, hold(Vec2(10.0, 1.0)), "One metre past where the line ends")
+        assertEquals(free, hold(Vec2(10.0, 0.9)))
+        assertEquals(held, hold(Vec2(10.0, 16.0)), "Close behind the soldier")
+        assertEquals(free, hold(Vec2(10.0, 16.1)))
+        assertEquals(held, hold(Vec2(3.0, 3.0), Vec2(10.5, 10.0)), "One of two is enough")
+
+        // On this slope one metre comes out as 1.0000000000000002, and must still count as one.
+        val slanted = duelNear(Vec2(8.0, 14.0))
+        slanted.foes[0].pos = Vec2(4.0, 7.0)
+        assertEquals(0 to Holding.CIVILIAN, slanted.shotsFired() to slanted.soldier.holding)
+    }
+
+    @Test
+    fun `Damage · he fires again when the civilian is clear`() {
+        val world = duelNear(Vec2(10.0, 10.0))
+        val rounds = world.soldier.gun?.rounds
+        assertEquals(0, world.shotsFired())
+        assertEquals(rounds to Holding.CIVILIAN, world.soldier.gun?.rounds to world.soldier.holding)
+
+        Rules.BASE.step(world, Input(holdFire = true))
+        assertEquals(null, world.soldier.holding, "The player's own order is not the civilian's doing")
+        Rules.BASE.step(world, Input())
+        assertEquals(Holding.CIVILIAN, world.soldier.holding)
+        world.soldier[world.soldier.hand] = null
+        Rules.BASE.step(world, Input())
+        assertEquals(null, world.soldier.holding, "Nor are empty hands")
+
+        val cleared = duelNear(Vec2(10.0, 10.0))
+        cleared.shotsFired()
+        cleared.civilians[0].pos = Vec2(4.0, 10.0)
+        Rules.BASE.step(cleared, Input())
+        assertEquals(1 to null, cleared.events.count { it is Event.Shot } to cleared.soldier.holding, "He was ready all the time")
+
+        // Two men on one spot leave no direction, and the civilian beside them still counts.
+        val crowded = duelNear(Vec2(10.5, 15.0))
+        crowded.foes[0].pos = crowded.soldier.pos
+        assertEquals(0 to Holding.CIVILIAN, crowded.shotsFired() to crowded.soldier.holding)
+        val alone = duelNear(Vec2(12.0, 15.0))
+        alone.foes[0].pos = alone.soldier.pos
+        assertTrue(alone.shotsFired() > 0)
+    }
 }
