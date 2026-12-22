@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.08 [ASTRA] [T1] End the safe time after three seconds
 - [x] P029.09 [ASTRA] [T3] Prove the golden file is unchanged
 - [x] P029.10 [SOL] [T1] Prove the bot never revives
-- [ ] P029.11 [SOL] [T1] Decide when to offer a revive
+- [x] P029.11 [SOL] [T1] Decide when to offer a revive
 - [ ] P029.12 [SOL] [T1] Count down five seconds
 - [ ] P029.13 [SOL] [T1] Draw the offer panel and ring
 - [ ] P029.14 [SOL] [T1] Add the offer button words
