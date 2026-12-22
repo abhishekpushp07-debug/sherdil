@@ -1,7 +1,10 @@
-import { SkinnedMesh, type Group } from 'three';
+import { MathUtils, Quaternion, SkinnedMesh, Vector3, type Group } from 'three';
 import type { Vec } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 import { makeSoldier } from './soldier.ts';
+
+const { lerp, smoothstep } = MathUtils;
+const seat = 0.146, recline = 1.18;
 
 export function rescueView(player: Group) {
   const { root } = makeSoldier('ally');
@@ -22,52 +25,73 @@ export function rescueView(player: Group) {
     const forearm = bone(key + 'forearm'), hand = bone(key + 'grip');
     forearm.add(hand);
     hand.position.set(0, -0.297, 0);
-    return { side, forearm, arm: bone(key + 'upperArm'), thigh: bone(key + 'thigh'),
-      shin: bone(key + 'shin'), foot: bone(key + 'foot') };
+    // Solve once for a grounded heel. The left knee is bent, the right leg extended.
+    const shin = bone(key + 'shin'), foot = bone(key + 'foot');
+    const leg = side < 0 ? 2.29 : 1.52;
+    const boot = side < 0 ? 0.43 : 1.04;
+    const ankle = 0.08 * Math.cos(boot) + 0.086 * Math.sin(boot);
+    const knee = seat + shin.position.y * Math.cos(leg);
+    const lower = Math.acos((ankle - knee) / foot.position.y);
+    return { side, forearm, arm: bone(key + 'upperArm'), thigh: bone(key + 'thigh'), shin, foot,
+      restingThigh: leg - recline, restingShin: lower - leg, restingFoot: boot - lower };
   });
   bone('rifle').scale.setScalar(0);
 
-  function update(point: Vec | undefined, carrying: boolean, seconds: number) {
+  const anchor = new Vector3(), turn = new Quaternion();
+  const resting = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -0.35);
+  let previous: Vec | undefined, last = -1, lift = 0, lowering = false;
+
+  function update(point: Vec | undefined, carrying: boolean, seconds: number, hold?: number) {
     root.visible = !!point;
+    const fresh = point !== previous || seconds < last;
+    const elapsed = fresh ? 0 : seconds - last;
+    previous = point;
+    last = seconds;
     if (!point) return;
-    const breath = Math.sin(seconds * 2.4);
-    if (carrying) {
-      // Rest across the shoulder straps behind the neck, inheriting the carrier's stride.
+    const x = point.x / METRE, z = point.y / METRE;
+    const dx = player.position.x - x, dz = player.position.z - z;
+    const close = dx * dx + dz * dz <= 1.4 * 1.4;
+
+    // Hold is cumulative. If contact breaks, lower back to the original spot from
+    // the last supported position instead of dragging the ally after the player.
+    if (fresh || hold === undefined) {
+      lift = carrying ? 1 : 0;
+      lowering = false;
+    }
+    if (carrying) lowering = false;
+    else if (!close && lift > 0) lowering = true;
+    const wanted = carrying ? 1 : close && !lowering ? 0.79 * smoothstep(hold ?? 0, 0.75, 1) : 0;
+    lift = Math.max(lift - 2.5 * elapsed, Math.min(wanted, lift + 1.32 * elapsed));
+    if (lift === 0) lowering = false;
+    if (lift > 0 && !lowering) {
       support.updateWorldMatrix(true, false);
-      support.matrixWorld.decompose(root.position, root.quaternion, root.scale);
-      const sway = Math.sin(seconds * 8.5);
-      hips.position.set(0.212, 0.613, 0.266);
-      hips.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
-      chest.rotation.set(-0.31 + 0.017 * breath, 0, 0.12);
-      head.rotation.set(-0.48 + 0.028 * sway, -0.31, 0.08);
-      for (const { side, arm, forearm, thigh, shin, foot } of limbs) {
-        arm.rotation.set(2.22 + 0.08 * side, 0, 0.11 * side);
-        forearm.rotation.set(-0.42 + 0.047 * sway, 0, -0.16 * side);
-        thigh.rotation.set(1.34 + 0.12 * side, 0, 0.05 * side);
-        shin.rotation.set(-0.54 + 0.055 * sway, 0, 0);
-        foot.rotation.set(-0.43, 0.09 * side, 0);
-      }
-    } else {
-      // Sit back against the pack. One arm braces on the ground, the other crosses the chest.
-      root.position.set(point.x / METRE, 0, point.y / METRE);
-      root.rotation.set(0, -0.35, 0);
-      hips.position.set(0, 0.146, 0);
-      hips.rotation.set(1.18, 0, 0);
-      chest.rotation.set(-0.49 + 0.014 * breath, 0, 0);
-      head.rotation.set(-0.49 + 0.02 * breath, 0.22, 0.16);
-      for (const { side, arm, forearm, thigh, shin, foot } of limbs) {
-        const bent = side < 0;
-        arm.rotation.set(bent ? -1.484 - 0.022 * breath : 0.24, 0, side * 0.21);
-        forearm.rotation.set(bent ? 0.04 : 1.88, 0, bent ? -0.08 : -0.90);
-        const leg = bent ? 2.29 : 1.52;
-        const boot = bent ? 0.43 : 1.04;
-        const ankle = 0.08 * Math.cos(boot) + 0.086 * Math.sin(boot);
-        const knee = hips.position.y + shin.position.y * Math.cos(leg);
-        const lower = Math.acos((ankle - knee) / foot.position.y);
-        thigh.rotation.set(leg - hips.rotation.x, 0, 0);
-        shin.rotation.set(lower - leg, 0, 0);
-        foot.rotation.set(boot - lower, 0, 0);
-      }
+      support.matrixWorld.decompose(anchor, turn, root.scale);
+    }
+
+    // Draw close, then rise beside the pack and settle across the shoulders.
+    const reach = smoothstep(lift, 0, 0.45), rise = smoothstep(lift, 0, 0.87);
+    const roll = smoothstep(lift, 0.11, 0.96), trail = smoothstep(lift, 0.36, 1);
+    const brace = smoothstep(lift, 0.1, 0.53) * (1 - smoothstep(lift, 0.65, 1));
+    const grip = smoothstep(lift, 0.16, 0.305) * (1 - smoothstep(lift, 0.34, 0.64));
+    root.position.set(lerp(x, anchor.x, reach), anchor.y * rise, lerp(z, anchor.z, reach));
+    root.quaternion.slerpQuaternions(resting, turn, reach);
+    const breath = Math.sin(seconds * 2.4), sway = Math.sin(seconds * 8.5);
+    hips.position.set(0.212 * reach + 0.23 * brace, lerp(seat, 0.613, rise) + 0.08 * brace,
+      0.266 * reach + 0.32 * brace);
+    hips.rotation.set(lerp(recline, -Math.PI / 2, roll), 0, Math.PI / 2 * roll);
+    chest.rotation.set(lerp(-0.49 + 0.014 * breath, -0.31 + 0.017 * breath, roll), 0, 0.12 * roll);
+    head.rotation.set(lerp(-0.49 + 0.02 * breath, -0.48 + 0.028 * sway, trail), lerp(0.22, -0.31, roll), 0.16 - 0.08 * roll);
+    for (const { side, arm, forearm, thigh, shin, foot, restingThigh, restingShin, restingFoot } of limbs) {
+      const left = side < 0;
+      const hands = smoothstep(lift, left ? 0.22 : 0.11, left ? 0.84 : 0.76);
+      // The bracing hand comes up first to catch the carrier's webbing.
+      const bend = lerp(left ? -1.484 - 0.022 * breath : 0.24, 2.22 + 0.08 * side, hands);
+      const elbow = lerp(left ? 0.04 : 1.88, -0.42 + 0.047 * sway, hands) + 0.43 * brace;
+      arm.rotation.set(left ? lerp(bend, 0.8, grip) : bend, 0, side * (0.21 - 0.1 * hands + 0.18 * brace));
+      forearm.rotation.set(left ? lerp(elbow, 1.88, grip) : elbow, 0, lerp(left ? -0.08 : -0.9, -0.16 * side, hands));
+      thigh.rotation.set(lerp(restingThigh, 1.34 + 0.12 * side, roll), 0, 0.05 * side * roll);
+      shin.rotation.set(lerp(restingShin, -0.54 + 0.055 * sway, trail) - 0.24 * brace, 0, 0);
+      foot.rotation.set(lerp(restingFoot, -0.43, trail), 0.09 * side * trail, 0);
     }
   }
   return { root, update };

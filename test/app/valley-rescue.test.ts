@@ -69,3 +69,59 @@ test('valley rescue: supported carry follows the moving torso and leaves regular
   release(scene);
   assert.equal(disposed, 1);
 });
+
+test('valley rescue: the lift follows close contact, pauses and releases without dragging the ally', () => {
+  const scene = new Group(), hero = makeSoldier('hero');
+  const rescue = rescueView(hero.root);
+  scene.add(hero.root, rescue.root);
+  const target = { x: 0, y: 0 };
+  const pose = (t: number, hold: number, carrying = false) => {
+    rescue.update(target, carrying, t, hold);
+    scene.updateMatrixWorld(true);
+    return ['hips', 'left.grip', 'right.foot'].map(name => rescue.root.getObjectByName(name)!.matrixWorld.toArray());
+  };
+  hero.root.position.set(-0.8,0,0);
+  const rest = pose(0, 0);
+  const mid = pose(1, 0.91);
+  const pelvis = () => rescue.root.getObjectByName('hips')!.getWorldPosition(new Vector3());
+  assert.ok(pelvis().y > 0.5 && pelvis().y < 1.6);
+  assert.deepEqual(pose(1, 0.91), mid);
+  assert.notDeepEqual(mid[1], rest[1]);
+  assert.notDeepEqual(mid[2], rest[2]);
+  hero.root.position.x = -3;
+  pose(1.1, 0.91);
+  assert.ok(Math.abs(pelvis().x) < 1);
+  hero.root.position.x = -5;
+  pose(1.55, 0.91);
+  assert.deepEqual(rescue.root.position.toArray(), [0,0,0]);
+  hero.root.position.x = 0.8;
+  pose(1.58, 0.92);
+  assert.ok(pelvis().y < 0.19);
+  for (let i = 1; i <= 35; i++) {
+    pose(1.58+i/30, Math.min(1, 0.92+i/150), i >= 12);
+    const bounds = new Box3().setFromObject(rescue.root, true);
+    assert.ok(bounds.min.y > -0.015, `step ${i} ground ${bounds.min.y}`);
+  }
+  assert.ok(pelvis().y > 1.5);
+  rescue.update({ x: 1200, y: 420 }, false, 2.8, 0);
+  assert.deepEqual(rescue.root.position.toArray(), [60,0,21]);
+  assert.ok(pelvis().y < 0.16);
+  release(scene);
+});
+
+test('valley rescue: saved hold at the ring edge cannot lift an ally before confirmed pickup', () => {
+  const hero = makeSoldier('hero');
+  const rescue = rescueView(hero.root);
+  const target = { x: 80, y: 0 };
+  rescue.update(target, false, 3, 0.9);
+  rescue.update(target, false, 4, 0.99);
+  assert.deepEqual(rescue.root.position.toArray(), [4,0,0]);
+  rescue.update(target, true, 4.03, 0);
+  assert.ok(rescue.root.position.x > 3.9);
+  rescue.update(target, true, 5, 0);
+  assert.ok(rescue.root.position.x < 0.1);
+  rescue.update(undefined, false, 6, 0);
+  assert.equal(rescue.root.visible, false);
+  release(rescue.root);
+  release(hero.root);
+});

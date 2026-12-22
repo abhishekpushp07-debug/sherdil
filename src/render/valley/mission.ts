@@ -45,7 +45,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
       const person = objective.casualties[Math.floor(goal.step / 2)];
       const carrying = p.carrying > 0;
       const visible = person && (carrying || inSight(world, person, sight));
-      rescue.update(visible ? person : undefined, carrying, world.tick / 30);
+      rescue.update(visible ? person : undefined, carrying, world.tick / 30, goal.hold / objective.liftSeconds);
     }
   }
   return { world, scene, camera: player.camera, update, dispose: sky.dispose };
