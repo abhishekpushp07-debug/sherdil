@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P026.01 [SOL] [T1] Define the result view type
+- [x] P026.01 [SOL] [T1] Define the result view type
 - [ ] P026.02 [SOL] [T1] Time the stars filling one by one
 - [ ] P026.03 [SOL] [T1] Cue a rising tone for each new star
 - [ ] P026.04 [SOL] [T1] Draw the three stars
