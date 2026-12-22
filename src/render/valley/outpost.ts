@@ -65,19 +65,20 @@ function bank(parts: Parts, seed: number) {
     for (let i = 0; i < pos.count; i++) {
       const column = i % (columns+1), row = Math.floor(i / (columns+1));
       const offset = column / columns - .5;
-      const x = offset * (side ? 1.105 : 1.213);
+      const x = offset * (side ? .986 : 1.17);
       const drift = grain(column, side, 0, seed);
       const path = side ? 1 : Math.min(1, .1 + 13*(x+.226)**2);
       const distance = row/rows;
       const depth = side ? .568 : .476;
-      const width = side ? .094 : .203;
+      const width = side ? .105 : .18;
       const edge = depth + distance*(width + .048*drift);
-      const h = row === rows ? .0001 : (.042 + .057*drift)*path*(1-distance**1.5);
+      const perimeter = row === rows || column === 0 || column === columns;
+      const h = perimeter ? -.009 : (.042 + .057*drift)*path*(1-distance**1.5);
       pos.setXYZ(i,x,h,edge);
     }
     sheet.computeVertexNormals();
     part(parts,sheet.rotateY(side*Math.PI/2),(out, x, y, z) => {
-      out.copy(PACKED).lerp(FROST, .68 + .17*grain(x,y,z,seed) - y*4.5);
+      out.copy(PACKED).lerp(FROST, .68 + .17*grain(x,y,z,seed) - y*4.5).multiplyScalar(.85);
     });
   }
 }
@@ -105,6 +106,8 @@ export function makePost(radius: number, seed: number) {
   };
   foundation(rough,seed);
   snowCap(rough,seed);
+  const count = (list: Parts) => list.reduce((sum, mesh) => sum + mesh.getAttribute('position').count, 0);
+  const bankOffset = count(rough);
   bank(rough,seed);
   block(parts, [1.15, .85, .98], [0, .425, 0], '#352a25');
   for (const side of [-1, 1]) {
@@ -167,7 +170,6 @@ export function makePost(radius: number, seed: number) {
   }
   block(upright, [.082, .414, .08], [0, 1.021, .546], frame);
   // Separate grain directions in the same atlas and draw call.
-  const count = (list: Parts) => list.reduce((sum, mesh) => sum + mesh.getAttribute('position').count, 0);
   const uprightStart = count(parts), roughStart = uprightStart + count(upright), glassStart = roughStart + count(rough);
   const post = object([...parts, ...upright, ...rough, ...panes], 'Damaged timber guard post');
   const geometry = post.geometry;
@@ -180,6 +182,10 @@ export function makePost(radius: number, seed: number) {
     if (i >= glassStart) {
       uv[i * 2] = x + .5475;
       uv[i * 2 + 1] = .125 + (y - .442) * .906;
+    } else if (i >= roughStart + bankOffset) {
+      // Planar grain across the two side banks as well as the front.
+      uv[i * 2] = .8125 + x*.235;
+      uv[i * 2 + 1] = .664 + z*.38;
     } else if (i >= roughStart) {
       const ground = y < .3;
       uv[i * 2] = .8125 + across * (ground ? .24 : .21);

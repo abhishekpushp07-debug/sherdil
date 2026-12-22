@@ -95,3 +95,17 @@ test('outpost: a worn latch stands clear of the boards and frost catches along t
   const [lever] = front.intersectObject(post);
   assert.ok(lever && lever.point.z > .643);
 });
+
+test('outpost: snow tapers into the ground at every open bank edge', () => {
+  const post = makePost(1,16);
+  const pos = post.geometry.getAttribute('position'), tint = post.geometry.getAttribute('color');
+  const edges = new Set<number>();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (y >= -.001 || tint.getZ(i) < .5) continue;
+    if (z > .66) edges.add(0);
+    if (Math.abs(x) > .65) edges.add(Math.sign(x));
+    assert.ok(y > -.015);
+  }
+  assert.deepEqual([...edges].sort(),[-1,0,1]);
+});
