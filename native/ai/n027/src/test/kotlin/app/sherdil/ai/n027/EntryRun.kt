@@ -46,7 +46,7 @@ class EntryRun {
         val rules = Rules.BASE.withDirector(FakeBelow)
         val pilot = randomPilot(seed)
         val rng = Rng(seed + 10_000)
-        val due = FakeSquads.of(world).due
+        val due = Fake.of(world).due
         val entries = listOf(
             bait, Vec2(80.0, 1.0), close, Vec2(150.0, 1.0), Vec2(1.0, 110.0), Vec2(159.0, 110.0), Vec2(1.0, 219.0), Vec2(159.0, 219.0),
         )
@@ -57,7 +57,7 @@ class EntryRun {
         var tooNear = 0
         var inSight = 0
         repeat(600) { tick ->
-            if (tick % 150 == 20) due += DueSquad(tick.toLong(), Vec2(bait.x + rng.between(-5.0, 5.0), bait.y + rng.between(-5.0, 5.0)), entries, 1 + rng.below(5))
+            if (tick % 150 == 20) due += DueSquad(tick.toLong(), Vec2(bait.x + rng.between(-5.0, 5.0), bait.y + rng.between(-5.0, 5.0)), entries, 1 + rng.below(5), since = world.tick)
             val before = world.foes.size
             rules.step(world, pilot(world))
             val soldier = world.soldier.pos
