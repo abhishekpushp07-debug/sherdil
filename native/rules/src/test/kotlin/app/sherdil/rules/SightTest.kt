@@ -185,4 +185,29 @@ class SightTest {
             assertEquals(blocked, bulletPath(world, from, STAND, to, CROUCH, 4).blocked)
         }
     }
+
+    @Test
+    fun `Los · wood halves a round, thin wall needs class two`() {
+        val from = Vec2(10.0, 10.0)
+        val to = Vec2(30.0, 10.0)
+        fun wall(kind: CoverKind, x: Double, id: Long) = piece(kind, Shape.Box(x, 9.0, 1.0, 2.0), id)
+        val crate = wall(CoverKind.CRATE, 12.0, 8)
+        val hut = wall(CoverKind.HUT_WALL, 16.0, 4)
+        val brick = wall(CoverKind.BRICK_WALL, 20.0, 3)
+        val farCrate = piece(CoverKind.CRATE, Shape.Circle(24.0, 10.0, 1.0), id = 2)
+        fun shot(penetration: Int, vararg cover: Cover) = trace(bulletPath(field(*cover), from, 1.0, to, 1.0, penetration))
+
+        assertEquals(Trace(null, 0.5, listOf(8)), shot(1, crate))
+        assertEquals(Trace(0.1, 0.0, listOf(8)), shot(0, crate))
+        assertEquals(Trace(0.3, 0.0, listOf(4)), shot(1, hut))
+        assertEquals(Trace(null, 0.5, listOf(4)), shot(2, hut))
+        // Every piece halves what is left, in the order the round meets them.
+        assertEquals(Trace(null, 0.25, listOf(8, 2)), shot(1, farCrate, crate))
+        assertEquals(Trace(null, 0.125, listOf(8, 4, 2)), shot(3, farCrate, hut, crate))
+        // The near crate lets it by, then the first piece that is too strong ends it.
+        assertEquals(Trace(0.3, 0.0, listOf(8, 4)), shot(1, farCrate, brick, hut, crate))
+        assertEquals(Trace(0.5, 0.0, listOf(8, 4, 3)), shot(2, farCrate, brick, hut, crate))
+        val back = bulletPath(field(crate, hut, brick, farCrate), to, 1.0, from, 1.0, 2)
+        assertEquals(listOf(2L, 3L), back.crossed.map { it.id })
+    }
 }
