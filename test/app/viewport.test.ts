@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backing, fit, ratio } from '../../src/app/viewport.ts';
+import { backing, fit, ratio, toLogical } from '../../src/app/viewport.ts';
 
 test('viewport: fits a 360 by 640 screen', () => {
   assert.deepEqual(fit(360, 640), { scale: 0.5, x: 0, y: 0 });
@@ -35,4 +35,14 @@ test('viewport: safe area insets shrink the space', () => {
   assert.deepEqual(backing(360, 800, 3, { top: 40, bottom: 20 }), {
     width: 720, height: 1600, scale: 1, x: 0, y: 180,
   });
+});
+
+test('viewport: pointer maps to logical coordinates', () => {
+  const view = fit(500, 800);
+  assert.deepEqual(toLogical(view, 250, 400), { x: 360, y: 640 });
+  assert.deepEqual(toLogical(view, 25, 0), { x: 0, y: 0 });
+  assert.deepEqual(toLogical(view, 0, 810), { x: -40, y: 1296 });
+  assert.deepEqual(toLogical(fit(360, 800, { top: 40, bottom: 20 }), 180, 410), { x: 360, y: 640 });
+  assert.equal(toLogical(fit(0, 800), 180, 410), null);
+  assert.equal(toLogical(view, Infinity, 410), null);
 });

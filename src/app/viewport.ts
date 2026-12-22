@@ -43,3 +43,11 @@ export function backing(
   };
   return { width: pixelWidth, height: pixelHeight, ...fit(pixelWidth, pixelHeight, pixelInsets) };
 }
+
+/** Map a CSS pointer position. Captured drags may extend outside the picture. */
+export function toLogical(view: View, x: number, y: number): { x: number; y: number } | null {
+  if (!Number.isFinite(view.scale) || view.scale <= 0) return null;
+  const logicalX = (x - view.x) / view.scale;
+  const logicalY = (y - view.y) / view.scale;
+  return Number.isFinite(logicalX) && Number.isFinite(logicalY) ? { x: logicalX, y: logicalY } : null;
+}
