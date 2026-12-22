@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P082 Roz ka inaam (daily reward): tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -35,7 +37,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.33 [SOL] [T1] Preserve raw legacy profiles alongside the pending-day default
 - [x] P082.34 [SOL] [T1] Use the in-game kit terminology in transaction notes
 - [x] P082.24 [SOL] [T5] Check the whole daily flow by hand
-- [ ] P082.25 [SOL] [T2] Phase gate: confirm phase 82 is complete
+- [x] P082.25 [SOL] [T2] Phase gate: confirm phase 82 is complete
 
 ### P082.01  Load the seven-day reward table   [SOL] [T1]
 Goal:   daily.ts exposes the seven coin amounts from the design file in day order.
@@ -342,3 +344,10 @@ Do:     Clarify the stale response comments, then recheck the source rules.
 Check:  node tools/constitution-check.ts
 Expect: Constitution checks pass
 If stuck: Keep the same indicators in both game views.
+
+## Verification
+
+- test/app/daily.test.ts covers the IST boundary, all seven amounts, missed days, wraparound, rollback, duplicate taps, reconciliation and the three-second timeout. test/app/daily-wallet.test.ts covers suspension at midnight, retrying a failed write, and multiple taps on one pending claim.
+- Checked the built HTML with Chromium at 360 × 640, with the single page supplied locally and the network disabled. The first reward took 950 to 1,050 and stayed claimed on reload. Crossing 18:30 UTC enabled 150. Moving the saved date ahead left the balance at 1,200.
+- Resuming a six-claim profile after a gap paid 700 plus the 200-coin medal once. Reload and reconnect left 2,100. The next day paid 100. All seven boxes were ticked after day seven.
+- The running adapter is offline. Tests inject the server replies. Live server setup is outside this phase.
