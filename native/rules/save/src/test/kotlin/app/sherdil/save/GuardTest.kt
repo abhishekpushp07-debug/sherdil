@@ -10,7 +10,6 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.World
 import app.sherdil.rules.moment
 import app.sherdil.rules.resumeAt
-import app.sherdil.rules.scenarios.range
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
@@ -65,7 +64,7 @@ class GuardTest {
 
     @Test
     fun `Guard · a new kind of a sealed type that the codec does not know is caught`() = assertCaught("Mind.mood") {
-        val records = Records(RULES, { Place(range()) }, listOf(MemoryCodec(), MindCodec))
+        val records = Records(RULES, { Place(SAMPLE) }, listOf(MemoryCodec(), MindCodec))
         assertEveryFieldIsSaved(records, fullWorld().also { it.parts["mind"] = Mind() })
     }
 

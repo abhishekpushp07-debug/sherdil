@@ -29,8 +29,8 @@ sealed interface Reading {
     /** A whole record from a newer game. It must be left as it is. */
     data class TooNew(val reason: String) : Reading
 
-    /** A whole record of a scenario that has been edited since. */
-    data class ScenarioChanged(val header: Header) : Reading
+    /** A whole record of a scenario whose ground, light or air has been changed since. */
+    data class MapChanged(val header: Header) : Reading
 
     /** A whole record that names a scenario or a part this game does not have. */
     data class Unsupported(val reason: String) : Reading
@@ -69,7 +69,7 @@ class Records(
         val world = capture.world
         val scenario = requireNotNull(world.scenarioId?.let(place)).scenario
         val header = Header(
-            FORMAT, rules, scenario.id, scenario.content, capture.attempt, capture.step, world.options.difficulty, world.seed, world.tick,
+            FORMAT, rules, scenario.id, scenario.map, capture.attempt, capture.step, world.options.difficulty, world.seed, world.tick,
         )
         return Envelope(FORMAT, SaveWriter().apply { header(header) }.done(), SaveWriter().apply { world(world, codecs) }.done()).seal(MAGIC)
     }
@@ -91,7 +91,7 @@ class Records(
         if (revision > rules) return Reading.TooNew("Rules $revision are newer than $rules")
         val header = from.header(envelope.format, revision)
         val place = place(header.scenario) ?: return Reading.Unsupported("There is no scenario ${header.scenario}")
-        if (header.content != place.scenario.content) return Reading.ScenarioChanged(header)
+        if (header.map != place.scenario.map) return Reading.MapChanged(header)
         val world = SaveReader(migrate(envelope.format, envelope.payload)).world(header, place, codecs)
         world.requirePlayable()
         return Reading.Opened(header, world)

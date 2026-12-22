@@ -11,8 +11,8 @@ data class Header(
     /** Grows whenever a rule changes how a saved run would play on. */
     val rules: Int,
     val scenario: String,
-    /** Changes whenever anything in the authored scenario changes. */
-    val content: Long,
+    /** Changes whenever the part of the scenario that a record does not hold changes: the ground, the light and the air. */
+    val map: Long,
     /** One try at the campaign. The host gives every new try its own number. */
     val attempt: Long,
     /** The campaign step the run has reached. */
@@ -26,7 +26,7 @@ data class Header(
 internal fun SaveWriter.header(header: Header) {
     int(header.rules)
     text(header.scenario)
-    long(header.content)
+    long(header.map)
     long(header.attempt)
     int(header.step)
     choice(header.difficulty)
@@ -38,5 +38,19 @@ internal fun SaveWriter.header(header: Header) {
 internal fun SaveReader.header(format: Int, rules: Int) =
     Header(format, rules, text(), long(), long(), int(), choice(Difficulty.entries), long(), long()).also { finish("The header") }
 
-/** Every fact in a scenario is part of its text, a field that somebody adds later too. */
-internal val Scenario.content get() = Digest().also { it.add(toString()) }.value
+/** The rest of a scenario is in the record itself, so an update may move a foe or a bandage without spoiling a save. */
+internal val Scenario.map: Long get() {
+    val bytes = with(SaveWriter()) {
+        double(size.w)
+        double(size.h)
+        list(zones) {
+            shape(it.shape)
+            choice(it.surface)
+            double(it.ground)
+        }
+        list(lamps) { point(it) }
+        choice(weather)
+        done()
+    }
+    return Digest().also { digest -> for (byte in bytes) digest.add(byte.toInt()) }.value
+}

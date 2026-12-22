@@ -4,7 +4,6 @@ import app.sherdil.rules.Calibre
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Vec2
-import app.sherdil.rules.scenarios.range
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -26,7 +25,7 @@ class CaptureTest {
         val slow = Records(RULES, {
             writing.countDown()
             assertTrue(moved.await(10, SECONDS))
-            Place(range())
+            Place(SAMPLE)
         }, listOf(MemoryCodec()))
         val saved = CompletableFuture.supplyAsync { slow.write(capture) }
         assertTrue(writing.await(10, SECONDS))
