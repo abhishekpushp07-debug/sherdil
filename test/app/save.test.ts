@@ -648,3 +648,22 @@ test('save migrate: v1 gains default comfort', () => {
   assert.equal(storage.get(BACKUP_KEY), text);
   assert.deepEqual(loadSave(storage, repairTime), { kind: 'ok', save: { ...save, updatedAt: repairTime } });
 });
+
+test('save comfort: bad fields fall back one by one', () => {
+  const base = { ...newSave(), coins: 871, stars: { 2: 3 } };
+  const all = { lessShake: true, leftPause: true, bigText: true, holdSkip: 'short', numbers: 'hindi' } as const;
+  for (const key of Object.keys(all) as (keyof typeof all)[]) {
+    const data = { ...base, comfort: { ...all, [key]: 'yes', obsolete: true } };
+    const expected = { ...base, comfort: { ...all, [key]: base.comfort[key] } };
+    assert.deepEqual(validate(data, repairTime), expected);
+    assert.deepEqual(migrate(data), expected);
+    assert.deepEqual(importText(JSON.stringify(data), repairTime), { kind: 'ok', save: expected });
+  }
+  for (const comfort of ['bad', null, [], 1, { bigText: 1, leftPause: {}, numbers: ['hindi'] }]) {
+    const data = { ...base, comfort };
+    assert.deepEqual(validate(data, repairTime), base);
+    assert.deepEqual(migrate(data), base);
+  }
+  const mixed = { ...base, comfort: { ...all, holdSkip: 'long', numbers: 'latin' } };
+  assert.deepEqual(migrate(mixed), mixed);
+});

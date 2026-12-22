@@ -225,12 +225,15 @@ const steps: Readonly<Partial<Record<number, Step>>> = {
 };
 
 function readComfort(raw: unknown): Comfort {
-  if (record(raw) && typeof raw.lessShake === 'boolean' && typeof raw.bigText === 'boolean'
-      && typeof raw.leftPause === 'boolean' && (raw.numbers === 'latin' || raw.numbers === 'hindi')
-      && (raw.holdSkip === 'short' || raw.holdSkip === 'normal' || raw.holdSkip === 'long')) {
-    return { lessShake: raw.lessShake, bigText: raw.bigText, leftPause: raw.leftPause, numbers: raw.numbers, holdSkip: raw.holdSkip };
+  const result = { ...DEFAULT_COMFORT };
+  if (!record(raw)) return result;
+  for (const key of ['lessShake', 'bigText', 'leftPause'] as const) {
+    const value = raw[key];
+    if (typeof value === 'boolean') result[key] = value;
   }
-  return { ...DEFAULT_COMFORT };
+  if (raw.numbers === 'hindi' || raw.numbers === 'latin') result.numbers = raw.numbers;
+  if (raw.holdSkip === 'short' || raw.holdSkip === 'normal' || raw.holdSkip === 'long') result.holdSkip = raw.holdSkip;
+  return result;
 }
 
 // Repair optional additions before comparing a complete profile with its backup.
