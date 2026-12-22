@@ -131,3 +131,20 @@ test('bunker: obstacles', () => {
     assertInMap(w, bunker.pos);
   }
 });
+
+test('bunker: crowd', () => {
+  const w = fresh();
+  const pos = { x: w.p.pos.x + 300, y: w.p.pos.y };
+  const bunker = spawn(w, 'bunker', pos, 0, false);
+  const crowd = Array.from({ length: 20 }, (_, i) => {
+    const angle = i * 2 * Math.PI / 20;
+    return spawn(w, 'sipahi', { x: pos.x + 6 * Math.cos(angle), y: pos.y + 6 * Math.sin(angle) }, 0, false);
+  });
+
+  for (let i = 0; i < 2 / DT; i++) {
+    updateEnemies(w);
+    assert.deepEqual(bunker.pos, pos);
+    for (const enemy of crowd) assertInMap(w, enemy.pos);
+  }
+  assert.equal(w.enemies.length, crowd.length + 1);
+});
