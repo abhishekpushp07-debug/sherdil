@@ -108,3 +108,16 @@ test('settings blood: live', () => {
   assert.deepEqual(fx.decals, []);
   assert.ok(fx.sparks.every(({ color }) => color !== PAL.blood));
 });
+
+test('settings saves: language', () => {
+  let save = newSave();
+  const writes: Save['lang'][] = [];
+  const controller = createSettingsController({
+    getSave: () => save,
+    t: createI18n(STRINGS, 2).t,
+    changeSave(next: Save) { save = next; writes.push(next.lang); },
+  });
+  for (let i = 0; i < 3; i++) controller.action('settings.lang');
+  assert.deepEqual(writes, [1, 2, 0]);
+  assert.equal(save.lang, 0);
+});

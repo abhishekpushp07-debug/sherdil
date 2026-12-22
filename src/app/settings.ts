@@ -1,5 +1,5 @@
 import { VIEW } from '../core/data/arsenal.ts';
-import { LANG_NAMES } from '../core/data/strings.ts';
+import { LANG_NAMES, type Lang } from '../core/data/strings.ts';
 import type { Fx } from '../render/draw.ts';
 import { PAL } from '../render/primitives.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
@@ -39,6 +39,7 @@ export function toggle(save: Save, action: SettingsAction): Save {
     case 'music':
     case 'vibrate':
     case 'blood': return { ...save, [action]: !save[action] };
+    case 'lang': return { ...save, lang: ((save.lang + 1) % LANG_NAMES.length) as Lang };
     default: return save;
   }
 }
