@@ -1,10 +1,13 @@
 // WebAudio is optional. The game does not depend on an audio device.
+import { saathiSound } from '../audio/sfx.ts';
 import type { GameEvent } from '../core/types.ts';
 import type { FootSurface } from '../render/valley/tracks.ts';
 import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts';
 
 type Tone = { wave: OscillatorType; from: number; to: number; secs: number; gain: number };
 export const SFX: Readonly<Record<string, Tone>> = {
+  fire: { wave: 'square', from: 520, to: 140, secs: 0.06, gain: 0.05 },
+  fire_lmg: { wave: 'square', from: 380, to: 110, secs: 0.09, gain: 0.06 },
   medal: { wave: 'triangle', from: 659, to: 1319, secs: 0.6, gain: 0.2 },
   star: { wave: 'triangle', from: 660, to: 1320, secs: 0.25, gain: 0.18 },
   pickup: { wave: 'sine', from: 660, to: 990, secs: 0.12, gain: 0.12 },
@@ -18,6 +21,9 @@ export const SFX: Readonly<Record<string, Tone>> = {
 
 type StepSound = 'step-snow' | 'step-timber';
 const SPACING: Record<Exclude<FieldSound, StepSound>, number> = { fire: 70, boom: 115, kill: 90, hurt: 135, rail: 105, flare: 220 };
+// Keep the companion recipes' rate limits independent of the player's field sounds.
+type SaathiSound = NonNullable<ReturnType<typeof saathiSound>>;
+const SAATHI_SPACING: Record<SaathiSound, number> = { fire: 1000 / 14, fire_lmg: 1000 / 4 };
 const VOLUME = 0.78;
 const MAX_VOICES = 12;
 const VARIATION = [0.968, 1.023, 0.992, 1.04, 1] as const;
@@ -45,6 +51,7 @@ let activation = 0;
 let unlockAttempted = false;
 let gestureResume: Promise<void> | undefined;
 let windMode: WindMode | null = null;
+const lastSaathi = new Map<SaathiSound, number>();
 const lastPlayed = new Map<FieldSound, number>();
 
 function makeAudioContext(): AudioContext {
@@ -205,7 +212,7 @@ export function setSound(on: boolean): void {
   updateWind(mixer);
 }
 
-function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
+function schedule(current: Mixer, sound: FieldSound | Tone, volume: number): boolean {
   // A volley can still be ringing when the world freezes and the player chooses.
   const choice = sound === SFX.levelup || sound === SFX.card;
   if (current.voices.size >= (choice ? MAX_VOICES : MAX_VOICES - 2)) return false;
@@ -228,8 +235,9 @@ function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
     player.playbackRate.value = rate;
     duration = buffer.duration / rate;
     source = player;
-    if (footstep) {
+    if (footstep || volume !== 1) {
       envelope = context.createGain();
+      envelope.gain.value = volume;
       envelope.connect(input);
     }
   } else {
@@ -239,7 +247,7 @@ function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
     oscillator.frequency.exponentialRampToValueAtTime(sound.to, start + sound.secs);
     envelope = context.createGain();
     envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(sound.gain, start + 0.004);
+    envelope.gain.exponentialRampToValueAtTime(sound.gain * volume, start + 0.004);
     envelope.gain.exponentialRampToValueAtTime(0.0001, start + sound.secs);
     envelope.connect(input);
     duration = sound.secs;
@@ -258,19 +266,19 @@ function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
   return true;
 }
 
-function emit(sound: FieldSound | Tone, interactive = false): boolean {
-  if (!soundOn) return false;
+function emit(sound: FieldSound | Tone, interactive = false, volume = 1): boolean {
+  if (!soundOn || !(volume > 0 && volume <= 1)) return false;
   try {
     const current = getMixer();
     if (!current) return false;
     const { context } = current;
-    if (context.state === 'running') return schedule(current, sound);
+    if (context.state === 'running') return schedule(current, sound, volume);
     if (interactive && context.state === 'suspended') {
       const request = ++activation;
       const time = performance.now();
       const ready = gestureResume ?? context.resume();
       void ready.then(() => {
-        if (soundOn && activation === request && performance.now() - time < 180) schedule(current, sound);
+        if (soundOn && activation === request && performance.now() - time < 180) schedule(current, sound, volume);
       }).catch(() => { /* Audio stays silent without browser permission. */ });
     }
   } catch { /* The game stays silent if WebAudio is unavailable. */ }
@@ -281,9 +289,9 @@ export function heartbeat(low: boolean, tick: number): boolean {
   return low && tick > 0 && tick % 30 === 0;
 }
 
-export function play(name: string): void {
+export function play(name: string, volume = 1): void {
   const sound = isFieldSound(name) ? name : Object.hasOwn(SFX, name) ? SFX[name] : undefined;
-  if (sound) emit(sound, name !== 'low');
+  if (sound) emit(sound, name !== 'low', volume);
 }
 
 export function playFootstep(surface: FootSurface): void {
@@ -310,6 +318,10 @@ export function playEvents(events: readonly GameEvent[], nowMs: number): void {
       if (event.type === 'fire' && (event.weapon === 'bayonet' || event.weapon === 'sniper')) continue;
       if (kind === 'kill' && nowMs - (lastPlayed.get('fire') ?? -Infinity) < 40) continue;
       if (nowMs - (lastPlayed.get(kind) ?? -Infinity) >= SPACING[kind] && emit(kind)) lastPlayed.set(kind, nowMs);
+    } else if (event.type === 'saathi') {
+      const name = saathiSound(event.kind);
+      if (!name || nowMs - (lastSaathi.get(name) ?? -Infinity) < SAATHI_SPACING[name]) continue;
+      if (emit(SFX[name]!, false, 0.6)) lastSaathi.set(name, nowMs);
     } else if (kind === 'pickup' || kind === 'levelup' || kind === 'end') {
       const tone = SFX[kind];
       if (tone) emit(tone);
