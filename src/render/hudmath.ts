@@ -16,8 +16,3 @@ export function planePos(center: Readonly<Vec>, angle: number, age: number): Vec
 export function tintAlpha(secondsLeft: number): number {
   return Math.max(0, Math.min(2, secondsLeft)) * 0.06;
 }
-
-export function crateBob(t: number, x: number) {
-  const lift = 2 - 2 * Math.cos(t * 4 + x * 0.01);
-  return { lift, radius: 15 - lift };
-}

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
 import { crateTargets, edgeArrow, bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
-import { crateBob, planePos, tintAlpha } from '../../src/render/hudmath.ts';
+import { crateBob } from '../../src/render/anim.ts';
+import { planePos, tintAlpha } from '../../src/render/hudmath.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -179,12 +180,11 @@ test('hud: flare tint', () => {
 });
 
 test('hud: crate bob', () => {
-  const low = crateBob(0, 0);
-  const high = crateBob(Math.PI / 4, 0);
-  assert.ok(low.lift < high.lift && low.radius > high.radius);
+  assert.equal(crateBob(0, 0), -2);
+  assert.equal(crateBob(Math.PI / 4, 0), 2);
   for (let tick = 0; tick < 180; tick++) {
-    const { lift, radius } = crateBob(tick * DT, 51);
-    assert.ok(lift >= 0 && lift <= 4 && radius >= 11 && radius <= 15);
+    const lift = crateBob(tick * DT, 51);
+    assert.ok(lift >= -2 && lift <= 2);
   }
   assert.match(readFileSync('src/render/draw.ts', 'utf8'), /crateBob\(t, x\)/);
 });
