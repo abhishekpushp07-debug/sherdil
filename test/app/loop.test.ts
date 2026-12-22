@@ -81,3 +81,14 @@ test('loop: resume does not jump', () => {
   assert.equal(loopResume(first.loop), first.loop);
   assert.equal(loopFrame(first.loop, 15050).ticks, 1);
 });
+
+test('loop: two away signals need one return', () => {
+  const running = loopFrame(loopNew(), 5000).loop;
+  const paused = loopPause(running);
+  const twice = loopPause(paused);
+  assert.equal(twice, paused);
+
+  const first = loopFrame(loopResume(twice), 10000);
+  assert.equal(first.ticks, 0);
+  assert.equal(loopFrame(first.loop, 10034).ticks, 1);
+});

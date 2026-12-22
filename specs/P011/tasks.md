@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.04 [SOL] [T1] Cap the bank at 0.1 seconds
 - [x] P011.05 [SOL] [T1] Stop ticks while paused
 - [x] P011.06 [SOL] [T1] Resume without a time jump
-- [ ] P011.07 [SOL] [T1] Let one return undo repeated pauses
+- [x] P011.07 [SOL] [T1] Let one return undo repeated pauses
 - [ ] P011.08 [SOL] [T1] Listen for the page going away
 - [ ] P011.09 [SOL] [T5] Record that render interpolation is off
 - [ ] P011.10 [SOL] [T1] Measure the frame rate
