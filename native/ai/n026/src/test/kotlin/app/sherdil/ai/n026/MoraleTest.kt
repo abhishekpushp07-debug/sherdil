@@ -277,4 +277,60 @@ class MoraleTest {
         tick()
         assertEquals(100.0, morale(1))
     }
+
+    private fun nerve() = world.events.filterIsInstance<NerveLost>()
+
+    @Test
+    fun `Morale · each break point speaks once`() {
+        val men = squad(1, size = 8)
+        val shaken = NerveLost(1, NerveLevel.SHAKEN)
+        val broken = NerveLost(1, NerveLevel.BROKEN)
+        for (man in men.take(6)) {
+            tick { kill(man) }
+            assertEquals(emptyList(), nerve(), "${morale(1)} is still above thirty")
+        }
+        tick { kill(men[6]) }
+        assertEquals(30.0 to listOf(shaken), morale(1) to nerve())
+        fun shake() = tick { below.blasts = listOf(blast(world.foe(men[7])!!.pos)) }
+        tick()
+        assertEquals(emptyList(), nerve())
+        shake()
+        assertEquals(20.0 to emptyList(), morale(1) to nerve())
+        shake()
+        assertEquals(10.0 to listOf(broken), morale(1) to nerve())
+        shake()
+        assertEquals(0.0 to emptyList(), morale(1) to nerve())
+
+        // Calm brings him back over thirty, so he can lose his nerve once more.
+        Morale.of(world)[1]!!.morale = 29.99
+        below.calm += men[7]
+        tick()
+        assertEquals(emptyList(), nerve())
+        shake()
+        assertEquals(listOf(shaken), nerve())
+
+        tick { below.arrivals = listOf(world.foe(men[7])!!.pos) }
+        assertEquals(emptyList(), nerve())
+        tick { Morale.of(world)[1]!!.morale = 15.0 }
+        assertEquals(listOf(shaken, broken), nerve(), "Past both at once, whatever stage lowered it")
+    }
+
+    @Test
+    fun `Morale · squads lose their nerve in the order of their numbers`() {
+        val second = squad(2, FoeKind.SARDAR, FoeKind.BANDOOKCHI)
+        val first = squad(1, FoeKind.SARDAR, FoeKind.BANDOOKCHI)
+        tick {
+            kill(second[1])
+            kill(first[1])
+        }
+        assertEquals(listOf<Double?>(60.0, 60.0), listOf(morale(1), morale(2)))
+        assertEquals(emptyList(), nerve())
+        Morale.of(world)[1]!!.morale = 70.0 + 1e-12
+        Morale.of(world)[2]!!.morale = 55.0
+        tick {
+            kill(second[0])
+            kill(first[0])
+        }
+        assertEquals(listOf(NerveLost(1, NerveLevel.SHAKEN), NerveLost(2, NerveLevel.SHAKEN), NerveLost(2, NerveLevel.BROKEN)), nerve(), "Rounding never holds a squad together")
+    }
 }
