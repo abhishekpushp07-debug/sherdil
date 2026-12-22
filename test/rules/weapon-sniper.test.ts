@@ -188,3 +188,16 @@ test('sniper: card text shows the change', () => {
     { key: 'card.num.wait', from: 1.46, to: 1.3, unit: 's' },
   ]);
 });
+
+test('sniper: damage is counted under its name', () => {
+  const world = sniperRange(8);
+  let damage = 0;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    // The range resets health before stepping, so every HP difference belongs to this tick.
+    tickRange(world);
+    for (const dummy of world.enemies) damage += dummy.maxHp - dummy.hp;
+  }
+  assert.ok(damage > 0);
+  assert.equal(world.stats.byWeapon.sniper, damage);
+  assert.equal(world.stats.damageDealt, damage);
+});
