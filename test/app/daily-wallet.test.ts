@@ -76,3 +76,43 @@ test('daily wallet: refused storage shows a warning, keeps the reward and allows
   assert.equal(sounds, 1);
   assert.equal(save.coins, 100);
 });
+
+test('daily request: one in flight and the amount lands after the response', async () => {
+  let live = newSave(), calls = 0, writes = 0, sounds = 0;
+  let release!: () => void;
+  const paid = new Promise<{ kind: 'paid'; coins: number }>(resolve => {
+    release = () => resolve({ kind: 'paid', coins: 250 });
+  });
+  const controller = createDailyController({
+    today: () => '2026-12-22', getSave: () => live, t: tr(2),
+    net: { claimDaily() { calls++; return paid; } },
+    write(next, today, before, credited) {
+      assert.equal(today, '2026-12-22');
+      assert.equal(before.coins, 0);
+      assert.ok(credited);
+      writes++;
+      live = next;
+      return { kind: 'ok' };
+    },
+    routeSound() { sounds++; }, invalidate() {},
+  });
+  controller.enter();
+  for (let i = 0; i < 4; i++) controller.action('daily.collect');
+  assert.deepEqual(controller.action('menu.back'), { kind: 'stay' });
+  assert.equal(calls, 1);
+  assert.equal(writes, 0);
+  const { c } = fakeCanvas();
+  const words: string[] = [];
+  c.fillText = value => words.push(value);
+  controller.draw!(c, 100);
+  assert.ok(words.includes('…'));
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writes, 1);
+  assert.equal(live.coins, 250);
+  assert.equal(live.daily.streakDay, 4);
+  assert.equal(sounds, 1);
+  controller.action('daily.collect');
+  assert.equal(calls, 1);
+  assert.deepEqual(controller.action('menu.back'), { kind: 'pop' });
+});

@@ -25,6 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.17 [ASTRA] [T1] Give the server claim a typed result (repaired)
 - [x] P082.18 [ASTRA] [T1] Claim online with an offline fallback
 - [x] P082.30 [SOL] [T1] Show a recoverable failure when the reward cannot be saved
+- [x] P082.31 [SOL] [T1] Protect pending claims from repeated taps and show the response
 - [ ] P082.19 [ASTRA] [T1] Treat a slow server as offline
 - [ ] P082.20 [ASTRA] [T1] Reconcile when the server says already claimed
 - [ ] P082.21 [ASTRA] [T1] Remember an offline claim for later
@@ -300,5 +301,14 @@ Read:   src/app/daily-screen.ts, test/app/daily-wallet.test.ts
 Change: src/app/daily-screen.ts, test/app/daily-wallet.test.ts
 Do:     Simulate a failed write, check the translated notice and retry.
 Check:  npm run test:one -- "daily wallet: refused"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P082.31  Protect pending claims from repeated taps and show the response   [SOL] [T1]
+Goal:   Accept one response when the player taps multiple times.
+Read:   src/app/daily-screen.ts, test/app/daily-wallet.test.ts
+Change: src/app/daily-screen.ts, test/app/daily-wallet.test.ts
+Do:     Display pending state until one request completes.
+Check:  npm run test:one -- "daily request: one"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.

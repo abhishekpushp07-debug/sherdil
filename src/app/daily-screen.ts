@@ -1,9 +1,10 @@
+import type { Net } from '../platform/net.ts';
 import { formatNumber } from '../render/comfort.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
 import { homeBar } from '../render/home.ts';
 import { settingsBackdrop } from '../render/settings.ts';
-import { claim, coinsForDay, DAILY_COINS, statusFor, type DailyStatus } from './daily.ts';
+import { claim, claimToday, type DailyClaim, coinsForDay, DAILY_COINS, statusFor, type DailyStatus } from './daily.ts';
 import { drawScreen } from './drawScreen.ts';
 import type { Controller } from './router.ts';
 import type { Save, WriteResult } from './save.ts';
@@ -67,7 +68,7 @@ export function drawDailyScreen(c: Ctx, save: Save, today: string, t: Label, now
   settingsBackdrop(c, backdrop);
   drawScreen(c, layout, t, { heading: 'menu.daily', palette });
   const button = buttonFor(status, busy);
-  drawScreen(c, collectLayout, () => t(button.label), { palette: button.enabled ? palette : disabledPalette });
+  drawScreen(c, collectLayout, () => busy ? '…' : t(button.label), { palette: button.enabled ? palette : disabledPalette });
   for (const [index, bounds] of boxes.entries()) {
     if (index + 1 !== ready) drawDay(c, bounds, index + 1, index < claimed, save, t);
   }
@@ -91,7 +92,8 @@ export type DailyControllerOptions = {
   today(): string;
   t: Label;
   /** Publishes the new save only after persisting it successfully. */
-  write(next: Save, today: string): WriteResult;
+  write(next: Save, today: string, before: Save, paid: boolean): WriteResult;
+  net?: Pick<Net, 'claimDaily'>;
   routeSound(name: 'coin'): void;
   invalidate(): void;
   backdrop?: HTMLImageElement;
@@ -99,30 +101,43 @@ export type DailyControllerOptions = {
 };
 
 export function createDailyController({
-  getSave, today, t, write, routeSound, invalidate, backdrop, reducedMotion,
+  getSave, today, t, write, net, routeSound, invalidate, backdrop, reducedMotion,
 }: DailyControllerOptions): Controller {
   let busy = false;
   let failed = false;
   const stay = { kind: 'stay' } as const;
+  function commit(result: DailyClaim, before: Save, day: string) {
+    const paid = result.kind === 'paid';
+    // The server can confirm a claim made on another device. Persist that
+    // day too, with no new coins, medal check, or sound.
+    if (!paid && result.save.daily.lastDay === before.daily.lastDay) return;
+    failed = write(result.save, day, before, paid).kind !== 'ok';
+    if (paid && !failed) routeSound('coin');
+  }
+  async function request(before: Save, day: string) {
+    try {
+      const result = net ? await claimToday(before, day, net) : claim(before, day);
+      commit(result, before, day);
+    } catch {
+      failed = true;
+    } finally {
+      busy = false;
+      invalidate();
+    }
+  }
   return {
     enter() { failed = false; invalidate(); },
     leave() {},
     action(content) {
+      if (busy) return stay;
       if (content === 'menu.back') return { kind: 'pop' };
-      if (content !== 'daily.collect' || busy) return stay;
-
-      const day = today();
-      const result = claim(getSave(), day);
-      if (result.kind === 'paid') {
-        busy = true;
-        try {
-          failed = write(result.save, day).kind !== 'ok';
-          if (!failed) routeSound('coin');
-        } finally {
-          busy = false;
-        }
-      }
+      if (content !== 'daily.collect') return stay;
+      const day = today(), live = getSave();
+      if (statusFor(live.daily, day).kind !== 'ready') return stay;
+      busy = true;
+      failed = false;
       invalidate();
+      void request({ ...live, daily: { ...live.daily }, medals: { ...live.medals } }, day);
       return stay;
     },
     draw(c, nowMs) {
@@ -140,7 +155,7 @@ export function createDailyController({
         c.textBaseline = 'middle';
         c.fillText(t('save.unavailable'), 360, 1139, 622);
       }
-      if (!reduced && statusFor(save.daily, day).kind === 'ready') invalidate();
+      if (!busy && !reduced && statusFor(save.daily, day).kind === 'ready') invalidate();
     },
   };
 }
