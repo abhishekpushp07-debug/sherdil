@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { runRow, summarise } from '../../tools/sweep-lib.ts';
+import { formatTable, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
   const results = [
@@ -27,4 +27,14 @@ test('sweep run: the same seeds give the same row twice', () => {
   assert.equal(first.id, 1);
   assert.equal(first.seeds, 1);
   assert.ok(first.seconds > 0);
+});
+
+test('sweep table: a row prints id, name and wins over seeds', () => {
+  const row = summarise(1, [{ won: true, seconds: 113, kills: 5, level: 2 }]);
+  const other = { ...row, id: 2, wins: 0, kills: 1100 };
+  const [heading, first, second] = formatTable([row, other]).split('\n');
+  assert.match(heading!, /ID\s+Mission\s+Wins\s+Seconds\s+Kills\s+Level\s+Pace/);
+  assert.match(first!, /1\s+Chowki Bachao\s+1\/1\s+113\s+5\s+2\s+0\.53$/);
+  assert.equal(first!.indexOf('1/1'), second!.indexOf('0/1'));
+  assert.equal(first!.length, second!.length);
 });
