@@ -62,8 +62,11 @@ class Sense {
      */
     var heard: Heard? = null
 
-    /** Where someone who hunts the soldier should go first. */
-    val clue: Vec2? get() = lastSeen ?: heard?.at
+    /** Where someone who hunts the soldier should go first: where he saw him, or a sound that came later. */
+    val clue: Vec2? get() {
+        val sound = heard ?: return lastSeen
+        return if (!seesNow && sound.tick > (lastSeenTick ?: -1)) sound.at else lastSeen
+    }
 
     internal fun copy() = Sense().also {
         it.aware = aware
@@ -125,6 +128,10 @@ class Senses : Part {
         private const val NAME = "n021"
         private val EMPTY = Sense().mark
 
+        /**
+         * The first call in a world that has never been stepped adds the part, and the fingerprint counts it. Compare
+         * fingerprints only after a step.
+         */
         fun of(world: World) = world.parts.getOrPut(NAME) { Senses() } as Senses
     }
 }
