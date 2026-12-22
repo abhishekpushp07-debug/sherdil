@@ -170,3 +170,17 @@ test('insas: card text shows the change', () => {
     { key: 'card.num.wait', from: 0.23, to: 0.2, unit: 's' },
   ]);
 });
+
+test('insas: damage is counted under its name', () => {
+  const world = makeRange();
+  world.p.weapons.insas = 8;
+  let damage = 0;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    // Each range tick restores the dummies before stepping, so these HP gaps count only this tick's hits.
+    tickRange(world);
+    for (const dummy of world.enemies) damage += dummy.maxHp - dummy.hp;
+  }
+  assert.ok(damage > 0);
+  assert.equal(world.stats.byWeapon.insas, damage);
+  assert.equal(world.stats.damageDealt, damage);
+});
