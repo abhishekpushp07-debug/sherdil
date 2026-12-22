@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.05 [SOL] [T1] Generate the night track
 - [x] P077.06 [SOL] [T1] Generate the border track from the battle one
 - [x] P077.07 [SOL] [T1] Generate the commander boss track
-- [ ] P077.08 [SOL] [T1] Generate the victory notes that play once
+- [x] P077.08 [SOL] [T1] Generate the victory notes that play once
 - [ ] P077.09 [SOL] [T1] Give every note a soft start and end
 - [ ] P077.10 [SOL] [T1] Sound a single note on the context
 - [ ] P077.11 [SOL] [T1] Pick the notes due in a time window

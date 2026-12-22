@@ -120,8 +120,15 @@ function commander(notes: readonly number[], rng: Rng, fast: boolean): NoteEvent
   return events;
 }
 
-export function makeLoop(name: Exclude<TrackName, 'jeet'>, seed: number, fast = false): MusicLoop {
+export function makeLoop(name: TrackName, seed: number, fast = false): MusicLoop {
   const { notes } = TRACKS[name];
+  if (name === 'jeet') {
+    const beats = 8;
+    return {
+      name, beats, once: true,
+      events: notes.map((hz, beat) => ({ kind: 'hold', beat, length: beats - beat, hz, strength: 0.74 + beat * 0.035 })),
+    };
+  }
   const rng = rngNew(seed);
   let events: NoteEvent[];
   switch (name) {

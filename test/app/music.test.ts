@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
 import { makeLoop, TRACKS } from '../../src/audio/music.ts';
+import type { TrackName } from '../../src/audio/music.ts';
 
 test('music: six tracks with speed and notes', () => {
   assert.deepEqual(Object.keys(TRACKS), ['chowki', 'ladai', 'raat', 'sarhad', 'commander', 'jeet']);
@@ -96,5 +97,18 @@ test('music: commander drum, bass and fast pluck', () => {
   assert.equal(pluckCount(fast.events), 2 * pluckCount(steady.events));
   for (const note of fast.events) {
     if ('hz' in note) assert.ok(TRACKS.commander.notes.includes(note.hz));
+  }
+});
+
+test('music: jeet rises once', () => {
+  const loop = makeLoop('jeet', 71);
+  assert.equal(loop.once, true);
+  assert.ok(loop.beats > 4 && loop.beats < 64);
+  const holds = loop.events.filter(note => note.kind === 'hold');
+  assert.equal(holds.length, loop.events.length);
+  assert.deepEqual(holds.map(note => note.hz), TRACKS.jeet.notes);
+  assert.ok(holds.every((note, i) => note.beat === i && note.beat + note.length === loop.beats));
+  for (const name of Object.keys(TRACKS) as TrackName[]) {
+    if (name !== 'jeet') assert.equal(makeLoop(name, 71).once, false, name);
   }
 });
