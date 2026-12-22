@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { describe } from '../../src/app/cards.ts';
 import { fireWeapons } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -199,4 +200,14 @@ test('bayonet: damage is counted under its name', () => {
   assert.ok(damage > 0);
   assert.equal(world.stats.byWeapon.bayonet, damage);
   assert.equal(world.stats.damageDealt, damage);
+});
+
+test('bayonet: seconds to kill match', () => {
+  // The design estimate assumes one contact per sweep against base HP.
+  for (const [level, enemy, expected] of [[1, 'sipahi', 0.5], [8, 'bhaari', 0.7]] as const) {
+    const row = WEAPONS.bayonet.levels[level - 1];
+    assert.ok(row);
+    const seconds = ENEMIES[enemy].hp / (row.damage / row.cooldown);
+    assert.equal(Math.round(seconds * 10) / 10, expected, `level ${level} against ${enemy}`);
+  }
 });
