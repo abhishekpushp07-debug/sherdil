@@ -30,6 +30,13 @@ data class Hit(
     val scale: Double = 1.0,
 )
 
+/** The chance that a hit is to the head. A shooter who stands still behind a real scope picks his spot. */
+fun headChance(shooter: Body, weapon: Weapon): Double {
+    val still = if (shooter is Soldier) shooter.gait == Gait.STILL else shooter.velocity.length == 0.0
+    val scoped = weapon.type == WeaponClass.DMR || weapon.type == WeaponClass.SNIPER
+    return if (still && scoped) weapon.headChance * 2 else weapon.headChance
+}
+
 /** Only a level 3 helmet without a scratch can stop a .338 round that would have killed. */
 private fun canSave(worn: Armour?, hit: Hit) =
     hit.head && hit.cause == Cause.BULLET && hit.weapon?.calibre == Calibre.MM86 && worn == ArmourLevel.THREE.newHelmet()

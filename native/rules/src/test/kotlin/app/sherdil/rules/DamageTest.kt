@@ -285,4 +285,46 @@ class DamageTest {
         applyHit(world, shot)
         assertEquals(emptyList(), world.events, "The dead cannot be killed again")
     }
+
+    @Test
+    fun `Damage · still and scoped doubles head chance`() {
+        val shots = 4000
+        fun share(weapon: Weapon, gait: Gait, byFoe: Boolean = false): Double {
+            val world = duel()
+            val (soldier, foe) = world.soldier to world.foes[0]
+            soldier.gait = gait
+            if (gait != Gait.STILL) foe.velocity = Vec2(0.0, 1.0)
+            repeat(shots) {
+                soldier.hp = 1000.0
+                foe.hp = 1000.0
+                if (byFoe) shootAt(world, foe, weapon, soldier, chance = 1.0) else shootAt(world, soldier, weapon, foe, chance = 1.0)
+            }
+            val hits = world.events.filterIsInstance<Event.Hit>()
+            assertEquals(shots, hits.size)
+            return hits.count { it.head } / shots.toDouble()
+        }
+        assertEquals(0.2, share(Weapon.DMR, Gait.WALK), 0.025)
+        assertEquals(0.4, share(Weapon.DMR, Gait.STILL), 0.025)
+        assertEquals(0.7, share(Weapon.SNIPER, Gait.STILL), 0.025)
+        assertEquals(0.1, share(Weapon.INSAS, Gait.STILL), 0.025, "A rifle without a scope gains nothing")
+        assertEquals(0.0, share(Weapon.SHOTGUN, Gait.STILL))
+        assertEquals(0.4, share(Weapon.DMR, Gait.STILL, byFoe = true), 0.025, "The rule is the same for foes")
+        assertEquals(0.2, share(Weapon.DMR, Gait.WALK, byFoe = true), 0.025)
+    }
+
+    @Test
+    fun `Damage · only a round that reaches him rolls for the head`() {
+        fun draws(weapon: Weapon, chance: Double, wall: Boolean = false): Int {
+            val world = duel()
+            if (wall) world.addCover(CoverKind.BRICK_WALL, Shape.Box(8.0, 9.0, 4.0, 1.0))
+            val fresh = world.rng.copy()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance)
+            val next = world.rng.copy().next()
+            return generateSequence { fresh.next() }.take(9).indexOf(next)
+        }
+        assertEquals(2, draws(Weapon.INSAS, chance = 1.0), "One for the hit and one for the head")
+        assertEquals(2, draws(Weapon.SHOTGUN, chance = 1.0), "A gun that never strikes the head draws all the same")
+        assertEquals(1, draws(Weapon.INSAS, chance = 1.0, wall = true))
+        assertEquals(3, draws(Weapon.INSAS, chance = 0.0), "One for the miss and two for where it lands")
+    }
 }
