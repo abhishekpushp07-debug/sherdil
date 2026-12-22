@@ -351,3 +351,29 @@ test('brief: every mission has three clear goals', () => {
     }
   }
 });
+
+test('brief scout: the selected location opens without a map allocation and can fall back mid-shot', () => {
+  let show = true, made = 0, left = 0;
+  const c = briefCanvas();
+  const controller = createBriefController({
+    selected: () => 6, getSave: newSave, t: tr(2),
+    plans: planCache((w,h) => { made++; return createCanvas(w,h) as unknown as HTMLCanvasElement; }),
+    survey(ctx,m,area,now) {
+      assert.equal(ctx,c);
+      assert.equal(m.id,6);
+      assert.deepEqual(area,{x:40,y:130,w:640,h:560});
+      assert.ok(now>=12);
+      return show;
+    },
+    dismiss() { left++; },
+  });
+  controller.enter();
+  controller.draw(c,12);
+  assert.equal(made,0);
+  show = false;
+  controller.draw(c,20);
+  controller.draw(c,30);
+  assert.equal(made,1);
+  controller.leave();
+  assert.equal(left,1);
+});

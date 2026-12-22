@@ -3,10 +3,10 @@ import { planCache } from '../render/plan.ts';
 import { missionById } from '../core/data/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawLocation } from '../render/missions.ts';
-import { box, disc, line, text } from '../render/primitives.ts';
+import { box, disc, line, text, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import type { Controller } from './router.ts';
-import { SCREENS } from './screens.ts';
+import { SCREENS, type Box } from './screens.ts';
 import type { MissionDef } from '../core/types.ts';
 import { cardName } from '../render/collection.ts';
 import { clockText, numberText } from './format.ts';
@@ -70,7 +70,11 @@ const story = { ...layout, elements: layout.elements.filter(e => e.content === '
 const head = layout.elements.find(e => e.content === 'mN.name')!;
 const panel = layout.elements.find(e => e.content === 'map plan')!;
 
+const surveyBox = {x:40,y:panel.y,w:640,h:panel.h};
+
 type BriefOptions = {
+  survey?(c: Ctx, mission: MissionDef, bounds: Box, now: number): boolean;
+  dismiss?(): void;
   selected(): number;
   getSave(): Save;
   t: Translate;
@@ -93,14 +97,14 @@ export function createBriefController(options: BriefOptions) {
       profile = options.getSave();
     },
     get id() { return mission.id; },
-    leave() {},
+    leave() { options.dismiss?.(); },
     action(content: string) {
       const selected = briefAction(content, mission.id);
       if (selected?.kind === 'start') return { kind: 'push', id: 'hud' };
       if (selected?.kind === 'back') return { kind: 'pop' };
       return { kind: 'stay' };
     },
-    draw(c) {
+    draw(c,now = 0) {
       const key = 'm' + mission.id;
       if (options.atlas) drawLocation(c, options.atlas, mission.id, 0, 0, 720, 760);
       const fade = c.createLinearGradient(0, 0, 0, 760);
@@ -114,14 +118,19 @@ export function createBriefController(options: BriefOptions) {
       text(c, String(mission.id).padStart(2, '0'), 76, 74, 30, GOLD, 'center', true);
       text(c, t(key + '.name'), 360, 74, 40, PAPER, 'center', true);
       text(c, '★'.repeat(stars) + '☆'.repeat(3 - stars), 632, 74, 24, GOLD, 'center');
-      box(c, panel.x - 9, panel.y - 9, panel.w + 18, panel.h + 18, '#091c2cc5', '#bf9b62', 10);
-      if (!plan) {
-        const started = dev ? performance.now() : 0;
-        plan = plans.get(mission);
-        if (dev) console.info('Brief plan', mission.id, performance.now() - started, 'ms');
+      const live = options.survey?.(c,mission,surveyBox,now) ?? false;
+      if (live) {
+        box(c, surveyBox.x-3,panel.y-3,surveyBox.w+6,panel.h+6,'transparent','#bf9b62',4);
+      } else {
+        box(c, panel.x - 9, panel.y - 9, panel.w + 18, panel.h + 18, '#091c2cc5', '#bf9b62', 10);
+        if (!plan) {
+          const started = dev ? performance.now() : 0;
+          plan = plans.get(mission);
+          if (dev) console.info('Brief plan', mission.id, performance.now() - started, 'ms');
+        }
+        c.drawImage(plan, panel.x, panel.y);
+        box(c, panel.x, panel.y, panel.w, panel.h, 'transparent', NIGHT);
       }
-      c.drawImage(plan, panel.x, panel.y);
-      box(c, panel.x, panel.y, panel.w, panel.h, 'transparent', NIGHT);
       drawScreen(c, story, () => t(key + '.brief'));
       const earned = ticks(profile, mission.id);
       box(c, 40, 850, 640, 150, '#112c3c', '#244659', 12);
