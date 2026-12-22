@@ -21,3 +21,4 @@ test('boards: m15 board', () => assert.equal(boardFor(missionById(15)), 'kills')
 test('boards: m16 board', () => assert.equal(boardFor(missionById(16)), 'kills'));
 test('boards: m17 board', () => assert.equal(boardFor(missionById(17)), 'time'));
 test('boards: m18 board', () => assert.equal(boardFor(missionById(18)), 'kills'));
+test('boards: m19 board', () => assert.equal(boardFor(missionById(19)), 'time'));
