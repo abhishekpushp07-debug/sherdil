@@ -13,7 +13,6 @@ import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
-import app.sherdil.rules.hostile
 
 /** A man called out where he believes the soldier is. The contact names the message. If he passes on a radio report, relays names that. */
 data class Shout(val who: Long, val squad: Long, val at: Vec2, val contact: Contact, val relays: Long? = null) : Event
@@ -43,8 +42,7 @@ internal enum class Voice { QUIET, TOLD, SHOUTED }
 val FoeKind.hasRadio get() = this == FoeKind.RADIOWALA || this == FoeKind.SARDAR
 
 private class Talk(private val world: World, private val squads: Squads, private val minds: FoeMinds) {
-    /** The foes who can take part, by id: alive, still fighting and near enough to be played in full. */
-    private val active = world.foes.filter { it.hostile && !Senses.of(world)[it].far }.associateBy { it.id }
+    private val active = activeFoes(world)
 
     fun run() {
         interrupt()

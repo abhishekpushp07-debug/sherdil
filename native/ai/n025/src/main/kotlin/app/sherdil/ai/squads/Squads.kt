@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Part
@@ -7,6 +8,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.hostile
 
 enum class Mood { CALM, ENGAGED, SEARCHING }
 
@@ -19,19 +21,24 @@ data class Contact(val place: Vec2, val seen: Long, val message: Long) {
     }
 }
 
-class Member internal constructor(val id: Long) {
+class Member internal constructor(val id: Long, job: Job?) {
+    /** Null while he is dead, surrendered or far from the fight. */
+    var job = job
+        internal set
+
     /** What this man was told or called out himself. He acts on this and on his own senses, never on the squad's contact. */
     var contact: Contact? = null
         internal set
     internal var voice = Voice.QUIET
 
-    internal fun copy() = Member(id).also {
+    internal fun copy() = Member(id, job).also {
         it.contact = contact
         it.voice = voice
     }
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
+        add(job)
         addOptional(contact) { it.digest(this) }
         add(voice)
     }
@@ -115,7 +122,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** A man nobody planned for forms his own squad. */
     internal fun enlist(world: World) {
         for (foe in world.foes.filter { it.id !in byFoe }.sortedBy { it.id }) {
-            add(Squad(if (byId.isEmpty()) 1 else byId.lastKey() + 1, listOf(Member(foe.id))))
+            add(Squad(if (byId.isEmpty()) 1 else byId.lastKey() + 1, listOf(Member(foe.id, foe.kind.job))))
         }
     }
 
@@ -141,10 +148,18 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
         fun of(world: World): Squads = world.parts[NAME] as Squads? ?: build(world, SquadPlan())
 
         internal fun build(world: World, plan: SquadPlan) = Squads(plan).also { squads ->
-            for (squad in plan.squads) squads.add(Squad(squad.id, squad.members.sorted().map(::Member)))
+            for (squad in plan.squads) {
+                squads.add(Squad(squad.id, squad.members.sorted().map { Member(it, world.foe(it)?.kind?.job) }))
+            }
             squads.enlist(world)
         }
     }
+}
+
+/** The foes who can take part, by id: alive, not surrendered, and near enough to be played in full. */
+internal fun activeFoes(world: World): Map<Long, Foe> {
+    val senses = Senses.of(world)
+    return world.foes.filter { it.hostile && !senses[it].far }.associateBy { it.id }
 }
 
 /** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
@@ -153,5 +168,6 @@ fun Rules.withSquads(minds: FoeMinds = NoMinds): Rules = this
         val squads = Squads.of(world)
         world.parts[Squads.NAME] = squads
         squads.enlist(world)
+        squads.giveJobs(world)
     }
     .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world, minds) }
