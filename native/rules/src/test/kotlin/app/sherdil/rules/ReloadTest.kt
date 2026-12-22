@@ -278,4 +278,24 @@ class ReloadTest {
         repeat(12) { belt.play(swap) }
         assertEquals(Slot.SIDE, belt.soldier.hand, "A new press does")
     }
+
+    @Test
+    fun `Reload · auto reload follows the setting`() {
+        val chosen = Difficulty.entries.associateWith { Options(it).autoReload }
+        assertEquals(mapOf(Difficulty.RANGROOT to true, Difficulty.JAWAN to true, Difficulty.COMMANDO to false, Difficulty.SHERDIL to false), chosen)
+        assertEquals(Difficulty.JAWAN, duel().options.difficulty)
+
+        fun dry(options: Options) = duel(options).also { world ->
+            world.soldier.gun!!.rounds = 2
+            while (world.play().none { it is Event.Dry }) assertTrue(world.tick < 100, "It never ran dry")
+        }
+        for (options in listOf(Options(Difficulty.RANGROOT), Options(Difficulty.COMMANDO, autoReload = true))) {
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), dry(options).play(), "The tick after the last round")
+        }
+        for (options in listOf(Options(Difficulty.COMMANDO), Options(Difficulty.RANGROOT, autoReload = false))) {
+            val world = dry(options)
+            repeat(90) { assertTrue(world.play().isEmpty()) }
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), world.play(Input(reload = true)))
+        }
+    }
 }
