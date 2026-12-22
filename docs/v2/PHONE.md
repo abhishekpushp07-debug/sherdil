@@ -25,3 +25,11 @@ Play for **60 uninterrupted minutes** with normal 3D settings and active combat.
 Separately test backgrounding and resuming, then closing and restarting. Confirm playable 3D, working touch and the expected game state after each.
 
 Judge engagement separately with human players. Record which choices mattered, where attention dropped and whether they wanted another run.
+
+## Frame trace check
+
+Capture actual presentation timestamps on the physical phone, for example from the Android compositor's FrameTimeline for the game surface. Count each new game frame once and exclude duplicate refreshes, display vsync events and simulation ticks. Keep the original trace with the device, price, build and route records. Set the start and end from the capture clock so leading and trailing gaps remain measurable. Export a single continuous hour of active play without pausing, backgrounding or cutting out intervals.
+
+Export JSON with `durationUs` equal to `3600000000` and `presentedUs` an array of strictly increasing integer microsecond timestamps relative to the capture start, from zero up to but excluding `durationUs`. Run `node tools/phone-frames.ts trace.json`. The JSON report lists counts for all 60 minutes, first and last ten-minute FPS, and nearest-rank p95 and p99 and maximum gaps, including positive gaps at both capture boundaries. The stall timeline includes every gap over 100 ms.
+
+Exit status `0` means every minute met the timing floor and no stalls needed review. Status `1` means at least one minute missed the floor or a stall needs manual review. Status `2` means the file is missing or invalid. A trace cut short within a claimed hour fails on deficient minutes or needs review for its trailing stall when that gap exceeds 100 ms. The checker screens supplied timing only. Keep the physical device and price evidence, heat and memory results, touch measurements and player feedback separately.
