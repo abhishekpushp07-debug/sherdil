@@ -90,7 +90,7 @@ function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' 
   const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}` : band ?? role;
   const existing = patterns.get(key);
   if (existing) return existing;
-  const cut = tailor(r.bones, role === 'hero', role !== 'hero');
+  const cut = tailor(r.bones, role === 'hero', role !== 'hero', role === 'foe' || role === 'heavy');
   uniform(cut, r, role, cloth);
   fieldGear(cut, r, role, band, cloth);
   if (kit === 'runner') runnerGear(cut, r);

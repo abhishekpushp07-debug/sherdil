@@ -6,7 +6,7 @@ type Ring = [y: number, width: number, depth: number, z?: number, x?: number];
 const curve = (v: number, power: number) => Math.sign(v) * Math.abs(v) ** power;
 
 // Work in local joint axes. Bake each part once in bind space into a single indexed skin.
-export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false) {
+export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, crowd = false) {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
   const joints: number[] = [], weights: number[] = [], joins: number[] = [];
   const offset = new Vector3(), color = new Color();
@@ -80,6 +80,10 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false) {
   // Elliptical horizontal sections, bottom to top. Values are half-widths in metres.
   function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth: boolean | 'cover' = false, count = detail ? 16 : 8, weave: boolean | 'band' = false) {
     bind(bone, tint);
+    // Preserve every tailoring ring in profile. Trim radial segments on the
+    // distant crowd, retaining the same front and back extents at the poles.
+    if (crowd) count = Math.max(6, count - 2);
+    const depth = crowd && count % 4 === 2 ? 1 / Math.cos(Math.PI / count) : 1;
     const shell = cloth === 'cover';
     const folds = detail && cloth === true && bone.name.includes('.');
     if (folds) rings = gathered(rings);
@@ -97,7 +101,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false) {
           cloth ? i/count*.49+.005 : weave ? canvasU(i/count) : 0;
         const v = weave === 'band' ? i/count*1.55 : shell ? .18 + (y-.146)*2.7 : cloth ? y*2.1 : weave ? y*3 : 0;
         vertex(x + w * curve(Math.cos(a), power) * r, y + .0045 * crease,
-          z + d * curve(Math.sin(a), power) * r, light, u, v);
+          z + d * curve(depth * Math.sin(a), power) * r, light, u, v);
       }
       if (detail) joins.push(base,base+count);
       if (j > 0) {
@@ -110,6 +114,20 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false) {
 
   function pad(bone: Bone, tint: number, [x,y,z]: Point, [width,height,depth]: Point, soft = false) {
     const w = width / 2, h = height / 2, d = depth / 2;
+    if (crowd && !soft) {
+      // Square buckles, webbing ends and rigid equipment need only six faces.
+      bind(bone, tint);
+      const start = positions.length / 3;
+      for (const dy of [-h,h]) {
+        for (const [dx,dz] of [[w,d],[-w,d],[-w,-d],[w,-d],[w,d]] as const) {
+          vertex(x + dx, y + dy, z + dz, dy > 0 ? 1 : .7, 0, 0);
+        }
+      }
+      stitch(start,4);
+      indices.push(start,start+1,start+2,start,start+2,start+3,
+        start+5,start+7,start+6,start+5,start+8,start+7);
+      return;
+    }
     if (!detail) {
       loft(bone, tint, [[y-h,0,0,z,x],[y-h,w,d,z,x],[y+h,w,d,z,x],[y+h,0,0,z,x]],0.43,false,8);
       return;
@@ -161,6 +179,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false) {
   const axis = new Vector3(), u = new Vector3(), v = new Vector3();
   function tube(bone: Bone, tint: number, a: Point, b: Point, radius: number, count = detail ? 6 : 5, canvas = false) {
     bind(bone, tint);
+    if (crowd) count = Math.min(4, count);
     axis.set(b[0]-a[0], b[1]-a[1], b[2]-a[2]).normalize();
     if (Math.abs(axis.z) > 0.9) u.set(0, 1, 0);
     else u.set(0, 0, 1);
@@ -207,17 +226,18 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false) {
 
   // A curved anti-glare lens, with a narrow cold horizon reflected under the brow.
   function lens(bone: Bone, side: number) {
+    const steps = crowd ? 6 : 10;
     const shades = [0x101a1d,0x19292a,0x1c363b,0x556a67,0x32474e,0x101718];
     const levels = [-1,-.8,-.18,.04,.39,1];
     for (let row = 0; row < shades.length; row++) {
       bind(bone, shades[row]!);
       const start = positions.length/3;
-      for (let i = 0; i <= 10; i++) {
-        const p = i/5-1, h = levels[row]!;
+      for (let i = 0; i <= steps; i++) {
+        const p = i*2/steps-1, h = levels[row]!;
         vertex(side*.042 + .039*p, .137 + .021*h*(1-.29*p**4) + .002*p*side,
           -.13 + .009*p*p + .002*h*h, .89 + .35*Math.cos(p*2), 0, 0);
       }
-      if (row) stitch(start-11,10);
+      if (row) stitch(start-steps-1,steps);
     }
   }
 

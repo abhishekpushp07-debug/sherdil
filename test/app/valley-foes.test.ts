@@ -33,7 +33,7 @@ test('valley: short rifle reads differently in silhouette without shifting eithe
   assert.ok(front(makeSoldier('heavy')) - reach > .15);
   assert.ok(front(makeSoldier('hero')) > .85);
   const mesh = uniform(plain);
-  assert.ok(mesh.geometry.index!.count / 3 < 4600);
+  assert.ok(mesh.geometry.index!.count / 3 <= 3440);
   for (const run of [0, .4, 1]) {
     plain.pose(.21, run, 0, false);
     plain.root.updateMatrixWorld(true);
@@ -55,7 +55,7 @@ test('valley: reissued marksman skin keeps the original skeleton and one visible
   const scoped = uniform(figure);
   assert.ok(front(figure) > 1.15);
   assert.equal(base.skeleton, scoped.skeleton);
-  assert.ok(scoped.geometry.index!.count / 3 < 4600);
+  assert.ok(scoped.geometry.index!.count / 3 <= 3440);
   assert.equal(base.visible, false);
   assert.equal(scoped.visible, true);
   const other = makeSoldier('foe');
@@ -75,7 +75,7 @@ test('valley: runner has no rifle and pumps opposite hands through a complete st
   const standard = [grip('left').position.clone(), grip('right').position.clone()];
   actor.issue('tez');
   assert.equal(front(actor), 0);
-  assert.ok(uniform(actor).geometry.index!.count / 3 < 4600);
+  assert.ok(uniform(actor).geometry.index!.count / 3 <= 3440);
   const samples: number[] = [];
   for (let i = 0; i <= 40; i++) {
     const t = .54 * i / 40;
