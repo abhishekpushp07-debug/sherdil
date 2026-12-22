@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.05 [SOL] [T1] Define haptics with a silent version
 - [x] P010.06 [SOL] [T1] Add the vibrate version
 - [x] P010.07 [SOL] [T1] Respect the vibration switch and errors
-- [ ] P010.08 [SOL] [T1] Define the ad interface and fake timer
+- [x] P010.08 [SOL] [T1] Define the ad interface and fake timer
 - [ ] P010.09 [SOL] [T1] Make the fake rewarded ad answer
 - [ ] P010.10 [SOL] [T1] Make the fake interstitial finish
 - [ ] P010.11 [SOL] [T1] Block a second ad while one shows
