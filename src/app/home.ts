@@ -88,6 +88,7 @@ type HomeOptions = {
   reduced(): boolean;
   dismiss(): void;
   getSave(): Save;
+  update(save: Save): void;
   today(): string;
   t(key: string): string;
   getPressed(nowMs: number): ScreenDrawOptions['pressed'];
@@ -110,7 +111,12 @@ export function createHomeController(options: HomeOptions) {
     get view() { return view; },
     action(content: string): Command {
       const id = actionFor(content);
-      if (id === 'missions') return { kind: 'push', id };
+      if (id === 'medals') {
+        const current = options.getSave();
+        const marked = markMedalsSeen(current);
+        if (marked !== current) options.update(marked);
+      }
+      if (id && id !== 'settings' && id !== 'endless') return { kind: 'push', id };
       return { kind: 'stay' };
     },
     draw(c, now) {

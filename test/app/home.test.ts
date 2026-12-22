@@ -124,6 +124,7 @@ function homeFixture() {
   let writes = 0;
   const controller = createHomeController({
     getSave: () => save, today: () => TODAY, t: key => key, getPressed: () => undefined,
+    update(next) { save = next; writes++; },
     portrait: () => true, reduced: () => true, dismiss() {},
   });
   return { controller, get writes() { return writes; }, get save() { return save; } };
@@ -133,4 +134,13 @@ test('home nav: missions', () => {
   const { controller } = homeFixture();
   controller.enter();
   assert.deepEqual(controller.action('menu.missions'), { kind: 'push', id: 'missions' });
+});
+
+test('home nav: four screens', () => {
+  const fixture = homeFixture();
+  for (const id of ['shop', 'medals', 'records', 'daily', 'medals']) {
+    assert.deepEqual(fixture.controller.action('menu.' + id), { kind: 'push', id });
+  }
+  assert.deepEqual(fixture.save.seen, ['medal:found']);
+  assert.equal(fixture.writes, 1);
 });

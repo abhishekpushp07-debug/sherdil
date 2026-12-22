@@ -578,10 +578,24 @@ const storyCards = createStoryController('intro', set => {
 });
 const home = createHomeController({
   getSave: () => save, today: systemClock().today, t: L, getPressed,
+  update(next) { Object.assign(save, next); persist(); },
   portrait: (ctx, seconds, angle, look) => valley.home(ctx, epilogue, seconds, angle, look),
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
 });
+function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
+  const layout = SCREENS.find(item => item.id === id)!;
+  const back = { ...layout, elements: layout.elements.filter(item => item.content === 'menu.back') };
+  return {
+    enter() {}, leave() {},
+    action: content => content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' },
+    draw(ctx) {
+      text(ctx, L('menu.' + id), 360, 72, 40, PAPER, 'center', true);
+      drawScreen(ctx, back, L);
+    },
+  };
+}
+
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
@@ -589,6 +603,7 @@ const controllers: RouterState['controllers'] = {
   story: storyCards,
   home,
   missions: idleController,
+  shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
