@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.04 [SOL] [T1] Test that it waits when nothing is near
 - [x] P037.05 [SOL] [T1] Test range and the night limit (repaired)
 - [x] P037.06 [SOL] [T1] Test that a blade hurts only what it touches
-- [ ] P037.07 [SOL] [T1] Test Gussa, Goli and carrying
+- [x] P037.07 [SOL] [T1] Test Gussa, Goli and carrying (repaired)
 - [ ] P037.08 [SOL] [T5] Measure real damage per second
 - [ ] P037.09 [SOL] [T5] Draw the card icon
 - [ ] P037.10 [SOL] [T5] Draw the small slot icon
@@ -86,7 +86,7 @@ If stuck: Read the case for this pattern in combat.fire before writing the asser
 Goal:   A test proves the three rate changes apply to the Bayonet Ghera.
 Read:   src/core/combat.ts, src/core/data/arsenal.ts
 Change: test/rules/weapon-bayonet.test.ts
-Do:     1. Write the test "bayonet: rate changes". 2. Count triggers in 10 seconds: normal, with gussa, with goli, and while carrying. 3. Assert the counts are about x1, x2, x1.5 and x0.5, within one trigger.
+Do:     1. Write the test "bayonet: rate changes". 2. Check all four trigger counts over ten seconds against cooldowns rounded up to whole 30 Hz ticks. Also check doubled damage and report the actual counts.
 Check:  npm run test:one -- "bayonet: rate changes"
 Expect: 1 pass, 0 fail
 If stuck: Gussa also doubles damage; assert that separately on one hit.

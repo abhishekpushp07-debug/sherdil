@@ -134,3 +134,39 @@ test('bayonet: a blade hurts only what it touches', () => {
   assert.equal(close.maxHp - close.hp, 8);
   assert.equal(far.hp, far.maxHp);
 });
+
+test('bayonet: rate changes', () => {
+  const cases = [[{}, 1], [{ gussa: 11 }, 2], [{ goli: 11 }, 1.5], [{ carrying: 1 }, 0.5]] as const;
+  const ticks = Math.round(10 / DT);
+  const cooldown = WEAPONS.bayonet.levels[0]!.cooldown;
+  for (const [powers, rate] of cases) {
+    const world = bayonetRange();
+    world.enemies = [];
+    // Keep a stationary dummy within reach at every angle, so each sweep produces a contact event.
+    for (let i = 0; i < 12; i++) placeDummy(world, 58, i * Math.PI / 6);
+    Object.assign(world.p, powers);
+    const fired: number[] = [];
+    for (let tick = 1; tick <= ticks; tick++) {
+      world.events = [];
+      fireWeapons(world);
+      if (bayonetTriggers(world) > 0) fired.push(tick);
+    }
+    // The next trigger can only occur on the first whole tick after its cooldown expires.
+    const interval = Math.ceil(cooldown / (DT * rate));
+    const count = 1 + Math.floor((ticks - 1) / interval);
+    assert.deepEqual(fired, Array.from({ length: count }, (_, i) => 1 + i * interval), `rate ${rate}`);
+  }
+
+  function damageOfOneHit(gussa: number): number {
+    const world = bayonetRange();
+    world.enemies = [];
+    world.p.orbit = -3.2 * DT;
+    world.p.gussa = gussa;
+    const dummy = placeDummy(world, 58, 0);
+    fireWeapons(world);
+    return dummy.maxHp - dummy.hp;
+  }
+  const damage = damageOfOneHit(0);
+  assert.equal(damage, 8);
+  assert.equal(damageOfOneHit(1), damage * 2);
+});
