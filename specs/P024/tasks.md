@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.07 [SOL] [T1] Add saathi card numbers (repaired)
 - [x] P024.08 [SOL] [T1] Add the heal card numbers (repaired)
 - [x] P024.09 [SOL] [T1] Turn a number row into text (repaired)
-- [ ] P024.10 [SOL] [T5] Draw icons for weapons
+- [x] P024.10 [SOL] [T5] Draw icons for weapons
 - [ ] P024.11 [SOL] [T5] Draw icons for passives and saathi
 - [ ] P024.12 [SOL] [T1] Keep the card boxes from the design
 - [ ] P024.13 [SOL] [T1] Draw the three cards
