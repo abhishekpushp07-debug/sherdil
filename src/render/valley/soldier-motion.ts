@@ -210,7 +210,7 @@ export function movement(r: Rig) {
     if (r.runningKit) {
       // The left hand pumps against the right foot. The blade stays forward
       // while both elbows are solved against the independently moving grips.
-      const pump = run * stride;
+      const pump = run * (travel ? Math.sin(Math.PI * travel.stance - phase) : stride);
       limbs[0]!.grip.position.set(-.381, -.241 + .078 * pump, -.196 - .144 * pump);
       limbs[1]!.grip.position.set(.163, -.116 - .052 * pump, -.371 + .049 * pump);
     }

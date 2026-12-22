@@ -109,3 +109,24 @@ test('valley: runner is slim and returns to adult infantry proportions on reassi
   assert.equal(body, actors.root.getObjectByName('foe-' + foot.id));
   assert.deepEqual(body.scale.toArray(), [1, 1, 1]);
 });
+
+test('valley: runner free hand advances with the opposite boot in live travel', () => {
+  const w = createWorld(missionById(1), 19, expectedLoadout(1));
+  const actor = spawn(w, 'tez', { x: 630, y: 1400 }, -Math.PI / 2, false);
+  const actors = cast();
+  const samples: [number, number][] = [];
+  for (w.tick = 0; w.tick <= 130; w.tick++) {
+    actor.pos.y -= 118 / 30;
+    actors.update(w);
+    if (w.tick < 30) continue;
+    const body = actors.root.getObjectByName('foe-' + actor.id)!;
+    const depth = (name: string) => body.worldToLocal(body.getObjectByName(name)!.getWorldPosition(new Vector3())).z;
+    samples.push([depth('right.foot') - depth('left.foot'), depth('left.grip')]);
+  }
+  // The hand follows the forward leg in depth even when the whole rig leans.
+  const avg = samples.reduce((sum, [, hand]) => sum + hand, 0) / samples.length;
+  const separated = samples.filter(([feet]) => Math.abs(feet) > .4);
+  assert.ok(separated.length > 40);
+  const matched = separated.filter(([feet, hand]) => (hand - avg) * feet > 0);
+  assert.ok(matched.length >= separated.length * .95, matched.length + '/' + separated.length);
+});
