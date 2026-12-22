@@ -91,3 +91,13 @@ test('saathi marksman targets toughest', () => {
   assert.equal(stronger.maxHp - stronger.hp, 60);
   assert.equal(weaker.hp, 30);
 });
+
+test('saathi gunner fan of three', () => {
+  const { world } = scenario('gunner', 150);
+  updateSaathi(world);
+  const angles = world.shots.map(({ vel }) => Math.atan2(vel.y, vel.x));
+  assert.equal(angles.length, 3);
+  for (const [index, expected] of [-0.12, 0, 0.12].entries()) {
+    assert.ok(Math.abs(angles[index]! - expected) <= 0.001, `round ${index + 1}`);
+  }
+});

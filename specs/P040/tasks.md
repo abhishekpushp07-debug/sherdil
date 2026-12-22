@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.07 [SOL] [T1] Test medic damage and rounds (repaired)
 - [x] P040.08 [SOL] [T1] Test medic delay and range (repaired)
 - [x] P040.09 [SOL] [T1] Test the sniper saathi picks the toughest (repaired)
-- [ ] P040.10 [SOL] [T1] Test the gunner fires a fan of three
+- [x] P040.10 [SOL] [T1] Test the gunner fires a fan of three (repaired)
 - [ ] P040.11 [SOL] [T1] Test medic healing and pistol together
 - [ ] P040.12 [SOL] [T1] Test gussa doubles saathi damage
 - [ ] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again
@@ -112,7 +112,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. The line hits
 ### P040.10  Test the gunner fires a fan of three   [SOL] [T1]
 Goal:   A test proves the three gunner bullets leave at three angles, 0.12 radians apart.
 Read:   test/core.test.ts, src/core/combat.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi gunner fan of three" with one enemy straight to the right. 2. Call updateSaathi once and read the angle of each new shot from its velocity. 3. Assert angles of minus 0.12, 0 and plus 0.12, within 0.001.
 Check:  npm run test:one -- "saathi gunner fan"
 Expect: 1 pass, 0 fail
