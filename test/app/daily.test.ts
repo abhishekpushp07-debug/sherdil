@@ -301,3 +301,19 @@ test('daily slow: falls back after the timeout', async () => {
   assert.equal(refusedRequest.kind, 'paid');
   assert.equal(refusedRequest.save.coins, 100);
 });
+
+test('daily already: no coins and today is marked', async () => {
+  const save = { ...newSave(), coins: 175, daily: { lastDay: '2026-12-21', streakDay: 3, claims: 3 } };
+  const before = structuredClone(save);
+  const today = '2026-12-22';
+  const net = scriptedNet({ claimDaily: { kind: 'already' } });
+  const reconciled = await claimToday(save, today, net);
+  assert.equal(reconciled.kind, 'refused');
+  if (reconciled.kind !== 'refused') assert.fail('An already-paid receipt must not pay again');
+  assert.notEqual(reconciled.save, save);
+  assert.deepEqual(reconciled.save, { ...before, daily: { ...before.daily, lastDay: today } });
+  assert.deepEqual(reconciled.status, { kind: 'claimed', day: 3 });
+  assert.deepEqual(save, before);
+  assert.equal((await claimToday(reconciled.save, today, net)).kind, 'refused');
+  assert.equal(net.calls.length, 1);
+});

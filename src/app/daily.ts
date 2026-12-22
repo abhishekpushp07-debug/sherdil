@@ -81,6 +81,10 @@ export async function claimToday(save: Save, today: string, net: ClaimNet, sleep
 
   const answer = await askDaily(net, sleep);
   if (answer.kind === 'offline') return claim(save, today);
+  if (answer.kind === 'already') {
+    const reconciled = { ...save, daily: { ...save.daily, lastDay: today } };
+    return { kind: 'refused', save: reconciled, status: statusFor(reconciled.daily, today) };
+  }
   if (answer.kind === 'paid') {
     const day = DAILY_COINS.indexOf(answer.coins) + 1;
     if (day > 0) return pay(save, today, { kind: 'ready', day, coins: answer.coins });
