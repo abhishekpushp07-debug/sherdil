@@ -24,7 +24,9 @@ export type Unlock = Exclude<Reward, { kind: 'coins' | 'saathi' }> | { readonly 
 
 export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
   const next = { ...save };
-  if (run.won && missionIds.includes(run.mission)) next.stars = { ...save.stars, [run.mission]: run.stars };
+  if (run.won && missionIds.includes(run.mission)) {
+    next.stars = { ...save.stars, [run.mission]: Math.max(save.stars[run.mission] ?? 0, run.stars) };
+  }
   return { save: next, unlocked: [] };
 }
 

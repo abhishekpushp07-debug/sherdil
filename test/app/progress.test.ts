@@ -113,3 +113,13 @@ test('progress: a win stores its stars', () => {
   assert.equal(settled.save.coins, 45);
   assert.deepEqual(settled.save.totals, save.totals);
 });
+
+test('progress: a weaker win keeps the higher stars', () => {
+  for (const [first, second] of [[3, 1], [1, 3]] as const) {
+    const initial = newSave();
+    const previous = applyResult(initial, runResult({ won: true, stars: first })).save;
+    const next = applyResult(previous, runResult({ won: true, stars: second })).save;
+    assert.equal(next.stars[1], 3);
+    assert.equal(previous.stars[1], first);
+  }
+});
