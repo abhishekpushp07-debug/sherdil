@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P020.01 [SOL] [T1] Summarise coins and stars for home
-- [ ] P020.02 [SOL] [T1] Lock Endless until mission 10 is won
+- [x] P020.02 [SOL] [T1] Lock Endless until mission 10 is won
 - [ ] P020.03 [SOL] [T1] Badge an unclaimed daily reward
 - [ ] P020.04 [SOL] [T1] Badge newly earned medals
 - [ ] P020.05 [SOL] [T1] Clear the medal badge when opened

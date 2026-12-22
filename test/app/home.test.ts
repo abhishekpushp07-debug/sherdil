@@ -14,3 +14,12 @@ test('home totals: sum', () => {
   const allStars = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [index + 1, 3]));
   assert.equal(homeView({ ...save, stars: allStars }, TODAY).stars, 60);
 });
+
+test('home lock: endless', () => {
+  const save = newSave();
+  assert.equal(homeView(save, TODAY).endlessOpen, false);
+  assert.equal(homeView({ ...save, stars: { 9: 3 } }, TODAY).endlessOpen, false);
+  assert.equal(homeView({ ...save, stars: { 10: 0 } }, TODAY).endlessOpen, false);
+  assert.equal(homeView({ ...save, stars: { 10: 1 } }, TODAY).endlessOpen, true);
+  assert.equal(homeView({ ...save, stars: { 20: 3 } }, TODAY).endlessOpen, false);
+});
