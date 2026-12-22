@@ -34,7 +34,7 @@ internal fun startReload(world: World) {
     world.events += Event.ReloadStarted(gun.weapon)
 }
 
-/** Gives up a reload and keeps every round where it was. A belt past its middle cannot be given up. */
+/** Gives up a reload and keeps every round where it was. False when there is none, or a belt is past its middle. */
 fun cancelReload(world: World): Boolean {
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return false
@@ -44,6 +44,12 @@ fun cancelReload(world: World): Boolean {
     if (weapon != null) world.events += Event.ReloadCancelled(weapon)
     return true
 }
+
+/**
+ * Clears his hands for something else, and gives up a reload to do it. True when they are idle now.
+ * A swap, a drop, a take and a roll all ask here first. A belt past its middle answers false, and so does any other action.
+ */
+fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
 internal fun advanceReload(world: World) {
     val soldier = world.soldier
@@ -91,7 +97,7 @@ private fun startSwap(world: World, to: Slot?) {
     val soldier = world.soldier
     if (to == null || to == soldier.hand || soldier.hp <= 0.0) return
     val drawn = if (to == Slot.KHUKRI) Weapon.KHUKRI else soldier[to]?.weapon ?: return
-    if (soldier.action != null && !cancelReload(world)) return
+    if (!freeHands(world)) return
     soldier.action = Action.Swap(to, swapTicks(drawn))
 }
 
@@ -128,9 +134,6 @@ internal fun drawOnDry(world: World) {
 }
 
 // The ground
-
-/** He can let go of a gun only with idle hands or in the middle of a reload he can give up. */
-private fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
 /** Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now. */
 fun dropGun(world: World): Boolean {
