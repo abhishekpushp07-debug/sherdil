@@ -49,3 +49,47 @@ test('armour: winter cover follows the head and leaves shared kit unchanged', ()
   assert.equal(disposed,1);
   release(root);
 });
+
+test('armour: jacket and helmet share one draw, fitted at rest or mid-stride', () => {
+  const still = player(), stride = player();
+  const { mesh, root, base, equip } = stride;
+  const { material, skeleton } = mesh;
+  const levels = { helmet: 0, jacket: 1, dawai: 0 };
+  stride.pose(.25,1,.8,false);
+  root.updateMatrixWorld(true);
+  const pose = skeleton.bones.map(bone => bone.matrixWorld.clone());
+  equip(levels);
+  const jacket = mesh.geometry;
+  assert.notEqual(jacket,base);
+  const skin = jacket.getAttribute('skinIndex');
+  const joints = new Set<string>();
+  for (let i = base.getAttribute('position').count; i < skin.count; i++) {
+    joints.add(skeleton.bones[skin.getX(i)]!.name);
+  }
+  assert.deepEqual(joints,new Set(['left.upperArm','right.upperArm']));
+  let retired = 0;
+  jacket.addEventListener('dispose', () => retired++);
+  levels.helmet = 1;
+  equip(levels);
+  assert.equal(retired,1);
+  assert.equal(still.mesh.geometry,base);
+  still.equip(levels);
+  const both = mesh.geometry;
+  assert.deepEqual(both.getAttribute('position').array,still.mesh.geometry.getAttribute('position').array);
+  assert.ok(both.index!.count > jacket.index!.count && both.index!.count / 3 <= 22_736);
+  assert.equal(both.groups.length,0);
+  assert.equal(mesh.material,material);
+  assert.equal(mesh.skeleton,skeleton);
+  root.updateMatrixWorld(true);
+  assert.deepEqual(skeleton.bones.map(bone => bone.matrixWorld),pose);
+  equip({ helmet: 2, jacket: 2, dawai: 1 });
+  assert.equal(mesh.geometry,both);
+  still.equip({ helmet: 0, jacket: 0, dawai: 0 });
+  assert.equal(still.mesh.geometry,base);
+  still.dispose();
+  let source = 0, current = 0;
+  base.addEventListener('dispose', () => source++);
+  both.addEventListener('dispose', () => current++);
+  release(root);
+  assert.deepEqual([source,current],[1,1]);
+});
