@@ -6,6 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TakeCoverTest {
     private fun world(at: Vec2, vararg cover: Pair<CoverKind, Shape>, foe: Vec2? = null) = Scenario(
@@ -115,6 +116,29 @@ class TakeCoverTest {
         val open = world(Vec2(30.0, 30.0), foe = Vec2(20.0, 20.0))
         assertFalse(insideArc(open, open.foes[0], Vec2(20.0, 10.0)))
     }
+
+    @Test
+    fun `Cover · hard cover from the front gives zero`() {
+        // He is just past the end of the piece, so the straight line to the foe misses it.
+        val end = Shape.Box(28.0, 28.0, 2.0, 0.4)
+        val at = Vec2(30.3, 29.0)
+        val foe = Vec2(36.0, 10.0)
+        for (kind in CoverKind.entries) {
+            val world = world(at, kind to end, foe = foe)
+            val standing = world.chanceOnSoldier()
+            assertTrue(standing > 0.02, "$kind leaves a clear line")
+            world.play(Input(aad = true, holdFire = true))
+            val chance = world.chanceOnSoldier()
+            if (kind.material in setOf(CoverMaterial.SANDBAG, CoverMaterial.STONE, CoverMaterial.EARTH, CoverMaterial.STEEL)) {
+                assertEquals(0.0, chance, "$kind")
+                repeat(100) { shootAt(world, world.foes[0], Weapon.INSAS, world.soldier, chance) }
+                assertEquals(100, world.events.count { it is Event.Miss }, "$kind")
+                assertEquals(Player.HP, world.soldier.hp)
+            } else assertTrue(chance > 0.02, "Only the sight line counts behind $kind")
+        }
+    }
+
+    private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)
 
     /** A sandbag wall along y = 28 to 28.4, this wide, and a soldier somewhere south of it. */
     private fun sandbags(width: Double) = CoverKind.SANDBAG_WALL to Shape.Box(30.0 - width / 2, 28.0, width, 0.4)

@@ -48,6 +48,7 @@ fun moveFactor(weapon: Weapon, gait: Gait) = when (gait) {
 /** How much of the target there is to hit: 1 in the open, less when he peeks, lies or crosses, 0 behind cover. */
 fun targetFactor(world: World, shooter: Body, target: Body): Double {
     if (!lineOfSight(world, shooter.pos, shooter.eyes, target.pos, target.eyes)) return 0.0
+    if (target is Soldier) shelterFactor(world, target)?.let { return it }
     val toShooter = shooter.pos - target.pos
     if (target is Foe) {
         if (target.posture == Posture.SHIELD && toShooter.length > 0.0 &&

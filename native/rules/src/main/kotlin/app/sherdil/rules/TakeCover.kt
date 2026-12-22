@@ -77,6 +77,19 @@ internal fun takeCover(world: World) {
     soldier.heading = shelter.heading
 }
 
+/** Bullets never come through or round the edge of these. */
+private val CoverMaterial.hard get() = when (this) {
+    CoverMaterial.STONE, CoverMaterial.SANDBAG, CoverMaterial.EARTH, CoverMaterial.STEEL -> true
+    CoverMaterial.WOOD, CoverMaterial.TIN, CoverMaterial.ICE, CoverMaterial.THINWALL -> false
+}
+
+/** The target factor that his cover decides, or null when it leaves him as he would be in the open. */
+internal fun shelterFactor(world: World, soldier: Soldier): Double? {
+    val shelter = soldier.shelter ?: return null
+    val piece = world.cover.find { it.id == shelter.cover } ?: return null
+    return if (shelter.guard == Guard.DUCKED && piece.kind.material.hard) 0.0 else null
+}
+
 /** Whether someone at this place faces the front of the cover or shield that this body is using. */
 fun insideArc(world: World, body: Body, from: Vec2): Boolean {
     val toShooter = from - body.pos
