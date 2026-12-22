@@ -1,6 +1,6 @@
 package app.sherdil.firstnight
 
-import app.sherdil.ai.n027.fairPoint
+import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
