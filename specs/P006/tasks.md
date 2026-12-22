@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P006.12 [SOL] [T1] Check crates, enemies and goals are on the map
 - [x] P006.13 [SOL] [T1] Check star unlock thresholds can be reached
 - [x] P006.14 [SOL] [T1] Check the first ten mission rewards
-- [ ] P006.15 [SOL] [T1] Check star rewards and later mission rewards
+- [x] P006.15 [SOL] [T1] Check star rewards and later mission rewards
 - [ ] P006.16 [SOL] [T1] Check every string has three languages
 - [ ] P006.17 [SOL] [T1] Write the deny word list
 - [ ] P006.18 [SOL] [T1] Reject denied words in game strings

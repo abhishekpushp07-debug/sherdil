@@ -157,6 +157,11 @@ const EARLY_REWARDS: readonly Reward[] = [
   { kind: 'saathi', kinds: ['gunner', 'medic'] },
   { kind: 'mode', id: 'endless' },
 ];
+const EXPECTED_STAR_REWARDS: typeof STAR_UNLOCKS = [
+  { stars: 6, reward: { kind: 'weapon', id: 'sniper' } },
+  { stars: 10, reward: { kind: 'passive', id: 'helmet' } },
+  { stars: 14, reward: { kind: 'passive', id: 'dawai' } },
+];
 
 function rewardName(reward: Reward | undefined): string {
   if (!reward) return 'missing';
@@ -165,13 +170,29 @@ function rewardName(reward: Reward | undefined): string {
   return `${reward.kind} ${reward.id}`;
 }
 
-export function checkRewards(missions: readonly MissionDef[]): Problem[] {
+export function checkRewards(missions: readonly MissionDef[], unlocks: typeof STAR_UNLOCKS = STAR_UNLOCKS): Problem[] {
   const problems: Problem[] = [];
   for (const [index, reward] of EARLY_REWARDS.entries()) {
     const id = index + 1;
     const expected = rewardName(reward);
     const found = rewardName(missions.find((mission) => mission.id === id)?.reward);
     if (expected !== found) problems.push({ table: 'mission rewards', id, message: `expected ${expected}, found ${found}` });
+  }
+  for (let id = 11; id <= 20; id++) {
+    const reward = missions.find((mission) => mission.id === id)?.reward;
+    if (reward?.kind !== 'coins' || !Number.isFinite(reward.amount) || reward.amount <= 0) {
+      problems.push({ table: 'mission rewards', id, message: `expected a positive coin reward, found ${rewardName(reward)}` });
+    }
+  }
+  for (const { stars, reward } of EXPECTED_STAR_REWARDS) {
+    const expected = rewardName(reward);
+    const found = rewardName(unlocks.find((unlock) => unlock.stars === stars)?.reward);
+    if (expected !== found) problems.push({ table: 'star rewards', id: stars, message: `expected ${expected}, found ${found}` });
+  }
+  for (const { stars, reward } of unlocks) {
+    if (!EXPECTED_STAR_REWARDS.some((expected) => expected.stars === stars)) {
+      problems.push({ table: 'star rewards', id: stars, message: `unexpected reward ${rewardName(reward)}` });
+    }
   }
   return problems;
 }

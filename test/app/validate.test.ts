@@ -40,6 +40,29 @@ test('validate: reward chain matches the owner list', () => {
   assert.match(problems[1]!.message, /expected saathi \["gunner","medic"\], found saathi \["gunner"\]/);
 });
 
+test('validate: star rewards and coin rewards', () => {
+  const missions = [...MISSIONS, ENDLESS];
+  assert.deepEqual(checkRewards(missions, STAR_UNLOCKS), []);
+  const broken = missions.map((mission): MissionDef => {
+    if (mission.id === 11) return { ...mission, reward: { kind: 'weapon', id: 'sniper' } };
+    if (mission.id === 12) return { ...mission, reward: { kind: 'coins', amount: 0 } };
+    return mission;
+  });
+  const unlocks: typeof STAR_UNLOCKS = [
+    { stars: 6, reward: { kind: 'weapon', id: 'mortar' } },
+    ...STAR_UNLOCKS.slice(1),
+    { stars: 20, reward: { kind: 'weapon', id: 'sniper' } },
+  ];
+  const problems = checkRewards(broken, unlocks);
+  assert.deepEqual(problems.map((problem) => [problem.table, problem.id]), [
+    ['mission rewards', 11], ['mission rewards', 12], ['star rewards', 6], ['star rewards', 20],
+  ]);
+  assert.match(problems[0]!.message, /positive coin reward, found weapon sniper/);
+  assert.match(problems[1]!.message, /positive coin reward, found 0 coins/);
+  assert.match(problems[2]!.message, /expected weapon sniper, found weapon mortar/);
+  assert.match(problems[3]!.message, /unexpected reward weapon sniper/);
+});
+
 test('validate: clean data has no problems', () => {
   assert.deepEqual(validateAll(), []);
 
