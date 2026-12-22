@@ -20,6 +20,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `hear` | Render a cue in local Chrome as a 48 kHz mono WAV in `out/hear/` and report its duration and peak. Music previews last eight seconds. | not measured | After an audio change, e.g. `-- music:chowki` |
 | `which` | Select relevant checks for a set of paths or the working tree | not measured | To identify affected suites before checking |
 | `sim` | Run scripted pilots over missions and seeds | not measured | When changing balance, e.g. `-- all 10` |
+| `play2` | Run a registered core2 scenario over one seed or an inclusive range of up to 10,000 seeds | not measured | `-- range 1-3 --ticks 300` (defaults to 36,000 ticks and the `main` bot) |
 | `sweep` | Compare all 20 missions with the saved [balance table](BALANCE.md) using two pilots | 148.5–307.9 | Manually at a balance gate or before release |
 | `bench:all` | Run five timing cases and a fixed crowd in sequence | not measured | Before deciding on crowd optimizations |
 | `bench` | Time playing steps after warm-up and report peak enemies and shots | not measured | When measuring rules performance, e.g. `-- 1 30` |

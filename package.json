@@ -20,6 +20,7 @@
     "hear": "node tools/hear.ts",
     "which": "node tools/which-tests.ts",
     "sim": "node tools/sim.ts",
+    "play2": "node tools/play2.ts",
     "sweep": "node tools/sweep.ts",
     "bench:all": "node tools/bench-all.ts",
     "bench": "node tools/bench.ts",
