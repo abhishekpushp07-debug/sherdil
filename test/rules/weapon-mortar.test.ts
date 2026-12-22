@@ -186,3 +186,16 @@ test('mortar: card text shows the change', () => {
     { key: 'card.num.area', from: 120, to: 126 },
   ]);
 });
+
+test('mortar: damage is counted under its name', () => {
+  const world = mortarRange(8);
+  let damage = 0;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    // The range restores dummy health before each tick, exposing only this tick's blasts.
+    tickRange(world);
+    for (const dummy of world.enemies) damage += dummy.maxHp - dummy.hp;
+  }
+  assert.ok(damage > 0);
+  assert.equal(world.stats.byWeapon.mortar, damage);
+  assert.equal(world.stats.damageDealt, damage);
+});
