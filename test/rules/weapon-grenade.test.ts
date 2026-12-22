@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
-import type { World } from '../../src/core/types.ts';
+import type { EnemyKind, World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
 test('grenade: levels match design', () => {
@@ -210,4 +211,22 @@ test('grenade: damage is counted under its name', () => {
   assert.ok(damage > 0);
   assert.equal(world.stats.byWeapon.grenade, damage);
   assert.equal(world.stats.damageDealt, damage);
+});
+
+test('grenade: seconds to kill match', () => {
+  // The design estimates one blast hit per trigger, before discrete fuse and cooldown timing.
+  function estimate(level: number, enemy: EnemyKind): number {
+    const row = WEAPONS.grenade.levels[level - 1];
+    assert.ok(row);
+    return ENEMIES[enemy].hp / (row.damage / row.cooldown);
+  }
+  const early = estimate(1, 'sipahi');
+  const late = estimate(8, 'bhaari');
+  assert.equal(late, 1.25);
+
+  // The published values match ties-to-even. JavaScript toFixed rounds this exact tie upward.
+  const options = { minimumFractionDigits: 1, maximumFractionDigits: 1, roundingMode: 'halfEven' } as const;
+  const table = new Intl.NumberFormat('en', options);
+  assert.deepEqual([table.format(early), table.format(late)], ['1.2', '1.2']);
+  assert.equal(late.toFixed(1), '1.3');
 });
