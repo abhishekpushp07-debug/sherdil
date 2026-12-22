@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P081 Medals: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -33,7 +35,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.30 [SOL] [T1] Explain each medal in large type with its one-time coin reward
 - [x] P081.31 [SOL] [T1] Open and close medal details without losing the scroll position
 - [x] P081.32 [SOL] [T1] Read carry state before the contiguous replay and simulation calls
-- [ ] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
+- [x] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
 
 ### P081.01  Load the medal table with typed ids   [SOL] [T1]
 Goal:   src/app/medals.ts exposes all 46 medals from the design file with a typed id, name, condition and coins.
