@@ -517,4 +517,36 @@ class MoveTest {
         assertEquals(1, hasty.steps(walk, 1).count { it != null })
         assertEquals(0, hasty.steps(walk, 5).count { it != null })
     }
+
+    @Test
+    fun `Move · stance and tired events fire once`() {
+        /** Every stance and tired event, with the number of ticks played when it came. */
+        fun World.news(input: Input, ticks: Int) = List(ticks) {
+            rules.step(this, input)
+            events.filter { it is Event.StanceChanged || it == Event.Tired }.map { tick to it }
+        }.flatten()
+
+        val world = open.world(seed = 7)
+        assertEquals(listOf(8L to Event.StanceChanged(Stance.STAND, Stance.CROUCH)), world.news(Input(stance = Stance.CROUCH), 30))
+        assertEquals(listOf(48L to Event.StanceChanged(Stance.CROUCH, Stance.PRONE)), world.news(Input(stance = Stance.PRONE), 30))
+        assertEquals(listOf(78L to Event.StanceChanged(Stance.PRONE, Stance.STAND)), world.news(Input(stance = Stance.STAND), 30))
+        // A change he takes back is no change.
+        assertEquals(emptyList(), world.news(Input(stance = Stance.CROUCH), 7) + world.news(Input(stance = Stance.STAND), 30))
+
+        val runner = open.world(seed = 7)
+        runner.soldier.stamina = 1.9
+        val sprint = Input(my = -1.0, sprint = true)
+        assertEquals(listOf(5L to Event.Tired), runner.news(sprint, 5 + 45))
+        assertEquals(0, runner.soldier.lockTicks)
+        // He rested for 45 ticks and then empties what came back, which tires him once more.
+        val again = runner.news(sprint, 60)
+        assertEquals(listOf<Event>(Event.Tired), again.map { it.second })
+
+        // Hanging on at zero is silent. No rule starts a climb yet, so the test sets it.
+        val climber = open.world(seed = 7)
+        climber.soldier.stamina = 0.9
+        climber.soldier.action = Action.Climb(ticksLeft = 60)
+        assertEquals(listOf(5L to Event.Tired), climber.news(Input(), 60))
+        assertEquals(0.0, climber.soldier.stamina)
+    }
 }
