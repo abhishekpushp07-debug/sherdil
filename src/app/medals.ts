@@ -99,24 +99,35 @@ export function factsFromWorld(world: World, tracker: MedalTracker, today: strin
   };
 }
 
-type Rule = (save: Save, facts: MedalFacts) => boolean;
+type Counter = { need: number; read: (save: Save) => number };
+type Rule = ((save: Save, facts: MedalFacts) => boolean) & { counter?: Counter };
 
 function onRun(test: (facts: RunFacts, save: Save) => boolean): Rule {
   return (save, facts) => facts.kind === 'run' && test(facts, save);
 }
 
-const starsHeld = (n: number) => onRun((_, save) => totalStars(save) >= n);
-const careerKills = (n: number) => onRun((_, save) => save.totals.kills >= n);
+// Keep each threshold with its rule so a progress bar can read the same value.
+function counting(need: number, read: Counter['read'], when: MedalFacts['kind'] = 'run'): Rule {
+  const rule: Rule = (save, facts) => facts.kind === when && read(save) >= need;
+  rule.counter = { need, read };
+  return rule;
+}
+
+const careerKills = (need: number) => counting(need, save => save.totals.kills);
+const byKind = (kind: EnemyKind, need: number) => counting(need, save => save.totals.byKind[kind]);
 
 const rules: Partial<Record<MedalId, Rule>> = {
   pehli_jeet: onRun(f => f.won),
   sher_choti: onRun(f => f.won && f.mission === 10),
   tilak: onRun(f => f.won && f.mission === 20),
-  taare_15: starsHeld(15), taare_30: starsHeld(30),
-  taare_45: starsHeld(45), taare_60: starsHeld(60),
+  taare_15: counting(15, totalStars), taare_30: counting(30, totalStars),
+  taare_45: counting(45, totalStars), taare_60: counting(60, totalStars),
   dher_100: careerKills(100), dher_1000: careerKills(1000),
   dher_5000: careerKills(5000), dher_20000: careerKills(20000),
   dher_run_500: onRun(f => f.kills >= 500), dher_run_1000: onRun(f => f.kills >= 1000),
+  bunker_20: byKind('bunker', 20), sniper_50: byKind('sniper', 50), top_30: byKind('top', 30),
+  drone_100: byKind('drone', 100), bhaari_100: byKind('bhaari', 100), tez_300: byKind('tez', 300),
+  boss_5: byKind('boss', 5),
   do_kandhe: onRun(f => f.won && f.mission === 14),
 };
 

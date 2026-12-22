@@ -140,3 +140,18 @@ for (const [id, target, single] of [
   test(`medals dher: ${id} earned`, () => assert.ok(reached(target)));
   test(`medals dher: ${id} not yet`, () => assert.ok(!reached(target - 1)));
 }
+
+for (const [id, kind, target] of [
+  ['bunker_20', 'bunker', 20], ['sniper_50', 'sniper', 50], ['top_30', 'top', 30],
+  ['drone_100', 'drone', 100], ['bhaari_100', 'bhaari', 100], ['tez_300', 'tez', 300],
+  ['boss_5', 'boss', 5],
+] as const) {
+  function reached(n: number) {
+    const save = newSave();
+    save.totals.byKind.sipahi = 1000;
+    save.totals.byKind[kind] = n;
+    return check(save, runFacts({ byKind: { [kind]: 1 } })).includes(id);
+  }
+  test(`medals kind: ${id} earned`, () => assert.ok(reached(target)));
+  test(`medals kind: ${id} not yet`, () => assert.ok(!reached(target - 1)));
+}
