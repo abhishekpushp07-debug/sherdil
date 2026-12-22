@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.10 [SOL] [T1] Ask before spending coins (repaired)
 - [x] P080.11 [SOL] [T1] Buy from the screen and save it (repaired)
 - [x] P080.12 [SOL] [T1] Wear an owned item
-- [ ] P080.13 [SOL] [T1] Make the main button wear and save
+- [x] P080.13 [SOL] [T1] Make the main button wear and save (repaired)
 - [ ] P080.14 [SOL] [T1] Keep owned items across restarts
 - [ ] P080.15 [SOL] [T1] Refuse to buy the same item twice
 - [ ] P080.16 [SOL] [T1] Never let coins go below zero
@@ -139,7 +139,7 @@ If stuck: The wearing fields are singular names while the tab names are plural.
 ### P080.13  Make the main button wear and save   [SOL] [T1]
 Goal:   The bottom button says Buy, Take, Wear or Worn to match the item.
 Read:   src/app/shop-screen.ts, src/app/shop.ts
-Change: src/app/shop-screen.ts, test/app/shop-screen.test.ts
+Change: src/app/shop-flow.ts, test/app/shop-flow.test.ts
 Do:     1. Write the test "shop screen: button label follows the state". 2. Choose the button text from itemState of the selection. 3. On Wear call wear and write the save. 4. Show Worn as a button that does nothing.
 Check:  npm run test:one -- "shop screen: button label"
 Expect: 1 pass, 0 fail

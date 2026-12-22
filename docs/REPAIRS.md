@@ -1124,3 +1124,5 @@ P080.03 | missing file | Refresh design/data.json and isolate the three-language
 P080.10 | missing file | The controller keeps one pending item in a separate transaction module.
 
 P080.11 | missing file | The shop flow handles the transaction independently of the renderer.
+
+P080.13 | missing file | The shop flow handles the transaction independently of the renderer.
