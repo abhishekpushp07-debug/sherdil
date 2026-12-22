@@ -987,4 +987,40 @@ class DamageTest {
         val long = Array(60) { Input(swap = Slot.SIDE) }
         assertEquals(Slot.SIDE, landing(*long).soldier.hand)
     }
+
+    @Test
+    fun `Damage · an allied bullet or blade does nothing, and an allied blast does`() {
+        fun pair(surrendered: Boolean = false) = duel(hp = 50.0).also {
+            it.foes[0].vest = ArmourLevel.ONE.newVest()
+            it.foes[0].surrendered = surrendered
+        }
+        for (surrendered in listOf(false, true)) for (cause in listOf(Cause.BULLET, Cause.BLADE)) {
+            val world = pair(surrendered)
+            val before = world.fingerprint()
+            applyHit(world, shot.copy(damage = 900.0, by = 9, cause = cause))
+            assertEquals(before to emptyList(), world.fingerprint() to world.events.toList(), "$cause on his own side, surrendered $surrendered")
+        }
+        val own = duel()
+        val before = own.fingerprint()
+        applyHit(own, shot.copy(target = 0, by = 0))
+        assertEquals(before to emptyList(), own.fingerprint() to own.events.toList(), "Nor can the soldier shoot himself")
+
+        for (surrendered in listOf(false, true)) {
+            val world = pair(surrendered)
+            applyHit(world, shot.copy(damage = 900.0, by = 9, cause = Cause.BLAST, weapon = null, gun = null))
+            assertEquals(9L, world.events.filterIsInstance<Event.Kill>().single().who, "The thrower is named, surrendered $surrendered")
+            val fallen = pair(surrendered)
+            applyHit(fallen, Hit(target = 5, damage = 20.0, cause = Cause.FALL, from = fallen.foes[0].pos, by = null))
+            assertEquals(30.0, fallen.foes[0].hp, "A fall spares nobody, surrendered $surrendered")
+        }
+
+        val crossfire = pair()
+        shootAt(crossfire, crossfire.foe(crossfire.addFoe(FoeKind.PEHREDAR, Vec2(12.0, 5.0)))!!, Weapon.AK, crossfire.foes[0], chance = 1.0)
+        assertEquals(listOf("Shot", "Noise"), crossfire.events.map { it::class.simpleName })
+
+        val row = Scenario("row", Size(20.0, 20.0), Vec2(10.0, 15.0), foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 5.0))))
+        val grenade = Rules.EMPTY.with(Stage.DAMAGE) { applyHit(it, shot.copy(by = 9, cause = Cause.BLAST)) }
+        val end = row.run(seed = 7, grenade, idle, maxTicks = 3)
+        assertEquals(0.0 to 0, end.world.foes[0].hp to end.kills, "The soldier gets nothing for it")
+    }
 }

@@ -44,9 +44,16 @@ fun headChance(shooter: Body, weapon: Weapon): Double {
 private fun canSave(worn: Armour?, hit: Hit) =
     hit.head && hit.cause == Cause.BULLET && hit.weapon?.calibre == Calibre.MM86 && worn == ArmourLevel.THREE.newHelmet()
 
-/** Whoever gave up is safe from the soldier's bullets and blade. A blast does not choose, and the game makes him answer for it. */
-private fun spared(world: World, target: Body, hit: Hit) =
-    target is Foe && target.surrendered && hit.by == world.soldier.id && hit.cause != Cause.BLAST
+/**
+ * Bullets and blades are aimed, so they never hurt a man's own side, and the soldier's never hurt whoever gave up.
+ * A blast or a fall does not choose, and the game makes the thrower answer for it.
+ */
+private fun spared(world: World, target: Body, hit: Hit): Boolean {
+    if (hit.by == null || hit.cause != Cause.BULLET && hit.cause != Cause.BLADE) return false
+    val bySoldier = hit.by == world.soldier.id
+    val sameSide = bySoldier == target is Soldier
+    return sameSide || bySoldier && target is Foe && target.surrendered
+}
 
 /**
  * The only way anyone loses health, so explosions must come through here too. A hit on someone dead or gone, or with no
