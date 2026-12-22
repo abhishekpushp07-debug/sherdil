@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
+import { fireWeapons } from '../../src/core/combat.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
@@ -177,5 +179,39 @@ test('valley lookout: firing or movement brings the head back to aim', () => {
       assert.deepEqual(look(), now);
     }
     assert.ok(Math.abs(look().x) < .06);
+  }
+});
+
+test('valley lookout: drained secondary shots interrupt a glance without mistaking polls or orbit for fire', () => {
+  for (const id of ['lmg', 'sniper', 'grenade', 'mortar', 'bofors'] as const) {
+    const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+    const player = playerView();
+    const head = player.root.getObjectByName('head')!;
+    const gaze = () => head.localToWorld(new Vector3(0, 0, -1)).x - head.getWorldPosition(new Vector3()).x;
+    w.p.weapons.bayonet = 1;
+    w.p.weapons.grenade = 1;
+    w.p.cd.sniper = 2; // Unequipped.
+    for (w.tick = 0; w.tick <= 15; w.tick++) {
+      fireWeapons(w);
+      assert.equal(w.events.length, 0);
+      player.update(w);
+    }
+    assert.ok(gaze() > .22);
+    spawn(w, 'sipahi', { x: w.p.pos.x, y: w.p.pos.y - 200 }, 0, false);
+    w.p.weapons.grenade = 0;
+    w.p.weapons[id] = 1;
+    w.p.cd.insas = .1;
+    w.p.cd[id] = 0;
+    fireWeapons(w);
+    assert.ok(w.events.some(event => event.type === 'fire' && event.weapon === id));
+    w.enemies.length = 0;
+    w.events = []; // The shell already delivered effects and sound before drawing.
+    for (w.tick++; w.tick <= 145; w.tick++) {
+      fireWeapons(w);
+      if (w.tick === 17) continue; // A frame may cover multiple ticks.
+      player.update(w);
+      if (w.tick === 24) assert.ok(Math.abs(gaze()) < .06, id);
+    }
+    assert.ok(gaze() < -.15, 'a long reload must not suppress the next quiet glance');
   }
 });

@@ -1,4 +1,4 @@
-import { DT, PLAYER } from '../../core/data/arsenal.ts';
+import { DT, PLAYER, WEAPON_IDS, WEAPONS } from '../../core/data/arsenal.ts';
 import type { GameEvent, Vec, World } from '../../core/types.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
 import type { TravelPose } from './soldier-motion.ts';
@@ -81,9 +81,23 @@ export function playerView(reducedMotion = false) {
   const camera = valleyCamera();
   const player = performer(makeSoldier('hero'), 0, reducedMotion);
   player.root.name = 'player';
+  const prior = new Float64Array(WEAPON_IDS.length);
+  function shot(p: World['p'], events: GameEvent[]): boolean {
+    // Effects and audio can drain the events before this frame. Only a rise
+    // above the retry timer signals a new shot. Orbit also resets on misses.
+    let active = events.some(fired);
+    for (let i = 0; i < WEAPON_IDS.length; i++) {
+      const id = WEAPON_IDS[i]!;
+      if (id === 'insas' || WEAPONS[id].pattern === 'orbit') continue;
+      const cd = p.cd[id];
+      if (p.weapons[id] && cd > .1 && cd > prior[i]!) active = true;
+      prior[i] = cd;
+    }
+    return active;
+  }
   function update({ m, p, tick, events }: World): void {
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined);
-    const lookout = m.id === 1 ? (events.some(fired) ? 'fire' : 'quiet') : undefined;
+    const lookout = m.id === 1 ? (!reducedMotion && shot(p, events) ? 'fire' : 'quiet') : undefined;
     player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout);
   }
   return { root: player.root, camera, update };
