@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hurtPlayer } from '../../src/core/combat.ts';
+import { hurtPlayer, updateShots } from '../../src/core/combat.ts';
 import { expectedLoadout, loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
@@ -93,5 +93,14 @@ test('jacket cuts touch', () => {
   assertJacketCuts('touch', 8, (world) => {
     spawn(world, 'sipahi', world.p.pos, 0, false);
     for (let tick = 0; tick < 30 && world.stats.damageTaken === 0; tick++) updateEnemies(world);
+  });
+});
+
+test('jacket cuts bullet', () => {
+  assertJacketCuts('bullet', 20, (world) => {
+    const { x, y } = world.p.pos;
+    world.shots.push({ side: 'them', pos: { x: x + 20, y }, vel: { x: -600, y: 0 },
+      damage: 20, pierce: 0, life: 1, r: 4, hit: [] });
+    updateShots(world);
   });
 });
