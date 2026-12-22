@@ -167,3 +167,13 @@ test('squad card flow', () => {
   }
   assert.deepEqual(world.saathi.map(({ kind }) => kind), ['rifle', 'marksman']);
 });
+
+test('unlock: saathi after missions 4, 5, 9', () => {
+  for (const [lastWon, expected] of [
+    [3, []], [4, ['rifle']], [5, ['rifle', 'marksman']],
+    [8, ['rifle', 'marksman']], [9, ['rifle', 'marksman', 'gunner', 'medic']],
+  ] as const) {
+    const wins = Array.from({ length: lastWon }, (_, i) => i + 1);
+    assert.deepEqual(loadoutFor(wins, 0).saathi, expected, `after mission ${lastWon}`);
+  }
+});

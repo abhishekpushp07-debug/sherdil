@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.17 [SOL] [T5] Let drawSoldier take uniform colours
 - [x] P039.18 [SOL] [T1] Return the equipped uniform colours
 - [x] P039.19 [SOL] [T1] Dress soldier and saathi in the uniform
-- [ ] P039.20 [SOL] [T1] Test the saathi unlock chain
+- [x] P039.20 [SOL] [T1] Test the saathi unlock chain (repaired)
 - [ ] P039.21 [SOL] [T1] Add pure checks for the toli medals
 - [ ] P039.22 [SOL] [T1] Wire toli medals including Akela
 - [ ] P039.23 [ASTRA] [T1] Measure rule time with four saathi
@@ -202,7 +202,7 @@ If stuck: render must not import src/app, and the fake context's gradient calls 
 ### P039.20  Test the saathi unlock chain   [SOL] [T1]
 Goal:   A test proves that missions 4, 5 and 9 unlock rifle, marksman, then gunner and medic.
 Read:   test/core.test.ts, src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "unlock: saathi after missions 4, 5, 9" using loadoutFor. 2. Assert no saathi after missions 1 to 3 and only rifle after mission 4. 3. Assert marksman arrives after 5 and both gunner and medic after 9.
 Check:  npm run test:one -- "unlock: saathi"
 Expect: 1 pass, 0 fail
