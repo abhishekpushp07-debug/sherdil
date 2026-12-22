@@ -462,3 +462,5 @@ P051.15 | missing file | Keep the weather fixtures in test/rules/weather.test.ts
 P052.01 | missing file | was test/rules/mission-01.test.ts. Now test/rules/mission-01.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.
 
 P052.02 | missing file | was test/rules/mission-01.test.ts. Now test/rules/mission-01.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.
+
+P052.03 | missing file | was test/rules/mission-01.test.ts. Now test/rules/mission-01.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.

@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P052.01 [SOL] [T1] Check the mission record (repaired)
 - [x] P052.02 [SOL] [T1] Check the map is fair (repaired)
-- [ ] P052.03 [SOL] [T1] Test the goal rule here
+- [x] P052.03 [SOL] [T1] Test the goal rule here (repaired)
 - [ ] P052.04 [SOL] [T1] Test that the weather is clear
 - [ ] P052.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P052.06 [SOL] [T1] Test crates and radio times
@@ -49,7 +49,7 @@ If stuck: Wire and ice are not solid and may be near the start.
 ### P052.03  Test the goal rule here   [SOL] [T1]
 Goal:   A test proves that on this mission the clock alone wins it.
 Read:   src/core/goals.ts, src/core/data/missions.ts
-Change: test/rules/mission-01.test.ts
+Change: test/rules/mission-01.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m1: goal". 2. Give the soldier huge health, run to the end time, and assert the status is won exactly at 180 s. 3. Use seed 7 and no waves so nothing else decides the result.
 Check:  npm run test:one -- "m1: goal"
 Expect: 1 pass, 0 fail
