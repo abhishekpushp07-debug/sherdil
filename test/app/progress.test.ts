@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, loadoutForSave, missionOpen, partTwoOpen, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { applyResult, endlessOpen, loadoutForSave, missionOpen, partTwoOpen, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
 import type { RunResult } from '../../src/core/types.ts';
@@ -246,4 +246,13 @@ test('progress: part two opens after mission 10', () => {
   assert.equal(partTwoOpen(save), true);
   assert.equal(missionOpen(save, 12), true);
   assert.equal(missionOpen(save, ENDLESS.id), false);
+});
+
+test('progress: endless opens only after mission 10', () => {
+  const save = newSave();
+  assert.equal(endlessOpen(save), false);
+  for (let id = 1; id < 10; id++) save.stars[id] = 3;
+  assert.equal(endlessOpen(save), false);
+  save.stars[10] = 1;
+  assert.equal(endlessOpen(save), true);
 });

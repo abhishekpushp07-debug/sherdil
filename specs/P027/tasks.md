@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.11 [SOL] [T1] Unlock nothing on a replay
 - [x] P027.12 [SOL] [T1] Report star unlocks
 - [x] P027.13 [SOL] [T1] Add the mission and part two gates (repaired)
-- [ ] P027.14 [SOL] [T1] Add the Endless gate
+- [x] P027.14 [SOL] [T1] Add the Endless gate
 - [ ] P027.15 [SOL] [T1] Use the gates in menus
 - [ ] P027.16 [SOL] [T1] Save progress when a mission ends
 - [ ] P027.17 [SOL] [T1] Queue the unlock popups

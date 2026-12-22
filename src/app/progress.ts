@@ -54,13 +54,13 @@ export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save;
 }
 
 export function unlocked(save: StarProgress, id: number): boolean {
-  if (id === ENDLESS.id) return (save.stars[10] ?? 0) > 0;
+  if (id === ENDLESS.id) return endlessOpen(save);
   return missionOpen(save, id);
 }
 
 export function missionOpen(save: StarProgress, id: number): boolean {
   if (!missionIds.includes(id)) return false;
-  if (id > 10 && !(save.stars[10] ?? 0)) return false;
+  if (id > 10 && !endlessOpen(save)) return false;
   return id === 1 || (save.stars[id - 1] ?? 0) > 0;
 }
 
@@ -104,4 +104,8 @@ export function recordResult(save: Progress, { missionId, won, stars, seconds, k
     bestSeconds = bestSeconds > 0 ? Math.min(bestSeconds, seconds) : seconds;
   }
   save.best[missionId] = { seconds: bestSeconds, kills: Math.max(previous?.kills ?? 0, kills) };
+}
+
+export function endlessOpen(save: StarProgress): boolean {
+  return (save.stars[10] ?? 0) >= 1;
 }
