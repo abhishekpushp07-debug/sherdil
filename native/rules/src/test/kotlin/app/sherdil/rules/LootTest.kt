@@ -662,4 +662,13 @@ class LootTest {
         }
         assertTrue(fell > 200, "$fell")
     }
+
+    @Test
+    fun `Loot · what he presses for gets the last room before the rounds underfoot`() {
+        val world = world(lying(3, "ammo_5.56_ball", 0.5, 60), lying(4, "frag", 0.5))
+        world.soldier.bag += Stack("frag", 3)
+        rules.step(world, Input(take = 4))
+        assertEquals(listOf("frag" to 4), world.stacks())
+        assertTrue(world.items.single().count > 50)
+    }
 }
