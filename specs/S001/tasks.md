@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
-- [ ] S001.01 [STD] [T1] Walk specs S001 to S100 for next pocket
+- [x] S001.01 [STD] [T1] Walk specs S001 to S100 for next pocket
 - [ ] S001.02 [STD] [T1] Tick and report S pockets
 - [ ] S001.03 [STD] [T1] Point the gate at S phases
 - [ ] S001.04 [STD] [T1] Run tests from core2 and app2
