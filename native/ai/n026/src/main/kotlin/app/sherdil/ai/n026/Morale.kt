@@ -248,6 +248,9 @@ class Morale : Part {
     companion object {
         const val NAME = "n026"
 
+        /** For those who only look. It leaves the world as it is. */
+        internal fun peek(world: World) = world.parts[NAME] as Morale?
+
         fun of(world: World): Morale = world.parts.getOrPut(NAME) { Morale() } as Morale
     }
 }
@@ -256,7 +259,7 @@ class Morale : Part {
 fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
     .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
-    .with(Stage.AI) { world -> Morale.of(world).holdFire(world) }
+    .with(Stage.AI, ::holdFire)
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
     .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }

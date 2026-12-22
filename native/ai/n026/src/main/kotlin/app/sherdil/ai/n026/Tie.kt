@@ -18,16 +18,17 @@ data class TiedMan(val pos: Vec2, val heading: Double)
 internal data class Tying(val who: Long, val ticks: Int)
 
 /** The prisoner the soldier can tie now: the one he has begun with, or else the nearest. A man who gave up in this very tick has to wait for the next. */
-private fun Morale.inReach(world: World): Foe? {
+internal fun inReach(world: World): Foe? {
+    val morale = Morale.peek(world)
     val soldier = world.soldier
     return world.foes.filter {
-        it.surrendered && it.hp > 0.0 && gaveUpAt[it.id] != world.tick && distance(soldier.pos, it.pos) <= REACH &&
+        it.surrendered && it.hp > 0.0 && morale?.gaveUpAt?.get(it.id) != world.tick && distance(soldier.pos, it.pos) <= REACH &&
             lineOfSight(world, soldier.pos, soldier.eyes, it.pos, it.eyes)
-    }.minWithOrNull(compareBy({ it.id != tying?.who }, { distance(soldier.pos, it.pos) }, { it.id }))
+    }.minWithOrNull(compareBy({ it.id != morale?.tying?.who }, { distance(soldier.pos, it.pos) }, { it.id }))
 }
 
 /** His hands are on the rope, so they are not on the trigger. */
-internal fun Morale.holdFire(world: World) {
+internal fun holdFire(world: World) {
     if (world.controls.tie && inReach(world) != null) world.controls = world.controls.copy(holdFire = true)
 }
 

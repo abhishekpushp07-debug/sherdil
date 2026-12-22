@@ -854,4 +854,53 @@ class MoraleTest {
         assertEquals(listOf(third), tied())
         assertEquals(true, world.foe(right) != null)
     }
+
+    @Test
+    fun `Morale · the bot ties a prisoner`() {
+        val base = Input(mx = 1.0, sprint = true, tie = true)
+        val pilot = tyingPilot { base }
+        val man = prisoner(metres = 19.0)
+        var ticks = 0
+        do {
+            tick(pilot(world))
+            ticks++
+        } while (tied().isEmpty() && ticks < 300)
+        assertEquals(listOf(man), tied(), "Nineteen metres and two seconds fit into ten")
+        assertEquals(base.copy(tie = false), pilot(world), "Then he goes on as before")
+
+        val next = prisoner(metres = 1.0)
+        world.foe(next)!!.pos = world.soldier.pos + Vec2(0.0, 1.0)
+        tick()
+        assertEquals(Input(tie = true), pilot(world))
+        val enemy = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 90.0))
+        tick()
+        assertEquals(base.copy(tie = false), pilot(world), "An enemy in sight comes first")
+        world.foe(enemy)!!.hp = 0.0
+        tick()
+        assertEquals(Input(tie = true), pilot(world), "A fallen one does not")
+    }
+
+    @Test
+    fun `Morale · the bot leaves other people alone`() {
+        val base = Input(my = 1.0)
+        val pilot = tyingPilot { base }
+        prisoner(metres = 20.5)
+        val dead = prisoner(metres = 5.0)
+        world.foe(dead)!!.hp = 0.0
+        val hidden = world.addFoe(FoeKind.BANDOOKCHI, Vec2(60.0, 50.0))
+        world.foe(hidden)!!.surrendered = true
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(55.0, 45.0, 1.0, 10.0))
+        val untouched = field().also { pilot(it) }
+        assertEquals(emptyMap(), untouched.parts, "Asking changes nothing")
+        tick()
+        assertEquals(base, pilot(world))
+
+        // Of two he takes the nearer one.
+        val (far, near) = listOf(prisoner(metres = 12.0), prisoner(metres = 9.0))
+        world.foe(far)!!.pos = Vec2(38.0, 50.0)
+        tick()
+        assertEquals(Input(my = -1.0, tie = true), pilot(world))
+        world.foe(near)!!.hp = 0.0
+        assertEquals(Input(mx = -1.0, tie = true), pilot(world))
+    }
 }
