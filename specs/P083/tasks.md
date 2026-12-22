@@ -38,6 +38,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.33 [SOL] [T1] Add visible keyboard focus to the records board
 - [x] P083.37 [SOL] [T1] Use the platform calendar for record dates and cached fetch times
 - [x] P083.36 [SOL] [T1] Release records drags when the screen is obscured
+- [x] P083.38 [SOL] [T1] Keep wheel, touch and keyboard on the same leaderboard rows
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -370,5 +371,14 @@ Read:   src/app/records-controller.ts, src/web/main.ts, test/app/records-control
 Change: src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
 Do:     Release records drags when the screen is obscured.
 Check:  npm run test:one -- "records controller: cancelling a hidden drag"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.38  Keep wheel, touch and keyboard on the same leaderboard rows   [SOL] [T1]
+Goal:   Read large boards using a wheel and resume keyboard navigation at the same row.
+Read:   src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
+Change: src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
+Do:     Keep wheel, touch and keyboard on the same leaderboard rows.
+Check:  npm run test:one -- "records controller: wheel"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.

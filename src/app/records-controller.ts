@@ -24,6 +24,7 @@ type RecordsOptions = {
 
 type RecordsController = Controller & {
   pointer(event: PagePointer): void;
+  scroll(delta: number): void;
   cancelPointer(): void;
   key(key: string, backward: boolean): 'handled' | { x: number; y: number } | undefined;
 };
@@ -44,6 +45,12 @@ export function createRecordsController({
   let notice: string | undefined;
   let focus = -1;
 
+  function scroll(delta: number) {
+    const next = recordsScroll(state, delta, loader.view.rows.length);
+    if (next === state) return;
+    state = next;
+    invalidate();
+  }
   function refresh(): void {
     const time = now();
     const query = boardQuery(state.tab, state.choices[state.tab], todayIst(time));
@@ -88,6 +95,7 @@ export function createRecordsController({
       pending = undefined;
       loader.close();
     },
+    scroll,
     pointer(event) {
       const next = recordsPointer(state, event, loader.view.rows.length);
       if (next.offset !== state.offset) invalidate();
@@ -116,13 +124,9 @@ export function createRecordsController({
         invalidate();
         return 'handled';
       }
-      const scroll = Object.hasOwn(keyboardScroll, key) ? keyboardScroll[key] : undefined;
-      if (scroll !== undefined) {
-        const next = recordsScroll(state, scroll, loader.view.rows.length);
-        if (next !== state) {
-          state = next;
-          invalidate();
-        }
+      const delta = Object.hasOwn(keyboardScroll, key) ? keyboardScroll[key] : undefined;
+      if (delta !== undefined) {
+        scroll(delta);
         return 'handled';
       }
       return undefined;

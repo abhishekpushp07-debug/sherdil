@@ -109,3 +109,24 @@ test('records controller: cancelling a hidden drag frees the tab controls', () =
   assert.equal(net.calls.length, 2);
   assert.deepEqual(net.calls[1], { name: 'board', args: [{ board: 'endless_week', mission: 21, week: '2026-12-21', limit: 50 }] });
 });
+
+test('records controller: wheel and keys move the same fifty rows without another fetch', async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({ name: 'Guest ' + (i + 1), place: i + 1, value: i + 2 }));
+  const net = scriptedNet({ board: { kind: 'ok', rows } });
+  const board = createRecordsController({
+    getSave: () => newSave(), t: tr(2), net, storage: memoryStorage(),
+    now: () => Date.UTC(2026, 11, 22), invalidate() {}, routeSound() {},
+  });
+  board.enter();
+  await new Promise(resolve => setImmediate(resolve));
+  const { c } = fakeCanvas(), labels: string[] = [];
+  c.fillText = label => labels.push(label);
+  board.scroll(9000);
+  board.draw!(c, 0);
+  assert.ok(labels.includes('Guest 50') && !labels.includes('Guest 1') && labels.includes('Fauji'));
+  board.key('Home', false);
+  labels.length = 0;
+  board.draw!(c, 0);
+  assert.ok(labels.includes('Guest 1') && !labels.includes('Guest 50') && labels.includes('Fauji'));
+  assert.equal(net.calls.length, 1);
+});

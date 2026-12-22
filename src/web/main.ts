@@ -1419,9 +1419,12 @@ function tapRoute(x: number, y: number): void {
 }
 
 canvas.addEventListener('wheel', event => {
-  if (!route || top(route.stack) !== 'medals' || medalOpen || landscape || pageAway || surfaceLost || event.ctrlKey) return;
+  if (!route || landscape || pageAway || surfaceLost || event.ctrlKey) return;
+  const id = top(route.stack);
+  if (id !== 'records' && (id !== 'medals' || medalOpen)) return;
   const unit = event.deltaMode === 1 ? 36 : event.deltaMode === 2 ? 910 : VIEW.h / canvas.clientHeight;
-  medalList = scrollMedals(medalList, unit * event.deltaY);
+  if (id === 'records') recordsBoard.scroll(unit * event.deltaY);
+  else medalList = scrollMedals(medalList, unit * event.deltaY);
   event.preventDefault();
   invalidate();
 }, { passive: false });
