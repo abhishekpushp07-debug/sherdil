@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
 import { bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
+import { planePos } from '../../src/render/hudmath.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -24,6 +25,17 @@ test('hud: buff list', () => {
   assert.equal(roshni?.key, 'roshni');
   assert.equal(roshni?.seconds, 7);
   assert.equal(roshni?.share, 6.2 / 12);
+});
+
+test('hud: plane path', () => {
+  const center = { x: 700, y: 940 };
+  assert.deepEqual(planePos(center, 0, 0), { x: 100, y: 940 });
+  assert.deepEqual(planePos(center, 0, 0.5), center);
+  assert.deepEqual(planePos(center, 0, 1), { x: 1300, y: 940 });
+  const south = planePos(center, Math.PI / 2, 0.75);
+  assert.ok(south && Math.abs(south.x - center.x) < 1e-9);
+  assert.equal(south.y, 1240);
+  assert.equal(planePos(center, 0, 1.01), null);
 });
 
 test('HUD keeps its labels shaded over snow and fades back into the field', () => {
