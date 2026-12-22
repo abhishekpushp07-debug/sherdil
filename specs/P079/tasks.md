@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.07 [SOL] [T1] Hand comfort choices to the frame drawing (repaired)
 - [x] P079.08 [SOL] [T1] Scale HUD text to 115 percent (repaired)
 - [x] P079.09 [SOL] [T5] Make room for the larger HUD text (repaired)
-- [ ] P079.10 [SOL] [T1] Mirror the pause button for left hands
+- [x] P079.10 [SOL] [T1] Mirror the pause button for left hands
 - [ ] P079.11 [SOL] [T1] Draw and touch the mirrored pause button
 - [ ] P079.12 [SOL] [T1] Write the contrast calculation
 - [ ] P079.13 [SOL] [T1] List every HUD text colour pair

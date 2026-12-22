@@ -6,7 +6,7 @@ import { tr } from '../../src/core/data/strings.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { DEFAULT_COMFORT, shakeOffset } from '../../src/render/comfort.ts';
+import { DEFAULT_COMFORT, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
 import { drawHud, hudSize } from '../../src/render/hud.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -112,4 +112,16 @@ test('comfort: big text is 1.15 times', () => {
   assert.ok(original.length >= 18);
   drawHud(c, world, fx, lang, 956, { ...DEFAULT_COMFORT, bigText: true });
   assert.deepEqual(sizes, original.map(({ label, px }) => ({ label, px: hudSize(px, true) })));
+});
+
+test('comfort: left pause mirrors the box', () => {
+  const right = pauseBoxes(false), left = pauseBoxes(true);
+  assert.deepEqual(right.pause, { x: 604, y: 8, w: 102, h: 90 });
+  assert.deepEqual(left.pause, { ...right.pause, x: 14 });
+  assert.deepEqual(right.timers, { x: 491, y: 179, w: 218, h: 50 });
+  assert.deepEqual(left.timers, { ...right.timers, x: 11 });
+  for (const { x, w } of [right.pause, right.timers]) {
+    assert.equal(mirrorX(mirrorX(x, w, true), w, true), x);
+    assert.equal(mirrorX(x, w, false), x);
+  }
 });
