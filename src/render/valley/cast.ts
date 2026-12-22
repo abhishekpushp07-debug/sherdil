@@ -1,9 +1,11 @@
-import { Group, type Object3D } from 'three';
+import { Group, IcosahedronGeometry, MeshBasicMaterial, type Object3D } from 'three';
 import { vision } from '../../core/combat.ts';
 import type { EnemyKind, SaathiKind, Vec, World } from '../../core/types.ts';
 import { BAND, type SoldierLook } from '../draw.ts';
 import { METRE, yaw } from './camera.ts';
+import { instances } from './effect-pool.ts';
 import { performer } from './movement.ts';
+import { DRONE_HULL_Y } from './object-machines.ts';
 import { makeSaathi, makeSoldier } from './soldier.ts';
 import { makeMachine } from './objects.ts';
 
@@ -23,6 +25,8 @@ export function inSight(w: World, point: Vec, limit = vision(w)): boolean {
 export function cast(look?: SoldierLook) {
   const root = new Group();
   root.name = 'actors';
+  const droneLights = instances('drone-arming-lights', new IcosahedronGeometry(1), new MeshBasicMaterial(), 40);
+  root.add(droneLights.mesh);
   const active = new Map<number, Member>();
   const idle: Member[] = [];
   const ids = new Set<number>();
@@ -55,6 +59,7 @@ export function cast(look?: SoldierLook) {
 
   function update(w: World): void {
     const limit = vision(w);
+    droneLights.reset();
     ids.clear();
     for (const e of w.enemies) if (e.hp > 0 && inSight(w, e.pos, limit)) ids.add(e.id);
     for (let i = 0; i < w.saathi.length; i++) ids.add(-i - 1);
@@ -79,8 +84,13 @@ export function cast(look?: SoldierLook) {
       } else {
         actor.root.position.set(e.pos.x / METRE, e.kind === 'drone' ? 0.12 * Math.sin(w.tick * 0.18) : 0, e.pos.y / METRE);
         actor.root.rotation.y = yaw(e.face);
+        if (e.kind === 'drone' && e.aimT > 0) {
+          const { x, y, z } = actor.root.position;
+          droneLights.put(x, y + DRONE_HULL_Y + 0.105, z, 0.088, 0.078, 0.088, '#ffe7ca');
+        }
       }
     }
+    droneLights.commit();
     for (let i = 0; i < w.saathi.length; i++) {
       const ally = w.saathi[i]!;
       member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, w.p.face, ally.cd, false, true, 'aim');

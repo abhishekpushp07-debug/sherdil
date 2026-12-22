@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -45,6 +45,49 @@ test('valley cast reveals actors only inside live night vision, including flare 
   w.goal.flare = 0;
   crowd.update(w);
   assert.equal(crowd.root.getObjectByName(name)?.visible, false);
+});
+
+test('valley cast shows drone lights only while armed and within sight', () => {
+  const w = world(12);
+  const crowd = cast();
+  const { x, y } = w.p.pos;
+  const drone = spawn(w, 'drone', { x: x + 8, y: y - 60 }, 0, false);
+  const distant = spawn(w, 'drone', { x, y: y - 700 }, 0, false);
+  distant.aimT = 0.4;
+  const lights = crowd.root.getObjectByName('drone-arming-lights');
+  assert.ok(lights instanceof InstancedMesh);
+  crowd.update(w);
+  assert.equal(lights.count, 0);
+
+  drone.aimT = 0.4;
+  const matrix = new Matrix4();
+  for (const tick of [1, 9]) {
+    w.tick = tick;
+    crowd.update(w);
+    assert.equal(lights.count, 1);
+    lights.getMatrixAt(0, matrix);
+    const center = new Vector3().setFromMatrixPosition(matrix);
+    const actor = crowd.root.getObjectByName('drone-' + drone.id)!;
+    assert.ok(Math.abs(center.x - actor.position.x) < 1e-5 && Math.abs(center.z - actor.position.z) < 1e-5);
+    assert.ok(center.y - actor.position.y > 1.99 && center.y - actor.position.y < 2.02);
+  }
+  drone.hp = 0;
+  w.goal.flare = 1;
+  crowd.update(w);
+  assert.equal(lights.count, 1);
+  w.goal.flare = 0;
+  crowd.update(w);
+  assert.equal(lights.count, 0);
+  const unarmed = spawn(w, 'drone', { x, y: y - 40 }, 0, false);
+  crowd.update(w);
+  assert.equal(lights.count, 0);
+  unarmed.aimT = 0.4;
+  crowd.update(w);
+  assert.equal(lights.count, 1);
+  unarmed.aimT = 0;
+  crowd.update(w);
+  assert.equal(lights.count, 0);
+  assert.equal(crowd.root.getObjectByName('drone-arming-lights'), lights);
 });
 
 test('valley cast keeps aim steady while ally and foe feet follow sideways or backward travel', () => {

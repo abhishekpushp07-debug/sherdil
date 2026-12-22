@@ -8,6 +8,7 @@ const AGGREGATE = new Color('#999483');
 const SNOW = new Color('#e0e8ed');
 const GREEN_STEEL = new Color('#555f52');
 const OXIDE = new Color('#866451');
+export const DRONE_HULL_Y = 1.9;
 
 export function makeBunker() {
   const parts: Parts = [];
@@ -83,7 +84,7 @@ export function makeArtillery() {
 
 export function makeDrone() {
   const parts: Parts = [];
-  const center = 1.9;
+  const center = DRONE_HULL_Y;
   const hull = new RoundedBoxGeometry(0.37, 0.18, 0.50, 2, 0.06);
   part(parts, hull.translate(0, center, 0.005), '#647073');
   block(parts, [0.27, 0.064, 0.38], [0, center - 0.087, 0.015], '#363f42');
