@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P072.01 [SOL] [T1] Build the lobby view from the save
-- [ ] P072.02 [SOL] [T1] Check the lobby screen list and strings
+- [x] P072.02 [SOL] [T1] Check the lobby screen list and strings (repaired)
 - [ ] P072.03 [SOL] [T5] Draw the lobby screen
 - [ ] P072.04 [SOL] [T1] List what the cards can offer
 - [ ] P072.05 [SOL] [T1] Gate Endless Mode on mission 10
@@ -40,7 +40,7 @@ If stuck: Use the app's existing m:ss formatter; do not write a second one.
 ### P072.02  Check the lobby screen list and strings   [SOL] [T1]
 Goal:   The endless screen has five boxes on screen, and best, rank and offer strings exist in three languages.
 Read:   design/screens.json, src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/endless.test.ts, design/screens.json
+Change: design/data.json, src/core/data/strings.ts, test/app/endless.test.ts
 Do:     1. Write the test "endless: lobby screen keys exist" in test/app/endless.test.ts. 2. Assert endless.best, endless.rank and endless.offer each have three languages. 3. Assert the endless entry in screens.json has five elements, all inside 720 by 1280. 4. Add the missing strings, and move only a box that leaves the screen.
 Check:  npm run test:one -- "endless: lobby screen keys"
 Expect: 1 pass, 0 fail.

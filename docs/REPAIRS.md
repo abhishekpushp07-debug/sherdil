@@ -1020,3 +1020,5 @@ P071.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three
 P071.21 | missing file | Record the explicit no-data outcome in specs/P071/playtest.md. Revisit after three phone results.
 
 P071.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-20-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P072.02 | missing file | The five screen boxes already fit. Mirror the three localized lobby labels in the existing design data export.
