@@ -156,18 +156,28 @@ internal fun putDown(world: World, itemId: String, count: Int = 1, gun: Gun? = n
 /** Puts a piece on. Whatever was in its place falls at his feet as worn as it was. */
 private fun wear(world: World, item: Item, row: ItemRow) {
     val soldier = world.soldier
-    val old = when (row.wear) {
-        Wear.VEST -> soldier.vest
-        Wear.HELMET -> soldier.helmet
-        else -> return
-    }
     world.items -= item
-    if (old != null) putDown(world, "${row.wear.id}${old.level.ordinal + 1}", left = old.left)
-    val level = ArmourLevel.entries[row.level - 1]
-    if (row.wear == Wear.VEST) soldier.vest = Armour(level, item.left ?: level.vestDurability)
-    else soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+    when (row.wear) {
+        Wear.VEST -> {
+            soldier.vest?.let { putDown(world, "vest${it.level.number}", left = it.left) }
+            val level = ArmourLevel.entries[row.level - 1]
+            soldier.vest = Armour(level, item.left ?: level.vestDurability)
+        }
+        Wear.HELMET -> {
+            soldier.helmet?.let { putDown(world, "helmet${it.level.number}", left = it.left) }
+            val level = ArmourLevel.entries[row.level - 1]
+            soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+        }
+        else -> {
+            if (soldier.pack > 0) putDown(world, "pack${soldier.pack}")
+            soldier.pack = row.level
+        }
+    }
     world.events += Event.Picked(item.itemId, 1)
+    if (row.wear == Wear.PACK) dropOverflow(world)
 }
+
+private val ArmourLevel.number get() = ordinal + 1
 
 /** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
 private fun Soldier.takesByWalking(row: ItemRow): Boolean {
