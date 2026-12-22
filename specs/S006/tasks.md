@@ -35,7 +35,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.38 [STD] [T1] Preserve the requested pickup item in replays
 - [x] S006.19 [STD] [T1] Take a gun with one input (repaired)
 - [x] S006.20 [STD] [T1] Keep replays true to ammunition (repaired)
-- [ ] S006.21 [STD] [T1] Keep the test player supplied
+- [x] S006.21 [STD] [T1] Keep the test player supplied
 - [ ] S006.22 [MAX] [T5] Show ammunition and its warning
 - [ ] S006.23 [STD] [T2] Keep the range check passing
 - [ ] S006.24 [STD] [T3] Re-record golden runs on purpose

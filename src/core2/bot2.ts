@@ -4,7 +4,7 @@ import { hitChance, sightLimit } from './aim.ts';
 import { DT2, PLAYER2, SOLDIER_RADIUS, STICK2 } from './data/index.ts';
 import { WEAPONS2 } from './data/weapons.ts';
 import { crossing } from './los.ts';
-import type { Foe, Input2, Shape, Vec2, World2 } from './types.ts';
+import type { Foe, Gun2, Input2, Shape, Soldier, Vec2, World2 } from './types.ts';
 import { canSee } from './vision.ts';
 
 export type Bot2 = (world: World2) => Input2;
@@ -164,6 +164,11 @@ function hideDetour(
   return next;
 }
 
+function spareRounds({ ammo }: Soldier, gun: Gun2): number {
+  const { cal } = WEAPONS2[gun.id];
+  return cal ? ammo?.[cal] ?? 0 : 0;
+}
+
 export const fightBot: Bot2 = (world) => {
   const { soldier, foes } = world;
   const { gun, pos } = soldier;
@@ -183,6 +188,16 @@ export const fightBot: Bot2 = (world) => {
   const length = Math.sqrt(nearest);
   const tap = canSee(world, soldier, target) ? target.id : null;
   const input = { ...NEUTRAL, tap };
+  if (gun.mag === 0) {
+    if ((soldier.action ?? 'none') !== 'none') return input;
+    if (spareRounds(soldier, gun) > 0) return world.settings.autoReload ? input : { ...input, reload: true };
+
+    const { hand, stowed } = soldier;
+    const sidearm = stowed?.side;
+    if ((hand === 'long0' || hand === 'long1') && sidearm?.id === 'pistol'
+      && ((sidearm.mag ?? 0) > 0 || spareRounds(soldier, sidearm) > 0)) return { ...input, swap: 'side' };
+    return input;
+  }
   if (length <= walkStep) return input;
 
   const weapon = WEAPONS2[gun.id];

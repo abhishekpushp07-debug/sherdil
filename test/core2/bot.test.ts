@@ -330,3 +330,142 @@ test('bot: clears the range', async () => {
     assert.deepEqual(world.foes.map(({ hp }) => hp), [0, 0, 0]);
   }
 });
+
+test('bot: keeps firing past one magazine', async () => {
+  const { fightBot, idleBot } = await import('../../src/core2/bot2.ts');
+  const { selectSlot } = await import('../../src/core2/slots.ts');
+  const { DT2 } = await import('../../src/core2/data/index.ts');
+  const { worldProblem } = await import('../../src/core2/run.ts');
+  const scenario = SCENARIOS.range();
+  const noAssist = { settings: { autoReload: false, autoSidearm: false } };
+  const world = createWorld2(scenario, 7, noAssist);
+  const { gun } = world.soldier;
+  assert.ok(gun);
+  gun.mag = 3;
+  const limit = Math.round(60 / DT2);
+  const firstTargetIds = world.foes.map(({ id }) => id);
+  assert.deepEqual(firstTargetIds, [5, 6, 7]);
+  let shots = 0, requests = 0;
+  const dryTicks: number[] = [];
+  const reloads: number[] = [];
+  const reloadStarts: number[] = [];
+  const kills = new Set<number>();
+
+  while (world.tick < limit && kills.size < firstTargetIds.length) {
+    const input = fightBot(world);
+    if (input.reload) {
+      assert.equal(gun.mag, 0);
+      assert.equal(world.soldier.action ?? 'none', 'none');
+      requests++;
+    }
+    assert.equal(input.swap ?? null, null);
+    step2(world, input);
+    assert.equal(worldProblem(world), null);
+    for (const event of world.events) {
+      if (event.type === 'shot') {
+        assert.equal(event.weapon, 'insas');
+        shots++;
+      } else if (event.type === 'dry') {
+        assert.equal(event.weapon, 'insas');
+        if (dryTicks.length === 0) assert.equal(shots, 3);
+        dryTicks.push(world.tick);
+      } else if (event.type === 'reload_start') {
+        assert.equal(event.weapon, 'insas');
+        assert.equal(input.reload, true);
+        reloadStarts.push(world.tick);
+      } else if (event.type === 'reload_done') {
+        assert.equal(event.weapon, 'insas');
+        reloads.push(world.tick);
+      } else if (event.type === 'kill') {
+        kills.add(event.target);
+      }
+    }
+  }
+  assert.ok(world.tick < limit);
+  assert.deepEqual([...kills].sort((a, b) => a - b), firstTargetIds);
+  assert.deepEqual(world.foes.map(({ hp }) => hp), [0, 0, 0]);
+  assert.ok(shots > 3 && reloads.length > 0);
+  assert.ok(dryTicks[0] && reloadStarts[0]);
+  assert.equal(reloadStarts[0], dryTicks[0] + 1);
+  assert.equal(reloads[0], reloadStarts[0] + 71);
+  assert.equal(requests, reloadStarts.length);
+  assert.equal(reloads.length, reloadStarts.length);
+
+  const [first] = scenario.foes;
+  assert.ok(first);
+  const close = { ...scenario, cover: [], foes: [{ ...first, pos: { x: 30, y: 105 } }] };
+  for (const loaded of [13, 0]) {
+    const rescue = createWorld2(close, 7, noAssist);
+    const { soldier } = rescue;
+    const { gun: rifle, ammo, stowed } = soldier;
+    assert.ok(rifle && ammo && stowed?.side);
+    const pistol = stowed.side;
+    rifle.mag = 1;
+    pistol.mag = loaded;
+    ammo['5.56'] = 0;
+    ammo['9mm'] = loaded === 0 ? 13 : 0;
+    let dry = 0, swaps = 0, rifleShots = 0, pistolShots = 0, pistolReloads = 0;
+    while (rescue.tick < limit && rescue.foes.some(({ hp }) => hp > 0)) {
+      const input = fightBot(rescue);
+      if (input.swap) {
+        assert.equal(input.swap, 'side');
+        assert.equal(rifle.mag, 0);
+        assert.equal(dry, 1);
+        swaps++;
+      }
+      step2(rescue, input);
+      for (const event of rescue.events) {
+        if (event.type === 'dry' && event.weapon === 'insas') dry++;
+        if (event.type === 'shot') {
+          if (event.weapon === 'insas') rifleShots++;
+          if (event.weapon === 'pistol') pistolShots++;
+        }
+        if (event.type === 'reload_done') {
+          assert.equal(event.weapon, 'pistol');
+          pistolReloads++;
+        }
+        if (event.type === 'kill') assert.equal(event.weapon, 'pistol');
+      }
+    }
+    assert.ok(pistolShots > 0);
+    assert.equal(rifleShots, 1);
+    assert.equal(swaps, 1);
+    assert.equal(pistolReloads, loaded === 0 ? 1 : 0);
+    assert.equal(soldier.hand, 'side');
+    assert.equal(soldier.gun, pistol);
+    assert.equal(rifle.mag, 0);
+    assert.deepEqual(rescue.foes.map(({ hp }) => hp), [0]);
+  }
+
+  const auto = createWorld2(close, 7);
+  assert.ok(auto.soldier.gun);
+  auto.soldier.gun.mag = 0;
+  const automatic = fightBot(auto);
+  assert.equal(automatic.reload, undefined);
+  assert.equal(automatic.swap, undefined);
+  assert.equal(idleBot(auto).reload, undefined);
+  assert.equal(idleBot(auto).swap, undefined);
+  step2(auto, automatic);
+  assert.deepEqual(auto.events, [{ type: 'reload_start', weapon: 'insas' }]);
+
+  const empty = createWorld2(close, 7, noAssist);
+  const { soldier } = empty;
+  assert.ok(soldier.gun && soldier.ammo && soldier.stowed?.side);
+  soldier.gun.mag = 0;
+  soldier.stowed.side.mag = 0;
+  soldier.ammo['5.56'] = 0;
+  soldier.ammo['9mm'] = 0;
+  assert.equal(fightBot(empty).swap, undefined);
+  assert.equal(fightBot(empty).reload, undefined);
+  soldier.gun.mag = 3;
+  assert.equal(selectSlot(soldier, 'side'), true);
+  for (let tick = 0; tick < 12; tick++) {
+    const input = fightBot(empty);
+    assert.equal(input.swap, undefined);
+    assert.equal(input.reload, undefined);
+    step2(empty, input);
+    assert.deepEqual(empty.events, []);
+  }
+  assert.equal(soldier.hand, 'side');
+  assert.equal(soldier.stowed.long0?.mag, 3);
+});
