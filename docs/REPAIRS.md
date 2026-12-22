@@ -1126,3 +1126,5 @@ P080.10 | missing file | The controller keeps one pending item in a separate tra
 P080.11 | missing file | The shop flow handles the transaction independently of the renderer.
 
 P080.13 | missing file | The shop flow handles the transaction independently of the renderer.
+
+P080.19 | missing file | The shop flow handles the transaction independently of the renderer.

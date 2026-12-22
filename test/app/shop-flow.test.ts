@@ -88,3 +88,23 @@ test('shop screen: button label follows the state', () => {
   assert.equal(repeated.save, changed.save);
   assert.equal(writes.length, 1);
 });
+
+test('shop screen: buy plays buy once', () => {
+  const save = { ...newSave(), coins: 500, stars: { 1: 3, 2: 3, 3: 3, 4: 1 } };
+  let writes = 0;
+  const write = () => { writes++; return { kind: 'ok' } as const; };
+  const opened = shopPress(shopFlowNew(), save, 'uniforms:snow', write);
+  assert.equal(opened.sound, 'tap');
+  const failed = shopConfirm(opened.flow, save, () => ({ kind: 'failed' }));
+  assert.equal(failed.sound, undefined);
+
+  const bought = shopConfirm(opened.flow, save, write);
+  assert.equal(bought.sound, 'buy');
+  const duplicate = shopConfirm(opened.flow, bought.save, write);
+  assert.equal(duplicate.sound, undefined);
+  const taken = shopPress(bought.flow, bought.save, 'uniforms:patch', write);
+  assert.equal(taken.sound, 'buy');
+  const worn = shopPress(taken.flow, taken.save, 'uniforms:patch', write);
+  assert.equal(worn.sound, 'tap');
+  assert.equal(writes, 3);
+});

@@ -1,3 +1,4 @@
+import type { UiSound } from '../audio/sfx.ts';
 import type { Save, WriteResult } from './save.ts';
 import { buy, ITEMS, itemState, wear, type ItemId, type ShopItem } from './shop.ts';
 
@@ -26,11 +27,12 @@ export type ShopResult = Readonly<{
   flow: ShopFlow;
   save: Save;
   kind: 'stay' | 'confirm' | 'bought' | 'worn' | 'write-failed';
+  sound?: Extract<UiSound, 'buy' | 'tap'>;
 }>;
 
 function writeChange(flow: ShopFlow, save: Save, next: Save, write: ShopWrite, kind: 'bought' | 'worn'): ShopResult {
   try {
-    if (write(next).kind === 'ok') return { kind, flow, save: next };
+    if (write(next).kind === 'ok') return { kind, flow, save: next, sound: kind === 'bought' ? 'buy' : 'tap' };
   } catch {
     // An unavailable writer leaves the live inventory unchanged.
   }
@@ -57,7 +59,7 @@ export function shopButtonLabel(save: Save, id: string | null): 'shop.buy' | 'sh
 export function shopPress(flow: ShopFlow, save: Save, id: string | null, write: ShopWrite): ShopResult {
   if (flow.confirmId !== null || !id) return { kind: 'stay', flow, save };
   const asked = shopAsk(flow, save, id);
-  if (asked !== flow) return { kind: 'confirm', flow: asked, save };
+  if (asked !== flow) return { kind: 'confirm', flow: asked, save, sound: 'tap' };
   const state = itemState(save, id);
   if (state.kind === 'owned') {
     const result = wear(save, id);

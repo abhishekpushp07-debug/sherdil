@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.16 [SOL] [T1] Never let coins go below zero
 - [x] P080.17 [SOL] [T1] Test buying all twenty-six items
 - [x] P080.18 [SOL] [T1] Test the shop edge cases
-- [ ] P080.19 [SOL] [T1] Play the buy sound on success
+- [x] P080.19 [SOL] [T1] Play the buy sound on success (repaired)
 - [ ] P080.20 [SOL] [T1] Play locked and say why
 - [ ] P080.21 [ASTRA] [T1] Fail the build on any payment word
 - [ ] P080.22 [SOL] [T1] Check shop spends only coins and stars
@@ -193,7 +193,7 @@ If stuck: The id comes from the screen, but the function must still not trust it
 ### P080.19  Play the buy sound on success   [SOL] [T1]
 Goal:   A successful buy or take reports the buy sound once, and main.ts plays it.
 Read:   src/audio/sfx.ts, src/app/shop-screen.ts, src/web/main.ts
-Change: src/app/shop-screen.ts, src/web/main.ts, test/app/shop-screen.test.ts
+Change: src/app/shop-flow.ts, test/app/shop-flow.test.ts
 Do:     1. Write the test "shop screen: buy plays buy once", also checking main.ts passes the reported name to uiSound. 2. Have the screen report a sound name with each action result. 3. In main.ts play whatever sound name the shop screen reports, through uiSound. 4. Keep the ordinary tap sound on wear.
 Check:  npm run test:one -- "shop screen: buy plays"
 Expect: 1 pass, 0 fail
