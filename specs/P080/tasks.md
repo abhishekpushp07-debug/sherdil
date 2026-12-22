@@ -33,6 +33,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.28 [SOL] [T1] Persist confirmed shop actions
 - [x] P080.29 [SOL] [T1] Announce shop actions and expire notices
 - [x] P080.24 [SOL] [T5] Walk through buying and wearing once
+- [x] P080.33 [SOL] [T1] Pause hidden shop previews through the platform adapter
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
 ### P080.01  Turn the shop table into one item list   [SOL] [T1]
@@ -321,4 +322,20 @@ Change: src/app/shop-controller.ts, test/app/shop-controller.test.ts
 Do:     Check cancellation, idle expiry, leave and the success cue.
 Check:  node --test test/app/shop-controller.test.ts
 Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+## Verification
+
+- The catalogue and unlock loops in test/app/shop.test.ts exercise the 26 pieces, including the star thresholds. test/app/shop-screen.test.ts checks the previews and labels.
+- test/app/shop-flow.test.ts and test/app/shop-controller.test.ts cover ownership, affordability, confirmation and cancellation. The save adapter verifies the write before publishing it.
+- In Chromium at 360 × 640, cancelling left 950 coins. Buying Barfila Safed left 450. After Wear and a cold reload the white kit appeared in Mission 1 with 450 coins remaining. Checked all three tabs and the live WebGL preview.
+- test/app/shop-words.test.ts checks the vocabulary. The only spending path is the local coin balance. Appearance choices leave simulation statistics alone.
+
+### P080.33  Pause hidden shop previews through the platform adapter   [SOL] [T1]
+Goal:   Use the shared valley surface to check page visibility.
+Read:   src/web/valley.ts, src/platform/valleySurface.ts
+Change: src/web/valley.ts, src/platform/valleySurface.ts
+Do:     Expose visibility in the adapter and use it before requesting more frames.
+Check:  node tools/constitution-check.ts
+Expect: Constitution checks pass
 If stuck: Keep the same indicators in both game views.

@@ -210,7 +210,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
         renderer.setScissorTest(false);
         renderer.setViewport(0,0,surface.width,surface.height);
       }
-      if (t < 1 && !document.hidden) invalidate();
+      if (t < 1 && display.visible()) invalidate();
       return true;
     } catch (error) {
       disabled(error);

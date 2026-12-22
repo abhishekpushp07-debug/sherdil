@@ -10,6 +10,7 @@ export function valleySurface(ui: HTMLCanvasElement, source: string, ready: () =
   window.addEventListener('resize', resize);
   return {
     surface, image,
+    visible: () => !document.hidden,
     density: () => window.devicePixelRatio || 1,
     reducedMotion: () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   };
