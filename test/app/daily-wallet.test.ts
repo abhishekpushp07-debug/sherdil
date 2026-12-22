@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { watchIstDay } from '../../src/platform/clock.ts';
 import { newSave } from '../../src/app/save.ts';
 import { claim } from '../../src/app/daily.ts';
-import { drawDailyScreen } from '../../src/app/daily-screen.ts';
+import { createDailyController, drawDailyScreen } from '../../src/app/daily-screen.ts';
 import { tr } from '../../src/core/data/strings.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
@@ -46,4 +46,33 @@ test('daily midnight: update once in India and recheck the date on return', () =
   assert.equal(changes, 2);
   assert.equal(due, 86_399_900);
   day.pause();
+});
+
+test('daily wallet: refused storage shows a warning, keeps the reward and allows retry', () => {
+  let save = newSave(), full = true, sounds = 0;
+  const { c } = fakeCanvas();
+  const words: string[] = [], t = tr(2);
+  c.fillText = value => words.push(value);
+  const controller = createDailyController({
+    today: () => '2026-12-29', getSave: () => save, t,
+    write(next) {
+      if (full) return { kind: 'failed' };
+      save = next;
+      return { kind: 'ok' };
+    },
+    routeSound() { sounds++; }, invalidate() {},
+  });
+  controller.enter();
+  controller.action('daily.collect');
+  controller.draw!(c, 0);
+  assert.ok(words.includes(t('save.unavailable')));
+  assert.equal(save.daily.lastDay, null);
+  assert.equal(sounds, 0);
+  full = false;
+  words.length = 0;
+  controller.action('daily.collect');
+  controller.draw!(c, 10);
+  assert.ok(!words.includes(t('save.unavailable')));
+  assert.equal(sounds, 1);
+  assert.equal(save.coins, 100);
 });

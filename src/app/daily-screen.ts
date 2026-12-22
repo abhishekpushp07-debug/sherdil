@@ -102,9 +102,10 @@ export function createDailyController({
   getSave, today, t, write, routeSound, invalidate, backdrop, reducedMotion,
 }: DailyControllerOptions): Controller {
   let busy = false;
+  let failed = false;
   const stay = { kind: 'stay' } as const;
   return {
-    enter() { invalidate(); },
+    enter() { failed = false; invalidate(); },
     leave() {},
     action(content) {
       if (content === 'menu.back') return { kind: 'pop' };
@@ -115,7 +116,8 @@ export function createDailyController({
       if (result.kind === 'paid') {
         busy = true;
         try {
-          if (write(result.save, day).kind === 'ok') routeSound('coin');
+          failed = write(result.save, day).kind !== 'ok';
+          if (!failed) routeSound('coin');
         } finally {
           busy = false;
         }
@@ -130,6 +132,14 @@ export function createDailyController({
       drawDailyScreen(c, save, day, t, nowMs, {
         busy, reducedMotion: reduced, ...(backdrop && { backdrop }),
       });
+      if (failed) {
+        box(c, 34, 1105, 652, 68, '#111f2afa', '#bd8366', 9);
+        c.font = '700 26px system-ui, "Noto Sans Devanagari", sans-serif';
+        c.fillStyle = '#ffdab8';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(t('save.unavailable'), 360, 1139, 622);
+      }
       if (!reduced && statusFor(save.daily, day).kind === 'ready') invalidate();
     },
   };

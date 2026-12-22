@@ -24,6 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.29 [SOL] [T1] Refresh the claimed screen and home badge at Indian midnight
 - [x] P082.17 [ASTRA] [T1] Give the server claim a typed result (repaired)
 - [x] P082.18 [ASTRA] [T1] Claim online with an offline fallback
+- [x] P082.30 [SOL] [T1] Show a recoverable failure when the reward cannot be saved
 - [ ] P082.19 [ASTRA] [T1] Treat a slow server as offline
 - [ ] P082.20 [ASTRA] [T1] Reconcile when the server says already claimed
 - [ ] P082.21 [ASTRA] [T1] Remember an offline claim for later
@@ -290,5 +291,14 @@ Read:   src/platform/clock.ts, src/web/main.ts, test/app/daily-wallet.test.ts
 Change: src/platform/clock.ts, src/web/main.ts, test/app/daily-wallet.test.ts
 Do:     Recalculate the exact next IST midnight when returning, and pause the timer while hidden.
 Check:  npm run test:one -- "daily midnight: update once"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P082.30  Show a recoverable failure when the reward cannot be saved   [SOL] [T1]
+Goal:   Keep a failed write available to retry without an award sound.
+Read:   src/app/daily-screen.ts, test/app/daily-wallet.test.ts
+Change: src/app/daily-screen.ts, test/app/daily-wallet.test.ts
+Do:     Simulate a failed write, check the translated notice and retry.
+Check:  npm run test:one -- "daily wallet: refused"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.
