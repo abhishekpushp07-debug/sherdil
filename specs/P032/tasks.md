@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [x] P032.26 [SOL] [T1] Measure a turning ring against both a fixed and a moving mark
 - [x] P032.08 [SOL] [T5] Measure real damage per second (repaired)
-- [ ] P032.09 [SOL] [T5] Draw the card icon
+- [x] P032.09 [SOL] [T5] Draw the card icon
 - [ ] P032.10 [SOL] [T5] Draw the small slot icon
 - [ ] P032.11 [SOL] [T1] Check its cards level by level
 - [ ] P032.12 [SOL] [T1] Describe the firing effect as data
