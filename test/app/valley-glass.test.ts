@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SkinnedMesh } from 'three';
+import { ShaderLib, SkinnedMesh, MeshStandardMaterial, type WebGLRenderer } from 'three';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
 import { release } from '../../src/render/valley/release.ts';
 
@@ -21,4 +21,19 @@ test('valley glass: only the continuous player visor occupies the optical UV str
     assert.equal(tagged, role === 'hero' ? 21 * 15 : 0);
     release(root);
   }
+});
+
+test('valley glass: the visor uses world reflection and scene light in the shared clothing draw', () => {
+  const { root } = makeSoldier('hero');
+  const mesh = root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh && mesh.material instanceof MeshStandardMaterial);
+  const shader = { fragmentShader: ShaderLib.standard.fragmentShader } as Parameters<MeshStandardMaterial['onBeforeCompile']>[0];
+  mesh.material.onBeforeCompile(shader, {} as WebGLRenderer);
+  const { fragmentShader: code } = shader;
+  assert.ok(code.includes('reflect(-eye, nonPerturbedNormal)'));
+  assert.ok(code.includes('dot(irradiance,'));
+  assert.ok(code.indexOf('float lensH') > code.indexOf('#include <roughnessmap_fragment>'));
+  assert.ok(code.indexOf('if (glass > 0.)') < code.indexOf('#include <opaque_fragment>'));
+  assert.equal(mesh.material.envMap, null);
+  release(root);
 });

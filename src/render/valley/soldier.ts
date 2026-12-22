@@ -1,3 +1,4 @@
+import { antiGlare } from './visor.ts';
 import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
 import type { EnemyKind } from '../../core/types.ts';
 import type { SoldierLook } from '../draw.ts';
@@ -125,6 +126,7 @@ function soldier(role: Role, band?: number, look?: SoldierLook) {
     weave ??= fabric();
     const map = snow ? snowFabric(weave) : weave;
     material = new MeshStandardMaterial({ vertexColors: true, map, bumpMap: map, bumpScale: .00052, roughness: .86 });
+    antiGlare(material);
     surfaces.set(snow,material);
     material.addEventListener('dispose', () => {
       surfaces.delete(snow);
