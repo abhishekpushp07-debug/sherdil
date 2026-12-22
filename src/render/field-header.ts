@@ -3,7 +3,7 @@ import { joshNeed } from '../core/data/arsenal.ts';
 import { clamp } from '../core/geom.ts';
 import type { Objective, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
-import { DEFAULT_COMFORT, hudSize, mirrorX, pauseBoxes, type Comfort } from './comfort.ts';
+import { DEFAULT_COMFORT, HUD_SCRIM_HEIGHT, HUD_SCRIM_STOPS, hudSize, mirrorX, pauseBoxes, type Comfort } from './comfort.ts';
 import { AMBER, EDGE, MUTED } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
@@ -63,13 +63,10 @@ export const PAUSE_BUTTON = pauseBoxes(false).pause;
 export function drawHeader(c: Ctx, w: World, lang: Localize, comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
   const { bigText, leftPause } = comfort;
   // Keep the vital signs and both objective labels over shade in snow and in tactical view.
-  const scrim = c.createLinearGradient(0, 0, 0, 183);
-  scrim.addColorStop(0, '#101a17f5');
-  scrim.addColorStop(.57, '#101a17eb');
-  scrim.addColorStop(.8, '#101a17df');
-  scrim.addColorStop(1, '#101a1700');
+  const scrim = c.createLinearGradient(0, 0, 0, HUD_SCRIM_HEIGHT);
+  for (const { at, colour } of HUD_SCRIM_STOPS) scrim.addColorStop(at, colour);
   c.fillStyle = scrim;
-  c.fillRect(0, 0, 720, 183);
+  c.fillRect(0, 0, 720, HUD_SCRIM_HEIGHT);
   line(c, 20, 106, 699, 106, '#c3d0bc42', 1.5);
   c.save();
   if (leftPause) c.translate(mirrorX(20, 253, true) - 20, 0);

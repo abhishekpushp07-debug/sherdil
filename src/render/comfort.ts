@@ -81,7 +81,7 @@ export function blend(colour: string, alpha: number, under: string): string {
 const snow = '#ffffff';
 const scrimInk = '#101a17';
 export const HUD_SCRIM_HEIGHT = 183;
-export const HUD_SCRIM_STOPS = ([[0, 0xf5], [0.57, 0xeb], [0.8, 0xdf], [1, 0]] as const)
+export const HUD_SCRIM_STOPS = ([[0, 0xf5], [0.57, 0xeb], [0.86, 0xdf], [1, 0]] as const)
   .map(([at, byte]) => ({ at, alpha: byte / 255, colour: `${scrimInk}${byte.toString(16).padStart(2, '0')}` }));
 
 function headerBackground(y: number): string {

@@ -116,6 +116,36 @@ test('comfort: every HUD pair has a ratio', () => {
   }
 });
 
+test('comfort: HUD pairs reach 4.5', () => {
+  for (const { label, front, back } of HUD_PAIRS) assert.ok(contrast(front, back) >= 4.5, label);
+
+  const listed = new Set<string>(HUD_PAIRS.map(pair => pair.front));
+  const used = new Set<string>();
+  const { c } = fakeCanvas();
+  c.fillText = (label, x, y) => {
+    const front = c.fillStyle;
+    assert.ok(typeof front === 'string');
+    assert.ok(listed.has(front), `Unlisted HUD ink ${front} for ${label}`);
+    used.add(front);
+    const pixel = c.getImageData(x, y, 1, 1).data.slice(0, 3);
+    const back = '#' + [...pixel].map(channel => channel.toString(16).padStart(2, '0')).join('');
+    assert.ok(contrast(front, back) >= 4.5, `Low contrast for ${label} on ${back}`);
+  };
+  for (const id of [1, 6, 10]) {
+    const world = createWorld(missionById(id), 71, expectedLoadout(id));
+    const fx = fxNew(false);
+    if (id === 6) {
+      world.goal.outside = 1;
+      Object.assign(world.p, { hp: 10, gussa: 2, goli: 3, reveal: 4, tiranga: 5 });
+      fx.radio = { key: 'm1.start', age: 0 };
+    }
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, 720, 1280);
+    drawHud(c, world, fx, tr(2), 956);
+  }
+  assert.deepEqual(used, listed);
+});
+
 test('comfort: big text is 1.15 times', () => {
   assert.equal(hudSize(20, true), 23);
   assert.equal(hudSize(20, false), 20);

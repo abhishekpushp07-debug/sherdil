@@ -1096,3 +1096,5 @@ P079.08 | missing file | Text rendering is split across field modules. The WebGL
 P079.09 | missing file | The header and lower panels own the HUD layout.
 
 P079.11 | missing file | Mirror projected warnings as well as the tactical HUD and live touch target.
+
+P079.14 | missing file | The scrim is owned by the field header.

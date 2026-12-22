@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.11 [SOL] [T1] Draw and touch the mirrored pause button (repaired)
 - [x] P079.12 [SOL] [T1] Write the contrast calculation
 - [x] P079.13 [SOL] [T1] List every HUD text colour pair
-- [ ] P079.14 [SOL] [T1] Fix the colour pairs that fail contrast
+- [x] P079.14 [SOL] [T1] Fix the colour pairs that fail contrast (repaired)
 - [ ] P079.15 [SOL] [T1] Keep blinking under three per second
 - [ ] P079.16 [SOL] [T1] Check every other pulse and flash
 - [ ] P079.17 [SOL] [T1] Choose how long hold-to-skip takes
@@ -148,7 +148,7 @@ If stuck: White on saffron and light green will be low; the next pocket fixes th
 ### P079.14  Fix the colour pairs that fail contrast   [SOL] [T1]
 Goal:   All HUD text reaches 4.5 to 1 against its own background.
 Read:   src/render/hud.ts, src/render/comfort.ts
-Change: src/render/hud.ts, src/render/comfort.ts, test/app/comfort.test.ts
+Change: src/render/comfort.ts, src/render/field-header.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: HUD pairs reach 4.5", over HUD_PAIRS, and require every drawHud text colour to be listed. 2. Darken each failing background, or use dark text on it. 3. Keep red for danger and green for safe. 4. Make the drawing use the same colours as HUD_PAIRS.
 Check:  npm run test:one -- "comfort: HUD pairs reach"
 Expect: 1 pass, 0 fail
