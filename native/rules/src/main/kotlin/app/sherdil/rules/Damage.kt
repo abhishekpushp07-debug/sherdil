@@ -31,6 +31,10 @@ data class Hit(
     val scale: Double = 1.0,
 )
 
+/** Only a level 3 helmet without a scratch can stop a .338 round that would have killed. */
+private fun canSave(worn: Armour?, hit: Hit) =
+    hit.head && hit.cause == Cause.BULLET && hit.weapon?.calibre == Calibre.MM86 && worn == ArmourLevel.THREE.newHelmet()
+
 /** The only way anyone loses health. A hit on someone dead or gone, or with no real damage, changes nothing. */
 fun applyHit(world: World, hit: Hit) {
     val target = if (hit.target == world.soldier.id) world.soldier else world.foe(hit.target) ?: return
@@ -42,12 +46,15 @@ fun applyHit(world: World, hit: Hit) {
     val worn = if (hit.cause == Cause.FALL) null else target[piece]
     val absorbed = if (worn == null) 0.0 else min(worn.left, force * worn.level.share)
     val before = target.hp
-    target.hp = max(0.0, before - (force - absorbed))
+    val rest = before - (force - absorbed)
+    // The helmet gives its life for his. It leaves him at most one point, and never more than he had.
+    val saved = rest <= 0.0 && canSave(worn, hit)
+    target.hp = if (saved) min(before, 1.0) else max(0.0, rest)
     world.events += Event.Hit(
         hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
     )
     if (worn != null) {
-        target[piece] = worn.after(absorbed)
+        target[piece] = if (saved) null else worn.after(absorbed)
         if (target[piece] == null) world.events += Event.ArmourBroken(target.id, piece)
     }
     if (target.hp > 0.0) return

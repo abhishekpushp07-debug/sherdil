@@ -177,6 +177,48 @@ class DamageTest {
     }
 
     @Test
+    @DisplayName("Damage · helmet three survives one .338 head hit")
+    fun `helmet three survives one sniper head hit`() {
+        val sniped = shot.copy(damage = 220.0, weapon = Weapon.SNIPER, head = true)
+        val whole = ArmourLevel.THREE.newHelmet()
+        fun after(hit: Hit, helmet: Armour?, hp: Double = 100.0): World {
+            val world = duel(hp)
+            world.foes[0].helmet = helmet
+            applyHit(world, hit)
+            return world
+        }
+        fun World.told() = events.map { it::class.simpleName }
+
+        val world = after(sniped, whole)
+        val foe = world.foes[0]
+        assertEquals(1.0 to null, foe.hp to foe.helmet)
+        assertEquals(listOf("Hit", "ArmourBroken"), world.told())
+        assertEquals(99.0, world.events.filterIsInstance<Event.Hit>().single().damage)
+        applyHit(world, sniped)
+        assertEquals(0.0, foe.hp, "The second one kills")
+
+        val deadly = mapOf(
+            "a worn helmet" to after(sniped, whole.copy(left = 229.0)),
+            "a lesser helmet" to after(sniped, ArmourLevel.TWO.newHelmet()),
+            "another calibre" to after(sniped.copy(weapon = Weapon.DMR), whole),
+            "a blast" to after(sniped.copy(cause = Cause.BLAST), whole),
+            "a body hit" to after(sniped.copy(head = false), whole),
+        )
+        for ((why, end) in deadly) assertEquals(0.0 to "Kill", end.foes[0].hp to end.told().last(), why)
+
+        val weak = after(sniped, whole, hp = 0.5)
+        assertEquals(0.5 to listOf("Hit", "ArmourBroken"), weak.foes[0].hp to weak.told(), "The helmet never heals")
+
+        // Half the force costs the helmet 133.1 and leaves 108.9, which this man survives without the rule.
+        val strong = after(sniped.copy(scale = 0.5), whole, hp = 420.0)
+        assertEquals(311.1, strong.foes[0].hp, 1e-9)
+        assertEquals(96.9, strong.foes[0].helmet?.left ?: 0.0, 1e-9)
+        // The same hit would kill this one, so the helmet gives all it has.
+        val saved = after(sniped.copy(scale = 0.5), whole)
+        assertEquals(1.0 to null, saved.foes[0].hp to saved.foes[0].helmet)
+    }
+
+    @Test
     fun `Damage · a killing hit breaks the vest before the kill`() {
         val world = duel(hp = 1.0)
         world.foes[0].vest = Armour(ArmourLevel.ONE, left = 1.0)
