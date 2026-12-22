@@ -930,4 +930,36 @@ class DamageTest {
         applyHit(scratched, shot.copy(damage = 1.0))
         assertEquals(0.6, scratched.foes[0].vest?.left ?: 0.0, 1e-9, "A scratch does not use it up")
     }
+
+    @Test
+    fun `Damage · a soldier who gets up again leaves his old death behind`() {
+        val lethal = Hit(target = 0, damage = 900.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK)
+        val saved = Rules.BASE
+            .with(Stage.DAMAGE) { applyHit(it, lethal) }
+            .with(Stage.ITEMS) { revive(it, health = 30.0) }
+        fun after(rules: Rules) = duel().also { rules.step(it, Input()) }
+
+        val up = after(saved)
+        assertEquals(Triple(30.0, Status.PLAYING, null), Triple(up.soldier.hp, up.status, up.death))
+        val byHand = after(saved.with(Stage.OBJECTIVES) { it.soldier.hp = 0.0 })
+        assertEquals(Event.Lost(death = null), byHand.events.last(), "The first killer has nothing to do with this death")
+        val again = after(saved.with(Stage.OBJECTIVES) { applyHit(it, lethal.copy(by = 6)) })
+        assertEquals(6L, (again.events.last() as Event.Lost).death?.who, "The second killer is named")
+    }
+
+    @Test
+    fun `Damage · only the fallen are revived, and only with real health`() {
+        val well = duel()
+        well.soldier.hp = 10.0
+        revive(well, health = 30.0)
+        assertEquals(10.0, well.soldier.hp)
+
+        val down = duel()
+        applyHit(down, Hit(target = 0, damage = 900.0, cause = Cause.FALL, from = Vec2(10.0, 15.0), by = null))
+        val death = down.death
+        for (bad in listOf(0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY)) revive(down, bad)
+        assertEquals(0.0 to death, down.soldier.hp to down.death, "Nothing real, so he stays down and the record stays")
+        revive(down, health = 500.0)
+        assertEquals(100.0 to null, down.soldier.hp to down.death, "Never above full health")
+    }
 }

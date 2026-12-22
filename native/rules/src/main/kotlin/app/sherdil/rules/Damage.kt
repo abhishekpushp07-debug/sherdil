@@ -89,8 +89,15 @@ fun applyHit(world: World, hit: Hit) {
     forget(world, target.id)
 }
 
-/** The only way anyone gains health. It stops at the limit, never lowers whoever is above it, and never brings back the dead. */
+/** The only way the living gain health. It stops at the limit, never lowers whoever is above it, and never brings back the dead. */
 fun heal(body: Body, amount: Double, limit: Double) {
     val hurt = body.hp > 0.0 && body.hp < limit
     if (hurt && positive(amount)) body.hp = min(limit, body.hp + amount)
+}
+
+/** The only way back for a soldier who is down. His next death must have its own cause, so the old record goes. */
+fun revive(world: World, health: Double) {
+    if (world.soldier.hp > 0.0 || !positive(health)) return
+    world.soldier.hp = min(Player.HP, health)
+    world.death = null
 }
