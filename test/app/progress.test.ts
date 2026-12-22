@@ -102,3 +102,14 @@ test('progress: apply returns a new save and leaves the old one', () => {
   assert.deepEqual(result.unlocked, []);
   assert.deepEqual(save, newSave());
 });
+
+test('progress: a win stores its stars', () => {
+  const save = newSave();
+  save.coins = 45;
+  save.totals.runs = 7;
+  const settled = applyResult(save, runResult({ won: true, stars: 2 }));
+  assert.deepEqual(settled.save.stars, { 1: 2 });
+  assert.deepEqual(save.stars, {});
+  assert.equal(settled.save.coins, 45);
+  assert.deepEqual(settled.save.totals, save.totals);
+});

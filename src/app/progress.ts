@@ -22,8 +22,10 @@ const missionIds = MISSIONS.map(({ id }) => id);
 
 export type Unlock = Exclude<Reward, { kind: 'coins' | 'saathi' }> | { readonly kind: 'saathi'; readonly id: SaathiKind };
 
-export function applyResult(save: Save, _run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
-  return { save: { ...save }, unlocked: [] };
+export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
+  const next = { ...save };
+  if (run.won && missionIds.includes(run.mission)) next.stars = { ...save.stars, [run.mission]: run.stars };
+  return { save: next, unlocked: [] };
 }
 
 export function unlocked(save: StarProgress, id: number): boolean {
