@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -53,7 +54,7 @@ class SightTest {
         val edge = Vec2(4.0, 4.0)
         for (shape in listOf(circle, box)) {
             assertEquals(0.4, crossing(left, right, shape))
-            assertEquals(if (shape == circle) 0.4 else 0.3, crossing(right, left, shape))
+            assertEquals(if (shape == circle) 0.4 else 0.3, checkNotNull(crossing(right, left, shape)), 1e-12)
             assertEquals(3.0 / 8, crossing(Vec2(5.0, 8.0), Vec2(5.0, 0.0), shape))
             // It ends on the edge, or starts on it or inside.
             assertEquals(1.0, crossing(left, edge, shape))
@@ -203,7 +204,8 @@ class SightTest {
             wall(CoverKind.CRATE, 12.0, 7), wall(CoverKind.BRICK_WALL, 15.0, 4),
         )
         assertEquals(Trace(0.5, 0.0, listOf(7, 4)), trace(bulletPath(row, from, 1.0, to, 1.0, 4)))
-        assertEquals(Trace(0.1, 0.0, listOf(5)), trace(bulletPath(row, to, 1.0, from, 1.0, 4)))
+        // A share met from the east is what is left of the share from the west.
+        assertEquals(Trace(1 - 0.9, 0.0, listOf(5)), trace(bulletPath(row, to, 1.0, from, 1.0, 4)))
 
         // Sandbags that shelter a crouched man stop the round too, until the shooter is high enough.
         for ((ground, blocked) in listOf(0.0 to true, 3.0 to false)) {
@@ -354,6 +356,30 @@ class SightTest {
             repeat(60) { ((clear + blocked) / 2).let { if (blocks(it)) blocked = it else clear = it } }
             for (hair in -300..300) lifted(clear + hair * 1e-16).let { (a, b) -> check(shape, a, b) }
         }
+        // A low rock that is only grazed hides the prone man and his watcher from each other, or neither.
+        val rock = field(piece(CoverKind.ROCK, Shape.Circle(39.24166843033705, 31.508233191381176, 1.1)))
+        assertEquals(false to false, bothWays(rock, Vec2(31.5, 39.0), STAND, Vec2(45.3, 22.6), PRONE))
+        var stopped = 0
+        repeat(4000) {
+            val from = Vec2(rng.between(5.0, 55.0), rng.between(5.0, 55.0))
+            val heading = rng.between(0.0, 2 * PI)
+            val to = from + forward(heading) * rng.between(12.0, 30.0)
+            // The rock touches the line from one side, well away from both men. Some lie a hair nearer or farther.
+            val radius = 0.5 + rng.below(20) * 0.1
+            val hair = (rng.below(5) - 2) * 1e-15
+            val middle = between(from, to, rng.between(0.4, 0.6)) + forward(heading + PI / 2) * (radius + hair)
+            val world = field(piece(CoverKind.ROCK, Shape.Circle(middle.x, middle.y, radius)))
+            val ways = bothWays(world, from, STAND, to, PRONE)
+            assertEquals(ways.first, ways.second, "$from to $to past ${world.cover[0].shape}")
+            val rounds = bulletPath(world, from, STAND, to, PRONE, 4) to bulletPath(world, to, PRONE, from, STAND, 4)
+            assertEquals(!ways.first to !ways.first, rounds.first.blocked to rounds.second.blocked)
+            if (!ways.first) {
+                stopped++
+                assertEquals(1.0, checkNotNull(rounds.first.stoppedAt) + checkNotNull(rounds.second.stoppedAt), 1e-6, "Both stop where they touch")
+            }
+        }
+        assertTrue(stopped in 300..3700, "$stopped of 4000 grazes stopped the line")
+
         // Two walls that meet at a corner leave no gap to look through.
         val joined = field(
             piece(CoverKind.BRICK_WALL, Shape.Box(10.1, 10.1, 0.3, 0.7), id = 1), piece(CoverKind.BRICK_WALL, Shape.Box(10.4, 10.8, 5.0, 5.0), id = 2),
