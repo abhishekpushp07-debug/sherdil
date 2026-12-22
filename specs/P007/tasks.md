@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P007 Performance baseline: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.22 [ASTRA] [T1] Count new objects made each tick
 - [x] P007.23 [SOL] [T5] Record allocations for the busy cases
 - [x] P007.24 [ASTRA] [T5] Decide whether crowd speed work is needed
-- [ ] P007.25 [SOL] [T2] Phase gate: converge phase 7
+- [x] P007.25 [SOL] [T2] Phase gate: converge phase 7
 
 ### P007.01  Read bench arguments   [SOL] [T1]
 Goal:   The bench tool turns mission and seconds words into a typed request and rejects nonsense.
@@ -252,3 +254,10 @@ Do:     1. Walk the success list in spec.md and point at the code or test for ea
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not mark it Converged while any success line still has nothing to point at.
+
+## Phase evidence
+
+- The three-run table in `docs/BASELINE.md` covers missions 1, 8, 18, 20 and Endless. Their median-run p99 values were 0.188, 0.570, 0.666, 0.455 and 0.452 ms. Each meets the strict 4 ms rule budget.
+- The first six-case run in P007.15 passed all five regular cases and exceeded the budget at 5.576 ms under stress. The repeat in P007.24 is recorded with its decision and all six verdicts in `docs/DECISIONS.md`.
+- `docs/PERFORMANCE.md` reports all 21 weapon and level combinations, five sampled CPU hot spots and the five allocation samples. The profile stays out of source control.
+- The game rules and the rendering code have separate costs. These Node measurements do not establish a frame rate on a phone.
