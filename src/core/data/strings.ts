@@ -10,6 +10,7 @@ export const STRINGS: Record<string, Row> = {
   'title.op': ['OPERATION TILAK', 'ऑपरेशन तिलक', 'OPERATION TILAK'],
   'screen.turn': ['Phone seedha karo', 'फ़ोन सीधा करो', 'Turn your phone upright'],
   'save.reset': ['Save nahi khula. Nayi shuruaat.', 'सेव नहीं खुला। नई शुरुआत।', 'Save unreadable. Starting fresh.'],
+  'save.update': ['Is progress ko kholne ke liye app update karo.', 'इस प्रगति को खोलने के लिए ऐप अपडेट करें।', 'Update the app to open this progress.'],
   'save.recovered': ['Backup se save mil gaya.', 'बैकअप से सेव मिल गया।', 'Progress restored from backup.'],
   'save.future': ['Update karo. Tab tak save band hai.', 'अपडेट करें। तब तक सेव बंद है।', 'Update Sherdil to save your progress.'],
   'save.unavailable': ['Abhi progress save nahi hogi.', 'अभी प्रगति सेव नहीं होगी।', 'Progress cannot be saved right now.'],

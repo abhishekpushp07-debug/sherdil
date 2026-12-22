@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal, applyTotals, exportText, importText } from '../../src/app/save.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
@@ -222,6 +223,15 @@ test('save samples: all load', () => {
     assert.equal(loaded.save.coins, sample.expected.coins, sample.name);
     assert.equal(storage.get(SAVE_KEY), raw, sample.name);
     if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, sample.raw);
+  }
+});
+
+test('save notices: three languages', () => {
+  for (const key of ['save.reset', 'save.update']) {
+    const lines = STRINGS[key];
+    assert.ok(lines, key);
+    assert.equal(lines.length, 3, key);
+    for (const line of lines) assert.ok(line.trim().length > 0 && Array.from(line).length < 70, key);
   }
 });
 

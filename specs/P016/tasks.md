@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.19 [SOL] [T1] Export the save as text in dev
 - [x] P016.20 [SOL] [T5] Add dev keys for export and import
 - [x] P016.21 [ASTRA] [T1] Survive a full or blocked storage
-- [ ] P016.22 [SOL] [T1] Add the two save notice strings
+- [x] P016.22 [SOL] [T1] Add the two save notice strings (repaired)
 - [ ] P016.23 [ASTRA] [T5] Port the game to the new save
 - [ ] P016.24 [SOL] [T5] Save at the end of each mission
 - [ ] P016.25 [SOL] [T2] Phase gate: the save system
@@ -221,7 +221,7 @@ If stuck: A failed backup copy must not stop the attempt to write the main key.
 ### P016.22  Add the two save notice strings   [SOL] [T1]
 Goal:   Lines for a reset save and an update request exist in all three languages.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/save.test.ts
+Change: src/core/data/strings.ts, test/app/save.test.ts, design/data.json
 Do:     1. Write the test "save notices: three languages": save.reset and save.update each have three non-empty lines. 2. Add key save.reset saying the old progress could not be read and a new game has started. 3. Add key save.update asking the player to update the app to open this progress.
 Check:  npm run test:one -- "save notices: three languages"
 Expect: 1 pass, 0 fail

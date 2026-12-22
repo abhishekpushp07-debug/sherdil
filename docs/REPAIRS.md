@@ -27,3 +27,5 @@ P015.15 | missing file | was: test/app/i18n.test.ts, src/core/data/strings.ts, d
 P015.17 | missing file | was: src/web/main.ts and src/render/draw.ts | now: use the re-exported text implementation in src/render/primitives.ts and match the font stack in src/app/drawScreen.ts.
 
 P016.13 | wrong fact | was: no earlier versions need migration | now: the unversioned prototype and version 0 already have a strict converter. Run it for those profiles and preserve every field of complete version 1 profiles, including those missing just their version marker.
+
+P016.22 | missing file | was: src/core/data/strings.ts, test/app/save.test.ts | now: include design/data.json to keep the exported save.update notice in sync.
