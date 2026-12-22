@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Vector3 } from 'three';
 import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { soaringBird } from '../../src/render/valley/soaring.ts';
 
@@ -33,4 +34,20 @@ test('brief vulture: one adult silhouette with slotted wingtips and a long diamo
     material.dispose();
   }
   assert.ok(soaringBird(missionById(1)));
+});
+
+test('brief vulture: a continuous glide banks into its turn and points along the actual air track', () => {
+  const {mesh,update} = soaringBird(missionById(1))!;
+  const from = mesh.position.clone();
+  let yaw = mesh.rotation.y;
+  for (let i=1;i<=126;i++) {
+    update(i/30);
+    const v = new Vector3().subVectors(mesh.position,from).multiplyScalar(30);
+    assert.ok(v.length()>9 && v.length()<12 && v.z>9 && Math.abs(v.y)<2);
+    assert.ok(new Vector3(0,0,1).applyQuaternion(mesh.quaternion).angleTo(v)<.1);
+    assert.ok(mesh.rotation.y<yaw && yaw-mesh.rotation.y<.01);
+    assert.ok(mesh.rotation.z>.05 && mesh.rotation.z<.22);
+    from.copy(mesh.position);
+    yaw = mesh.rotation.y;
+  }
 });
