@@ -150,12 +150,14 @@ private class Talk(private val world: World, private val squads: Squads, private
         return true
     }
 
-    /** The tick of his newest news. A glimpse counts only once it has alarmed him, or a warning would be lost on him. */
+    /**
+     * The tick of his newest sighting, his own or one he was told. A sound is too vague to count. A glimpse counts only
+     * once it has alarmed him, or a warning would be lost on him.
+     */
     private fun knows(foe: Foe, member: Member): Long {
-        val told = member.contact?.seen ?: -1
         val sense = Senses.of(world)[foe]
-        if (sense.aware < Notice.ALERT.aware) return told
-        return maxOf(told, sense.lastSeenTick ?: -1, sense.heard?.tick ?: -1)
+        val seen = sense.lastSeenTick.takeIf { sense.aware >= Notice.ALERT.aware }
+        return maxOf(member.contact?.seen ?: -1, seen ?: -1)
     }
 }
 

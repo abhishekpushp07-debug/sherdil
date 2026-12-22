@@ -78,6 +78,15 @@ class RadioTest {
         vest.step(200)
         assertEquals(listOf(0L to 2L, 90L to 4L, 90L to 5L, 90L to 6L), learned(vest))
 
+        // The receiver hears something vague while the report is on its way. He still learns the clear sighting and passes it on.
+        val noisy = alarm()
+        noisy.step(30)
+        noisy.think(5, Alarm.ALERT)
+        noisy.sense(5).aware = 80.0
+        noisy.heard(5, 170.0, 60.0, tick = 30)
+        noisy.step(31)
+        assertEquals(listOf(0L to 2L, 60L to 4L, 60L to 5L, 60L to 6L), learned(noisy))
+
         // Dead before the alarm, killed while he sends or in the very tick it would arrive, or surrendered: nothing gets out.
         val dead = alarm()
         dead.world.foe(2)!!.hp = 0.0

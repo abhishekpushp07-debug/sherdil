@@ -123,6 +123,16 @@ class TalkTest {
         assertEquals(listOf(3L), busy.all<Told>().map { it.second.receiver })
         assertEquals(listOf(Alarm.COMBAT, Alarm.COMBAT), listOf(busy.alarm(2), busy.alarm(3)))
         assertEquals(100.0, busy.sense(3).aware)
+
+        // A vague sound, however fresh, gives way to a clear sighting.
+        val vague = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+        vague.step(10)
+        vague.think(2, Alarm.ALERT)
+        vague.sense(2).aware = 80.0
+        vague.heard(2, 170.0, 60.0, tick = 10)
+        vague.notices(1, 150.0, 90.0)
+        vague.step()
+        assertEquals(Contact(Vec2(150.0, 90.0), seen = 10, message = 1), vague.member(2).contact)
     }
 
     @Test
