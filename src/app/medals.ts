@@ -106,6 +106,7 @@ function onRun(test: (facts: RunFacts, save: Save) => boolean): Rule {
 }
 
 const starsHeld = (n: number) => onRun((_, save) => totalStars(save) >= n);
+const careerKills = (n: number) => onRun((_, save) => save.totals.kills >= n);
 
 const rules: Partial<Record<MedalId, Rule>> = {
   pehli_jeet: onRun(f => f.won),
@@ -113,6 +114,9 @@ const rules: Partial<Record<MedalId, Rule>> = {
   tilak: onRun(f => f.won && f.mission === 20),
   taare_15: starsHeld(15), taare_30: starsHeld(30),
   taare_45: starsHeld(45), taare_60: starsHeld(60),
+  dher_100: careerKills(100), dher_1000: careerKills(1000),
+  dher_5000: careerKills(5000), dher_20000: careerKills(20000),
+  dher_run_500: onRun(f => f.kills >= 500), dher_run_1000: onRun(f => f.kills >= 1000),
   do_kandhe: onRun(f => f.won && f.mission === 14),
 };
 

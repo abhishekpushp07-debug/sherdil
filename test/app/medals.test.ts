@@ -127,3 +127,16 @@ for (const [id, required] of [
     assert.ok(!check(short, runFacts({ won: true, stars: 2 })).includes(id));
   });
 }
+
+for (const [id, target, single] of [
+  ['dher_100', 100, false], ['dher_1000', 1000, false], ['dher_5000', 5000, false],
+  ['dher_20000', 20000, false], ['dher_run_500', 500, true], ['dher_run_1000', 1000, true],
+] as const) {
+  function reached(n: number) {
+    const save = newSave();
+    save.totals.kills = single ? 20000 : n;
+    return check(save, runFacts({ kills: single ? n : 1 })).includes(id);
+  }
+  test(`medals dher: ${id} earned`, () => assert.ok(reached(target)));
+  test(`medals dher: ${id} not yet`, () => assert.ok(!reached(target - 1)));
+}
