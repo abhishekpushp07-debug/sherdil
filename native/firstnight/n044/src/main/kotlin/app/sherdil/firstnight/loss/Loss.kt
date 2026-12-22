@@ -13,17 +13,20 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 
 /** The building the soldier defends, as the mission sees it. */
-data class Post(val id: Long, val name: String, val hp: Double)
+data class Post(val id: Long, val name: String, val hp: Double, val maxHp: Double)
+
+/** The post fell and the run is lost. Event.Lost only ever means that the soldier died. */
+data class PostLost(val post: Post) : Event
 
 sealed interface Cause {
-    /** The hit is null when no recorded shot explains the fall. */
+    /** The hit is null when his health ran out and nobody is recorded as having killed him. */
     data class SoldierFell(val at: Vec2, val hit: FatalHit?) : Cause
     data class PostFell(val post: Post) : Cause
 }
 
 /**
- * The round that killed the soldier, as it was when it was fired. The kind is null when the shooter is no longer in
- * the world. The origin and the distance in metres are null when no shot was recorded, as with a blade.
+ * What killed the soldier. The kind is null when the shooter is no longer in the world. The origin is where the fatal
+ * round was fired from, and the distance is in metres. Both are null when no such shot was recorded, as with a blade.
  */
 data class FatalHit(val actor: Long, val kind: FoeKind?, val weapon: Weapon, val origin: Vec2?, val distance: Double?) {
     internal fun digest(into: Digest) = with(into) {
@@ -35,14 +38,19 @@ data class FatalHit(val actor: Long, val kind: FoeKind?, val weapon: Weapon, val
     }
 }
 
-/** Why the run was lost, and the tick it happened on. It never changes. */
-data class Loss(val tick: Long, val cause: Cause)
+/** Everything that lost the run on its last tick, the most important first. It never changes. */
+data class Loss(val tick: Long, val causes: List<Cause>) {
+    val primary get() = causes.first()
+}
 
+/** Null while the run goes on, and when it was won or lost for a reason that is not listed here. */
 val World.loss: Loss? get() = (parts[PART] as LossPart?)?.loss
 
 /** Add it after every rule that can end the run. It explains a loss and never decides one. */
 fun Rules.withLossRecord(post: (World) -> Post?): Rules = with(Stage.END) { world ->
-    if (world.status == Status.LOST) causeOf(world, post(world))?.let { world.parts[PART] = LossPart(Loss(world.tick, it)) }
+    val causes = if (world.status == Status.LOST) causesOf(world, post(world)) else emptyList()
+    if (causes.isNotEmpty()) world.parts[PART] = LossPart(Loss(world.tick, causes))
+    for (cause in causes) if (cause is Cause.PostFell) world.events += PostLost(cause.post)
 }
 
 private const val PART = "n044"
@@ -52,17 +60,20 @@ private class LossPart(val loss: Loss) : Part {
 
     override fun digest(into: Digest) = with(into) {
         add(loss.tick)
-        when (val cause = loss.cause) {
-            is Cause.SoldierFell -> { add(0); add(cause.at); addOptional(cause.hit) { it.digest(this) } }
-            is Cause.PostFell -> { add(1); add(cause.post.id); add(cause.post.name); add(cause.post.hp) }
+        addAll(loss.causes) { cause ->
+            when (cause) {
+                is Cause.SoldierFell -> { add(0); add(cause.at); addOptional(cause.hit) { it.digest(this) } }
+                // Its name is for the screen, so the language must not change the fingerprint.
+                is Cause.PostFell -> { add(1); add(cause.post.id); add(cause.post.hp); add(cause.post.maxHp) }
+            }
         }
     }
 }
 
-private fun causeOf(world: World, post: Post?): Cause? = when {
-    world.soldier.hp <= 0.0 -> Cause.SoldierFell(world.soldier.pos, fatalHit(world))
-    post != null && post.hp <= 0.0 -> Cause.PostFell(post)
-    else -> null
+private fun causesOf(world: World, post: Post?): List<Cause> = when {
+    world.soldier.hp <= 0.0 -> listOf(Cause.SoldierFell(world.soldier.pos, fatalHit(world)))
+    post != null && post.hp <= 0.0 -> listOf(Cause.PostFell(post))
+    else -> emptyList()
 }
 
 /** The only place that reads raw combat events, so richer ones can replace them here. */

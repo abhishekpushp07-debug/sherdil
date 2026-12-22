@@ -45,21 +45,24 @@ private fun yard() = Scenario(
 ).world(seed = 7).also { it.parts["fakePost"] = FakePost(250.0) }
 
 /** On tick 3 the given things happen. A burnt post loses the mission, as its own phase will decide. */
-private fun rules(onTick3: (World) -> Unit) = Rules.BASE
+private fun rules(hutName: String = "Signal hut", onTick3: (World) -> Unit) = Rules.BASE
     .with(Stage.DAMAGE) { if (it.tick == 3L) onTick3(it) }
     .with(Stage.OBJECTIVES) { if (it.fakePost.hp <= 0.0) it.status = Status.LOST }
-    .withLossRecord { Post(HUT, "Signal hut", it.fakePost.hp) }
+    .withLossRecord { Post(HUT, hutName, it.fakePost.hp, maxHp = 250.0) }
 
 private fun Rules.play(world: World, ticks: Int = 10) = world.also {
     repeat(ticks) { step(world, Input(holdFire = true)) }
 }
 
-/** A round that cannot miss. */
-private fun World.shootSoldier(by: Long, weapon: Weapon = Weapon.AK) = shootAt(this, foe(by)!!, weapon, soldier, chance = 1.0)
+/** A round that cannot miss, unless the chance is 0. */
+private fun World.shootSoldier(by: Long, weapon: Weapon = Weapon.AK, chance: Double = 1.0) =
+    shootAt(this, foe(by)!!, weapon, soldier, chance)
 
 private val WEST_HIT = FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.AK, origin = Vec2(10.0, 30.0), distance = 20.0)
 
-private val World.fatalHit get() = (loss!!.cause as Cause.SoldierFell).hit
+private val BURNT_HUT = Post(HUT, "Signal hut", hp = 0.0, maxHp = 250.0)
+
+private val World.fatalHit get() = (loss!!.primary as Cause.SoldierFell).hit
 
 class LossTest {
     @Test
@@ -67,8 +70,10 @@ class LossTest {
         val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
         val burnt = rules { it.fakePost.hp = 0.0 }.play(yard())
 
-        assertEquals(Loss(3, Cause.SoldierFell(at = Vec2(30.0, 30.0), WEST_HIT)), shot.loss)
-        assertEquals(Loss(3, Cause.PostFell(Post(HUT, "Signal hut", hp = 0.0))), burnt.loss)
+        assertEquals(Loss(3, listOf(Cause.SoldierFell(at = Vec2(30.0, 30.0), WEST_HIT))), shot.loss)
+        assertEquals(Loss(3, listOf(Cause.PostFell(BURNT_HUT))), burnt.loss)
+        assertEquals(listOf<Event>(Event.Lost), shot.events.filter { it is Event.Lost || it is PostLost })
+        assertEquals(listOf<Event>(PostLost(BURNT_HUT)), burnt.events)
     }
 
     @Test
@@ -95,11 +100,12 @@ class LossTest {
 
         camera = 2.0
         world.foe(WEST)!!.pos = Vec2(50.0, 50.0)
+        world.foe(WEST)!!.heading = 3.0
         world.soldier.pos = Vec2(5.0, 5.0)
         rules.play(world)
 
         assertEquals(0.5, report.viewHeading)
-        assertEquals(Cause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT), report.loss.cause)
+        assertEquals(Cause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT), report.loss.primary)
         assertEquals(report.loss, world.loss)
     }
 
@@ -162,5 +168,57 @@ class LossTest {
             it.soldier.hp = 0.0
         }.play(yard())
         assertNull(unknown.fatalHit)
+    }
+
+    @Test
+    fun `Loss · a round that misses after he falls is not the cause`() {
+        val world = rules {
+            it.soldier.hp = 20.0
+            it.shootSoldier(WEST)
+            it.shootSoldier(NORTH, chance = 0.0)
+        }.play(yard())
+        assertEquals(WEST_HIT, world.fatalHit)
+    }
+
+    @Test
+    fun `Loss · a man who shot and missed is not blamed for a death without a shot`() {
+        val world = rules {
+            it.shootSoldier(NORTH, chance = 0.0)
+            it.soldier.hp = 0.0
+        }.play(yard())
+        assertEquals(Loss(3, listOf(Cause.SoldierFell(Vec2(30.0, 30.0), hit = null))), world.loss)
+    }
+
+    @Test
+    fun `Loss · a distance never comes from another weapon the killer fired`() {
+        val world = rules {
+            it.shootSoldier(WEST, chance = 0.0)
+            it.soldier.hp = 0.0
+            it.events += Event.Kill(WEST, Weapon.UBGL, it.soldier.id, it.soldier.pos)
+        }.play(yard())
+        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.UBGL, origin = null, distance = null), world.fatalHit)
+    }
+
+    @Test
+    fun `Loss · a man healed on the tick he was hit plays on`() {
+        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = 40.0 }
+            .play(yard())
+        assertEquals(Status.PLAYING, world.status)
+        assertNull(world.loss)
+    }
+
+    @Test
+    fun `Loss · a run lost for another reason has no record`() {
+        val world = rules { it.status = Status.LOST }.play(yard())
+        assertEquals(Status.LOST, world.status)
+        assertNull(world.loss)
+    }
+
+    @Test
+    fun `Loss · the language of the hut's name leaves the fingerprint alone`() {
+        fun burn(name: String) = rules(name) { it.fakePost.hp = 0.0 }.play(yard())
+        assertNotEquals(burn("Signal hut").loss, burn("सिग्नल झोपड़ी").loss)
+        assertEquals(burn("Signal hut").fingerprint(), burn("सिग्नल झोपड़ी").fingerprint())
     }
 }
