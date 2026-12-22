@@ -118,10 +118,9 @@ class DamageTest {
         applyHit(world, shot)
         assertEquals(910.0 to null, foe.hp to foe.vest, "The last hit is softened only by what was left")
 
-        // In binary, 0.8 less 0.7 less 0.1 is not quite zero. That dust is not a vest.
-        foe.vest = Armour(ArmourLevel.ONE, left = 0.8)
-        applyHit(world, shot.copy(damage = 0.7 / 0.3))
-        applyHit(world, shot.copy(damage = 0.1 / 0.3))
+        // 25 hits of 4.8 use up 120 exactly, but in binary a speck is left over. That is not a vest.
+        foe.vest = ArmourLevel.ONE.newVest()
+        repeat(25) { applyHit(world, shot.copy(damage = 16.0)) }
         assertEquals(null, foe.vest)
     }
 
