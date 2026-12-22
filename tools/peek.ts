@@ -9,7 +9,7 @@ import { tr } from '../src/core/data/strings.ts';
 import { applyChoice } from '../src/core/levelup.ts';
 import { createWorld } from '../src/core/sim.ts';
 import type { World } from '../src/core/types.ts';
-import { BAND, drawSoldier, gearOf, PAL, drawWorld, fxNew } from '../src/render/draw.ts';
+import { BAND, drawSoldier, gearOf, PAL, drawWorld, fxNew, fxStep } from '../src/render/draw.ts';
 import { box, type Ctx } from '../src/render/primitives.ts';
 
 function passiveCards(world: World) {
@@ -79,17 +79,23 @@ const languageFirst = first === '0' || first === '1' || first === '2';
 const lang = Number((languageFirst ? first : second) ?? 2);
 const variant = languageFirst ? second : first;
 const kind = SAATHI_ORDER.find(id => id === variant);
-if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers') || (lang !== 0 && lang !== 1 && lang !== 2)
+if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst') || (lang !== 0 && lang !== 1 && lang !== 2)
   || (variant !== undefined && (mode !== 'squad-cards' || (variant !== 'level' && kind === undefined)))) {
-  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers> [0|1|2] [level|rifle|marksman|gunner|medic]');
+  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst> [0|1|2] [level|rifle|marksman|gunner|medic]');
 }
 const world = createWorld(missionById(1), 9, expectedLoadout(1));
 const canvas = createCanvas(VIEW.w, VIEW.h);
 const c = canvas.getContext('2d') as unknown as Ctx;
-if (mode === 'timers') {
-  Object.assign(world.p, { gussa: 7.2, goli: 1.5, reveal: 10, tiranga: 4.4 });
-  world.tick = 9;
-  drawWorld(c, world, fxNew(), tr(lang));
+if (mode === 'timers' || mode === 'burst') {
+  const fx = fxNew();
+  if (mode === 'timers') {
+    Object.assign(world.p, { gussa: 7.2, goli: 1.5, reveal: 10, tiranga: 4.4 });
+    world.tick = 9;
+  } else {
+    fxStep(fx, [{ type: 'pickup', kind: 'gussa' }], world.p.pos);
+    for (let tick = 0; tick < 5; tick++) fxStep(fx, []);
+  }
+  drawWorld(c, world, fx, tr(lang));
 } else {
   const kinds = kind ? [kind] : SAATHI_ORDER.filter(id => id !== 'marksman');
   const views = mode === 'passive-cards' ? passiveCards(world)

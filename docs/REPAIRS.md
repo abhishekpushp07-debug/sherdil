@@ -356,3 +356,5 @@ P041.10 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.
 P041.11 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-panels.ts, test/app/hud.test.ts. The shared HUD reexports its power list from field-panels.ts.
 
 P041.12 | missing file | was: src/render/hud.ts, tools/peek.ts | now: src/render/field-panels.ts, tools/peek.ts. The shared HUD already owns its power slots in field-panels.ts.
+
+P041.13 | missing file | was: src/render/draw.ts, tools/peek.ts | now: src/render/draw.ts, src/web/main.ts, tools/peek.ts. The pickup event needs the current position from the web shell to place the effect in world space.

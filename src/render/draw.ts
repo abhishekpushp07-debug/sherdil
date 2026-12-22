@@ -135,9 +135,26 @@ export type Fx = {
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, n: 0 });
 
 const RADIO_TICKS = 4 / DT;
+const PICKUP_COLOURS: Record<Exclude<PickupKind, 'josh'>, string> = {
+  gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
+};
 
-/** Feed one tick of game events into the effects. Enemy blood only: a spray and a stain where each one falls. */
-export function fxStep(fx: Fx, events: readonly GameEvent[]): void {
+function pickupBurst(fx: Fx, kind: Exclude<PickupKind, 'josh'>, pos: Readonly<Vec>): void {
+  const turn = hash(fx.n, 0);
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16 + turn) * Math.PI * 2;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const speed = 100 + hash(i, fx.n) * 45;
+    fx.sparks.push({
+      x: pos.x + 13 * dx, y: pos.y + 13 * dy, vx: dx * speed, vy: dy * speed,
+      life: 0.43, color: PICKUP_COLOURS[kind], r: 3.8,
+    });
+  }
+  fx.n++;
+}
+
+/** Feed one tick of game events into the effects. Pickup events use the soldier's position for their burst. */
+export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>): void {
   if (fx.radio) {
     const ticks = Math.round(fx.radio.age / DT) + 1;
     if (ticks >= RADIO_TICKS) fx.radio = null;
@@ -156,6 +173,9 @@ export function fxStep(fx: Fx, events: readonly GameEvent[]): void {
       case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
       case 'hurt': fx.hurt = 0.35; fx.shake = Math.max(fx.shake, 4); break;
       case 'radio': fx.radio = { key: e.key, age: 0 }; break;
+      case 'pickup':
+        if (playerPos && e.kind !== 'josh') pickupBurst(fx, e.kind, playerPos);
+        break;
       default: break;
     }
   }

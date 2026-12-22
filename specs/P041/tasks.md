@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.10 [SOL] [T1] Test the pickup radius (repaired)
 - [x] P041.11 [SOL] [T1] Move HUD timers into a pure function (repaired)
 - [x] P041.12 [SOL] [T5] Show a shrinking bar on each timer (repaired)
-- [ ] P041.13 [SOL] [T5] Add a burst effect when a crate is taken
+- [x] P041.13 [SOL] [T5] Add a burst effect when a crate is taken (repaired)
 - [ ] P041.14 [SOL] [T5] Show the power name when picked up
 - [ ] P041.15 [SOL] [T1] Choose a sound for each pick-up
 - [ ] P041.16 [SOL] [T1] Play the right pick-up sound in game
@@ -140,7 +140,7 @@ If stuck: Keep each bar inside its own row of the design list box.
 ### P041.13  Add a burst effect when a crate is taken   [SOL] [T5]
 Goal:   Taking a crate throws a short ring of sparks in that power colour.
 Read:   src/render/draw.ts, src/core/types.ts
-Change: src/render/draw.ts, tools/peek.ts
+Change: src/render/draw.ts, src/web/main.ts, tools/peek.ts
 Do:     1. In fxStep, on a pickup event, add 16 sparks around the soldier in the power colour. 2. Add one colour per pick-up kind in a table. 3. Skip josh, which emits no event. 4. Add the peek case "burst" drawn a few ticks after a pickup.
 Check:  LOOK: run node tools/peek.ts burst and open out/peek.png; a ring of coloured sparks surrounds the soldier.
 Expect: a visible spark ring around the soldier
