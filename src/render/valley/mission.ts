@@ -38,9 +38,8 @@ export function missionScene(
   const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant, reducedMotion);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh, health.mesh);
   if (bridge) scene.add(bridge);
-  const breath = world.m.id === 1 && !reducedMotion && !world.m.modifiers.blizzard
-    ? fieldBreath(player.root.getObjectByName('head')!, player.camera.position) : null;
-  if (breath) scene.add(breath.mesh);
+  const coldAir = !reducedMotion && !world.m.modifiers.blizzard;
+  let breath: ReturnType<typeof fieldBreath> | undefined;
 
   const rescue = objective.kind === 'rescue' ? rescueView(player.root, reducedMotion) : null;
   if (rescue) scene.add(rescue.root);
@@ -62,7 +61,12 @@ export function missionScene(
     bridge?.updateWater(world.tick);
     player.update(world, closeView, brace);
     brass?.update(world.tick);
-    breath?.update(world.tick);
+    // Only Mission 1 opens near the player. Other wide views need no breath resources.
+    if (coldAir && !breath && (closeView || (m.id === 1 && seconds < 1.1))) {
+      breath = fieldBreath(player.root.getObjectByName('head')!, player.camera.position, m.id === 1);
+      scene.add(breath.mesh);
+    }
+    breath?.update(world.tick, closeView && player.atRest());
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);
     actors.update(world);

@@ -129,7 +129,8 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     cooldown = cd;
     return last === lastFire;
   }
-  return { root, place, reset };
+  const atRest = () => gait?.watch === 1 && !gait.brace;
+  return { root, place, reset, atRest };
 }
 
 export function playerView(reducedMotion = false, look?: SoldierLook) {
@@ -172,5 +173,5 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
     // Use the first recoil tick even when the shell has already consumed the fire event.
     if (flash) flash.visible = recoilStart && status === 'playing';
   }
-  return { root: player.root, camera, update, flash };
+  return { root: player.root, camera, update, flash, atRest: player.atRest };
 }
