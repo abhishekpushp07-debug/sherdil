@@ -3,12 +3,12 @@ package app.sherdil.ai.n027
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 
-/** What each level multiplies here. From design2/difficulty.json. The rules own its damage, because they apply it. */
-internal enum class LevelRow(val reaction: Double, val skill: Double, val numbers: Double) {
-    RANGROOT(1.4, 0.8, 0.8),
-    JAWAN(1.0, 1.0, 1.0),
-    COMMANDO(0.8, 1.15, 1.15),
-    SHERDIL(0.65, 1.25, 1.25),
+/** What each level multiplies here, and whether the director eases off when the soldier is hurt. From design2/difficulty.json. The rules own its damage, because they apply it. */
+internal enum class LevelRow(val reaction: Double, val skill: Double, val numbers: Double, val eases: Boolean) {
+    RANGROOT(1.4, 0.8, 0.8, true),
+    JAWAN(1.0, 1.0, 1.0, true),
+    COMMANDO(0.8, 1.15, 1.15, false),
+    SHERDIL(0.65, 1.25, 1.25, false),
 }
 
 internal val Difficulty.row get() = LevelRow.entries[ordinal]

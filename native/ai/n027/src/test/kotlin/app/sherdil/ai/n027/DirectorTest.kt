@@ -145,9 +145,9 @@ class DirectorTest {
     }
 
     /** The soldier stands at 200, 200 on open ground, with whatever cover the test needs. */
-    private fun field(vararg cover: Pair<CoverKind, Shape>, weather: Weather = Weather.CLEAR) = Scenario(
+    private fun field(vararg cover: Pair<CoverKind, Shape>, weather: Weather = Weather.CLEAR, level: Difficulty = Difficulty.JAWAN) = Scenario(
         "field", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0), cover = cover.map { ScenarioCover(it.first, it.second) }, weather = weather,
-    ).world(seed = 7)
+    ).world(seed = 7, Options(level))
 
     private fun north(metres: Double) = Vec2(200.0, 200.0 - metres)
 
@@ -381,6 +381,44 @@ class DirectorTest {
         val seen = waiting(squad(1, entry = north(60.0)), squad(2, optional = false, entry = north(60.0)))
         seen.playAt(70.0, 40.0)
         assertEquals(0, seen.foes.size, "Nothing makes an entry in sight fair")
+    }
+
+    @Test
+    fun `Director · low health buys ten seconds`() {
+        /** The ticks in which the enemies' own rules find new pushes held back. */
+        fun held(level: Difficulty, seconds: Int, health: (Int) -> Double): List<Int> {
+            val world = field(level = level)
+            return (0 until seconds * 30).filter { tick ->
+                val held = Fake.of(world).hold
+                world.soldier.hp = health(tick)
+                ease(world, FakeBelow)
+                Rules.EMPTY.step(world, Input())
+                held
+            }
+        }
+        for (level in listOf(Difficulty.RANGROOT, Difficulty.JAWAN)) {
+            assertEquals((1..300).toList(), held(level, 30) { 29.0 }, "Ten seconds from the next tick on, on $level")
+            assertEquals((1..300) + (901..1200), held(level, 45) { 29.0 }, "The next ease starts 30 s after the last one started")
+            assertEquals((1..300).toList(), held(level, 30) { if (it == 0) 29.0 else 100.0 }, "Healing does not cut it short")
+            assertEquals(emptyList(), held(level, 10) { 30.0 })
+        }
+        for (level in listOf(Difficulty.COMMANDO, Difficulty.SHERDIL)) assertEquals(emptyList(), held(level, 40) { 10.0 }, "$level never eases")
+
+        for ((id, row) in Design.rows("difficulty")) {
+            val level = Difficulty.valueOf(id.uppercase())
+            assertEquals("eases off" in row.get("note").asString, level.row.eases, "$level against the note in the table")
+        }
+
+        // Afterwards only the memory of the ease tells the two worlds apart.
+        val (eased, rested) = listOf(10.0, 100.0).map { health ->
+            val world = field()
+            world.soldier.hp = health
+            ease(world, FakeBelow)
+            world.soldier.hp = 100.0
+            Fake.of(world).hold = false
+            world.copy()
+        }
+        assertNotEquals(eased.fingerprint(), rested.fingerprint(), "A copy remembers the ease")
     }
 
     private companion object {

@@ -14,6 +14,9 @@ enum class Threat {
 interface Below {
     fun threat(world: World, foe: Foe): Threat
 
+    /** While true, no new flank, push or grenade starts. Running ones finish. */
+    fun holdPushes(world: World, hold: Boolean)
+
     /** Squads whose time has come and who are not in the world yet, in the order they should arrive. */
     fun due(world: World): List<DueSquad>
 

@@ -13,10 +13,12 @@ class Fake : Part {
 
     /** Everyone else is calm. */
     val threats = sortedMapOf<Long, Threat>()
+    var hold = false
 
     override fun copy() = Fake().also {
         it.due += due
         it.threats += threats
+        it.hold = hold
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -25,6 +27,7 @@ class Fake : Part {
             add(id)
             add(threat)
         }
+        add(hold)
     }
 
     companion object {
@@ -36,6 +39,10 @@ object FakeBelow : Below {
     override fun due(world: World): List<DueSquad> = Fake.of(world).due
 
     override fun threat(world: World, foe: Foe) = Fake.of(world).threats[foe.id] ?: Threat.CALM
+
+    override fun holdPushes(world: World, hold: Boolean) {
+        Fake.of(world).hold = hold
+    }
 
     override fun arrive(world: World, squad: DueSquad, spots: List<Vec2>) {
         Fake.of(world).due -= squad

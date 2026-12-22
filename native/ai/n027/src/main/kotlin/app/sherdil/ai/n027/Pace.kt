@@ -29,6 +29,14 @@ object Heat {
     const val LONGEST_WAIT_TICKS = 30 * TICKS_PER_SECOND
 }
 
+object Ease {
+    const val BELOW_HEALTH = 30.0
+    const val TICKS = 10 * TICKS_PER_SECOND
+
+    /** From the start of one ease to the start of the next. */
+    const val APART_TICKS = 30 * TICKS_PER_SECOND
+}
+
 enum class Mood { CALM, TENSE, HOT }
 
 /** It always follows from the intensity, so nobody stores it. */
@@ -46,14 +54,19 @@ class Director : Part {
     /** The last tick when someone fought the soldier or he was hurt. */
     internal var lastFight = 0L
 
+    /** The tick when the last ease began. */
+    internal var easedAt: Long? = null
+
     override fun copy() = Director().also {
         it.intensity = intensity
         it.lastFight = lastFight
+        it.easedAt = easedAt
     }
 
     override fun digest(into: Digest) = with(into) {
         add(intensity)
         add(lastFight)
+        addOptional(easedAt) { add(it) }
     }
 
     companion object {
@@ -78,3 +91,12 @@ internal fun feel(world: World, below: Below) {
 /** Whether the heat lets a squad come. Where it may come in is another question, which this never answers. */
 internal fun mayArrive(world: World, squad: DueSquad) = !squad.optional ||
     mood(Director.of(world).intensity) != Mood.HOT || world.tick - squad.since >= Heat.LONGEST_WAIT_TICKS
+
+/** On the easier levels a badly hurt soldier gets a pause in which nobody starts a new push. */
+internal fun ease(world: World, below: Below) {
+    val director = Director.of(world)
+    val rested = director.easedAt?.let { world.tick - it >= Ease.APART_TICKS } ?: true
+    if (rested && world.options.difficulty.row.eases && world.soldier.hp < Ease.BELOW_HEALTH) director.easedAt = world.tick
+    // The enemies read this from their next tick on.
+    below.holdPushes(world, director.easedAt?.let { world.tick - it < Ease.TICKS } ?: false)
+}
