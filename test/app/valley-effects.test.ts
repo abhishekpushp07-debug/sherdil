@@ -121,6 +121,28 @@ test('valley: pickups are reused, culled in darkness, and cleared when collected
   assert.equal(canisters.count, 0);
 });
 
+test('valley: pickups retain all 48 field cases and their markings in a full batch', () => {
+  const world = worldFor(1), effects = makeEffects();
+  const { x, y } = world.p.pos;
+  world.pickups = Array.from({ length: 48 }, (_, i) => ({
+    kind: i % 2 ? 'goli' : 'dawai', pos: { x: x + i * 20, y }, value: 0,
+  }));
+  effects.update(world, fxNew(false));
+  const cases = instanced(effects.root, 'pickup-cases'), tint = new Color();
+  assert.equal(cases.instanceMatrix.count, 96);
+  assert.equal(cases.count, 96);
+  for (let i = 0; i < 48; i++) {
+    const body = matrixOf(cases, i * 2).elements, band = matrixOf(cases, i * 2 + 1).elements;
+    assert.equal(body[12], x / 20 + i);
+    assert.ok(body[13] - body[5] / 2 < -.018); // clear the lowest playable snow
+    assert.ok(band[10] > body[10]); // visible even at ground level, front and back
+    assert.ok(band[13] + band[5] / 2 > body[13] + body[5] / 2);
+    cases.getColorAt(i * 2 + 1, tint);
+    assert.ok(i % 2 ? tint.g > tint.b * 2 : tint.r > tint.g * 3);
+  }
+  assert.equal(instanced(effects.root, 'pickup-canisters').count, 0);
+});
+
 test('valley: hostile and friendly effects use world positions and respect night sight', () => {
   const world = worldFor(12);
   const { x, y } = world.p.pos;

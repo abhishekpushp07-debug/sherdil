@@ -104,14 +104,16 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
       if (pickup.kind === 'josh' || pickup.value < 0 || !seen(sight, pickup.pos.x, pickup.pos.y)) continue;
       const x = pickup.pos.x * METRES;
       const z = pickup.pos.y * METRES;
+      // Sink the cases 3 cm through the uneven crust. Wrap their markings over
+      // both faces so the low camera can still distinguish the two supplies.
       switch (pickup.kind) {
         case 'dawai':
-          cases.put(x, 0.18, z, 0.76, 0.36, 0.5, 0xd6d0b6);
-          cases.put(x, 0.37, z, 0.13, 0.03, 0.5, 0xa3594d);
+          cases.put(x, .165, z, .76, .39, .5, 0xe2dabe);
+          cases.put(x, .18, z, .16, .39, .524, 0xb84938);
           break;
         case 'goli':
-          cases.put(x, 0.24, z, 0.53, 0.48, 0.85, 0x657257);
-          cases.put(x, 0.49, z, 0.25, 0.03, 0.05, 0xb7a87b);
+          cases.put(x, .225, z, .53, .51, .85, 0x536548);
+          cases.put(x, .335, z, .065, .32, .874, 0xe2b854);
           break;
         case 'hawai':
           cases.put(x, 0.31, z, 0.85, 0.62, 0.58, 0x51646b);
