@@ -69,3 +69,11 @@ test('pause: auto-repeat and browser shortcuts cannot dismiss the panel', () => 
   }
   assert.equal(count, 1);
 });
+
+test('pause: hidden app opens the panel even mid-countdown', () => {
+  for (const state of [{ kind: 'running' }, { kind: 'countdown', seconds: 0.2 }] as const) {
+    const first = pauseStep(state, 'open');
+    assert.deepEqual(first, { kind: 'paused' });
+    assert.equal(pauseStep(first, 'open'), first);
+  }
+});

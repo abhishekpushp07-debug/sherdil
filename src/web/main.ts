@@ -205,17 +205,15 @@ function openStory(set: StorySet, destination: () => void): void {
 }
 
 let pauseState: PauseState = { kind: 'running' };
-let autoPaused = false;
 function syncAvailability(): void {
   if (pageAway || landscape || surfaceLost) {
     resetGuard.cancel();
     storyPointer = undefined;
     storyCards.cancel(performance.now());
-    if (screen.at === 'play') {
-      autoPaused = true;
-      pause();
-    }
-  } else if (autoPaused && screen.at === 'paused') resume();
+    if (screen.at === 'play') pause();
+    else if (screen.at === 'paused') pauseState = pauseStep(pauseState, 'open');
+  }
+  if (screen.at === 'paused') invalidate();
 }
 
 function pauseBack(): void {
@@ -242,7 +240,6 @@ function pause(): void {
 let countdownAt = 0;
 function resume(): void {
   if (pauseState.kind !== 'paused') return;
-  autoPaused = false;
   pauseState = pauseStep(pauseState, 'resume');
   countdownAt = performance.now();
   focus = -1;
