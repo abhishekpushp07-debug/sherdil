@@ -195,3 +195,10 @@ After Mission 10, the soldier climbs to the other three members of the patrol. T
 | V013.05–06 | Turn the head toward the lifted hand and lower the muzzle as the support arm takes the weight. | A camera inspection exposed an elevated elbow despite connected wrists. Tests now require the elbow to stay at least 55 mm below the shoulder during contact and the muzzle to drop more than 18 cm in the opening. |
 
 The GPU comparisons above were made with desktop Chromium and SwiftShader. Draw and triangle counts describe these shots. Phone frame times, battery use and human realism scores remain unmeasured.
+
+## V014–V016 · The opening view
+
+- V014.01–06 refine the timber post. The grain follows the boards, masonry is staggered, and the roof has a continuous ridge. A shallow snowbank hides the contact line. The glazed window and latch remain in the same draw. A matched Mission 1 WebGL check held at 26 calls. The near side of the bank is still pale against the stone in shadow.
+- V015.01–03 use the existing normals of the scattered stones and a mineral tint which fades at distance. Matched title, Mission 1 and Mission 3 renders retained the same draw counts, triangle counts and textures.
+- V016.01 turns the opening sentry toward the viewer and eases the camera out. The 196-frame check projects the glove and helmet against the safe area and checks the facing direction of the visor. Both boots stay planted.
+- V016.02 refreshes the default offline portrait with the updated camera and foreground. The Chowki still is unchanged.
