@@ -597,4 +597,69 @@ class LootTest {
         world.items[0].count = 99
         assertEquals(loot.items.map { it.count }, loot.world(seed = 7).items.map { it.count }, "Each run starts with everything")
     }
+
+    @Test
+    fun `Loot · a smaller pack that sheds the last rounds never ends in an empty reload`() {
+        val world = world(lying(3, "pack1", 0.5))
+        val soldier = world.soldier
+        val rocket = world.newGun(Weapon.ROCKET, rounds = 0)
+        soldier[Slot.LONG0] = rocket
+        soldier.pack = 3
+        for (calibre in Calibre.entries) soldier.ammo.take(calibre, 150)
+        soldier.ammo.add(Calibre.MM84, 1)
+        soldier.ammo.add(Calibre.MM762, 150)
+        soldier.ammo.add(Calibre.MM556, 120)
+        soldier.action = Action.Reload(rocket.serial, ReloadStage.START, 40)
+        rules.step(world, Input(take = 3))
+        assertEquals(0, soldier.ammo[Calibre.MM84])
+        var done = 0
+        repeat(60) {
+            rules.step(world, Input())
+            done += world.events.count { it is Event.ReloadDone }
+        }
+        assertEquals(0 to 0, done to rocket.rounds, "The reload said it was done with nothing to load")
+    }
+
+    @Test
+    fun `Pack · random overflow keeps every unit and drops no more than it must`() {
+        val rows = ITEM_ROWS.filter { it.kind != ItemKind.WEAPON && it.calibre == null && it.wear == null } + itemRow("intel")!! + itemRow("key")!!
+        var fell = 0
+        for (seed in 1L..400) {
+            val rng = Rng(seed)
+            val world = world()
+            val soldier = world.soldier
+            for (it in Calibre.entries) { soldier.ammo.take(it, 200); soldier.ammo.add(it, (rng.next() * it.carry * 0.4).toInt()) }
+            soldier.pack = 3
+            while (soldier.carriedWeight < 230.0) {
+                val row = rows[(rng.next() * rows.size).toInt()]
+                addToBag(soldier, row.id, minOf(soldier.room(row), 1 + (rng.next() * row.stack).toInt()))
+            }
+            val twin = world.copy()
+            val level = 1 + (rng.next() * 2).toInt()
+            fun World.units() = (this.soldier.bag.map { it.itemId to it.count } + items.map { it.itemId.replace(Regex("_(ap|tracer|slug)$"), "_ball") to it.count } +
+                Calibre.entries.map { "ammo_${it.id}_ball" to this.soldier.ammo[it] })
+                .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.filterValues { it > 0 }.toSortedMap()
+            val pack = world.addItem("pack$level", soldier.pos)
+            val before = world.units() - "pack$level" + ("pack3" to 1)
+            val twinPrint = twin.fingerprint()
+            rules.step(world, Input(take = pack))
+            assertEquals(before.toSortedMap() as Map<String, Int>, world.units() as Map<String, Int>, "seed $seed")
+            assertEquals(twinPrint, twin.fingerprint())
+            assertNull(world.problem())
+            assertTrue(soldier.carriedWeight <= packCapacity(level))
+            assertTrue(soldier.bag.all { it.count > 0 } && world.items.all { it.count > 0 })
+            val lost = world.items.filter { it.itemId != "pack3" }.map { itemRow(it.itemId)!! }
+            assertTrue(lost.none { it.tenths == 0 })
+            assertEquals(lost.map { it.tenths }.sortedDescending(), lost.map { it.tenths })
+            if (lost.isNotEmpty()) {
+                fell++
+                assertTrue(soldier.carriedWeight + lost.last().weight > packCapacity(level) - 1e-9, "seed $seed: one unit too many fell")
+            }
+            // Nothing jumps back while he stands on it.
+            val lying = world.ground()
+            repeat(10) { rules.step(world, Input()) }
+            assertEquals(lying, world.ground())
+        }
+        assertTrue(fell > 200, "$fell")
+    }
 }

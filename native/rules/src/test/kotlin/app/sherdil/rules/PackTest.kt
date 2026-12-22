@@ -319,4 +319,14 @@ class PackTest {
         assertEquals(15.0, costOf(sprint.copy(take = world.addItem("pack1", soldier.pos))), 1e-9)
         assertEquals(12.0, costOf(sprint), 1e-9)
     }
+
+    @Test
+    fun `Pack · an exact excess drops exactly that much, from the last stack`() {
+        val medkits = changePack(1, soldier(Calibre.MM556 to 150, Calibre.MM762 to 100), Stack("medkit", 2), Stack("painkiller", 3))
+        assertEquals(listOf("medkit" to 1), medkits.fallen(), "162 points lose one medkit of 12")
+        assertEquals(150.0, medkits.soldier.carriedWeight)
+        val bandages = changePack(1, soldier(Calibre.MM556 to 150, Calibre.MM762 to 100), Stack("bandage", 5), Stack("bandage", 2), Stack("painkiller", 3))
+        assertEquals(listOf("bandage" to 1), bandages.fallen(), "152 points lose one bandage of 2")
+        assertEquals(listOf("bandage" to 5, "bandage" to 1, "painkiller" to 3), bandages.soldier.stacks())
+    }
 }

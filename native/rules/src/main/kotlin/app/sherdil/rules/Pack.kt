@@ -95,6 +95,8 @@ private val PLAIN_ROUNDS = Calibre.entries.map { checkNotNull(itemRow("ammo_${it
 
 internal fun plainRounds(calibre: Calibre) = PLAIN_ROUNDS[calibre.ordinal]
 
+internal fun Soldier.isLoading(calibre: Calibre) = action is Action.Reload && gun?.weapon?.calibre == calibre
+
 /** After a change to a smaller pack, the heaviest units fall until the rest fits. In a tie the bag goes before the reserve. */
 internal fun dropOverflow(world: World) {
     val soldier = world.soldier
@@ -104,6 +106,12 @@ internal fun dropOverflow(world: World) {
         val packed = soldier.bag.map { it.row } + PLAIN_ROUNDS.filter { soldier.ammo[checkNotNull(it.calibre)] > 0 }
         val heaviest = packed.maxBy { it.tenths }
         val enough = (excess + heaviest.tenths - 1) / heaviest.tenths
-        putDown(world, heaviest.id, takeOut(soldier, heaviest, enough))
+        val out = takeOut(soldier, heaviest, enough)
+        // The weight has to go, so even a belt past its middle is given up when its last rounds fall.
+        if (heaviest.calibre != null && soldier.isLoading(heaviest.calibre) && soldier.ammo[heaviest.calibre] == 0) {
+            soldier.action = null
+            soldier.gun?.let { world.events += Event.ReloadCancelled(it.weapon) }
+        }
+        putDown(world, heaviest.id, out)
     }
 }

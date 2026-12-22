@@ -159,8 +159,7 @@ internal fun dropFromPack(world: World) {
     if (row.calibre != null) {
         if (row != plainRounds(row.calibre)) return
         // The last rounds cannot leave a reload with nothing to load. A belt past its middle keeps them.
-        val loading = world.soldier.action is Action.Reload && world.soldier.gun?.weapon?.calibre == row.calibre
-        if (loading && count >= world.soldier.ammo[row.calibre] && !cancelReload(world)) return
+        if (world.soldier.isLoading(row.calibre) && count >= world.soldier.ammo[row.calibre] && !cancelReload(world)) return
     }
     val out = takeOut(world.soldier, row, count)
     if (out > 0) putDown(world, itemId, out)
