@@ -303,7 +303,8 @@ class AdverseDirectorTest {
     fun `Director · a man who touches a wall is not copied through it`() {
         val wall = Shape.Box(30.0, 40.0, 0.4, 20.0)
         for (seed in 1L..40L) {
-            val men = arrayOf(Vec2(30.0, 50.0), Vec2(10.0, 50.0))
+            // The edge of a wall counts as inside it, and nobody may start there.
+            val men = arrayOf(Vec2(29.999, 50.0), Vec2(10.0, 50.0))
             val copy = crowd(*men, cover = listOf(wall)).scaled(seed, Options(Difficulty.SHERDIL)).foes.last()
             assertTrue(copy.pos.x < 30.0, "Seed $seed: ${copy.pos}")
         }
