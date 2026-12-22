@@ -282,3 +282,36 @@ test('move: double full push sprints', () => {
     assert.equal(push(1), 'run');
   }
 });
+
+test('move: circles stop and slide', () => {
+  for (const offset of [0, 0.05, -0.05]) {
+    const world = createWorld2(SCENARIOS.range(), 7);
+    const { pos } = world.soldier;
+    const x = pos.x + 3;
+    const y = pos.y + offset;
+    world.cover = [{
+      id: 1, kind: 'boulder', height: 'high', material: 'stone', hp: 0,
+      shape: { kind: 'circle', x, y, r: 1 },
+    }];
+    const run = { ...NEUTRAL, mx: 1 };
+    for (let tick = 0; tick < 120; tick++) {
+      const before = { ...pos };
+      step2(world, run);
+      const distance2 = (pos.x - x) ** 2 + (pos.y - y) ** 2;
+      assert.ok(distance2 >= 1.35 ** 2 - 1e-10, `inside cover at tick ${tick}`);
+      const stepSquared = (pos.x - before.x) ** 2 + (pos.y - before.y) ** 2;
+      assert.ok(stepSquared <= (4.2 / 30) ** 2 + 1e-10, `too far at tick ${tick}`);
+      assert.ok(pos.x >= before.x - 1e-10);
+    }
+    if (offset === 0) {
+      assert.ok(Math.abs(pos.x - (x - 1.35)) < 1e-10);
+      assert.equal(pos.y, y);
+    } else {
+      assert.ok(pos.x > x + 1.35);
+      assert.ok((pos.y - y) * Math.sign(offset) < -1.34);
+    }
+    const stopped = { ...pos };
+    step2(world, NEUTRAL);
+    assert.deepEqual(pos, stopped);
+  }
+});

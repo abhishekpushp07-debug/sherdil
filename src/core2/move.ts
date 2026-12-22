@@ -29,7 +29,7 @@ export function changeStance({ soldier }: World2, { stance }: Input2): void {
   }
 }
 
-export function move({ soldier, size, tick }: World2, { mx, my, sprint, stance: requestedStance }: Input2): void {
+export function move({ soldier, size, tick, cover }: World2, { mx, my, sprint, stance: requestedStance }: Input2): void {
   const push = Math.sqrt(mx * mx + my * my);
   const { stance, change } = soldier;
   const standing = stance === 'stand' && !change;
@@ -54,6 +54,30 @@ export function move({ soldier, size, tick }: World2, { mx, my, sprint, stance: 
     scale = speed * DT2 / push;
     soldier.facing = Math.atan2(my, mx);
   }
-  soldier.pos.x = clampSoldierAxis(soldier.pos.x + mx * scale, size.w);
-  soldier.pos.y = clampSoldierAxis(soldier.pos.y + my * scale, size.h);
+  const { pos } = soldier;
+  let x = clampSoldierAxis(pos.x + mx * scale, size.w);
+  let y = clampSoldierAxis(pos.y + my * scale, size.h);
+  if (x === pos.x && y === pos.y) return;
+  for (const { shape } of cover) {
+    if (shape.kind !== 'circle') continue;
+    const radius = shape.r + SOLDIER_RADIUS;
+    const dx = x - shape.x;
+    const dy = y - shape.y;
+    if (dx * dx + dy * dy >= radius * radius) continue;
+
+    // Keep the tangential step and stop the inward component at the near arc.
+    const sx = pos.x - shape.x;
+    const sy = pos.y - shape.y;
+    const distance = Math.sqrt(sx * sx + sy * sy);
+    if (distance === 0) continue;
+    const nx = sx / distance;
+    const ny = sy / distance;
+    const slide = nx * dy - ny * dx;
+    const normal = Math.sqrt(Math.max(0, radius * radius - slide * slide));
+    x = shape.x + nx * normal - ny * slide;
+    y = shape.y + ny * normal + nx * slide;
+    if (x !== clampSoldierAxis(x, size.w) || y !== clampSoldierAxis(y, size.h)) return;
+  }
+  pos.x = x;
+  pos.y = y;
 }
