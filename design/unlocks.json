@@ -3,5 +3,6 @@
  { "id": "lmg", "icon": "lmg", "title": "LMG", "textKey": "card.lmg" },
  { "id": "sniper", "icon": "sniper", "title": "Sniper", "textKey": "card.sniper" },
  { "id": "grenade", "icon": "grenade", "title": "Grenade", "textKey": "card.grenade" },
- { "id": "mortar", "icon": "mortar", "title": "Mortar", "textKey": "card.mortar" }
+ { "id": "mortar", "icon": "mortar", "title": "Mortar", "textKey": "card.mortar" },
+ { "id": "bofors", "icon": "bofors", "title": "Bofors Top", "textKey": "card.bofors" }
 ]
