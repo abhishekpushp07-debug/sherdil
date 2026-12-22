@@ -7,7 +7,15 @@ plugins {
 group = "app.sherdil"
 version = "0.1.0"
 
+/** Commands for people and machines. They never ship inside the game. */
+val tools by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[tools.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+
 dependencies {
+    testImplementation(tools.output)
     testImplementation(kotlin("test"))
     testImplementation("com.google.code.gson:gson:2.11.0")
 }
@@ -30,4 +38,32 @@ tasks.test {
     inputs.dir("../../design2").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file("../../docs/v2/ORDER.md").withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging.events("passed", "failed", "skipped")
+}
+
+fun toolTask(name: String, about: String, main: String, setup: JavaExec.() -> Unit = {}) = tasks.register<JavaExec>(name) {
+    group = "sherdil"
+    description = about
+    classpath = tools.runtimeClasspath
+    mainClass = "app.sherdil.rules.tools.$main"
+    setup()
+}
+
+toolTask("play", "Plays one scenario: --args=\"range 1-10\"", "PlayKt")
+
+// Gradle runs this again only when the compiled rules or the expected results change, so an edit to a document skips it.
+val golden = toolTask("golden", "Compares every canonical replay with its recorded fingerprint", "GoldenKt") {
+    val passed = layout.buildDirectory.file("golden/passed.txt")
+    inputs.file("golden.txt")
+    outputs.file(passed)
+    args("golden.txt", passed.get().asFile.path)
+}
+
+toolTask("goldenRecord", "Records the canonical replays again, on purpose", "GoldenKt") {
+    args("golden.txt")
+}
+
+toolTask("bench", "Fails when a step of the crowd takes 4 ms or more at p99", "BenchKt")
+
+tasks.check {
+    dependsOn(golden)
 }
