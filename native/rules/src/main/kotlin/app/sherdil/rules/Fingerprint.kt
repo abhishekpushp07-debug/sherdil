@@ -41,13 +41,23 @@ class Digest {
     }
 }
 
-/** Two worlds with the same fingerprint play on in the same way. A new field in the world belongs here too. */
+/**
+ * Two worlds with the same fingerprint play on in the same way. A new field in the world belongs here too. Controls and
+ * events are left out, because the next step replaces them. Terrain is known by the scenario's id.
+ */
 fun World.fingerprint(): String {
     val digest = Digest()
     with(digest) {
+        add(scenarioId.orEmpty())
+        add(size.w)
+        add(size.h)
+        add(weather)
+        addAll(zones) { it.digest(this) }
+        addAll(lamps) { add(it) }
         add(seed)
         add(tick)
         add(status)
+        addOptional(death) { it.digest(this) }
         add(nextId)
         rng.digest(this)
         add(options.difficulty)
@@ -56,6 +66,7 @@ fun World.fingerprint(): String {
         lastControls.digest(this)
         soldier.digest(this)
         addAll(foes) { it.digest(this) }
+        addAll(visible) { add(it) }
         addAll(civilians) { it.digest(this) }
         addAll(items) { it.digest(this) }
         addAll(cover) { it.digest(this) }

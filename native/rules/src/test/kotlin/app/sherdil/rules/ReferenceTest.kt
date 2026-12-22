@@ -1,23 +1,19 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Plays the archived browser rules' recorded controls and stops at the first tick that parts from them. */
+/**
+ * Plays the archived browser rules' recorded controls and stops at the first tick that parts from them.
+ *
+ * The archive has no head hits, no armour and no loss of damage with distance, so its fights part from ours on purpose:
+ * - How the soldier moves, stands and tires never depends on a fight. It must match to the end.
+ * - What he sees, aims at and does with his guns must match until a foe dies in either game.
+ * - The health of the foes must match until the first round hits. From then on the head roll moves the later draws.
+ */
 class ReferenceTest {
-    private val sight = Scenario(
-        id = "sight", size = Size(52.0, 44.0), soldier = Vec2(26.0, 22.0),
-        cover = listOf(
-            ScenarioCover(CoverKind.BOULDER, Shape.Circle(19.0, 15.5, 2.2), id = 1),
-            ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(31.0, 14.0, 6.0, 1.5), id = 2),
-            ScenarioCover(CoverKind.ROCK, Shape.Circle(26.0, 31.0, 1.5), id = 3),
-        ),
-        foes = listOf(4L to Vec2(12.0, 9.0), 5L to Vec2(40.0, 9.0), 6L to Vec2(12.0, 35.0), 7L to Vec2(40.0, 35.0))
-            .map { (id, at) -> ScenarioFoe(id, FoeKind.BANDOOKCHI, at) },
-    )
-    private val scenarios = mapOf("range" to app.sherdil.rules.scenarios.range(), "sight" to sight)
-
     private inline fun <reified T : Enum<T>> named(word: String): T? =
         if (word == "-") null else enumValues<T>().first { it.name.equals(word, ignoreCase = true) }
 
@@ -27,12 +23,17 @@ class ReferenceTest {
         var input = Input()
         var name = ""
         var kills = 0
-        var compared = 0
+        var hurt = false
+        var died = false
+        var moves = 0
+        var handled = 0
+        var unhurt = 0
         fun playTo(tick: Long): World {
             val now = checkNotNull(world)
             while (now.tick < tick) {
                 Rules.BASE.step(now, input)
                 kills += now.events.count { it is Event.Kill }
+                hurt = hurt || now.events.any { it is Event.Hit }
             }
             return now
         }
@@ -42,7 +43,9 @@ class ReferenceTest {
                 "run" -> {
                     name = line
                     input = Input()
-                    world = scenarios.getValue(words[1]).world(words[2].toLong(), Options(autoSidearm = words[3].toBoolean()))
+                    hurt = false
+                    died = false
+                    world = SCENARIOS.getValue(words[1])().world(words[2].toLong(), Options(autoSidearm = words[3].toBoolean()))
                 }
                 "in" -> {
                     // Each entry was held for twenty ticks.
@@ -61,19 +64,27 @@ class ReferenceTest {
                     near(words[2], soldier.pos.x, "x")
                     near(words[3], soldier.pos.y, "y")
                     near(words[4], soldier.stamina, "stamina")
+                    assertEquals("${words[5]} ${words[6]}", "${soldier.gait} ${soldier.stance}".lowercase(), "Gait and stance in $at")
+                    moves++
+
+                    val foes = words[11].split(',').zip(now.foes)
+                    died = died || foes.any { (hp, foe) -> hp.toDouble() == 0.0 || foe.hp == 0.0 }
+                    if (died) continue
                     near(words[8], gun?.bloom ?: 0.0, "bloom")
                     val facts = listOf(
-                        soldier.gait.name.lowercase(), soldier.stance.name.lowercase(), gun?.rounds ?: -1, soldier.ammo[Calibre.MM556],
-                        soldier.ammo[Calibre.MM9], now.visible.joinToString(",").ifEmpty { "-" }, soldier.aim.target ?: "-", soldier.action?.ticksLeft ?: 0,
+                        gun?.rounds ?: -1, soldier.ammo[Calibre.MM556], soldier.ammo[Calibre.MM9], now.visible.joinToString(",").ifEmpty { "-" }, soldier.aim.target ?: "-", soldier.action?.ticksLeft ?: 0,
                     )
-                    val wanted = listOf(words[5], words[6], words[7], words[9], words[10], words[12], words[13], words[14])
-                    assertEquals(wanted.joinToString(" "), facts.joinToString(" "), "Gait, stance, rounds, reserve, sight, target or action in $at")
-                    words[11].split(',').zip(now.foes) { hp, foe -> near(hp, foe.hp, "health of foe ${foe.id}") }
-                    compared++
+                    val wanted = listOf(words[7], words[9], words[10], words[12], words[13], words[14])
+                    assertEquals(wanted.joinToString(" "), facts.joinToString(" "), "Rounds, reserve, sight, target or action in $at")
+                    handled++
+
+                    if (hurt) continue
+                    for ((hp, foe) in foes) near(hp, foe.hp, "health of foe ${foe.id}")
+                    unhurt++
                 }
             }
         }
-        assertEquals(1920, compared)
+        assertEquals(listOf(1920, 296, 100), listOf(moves, handled, unhurt))
         assertTrue(kills >= 5, "Only $kills kills, so the fights prove little")
     }
 }

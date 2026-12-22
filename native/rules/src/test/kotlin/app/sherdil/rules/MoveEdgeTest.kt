@@ -85,6 +85,7 @@ class MoveEdgeTest {
                 Double::class.java -> 0.5
                 Boolean::class.java -> true
                 java.lang.Long::class.java -> 0L
+                DropPack::class.java -> DropPack("bandage", 1)
                 else -> requireNotNull(field.type.enumConstants) { "Add an example for ${field.name}" }.first()
             }
             return build.newInstance(*fields.map { if (it == field) value else it.get(Input()) }.toTypedArray()) as Input
