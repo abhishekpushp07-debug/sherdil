@@ -14,6 +14,7 @@ import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
 import { rescueBrace, rescueView } from './rescue.ts';
+import { rescueStation } from './rescue-station.ts';
 import { spentCases } from './spent-cases.ts';
 import { supplyView } from './supply.ts';
 import { footTracks, type FootSurface } from './tracks.ts';
@@ -43,6 +44,7 @@ export function missionScene(
 
   const rescue = objective.kind === 'rescue' ? rescueView(player.root, reducedMotion) : null;
   if (rescue) scene.add(rescue.root);
+  if (objective.kind === 'rescue') scene.add(rescueStation(objective.base));
   const supply = objective.kind === 'deliver' ? supplyView(objective) : null;
   if (supply) scene.add(supply.root);
   function update(fx: Fx, closeView = false): void {

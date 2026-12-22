@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Scene, Vector3 } from 'three';
+import { Box3, Scene, Vector3 } from 'three';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
+import { follow, METRE, screenPoint, valleyCamera } from '../../src/render/valley/camera.ts';
 import { playerView } from '../../src/render/valley/movement.ts';
 import { release } from '../../src/render/valley/release.ts';
+import { rescueStation } from '../../src/render/valley/rescue-station.ts';
 import { rescueBrace, rescueView } from '../../src/render/valley/rescue.ts';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
 
@@ -31,6 +33,27 @@ test('lifeline: the resting ally looks toward the carrier without shifting a boo
   assert.equal(far.yaw, .22);
   assert.deepEqual(far.boot, right.boot);
   release(scene);
+});
+
+test('lifeline: the base litter is low and leaves the return lane clear', () => {
+  for (const id of [4, 14]) {
+    const { objective } = missionById(id);
+    assert.equal(objective.kind, 'rescue');
+    const litter = rescueStation(objective.base);
+    const bounds = new Box3().setFromObject(litter);
+    const { base } = objective;
+    const lane = base.x / METRE;
+    assert.ok(bounds.min.x > lane + .6 && bounds.max.x < lane + 1.7);
+    assert.ok(bounds.min.y > -.025 && bounds.max.y < .27);
+    assert.ok(bounds.max.z - bounds.min.z > 1.9);
+    assert.ok(litter.geometry.attributes.position!.count / 3 < 350);
+    assert.equal(litter.matrixAutoUpdate, false);
+    const camera = valleyCamera();
+    follow(camera, { x: base.x - 18, y: base.y - 88 });
+    const visible = screenPoint(camera, { x: litter.position.x * METRE, y: litter.position.z * METRE }, .12);
+    assert.ok(visible && visible.x >= 500 && visible.x <= 680 && visible.y < 1120);
+    release(litter);
+  }
 });
 
 test('lifeline: late pickup and delivery brace the carrier over planted boots', () => {
