@@ -255,3 +255,33 @@ test('replay: packs gaps and picks', () => {
   assert.equal(packed.length - empty.length, 2 + 5 * (log.entries.length - 1));
   assert.deepEqual(unpackLog(packed), { kind: 'ok', log });
 });
+
+test('replay: broken text is refused', () => {
+  const log = newLog(8, 1999, { weapons: ['insas'], passives: [], saathi: [] });
+  log.end = 12;
+  log.entries.push([0, 1, 0, -1], [12, 0, 0, 0]);
+  const packed = JSON.parse(packLog(log)) as Record<string, unknown>;
+  const entries = packed.entries;
+  assert.ok(typeof entries === 'string');
+
+  const broken: [Record<string, unknown>, string][] = [
+    [{ v: 2 }, 'Unsupported replay version'],
+    [{ mission: 22 }, 'Unknown replay mission'],
+    [{ seed: null }, 'Invalid replay seed'],
+    [{ end: -1 }, 'Invalid replay end tick'],
+    [{ end: 11 }, 'Invalid replay entry tick'],
+    [{ loadout: { weapons: ['unknown'], passives: [], saathi: [] } }, 'Invalid replay loadout'],
+    [{ loadout: { weapons: [], passives: ['unknown'], saathi: [] } }, 'Invalid replay loadout'],
+    [{ loadout: { weapons: [], passives: [], saathi: ['unknown'] } }, 'Invalid replay loadout'],
+    [{ entries: [] }, 'Invalid replay entries'],
+    [{ entries: '!A' }, 'Invalid replay character'],
+    [{ entries: 'A' }, 'Truncated replay entry'],
+    [{ entries: entries.slice(0, -1) }, 'Truncated replay tick gap'],
+    [{ entries: '__' }, 'Invalid replay entry code'],
+  ];
+  for (const [changes, reason] of broken) {
+    assert.deepEqual(unpackLog(JSON.stringify({ ...packed, ...changes })), { kind: 'bad', reason });
+  }
+  assert.deepEqual(unpackLog('{'), { kind: 'bad', reason: 'Invalid replay JSON' });
+  assert.deepEqual(unpackLog('null'), { kind: 'bad', reason: 'Invalid replay header' });
+});

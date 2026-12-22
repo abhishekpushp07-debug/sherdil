@@ -87,6 +87,7 @@ export function playLog(log: InputLog): World {
 }
 
 import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from './data/arsenal.ts';
+import { ENDLESS, MISSIONS } from './data/missions.ts';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const AXIS_STEPS = 33;
@@ -95,7 +96,8 @@ const PICK_START = 2 * MOVE_COUNT;
 const MAX_GAP = 64 ** 3 - 1;
 
 type PackedLog = Omit<InputLog, 'entries'> & { entries: string };
-type UnpackedLog = { kind: 'ok'; log: InputLog } | { kind: 'bad'; reason: string };
+type BadLog = { kind: 'bad'; reason: string };
+type UnpackedLog = { kind: 'ok'; log: InputLog } | BadLog;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -109,13 +111,17 @@ function hasIds<T extends string>(value: unknown, allowed: readonly T[]): value 
   return Array.isArray(value) && value.every((id: unknown) => allowed.some((candidate) => candidate === id));
 }
 
-function readHeader(value: unknown): PackedLog | undefined {
-  if (!isObject(value) || value.v !== 1) return undefined;
+function readHeader(value: unknown): PackedLog | BadLog {
+  if (!isObject(value)) return bad('Invalid replay header');
+  if (value.v !== 1) return bad('Unsupported replay version');
   const { mission, seed, end, loadout, entries } = value;
-  if (!isCount(mission) || mission === 0 || typeof seed !== 'number' || !Number.isFinite(seed)
-    || !isCount(end) || typeof entries !== 'string' || !isObject(loadout)) return undefined;
+  if (!isCount(mission) || (mission !== ENDLESS.id && !MISSIONS.some((item) => item.id === mission))) return bad('Unknown replay mission');
+  if (typeof seed !== 'number' || !Number.isFinite(seed)) return bad('Invalid replay seed');
+  if (!isCount(end)) return bad('Invalid replay end tick');
+  if (typeof entries !== 'string') return bad('Invalid replay entries');
+  if (!isObject(loadout)) return bad('Invalid replay loadout');
   const { weapons, passives, saathi } = loadout;
-  if (!hasIds(weapons, WEAPON_IDS) || !hasIds(passives, PASSIVE_IDS) || !hasIds(saathi, SAATHI_ORDER)) return undefined;
+  if (!hasIds(weapons, WEAPON_IDS) || !hasIds(passives, PASSIVE_IDS) || !hasIds(saathi, SAATHI_ORDER)) return bad('Invalid replay loadout');
   return { v: 1, mission, seed, end, loadout: { weapons, passives, saathi }, entries };
 }
 
@@ -144,7 +150,7 @@ function readDigits(text: string, start: number, width: number): number {
   return value;
 }
 
-function bad(reason: string): UnpackedLog {
+function bad(reason: string): BadLog {
   return { kind: 'bad', reason };
 }
 
@@ -176,7 +182,7 @@ export function unpackLog(text: string): UnpackedLog {
   try { value = JSON.parse(text); }
   catch { return bad('Invalid replay JSON'); }
   const header = readHeader(value);
-  if (!header) return bad('Invalid replay header');
+  if ('kind' in header) return header;
   const { entries, ...meta } = header;
   const log: InputLog = { ...meta, entries: [] };
   let tick = -1;
