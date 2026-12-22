@@ -3,6 +3,8 @@ package app.sherdil.rules
 import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class MoveTest {
     private val player = Design.table("player").asJsonObject
@@ -102,5 +104,41 @@ class MoveTest {
         assertEquals(List(3) { Gait.SPRINT }, gaits(3, Stance.STAND))
         assertEquals(List(8) { Gait.WALK }, gaits(8, Stance.CROUCH))
         assertEquals(List(7) { Gait.WALK } + Gait.SPRINT, gaits(8, Stance.STAND))
+    }
+
+    @Test
+    fun `Move · double full push sprints`() {
+        /** Holds each push for its number of ticks and tells whether he sprinted during the last one. */
+        fun sprints(vararg pushes: Pair<Double, Int>, button: Boolean = false): Boolean {
+            val world = open.world(seed = 7)
+            val sprinted = pushes.map { (push, ticks) ->
+                List(ticks) {
+                    rules.step(world, Input(mx = push, sprint = button))
+                    world.soldier.gait == Gait.SPRINT
+                }
+            }
+            return sprinted.last().distinct().single()
+        }
+        assertTrue(sprints(1.0 to 6, 0.0 to 6, 1.0 to 30))
+        assertFalse(sprints(1.0 to 6, 0.0 to 15, 1.0 to 30))
+        assertFalse(sprints(1.0 to 60), "One long push only runs")
+
+        // 0.3 s is nine ticks between the two pushes.
+        assertTrue(sprints(1.0 to 1, 0.0 to 9, 1.0 to 1))
+        assertFalse(sprints(1.0 to 1, 0.0 to 10, 1.0 to 1))
+        assertTrue(sprints(0.95 to 6, 0.149 to 6, 0.95 to 6))
+        assertFalse(sprints(0.949 to 6, 0.0 to 6, 1.0 to 6), "The first push was not full")
+        assertFalse(sprints(1.0 to 6, 0.0 to 6, 0.949 to 6), "The second push was not full")
+        assertFalse(sprints(1.0 to 6, 0.15 to 6, 1.0 to 6), "The stick was never released")
+
+        // Easing off ends it, and pushing full again without a release does not bring it back.
+        assertFalse(sprints(1.0 to 6, 0.0 to 6, 1.0 to 6, 0.8 to 1))
+        assertFalse(sprints(1.0 to 6, 0.0 to 6, 1.0 to 6, 0.8 to 1, 1.0 to 6))
+        assertTrue(sprints(1.0 to 6, 0.0 to 6, 1.0 to 6, 0.8 to 6, button = true))
+
+        // A thumb slides through the middle on its way out and back. The whole trip still has nine ticks.
+        assertTrue(sprints(1.0 to 6, 0.5 to 2, 0.0 to 2, 0.5 to 2, 1.0 to 6))
+        assertTrue(sprints(1.0 to 6, 0.5 to 3, 0.0 to 3, 0.8 to 3, 1.0 to 1))
+        assertFalse(sprints(1.0 to 6, 0.5 to 3, 0.0 to 3, 0.8 to 4, 1.0 to 1))
     }
 }
