@@ -95,6 +95,7 @@ export type Input2 = {
   swap?: Slot2 | null;
   reload?: boolean;
   drop?: boolean;
+  take?: Item['id'] | null;
 };
 export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }

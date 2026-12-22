@@ -358,3 +358,54 @@ test('replay: drop presses and releases keep sparse snapshots', async (t) => {
   ]);
   assert.deepEqual(roundTrip, log);
 });
+
+test('replay: take keeps the requested item id', async (t) => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const { TAKE_DISTANCE2 } = await import('../../src/core2/data/index.ts');
+  assert.equal(TAKE_DISTANCE2, 2);
+  const scenario = SCENARIOS.range();
+  const [near, farther] = scenario.items;
+  assert.ok(near && farther);
+  const start = scenario.soldier;
+  near.pos = { x: start.x + 1, y: start.y };
+  farther.pos = { x: start.x + TAKE_DISTANCE2, y: start.y };
+  const world = createWorld2(scenario, 7);
+  assert.ok(near.pos.x < farther.pos.x);
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  const request: Input2 = { ...NEUTRAL, take: farther.id };
+  const chooseNear: Input2 = { ...NEUTRAL, take: near.id };
+  const inputs: Input2[] = [
+    NEUTRAL, { ...NEUTRAL, take: null }, request, request, chooseNear,
+    { ...chooseNear, mode: 'single' }, { ...NEUTRAL, mode: 'single', take: null },
+    { ...NEUTRAL, mode: 'single' }, NEUTRAL,
+  ];
+
+  for (const input of inputs) {
+    record2(log, world, input);
+    step2(world, input);
+  }
+  request.take = near.id;
+  assert.equal(log.end, inputs.length);
+  assert.deepEqual(log.entries, [
+    [2, { ...NEUTRAL, take: farther.id }], [4, chooseNear], [5, { ...chooseNear, mode: 'single' }],
+    [6, { ...NEUTRAL, mode: 'single' }], [8, NEUTRAL],
+  ]);
+  assert.equal(Object.hasOwn(NEUTRAL, 'take'), false);
+
+  const applied: [Input2['take'], Input2['mode']][] = [];
+  const move = SYSTEMS.find(({ name }) => name === 'move');
+  assert.ok(move);
+  const { run } = move;
+  t.mock.method(move, 'run', (state: World2, input: Input2) => {
+    applied.push([input.take, input.mode]);
+    return run(state, input);
+  });
+
+  const roundTrip: InputLog2 = JSON.parse(JSON.stringify(log));
+  assert.deepEqual(playLog2(roundTrip, scenario), world);
+  assert.deepEqual(applied, [
+    [undefined, undefined], [undefined, undefined], [farther.id, undefined], [farther.id, undefined],
+    [near.id, undefined], [near.id, 'single'], [undefined, 'single'], [undefined, 'single'], [undefined, undefined],
+  ]);
+  assert.deepEqual(roundTrip, log);
+});

@@ -32,6 +32,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.17 [MAX] [T1] Draw the sidearm when dry
 - [x] S006.37 [STD] [T1] Keep optional drop controls in replays
 - [x] S006.18 [STD] [T1] Drop a weapon on the ground (repaired)
+- [x] S006.38 [STD] [T1] Preserve the requested pickup item in replays
 - [ ] S006.19 [STD] [T1] Take a gun with one input
 - [ ] S006.20 [STD] [T1] Keep replays true to ammunition
 - [ ] S006.21 [STD] [T1] Keep the test player supplied
@@ -389,4 +390,13 @@ Read:   src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
 Change: src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
 Do:     1. Test drop-only changes alongside mode, swap and reload through a sparse JSON round trip. 2. Add optional boolean Input2.drop with false treated as omission, preserving compile-time input coverage. Live drop should react only to a new press in S006.18.
 Check:  npm run test:one -- "replay: drop presses and releases keep sparse snapshots"
+Expect: 1 pass, 0 fail
+
+### S006.38  Preserve the requested pickup item in replays   [STD] [T1]
+Supplement before S006.19. No separate scorecard credit.
+Goal:   Replay keeps the explicitly requested item ID and a sparse neutral release.
+Read:   src/core2/types.ts, src/core2/data/index.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Change: src/core2/types.ts, src/core2/data/index.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Do:     1. Test recording and replaying a requested item even when another item is nearer, with unchanged held requests, a new ID and a neutral release. 2. Add optional Input2.take as item ID or null, preserving typed coverage and sparse replay. 3. Store the specified 2 m pickup distance in typed data. Live pickup belongs to S006.19.
+Check:  npm run test:one -- "replay: take keeps the requested item id"
 Expect: 1 pass, 0 fail

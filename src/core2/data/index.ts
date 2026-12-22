@@ -170,3 +170,4 @@ export const BASE_CARRY_CAPACITY2 = 75;
 export const HEAVY_WEAPON_WEIGHT2 = 34;
 export const RELOAD_STAGE2 = { mid: 0.3, end: 0.8 } as const;
 export const LOW_MAG_FRACTION2 = 0.25;
+export const TAKE_DISTANCE2 = 2;
