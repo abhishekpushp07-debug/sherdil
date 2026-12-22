@@ -1,7 +1,8 @@
 import table from '../../design/medals.json' with { type: 'json' };
 import { MISSIONS } from '../core/data/missions.ts';
+import { seconds, starFlags, stars } from '../core/sim.ts';
 import { recordMarks, type Save } from './save.ts';
-import type { EnemyKind, GameEvent, HurtBy, RunResult, SaathiKind, WeaponId } from '../core/types.ts';
+import type { EnemyKind, GameEvent, HurtBy, RunResult, SaathiKind, WeaponId, World } from '../core/types.ts';
 
 export const MEDAL_IDS = [
   'pehli_jeet', 'sher_choti', 'tilak', 'taare_15', 'taare_30', 'taare_45', 'taare_60',
@@ -83,4 +84,16 @@ export function track(tracker: MedalTracker, events: readonly GameEvent[], carry
   }
   return carryHits === tracker.carryHits && roshniPickups === tracker.roshniPickups
     ? tracker : { carryHits, roshniPickups };
+}
+
+export function factsFromWorld(world: World, tracker: MedalTracker, today: string): RunFacts {
+  const { stats, p } = world;
+  return {
+    kind: 'run', mission: world.m.id, won: world.status === 'won', today,
+    seconds: seconds(world), kills: stats.kills, leaks: world.goal.leaks,
+    damageTaken: stats.damageTaken, hpLeft: p.hp, stars: stars(world), ...starFlags(world),
+    byKind: { ...stats.byKind }, hurtBy: { ...stats.hurtBy }, weapons: { ...p.weapons },
+    saathi: world.saathi.map(member => member.kind), saathiLevel: world.saathiLevel,
+    carryHits: tracker.carryHits, roshniPickups: tracker.roshniPickups,
+  };
 }

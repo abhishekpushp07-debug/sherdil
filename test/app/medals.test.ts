@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import table from '../../design/medals.json' with { type: 'json' };
-import { countRun, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld, seconds } from '../../src/core/sim.ts';
+import { countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
 import { decodeSave, newSave, validate } from '../../src/app/save.ts';
 
 test('medals table: 46 unique ids and positive coins', () => {
@@ -62,4 +64,32 @@ test('medals tracker: a hurt counts only while carrying', () => {
   assert.deepEqual(free, { carryHits: 0, roshniPickups: 1 });
   assert.deepEqual(start, { carryHits: 0, roshniPickups: 0 });
   assert.equal(track(start, [], true), start);
+});
+
+test('medals facts: copies kills, hurt sources and weapon levels', () => {
+  const world = createWorld(missionById(1), 1999, expectedLoadout(1));
+  world.status = 'won';
+  world.tick = 4;
+  world.stats.kills = world.stats.byKind.tez = world.m.par.kills + 1;
+  world.stats.hurtBy.rock = 1;
+  world.stats.damageTaken = .4;
+  world.p.hp = 10.2;
+  world.goal.leaks = 2;
+  world.p.weapons.insas = 8;
+  world.saathi.push({ kind: 'rifle', pos: { ...world.p.pos }, cd: 0 });
+  world.saathiLevel = 3;
+  const today = '2026-07-26';
+  const facts = factsFromWorld(world, { carryHits: 2, roshniPickups: 1 }, today);
+  assert.deepEqual(facts, runFacts({
+    mission: 1, won: true, kills: world.stats.kills, seconds: seconds(world), today,
+    byKind: { tez: world.stats.kills }, hurtBy: { rock: 1 }, damageTaken: .4, hpLeft: 10.2,
+    quick: true, healthy: true, stars: 3, leaks: 2, weapons: { insas: 8 },
+    saathi: ['rifle'], saathiLevel: 3, carryHits: 2, roshniPickups: 1,
+  }));
+  world.stats.byKind.tez = world.stats.hurtBy.rock = world.p.weapons.insas = 0;
+  world.saathi.length = 0;
+  assert.equal(facts.byKind.tez, facts.kills);
+  assert.equal(facts.hurtBy.rock, 1);
+  assert.equal(facts.weapons.insas, 8);
+  assert.deepEqual(facts.saathi, ['rifle']);
 });
