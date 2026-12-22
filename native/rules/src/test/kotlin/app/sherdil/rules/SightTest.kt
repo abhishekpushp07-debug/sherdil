@@ -127,4 +127,30 @@ class SightTest {
         val slanted = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(17.0, 10.0, 1.8, 8.0)))
         assertEquals(true, lineOfSight(slanted, Vec2(14.0, 6.0), STAND, target, CROUCH))
     }
+
+    @Test
+    fun `Los · height lets the viewer see over`() {
+        val from = Vec2(10.0, 10.0)
+        val to = Vec2(30.0, 10.0)
+        val shape = Shape.Box(19.0, 8.0, 2.0, 4.0)
+        val wall = piece(CoverKind.STONE_WALL_LOW, shape)
+        fun hill(x: Double, ground: Double) = Zone(Shape.Circle(x, 10.0, 0.5), Surface.GRASS, ground)
+        fun seen(vararg zones: Zone, eye: Double = STAND, target: Double = PRONE) =
+            lineOfSight(field(wall, zones = zones.toList()), from, eye, to, target)
+
+        assertEquals(false, seen())
+        assertEquals(true, seen(hill(from.x, 6.0)))
+        assertEquals(true, seen(hill(to.x, 6.0)))
+        assertEquals(false, seen(hill(from.x, 6.0), hill(to.x, 6.0), Zone(shape, Surface.GROUND, 6.0)))
+        assertEquals(true, seen(target = STAND))
+        assertEquals(false, seen(Zone(shape, Surface.GROUND, 6.0), target = STAND), "The wall stands on the hill too")
+        for (face in listOf(19.0, 21.0)) assertEquals(false, seen(hill(face, 6.0), target = STAND), "Only the face at $face is raised")
+
+        // From three metres up he looks down behind the wall that shelters a crouched man.
+        val close = piece(CoverKind.STONE_WALL_LOW, Shape.Box(27.0, 8.0, 2.0, 4.0))
+        for ((above, low) in listOf(2.99 to 4.0, 3.0 to 4.0, 3.0 to 1.1)) {
+            val world = field(close, zones = listOf(hill(from.x, low + above), hill(to.x, low), hill(29.0, low)))
+            assertEquals(above == 3.0, lineOfSight(world, from, STAND, to, CROUCH), "$above metres above $low")
+        }
+    }
 }

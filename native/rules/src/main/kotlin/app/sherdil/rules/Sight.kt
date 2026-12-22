@@ -51,6 +51,9 @@ private fun crossBox(from: Vec2, to: Vec2, box: Shape.Box): Double? {
     return if (hits && enter <= exit) enter else null
 }
 
+/** Authored heights such as 4.1 and 1.1 are three metres apart, though their difference rounds to a little less. */
+private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - 1e-9
+
 private class Contact(val t: Double, val piece: Cover)
 
 /** Stops at the first piece in the way, or collects them all for a bullet. Heights are above the ground at each end. */
@@ -71,7 +74,7 @@ private fun obstructed(
             // The far face can stand on higher ground, or meet a line that comes down behind the piece.
             val far = crossing(to, from, piece.shape) ?: continue
             val top = height + terrain.height(between(to, from, far))
-            val sheltered = target <= top && ground - farGround < HIGH_GROUND && far * distance(from, to) <= SHELTER_METRES
+            val sheltered = target <= top && !towers(ground, farGround) && far * distance(from, to) <= SHELTER_METRES
             if (!sheltered && target + (eye - target) * far > top) continue
         }
         if (contacts == null) return true
