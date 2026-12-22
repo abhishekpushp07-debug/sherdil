@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { hurtEnemy } from '../../src/core/combat.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
@@ -63,5 +64,17 @@ test('bunker: brain one', () => {
 
     assert.equal(w.shots.length, expected, `angle ${angle}, range ${range}`);
     assert.ok(w.shots.every(({ side }) => side === 'them'));
+  }
+});
+
+test('bunker: brain two', () => {
+  const w = fresh();
+  const pos = { ...w.p.pos };
+  const bunker = spawn(w, 'bunker', pos, 0, false);
+  for (const [angle, expected] of [[0, 10], [Math.PI, 100], [Math.PI / 2, 100]] as const) {
+    w.p.pos = { x: pos.x + 200 * Math.cos(angle), y: pos.y + 200 * Math.sin(angle) };
+    const before = bunker.hp;
+    hurtEnemy(w, bunker, 100);
+    assert.equal(before - bunker.hp, expected, `incoming damage at angle ${angle}`);
   }
 });
