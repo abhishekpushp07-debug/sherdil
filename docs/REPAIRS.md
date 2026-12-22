@@ -1142,3 +1142,5 @@ P082.12 | missing file | Keep the existing design boxes and cover the view in th
 P082.13 | missing file | Animate from the main scene clock and test the ready pulse in isolation.
 
 P082.15 | missing file | Use the verified storage adapter through the main controller, with its own repeat-tap test.
+
+P082.17 | missing file | Update the existing claim fixture to the typed daily reply.

@@ -7,6 +7,7 @@ import { loadSave, newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { todayIst } from '../../src/platform/clock.ts';
+import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
@@ -234,4 +235,14 @@ test('daily controller: collecting uses the date at the tap', () => {
   assert.equal(writes.length, 1);
   assert.deepEqual(cues, ['coin']);
   assert.deepEqual(controller.action('menu.back'), { kind: 'pop' });
+});
+
+test('daily net: the offline fake answers offline', async () => {
+  assert.deepEqual(await offlineNet.claimDaily(), { kind: 'offline' });
+  assert.deepEqual(await scriptedNet().claimDaily(), { kind: 'offline' });
+  const paid = scriptedNet({ claimDaily: { kind: 'paid', coins: 150 } });
+  assert.deepEqual(await paid.claimDaily(), { kind: 'paid', coins: 150 });
+  assert.deepEqual(paid.calls, [{ name: 'claimDaily', args: [] }]);
+  const already = scriptedNet({ claimDaily: { kind: 'already' } });
+  assert.deepEqual(await already.claimDaily(), { kind: 'already' });
 });

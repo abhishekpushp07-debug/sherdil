@@ -9,16 +9,18 @@ export type Board = 'time' | 'kills' | 'endless' | 'endless_week' | 'stars';
 export type ScoreRow = { place: number; name: string; value: number };
 export type CloudSave = { version: number; data: Save };
 
+export type DailyNetResult = { kind: 'paid'; coins: number } | { kind: 'already' } | { kind: 'offline' };
+
 export type Net = {
   /** A stale save returns ok with the negative server version and leaves the save unchanged. */
   savePut(version: number, data: Save): Promise<NetResult<number>>;
   loadSave(): Promise<NetResult<CloudSave | null>>;
   submitScore(board: Board, mission: number, value: number): Promise<NetResult<boolean>>;
   topScores(board: Board, mission: number, week?: string, limit?: number): Promise<NetResult<ScoreRow[]>>;
-  claimDaily(): Promise<NetResult<number>>;
+  claimDaily(): Promise<DailyNetResult>;
 };
 
-const offlineAnswer = async (): Promise<NetResult<never>> => ({ kind: 'offline' });
+const offlineAnswer = async (): Promise<{ kind: 'offline' }> => ({ kind: 'offline' });
 
 export const offlineNet: Net = {
   savePut: offlineAnswer,
@@ -36,7 +38,7 @@ type NetCall = {
 export function scriptedNet(answers: ScriptedAnswers = {}): Net & { readonly calls: readonly NetCall[] } {
   const calls: NetCall[] = [];
 
-  async function record<T>(call: NetCall, reply?: NetResult<T>): Promise<NetResult<T>> {
+  async function record<T>(call: NetCall, reply?: T): Promise<T | { kind: 'offline' }> {
     calls.push(call);
     return reply ?? offlineAnswer();
   }

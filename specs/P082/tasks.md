@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.16 [SOL] [T1] Badge the home button when unclaimed
 - [x] P082.28 [SOL] [T1] Show the live wallet over the Kashmir campaign scenery
 - [x] P082.29 [SOL] [T1] Refresh the claimed screen and home badge at Indian midnight
-- [ ] P082.17 [ASTRA] [T1] Give the server claim a typed result
+- [x] P082.17 [ASTRA] [T1] Give the server claim a typed result (repaired)
 - [ ] P082.18 [ASTRA] [T1] Claim online with an offline fallback
 - [ ] P082.19 [ASTRA] [T1] Treat a slow server as offline
 - [ ] P082.20 [ASTRA] [T1] Reconcile when the server says already claimed
@@ -179,7 +179,7 @@ If stuck: Phase 20 already draws the dot from dailyBadge, so only its condition 
 ### P082.17  Give the server claim a typed result   [ASTRA] [T1]
 Goal:   net.claimDaily returns paid with coins, already, or offline, and the fake can be set to each.
 Read:   src/platform/net.ts
-Change: src/platform/net.ts, test/app/daily.test.ts
+Change: src/platform/net.ts, test/app/daily.test.ts, test/app/platform.test.ts
 Do:     1. Write the test "daily net: the offline fake answers offline". 2. Change claimDaily to return that three-member union, keeping the other calls unchanged. 3. Let the fake take the answer it should give. 4. Real server calls arrive in phase 88.
 Check:  npm run test:one -- "daily net: the"
 Expect: 1 pass, 0 fail

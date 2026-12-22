@@ -57,13 +57,13 @@ test('platform: works headless', async () => {
 });
 
 test('platform: fake parts are usable', async () => {
-  const platform = fakePlatform({ claimDaily: { kind: 'ok', data: 50 } });
+  const platform = fakePlatform({ claimDaily: { kind: 'paid', coins: 50 } });
   platform.storage.set('profile', 'test value');
   assert.equal(platform.storage.get('profile'), 'test value');
   assert.equal(platform.storage.persistent, false);
   assert.doesNotThrow(() => platform.haptics.buzz('tap'));
   assert.deepEqual(await platform.ads.showRewarded('win'), { kind: 'earned' });
-  assert.deepEqual(await platform.net.claimDaily(), { kind: 'ok', data: 50 });
+  assert.deepEqual(await platform.net.claimDaily(), { kind: 'paid', coins: 50 });
   assert.deepEqual(platform.net.calls, [{ name: 'claimDaily', args: [] }]);
 
   const evening = Date.UTC(2026, 1, 7, 18, 30);
