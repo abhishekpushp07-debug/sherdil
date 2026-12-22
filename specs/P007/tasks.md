@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.05 [SOL] [T1] Add a stay-alive option for long runs
 - [x] P007.06 [SOL] [T1] Skip the warm-up ticks
 - [x] P007.07 [SOL] [T5] Print one bench line and add the script
-- [ ] P007.08 [SOL] [T5] Record missions 1 and 8
+- [x] P007.08 [SOL] [T5] Record missions 1 and 8
 - [ ] P007.09 [SOL] [T5] Record missions 18 and 20
 - [ ] P007.10 [SOL] [T5] Record Endless at ten minutes
 - [ ] P007.11 [SOL] [T5] Note the machine used

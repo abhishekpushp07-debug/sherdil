@@ -17,3 +17,12 @@ Chromium drew the opening tribute from the legacy path `out/sher-choti.html` ove
 AGENTS.md preloaded **no** on 2026-12-21. The session began in `/workspace` and the nested repository rules required a manual read.
 
 Skills verified by `node tools/skills-check.ts` are cheap-tests, izzat-check, lean-context and pocket-runner.
+
+## Rule timings on 2026-12-22
+
+| Mission | Seconds | Mean ms | p99 ms | Peak enemies | Peak shots | Last 60 s p99 ms | Health |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 180 | 0.026 | 0.188 | 36 | 15 | — | Normal |
+| 8 | 300 | 0.133 | 0.570 | 64 | 17 | — | Normal |
+
+These timings cover the game rules only. Drawing, sound, bot decisions, upgrades and the first 90 warm-up ticks are excluded. Each row reports the run with the middle p99 of three attempts, including its mean and peak counts. The p99 is the time at or below which 99% of measured steps finished.
