@@ -4,7 +4,7 @@ import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
-import type { WeaponDef, WeaponLevel } from '../../src/core/types.ts';
+import type { MissionDef, WeaponDef, WeaponLevel } from '../../src/core/types.ts';
 import { checkEnemies, checkMissions, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
 
 test('validate: clean data has no problems', () => {
@@ -146,4 +146,28 @@ test('validate: par values are positive', () => {
   assert.deepEqual(problems.map((p) => p.message.split(' ').slice(0, 2).join(' ')), [
     'par seconds', 'par kills', 'par hpLoss',
   ]);
+});
+
+test('validate: placed things are inside the map', () => {
+  assert.deepEqual(checkMissions([...MISSIONS, ENDLESS]), []);
+  const [supply, delivery, destroy, rescue, , hold, , , climb] = MISSIONS;
+  assert.ok(supply && delivery?.objective.kind === 'deliver' && destroy && rescue?.objective.kind === 'rescue');
+  assert.ok(hold?.objective.kind === 'hold' && climb?.objective.kind === 'climb');
+  const outside = { x: -1, y: 0 };
+  const zone = hold.objective.zone;
+  const broken: MissionDef[] = [
+    { ...supply, boxes: [{ ...supply.boxes[0]!, pos: outside }] },
+    { ...delivery, objective: { ...delivery.objective, stops: [outside] } },
+    { ...destroy, placed: [{ ...destroy.placed[0]!, pos: outside }] },
+    { ...rescue, objective: { ...rescue.objective, casualties: [outside], base: outside } },
+    { ...hold, objective: { ...hold.objective, zone: { ...zone, x: hold.size.w - zone.w + 1 } } },
+    { ...climb, objective: { ...climb.objective, summitY: climb.size.h + 1 } },
+  ];
+  const expected = [
+    [supply.id, 'box 1'], [delivery.id, 'delivery stop 1'], [destroy.id, 'placed enemy 1'],
+    [rescue.id, 'casualty 1'], [rescue.id, 'rescue base'], [hold.id, 'hold zone'], [climb.id, 'summit'],
+  ] as const;
+  const problems = checkMissions(broken);
+  assert.deepEqual(problems.map((p) => p.id), expected.map(([id]) => id));
+  for (const [index, [, label]] of expected.entries()) assert.ok(problems[index]?.message.startsWith(label));
 });

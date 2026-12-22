@@ -74,6 +74,35 @@ export function checkMissions(missions: readonly MissionDef[], strings: Readonly
     for (const [index, obstacle] of mission.obstacles.entries()) {
       checkPoint(`obstacle ${index + 1} centre`, obstacle.pos);
     }
+    for (const [index, box] of mission.boxes.entries()) checkPoint(`box ${index + 1}`, box.pos);
+    for (const [index, enemy] of mission.placed.entries()) checkPoint(`placed enemy ${index + 1}`, enemy.pos);
+
+    const { objective } = mission;
+    switch (objective.kind) {
+      case 'deliver':
+        for (const [index, stop] of objective.stops.entries()) checkPoint(`delivery stop ${index + 1}`, stop);
+        break;
+      case 'rescue':
+        for (const [index, casualty] of objective.casualties.entries()) checkPoint(`casualty ${index + 1}`, casualty);
+        checkPoint('rescue base', objective.base);
+        break;
+      case 'hold': {
+        const { x, y, w, h } = objective.zone;
+        if (!insideMap({ x, y }, mission.size) || !insideMap({ x: x + w, y: y + h }, mission.size)) {
+          report(`hold zone (${x}, ${y}, ${w}, ${h}) lies outside the map`);
+        }
+        break;
+      }
+      case 'climb':
+        if (!(objective.summitY >= 0 && objective.summitY <= mission.size.h)) {
+          report(`summit height ${objective.summitY} lies outside the map`);
+        }
+        break;
+      case 'survive':
+      case 'destroy':
+      case 'boss':
+        break;
+    }
     for (const [index, wave] of mission.waves.entries()) {
       const name = `wave ${index + 1}`;
       if (!(wave.from < wave.to)) report(`${name} from ${wave.from} must be below to ${wave.to}`);
