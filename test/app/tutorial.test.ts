@@ -275,8 +275,15 @@ test('tutorial: main keeps seen lines', () => {
   const source = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.equal(source.match(/\btutSeen\(/g)?.length, 3);
   const confirm = source.slice(source.indexOf('function pauseAction'), source.indexOf('function pausedObjective'));
-  assert.match(confirm, /tutSeen\(tutorial, save\)[^]*?start\(world.m.id\)/);
-  assert.match(confirm, /action === 'leave'[^]*?tutSeen\(tutorial, save\)[^]*?leaveMission\(save\)/);
+  // A restart must both retain real lessons and preserve the original mode.
+  // A profiling run must never mark a campaign tutorial as seen.
+  const restart = confirm.slice(confirm.indexOf("pauseState.kind === 'confirm'"), confirm.indexOf("action === 'leave'"));
+  const leave = confirm.slice(confirm.indexOf("action === 'leave'"));
+  const record = /if \(!stressRun\) keepLessons\(tutSeen\(tutorial, save\)\);/;
+  assert.match(restart, record);
+  assert.match(restart, /keepLessons\(tutSeen\(tutorial, save\)\);\s+return start\(world\.m\.id, stressRun\);/);
+  assert.match(leave, record);
+  assert.match(leave, /keepLessons\(tutSeen\(tutorial, save\)\);\s+stressRun = false;\s+screen = leaveMission\(save\)\.screen;/);
   assert.match(source, /endMission\(earnings\.save, run, summary\.byKind\)[^]*?tutSeen\(tutorial, settled.save\)[^]*?persist\(\)/);
 });
 
