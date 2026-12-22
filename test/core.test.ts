@@ -429,3 +429,22 @@ testSolidMove('cover post move', 'post');
 testCoverFire('cover post fire', 'post', 1, true);
 testSolidMove('cover truck move', 'truck');
 testCoverFire('cover truck fire', 'truck', 1, true);
+
+function testSurfaceMove(prefix: string, kind: ObstacleKind, factor: number): void {
+  test(`${prefix}: allows walking across`, () => {
+    const { w, obstacle } = arena(kind);
+    run(w, 2, moveEast);
+    assert.equal(w.tick, 60);
+    assert.ok(w.p.pos.x > obstacle.pos.x + obstacle.r + 14);
+  });
+
+  test(`${prefix}: speed inside`, () => {
+    const { w, obstacle } = arena(kind);
+    w.p.pos = { ...obstacle.pos };
+    step(w, moveEast);
+    assert.equal(w.p.pos.x - obstacle.pos.x, 150 * factor / 30);
+    assert.equal(w.p.pos.y, obstacle.pos.y);
+  });
+}
+
+testSurfaceMove('cover wire move', 'wire', 0.5);
