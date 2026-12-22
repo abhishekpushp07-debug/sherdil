@@ -1,5 +1,5 @@
-import { BufferAttribute, Color, LatheGeometry, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three';
-import { grain, link, part, type Paint, type Parts } from './object-geometry.ts';
+import { BufferAttribute, BufferGeometry, Color, LatheGeometry, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three';
+import { block, grain, part, type Paint, type Parts } from './object-geometry.ts';
 
 type Point = readonly [number, number, number];
 type Limb = readonly [bend: Point, end: Point];
@@ -99,6 +99,49 @@ function winterKit(pieces: Parts, [x, y, z]: Point) {
     [[0,1],[1,.945]], '#392e24', 12);
 }
 
+function harness(pieces: Parts, hip: Point, chest: Point) {
+  // Fit in the jacket's own frame so the pouches lean with each torso.
+  const kit: Parts = [];
+  const axis = new Vector3(...chest).sub(new Vector3(...hip));
+  const h = axis.length();
+  const turn = new Quaternion().setFromUnitVectors(UP, axis.normalize());
+  const pack = cloth('#473b2e', '#746347', 31);
+  const webbing = cloth('#6a5138', '#b59970', 5);
+  loft(kit, [0,.084,.151], [0,h-.044,.151], .151,.082,
+    [[0,0],[.03,.91],[.16,1],[.91,.98],[1,.81],[1,0]], pack, 8);
+  block(kit, [.239,.064,.057], [0,h-.11,.194], '#786249');
+  block(kit, [.26,.20,.052], [0,.186,-.117], '#47392c');
+  // One folded strip from the front pouch over the shoulder to the
+  // pack. Widen the buckle sections directly within the webbing.
+  const path = [[.226,-.149],[.246,-.149],[.247,-.154],[.274,-.154],[.275,-.148],
+    [h-.027,-.105],[h+.004,-.063],[h+.002,.055],[h-.045,.116],[h-.065,.195],
+    [h-.082,.227],[h-.127,.226],[h-.128,.232],[h-.16,.232],[h-.161,.226],
+    [.119,.224],[.082,.172]] as const;
+  const buckle = (z: number) => z < -.153 || z > .231;
+  const trim: Paint = (out,x,y,z,up) => {
+    if (buckle(z)) out.setHex(0x372f27);
+    else webbing(out,x,y,z,up);
+  };
+  for (const s of [-1,1]) {
+    const x = s*.063;
+    block(kit, [.114,.116,.055], [x,.165,-.157], pack);
+    block(kit, [.117,.043,.063], [x,.206,-.161], '#846946');
+    block(kit, [.023,.059,.012], [x,.17,-.19], '#38332a');
+    const tape = new BufferGeometry(), points: number[] = [], faces: number[] = [];
+    for (const [y,z] of path) {
+      const i = points.length / 3;
+      const w = buckle(z) ? .026 : .021;
+      points.push(s*.091-w,y,z, s*.091+w,y,z);
+      if (i) faces.push(i-2,i,i-1, i-1,i,i+1);
+    }
+    tape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+    tape.setIndex(faces);
+    tape.computeVertexNormals();
+    part(kit, tape, trim);
+  }
+  for (const piece of kit) pieces.push(piece.applyQuaternion(turn).translate(...hip));
+}
+
 const kneeling: Pose = {
   hip: [0, 0.53, 0.075], chest: [0, 0.92, -0.034], head: [0, 1.025, -0.10],
   arms: [
@@ -134,8 +177,8 @@ function crewMember(parts: Parts, pose: Pose, x: number, z: number, turn: number
     const [elbow, hand] = pose.arms[i]!;
     const [knee, foot] = pose.legs[i]!;
     const shoulder: Point = [chest[0] + side * 0.16, chest[1] - 0.045, chest[2] + 0.005];
-    loft(pieces, shoulder, elbow, 0.084, 0.082, SLEEVE, jacket, 7);
-    loft(pieces, elbow, along(elbow,hand,.81), 0.068, 0.064, SLEEVE, jacket, 7);
+    loft(pieces, shoulder, along(shoulder,elbow,1.10), 0.084, 0.082, SLEEVE, jacket, 7);
+    loft(pieces, along(elbow,hand,-.10), along(elbow,hand,.81), 0.068, 0.064, SLEEVE, jacket, 7);
     gauntlet(pieces, elbow, hand, side);
     const thigh: Point = [hip[0] + side * 0.106, hip[1], hip[2]];
     loft(pieces, thigh, knee, 0.107, 0.096, TROUSER, trousers, 7);
@@ -146,12 +189,7 @@ function crewMember(parts: Parts, pose: Pose, x: number, z: number, turn: number
       (out,_x,y) => { out.setHex(y < .028 ? 0x241f1a : 0x493933); },8);
   }
   winterKit(pieces, head);
-  // Weathered webbing sits proud of the jacket.
-  oval(pieces, [chest[0], chest[1] - 0.15, chest[2] + 0.155], [0.136, 0.16, 0.068], '#6a5c3c');
-  for (const side of [-1, 1]) {
-    link(pieces, [chest[0] + side * 0.118, chest[1] - 0.04, chest[2] - 0.09],
-      [hip[0] + side * 0.09, hip[1] + 0.09, hip[2] - 0.114], 0.013, '#746248');
-  }
+  harness(pieces, hip, chest);
   for (const piece of pieces) parts.push(piece.rotateY(turn).translate(x, 0, z));
 }
 
