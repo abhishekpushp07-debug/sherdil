@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEAD, FULL, LEASH, STICK_OFF, stickDown, stickMove, stickVector } from '../../src/app/stick.ts';
+import { DEAD, FULL, LEASH, STICK_OFF, stickDown, stickMove, stickUp, stickVector } from '../../src/app/stick.ts';
 
 const freshStick = () => stickDown(STICK_OFF, 1, 200, 900);
 
@@ -52,4 +52,14 @@ test('stick: second finger is ignored', () => {
   assert.equal(stickDown(first, 2, 600, 1050), first);
   assert.equal(stickMove(first, 2, 660, 1080), first);
   assert.deepEqual(stickVector(first), { mx: 0.5, my: 0 });
+});
+
+test('stick: lifting releases', () => {
+  const moving = stickMove(freshStick(), 1, 245, 900);
+  assert.equal(stickUp(moving, 2), moving);
+
+  const released = stickUp(moving, 1);
+  assert.deepEqual(released, { kind: 'off' });
+  assert.equal(released, STICK_OFF);
+  assert.deepEqual(stickVector(released), { mx: 0, my: 0 });
 });

@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P013.04 [SOL] [T1] Ignore tiny movements
 - [x] P013.05 [SOL] [T1] Drag the centre along past 90
 - [x] P013.06 [SOL] [T1] Ignore a second finger
-- [ ] P013.07 [SOL] [T1] Release when the thumb lifts
+- [x] P013.07 [SOL] [T1] Release when the thumb lifts
 - [ ] P013.08 [SOL] [T1] Release on a cancelled touch
 - [ ] P013.09 [SOL] [T1] Release everything when focus is lost
 - [ ] P013.10 [SOL] [T1] Accept a fresh touch after release

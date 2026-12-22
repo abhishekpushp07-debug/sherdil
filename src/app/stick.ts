@@ -24,6 +24,10 @@ export function stickMove(stick: Stick, id: number, x: number, y: number): Stick
   return { ...stick, ox: x - dx * ratio, oy: y - dy * ratio, x, y };
 }
 
+export function stickUp(stick: Stick, id: number): Stick {
+  return stick.kind === 'on' && stick.id === id ? STICK_OFF : stick;
+}
+
 export function stickVector(stick: Stick): Pick<Input, 'mx' | 'my'> {
   if (stick.kind === 'off') return { mx: 0, my: 0 };
   const dx = stick.x - stick.ox, dy = stick.y - stick.oy;
