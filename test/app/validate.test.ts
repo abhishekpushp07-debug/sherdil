@@ -73,3 +73,16 @@ test('validate: start is inside the map', () => {
   assert.deepEqual(problems.map((p) => p.id), [mission.id, ENDLESS.id]);
   assert.ok(problems.every((p) => p.table === 'missions' && p.message.startsWith('start')));
 });
+
+test('validate: obstacles are inside the map', () => {
+  assert.deepEqual(checkMissions([...MISSIONS, ENDLESS]), []);
+  const mission = MISSIONS[0]!;
+  const obstacle = { ...mission.obstacles[0]!, pos: { x: mission.size.w, y: 0 } };
+  assert.deepEqual(checkMissions([{ ...mission, obstacles: [obstacle] }]), []);
+
+  const outside = { ...obstacle, pos: { x: mission.size.w + 1, y: 0 } };
+  const problems = checkMissions([{ ...mission, obstacles: [obstacle, outside] }]);
+  assert.deepEqual(problems, [{
+    table: 'missions', id: mission.id, message: `obstacle 2 centre (${outside.pos.x}, 0) lies outside the map`,
+  }]);
+});

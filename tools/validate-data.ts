@@ -56,7 +56,13 @@ function insideMap(point: MissionDef['start'], size: MissionDef['size']): boolea
 
 export function checkMissions(missions: readonly MissionDef[]): Problem[] {
   return checkRows('missions', missions, (mission) => mission.id, (mission, report) => {
-    if (!insideMap(mission.start, mission.size)) report('start lies outside the map');
+    const checkPoint = (name: string, point: MissionDef['start']): void => {
+      if (!insideMap(point, mission.size)) report(`${name} (${point.x}, ${point.y}) lies outside the map`);
+    };
+    checkPoint('start', mission.start);
+    for (const [index, obstacle] of mission.obstacles.entries()) {
+      checkPoint(`obstacle ${index + 1} centre`, obstacle.pos);
+    }
   });
 }
 
