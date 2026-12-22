@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.07 [SOL] [T1] Run the flag screen controller
 - [x] P073.08 [SOL] [T1] Open the flag after winning mission 10
 - [x] P073.09 [SOL] [T1] Prove the flag stays upright
-- [ ] P073.10 [SOL] [T1] Prove the flag never touches ground
+- [x] P073.10 [SOL] [T1] Prove the flag never touches ground
 - [ ] P073.11 [SOL] [T5] Show the first ending card
 - [ ] P073.12 [SOL] [T1] Show the homecoming card after mission 20
 - [ ] P073.13 [SOL] [T5] Check the ending cards in three languages

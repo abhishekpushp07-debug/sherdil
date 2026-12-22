@@ -86,6 +86,7 @@ test('flag: saffron on top and upright', () => {
 });
 
 test('flag: cloth never touches the ground', () => {
+  assert.ok(readFileSync('src/render/flag.ts', 'utf8').includes('GROUND_Y'));
   assert.equal(GROUND_Y, 560);
   assert.equal(poleTop(3), GROUND_Y);
   assert.equal(poleTop(3.75), 399);
