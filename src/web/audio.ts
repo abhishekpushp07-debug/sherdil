@@ -4,9 +4,10 @@ import type { FootSurface } from '../render/valley/tracks.ts';
 import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts';
 
 type Tone = { wave: OscillatorType; from: number; to: number; secs: number; gain: number };
-const TONES: Readonly<Record<string, Tone>> = {
+export const SFX: Readonly<Record<string, Tone>> = {
   pickup: { wave: 'sine', from: 660, to: 990, secs: 0.12, gain: 0.12 },
-  locked: { wave: 'triangle', from: 245, to: 147, secs: 0.15, gain: 0.09 },
+  locked: { wave: 'square', from: 160, to: 120, secs: 0.12, gain: 0.08 },
+  tap: { wave: 'sine', from: 500, to: 700, secs: 0.05, gain: 0.08 },
   levelup: { wave: 'triangle', from: 440, to: 1320, secs: 0.4, gain: 0.18 },
   end: { wave: 'triangle', from: 330, to: 660, secs: 0.9, gain: 0.2 },
 };
@@ -271,7 +272,7 @@ function emit(sound: FieldSound | Tone, interactive = false): boolean {
 }
 
 export function play(name: string): void {
-  const sound = isFieldSound(name) ? name : Object.hasOwn(TONES, name) ? TONES[name] : undefined;
+  const sound = isFieldSound(name) ? name : Object.hasOwn(SFX, name) ? SFX[name] : undefined;
   if (sound) emit(sound, true);
 }
 
@@ -300,7 +301,7 @@ export function playEvents(events: readonly GameEvent[], nowMs: number): void {
       if (kind === 'kill' && nowMs - (lastPlayed.get('fire') ?? -Infinity) < 40) continue;
       if (nowMs - (lastPlayed.get(kind) ?? -Infinity) >= SPACING[kind] && emit(kind)) lastPlayed.set(kind, nowMs);
     } else if (kind === 'pickup' || kind === 'levelup' || kind === 'end') {
-      const tone = TONES[kind];
+      const tone = SFX[kind];
       if (tone) emit(tone);
     }
   }
