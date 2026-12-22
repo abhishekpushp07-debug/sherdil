@@ -318,6 +318,29 @@ test('music: switch off books no notes', () => {
   assert.equal(fake.oscillators.length, 4);
 });
 
+test('music: melodies come only from table notes and the seed', () => {
+  const text = readFileSync(new URL('../../src/audio/music.ts', import.meta.url), 'utf8');
+  assert.match(text, /No existing song was copied/);
+  const numericLists = /\[\s*(\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)+)\s*,?\s*\]/g;
+  for (const [, numbers] of text.matchAll(numericLists)) {
+    assert.ok(numbers?.split(',').some(value => Number(value) < 20), 'Pitch lists belong in design/music.json');
+  }
+
+  for (const name of Object.keys(TRACKS) as TrackName[]) {
+    const pitches = new Set(TRACKS[name].notes);
+    const line = (seed: number) => makeLoop(name, seed).events.flatMap(note => {
+      if (!('hz' in note)) return [];
+      const hz = note.kind === 'high' ? note.hz / 2 : note.kind === 'hold' && name !== 'jeet' ? note.hz * 2 : note.hz;
+      assert.ok(pitches.has(hz), `${name} ${note.kind} uses a pitch outside the recipe`);
+      return ['flute', 'pluck'].includes(note.kind) ? [[note.beat, hz]] : [];
+    });
+    const first = line(71);
+    assert.deepEqual(line(71), first);
+    const second = line(902);
+    if (first.length > 0) assert.notDeepEqual(second, first);
+  }
+});
+
 test('music: cross-fade takes 1.5 seconds', () => {
   const fake = fakeAudio();
   const state = musicNew(fake.context);

@@ -28,6 +28,7 @@ export type MusicLoop = Readonly<{ name: TrackName; beats: number; once: boolean
 
 const LOOP_BEATS = 64;
 
+// No existing song was copied. Seeded phrases use pitch degrees from the design recipes.
 function chowki(notes: readonly number[], rng: Rng): NoteEvent[] {
   const events: NoteEvent[] = [{ kind: 'hold', beat: 0, length: LOOP_BEATS, hz: notes[2]! / 2, strength: 0.72 }];
   for (let phrase = 0; phrase < LOOP_BEATS; phrase += 16) {
