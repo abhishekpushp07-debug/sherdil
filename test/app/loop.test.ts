@@ -133,3 +133,14 @@ test('loop: 144 Hz gives 30 ticks', () => {
 test('loop: 30 Hz gives 30 ticks', () => {
   assert.equal(oneSecond(loopNew(), 30).ticks, 30);
 });
+
+test('loop: a 2 s stall gives 3 ticks', () => {
+  const start = loopFrame(loopNew(), 0).loop;
+  const stall = loopFrame(start, 2000);
+  assert.equal(stall.ticks, 3);
+  assert.equal(stall.loop.bank, 0);
+
+  const next = loopFrame(stall.loop, 2016);
+  assert.equal(next.ticks, 0);
+  assert.equal(loopFrame(next.loop, 2034).ticks, 1);
+});
