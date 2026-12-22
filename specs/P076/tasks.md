@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.12 [SOL] [T1] Stop sound when the app goes away
 - [x] P076.13 [SOL] [T1] Map plain game events to sound names
 - [x] P076.14 [SOL] [T1] Pick sounds for weapons, blasts and deaths
-- [ ] P076.15 [SOL] [T1] Watch the world for incoming danger
+- [x] P076.15 [SOL] [T1] Watch the world for incoming danger
 - [ ] P076.16 [ASTRA] [T1] Watch for gunfire, boulders, leaks and shields
 - [ ] P076.17 [SOL] [T1] Watch powers, josh, cards and footsteps
 - [ ] P076.18 [ASTRA] [T1] Feed every tick into the new engine

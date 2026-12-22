@@ -1,5 +1,5 @@
 import { saathiSound, type SfxName } from '../audio/sfx.ts';
-import type { GameEvent, Vec, WeaponId } from '../core/types.ts';
+import type { Blast, Enemy, GameEvent, Vec, WeaponId, World } from '../core/types.ts';
 
 export type SoundCue = { readonly name: SfxName; readonly pos?: Readonly<Vec> };
 
@@ -36,4 +36,41 @@ export function soundFor(event: GameEvent): SoundCue | null {
     }
     case 'pickup': return null;
   }
+}
+
+export type SoundMemory = {
+  readonly blasts: WeakSet<Blast>;
+  readonly aimPoints: WeakMap<Enemy, Readonly<Vec>>;
+};
+
+export function watchNew(w: Readonly<World>): SoundMemory {
+  const aimPoints = new WeakMap<Enemy, Readonly<Vec>>();
+  for (const enemy of w.enemies) if (enemy.aimAt) aimPoints.set(enemy, enemy.aimAt);
+  return { blasts: new WeakSet(w.blasts), aimPoints };
+}
+
+function watchDanger(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]): void {
+  for (const blast of w.blasts) {
+    if (memory.blasts.has(blast) || blast.fuse <= 0) continue;
+    memory.blasts.add(blast);
+    if (blast.side === 'them') cues.push({ name: 'warn', pos: { ...blast.pos } });
+    if (blast.tag === 'shell' || blast.tag === 'mortar' || blast.tag === 'bofors') {
+      cues.push({ name: 'whistle', pos: { ...blast.pos } });
+    }
+  }
+  for (const enemy of w.enemies) {
+    if (!enemy.aimAt || enemy.hp <= 0) {
+      memory.aimPoints.delete(enemy);
+    } else if (memory.aimPoints.get(enemy) !== enemy.aimAt) {
+      memory.aimPoints.set(enemy, enemy.aimAt);
+      cues.push({ name: 'aim', pos: { ...enemy.pos } });
+    }
+  }
+}
+
+export function watch(memory: SoundMemory, w: Readonly<World>): SoundCue[] {
+  const cues: SoundCue[] = [];
+  if (w.status === 'won' || w.status === 'lost') return cues;
+  watchDanger(memory, w, cues);
+  return cues;
 }

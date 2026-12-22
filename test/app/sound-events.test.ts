@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { soundFor } from '../../src/app/sound-events.ts';
+import { soundFor, watch, watchNew } from '../../src/app/sound-events.ts';
 import { ENEMY_KINDS } from '../../src/core/data/enemies.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { addBlast } from '../../src/core/combat.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import type { GameEvent } from '../../src/core/types.ts';
 
 test('events: hurt, levelup, flare, radio, goal and end map', () => {
@@ -37,4 +41,30 @@ test('events: weapon and blast variants', () => {
       name: kind === 'bhaari' || kind === 'bunker' || kind === 'top' ? 'kill_big' : 'kill', pos,
     });
   }
+});
+
+function fresh(id = 1) {
+  const mission = missionById(id);
+  return createWorld({ ...mission, placed: [], waves: [] }, 7, expectedLoadout(id));
+}
+
+test('watch: a new enemy blast warns once', () => {
+  const w = fresh();
+  const memory = watchNew(w);
+  const pos = { x: 140, y: 80 };
+  addBlast(w, 'them', pos, 64, 8, 1.5, 'shell');
+  addBlast(w, 'us', pos, 64, 8, 1.5, 'mortar');
+  addBlast(w, 'us', pos, 64, 8, 1.5, 'bofors');
+  addBlast(w, 'us', pos, 64, 8, 1.5, 'grenade');
+  const sniper = spawn(w, 'sniper', pos, 0, false);
+  sniper.aimAt = { x: 90, y: 60 };
+
+  assert.deepEqual(watch(memory, w), ['warn', 'whistle', 'whistle', 'whistle', 'aim'].map(name => ({ name, pos })));
+  assert.deepEqual(watch(memory, w), []);
+  assert.deepEqual(watch(watchNew(w), w), []);
+
+  sniper.aimAt = null;
+  assert.deepEqual(watch(memory, w), []);
+  sniper.aimAt = { x: 90, y: 60 };
+  assert.deepEqual(watch(memory, w), [{ name: 'aim', pos }]);
 });
