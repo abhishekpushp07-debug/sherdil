@@ -135,4 +135,44 @@ class ReplayTest {
         log.record(world, Input(mx = 1.0))
         assertEquals(1, log.end)
     }
+
+    @Test
+    fun `Replay · sprint and stance replay the same`() {
+        val full = Input(my = -1.0)
+        // He bumps into the sandbags. Then come a double push, every stance, a change he takes back and a sprint until he is spent.
+        val parts = listOf(
+            Input(mx = -1.0, my = -1.0, sprint = true) to 25, full to 6, Input() to 3, full to 20,
+            Input(stance = Stance.CROUCH) to 3, Input(mx = 0.4) to 12, Input(stance = Stance.PRONE) to 9, Input(stance = Stance.CROUCH) to 4,
+            Input(mx = 0.3, stance = Stance.PRONE) to 40, Input(stance = Stance.STAND) to 18, Input(my = -1.0, sprint = true) to 300,
+        )
+        val world = range.world(seed = 7)
+        val log = InputLog(range.id, seed = 7)
+        val seen = mutableSetOf<Any>()
+        for ((input, ticks) in parts) repeat(ticks) {
+            log.record(world, input)
+            rules.step(world, input)
+            seen.addAll(listOf(world.soldier.gait, world.soldier.stance, world.soldier.bumped))
+            seen.addAll(world.events.filter { it == Event.Tired })
+        }
+        assertTrue(seen.containsAll(listOf<Any>(true, Event.Tired) + Gait.entries + Stance.entries), "The log shows too little: $seen")
+        assertEquals(parts.size, log.entries.size)
+        assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
+
+        // Every movement control counts as a change, so none is lost from the log.
+        val moves = listOf(Input(), Input(mx = 0.5), Input(mx = 0.5, my = 0.5), Input(mx = 0.5, my = 0.5, sprint = true), Input(mx = 0.5, my = 0.5, sprint = true, stance = Stance.CROUCH))
+        val fresh = range.world(seed = 7)
+        val changes = InputLog(range.id, seed = 7)
+        for (input in moves + Input()) {
+            changes.record(fresh, input)
+            rules.step(fresh, input)
+        }
+        assertEquals(moves.drop(1) + Input(), changes.entries.map { it.second })
+
+        val prints = listOf<(Soldier) -> Unit>(
+            {}, { it.stamina -= 1e-9 }, { it.lockTicks++ }, { it.gait = Gait.WALK }, { it.stance = Stance.CROUCH },
+            { it.change = StanceChange(Stance.CROUCH, 3) }, { it.change = StanceChange(Stance.CROUCH, 4) }, { it.change = StanceChange(Stance.PRONE, 3) },
+            { it.fullPushTick = 3 }, { it.sprintArmed = !it.sprintArmed }, { it.stride += 1e-9 },
+        ).map { change -> world.copy().also { change(it.soldier) }.fingerprint() }
+        assertEquals(prints.size, prints.toSet().size, "Two different soldiers look the same: $prints")
+    }
 }
