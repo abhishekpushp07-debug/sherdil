@@ -1220,3 +1220,5 @@ S005.04 | missing file | was: no data file was listed for the running accuracy m
 S005.05 | missing file | was: no data file was listed for the target factors and angle and speed thresholds | now: allow src/core2/data/index.ts to hold the specified factors and thresholds under rule 10, and add optional actor velocity through the types register.
 
 S005.06 | missing file | was: the shared aim table was omitted from Change | now: allow src/core2/data/index.ts to hold the documented 0.02 and 0.95 hit-chance limits under rule 10, preserving the original check.
+
+S005.08 | missing file | was: the shared data table was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.6 bloom cap and 1.5 interval delay under rule 10 and add an optional idle tick counter through the types register, preserving the original check.

@@ -128,6 +128,7 @@ export const MATERIAL_CLASS = {
 
 export const AIM_RANGE2 = { tail: 0.35, cutoffExtension: 0.15 } as const;
 export const AIM_CHANCE2 = { min: 0.02, max: 0.95 } as const;
+export const BLOOM2 = { cap: 0.6, delayIntervals: 1.5 } as const;
 export const AIM_RUN_FACTOR2 = 0.5;
 export const AIM_TARGET2 = {
   exposed: 1,

@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.26 [STD] [T1] Track resolved soldier velocity for aim
 - [x] S005.27 [STD] [T1] Keep optional fire mode controls in replays
 - [x] S005.07 [STD] [T1] Give the soldier a gun in hand
-- [ ] S005.08 [MAX] [T1] Grow and recover bloom
+- [x] S005.08 [MAX] [T1] Grow and recover bloom (repaired)
 - [ ] S005.09 [STD] [T1] Settle before the first shot
 - [ ] S005.10 [MAX] [T1] Fire single, burst and auto
 - [ ] S005.11 [STD] [T1] Change fire mode from input
@@ -102,7 +102,7 @@ Criteria: D7.2
 ### S005.08  Grow and recover bloom   [MAX] [T1]
 Goal:   Sustained fire grows bloom and a pause takes it away at the weapon rate.
 Read:   src/core2/fire.ts, src/core2/data/weapons.ts, docs/v2/ACCURACY.md
-Change: src/core2/fire.ts, docs/v2/ACCURACY.md, test/core2/fire.test.ts
+Change: src/core2/fire.ts, src/core2/data/index.ts, docs/v2/ACCURACY.md, test/core2/fire.test.ts
 Do:     1. Write the test "fire: bloom grows while firing and recovers after": AK: ten shoot() calls 3 ticks apart give bloom 0.45; 30 idle ticks return it to 0. 2. Export shoot(gun), adding weapon.bloom capped at 0.6, and recover(gun) run once a tick. 3. Bloom shrinks by recover per second only once 1.5 shot intervals (60/rpm) pass without a shot. 4. Write that rule in ACCURACY.md.
 Check:  npm run test:one -- "fire: bloom grows while firing and recovers after"
 Expect: 1 pass, 0 fail
