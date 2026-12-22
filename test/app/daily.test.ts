@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsForDay, DAILY_COINS } from '../../src/app/daily.ts';
+import { coinsForDay, DAILY_COINS, statusFor } from '../../src/app/daily.ts';
 import { todayIst } from '../../src/platform/clock.ts';
 
 test('daily table: seven days, 100 up to 700', () => {
@@ -19,4 +19,10 @@ test('daily midnight: 18:29:59 and 18:30 UTC are different days', () => {
   const leapMonthEnd = Date.UTC(2024, 1, 29, 18, 30);
   assert.equal(todayIst(leapMonthEnd - 1), '2024-02-29');
   assert.equal(todayIst(leapMonthEnd), '2024-03-01');
+});
+
+test('daily status: never claimed is ready', () => {
+  const today = '2026-12-22';
+  assert.deepEqual(statusFor({ lastDay: null, streakDay: 0 }, today), { kind: 'ready', day: 1, coins: 100 });
+  assert.deepEqual(statusFor({ lastDay: today, streakDay: 5 }, today), { kind: 'claimed', day: 5 });
 });
