@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WEAPONS } from '../../src/core/data/arsenal.ts';
+import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import type { World } from '../../src/core/types.ts';
+import { makeRange, tickRange } from '../../tools/range.ts';
 
 test('mortar: levels match design', () => {
   const text = readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8');
@@ -10,4 +12,27 @@ test('mortar: levels match design', () => {
   assert.ok(mortar);
   assert.equal(mortar.levels.length, 8);
   assert.deepEqual(WEAPONS.mortar.levels, mortar.levels);
+});
+
+function mortarRange(level = 1): World {
+  const world = makeRange();
+  world.p.weapons.insas = 0;
+  world.p.weapons.mortar = level;
+  return world;
+}
+
+function mortarTriggers(world: World): number {
+  return world.events.filter((event) => event.type === 'fire' && event.weapon === 'mortar').length;
+}
+
+test('mortar: level 1 pattern', () => {
+  const world = mortarRange();
+  const targets = world.enemies.map(({ pos }) => ({ ...pos }));
+  tickRange(world);
+  assert.equal(mortarTriggers(world), 1);
+  assert.equal(world.shots.length, 0);
+  assert.equal(world.blasts.length, 1);
+  const { pos, ...blast } = world.blasts[0]!;
+  assert.ok(targets.some(({ x, y }) => x === pos.x && y === pos.y));
+  assert.deepEqual(blast, { side: 'us', r: 86, damage: 40, fuse: 0.9 - DT, total: 0.9, tag: 'mortar' });
 });
