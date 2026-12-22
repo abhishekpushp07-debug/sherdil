@@ -120,3 +120,5 @@ P024.17 | missing file | was: src/web/main.ts, src/app/cards.ts | now: src/web/m
 P024.21 | missing file | was: test/app/cards.test.ts | now: test/app/card-values.test.ts. Keep card values and touch selection independently testable.
 
 P024.23 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/card-selection.ts, src/web/main.ts, test/app/cards.test.ts. Guard the shared input path before accepting a pick so keyboard, touch and pointer agree.
+
+P025.04 | missing file | was: src/app/pause.ts, test/app/pause.test.ts | now: src/app/pause-time.ts, test/app/pause-time.test.ts. Keep countdown timing and the translated pause controls separate from the pure state machine.

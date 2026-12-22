@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.01 [SOL] [T1] Define the pause states
 - [x] P025.02 [SOL] [T1] Change state from pause events
 - [x] P025.03 [SOL] [T1] Count down three, two, one
-- [ ] P025.04 [ASTRA] [T1] Stop stepping while paused
+- [x] P025.04 [ASTRA] [T1] Stop stepping while paused (repaired)
 - [ ] P025.05 [SOL] [T1] Add the pause strings
 - [ ] P025.06 [SOL] [T1] Point the design list at string keys
 - [ ] P025.07 [SOL] [T1] Draw the pause panel
@@ -58,7 +58,7 @@ If stuck: Round up for the shown number, so 2.01 seconds left reads 3.
 ### P025.04  Stop stepping while paused   [ASTRA] [T1]
 Goal:   With a fake clock, the world tick does not move during pause, confirm or countdown.
 Read:   src/app/loop.ts, src/app/pause.ts
-Change: src/app/pause.ts, test/app/pause.test.ts
+Change: src/app/pause-time.ts, test/app/pause-time.test.ts
 Do:     1. Write the test "pause: world is not stepped with a fake clock": paused, confirm and countdown all give no ticks. 2. Add gateTicks(ticks, state) returning 0 unless worldRuns is true. 3. Feed it the ticks from loopFrame so paused time is thrown away. 4. Run ten fake seconds paused, then resume, and count ticks.
 Check:  npm run test:one -- "pause: world is not stepped"
 Expect: 1 pass, 0 fail
