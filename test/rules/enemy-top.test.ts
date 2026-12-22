@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { spawn } from '../../src/core/foes.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { EnemyDef } from '../../src/core/types.ts';
+import type { EnemyDef, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
@@ -44,4 +44,18 @@ test('top: health on arrival', () => {
     assert.equal(e.hp, hp, `health at tick ${tick}`);
     assert.equal(e.maxHp, hp, `maximum health at tick ${tick}`);
   }
+});
+
+function fireGun(w: World): void {
+  const gun = spawn(w, 'top', { x: w.p.pos.x + 300, y: w.p.pos.y }, 0, false);
+  gun.cd = 0;
+  updateEnemies(w);
+}
+
+test('top: brain one', () => {
+  const w = fresh();
+  fireGun(w);
+  assert.deepEqual(w.blasts, [{
+    side: 'them', pos: w.p.pos, r: 70, damage: 20, fuse: 1.5, total: 1.5, tag: 'shell',
+  }]);
 });
