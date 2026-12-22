@@ -1,5 +1,7 @@
 {
- "fire": [],
+ "fire": [
+  { "id": "insas", "kind": "streak", "colour": "josh", "size": 5, "life": 0.034 }
+ ],
  "hit": [],
  "fall": []
 }

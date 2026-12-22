@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import effects from '../../design/effects.json' with { type: 'json' };
 import { WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
+import { PAL } from '../../src/render/primitives.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as { weapons: { id: string; levels: unknown[] }[]; enemies: { kind: string; hp: number }[] };
 
@@ -12,4 +14,12 @@ test('design: every weapon in the code is in design/data.json with the same leve
 });
 test('design: every enemy in the code is in design/data.json with the same health', () => {
   for (const k of ENEMY_KINDS) assert.equal(design.enemies.find((e) => e.kind === k)?.hp, ENEMIES[k].hp, k);
+});
+
+test('effects: insas has a fire row', () => {
+  const fire = effects.fire.find(row => row.id === 'insas');
+  assert.ok(fire);
+  assert.equal(fire.kind, 'streak');
+  assert.ok(Object.hasOwn(PAL, fire.colour));
+  assert.ok(fire.size > 0 && fire.life > 0);
 });
