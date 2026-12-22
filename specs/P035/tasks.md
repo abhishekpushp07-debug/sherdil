@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P035.26 [SOL] [T1] Fit the mortar pattern in the range camera
 - [x] P035.22 [SOL] [T5] Look at the range pictures
 - [x] P035.23 [SOL] [T5] Write the as-built note
-- [ ] P035.24 [SOL] [T1] Run the izzat check on new text
+- [x] P035.24 [SOL] [T1] Run the izzat check on new text
 - [ ] P035.25 [SOL] [T2] Phase gate: Weapon: Mortar
 
 ### P035.01  Check Mortar numbers against the design   [SOL] [T1]
