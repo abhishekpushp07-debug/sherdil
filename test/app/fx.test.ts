@@ -81,3 +81,16 @@ test('fx: kill follows the blood table', () => {
     assert.deepEqual(first, second, kind);
   }
 });
+
+test('fx: no blood for drone or bunker', () => {
+  for (const kind of ['drone', 'bunker'] as const) {
+    const fx = fxNew();
+    fxStep(fx, [kill(kind)]);
+    assert.deepEqual(fx.decals, [], kind);
+    assert.equal(fx.sparks.length, 6, kind);
+    assert.ok(fx.sparks.every(({ color }) => color !== PAL.blood && color === '#555'), kind);
+  }
+  const control = fxNew();
+  fxStep(control, [kill()]);
+  assert.equal(control.decals.length, 1);
+});
