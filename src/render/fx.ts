@@ -31,6 +31,7 @@ export const BLOOD: Readonly<Record<EnemyKind, BloodRecipe | null>> = {
   boss: bloodFor('boss'),
 };
 
+const STAIN_CAP = 220;
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
@@ -113,7 +114,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   for (const s of fx.sparks) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
   for (const b of fx.booms) b.age += DT;
   for (const r of fx.rails) r.age += DT;
-  fx.decals = fx.decals.filter((d) => d.age < 25).slice(-220);
+  fx.decals = fx.decals.filter((d) => d.age < 25).slice(-STAIN_CAP);
   fx.sparks = fx.sparks.filter((s) => s.life > 0);
   fx.booms = fx.booms.filter((b) => b.age < 0.4);
   fx.rails = fx.rails.filter((r) => r.age < 0.18);

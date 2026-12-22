@@ -122,3 +122,14 @@ test('fx: blood switch clears old blood', () => {
   assert.equal(fx.sparks.length, 12);
   assert.ok(fx.sparks.every(({ color }) => color === '#555'));
 });
+
+test('fx: stains never exceed 220', () => {
+  const fx = fxNew();
+  fxStep(fx, Array.from({ length: 500 }, () => kill()));
+  assert.equal(fx.decals.length, 220);
+  assert.deepEqual(fx.decals.map(({ seed }) => seed), Array.from({ length: 220 }, (_, i) => i + 280));
+  fxStep(fx, [kill()]);
+  assert.equal(fx.decals.length, 220);
+  assert.equal(fx.decals[0]?.seed, 281);
+  assert.equal(fx.decals.at(-1)?.seed, 500);
+});
