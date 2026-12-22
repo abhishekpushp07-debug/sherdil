@@ -722,3 +722,7 @@ P061.14 | missing file | was test/app/results.test.ts. Now test/rules/mission-10
 P061.14 | wrong fact | Verify the current reference outcome via the live tip selector after the cover correction.
 
 P061.15 | missing file | was test/app/tutorial.test.ts. Now test/rules/mission-10-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P061.16 | missing file | was test/rules/mission-10.test.ts. Now test/rules/mission-10-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P061.16 | wrong fact | Keep the full export comparison after intentional contact and weapon corrections.
