@@ -2,7 +2,7 @@ import shop from '../../design/shop.json' with { type: 'json' };
 import type { SoldierLook } from '../render/draw.ts';
 import { uniformLook } from './home.ts';
 import { totalStars } from './progress.ts';
-import type { Save } from './save.ts';
+import { spendCoins, type Save } from './save.ts';
 
 // Resolve a worn uniform, sharing the home portrait's fallback.
 export function uniformColors(save: Pick<Save, 'wearing'>): SoldierLook {
@@ -50,4 +50,18 @@ export function itemState(save: Inventory, id: string): ItemState {
   if (item.stars && (!save.stars || totalStars(save) < item.stars)) return { kind: 'need-stars' };
   if (item.coins && save.coins < item.coins) return { kind: 'no-coins' };
   return { kind: 'buyable' };
+}
+
+export type BuyResult = { kind: 'ok'; save: Save }
+  | { kind: 'owned' | 'no-coins' | 'need-stars' | 'unknown' };
+
+export function buy(save: Save, id: string): BuyResult {
+  const state = itemState(save, id);
+  if (state.kind === 'worn') return { kind: 'owned' };
+  if (state.kind !== 'buyable') return state;
+  const { tab, rowId, coins } = byId.get(id)!;
+  const paid = spendCoins(save, coins);
+  if (paid.kind === 'short') return { kind: 'no-coins' };
+  const owned = { ...save.owned, [tab]: [...save.owned[tab], rowId] };
+  return { kind: 'ok', save: { ...paid.save, owned } };
 }
