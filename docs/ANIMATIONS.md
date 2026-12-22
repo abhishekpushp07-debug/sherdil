@@ -1,0 +1,31 @@
+# Animation review
+
+## Before
+
+On 22 December 2026 the median mean was **101.686 ms** and the median p99 was **437.546 ms**. The three mean and p99 pairs in milliseconds were 101.686 and 437.546 / 98.985 and 371.378 / 153.552 and 622.860.
+
+`taskset -c 0,2,4 node tools/draw-bench.ts` on Linux x86-64, AMD EPYC 7763, Node 24.22.3. Each run uses 30 warm-up frames followed by 300 full 720 × 1280 software frames. Mission 18 has 220 enemies, six simulated defeats, three blasts and one rail per tick, with a synchronous one-pixel readback. The timer excludes world creation and effect updates. This measures the overhead renderer under artificial load. It cannot establish phone or 3D frame rates.
+
+## Review
+
+| Verified | Animation | Evidence |
+| --- | --- | --- |
+| [ ] | Walk | Pending |
+| [ ] | Fire | Pending |
+| [ ] | Enemy hit | Pending |
+| [ ] | Enemy falls | Pending |
+| [ ] | Blast | Pending |
+| [ ] | Screen shake | Pending |
+| [ ] | Hurt flash | Pending |
+| [ ] | Level-up | Pending |
+| [ ] | Card pick | Pending |
+| [ ] | Josh | Pending |
+| [ ] | Crate | Pending |
+| [ ] | Warning circle | Pending |
+| [ ] | Sniper line | Pending |
+| [ ] | Flare | Pending |
+| [ ] | Blizzard | Pending |
+| [ ] | Boss shield | Pending |
+| [ ] | Stars | Pending |
+| [ ] | Buttons | Pending |
+| [ ] | Coin count | Pending |
