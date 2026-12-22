@@ -8,7 +8,7 @@ import { atmosphere } from './atmosphere.ts';
 import { missionCover } from './cover.ts';
 import { missionBridge } from './bridge.ts';
 import { makeLandscape } from './landscape.ts';
-import { PerspectiveCamera, Raycaster, Texture, Vector3, type Group, type Scene } from 'three';
+import { PerspectiveCamera, Raycaster, Texture, InstancedMesh, Vector3, type Group, type Scene } from 'three';
 import type { MissionDef } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 
@@ -40,6 +40,10 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
   const sky = atmosphere(image,!modifiers.night,camera.aspect);
   const plate = sky.scene.background;
   const ground = makeLandscape(size.w/METRE,size.h/METRE,obstacles,modifiers,{reducedMotion:reduced});
+  // The reduced inset has too few samples for alpha-to-coverage. Keep the
+  // needle cutouts, without white sample holes along the distant treeline.
+  const cedars = ground.getObjectByName('Valley pines');
+  if (cedars instanceof InstancedMesh) cedars.material.alphaToCoverage = false;
   const bridge = missionBridge(mission,ground);
   const cover = missionCover(mission);
   const snow = briefingSnow(sky.scene,mission,reduced);

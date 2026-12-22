@@ -213,3 +213,12 @@ test('brief flakes: only storms get a snow field and the card clock cannot outli
     release(v.scene);
   }
 });
+
+test('brief grove: distant needle tips keep a cutout without sample holes in the small frame', () => {
+  const shot = surveyLocation({} as HTMLImageElement,MISSIONS[0]!,false);
+  const grove = shot.scene.getObjectByName('Valley pines');
+  assert.ok(grove instanceof Mesh && grove.material.alphaTest>0);
+  assert.equal(grove.material.alphaToCoverage,false);
+  shot.dispose();
+  release(shot.scene);
+});
