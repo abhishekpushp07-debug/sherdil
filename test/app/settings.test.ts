@@ -1,10 +1,11 @@
+import { memoryStorage } from '../../src/platform/storage.ts';
 import { createCreditsController } from '../../src/app/credits.ts';
 import { dispatch, type RouterState } from '../../src/app/router.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
-import { decodeSave, newSave, type Save } from '../../src/app/save.ts';
+import { createSaver, decodeSave, loadSave, newSave, writeSave, type Save } from '../../src/app/save.ts';
 import { hitTest, SCREENS } from '../../src/app/screens.ts';
 import { actionFor, createResetGuard, resetProgress, start, tick, release, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -282,4 +283,23 @@ test('settings back: order', () => {
   assert.deepEqual(guard.back(), { kind: 'stay' });
   assert.equal(guard.asking, false);
   assert.deepEqual(guard.back(), { kind: 'pop' });
+});
+
+test('settings persist: reload', () => {
+  const now = '2026-12-22T00:00:00.000Z';
+  const storage = memoryStorage();
+  const original = newSave(now);
+  let current = original;
+  const saver = createSaver(save => writeSave(storage, save, now), () => {});
+  const controller = createSettingsController({
+    getSave: () => current,
+    changeSave(next) { current = next; saver.change(next); },
+    t: createI18n(STRINGS, original.lang).t,
+  });
+  for (const key of ['sound', 'music', 'vibrate', 'blood', 'lang'] as const) {
+    controller.action('settings.' + key);
+    assert.notEqual(current[key], original[key]);
+  }
+  saver.flush();
+  assert.deepEqual(loadSave(storage, now), { kind: 'ok', save: current });
 });
