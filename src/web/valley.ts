@@ -14,6 +14,9 @@ import type { Ctx } from '../render/primitives.ts';
 import dawn from '../../art/valley/dawn.webp';
 import { playFootstep, stopFootsteps } from './audio.ts';
 
+export const fieldViews = ['valley', 'close', 'tactical'] as const;
+type FieldView = typeof fieldViews[number];
+
 function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | null {
   const options = { alpha: false, antialias: true, powerPreference: 'high-performance' } as const;
   const context = canvas.getContext('webgl2', options);
@@ -39,7 +42,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let field: ReturnType<typeof missionScene> | undefined;
   let titleStart: number | undefined;
   let titleSettled = false;
-  let tactical = false;
+  let viewMode: FieldView = 'valley';
   let drawnTick = -1;
   let drawnDown = false;
   let sizeDirty = true;
@@ -99,10 +102,13 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   function available(): boolean {
     return !!renderer && !renderer.getContext().isContextLost();
   }
-  function switchView(): void {
-    if (available()) tactical = !tactical;
-    if (tactical) muteFootsteps();
+  function switchView(next: FieldView): void {
+    if (!available() || next === viewMode) return;
+    viewMode = next;
+    if (next === 'tactical') muteFootsteps();
+    // Pause can change the camera without advancing a single simulation tick.
     drawnTick = -1;
+    invalidate();
   }
   function title(c: Ctx, now: number): boolean {
     if (!image.naturalWidth) return false;
@@ -169,7 +175,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
-      if (!renderer || tactical || !available()) {
+      if (!renderer || viewMode === 'tactical' || !available()) {
         muteFootsteps();
         return false;
       }
@@ -183,7 +189,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       fit(renderer);
       const down = w.status === 'lost' && w.p.hp <= 0;
       if (drawnTick !== w.tick || drawnDown !== down) {
-        field.update(fx);
+        field.update(fx, viewMode === 'close');
         renderer.render(field.scene, field.camera);
         drawnTick = w.tick;
         drawnDown = down;
@@ -195,5 +201,5 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       return false;
     }
   }
-  return { layout, title, home, play, switchView, available, dismiss, muteFootsteps, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
+  return { layout, title, home, play, switchView, available, dismiss, muteFootsteps, mode: () => viewMode };
 }

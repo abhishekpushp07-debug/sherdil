@@ -40,7 +40,7 @@ import { blockGestures, isDev, padAxes, readScreen, watchBack, watchContext, wat
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
-import { prepareValley } from './valley.ts';
+import { fieldViews, prepareValley } from './valley.ts';
 import { clearKeys, keyVector, moveFrom, padVector } from '../app/keys.ts';
 import { drawStick } from '../app/drawStick.ts';
 import { gateStick, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
@@ -527,7 +527,14 @@ function draw(now: number): void {
       button(L('guide.open'), 110, 1040, 500, 88, () => {
         screen = { at: 'guide', page: 0, from: { at: 'paused' } };
       }, '#294558');
-      if (valley.available()) button(L(valley.modeLabel()), 110, 1148, 500, 88, valley.switchView, '#294558');
+      if (valley.available()) {
+        for (const [i, mode] of fieldViews.entries()) {
+          const active = mode === valley.mode();
+          const x = 76 + i * 192;
+          button(L(`view.${mode}`), x, 1148, 184, 88, () => valley.switchView(mode), active ? '#305963' : '#1b3342');
+          if (active) box(c, x + 48, 1222, 88, 5, GOLD);
+        }
+      }
       return;
     }
     if (cardsShown(world.status, pauseState)) {
@@ -1286,6 +1293,10 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (landscape || pageAway || surfaceLost || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
+  if (!route && screen.at === 'play' && world?.status === 'playing' && e.key.toLowerCase() === 'c' && valley.available()) {
+    valley.switchView(valley.mode() === 'close' ? 'valley' : 'close');
+    return;
+  }
   if (dev) {
     const key = e.key.toLowerCase();
     if (key === 'v' && !route && screen.at === 'play' && world?.status === 'playing') {
