@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { homeView } from '../../src/app/home.ts';
+import { newSave } from '../../src/app/save.ts';
+
+const TODAY = '2025-03-01';
+
+test('home totals: sum', () => {
+  const save = { ...newSave(), coins: 258, stars: { 1: 3, 9: 1, 20: 2, 21: 3 } };
+  const { coins, stars, maxStars } = homeView(save, TODAY);
+  assert.deepEqual({ coins, stars, maxStars }, { coins: 258, stars: 6, maxStars: 60 });
+  assert.deepEqual(homeView(save, TODAY), homeView(save, TODAY));
+
+  const allStars = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [index + 1, 3]));
+  assert.equal(homeView({ ...save, stars: allStars }, TODAY).stars, 60);
+});
