@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.26 [SOL] [T1] Give earned stars a rising three-note cue
 - [x] P026.14 [SOL] [T5] Show the win screen after a mission (repaired)
 - [x] P026.15 [SOL] [T1] Work out how far a lost run got (repaired)
-- [ ] P026.16 [SOL] [T1] Pick one tip from what hurt most
+- [x] P026.16 [SOL] [T1] Pick one tip from what hurt most (repaired)
 - [ ] P026.17 [SOL] [T1] Add the six tip lines
 - [ ] P026.18 [SOL] [T1] Set the lost screen buttons
 - [ ] P026.19 [SOL] [T1] Draw the lost screen
@@ -167,7 +167,7 @@ If stuck: Climbing goes up the screen, so progress rises as y falls from start t
 ### P026.16  Pick one tip from what hurt most   [SOL] [T1]
 Goal:   The lost view carries the tip for the largest damage source.
 Read:   src/core/types.ts, src/app/results.ts
-Change: src/app/results.ts, test/app/results.test.ts
+Change: src/app/result-loss.ts, test/app/result-loss.test.ts
 Do:     1. Write the test "results: the tip follows the biggest hurt source". 2. Add tipKey(hurtBy) returning tip.touch, tip.bullet, tip.sniper, tip.shell or tip.rock. 3. Return tip.none when all sources are 0. 4. On a tie take the first in that order.
 Check:  npm run test:one -- "results: the tip follows"
 Expect: 1 pass, 0 fail.

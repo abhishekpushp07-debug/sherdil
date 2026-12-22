@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { howFar } from '../../src/app/result-loss.ts';
+import { howFar, tipKey } from '../../src/app/result-loss.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -70,4 +70,15 @@ test('results: how far depends on the mission kind', () => {
     twoRescues.goal.step = leg;
     assert.equal(howFar(twoRescues), leg * 25);
   }
+});
+
+test('results: the tip follows the biggest hurt source', () => {
+  const { hurtBy } = lostRun(1).stats;
+  assert.equal(tipKey(hurtBy), 'tip.none');
+  for (const source of ['touch', 'bullet', 'sniper', 'shell', 'rock'] as const) {
+    assert.equal(tipKey({ ...hurtBy, [source]: 9.5 }), `tip.${source}`);
+  }
+  assert.equal(tipKey({ touch: 12, bullet: 12, sniper: 12, shell: 12, rock: 12 }), 'tip.touch');
+  assert.equal(tipKey({ touch: 0, bullet: 5, sniper: 12, shell: 12, rock: 5 }), 'tip.sniper');
+  assert.equal(tipKey({ touch: 19, bullet: 24, sniper: 1, shell: 4, rock: 25 }), 'tip.rock');
 });
