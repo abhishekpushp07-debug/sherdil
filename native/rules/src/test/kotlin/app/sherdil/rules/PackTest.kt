@@ -280,4 +280,43 @@ class PackTest {
             assertEquals(listOf(90) to emptyList(), split(rounds(), "ammo_5.56_ball", count))
         }
     }
+
+    /** Stamina spent on one second of sprinting. */
+    private fun sprintCost(soldier: Soldier): Double {
+        val world = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier, nextId = 100)
+        repeat(TICKS_PER_SECOND) { Rules.BASE.step(world, Input(my = -1.0, sprint = true)) }
+        return Player.STAMINA - soldier.stamina
+    }
+
+    @Test
+    fun `Pack · over 80 percent drains stamina faster`() {
+        // Pack level, painkillers of 1 point each on top of the rounds, and what a second of sprinting costs.
+        for ((pack, points, cost) in listOf(
+            Triple(0, 60, 12.0), Triple(0, 61, 15.0), Triple(1, 120, 12.0), Triple(1, 121, 15.0),
+            Triple(2, 160, 12.0), Triple(2, 161, 15.0), Triple(3, 216, 12.0), Triple(3, 217, 15.0),
+        )) {
+            val soldier = soldier(Calibre.MM556 to 100)
+            soldier.pack = pack
+            addToBag(soldier, "painkiller", points - 50)
+            assertEquals(points.toDouble(), soldier.carriedWeight)
+            assertEquals(cost == 15.0, soldier.overloaded, "$points points with pack $pack")
+            assertEquals(cost, sprintCost(soldier), 1e-9, "$points points with pack $pack")
+        }
+    }
+
+    @Test
+    fun `Pack · a find weighs on him from the next tick, and a bigger pack relieves him`() {
+        val soldier = soldier(Calibre.MM556 to 120)
+        val world = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier, nextId = 100)
+        val sprint = Input(my = -1.0, sprint = true)
+        fun costOf(input: Input): Double {
+            val before = soldier.stamina
+            Rules.BASE.step(world, input)
+            return (before - soldier.stamina) * TICKS_PER_SECOND
+        }
+        assertEquals(12.0, costOf(sprint.copy(take = world.addItem("painkiller", soldier.pos))), 1e-9)
+        assertEquals(15.0, costOf(sprint), 1e-9)
+        assertEquals(15.0, costOf(sprint.copy(take = world.addItem("pack1", soldier.pos))), 1e-9)
+        assertEquals(12.0, costOf(sprint), 1e-9)
+    }
 }
