@@ -22,6 +22,24 @@ function needles(): DataTexture {
       }
     }
   }
+  // Settle a rounded pad on a twig. The loose crown catches sky light
+  // and the hanging edge is blue in its own shade.
+  function powder(cx: number, cy: number, r: number, base: number): void {
+    for (let x = Math.ceil(cx-r); x <= cx+r; x++) {
+      const t = (x-cx)/r, flake = hash(x,Math.floor(cy));
+      const top = Math.min(base+56,cy + (1-t*t)*r*.56 + flake);
+      const bottom = cy - (.85 + flake*.56)*r*.29*(1-Math.abs(t)**3);
+      for (let y = Math.ceil(bottom); y <= top; y++) {
+        const i = (y*256+x)*4;
+        const light = Math.min(1,(y-bottom)/3.9);
+        const grain = 21*hash(x,y) - 9 - 12*t*t;
+        data[i] = Math.min(255,105 + 140*light + grain);
+        data[i+1] = Math.min(255,130 + 117*light + grain);
+        data[i+2] = Math.min(255,146 + 105*light + grain);
+        data[i+3] = 255;
+      }
+    }
+  }
   let seed = 0;
   const rand = () => hash(++seed, 118);
   for (let x = 0; x < 16; x++) for (let y = 0; y < 128; y += 11) {
@@ -42,17 +60,14 @@ function needles(): DataTexture {
       const dy = (above ? 17 : -27) * length;
       stroke(x, y, 4, -t, 0, 0x573c28);
       stroke(x, y, dx, dy, 0, 0x273928);
-      const snow = above && rand() < panel * .3;
+      const snow = above && panel > 0 && hash(i,119+panel) < .2 + panel*.26;
       for (let j = 0; j < 12; j++) {
         const f = rand();
         const px = x + dx * f, py = y + dy * f;
         const col = above ? (rand() < .5 ? 0x657a56 : 0x335443) : (rand() < .6 ? 0x20362c : 0x456450);
         stroke(px, py, 1 + rand() * 5, 2 - rand() * 12, 0, col);
-        if (snow && f > .29) {
-          stroke(px, py, 4, -2, 1, 0x9cabb6);
-          stroke(px, py + 2, 3, -1, 1, rand() > .42 ? 0xfffdf5 : 0xe2ecf3);
-        }
       }
+      if (snow) powder(x + dx*.66, y + dy*.74, 4.5 + 6.7*length, base);
     }
   }
   const map = new DataTexture(data, 256, 128);
