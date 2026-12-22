@@ -82,3 +82,14 @@ test('results: the tip follows the biggest hurt source', () => {
   assert.equal(tipKey({ touch: 0, bullet: 5, sniper: 12, shell: 12, rock: 5 }), 'tip.sniper');
   assert.equal(tipKey({ touch: 19, bullet: 24, sniper: 1, shell: 4, rock: 25 }), 'tip.rock');
 });
+
+test('results: every tip has three languages', () => {
+  for (const source of ['touch', 'bullet', 'sniper', 'shell', 'rock', 'none'] as const) {
+    const key = `tip.${source}`;
+    const lines = STRINGS[key];
+    assert.equal(lines?.length, 3, key);
+    for (const line of lines ?? []) {
+      assert.ok(line.trim().length > 0 && line.length < 60, key);
+    }
+  }
+});

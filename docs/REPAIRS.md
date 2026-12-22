@@ -160,3 +160,5 @@ P026.15 | wrong fact | Mission 14 requires two rescues, Mission 17 uses artiller
 P026.15 | missing file | was: src/app/results.ts, test/app/results.test.ts | now: src/app/result-loss.ts, test/app/result-loss.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
 
 P026.16 | missing file | was: src/app/results.ts, test/app/results.test.ts | now: src/app/result-loss.ts, test/app/result-loss.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
+
+P026.17 | missing file | was: src/core/data/strings.ts, test/app/results.test.ts | now: src/core/data/strings.ts, test/app/result-loss.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.

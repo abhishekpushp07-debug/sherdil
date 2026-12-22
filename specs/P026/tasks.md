@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.14 [SOL] [T5] Show the win screen after a mission (repaired)
 - [x] P026.15 [SOL] [T1] Work out how far a lost run got (repaired)
 - [x] P026.16 [SOL] [T1] Pick one tip from what hurt most (repaired)
-- [ ] P026.17 [SOL] [T1] Add the six tip lines
+- [x] P026.17 [SOL] [T1] Add the six tip lines (repaired)
 - [ ] P026.18 [SOL] [T1] Set the lost screen buttons
 - [ ] P026.19 [SOL] [T1] Draw the lost screen
 - [ ] P026.20 [SOL] [T5] Show the lost screen after a loss
@@ -176,7 +176,7 @@ If stuck: The source names are the HurtBy type in types.ts; the compiler should 
 ### P026.17  Add the six tip lines   [SOL] [T1]
 Goal:   Every tip key has a short line in three languages.
 Read:   src/core/data/strings.ts, src/app/results.ts
-Change: src/core/data/strings.ts, test/app/results.test.ts
+Change: src/core/data/strings.ts, test/app/result-loss.test.ts
 Do:     1. Write the test "results: every tip has three languages": each line under 60 characters. 2. Add tip.touch about keeping distance, tip.bullet about rocks, tip.sniper about leaving the red line. 3. Add tip.shell about leaving the red circle, tip.rock about standing behind big cover, tip.none about trying again. 4. Keep each line under 60 characters in each language.
 Check:  npm run test:one -- "results: every tip"
 Expect: 1 pass, 0 fail.

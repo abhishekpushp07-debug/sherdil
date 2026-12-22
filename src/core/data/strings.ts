@@ -243,6 +243,12 @@ export const STRINGS: Record<string, Row> = {
   'revive.watch': ['Ad dekho: 60% health ke saath utho, 3 s tak surakshit', 'ऐड देखें: 60% हेल्थ के साथ उठें, 3 सेकंड सुरक्षित', 'Watch ad: rise with 60% health, 3 s safe'],
   'revive.decline': ['Nahi, shukriya', 'नहीं, शुक्रिया', 'No thanks'],
   'result.double': ['Dugne sikke (ad)', 'दोगुने सिक्के (ऐड)', 'Double coins (ad)'],
+  'tip.touch': ['Dushman se doori rakho.', 'दुश्मन से दूरी रखें।', 'Keep your distance from enemies.'],
+  'tip.bullet': ['Goliyon se bachne ko chattan ki aad lo.', 'गोलियों से बचने के लिए चट्टान की आड़ लें।', 'Take cover behind rocks to block bullets.'],
+  'tip.sniper': ['Laal line se turant hat jao.', 'लाल लाइन से तुरंत हट जाएँ।', 'Move away from the red line.'],
+  'tip.shell': ['Laal ghere se bahar niklo.', 'लाल घेरे से बाहर निकलें।', 'Step out of the red circle.'],
+  'tip.rock': ['Patthar giren to badi chattan ke peeche chhupo.', 'पत्थर गिरें तो बड़ी चट्टान के पीछे छिपें।', 'Hide behind big rocks when boulders fall.'],
+  'tip.none': ['Ek baar aur koshish karo.', 'एक बार और कोशिश करें।', 'Give the mission another try.'],
   'star.win': ['Jeet', 'जीत', 'Win'], 'star.quick': ['Tezi', 'तेज़ी', 'Speed'], 'star.healthy': ['Kam chot', 'कम चोट', 'Low damage'],
   'reward.unlocked': ['Naya khula:', 'नया खुला:', 'Unlocked:'], 'reward.coins': ['Sikke', 'सिक्के', 'Coins'],
 
