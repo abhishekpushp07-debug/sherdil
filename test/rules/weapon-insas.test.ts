@@ -40,3 +40,17 @@ test('insas: level 1 pattern', () => {
   assert.equal(shot.pierce, 0);
   assert.ok(Math.abs(Math.atan2(shot.vel.y, shot.vel.x) - Math.atan2(40, 70)) < 1e-9);
 });
+
+test('insas: level 8 pattern', () => {
+  const world = makeRange();
+  world.p.weapons.insas = 8;
+  const shots = firstVolley(world);
+  assert.equal(shots.length, 3);
+  for (const [i, shot] of shots.entries()) {
+    assert.equal(shot.src, 'insas');
+    assert.equal(shot.damage, 24);
+    assert.equal(shot.pierce, 3);
+    const spread = (i - 1) * 0.09;
+    assert.ok(Math.abs(Math.atan2(shot.vel.y, shot.vel.x) - spread) < 1e-9);
+  }
+});
