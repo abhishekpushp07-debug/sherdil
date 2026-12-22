@@ -416,7 +416,14 @@ export function drawWorld(
   drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0, uniform, gearOf(p));
   for (const s of w.shots) {
     const x = s.pos.x - cam.x, y = s.pos.y - cam.y;
-    if (s.side === 'rock') { disc(c, x, y + 6, s.r, 'rgba(0,0,0,0.2)'); disc(c, x, y, s.r, PAL.rockDark, PAL.ink); disc(c, x - 6, y - 7, s.r * 0.4, PAL.rock); }
+    if (s.side === 'rock') {
+      c.beginPath();
+      c.ellipse(x, y + 14, s.r, s.r * 0.5, 0, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(0,0,0,0.25)';
+      c.fill();
+      disc(c, x, y, s.r, PAL.rockDark, PAL.ink);
+      disc(c, x - 6, y - 7, s.r * 0.4, PAL.rock);
+    }
     else if (s.side === 'us') { line(c, x, y, x - s.vel.x * 0.034, y - s.vel.y * 0.034, '#f39c12', 5); line(c, x, y, x - s.vel.x * 0.02, y - s.vel.y * 0.02, '#fff7cc', 2.5); }
     else { disc(c, x, y, 5.5, PAL.red, '#5e0f0f', 1.5); }
   }

@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P051.18 [SOL] [T1] Make snow streaks a tested function
 - [x] P051.19 [SOL] [T5] Check the snow streaks on screen
 - [x] P051.20 [SOL] [T1] Make warning circles grow safely
-- [ ] P051.21 [SOL] [T5] Give the boulder a clear shadow
+- [x] P051.21 [SOL] [T5] Give the boulder a clear shadow
 - [ ] P051.22 [SOL] [T1] Cue sounds for flares and red circles
 - [ ] P051.23 [SOL] [T1] Cue sounds for boulders and wind
 - [ ] P051.24 [SOL] [T1] Play the weather sounds in game
