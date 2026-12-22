@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import type { EnemyDef } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
@@ -20,4 +22,16 @@ test('boss: numbers match design', () => {
     xp: published.xp,
     attack: published.attack,
   });
+});
+
+test('boss: health on arrival', () => {
+  for (const id of [10, 20]) {
+    const mission = missionById(id);
+    const w = createWorld(mission, 7, expectedLoadout(id));
+    const boss = w.enemies.find(({ kind }) => kind === 'boss');
+    assert.ok(boss?.fixed);
+    const hp = Math.round(ENEMIES.boss.hp * mission.scale.hp);
+    assert.equal(boss.hp, hp, `mission ${id}`);
+    assert.equal(boss.maxHp, hp, `mission ${id} maximum health`);
+  }
 });

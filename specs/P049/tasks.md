@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P049.01 [SOL] [T1] Check Boss Commander numbers against the design
-- [ ] P049.02 [SOL] [T1] Test its health when it arrives
+- [x] P049.02 [SOL] [T1] Test its health when it arrives
 - [ ] P049.03 [SOL] [T1] Test: it cannot be hurt while a bunker stands
 - [ ] P049.04 [SOL] [T1] Test: it changes at two thirds and one third
 - [ ] P049.05 [SOL] [T1] Test its third rule
