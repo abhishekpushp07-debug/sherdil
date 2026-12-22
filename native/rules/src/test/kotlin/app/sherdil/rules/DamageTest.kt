@@ -206,6 +206,12 @@ class DamageTest {
         )
         for ((why, end) in deadly) assertEquals(0.0 to "Kill", end.foes[0].hp to end.told().last(), why)
 
+        // A level 3 vest worn down to 230 holds the same numbers as a new helmet, and still saves nobody.
+        val vested = duel(hp = 50.0)
+        vested.foes[0].vest = whole
+        applyHit(vested, sniped.copy(head = false))
+        assertEquals(0.0, vested.foes[0].hp)
+
         val weak = after(sniped, whole, hp = 0.5)
         assertEquals(0.5 to listOf("Hit", "ArmourBroken"), weak.foes[0].hp to weak.told(), "The helmet never heals")
 
