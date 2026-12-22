@@ -94,6 +94,25 @@ test('save validate: items', () => {
   assert.deepEqual(owned.guns, ['default', 'default']);
 });
 
+test('save validate: medals and daily', () => {
+  const medals = { first: '2024-02-29', second: 4, third: '2025-01-01T12:00:00Z' };
+  const daily = { lastDay: '2025-01-01', streakDay: 'two', claims: 9.5 };
+  const seen = ['intro', 12, 'intro', 'boss'];
+  const save = validate({ medals, daily, seen, updatedAt: false }, repairTime);
+  assert.deepEqual(save.medals, { first: medals.first, third: medals.third });
+  assert.deepEqual(save.daily, { lastDay: '2025-01-01', streakDay: 0, claims: 9 });
+  assert.deepEqual(save.seen, ['intro', 'boss']);
+  assert.equal(save.updatedAt, repairTime);
+
+  const good = newSave('2024-02-29T12:00:00Z');
+  good.daily = { lastDay: null, streakDay: 2, claims: 0 };
+  good.seen = ['intro'];
+  assert.deepEqual(validate(good, repairTime), good);
+  assert.deepEqual(validate({ daily: { lastDay: 12, streakDay: 2.8, claims: -1 } }, repairTime).daily, {
+    lastDay: null, streakDay: 2, claims: 0,
+  });
+});
+
 test('new profiles never share mutable progress, inventory or settings', () => {
   const a = newSave(), b = newSave();
   const untouched = structuredClone(b);
@@ -169,6 +188,7 @@ test('decode preserves populated v1 profiles including fractional times and leap
   save.seen = ['intro'];
   save.cloudVersion = 1;
   save.updatedAt = '2024-02-29T12:00:00+01:00';
+  assert.deepEqual(validate(save, repairTime), save);
   const legacyEquipment: Save = {
     ...newSave(),
     owned: { uniforms: ['default'], guns: ['default'], helmets: ['default'] },

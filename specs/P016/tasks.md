@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.05 [SOL] [T1] Validate the stars and best records
 - [x] P016.06 [SOL] [T1] Validate totals and per-enemy kill counts
 - [x] P016.07 [SOL] [T1] Validate owned items and what is worn
-- [ ] P016.08 [SOL] [T1] Validate medals, daily claim and seen list
+- [x] P016.08 [SOL] [T1] Validate medals, daily claim and seen list
 - [ ] P016.09 [ASTRA] [T1] Read the main save with backup fallback
 - [ ] P016.10 [ASTRA] [T1] Report broken and newer saves safely
 - [ ] P016.11 [ASTRA] [T1] Write with a backup copy first

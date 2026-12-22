@@ -200,5 +200,20 @@ export function validate(raw: unknown, nowIso: string): Save {
     const worn = wearing?.[slot];
     if (typeof worn === 'string' && save.owned[list].includes(worn)) save.wearing[slot] = worn;
   }
+  if (record(raw.medals)) {
+    const entries = Object.entries(raw.medals).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+    save.medals = Object.fromEntries(entries);
+  }
+  if (Array.isArray(raw.seen)) {
+    const lines = raw.seen.filter((line: unknown): line is string => typeof line === 'string');
+    save.seen = [...new Set(lines)];
+  }
+  if (record(raw.daily)) {
+    const { lastDay, streakDay, claims } = raw.daily;
+    if (typeof lastDay === 'string') save.daily.lastDay = lastDay;
+    if (nonNegative(streakDay)) save.daily.streakDay = Math.floor(streakDay);
+    if (nonNegative(claims)) save.daily.claims = Math.floor(claims);
+  }
+  if (typeof raw.updatedAt === 'string') save.updatedAt = raw.updatedAt;
   return save;
 }
