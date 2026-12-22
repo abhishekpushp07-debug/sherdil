@@ -7,6 +7,9 @@ import { starGoals, goalText } from '../../src/app/brief.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { createWorld, starMarks, stars } from '../../src/core/sim.ts';
+import { readFileSync } from 'node:fs';
+import { BACKUP_KEY, decodeSave, importText, migrate, newSave, SAVE_KEY, type Save, validate } from '../../src/app/save.ts';
+import { memoryStorage, openProfile } from '../../src/platform/storage.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
   assert.equal(MISSIONS.length, 20);
@@ -89,4 +92,36 @@ test('brief: star marks match the star count', () => {
       assert.equal(stars(w), 0);
     }
   }
+});
+
+test('brief: old save loads with empty marks', () => {
+  const now = '2026-01-02T03:04:05.000Z';
+  const { marks, ...old } = { ...newSave(now), coins: 71, stars: { 1: 2, 2: 3, 22: 1 } };
+  assert.deepEqual(marks, {});
+  assert.notEqual(marks, newSave().marks);
+  assert.match(readFileSync(new URL('../../docs/SAVE_FORMAT.md', import.meta.url), 'utf8'), /marks:/);
+  const expected = { ...old, marks: {} };
+  for (const raw of [old, { ...old, marks: null }, { ...old, marks: [] }, { ...old, marks: true }]) {
+    assert.deepEqual(validate(raw, now).marks, {});
+    assert.deepEqual(migrate(raw), expected);
+    assert.deepEqual(decodeSave(JSON.stringify(raw)), { kind: 'ok', save: expected });
+  }
+  const good = { quick: true, healthy: false };
+  const mixed = { ...old, marks: {
+    1: good, 2: { quick: true }, 3: { quick: 1, healthy: false }, 4: null, '01': good, 0: good, '-2': good,
+  } };
+  const clean: Save = { ...old, marks: { 1: good } };
+  assert.deepEqual(validate(mixed, now).marks, clean.marks);
+  assert.deepEqual(importText(JSON.stringify(mixed), now), { kind: 'ok', save: clean });
+  assert.deepEqual(migrate({ stars: old.stars, blood: false, lang: 1, v: 0 })?.marks, {});
+
+  const store = memoryStorage();
+  store.set(SAVE_KEY, JSON.stringify(mixed));
+  store.set(BACKUP_KEY, JSON.stringify(newSave()));
+  const first = openProfile(() => store), stale = openProfile(() => store);
+  assert.deepEqual(first.save, clean);
+  first.save.marks[2] = { quick: false, healthy: true };
+  assert.equal(first.persist(), true);
+  assert.equal(stale.persist(), false);
+  assert.deepEqual(openProfile(() => store).save, first.save);
 });

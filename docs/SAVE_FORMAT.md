@@ -8,6 +8,7 @@ type Save = {
   blood: boolean; sound: boolean; music: boolean; vibrate: boolean;
   birthYear: number | null; adsPersonal: boolean;
   stars: Record<number, number>;    // mission id -> best 0..3
+  marks: Record<number, { quick: boolean; healthy: boolean }>;
   best: Record<number, { seconds: number; kills: number }>;
   endlessBest: number;              // seconds
   coins: number;
@@ -29,4 +30,5 @@ type Save = {
 - Loading: parse the main key; if that fails parse the backup; if that fails start a new save and say so once.
 - A save with a higher `v` than the app knows is left untouched and the app asks for an update.
 - A lower `v` is passed through `migrate()`, one step per version, each step a pure function with its own test.
+- `marks` keeps bonus goals earned across won runs for each mission. Missing or damaged entries default to no marks. Older version 1 saves keep their star counts without guessing which goals they met.
 - Stars never go down. Coins never go below zero. A medal date is never overwritten.

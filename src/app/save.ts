@@ -15,6 +15,7 @@ export type Save = {
   blood: boolean; sound: boolean; music: boolean; vibrate: boolean;
   birthYear: number | null; adsPersonal: boolean;
   stars: Record<number, number>; // mission id -> best 0..3
+  marks: Record<number, { quick: boolean; healthy: boolean }>;
   best: Record<number, { seconds: number; kills: number }>;
   endlessBest: number; // seconds
   coins: number;
@@ -38,7 +39,7 @@ const freeEquipment: Save['wearing'] = {
 export function newSave(nowIso = '1970-01-01T00:00:00.000Z'): Save {
   return {
     v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true,
-    birthYear: null, adsPersonal: false, stars: {}, best: {}, endlessBest: 0, coins: 0,
+    birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,
       byKind: { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
@@ -61,6 +62,17 @@ function count(value: unknown): value is number {
 function missionId(key: string): boolean {
   const id = Number(key);
   return Number.isSafeInteger(id) && id > 0 && String(id) === key;
+}
+
+// Optional on disk since earlier v1 profiles kept only the best star count.
+function readMarks(value: unknown): Save['marks'] {
+  const marks: Save['marks'] = {};
+  if (record(value)) for (const [key, entry] of Object.entries(value)) {
+    if (!missionId(key) || !record(entry)) continue;
+    const { quick, healthy } = entry;
+    if (typeof quick === 'boolean' && typeof healthy === 'boolean') marks[Number(key)] = { quick, healthy };
+  }
+  return marks;
 }
 
 export function recordStars(save: Save, mission: number, stars: number): Save {
@@ -194,7 +206,7 @@ export function migrate(value: unknown): Save | null {
   if (!record(value)) return null;
   if (!('v' in value)) {
     // A complete profile can lack its marker. Keep its equipment, medals and timestamps.
-    const current = { ...value, v: 1 };
+    const current = { ...value, v: 1, marks: readMarks(value.marks) };
     if (validV1(current)) return current;
   }
   const start = 'v' in value ? value.v : 0;
@@ -205,7 +217,8 @@ export function migrate(value: unknown): Save | null {
     if (!next || next.v !== version + 1) return null;
     fields = next;
   }
-  return validV1(fields) ? fields : null;
+  const current = { ...fields, marks: readMarks(fields.marks) };
+  return validV1(current) ? current : null;
 }
 
 function seconds(value: unknown): boolean {
@@ -249,7 +262,7 @@ function validEquipment(owned: unknown, wearing: unknown): boolean {
     && strings(owned.helmets) && nonempty(wearing.helmet) && owned.helmets.includes(wearing.helmet);
 }
 
-function validV1(s: Record<string, unknown>): s is Save {
+function validV1(s: Record<string, unknown> & Pick<Save, 'marks'>): s is Save {
   const { best, medals, daily, birthYear } = s;
   return s.v === 1 && (s.playerId === null || nonempty(s.playerId)) && language(s.lang)
     && [s.blood, s.sound, s.music, s.vibrate, s.adsPersonal].every(v => typeof v === 'boolean')
@@ -306,6 +319,7 @@ export function validate(raw: unknown, nowIso: string): Save {
     if (!missionId(key) || id > 21 || !finiteNumber(stars)) continue;
     save.stars[id] = Math.min(3, Math.max(0, Math.floor(stars)));
   }
+  save.marks = readMarks(raw.marks);
   if (record(raw.best)) for (const [key, run] of Object.entries(raw.best)) {
     if (!missionId(key) || !record(run)) continue;
     const { seconds: time, kills } = run;
