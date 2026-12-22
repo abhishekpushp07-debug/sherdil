@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { drawCards } from '../../src/app/card-face.ts';
-import { cardSounds, describe, keyCard, numberLine } from '../../src/app/cards.ts';
+import { cardSounds, choiceViews, describe, keyCard, numberLine } from '../../src/app/cards.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
@@ -94,4 +94,18 @@ test('cards: sounds once on open and once on pick', () => {
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /cardSounds\(was, world.status\)/);
   assert.match(main, /event.type !== 'levelup'/);
+});
+
+test('cards: padding cannot spend an upgrade on a full-health heal', () => {
+  const w = createWorld(missionById(1), 29, loadoutFor([], 0));
+  w.choices = [{ kind: 'weapon', id: 'insas', toLevel: 2 }, { kind: 'heal' }, { kind: 'heal' }];
+  const before = structuredClone(w.choices);
+  assert.deepEqual(choiceViews(w).map(v => v.icon), ['insas']);
+  assert.deepEqual(w.choices, before);
+  w.p.hp -= 1;
+  assert.deepEqual(choiceViews(w).map(v => v.icon), ['insas', 'heal']);
+  w.choices[0] = { kind: 'heal' };
+  assert.deepEqual(choiceViews(w).map(v => v.icon), ['heal']);
+  w.p.hp = w.p.maxHp;
+  assert.deepEqual(choiceViews(w).map(v => v.icon), ['heal']);
 });

@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.19 [SOL] [T1] Add the card sound recipe
 - [x] P024.20 [SOL] [T1] Play levelup when cards open
 - [x] P024.21 [SOL] [T1] Test describe on every possible card (repaired)
+- [x] P024.26 [SOL] [T1] Only offer distinct actions that can benefit the player
 - [ ] P024.22 [SOL] [T5] Read the cards in all languages
 - [ ] P024.23 [SOL] [T1] Check many level-ups in a row
 - [ ] P024.24 [SOL] [T2] Run all card tests together
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in the spec and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier lines in the tasks file; only append new ones below the last pocket.
+
+### P024.26  Only offer distinct actions that can benefit the player   [SOL] [T1]
+Goal:   A full-health player cannot lose an available upgrade to a redundant heal.
+Read:   src/app/cards.ts, src/web/main.ts, test/app/cards.test.ts
+Change: src/app/cards.ts, src/web/main.ts, test/app/cards.test.ts
+Do:     Hide trailing duplicate heals and zero-benefit healing. Keep one way back when nothing else remains. Preserve all simulation indices.
+Check:  npm run test:one -- "cards: padding"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

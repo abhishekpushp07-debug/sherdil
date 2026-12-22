@@ -128,3 +128,11 @@ export function cardSounds(before: World['status'], after: World['status']): 'le
   if (before === 'choosing' && after === 'playing') return 'card';
   return null;
 }
+
+// rollChoices pads only the tail with heals. Keep the prefix so input and replay indices agree.
+export function choiceViews(world: World): CardView[] {
+  const firstHeal = world.choices.findIndex(choice => choice.kind === 'heal');
+  const end = firstHeal < 0 ? world.choices.length
+    : Math.max(1, firstHeal + (world.p.hp < world.p.maxHp ? 1 : 0));
+  return world.choices.slice(0, end).map(choice => describe(choice, world));
+}
