@@ -7,6 +7,7 @@ export type Row = {
   seconds: number;
   kills: number;
   level: number;
+  pace: number;
 };
 
 type Run = Pick<RunResult, 'won' | 'seconds' | 'kills' | 'level'>;
@@ -23,5 +24,6 @@ export function summarise(id: number, results: readonly Run[]): Row {
     seconds: median(results.map(run => run.seconds)),
     kills: median(results.map(run => run.kills)),
     level: median(results.map(run => run.level)),
+    pace: median(results.map(({ level, seconds }) => seconds > 0 ? (level - 1) * 60 / seconds : 0)),
   };
 }
