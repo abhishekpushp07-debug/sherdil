@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P062.05 [SOL] [T1] Test the first ten seconds of arrivals (repaired)
 - [x] P062.06 [SOL] [T1] Test crates and radio times
 - [x] P062.07 [SOL] [T1] Check the four strings
-- [ ] P062.08 [SOL] [T1] Test the brief for this mission
+- [x] P062.08 [SOL] [T1] Test the brief for this mission
 - [ ] P062.09 [SOL] [T1] Test the stars here
 - [ ] P062.10 [SOL] [T1] Test the reward on first win
 - [ ] P062.11 [SOL] [T1] Test the coins paid
