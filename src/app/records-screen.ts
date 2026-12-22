@@ -1,17 +1,16 @@
 import { clamp } from '../core/geom.ts';
-import type { BoardRow } from '../platform/net.ts';
+import { todayIst } from '../platform/clock.ts';
 import type { PagePointer } from '../platform/page.ts';
 import { formatNumber } from '../render/comfort.ts';
 import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { fitText } from './fitText.ts';
-import { BOARD_CHOICES, BOARD_TABS, formatValue, type BoardChoice, type BoardTab } from './records.ts';
+import { BOARD_CHOICES, BOARD_TABS, formatValue, type BoardChoice, type BoardTab, type BoardView, type ownRow } from './records.ts';
 import { SCREENS, type Box } from './screens.ts';
 
 type Label = (key: string) => string;
-type RecordsBoardView = Readonly<{ source: 'fresh' | 'cached' | 'none' | 'loading'; time: number | null; rows: readonly BoardRow[] }>;
-type OwnRecord = Readonly<{ name: string; value: number | null; place: number | null }>;
+type OwnRecord = ReturnType<typeof ownRow>;
 export type RecordsScreenState = Readonly<{
   tab: BoardTab;
   choices: Readonly<Record<BoardTab, BoardChoice>>;
@@ -45,6 +44,7 @@ const listRows = { ...RECORD_LIST_BOX, y: RECORD_LIST_BOX.y + 65, h: RECORD_LIST
 const rowHeight = 59;
 const muted = '#bed0d9';
 const gold = '#f2cf98';
+const indianTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const tabGap = 8;
 const tabWidth = (tabArea.w - tabGap * (BOARD_TABS.length - 1)) / BOARD_TABS.length;
 const tabs = BOARD_TABS.map((tab, i) => ({
@@ -144,9 +144,20 @@ function recordLine(c: Ctx, row: OwnRecord, tab: BoardTab, y: number, numbers: N
   label(c, value, { x: x + w - 170, y, w: 148, h: 44 }, 25, PAPER, 'right');
 }
 
-function drawRows(c: Ctx, state: RecordsScreenState, view: RecordsBoardView, t: Label, numbers: NumberStyle): void {
+export function offlineNote(view: BoardView, t: Label): string | null {
+  if (view.source === 'none') return t('records.offline');
+  if (view.source !== 'cached') return null;
+  const date = new Date(view.time);
+  return Number.isFinite(date.getTime())
+    ? `${t('records.offlineFrom')} ${todayIst(view.time)} ${indianTime.format(date)} IST`
+    : t('records.offline');
+}
+
+function drawRows(c: Ctx, state: RecordsScreenState, view: BoardView, t: Label, numbers: NumberStyle): void {
   const { x, y, w, h } = RECORD_LIST_BOX;
   box(c, x, y, w, h, '#122b3aea', '#638090', 11);
+  const note = offlineNote(view, t);
+  if (note) label(c, formatNumber(note, numbers), { x: x + 18, y: y + 2, w: w - 36, h: 29 }, 18, muted, 'left');
   if (!view.rows.length) {
     const key = view.source === 'loading' ? 'records.loading' : 'records.noRows';
     label(c, t(key), { x: x + 30, y: y + 84, w: w - 60, h: 78 }, 26, muted);
@@ -187,7 +198,7 @@ function drawOwn(c: Ctx, own: OwnRecord, tab: BoardTab, t: Label, numbers: Numbe
   if (notice) label(c, notice, { x: 203, y: 1202, w: 478, h: 56 }, 21, PAPER, 'left');
 }
 
-export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: RecordsBoardView, own: OwnRecord, t: Label,
+export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: BoardView, own: OwnRecord, t: Label,
   options: RecordsScreenOptions = {}): void {
   c.save();
   backdrop(c, options.backdrop);

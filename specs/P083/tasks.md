@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.14 [SOL] [T5] Draw the mission picker
 - [x] P083.15 [SOL] [T5] Draw rank, name and value rows (repaired)
 - [x] P083.16 [SOL] [T5] Pin the player's own row (repaired)
-- [ ] P083.17 [SOL] [T1] Show the offline note with its time
+- [x] P083.17 [SOL] [T1] Show the offline note with its time (repaired)
 - [ ] P083.18 [SOL] [T1] Refresh on open and ignore late answers
 - [ ] P083.19 [SOL] [T5] Make tabs and arrows respond
 - [ ] P083.20 [SOL] [T5] Wire home, Back and reopen
@@ -176,7 +176,7 @@ If stuck: The panel is separate from the list box, so scrolling must not move it
 ### P083.17  Show the offline note with its time   [SOL] [T1]
 Goal:   A cached list says it is offline with its fetch time, and a fresh list shows no note.
 Read:   src/app/records-screen.ts, src/app/records.ts, test/app/records.test.ts
-Change: src/app/records.ts, src/app/records-screen.ts, test/app/records.test.ts
+Change: src/app/records-screen.ts, test/app/records-screen.test.ts
 Do:     1. Write the test "records note: cached shows the IST time" for cached, none and fresh. 2. Add offlineNote(view, t) in records.ts: note with date and time, note alone, or nothing. 3. Format the stored time in IST. 4. Draw that text on one line above the rows.
 Check:  npm run test:one -- "records note: cached shows"
 Expect: 1 pass, 0 fail

@@ -1152,3 +1152,5 @@ P083.13 | missing file | Use the dedicated controller or screen test to verify t
 P083.15 | missing file | Use the dedicated controller or screen test to verify the board independently.
 
 P083.16 | missing file | Use the dedicated controller or screen test to verify the board independently.
+
+P083.17 | missing file | Cache reading and display formatting have separate controller and rendering tests.

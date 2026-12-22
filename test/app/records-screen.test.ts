@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
-import { drawRecordsScreen, recordsPointer, recordsScreenNew, recordsScroll } from '../../src/app/records-screen.ts';
+import { drawRecordsScreen, offlineNote, recordsPointer, recordsScreenNew, recordsScroll } from '../../src/app/records-screen.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('records words: every new key has three languages', () => {
@@ -72,4 +72,14 @@ test('records screen: your row is pinned when the board scrolls', () => {
   assert.equal(top.filter(([label]) => label === '—').length, 2);
   drawRecordsScreen(c, recordsScroll(state, 10_000, rows.length), view, own, tr(2));
   assert.deepEqual(pinned, top);
+});
+
+test('records note: cached shows the IST time', () => {
+  const t = tr(2);
+  const time = Date.UTC(2026, 11, 21, 20, 45);
+  assert.equal(offlineNote({ source: 'cached', rows: [], time }, t), 'Offline list from 2026-12-22 02:15 IST');
+  assert.equal(offlineNote({ source: 'none', rows: [], time: null }, t), 'Offline');
+  assert.equal(offlineNote({ source: 'fresh', rows: [], time }, t), null);
+  assert.equal(offlineNote({ source: 'loading', rows: [], time: null }, t), null);
+  assert.equal(offlineNote({ source: 'cached', rows: [], time: Number.POSITIVE_INFINITY }, t), 'Offline');
 });
