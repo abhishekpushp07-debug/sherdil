@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { drawCards } from '../../src/app/card-face.ts';
-import { describe, numberLine } from '../../src/app/cards.ts';
+import { describe, keyCard, numberLine } from '../../src/app/cards.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
@@ -75,4 +76,13 @@ test('cards: three cards are written with names, tags and actual values', () => 
       for (const row of view.numbers) assert.ok(drawn.includes(numberLine(row, t)));
     }
   }
+});
+
+test('cards: keys one two three are development shortcuts only', () => {
+  for (const [i, key] of ['1', '2', '3'].entries()) {
+    assert.equal(keyCard(key, true), i);
+    assert.equal(keyCard(key, false), null);
+  }
+  for (const key of ['0', '4', '01', '', 'Escape']) assert.equal(keyCard(key, true), null);
+  assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /selectUpgrade\(keyCard\(e.key, dev\)\)/);
 });

@@ -112,3 +112,13 @@ export function numberLine(row: CardNumber, t: (key: string) => string): string 
   const before = row.from === undefined ? '' : `${numberText(row.from)} → `;
   return `${t(row.key)} ${before}${numberText(row.to)}${row.unit ?? ''}`;
 }
+
+export function keyCard(key: string, dev: boolean): 0 | 1 | 2 | null {
+  if (!dev) return null;
+  switch (key) {
+    case '1': return 0;
+    case '2': return 1;
+    case '3': return 2;
+    default: return null;
+  }
+}

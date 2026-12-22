@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.15 [SOL] [T1] Find which card was tapped (repaired)
 - [x] P024.16 [SOL] [T1] Animate the chosen card for 120 ms (repaired)
 - [x] P024.17 [SOL] [T5] Wire tap, growth and pick (repaired)
-- [ ] P024.18 [SOL] [T1] Pick with keys 1 2 3 in dev
+- [x] P024.18 [SOL] [T1] Pick with keys 1 2 3 in dev
 - [ ] P024.19 [SOL] [T1] Add the card sound recipe
 - [ ] P024.20 [SOL] [T1] Play levelup when cards open
 - [ ] P024.21 [SOL] [T1] Test describe on every possible card

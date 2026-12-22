@@ -1,4 +1,4 @@
-import { describe, type CardView } from '../app/cards.ts';
+import { describe, keyCard, type CardView } from '../app/cards.ts';
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
@@ -1037,9 +1037,7 @@ addEventListener('keydown', (e) => {
   }
   if (screen.at !== 'play') return;
   if (world?.status === 'playing') held.add(e.key.toLowerCase());
-  if (world?.status === 'choosing' && pick < 0 && ['1', '2', '3'].includes(e.key)) {
-    selectUpgrade(e.key === '1' ? 0 : e.key === '2' ? 1 : 2);
-  }
+  if (world?.status === 'choosing') selectUpgrade(keyCard(e.key, dev));
 });
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); });
 watchContext(canvas, () => {
