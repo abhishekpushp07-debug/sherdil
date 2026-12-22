@@ -40,6 +40,6 @@
   {
     "name": "malformed storage text",
     "raw": "{ unreadable save",
-    "expected": { "kind": "fresh", "stars": {}, "coins": 0 }
+    "expected": { "kind": "reset", "stars": {}, "coins": 0 }
   }
 ]

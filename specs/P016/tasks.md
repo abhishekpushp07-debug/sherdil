@@ -16,6 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.12 [SOL] [T1] Debounce writes and flush on leaving
 - [x] P016.13 [ASTRA] [T1] Add the migrate step chain (repaired)
 - [x] P016.14 [SOL] [T1] Build the migration test harness
+- [x] P016.26 [SOL] [T1] Distinguish reset from first launch in the save samples
 - [ ] P016.15 [SOL] [T1] Make sure stars never go down
 - [ ] P016.16 [SOL] [T1] Keep coins from ever going negative
 - [ ] P016.17 [SOL] [T1] Never overwrite a medal date
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; new work goes only at the end of the list.
+
+### P016.26  Distinguish reset from first launch in the save samples   [SOL] [T1]
+Goal:   Unreadable storage requires a reset notice. A new player gets no warning.
+Read:   src/app/save.ts, test/app/save-samples.json, test/app/save.test.ts
+Change: test/app/save-samples.json
+Do:     Align the malformed sample with the reset status from P016.10. Keep intact profiles unchanged and retain all field assertions.
+Check:  npm run test:one -- "save samples: all load"
+Expect: 1 pass, 0 fail
+If stuck: Check the two-empty-slots case separately in save load: backup.
