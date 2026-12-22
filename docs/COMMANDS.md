@@ -12,6 +12,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `test:golden` | Compare all 20 mission replays to recorded fingerprints | 14.11 | After rule changes |
 | `test:all` | Run all suites under test, including tools and slow golden replays | not measured | For comprehensive regression checks |
 | `validate` | Check game tables, translations, exclusions and eight design files | not measured | After changing data or design files |
+| `validate2` | Check design2 table IDs, references and numeric ranges | not measured | After changing design2 tables |
 | `which` | Select relevant checks for a set of paths or the working tree | not measured | To identify affected suites before checking |
 | `sim` | Run scripted pilots over missions and seeds | not measured | When changing balance, e.g. `-- all 10` |
 | `sweep` | Compare all 20 missions with the saved [balance table](BALANCE.md) using two pilots | 148.5–307.9 | Manually at a balance gate or before release |

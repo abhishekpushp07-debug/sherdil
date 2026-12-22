@@ -12,6 +12,7 @@
     "test:golden": "node --test test/golden.test.ts",
     "test:all": "node --test \"test/**/*.test.ts\"",
     "validate": "node tools/validate-data.ts",
+    "validate2": "node tools/validate2.ts",
     "which": "node tools/which-tests.ts",
     "sim": "node tools/sim.ts",
     "sweep": "node tools/sweep.ts",

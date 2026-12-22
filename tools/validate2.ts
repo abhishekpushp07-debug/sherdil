@@ -6,7 +6,15 @@ type Problem = { file: string; id: string | number; message: string };
 
 export function loadTables(): Tables {
   const files = readdirSync('design2').filter(file => file.endsWith('.json')).sort();
-  return Object.fromEntries(files.map(file => [file, JSON.parse(readFileSync(`design2/${file}`, 'utf8'))]));
+  const tables: Record<string, unknown> = {};
+  for (const file of files) {
+    try {
+      tables[file] = JSON.parse(readFileSync(`design2/${file}`, 'utf8'));
+    } catch (error) {
+      throw new Error(`${file} -: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  return tables;
 }
 
 function isRow(value: unknown): value is Row {
@@ -144,3 +152,26 @@ export function checkRanges(tables: Tables): Problem[] {
   }
   return problems;
 }
+
+function main(): void {
+  let tables: Tables;
+  try {
+    tables = loadTables();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+    return;
+  }
+  const objects = ['economy.json', 'player.json', 'progress.json', 'royale.json', 'senses.json', 'view.json'];
+  const problems: Problem[] = [];
+  for (const file of [...flat, ...Object.keys(nested), ...objects]) {
+    if (!Object.hasOwn(tables, file)) problems.push({ file, id: '-', message: 'missing table' });
+    else if (objects.includes(file) && !isRow(tables[file])) problems.push({ file, id: '-', message: 'expected an object' });
+  }
+  problems.push(...checkIds(tables), ...checkRefs(tables), ...checkRanges(tables));
+  for (const { file, id, message } of problems) console.error(`${file} ${id}: ${message}`);
+  if (problems.length) process.exitCode = 1;
+  else console.log(`validate2: ${Object.keys(tables).length} tables OK`);
+}
+
+if (import.meta.main) main();

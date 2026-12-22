@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.07 [STD] [T1] Check ids in design tables
 - [x] S001.08 [STD] [T1] Check that table references resolve
 - [x] S001.09 [STD] [T1] Check number ranges in tables
-- [ ] S001.10 [STD] [T2] Add the validate2 command
+- [x] S001.10 [STD] [T2] Add the validate2 command
 - [ ] S001.11 [STD] [T1] Count scorecard criteria from evidence
 - [ ] S001.12 [STD] [T2] Record the baseline and print score
 - [ ] S001.13 [MAX] [T1] Drive headless Chrome without a package
