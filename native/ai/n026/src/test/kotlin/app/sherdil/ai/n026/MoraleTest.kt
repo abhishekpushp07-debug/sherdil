@@ -149,8 +149,8 @@ class MoraleTest {
         assertEquals(100.0, moraleAfter(0 to 0.0, 91 to 90.0))
 
         assertEquals(90.0, moraleAfter(0 to 0.0, 30 to 40.0, 60 to 80.0), "Any two hits count, not only neighbours")
-        assertEquals(90.0, moraleAfter(0 to 0.0, 1 to 90.0, 2 to 0.0, 91 to 90.0), "Once in three seconds")
-        assertEquals(80.0, moraleAfter(0 to 0.0, 1 to 90.0, 2 to 0.0, 92 to 90.0), "And again after them")
+        assertEquals(90.0, moraleAfter(0 to 0.0, 1 to 90.0, 2 to 0.0, 90 to 90.0), "Once in three seconds")
+        assertEquals(80.0, moraleAfter(0 to 0.0, 1 to 90.0, 2 to 0.0, 91 to 90.0), "And again after them")
     }
 
     @Test
@@ -166,6 +166,14 @@ class MoraleTest {
         world.soldier.pos = Vec2(80.0, 40.0)
         tick { shoot(spread[0], by = world.foe(other)!!) }
         assertEquals(100.0, morale(1), "Only the soldier's own hits count")
+
+        val last = world.addFoe(FoeKind.BANDOOKCHI, Vec2(20.0, 70.0))
+        below.squads += Roster(2, listOf(last))
+        world.soldier.pos = Vec2(20.0, 60.0)
+        tick { shoot(last) }
+        world.soldier.pos = Vec2(30.0, 70.0)
+        tick { kill(last) }
+        assertEquals(10.0, morale(2), "The hit that kills the last man still comes from a second side")
     }
 
     @Test

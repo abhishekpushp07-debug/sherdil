@@ -81,7 +81,7 @@ class SquadNerve(val size: Int) {
         val twoSides = stands.any { abs(turn(headingOf(it.at - centre), heading)) >= Nerve.CROSSFIRE_ANGLE - ROUNDING }
         stands += Stand(tick, from)
         val last = lastCrossfire
-        if (!twoSides || last != null && tick - last <= Nerve.CROSSFIRE_TICKS) return false
+        if (!twoSides || last != null && tick - last < Nerve.CROSSFIRE_TICKS) return false
         lastCrossfire = tick
         return true
     }
@@ -130,15 +130,15 @@ class Morale : Part {
             val men = world.foes.filter { it.hostile && squadOf[it.id] == id }
             val fallen = world.events.filterIsInstance<Event.Kill>().filter { squadOf[it.target] == id }
             var cost = fallen.sumOf { if (world.foe(it.target)?.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size }
-            val hit = world.events.any { it is Event.Hit && it.who == world.soldier.id && squadOf[it.target] == id }
-            if (hit && men.isNotEmpty() && squad.crossfire(world.tick, world.soldier.pos, centreOf(men))) cost += Nerve.CROSSFIRE
+            val hit = world.events.find { it is Event.Hit && it.who == world.soldier.id && squadOf[it.target] == id } as Event.Hit?
+            if (hit != null && squad.crossfire(world.tick, world.soldier.pos, centreOf(men) ?: hit.at)) cost += Nerve.CROSSFIRE
             // A living Sardar stops the fall at his floor. He never lifts a squad that is already lower.
             val floor = if (men.any { it.kind == FoeKind.SARDAR }) min(squad.morale, Nerve.SARDAR_FLOOR) else 0.0
             squad.morale = max(floor, squad.morale - cost)
         }
     }
 
-    private fun centreOf(men: List<Foe>) = men.fold(Vec2(0.0, 0.0)) { sum, man -> sum + man.pos } * (1.0 / men.size)
+    private fun centreOf(men: List<Foe>) = if (men.isEmpty()) null else men.fold(Vec2(0.0, 0.0)) { sum, man -> sum + man.pos } * (1.0 / men.size)
 
     override fun copy() = Morale().also {
         for ((id, squad) in squads) it.squads[id] = squad.copy()
