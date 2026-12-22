@@ -824,7 +824,9 @@ class DamageTest {
             foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 35.0)), ScenarioFoe(6, FoeKind.PEHREDAR, Vec2(4.0, 30.0))),
         ).world(seed = 7)
         world.foes.forEach { it.hp = 1e6 }
-        while (world.events.none { it is Event.Shot }) Rules.BASE.step(world, Input(tap = 5))
+        // Stop one tick before his first shot, so that the surrender comes at the very moment he would fire.
+        fun firesNext() = world.copy().also { Rules.BASE.step(it, Input(tap = 5)) }.events.any { it is Event.Shot }
+        while (!firesNext()) Rules.BASE.step(world, Input(tap = 5))
         assertEquals(5, world.soldier.aim.tapped)
 
         val surrender = Rules.BASE.with(Stage.AIM) { it.foes[0].surrendered = true }
