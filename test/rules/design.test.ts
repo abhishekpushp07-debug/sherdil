@@ -70,6 +70,7 @@ test('sound map: sniper fire', () => checkSound('sniper', 'fire', 'rail'));
 
 test('sound map: insas impact', () => checkSound('insas', 'impact', 'none'));
 test('sound map: lmg impact', () => checkSound('lmg', 'impact', 'none'));
+test('sound map: sniper impact', () => checkSound('sniper', 'impact', 'none'));
 
 test('haptics: insas row', () => {
   assert.equal(haptics.find(row => row.weapon === 'insas')?.vibration, 'none');
