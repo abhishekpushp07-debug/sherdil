@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { memoryStorage, openProfile } from '../../src/platform/storage.ts';
+import { browserStorage, memoryStorage, openProfile } from '../../src/platform/storage.ts';
 
 const key = 'sher-choti-save-v1', bak = key + '-bak';
 const current = JSON.stringify({ ...newSave(), coins: 15 });
@@ -36,6 +36,35 @@ test('storage: memory keeps a value', () => {
   storage.remove('profile');
   assert.equal(storage.get('profile'), null);
   assert.equal(storage.get('backup'), 'previous value');
+});
+
+test('storage: browser writes through', () => {
+  const native = {
+    values: new Map<string, string>(),
+    calls: [] as string[][],
+    getItem(name: string) {
+      this.calls.push(['get', name]);
+      return this.values.get(name) ?? null;
+    },
+    setItem(name: string, value: string) {
+      this.calls.push(['set', name, value]);
+      this.values.set(name, value);
+    },
+    removeItem(name: string) {
+      this.calls.push(['remove', name]);
+      this.values.delete(name);
+    },
+  };
+  const storage = browserStorage(native);
+  assert.equal(storage.get('profile'), null);
+  storage.set('profile', 'saved profile');
+  assert.equal(native.values.get('profile'), 'saved profile');
+  assert.equal(storage.get('profile'), 'saved profile');
+  storage.remove('profile');
+  assert.equal(storage.get('profile'), null);
+  assert.deepEqual(native.calls, [
+    ['get', 'profile'], ['set', 'profile', 'saved profile'], ['get', 'profile'], ['remove', 'profile'], ['get', 'profile'],
+  ]);
 });
 
 test('opening an empty, current or prototype profile never writes', () => {

@@ -15,6 +15,14 @@ export function memoryStorage(): Storage {
   };
 }
 
+export function browserStorage(store: Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>): Storage {
+  return {
+    get: key => store.getItem(key),
+    set: (key, value) => store.setItem(key, value),
+    remove: key => store.removeItem(key),
+  };
+}
+
 const key = 'sher-choti-save-v1', bak = key + '-bak';
 type Store = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
