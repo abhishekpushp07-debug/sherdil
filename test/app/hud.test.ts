@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
-import { bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
+import { edgeArrow, bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
 import { crateBob, planePos, tintAlpha } from '../../src/render/hudmath.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -187,4 +187,13 @@ test('hud: crate bob', () => {
     assert.ok(lift >= 0 && lift <= 4 && radius >= 11 && radius <= 15);
   }
   assert.match(readFileSync('src/render/draw.ts', 'utf8'), /crateBob\(t, x\)/);
+});
+
+test('hud: edge arrow for a crate', () => {
+  const camera = { x: 182, y: 315 };
+  const cue = (x: number, y: number) => edgeArrow({ x: x - camera.x, y: y - camera.y });
+  assert.equal(cue(542, 955), null);
+  for (const arrow of [cue(1050, 970), cue(537, 1730)]) {
+    assert.ok(arrow && arrow.x >= 30 && arrow.x <= 690 && arrow.y >= 180 && arrow.y <= 1070);
+  }
 });
