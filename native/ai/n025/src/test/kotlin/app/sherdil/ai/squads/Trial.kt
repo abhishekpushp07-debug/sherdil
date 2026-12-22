@@ -26,18 +26,12 @@ import app.sherdil.rules.shootAt
 class Heads : Part {
     private val alarms = sortedMapOf<Long, Alarm>()
 
-    /** The place each man was last told to look at. */
-    val places = sortedMapOf<Long, Vec2>()
-
     operator fun get(foe: Long) = alarms[foe] ?: Alarm.ROUTINE
     operator fun set(foe: Long, alarm: Alarm) {
         alarms[foe] = alarm
     }
 
-    override fun copy() = Heads().also {
-        it.alarms += alarms
-        it.places += places
-    }
+    override fun copy() = Heads().also { it.alarms += alarms }
 
     override fun digest(into: Digest) = into.addAll(alarms.entries) { (id, alarm) ->
         add(id)
@@ -50,11 +44,6 @@ object FakeMinds : FoeMinds {
     fun heads(world: World) = world.parts.getOrPut("fake") { Heads() } as Heads
 
     override fun alarm(world: World, foe: Foe) = heads(world)[foe.id]
-
-    override fun raise(world: World, foe: Foe, at: Vec2) {
-        heads(world).places[foe.id] = at
-        Senses.of(world)[foe].let { it.aware = maxOf(it.aware, Notice.ALERT.aware) }
-    }
 
     fun think(world: World) {
         for (foe in world.foes) {

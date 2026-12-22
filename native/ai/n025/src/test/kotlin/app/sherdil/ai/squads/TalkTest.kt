@@ -1,6 +1,7 @@
 package app.sherdil.ai.squads
 
 import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Noticed
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.ScenarioCover
@@ -93,7 +94,6 @@ class TalkTest {
         assertEquals((1L..5L).toList(), (1L..11L).filter { trial.member(it).contact == contact })
         trial.step()
         assertEquals((2L..5L).toList(), (2L..11L).filter { trial.alarm(it) == Alarm.ALERT })
-        assertEquals((2L..5L).associateWith { Vec2(150.0, 90.0) }, FakeMinds.heads(trial.world).places)
         assertEquals(setOf(70.0), (2L..5L).map { trial.sense(it).aware }.toSet())
 
         // Nobody passes the shout on, so the man at 26 m, who is 2 m from a woken one, hears nothing. Nor does he later by walking up.
@@ -193,5 +193,18 @@ class TalkTest {
         trial.step()
         assertEquals(Contact(Vec2(175.0, 270.0), seen = 902, message = 2), own.lastKnown)
         assertEquals(contact, trial.member(1).contact)
+    }
+
+    @Test
+    fun `Squad · news does not run down a line of men`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 120.0, 100.0), man(3, 140.0, 100.0)), listOf(1, 2, 3))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(30)
+        // The senses report every man they make alert, also this one, who was only told.
+        assertEquals(listOf(2L, 2L), trial.all<Noticed>().map { it.second.foe }.filter { it != 1L })
+        assertEquals(listOf(0L to 1L), shouters(trial))
+        assertEquals(listOf(2L), trial.all<Told>().map { it.second.receiver })
+        assertEquals(listOf(Alarm.ALERT, Alarm.ROUTINE), listOf(trial.alarm(2), trial.alarm(3)))
+        assertNull(trial.member(3).contact)
     }
 }

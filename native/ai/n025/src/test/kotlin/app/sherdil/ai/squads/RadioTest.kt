@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Vec2
@@ -73,7 +74,9 @@ class RadioTest {
             assertEquals(listOf(0L to 2L, hit + 60 to 4L, hit + 60 to 5L, hit + 60 to 6L), learned(struck))
         }
         val vest = alarm()
-        vest.others += 30L to Event.Hit(0, Weapon.INSAS, target = 2, at = Vec2(110.0, 100.0), damage = 0.0)
+        vest.others += 30L to Event.Hit(
+            who = 0, target = 2, at = Vec2(110.0, 100.0), damage = 0.0, Cause.BULLET, from = Vec2(150.0, 290.0), Weapon.INSAS, gun = null, head = false,
+        )
         vest.shots += 40L to 1L
         vest.step(200)
         assertEquals(listOf(0L to 2L, 90L to 4L, 90L to 5L, 90L to 6L), learned(vest))

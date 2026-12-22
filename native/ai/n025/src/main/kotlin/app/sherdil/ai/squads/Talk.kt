@@ -3,6 +3,7 @@ package app.sherdil.ai.squads
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
 import app.sherdil.rules.Body
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -48,6 +49,7 @@ private class Talk(private val world: World, private val squads: Squads, private
 
     fun run() {
         interrupt()
+        // This reads what the senses noticed before anybody is told, because telling a man makes them notice too.
         listen().forEach { it() }
         deliver()
         transmit()
@@ -145,7 +147,7 @@ private class Talk(private val world: World, private val squads: Squads, private
         member.contact = contact
         squad.learn(contact)
         if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
-        minds.raise(world, foe, contact.place)
+        raise(world, foe, Notice.ALERT, contact.place)
         world.events += Told(contact, sender, foe.id, squad.id, world.tick)
         return true
     }
