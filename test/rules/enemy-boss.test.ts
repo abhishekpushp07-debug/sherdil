@@ -8,7 +8,7 @@ import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { bossShielded, spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { EnemyDef } from '../../src/core/types.ts';
+import type { EnemyDef, Vec, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
@@ -128,4 +128,43 @@ test('boss: falls and is counted', () => {
   assert.equal(w.stats.byKind.boss, 1);
   assert.deepEqual(w.pickups, []);
   assert.deepEqual(w.events, [{ type: 'kill', kind: 'boss', pos }]);
+});
+
+function assertInMap(w: World, { x, y }: Vec): void {
+  assert.ok(x >= 0 && x <= w.m.size.w && y >= 0 && y <= w.m.size.h, `outside map at (${x}, ${y})`);
+}
+
+test('boss: obstacles', () => {
+  const w = fresh();
+  const { x, y } = w.p.pos;
+  const start = { x: x - 200, y };
+  const rock = { kind: 'rock', pos: { x: x - 100, y }, r: 30 } as const;
+  w.m = { ...w.m, obstacles: [rock] };
+  const boss = spawn(w, 'boss', start, 0, false);
+  const bunker = spawn(w, 'bunker', { x: start.x, y: y + 100 }, 0, false);
+
+  for (let i = 0; i < 1 / DT; i++) {
+    updateEnemies(w);
+    assertInMap(w, boss.pos);
+    assert.deepEqual(boss.pos, start);
+  }
+
+  bunker.hp = 0;
+  const clearance = rock.r + ENEMIES.boss.radius;
+  for (let i = 0; i < 2 / DT; i++) {
+    updateEnemies(w);
+    assertInMap(w, boss.pos);
+    assert.ok(dist(rock.pos, boss.pos) >= clearance - 1e-8);
+  }
+  assert.ok(Math.abs(boss.pos.x - (rock.pos.x - clearance)) < 1e-8);
+  assert.equal(boss.pos.y, y);
+
+  const wired = fresh();
+  wired.m = { ...wired.m, obstacles: [{ kind: 'wire', pos: start, r: 100 }] };
+  const slowed = spawn(wired, 'boss', start, 0, false);
+  for (let i = 0; i < 1 / DT; i++) {
+    updateEnemies(wired);
+    assertInMap(wired, slowed.pos);
+  }
+  assert.ok(Math.abs(dist(start, slowed.pos) - ENEMIES.boss.speed / 2) < 1e-8);
 });

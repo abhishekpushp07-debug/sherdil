@@ -8,8 +8,8 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.04 [SOL] [T1] Test: it changes at two thirds and one third
 - [x] P049.05 [SOL] [T1] Test its third rule
 - [x] P049.06 [SOL] [T1] Test what it leaves behind
-- [ ] P049.07 [SOL] [T1] Test it against rocks and wire
-- [ ] P049.08 [SOL] [T1] Test the crowd rule
+- [x] P049.07 [SOL] [T1] Test it against rocks and wire (repaired)
+- [ ] P049.08 [SOL] [T1] Test the crowd rule (repaired)
 - [ ] P049.09 [SOL] [T5] Make it readable without colour
 - [ ] P049.10 [SOL] [T5] Check its sprite
 - [ ] P049.11 [SOL] [T1] Add its hit and fall rows
@@ -86,16 +86,16 @@ If stuck: Hurting an enemy already at zero health must do nothing.
 Goal:   A test proves how the Boss Commander deals with obstacles.
 Read:   src/core/foes.ts, src/core/data/enemies.ts
 Change: test/rules/enemy-boss.test.ts
-Do:     1. Write the test "boss: obstacles". 2. Assert it never moves, whatever stands near it. 3. Assert it never leaves the map.
+Do:     1. Write the test "boss: obstacles". 2. Check that it holds while a bunker stands, then walks against rocks and wire after release. 3. Assert it never leaves the map.
 Check:  npm run test:one -- "boss: obstacles"
 Expect: 1 pass, 0 fail
 If stuck: Push-out uses the sum of both radii.
 
 ### P049.08  Test the crowd rule   [SOL] [T1]
-Goal:   A test proves the Boss Commander is never pushed by a crowd.
+Goal:   A test proves the Boss Commander is never pushed by a crowd while shielded.
 Read:   src/core/foes.ts
 Change: test/rules/enemy-boss.test.ts
-Do:     1. Write the test "boss: crowd". 2. Spawn 20 foot soldiers on top of it and run 2 seconds; assert its position is unchanged. 3. Assert none was pushed outside the map.
+Do:     1. Write the test "boss: crowd". 2. With a living bunker, spawn 20 foot soldiers around it in contact and run 2 seconds; assert its position is unchanged. 3. Assert none was pushed outside the map.
 Check:  npm run test:one -- "boss: crowd"
 Expect: 1 pass, 0 fail
 If stuck: Separation moves each of a pair by half the overlap per tick; two enemies on exactly the same point have no direction to part in, so never spawn them so.

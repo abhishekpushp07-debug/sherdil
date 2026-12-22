@@ -410,3 +410,6 @@ P048.09 | wrong fact | The old replay frame has no Drone. Twelve frames, frame 5
 P048.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.drone. Validate all three shipped strings without duplicating the key.
 
 P048.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
+
+P049.07 | wrong fact | An unshielded boss walks by design. Check both states.
+P049.08 | wrong fact | Check anchored separation while a bunker stands. Test both a single foot soldier and a crowd.
