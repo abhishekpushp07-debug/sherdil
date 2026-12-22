@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P023 The HUD: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -31,7 +33,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.29 [SOL] [T1] Guide the player toward the remaining shield bunkers
 - [x] P023.30 [SOL] [T1] Mirror the new HUD translations
 - [x] P023.24 [SOL] [T1] Run all HUD tests together
-- [ ] P023.25 [SOL] [T2] Phase gate: HUD
+- [x] P023.25 [SOL] [T2] Phase gate: HUD
 
 ### P023.01  Move the HUD into its own file   [SOL] [T5]
 Goal:   The HUD is drawn by src/render/hud.ts and the game looks exactly as before.
@@ -302,3 +304,11 @@ Do:     Export labels for the Commander, return warning and seven weapon slots.
 Check:  node --test test/app/strings.test.ts
 Expect: All HUD strings are present in the design export.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- src/render/hud.ts draws the same readouts in the perspective and overhead cameras. The initial frame after the extraction matched the previous mission 1 capture byte for byte. The header retains its larger live pause control and two shaded rows. The design coordinate file follows that choice.
+- test/app/hud-goals.test.ts covers each campaign clock and objective in Hindi, Hinglish and English. The compact rescue line now distinguishes team members returned from the active casualty. test/app/hud-edge.test.ts checks both shielded encounters before and after each bunker falls.
+- test/app/hud.test.ts checks the critical threshold, the 15-tick outline, countdown rounding, pause, and Commander health. test/app/hud-heart.test.ts checks the muted-aware heartbeat cadence. The combined hud: run passed 22 tests.
+- Chromium on a 360 by 640 viewport showed the Hindi HUD with no overlap at 60 seconds in mission 1 and 63 seconds in mission 6, after three picks. Those runs used overhead mode with controlled time. Touch pause and keyboard resume worked in both. A separate WebGL view of mission 10 showed the shield, locator, medical arrows and full Commander bar. The lower middle stayed clear.
+- This phase exceeded three file-list repairs because the original book assumed one HUD file. The project already separated the header, objective, panels, navigation, and the perspective overlay. The repairs in docs/REPAIRS.md preserve those boundaries.
