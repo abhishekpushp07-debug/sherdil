@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, FogExp2, HemisphereLight, Scene, SRGBColorSpace, Texture } from 'three';
 import type { Vec } from '../../core/types.ts';
+import { moonlitPass } from './moon.ts';
 import { METRE } from './camera.ts';
 
 // Extend the daylight above the first row of painted clouds. Keep the skyline
@@ -73,7 +74,8 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
   const embers = new Color(0x625658);
   const flareLight = new Color(0xffd59c);
   const storm = new Color(0xc5d4de);
-  function light(pos: Vec, sight: number, afterDusk: boolean, secondsLeft = 0): void {
+  let pass: ReturnType<typeof moonlitPass> | undefined;
+  function light(pos: Vec, sight: number, afterDusk: boolean, secondsLeft = 0, blizzard = false): void {
     sun.target.position.set(pos.x / METRE, 0, pos.y / METRE);
     sun.position.copy(sun.target.position);
     sun.position.x -= 12;
@@ -86,6 +88,15 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     night.copy(moon).lerp(embers, flare);
     if (!portrait && !afterDusk && !limited && day === undefined) day = daySky(image, plate);
     scene.background = afterDusk ? night : limited ? storm : plate;
+    const clearNight = afterDusk && !blizzard && !portrait;
+    if (clearNight && !pass) {
+      pass = moonlitPass(plate, night);
+      scene.add(pass.mesh);
+    }
+    if (pass) {
+      pass.mesh.visible = clearNight;
+      pass.flare.value = flare;
+    }
     fog.color.set(afterDusk ? night : limited ? storm : 0xbad3df);
     // At 220 m the high pass still needs rock detail. Haze softens the
     // far plane at 420 m. Restricted visibility keeps its own falloff.

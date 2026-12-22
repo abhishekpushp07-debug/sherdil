@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Mesh, ShaderMaterial, Texture } from 'three';
+import { atmosphere } from '../../src/render/valley/atmosphere.ts';
+import { release } from '../../src/render/valley/release.ts';
+
+test('valley: the moonlit pass reuses the mountain plate and hides during a blizzard', () => {
+  const sky = atmosphere({ width: 1536, height: 1024 } as HTMLImageElement, false);
+  const pos = { x: 740, y: 850 };
+  const scene = sky.scene, plate = scene.background;
+  assert.ok(plate instanceof Texture);
+  const get = () => scene.getObjectByName('Moonlit pass');
+  sky.light(pos, 10000, false);
+  assert.equal(get(), undefined);
+  sky.light(pos, 280, true, 0, true);
+  assert.equal(get(), undefined);
+  sky.light(pos, 250, true);
+  const pass = get();
+  assert.ok(pass instanceof Mesh && pass.material instanceof ShaderMaterial);
+  assert.equal(pass.material.uniforms.ridge?.value, plate);
+  assert.equal(pass.material.depthWrite, false);
+  assert.ok(pass.visible);
+  sky.light(pos, 10000, true, 4);
+  assert.equal(get(), pass);
+  assert.equal(pass.material.uniforms.flare?.value, 1);
+  sky.light(pos, 280, true, 0, true);
+  assert.equal(pass.visible, false);
+  sky.light(pos, 250, true);
+  assert.equal(pass.visible, true);
+  assert.equal(pass.material.uniforms.flare?.value, 0);
+  sky.light(pos, 10000, false);
+  assert.equal(pass.visible, false);
+  let released = 0;
+  for (const thing of [plate, pass.geometry, pass.material]) thing.addEventListener('dispose', () => released++);
+  sky.dispose();
+  release(scene);
+  assert.equal(released, 3);
+});

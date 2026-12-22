@@ -45,7 +45,7 @@ export function missionScene(
     const { p, goal, m } = world;
     const sight = vision(world);
     const illumination = Math.max(0, goal.flare, p.reveal);
-    sky.light(p.pos, sight, !!m.modifiers.night, illumination);
+    sky.light(p.pos, sight, !!m.modifiers.night, illumination, !!m.modifiers.blizzard);
     landscape.breeze(world.tick * DT, !!m.modifiers.blizzard);
     bridge?.updateWater(world.tick);
     player.update(world, closeView);
