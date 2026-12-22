@@ -87,7 +87,7 @@ function sprite(name: string, drawIt: (c: Ctx) => void, size = 200, k = 3): void
   savePng(cv, `spr_${name}`);
 }
 
-/** What one weapon looks like in use: the soldier in a ring of dummies, 2.5 s after the first shot. */
+/** What one weapon looks like in use: the soldier in a ring of dummies, sampled during its first action. */
 function weaponShot(id: WeaponId, level: number): void {
   const range: MissionDef = { ...missionById(1), waves: [], obstacles: [], boxes: [], drops: [], radio: [] }; // an empty firing range
   const w = createWorld(range, 5, { weapons: [id, 'insas'], passives: [], saathi: [] });
@@ -98,7 +98,7 @@ function weaponShot(id: WeaponId, level: number): void {
   const home = w.enemies.map((e) => ({ x: e.pos.x, y: e.pos.y }));
   const fx = fxNew(false);
   const cv = createCanvas(VIEW.w, VIEW.h);
-  const after = { aimed: 4, radial: 7, rail: 1, lob: 8, sky: 14, barrage: 24, orbit: 9 }[WEAPONS[id].pattern];
+  const after = { aimed: 3, radial: 7, rail: 1, lob: 8, sky: 14, barrage: 24, orbit: 9 }[WEAPONS[id].pattern];
   let left = -1;
   for (let i = 0; i < 400 && left !== 0; i++) {
     step(w, { mx: 0, my: 0, pick: -1 });

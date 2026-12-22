@@ -25,6 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.20 [SOL] [T1] Check seconds-to-kill
 - [x] P031.27 [ASTRA] [T3] Avoid repeating enemy-definition lookups for every pair
 - [x] P031.21 [ASTRA] [T5] Bench it in a crowd
+- [x] P031.28 [SOL] [T1] Capture a single non-piercing tracer before it disappears
 - [ ] P031.22 [SOL] [T5] Look at the range pictures
 - [ ] P031.23 [SOL] [T5] Write the as-built note
 - [ ] P031.24 [SOL] [T1] Run the izzat check on new text
@@ -271,4 +272,13 @@ Change: src/core/foes.ts
 Do:     Retain active positions by reference and cache only radii for this step. Compare positions with the prior revision on crowded maps.
 Check:  npm run test:golden
 Expect: Same mission outcomes, crowd position traces and pair order.
+If stuck: Keep the same indicators in both game views.
+
+### P031.28  Capture a single non-piercing tracer before it disappears   [SOL] [T1]
+Goal:   Make the level-one range picture a useful check of the simulated effect.
+Read:   tools/shots.ts
+Change: tools/shots.ts
+Do:     Sample aimed fire before the first impact. Keep other weapon patterns unchanged.
+Check:  LOOK: run node tools/shots.ts weapons and inspect the first, fourth and eighth INSAS frames.
+Expect: All three ranks show their current bursts.
 If stuck: Keep the same indicators in both game views.
