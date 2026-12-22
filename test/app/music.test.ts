@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
-import { envelope, makeLoop, TRACKS } from '../../src/audio/music.ts';
+import { envelope, makeLoop, playNote, TRACKS } from '../../src/audio/music.ts';
 import type { NoteEvent, TrackName } from '../../src/audio/music.ts';
+import { fakeAudio } from './fake-music.ts';
 
 test('music: six tracks with speed and notes', () => {
   assert.deepEqual(Object.keys(TRACKS), ['chowki', 'ladai', 'raat', 'sarhad', 'commander', 'jeet']);
@@ -125,4 +126,34 @@ test('music: envelope starts and ends near zero', () => {
   assert.ok(envelope('hold', 3).attack > envelope('flute', 3).attack);
   assert.ok(envelope('hold', 3).attack > envelope('drum', 3).attack);
   assert.ok(envelope('pluck', 3).attack < envelope('bass', 3).attack);
+});
+
+test('music: a note creates the right sound source', () => {
+  const fake = fakeAudio();
+  const { context, oscillators, noiseSources, gains, filters, buffers } = fake;
+  const output = context.destination;
+  let ended = 0;
+  const flute = playNote(context, output, { kind: 'flute', beat: 0, length: 2, strength: 1, hz: 262 }, 3, 0.3, () => ended++);
+  assert.ok(flute);
+  assert.equal(oscillators[0]?.type, 'sine');
+  assert.deepEqual(oscillators[0]?.frequency.points, [{ kind: 'set', value: 262, time: 3 }]);
+  assert.deepEqual(oscillators[0]?.starts, [3]);
+  assert.deepEqual(oscillators[0]?.stops, [3.6]);
+  assert.deepEqual(gains[0]?.gain.points[0], { kind: 'set', value: 0, time: 3 });
+  assert.deepEqual(gains[0]?.gain.points.at(-1), { kind: 'linear', value: 0, time: 3.6 });
+  oscillators[0]?.onended?.();
+  assert.equal(ended, 1);
+  assert.equal(gains[0]?.edges.length, 0);
+
+  playNote(context, output, { kind: 'bass', beat: 0, length: 1, strength: 0.8, hz: 147 }, 4, 0.3);
+  playNote(context, output, { kind: 'drum', beat: 0, length: 0.3, strength: 1 }, 4, 0.3);
+  playNote(context, output, { kind: 'tick', beat: 0.5, length: 0.12, strength: 0.7 }, 4.15, 0.3);
+  assert.equal(oscillators[1]?.type, 'square');
+  assert.equal(noiseSources.length, 2);
+  assert.equal(buffers.length, 1);
+  assert.equal(noiseSources[0]?.buffer, noiseSources[1]?.buffer);
+  assert.equal(noiseSources[0]?.edges[0], filters[1]);
+  assert.equal(noiseSources[1]?.edges[0], filters[2]);
+  assert.equal(filters[1]?.type, 'lowpass');
+  assert.equal(filters[2]?.type, 'bandpass');
 });

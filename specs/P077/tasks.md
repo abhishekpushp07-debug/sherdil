@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.07 [SOL] [T1] Generate the commander boss track
 - [x] P077.08 [SOL] [T1] Generate the victory notes that play once
 - [x] P077.09 [SOL] [T1] Give every note a soft start and end
-- [ ] P077.10 [SOL] [T1] Sound a single note on the context
+- [x] P077.10 [SOL] [T1] Sound a single note on the context (repaired)
 - [ ] P077.11 [SOL] [T1] Pick the notes due in a time window
 - [ ] P077.12 [SOL] [T1] Schedule notes slightly ahead of time
 - [ ] P077.13 [SOL] [T1] Start and stop the music clock
@@ -111,8 +111,8 @@ If stuck: Very short notes need their attack and release scaled down together.
 
 ### P077.10  Sound a single note on the context   [SOL] [T1]
 Goal:   Any NoteEvent becomes a tone or a short filtered noise hit.
-Read:   src/audio/music.ts, src/audio/sfx.ts, test/app/fake-audio.ts
-Change: src/audio/music.ts, test/app/music.test.ts, test/app/fake-audio.ts
+Read:   src/audio/music.ts, src/audio/sfx.ts, test/app/fake-music.ts
+Change: src/audio/music.ts, test/app/fake-music.ts, test/app/music.test.ts
 Do:     1. Write the test "music: a note creates the right sound source". 2. Add playNote(ctx, output, note, at, secondsPerBeat). 3. Use filtered noise for drum and tick, and an oscillator for the other kinds. 4. Apply the envelope with gain ramps from the given start time.
 Check:  npm run test:one -- "music: a note creates"
 Expect: 1 pass, 0 fail
@@ -129,7 +129,7 @@ If stuck: Include the from beat and exclude the to beat, or a note plays twice.
 
 ### P077.12  Schedule notes slightly ahead of time   [SOL] [T1]
 Goal:   A player books every note about 0.2 seconds early, so timing stays steady.
-Read:   src/audio/music.ts, test/app/fake-audio.ts
+Read:   src/audio/music.ts, test/app/fake-music.ts
 Change: src/audio/music.ts, test/app/music.test.ts
 Do:     1. Write the test "music: tick books each note once". 2. Add musicNew(ctx) with plain state holding the current loop and next beat. 3. Add musicTick(state) that books notes up to 0.2 seconds ahead of the context clock. 4. Turn beats into seconds using the track speed.
 Check:  npm run test:one -- "music: tick books each"
@@ -138,7 +138,7 @@ If stuck: Use the audio context clock, not the browser clock, for note start tim
 
 ### P077.13  Start and stop the music clock   [SOL] [T1]
 Goal:   One timer drives the player, and choosing the same track again changes nothing.
-Read:   src/audio/music.ts, test/app/fake-audio.ts
+Read:   src/audio/music.ts, test/app/fake-music.ts
 Change: src/audio/music.ts, test/app/music.test.ts
 Do:     1. Write the test "music: same track does not restart", also driving a fake timer through startMusic and stopMusic. 2. Add setTrack(state, name, seed) that builds the loop only when the name changes. 3. Add startMusic with a timer passed in as a function, ticking every 50 ms. 4. Add stopMusic that cancels the timer.
 Check:  npm run test:one -- "music: same track does"
@@ -147,7 +147,7 @@ If stuck: Pass the timer in, so the test can call the tick by hand.
 
 ### P077.14  Cross-fade between tracks in 1.5 seconds   [ASTRA] [T1]
 Goal:   Changing track fades the old one out while the new one fades in.
-Read:   src/audio/music.ts, test/app/fake-audio.ts
+Read:   src/audio/music.ts, test/app/fake-music.ts
 Change: src/audio/music.ts, test/app/music.test.ts
 Do:     1. Write the test "music: cross-fade takes 1.5 seconds". 2. Give each running loop its own gain node. 3. On a track change ramp the old gain down and the new gain up over 1.5 s. 4. Keep booking both until the old one is silent, then disconnect it.
 Check:  npm run test:one -- "music: cross-fade takes"
@@ -156,7 +156,7 @@ If stuck: A second change during a fade must fade whatever is playing, not stack
 
 ### P077.15  Lower the music while cards are up   [SOL] [T1]
 Goal:   Music drops to 40 percent on the level-up cards and returns after the choice.
-Read:   src/audio/music.ts, test/app/fake-audio.ts
+Read:   src/audio/music.ts, test/app/fake-music.ts
 Change: src/audio/music.ts, test/app/music.test.ts
 Do:     1. Write the test "music: duck to 40 percent and back". 2. Add one master gain node that all loop gains feed. 3. Add setDuck(state, on) ramping it to 0.4 or 1 over 0.2 seconds. 4. Keep the cross-fade gains unchanged.
 Check:  npm run test:one -- "music: duck to 40"
@@ -219,7 +219,7 @@ If stuck: The effects switch and the music switch are separate and must not chan
 
 ### P077.22  Measure what the music costs the phone   [SOL] [T0]
 Goal:   A script prints how long making loops and booking notes takes.
-Read:   src/audio/music.ts, test/app/fake-audio.ts
+Read:   src/audio/music.ts, test/app/fake-music.ts
 Change: tools/music-cost.ts
 Do:     1. Write a script that builds all six loops and runs one minute of ticks on the fake context. 2. Print the time for each loop and the mean and worst tick time. 3. Print the highest number of notes booked in one tick. 4. Exit with code 1 if the worst tick takes more than 4 ms.
 Check:  node tools/music-cost.ts

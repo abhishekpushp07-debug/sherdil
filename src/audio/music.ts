@@ -1,5 +1,5 @@
 import recipes from '../../design/music.json' with { type: 'json' };
-import { rndInt, rngNew, type Rng } from '../core/rng.ts';
+import { rnd, rndInt, rngNew, type Rng } from '../core/rng.ts';
 
 type Track = Readonly<Omit<typeof recipes[number], 'notes'> & { notes: readonly number[] }>;
 
@@ -157,4 +157,83 @@ export function envelope(kind: NoteEvent['kind'], lengthSeconds: number) {
   const { attack, peak, release } = envelopes[kind];
   const scale = Math.min(1, length / (attack + release));
   return { attack: attack * scale, peak, release: release * scale };
+}
+
+const waves: Readonly<Record<PitchedKind, OscillatorType>> = {
+  hold: 'sine', flute: 'sine', bass: 'square', pluck: 'triangle', high: 'sine',
+};
+
+const filters: Readonly<Partial<Record<NoteEvent['kind'], { type: BiquadFilterType; hz: number }>>> = {
+  drum: { type: 'lowpass', hz: 255 },
+  tick: { type: 'bandpass', hz: 1480 },
+  bass: { type: 'lowpass', hz: 430 },
+};
+
+const noiseBuffers = new WeakMap<BaseAudioContext, AudioBuffer>();
+
+function noiseBuffer(context: BaseAudioContext): AudioBuffer {
+  const cached = noiseBuffers.get(context);
+  if (cached) return cached;
+  const buffer = context.createBuffer(1, 12_000, 12_000);
+  const samples = buffer.getChannelData(0);
+  const rng = rngNew(77010);
+  for (let i = 0; i < samples.length; i++) samples[i] = 2 * rnd(rng) - 1;
+  noiseBuffers.set(context, buffer);
+  return buffer;
+}
+
+type MusicVoice = Readonly<{ source: AudioScheduledSourceNode; gain: GainNode; from: number; until: number }>;
+
+export function playNote(context: BaseAudioContext, output: AudioNode, note: NoteEvent, at: number, secondsPerBeat: number,
+  onEnded?: () => void): MusicVoice | null {
+  const length = note.length * secondsPerBeat;
+  const until = at + length;
+  if (!Number.isFinite(until) || length <= 0 || at < 0 || !Number.isFinite(note.strength) || note.strength <= 0) return null;
+  if ('hz' in note && (!Number.isFinite(note.hz) || note.hz <= 0)) return null;
+
+  let source: AudioScheduledSourceNode;
+  let offset = 0;
+  if ('hz' in note) {
+    const oscillator = context.createOscillator();
+    oscillator.type = waves[note.kind];
+    oscillator.frequency.setValueAtTime(note.hz, at);
+    source = oscillator;
+  } else {
+    const noise = context.createBufferSource();
+    noise.buffer = noiseBuffer(context);
+    noise.loop = true;
+    offset = (note.beat * 0.137) % noise.buffer.duration;
+    source = noise;
+  }
+
+  const shape = envelope(note.kind, length);
+  const peak = shape.peak * Math.min(1, note.strength);
+  const gain = context.createGain();
+  const attackEnd = at + shape.attack;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(peak, attackEnd);
+  if (until - shape.release > attackEnd) gain.gain.setValueAtTime(peak, until - shape.release);
+  gain.gain.linearRampToValueAtTime(0, until);
+
+  const profile = filters[note.kind];
+  const filter = profile && context.createBiquadFilter();
+  if (filter && profile) {
+    filter.type = profile.type;
+    filter.frequency.value = profile.hz;
+    filter.Q.value = 0.65;
+    source.connect(filter);
+    filter.connect(gain);
+  } else source.connect(gain);
+  gain.connect(output);
+  source.onended = () => {
+    source.onended = null;
+    source.disconnect();
+    filter?.disconnect();
+    gain.disconnect();
+    onEnded?.();
+  };
+  if ('hz' in note) source.start(at);
+  else (source as AudioBufferSourceNode).start(at, offset);
+  source.stop(until);
+  return { source, gain, from: at, until };
 }
