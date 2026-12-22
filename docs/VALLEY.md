@@ -4,7 +4,7 @@
 
 Open the self-contained HTML in a WebGL 2 browser. Move with a drag, WASD or the arrow keys. The soldier aims and fires automatically. Pause with P or Escape to change between the 3D and overhead views. Returning to the title does not require a connection.
 
-The camera moves once at launch and stops after 3.25 seconds. Reduced-motion users see the resting composition immediately. The first six story frames use original still artwork, including the same red kite above the meadow and later on the grass. The distant mountain skyline in clear weather also uses an original still. Terrain, the near mountain walls, trees, structures, cover and character motion use the live 3D scene.
+The title camera settles after 3.25 seconds. A separate 1.5-second move opens Mission 1 close to the soldier and eases out to the standard view. Reduced-motion users see the resting composition immediately. The first six story frames use original still artwork, including the same red kite above the meadow and later on the grass. The distant mountain skyline in clear weather also uses an original still. Terrain, the near mountain walls, trees, structures, cover and character motion use the live 3D scene.
 
 ## Visual checks
 
@@ -29,8 +29,19 @@ These changes are tracked separately from the original Code Book tasks.
 | V001.21 and V001.23 | Wind flexes the tree crowns with the simulation clock. A regression test measures exposed steep cliffs and snow-retaining shelves in the opening valley. | The daylight background beyond the ridges is a static panorama. |
 | V001.24 | A short exhale follows the opening head movement. The portrait used one extra draw while the breath was visible and settled with no further animation scheduled. | The effect is limited to the opening camera move. |
 
+## Field and movement checks
+
+| Change | Evidence | Limits |
+| --- | --- | --- |
+| V002.01 and V002.02 | Delivery stops show supplies descending and settling on skids. In Chromium, footfalls used the 160 ms snow sound in Mission 1 and 150 ms timber sound on the bridge in Mission 16. Idle and pause checks passed. | The sound tests measured the scheduled buffers. |
+| V002.03 and V002.05 | Weathered outcrops use 153 triangles per boulder and a shared granite texture. Daylight haze preserves exposed rock on longer routes. | The blizzard sight rules remain in effect. |
+| V002.04 and V002.06 | A shouldered idle stance holds both grips while breathing. Full-speed forward ankle reach fell from 63.5 cm to 38.1 cm. The minimum knee bend rose from 7.7° to 18.6°. The back foot now pushes off the toe. | These are measurements from an animated rig. The movement has no motion-capture source. |
+| V002.07 | Humanoid foes and allies step along their travel direction while keeping their aim. The strafe and retreat tests measured mean planted slip below 2.4 cm per sample. | The rules supply a shared aim direction for allies. |
+| V002.08 | Three distant snow spurs carry the tree line higher with no increase in ridge triangles or draw calls. The effect is clearest in Missions 1 and 3. | Deep haze still softens the most distant terrain. |
+| V002.09 | The first mission starts 3.8 m from the soldier and 0.9 m above ground. The player can move through the opening. Tests cover 32 headings and reduced motion. | The field of view covers less ground while close. No enemy appeared in the first 45 sampled ticks. |
+
 ## Capture method
 
-The 16-second sample starts with four seconds of the title from `f4475ef`, including a short hold at the end of the move. The remaining 12 seconds show missions 16, 8 and 18 from `6a9557c`, before the snow footprints, updated uniforms and session seed handling. The capture used Chromium with software WebGL, scripted input and a returning test profile. The file has 480 frames at 30 frames per second, 540 × 960, without audio. Playback timing does not establish a device frame rate.
+The 20-second sample opens with four seconds of the title from `f4475ef` and four seconds of the new Mission 1 deployment from `b8989f9`. The last 12 seconds show missions 16, 8 and 18 from `6a9557c`, before the snow footprints, updated uniforms and session seed handling. The capture used Chromium with software WebGL, scripted input and a returning test profile. The silent file has 600 frames at 30 frames per second, 540 × 960. Playback timing does not establish a device frame rate.
 
 The [quality rubric](QUALITY.md) describes the remaining device, visual and human checks. No review scores have been assigned.
