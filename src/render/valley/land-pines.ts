@@ -5,7 +5,7 @@ import {
 import { hash } from './land-noise.ts';
 import { relief } from './land-relief.ts';
 
-// One needle spray per radial bough. Keep gaps between the lateral twigs and catch snow on top.
+// One atlas holds a strip of bark, sheltered needles and boughs carrying fresh powder.
 function needles(): DataTexture {
   const data = new Uint8Array(256 * 128 * 4);
   function stroke(x: number, y: number, dx: number, dy: number, r: number, color: number): void {
@@ -24,22 +24,31 @@ function needles(): DataTexture {
   }
   let seed = 0;
   const rand = () => hash(++seed, 118);
-  for (let i = 0; i < 48; i++) {
-    const t = i / 48;
-    const x = t * 239, y = 77 - 22 * Math.sin(t * 2.9);
-    const above = i % 2 === 0;
-    const length = (.42 + rand() * .58) * (1 - t * .93);
-    const dx = 5 + length * (16 + 39 * rand());
-    const dy = (above ? 45 : -58) * length;
-    stroke(x, y, dx, dy, 1, 0x253835);
-    for (let j = 0; j < 19; j++) {
-      const f = rand();
-      const col = above && rand() < .47 ? 0xf8f9f4 : rand() < .42 ? 0x628f74 : 0x3c6552;
-      stroke(x + dx * f, y + dy * f, 1 + rand() * 9, (rand() - .5) * 25, above ? 1 : 0, col);
+  for (let x = 0; x < 16; x++) for (let y = 0; y < 128; y += 11) {
+    const bark = hash(x, y / 11) * .64 + hash(x, 45) * .36;
+    stroke(x, y, 0, 10, 0, bark < .34 ? 0x43291c : bark < .72 ? 0x815331 : 0xb68559);
+  }
+  for (const start of [20, 138]) {
+    // Hang sprays from a bowed leader. Snow rests in clumps on the upper twigs.
+    for (let i = 0; i < 36; i++) {
+      const t = i / 36;
+      const x = start + 101 * t, y = 74 + 4 * Math.sin(5 * t) - 24 * t * t;
+      const above = i % 2 === 0;
+      const length = (.43 + rand() * .57) * (1 - .9 * t);
+      const dx = 2 + length * (6 + 21 * rand());
+      const dy = (above ? 41 : -65) * length;
+      stroke(x, y, 4, -2 * t, 1, 0x573c28);
+      stroke(x, y, dx, dy, 0, 0x273928);
+      const snow = start > 20 && above && Math.sin(19 * t) + rand() > .1;
+      for (let j = 0; j < 17; j++) {
+        const f = rand();
+        const px = x + dx * f, py = y + dy * f;
+        const col = above ? (rand() < .5 ? 0x71895e : 0x42664f) : (rand() < .6 ? 0x213b31 : 0x456851);
+        stroke(px, py, 1 + rand() * 7, 5 - rand() * 23, 0, col);
+        if (snow && f > .24) stroke(px, py + 3, 2 + rand() * 5, 3 - rand() * 6, 2, 0xf5f7f1);
+      }
     }
   }
-  // A white texel island lets the tapering trunk share the same material and draw.
-  stroke(1, 1, 13, 0, 8, 0xffffff);
   const map = new DataTexture(data, 256, 128);
   map.colorSpace = SRGBColorSpace;
   map.generateMipmaps = true;
@@ -54,29 +63,32 @@ function pine(): BufferGeometry {
   const tau = Math.PI * 2;
   for (let i = 0; i < 6; i++) {
     const x = Math.sin(i * tau / 6), z = Math.cos(i * tau / 6);
-    pos.push(x * .012, -.18, z * .012, x * .0014, 1.005, z * .0014);
-    uv.push(.03, .035, .03, .035);
-    colors.push(.065, .04, .027, .15, .095, .07);
+    const u = (3 + 2 * i) / 256;
+    pos.push(x * .016, -.18, z * .016, x * .0017, 1.005, z * .0017);
+    uv.push(u, 0, u, 1);
+    colors.push(1, .86, .8, .53, .56, .47);
     const a = i * 2, b = (a + 2) % 12;
     faces.push(a, b, a + 1, b, b + 1, a + 1);
   }
+  // Offset the lower branches more than the crown to break up horizontal rows.
   for (let i = 0; i < 78; i++) {
-    const t = i / 78, h = .116 + t * .875 + .023 * (hash(i, 314) - .5);
-    const a = i * 2.4 + hash(i, 348) * 1.92;
+    const t = i / 78, h = .16 + .84 * t + (.155 * t + .12 * (hash(i, 314) - .5)) * (1 - t);
+    const a = i * 2.4 + hash(i, 348) * 2.6;
     const dx = Math.sin(a), dz = Math.cos(a);
-    const span = (.019 + .19 * (1 - t)) * (.53 + hash(i, 14) * .6);
-    const down = span * (.13 - .51 * t + .39 * hash(i, 4));
-    const lift = .016 + span * .42;
-    const fan = span * (i % 2 ? .39 : -.39);
+    const span = (.029 + .222 * (1 - t ** 1.25)) * (.45 + hash(i, 14) * .75);
+    const down = span * (.028 - .33 * t + .38 * hash(i, 4));
+    const lift = .014 + span * (.31 + .24 * hash(i, 99));
+    const fan = span * (hash(i, 75) - .5);
     const bx = dx * span, bz = dz * span;
     const j = pos.length / 3;
     pos.push(-dz * fan * .045, h - lift * .6, dx * fan * .045,
       bx - dz * fan, h - down - lift, bz + dx * fan,
       dz * fan * .045, h + lift * .6, -dx * fan * .045,
       bx + dz * fan, h - down + lift, bz - dx * fan);
-    uv.push(0, .09, 1, .09, 0, 1, 1, 1);
-    const light = .78 + 1.31 * hash(i, 59) + .53 * t;
-    for (const s of [.14, light * .64, .55, light]) colors.push(s, s, s);
+    const u = hash(i, 70) < .51 ? 138 / 256 : 20 / 256;
+    uv.push(u, 0, u + .44, 0, u, 1, u + .44, 1);
+    const light = .71 + .95 * hash(i, 59) + .49 * t;
+    for (const s of [.16, light * .55, .49, light]) colors.push(s, s, s);
     faces.push(j, j + 1, j + 2, j + 1, j + 3, j + 2);
   }
   const geometry = new BufferGeometry();
@@ -120,7 +132,9 @@ function shade(ground: Mesh[], pines: InstancedMesh): void {
 }
 
 export function pines(width: number, depth: number, ground: Mesh[]): InstancedMesh<BufferGeometry, MeshLambertMaterial> {
-  const material = new MeshLambertMaterial({ map: needles(), alphaTest: .37, vertexColors: true, side: DoubleSide });
+  const material = new MeshLambertMaterial({
+    map: needles(), alphaTest: .25, alphaToCoverage: true, vertexColors: true, side: DoubleSide,
+  });
   const count = Math.min(250, Math.ceil(depth * 1.1)) + 148;
   const mesh = new InstancedMesh(pine(), material, count);
   const tree = new Object3D(), tint = new Color();
@@ -141,13 +155,13 @@ export function pines(width: number, depth: number, ground: Mesh[]): InstancedMe
       h = 3.7 + hash(i, 85) * 6;
     }
     const ground = Math.max(0, relief(x, z, width, depth) - .18);
-    const girth = h * (.74 + hash(i, 62) * .52);
+    const girth = h * (.72 + hash(i, 62) * .5);
     tree.position.set(x, ground, z);
-    tree.rotation.set(0, i * 2.4, (hash(i, 14) - .5) * .085);
-    tree.scale.set(girth, h, girth);
+    tree.rotation.set(0, i * 2.4 + hash(i, 3), (hash(i, 14) - .5) * .116);
+    tree.scale.set(girth, h, girth * (.74 + .4 * hash(i, 209)));
     tree.updateMatrix();
     mesh.setMatrixAt(i, tree.matrix);
-    mesh.setColorAt(i, tint.setRGB(.77 + hash(i, 9) * .24, 1.1 + hash(i, 6) * .3, .9 + hash(i, 8) * .27));
+    mesh.setColorAt(i, tint.setRGB(.85 + hash(i, 9) * .24, .96 + hash(i, 6) * .23, .82 + hash(i, 8) * .23));
   }
   shade(ground, mesh);
   mesh.name = 'Valley pines';
