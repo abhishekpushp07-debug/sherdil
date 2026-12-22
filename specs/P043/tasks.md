@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P043.15 [SOL] [T1] Count it in the save
 - [x] P043.16 [SOL] [T1] Check the medals that count it
 - [x] P043.17 [SOL] [T1] Test where it appears
-- [ ] P043.18 [SOL] [T1] Test that the bot avoids it
+- [x] P043.18 [SOL] [T1] Test that the bot avoids it
 - [ ] P043.19 [ASTRA] [T5] Bench two hundred of them
 - [ ] P043.20 [SOL] [T1] Test its name is short enough
 - [ ] P043.21 [SOL] [T1] Check its health table
