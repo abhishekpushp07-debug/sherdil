@@ -130,3 +130,17 @@ The patrol movie comes from the P027 build at `07ae8be`, SHA-256 `6cf39ea60853dc
 | V005.20–22 | Rounded handguard flutes fund a continuous sight shell and recessed lenses. The same close camera at Mission 5 ticks 999–1003 used 56 fewer submitted triangles on every frame. Calls stayed at 44, 45, 44, 43 and 44. Flash state, port projection and every projected case position matched across the five frames. The updated shot has SHA-256 prefix c5b952dfd9d6. | The shot uses the inspection camera described above. The glass is tinted geometry with no extra reflection pass. |
 
 [Moonlit Pass capture, sound and verification](captures/moonlit-pass.md) documents V005.10–12.
+
+## Formation movement
+
+The rifle ally in the Mission 5 patrol provides the reference path for V006.01–04. Both runs use 258 changes of pose after a warm-up at tick 899.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Peak hip turn per tick | 118.0° | 17.2° |
+| Mean flat-sole travel during contact | 24.3 cm | 7.5 cm |
+| Mean toe travel during contact | 21.5 cm | 8.6 cm |
+| Footfalls | 42 | 42 |
+| Longest flight with both boots raised | 2 ticks | 2 ticks |
+
+The ally plants the sole, rolls over the toes and turns the shoulders before the hips. At catch-up speed, the curved run improved from 6.6 to 0.6 cm of mean sole movement. During extreme repeated reversals peak toe movement increased from 15.8 to 20.0 cm, while peak overall step travel decreased from 79.8 to 67.9 cm. The measures use a level ground plane. Uneven snow and abrupt direction changes can still produce slip.
