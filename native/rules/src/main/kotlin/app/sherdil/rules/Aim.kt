@@ -90,7 +90,7 @@ private fun chance(
 ): Double {
     if (shooter is Soldier && !shooter.actionAllowsAim) return 0.0
     val high = heightFactor(world, shooter.pos, target.pos)
-    val steady = moveFactor(weapon, gait) * rangeFactor(weapon, distance(shooter.pos, target.pos), high)
+    val steady = reach(shooter, target, weapon, gait, high)
     if (steady <= 0.0) return 0.0
     val seen = targetFactor(world, shooter, target, peeking)
     if (seen <= 0.0) return 0.0
@@ -98,31 +98,42 @@ private fun chance(
     return chance.coerceIn(Accuracy.LEAST, Accuracy.MOST)
 }
 
+/** What movement and range leave of a shot. 0 when nobody can hit from there, whatever the target does. */
+private fun reach(shooter: Body, target: Body, weapon: Weapon, gait: Gait, high: Double) =
+    moveFactor(weapon, gait) * rangeFactor(weapon, distance(shooter.pos, target.pos), high)
+
 /** Someone the soldier may shoot. */
 val Foe.hostile get() = hp > 0.0 && !surrendered
 
-/** First whoever aims at him, then the foe he already has, then the nearest, then the most exposed, then the lowest id. */
-private fun World.moreUrgent(a: Foe, b: Foe): Boolean {
-    if (a.aiming != b.aiming) return a.aiming
-    val current = soldier.aim.target
-    if (a.id == current || b.id == current) return a.id == current
-    val bandA = floor(distance(soldier.pos, a.pos) / BAND)
-    val bandB = floor(distance(soldier.pos, b.pos) / BAND)
-    if (bandA != bandB) return bandA < bandB
-    val open = targetFactor(this, soldier, a) - targetFactor(this, soldier, b)
-    return if (open == 0.0) a.id < b.id else open > 0
+/** Above 0 when a comes before b, below 0 when he comes after, and 0 when only a look at them can tell. */
+private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?): Int {
+    if (a.aiming != b.aiming) return if (a.aiming) 1 else -1
+    if (a.id == current || b.id == current) return if (a.id == current) 1 else -1
+    return bandB.compareTo(bandA)
 }
 
+/** First whoever aims at him, then the foe he already has, then the nearest, then the most exposed, then the lowest id. */
 fun bestTarget(world: World): Long? {
     val soldier = world.soldier
     val gun = soldier.gun ?: return null
-    if (soldier.hp <= 0.0) return null
+    if (soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
     var best: Foe? = null
+    var bestBand = 0.0
+    var bestOpen = 0.0
     for (id in world.visible) {
         val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
-        if (distance(soldier.pos, foe.pos) > gun.weapon.sight.limit) continue
-        if (hitChance(world, soldier, foe, gun.weapon, gun.bloom) <= 0.0) continue
-        if (best == null || world.moreUrgent(foe, best)) best = foe
+        val metres = distance(soldier.pos, foe.pos)
+        if (metres > gun.weapon.sight.limit) continue
+        val band = floor(metres / BAND)
+        // Sight costs far more than the rest, so he looks only at a man who would come first or level.
+        val order = if (best == null) 1 else urgency(foe, band, best, bestBand, soldier.aim.target)
+        if (order < 0 || reach(soldier, foe, gun.weapon, soldier.gait, heightFactor(world, soldier.pos, foe.pos)) <= 0.0) continue
+        val open = targetFactor(world, soldier, foe)
+        if (open <= 0.0) continue
+        if (order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)) continue
+        best = foe
+        bestBand = band
+        bestOpen = open
     }
     return best?.id
 }
