@@ -408,4 +408,94 @@ class LootTest {
         assertEquals(3, world.soldier.ammo[Calibre.MM556])
         assertEquals(emptyList(), world.stacks())
     }
+
+    private fun drop(itemId: String, count: Int) = Input(dropPack = DropPack(itemId, count))
+
+    @Test
+    fun `Loot · a dropped item can be taken again`() {
+        val world = world()
+        rules.step(world, drop("ammo_5.56_ball", 30))
+        assertEquals(listOf(Event.Dropped("ammo_5.56_ball", 30)), world.trades())
+        repeat(60) { rules.step(world, Input()) }
+        assertEquals(60 to 30, world.soldier.ammo[Calibre.MM556] to world.items.single().count, "They stay where he put them")
+        assertEquals("ammo_5.56_ball", offeredItem(world)?.itemId, "Walking would not take them, so the button offers them")
+        while (world.soldier.pos.x < 32.0) rules.step(world, Input(mx = 1.0))
+        while (world.soldier.pos.x > 30.5) rules.step(world, Input(mx = -1.0))
+        assertEquals(90 to 0, world.soldier.ammo[Calibre.MM556] to world.items.size)
+    }
+
+    @Test
+    fun `Loot · he must go more than one and a half metres away first`() {
+        for ((away, left) in listOf(1.5 to 1, 1.51 to 0)) {
+            val world = world()
+            rules.step(world, drop("ammo_5.56_ball", 30))
+            val here = world.soldier.pos
+            for (x in listOf(here.x + away, here.x)) {
+                world.soldier.pos = Vec2(x, here.y)
+                rules.step(world, Input())
+            }
+            assertEquals(left, world.items.size, "$away metres")
+        }
+    }
+
+    @Test
+    fun `Loot · a press takes a dropped pile at once, and what does not fit stays held`() {
+        val world = world()
+        rules.step(world, drop("ammo_5.56_ball", 30))
+        world.soldier.bag += Stack("medkit", 2)
+        rules.step(world, Input(take = world.items.single().id))
+        assertEquals(86 to 4, world.soldier.ammo[Calibre.MM556] to world.items.single().count, "13.2 points were free")
+        world.soldier.bag.clear()
+        repeat(9) { rules.step(world, Input()) }
+        assertEquals(4, world.items.single().count)
+    }
+
+    @Test
+    fun `Loot · one press drops once, and the pile that was there before is still taken`() {
+        val world = world(lying(3, "ammo_5.56_ball", 5.0, 12))
+        world.soldier.bag += Stack("bandage", 5)
+        repeat(30) { rules.step(world, drop("bandage", 1)) }
+        assertEquals(listOf("bandage" to 4), world.stacks())
+        rules.step(world, Input())
+        rules.step(world, drop("bandage", 1))
+        assertEquals(listOf("bandage" to 3), world.stacks())
+        rules.step(world, Input())
+        world.soldier.pos = Vec2(35.0, 110.0)
+        rules.step(world, drop("ammo_5.56_ball", 30))
+        assertEquals(72 to listOf(1, 1, 30), world.soldier.ammo[Calibre.MM556] to world.items.map { it.count })
+    }
+
+    @Test
+    fun `Loot · rounds leave as plain rounds of a calibre and nothing else can be dropped by a wrong name`() {
+        for (id in listOf("ammo_5.56_ap", "ammo_5.56", "insas", "khukri", "frag", "vest1", "banana", "")) {
+            val world = world()
+            val twin = world.copy()
+            rules.step(world, drop(id, 5))
+            rules.step(twin, Input())
+            rules.step(world, Input())
+            rules.step(twin, Input())
+            assertEquals(twin.fingerprint(), world.fingerprint(), id)
+        }
+        val dead = world()
+        rules.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.step(dead, drop("ammo_5.56_ball", 5))
+        assertEquals(0, dead.items.size)
+    }
+
+    @Test
+    fun `Loot · putting down the last rounds gives up the reload, and a late belt keeps them`() {
+        fun reserve(weapon: Weapon, calibre: Calibre, ticksLeft: Int, count: Int): Pair<Int, Boolean> {
+            val world = world()
+            val gun = world.newGun(weapon, rounds = 1)
+            world.soldier[Slot.LONG0] = gun
+            world.soldier.ammo.take(calibre, 150)
+            world.soldier.ammo.add(calibre, 40)
+            world.soldier.action = Action.Reload(gun.serial, reloadStage(reloadTicks(weapon), ticksLeft), ticksLeft)
+            rules.step(world, drop("ammo_${calibre.id}_ball", count))
+            return world.soldier.ammo[calibre] to (world.soldier.action is Action.Reload)
+        }
+        assertEquals(1 to true, reserve(Weapon.INSAS, Calibre.MM556, 20, count = 39))
+        assertEquals(0 to false, reserve(Weapon.INSAS, Calibre.MM556, 20, count = 40))
+        assertEquals(0 to false, reserve(Weapon.LMG, Calibre.MM762, 150, count = 40))
+        assertEquals(40 to true, reserve(Weapon.LMG, Calibre.MM762, 60, count = 40))
+    }
 }
