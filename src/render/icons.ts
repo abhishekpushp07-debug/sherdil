@@ -33,6 +33,10 @@ function tilt(c: Ctx, angle: number): void {
   c.translate(50, 50); c.rotate(angle); c.translate(-50, -50);
 }
 
+function slotStroke(size: number): number {
+  return Math.max(2, size * .032) * 100 / size;
+}
+
 function insas(c: Ctx): void {
   tilt(c, -.24);
   shape(c, [[13, 45], [27, 44], [41, 48], [41, 53], [25, 54], [14, 62], [12, 60]], '#755b40');
@@ -49,7 +53,7 @@ function insas(c: Ctx): void {
 
 function insasSlot(c: Ctx, size: number): void {
   tilt(c, -.24);
-  const stroke = Math.max(2, size * .032) * 100 / size;
+  const stroke = slotStroke(size);
   shape(c, [[13, 45], [27, 44], [35, 45], [63, 44], [70, 47], [70, 51], [56, 55],
     [55, 60], [61, 69], [55, 74], [48, 68], [46, 55], [41, 55], [39, 65], [33, 64],
     [33, 55], [25, 55], [14, 62]], '#755b40', brass, stroke);
@@ -71,6 +75,16 @@ function lmg(c: Ctx): void {
   line(c, 82, 68, 86, 68, light, 2);
   line(c, 39, 47, 56, 47, light, 1.8);
   line(c, 45, 62, 54, 62, light, 1.8);
+}
+
+function lmgSlot(c: Ctx, size: number): void {
+  tilt(c, -.08);
+  const stroke = slotStroke(size);
+  shape(c, [[12, 46], [35, 43], [68, 43], [68, 55], [61, 56], [60, 72], [42, 73],
+    [39, 68], [40, 56], [37, 56], [35, 66], [31, 66], [31, 55], [24, 57], [12, 63]], '#756743', brass, stroke);
+  line(c, 68, 47, 88, 47, light, Math.max(stroke, 6));
+  line(c, 72, 49, 66, 68, brass, stroke);
+  line(c, 72, 49, 82, 68, brass, stroke);
 }
 
 function sniper(c: Ctx): void {
@@ -240,11 +254,14 @@ const art: Record<IconId, (c: Ctx) => void> = {
   squad, heal,
 };
 
+const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = { insas: insasSlot, lmg: lmgSlot };
+
 /** Draw one icon with its top-left corner at (x, y). All measurements are relative to `size`. */
 export function drawIcon(c: Ctx, id: IconId, x: number, y: number, size: number): void {
   c.save(); c.translate(x, y); c.scale(size / 100, size / 100);
   plate(c);
-  if (id === 'insas' && size > 0 && size <= 40) insasSlot(c, size);
+  const slot = size > 0 && size <= 40 ? slotArt[id] : undefined;
+  if (slot) slot(c, size);
   else art[id](c);
   c.restore();
 }
