@@ -138,3 +138,16 @@ test('hud: boss bar only with a boss', () => {
   commander.hp = 0;
   assert.equal(bossView(world), null);
 });
+
+test('hud: no written words in the HUD file', () => {
+  const modules = ['hud', 'field-header', 'field-panels', 'field-goals', 'field-objective', 'hud-edge', 'field-cue'];
+  for (const module of modules) {
+    const source = readFileSync(new URL('../../src/render/' + module + '.ts', import.meta.url), 'utf8');
+    for (const direct of source.matchAll(/\b(?:text|label)\(c,\s*(['"])(.*?)\1/g)) {
+      assert.doesNotMatch(direct[2]!, /\p{L}/u, module);
+    }
+    for (const key of source.matchAll(/\b(?:t|lang)\('([\w.]+)'\)/g)) {
+      for (const language of [0, 1, 2] as const) assert.notEqual(tr(language)(key[1]!), key[1]);
+    }
+  }
+});
