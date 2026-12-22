@@ -153,8 +153,8 @@ function grenadeSlot(c: Ctx, size: number): void {
 
 function mortar(c: Ctx): void {
   shape(c, [[26, 76], [43, 68], [65, 69], [75, 79], [71, 84], [27, 84]], '#6e6046');
-  line(c, 60, 53, 55, 72, brass, 3.8);
-  line(c, 60, 53, 74, 74, brass, 3.8);
+  line(c, 55, 49, 53, 72, brass, 3.8);
+  line(c, 55, 49, 74, 74, brass, 3.8);
   line(c, 56, 58, 70, 65, shadow, 3);
   shape(c, [[39, 75], [33, 70], [59, 26], [67, 31], [43, 75]]);
   line(c, 39, 68, 63, 30, light, 1.9);
