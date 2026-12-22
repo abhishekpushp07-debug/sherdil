@@ -30,7 +30,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.22 [STD] [T1] Name fire controls in three languages
 - [x] S005.23 [STD] [T1] Let the test player fight
 - [x] S005.30 [STD] [T1] Fingerprint firing state in replays
-- [ ] S005.24 [STD] [T3] Re-record golden runs on purpose
+- [x] S005.24 [STD] [T3] Re-record golden runs on purpose
 - [ ] S005.25 [STD] [T2] Phase gate: Nishana aur apne-aap goli
 
 ### S005.01  Put twelve weapons in data   [STD] [T1]
