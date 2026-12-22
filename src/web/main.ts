@@ -581,7 +581,7 @@ function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
   };
 }
 
-const missionList = createMissionsController(() => save, L, campaign);
+const missionList = createMissionsController(() => save, L, campaign, play);
 let missionFocus = -1;
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {

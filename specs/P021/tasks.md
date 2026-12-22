@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P021.14 [SOL] [T1] Turn a tap into an action
 - [x] P021.15 [SOL] [T5] Open the brief on tap
 - [x] P021.16 [SOL] [T1] Add the locked sound recipe
-- [ ] P021.17 [SOL] [T1] Play the locked sound on a locked tap
+- [x] P021.17 [SOL] [T1] Play the locked sound on a locked tap
 - [ ] P021.18 [SOL] [T1] Work out the shake offset
 - [ ] P021.19 [SOL] [T5] Shake the tapped locked tile
 - [ ] P021.20 [SOL] [T1] Count the star total

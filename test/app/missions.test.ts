@@ -151,3 +151,16 @@ test('missions: open tap opens brief, locked tap does not', () => {
   assert.deepEqual(tap(route, 400, 120, 600).stack, ['missions']);
   assert.deepEqual(tap(route, 100, 120, 650).stack, ['missions', 'brief']);
 });
+
+test('missions: locked tap asks for the locked sound', () => {
+  const heard: string[] = [];
+  const board = createMissionsController(newSave, k => k, undefined, name => heard.push(name));
+  board.enter();
+  assert.deepEqual(board.action('list', 410, 121), { kind: 'stay' });
+  assert.deepEqual(heard, ['locked']);
+  assert.equal(board.chosen, null);
+  board.action('list', 355, 120);
+  board.action('list', 101, 121);
+  assert.deepEqual(heard, ['locked', 'tap']);
+  assert.equal(board.chosen, 1);
+});

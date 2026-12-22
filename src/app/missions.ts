@@ -110,6 +110,7 @@ const headings = layout.elements.filter(e => e.kind === 'text');
 
 export function createMissionsController(
   getSave: () => Pick<Save, 'stars'>, t: Translate, atlas?: HTMLImageElement,
+  play?: (name: 'locked' | 'tap') => void,
 ) {
   let chosen: number | null = null;
   let views: TileView[] = [];
@@ -127,7 +128,12 @@ export function createMissionsController(
     action(content: string, x?: number, y?: number) {
       if (content === 'menu.back') return { kind: 'pop' };
       const action = x === undefined || y === undefined ? null : tapAction(views, x, y);
-      if (action?.kind !== 'brief') return { kind: 'stay' };
+      if (!action) return { kind: 'stay' };
+      if (action.kind === 'locked') {
+        play?.('locked');
+        return { kind: 'stay' };
+      }
+      play?.('tap');
       chosen = action.id;
       return { kind: 'push', id: 'brief' };
     },
