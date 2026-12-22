@@ -18,7 +18,7 @@ The [3D build notes](docs/VALLEY.md) describe the opening camera move, the six c
 | `specs/P001` through `specs/P100` | The Code Book's 2,500 original tasks |
 | `docs/history/pre-codebook/` | Earlier work and evidence under a separate numbering system |
 | `docs/bible/` and `docs/review/` | Short game references and sampled plan reviews |
-| `art/valley/` | Original mountain panorama and six opening stills embedded at build time |
+| `art/valley/` | Original mountain panorama, six story stills and 20 location images embedded at build time |
 | `docs/`, `AGENTS.md` | how the coding agent must work |
 | `design/` | every table of the design as JSON |
 
