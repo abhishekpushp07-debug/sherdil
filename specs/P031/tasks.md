@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.06 [SOL] [T1] Test that a round stops after its pierce count
 - [x] P031.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [x] P031.26 [SOL] [T1] Measure one target separately from the three-target range
-- [ ] P031.08 [SOL] [T5] Measure real damage per second
+- [x] P031.08 [SOL] [T5] Measure real damage per second
 - [ ] P031.09 [SOL] [T5] Draw the card icon
 - [ ] P031.10 [SOL] [T5] Draw the small slot icon
 - [ ] P031.11 [SOL] [T1] Check its cards level by level
