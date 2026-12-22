@@ -1,7 +1,7 @@
 // Field equipment drawn in a 100-unit square for cards and compact HUD slots.
-import { PAL, box, disc, line, text, type Ctx } from './primitives.ts';
+import { box, disc, line, type Ctx } from './primitives.ts';
 
-export const ICON_IDS = ['insas', 'lmg', 'sniper', 'grenade', 'mortar', 'bofors', 'bayonet', 'jacket', 'helmet', 'dawai', 'rifle', 'marksman', 'gunner', 'medic'] as const;
+export const ICON_IDS = ['insas', 'lmg', 'sniper', 'grenade', 'mortar', 'bofors', 'bayonet', 'jacket', 'helmet', 'dawai', 'rifle', 'marksman', 'gunner', 'medic', 'squad', 'heal'] as const;
 export type IconId = (typeof ICON_IDS)[number];
 
 const navy = '#132733';
@@ -138,19 +138,102 @@ function bayonet(c: Ctx): void {
   line(c, 46, 78, 52, 78, brass, 1.9);
 }
 
-const art: Partial<Record<IconId, (c: Ctx) => void>> = { insas, lmg, sniper, grenade, mortar, bofors, bayonet };
+function jacket(c: Ctx): void {
+  shape(c, [[27, 23], [39, 19], [44, 28], [56, 28], [61, 19], [73, 23], [77, 43],
+    [71, 50], [75, 78], [67, 83], [33, 83], [25, 78], [29, 50], [23, 43]], '#59634b');
+  shape(c, [[30, 51], [40, 43], [60, 43], [70, 51], [66, 74], [34, 74]], '#3c4b42');
+  line(c, 30, 30, 35, 43, light, 2.4);
+  line(c, 70, 30, 65, 43, light, 2.4);
+  for (const x of [36, 46, 56]) {
+    box(c, x, 55, 8, 15, '#727054', brass, 1);
+    line(c, x + 1, 60, x + 7, 60, light, 1.5);
+  }
+  line(c, 33, 77, 67, 77, brass, 1.8);
+}
+
+function helmet(c: Ctx): void {
+  c.beginPath(); c.moveTo(18, 61); c.bezierCurveTo(17, 32, 31, 22, 51, 22);
+  c.bezierCurveTo(73, 22, 83, 36, 84, 54); c.lineTo(76, 59); c.lineTo(61, 59);
+  c.lineTo(56, 69); c.lineTo(29, 69); c.closePath();
+  c.fillStyle = '#576453'; c.fill(); c.strokeStyle = brass; c.lineWidth = 2.6; c.stroke();
+  c.beginPath(); c.moveTo(24, 51); c.bezierCurveTo(45, 40, 65, 42, 78, 49);
+  c.moveTo(43, 26); c.quadraticCurveTo(36, 35, 35, 45);
+  c.strokeStyle = light; c.lineWidth = 2; c.stroke();
+  line(c, 28, 56, 74, 53, shadow, 3.5);
+  line(c, 42, 64, 49, 78, brass, 2.5);
+  line(c, 49, 78, 57, 78, brass, 2.5);
+  line(c, 57, 78, 67, 59, brass, 2.5);
+  disc(c, 41, 61, 2.3, light);
+}
+
+function dawai(c: Ctx): void {
+  shape(c, [[28, 28], [52, 28], [52, 39], [60, 46], [60, 75], [54, 81],
+    [27, 81], [21, 75], [21, 46], [28, 39]], '#7f5737');
+  box(c, 26, 19, 28, 12, '#6d7778', brass, 2.5);
+  line(c, 33, 24, 47, 24, light, 1.8);
+  box(c, 25, 50, 31, 21, '#deb985', undefined, 2);
+  line(c, 32, 57, 48, 57, navy, 2.2);
+  line(c, 32, 64, 43, 64, navy, 2.2);
+  c.translate(69, 64); c.rotate(.31);
+  box(c, -12, -17, 24, 34, steel, brass, 3);
+  disc(c, 0, -7, 5, light, shadow, 1.2);
+  disc(c, 0, 7, 5, '#cb9360', shadow, 1.2);
+}
+
+function saathi(c: Ctx, band: string): void {
+  shape(c, [[20, 79], [22, 67], [31, 59], [41, 56], [42, 49], [59, 49], [59, 56],
+    [69, 59], [78, 67], [80, 79], [75, 83], [25, 83]], '#535f4a');
+  shape(c, [[37, 35], [61, 35], [64, 45], [60, 52], [61, 57], [54, 63], [46, 59],
+    [40, 54], [37, 44]], '#ac7e54');
+  c.beginPath(); c.moveTo(33, 43); c.lineTo(33, 36); c.bezierCurveTo(34, 22, 43, 19, 53, 20);
+  c.quadraticCurveTo(65, 20, 69, 37); c.lineTo(73, 41); c.lineTo(59, 43); c.closePath();
+  c.fillStyle = '#5a6457'; c.fill(); c.strokeStyle = brass; c.lineWidth = 2.4; c.stroke();
+  c.beginPath(); c.moveTo(37, 35); c.quadraticCurveTo(50, 31, 64, 35);
+  c.strokeStyle = light; c.lineWidth = 1.8; c.stroke();
+  line(c, 60, 46, 61, 46, navy, 2.2);
+  line(c, 54, 55, 58, 55, navy, 1.6);
+  line(c, 37, 60, 45, 72, light, 2.2);
+  line(c, 64, 60, 58, 72, light, 2.2);
+  shape(c, [[23, 69], [28, 64], [36, 74], [30, 80]], band, '#b4a07b');
+  line(c, 46, 77, 68, 77, shadow, 1.8);
+}
+
+function squad(c: Ctx): void {
+  shape(c, [[28, 65], [50, 33], [72, 65]], '#1f3742', shadow);
+  for (const [x, y] of [[28, 65], [72, 65], [50, 33]] as const) {
+    disc(c, x, y, 11, navy, brass, 2.4);
+    disc(c, x, y, 6.5, light);
+  }
+}
+
+function heal(c: Ctx): void {
+  tilt(c, -.13);
+  shape(c, [[29, 36], [31, 26], [45, 26], [47, 36], [55, 42], [59, 62], [54, 76],
+    [45, 81], [27, 78], [18, 68], [18, 50], [21, 42]], '#4f655a');
+  box(c, 28, 20, 19, 10, steel, brass, 2);
+  line(c, 22, 66, 28, 73, light, 2);
+  c.beginPath(); c.moveTo(38, 44); c.quadraticCurveTo(51, 58, 43, 63);
+  c.quadraticCurveTo(38, 68, 32, 63); c.quadraticCurveTo(24, 58, 38, 44);
+  c.closePath(); c.fillStyle = '#b9d7d2'; c.fill();
+  shape(c, [[55, 56], [70, 51], [84, 55], [88, 65], [82, 77], [64, 82], [53, 76]], '#b99063');
+  line(c, 57, 72, 75, 66, light, 2.3);
+  line(c, 61, 77, 78, 71, light, 2.3);
+  disc(c, 77, 63, 10, '#e6c999', light, 2);
+  disc(c, 77, 63, 6.3, '#b99063', shadow, 1.5);
+  disc(c, 77, 63, 2.6, navy);
+}
+
+const art: Record<IconId, (c: Ctx) => void> = {
+  insas, lmg, sniper, grenade, mortar, bofors, bayonet, jacket, helmet, dawai,
+  rifle: c => saathi(c, '#ffffff'), marksman: c => saathi(c, '#f1c40f'),
+  gunner: c => saathi(c, '#e67e22'), medic: c => saathi(c, '#e74c3c'),
+  squad, heal,
+};
 
 /** Draw one icon with its top-left corner at (x, y). All measurements are relative to `size`. */
 export function drawIcon(c: Ctx, id: IconId, x: number, y: number, size: number): void {
-  const draw = art[id];
-  if (!draw) {
-    box(c, x, y, size, size, '#f4f1e8', PAL.ink, size * 0.16);
-    disc(c, x + size / 2, y + size / 2, size * 0.32, PAL.olive, PAL.oliveDark, Math.max(2, size * 0.04));
-    text(c, id.slice(0, 2).toUpperCase(), x + size / 2, y + size / 2, size * 0.3, PAL.white, 'center', true);
-    return;
-  }
   c.save(); c.translate(x, y); c.scale(size / 100, size / 100);
   plate(c);
-  draw(c);
+  art[id](c);
   c.restore();
 }
