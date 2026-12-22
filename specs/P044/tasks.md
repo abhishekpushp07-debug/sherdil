@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P044 Enemy: Bhaari Wala: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P044.22 [SOL] [T1] Run the izzat check
 - [x] P044.23 [SOL] [T5] Regenerate its picture
 - [x] P044.24 [SOL] [T5] Write the as-built note
-- [ ] P044.25 [SOL] [T2] Phase gate: Enemy: Bhaari Wala
+- [x] P044.25 [SOL] [T2] Phase gate: Enemy: Bhaari Wala
 
 ### P044.01  Check Bhaari Wala numbers against the design   [SOL] [T1]
 Goal:   A test proves the Bhaari Wala's numbers in the code equal the design table.
@@ -252,3 +254,7 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+## Phase evidence
+
+The design numbers, three brain checks and mission list pass in test/rules/enemy-bhaari.test.ts. Heavy shoulder plates and equipment stand out in the 3D comparison. The second sprite export matched the first. A damaged heavy has a health bar both overhead and in the two 3D views, covered by test/app/valley-enemy-health.test.ts. The three simulation timings and published medal exception are recorded in docs/asbuilt/enemy-bhaari.md.
