@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loopFrame, loopNew } from '../../src/app/loop.ts';
+import { loopFrame, loopNew, MAX_BANK } from '../../src/app/loop.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 
 test('loop: a new loop has an empty bank', () => {
@@ -34,4 +34,22 @@ test('loop: banks time and pays whole ticks', () => {
     assert.equal(ticks, 300, `${rate} Hz`);
     assert.ok(loop.bank < 1e-9);
   }
+});
+
+test('loop: the bank never exceeds 0.1 s', () => {
+  assert.equal(MAX_BANK, 0.1);
+  const start = loopFrame(loopNew(), 5000).loop;
+  const hitch = loopFrame(start, 5500);
+  assert.equal(hitch.ticks, 3);
+  assert.equal(hitch.loop.bank, 0);
+
+  const carry = loopFrame(start, 5020).loop;
+  assert.ok(carry.bank > 0);
+  const withCarry = loopFrame(carry, 5520);
+  assert.equal(withCarry.ticks, 3);
+  assert.equal(withCarry.loop.bank, 0);
+
+  const backwards = loopFrame(carry, 5010);
+  assert.deepEqual(backwards, { loop: carry, ticks: 0 });
+  assert.deepEqual(loopFrame(backwards.loop, 5020), { loop: carry, ticks: 0 });
 });
