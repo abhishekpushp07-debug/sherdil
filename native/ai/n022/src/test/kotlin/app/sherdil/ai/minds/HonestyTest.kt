@@ -1,6 +1,10 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.canSee
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,8 +14,8 @@ import kotlin.test.assertTrue
 class HonestyTest {
     private val comments = Regex("""/\*.*?\*/|//[^\n]*""", RegexOption.DOT_MATCHES_ALL)
 
-    /** Where the soldier is, whom he sees, what his player presses, and noises that a foe may not have heard. */
-    private val secrets = Regex("""\b(soldier|visible|controls|lastControls|canSee|Step|Noise|Shot)\b""")
+    /** Where the soldier is, whom he sees, what his player presses, and what happened where no foe may have noticed. */
+    private val secrets = Regex("""\b(soldier|visible|controls|lastControls|canSee|Step|Noise|Shot)\b|\bevents\b(?!\s*\+=)""")
 
     private fun leaks(source: String) = secrets.findAll(source.replace(comments, "")).map { it.value }.toList()
 
@@ -27,7 +31,7 @@ class HonestyTest {
     fun `Honesty · the scan catches a cheat and ignores a comment`() {
         assertEquals(listOf("soldier"), leaks("val at = world.soldier.pos // the soldier"))
         assertEquals(listOf("soldier"), leaks("with(world) { soldier.pos }"))
-        assertEquals(listOf("Shot"), leaks("world.events.filterIsInstance<Event.Shot>()"))
+        assertEquals(listOf("events", "Shot"), leaks("world.events.filterIsInstance<Event.Shot>()"))
         assertEquals(emptyList(), leaks("/** The soldier\n * is visible. */ val soldiers = 1"))
     }
 
@@ -35,11 +39,16 @@ class HonestyTest {
     fun `Honesty · a foe acts the same wherever an unseen silent soldier stands`() {
         val here = Vec2(5.0, 5.0)
         val states = listOf(State.Routine, State.Suspicious(here), State.Alert(here), State.Combat(here), State.Lost(here))
-        val (near, away) = listOf(Vec2(20.0, 30.0), Vec2(59.0, 1.0)).map { soldier ->
+        // In both worlds he crouches behind a high wall, once close by and once far away.
+        val (near, away) = listOf(Vec2(20.0, 30.0), Vec2(50.0, 50.0)).map { soldier ->
             val world = field(*Array(states.size) { Vec2(10.0 + 8 * it, 20.0) }, soldier = soldier)
+            for (at in listOf(Vec2(20.0, 30.0), Vec2(50.0, 50.0))) {
+                world.addCover(CoverKind.BRICK_WALL, Shape.Box(at.x - 8.0, at.y - 1.5, 16.0, 0.5))
+            }
             world.foes.forEachIndexed { index, foe -> world.mind(foe).state = states[index] }
             List(1800) {
-                val events = world.play()
+                val events = world.play(1, Rules.BASE.withMinds())
+                assertTrue(world.foes.none { canSee(world, it, world.soldier) || world.sense(it).seesNow }, "Someone sees him")
                 val men = world.foes.map { listOf(it.pos, it.heading, it.stance, world.mind(it).state, world.mind(it).pose) }
                 Triple(events, men, world.rng.copy().next())
             }

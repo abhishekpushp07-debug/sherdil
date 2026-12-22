@@ -16,14 +16,14 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 
 /** The minds alone. The tests write what the foes saw and heard, so no sense may write over it. */
-internal val RULES = Rules.BASE.with(Stage.AI, ::think)
+internal val RULES = Rules.BASE.with(Stage.AI, minds(::walkTo))
 
 /** An open field with the soldier far off in a corner and one foe at each place. */
 internal fun field(vararg foes: Vec2, seed: Long = 7, soldier: Vec2 = Vec2(59.0, 59.0)) =
     World(seed, Size(60.0, 60.0), Soldier(0, soldier, Player.HP), nextId = 1)
         .also { world -> foes.forEach { world.addFoe(FoeKind.BANDOOKCHI, it) } }
 
-internal fun World.mind(foe: Foe = foes[0]) = Minds.own(this).own(foe)
+internal fun World.mind(foe: Foe = foes[0]) = mindOf(this, foe)
 
 internal fun World.sense(foe: Foe = foes[0]) = Senses.of(this)[foe]
 
