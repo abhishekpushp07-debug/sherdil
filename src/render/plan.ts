@@ -5,16 +5,24 @@ import { PAL, box, disc, drawEnemy, drawObstacle, drawPickup, drawSoldier, line,
 
 type Area = { x: number; y: number; w: number; h: number };
 
+export function planFit(size: MissionDef['size'], boxW: number, boxH: number, print = false) {
+  const chunk = Math.min(size.h, 3200);
+  const columns = Math.ceil(size.h / chunk);
+  // The book adds its own margins. On screen the two-pixel frame must fit inside the panel.
+  const border = print ? 0 : 2;
+  const scale = Math.min((boxH - border) / chunk, (boxW - border) / (columns * size.w + (columns - 1) * 120));
+  const pixels = (length: number) => print ? Math.round(length * scale) : length * scale;
+  const columnWidth = pixels(size.w), columnHeight = pixels(chunk), gap = pixels(120);
+  const left = (boxW - columns * columnWidth - (columns - 1) * gap) / 2;
+  const top = (boxH - columnHeight) / 2;
+  return { chunk, columns, scale, columnWidth, columnHeight, gap, left, top };
+}
+
 /** Tall maps read from the bottom left to the top right. */
 export function drawPlan(c: Ctx, m: MissionDef, area: Area, labels: boolean): void {
-  const chunk = Math.min(m.size.h, 3200);
-  const cols = Math.ceil(m.size.h / chunk);
-  const s = Math.min(area.h / chunk, area.w / (cols * m.size.w + (cols - 1) * 120));
-  // Printed figures snap each column and gutter to whole pixels.
-  const pixels = (length: number) => labels ? Math.round(length * s) : length * s;
-  const cw = pixels(m.size.w), ch = pixels(chunk), gap = pixels(120);
-  const left = area.x + (area.w - cols * cw - (cols - 1) * gap) / 2;
-  const top = area.y + (area.h - ch) / 2;
+  const fit = planFit(m.size, area.w, area.h, labels);
+  const { chunk, columns: cols, scale: s, columnWidth: cw, columnHeight: ch, gap } = fit;
+  const left = area.x + fit.left, top = area.y + fit.top;
   c.save();
   for (let col = 0; col < cols; col++) {
     const y1 = m.size.h - col * chunk, y0 = y1 - chunk; // column 0 holds the bottom of the map (the start)
