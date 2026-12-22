@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.21 [ASTRA] [T1] Survive a full or blocked storage
 - [x] P016.22 [SOL] [T1] Add the two save notice strings (repaired)
 - [x] P016.27 [ASTRA] [T1] Verify that repaired saves can be written again
-- [ ] P016.23 [ASTRA] [T5] Port the game to the new save
+- [x] P016.23 [ASTRA] [T5] Port the game to the new save (repaired)
 - [ ] P016.24 [SOL] [T5] Save at the end of each mission
 - [ ] P016.25 [SOL] [T2] Phase gate: the save system
 
@@ -230,8 +230,8 @@ If stuck: Keep each line short, under 70 letters, so it fits a phone without shr
 
 ### P016.23  Port the game to the new save   [ASTRA] [T5]
 Goal:   The running game loads and writes through the save module and shows the reset notice.
-Read:   src/web/main.ts, src/app/save.ts, src/platform/index.ts
-Change: src/web/main.ts
+Read:   src/web/main.ts, src/app/save.ts, src/platform/storage.ts
+Change: src/web/main.ts, src/platform/storage.ts, test/app/storage.test.ts
 Do:     1. Replace the local Save type, load and persist with loadSave and createSaver using the platform storage. 2. Show save.reset once after a reset result, and save.update with no writing after a newer result. 3. Flush the saver when the page is hidden, using the pause hook the app already has.
 Check:  LOOK: src/web/main.ts has no localStorage call; after npm run build, open with ?dev=1, set the save key to "x", delete the backup, reload; save.reset shows.
 Expect: no direct storage call and the reset line shows once

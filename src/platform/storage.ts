@@ -1,4 +1,4 @@
-import { decodeSave, newSave, type Save } from '../app/save.ts';
+import { BACKUP_KEY as bak, SAVE_KEY as key, decodeSave, loadSave, newSave, writeSave, type Save } from '../app/save.ts';
 
 export type Storage = {
   get(key: string): string | null;
@@ -54,7 +54,6 @@ export function safeStorage(win: { readonly localStorage: NativeStorage }): Brow
   catch { return { ...memoryStorage(), persistent: false }; }
 }
 
-const key = 'sher-choti-save-v1', bak = key + '-bak';
 type NativeProfileStore = Pick<NativeStorage, 'getItem' | 'setItem'>;
 type Store = Pick<Storage, 'get' | 'set'> & { readonly persistent?: boolean };
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
@@ -78,17 +77,12 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
   } catch { /* Opening the storage provider can fail. */ }
 
   let raw = read(store, key), backup = read(store, bak);
-  const main = decodeSave(raw ?? null), spare = decodeSave(backup ?? null);
-  const save = main.kind === 'ok' ? main.save
-    : main.kind !== 'future' && spare.kind === 'ok' ? spare.save : newSave();
-
-  let status: Status = 'ok';
-  if (main.kind === 'future' || spare.kind === 'future') status = 'future';
-  else if (raw === undefined || backup === undefined) status = 'unavailable';
-  else if (main.kind !== 'ok' && spare.kind === 'ok') status = 'recovered';
-  else if (main.kind !== 'ok' && (main.kind === 'invalid' || spare.kind === 'invalid')) status = 'reset';
-
-  let validPrimary = main.kind === 'ok';
+  const loaded = loadSave({ get: name => (name === key ? raw : backup) ?? null }, newSave().updatedAt);
+  const save = loaded.kind === 'newer' ? newSave() : loaded.save;
+  let status: Status = loaded.kind === 'newer' ? 'future'
+    : raw === undefined || backup === undefined ? 'unavailable'
+    : loaded.kind === 'backup' ? 'recovered' : loaded.kind === 'reset' ? 'reset' : 'ok';
+  let stars = { ...save.stars }, medals = { ...save.medals };
 
   // A tab with a stale snapshot cannot safely rotate either slot.
   function matches(expected: string | null | undefined, copy: string | null | undefined): boolean {
@@ -100,35 +94,41 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
   }
 
   function persist(): boolean {
-    if (!store || status === 'future' || status === 'unavailable') return false;
-    try {
-      const next = { ...save, stars: { ...save.stars }, updatedAt: new Date().toISOString() };
-      const previous = decodeSave((validPrimary ? raw : backup) ?? null);
-      if (previous.kind === 'ok') {
-        for (const [id, stars] of Object.entries(previous.save.stars)) {
-          next.stars[Number(id)] = Math.max(next.stars[Number(id)] ?? 0, stars);
-        }
-        next.medals = { ...save.medals, ...previous.save.medals };
+    if (!store || status === 'future' || raw === undefined || backup === undefined || !matches(raw, backup)) return false;
+    const next = { ...save, stars: { ...save.stars }, medals: { ...save.medals, ...medals } };
+    for (const [id, earned] of Object.entries(stars)) {
+      next.stars[Number(id)] = Math.max(next.stars[Number(id)] ?? 0, earned);
+    }
+    const source = store;
+    let pendingBackup = backup;
+    const result = writeSave({
+      get(name) {
+        const value = read(source, name);
+        if (value === undefined) throw new Error('Storage unavailable');
+        return value;
+      },
+      set(name, value) {
+        source.set(name, value);
+        if (name === bak) pendingBackup = value;
+      },
+    }, next, new Date().toISOString());
+    if (result.kind === 'failed') {
+      // A failed main write can leave our own verified backup in place.
+      if (matches(raw, pendingBackup)) {
+        backup = pendingBackup;
+        status = 'unavailable';
       }
-      const text = JSON.stringify(next);
-      if (decodeSave(text).kind !== 'ok' || !matches(raw, backup)) return false;
-
-      if (validPrimary && raw != null) {
-        store.set(bak, raw);
-        if (!matches(raw, raw)) return false;
-        backup = raw;
-      }
-      store.set(key, text);
-      if (!matches(text, backup)) return false;
-      raw = text;
-      validPrimary = true;
-      status = 'ok';
-      Object.assign(save, next);
-      return true;
-    } catch {
-      status = 'unavailable';
       return false;
     }
+    const written = JSON.stringify(next);
+    if (!matches(written, pendingBackup)) return false;
+    raw = written;
+    backup = pendingBackup;
+    stars = { ...next.stars };
+    medals = { ...next.medals };
+    Object.assign(save, next);
+    status = 'ok';
+    return true;
   }
 
   return { save, get status() { return status; }, persist };

@@ -306,3 +306,21 @@ test('a failed read, dropped write or changed primary during rotation stops the 
     assert.equal(store.data.get(key), failure === 'changed' ? future : current);
   }
 });
+
+test('profiles keep recoverable data and protect both slots during repair', () => {
+  const history = memory(JSON.stringify({ stars: { 1: 2 }, coins: 25, lang: 'bad', updatedAt: 'today' }), 'bad');
+  const profile = openProfile(() => history);
+  assert.equal(profile.save.coins, 25);
+  assert.equal(profile.save.stars[1], 2);
+  assert.equal(profile.save.lang, 0);
+  assert.deepEqual(history.writes, []);
+  assert.equal(profile.persist(), true);
+  assert.deepEqual(history.writes, [key]);
+  assert.deepEqual(openProfile(() => history).save, profile.save);
+
+  const newer = memory(current, '{"v":1.5}');
+  const guarded = openProfile(() => newer);
+  assert.equal(guarded.status, 'future');
+  assert.equal(guarded.persist(), false);
+  assert.deepEqual(newer.writes, []);
+});

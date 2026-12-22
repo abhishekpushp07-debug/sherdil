@@ -29,3 +29,5 @@ P015.17 | missing file | was: src/web/main.ts and src/render/draw.ts | now: use 
 P016.13 | wrong fact | was: no earlier versions need migration | now: the unversioned prototype and version 0 already have a strict converter. Run it for those profiles and preserve every field of complete version 1 profiles, including those missing just their version marker.
 
 P016.22 | missing file | was: src/core/data/strings.ts, test/app/save.test.ts | now: include design/data.json to keep the exported save.update notice in sync.
+
+P016.23 | missing file | was: persistence is local to src/web/main.ts | now: integrate the shared loader and writer in src/platform/storage.ts and check them in test/app/storage.test.ts. Preserve the live stale-tab checks.

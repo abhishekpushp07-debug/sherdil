@@ -1,4 +1,4 @@
-import { BACKUP_KEY, exportText, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
+import { BACKUP_KEY, createSaver, exportText, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { tap, type RouterState } from '../app/router.ts';
@@ -59,7 +59,21 @@ const storage = safeStorage(window);
 const profile = openProfile(() => storage);
 const sessionSalt = installSalt();
 let attempts: Record<number, number> = {};
-const { save, persist } = profile;
+const { save } = profile;
+let resetAcknowledged = false;
+const saver = createSaver(() => {
+  const status = profile.status;
+  const saved = profile.persist();
+  if (profile.status !== status) invalidate();
+  return { kind: saved ? 'ok' : 'failed' };
+}, (run, ms) => {
+  const id = window.setTimeout(run, ms);
+  return () => window.clearTimeout(id);
+});
+function persist(): void {
+  saver.change(save);
+  saver.flush();
+}
 setSound(save.sound);
 function syncLanguage(): void {
   document.documentElement.lang = ['hi-Latn', 'hi', 'en'][save.lang]!;
@@ -75,7 +89,7 @@ i18n.onChange(lang => {
   }
   save.lang = lang;
   syncLanguage();
-  persist();
+  saver.change(save);
   invalidate();
 });
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -189,6 +203,7 @@ function preview(id: number, from: BriefScreen['from'] = { at: 'missions' }): vo
 }
 
 function start(id: number): void {
+  saver.flush();
   resetInput();
   loop = loopSpeed(loopNew(), loop.speed);
   if (dev) meter = meterNew();
@@ -207,6 +222,7 @@ type Btn = { x: number; y: number; w: number; h: number; go: () => void };
 let buttons: Btn[] = [];
 let focus = -1;
 function activate(btn: Btn): void {
+  if (screen.at === 'title' && profile.status === 'reset') resetAcknowledged = true;
   focus = -1;
   buttons = [];
   play('pickup');
@@ -367,12 +383,14 @@ function draw(now: number): void {
       i18n.setLang(((i18n.lang + 1) % 3) as Lang);
     });
     setting(258, L('settings.sound'), L(save.sound ? 'settings.on' : 'settings.off'), () => {
-      save.sound = !save.sound; setSound(save.sound); persist();
+      save.sound = !save.sound; setSound(save.sound); saver.change(save);
     });
     setting(480, L('settings.blood'), L(save.blood ? 'settings.on' : 'settings.off'), () => {
-      save.blood = !save.blood; persist();
+      save.blood = !save.blood; saver.change(save);
     });
-    if (profile.status !== 'ok') text(c, L(`save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
+    if (profile.status !== 'ok' && !(profile.status === 'reset' && resetAcknowledged)) {
+      text(c, L(profile.status === 'future' ? 'save.update' : `save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
+    }
   } else if (screen.at === 'records') {
     const journal = screen;
     drawJournal(c, save, journal.page, L, button,
@@ -463,7 +481,7 @@ function draw(now: number): void {
     if (won && missionId === 10) wrap(L('story.end1'), 360, 750, 626, 23, '#cfd8e3');
     if (won && missionId === 20) wrap(L('story.end2'), 360, 750, 626, 23, '#cfd8e3');
     if (profile.status === 'future' || profile.status === 'unavailable') {
-      text(c, L(`save.${profile.status}`), 360, 854, 22, GOLD, 'center');
+      text(c, L(profile.status === 'future' ? 'save.update' : `save.${profile.status}`), 360, 854, 22, GOLD, 'center');
     }
     const hasNext = won && missionId < 20;
     button(L('result.again'), 70, hasNext ? 884 : 954, 580, 96, () => start(missionId));
@@ -636,6 +654,7 @@ addEventListener('keydown', (e) => {
   if (dev) {
     const key = e.key.toLowerCase();
     if (key === 'e' || key === 'i') {
+      saver.flush();
       if (!storage.persistent) return;
       const now = new Date().toISOString();
       const stored = loadSave(storage, now);
@@ -689,6 +708,7 @@ layout();
 
 // A trip to the lock screen or another tab must never cost the player a mission.
 watchPage(window, document, () => {
+  saver.flush();
   pageAway = true;
   resetInput();
   syncAvailability();
