@@ -9,6 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.05 [SOL] [T1] Test range and the night limit (repaired)
 - [x] P037.06 [SOL] [T1] Test that a blade hurts only what it touches
 - [x] P037.07 [SOL] [T1] Test Gussa, Goli and carrying (repaired)
+- [x] P037.26 [SOL] [T1] Separate contact potential from gaps in the orbit
 - [ ] P037.08 [SOL] [T5] Measure real damage per second
 - [ ] P037.09 [SOL] [T5] Draw the card icon
 - [ ] P037.10 [SOL] [T5] Draw the small slot icon
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P037.26  Separate contact potential from gaps in the orbit   [SOL] [T1]
+Goal:   Measure one stationary dummy and another that follows a blade.
+Read:   tools/range.ts, test/app/range.test.ts
+Change: tools/range.ts, test/app/range.test.ts
+Do:     Extend the rotating range with the blade path and read damage from real simulation contacts. Preserve radial measurements.
+Check:  npm run test:one -- "range: orbit damage"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

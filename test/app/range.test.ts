@@ -71,3 +71,13 @@ test('range: stacked blasts preserve both total and first damage', () => {
   assert.equal(high.first, high.firstCount * 84 / 60);
   assert.equal(measureWeapon('grenade', 8, 'one'), high.total);
 });
+
+test('range: orbit damage preserves stationary gaps and the full-contact rate separately', () => {
+  for (const [level, damage, ticks, fixed] of [[1, 8, 11, 6.13], [8, 24, 8, 51.60]] as const) {
+    const still = measureWeapon('bayonet', level, 'one');
+    const following = measureWeapon('bayonet', level, 'rotating');
+    assert.equal(Number(still.toFixed(2)), fixed);
+    assert.equal(following, Math.ceil(1800 / ticks) * damage / 60);
+    assert.ok(still < following);
+  }
+});
