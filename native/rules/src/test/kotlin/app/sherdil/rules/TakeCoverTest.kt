@@ -301,6 +301,30 @@ class TakeCoverTest {
         assertEquals(0, shots(Input(aad = true), 60))
     }
 
+    @Test
+    fun `Cover · peeking halves enemy hit chance`() {
+        fun peeking(kind: CoverKind, wall: Shape, foe: Vec2) = world(Vec2(29.7, 29.0), kind to wall, foe = foe)
+            .play(Input(aad = true, holdFire = true)).play(Input(holdFire = true), ticks = 10)
+            .also { assertEquals(Guard.PEEKING, it.soldier.guard) }
+        fun World.openChance() = copy().also { it.soldier.shelter = null }.chanceOnSoldier()
+        val wall = Shape.Box(28.0, 28.0, 2.0, 0.4)
+
+        // Sandbags and stone stop everything while he is ducked. A crate does not. All three halve the chance once he is up.
+        for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH, CoverKind.CRATE)) {
+            val world = peeking(kind, wall, foe = Vec2(29.7, 10.0))
+            val open = world.openChance()
+            assertTrue(open > 0.2, "$kind")
+            assertEquals(open / 2, world.chanceOnSoldier(), 1e-12, "$kind")
+            world.soldier.velocity = Vec2(2.0, 0.0)
+            assertEquals(open / 2, world.chanceOnSoldier(), 1e-12, "Moving across does not count as well")
+        }
+        val flanked = peeking(CoverKind.SANDBAG_WALL, wall, foe = Vec2(49.0, 29.0))
+        assertEquals(flanked.openChance(), flanked.chanceOnSoldier(), "From the flank he stands in the open")
+        assertTrue(flanked.chanceOnSoldier() > 0.2)
+        val blind = peeking(CoverKind.BRICK_WALL, Shape.Box(20.0, 28.0, 20.0, 0.4), foe = Vec2(29.7, 10.0))
+        assertEquals(0.0, blind.chanceOnSoldier(), "A wall between them still stops everything")
+    }
+
     private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT).toInt()
 
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)

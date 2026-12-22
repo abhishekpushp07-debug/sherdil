@@ -6,7 +6,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /** The numbers of docs/v2/ACCURACY.md that belong to no single weapon. */
-private object Accuracy {
+internal object Accuracy {
     /** What is left at the weapon's greatest range, and how far past it a lucky round still counts. */
     const val AT_MAX_RANGE = 0.35
     const val BEYOND_MAX = 0.15
