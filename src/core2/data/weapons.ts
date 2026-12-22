@@ -107,6 +107,21 @@ export const WEAPONS2: Readonly<Record<WeaponId2, WeaponBalance2>> = {
   },
 };
 
+export const WEAPON_PER_ROUND2 = {
+  khukri: false,
+  pistol: false,
+  smg: false,
+  shotgun: true,
+  insas: false,
+  ak: false,
+  carbine: false,
+  lmg: false,
+  dmr: false,
+  sniper: true,
+  ubgl: false,
+  rocket: false,
+} as const satisfies Record<WeaponId2, boolean>;
+
 export const WEAPON_CHAMBER2 = {
   khukri: false,
   pistol: true,

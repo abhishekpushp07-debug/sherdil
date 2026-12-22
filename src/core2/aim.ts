@@ -3,7 +3,7 @@ import {
   AIM_CHANCE2, AIM_RANGE2, AIM_RUN_FACTOR2, AIM_TARGET2, eyeOf, SIGHT_LIMIT, STANCE2, TARGET_BAND_METRES,
   TAPPED_HIDDEN_TICKS,
 } from './data/index.ts';
-import { WEAPONS2 } from './data/weapons.ts';
+import { WEAPON_PER_ROUND2, WEAPONS2 } from './data/weapons.ts';
 import { lineOfSight } from './los.ts';
 import type { Foe, Input2, Soldier, Stance, World2 } from './types.ts';
 import { heightFactor } from './vision.ts';
@@ -53,11 +53,16 @@ export function targetFactor(world: World2, shooter: Soldier | Foe, target: Sold
   return across > along * crossSlope ? crossing : exposed;
 }
 
+export function actionAllowsAim({ action, gun }: Soldier): boolean {
+  return !action || action === 'none'
+    || (typeof action === 'object' && action.k === 'reload' && gun != null && WEAPON_PER_ROUND2[gun.id]);
+}
+
 export function hitChance(
   world: World2, shooter: Soldier | Foe, target: Soldier | Foe,
   weapon: { acc: number; r_opt: number; r_max: number; move: number }, bloom = 0,
 ): number {
-  if ('action' in shooter && shooter.action && shooter.action !== 'none') return 0;
+  if ('action' in shooter && !actionAllowsAim(shooter)) return 0;
   const move = moveFactor(weapon, 'gait' in shooter ? shooter.gait : undefined);
   if (!move) return 0;
   const height = heightFactor(world, shooter.pos, target.pos);

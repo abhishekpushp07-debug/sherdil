@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.34 [STD] [T1] Keep movement stamina active during a reload
 - [x] S006.11 [STD] [T1] Cancel a reload cleanly (repaired)
 - [x] S006.12 [STD] [T1] Keep one in the chamber
+- [x] S006.35 [MAX] [T1] Keep targets visible between single rounds
 - [ ] S006.13 [MAX] [T1] Load shell by shell
 - [ ] S006.14 [STD] [T1] Commit a belt past half
 - [ ] S006.15 [STD] [T1] Reload by himself on empty
@@ -359,4 +360,13 @@ Read:   src/core2/stamina.ts, src/core2/reload.ts, src/core2/step.ts
 Change: src/core2/stamina.ts, test/core2/stamina.test.ts
 Do:     1. Compare live stamina with and without an active reload, checking ordinary refill and the first tick of sprint drain even if a later fire step cancels the reload. 2. Apply gait-based stamina during reload, preserving swap, roll and climb behavior.
 Check:  npm run test:one -- "stamina: reloading keeps movement costs"
+Expect: 1 pass, 0 fail
+
+### S006.35  Keep targets visible between single rounds   [MAX] [T1]
+Supplement before S006.13. No separate scorecard credit.
+Goal:   Automatic aim can acquire a visible target while loading one round at a time.
+Read:   src/core2/aim.ts, src/core2/data/weapons.ts, src/core2/fire.ts, src/core2/reload.ts
+Change: src/core2/aim.ts, src/core2/data/weapons.ts, test/core2/reload.test.ts
+Do:     1. Test live untapped acquisition during an empty shotgun or sniper reload. Keep empty guns, swaps and magazine reloads from firing. 2. Flag just the shotgun and sniper for per-round loading outside the raw weapon table. 3. Allow those reloads to aim while keeping other busy actions blocked. Transfers and firing interruptions belong to S006.13.
+Check:  npm run test:one -- "reload: automatic aim during single round loading"
 Expect: 1 pass, 0 fail

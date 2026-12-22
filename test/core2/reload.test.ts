@@ -309,3 +309,41 @@ test('reload: one stays in the chamber', async () => {
     assert.deepEqual(ammo, before);
   }
 });
+
+test('reload: automatic aim during single round loading', async () => {
+  const { canFire } = await import('../../src/core2/fire.ts');
+  const { WEAPONS2, WEAPON_PER_ROUND2 } = await import('../../src/core2/data/weapons.ts');
+  const scenario = range();
+  const [first] = scenario.foes;
+  assert.ok(first);
+  for (const id of ['shotgun', 'sniper', 'insas', 'pistol'] as const) {
+    const world = createWorld2({ ...scenario, cover: [], foes: [first] }, 7);
+    const { soldier } = world;
+    const [foe] = world.foes;
+    const cal = WEAPONS2[id].cal;
+    assert.ok(foe && soldier.ammo && cal);
+    const perRound = id === 'shotgun' || id === 'sniper';
+    const swap = id === 'insas';
+    const mag = perRound ? 0 : 1;
+    soldier.gun = { id, mode: 'single', mag, bloom: 0, cooldown: 0 };
+    soldier.ammo[cal] = 5;
+    foe.pos = { x: soldier.pos.x, y: soldier.pos.y - 5 };
+    foe.surrendered = true;
+    step2(world, swap ? { ...NEUTRAL, swap: 'side' } : { ...NEUTRAL, reload: true });
+    const { action } = soldier;
+    assert.ok(typeof action === 'object' && action.k === (swap ? 'swap' : 'reload'));
+    assert.equal(soldier.aim?.target, null);
+    foe.surrendered = false;
+    step2(world, NEUTRAL);
+    assert.ok(world.visible.includes(foe.id));
+    assert.equal(soldier.aim?.target, perRound ? foe.id : null, id);
+    assert.equal(canFire(soldier), false, id);
+    assert.equal(soldier.gun.mag, mag, id);
+    assert.ok(!world.events.some(event => event.type === 'shot' || event.type === 'reload_cancel'));
+  }
+
+  assert.deepEqual(Object.keys(WEAPON_PER_ROUND2).sort(), Object.keys(WEAPONS2).sort());
+  for (const id of Object.keys(WEAPONS2) as WeaponId2[]) {
+    assert.equal(WEAPON_PER_ROUND2[id], id === 'shotgun' || id === 'sniper', id);
+  }
+});
