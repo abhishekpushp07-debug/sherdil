@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.17 [SOL] [T0] Photograph guns and helmets too
 - [x] P078.18 [SOL] [T5] Make one sheet of all looks
 - [x] P078.19 [SOL] [T5] Look for pale looks lost on snow
-- [ ] P078.20 [SOL] [T5] Check the patch and helmets close up
+- [x] P078.20 [SOL] [T5] Check the patch and helmets close up
 - [ ] P078.21 [SOL] [T1] Check every item id has a drawing
 - [ ] P078.22 [SOL] [T1] Keep story pictures unchanged
 - [ ] P078.23 [SOL] [T1] Make sure looks never change the rules
