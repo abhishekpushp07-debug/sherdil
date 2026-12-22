@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createCanvas } from '@napi-rs/canvas';
+import { drawFlagScene } from '../src/render/flag.ts';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { uniformLook } from '../src/app/home.ts';
 import { drawCards } from '../src/app/card-face.ts';
 import { describe } from '../src/app/cards.ts';
@@ -94,6 +95,18 @@ if (process.argv[2] === 'gear') {
   process.exit(0);
 }
 const [mode, first, second] = process.argv.slice(2);
+if (mode === 'flag-scene') {
+  const t = Number(first ?? '0');
+  if (!Number.isFinite(t) || t < 0) throw new Error('Expected seconds on the summit');
+  const scene = createCanvas(VIEW.w, VIEW.h);
+  const [ridge, climb] = await Promise.all(['ridge', 'climb'].map(name => loadImage('art/valley/' + name + '.webp')));
+  drawFlagScene(scene.getContext('2d') as unknown as Ctx, t, {
+    ridge: ridge as unknown as HTMLImageElement, climb: climb as unknown as HTMLImageElement,
+  });
+  mkdirSync('out', { recursive: true });
+  writeFileSync('out/peek.png', scene.toBuffer('image/png'));
+  process.exit(0);
+}
 const languageFirst = first === '0' || first === '1' || first === '2';
 const lang = Number((languageFirst ? first : second) ?? 2);
 const variant = languageFirst ? second : first;
