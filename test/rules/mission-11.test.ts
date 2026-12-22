@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord } from './mission-world.ts';
+import { assertMapFair, assertMissionRecord, assertSurvivalClock } from './mission-world.ts';
 
 const mission = missionById(11);
 
 test('m11: record matches design', () => assertMissionRecord(mission));
 
 test('m11: map is fair', () => assertMapFair(mission));
+
+test('m11: goal', () => assertSurvivalClock(mission, 240));
