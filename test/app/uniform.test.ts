@@ -43,5 +43,5 @@ test('uniform: drawn on squad and player without recolouring role bands', () => 
   drawWorld(canvas, w, fxNew(false), tr(2), null, false, uniform);
   assert.ok(fills.filter(fill => fill === uniform.body).length >= 5);
   for (const kind of SAATHI_ORDER) assert.ok(fills.includes(BAND[kind]));
-  assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /uniformColors\(/);
+  assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /lookFor\(save\.wearing\)/);
 });

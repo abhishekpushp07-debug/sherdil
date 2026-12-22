@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { PLAYER } from '../../src/core/data/arsenal.ts';
@@ -8,6 +9,16 @@ import { BAND, drawEnemy, drawSoldier, drawWorld, fxNew } from '../../src/render
 import { DEFAULT_LOOK, gunColour, lookFor, patchRect, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 import { fakeCanvas } from './fake-canvas.ts';
+
+test('look: the game passes the saved look to both field cameras once per mission', () => {
+  const game = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  const start = game.slice(game.indexOf('function start(id:'), game.indexOf('world = endless ?'));
+  assert.match(start, /missionLook = lookFor\(save\.wearing\)/);
+  assert.equal(game.match(/lookFor\(save\.wearing\)/g)?.length, 1);
+  assert.match(game, /prepareValley\(canvas, invalidate, \(\) => missionLook\)/);
+  assert.match(game, /drawWorld\(c, world, fx, L, null, true, missionLook\b/);
+  assert.doesNotMatch(game, /uniformColors\(/);
+});
 
 test('look: default is jungle, steel and standard', () => {
   assert.deepEqual(DEFAULT_LOOK, {

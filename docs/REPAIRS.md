@@ -1084,3 +1084,5 @@ P076.21 | missing file | Both weather paths now share the same blizzard cadence.
 P077.10 | missing file | The effects fixture already has this name. Keep music scheduling and gain assertions in fake-music.ts.
 
 P077.14 | missing file | The fake gain node needs to handle cancellation at the crossfade boundary.
+
+P078.14 | missing file | Mission creation and both drawing paths live in src/web/main.ts. Update the previous integration assertion to check the complete look.

@@ -50,7 +50,7 @@ import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loo
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { fieldViews, prepareValley } from './valley.ts';
-import { uniformColors } from '../app/shop.ts';
+import { DEFAULT_LOOK, lookFor } from '../render/look.ts';
 import { clearKeys, keyVector, moveFrom, padVector } from '../app/keys.ts';
 import { drawStick } from '../app/drawStick.ts';
 import { gateStick, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
@@ -143,7 +143,8 @@ i18n.onChange(lang => {
 });
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
-const valley = prepareValley(canvas, invalidate, () => uniformColors(save));
+let missionLook = DEFAULT_LOOK;
+const valley = prepareValley(canvas, invalidate, () => missionLook);
 let view = fit(0, 0);
 let landscape = false;
 let pageAway = false;
@@ -372,6 +373,7 @@ function start(id: number): void {
   if (dev) meter = meterNew();
   tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
+  missionLook = lookFor(save.wearing);
   world = endless ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout);
   soundMemory = watchNew(world);
   plantedSteps = false;
@@ -559,7 +561,7 @@ function draw(now: number): void {
     plantedSteps = drawn3d;
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
-    if (!drawn3d) drawWorld(c, world, fx, L, null, true, uniformColors(save));
+    if (!drawn3d) drawWorld(c, world, fx, L, null, true, missionLook);
     if (screen.at === 'revive') {
       drawChance(c, screen, dev, L);
       if (screen.offer.kind === 'waiting') {

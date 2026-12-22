@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.11 [SOL] [T1] Draw the patch upright, saffron on top
 - [x] P078.12 [SOL] [T1] Keep the saathi band visible
 - [x] P078.13 [SOL] [T1] Pass the look through drawWorld
-- [ ] P078.14 [SOL] [T1] Use the saved choice in the game
+- [x] P078.14 [SOL] [T1] Use the saved choice in the game (repaired)
 - [ ] P078.15 [SOL] [T1] Add a six times size preview
 - [ ] P078.16 [SOL] [T0] Photograph the twelve uniforms
 - [ ] P078.17 [SOL] [T0] Photograph guns and helmets too
@@ -148,7 +148,7 @@ If stuck: Casualties are drawn by the goal marks code with the same function.
 ### P078.14  Use the saved choice in the game   [SOL] [T1]
 Goal:   The game loop builds a look from the saved wearing ids and passes it to drawWorld.
 Read:   src/app/loop.ts, src/render/look.ts, src/app/save.ts
-Change: src/app/loop.ts, test/app/look.test.ts
+Change: src/web/main.ts, test/app/look.test.ts, test/app/uniform.test.ts
 Do:     1. Write the test "look: the game passes the saved look", reading loop.ts for lookFor(save.wearing and no uniformColors call. 2. Build the look once with lookFor from the saved wearing ids when a mission starts. 3. Replace the uniformColors argument in the drawWorld call with that look. 4. Do not build the look again on every frame.
 Check:  npm run test:one -- "look: the game passes"
 Expect: 1 pass, 0 fail
