@@ -111,7 +111,7 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     }
     val damage = weapon.damage * path.scale
     target.hp = max(0.0, target.hp - damage)
-    world.events += Event.Hit(shooter.id, weapon, target.id, to, damage)
+    world.events += Event.Hit(shooter.id, target.id, to, damage, Cause.BULLET, from, weapon, gun = null, head = false)
     if (target.hp > 0.0) return
     world.events += Event.Kill(shooter.id, weapon, target.id, to)
     forget(world, target.id)

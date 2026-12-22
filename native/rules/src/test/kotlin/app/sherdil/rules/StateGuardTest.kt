@@ -16,6 +16,7 @@ class StateGuardTest {
         java.lang.Long::class.java to 77L,
         StanceChange::class.java to StanceChange(Stance.PRONE, 3),
         Action::class.java to Action.Reload(ReloadStage.MID, 9),
+        Shelter::class.java to Shelter(cover = 1, heading = 2.0, Guard.DUCKED),
         Reserve::class.java to Reserve(Calibre.MM762 to 5),
         Aim::class.java to Aim().also { it.settle = 4 },
         Armour::class.java to Armour(ArmourLevel.TWO, 5.0),

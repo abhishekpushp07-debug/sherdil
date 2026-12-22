@@ -1,5 +1,11 @@
 package app.sherdil.rules
 
+import kotlin.math.max
+import kotlin.math.min
+
+/** How much worse a hit is to the head, before the helmet. From docs/v2/ACCURACY.md. */
+const val HEAD_DAMAGE = 2.2
+
 /** The way a hit hurts. It decides what protects against it. */
 enum class Cause { BULLET, BLAST, FALL, BLADE }
 
@@ -25,7 +31,33 @@ data class Hit(
     val scale: Double = 1.0,
 )
 
+/** Only a level 3 helmet without a scratch can stop a .338 round that would have killed. */
+private fun canSave(worn: Armour?, hit: Hit) =
+    hit.head && hit.cause == Cause.BULLET && hit.weapon?.calibre == Calibre.MM86 && worn == ArmourLevel.THREE.newHelmet()
+
 /** The only way anyone loses health. A hit on someone dead or gone, or with no real damage, changes nothing. */
 fun applyHit(world: World, hit: Hit) {
-    TODO("N010.04 takes the first hit")
+    val target = if (hit.target == world.soldier.id) world.soldier else world.foe(hit.target) ?: return
+    val force = hit.damage * hit.scale * if (hit.head) HEAD_DAMAGE else 1.0
+    // The damage is checked as well, because two negative numbers make a positive force.
+    if (target.hp <= 0.0 || !positive(hit.damage) || !positive(force)) return
+    // A blast or a blade meets armour as a bullet does. Nothing worn softens a fall.
+    val piece = if (hit.head) ArmourPiece.HELMET else ArmourPiece.VEST
+    val worn = if (hit.cause == Cause.FALL) null else target[piece]
+    val absorbed = if (worn == null) 0.0 else min(worn.left, force * worn.level.share)
+    val before = target.hp
+    val rest = before - (force - absorbed)
+    // The helmet gives its life for his. It leaves him at most one point, and never more than he had.
+    val saved = rest <= 0.0 && canSave(worn, hit)
+    target.hp = if (saved) min(before, 1.0) else max(0.0, rest)
+    world.events += Event.Hit(
+        hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
+    )
+    if (worn != null) {
+        target[piece] = if (saved) null else worn.after(absorbed)
+        if (target[piece] == null) world.events += Event.ArmourBroken(target.id, piece)
+    }
+    if (target.hp > 0.0) return
+    world.events += Event.Kill(hit.by, hit.weapon, target.id, target.pos)
+    forget(world, target.id)
 }
