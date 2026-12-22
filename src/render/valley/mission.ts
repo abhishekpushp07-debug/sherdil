@@ -55,7 +55,7 @@ export function missionScene(
     actors.update(world);
     health.update(world, player.camera, sight, !!fx.radio);
     effects.update(world, fx);
-    supply?.update(world, sight);
+    supply?.update(world, sight, player.camera.position);
     if (rescue && objective.kind === 'rescue') {
       const person = objective.casualties[Math.floor(goal.step / 2)];
       const carrying = p.carrying > 0;

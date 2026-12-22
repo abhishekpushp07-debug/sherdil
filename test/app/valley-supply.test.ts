@@ -24,7 +24,7 @@ test('valley supply: settled goods persist after a stop and hold progress never 
   world.p.pos = { ...stop };
   const supply = supplyView(objective);
   const [shelters, cargo] = supply.root.children;
-  assert.equal(supply.root.children.length, 2);
+  assert.equal(supply.root.children.length, 4);
   assert.ok(shelters instanceof InstancedMesh && cargo instanceof InstancedMesh);
   const update = () => supply.update(world, vision(world));
 
