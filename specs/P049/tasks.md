@@ -26,8 +26,9 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.20 [SOL] [T1] Test its name is short enough
 - [x] P049.21 [SOL] [T1] Check its health table
 - [x] P049.22 [SOL] [T1] Run the izzat check
-- [ ] P049.23 [SOL] [T5] Regenerate its picture
+- [x] P049.23 [SOL] [T5] Regenerate its picture
 - [ ] P049.24 [SOL] [T5] Write the as-built note
+- [ ] P049.27 [SOL] [T1] Refresh the two shield mission records
 - [ ] P049.25 [SOL] [T2] Phase gate: Enemy: Boss Commander
 
 ### P049.01  Check Boss Commander numbers against the design   [SOL] [T1]
@@ -271,4 +272,13 @@ Change: tools/bench.ts, test/app/bench.test.ts
 Do:     Drive the isolated Commander load directly, leaving campaign waves intact. Exercise the cap below and above one batch.
 Check:  npm run test:one -- "bench: only boss"
 Expect: Both isolated loads reach exactly their requested counts.
+If stuck: Keep the same indicators in both game views.
+
+### P049.27  Refresh the two shield mission records   [SOL] [T1]
+Goal:   Review the exact outcome changes and retain boss loss and win input checks.
+Read:   design/data.json, test/golden.json, test/app/replay.test.ts
+Change: design/data.json, test/golden.json, test/app/replay.test.ts
+Do:     Compare all 20 mission rows before copying the verified export. Check the original replay and a full win.
+Check:  npm run test:one -- "replay: short gaps preserve old logs"
+Expect: Both missions fit the existing replay budget and unchanged configs match the export.
 If stuck: Keep the same indicators in both game views.
