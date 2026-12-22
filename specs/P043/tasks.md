@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P043.06 [SOL] [T1] Test what it leaves behind
 - [x] P043.07 [SOL] [T1] Test it against rocks and wire
 - [x] P043.08 [SOL] [T1] Test the crowd rule
-- [ ] P043.09 [SOL] [T5] Make it readable without colour
+- [x] P043.09 [SOL] [T5] Make it readable without colour (repaired)
 - [ ] P043.10 [SOL] [T5] Check its sprite
 - [ ] P043.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P043.12 [SOL] [T1] Map its sounds
@@ -103,7 +103,7 @@ If stuck: Separation moves each of a pair by half the overlap per tick; two enem
 ### P043.09  Make it readable without colour   [SOL] [T5]
 Goal:   A player who cannot tell red from green can still see what the Tez Wala is and what it is about to do.
 Read:   src/render/draw.ts, design/animations.json
-Change: src/render/draw.ts
+Change: src/render/draw.ts, src/render/primitives.ts
 Do:     1. Compare its outline width and size with the other walking enemies in drawEnemy. 2. Make sure its silhouette differs from the others by size and by the weapon line, not only by colour. 3. Change only drawing code in drawEnemy or drawWorld; the rules own the timing.
 Check:  LOOK: run node tools/shots.ts frames 28 2, open out/fig/frame_m2_7.jpg; it can be told from the other walkers by shape alone
 Expect: It can be told from the other walkers by shape alone

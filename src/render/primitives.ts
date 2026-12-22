@@ -5,7 +5,7 @@ export const PAL = {
   snow: '#e8eef3', snowShade: '#d9e2ea', snowDeep: '#c7d3de', voidBlue: '#33475b',
   rock: '#7d8791', rockDark: '#5b646d', rockLight: '#a3adb6',
   olive: '#4f6b3a', oliveDark: '#34482a', skin: '#c99a6b', gun: '#22262b',
-  foe: '#8a6f4d', foeDark: '#4a3a28', foeFast: '#7a2e2e', foeHeavy: '#3d3d46', foeSniper: '#39472f', foeGun: '#5c5340',
+  foe: '#8a6f4d', foeDark: '#4a3a28', foeFast: '#7a2e2e', foeSteel: '#d0d5da', foeHeavy: '#3d3d46', foeSniper: '#39472f', foeGun: '#5c5340',
   blood: '#9b1c1c', bloodDark: '#5e0f0f',
   josh: '#f39c12', red: '#d63031', green: '#27ae60', white: '#ffffff', ink: '#1c2530',
   rail: '#fff3b0', saffron: '#ff9933', flagGreen: '#138808', navy: '#000080',

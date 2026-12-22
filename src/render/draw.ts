@@ -81,7 +81,13 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
         disc(c, 1, 0, 6.5, PAL.foeDark);
         line(c, 7, -4, 7, 4, PAL.foeDark, 3);
         break;
-      case 'tez': line(c, 6, -4, 18, -8, '#d0d5da', 3); disc(c, 0, 0, r, PAL.foeFast, PAL.foeDark); disc(c, 2, 0, 5.5, PAL.foeDark); line(c, -2, -5, -2, 5, PAL.red, 2); break;
+      case 'tez':
+        line(c, 6, -4, 19, -9, PAL.gun, 4);
+        line(c, 10, -6, 19, -9, PAL.foeSteel, 2);
+        disc(c, 0, 0, r, PAL.foeFast, PAL.foeDark);
+        disc(c, 2, 0, 5.5, PAL.foeDark);
+        line(c, -4, -6, -4, 6, PAL.red, 2.5);
+        break;
       case 'bhaari': line(c, 4, 8, 24, 8, PAL.gun, 5); disc(c, 0, 0, r, PAL.foeHeavy, PAL.ink, 3); disc(c, 0, 0, r - 6, PAL.foe); disc(c, 3, 0, 7, PAL.ink); break;
       case 'sniper': line(c, 2, 4, 30, 4, PAL.gun, 2.5); disc(c, 0, 0, r, PAL.foeSniper, PAL.foeDark); disc(c, 1, 0, 6, '#2a3523'); break;
       case 'top': box(c, -4, -5, 26, 10, PAL.foeGun, PAL.ink, 3); disc(c, -8, -9, 6, PAL.foe, PAL.foeDark); disc(c, -8, 9, 6, PAL.foe, PAL.foeDark); disc(c, 0, 0, 8, PAL.ink); break;
