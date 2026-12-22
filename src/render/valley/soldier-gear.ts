@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
 import type { HelmetId } from '../look.ts';
+import { crown } from './soldier-helmet.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
 import type { Rig, Role } from './soldier.ts';
 
@@ -30,7 +31,8 @@ export function fieldCloth(look: SoldierLook | undefined, detail: boolean): Clot
   return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow, helmet };
 }
 
-function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number, commander = false) {
+function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number, commander = false) {
+  const { loft, pad, tube, tape, lens, detail } = cut;
   const { olive, canvas, web } = cloth;
   // High collar, wrapped lower face and anti-glare goggles.
   loft(head, seam, [[-0.06,0.114,0.102],[-0.01,0.098,0.108],[0.048,0.1,0.111],[0.056,0,0]],0.93,true);
@@ -80,16 +82,8 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
       [.058,.105,.128,-.007],[.092,.094,.122,-.006],[.116,.093,.111]],.88,true,12);
     return;
   }
-  if (detail) {
-    const dome: [number,number,number][] = [[.146,.109,.131],[.161,.121,.15],[.192,.121,.147]];
-    for (let k = 1; k <= 9; k++) {
-      const a = k*Math.PI/18;
-      dome.push([.192+.107*Math.sin(a),.121*Math.cos(a),.147*Math.cos(a)]);
-    }
-    loft(head,cloth.body ?? 0x929368,dome,1,'cover',32);
-  } else loft(head, role === 'heavy' ? 0x464953 : cloth.body ?? 0x77785a, [[0.147,0.109,0.131,0.008],[0.164,0.119,0.15,-0.004],
-    [0.203,0.12,0.146],[0.235,0.111,0.136],[0.26,0.095,0.118],[0.281,0.071,0.087],
-    [0.296,0.037,0.045],[0.299,0,0]],0.93,true,12);
+  const tint = role === 'heavy' ? 0x464953 : cloth.body ?? (detail ? 0x929368 : 0x77785a);
+  crown(cut,head,tint,cloth.helmet);
   loft(head,dark,[[0.149,0.119,0.145,-0.002],[0.157,0.124,0.151,-0.004],[0.166,0.121,0.152,-0.004]],1,false,detail ? 32 : 8);
   if (band !== undefined) {
     // The helmet wrap stays visible from behind the rolled bedding.
@@ -103,12 +97,14 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
   for (const s of [-1,1]) {
     pad(head,seam,[s*0.121,0.184,0],[0.017,0.032,0.115]);
     for (const z of [-0.035,0.035]) tube(head,edge,[s*0.126,0.184,z],[s*0.132,0.184,z],0.006);
-    const binding: Point[] = [];
-    for (let k = 0; k <= 12; k++) {
-      const a = (k/12-.5)*Math.PI;
-      binding.push([s*.057,.192+.094*Math.cos(a),-.13*Math.sin(a)]);
+    if (cloth.helmet !== 'net') {
+      const binding: Point[] = [];
+      for (let k = 0; k <= 12; k++) {
+        const a = (k/12-.5)*Math.PI;
+        binding.push([s*.057,.192+.094*Math.cos(a),-.13*Math.sin(a)]);
+      }
+      tape(head,web,binding,[-.009,0,0]);
     }
-    tape(head,web,binding,[-.009,0,0]);
     tape(head,canvas,[[s*.079,.078,.048],[s*.088,.111,.041],[s*.096,.152,.046],[s*.108,.206,.066]],[0,0,s*.025]);
     tape(head,dark,[[s*.11,.159,.067],[s*.124,.155,.028],[s*.126,.155,-.022],[s*.116,.158,-.059]],[0,s*.012,0]);
     pad(head,dark,[s*.125,.117,.01],[.009,.051,.05],true);

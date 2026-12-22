@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Bone, Group, SkinnedMesh } from 'three';
+import { Bone, Color, Group, SkinnedMesh, Vector3 } from 'three';
 import { DEFAULT_LOOK, type HelmetId } from '../../src/render/look.ts';
 import { release } from '../../src/render/valley/release.ts';
+import { soldierArmour } from '../../src/render/valley/soldier-armour.ts';
 import { tailor } from '../../src/render/valley/soldier-mesh.ts';
 import { makePlayerSoldier, makeSaathi } from '../../src/render/valley/soldier.ts';
 
@@ -56,5 +57,41 @@ test('valley helmets: thin cords and paired lens rims stay on the same head skin
     assert.deepEqual([...rims], [-1, 1]);
     assert.equal(cord, (detail ? 3 : 2) * 3);
     geometry.dispose();
+  }
+});
+
+function crown(helmet: HelmetId, detail: boolean) {
+  const look = { ...DEFAULT_LOOK, helmet };
+  const root = new Group(), actor = detail ? makePlayerSoldier(look) : makeSaathi('#5fadb2', look);
+  const mesh = uniform(root, actor);
+  const joint = mesh.skeleton.bones.findIndex(bone => bone.name === 'head');
+  const g = mesh.geometry, joints = g.getAttribute('skinIndex'), rgb = g.getAttribute('color');
+  const pos = g.getAttribute('position'), uv = g.getAttribute('uv');
+  const points = [];
+  for (let i = 0; i < pos.count; i++) {
+    if (joints.getX(i) !== joint) continue;
+    const p = new Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.skeleton.boneInverses[joint]!);
+    if (p.y < .16) continue;
+    points.push({ ...p, tint: new Color().fromBufferAttribute(rgb,i).getHex(), u: uv.getX(i) });
+  }
+  if (detail) soldierArmour(actor.root)({ helmet: 1, jacket: 1, dawai: 0 });
+  else assert.ok(points.some(p => p.tint === 0x5fadb2 && p.u > .875), 'saathi role band');
+  assert.ok(mesh.geometry.index!.count / 3 <= (detail ? 22736 : 3652), 'skin budget');
+  release(root);
+  return points;
+}
+
+test('valley helmets: diagonal olive cords follow both slopes of the net', () => {
+  for (const detail of [true, false]) {
+    const points = crown('net', detail);
+    for (const tint of [0x5a5338, 0x776b46]) {
+      const cord = points.filter(p => p.tint === tint);
+      assert.ok(cord.some(p => p.y > .29));
+      assert.ok(cord.some(p => p.z > .12) && cord.some(p => p.z < -.12));
+      for (const p of cord) {
+        const radius = Math.hypot(p.x/.121, (p.y-.192)/.107, p.z/.147);
+        assert.ok(radius >= .98 && radius <= 1.1);
+      }
+    }
   }
 });

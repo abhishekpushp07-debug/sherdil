@@ -1,0 +1,46 @@
+import type { Bone } from 'three';
+import type { HelmetId } from '../look.ts';
+import type { Point, Tailor } from './soldier-mesh.ts';
+
+// Two families of parallel cuts through an ellipsoid. Each cord follows the
+// crown right down to its retaining band, with alternate strands raised.
+function net({ tape, detail }: Tailor, head: Bone) {
+  const strands = detail ? 6 : 4, steps = detail ? 10 : 5;
+  const width = detail ? .043 : .055;
+  for (const side of [-1,1]) {
+    for (let i = 0; i < strands; i++) {
+      const offset = (2*i+1)/strands-1, r = Math.sqrt(1-offset*offset);
+      const line: Point[] = [];
+      for (let k = 0; k <= steps; k++) {
+        const a = (k/steps-.5)*Math.PI, t = r*Math.sin(a);
+        const lift = (detail ? 1.027 : 1.056) + side*.006*Math.cos(i*Math.PI + t*strands*Math.PI/2);
+        const s = lift*Math.SQRT1_2;
+        line.push([.121*s*(t + side*offset), .192+.107*lift*r*Math.cos(a), .147*s*(side*t-offset)]);
+      }
+      tape(head,side < 0 ? 0x5a5338 : 0x776b46,line,[side*.085*width,0,-.104*width],true);
+    }
+  }
+}
+
+// Trade covered sections of the dome for the visible attachments. In the
+// squad silhouette the identification band already hides the lower third.
+export function crown(cut: Tailor, head: Bone, tint: number, style: HelmetId = 'standard') {
+  const { detail, loft } = cut;
+  const fitted = style === 'net';
+  if (detail) {
+    const steps = fitted ? 7 : 9;
+    const dome: Point[] = [[.146,.109,.131],[.161,.121,.15],[.192,.121,.147]];
+    for (let k = 1; k <= steps; k++) {
+      const a = k*Math.PI/(2*steps);
+      dome.push([.192+.107*Math.sin(a),.121*Math.cos(a),.147*Math.cos(a)]);
+    }
+    loft(head,tint,dome,1,'cover',fitted ? 24 : 32);
+  } else if (fitted) {
+    loft(head,tint,[[.15,.118,.144],[.21,.121,.147],[.26,.096,.118],
+      [.288,.057,.069],[.299,0,0]],.93,true,10);
+  } else {
+    loft(head,tint,[[.147,.109,.131,.008],[.164,.119,.15,-.004],[.203,.12,.146],
+      [.235,.111,.136],[.26,.095,.118],[.281,.071,.087],[.296,.037,.045],[.299,0,0]],.93,true,12);
+  }
+  if (style === 'net') net(cut,head);
+}
