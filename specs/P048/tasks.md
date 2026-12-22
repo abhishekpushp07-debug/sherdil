@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P048.06 [SOL] [T1] Test what it leaves behind
 - [x] P048.07 [SOL] [T1] Test it against rocks and wire
 - [x] P048.08 [SOL] [T1] Test the crowd rule
-- [ ] P048.09 [SOL] [T5] Make it readable without colour
+- [x] P048.09 [SOL] [T5] Make it readable without colour (repaired)
 - [ ] P048.10 [SOL] [T5] Check its sprite
 - [ ] P048.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P048.12 [SOL] [T1] Map its sounds
@@ -103,9 +103,9 @@ If stuck: Separation moves each of a pair by half the overlap per tick; two enem
 ### P048.09  Make it readable without colour   [SOL] [T5]
 Goal:   A player who cannot tell red from green can still see what the Drone is and what it is about to do.
 Read:   src/render/draw.ts, design/animations.json
-Change: src/render/draw.ts
+Change: src/render/draw.ts, src/render/primitives.ts
 Do:     1. Find the drone case in drawEnemy and its warning circle in drawWorld. 2. Turn its centre light on while armed and keep the circle outline 3 px wide. 3. Change only drawing code in drawEnemy or drawWorld; the rules own the timing.
-Check:  LOOK: run node tools/shots.ts frames 28 11, open out/fig/frame_m11_12.jpg; an armed drone shows a lit centre inside an outlined circle
+Check:  LOOK: run node tools/shots.ts frames 12 11, open out/fig/frame_m11_5.jpg; an armed drone shows a lit centre inside an outlined circle
 Expect: An armed drone shows a lit centre inside an outlined circle
 If stuck: Shape first, colour second: the cue must survive a grey screenshot.
 

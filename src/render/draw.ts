@@ -98,7 +98,12 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
         break;
       case 'sniper': line(c, 2, 4, 30, 4, PAL.gun, 2.5); disc(c, 0, 0, r, PAL.foeSniper, PAL.foeDark); disc(c, 1, 0, 6, PAL.foeCap); break;
       case 'top': box(c, -4, -5, 26, 10, PAL.foeGun, PAL.ink, 3); disc(c, -8, -9, 6, PAL.foe, PAL.foeDark); disc(c, -8, 9, 6, PAL.foe, PAL.foeDark); disc(c, 0, 0, 8, PAL.ink); break;
-      case 'drone': line(c, -9, -9, 9, 9, PAL.ink, 3); line(c, -9, 9, 9, -9, PAL.ink, 3); for (const [dx, dy] of [[-9, -9], [9, 9], [-9, 9], [9, -9]] as const) disc(c, dx, dy, 5, 'rgba(60,70,80,0.55)', PAL.ink, 1); disc(c, 0, 0, 5, aiming ? PAL.red : PAL.foeHeavy); break;
+      case 'drone':
+        line(c, -9, -9, 9, 9, PAL.ink, 3);
+        line(c, -9, 9, 9, -9, PAL.ink, 3);
+        for (const [dx, dy] of [[-9, -9], [9, 9], [-9, 9], [9, -9]] as const) disc(c, dx, dy, 5, PAL.foeRotor, PAL.ink, 1);
+        disc(c, 0, 0, aiming ? 7 : 5, aiming ? PAL.foeLamp : PAL.foeHeavy, PAL.ink, 2);
+        break;
       case 'bunker':
         for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; disc(c, Math.cos(a) * r, Math.sin(a) * r, 9, PAL.bag, PAL.bagDark, 1.5); }
         disc(c, 0, 0, r - 5, PAL.foeDark); box(c, r - 16, -9, 14, 18, PAL.ink); line(c, r - 6, 0, r + 22, 0, PAL.gun, 6);
