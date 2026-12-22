@@ -1,4 +1,4 @@
-import { pauseStep, type PauseState } from '../app/pause.ts';
+import { pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
 import { gateTicks } from '../app/pause-time.ts';
 import { drawPause, pauseAreas, pauseHit, type PauseAction } from '../app/pause-view.ts';
 import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts';
@@ -229,15 +229,27 @@ function pause(): void {
   buttons = [];
   invalidate();
 }
+let countdownAt = 0;
 function resume(): void {
+  if (pauseState.kind !== 'paused') return;
   autoPaused = false;
-  pauseState = { kind: 'running' };
-  resetInput();
-  loop = loopResume(loop);
-  screen = { at: 'play' };
+  pauseState = pauseStep(pauseState, 'resume');
+  countdownAt = performance.now();
+  focus = -1;
   buttons = [];
   invalidate();
 }
+
+function updateCountdown(now: number): void {
+  if (pauseState.kind !== 'countdown') return;
+  pauseState = tickCountdown(pauseState, (now - countdownAt) / 1000);
+  countdownAt = now;
+  if (pauseState.kind === 'running') {
+    loop = loopResume(loop);
+    screen = { at: 'play' };
+  } else invalidate();
+}
+
 function objectiveLines(o: MissionBrief['objective']): string[] {
   const label = L('brief.' + o.kind);
   switch (o.kind) {
@@ -751,6 +763,7 @@ function frame(now: number): void {
     if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();
     return;
   }
+  if (screen.at === 'paused') updateCountdown(now);
   if (screen.at === 'play' && world) {
     if (world.status === 'choosing' && selection.kind === 'chosen') {
       const update = tickCards(selection, now - choiceAt);
