@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P046 Enemy: Sniper Wala: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P046.22 [SOL] [T1] Run the izzat check
 - [x] P046.23 [SOL] [T5] Regenerate its picture
 - [x] P046.24 [SOL] [T5] Write the as-built note
-- [ ] P046.25 [SOL] [T2] Phase gate: Enemy: Sniper Wala
+- [x] P046.25 [SOL] [T2] Phase gate: Enemy: Sniper Wala
 
 ### P046.01  Check Sniper Wala numbers against the design   [SOL] [T1]
 Goal:   A test proves the Sniper Wala's numbers in the code equal the design table.
@@ -252,3 +254,7 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+## Phase evidence
+
+The numbers, three lock and shot tests and exact encounter list in test/rules/enemy-sniper.test.ts cover missions 5, 6 and 8–20. Frame 27 shows the 3 px dashed lock. The 3D sight test covers the projected dashes and solid shot. See docs/BASELINE.md for the five misses and one passing benchmark sample.
