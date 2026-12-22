@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Object3D } from 'three';
 import { missionById } from '../../src/core/data/missions.ts';
 import { missionCover } from '../../src/render/valley/cover.ts';
 import { makeCover, makeMachine } from '../../src/render/valley/objects.ts';
@@ -66,7 +66,12 @@ test('cover rock facets share scene granite and their bases meet the snow', () =
 });
 
 test('timber posts and disabled trucks have grounded distinct cover footprints', () => {
-  const post = coverBounds(makeCover('post', 2.3, 16), 2.3);
+  const postModel = makeCover('post', 2.3, 16);
+  const [postMesh, ...extraPostMeshes] = meshes(postModel);
+  assert.ok(postMesh);
+  assert.equal(extraPostMeshes.length, 0, 'post draw call budget');
+  assert.ok(postMesh.geometry.getAttribute('position').count / 3 <= 2_964, 'post triangle budget');
+  const post = coverBounds(postModel, 2.3);
   const truckModel = makeCover('truck', 2.1, 18);
   const [truckMesh, ...otherMeshes] = meshes(truckModel);
   assert.ok(truckMesh);
@@ -76,6 +81,15 @@ test('timber posts and disabled trucks have grounded distinct cover footprints',
   assert.ok(post.max.x - post.min.x > truck.max.x - truck.min.x);
   assert.ok(truck.max.z - truck.min.z > post.max.z - post.min.z);
   assert.ok(truck.max.y > 1.45 && post.max.y > 1.75);
+});
+
+test('timber shelter shutters leave both rows of panes exposed', () => {
+  const post = makeCover('post', 1, 16);
+  const direction = new Vector3(0, 0, -1);
+  for (const y of [.511, .649]) for (const x of [.14, .265, .43]) {
+    const [hit] = new Raycaster(new Vector3(x, y, .8), direction).intersectObject(post);
+    assert.ok(hit && Math.abs(hit.point.z - .5715) < 1e-5, `window pane at ${x}, ${y}`);
+  }
 });
 
 test('ice lies flat with a bright surface while wire remains raised', () => {

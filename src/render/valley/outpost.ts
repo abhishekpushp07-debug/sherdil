@@ -3,15 +3,41 @@ import { grain as surface, tile } from './land-grain.ts';
 import { block, grain, object, part, type Paint, type Parts } from './object-geometry.ts';
 
 const CEDAR = new Color(0x603b28), SUN = new Color(0xc39060), STONE = new Color(0x887c6f);
+const SILVERED = new Color(0x8c8071), FROST = new Color(0xe3edf3), PACKED = new Color(0xaabdc8);
 const frame = '#4a2e20';
 
-// A small timber post with stone infill, a broken shutter and a snow-loaded tin roof.
+function snowCap(parts: Parts, side: number, slope: number, seed: number): void {
+  const snow = new BoxGeometry(.78, .056, 1.252, 5, 1, 5);
+  const positions = snow.getAttribute('position');
+  const phase = grain(0, side, 6, seed) * Math.PI * 2;
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+    const rim = Math.max(0, (side * x - .23) / .16);
+    const scallop = .5 + .5 * Math.sin(9 * z + phase);
+    const ripples = Math.sin(11 * z + 7 * x + phase) * .009 + Math.sin(11 * x - 4 * z) * .008;
+    const drift = y > 0 ? .011 + ripples : 0;
+    const ends = Math.max(0, (Math.abs(z) - .38) / .246);
+    const recession = ends * (.007 + .012 * Math.sin(13 * x + phase));
+    positions.setXYZ(i, x + side * rim * (.004 + .018 * scallop),
+      y + drift - rim * (.007 + .011 * scallop), z - Math.sign(z) * recession);
+  }
+  snow.computeVertexNormals();
+  const paint: Paint = (out, x, _y, z, up) => {
+    const shade = up > .45 ? .92 + .07 * Math.sin(8 * z + 4 * x + phase) : .21;
+    out.copy(PACKED).lerp(FROST, shade);
+  };
+  part(parts, snow.rotateZ(slope).translate(.35 * side, 1.142, 0), paint);
+}
+
+// A timber post with a stone plinth, open shutters and a snow-loaded roof.
 // Work in fractions of the solid obstacle. Even the overhang sits inside its radius.
 export function makePost(radius: number, seed: number) {
   const parts: Parts = [];
   const wood: Paint = (out, x, y, z, up) => {
     const variation = grain(x, y, z, seed);
-    out.copy(CEDAR).lerp(SUN, .08 + variation * .32).multiplyScalar(up < -.4 ? .44 : .96);
+    const silvering = Math.max(0, .65 - y) * (.1 + .19 * variation);
+    out.copy(CEDAR).lerp(SUN, .08 + variation * .32).lerp(SILVERED, silvering)
+      .multiplyScalar(up < -.4 ? .44 : .96);
   };
   const stone: Paint = (out, x, y, z) => {
     out.copy(STONE).multiplyScalar(.48 + grain(x, y, z, seed) * .78);
@@ -46,12 +72,9 @@ export function makePost(radius: number, seed: number) {
     const beam = (length: number, h: number, d: number, y: number, z: number, paint: Paint | string) =>
       part(parts, new BoxGeometry(length, h, d).rotateZ(slope).translate(.35 * side, y, z), paint);
     beam(.81, .062, 1.266, 1.072, 0, '#413633');
-    beam(.81, .046, 1.27, 1.121, 0, '#cedee8');
+    beam(.815, .022, 1.268, 1.111, 0, '#566269');
     for (const z of [-.57, -.25, .08, .38, .576]) beam(.787, .068, .05, 1.013, z, wood);
-    for (let i = 0; i < 16; i++) {
-      const snow = grain(i, side, 6, seed);
-      beam(.789 + .064 * snow, .037 + .042 * snow, .081, 1.152, (i - 7.5) * .079, '#e6f2fa');
-    }
+    snowCap(parts, side, slope, seed);
     for (let i = 0; i < 4; i++) {
       block(parts, [.05, .123 + i * .073, .048], [side * (.45 - i * .102), .935 + i * .036, .528], frame);
     }
@@ -63,12 +86,16 @@ export function makePost(radius: number, seed: number) {
   block(parts, [.04, .036, .044], [-.127, .406, .623], '#c2a46c');
   block(parts, [.447, .336, .042], [.265, .579, .54], '#231e1b');
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-    const glass = i === 2 && j === 0 ? '#151617' : j ? '#81a1ae' : '#596872';
+    const glass = j ? '#81a1ae' : i === 2 ? '#485b66' : '#596872';
     block(parts, [.11, .12, .027], [.14 + i * .125, .511 + j * .138, .558], glass);
   }
   block(parts, [.482, .04, .124], [.265, .41, .558], frame);
-  block(parts, [.456, .021, .068], [.265, .44, .583], '#d1d9dc');
-  part(parts, new BoxGeometry(.108, .353, .03).rotateZ(-.28).translate(.463, .526, .6), wood);
+  block(parts, [.21, .016, .054], [.148, .436, .586], '#c3d2da');
+  block(parts, [.142, .013, .044], [.373, .435, .59], '#d1dce3');
+  for (const x of [-.007, .535]) {
+    block(parts, [.071, .342, .029], [x, .575, .574], wood);
+    for (const y of [.493, .666]) block(parts, [.074, .016, .014], [x, y, .591], '#393839');
+  }
   block(parts, [.082, .414, .08], [0, 1.021, .546], frame);
   const post = object(parts, 'Damaged timber guard post');
   const geometry = post.geometry;
