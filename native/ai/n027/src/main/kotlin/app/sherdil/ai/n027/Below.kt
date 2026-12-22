@@ -3,6 +3,7 @@ package app.sherdil.ai.n027
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.hostile
 
 /** What a living foe is to the soldier, from no part in the fight at all to shooting at him. */
 enum class Threat {
@@ -14,6 +15,11 @@ enum class Threat {
 interface Below {
     fun threat(world: World, foe: Foe): Threat
 
+    /** A far foe does not look, plan or fight. He still hears. */
+    fun isFar(world: World, foe: Foe): Boolean
+
+    fun setFar(world: World, foe: Foe, far: Boolean)
+
     /** While true, no new flank, push or grenade starts. Running ones finish. */
     fun holdPushes(world: World, hold: Boolean)
 
@@ -23,6 +29,9 @@ interface Below {
     /** Puts one man on each spot and takes the squad off the due list. */
     fun arrive(world: World, squad: DueSquad, spots: List<Vec2>)
 }
+
+/** The dead and those who gave up are out of the fight, whatever the phases below still say. */
+internal fun Below.threatOf(world: World, foe: Foe) = if (foe.hostile) threat(world, foe) else Threat.OUT
 
 /** A squad that may come in at any of these entries. The one nearest its caller is best. */
 data class DueSquad(

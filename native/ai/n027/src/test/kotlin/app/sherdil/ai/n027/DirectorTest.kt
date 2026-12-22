@@ -16,6 +16,7 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
@@ -451,6 +452,93 @@ class DirectorTest {
         assertTrue(world.heat < 25.0, "Relief within thirty seconds, not ${world.heat}")
         assertFalse(Fake.of(world).hold)
         assertEquals(4, world.foes.size)
+    }
+
+    private fun World.isFar(foe: Foe) = foe.id in Fake.of(this).far
+
+    private fun World.stand(at: Vec2, kind: FoeKind = FoeKind.BANDOOKCHI): Foe = checkNotNull(foe(addFoe(kind, at)))
+
+    @Test
+    fun `Director · far unseen foes are marked far`() {
+        val wall = CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0)
+        fun south(metres: Double) = Vec2(200.0, 200.0 + metres)
+        fun far(at: Vec2, gun: Weapon = Weapon.INSAS, threat: Threat = Threat.CALM, kind: FoeKind = FoeKind.BANDOOKCHI, weather: Weather = Weather.CLEAR): Boolean {
+            val world = field(wall, weather = weather)
+            world.soldier[Slot.LONG0] = world.newGun(gun)
+            val foe = world.stand(at, kind)
+            Fake.of(world).threats[foe.id] = threat
+            val answers = (0..3).map {
+                world.soldier.heading = it * PI / 2
+                sortFoes(world, FakeBelow)
+                world.isFar(foe)
+            }
+            return answers.distinct().single()
+        }
+        assertTrue(far(south(90.0)))
+        for (threat in listOf(Threat.SUSPICIOUS, Threat.ALERT, Threat.FIGHTING)) assertFalse(far(south(90.0), threat = threat), "$threat")
+        assertFalse(far(south(70.0)))
+        assertFalse(far(south(80.0)))
+
+        assertEquals(220.0, Weapon.SNIPER.sight.limit)
+        assertFalse(far(north(150.0), Weapon.SNIPER), "The soldier could shoot him")
+        assertTrue(far(north(150.0), Weapon.INSAS))
+        assertTrue(far(south(150.0), Weapon.SNIPER))
+        assertTrue(far(north(150.0), Weapon.SNIPER, weather = Weather.BLIZZARD), "The storm hides him")
+
+        // Between the two limits he stays as he was.
+        val world = field(wall)
+        val foe = world.stand(south(81.0))
+        fun farAt(metres: Double): Boolean {
+            foe.pos = south(metres)
+            sortFoes(world, FakeBelow)
+            return world.isFar(foe)
+        }
+        assertEquals(listOf(true, true, true, false, false, false, true), listOf(81.0, 79.0, 75.0, 74.9, 76.0, 80.0, 80.1).map(::farAt))
+        foe.pos = north(78.0)
+        Fake.of(world).far += foe.id
+        sortFoes(world, FakeBelow)
+        assertFalse(world.isFar(foe), "In sight inside the gun's limit")
+    }
+
+    @Test
+    fun `Director · a sniper who has the soldier in sight is never far`() {
+        val world = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
+        val sniper = world.stand(north(150.0), FoeKind.NISHANCHI)
+        val behindWall = world.stand(Vec2(200.0, 350.0), FoeKind.NISHANCHI)
+        sniper.heading = PI
+        sortFoes(world, FakeBelow)
+        assertFalse(world.isFar(sniper))
+        assertTrue(world.isFar(behindWall))
+        sniper.heading = 0.0
+        sortFoes(world, FakeBelow)
+        assertTrue(world.isFar(sniper), "He looks the other way")
+    }
+
+    @Test
+    fun `Director · whoever left the fight needs no thought`() {
+        val world = field()
+        val (out, surrendered, dead) = List(3) { world.stand(north(20.0 + it)) }
+        Fake.of(world).threats[out.id] = Threat.OUT
+        surrendered.surrendered = true
+        dead.hp = 0.0
+        sortFoes(world, FakeBelow)
+        assertEquals(listOf(true, true, true), listOf(out, surrendered, dead).map { world.isFar(it) })
+        Fake.of(world).threats[out.id] = Threat.ALERT
+        sortFoes(world, FakeBelow)
+        assertFalse(world.isFar(out), "He took his weapon back")
+    }
+
+    @Test
+    fun `Director · foes are sorted before anyone looks`() {
+        val world = field()
+        val foe = world.stand(north(80.05))
+        val asSensesFindIt = mutableListOf<Boolean>()
+        val rules = Rules.BASE.with(Stage.SENSES) { asSensesFindIt += it.isFar(foe) }.withDirector(FakeBelow)
+        rules.step(world, Input())
+        repeat(60) { rules.step(world, Input(mx = 0.0, my = -1.0)) }
+        assertEquals(listOf(true, false), asSensesFindIt.distinct(), "Far at first, then near as the soldier comes closer")
+        assertTrue(asSensesFindIt[0])
+        assertFalse(asSensesFindIt[1], "A step to 79.9 m shows him inside the gun's limit in the same tick")
     }
 
     private companion object {

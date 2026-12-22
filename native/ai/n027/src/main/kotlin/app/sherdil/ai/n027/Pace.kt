@@ -6,7 +6,6 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Part
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
-import app.sherdil.rules.hostile
 import kotlin.math.max
 import kotlin.math.min
 
@@ -79,7 +78,7 @@ class Director : Part {
 /** Harm to the soldier and men who fight him heat the fight. Quiet cools it. */
 internal fun feel(world: World, below: Below) {
     val director = Director.of(world)
-    val fighters = world.foes.count { it.hostile && below.threat(world, it) == Threat.FIGHTING }
+    val fighters = world.foes.count { below.threatOf(world, it) == Threat.FIGHTING }
     val harm = world.events.sumOf { if (it is Event.Hit && it.target == world.soldier.id) it.damage else 0.0 }
     if (fighters > 0 || harm > 0.0) director.lastFight = world.tick
     val hurt = director.intensity + harm
