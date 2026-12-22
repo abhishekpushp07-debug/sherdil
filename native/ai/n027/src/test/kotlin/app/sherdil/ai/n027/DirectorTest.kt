@@ -285,7 +285,7 @@ class DirectorTest {
         repeat(60) { feel(world, FakeBelow) }
         assertEquals(36.0, world.heat, 1e-9, "Twelve for each man who fights")
 
-        world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, Weapon.INSAS, fighters[0].id, north(0.0)))
+        world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, fighters[0].id, north(0.0), Cause.BULLET, from = north(20.0), Weapon.INSAS, gun = null, head = false))
         feel(world, FakeBelow)
         assertEquals(56.0, world.heat, 1e-9, "Only harm to the soldier counts")
         world.events.clear()
@@ -345,6 +345,18 @@ class DirectorTest {
         val hurt = copy.heat + 1
         copy.feelFor(4.9)
         assertEquals(hurt, copy.heat, 1e-9, "So does harm from someone unseen")
+
+        val (fresh, stale) = listOf(true, false).map { fought ->
+            field().also {
+                it.feelFor(10.0)
+                if (fought) it.events += hit(it.soldier.id, 1.0)
+                it.feelFor(1.0)
+                Director.of(it).intensity = 50.0
+            }.copy()
+        }
+        assertNotEquals(fresh.fingerprint(), stale.fingerprint())
+        fresh.feelFor(3.9)
+        assertEquals(50.0, fresh.heat, "A copy knows how long it has been quiet")
 
         assertEquals(
             listOf(Mood.CALM, Mood.CALM, Mood.TENSE, Mood.TENSE, Mood.HOT, Mood.HOT),

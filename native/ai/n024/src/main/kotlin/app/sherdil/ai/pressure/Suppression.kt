@@ -83,22 +83,28 @@ fun nearRounds(world: World): List<NearRound> {
     if (world.events.none { it is Event.Shot }) return emptyList()
     val near = mutableListOf<NearRound>()
     var shot: Event.Shot? = null
-    for (event in world.events) {
-        if (event is Event.Shot) shot = event
-        val done = shot ?: continue
-        // A hit, or the impact of a miss, ends the shot before it. A blast hits as well, but it is no round.
-        val end = when {
-            event is Event.Hit && event.cause == Cause.BULLET -> event.at
-            event is Event.Impact -> if (event.material == null) strayEnd(world, done, event.at) else event.at
-            else -> continue
-        }
+    fun end(at: Vec2) {
+        val done = shot ?: return
         shot = null
         fun check(man: Body) {
-            if (man.id != done.who && man.hp > 0.0 && metresToLine(man.pos, done.from, end) <= NEAR) near += NearRound(man.id, done)
+            if (man.id != done.who && man.hp > 0.0 && metresToLine(man.pos, done.from, at) <= NEAR) near += NearRound(man.id, done)
         }
         check(world.soldier)
         world.foes.forEach(::check)
     }
+    // A round at a man who died a moment before brings no hit. It ends where he was.
+    fun endWithoutHit() = shot?.let { end(strayEnd(world, it, it.to)) }
+    for (event in world.events) when (event) {
+        is Event.Shot -> {
+            endWithoutHit()
+            shot = event
+        }
+        // A blast hits as well, but it is no round.
+        is Event.Hit -> if (event.cause == Cause.BULLET && event.who == shot?.who) end(event.at)
+        is Event.Impact -> shot?.let { end(if (event.material == null) strayEnd(world, it, event.at) else event.at) }
+        else -> {}
+    }
+    endWithoutHit()
     return near
 }
 

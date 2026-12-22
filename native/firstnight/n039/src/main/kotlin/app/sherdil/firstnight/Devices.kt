@@ -30,7 +30,7 @@ internal fun fireDevices(world: World) {
         if (night.spots[index] != SpotState.ARMED) return@forEachIndexed
         val caught = world.foes.filter { it.hostile && spot.faces(world, it) }
         if (caught.isEmpty()) return@forEachIndexed
-        night.spots[index] = SpotState.SPENT
+        night.spotStates[index] = SpotState.SPENT
         for (foe in caught) foe.hp = max(0.0, foe.hp - DAMAGE)
         world.events += NightEvent.DeviceFired(spot.id, caught.map { it.id })
         world.events += Event.Noise(spot.id, spot.at, BLAST_NOISE)

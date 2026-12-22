@@ -512,7 +512,7 @@ class HandsAdverseTest {
             val left = assertNotNull(world.soldier.action).ticksLeft
             val events = world.play(1, Input(drop = true, take = world.itemOf(lying), swap = Slot.SIDE))
             assertEquals(left - 1, assertIs<Action.Reload>(world.soldier.action).ticksLeft)
-            assertTrue(events.isEmpty(), "$events")
+            assertEquals(if (hands == 3) emptyList() else listOf<Event>(Event.Picked("dmr", 1)), events)
             assertEquals(lmg.serial, world.soldier.gun?.serial)
             // With both long places full, the trade would take the busy gun, so the floor keeps its own.
             assertEquals(if (hands == 3) Weapon.AK else Weapon.DMR, world.soldier[Slot.LONG1]?.weapon)
