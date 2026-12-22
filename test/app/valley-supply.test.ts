@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { InstancedMesh, Matrix4, Vector3 } from 'three';
+import { InstancedMesh, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
 import { vision } from '../../src/core/combat.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { updateGoal } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { METRE } from '../../src/render/valley/camera.ts';
+import { follow, METRE, valleyCamera } from '../../src/render/valley/camera.ts';
 import { supplyView } from '../../src/render/valley/supply.ts';
 
 const worldFor = (id: number) => createWorld(missionById(id), 7, expectedLoadout(id));
@@ -84,4 +84,58 @@ test('valley supply: night visibility follows the core radius and flares', () =>
   supply.update(world, vision(world));
   assert.equal(shelters.count, 1);
   assert.equal(cargo.count, 1);
+});
+
+test('valley supply: a cache fades for the Wide and Close boot sightlines', () => {
+  const world = worldFor(2);
+  const { objective } = world.m;
+  assert.equal(objective.kind, 'deliver');
+  const supply = supplyView(objective), camera = valleyCamera();
+  const [solid, , faded] = supply.root.children;
+  assert.ok(solid instanceof InstancedMesh && faded instanceof InstancedMesh);
+  assert.equal(faded.geometry, solid.geometry);
+  assert.ok(faded.material instanceof MeshStandardMaterial);
+  assert.ok(faded.material.transparent && faded.material.opacity < 0.25 && !faded.material.depthWrite);
+
+  for (const close of [false, true]) {
+    world.p.pos = { x: 600, y: 650 };
+    follow(camera, world.p.pos, Infinity, close);
+    const before = structuredClone(world);
+    supply.update(world, vision(world), camera.position);
+    assert.equal(faded.count, 1);
+    const station = position(faded);
+    assert.deepEqual(world, before);
+
+    world.p.pos.x += 85;
+    follow(camera, world.p.pos, Infinity, close);
+    supply.update(world, vision(world), camera.position);
+    assert.equal(faded.count, 0);
+    const restored: Vector3[] = Array.from({ length: solid.count }, (_, index) => position(solid, index));
+    assert.ok(restored.some(location => location.equals(station)));
+  }
+});
+
+test('valley supply: an active crate restores opacity when the player leaves its path', () => {
+  const world = worldFor(2);
+  const { objective } = world.m;
+  assert.equal(objective.kind, 'deliver');
+  const stop = objective.stops[0]!;
+  world.p.pos = { x: stop.x + 47, y: stop.y - 25 };
+  const supply = supplyView(objective), camera = valleyCamera();
+  const [, solid, fadedCache, fadedCargo] = supply.root.children;
+  assert.ok(solid instanceof InstancedMesh && fadedCache instanceof InstancedMesh && fadedCargo instanceof InstancedMesh);
+  const update = () => {
+    follow(camera, world.p.pos, Infinity, true);
+    supply.update(world, vision(world), camera.position);
+  };
+  update();
+  assert.equal(fadedCache.count, 0);
+  assert.equal(solid.count, 0);
+  assert.equal(fadedCargo.count, 1);
+  const crate = position(fadedCargo);
+  world.p.pos.x += 45;
+  update();
+  assert.equal(fadedCargo.count, 0);
+  assert.equal(solid.count, 1);
+  assert.deepEqual(position(solid), crate);
 });
