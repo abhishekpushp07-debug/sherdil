@@ -10,6 +10,7 @@ import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
@@ -18,7 +19,9 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
 import app.sherdil.rules.forward
@@ -273,19 +276,26 @@ class FlankTest {
 
     /**
      * The soldier stands up for two seconds, so the foes to his north see him, and then stays ducked at 50, 50.
-     * It answers with who began to throw and how many ticks after he ducked.
+     * It answers with every event and how many ticks after he ducked it came. He survives whatever happens to him.
      */
-    private fun throwsAt(world: World, ticks: Int, creep: Int = 0, ducked: World.(Long) -> Unit = {}): List<Pair<Long, Long>> {
-        val rules = Rules.BASE.withMinds().withPressure()
+    private fun siege(world: World, ticks: Int, creep: IntRange = IntRange.EMPTY, shoot: World.(Long) -> Unit = {}, ducked: World.(Long) -> Unit = {}): List<Pair<Long, Event>> {
+        var tick = -60L
+        val rules = Rules.BASE.with(Stage.FIRE) { it.shoot(tick) }.withMinds().withPressure()
         world.foes.forEach { it.heading = PI }
-        val began = mutableListOf<Pair<Long, Long>>()
-        for (tick in -60L until ticks) {
-            if (tick >= 0) world.ducked(tick)
-            rules.step(world, Input(mx = if (tick in 0 until creep) 1.0 else 0.0, aad = tick >= 0, holdFire = true))
-            world.events.filterIsInstance<Tell>().filter { it.act == Act.THROW }.forEach { began += it.who to tick }
+        world.soldier.hp = 1e9
+        return buildList {
+            while (tick < ticks) {
+                if (tick >= 0) world.ducked(tick)
+                rules.step(world, Input(mx = if (tick in creep) 1.0 else 0.0, aad = tick >= 0, holdFire = true))
+                world.events.forEach { add(tick to it) }
+                tick++
+            }
         }
-        return began
     }
+
+    /** Who began to throw, and when. */
+    private fun throwsAt(world: World, ticks: Int, creep: IntRange = IntRange.EMPTY, ducked: World.(Long) -> Unit = {}): List<Pair<Long, Long>> =
+        siege(world, ticks, creep, ducked = ducked).mapNotNull { (tick, event) -> (event as? Tell)?.takeIf { it.act == Act.THROW }?.let { it.who to tick } }
 
     private fun grenadiers(vararg at: Vec2) = sandbags().also { for (each in at) it.man(each.x, each.y, FoeKind.GOLABAAZ) }
 
@@ -303,14 +313,14 @@ class FlankTest {
         assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 20.0)), 200).size, "Thirty metres is in range")
         assertEquals(emptyList(), throwsAt(grenadiers(Vec2(50.0, 19.9)), 200), "Farther is not")
 
-        fun none(why: String, world: World = grenadiers(near), creep: Int = 0, ducked: World.(Long) -> Unit = {}) =
+        fun none(why: String, world: World = grenadiers(near), creep: IntRange = IntRange.EMPTY, ducked: World.(Long) -> Unit = {}) =
             assertEquals(emptyList(), throwsAt(world, 400, creep, ducked), why)
         none("Dead", ducked = { foes[0].hp = 0.0 })
         none("Gave up", ducked = { foes[0].surrendered = true })
         none("Far from the action", ducked = { Senses.of(this)[foes[0]].far = true })
         none("Told to hold", ducked = { Pressure.of(this).hold = true })
         none("Never saw him", sandbags().also { it.man(50.0, 75.0, FoeKind.GOLABAAZ) })
-        none("Remembers a place three metres away", creep = 70)
+        none("Remembers a place three metres away", creep = 0..70)
         none("Carries none", sandbags().also { it.man(near.x, near.y, FoeKind.DHAAVA) })
         assertEquals(200L, throwsAt(grenadiers(near), 300) { Pressure.of(this).hold = it < 200 }.single().second, "The hold is over")
     }
@@ -328,5 +338,44 @@ class FlankTest {
         assertEquals(3, grenadesLeft(world, world.man(50.0, 20.0, FoeKind.GOLABAAZ)))
         assertEquals(0, grenadesLeft(world, world.man(50.0, 20.0, FoeKind.PEHREDAR)))
         assertTrue("Carries 3 frags" in row("enemies", "golabaaz")["does"].asString)
+    }
+
+    @Test
+    fun `Flank · a hit in the wind up drops it`() {
+        val place = Vec2(55.0, 30.0)
+        fun grenadesOf(shoot: World.(Long) -> Unit): List<Danger> {
+            val world = grenadiers(place)
+            val events = siege(world, 400, shoot = shoot)
+            val dangers = events.map { it.second }.filterIsInstance<Danger>()
+            assertEquals(dangers.map { it.thrownTick + 105 - 60 }, events.ticks<Exploded>(), "Each burns for three and a half seconds")
+            assertEquals(3 - dangers.size, grenadesLeft(world, world.foes[0]))
+            return dangers
+        }
+        fun World.graze(damage: Double = 1.0) = applyHit(this, Hit(foes[0].id, damage, Cause.BULLET, soldier.pos, by = 0, Weapon.INSAS))
+
+        val thrown = grenadesOf {}.single()
+        assertEquals(180L + 36 + 60, thrown.thrownTick, "It leaves his hand after 1.2 seconds")
+        assertTrue(distance(thrown.at, Vec2(50.0, 50.0)) <= 1.5)
+        assertEquals(thrown, grenadesOf { if (it == 180L + 36) graze() }.single(), "A hit as it leaves his hand comes too late")
+
+        for (late in listOf(0L, 18L, 35L)) for (damage in listOf(1.0, 1000.0)) {
+            val dropped = grenadesOf { if (it == 180 + late) repeat(2) { graze(damage) } }.single()
+            assertEquals(listOf(place, 240 + late), listOf(dropped.at, dropped.thrownTick), "Hit for $damage after $late ticks")
+        }
+        assertEquals(1, grenadesOf { if (it == 179L) graze() }.size, "A hit before he starts changes nothing")
+        assertEquals(emptyList(), grenadesOf { if (it == 200L) foes[0].surrendered = true }, "A man who gives up does not throw")
+        assertEquals(emptyList(), grenadesOf { if (it == 200L) Senses.of(this)[foes[0]].far = true })
+        assertEquals(1, grenadesOf { if (it == 200L) Pressure.of(this).hold = true }.size, "A throw that has begun is finished")
+
+        val left = siege(grenadiers(place), 300, creep = 181..300).map { it.second }.filterIsInstance<Danger>().single()
+        assertTrue(distance(left.at, Vec2(50.0, 50.0)) <= 1.5, "He throws where he saw the soldier, not where the soldier crept to")
+    }
+
+    @Test
+    fun `Flank · three grenades are all he has`() {
+        val world = grenadiers(Vec2(55.0, 30.0))
+        val events = siege(world, 1500)
+        assertEquals(listOf(216L, 456L, 696L), events.ticks<Danger>())
+        assertEquals(0, grenadesLeft(world, world.foes[0]))
     }
 }
