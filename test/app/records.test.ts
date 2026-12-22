@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { memoryStorage } from '../../src/platform/storage.ts';
 import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, readCache, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -168,4 +169,25 @@ test('records net: the offline fake reports failure', async () => {
   const net = scriptedNet();
   assert.deepEqual(await net.board(query), { kind: 'fail' });
   assert.deepEqual(net.calls, [{ name: 'board', args: [{ ...query, limit: 50 }] }]);
+});
+
+test('records cache: a written list reads back with its time', () => {
+  const store = memoryStorage(), key = 'sher-choti-boards-v1';
+  const rows = [{ place: 1, name: 'Fauji', value: 64, playerId: 'private' }];
+  const first = boardQuery('time', 2, '2026-07-07');
+  store.set(key, '{');
+  assert.equal(readCache(store, first), undefined);
+  writeCache(store, first, rows, 100);
+  assert.deepEqual(readCache(store, first), { rows: [{ place: 1, name: 'Fauji', value: 64 }], time: 100 });
+  assert.ok(!store.get(key)?.includes('private'));
+  assert.equal(readCache(store, boardQuery('time', 3, '2026-07-07')), undefined);
+  writeCache(store, first, [], 101);
+  assert.deepEqual(readCache(store, first), { rows: [], time: 101 });
+  for (let i = 0; i < 30; i++) {
+    const day = new Date(Date.UTC(2026, 0, 5 + 7*i)).toISOString().slice(0,10);
+    writeCache(store, boardQuery('endless', 'week', day), rows, 102+i);
+  }
+  assert.equal(readCache(store, first), undefined);
+  assert.equal(readCache(store, boardQuery('endless', 'week', '2026-01-11'))?.time, 102);
+  assert.equal(readCache(store, boardQuery('endless', 'week', '2026-01-12'))?.time, 103);
 });

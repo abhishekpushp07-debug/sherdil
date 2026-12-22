@@ -1,6 +1,7 @@
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
-import type { Board } from '../platform/net.ts';
+import type { Storage } from '../platform/storage.ts';
+import type { Board, BoardQuery, BoardRow } from '../platform/net.ts';
 import { boardFor } from './boards.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
 import type { Save } from './save.ts';
@@ -105,4 +106,54 @@ export function formatValue(tab: BoardTab, value: number | string): string {
   if (tab === 'kills') return formatKills(value);
   if (tab === 'stars') return `${Number(value)}/${MISSIONS.length * 3}`;
   return formatBoardTime(value);
+}
+
+const cacheKey = 'sher-choti-boards-v1';
+type BoardStorage = Pick<Storage, 'get' | 'set'>;
+type Snapshot = { rows: readonly BoardRow[]; time: number };
+type Entry = Snapshot & { key: string };
+
+function queryKey({ board, mission, week }: BoardQuery): string {
+  return `${board}:${mission}:${week}`;
+}
+
+// Only the public columns survive, even if the transport supplies more.
+function publicRows(value: unknown): BoardRow[] | undefined {
+  if (!Array.isArray(value)) return;
+  const rows: BoardRow[] = [];
+  for (const row of value.slice(0, 50)) {
+    if (!row || typeof row.name !== 'string' || !row.name.trim() || Array.from(row.name).length > 16) return;
+    const place = Number(row.place), score = Number(row.value);
+    if (!Number.isSafeInteger(place) || place < 1 || !Number.isFinite(score) || score < 0) return;
+    rows.push({ place, name: row.name, value: score });
+  }
+  return rows;
+}
+
+function entries(storage: Pick<Storage, 'get'>): Entry[] {
+  const result: Entry[] = [];
+  try {
+    const data: unknown = JSON.parse(storage.get(cacheKey) ?? '[]');
+    if (Array.isArray(data)) for (const entry of data.slice(0, 30)) {
+      if (typeof entry?.key !== 'string' || !Number.isFinite(entry.time) || entry.time < 0) continue;
+      const rows = publicRows(entry.rows);
+      if (rows) result.push({ key: entry.key, rows, time: entry.time });
+    }
+  } catch { /* Offline without a readable list. */ }
+  return result;
+}
+
+export function readCache(storage: Pick<Storage, 'get'>, query: BoardQuery): Snapshot | undefined {
+  const key = queryKey(query);
+  const hit = entries(storage).find(entry => entry.key === key);
+  if (hit) return { rows: hit.rows, time: hit.time };
+}
+
+export function writeCache(storage: BoardStorage, query: BoardQuery, rows: readonly BoardRow[], time: number): void {
+  const key = queryKey(query), list = publicRows(rows);
+  if (!list || !Number.isFinite(time) || time < 0) return;
+  const older = entries(storage).filter(entry => entry.key !== key).slice(0, 29);
+  try {
+    storage.set(cacheKey, JSON.stringify([{ key, rows: list, time }, ...older]));
+  } catch { /* A full cache cannot prevent a fresh board from opening. */ }
 }
