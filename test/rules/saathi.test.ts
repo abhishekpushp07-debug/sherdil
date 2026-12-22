@@ -58,3 +58,9 @@ test('saathi marksman damage and rounds', () => {
 test('saathi marksman delay and range', () => {
   assertRangeAndDelay('marksman', 575, 585, 2.2, 1);
 });
+
+test('saathi gunner damage and rounds', () => {
+  const { world } = scenario('gunner', 150);
+  updateSaathi(world);
+  assert.deepEqual(world.shots.map(({ damage }) => damage), [7, 7, 7]);
+});
