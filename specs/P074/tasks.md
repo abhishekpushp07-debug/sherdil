@@ -17,6 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.13 [SOL] [T1] Shake the screen by blast size (repaired)
 - [x] P074.14 [ASTRA] [T1] Add a shake comfort field to the save
 - [x] P074.15 [SOL] [T5] Add the shake switch to settings (repaired)
+- [x] P074.26 [SOL] [T1] Check shake persistence, live feedback and five switches
 - [ ] P074.16 [SOL] [T1] Time the hurt flash
 - [ ] P074.17 [ASTRA] [T1] Reuse sparks from a fixed pool
 - [ ] P074.18 [SOL] [T1] Burst a ring at level up
@@ -252,3 +253,12 @@ Do:     1. Walk each success line in spec.md and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line without a pointer is missing work, so add a new pocket line for it.
+
+### P074.26  Check shake persistence, live feedback and five switches   [SOL] [T1]
+Goal:   Ensure all five options fit and disabling movement preserves damage feedback.
+Read:   test/app/settings-art.test.ts, test/app/settings.test.ts
+Change: test/app/settings-art.test.ts, test/app/settings.test.ts
+Do:     Exercise a hit on both sides of the switch, reload a save and check all five rows.
+Check:  npm run test:one -- "settings shake: stops movement immediately and keeps the hurt glow"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

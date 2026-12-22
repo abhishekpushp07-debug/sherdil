@@ -7,13 +7,13 @@ import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
 import { createSaver, decodeSave, loadSave, newSave, writeSave, type Save } from '../../src/app/save.ts';
 import { hitTest, SCREENS } from '../../src/app/screens.ts';
-import { actionFor, createResetGuard, resetProgress, start, tick, release, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, createResetGuard, resetProgress, start, tick, release, applyBlood, applyShake, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { fxNew, fxStep, PAL, type Ctx } from '../../src/render/draw.ts';
 
 test('settings strings: three languages', () => {
   const keys = [
-    'settings.on', 'settings.off', 'settings.credits', 'settings.reset', 'settings.reset.ask',
+    'settings.on', 'settings.off', 'settings.shake', 'settings.credits', 'settings.reset', 'settings.reset.ask',
     'menu.yes', 'menu.no', 'settings.version', 'settings.player', 'settings.guest', 'settings.privacy.soon',
     'credits.respect',
   ];
@@ -29,7 +29,7 @@ test('settings actions: every row', () => {
   assert.ok(screen);
   const tappable = screen.elements.filter(({ kind }) => kind === 'list' || kind === 'button');
   assert.deepEqual(tappable.map(({ content }) => actionFor(content)),
-    ['sound', 'music', 'vibrate', 'blood', 'lang', 'privacy', 'credits', 'back', 'reset']);
+    ['sound', 'music', 'vibrate', 'blood', 'shake', 'lang', 'privacy', 'credits', 'back', 'reset']);
   assert.ok(tappable.some(({ content }) => content === 'settings.credits'));
   assert.equal(actionFor('value:info'), null);
 });
@@ -41,10 +41,11 @@ test('settings label: state', () => {
   assert.equal(rowLabel('music', save, t), 'Music: Off');
   assert.equal(rowLabel('vibrate', save, t), 'Vibration: Off');
   assert.equal(rowLabel('blood', save, t), 'Show blood: Off');
+  assert.equal(rowLabel('shake', save, t), 'Screen shake: On');
   assert.equal(rowLabel('lang', save, t), 'Language: हिन्दी');
 });
 
-function checkSwitch(key: 'sound' | 'music' | 'vibrate' | 'blood'): void {
+function checkSwitch(key: 'sound' | 'music' | 'vibrate' | 'blood' | 'shake'): void {
   const initial = newSave();
   let current = initial;
   const writes: Save[] = [];
@@ -66,6 +67,35 @@ test('settings saves: sound', () => { checkSwitch('sound'); });
 test('settings saves: music', () => { checkSwitch('music'); });
 test('settings saves: vibrate', () => { checkSwitch('vibrate'); });
 test('settings saves: blood', () => { checkSwitch('blood'); });
+
+test('settings saves: shake', () => { checkSwitch('shake'); });
+
+test('settings shake: stops movement immediately and keeps the hurt glow', () => {
+  let save = newSave();
+  const fx = fxNew();
+  const hooks = { setShake: (on: boolean) => applyShake(fx, on) };
+  const controller = createSettingsController({
+    getSave: () => save, t: createI18n(STRINGS, 2).t, changeSave(next) { save = next; }, hooks,
+  });
+  const hit = { type: 'hurt', amount: 8 } as const;
+  fxStep(fx, [hit]);
+  const glow = fx.hurt;
+  assert.ok(fx.shake > 0 && glow > 0);
+  controller.action('settings.shake');
+  assert.equal(fx.shake, 0);
+  assert.equal(fx.hurt, glow);
+  assert.equal(save.shake, false);
+  fxStep(fx, [hit, { type: 'boom', pos: { x: 40, y: 80 }, r: 120, tag: 'shell' }]);
+  assert.equal(fx.shake, 0);
+  assert.equal(fx.hurt, glow);
+  const reloaded = fxNew();
+  applySettings(null, save, { setShake: on => applyShake(reloaded, on) });
+  assert.equal(reloaded.shakeOn, false);
+  controller.action('settings.shake');
+  assert.equal(fx.shake, 0);
+  fxStep(fx, [hit]);
+  assert.ok(fx.shake > 0);
+});
 
 test('settings live: sound', () => {
   let save = { ...newSave(), sound: false };
@@ -222,7 +252,7 @@ test('settings hold: 3 s', () => {
 test('settings reset: keeps prefs', () => {
   const now = '2025-06-01T11:22:33.000Z';
   const prefs = {
-    lang: 2, blood: false, sound: false, music: false, vibrate: false,
+    lang: 2, blood: false, sound: false, music: false, vibrate: false, shake: false,
     playerId: 'test-player', birthYear: 1988, adsPersonal: true, cloudVersion: 9,
   } as const;
   const initial = newSave();
@@ -296,7 +326,7 @@ test('settings persist: reload', () => {
     changeSave(next) { current = next; saver.change(next); },
     t: createI18n(STRINGS, original.lang).t,
   });
-  for (const key of ['sound', 'music', 'vibrate', 'blood', 'lang'] as const) {
+  for (const key of ['sound', 'music', 'vibrate', 'blood', 'shake', 'lang'] as const) {
     controller.action('settings.' + key);
     assert.notEqual(current[key], original[key]);
   }

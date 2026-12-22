@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
 import { newSave } from '../../src/app/save.ts';
-import { SCREENS } from '../../src/app/screens.ts';
+import { hitTest, SCREENS } from '../../src/app/screens.ts';
 import { createSettingsController } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
@@ -12,7 +12,12 @@ test('settings: each switch moves within its design row as its label changes', (
   const c = createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
   const labels: string[] = [];
   const thumbs: number[] = [];
-  const rows = SCREENS.find(s => s.id === 'settings')!.elements.filter(e => e.kind === 'list' && e.content !== 'settings.lang');
+  const screen = SCREENS.find(s => s.id === 'settings')!;
+  const rows = screen.elements.filter(e => e.kind === 'list' && e.content !== 'settings.lang');
+  assert.equal(rows.length, 5);
+  for (const row of rows) {
+    assert.equal(hitTest(screen, row.x + row.w - 67, row.y + row.h / 2), row.content);
+  }
   const arc = c.arc.bind(c);
   c.fillText = label => { labels.push(label); };
   c.arc = (x, y, r, start, end, ccw) => {
@@ -33,7 +38,7 @@ test('settings: each switch moves within its design row as its label changes', (
     const draw = () => {
       labels.length = thumbs.length = 0;
       page.draw?.(c, 0);
-      assert.equal(thumbs.length, 4);
+      assert.equal(thumbs.length, rows.length);
       return thumbs.slice();
     };
     const on = draw();
