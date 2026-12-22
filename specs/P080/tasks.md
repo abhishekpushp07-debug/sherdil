@@ -28,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.22 [SOL] [T1] Check shop spends only coins and stars
 - [x] P080.23 [SOL] [T5] Fit shop text in three languages
 - [x] P080.31 [SOL] [T1] Publish the fitted kit only after verifying the save and backup
+- [x] P080.27 [SOL] [T1] Open and preview the live shop
 - [ ] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
@@ -280,5 +281,14 @@ Read:   src/platform/storage.ts, test/app/storage.test.ts
 Change: src/platform/storage.ts, test/app/storage.test.ts
 Do:     Hold the selected kit aside until the backup and save have been verified.
 Check:  npm run test:one -- "storage: fitting room commits"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P080.27  Open and preview the live shop   [SOL] [T1]
+Goal:   Preview selections without changing a save.
+Read:   src/app/shop-controller.ts, test/app/shop-controller.test.ts
+Change: src/app/shop-controller.ts, test/app/shop-controller.test.ts
+Do:     Check individual tile, tab and back actions.
+Check:  npm run test:one -- "shop controller: opens and previews"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.
