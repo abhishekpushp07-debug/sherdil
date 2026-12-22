@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.15 [SOL] [T1] Watch the world for incoming danger
 - [x] P076.16 [ASTRA] [T1] Watch for gunfire, boulders, leaks and shields
 - [x] P076.17 [SOL] [T1] Watch powers, josh, cards and footsteps
-- [ ] P076.18 [ASTRA] [T1] Feed every tick into the new engine
+- [x] P076.18 [ASTRA] [T1] Feed every tick into the new engine (repaired)
 - [ ] P076.19 [SOL] [T1] Sound the buttons, stars and coins
 - [ ] P076.20 [SOL] [T1] Loop the drone hum when it is close
 - [ ] P076.21 [SOL] [T1] Loop the wind during blizzard missions
@@ -184,7 +184,7 @@ If stuck: Count footstep time in ticks from the world, never from the real clock
 ### P076.18  Feed every tick into the new engine   [ASTRA] [T1]
 Goal:   main.ts feeds every tick to the new engine and no longer imports the old sound file.
 Read:   src/web/main.ts, src/app/sound-events.ts, src/audio/sfx.ts
-Change: src/web/main.ts, test/app/sound-events.test.ts
+Change: src/web/main.ts, test/app/audio-unlock.test.ts, test/app/sound-events.test.ts
 Do:     1. Write the test "events: main uses the new engine", reading main.ts: no ./audio.ts import; calls soundFor, watch, setSoundOn, unlock, setHidden. 2. After each step play soundFor of every event and every watch name, with the soldier as listener. 3. Replace old setSound and play calls; pass the saved sound switch to setSoundOn. 4. Call unlock on first press and key, setHidden from the pause hook, and reset watch memory per mission.
 Check:  npm run test:one -- "events: main uses the new engine"
 Expect: 1 pass, 0 fail

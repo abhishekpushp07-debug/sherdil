@@ -46,6 +46,6 @@ test('audio unlock: once', async () => {
 
 test('audio unlock: handlers call it', () => {
   const source = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
-  assert.match(source, /\bwatchPointers\(\s*canvas,[\s\S]*?\bevent\s*=>\s*\{\s*if\s*\(event\.kind === 'down'\)\s*unlockAudio\(\);/);
-  assert.match(source, /\baddEventListener\('keydown',\s*\(e\)\s*=>\s*\{\s*unlockAudio\(\);/);
+  assert.match(source, /\bwatchPointers\(\s*canvas,[\s\S]*?\bevent\s*=>\s*\{\s*if\s*\(event\.kind === 'down'\)\s*void unlock\(liveSfx\);/);
+  assert.match(source, /\baddEventListener\('keydown',\s*\(e\)\s*=>\s*\{\s*void unlock\(liveSfx\);/);
 });

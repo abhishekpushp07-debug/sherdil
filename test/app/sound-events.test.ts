@@ -140,3 +140,15 @@ test('watch: leak and shield sound once', () => {
   other.enemies = [];
   assert.deepEqual(watch(normal, other), []);
 });
+
+test('events: main uses the new engine', async () => {
+  const { readFileSync } = await import('node:fs');
+  const main = readFileSync('src/web/main.ts', 'utf8');
+  assert.doesNotMatch(main, /from ['"]\.\/audio\.ts|\bplayEvents\(|\bplayWeather\(/);
+  assert.match(main, /watchNew\(world\)/);
+  assert.match(main, /step\(world, input\);[\s\S]*?soundFor\(event\)[\s\S]*?watch\(soundMemory, world\)/);
+  assert.match(main, /playCue\(liveSfx, cue.name, now, cue.pos, world.p.pos\)/);
+  assert.match(main, /setSoundOn\(liveSfx, on\)/);
+  assert.equal(main.match(/unlock\(liveSfx\)/g)?.length, 2);
+  for (const target of [true, false]) assert.ok(main.includes('setHidden(liveSfx, ' + target + ')'));
+});

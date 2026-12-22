@@ -1074,3 +1074,5 @@ P075.21 | missing file | The 3D frame cache needs to update as the ring expands 
 P075.22 | missing file | The named grey comes from the shared palette.
 
 P076.04 | missing file | Keep the fake WebAudio fixture aligned with the focused engine test.
+
+P076.18 | missing file | The shared mixer is in place. Test keyboard and touch unlock with the live game loop.

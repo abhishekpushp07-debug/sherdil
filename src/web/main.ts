@@ -16,7 +16,7 @@ import { drawPauseButton } from '../render/field-header.ts';
 import { cardsShown, togglePauseSetting, leaveMission, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
 import { gateTicks } from '../app/pause-time.ts';
 import { drawPause, pauseAreas, pauseHit, type PauseAction } from '../app/pause-view.ts';
-import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts';
+import { choiceViews, keyCard, type CardView } from '../app/cards.ts';
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
@@ -79,8 +79,9 @@ import prologueArt from '../../art/valley/prologue.webp';
 import { drawEndlessResult } from '../render/result.ts';
 import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
-import type { WeatherCueState } from '../audio/weather-cues.ts';
-import { heartbeat, play, playEvents, playWeather, setSound, setWind, unlockAudio } from './audio.ts';
+import { soundFor, watch, watchNew, type SoundMemory } from '../app/sound-events.ts';
+import { play as playCue, setHidden, setSoundOn, unlock } from '../audio/sfx.ts';
+import { liveSfx, setSound as muteBus, setWind } from './mixer.ts';
 
 import { installSalt } from '../platform/entropy.ts';
 import { memoryStorage, openProfile, safeStorage } from '../platform/storage.ts';
@@ -172,7 +173,17 @@ const campaign = new Image();
 campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'result' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief'].includes(top(route.stack)))) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
-let weatherAudio: WeatherCueState | undefined;
+let soundMemory: SoundMemory;
+let plantedSteps = false;
+
+function setSound(on: boolean): void {
+  setSoundOn(liveSfx, on);
+  muteBus(on);
+}
+
+function play(name: string): void {
+  playCue(liveSfx, name, performance.now());
+}
 let lastEndlessTrack: ReturnType<typeof trackChange> = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
 let fx: Fx = fxNew(save.blood);
@@ -353,7 +364,8 @@ function start(id: number): void {
   tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
   world = endless ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout);
-  weatherAudio = undefined;
+  soundMemory = watchNew(world);
+  plantedSteps = false;
   lastEndlessTrack = null;
   recorder = createRecorder(id, next.seed, loadout);
   runRecorded = false;
@@ -534,6 +546,7 @@ function draw(now: number): void {
   if ((screen.at === 'play' || screen.at === 'paused' || screen.at === 'revive') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
     const drawn3d = valley.play(c, world, fx, L, null, playing, ringStep);
+    plantedSteps = drawn3d;
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
     if (!drawn3d) drawWorld(c, world, fx, L, null, true, uniformColors(save));
@@ -1035,19 +1048,22 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
   const was = world.status;
   if (recorder) record(recorder, world, input);
   step(world, input);
-  weatherAudio = playWeather(world, weatherAudio);
+  for (const event of world.events) {
+    const cue = soundFor(event);
+    if (cue) playCue(liveSfx, cue.name, now, cue.pos, world.p.pos);
+  }
+  for (const cue of watch(soundMemory, world)) {
+    // The 3D rig triggers the actual boot contacts on timber and snow.
+    if (cue.name === 'step_snow' && plantedSteps) continue;
+    playCue(liveSfx, cue.name, now, cue.pos, world.p.pos);
+  }
   tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : realStep);
-  // The card sound has its own voice. Feed the complete event batch to
-  // the visual effects once before clearing that voice from the audio batch.
   if (was === 'playing') {
     fxStep(fx, world.events, world.p.pos, world.blasts);
     fxWatch(fx, world);
   }
   if (world.status !== was) {
     resetInput();
-    const sound = cardSounds(was, world.status);
-    if (sound === 'levelup') world.events = world.events.filter(event => event.type !== 'levelup');
-    if (sound) play(sound);
     const current = world;
     if (current.status === 'choosing') {
       cardsOpenedAt = now + ringDuration;
@@ -1055,11 +1071,7 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
     }
     cardViews = current.status === 'choosing' ? choiceViews(current) : [];
   }
-  if (world.events.length) {
-    playEvents(world.events, now);
-    world.events = [];
-  }
-  if (was === 'playing' && world.status === 'playing' && heartbeat(world.p.hp < world.p.maxHp * 0.3, world.tick)) play('low');
+  world.events = [];
   if (world.status !== 'won' && world.status !== 'lost') return 'go';
   completeOrOffer(now);
   return 'stop';
@@ -1272,7 +1284,7 @@ function tapRoute(x: number, y: number): void {
 }
 
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
-  if (event.kind === 'down') unlockAudio();
+  if (event.kind === 'down') void unlock(liveSfx);
   if (landscape || pageAway || surfaceLost) return;
   if (route && top(route.stack) === 'tribute') {
     if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveTribute();
@@ -1350,7 +1362,7 @@ watchBack(window, () => {
   }
 });
 addEventListener('keydown', (e) => {
-  unlockAudio();
+  void unlock(liveSfx);
   if ((e.key === 'Escape' || e.key === 'GoBack') && (screen.at === 'play' || screen.at === 'paused')) {
     e.preventDefault();
     return;
@@ -1551,9 +1563,11 @@ layout();
 watchPage(window, document, () => {
   saver.flush();
   pageAway = true;
+  void setHidden(liveSfx, true);
   resetInput(true);
   syncAvailability();
 }, () => {
   pageAway = false;
+  void setHidden(liveSfx, false);
   syncAvailability();
 });
