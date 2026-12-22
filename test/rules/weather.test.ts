@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fireWeapons, updateSaathi, vision } from '../../src/core/combat.ts';
+import { addBlast, fireWeapons, updateBlasts, updateSaathi, vision } from '../../src/core/combat.ts';
 import { DT, PLAYER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
@@ -167,5 +167,29 @@ test('weather: shelling matches each mission table', () => {
       assert.equal(blast.damage, shelling.damage);
       assert.equal(blast.fuse, shelling.fuse);
     }
+  }
+});
+
+test('weather: shells land near and hit once', () => {
+  const w = fresh(7);
+  firstVolley(w);
+  assert.equal(w.blasts.length, 2);
+  const { x, y } = w.p.pos;
+  for (const { pos } of w.blasts) {
+    assert.ok(Math.abs(pos.x - x) <= 200);
+    assert.ok(Math.abs(pos.y - y) <= 200);
+  }
+
+  const shelling = w.m.modifiers.shelling;
+  assert.ok(shelling);
+  for (const [distance, hit] of [[0, true], [shelling.radius + 1, false]] as const) {
+    w.blasts = [];
+    w.events = [];
+    const hp = w.p.hp;
+    addBlast(w, 'them', { x: x + distance, y }, shelling.radius, shelling.damage, shelling.fuse, 'shell');
+    for (let tick = 0; tick < Math.ceil(shelling.fuse / DT) + 3; tick++) updateBlasts(w);
+    assert.equal(w.events.filter(({ type }) => type === 'boom').length, 1);
+    assert.equal(w.events.filter(({ type }) => type === 'hurt').length, hit ? 1 : 0);
+    assert.equal(w.p.hp, hp - (hit ? shelling.damage * w.m.scale.dmg : 0));
   }
 });
