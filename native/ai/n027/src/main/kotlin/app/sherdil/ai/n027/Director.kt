@@ -11,8 +11,12 @@ data class Arrived(val squad: Long, val at: Vec2) : Event
 
 /** The whole game, with a director who decides when foes arrive and who thinks fully. */
 fun Rules.withDirector(below: Below): Rules = this
-    // After damage, when nothing will move the soldier or break cover before the player sees this tick.
-    .with(Stage.DAMAGE) { bringIn(it, below) }
+    // After damage the whole tick is known, and nothing moves the soldier or breaks cover before the player sees it.
+    .with(Stage.DAMAGE) { world ->
+        feel(world, below)
+        ease(world, below)
+        bringIn(world, below)
+    }
 
 private fun bringIn(world: World, below: Below) {
     // Arriving takes a squad off the list, so walk through a copy.

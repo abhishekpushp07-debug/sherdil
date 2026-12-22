@@ -421,6 +421,38 @@ class DirectorTest {
         assertNotEquals(eased.fingerprint(), rested.fingerprint(), "A copy remembers the ease")
     }
 
+    @Test
+    fun `Director · the step feeds the director`() {
+        val world = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
+        val fighters = world.threaten(Threat.FIGHTING, 3)
+        var harm = 0.0
+        // N010 hurts people in the damage stage, before the director looks.
+        val rules = Rules.BASE.with(Stage.DAMAGE) {
+            if (harm > 0.0) {
+                it.soldier.hp -= harm
+                it.events += hit(it.soldier.id, harm)
+            }
+        }.withDirector(FakeBelow)
+        fun play(seconds: Int) = repeat(seconds * 30) { rules.step(world, Input(holdFire = true)) }
+
+        play(3)
+        assertEquals(36.0, world.heat, 1e-9)
+        Fake.of(world).due += DueSquad(1, Vec2(200.0, 270.0), listOf(Vec2(200.0, 270.0)), men = 1, since = world.tick)
+        harm = 75.0
+        rules.step(world, Input(holdFire = true))
+        harm = 0.0
+        assertEquals(100.0, world.heat, "It counts the harm of the same tick")
+        assertTrue(Fake.of(world).hold, "and eases off in that tick")
+        assertEquals(3, world.foes.size, "and holds optional help back in that tick")
+
+        world.soldier.hp = 100.0
+        for (man in fighters) Fake.of(world).threats[man.id] = Threat.CALM
+        play(30)
+        assertTrue(world.heat < 25.0, "Relief within thirty seconds, not ${world.heat}")
+        assertFalse(Fake.of(world).hold)
+        assertEquals(4, world.foes.size)
+    }
+
     private companion object {
         const val INTEL = 901L
     }
