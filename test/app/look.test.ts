@@ -264,3 +264,15 @@ test('look: stills use the default look', () => {
     assert.ok(bodies.every(body => body.colour === PAL.olive), key);
   }
 });
+
+test('look: the world is unchanged by drawing a look', () => {
+  const world = createWorld(missionById(1), 71, expectedLoadout(1));
+  const before = JSON.stringify(world);
+  const { c } = fakeCanvas();
+  drawWorld(c, world, fxNew(false), key => key, null, true, lookFor({ uniform: 'veer', gun: 'gold', helmet: 'gold' }));
+  assert.equal(JSON.stringify(world), before);
+
+  const source = readFileSync(new URL('../../src/render/look.ts', import.meta.url), 'utf8');
+  const imports = [...source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?)['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual(imports, ['../../design/shop.json']);
+});
