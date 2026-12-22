@@ -11,6 +11,7 @@ import { WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { PAL } from '../../src/render/primitives.ts';
+import { checkStrings, loadDenyWords } from '../../tools/validate-data.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   weapons: { id: string; levels: unknown[] }[];
@@ -68,3 +69,11 @@ test('strings: tut.weapon.insas has three languages', () => {
   assert.ok(hint?.every(line => line.trim().length > 0 && line.length <= 60));
   assert.deepEqual(design.strings[key], hint);
 });
+
+function checkWeaponStrings(id: string): void {
+  const rows = Object.fromEntries(Object.entries(STRINGS).filter(([key]) => key.toLowerCase().includes(id)));
+  assert.ok(Object.keys(rows).length > 0, `no strings found for ${id}`);
+  assert.deepEqual(checkStrings(rows, loadDenyWords()), []);
+}
+
+test('izzat: insas strings are clean', () => checkWeaponStrings('insas'));
