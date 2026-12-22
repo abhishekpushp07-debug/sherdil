@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.21 [SOL] [T1] Test describe on every possible card (repaired)
 - [x] P024.26 [SOL] [T1] Only offer distinct actions that can benefit the player
 - [x] P024.27 [SOL] [T1] Show capped recovery and the full-health return action
-- [ ] P024.22 [SOL] [T5] Read the cards in all languages
+- [x] P024.22 [SOL] [T5] Read the cards in all languages
 - [ ] P024.23 [SOL] [T1] Check many level-ups in a row
 - [ ] P024.24 [SOL] [T2] Run all card tests together
 - [ ] P024.25 [SOL] [T2] Phase gate: level-up cards
