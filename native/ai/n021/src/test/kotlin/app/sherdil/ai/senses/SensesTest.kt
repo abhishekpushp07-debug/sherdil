@@ -91,6 +91,12 @@ class SensesTest {
         check(1.2, duel(30.0, weather = Weather.NIGHT, lamps = listOf(Vec2(55.0, 250.0))), "beside a lamp at night")
         check(never, duel(30.0, weather = Weather.NIGHT, lamps = listOf(Vec2(50.0, 220.0))), "the lamp is beside the foe")
 
+        check(2.1, duel(32.5, FoeKind.PEHREDAR), "near the end of a sentry's own range")
+        check(2.1, duel(125.0, FoeKind.NISHANCHI), "halfway along a marksman's last line")
+        check(1.56, duel(33.0, weather = Weather.DUSK), "dusk shortens how far he sees, not how fast he notices")
+        check(1.6, duel(20.0).also { it.soldier.stance = Stance.CROUCH }, "crouched in the open")
+        check(1.28, duel(20.0).also { it.soldier.stance = Stance.CROUCH; it.soldier.gait = Gait.WALK }, "creeping in the open")
+
         val slow = duel(20.0)
         slow.sense.noticeFactor = 2.0
         check(1.6, slow, "a foe who needs twice as long")
