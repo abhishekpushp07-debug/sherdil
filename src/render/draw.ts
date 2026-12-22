@@ -115,6 +115,15 @@ export function drawSoldier(
   }
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
 }
+
+export function drawPreview(c: Ctx, x: number, y: number, look: Partial<Look> = DEFAULT_LOOK): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(6, 6);
+  drawSoldier(c, 0, 0, -Math.PI / 2, null, false, look);
+  c.restore();
+}
+
 // The simulation indexes the formation by join order. Sort a copy for painting.
 export function squadOrder(squad: readonly Saathi[]): Saathi[] {
   return [...squad].sort((a, b) => a.pos.y - b.pos.y);

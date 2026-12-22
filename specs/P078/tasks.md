@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.12 [SOL] [T1] Keep the saathi band visible
 - [x] P078.13 [SOL] [T1] Pass the look through drawWorld
 - [x] P078.14 [SOL] [T1] Use the saved choice in the game (repaired)
-- [ ] P078.15 [SOL] [T1] Add a six times size preview
+- [x] P078.15 [SOL] [T1] Add a six times size preview
 - [ ] P078.16 [SOL] [T0] Photograph the twelve uniforms
 - [ ] P078.17 [SOL] [T0] Photograph guns and helmets too
 - [ ] P078.18 [SOL] [T5] Make one sheet of all looks

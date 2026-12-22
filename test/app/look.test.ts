@@ -5,7 +5,7 @@ import shop from '../../design/shop.json' with { type: 'json' };
 import { PLAYER } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { BAND, drawEnemy, drawSoldier, drawWorld, fxNew } from '../../src/render/draw.ts';
+import { BAND, drawEnemy, drawPreview, drawSoldier, drawWorld, fxNew } from '../../src/render/draw.ts';
 import { DEFAULT_LOOK, gunColour, lookFor, patchRect, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -209,4 +209,18 @@ test('look: drawWorld dresses soldier and saathi', () => {
   assert.equal(bodies.filter(mark => mark.colour === '#5b306a').length, world.saathi.length + 1);
   assert.equal(world.m.objective.kind, 'rescue');
   assert.equal(bodies.filter(mark => mark.colour === PAL.olive).length, world.m.objective.casualties.length);
+});
+
+test('look: preview scales by six', () => {
+  const { c, marks } = fakeCanvas();
+  c.translate(3, 7);
+  drawPreview(c, 80, 150, { body: '#982345' });
+  const body = marks.find(mark => mark.mode === 'fill' && mark.colour === '#982345'
+    && mark.path.some(shape => shape.kind === 'arc' && shape.x === 0 && shape.y === 0 && shape.r === PLAYER.r));
+  assert.ok(body);
+  const { a, b, c: cross, d, e, f } = body.transform;
+  assert.ok(Math.abs(a) < 1e-8 && Math.abs(d) < 1e-8);
+  assert.deepEqual([b, cross, e, f], [-6, 6, 83, 157]);
+  const after = c.getTransform();
+  assert.deepEqual([after.a, after.b, after.c, after.d, after.e, after.f], [1, 0, 0, 1, 3, 7]);
 });
