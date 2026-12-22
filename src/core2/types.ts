@@ -82,6 +82,7 @@ export type Input2 = {
 };
 export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }
+  | { type: 'shot'; weapon: WeaponId2; from: Vec2; to: Vec2; target: Foe['id'] }
   | { type: 'tired' }
   | { type: 'step'; pos: Vec2; surface: Zone['surface']; radius: number }
   | { type: 'cover_broken'; id: Cover['id'] }

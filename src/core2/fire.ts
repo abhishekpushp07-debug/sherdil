@@ -1,3 +1,5 @@
+import { dist } from '../core/geom.ts';
+import { hitChance, sightLimit } from './aim.ts';
 import { BLOOM2, DT2 } from './data/index.ts';
 import { fireModes2, WEAPONS2 } from './data/weapons.ts';
 import { handsBusy } from './move.ts';
@@ -93,4 +95,30 @@ export function ready({ soldier }: World2): boolean {
   const { aim, gun } = soldier;
   return Boolean(aim && gun && aim.target !== null && aim.target === aim.settleTarget
     && gun.id === aim.settleWeapon && aim.settle === 0 && canFire(soldier));
+}
+
+export function runGun(world: World2, input: Input2, threshold: number): void {
+  setFireMode(world, input);
+  updateSettle(world);
+  const { soldier } = world;
+  const { gun, aim } = soldier;
+  if (!gun) return;
+
+  // A tapped target can remain selected while hidden. Never fire at a substitute.
+  const foe = !input.holdFire && soldier.hp > 0 && ready(world)
+    ? world.foes.find(f => f.id === aim?.target) : undefined;
+  const chance = foe && foe.hp > 0 && !foe.surrendered && world.visible.includes(foe.id)
+    && dist(soldier.pos, foe.pos) <= sightLimit(gun)
+    ? hitChance(world, soldier, foe, WEAPONS2[gun.id], gun.bloom) : 0;
+  const rounds = cadence(gun, chance > 0 && chance >= threshold);
+  if (!foe) return;
+  for (let i = 0; i < rounds; i++) {
+    world.events.push({ type: 'shot', weapon: gun.id, from: { ...soldier.pos }, to: { ...foe.pos }, target: foe.id });
+  }
+}
+
+export function fire(world: World2, input: Input2): void {
+  const { gun } = world.soldier;
+  if (gun) runGun(world, input, WEAPONS2[gun.id].fire_at);
+  else updateSettle(world);
 }

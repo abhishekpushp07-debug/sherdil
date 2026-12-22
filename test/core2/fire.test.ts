@@ -264,3 +264,96 @@ test('fire: the mode changes only to a listed one', async () => {
   assert.deepEqual(log.entries, [[0, auto], [1, single], [3, safe], [4, burst]]);
   assert.deepEqual(playLog2(JSON.parse(JSON.stringify(log)), scenario), recorded);
 });
+
+test('fire: auto fire waits for the threshold', async () => {
+  const { runGun } = await import('../../src/core2/fire.ts');
+  const { hitChance } = await import('../../src/core2/aim.ts');
+  const { WEAPONS2 } = await import('../../src/core2/data/weapons.ts');
+  const lane = (metres: number) => {
+    const scenario = range();
+    const first = { ...scenario.foes[0]!, pos: { x: 30, y: 110 - metres } };
+    return createWorld2({ ...scenario, cover: [], foes: [first] }, 7);
+  };
+  const shots = (world: ReturnType<typeof lane>) => world.events.filter(e => e.type === 'shot');
+  const safe = { ...NEUTRAL, holdFire: true };
+
+  for (const [id, first] of [['insas', 11], ['pistol', 6]] as const) {
+    const world = lane(10);
+    const { soldier } = world;
+    const target = world.foes[0]!;
+    soldier.gun = { id, mode: 'single', bloom: 0, cooldown: 0 };
+    for (let tick = 1; tick <= first; tick++) {
+      step2(world, NEUTRAL);
+      assert.equal(shots(world).length, tick === first ? 1 : 0);
+    }
+    assert.equal(soldier.gun.shotsFired, 1);
+    const shot = shots(world)[0]!;
+    assert.deepEqual(shot, { type: 'shot', weapon: id, from: soldier.pos, to: target.pos, target: target.id });
+    assert.notEqual(shot.from, soldier.pos);
+    assert.notEqual(shot.to, target.pos);
+  }
+
+  const walk = lane(75);
+  const chance = () => hitChance(walk, walk.soldier, walk.foes[0]!, WEAPONS2.insas);
+  for (let i = 0; i < 60; i++) {
+    step2(walk, { ...NEUTRAL, mx: i < 30 ? 0.4 : -0.4 });
+    assert.equal(walk.soldier.gait, 'walk');
+    assert.equal(shots(walk).length, 0);
+  }
+  assert.equal(Math.round(chance() * 100), 36);
+  step2(walk, NEUTRAL);
+  assert.equal(Math.round(chance() * 100), 52);
+  assert.equal(shots(walk).length, 1);
+
+  const held = lane(75);
+  const marked = held.foes[0]!;
+  const other = { ...held.foes[0]!, id: 9, pos: { x: 40, y: 110 } };
+  held.foes.push(other);
+  marked.stance = 'prone';
+  held.soldier.stance = 'crouch';
+  for (let i = 0; i < 15; i++) step2(held, { ...safe, tap: i === 0 ? marked.id : null });
+  assert.equal(held.soldier.gun?.shotsFired ?? 0, 0);
+  assert.ok(hitChance(held, held.soldier, marked, WEAPONS2.insas) > WEAPONS2.insas.fire_at);
+  held.weather = 'storm';
+  for (let i = 0; i < 15; i++) {
+    step2(held, NEUTRAL);
+    assert.deepEqual(held.visible, [other.id]);
+    assert.equal(held.soldier.aim?.target, marked.id);
+    assert.equal(shots(held).length, 0);
+  }
+  held.weather = 'clear';
+  step2(held, NEUTRAL);
+  assert.equal(shots(held)[0]?.target, marked.id);
+
+  const distant = lane(80.1);
+  const far = distant.foes[0]!;
+  assert.ok(hitChance(distant, distant.soldier, far, WEAPONS2.insas) > WEAPONS2.insas.fire_at);
+  for (let i = 0; i < 30; i++) step2(distant, { ...NEUTRAL, tap: far.id });
+  assert.equal(distant.soldier.aim?.target, far.id);
+  assert.equal(distant.soldier.gun?.shotsFired ?? 0, 0);
+
+  const idle = lane(30);
+  const gun = idle.soldier.gun!;
+  idle.foes.length = 0;
+  gun.bloom = 0.1;
+  gun.bloomIdleTicks = 4;
+  step2(idle, NEUTRAL);
+  assert.ok(Math.abs(gun.bloom - (0.1 - 1.1 / 30)) < 1e-12);
+  assert.equal(shots(idle).length, 0);
+
+  const exact = lane(30);
+  for (let i = 0; i < 12; i++) step2(exact, safe);
+  runGun(exact, NEUTRAL, 0.74);
+  assert.equal(shots(exact).length, 1);
+  exact.soldier.gun!.cooldown = 0;
+  runGun(exact, NEUTRAL, 0.74);
+  assert.equal(shots(exact).length, 1); // Current bloom lowers the second chance.
+
+  const busy = lane(15);
+  for (let i = 0; i < 30; i++) step2(busy, { ...NEUTRAL, sprint: true, mx: 1 });
+  assert.equal(busy.soldier.gun?.shotsFired ?? 0, 0);
+  const launcher = lane(15);
+  launcher.soldier.gun = { id: 'rocket', mode: 'single', cooldown: 0, bloom: 0 };
+  for (let i = 0; i < 60; i++) step2(launcher, NEUTRAL);
+  assert.equal(launcher.soldier.gun.shotsFired ?? 0, 0);
+});

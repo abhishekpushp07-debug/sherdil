@@ -1,5 +1,5 @@
 import { updateTarget } from './aim.ts';
-import { setFireMode } from './fire.ts';
+import { fire } from './fire.ts';
 import { changeStance, move } from './move.ts';
 import { stamina } from './stamina.ts';
 import type { Input2, World2 } from './types.ts';
@@ -32,7 +32,7 @@ export const SYSTEMS: readonly System[] = [
   { name: 'senses', run: updateVisible },
   { name: 'ai', run: pending },
   { name: 'aim', run: updateTarget },
-  { name: 'fire', run: setFireMode },
+  { name: 'fire', run: fire },
   { name: 'damage', run: pending },
   { name: 'items', run: pending },
   { name: 'objectives', run: pending },
