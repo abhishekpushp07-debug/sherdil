@@ -32,6 +32,13 @@ export function createWorld(m: MissionDef, seed: number, loadout: Loadout): Worl
   return w;
 }
 
+export function revive(w: World): boolean {
+  w.p.hp = w.p.maxHp * 0.6;
+  w.status = 'playing';
+  w.revived = true;
+  return true;
+}
+
 export const seconds = (w: World): number => w.tick * DT;
 
 const STICK_ORIGIN = Object.freeze({ x: 0, y: 0 });

@@ -8,7 +8,7 @@ import { angleDiff, segDist } from '../src/core/geom.ts';
 import { applyChoice, rollChoices } from '../src/core/levelup.ts';
 import { rngNew, rnd } from '../src/core/rng.ts';
 import { fingerprint, runMission } from '../src/core/run.ts';
-import { createWorld, stars, step } from '../src/core/sim.ts';
+import { createWorld, revive, stars, step } from '../src/core/sim.ts';
 import { hurtEnemy } from '../src/core/combat.ts';
 import { spawn } from '../src/core/foes.ts';
 import type { Input, World } from '../src/core/types.ts';
@@ -173,4 +173,20 @@ test('revive: a new world is not revived and has no safe time', () => {
   const w = fresh(1);
   assert.equal(w.revived, false);
   assert.equal(w.safe, 0);
+});
+
+function fallen(): World {
+  const w = fresh(1);
+  w.p.hp = 0;
+  w.status = 'lost';
+  return w;
+}
+
+test('revive: health returns at sixty percent', () => {
+  const w = fallen();
+  w.p.maxHp = 140;
+  assert.equal(revive(w), true);
+  assert.equal(w.p.hp, 84);
+  assert.equal(w.status, 'playing');
+  assert.equal(w.revived, true);
 });

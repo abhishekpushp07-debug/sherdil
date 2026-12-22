@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P029.01 [ASTRA] [T1] Add the revived flag to the world
-- [ ] P029.02 [ASTRA] [T1] Restore health on revive
+- [x] P029.02 [ASTRA] [T1] Restore health on revive
 - [ ] P029.03 [ASTRA] [T1] Allow only one revive
 - [ ] P029.04 [ASTRA] [T1] Revive only after health loss
 - [ ] P029.05 [ASTRA] [T1] Push nearby walkers away
