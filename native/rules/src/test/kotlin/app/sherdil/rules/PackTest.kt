@@ -24,6 +24,15 @@ class PackTest {
         for (level in listOf(-1, 4)) assertFailsWith<IllegalArgumentException> { world().soldier.pack = level }
     }
 
+    @Test
+    fun `Pack · a copied world owns its bag`() {
+        val world = world()
+        world.soldier.bag += Stack("frag", 2)
+        val copy = world.copy()
+        world.soldier.bag[0].count = 1
+        assertEquals(2, copy.soldier.bag.single().count)
+    }
+
     /** A soldier with exactly these loose rounds. A new one starts with 90 of 5.56 and 26 of 9mm. */
     private fun soldier(vararg rounds: Pair<Calibre, Int>) = world().soldier.also {
         for (calibre in Calibre.entries) it.ammo.take(calibre, it.ammo[calibre])

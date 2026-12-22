@@ -11,7 +11,7 @@ class Stack(val itemId: String, var count: Int) {
 }
 
 /** Points of weight that fit with each level of pack, from no pack to the biggest. */
-private val CAPACITY = intArrayOf(BARE_CAPACITY.toInt(), 150, 200, 270)
+private val CAPACITY = intArrayOf(75, 150, 200, 270)
 
 fun packCapacity(level: Int) = CAPACITY[level]
 
