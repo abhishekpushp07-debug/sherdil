@@ -400,6 +400,28 @@ class SightTest {
     }
 
     @Test
+    fun `Los · a man leans over the ledge he stands on`() {
+        val standing = 1.6
+        // A roof 3 m up that ends 0.5 m before him. The other man stands below.
+        fun roof(edge: Double = 20.5, vararg more: Zone) = field(zones = listOf(*more, strip(10.0, edge, 3.0)))
+        fun at(x: Double) = Vec2(x, 50.0)
+        for (height in Stance.entries.map { it.row.eyes }) for (below in listOf(20.8, 21.5, 24.0, 50.0)) {
+            assertEquals(true to true, bothWays(roof(), at(20.0), height, at(below), standing), "$height up, a man at $below")
+            assertEquals(null, trace(bulletPath(roof(), at(20.0), height, at(below), standing, penetration = 0)).stoppedAt)
+        }
+        // From further back the roof hides whoever stands under its edge, and his own reach does not help the lower man.
+        assertEquals(false to false, bothWays(roof(), at(18.0), standing, at(21.0), standing))
+        assertEquals(true to true, bothWays(roof(edge = 20.999), at(20.0), 0.3, at(22.0), standing))
+        assertEquals(false to false, bothWays(roof(edge = 21.01), at(20.0), 0.3, at(22.0), standing))
+        // Within his reach a rise above his feet still stops the line, but one no higher than his feet does not.
+        assertEquals(false to false, bothWays(roof(20.5, strip(20.6, 20.7, 3.5)), at(20.0), 0.3, at(22.0), 0.3))
+        assertEquals(true to true, bothWays(roof(20.5, strip(20.6, 20.7, 3.0)), at(20.0), 0.3, at(22.0), 0.3))
+        // Two men on the same level get no such help, and neither does a ridge beyond his reach.
+        assertEquals(false to false, bothWays(field(zones = listOf(strip(20.3, 20.7, 2.0))), at(20.0), standing, at(21.0), standing))
+        assertEquals(false to false, bothWays(roof(20.5, strip(22.0, 22.5, 3.0)), at(20.0), standing, at(23.0), standing))
+    }
+
+    @Test
     fun `Los · cover follows the ground under all of it`() {
         fun at(x: Double) = Vec2(x, 50.0)
         // Neither face of these sandbags stands on the hump between them.

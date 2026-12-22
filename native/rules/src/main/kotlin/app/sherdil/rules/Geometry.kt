@@ -50,6 +50,12 @@ operator fun Shape.contains(point: Vec2): Boolean {
     }
 }
 
+/** Well inside. Someone who only touches the edge is not held. */
+internal fun Shape.holds(point: Vec2) = when (this) {
+    is Shape.Circle -> distance(Vec2(x, y), point) < r - HAIR
+    is Shape.Box -> min(point.x - x, x + w - point.x) > HAIR && min(point.y - y, y + h - point.y) > HAIR
+}
+
 fun Shape.isSolid() = when (this) {
     is Shape.Circle -> positive(r)
     is Shape.Box -> positive(w) && positive(h)
