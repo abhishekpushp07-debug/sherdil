@@ -215,6 +215,11 @@ class DamageTest {
         val weak = after(sniped, whole, hp = 0.5)
         assertEquals(0.5 to listOf("Hit", "ArmourBroken"), weak.foes[0].hp to weak.told(), "The helmet never heals")
 
+        // 132 would kill a bare head, but only 59.4 gets through, so the helmet is worn and not spent.
+        val shielded = after(sniped.copy(damage = 60.0), whole).foes[0]
+        assertEquals(40.6, shielded.hp, 1e-9)
+        assertEquals(157.4, shielded.helmet?.left ?: 0.0, 1e-9)
+
         // Half the force costs the helmet 133.1 and leaves 108.9, which this man survives without the rule.
         val strong = after(sniped.copy(scale = 0.5), whole, hp = 420.0)
         assertEquals(311.1, strong.foes[0].hp, 1e-9)
@@ -352,5 +357,131 @@ class DamageTest {
         for (metres in listOf(60.0, 80.0, 110.0, 127.0)) {
             assertEquals(damageAt(Weapon.INSAS, metres) / 27.0, chanceAt(metres) / chanceAt(45.0), 1e-9, "Both fade alike at $metres m")
         }
+    }
+
+    /** A duel with one piece of cover right in front of a foe who crouches behind it. */
+    private fun behind(kind: CoverKind): World {
+        val world = duel()
+        world.foes[0].stance = Stance.CROUCH
+        world.addCover(kind, Shape.Box(9.0, 5.5, 2.0, 0.5))
+        return world
+    }
+
+    @Test
+    fun `Damage · thin cover halves damage by class`() {
+        /** The health one certain body hit costs the foe behind this cover. */
+        fun lost(weapon: Weapon, kind: CoverKind): Double {
+            val world = behind(kind)
+            do {
+                world.foes[0].hp = 1000.0
+                world.events.clear()
+                shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            } while (world.events.any { it is Event.Hit && it.head })
+            return 1000.0 - world.foes[0].hp
+        }
+        assertEquals(13.5, lost(Weapon.INSAS, CoverKind.CRATE), "Class 1 goes through wood")
+        assertEquals(13.5, lost(Weapon.INSAS, CoverKind.TIN_SHEET))
+        assertEquals(0.0, lost(Weapon.INSAS, CoverKind.HUT_WALL), "but not through a thin wall")
+        assertEquals(17.0, lost(Weapon.AK, CoverKind.HUT_WALL), "Class 2 does")
+        assertEquals(0.0, lost(Weapon.AK, CoverKind.WRECK))
+        assertEquals(110.0, lost(Weapon.SNIPER, CoverKind.WRECK), "Class 3 goes through steel")
+        assertEquals(0.0, lost(Weapon.SNIPER, CoverKind.STONE_WALL_LOW), "Nothing goes through stone")
+        assertEquals(0.0, lost(Weapon.PISTOL, CoverKind.CRATE), "A pistol stops in wood")
+
+        val world = behind(CoverKind.FENCE)
+        world.addCover(CoverKind.FENCE, Shape.Box(9.0, 6.2, 2.0, 0.1))
+        world.foes[0].vest = ArmourLevel.ONE.newVest()
+        applyHit(world, shot.copy(damage = 100.0, scale = bulletPath(world, shot.from, 1.6, world.foes[0].pos, 1.0, penetration = 1).scale))
+        assertEquals(982.5, world.foes[0].hp, "Two fences leave a quarter, and the vest takes its share of that")
+    }
+
+    @Test
+    fun `Damage · a crate is shot to pieces`() {
+        val world = behind(CoverKind.CRATE)
+        val crate = world.cover.single()
+        fun shoot(weapon: Weapon): Pair<Double, List<String?>> {
+            world.foes[0].hp = 1000.0
+            world.events.clear()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            assertEquals(emptyList(), world.events.filter { it is Event.Hit && it.head }, "This seed has body hits only")
+            return 1000.0 - world.foes[0].hp to world.events.map { it::class.simpleName }
+        }
+        val through = listOf("Shot", "Noise", "Hit")
+
+        assertEquals(0.0 to listOf("Shot", "Noise", "Miss", "Impact"), shoot(Weapon.PISTOL))
+        assertEquals(96.0, crate.hp, "A round that stops in the wood wears it too")
+        for (left in listOf(69.0, 42.0, 15.0)) {
+            assertEquals(13.5 to through, shoot(Weapon.INSAS))
+            assertEquals(left, crate.hp)
+        }
+        assertEquals(13.5 to listOf("Shot", "Noise", "CoverBroken", "Hit"), shoot(Weapon.INSAS), "The round that breaks it was still slowed")
+        assertEquals(emptyList(), world.cover)
+        assertEquals(27.0 to through, shoot(Weapon.INSAS))
+
+        val far = behind(CoverKind.HUT_WALL)
+        far.addCover(CoverKind.FENCE, Shape.Box(9.0, 9.0, 2.0, 0.1))
+        far.soldier.stance = Stance.CROUCH
+        shootAt(far, far.soldier, Weapon.INSAS, far.foes[0], chance = 1.0)
+        assertEquals(listOf(223.0, 53.0), far.cover.map { it.hp }, "Every piece it meets takes the whole round")
+
+        val stone = behind(CoverKind.STONE_WALL_LOW)
+        shootAt(stone, stone.soldier, Weapon.SNIPER, stone.foes[0], chance = 1.0)
+        assertEquals(0.0 to null, stone.cover.single().hp to stone.problem(), "Stone never changes")
+
+        val missed = behind(CoverKind.CRATE)
+        shootAt(missed, missed.soldier, Weapon.INSAS, missed.foes[0], chance = 0.0)
+        assertEquals(120.0, missed.cover.single().hp, "A round that goes wide leaves it alone")
+    }
+
+    @Test
+    fun `Damage · fire uses armour, range and cover`() {
+        /** The soldier and one bandookchi in a vest, in the open and this far apart. */
+        fun field(metres: Double, seed: Long = 7) = Scenario(
+            id = "field", size = Size(20.0, 200.0), soldier = Vec2(10.0, 190.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0, 190.0 - metres))),
+        ).world(seed)
+
+        /** Plays until the soldier's own fire first hits, and gives back that hit. */
+        fun firstHit(world: World): Event.Hit {
+            repeat(300) {
+                Rules.BASE.step(world, Input())
+                world.events.filterIsInstance<Event.Hit>().firstOrNull()?.let { return it }
+            }
+            error("He never hit")
+        }
+
+        val fights = (1L..60L).map { seed -> field(45.0, seed).let { it to firstHit(it) } }
+        val (body, wound) = fights.first { (_, hit) -> !hit.head }
+        assertEquals(81.1, body.foes[0].hp, 1e-9)
+        assertEquals(111.9, body.foes[0].vest?.left ?: 0.0, 1e-9)
+        assertEquals(18.9, wound.damage, 1e-9)
+        assertEquals(Triple(0L, Weapon.INSAS, body.soldier.gun?.serial), Triple(wound.who, wound.weapon, wound.gun))
+        assertEquals(Cause.BULLET to 45.0, wound.cause to wound.distance)
+
+        val (head, _) = fights.first { (_, hit) -> hit.head }
+        assertEquals(40.6, head.foes[0].hp, 1e-9, "27 counts as 59.4 on a bare head")
+        assertEquals(120.0, head.foes[0].vest?.left, "and passes the vest")
+
+        /** What one certain round does to him, as a share of what the vest lets through. */
+        fun force(world: World, weapon: Weapon = Weapon.INSAS): Double {
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            val hit = world.events.filterIsInstance<Event.Hit>().single()
+            return hit.damage / if (hit.head) HEAD_DAMAGE else 0.7
+        }
+        assertEquals(9.45, force(field(110.0)), 1e-9, "Far away it does less")
+        val screened = field(110.0).also { it.addCover(CoverKind.TIN_SHEET, Shape.Box(8.0, 100.0, 4.0, 0.1)) }
+        assertEquals(4.725, force(screened), 1e-9, "and through tin half of that")
+
+        val spent = field(127.0)
+        shootAt(spent, spent.soldier, Weapon.INSAS, spent.foes[0], chance = 1.0)
+        assertEquals(listOf("Shot", "Noise", "Miss", "Impact"), spent.events.map { it::class.simpleName }, "A round with nothing left falls short")
+        assertEquals(100.0, spent.foes[0].hp)
+
+        val hill = Scenario(
+            id = "hill", size = Size(20.0, 200.0), soldier = Vec2(10.0, 190.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0, 190.0 - 45.0 * 1.15))),
+            zones = listOf(Zone(Shape.Box(0.0, 180.0, 20.0, 20.0), Surface.GROUND, ground = 5.0)),
+        ).world(seed = 7)
+        assertEquals(27.0, force(hill), 1e-9, "High ground carries full damage farther")
     }
 }

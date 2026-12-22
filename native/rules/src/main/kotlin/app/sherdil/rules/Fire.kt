@@ -79,7 +79,7 @@ internal fun fire(world: World) {
     trigger(gun, held = true) {
         cancelReload(world)
         gun.rounds--
-        shootAt(world, soldier, gun.weapon, foe, chance)
+        shootAt(world, soldier, gun.weapon, foe, chance, gun.serial)
         if (gun.weapon.magazine > 1 && gun.rounds == low) world.events += Event.LowMagazine(gun.weapon, low)
         if (gun.rounds == 0) {
             gun.burstShots = 0
@@ -90,12 +90,14 @@ internal fun fire(world: World) {
 }
 
 /** Sends one round. It draws once for accuracy, twice more for where a miss lands, and once for the head when it reaches him. */
-fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double) {
+fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double, gun: Long? = null) {
     val from = shooter.pos
     val to = target.pos
     world.events += Event.Shot(shooter.id, weapon, from, to, target.id)
     world.events += Event.Noise(shooter.id, from, weapon.noise)
-    if (world.rng.next() >= chance) {
+    val damage = damageAt(weapon, distance(from, to), heightFactor(world, from, to))
+    // A round that has lost all its force falls short, however well it was aimed.
+    if (world.rng.next() >= chance || damage <= 0.0) {
         val angle = world.rng.next() * 2 * PI
         val at = to + forward(angle) * world.rng.between(MISS_NEAR, MISS_FAR)
         world.events += Event.Miss(shooter.id, weapon, target.id, at)
@@ -103,6 +105,8 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         return
     }
     val path = bulletPath(world, from, shooter.eyes, to, target.eyes, weapon.penetration)
+    // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
+    for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     if (path.stoppedAt != null) {
         val at = between(from, to, path.stoppedAt)
         world.events += Event.Miss(shooter.id, weapon, target.id, at)
@@ -110,10 +114,5 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         return
     }
     val head = world.rng.next() < headChance(shooter, weapon)
-    val damage = weapon.damage * path.scale
-    target.hp = max(0.0, target.hp - damage)
-    world.events += Event.Hit(shooter.id, target.id, to, damage, Cause.BULLET, from, weapon, gun = null, head)
-    if (target.hp > 0.0) return
-    world.events += Event.Kill(shooter.id, weapon, target.id, to)
-    forget(world, target.id)
+    applyHit(world, Hit(target.id, damage, Cause.BULLET, from, shooter.id, weapon, gun, head, path.scale))
 }
