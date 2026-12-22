@@ -1,6 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, MathUtils, PlaneGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { block, grain, link, object, part, type Paint, type Parts } from './object-geometry.ts';
+import { wheel } from './truck-tyres.ts';
 
 export { makePost } from './outpost.ts';
 
@@ -43,18 +44,11 @@ export function makeTruck(radius: number, seed: number) {
   };
   block(parts, [0.86 * r, 0.16 * r, 1.66 * r], [0, 0.24 * r, 0], '#242725');
   for (const side of [-1, 1]) {
-    for (const z of [-0.60, 0.53]) {
-      const wheel = new CylinderGeometry(0.215 * r, 0.215 * r, 0.15 * r, 18).rotateZ(Math.PI / 2);
-      part(parts, wheel.translate(side * 0.43 * r, 0.215 * r, z * r), '#252727');
-      const hub = new CylinderGeometry(0.113 * r, 0.113 * r, 0.024 * r, 14).rotateZ(Math.PI / 2);
-      part(parts, hub.translate(side * 0.51 * r, 0.215 * r, z * r), '#6d6555');
-      const nut = new CylinderGeometry(0.038 * r, 0.038 * r, 0.032 * r, 8).rotateZ(Math.PI / 2);
-      part(parts, nut.translate(side * 0.524 * r, 0.215 * r, z * r), '#363a36');
-    }
+    for (const z of [-.60,.53]) wheel(parts,side,z,r);
   }
 
   const rounded = (w: number, h: number, d: number, y: number, z: number): void => {
-    part(parts, new RoundedBoxGeometry(w * r, h * r, d * r, 2, 0.040 * r).translate(0, y * r, z * r), weathered);
+    part(parts, new RoundedBoxGeometry(w * r, h * r, d * r, 1, 0.040 * r).translate(0, y * r, z * r), weathered);
   };
   rounded(0.91, 0.27, 0.42, 0.445, -0.64);
   const cab = new RoundedBoxGeometry(0.86 * r, 0.48 * r, 0.43 * r, 2, 0.045 * r);
