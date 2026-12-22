@@ -98,9 +98,11 @@ export function hitTest(screen: ScreenDef, x: number, y: number): string | null 
 }
 
 export function pressScale(elapsedMs: number): number {
-  const duration = 120;
+  const duration = 80;
+  const dip = 20;
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0 || elapsedMs >= duration) return 1;
-  return 1 - 0.05 * Math.sin(Math.PI * elapsedMs / duration) ** 2;
+  const depth = elapsedMs <= dip ? elapsedMs / dip : (duration - elapsedMs) / (duration - dip);
+  return 1 - 0.04 * Math.sin(depth * Math.PI / 2) ** 2;
 }
 
 export function focusOrder(screen: ScreenDef): string[] {

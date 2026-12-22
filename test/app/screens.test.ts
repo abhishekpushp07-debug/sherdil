@@ -59,10 +59,18 @@ test('screens: a touch inside a button returns its id', () => {
 });
 
 test('screens: press dips and recovers', () => {
-  for (const elapsed of [-1, 0, 120, 200, NaN, Infinity]) assert.equal(pressScale(elapsed), 1);
-  assert.equal(pressScale(60), 0.95);
-  assert.ok(pressScale(30) > pressScale(60) && pressScale(30) < 1);
-  assert.ok(Math.abs(pressScale(30) - pressScale(90)) < 1e-12);
+  for (const elapsed of [-1, 0, 80, 200, NaN, Infinity]) assert.equal(pressScale(elapsed), 1);
+  assert.equal(pressScale(20), 0.96);
+  assert.ok(pressScale(10) > pressScale(20) && pressScale(10) < 1);
+  assert.ok(pressScale(60) > pressScale(40));
+});
+
+test('screens: press is 96 percent then full at 80 ms', () => {
+  assert.equal(pressScale(-20), 1);
+  assert.equal(pressScale(20), 0.96);
+  assert.ok(pressScale(79) >= 0.96 && pressScale(79) < 1);
+  assert.equal(pressScale(80), 1);
+  assert.equal(pressScale(120), 1);
 });
 
 test('screens: back picks the back button', () => {

@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.12 [SOL] [T5] Fade the flare in and out
 - [x] P075.13 [SOL] [T5] Move blizzard streaks by seconds
 - [x] P075.14 [SOL] [T5] Pop the result stars one by one (repaired)
-- [ ] P075.15 [SOL] [T1] Shrink buttons while pressed
+- [x] P075.15 [SOL] [T1] Shrink buttons while pressed
 - [ ] P075.16 [SOL] [T1] Animate the card pick
 - [ ] P075.17 [SOL] [T1] Count coins up on the result
 - [ ] P075.18 [SOL] [T5] Match the blast to its row
