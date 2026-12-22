@@ -1,12 +1,15 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.gridOf
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -169,5 +172,52 @@ class FlankTest {
             assertEquals(15.0, gaveUp.hp, 1e-9)
             assertEquals(Vec2(50.0, 50.0), world.civilians.single().pos)
         }
+    }
+
+    /** Whether a flanker could stand here to surprise a man last seen at a place, facing this way. */
+    private fun World.surprises(goal: Vec2, known: Vec2, facing: Double) = !inFrontArc(known, facing, goal) &&
+        distance(known, goal) in 8.0..12.0 && gridOf(this).clear(goal, goal) && gridOf(this).isOpen(goal.x.toInt(), goal.y.toInt())
+
+    @Test
+    fun `Flank · the goal is outside the front arc`() {
+        val known = Vec2(50.0, 50.0)
+        var found = 0
+        for (seed in 1L..50L) {
+            val world = field(seed = seed)
+            val rng = Rng(seed)
+            repeat(60) {
+                val at = Vec2(rng.between(30.0, 70.0), rng.between(30.0, 70.0))
+                if (distance(at, known) > 3.0) world.addCover(CoverKind.BOULDER, Shape.Circle(at.x, at.y, rng.between(0.5, 1.5)))
+            }
+            val facing = rng.between(-PI, PI)
+            val goal = flankGoal(world, Vec2(rng.between(5.0, 95.0), rng.between(5.0, 95.0)), known, facing) ?: continue
+            found++
+            assertTrue(world.surprises(goal, known, facing), "Seed $seed: $goal")
+        }
+        assertTrue(found >= 45, "Only $found of 50 layouts had a goal")
+    }
+
+    @Test
+    fun `Flank · he takes the shorter way round, or a goal behind cover`() {
+        val known = Vec2(50.0, 50.0)
+        val right = Vec2(60.0, 30.0)
+        fun goal(from: Vec2 = right, cover: World.() -> Unit = {}) = field().run { cover(); flankGoal(this, from, known, facing = 0.0) }
+        fun place(off: Double, metres: Double = 10.0) = known + forward(degrees(off)) * metres
+        fun World.boulder(at: Vec2, r: Double) = addCover(CoverKind.BOULDER, Shape.Circle(at.x, at.y, r))
+
+        assertEquals(place(75.0), goal(), "On his own side")
+        assertEquals(place(-75.0), goal(Vec2(40.0, 30.0)))
+        assertEquals(place(180.0), goal(Vec2(50.0, 90.0)), "He is behind already")
+        assertEquals(place(90.0), goal { boulder(place(75.0), 1.0) }, "The nearest place is taken by a boulder")
+
+        assertEquals(place(120.0), goal { boulder(place(120.0, 8.6), 0.8) }, "Cover hides him there")
+        assertEquals(place(75.0), goal { boulder(place(120.0, 11.4), 0.8) }, "Cover behind him hides nothing")
+        assertEquals(place(75.0), goal { boulder(place(120.0, 5.0), 0.8) }, "Cover far from the goal is no cover for a fight")
+
+        assertEquals(null, goal { repeat(40) { boulder(place(it * 9.0), 1.5) } }, "A ring of boulders leaves no place")
+        assertEquals(null, flankGoal(field(), right, Vec2(5.0, 5.0), degrees(135.0)), "Only the edge of the map is behind him")
+
+        val moved = field().also { it.soldier.pos = Vec2(80.0, 80.0); it.soldier.heading = PI }
+        assertEquals(place(75.0), flankGoal(moved, right, known, facing = 0.0), "He cannot know that the soldier has left")
     }
 }
