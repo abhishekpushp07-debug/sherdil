@@ -31,6 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.27 [SOL] [T1] Open and preview the live shop
 - [x] P080.32 [SOL] [T1] Connect shop input, durable gear, shared WebGL preview and one-shot sound cues
 - [x] P080.28 [SOL] [T1] Persist confirmed shop actions
+- [x] P080.29 [SOL] [T1] Announce shop actions and expire notices
 - [ ] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
@@ -310,5 +311,14 @@ Read:   src/app/shop-controller.ts, test/app/shop-controller.test.ts
 Change: src/app/shop-controller.ts, test/app/shop-controller.test.ts
 Do:     Exercise the controller modal, then accept and wear once.
 Check:  npm run test:one -- "shop controller: saves confirmed"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P080.29  Announce shop actions and expire notices   [SOL] [T1]
+Goal:   Only the chosen cue plays, and the lock notice clears when a player waits.
+Read:   src/app/shop-controller.ts, test/app/shop-controller.test.ts
+Change: src/app/shop-controller.ts, test/app/shop-controller.test.ts
+Do:     Check cancellation, idle expiry, leave and the success cue.
+Check:  node --test test/app/shop-controller.test.ts
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.
