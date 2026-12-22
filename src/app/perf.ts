@@ -3,28 +3,28 @@ type PerfSummary = Readonly<{ avg: number; p95: number }>;
 
 const samples = 120;
 
-export function addSample(window: PerfWindow, ms: number): PerfWindow {
-  if (!Number.isFinite(ms) || ms < 0) return window;
-  return [...window.slice(Math.max(0, window.length - samples + 1)), ms];
+export function addSample(historyMs: PerfWindow, ms: number): PerfWindow {
+  if (!Number.isFinite(ms) || ms < 0) return historyMs;
+  return [...historyMs.slice(Math.max(0, historyMs.length - samples + 1)), ms];
 }
 
-export function summary(window: PerfWindow): PerfSummary {
-  if (!window.length) return { avg: 0, p95: 0 };
-  const sorted = [...window].sort((left, right) => left - right);
+export function summary(historyMs: PerfWindow): PerfSummary {
+  if (!historyMs.length) return { avg: 0, p95: 0 };
+  const sorted = [...historyMs].sort((left, right) => left - right);
   return {
-    avg: window.reduce((total, ms) => total + ms, 0) / window.length,
+    avg: historyMs.reduce((total, ms) => total + ms, 0) / historyMs.length,
     p95: sorted[Math.ceil(0.95 * sorted.length) - 1]!,
   };
 }
 
-export function timed(window: PerfWindow, now: () => number, work: () => void, on: boolean): PerfWindow {
+export function timed(historyMs: PerfWindow, now: () => number, work: () => void, on: boolean): PerfWindow {
   if (!on) {
     work();
-    return window;
+    return historyMs;
   }
   const start = now();
   work();
-  return addSample(window, now() - start);
+  return addSample(historyMs, now() - start);
 }
 
 type Perf = {
