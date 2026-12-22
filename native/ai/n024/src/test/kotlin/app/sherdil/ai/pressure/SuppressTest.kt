@@ -15,9 +15,11 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.hitChance
 import app.sherdil.rules.shootAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** A round that is certain to go straight, and one that is certain to stray. */
 private const val SURE = 1.0
@@ -232,5 +234,21 @@ class SuppressTest {
         assertEquals(clear, sides(1.0, 0.0, 9.0), "And it stays clear")
         assertEquals(clear, sides(0.0, 0.0, 0.0), "No strength")
         assertSides(sides(1.0, 0.0, 0.0), sides(2.0, 0.0, -1.0), "Never darker than full strength at once")
+    }
+
+    @Test
+    fun `Suppress · a slow gun can still answer a man who keeps firing past it`() = with(Crossfire()) {
+        val soldier = world.soldier
+        val gun = world.newGun(Weapon.SNIPER)
+        soldier[Slot.LONG0] = gun
+        // Bursts of three from the AK, one every 18 ticks.
+        val blooms = (0 until 300).map { tick ->
+            step { if (tick % 18 in listOf(0, 3, 6)) past(west) }
+            gun.bloom
+        }
+        val good = blooms.count { hitChance(world, soldier, north, gun.weapon, it) >= gun.weapon.fireAt }
+        assertTrue(good >= 150, "Good enough to fire on only $good of 300 ticks")
+        assertTrue(blooms.max() > 0.05, "And yet it does shake")
+        assertTrue(blooms.zipWithNext().any { (before, after) -> after < before }, "It recovers between bursts")
     }
 }

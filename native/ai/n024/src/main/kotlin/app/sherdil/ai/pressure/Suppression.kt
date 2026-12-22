@@ -60,11 +60,13 @@ internal fun suppress(world: World) {
     }
 }
 
-/** It fades as after his own shots. A gun with no rate of fire never recovers, so it does not shake. */
+/**
+ * It does not restart the wait before the gun steadies, or a slow gun would stay silent as long as someone fires past it.
+ * A gun with no rate of fire never steadies, so it does not shake.
+ */
 private fun shake(gun: Gun, bloom: Double) {
     if (gun.weapon.rpm == 0.0) return
     gun.bloom = min(MOST_BLOOM, gun.bloom + bloom)
-    gun.bloomIdleTicks = 0
 }
 
 /** One round that passed close to one man. */
