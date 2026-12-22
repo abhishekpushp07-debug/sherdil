@@ -13,6 +13,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri (repaired)
 - [x] S006.06 [STD] [T1] Spend rounds from the magazine
 - [x] S006.07 [STD] [T1] Swap by weapon weight
+- [x] S006.30 [STD] [T1] Keep optional swap controls in replays
 - [ ] S006.08 [STD] [T1] Swap weapons with one input
 - [ ] S006.09 [STD] [T1] Keep the sidearm the fastest answer
 - [ ] S006.10 [MAX] [T1] Reload in three stages
@@ -309,4 +310,13 @@ Read:   test/core2/fire.test.ts, src/core2/slots.ts
 Change: test/core2/fire.test.ts
 Do:     Run the existing busy-hands test first. Include the authored INSAS magazine in its exact default gun comparison, and verify mutation of one world's gun leaves the other world's gun unchanged. Keep unarmed, ready and busy-hands assertions intact.
 Check:  npm run test:one -- "fire: busy hands cannot fire"
+Expect: 1 pass, 0 fail
+
+### S006.30  Keep optional swap controls in replays   [STD] [T1]
+Supplement before S006.08. No separate scorecard credit.
+Goal:   A replay records and reapplies swap-only input changes while preserving sparse neutral and mode snapshots.
+Read:   src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Change: src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Do:     1. Test changed swap requests, held controls and release through recording and JSON playback alongside mode. 2. Add optional Input2.swap as slot or null, normalize null and omission as neutral, and keep compile-time coverage of input fields. Live swapping belongs to S006.08.
+Check:  npm run test:one -- "replay: swap changes keep sparse snapshots"
 Expect: 1 pass, 0 fail

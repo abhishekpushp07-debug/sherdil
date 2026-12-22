@@ -236,3 +236,48 @@ test('replay: firing state survives a recorded run', async () => {
   assert.ok(world.visible.length > 0);
   assert.equal(fingerprint2({ ...world, visible: [] }), fingerprint);
 });
+
+test('replay: swap changes keep sparse snapshots', async (t) => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const scenario = SCENARIOS.range();
+  const world = createWorld2(scenario, 7);
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  const side: Input2 = { ...NEUTRAL, swap: 'side' };
+  const single: Input2 = { ...NEUTRAL, mode: 'single' };
+  const inputs: Input2[] = [
+    NEUTRAL, { ...NEUTRAL, swap: null }, side, side,
+    { ...side, ...single }, { ...single, swap: 'khukri' }, { ...single, swap: null }, single,
+    { ...NEUTRAL, mode: null }, NEUTRAL,
+  ];
+  for (const input of inputs) {
+    record2(log, world, input);
+    step2(world, input);
+  }
+  side.swap = 'long0';
+  assert.equal(log.end, inputs.length);
+  assert.deepEqual(log.entries, [
+    [2, { ...NEUTRAL, swap: 'side' }],
+    [4, { ...single, swap: 'side' }],
+    [5, { ...single, swap: 'khukri' }],
+    [6, single],
+    [8, NEUTRAL],
+  ]);
+  assert.equal(Object.hasOwn(NEUTRAL, 'swap'), false);
+
+  const applied: [Input2['swap'], Input2['mode']][] = [];
+  const move = SYSTEMS.find(({ name }) => name === 'move');
+  assert.ok(move);
+  const { run } = move;
+  t.mock.method(move, 'run', (state: World2, input: Input2) => {
+    applied.push([input.swap, input.mode]);
+    return run(state, input);
+  });
+  const roundTrip: InputLog2 = JSON.parse(JSON.stringify(log));
+  assert.deepEqual(playLog2(roundTrip, scenario), world);
+  assert.deepEqual(applied, [
+    [undefined, undefined], [undefined, undefined], ['side', undefined], ['side', undefined],
+    ['side', 'single'], ['khukri', 'single'], [undefined, 'single'], [undefined, 'single'],
+    [undefined, undefined], [undefined, undefined],
+  ]);
+  assert.deepEqual(roundTrip, log);
+});

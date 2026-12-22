@@ -12,7 +12,8 @@ export type InputLog2 = {
   readonly entries: [tick: number, input: Input2][];
 };
 
-type RequiredControls = Required<Omit<Input2, 'mode'>>;
+const optionalFields = ['mode', 'swap'] as const satisfies readonly (keyof Input2)[];
+type RequiredControls = Required<Omit<Input2, (typeof optionalFields)[number]>>;
 const idle: Readonly<RequiredControls> = NEUTRAL;
 const inputFields = Object.keys(idle) as (keyof RequiredControls)[];
 
@@ -23,15 +24,17 @@ export function record2(log: InputLog2, world: World2, input: Input2): void {
   if (log.end !== world.tick) throw new Error('Replay recording requires consecutive ticks');
 
   const previous: Input2 = log.entries.at(-1)?.[1] ?? idle;
-  const { mode, ...controls } = input;
   const sample: Input2 = {
-    ...controls,
-    ...(mode == null ? {} : { mode }),
+    ...input,
     mx: Number.isFinite(input.mx) ? input.mx : 0,
     my: Number.isFinite(input.my) ? input.my : 0,
     tap: Number.isFinite(input.tap) ? input.tap : null,
   };
-  if ((previous.mode ?? undefined) !== sample.mode || inputFields.some((field) => previous[field] !== sample[field])) {
+  for (const field of optionalFields) {
+    if (sample[field] == null) delete sample[field];
+  }
+  if (optionalFields.some((field) => (previous[field] ?? undefined) !== sample[field])
+    || inputFields.some((field) => previous[field] !== sample[field])) {
     log.entries.push([world.tick, sample]);
   }
   log.end = world.tick + 1;
