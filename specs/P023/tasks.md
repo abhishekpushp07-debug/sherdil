@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.20 [SOL] [T1] Show the boss health bar (repaired)
 - [x] P023.21 [SOL] [T1] Beat a heart at low health (repaired)
 - [x] P023.22 [SOL] [T1] Send every HUD word through i18n
-- [ ] P023.23 [SOL] [T5] Check nothing sits under the thumb
+- [x] P023.23 [SOL] [T5] Check nothing sits under the thumb
 - [ ] P023.24 [SOL] [T1] Run all HUD tests together
 - [ ] P023.25 [SOL] [T2] Phase gate: HUD
 
