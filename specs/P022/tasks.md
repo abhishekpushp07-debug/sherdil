@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.07 [SOL] [T1] Turn star goals into text
 - [x] P022.08 [ASTRA] [T1] Export which star goals a run met
 - [x] P022.09 [ASTRA] [T1] Remember earned marks in the save
-- [ ] P022.10 [ASTRA] [T1] Record earned marks after a run
+- [x] P022.10 [ASTRA] [T1] Record earned marks after a run
 - [ ] P022.11 [SOL] [T1] Call the recorder at mission end
 - [ ] P022.12 [SOL] [T1] Build the reward line
 - [ ] P022.13 [SOL] [T1] Build the best result line

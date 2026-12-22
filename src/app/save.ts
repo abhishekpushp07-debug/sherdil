@@ -82,6 +82,17 @@ export function recordStars(save: Save, mission: number, stars: number): Save {
   return { ...save, stars: { ...save.stars, [mission]: stars } };
 }
 
+export function recordMarks(
+  save: Save, mission: number, marks: Readonly<{ win: boolean; quick: boolean; healthy: boolean }>,
+): Save {
+  if (!marks.win || !count(mission) || mission === 0) return save;
+  const previous = save.marks[mission];
+  if ((!marks.quick || previous?.quick) && (!marks.healthy || previous?.healthy)) return save;
+  const quick = previous?.quick || marks.quick;
+  const healthy = previous?.healthy || marks.healthy;
+  return { ...save, marks: { ...save.marks, [mission]: { quick, healthy } } };
+}
+
 /** A time of zero is untimed unless the caller identifies it as a win. */
 export function recordBest(save: Save, mission: number, time: number, kills: number, won = time > 0): Save {
   if (!count(mission) || mission === 0 || !seconds(time) || !count(kills)) return { ...save };

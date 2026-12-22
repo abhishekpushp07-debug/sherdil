@@ -8,7 +8,7 @@ import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { createWorld, starMarks, stars } from '../../src/core/sim.ts';
 import { readFileSync } from 'node:fs';
-import { BACKUP_KEY, decodeSave, importText, migrate, newSave, SAVE_KEY, type Save, validate } from '../../src/app/save.ts';
+import { BACKUP_KEY, decodeSave, importText, migrate, newSave, SAVE_KEY, type Save, validate, recordMarks } from '../../src/app/save.ts';
 import { memoryStorage, openProfile } from '../../src/platform/storage.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
@@ -124,4 +124,26 @@ test('brief: old save loads with empty marks', () => {
   assert.equal(first.persist(), true);
   assert.equal(stale.persist(), false);
   assert.deepEqual(openProfile(() => store).save, first.save);
+});
+
+test('brief: marks are never forgotten', () => {
+  const saved = newSave();
+  saved.stars[2] = 2;
+  const quick = { win: true, quick: true, healthy: false };
+  const healthy = { win: true, quick: false, healthy: true };
+  const lost = { win: false, quick: true, healthy: true };
+  assert.equal(recordMarks(saved, 2, lost), saved);
+  assert.equal(recordMarks(saved, 2, { ...quick, quick: false }), saved);
+  for (const id of [0, -1, 1.5, NaN]) assert.equal(recordMarks(saved, id, quick), saved);
+
+  const first = recordMarks(saved, 2, quick);
+  assert.deepEqual(saved.marks, {});
+  assert.equal(recordMarks(first, 2, lost), first);
+  assert.equal(recordMarks(first, 2, quick), first);
+  const second = recordMarks(first, 2, healthy);
+  assert.deepEqual(first.marks, { 2: { quick: true, healthy: false } });
+  assert.deepEqual(second, { ...saved, marks: { 2: { quick: true, healthy: true } } });
+  assert.equal(recordMarks(second, 2, healthy), second);
+  const other = recordMarks(second, 1, healthy);
+  assert.deepEqual(other.marks, { 1: { quick: false, healthy: true }, 2: { quick: true, healthy: true } });
 });
