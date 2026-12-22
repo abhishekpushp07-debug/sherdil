@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P012 Canvas and scaling: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.22 [ASTRA] [T5] Recover after the surface returns
 - [x] P012.23 [SOL] [T5] Match the bar colour to the void
 - [x] P012.24 [SOL] [T5] Check all five sizes by eye
-- [ ] P012.25 [SOL] [T2] Phase gate: check the success list
+- [x] P012.25 [SOL] [T2] Phase gate: check the success list
 
 ### P012.01  Fit the picture to a screen   [SOL] [T1]
 Goal:   A pure function places the 720 x 1280 picture inside any screen without stretching.
@@ -252,3 +254,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If a success line has no code or test behind it, add a new line instead of ticking it.
+
+## Phase evidence
+
+- Chromium rendered the full WebGL title at 320 × 568, 360 × 640, 360 × 800, 412 × 915 and 768 × 1024. At each size Play opened the first story page and Back returned to the title. The two layers shared the same aspect ratio and aligned to within one pixel.
+- A custom 100 px top and 21 px left inset kept the game inside the safe area. Pixel ratios 2 and 3 both used the capped 720 × 1280 backing at 360 × 640. The 3× image shows some softening when magnified.
+- The 800 × 360 touch test showed the turn prompt. Ten seconds of simulated time passed without advancing the mission. Rotation preserved manual pauses and respected a separate blur. At 1070 × 600 on desktop both bars and the background matched RGB 51, 71, 91.
+- Chromium emulated an 810 ms press, a drag and a two-point pinch. Scroll stayed zero, scale stayed one and selection was empty. The context menu, gesture and double-click events were canceled.
+- Synthetic UI canvas loss, context reset, resize and restoration held the mission clock and restored the transform and smoothing. Real device resource exhaustion has not been tested.
+- Four card repairs in `docs/REPAIRS.md` account for the WebGL surface, the exported translation table, the factored text helper and Canvas 2D automatic restoration.
