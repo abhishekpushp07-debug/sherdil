@@ -20,6 +20,7 @@ export type Soldier = Actor & {
   tapArmed?: boolean;
   change?: { to: Stance; ticksLeft: number } | null;
   stepDistance?: number;
+  coverBumped?: boolean;
 };
 export type Foe = Actor & {
   kind: string;

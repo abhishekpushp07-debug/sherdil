@@ -91,11 +91,14 @@ export function move(
   const tickStartX = pos.x;
   const tickStartY = pos.y;
   let travelled = 0;
+  soldier.coverBumped = false;
   for (let step = 0; step < steps; step++) {
     const startX = pos.x;
     const startY = pos.y;
-    pos.x = clampSoldierAxis(startX + mx * scale, size.w);
-    pos.y = clampSoldierAxis(startY + my * scale, size.h);
+    const targetX = clampSoldierAxis(startX + mx * scale, size.w);
+    const targetY = clampSoldierAxis(startY + my * scale, size.h);
+    pos.x = targetX;
+    pos.y = targetY;
     for (let pass = 0; pass < 2; pass++) {
       for (const { shape } of cover) {
         if (shape.kind === 'box') pushOutOfBox(pos, shape);
@@ -107,6 +110,7 @@ export function move(
       pos.y = startY;
       break;
     }
+    if (pos.x !== targetX || pos.y !== targetY) soldier.coverBumped = true;
     const stepX = pos.x - startX;
     const stepY = pos.y - startY;
     travelled += Math.sqrt(stepX * stepX + stepY * stepY);
