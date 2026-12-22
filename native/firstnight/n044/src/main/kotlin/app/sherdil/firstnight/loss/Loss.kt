@@ -9,6 +9,7 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.WeaponClass
@@ -45,11 +46,22 @@ data class FatalHit(val actor: Long, val kind: FoeKind?, val weapon: Weapon, val
 }
 
 /** What he could do differently. When several apply, the first one here is given. */
-enum class Reason { BLAST, EXPOSED_SIDE, RELOADING_IN_THE_OPEN }
+enum class Reason { BLAST, EXPOSED_SIDE, RELOADING_IN_THE_OPEN, OPEN_GROUND }
 
 /** Everything that lost the run on its last tick, the most important first. It never changes. */
 data class Loss(val tick: Long, val causes: List<Cause>) {
     val primary get() = causes.first()
+
+    internal fun digest(into: Digest) = with(into) {
+        add(tick)
+        addAll(causes) { cause ->
+            when (cause) {
+                is Cause.SoldierFell -> { add(0); add(cause.at); addOptional(cause.hit) { it.digest(this) }; add(cause.reason) }
+                // Its name is for the screen, so the language must not change the fingerprint.
+                is Cause.PostFell -> { add(1); add(cause.post.id); add(cause.post.hp); add(cause.post.maxHp) }
+            }
+        }
+    }
 }
 
 /** Null while the run goes on, and when it was won or lost for a reason that is not listed here. */
@@ -66,30 +78,34 @@ fun Rules.withLossRecord(post: (World) -> Post?): Rules = this
 
 private const val PART = "n044"
 
+/** He may cross open ground for this long before it becomes the reason, from S021.16. */
+private const val OPEN_TICKS = 3 * TICKS_PER_SECOND
+
 private val World.watch get() = parts.getOrPut(PART) { LossWatch() } as LossWatch
 
 /** Remembers what a fatal round can change before the tick ends. */
 private class LossWatch : Part {
     var loss: Loss? = null
 
+    /** Ticks in a row without cover in reach. */
+    var openTicks = 0
+
     /** Taken again on every tick before anyone fires, so copies and fingerprints leave it out. */
     var near = emptyList<Cover>()
 
     fun look(world: World) {
         near = world.cover.filter { distance(nearestPoint(it.shape, world.soldier.pos), world.soldier.pos) <= COVER_REACH }
+        openTicks = if (near.isEmpty()) openTicks + 1 else 0
     }
 
-    override fun copy() = LossWatch().also { it.loss = loss }
+    override fun copy() = LossWatch().also {
+        it.loss = loss
+        it.openTicks = openTicks
+    }
 
-    override fun digest(into: Digest) = into.addOptional(loss) { loss ->
-        add(loss.tick)
-        addAll(loss.causes) { cause ->
-            when (cause) {
-                is Cause.SoldierFell -> { add(0); add(cause.at); addOptional(cause.hit) { it.digest(this) }; add(cause.reason) }
-                // Its name is for the screen, so the language must not change the fingerprint.
-                is Cause.PostFell -> { add(1); add(cause.post.id); add(cause.post.hp); add(cause.post.maxHp) }
-            }
-        }
+    override fun digest(into: Digest) = with(into) {
+        add(openTicks)
+        addOptional(loss) { it.digest(this) }
     }
 }
 
@@ -117,6 +133,7 @@ private fun soldierFell(world: World): Cause.SoldierFell {
         soldier.ducked && hit.origin != null && cover.isNotEmpty() &&
             cover.none { insideArc(it.shape, soldier.pos, hit.origin) } -> Reason.EXPOSED_SIDE
         cover.isEmpty() && reloading(world, after = world.events.drop(end)) -> Reason.RELOADING_IN_THE_OPEN
+        world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         else -> null
     }
     return Cause.SoldierFell(soldier.pos, hit, reason)

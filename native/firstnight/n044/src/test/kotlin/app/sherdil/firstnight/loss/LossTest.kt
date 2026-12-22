@@ -413,4 +413,51 @@ class LossTest {
         world.soldier.action = Action.Reload(ReloadStage.START, 60)
         assertNull(rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(world).fall.reason)
     }
+
+    /** Plays until the west man shoots him dead on this tick. */
+    private fun shotOn(tick: Long, world: World, input: Input = Input()): World {
+        val rules = rules {}.with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+        while (world.status == Status.PLAYING && world.tick <= tick) rules.step(world, input.copy(holdFire = true))
+        return world
+    }
+
+    private val sandbags = Shape.Box(29.0, 29.05, 2.0, 0.6)
+
+    @Test
+    fun `Loss · a long crossing between two covers is open ground`() {
+        // He leaves the sandbags and runs east towards a second wall 20 m away.
+        fun crossing() = yard().also {
+            it.addCover(CoverKind.SANDBAG_WALL, sandbags)
+            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(50.0, 28.0, 0.6, 4.0))
+        }
+        val run = Input(mx = 1.0)
+        assertEquals(Reason.OPEN_GROUND, shotOn(120, crossing(), run).fall.reason)
+        assertNull(shotOn(60, crossing(), run).fall.reason, "He had only just left cover")
+        assertNull(shotOn(200, crossing(), run).fall.reason, "He had reached the second wall")
+    }
+
+    @Test
+    fun `Loss · three seconds in the open are allowed and the next tick is not`() {
+        assertNull(shotOn(89, yard()).fall.reason)
+        assertEquals(Reason.OPEN_GROUND, shotOn(90, yard()).fall.reason)
+    }
+
+    @Test
+    fun `Loss · the time in the open survives a copy and counts in the fingerprint`() {
+        val world = yard()
+        val rules = rules {}
+        repeat(80) { rules.step(world, Input(holdFire = true)) }
+        assertEquals(Reason.OPEN_GROUND, shotOn(90, world.copy()).fall.reason)
+
+        val early = yard().also { rules.step(it, Input()) }
+        assertNotEquals(world.fingerprint(), world.copy().also { it.parts["n044"] = early.parts["n044"]!! }.fingerprint())
+    }
+
+    @Test
+    fun `Loss · a reload comes before open ground`() {
+        val world = yard()
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.LMG, rounds = 1)
+        world.soldier.ammo.add(Calibre.MM762, 100)
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, shotOn(100, world, Input(reload = true)).fall.reason)
+    }
 }
