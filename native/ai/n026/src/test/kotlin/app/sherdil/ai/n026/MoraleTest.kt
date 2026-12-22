@@ -21,6 +21,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
+import app.sherdil.rules.hostile
 import app.sherdil.rules.plus
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
@@ -934,5 +935,81 @@ class MoraleTest {
         hold(59)
         tick(Input(tie = true)) { world.addFoe(FoeKind.BANDOOKCHI, Vec2(5.0, 5.0)) }
         assertEquals(listOf(0), world.events.filterIsInstance<Intel>().map { it.remaining })
+    }
+
+    /** A man alone gives up ten metres north of the soldier, and his AK with seven rounds lies at his feet. */
+    private fun disarmed(id: Long): Long {
+        val (man) = squad(id, size = 1)
+        world.foe(man)!!.pos = Vec2(50.0, 40.0)
+        below.guns[man] = Gun(900 + man, Weapon.AK, rounds = 7)
+        world.soldier.pos = Vec2(50.0, 50.0)
+        tick()
+        shakeTo(15.0, id, listOf(man))
+        assertEquals(listOf(man), surrendered())
+        return man
+    }
+
+    private fun rearmed() = world.events.filterIsInstance<TookUpArms>().map { it.who }
+
+    /** The first of this many ticks in which someone takes up arms, counted from one. */
+    private fun rearmedAfter(ticks: Int) = (1..ticks).find {
+        tick()
+        rearmed().isNotEmpty()
+    }
+
+    @Test
+    fun `Morale · forty seconds unwatched re-arms him`() {
+        val man = disarmed(1)
+        world.soldier.pos = Vec2(50.0, 55.1)
+        assertEquals(1200, rearmedAfter(1300), "Farther than fifteen metres is unwatched")
+        assertEquals(listOf<Event>(TookUpArms(man)), world.events.toList())
+        assertEquals(true, world.foe(man)!!.hostile)
+        assertEquals(emptyList(), world.items.map { it.itemId })
+        assertEquals(900 + man to 7, below.guns[man]?.let { it.serial to it.rounds })
+        assertEquals(emptySet(), below.stopped)
+
+        // He fights on until his squad loses its nerve again.
+        world.soldier.pos = Vec2(50.0, 50.0)
+        repeat(30) { tick() }
+        assertEquals(true, world.foe(man)!!.hostile)
+        Morale.of(world)[1]!!.morale = 30.0
+        tick()
+        shakeTo(15.0, 1, listOf(man))
+        assertEquals(listOf(man), surrendered())
+
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(45.0, 44.0, 10.0, 1.0))
+        assertEquals(1200, rearmedAfter(1300), "So is a man behind a wall")
+    }
+
+    @Test
+    fun `Morale · a glimpse starts the forty seconds again`() {
+        disarmed(1)
+        world.soldier.pos = Vec2(50.0, 60.0)
+        assertNull(rearmedAfter(39 * 30))
+        world.soldier.pos = Vec2(50.0, 55.0)
+        tick()
+        world.soldier.pos = Vec2(50.0, 60.0)
+        assertEquals(1200, rearmedAfter(1300))
+    }
+
+    @Test
+    fun `Morale · only his own gun arms him again`() {
+        val man = disarmed(1)
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+        world.soldier.pos = Vec2(50.0, 41.0)
+        tick(Input(take = world.items.single().id))
+        assertEquals(listOf("insas"), world.items.map { it.itemId }, "The soldier left his own gun in its place")
+        world.soldier.pos = Vec2(50.0, 60.0)
+        assertNull(rearmedAfter(1300))
+        assertEquals(true, world.foe(man)!!.surrendered)
+
+        world.foes.clear()
+        val dead = disarmed(2)
+        world.foe(dead)!!.hp = 0.0
+        val unarmed = prisoner(metres = 8.0)
+        world.soldier.pos = Vec2(50.0, 90.0)
+        assertNull(rearmedAfter(1300))
+        assertEquals(true, world.foe(unarmed)!!.surrendered)
     }
 }

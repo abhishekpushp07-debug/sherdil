@@ -138,8 +138,8 @@ class Morale : Part {
 
     internal val fleeing = sortedMapOf<Long, Flight>()
 
-    /** When each man raised his hands. Someone who was a prisoner from the start is not listed. */
-    internal val gaveUpAt = sortedMapOf<Long, Long>()
+    /** Everyone who raised his hands and was not armed again, tied and fallen men too. Someone who was a prisoner from the start is not listed. */
+    internal val prisoners = sortedMapOf<Long, Prisoner>()
     internal var tying: Tying? = null
 
     /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
@@ -221,7 +221,7 @@ class Morale : Part {
         for ((id, squad) in squads) it.squads[id] = squad.copy()
         it.squadOf += squadOf
         for ((man, flight) in fleeing) it.fleeing[man] = flight.copy()
-        it.gaveUpAt += gaveUpAt
+        it.prisoners += prisoners
         it.tying = tying
         it.tied += tied
         it.intel += intel
@@ -240,9 +240,11 @@ class Morale : Part {
             add(man)
             flight.digest(this)
         }
-        addAll(gaveUpAt.entries) { (man, tick) ->
+        addAll(prisoners.entries) { (man, prisoner) ->
             add(man)
-            add(tick)
+            add(prisoner.since)
+            addOptional(prisoner.dropped) { add(it) }
+            add(prisoner.alone)
         }
         addOptional(tying) {
             add(it.who)
@@ -277,3 +279,4 @@ fun Rules.withMorale(below: Below): Rules = this
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
     .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).watch(world, below) }

@@ -22,7 +22,7 @@ internal fun inReach(world: World): Foe? {
     val morale = Morale.peek(world)
     val soldier = world.soldier
     return world.foes.filter {
-        it.surrendered && it.hp > 0.0 && morale?.gaveUpAt?.get(it.id) != world.tick && distance(soldier.pos, it.pos) <= REACH &&
+        it.surrendered && it.hp > 0.0 && morale?.prisoners?.get(it.id)?.since != world.tick && distance(soldier.pos, it.pos) <= REACH &&
             lineOfSight(world, soldier.pos, soldier.eyes, it.pos, it.eyes)
     }.minWithOrNull(compareBy({ it.id != morale?.tying?.who }, { distance(soldier.pos, it.pos) }, { it.id }))
 }
