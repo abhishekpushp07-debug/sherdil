@@ -980,4 +980,36 @@ class HandsAdverseTest {
             assertEquals(calm, world.fingerprint())
         }
     }
+
+    @Test
+    fun `Slots · a full trade keeps every loaded and reserve round`() {
+        for (held in guns.filter { Slot.LONG0.fits(it) }) for (found in guns.filter { Slot.LONG0.fits(it) }) for (reloading in listOf(false, true)) {
+            val world = field()
+            world.hold(Slot.SIDE, Weapon.PISTOL, 5)
+            val other = world.hold(Slot.LONG1, Weapon.CARBINE, 8)
+            val old = world.hold(Slot.LONG0, held, held.magazine / 2)
+            val new = world.lay(found, found.magazine / 3)
+            val name = "${held.id} for ${found.id}, reloading $reloading"
+            val total = world.rounds()
+            val reserve = Calibre.entries.map { world.soldier.ammo[it] }
+            if (reloading) {
+                world.play(5, Input(reload = true))
+                assertIs<Action.Reload>(world.soldier.action, name)
+            }
+
+            val events = world.play(1, Input(take = world.itemOf(new)))
+            assertEquals(if (reloading) listOf<Event>(Event.ReloadCancelled(held)) else emptyList(), events, name)
+            assertEquals(new.serial, world.soldier.gun?.serial, name)
+            assertEquals(listOf(old.serial), world.items.map { it.gun?.serial }, name)
+            assertEquals(listOf(held.magazine / 2, found.magazine / 3, 8, 5), listOf(old, new, other, world.soldier[Slot.SIDE]!!).map { it.rounds }, name)
+            assertEquals(reserve, Calibre.entries.map { world.soldier.ammo[it] }, name)
+
+            // The old gun's reload does not arrive later, and trading back restores the start.
+            world.play(200)
+            world.play(1, Input(take = world.itemOf(old)))
+            assertEquals(old.serial, world.soldier.gun?.serial, name)
+            assertEquals(total, world.rounds(), name)
+            assertEquals(held.magazine / 2, old.rounds, name)
+        }
+    }
 }
