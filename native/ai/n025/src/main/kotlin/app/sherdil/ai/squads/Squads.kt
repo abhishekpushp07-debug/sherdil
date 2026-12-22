@@ -20,14 +20,19 @@ data class Contact(val place: Vec2, val seen: Long, val message: Long) {
 }
 
 class Member internal constructor(val id: Long) {
+    /** What this man was told or called out himself. He acts on this and on his own senses, never on the squad's contact. */
+    var contact: Contact? = null
+        internal set
     internal var voice = Voice.QUIET
 
     internal fun copy() = Member(id).also {
+        it.contact = contact
         it.voice = voice
     }
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
+        addOptional(contact) { it.digest(this) }
         add(voice)
     }
 }
@@ -58,6 +63,7 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         if (highest == Alarm.ROUTINE) {
             lastKnown = null
             combatTicks = 0
+            for (member in members) member.contact = null
         }
     }
 

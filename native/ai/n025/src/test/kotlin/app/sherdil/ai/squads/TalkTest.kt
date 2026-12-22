@@ -1,8 +1,13 @@
 package app.sherdil.ai.squads
 
 import app.sherdil.ai.senses.Notice
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Zone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -62,5 +67,87 @@ class TalkTest {
         silent.step(5)
         assertEquals(1, silent.all<Event.Kill>().size)
         assertEquals(listOf(0L to 5L), shouters(silent))
+    }
+
+    @Test
+    fun `Squad · a shout alerts mates within twenty five metres`() {
+        // Man 1 shouts. The next four can hear him, and the others are too far, dead, surrendered, far from the fight or strangers.
+        val trial = Trial(
+            field(
+                man(1, 100.0, 100.0), man(2, 124.0, 100.0), man(3, 125.0, 100.0), man(4, 115.0, 120.0), man(5, 100.0, 90.0),
+                man(6, 126.0, 100.0), man(7, 100.0, 125.01), man(8, 100.0, 105.0), man(9, 105.0, 100.0), man(10, 95.0, 100.0), man(11, 100.0, 101.0),
+            ),
+            (1L..10L).toList(), listOf(11),
+        )
+        trial.world.foe(8)!!.hp = 0.0
+        trial.world.foe(9)!!.surrendered = true
+        trial.sense(10).far = true
+        // A glimpse in this very tick does not count as knowing, so man 5 is told too.
+        trial.saw(5, 0)
+        trial.sense(5).aware = 20.0
+        trial.notices(1, 150.0, 90.0)
+        trial.step()
+        val contact = Contact(Vec2(150.0, 90.0), seen = 0, message = 1)
+        assertEquals((2L..5L).map { 0L to Told(contact, sender = 1, receiver = it, squad = 1, tick = 0) }, trial.all<Told>())
+        assertEquals((1L..5L).toList(), (1L..11L).filter { trial.member(it).contact == contact })
+        trial.step()
+        assertEquals((2L..5L).toList(), (2L..11L).filter { trial.alarm(it) == Alarm.ALERT })
+        assertEquals((2L..5L).associateWith { Vec2(150.0, 90.0) }, FakeMinds.heads(trial.world).places)
+        assertEquals(setOf(70.0), (2L..5L).map { trial.sense(it).aware }.toSet())
+
+        // Nobody passes the shout on, so the man at 26 m, who is 2 m from a woken one, hears nothing. Nor does he later by walking up.
+        trial.step(30)
+        trial.world.foe(6)!!.pos = Vec2(110.0, 100.0)
+        trial.step(30)
+        assertEquals(1, trial.all<Shout>().size)
+        assertEquals(Alarm.ROUTINE, trial.alarm(6))
+        // A woken man who then sees the soldier for himself does shout.
+        trial.notices(2, 155.0, 95.0, Notice.ALERT)
+        trial.step()
+        assertEquals(1, trial.all<Shout>().size)
+        trial.notices(2, 155.0, 95.0)
+        trial.step()
+        assertEquals(listOf(0L to 1L, 63L to 2L), shouters(trial))
+
+        // Whoever already fights keeps his own newer sighting and stays in the fight. Older knowledge gives way.
+        val busy = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0), man(3, 110.0, 100.0)), listOf(1, 2, 3))
+        busy.step(9)
+        for ((id, tick) in listOf(2L to 10L, 3L to 5L)) {
+            busy.think(id, Alarm.COMBAT)
+            busy.sense(id).aware = 100.0
+            busy.saw(id, tick)
+        }
+        busy.notices(1, 150.0, 90.0)
+        busy.step(2)
+        assertEquals(listOf(3L), busy.all<Told>().map { it.second.receiver })
+        assertEquals(listOf(Alarm.COMBAT, Alarm.COMBAT), listOf(busy.alarm(2), busy.alarm(3)))
+        assertEquals(100.0, busy.sense(3).aware)
+    }
+
+    @Test
+    fun `Squad · only high ground stops a shout`() {
+        fun hears(zones: List<Zone> = emptyList(), cover: List<ScenarioCover> = emptyList()): Boolean {
+            // Both ways round must agree.
+            val answers = listOf(1L to 2L, 2L to 1L).map { (from, to) ->
+                val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0), zones = zones).copy(cover = cover), listOf(1, 2))
+                trial.notices(from, 150.0, 90.0)
+                trial.step()
+                trial.member(to).contact != null
+            }
+            assertEquals(1, answers.toSet().size)
+            return answers[0]
+        }
+        fun rise(x: Double, y: Double, w: Double, h: Double, metres: Double) = listOf(Zone(Shape.Box(x, y, w, h), Surface.GROUND, metres))
+
+        assertEquals(true, hears())
+        assertEquals(true, hears(cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(105.0, 80.0, 1.0, 40.0)))))
+        // A ridge one metre wide, next to one of them. Then a bank lower than their eyes, and a hill beside the line.
+        assertEquals(false, hears(rise(101.0, 80.0, 1.0, 40.0, 5.0)))
+        assertEquals(true, hears(rise(101.0, 80.0, 1.0, 40.0, 1.5)))
+        assertEquals(true, hears(rise(101.0, 101.0, 8.0, 40.0, 5.0)))
+        // Both on top, then one at the edge of the high ground and the other below, then one hidden far behind the edge.
+        assertEquals(true, hears(rise(90.0, 80.0, 40.0, 40.0, 5.0)))
+        assertEquals(true, hears(rise(80.0, 80.0, 21.0, 40.0, 5.0)))
+        assertEquals(false, hears(rise(80.0, 80.0, 28.0, 40.0, 5.0)))
     }
 }

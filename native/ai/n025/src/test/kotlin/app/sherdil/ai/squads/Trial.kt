@@ -25,12 +25,18 @@ import app.sherdil.rules.shootAt
 class Heads : Part {
     private val alarms = sortedMapOf<Long, Alarm>()
 
+    /** The place each man was last told to look at. */
+    val places = sortedMapOf<Long, Vec2>()
+
     operator fun get(foe: Long) = alarms[foe] ?: Alarm.ROUTINE
     operator fun set(foe: Long, alarm: Alarm) {
         alarms[foe] = alarm
     }
 
-    override fun copy() = Heads().also { it.alarms += alarms }
+    override fun copy() = Heads().also {
+        it.alarms += alarms
+        it.places += places
+    }
 
     override fun digest(into: Digest) = into.addAll(alarms.entries) { (id, alarm) ->
         add(id)
@@ -43,6 +49,11 @@ object FakeMinds : FoeMinds {
     fun heads(world: World) = world.parts.getOrPut("fake") { Heads() } as Heads
 
     override fun alarm(world: World, foe: Foe) = heads(world)[foe.id]
+
+    override fun raise(world: World, foe: Foe, at: Vec2) {
+        heads(world).places[foe.id] = at
+        Senses.of(world)[foe].let { it.aware = maxOf(it.aware, Notice.ALERT.aware) }
+    }
 
     fun think(world: World) {
         for (foe in world.foes) {
@@ -77,6 +88,13 @@ class Trial(val world: World) {
         .with(Stage.FIRE) { world ->
             for ((tick, foe) in shots) if (tick == world.tick) shootAt(world, world.soldier, Weapon.INSAS, world.foe(foe)!!, chance = 1.0)
         }
+
+    fun member(foe: Long) = squads.all.firstNotNullOf { squad -> squad.members.find { it.id == foe } }
+
+    fun alarm(foe: Long) = FakeMinds.heads(world)[foe]
+
+    /** The senses keep this to themselves, so the test writes it past them. */
+    fun saw(foe: Long, tick: Long) = Sense::class.java.getDeclaredField("lastSeenTick").apply { isAccessible = true }.set(sense(foe), tick)
 
     fun sense(foe: Long): Sense = Senses.of(world)[foe]
 
