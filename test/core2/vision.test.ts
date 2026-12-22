@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Scenario2 } from '../../src/core2/scenario.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
-import type { Zone } from '../../src/core2/types.ts';
+import type { Weather2, Zone } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
 test('vision: three metres up gives fifteen percent', async () => {
@@ -120,4 +120,43 @@ test('vision: every foe kind has its eyes', async () => {
   assert.ok(Object.values(FOE_EYES).every((eyes) => Object.keys(eyes).length === 2));
   assert.deepEqual(FOE_EYES, Object.fromEntries(enemies.map(({ id, vision, cone }) => [id, { sight: vision, cone }])));
   assert.deepEqual(SOLDIER_EYES, { sight: 340, cone: 360 });
+});
+
+test('vision: weather sets the range', async () => {
+  const { FOE_EYES, WEATHER2 } = await import('../../src/core2/data/index.ts');
+  const { visionRange } = await import('../../src/core2/vision.ts');
+  const designs: { id: Weather2; vision: number }[] = JSON.parse(
+    readFileSync(new URL('../../design2/weather.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(designs.length, 6);
+  assert.equal(new Set(designs.map(({ id }) => id)).size, 6);
+  assert.deepEqual(WEATHER2, Object.fromEntries(designs.map(({ id, vision }) => [id, vision])));
+
+  const scenario = SCENARIOS.range();
+  const [first] = scenario.foes;
+  assert.ok(first);
+  const foeKinds = Object.keys(FOE_EYES) as (keyof typeof FOE_EYES)[];
+  const world = createWorld2({
+    ...scenario, foes: foeKinds.map((kind, index) => ({ ...first, kind, id: 10 + index })),
+  }, 7);
+  const bandookchi = world.foes.find(({ kind }) => kind === 'bandookchi');
+  const sentry = world.foes.find(({ kind }) => kind === 'pehredar');
+  assert.ok(bandookchi && sentry);
+  const cases = [
+    ['clear', 1, 45, 35, 340], ['dusk', 0.8, 36, 28, 272], ['night', 0.5, 22.5, 17.5, 170],
+    ['fog', 0.6, 27, 21, 204], ['blizzard', 0.4, 18, 14, 136], ['storm', 0.4, 18, 14, 136],
+  ] as const;
+  for (const [weather, factor, rifleRange, sentryRange, soldierRange] of cases) {
+    world.weather = weather;
+    assert.equal(WEATHER2[weather], factor);
+    assert.equal(visionRange(world, bandookchi), rifleRange);
+    assert.equal(visionRange(world, sentry), sentryRange);
+    assert.equal(visionRange(world, world.soldier), soldierRange);
+    assert.deepEqual(world.foes.map((foe) => visionRange(world, foe)),
+      foeKinds.map((kind) => FOE_EYES[kind].sight * factor));
+  }
+
+  for (const kind of ['unknown', 'constructor', '__proto__']) {
+    assert.throws(() => visionRange(world, { ...bandookchi, kind }), /Unknown foe kind/);
+  }
 });

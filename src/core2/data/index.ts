@@ -1,3 +1,5 @@
+import type { Weather2 } from '../types.ts';
+
 export const DT2 = 1 / 30;
 export const SOLDIER_RADIUS = 0.35;
 export const MAX_MOVE_STEP2 = 0.1;
@@ -69,6 +71,10 @@ export const FOE_EYES = {
 } as const satisfies Record<keyof typeof FOE_HP, Eyes>;
 
 export const SOLDIER_EYES = { sight: 340, cone: 360 } as const satisfies Eyes;
+
+export const WEATHER2 = {
+  clear: 1, dusk: 0.8, night: 0.5, fog: 0.6, blizzard: 0.4, storm: 0.4,
+} as const satisfies Record<Weather2, number>;
 
 export type CoverHeight = 'low' | 'high' | 'wall';
 export type CoverMaterial = 'wood' | 'tin' | 'sandbag' | 'stone' | 'ice' | 'earth' | 'thinwall' | 'steel';
