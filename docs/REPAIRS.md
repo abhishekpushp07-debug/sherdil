@@ -842,3 +842,5 @@ P065.16 | missing file | was test/rules/mission-14.test.ts. Now test/rules/missi
 P065.16 | wrong fact | Keep the full export comparison after intentional contact and weapon corrections.
 
 P065.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three samples and record all three p99 values.
+
+P065.21 | missing file | Record the explicit no-data outcome in specs/P065/playtest.md. Revisit after three phone results.
