@@ -71,9 +71,12 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
   scene.add(sky, sun, sun.target, fill);
   const moon = new Color(0x14243d);
   const night = moon.clone();
+  const snowNight = new Color(0x1d3049);
   const embers = new Color(0x625658);
   const flareLight = new Color(0xffd59c);
-  const storm = new Color(0xc5d4de);
+  const limitedSky = new Color(0xc5d4de);
+  const overcast = new Color(0xbdcfdf);
+  const groundBounce = new Color(0x978675);
   let pass: ReturnType<typeof moonlitPass> | undefined;
   function light(pos: Vec, sight: number, afterDusk: boolean, illumination = 0, blizzard = false, nightSight = sight): void {
     sun.target.position.set(pos.x / METRE, 0, pos.y / METRE);
@@ -83,9 +86,10 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     sun.position.z -= 10;
     const limited = sight < 9000;
     const flare = afterDusk ? Math.max(0, Math.min(1, illumination)) : 0;
-    night.copy(moon).lerp(embers, flare);
+    night.copy(blizzard ? snowNight : moon).lerp(embers, flare);
     if (!portrait && !afterDusk && !limited && day === undefined) day = daySky(image, plate);
-    scene.background = afterDusk ? night : limited ? storm : plate;
+    const haze = blizzard ? overcast : limitedSky;
+    scene.background = afterDusk ? night : limited ? haze : plate;
     const clearNight = afterDusk && !blizzard && !portrait;
     if (clearNight && !pass) {
       pass = moonlitPass(plate, night);
@@ -95,17 +99,23 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
       pass.mesh.visible = clearNight;
       pass.flare.value = flare;
     }
-    fog.color.set(afterDusk ? night : limited ? storm : 0xbad3df);
+    fog.color.set(afterDusk ? night : limited ? haze : 0xbad3df);
     // At 220 m the high pass still needs rock detail. Haze softens the
     // far plane at 420 m. Restricted visibility keeps its own falloff.
     const daylight = portrait ? .009 : .0041;
     const fieldFog = limited ? .83 / (14 + sight / METRE) : afterDusk ? .013 : daylight;
     const nightFog = .83 / (14 + nightSight / METRE);
     fog.density = afterDusk ? nightFog + (fieldFog - nightFog) * flare : fieldFog;
-    sky.intensity = afterDusk ? .54 + .38 * flare : 1.65;
-    sun.intensity = afterDusk ? .36 + 2.15 * flare : limited ? 1.2 : 2.65;
-    sun.color.set(afterDusk ? 0xa0caff : 0xffe0ba).lerp(flareLight, flare);
-    fill.intensity = afterDusk ? .32 + .12 * flare : .55;
+    // Overcast snow gets more illumination from the sky and less from the key.
+    // Flare light brings back the warm ground bounce without changing sight.
+    sky.color.set(blizzard ? 0xd1e6fa : 0xddecff);
+    sky.groundColor.set(blizzard ? 0x788da2 : groundBounce).lerp(groundBounce, flare);
+    sky.intensity = afterDusk ? .54 + .38 * flare : blizzard ? 1.82 : 1.65;
+    const dayKey = blizzard ? .88 : limited ? 1.2 : 2.65;
+    const dayTint = blizzard ? 0xe1eef8 : 0xffe0ba;
+    sun.intensity = afterDusk ? .36 + 2.15 * flare : dayKey;
+    sun.color.set(afterDusk ? 0xa0caff : dayTint).lerp(flareLight, flare);
+    fill.intensity = afterDusk ? .32 + .12 * flare : blizzard ? .63 : .55;
   }
   function dispose() {
     plate.dispose();
