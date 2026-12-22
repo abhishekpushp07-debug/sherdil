@@ -1,5 +1,5 @@
-import type { ScreenDef } from './screens.ts';
-import { pop, push, replace, top, type Stack } from './stack.ts';
+import { hitTest, SCREENS, type ScreenDef } from './screens.ts';
+import { FADE_MS, pop, push, replace, top, type Stack } from './stack.ts';
 
 type ScreenId = ScreenDef['id'];
 
@@ -18,6 +18,9 @@ export type Controller = {
 export type RouterState = {
   readonly stack: Stack;
   readonly controllers: Readonly<Record<ScreenId, Controller | undefined>>;
+  readonly screens?: readonly ScreenDef[];
+  readonly changedAt?: number;
+  readonly pressed?: { readonly content: string; readonly at: number } | null;
 };
 
 function controllerAt(state: RouterState, id: ScreenId): Controller | undefined {
@@ -45,4 +48,17 @@ export function dispatch(state: RouterState, content: string): RouterState {
   current.leave();
   next.enter();
   return { ...state, stack };
+}
+
+export function tap(state: RouterState, x: number, y: number, nowMs: number): RouterState {
+  if (state.changedAt !== undefined && nowMs - state.changedAt < FADE_MS) return state;
+  const id = top(state.stack);
+  const screen = (state.screens ?? SCREENS).find(candidate => candidate.id === id);
+  if (!screen) return state;
+  const content = hitTest(screen, x, y);
+  if (content === null) return state;
+
+  const next = dispatch(state, content);
+  if (top(next.stack) !== id) return { ...next, changedAt: nowMs, pressed: null };
+  return { ...next, pressed: { content, at: nowMs } };
 }
