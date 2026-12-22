@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P035.19 [SOL] [T1] Check damage is counted by weapon
 - [x] P035.20 [SOL] [T1] Check seconds-to-kill
 - [x] P035.21 [ASTRA] [T5] Bench it in a crowd
+- [x] P035.26 [SOL] [T1] Fit the mortar pattern in the range camera
 - [ ] P035.22 [SOL] [T5] Look at the range pictures
 - [ ] P035.23 [SOL] [T5] Write the as-built note
 - [ ] P035.24 [SOL] [T1] Run the izzat check on new text
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P035.26  Fit the mortar pattern in the range camera   [SOL] [T1]
+Goal:   Show each of the four aiming marks in the level-eight reference.
+Read:   tools/shots.ts
+Change: tools/shots.ts
+Do:     Use the same scale as the grenade to compare radii across both ranges.
+Check:  LOOK: node tools/shots.ts weapons then compare levels 1, 4 and 8.
+Expect: Every mark is in view, with visibly larger radii than the grenade.
+If stuck: Keep the same indicators in both game views.

@@ -109,7 +109,7 @@ function weaponShot(id: WeaponId, level: number): void {
   }
   drawWorld(ctxOf(cv), w, fx, L);
   const crop = createCanvas(520, 520);
-  const half = id === 'grenade' ? VIEW.w / 2 : 230;
+  const half = id === 'grenade' || id === 'mortar' ? VIEW.w / 2 : 230;
   crop.getContext('2d').drawImage(cv, VIEW.w / 2 - half, 704 - half, 2 * half, 2 * half, 0, 0, 520, 520);
   saveJpg(crop, `wpn_${id}_${level}`);
 }
