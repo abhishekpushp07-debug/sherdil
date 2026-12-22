@@ -72,3 +72,16 @@ test('sniper: brain one', () => {
   assert.equal(shooter.aimAt, null);
   assert.equal(w.stats.hurtBy.sniper, 22 * w.m.scale.dmg);
 });
+
+test('sniper: brain two', () => {
+  const w = fresh();
+  const shooter = lockAim(w);
+  const hp = w.p.hp;
+  w.p.pos.y += 60;
+  for (let i = 0; i < Math.round(1.4 / DT); i++) updateEnemies(w);
+
+  const rail = w.events.find((event) => event.type === 'rail');
+  assert.ok(rail);
+  assert.equal(rail.b.y, shooter.pos.y);
+  assert.equal(w.p.hp, hp);
+});

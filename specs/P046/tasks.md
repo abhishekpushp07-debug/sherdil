@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P046.01 [SOL] [T1] Check Sniper Wala numbers against the design
 - [x] P046.02 [SOL] [T1] Test its health when it arrives
 - [x] P046.03 [SOL] [T1] Test: it locks a line, waits, then fires along
-- [ ] P046.04 [SOL] [T1] Test: it misses a soldier who stepped off the
+- [x] P046.04 [SOL] [T1] Test: it misses a soldier who stepped off the
 - [ ] P046.05 [SOL] [T1] Test its third rule
 - [ ] P046.06 [SOL] [T1] Test what it leaves behind
 - [ ] P046.07 [SOL] [T1] Test it against rocks and wire
