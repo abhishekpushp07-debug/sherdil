@@ -237,9 +237,13 @@ export function drawPickupLabel(c: Ctx, label: PickupLabel, x: number, y: number
 }
 
 function ground(c: Ctx, w: World, cam: Vec): void {
-  box(c, 0, 0, VIEW.w, VIEW.h, PAL.voidBlue);
   const { w: W, h: H } = w.m.size;
-  box(c, -cam.x, -cam.y, W, H, PAL.snow);
+  if (W < VIEW.w || H < VIEW.h) {
+    c.fillStyle = PAL.voidBlue;
+    c.fillRect(0, 0, VIEW.w, VIEW.h);
+  }
+  c.fillStyle = PAL.snow;
+  c.fillRect(-cam.x, -cam.y, W, H);
   c.save(); c.beginPath(); c.rect(-cam.x, -cam.y, W, H); c.clip();
   const T = 160;
   for (let gx = Math.floor(cam.x / T) - 1; gx <= Math.floor((cam.x + VIEW.w) / T) + 1; gx++) {
@@ -315,9 +319,11 @@ export function drawWorld(
   const see = vision(w);
   for (const fall of fx.falls) {
     if (isHidden(w, fall, see)) continue;
+    const x = fall.pos.x - cam.x, y = fall.pos.y - cam.y;
+    if (x < -64 || y < -64 || x > VIEW.w + 64 || y > VIEW.h + 64) continue;
     const pose = fallPose(fall.age);
     c.save();
-    c.translate(fall.pos.x - cam.x, fall.pos.y - cam.y);
+    c.translate(x, y);
     c.scale(pose.scale, pose.scale);
     c.globalAlpha = pose.alpha;
     drawEnemy(c, fall.kind, 0, 0, 0, 1, false, false);

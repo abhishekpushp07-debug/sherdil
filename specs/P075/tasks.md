@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.21 [SOL] [T5] Show the level-up ring before cards (repaired)
 - [x] P075.22 [SOL] [T5] Match the boss shield to its row (repaired)
 - [x] P075.23 [ASTRA] [T1] Check every animation ignores frame rate
-- [ ] P075.24 [ASTRA] [T5] Measure draw time after and compare
+- [x] P075.24 [ASTRA] [T5] Measure draw time after and compare
 - [ ] P075.25 [SOL] [T2] Phase gate: small animations
 
 ### P075.01  Write a draw-time measuring tool   [ASTRA] [T1]

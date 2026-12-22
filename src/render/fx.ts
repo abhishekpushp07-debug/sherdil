@@ -207,12 +207,25 @@ export function stainAlpha(age: number): number {
 }
 
 export function drawStains(c: Ctx, fx: Fx, cam: Vec): void {
-  for (const d of fx.decals) { // blood stains under everything that walks
+  for (const d of fx.decals) {
+    const x = d.x - cam.x, y = d.y - cam.y;
+    // The furthest fleck reaches 1.75 radii. Include room for screen shake.
+    const reach = 1.75 * d.r + 5;
+    if (x < -reach || y < -reach || x > VIEW.w + reach || y > VIEW.h + reach) continue;
     c.globalAlpha = stainAlpha(d.age);
-    disc(c, d.x - cam.x, d.y - cam.y, d.r, PAL.bloodDark);
-    for (let i = 0; i < 4; i++) disc(c, d.x - cam.x + (hash(d.seed, i) - 0.5) * d.r * 2.4, d.y - cam.y + (hash(i, d.seed) - 0.5) * d.r * 2.4, d.r * (0.25 + 0.3 * hash(d.seed + i, 7)), PAL.blood);
-    c.globalAlpha = 1;
+    disc(c, x, y, d.r, PAL.bloodDark);
+    // A single translucent fill keeps intersecting flecks from accumulating opacity.
+    c.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const dx = (hash(d.seed, i) - .5) * d.r * 2.4, dy = (hash(i, d.seed) - .5) * d.r * 2.4;
+      const r = d.r * (.25 + .3 * hash(d.seed + i, 7));
+      c.moveTo(x + dx + r, y + dy);
+      c.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+    }
+    c.fillStyle = PAL.blood;
+    c.fill();
   }
+  c.globalAlpha = 1;
 }
 
 export function boomPose(age: number, radius: number): { disc: number; core: number; alpha: number } {

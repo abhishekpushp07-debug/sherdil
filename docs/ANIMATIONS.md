@@ -29,3 +29,11 @@ On 22 December 2026 the median mean was **101.686 ms** and the median p99 was **
 | [x] | Stars | The victory report showed 50.4 px stars peaking at 60.48 px in sequence. |
 | [x] | Buttons | The screens test verifies 96% size at 20 ms and full size at 80 ms. |
 | [x] | Coin count | The results test reaches the full amount after 0.8 s. A tap in Chromium took the win report from 0 to 1,250 coins in one frame. |
+
+## After
+
+The median mean was **80.716 ms** against **101.686 ms** before, a change of **-20.6%**. Median p99 was **392.316 ms**. The final mean and p99 pairs were 146.307 and 695.524 / 77.053 and 170.377 / 80.716 and 392.316.
+
+The first implementation averaged 126.691 ms at the median, over the 10% limit. The pairs were 137.660 and 643.136 / 93.460 and 458.864 / 126.691 and 592.884. Profiling included frames with and without the new fall drawings. The machine showed long stalls even with falling enemies removed. The final renderer skips off-screen falls and stains, batches the four small stain marks into one fill, and avoids covering the whole canvas twice when the field already fills it.
+
+Individual runs varied widely. The observed median meets the relative budget, but this software stress test is still slow. These results do not establish a consistent speedup or smooth play on a device. The animation samples used controlled game states. The sniper check used Mission 5, where the sniper actually spawns.
