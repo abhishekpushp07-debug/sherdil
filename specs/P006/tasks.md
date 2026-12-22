@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P006.17 [SOL] [T1] Write the deny word list
 - [x] P006.18 [SOL] [T1] Reject denied words in game strings
 - [x] P006.19 [SOL] [T1] Check the simple design files
-- [ ] P006.20 [SOL] [T1] Check daily, medal and shop files
+- [x] P006.20 [SOL] [T1] Check daily, medal and shop files
 - [ ] P006.21 [SOL] [T1] Check screen boxes fit the screen
 - [ ] P006.22 [SOL] [T1] Check the sound recipes
 - [ ] P006.23 [SOL] [T1] Wire the validator as npm run validate

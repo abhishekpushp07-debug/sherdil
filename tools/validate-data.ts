@@ -242,12 +242,15 @@ function finiteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function checkDesignRows(file: string, data: unknown, check: (row: DesignRow, report: Report, index: number) => void): Problem[] {
-  if (!Array.isArray(data)) return [{ table: file, id: 'file', message: 'expected a list' }];
+function checkDesignRows(
+  file: string, data: unknown, check: (row: DesignRow, report: Report, index: number) => void, group?: string,
+): Problem[] {
+  if (!Array.isArray(data)) return [{ table: file, id: group ?? 'file', message: 'expected a list' }];
   const rows: readonly unknown[] = data;
   const problems: Problem[] = [];
   for (const [index, row] of rows.entries()) {
-    const report = (message: string): void => { problems.push({ table: file, id: index + 1, message }); };
+    const id = group === undefined ? index + 1 : `${group} ${index + 1}`;
+    const report = (message: string): void => { problems.push({ table: file, id, message }); };
     if (isDesignRow(row)) check(row, report, index);
     else report('expected an object');
   }
@@ -258,6 +261,50 @@ function requireText(row: DesignRow, fields: readonly string[], report: Report):
   for (const field of fields) {
     if (!hasText(row[field])) report(`${field} must contain non-empty text`);
   }
+}
+
+function checkUnique(row: DesignRow, field: 'id' | 'name', seen: Set<string>, report: Report): void {
+  const value = row[field];
+  if (!hasText(value)) {
+    report(`${field} must contain non-empty text`);
+    return;
+  }
+  if (seen.has(value)) report(`${field} ${value} repeats`);
+  seen.add(value);
+}
+
+function requireNonNegative(row: DesignRow, fields: readonly string[], report: Report): void {
+  for (const field of fields) {
+    const value = row[field];
+    if (!finiteNumber(value) || value < 0) report(`${field} must be non-negative and finite`);
+  }
+}
+
+const DAILY_COINS = [100, 150, 200, 250, 300, 400, 700] as const;
+
+function checkDaily(file: string, data: unknown): Problem[] {
+  const problems = checkDesignRows(file, data, (row, report, index) => {
+    const coins = DAILY_COINS[index];
+    if (coins === undefined) return;
+    const day = index + 1;
+    if (row.day !== day) report(`expected day ${day}, found ${String(row.day)}`);
+    if (row.coins !== coins) report(`day ${day} must award ${coins} coins, found ${String(row.coins)}`);
+  });
+  if (Array.isArray(data) && data.length !== DAILY_COINS.length) {
+    problems.push({ table: file, id: 'file', message: `expected ${DAILY_COINS.length} days, found ${data.length}` });
+  }
+  return problems;
+}
+
+function checkShop(file: string, data: unknown): Problem[] {
+  if (!isDesignRow(data)) return [{ table: file, id: 'file', message: 'expected an object with shop groups' }];
+  return ['uniforms', 'guns', 'helmets'].flatMap((group) => {
+    const seen = new Set<string>();
+    return checkDesignRows(file, data[group], (row, report) => {
+      checkUnique(row, 'id', seen, report);
+      requireNonNegative(row, ['coins', 'stars'], report);
+    }, group);
+  });
 }
 
 export function checkDesign(file: string, data: unknown): Problem[] {
@@ -274,6 +321,18 @@ export function checkDesign(file: string, data: unknown): Problem[] {
           report('notes must be a non-empty list of finite numbers');
         }
       });
+    case 'daily.json':
+      return checkDaily(file, data);
+    case 'medals.json': {
+      const seen = new Set<string>();
+      return checkDesignRows(file, data, (row, report) => {
+        checkUnique(row, 'id', seen, report);
+        requireText(row, ['name', 'how'], report);
+        requireNonNegative(row, ['coins'], report);
+      });
+    }
+    case 'shop.json':
+      return checkShop(file, data);
     default:
       return [{ table: file, id: 'file', message: 'no validation rules for this design file' }];
   }

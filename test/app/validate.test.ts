@@ -140,6 +140,36 @@ test('validate: design lists have their fields', () => {
   assert.equal(checkDesign('animations.json', [null])[0]?.id, 1);
 });
 
+test('validate: rewards and shop are sound', () => {
+  const daily = designList('daily.json');
+  assert.deepEqual(checkDesign('daily.json', daily), []);
+  const dailyProblems = checkDesign('daily.json', patchDesignRow(daily, 6, { day: 8, coins: 0 }));
+  assert.deepEqual(dailyProblems.map((problem) => problem.id), [7, 7]);
+  assert.match(dailyProblems[0]!.message, /expected day 7, found 8/);
+  assert.match(dailyProblems[1]!.message, /must award 700 coins/);
+  assert.equal(checkDesign('daily.json', daily.slice(1)).at(-1)?.id, 'file');
+
+  const medals = designList('medals.json');
+  assert.deepEqual(checkDesign('medals.json', medals), []);
+  const medalProblems = checkDesign('medals.json', [...patchDesignRow(medals, 0, { coins: -1 }), medals[0]]);
+  assert.deepEqual(medalProblems.map((problem) => problem.id), [1, medals.length + 1]);
+  assert.match(medalProblems[0]!.message, /coins must be non-negative/);
+  assert.match(medalProblems[1]!.message, /id .* repeats/);
+
+  const shop = readDesign('shop.json');
+  assert.ok(shop && typeof shop === 'object' && 'uniforms' in shop && 'guns' in shop && 'helmets' in shop);
+  assert.deepEqual(checkDesign('shop.json', shop), []);
+  for (const group of ['uniforms', 'guns', 'helmets'] as const) {
+    const rows = shop[group];
+    assert.ok(Array.isArray(rows));
+    const problems = checkDesign('shop.json', { ...shop, [group]: [...patchDesignRow(rows, 0, { coins: -1, stars: -1 }), rows[0]] });
+    assert.deepEqual(problems.map((problem) => problem.id), [`${group} 1`, `${group} 1`, `${group} ${rows.length + 1}`]);
+    assert.match(problems[0]!.message, /coins must be non-negative/);
+    assert.match(problems[1]!.message, /stars must be non-negative/);
+    assert.match(problems[2]!.message, /id .* repeats/);
+  }
+});
+
 test('validate: clean data has no problems', () => {
   assert.deepEqual(validateAll(), []);
 
