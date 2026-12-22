@@ -374,3 +374,7 @@ P042.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P043.09 | missing file | was: src/render/draw.ts | now: src/render/draw.ts, src/render/primitives.ts. Give the runner’s steel edge a named neutral palette entry that can be checked by the respect test.
 
 P043.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The first encounter displays the existing localized foe.tez entry. Verify it without creating a dormant duplicate.
+
+P044.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.bhaari. Validate all three shipped strings without duplicating the key.
+
+P044.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
