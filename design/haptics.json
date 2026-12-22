@@ -3,5 +3,6 @@
  { "weapon": "lmg", "vibration": "none" },
  { "weapon": "sniper", "vibration": "none" },
  { "weapon": "grenade", "vibration": "light" },
- { "weapon": "mortar", "vibration": "light" }
+ { "weapon": "mortar", "vibration": "light" },
+ { "weapon": "bofors", "vibration": "medium" }
 ]
