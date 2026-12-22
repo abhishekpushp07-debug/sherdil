@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { withChrome } from '../../tools/chrome.ts';
+import { capture } from '../../tools/see.ts';
 
 test('capture: chrome reads a page value', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'sherdil-page-'));
@@ -35,4 +36,13 @@ test('capture: page draws the card scene', async t => {
       [...document.querySelector('canvas').getContext('2d').getImageData(x,300,1,1).data])`);
     assert.deepEqual(pixels, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]]);
   });
+});
+
+test('capture: same seed and tick give same picture', async () => {
+  const options = { seed: 1999, tick: 30, size: { width: 1280, height: 720 } };
+  const first = await capture('card', options);
+  const second = await capture('card', options);
+  const next = await capture('card', { ...options, tick: 31 });
+  assert.ok(first.equals(second), 'Tick 30 changed between captures');
+  assert.ok(!first.equals(next), 'Tick 31 did not change the picture');
 });

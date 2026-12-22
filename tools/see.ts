@@ -43,6 +43,10 @@ export async function withScene<T>(name: string, { seed, size }: SceneOptions,
   });
 }
 
+export function capture(name: string, { seed, tick, size }: SceneOptions & { tick: number }): Promise<Buffer> {
+  return withScene(name, { seed, size }, frame => frame(tick));
+}
+
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
@@ -57,7 +61,7 @@ async function main() {
   const seed = integer(values.seed, 'seed');
   const tick = integer(values.tick, 'tick');
   const size = parseSize(values.size);
-  const png = await withScene(name, { seed, size }, frame => frame(tick));
+  const png = await capture(name, { seed, tick, size });
   mkdirSync('out/see', { recursive: true });
   const path = `out/see/${name}.png`;
   writeFileSync(path, png);

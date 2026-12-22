@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.14 [MAX] [T1] Make a capture page with a card
 - [x] S001.15 [STD] [T5] Add the see command
 - [x] S001.16 [MAX] [T5] Add the 3D mission scene
-- [ ] S001.17 [STD] [T1] Make captures repeatable
+- [x] S001.17 [STD] [T1] Make captures repeatable
 - [ ] S001.18 [MAX] [T5] Watch a scenario as a clip
 - [ ] S001.19 [STD] [T5] Add a contact sheet to watch
 - [ ] S001.20 [MAX] [T1] Render sound cues to WAV
