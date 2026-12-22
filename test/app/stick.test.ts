@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEAD, FULL, LEASH, STICK_OFF, stickDown, stickMove, stickUp, stickVector } from '../../src/app/stick.ts';
+import { DEAD, FULL, LEASH, STICK_OFF, stickDown, stickEvent, stickMove, stickUp, stickVector } from '../../src/app/stick.ts';
 
 const freshStick = () => stickDown(STICK_OFF, 1, 200, 900);
 
@@ -62,4 +62,15 @@ test('stick: lifting releases', () => {
   assert.deepEqual(released, { kind: 'off' });
   assert.equal(released, STICK_OFF);
   assert.deepEqual(stickVector(released), { mx: 0, my: 0 });
+});
+
+test('stick: cancel releases', () => {
+  const down = stickEvent(STICK_OFF, { kind: 'down', id: 1, x: 200, y: 900 });
+  const moving = stickEvent(down, { kind: 'move', id: 1, x: 260, y: 900 });
+  assert.deepEqual(stickVector(moving), { mx: 1, my: 0 });
+  assert.equal(stickEvent(moving, { kind: 'cancel', id: 2, x: 260, y: 900 }), moving);
+
+  const cancelled = stickEvent(moving, { kind: 'cancel', id: 1, x: 260, y: 900 });
+  assert.equal(cancelled, STICK_OFF);
+  assert.deepEqual(stickVector(cancelled), { mx: 0, my: 0 });
 });

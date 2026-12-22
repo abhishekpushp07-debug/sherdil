@@ -5,6 +5,13 @@ export type Stick =
   | { readonly kind: 'off' }
   | { readonly kind: 'on'; readonly id: number; readonly ox: number; readonly oy: number; readonly x: number; readonly y: number };
 
+export type StickEvent = {
+  readonly kind: 'down' | 'move' | 'up' | 'cancel';
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+};
+
 export const STICK_OFF: Stick = Object.freeze({ kind: 'off' });
 export const FULL = 60;
 export const DEAD = 8;
@@ -26,6 +33,15 @@ export function stickMove(stick: Stick, id: number, x: number, y: number): Stick
 
 export function stickUp(stick: Stick, id: number): Stick {
   return stick.kind === 'on' && stick.id === id ? STICK_OFF : stick;
+}
+
+export function stickEvent(stick: Stick, event: StickEvent): Stick {
+  switch (event.kind) {
+    case 'down': return stickDown(stick, event.id, event.x, event.y);
+    case 'move': return stickMove(stick, event.id, event.x, event.y);
+    case 'up':
+    case 'cancel': return stickUp(stick, event.id);
+  }
 }
 
 export function stickVector(stick: Stick): Pick<Input, 'mx' | 'my'> {
