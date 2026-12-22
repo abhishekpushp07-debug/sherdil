@@ -8,6 +8,7 @@ import { SCREENS } from './screens.ts';
 type CreditsOptions = {
   t(key: string): string;
   getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
+  getSave?(): { readonly seen: readonly string[] };
 };
 
 const palette = {
@@ -15,18 +16,23 @@ const palette = {
 };
 const saffron = '#e5b46e';
 const signaturePalette = { ...palette, text: saffron };
+const replayKey = 'story.replay';
 
-export function createCreditsController({ t, getPressed }: CreditsOptions): Controller {
+export function createCreditsController({ t, getPressed, getSave }: CreditsOptions): Controller {
   const screen = SCREENS.find(({ id }) => id === 'credits');
   if (!screen) throw new Error('Missing credits screen in design/screens.json');
   const body = { ...screen, elements: screen.elements.filter(({ content }) => content !== 'credits.respect') };
+  const withoutReplay = { ...body, elements: body.elements.filter(({ content }) => content !== replayKey) };
   const signature = { ...screen, elements: screen.elements.filter(({ content }) => content === 'credits.respect') };
+  const canReplay = () => getSave?.().seen.includes('story.intro') ?? false;
 
   return {
     enter() {},
     leave() {},
     action(content) {
-      return content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' };
+      if (content === 'menu.back') return { kind: 'pop' };
+      if (content === replayKey && canReplay()) return { kind: 'push', id: 'story' };
+      return { kind: 'stay' };
     },
     draw(c, nowMs) {
       c.save();
@@ -50,7 +56,7 @@ export function createCreditsController({ t, getPressed }: CreditsOptions): Cont
       line(c, 302, 767, 418, 767, '#9f8357', 1.4);
 
       const pressed = getPressed?.(nowMs);
-      drawScreen(c, body, t, {
+      drawScreen(c, canReplay() ? body : withoutReplay, t, {
         heading: 'app.tribute', palette, ...(pressed && { pressed }),
         icons: { diya: (ctx, a) => drawDiya(ctx, a.x, a.y, a.w, a.h, nowMs / 1000) },
       });

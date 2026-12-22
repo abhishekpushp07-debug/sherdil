@@ -19,7 +19,8 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.15 [SOL] [T5] Play the intro before the first mission
 - [x] P019.16 [SOL] [T5] Play part two before mission 11
 - [x] P019.17 [SOL] [T1] Play an ending after missions 10 and 20 (repaired)
-- [ ] P019.18 [SOL] [T5] Add the replay button to credits
+- [x] P019.18 [SOL] [T5] Add the replay button to credits
+- [ ] P019.26 [SOL] [T1] Bind the live credits save and mirror the new story controls
 - [ ] P019.19 [SOL] [T1] Replay the whole story from credits
 - [ ] P019.20 [SOL] [T1] Ask for the chowki music track
 - [ ] P019.21 [SOL] [T0] Fit all eleven lines in three languages
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; new work goes only at the end of the list.
+
+### P019.26  Bind the live credits save and mirror the new story controls   [SOL] [T1]
+Goal:   The live credits button and exported story controls use current game data.
+Read:   src/app/credits.ts, src/core/data/strings.ts, src/web/main.ts
+Change: src/web/main.ts, design/data.json
+Do:     Supply a live save getter to the credits controller and keep both labels in the design data export.
+Check:  node --input-type=module -e "import {STRINGS} from './src/core/data/strings.ts';import assert from 'node:assert/strict';import data from './design/data.json' with {type:'json'};assert.deepEqual(STRINGS,data.strings);"
+Expect: zero exit and no differences
+If stuck: Keep the existing story.next key.

@@ -131,6 +131,7 @@ export const STRINGS: Record<string, Row> = {
 
   'story.skip': ['Chhodne ke liye dabaayein', 'छोड़ने के लिए दबाए रखें', 'Hold to skip'],
   'story.next': ['Aage', 'आगे', 'Next'],
+  'story.replay': ['Kahani phir dekho', 'कहानी फिर देखें', 'Replay story'],
   'story.1': ['Phoolghati. Garmi ki chhuttiyan. Hari ghaas par bachche patang uda rahe the.', 'फूलघाटी। गर्मी की छुट्टियाँ। हरी घास पर बच्चे पतंग उड़ा रहे थे।', 'Phoolghati. Summer holidays. Children were flying kites on the green meadow.'],
   'story.2': ['Us dopahar jungle se hathiyaarband aatanki utre. Phoolghati phir kabhi waisi nahi rahi.', 'उस दोपहर जंगल से हथियारबंद आतंकी उतरे। फूलघाटी फिर कभी वैसी नहीं रही।', 'That afternoon armed terrorists came down from the forest. Phoolghati was never the same again.'],
   'story.3': ['Desh ki aankhen ghaati par thi. Usi raat barf ke raste ghuspaithiye Sher Choti par chadh gaye.', 'देश की आँखें घाटी पर थीं। उसी रात बर्फ़ के रास्ते घुसपैठिए शेर चोटी पर चढ़ गए।', 'The country was looking at the valley. That same night intruders climbed the snow route and took Sher Choti.'],
