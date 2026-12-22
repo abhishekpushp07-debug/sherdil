@@ -1,5 +1,5 @@
-import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
-import type { EnemyKind, Reward, RunResult, SaathiKind, Stats } from '../core/types.ts';
+import { ENDLESS, loadoutFor, MISSIONS } from '../core/data/missions.ts';
+import type { EnemyKind, Loadout, Reward, RunResult, SaathiKind, Stats } from '../core/types.ts';
 import { recordBest, type Save } from './save.ts';
 
 type StarProgress = { stars: Readonly<Record<number, number>> };
@@ -43,6 +43,10 @@ export function wonIds(save: StarProgress): number[] {
 
 export function totalStars(save: StarProgress): number {
   return missionIds.reduce((total, id) => total + (save.stars[id] ?? 0), 0);
+}
+
+export function loadoutForSave(save: StarProgress): Loadout {
+  return loadoutFor(wonIds(save), totalStars(save));
 }
 
 export function recordResult(save: Progress, { missionId, won, stars, seconds, kills, byKind }: FinishedResult): void {

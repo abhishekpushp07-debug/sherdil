@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { applyResult, loadoutForSave, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
 import type { RunResult } from '../../src/core/types.ts';
@@ -165,4 +165,11 @@ test('progress: won ids and total come from stars', () => {
   save.stars = { 1: 2, 2: 0, 4: 3 };
   assert.deepEqual(wonIds(save), [1, 4]);
   assert.equal(totalStars(save), 5);
+});
+
+test('progress: a new save offers INSAS only', () => {
+  const save = newSave();
+  assert.deepEqual(loadoutForSave(save), { weapons: ['insas'], passives: [], saathi: [] });
+  save.stars[1] = 1;
+  assert.deepEqual(loadoutForSave(save), { weapons: ['insas', 'lmg'], passives: [], saathi: [] });
 });
