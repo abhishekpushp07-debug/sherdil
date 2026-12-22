@@ -11,6 +11,6 @@ export function runnerGear({ pad, tube, loft }: Tailor, { chest, limbs }: Rig) {
     tube(grip, 0x332822, [0, 0, .05], [0, 0, -.073], .019);
     pad(grip, 0x34393c, [0, 0, -.067], [.034, .091, .012]);
     pad(grip, 0x959b9a, [0, .004, -.142], [.012, .036, .144]);
-    tube(grip, 0xc4ccca, [0, .013, -.17], [0, .016, -.251], .007);
+    tube(grip, 0x454a4a, [0, .013, -.17], [0, .016, -.251], .007);
   }
 }
