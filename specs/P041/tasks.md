@@ -28,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.22 [SOL] [T1] Choose which pick-ups get arrows (repaired)
 - [x] P041.28 [SOL] [T1] Share supply artwork between the map and the edge of the screen
 - [x] P041.23 [SOL] [T5] Draw arrows toward crates off screen (repaired)
-- [ ] P041.24 [SOL] [T5] Check all six powers in one played picture
+- [x] P041.24 [SOL] [T5] Check all six powers in one played picture
 - [ ] P041.25 [SOL] [T2] Phase gate: powers on the field
 
 ### P041.01  Test the Gussa power   [SOL] [T1]

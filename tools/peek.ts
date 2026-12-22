@@ -9,8 +9,8 @@ import { tr } from '../src/core/data/strings.ts';
 import { applyChoice } from '../src/core/levelup.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { World } from '../src/core/types.ts';
-import { BAND, drawSoldier, gearOf, PAL, drawWorld, fxNew, fxStep } from '../src/render/draw.ts';
-import { box, type Ctx } from '../src/render/primitives.ts';
+import { BAND, drawSoldier, gearOf, PAL, drawPickup, drawWorld, fxNew, fxStep } from '../src/render/draw.ts';
+import { box, text, type Ctx } from '../src/render/primitives.ts';
 
 function passiveCards(world: World) {
   for (const id of PASSIVE_IDS) applyChoice(world, { kind: 'passive', id, toLevel: 1 });
@@ -79,15 +79,28 @@ const languageFirst = first === '0' || first === '1' || first === '2';
 const lang = Number((languageFirst ? first : second) ?? 2);
 const variant = languageFirst ? second : first;
 const kind = SAATHI_ORDER.find(id => id === variant);
-if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst' && mode !== 'plane' && mode !== 'arrows')
+if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst' && mode !== 'plane' && mode !== 'arrows' && mode !== 'crates')
   || (lang !== 0 && lang !== 1 && lang !== 2)
   || (variant !== undefined && (mode !== 'squad-cards' || (variant !== 'level' && kind === undefined)))) {
-  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst|plane|arrows> [0|1|2] [level|rifle|marksman|gunner|medic]');
+  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst|plane|arrows|crates> [0|1|2] [level|rifle|marksman|gunner|medic]');
 }
 const world = createWorld(missionById(1), 9, expectedLoadout(1));
 const canvas = createCanvas(VIEW.w, VIEW.h);
 const c = canvas.getContext('2d') as unknown as Ctx;
-if (mode === 'timers' || mode === 'burst' || mode === 'plane' || mode === 'arrows') {
+if (mode === 'crates') {
+  const names = tr(lang);
+  const supplies = ['gussa', 'goli', 'roshni', 'tiranga', 'hawai', 'dawai'] as const;
+  for (const top of [0, 640]) {
+    box(c, 0, top, VIEW.w, 640, top ? '#132133' : PAL.snow);
+    supplies.forEach((id, i) => {
+      const x = 120 + 240 * (i % 3), y = top + 130 + 302 * Math.floor(i / 3);
+      c.save(); c.translate(x, y); c.scale(3, 3);
+      drawPickup(c, id, 0, 0, 0);
+      c.restore();
+      text(c, names('power.' + id), x, y + 99, 24, top ? PAL.white : PAL.ink, 'center', true);
+    });
+  }
+} else if (mode === 'timers' || mode === 'burst' || mode === 'plane' || mode === 'arrows') {
   const fx = fxNew();
   if (mode === 'arrows') {
     world.pickups = [
