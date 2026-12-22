@@ -4,7 +4,7 @@ import { botInput } from '../../src/core/bot.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createPlayer, createRecorder, newLog, nextInput, playLog, record } from '../../src/core/replay.ts';
 import { fingerprint, runMission } from '../../src/core/run.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
 import type { PassiveId, SaathiKind, WeaponId, World } from '../../src/core/types.ts';
 
@@ -204,4 +204,23 @@ test('replay: mission 10 matches', () => {
   const checkpoint = playLog({ ...log, end: sample.tick });
   assert.equal(checkpoint.enemies.find(enemy => enemy.kind === 'boss')?.hp, sample.hp);
   assert.equal(replay.enemies.find(enemy => enemy.kind === 'boss')?.hp, world.enemies.find(enemy => enemy.kind === 'boss')?.hp);
+});
+
+test('replay: stops at the end tick', () => {
+  const loadout = expectedLoadout(1);
+  const recorder = createRecorder(1, 1999, loadout);
+  const world = createWorld(missionById(1), 1999, loadout);
+  while (world.tick < 300 && (world.status === 'playing' || world.status === 'choosing')) {
+    const input = world.status === 'choosing' ? botInput(world) : { mx: world.tick < 120 ? 0.5 : 0, my: 0, pick: -1 };
+    record(recorder, world, input);
+    step(world, input);
+  }
+  const { log } = recorder;
+  assert.equal(log.end, 299, 'the pre-step recorder keeps updating while movement is unchanged');
+  assert.equal(world.tick, 300);
+  log.end = world.tick;
+  const replay = playLog(log);
+  assert.equal(replay.status, 'playing');
+  assert.equal(replay.tick, 300);
+  assert.equal(fingerprint(replay), fingerprint(world));
 });
