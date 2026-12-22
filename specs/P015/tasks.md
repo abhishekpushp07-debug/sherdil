@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.03 [SOL] [T1] Log a missing key once
 - [x] P015.04 [SOL] [T1] Require all three languages
 - [x] P015.05 [SOL] [T1] Format seconds as minutes and seconds
-- [ ] P015.06 [SOL] [T1] Format large numbers
+- [x] P015.06 [SOL] [T1] Format large numbers
 - [ ] P015.07 [SOL] [T5] Use the formatters in the result screen
 - [ ] P015.08 [SOL] [T1] Tell screens when language changes
 - [ ] P015.09 [SOL] [T1] Keep the chosen language
