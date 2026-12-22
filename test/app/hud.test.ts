@@ -1,4 +1,4 @@
-import { healthView, pulseAlpha } from '../../src/render/hud.ts';
+import { healthView, pulseAlpha, joshFraction } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -77,4 +77,12 @@ test('hud: pulse only when low', () => {
   }
   assert.equal(pulseAlpha(true, 0), 1);
   assert.ok(pulseAlpha(true, 7) < 0.56);
+});
+
+test('hud: josh bar fraction is capped', () => {
+  assert.equal(joshFraction(-1, 1), 0);
+  assert.equal(joshFraction(3, 1), 0.5);
+  assert.equal(joshFraction(9, 2), 0.9);
+  assert.equal(joshFraction(10, 2), 1);
+  assert.equal(joshFraction(99, 2), 1);
 });

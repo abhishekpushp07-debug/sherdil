@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.01 [SOL] [T5] Move the HUD into its own file
 - [x] P023.02 [SOL] [T1] Draw the health bar with low colour (repaired)
 - [x] P023.03 [SOL] [T1] Pulse the bar when health is low (repaired)
-- [ ] P023.04 [SOL] [T1] Draw josh bar and level
+- [x] P023.04 [SOL] [T1] Draw josh bar and level (repaired)
 - [ ] P023.05 [SOL] [T1] Show the clock the right way
 - [ ] P023.06 [SOL] [T1] Draw the kill counter
 - [ ] P023.07 [SOL] [T1] Write goal text for survive and deliver
@@ -58,7 +58,7 @@ If stuck: Drive the pulse from the world tick so it stops when the game is pause
 ### P023.04  Draw josh bar and level   [SOL] [T1]
 Goal:   joshFraction gives the progress to the next level, capped between 0 and 1.
 Read:   src/render/hud.ts, design/screens.json
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts
 Do:     1. Write the test "hud: josh bar fraction is capped". 2. Add joshFraction(xp, level) using joshNeed, capped between 0 and 1. 3. Draw bar and level text at the boxes given for hud in design/screens.json. 4. Keep the level word from key hud.level.
 Check:  npm run test:one -- "hud: josh bar"
 Expect: 1 pass, 0 fail

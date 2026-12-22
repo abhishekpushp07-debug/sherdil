@@ -17,6 +17,10 @@ export function pulseAlpha(low: boolean, tick: number): number {
   return low ? 0.775 + 0.225 * Math.cos((tick % 15) * 2 * Math.PI / 15) : 1;
 }
 
+export function joshFraction(xp: number, level: number): number {
+  return clamp(xp / joshNeed(level), 0, 1);
+}
+
 function bar(c: Ctx, y: number, ratio: number, color: string): void {
   box(c, 20, y, 253, 10, '#bed1ba40', undefined, 3);
   const width = 253 * clamp(ratio, 0, 1);
@@ -42,7 +46,7 @@ function drawVitals(c: Ctx, { p, tick }: World, lang: Localize): void {
   const need = joshNeed(p.level);
   text(c, `${lang('hud.level')} ${p.level}`, 20, 71, 23, AMBER, 'left', true);
   text(c, `${clamp(Math.floor(p.xp), 0, need)} / ${need}`, 273, 71, 21, PAPER, 'right', true);
-  bar(c, 88, p.xp / need, AMBER);
+  bar(c, 88, joshFraction(p.xp, p.level), AMBER);
 }
 
 export const PAUSE_BUTTON = { x: 604, y: 8, w: 102, h: 90 } as const;

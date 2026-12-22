@@ -59,3 +59,5 @@ P022.05 | missing file | was: src/app/brief.ts, test/app/brief.test.ts | now: sr
 P023.02 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Clamp health and warn below thirty percent and expose its helper to both cameras.
 
 P023.03 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Pulse the critical health outline on the simulation clock and expose its helper to both cameras.
+
+P023.04 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Bound the josh bar on both sides during a level change and expose its helper to both cameras.
