@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.11 [SOL] [T1] Read the player's own value from the save
 - [x] P083.12 [SOL] [T1] Find the player's rank in the list
 - [x] P083.13 [SOL] [T5] Draw the four tabs (repaired)
-- [ ] P083.14 [SOL] [T5] Draw the mission picker
+- [x] P083.14 [SOL] [T5] Draw the mission picker
 - [ ] P083.15 [SOL] [T5] Draw rank, name and value rows
 - [ ] P083.16 [SOL] [T5] Pin the player's own row
 - [ ] P083.17 [SOL] [T1] Show the offline note with its time

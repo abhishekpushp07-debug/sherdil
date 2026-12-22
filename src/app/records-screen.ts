@@ -1,6 +1,6 @@
 import type { BoardRow } from '../platform/net.ts';
 import { NIGHT, PAPER } from '../render/cover.ts';
-import { box, type Ctx } from '../render/primitives.ts';
+import { box, line, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { fitText } from './fitText.ts';
 import { BOARD_CHOICES, BOARD_TABS, type BoardChoice, type BoardTab } from './records.ts';
@@ -33,6 +33,9 @@ function area(content: string): Box {
 }
 
 const tabArea = area('4 tabs');
+const picker = area('mission picker');
+const leftPicker = { x: picker.x, y: picker.y, w: 62, h: picker.h };
+const rightPicker = { ...leftPicker, x: picker.x + picker.w - leftPicker.w };
 const tabGap = 8;
 const tabWidth = (tabArea.w - tabGap * (BOARD_TABS.length - 1)) / BOARD_TABS.length;
 const tabs = BOARD_TABS.map((tab, i) => ({
@@ -79,6 +82,24 @@ function backdrop(c: Ctx, image?: HTMLImageElement): void {
   c.fillRect(0, 0, 720, end);
 }
 
+function arrow(c: Ctx, bounds: Box, direction: 1 | -1): void {
+  const { x, y, w, h } = bounds;
+  box(c, x, y, w, h, '#204155', '#67858d', 9);
+  const cx = x + w / 2, cy = y + h / 2;
+  line(c, cx - direction * 5, cy - 10, cx + direction * 6, cy, PAPER, 3);
+  line(c, cx + direction * 6, cy, cx - direction * 5, cy + 10, PAPER, 3);
+}
+
+function drawPicker(c: Ctx, state: RecordsScreenState, t: Label): void {
+  if (state.tab === 'stars') return;
+  const choice = state.choices[state.tab];
+  const key = typeof choice === 'number' ? `m${choice}.name` : choice === 'week' ? 'records.week' : 'records.allTime';
+  box(c, picker.x, picker.y, picker.w, picker.h, '#142f40ee', '#4e6c7d', 10);
+  arrow(c, leftPicker, -1);
+  arrow(c, rightPicker, 1);
+  label(c, t(key), { x: picker.x + 74, y: picker.y, w: picker.w - 148, h: picker.h }, 29, PAPER);
+}
+
 export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, _view: RecordsBoardView, _own: OwnRecord, t: Label,
   options: RecordsScreenOptions = {}): void {
   c.save();
@@ -91,5 +112,6 @@ export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, _view: Reco
     box(c, entry.x, entry.y, entry.w, entry.h, active ? '#e2bd83' : '#163143', active ? '#ffe2ad' : '#517180', 9);
     label(c, t(`records.tab.${entry.tab}`), { x: entry.x + 8, y: entry.y, w: entry.w - 16, h: entry.h }, 27, active ? NIGHT : PAPER);
   }
+  drawPicker(c, state, t);
   c.restore();
 }
