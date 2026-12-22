@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { actionFor, faceAt, homeLeave, HOME_LEAVE_ASK, homeBack, homePress, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
+import { statusFor } from '../../src/app/daily.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
 const TODAY = '2025-03-01';
@@ -212,4 +213,14 @@ test('home refresh: return', () => {
   assert.equal(controller.view.stars, 2);
   assert.equal(controller.view.dailyBadge, false);
   assert.equal(controller.view.medalBadge, 0);
+});
+
+test('home badge: follows daily status', () => {
+  for (const lastDay of ['2025-02-01', TODAY, '2025-03-02']) {
+    const save = newSave();
+    save.daily.lastDay = lastDay;
+    save.daily.streakDay = 7;
+    const status = statusFor(save.daily, TODAY);
+    assert.equal(homeView(save, TODAY).dailyBadge, status.kind === 'ready');
+  }
 });

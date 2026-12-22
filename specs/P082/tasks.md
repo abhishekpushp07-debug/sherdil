@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.14 [SOL] [T1] Choose the button's state from status
 - [x] P082.26 [SOL] [T1] Verify the daily wallet on disk before publishing the reward
 - [x] P082.15 [SOL] [T5] Claim when the button is tapped (repaired)
-- [ ] P082.16 [SOL] [T1] Badge the home button when unclaimed
+- [x] P082.16 [SOL] [T1] Badge the home button when unclaimed
 - [ ] P082.17 [ASTRA] [T1] Give the server claim a typed result
 - [ ] P082.18 [ASTRA] [T1] Claim online with an offline fallback
 - [ ] P082.19 [ASTRA] [T1] Treat a slow server as offline

@@ -1,3 +1,4 @@
+import { statusFor } from './daily.ts';
 import { lookFor } from '../render/look.ts';
 import { formatCoins } from './economy.ts';
 import { endlessOpen } from './progress.ts';
@@ -41,13 +42,12 @@ function unseenMedalMarks(save: Save): string[] {
 export function homeView(save: Save, today: string): HomeView {
   let stars = 0;
   for (let mission = 1; mission <= CAMPAIGN_MISSIONS; mission++) stars += save.stars[mission] ?? 0;
-  const { lastDay } = save.daily;
   return {
     coins: save.coins,
     stars,
     maxStars: MAX_STARS,
     endlessOpen: endlessOpen(save),
-    dailyBadge: lastDay === null || lastDay < today,
+    dailyBadge: statusFor(save.daily, today).kind === 'ready',
     medalBadge: unseenMedalMarks(save).length,
   };
 }
