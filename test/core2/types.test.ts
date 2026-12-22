@@ -19,7 +19,7 @@ test('types: the eight core shapes exist', () => {
   const event: Event2 = { type: 'stance', stance: soldier.stance };
   const seed = 7;
   const world: World2 = {
-    tick: 0, seed, rng: rngNew(seed), size: { w: 10, h: 6 }, soldier,
+    tick: 0, seed, rng: rngNew(seed), nextId: cover.id + 1, size: { w: 10, h: 6 }, soldier,
     foes: [foe], civilians: [], items: [item], cover: [cover], zones: [zone],
     events: [event], status: 'playing',
   };

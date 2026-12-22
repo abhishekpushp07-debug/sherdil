@@ -71,3 +71,57 @@ test('world: createWorld2 places the scenario', async () => {
   assert.throws(() => createWorld2({ ...scenario, foes: [{ ...first, id: 0 }] }, 7), /reserved soldier id 0/);
   assert.throws(() => createWorld2({ ...scenario, soldier: { x: -1, y: 0 } }, 7), /Soldier starts outside the map/);
 });
+
+test('world: new ids are unique and repeatable', async () => {
+  const { addFoe, addItem, createWorld2 } = await import('../../src/core2/world.ts');
+  const item = { itemId: 'bandage', pos: { x: 31, y: 111 }, count: 1 };
+  const foe = {
+    kind: 'dhaava', pos: { x: 31, y: 90 }, routine: { k: 'patrol' as const, points: [{ x: 32, y: 90 }] },
+  };
+
+  for (const group of ['cover', 'items', 'foes'] as const) {
+    const scenario = SCENARIOS.range();
+    const [entity] = scenario[group];
+    assert.ok(entity);
+    entity.id = 500;
+    const worlds = [createWorld2(scenario, 7), createWorld2(scenario, 7)];
+
+    for (const world of worlds) {
+      assert.equal(world.nextId, 501);
+      assert.equal(addItem(world, item), 501);
+      const gone = addFoe(world, foe);
+      assert.equal(gone, 502);
+      assert.equal(world.foes.pop()?.id, gone);
+      assert.throws(() => addFoe(world, { ...foe, kind: 'toString' }), /Unknown foe kind.*toString/);
+      assert.equal(world.nextId, 503);
+      assert.equal(addItem(world, item), 503);
+      assert.equal(addFoe(world, foe), 504);
+      assert.equal(world.nextId, 505);
+      const ids = [world.soldier.id, ...[...world.cover, ...world.items, ...world.foes].map(({ id }) => id)];
+      assert.equal(new Set(ids).size, ids.length);
+
+      const addedItem = world.items.find(({ id }) => id === 503);
+      const addedFoe = world.foes.find(({ id }) => id === 504);
+      assert.ok(addedItem && addedFoe?.routine?.k === 'patrol');
+      assert.deepEqual(addedItem, { ...item, id: 503 });
+      assert.equal(addedFoe.hp, 90);
+      assert.deepEqual(addedFoe.pos, foe.pos);
+      assert.deepEqual(addedFoe.routine, foe.routine);
+      assert.notEqual(addedItem.pos, item.pos);
+      assert.notEqual(addedFoe.pos, foe.pos);
+      assert.notEqual(addedFoe.routine.points, foe.routine.points);
+      assert.notEqual(addedFoe.routine.points[0], foe.routine.points[0]);
+    }
+    assert.deepEqual(worlds[0], worlds[1]);
+  }
+
+  const limit = SCENARIOS.range();
+  const [cover] = limit.cover;
+  assert.ok(cover);
+  cover.id = Number.MAX_SAFE_INTEGER - 1;
+  const world = createWorld2(limit, 7);
+  assert.equal(addItem(world, item), Number.MAX_SAFE_INTEGER);
+  assert.throws(() => addFoe(world, foe), /entity ids/);
+  assert.throws(() => addItem(world, item), /entity ids/);
+  assert.equal(world.items.at(-1)?.id, Number.MAX_SAFE_INTEGER);
+});

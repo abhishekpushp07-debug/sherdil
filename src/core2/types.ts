@@ -45,6 +45,7 @@ export type World2 = {
   tick: number;
   seed: number;
   rng: Rng;
+  nextId: number;
   scenarioId?: string;
   size: { w: number; h: number };
   soldier: Soldier;

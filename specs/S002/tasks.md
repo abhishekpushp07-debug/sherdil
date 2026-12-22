@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.08 [STD] [T1] Walk the soldier with the stick
 - [x] S002.09 [STD] [T1] Ignore a bad stick value
 - [x] S002.10 [STD] [T1] Keep the soldier inside the map (repaired)
-- [ ] S002.11 [STD] [T1] Give new things stable ids
+- [x] S002.11 [STD] [T1] Give new things stable ids (repaired)
 - [ ] S002.12 [MAX] [T1] Fingerprint a world
 - [ ] S002.13 [STD] [T1] Record and replay a run
 - [ ] S002.14 [STD] [T1] Add the do-nothing test player
@@ -122,7 +122,7 @@ If stuck: Export the radius from src/core2/data/index.ts if a second file needs 
 ### S002.11  Give new things stable ids   [STD] [T1]
 Goal:   addFoe and addItem give ids that are unique in a world and the same for the same order of calls.
 Read:   src/core2/world.ts, src/core2/types.ts
-Change: src/core2/world.ts, src/core2/types.ts, test/core2/world.test.ts
+Change: src/core2/world.ts, src/core2/types.ts, test/core2/world.test.ts, test/core2/types.test.ts
 Do:     1. Write the test "world: new ids are unique and repeatable": two worlds, same calls, same ids; no id repeats after removing a foe. 2. Add nextId to World2, set above the largest scenario id. 3. Export addFoe(world, spec) and addItem(world, spec) returning the id.
 Check:  npm run test:one -- "world: new ids are unique and repeatable"
 Expect: 1 pass, 0 fail

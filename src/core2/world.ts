@@ -1,7 +1,7 @@
 import { rngNew } from '../core/rng.ts';
 import { FOE_HP, PLAYER2 } from './data/index.ts';
 import { checkScenario, type Scenario2 } from './scenario.ts';
-import type { Foe, World2 } from './types.ts';
+import type { Foe, Item, World2 } from './types.ts';
 
 function createFoe({ id, kind, pos, routine }: Scenario2['foes'][number]): Foe {
   if (!Object.hasOwn(FOE_HP, kind)) throw new Error(`Unknown foe kind ${kind}`);
@@ -27,14 +27,18 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
   if (problems.length > 0) throw new Error(`Invalid scenario ${scenario.id}: ${problems.join(', ')}`);
 
   const soldierId = 0;
-  if ([...scenario.cover, ...scenario.items, ...scenario.foes].some(({ id }) => id === soldierId)) {
-    throw new Error(`Scenario ${scenario.id} uses reserved soldier id ${soldierId}`);
+  let nextId = soldierId + 1;
+  for (const { id } of [...scenario.cover, ...scenario.items, ...scenario.foes]) {
+    if (id === soldierId) throw new Error(`Scenario ${scenario.id} uses reserved soldier id ${soldierId}`);
+    if (!Number.isSafeInteger(id)) throw new Error(`Scenario ${scenario.id} has invalid entity id ${id}`);
+    nextId = Math.max(nextId, id + 1);
   }
 
   return {
     tick: 0,
     seed,
     rng: rngNew(seed),
+    nextId,
     scenarioId: scenario.id,
     size: { ...scenario.size },
     soldier: { id: soldierId, pos: { ...scenario.soldier }, facing: 0, stance: 'stand', hp: PLAYER2.hp },
@@ -47,4 +51,24 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
     events: [],
     status: 'playing',
   };
+}
+
+function nextEntityId(world: World2): number {
+  const id = world.nextId;
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error('World has no available entity ids');
+  return id;
+}
+
+export function addFoe(world: World2, spec: Omit<Scenario2['foes'][number], 'id'>): number {
+  const id = nextEntityId(world);
+  world.foes.push(createFoe({ ...spec, id }));
+  world.nextId = id + 1;
+  return id;
+}
+
+export function addItem(world: World2, { itemId, pos, count }: Omit<Item, 'id'>): number {
+  const id = nextEntityId(world);
+  world.items.push({ id, itemId, pos: { ...pos }, count });
+  world.nextId = id + 1;
+  return id;
 }

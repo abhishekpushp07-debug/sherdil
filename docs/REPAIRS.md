@@ -1176,3 +1176,5 @@ P094.11 | missing file | Use the live rendering and input modules. Exercise the 
 S001.18 | missing file | was: tools/chrome.ts was read-only and a 30 s screenshot timeout interrupted the 120-frame WATCH | now: allow tools/chrome.ts to give rendering and screenshots up to 180 s per call, preserving every tick and the original check.
 
 S002.10 | missing file | was: src/core2/data/index.ts was read-only despite the card's radius export | now: allow src/core2/data/index.ts to hold the specified 0.35 m radius under rule 10, preserving the original check.
+
+S002.11 | missing file | was: the typed World2 fixture in test/core2/types.test.ts could not initialize the new required nextId | now: allow that fixture to initialize nextId above its highest entity ID, preserving the original check.
