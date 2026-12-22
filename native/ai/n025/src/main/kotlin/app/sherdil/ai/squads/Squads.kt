@@ -115,8 +115,11 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** Radio reports that have not arrived yet, oldest first. */
     internal val messages = mutableListOf<Message>()
 
-    /** When the newest contact that went out by radio was seen. Nobody sends news as old again, although a radio man who was far then missed it. */
+    /** When the newest contact that went out by radio was seen. Every radio man has had it since, so nobody sends it again. */
     internal var aired = -1L
+
+    /** The places the author chose where men may join the fight. */
+    val entries: List<EntryPoint> get() = plan.entries
 
     /** In id order. */
     val all: Collection<Squad> get() = byId.values

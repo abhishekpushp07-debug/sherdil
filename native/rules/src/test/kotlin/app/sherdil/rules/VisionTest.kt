@@ -49,6 +49,13 @@ class VisionTest {
             assertEquals(1, each.zones.size)
             assertEquals(5.0, each.terrain.height(Vec2(20.0, 30.0)))
         }
+        // A mountain given to the world travels with its copies.
+        val mountain = object : Terrain {
+            override fun height(at: Vec2) = 9.0
+            override fun surface(at: Vec2) = Surface.SNOW
+        }
+        val high = World(seed = 7, Size(50.0, 50.0), Soldier(0, Vec2(1.0, 1.0), 100.0), nextId = 1, terrain = mountain)
+        assertEquals(9.0, high.copy().terrain.height(Vec2(5.0, 5.0)))
         val plain = open.world(seed = 7)
         assertEquals(Weather.CLEAR, plain.weather)
         assertEquals(emptyList(), plain.lamps)
@@ -149,6 +156,9 @@ class VisionTest {
             assertEquals(true to true, world().seen(east(range), stance))
             assertEquals(false to true, world().seen(east(range + 0.01), stance))
         }
+        assertEquals(true, world().also { it.foes[0].heading = 0.0 }.seen(watcher.pos).first, "A man on the same spot is not missed")
+        // Darkness and a low stance both shorten the range.
+        assertEquals(listOf(true, false), listOf(16.8, 17.0).map { world(Weather.NIGHT).seen(east(it), Stance.CROUCH).first })
         // The stance of whoever is looked at counts. The soldier's own changes nothing for him.
         val low = world().also { it.foes[0].stance = Stance.PRONE }
         assertEquals(true, low.seen(east(170.0)).second)
@@ -163,7 +173,12 @@ class VisionTest {
         lit.foes[0].heading = -PI / 2
         assertEquals(false to true, lit.seen(soldierAt, Stance.CROUCH), "Light does not widen the cone")
 
+        // The soldier too sees what is lit, not what lies near his own lamp.
+        assertEquals(true, world(Weather.NIGHT, lamp = watcher.pos).seen(east(200.0)).second)
+        assertEquals(false, world(Weather.NIGHT, lamp = east(200.0)).seen(east(200.0)).second)
+
         assertEquals(false to true, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt, Stance.CROUCH))
+        assertEquals(false to false, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt, Stance.PRONE), "Lying down behind a low wall hides them both")
         assertEquals(true to true, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt))
         assertEquals(true to true, world(cover = CoverKind.STONE_WALL_LOW, ground = 3.0).seen(soldierAt, Stance.CROUCH))
         assertEquals(false to false, world(cover = CoverKind.BRICK_WALL).seen(soldierAt))
@@ -189,6 +204,8 @@ class VisionTest {
         assertEquals(listOf(7L, 12L), step(), "He stepped behind the wall")
         moving.pos = Vec2(30.0, 30.0)
         assertEquals(listOf(7L, 12L, 40L), step())
+        moving.surrendered = true
+        assertEquals(listOf(7L, 12L, 40L), step(), "He gave up, but he is still in view")
 
         // A man who falls leaves the list at once. His body is back on it a tick later, but nobody aims at it.
         checkNotNull(world.foe(7)).hp = 1.0

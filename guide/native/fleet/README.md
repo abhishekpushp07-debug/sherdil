@@ -97,6 +97,15 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 12. **A far patrol walks the same path as a near one.** N022 gives `walkRoutine(world, foe, ticks)`, which moves a calm man several ticks in one call, with the same stops and turns. A man whom N022 skips has no velocity.
 13. **`world.death` belongs to the current fall.** Healing a man back above 0 clears it. (N010)
 
+## From stand-ins to one real enemy
+
+A phase that is proved only on stand-ins has proved nothing about the game. So the enemy phases now connect from the bottom up, and each one does it as soon as the one below it has:
+
+1. `Rules.withMinds()`, `withFighting()`, `withPressure()`, `withSquads()`, `withMorale()` and `withDirector()` take no arguments, and each contains the one below it. `Rules.BASE.withDirector()` is the whole enemy.
+2. No interface in main sources stands in for a phase below. The code calls that phase directly. Fakes live in tests only, and only where a case cannot be set up for real.
+3. Each phase has one test named "Real · …" that starts from a plain `Scenario`, sets nothing by hand, steps `Rules.BASE.with…()` and sees its behaviour happen: a man on patrol notices the soldier and goes for him (N022), takes cover and hits him (N023), pins him and comes from the side (N024), calls his squad (N025), loses his nerve (N026), and the director brings help from a fair place (N027).
+4. The pockets proved on stand-ins are run again on the real connection. Until then their evidence row says "stand-in".
+
 ## Two joint branches
 
 - `claude/sherdil-native` is always green: every build passes there. Start from it and merge it every ten pockets.

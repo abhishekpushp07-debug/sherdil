@@ -12,6 +12,9 @@ operator fun Vec2.times(scale: Double) = Vec2(x * scale, y * scale)
 /** Metres lost to rounding at most. Distances such as 4.1 less 1.1 come out a little under or over what the map says. */
 internal const val HAIR = 1e-9
 
+/** Shares of a line closer than this are one place, such as a corner it touches or the edge two shapes have in common. */
+internal const val SLIVER = 1e-12
+
 val Vec2.length get() = sqrt(x * x + y * y)
 
 fun distance(a: Vec2, b: Vec2) = (b - a).length
@@ -58,6 +61,12 @@ operator fun Shape.contains(point: Vec2): Boolean {
         }
         is Shape.Box -> point.x in x..x + w && point.y in y..y + h
     }
+}
+
+/** Well inside. Someone who only touches the edge is not held. */
+internal fun Shape.holds(point: Vec2) = when (this) {
+    is Shape.Circle -> distance(Vec2(x, y), point) < r - HAIR
+    is Shape.Box -> min(point.x - x, x + w - point.x) > HAIR && min(point.y - y, y + h - point.y) > HAIR
 }
 
 fun Shape.isSolid() = when (this) {

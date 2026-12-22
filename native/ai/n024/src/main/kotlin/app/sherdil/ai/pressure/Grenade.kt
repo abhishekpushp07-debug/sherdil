@@ -33,7 +33,7 @@ private const val FLIGHT_TICKS = 9L * TICKS_PER_SECOND / 10
 private const val BEEP_TICKS = TICKS_PER_SECOND / 2L
 
 /** How far a throw may land from where it was aimed, in metres. */
-private const val SCATTER = 1.5
+internal const val SCATTER = 1.5
 private const val SCATTER_TRIES = 20
 
 /** Metres above the ground, so a low wall shelters a man who ducks. */

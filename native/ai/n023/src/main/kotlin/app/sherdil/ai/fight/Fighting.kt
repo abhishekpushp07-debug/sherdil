@@ -1,5 +1,7 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.withMinds
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Part
@@ -7,19 +9,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
-
-/** How a foe stands towards the soldier: unaware, fighting him, or looking for the man he lost. */
-enum class Fight { CALM, COMBAT, LOST }
-
-/**
- * All that a foe knows about the soldier. He plans with the last place he knew, never with the real one.
- * A far foe is too distant to matter, so he is left out until he comes near.
- */
-class Known(val stance: Fight, val seesNow: Boolean, val lastKnown: Vec2?, val far: Boolean = false)
-
-fun interface Knows {
-    fun of(world: World, foe: Foe): Known
-}
+import app.sherdil.rules.hostile
 
 /** What one foe does in the fight. */
 class Fighter {
@@ -260,11 +250,12 @@ class Fighting private constructor() : Part {
     }
 }
 
-/** Adds the fight. The caller says what each foe knows. */
-fun Rules.withFighting(knows: Knows): Rules = with(Stage.AI) { world ->
+/** Adds the fight, with the senses and the minds under it. */
+fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world ->
     val fighting = Fighting.attach(world)
     fighting.refresh(world)
-    val active = world.foes.filter { it.hp > 0.0 && !it.surrendered && !knows.of(world, it).far }.sortedBy { it.id }
+    val senses = Senses.of(world)
+    val active = world.foes.filter { it.hostile && !senses[it].far }.sortedBy { it.id }
     fighting.keepOnly(active.mapTo(hashSetOf()) { it.id })
     fighting.search(world)
 }
