@@ -57,17 +57,23 @@ test('cards: number labels exist', () => {
   }
 });
 
-test('strings: passive stats', () => {
+function checkCardLabels(keys: readonly string[]): void {
   const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
     strings: Record<string, readonly string[]>;
   };
-  for (const key of ['card.num.guard', 'card.num.maxhp', 'card.num.regen']) {
+  for (const key of keys) {
     const row = STRINGS[key];
     assert.equal(row?.length, 3, key);
     assert.ok(row?.every(label => label.trim().length > 0 && label.length < 30), key);
     assert.deepEqual(design.strings[key], row, key);
   }
+}
+
+test('strings: passive stats', () => {
+  checkCardLabels(['card.num.guard', 'card.num.maxhp', 'card.num.regen']);
 });
+
+test('strings: squad level line', () => checkCardLabels(['card.name.squad', 'card.num.power']));
 
 test('cards: passive totals', () => {
   const world = createWorld(missionById(1), 9, loadoutFor([], 0));
