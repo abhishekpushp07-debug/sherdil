@@ -4,41 +4,63 @@ import { gripPose } from './soldier-rifle.ts';
 
 const unit = (n: number) => Math.max(0, Math.min(1, n));
 
+function smooth(value: number) {
+  const t = unit(value);
+  return t * t * (3 - 2 * t);
+}
+
 export type TravelPose = { phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number };
 
 function travelLegs({ hips, limbs }: Rig) {
-  const feet = limbs.map((leg) => ({ ...leg, target: new Vector3() }));
+  const feet = limbs.map((leg) => ({ ...leg, target: new Vector3(), yaw: 0, roll: 0 }));
   const down = new Vector3(0, -1, 0), up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0);
   const axis = new Vector3(), knee = new Vector3(), shinDirection = new Vector3();
   const shinTurn = new Quaternion(), footTurn = new Quaternion(), pitch = new Quaternion();
 
-  return (travel: TravelPose, run: number, settled: number): void => {
-    for (const { side, thigh, shin, foot, target } of feet) {
+  return (travel: TravelPose, run: number, settled: number, drive: number): void => {
+    for (const leg of feet) {
+      const { side, thigh, shin, foot, target } = leg;
       const phase = (travel.phase + (side < 0 ? 0.5 : 0)) % 1;
       const half = travel.cycleLength * travel.stance / 2;
       let reach = half - phase * travel.cycleLength;
       let lift = 0;
-      if (phase > travel.stance) {
-        const swing = (phase - travel.stance) / (1 - travel.stance);
-        const ease = swing * swing * (3 - 2 * swing);
+      const swing = Math.max(0, (phase - travel.stance) / (1 - travel.stance));
+      if (swing > 0) {
+        const ease = smooth(swing);
         // Match the stance's backwards foot velocity at both ends of the swing.
-        reach = -half + 2 * half * ease - travel.cycleLength * (1 - travel.stance) * swing * (1 - swing) * (1 - 2 * swing);
-        lift = Math.sin(Math.PI * swing) ** 2 * (0.05 + 0.19 * run) * travel.blend;
+        const arc = swing * (1 - swing);
+        const follow = arc * (1 - 2 * swing) * (1 - 3.5 * arc);
+        reach = -half + 2 * half * ease - travel.cycleLength * (1 - travel.stance) * follow;
+        const recovery = 1 + 0.7 * drive * (1 - swing) ** 2;
+        lift = Math.sin(Math.PI * swing) ** 2 * (0.05 + 0.19 * run - 0.07 * drive) * recovery * travel.blend;
       }
-      reach *= travel.blend;
+      // Land closer to the hips and let the back leg finish the stride.
+      reach = (reach - 0.34 * half * drive) * travel.blend;
       const lateral = Math.abs(travel.x) * travel.blend;
       target.set(side * (0.102 + 0.027 * lateral + 0.082 * settled) + travel.x * reach,
         0.08 + lift, side * (0.044 * (1 - travel.blend) + 0.102 * lateral + 0.115 * settled) + travel.z * reach);
 
+      // Roll about the sole's front edge (-0.216 m from the ankle) into push-off.
+      // Fold the heel early in flight and unwind the boot before landing.
+      const push = smooth((phase / travel.stance - 0.52) / 0.8);
+      const roll = 1.08 * drive * push * (1 - smooth((swing - 0.16) / 0.66));
+      leg.yaw = -0.42 * travel.x * travel.blend - side * (0.07 + 0.09 * settled);
+      leg.roll = roll + lift * 2.4 * (1 - drive);
+      const rise = Math.sin(roll), turn = 1 - Math.cos(roll);
+      const back = 0.216 * turn + 0.08 * rise;
+      target.x -= Math.sin(leg.yaw) * back;
+      target.z -= Math.cos(leg.yaw) * back;
+      target.y += 0.216 * rise - 0.08 * turn;
+
       // Lower the hips as needed so a long cross-step keeps its boot on the snow.
-      const extension = -shin.position.y - foot.position.y - 0.002;
+      const extension = -shin.position.y - foot.position.y - 0.009;
       const across = target.x - hips.position.x - thigh.position.x;
       const forward = target.z - hips.position.z;
       const height = Math.sqrt(Math.max(0, extension * extension - across * across - forward * forward));
       hips.position.y = Math.min(hips.position.y, target.y + height);
     }
 
-    for (const { side, thigh, shin, foot, target } of feet) {
+    for (const { thigh, shin, foot, target, yaw, roll } of feet) {
       axis.copy(target).sub(hips.position).sub(thigh.position);
       const distance = axis.length();
       const upper = -shin.position.y, lower = -foot.position.y;
@@ -50,8 +72,8 @@ function travelLegs({ hips, limbs }: Rig) {
       thigh.quaternion.setFromUnitVectors(down, knee.normalize());
       shinTurn.setFromUnitVectors(down, shinDirection);
       shin.quaternion.copy(thigh.quaternion).invert().multiply(shinTurn);
-      footTurn.setFromAxisAngle(up, -0.42 * travel.x * travel.blend - side * (0.07 + 0.09 * settled));
-      pitch.setFromAxisAngle(right, -(target.y - 0.08) * 2.4);
+      footTurn.setFromAxisAngle(up, yaw);
+      pitch.setFromAxisAngle(right, -roll);
       foot.quaternion.copy(shinTurn).invert().multiply(footTurn).multiply(pitch);
     }
   };
@@ -75,8 +97,8 @@ export function movement(r: Rig) {
     let raise = 0, gaze = 0;
     if (travel) {
       // Use the same ankle solver through the last step. The left boot leads at rest.
-      const blend = unit(travel.blend);
-      const settled = 1 - blend * blend * (3 - 2 * blend);
+      const settled = 1 - smooth(travel.blend);
+      const drive = run * unit(-travel.z) * travel.blend;
       // Stay shouldered through acceleration. Drop the barrel gently with speed,
       // independent of torso lean, and leave the carrier's low-ready pose intact.
       const lean = carrying ? 0 : 0.078 * settled;
@@ -87,12 +109,13 @@ export function movement(r: Rig) {
       }
       const support = Math.cos(phase - travel.stance * Math.PI);
       const weight = Math.sin(timeSeconds * 1.06);
+      const bounce = 0.891 - 0.046 * support * support;
       hips.position.set((0.032 * support + 0.015 * travel.x) * run + (-0.024 + 0.007 * weight) * settled,
-        height - 0.052 * settled, 0.025 * travel.z * run - 0.021 * settled);
+        height + (bounce - height) * drive - 0.052 * settled, 0.025 * travel.z * run - 0.021 * settled);
       chest.rotation.set(pitch + 0.15 * travel.z * run - lean,
         (0.092 * stride - 0.045 * travel.x) * run * (carrying ? 1 : 0.5) - turn,
         (-0.034 * support - 0.085 * travel.x) * run + (0.013 + 0.012 * weight) * settled);
-      (plant ??= travelLegs(r))(travel, run, settled);
+      (plant ??= travelLegs(r))(travel, run, settled, drive);
     } else {
       hips.position.set(-0.024 * swing * run, height, 0);
       chest.rotation.set(pitch - 0.2 * run, 0.136 * stride * run, 0.039 * swing * run);

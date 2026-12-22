@@ -52,6 +52,7 @@ test('valley motion keeps planted feet steady while aiming across sideways and b
   for (const delta of [{ x: 5, y: 0 }, { x: 0, y: 5 }]) {
     const figure = makeSoldier('hero');
     const actor = performer(figure);
+    const hips = figure.root.getObjectByName('hips')!;
     const feet = ['left.foot', 'right.foot'].map((name) => figure.root.getObjectByName(name)!);
     const before = feet.map(() => new Vector3());
     const after = feet.map(() => new Vector3());
@@ -60,6 +61,7 @@ test('valley motion keeps planted feet steady while aiming across sideways and b
     for (let tick = 0; tick < 64; tick++) {
       actor.place(tick, { x: tick * delta.x, y: tick * delta.y }, -Math.PI / 2, tick % 8 ? 0.2 : 0.6, false, true);
       assert.ok(Math.abs(actor.root.rotation.y) < 0.001);
+      assert.ok(hips.position.y > 0.78, 'cross-steps should not force the hips into a crouch');
       for (const [i, foot] of feet.entries()) {
         const start = before[i]!;
         const end = foot.getWorldPosition(after[i]!);
@@ -104,4 +106,44 @@ test('valley motion blends a reversal and stops advancing the step phase at rest
   place(20, 700);
   assert.equal(frames[6]!.phase, 0);
   assert.equal(frames[6]!.blend, 0);
+});
+
+test('valley motion rolls off a planted toe and gathers the heel before a bent-knee landing', () => {
+  const hero = makeSoldier('hero');
+  let gait: TravelPose | undefined;
+  const actor = performer({ ...hero, pose(_t, _run, _kick, _carry, travel) { gait = travel; } });
+  for (let tick = 0; tick < 64; tick++) {
+    actor.place(tick, { x: 0, y: -5 * tick }, -Math.PI / 2, 0, false, true);
+  }
+  assert.ok(gait);
+  const point = (joint: string, y = 0, z = 0) => hero.root.getObjectByName('right.' + joint)!
+    .localToWorld(new Vector3(0, y, z));
+  let planted: Vector3 | undefined;
+  let minBend = Math.PI, reach = 0, low = 1, high = 0, push = 0, lift = 0, peak = 0;
+  for (let step = 0; step <= 200; step++) {
+    gait.phase = step / 200;
+    hero.root.position.z = -gait.phase * gait.cycleLength;
+    hero.pose(0, 1, 0, false, gait);
+    const hip = point('thigh'), knee = point('shin'), ankle = point('foot');
+    const toe = point('foot', -0.08, -0.216), heel = point('foot', -0.08, 0.086);
+    assert.ok(toe.y >= -1e-8 && heel.y >= -1e-8);
+    if (gait.phase <= gait.stance) {
+      planted ??= toe;
+      assert.ok(toe.distanceTo(planted) < 1e-6);
+      push = Math.max(push, heel.y);
+    }
+    reach = Math.max(reach, hip.z - ankle.z);
+    low = Math.min(low, hip.y);
+    high = Math.max(high, hip.y);
+    minBend = Math.min(minBend, knee.clone().sub(hip).angleTo(ankle.clone().sub(knee)));
+    if (ankle.y > lift) {
+      lift = ankle.y;
+      peak = gait.phase;
+    }
+  }
+  assert.ok(push > 0.12, 'the heel should rise before toe-off');
+  assert.ok(peak > gait.stance && peak < 0.61 && lift > 0.32, 'recover the heel early in flight');
+  assert.ok(minBend > 0.24 && reach < 0.46, 'keep the leading knee soft and land closer to the hips');
+  assert.ok(low > 0.79 && high - low < 0.085, 'avoid dropping the hips to reach the ground');
+  hero.dispose();
 });

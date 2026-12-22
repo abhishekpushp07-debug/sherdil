@@ -47,12 +47,13 @@ export function performer(figure: Figure, offset = 0) {
         travelZ += (dz / distance - travelZ) * redirect;
         travelSpeed = speed;
         gait.cycleLength = 0.48 + 2.55 * run;
-        gait.stance = 0.53 - 0.19 * run;
         gait.phase = (gait.phase + distance / gait.cycleLength) % 1;
       }
       const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
       gait.x = cos * travelX - sin * travelZ;
       gait.z = sin * travelX + cos * travelZ;
+      // Cross-steps have less reach than a forward stride with a rolling toe.
+      if (moving) gait.stance = 0.53 - (0.275 - 0.045 * Math.max(0, -gait.z)) * run;
       gait.blend = travelSpeed > 0 ? Math.min(1, run / travelSpeed) : 0;
       figure.pose(tick * DT + offset, run, recoil, carrying, gait);
     } else {
