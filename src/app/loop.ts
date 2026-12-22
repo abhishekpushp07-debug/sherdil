@@ -1,3 +1,7 @@
+import { DT } from '../core/data/arsenal.ts';
+
+const TICK_EPSILON = 1e-9;
+
 /** Fixed-step timing state, with a bank in seconds and a frame timestamp in milliseconds. */
 export type Loop = {
   readonly bank: number;
@@ -11,5 +15,8 @@ export function loopNew(): Loop {
 }
 
 export function loopFrame(loop: Loop, nowMs: number): { loop: Loop; ticks: number } {
-  return { loop: { ...loop, last: nowMs }, ticks: 0 };
+  if (loop.last === null) return { loop: { ...loop, last: nowMs }, ticks: 0 };
+  const bank = loop.bank + (nowMs - loop.last) / 1000;
+  const ticks = Math.floor((bank + TICK_EPSILON) / DT);
+  return { loop: { ...loop, last: nowMs, bank: Math.max(0, bank - ticks * DT) }, ticks };
 }
