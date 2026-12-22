@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, FogExp2, HemisphereLight, MirroredRepeatWrapping, Scene, SRGBColorSpace, Texture } from 'three';
+import { Color, DirectionalLight, FogExp2, HemisphereLight, Scene, SRGBColorSpace, Texture } from 'three';
 import type { Vec } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 
@@ -7,7 +7,6 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
   const scene = new Scene();
   const plate = new Texture(image);
   plate.colorSpace = SRGBColorSpace;
-  plate.wrapT = MirroredRepeatWrapping;
   plate.needsUpdate = true;
   const span = portrait ? 840 : 545;
   const width = 720 / (span * 1.5);
@@ -47,7 +46,10 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     night.copy(moon).lerp(embers, flare);
     scene.background = afterDusk ? night : limited ? storm : plate;
     fog.color.set(afterDusk ? night : limited ? storm : 0xbad3df);
-    fog.density = limited ? 0.83 / (14 + sight / METRE) : afterDusk ? .013 : .009;
+    // At 220 m the high pass still needs rock detail. Haze softens the
+    // far plane at 420 m. Restricted visibility keeps its own falloff.
+    const daylight = portrait ? .009 : .0041;
+    fog.density = limited ? 0.83 / (14 + sight / METRE) : afterDusk ? .013 : daylight;
     sky.intensity = afterDusk ? .54 + .38 * flare : 1.65;
     sun.intensity = afterDusk ? .36 + 2.15 * flare : limited ? 1.2 : 2.65;
     sun.color.set(afterDusk ? 0xa0caff : 0xffe0ba).lerp(flareLight, flare);
