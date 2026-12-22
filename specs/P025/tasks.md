@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.07 [SOL] [T1] Draw the pause panel (repaired)
 - [x] P025.08 [SOL] [T1] Draw the countdown number (repaired)
 - [x] P025.09 [SOL] [T1] Find the tapped pause button (repaired)
-- [ ] P025.10 [SOL] [T5] Open pause from the HUD button
+- [x] P025.10 [SOL] [T5] Open pause from the HUD button
 - [ ] P025.11 [SOL] [T5] Resume through the countdown
 - [ ] P025.12 [SOL] [T5] Open pause with the back key
 - [ ] P025.13 [ASTRA] [T5] Pause when the app goes away

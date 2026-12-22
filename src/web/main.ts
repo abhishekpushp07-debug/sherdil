@@ -1,3 +1,6 @@
+import { pauseStep, type PauseState } from '../app/pause.ts';
+import { gateTicks } from '../app/pause-time.ts';
+import { drawPause, pauseAreas, pauseHit, type PauseAction } from '../app/pause-view.ts';
 import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts';
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
@@ -201,6 +204,7 @@ function openStory(set: StorySet, destination: () => void): void {
   invalidate();
 }
 
+let pauseState: PauseState = { kind: 'running' };
 let autoPaused = false;
 function syncAvailability(): void {
   if (pageAway || landscape || surfaceLost) {
@@ -217,6 +221,7 @@ function syncAvailability(): void {
 function pause(): void {
   if (screen.at !== 'play') return;
   resetInput();
+  pauseState = pauseStep(pauseState, 'open');
   loop = loopPause(loop);
   screen = { at: 'paused' };
   setWind(null);
@@ -226,6 +231,7 @@ function pause(): void {
 }
 function resume(): void {
   autoPaused = false;
+  pauseState = { kind: 'running' };
   resetInput();
   loop = loopResume(loop);
   screen = { at: 'play' };
@@ -266,6 +272,8 @@ function start(id: number): void {
   saver.flush();
   resetInput();
   loop = loopSpeed(loopNew(), loop.speed);
+  pauseState = { kind: 'running' };
+  cardViews = [];
   if (dev) meter = meterNew();
   const next = startSeed(attempts, id, sessionSalt);
   const loadout = equipmentFor(save);
@@ -358,15 +366,29 @@ function drawGuide(guide: Guide): void {
   }, '#294558');
 }
 
+function pauseAction(action: PauseAction): void {
+  if (screen.at !== 'paused' || !world) return;
+  focus = -1;
+  buttons = [];
+  if (action === 'resume') return resume();
+  if (action === 'leave') {
+    recorder = null;
+    world = null;
+    if (guidePending) { persist(); guidePending = false; }
+    screen = { at: 'missions' };
+  }
+  invalidate();
+}
+
 function pausedObjective(w: World): void {
   const [action, detail, urgent] = objectiveText(w, L);
   const time = missionClock(w);
   const caption = time.kind === 'remaining' ? 'pause.remaining' : w.m.id === ENDLESS.id ? 'pause.elapsed' : 'brief.time';
-  box(c, 40, 471, 640, 110, '#102b3cf5', '#385269', 12);
-  text(c, action, 62, 506, 24, PAPER, 'left', true);
-  text(c, detail, 658, 506, 24, urgent ? '#ffb59e' : GOLD, 'right', true);
-  text(c, L(caption), 62, 550, 23, '#adcedc');
-  text(c, clock(time.seconds), 658, 550, 27, PAPER, 'right', true);
+  box(c, 40, 248, 640, 110, '#102b3cf5', '#385269', 12);
+  text(c, action, 62, 283, 24, PAPER, 'left', true);
+  text(c, detail, 658, 283, 24, urgent ? '#ffb59e' : GOLD, 'right', true);
+  text(c, L(caption), 62, 327, 23, '#adcedc');
+  text(c, clock(time.seconds), 658, 327, 27, PAPER, 'right', true);
 }
 
 function draw(now: number): void {
@@ -383,22 +405,18 @@ function draw(now: number): void {
       drawStick(c, stick, radioTopFor(playerY, !!fx.radio));
     }
     if (screen.at === 'paused') {
-      box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
-      text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);
-      text(c, L(`m${world.m.id}.name`), 360, 303, 33, GOLD, 'center', true);
-      wrap(L(`m${world.m.id}.brief`), 360, 361, 605, 24, PAPER);
+      drawPause(c, pauseState, save, L);
+      for (const { action, box: area } of pauseAreas(pauseState)) {
+        buttons.push({ ...area, go: () => pauseAction(action) });
+      }
+      if (pauseState.kind !== 'paused') return;
+      text(c, L(`m${world.m.id}.name`), 360, 204, 33, GOLD, 'center', true);
       pausedObjective(world);
-      button(L('pause.resume'), 110, 604, 500, 108, resume);
-      button(L('pause.exit'), 110, 752, 500, 96, () => {
-        recorder = null;
-        world = null;
-        if (guidePending) { persist(); guidePending = false; }
-        screen = { at: 'missions' };
-      }, '#34495e');
-      button(L('guide.open'), 110, 884, 500, 96, () => {
+      wrap(L(`m${world.m.id}.brief`), 360, 950, 605, 24, PAPER);
+      button(L('guide.open'), 110, 1040, 500, 88, () => {
         screen = { at: 'guide', page: 0, from: { at: 'paused' } };
       }, '#294558');
-      if (valley.available()) button(L(valley.modeLabel()), 110, 1016, 500, 96, valley.switchView, '#294558');
+      if (valley.available()) button(L(valley.modeLabel()), 110, 1148, 500, 88, valley.switchView, '#294558');
       return;
     }
     if (world.status === 'choosing') {
@@ -743,7 +761,8 @@ function frame(now: number): void {
     }
     const frameTime = loopFrame(loop, now);
     loop = frameTime.loop;
-    for (let tick = 0; tick < frameTime.ticks; tick++) {
+    const ticks = gateTicks(frameTime.ticks, pauseState);
+    for (let tick = 0; tick < ticks; tick++) {
       if (world.status === 'choosing' && pick < 0) break;
       if (playTick(now) === 'stop') break;
     }
@@ -901,6 +920,10 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     if (route) {
       homeFocus = -1;
       return tapRoute(x, y);
+    }
+    if (screen.at === 'paused') {
+      const action = pauseHit(pauseState, x, y);
+      if (action) return pauseAction(action);
     }
     if (screen.at === 'play' && world?.status === 'choosing') return selectUpgrade(cardHit(x, y));
     if (screen.at === 'play' && world?.status === 'playing' && hudHit(x, y) === 'pause') {
