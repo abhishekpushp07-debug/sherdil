@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { hurtEnemy } from '../../src/core/combat.ts';
+import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { bossShielded, spawn } from '../../src/core/foes.ts';
+import { bossShielded, spawn, updateEnemies } from '../../src/core/foes.ts';
+import { dist } from '../../src/core/geom.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { EnemyDef } from '../../src/core/types.ts';
 
@@ -61,4 +63,27 @@ test('boss: brain one', () => {
   assert.equal(bossShielded(w), false);
   hurtEnemy(w, boss, 500);
   assert.equal(boss.hp, start - 500);
+});
+
+test('boss: brain two', () => {
+  for (const [ratio, offset, bullets, shells, speedFactor] of [
+    [0.66, 1, 3, 0, 1],
+    [0.66, 0, 4, 3, 1],
+    [0.33, 1, 4, 3, 1],
+    [0.33, 0, 5, 3, 1.6],
+  ] as const) {
+    const w = fresh();
+    const pos = { x: w.p.pos.x + 300, y: w.p.pos.y };
+    const boss = spawn(w, 'boss', pos, 0, false);
+    boss.hp = boss.maxHp * ratio + offset;
+    boss.cd = 0;
+    boss.shellCd = 0;
+    updateEnemies(w);
+
+    assert.equal(w.shots.length, bullets, `bullet fan at ${boss.hp} HP`);
+    assert.ok(w.shots.every(({ side }) => side === 'them'));
+    assert.equal(w.blasts.length, shells, `shells at ${boss.hp} HP`);
+    assert.ok(w.blasts.every(({ tag, side }) => tag === 'shell' && side === 'them'));
+    assert.ok(Math.abs(dist(pos, boss.pos) - ENEMIES.boss.speed * speedFactor * DT) < 1e-8);
+  }
 });
