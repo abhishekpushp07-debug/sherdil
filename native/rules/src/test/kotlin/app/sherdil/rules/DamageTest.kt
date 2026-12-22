@@ -2,6 +2,7 @@ package app.sherdil.rules
 
 import app.sherdil.rules.tools.Bar
 import app.sherdil.rules.tools.armourPanels
+import app.sherdil.rules.scenarios.range
 import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -754,5 +755,41 @@ class DamageTest {
         for ((share, bar) in listOf(0.726, 162.0 / 170.0, 73.4 / 80.0).zip(after.bars)) assertEquals(share, bar.share ?: 0.0, 1e-9, bar.name)
         assertEquals(Bar("Helmet", "broken", null), broken.bars[2])
         assertEquals("162 of 170", broken.bars[1].numbers)
+    }
+
+    @Test
+    fun `Replay · an armoured fight replays the same`() {
+        val village = range().copy(kit = Kit(ArmourLevel.TWO, ArmourLevel.ONE), civilians = listOf(ScenarioCivilian(20, Vec2(5.0, 5.0))))
+        // Foes do not shoot in these rules yet, so the first one fires here once a second, and the last round is the end.
+        val rules = Rules.BASE.with(Stage.DAMAGE) { world ->
+            val shooter = world.foes[0]
+            if (world.tick % 30 == 29L) shootAt(world, shooter, if (world.tick < 290) Weapon.PISTOL else Weapon.ROCKET, world.soldier, chance = 1.0)
+        }
+        val world = village.world(seed = 7)
+        val log = InputLog(village.id, seed = 7)
+        var hits = 0
+        while (world.status == Status.PLAYING && world.tick < 600) {
+            val input = Input(mx = if (world.tick / 20 % 2 == 0L) 0.5 else -0.5, tap = if (world.tick == 50L) 6 else null)
+            log.record(world, input)
+            rules.step(world, input)
+            hits += world.events.count { it is Event.Hit && it.who == 0L }
+        }
+        assertEquals(Status.LOST, world.status)
+        assertEquals(5L to Weapon.ROCKET, world.death?.who to world.death?.weapon)
+        assertTrue(hits > 3, "Both sides fight")
+
+        val replayed = log.play(village, rules)
+        assertEquals(world.fingerprint(), replayed.fingerprint())
+        assertEquals(world.death, replayed.death)
+
+        val changes: Map<String, (World) -> Unit> = mapOf(
+            "one point of the vest" to { it.soldier.vest = it.soldier.vest?.run { copy(left = left - 1) } },
+            "one point of a foe's vest" to { it.foes[2].vest = it.foes[2].vest?.run { copy(left = left - 1) } },
+            "the civilian's place" to { it.civilians[0].pos = Vec2(5.0, 6.0) },
+            "the killer" to { it.death = it.death?.copy(who = 6) },
+        )
+        for ((what, change) in changes) {
+            assertTrue(world.fingerprint() != log.play(village, rules).also(change).fingerprint(), what)
+        }
     }
 }
