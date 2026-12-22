@@ -167,4 +167,37 @@ class VisionTest {
         assertEquals(true to true, world(cover = CoverKind.STONE_WALL_LOW, ground = 3.0).seen(soldierAt, Stance.CROUCH))
         assertEquals(false to false, world(cover = CoverKind.BRICK_WALL).seen(soldierAt))
     }
+
+    @Test
+    fun `Vision · the visible list follows cover`() {
+        fun foe(id: Long, x: Double, y: Double) = ScenarioFoe(id, FoeKind.BANDOOKCHI, Vec2(x, y))
+        val world = Scenario(
+            "yard", Size(400.0, 120.0), Vec2(10.0, 20.0),
+            cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(20.0, 18.0, 1.0, 4.0))),
+            foes = listOf(foe(40, 30.0, 30.0), foe(7, 15.0, 20.0), foe(12, 20.0, 30.0), foe(3, 380.0, 20.0)),
+        ).world(seed = 7)
+        val hold = Input(holdFire = true)
+        val moving = checkNotNull(world.foe(40))
+        fun step(): List<Long> {
+            Rules.BASE.step(world, hold)
+            return world.visible.toList()
+        }
+        assertEquals(listOf(7L, 12L, 40L), step())
+        moving.pos = Vec2(30.0, 20.0)
+        world.visible += 999
+        assertEquals(listOf(7L, 12L), step(), "He stepped behind the wall")
+        moving.pos = Vec2(30.0, 30.0)
+        assertEquals(listOf(7L, 12L, 40L), step())
+
+        // A man who falls leaves the list at once. His body is back on it a tick later, but nobody aims at it.
+        checkNotNull(world.foe(7)).hp = 1.0
+        world.foes.removeAll { it.id != 7L }
+        while (world.foes[0].hp > 0.0) {
+            check(world.tick < 300) { "The soldier never hit him" }
+            Rules.BASE.step(world, Input())
+        }
+        assertEquals(emptyList(), world.visible)
+        assertEquals(listOf(7L), step())
+        assertEquals(null, world.soldier.aim.target)
+    }
 }
