@@ -207,6 +207,13 @@ export function movement(r: Rig) {
       raise += bow;
     }
     rifle.position.y = rifleY;
+    if (r.runningKit) {
+      // The left hand pumps against the right foot. The blade stays forward
+      // while both elbows are solved against the independently moving grips.
+      const pump = run * stride;
+      limbs[0]!.grip.position.set(-.381, -.241 + .078 * pump, -.196 - .144 * pump);
+      limbs[1]!.grip.position.set(.163, -.116 - .052 * pump, -.371 + .049 * pump);
+    }
     aim(run, kick, carrying);
     if (raise !== 0) {
       // Rotate the solved rifle and arms together about the line joining both shoulders.
