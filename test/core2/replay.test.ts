@@ -131,3 +131,42 @@ test('replay: sprint and stance replay the same', async () => {
   const reordered = { ...world, soldier: { ...world.soldier, change: { ticksLeft: 13, to: 'stand' as const } } };
   assert.equal(fingerprint2(reordered), original);
 });
+
+test('replay: mode-only changes keep sparse snapshots', async (t) => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const scenario = SCENARIOS.range();
+  const world = createWorld2(scenario, 7);
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  const auto: Input2 = { ...NEUTRAL, mode: 'auto' };
+  const east: Input2 = { ...NEUTRAL, mx: 0.5 };
+  const inputs: Input2[] = [
+    NEUTRAL, { ...NEUTRAL, mode: null }, auto, auto, { ...NEUTRAL, mode: 'single' },
+    { ...NEUTRAL, mode: null }, NEUTRAL, east,
+  ];
+  for (const input of inputs) {
+    record2(log, world, input);
+    step2(world, input);
+  }
+  auto.mode = 'burst';
+  assert.equal(Object.hasOwn(NEUTRAL, 'mode'), false);
+  assert.equal(log.end, inputs.length);
+  assert.deepEqual(log.entries, [
+    [2, { ...NEUTRAL, mode: 'auto' }],
+    [4, { ...NEUTRAL, mode: 'single' }],
+    [5, NEUTRAL],
+    [7, east],
+  ]);
+
+  const applied: Input2['mode'][] = [];
+  const move = SYSTEMS.find(({ name }) => name === 'move');
+  assert.ok(move);
+  const { run } = move;
+  t.mock.method(move, 'run', (state: World2, input: Input2) => {
+    applied.push(input.mode);
+    return run(state, input);
+  });
+
+  const roundTrip: InputLog2 = JSON.parse(JSON.stringify(log));
+  assert.deepEqual(playLog2(roundTrip, scenario), world);
+  assert.deepEqual(applied, [undefined, undefined, 'auto', 'auto', 'single', undefined, undefined, undefined]);
+});

@@ -9,6 +9,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.05 [STD] [T1] Cut chance on hidden targets (repaired)
 - [x] S005.06 [MAX] [T1] Join the terms into one chance (repaired)
 - [x] S005.26 [STD] [T1] Track resolved soldier velocity for aim
+- [x] S005.27 [STD] [T1] Keep optional fire mode controls in replays
 - [ ] S005.07 [STD] [T1] Give the soldier a gun in hand
 - [ ] S005.08 [MAX] [T1] Grow and recover bloom
 - [ ] S005.09 [STD] [T1] Settle before the first shot
@@ -275,3 +276,13 @@ Do:     1. Write the test "aim: moving target uses resolved velocity". Step a so
 Check:  npm run test:one -- "aim: moving target uses resolved velocity"
 Expect: 1 pass, 0 fail
 If stuck: Copy the starting coordinates before movement mutates pos and include every substep in the displacement.
+
+### S005.27  Keep optional fire mode controls in replays   [STD] [T1]
+Supplement to S005.07. No separate scorecard credit.
+Goal:   Record and replay optional mode-only changes while preserving neutral input and existing sparse log shapes.
+Read:   src/core2/types.ts, src/core2/bot2.ts, src/core2/replay.ts, src/core2/data/weapons.ts
+Change: src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Do:     1. Write "replay: mode-only changes keep sparse snapshots" and verify requests, release, caller independence, and repeat-last playback. 2. Add optional Input2.mode using the existing mode type. Treat null and omission as neutral and omit neutral mode in recorded snapshots. 3. Verify the existing replay tests still pass.
+Check:  node --test test/core2/replay.test.ts
+Expect: 3 pass, 0 fail
+If stuck: Keep the existing NEUTRAL object and handle mode separately in recording.

@@ -1,5 +1,6 @@
 import type { Rng } from '../core/rng.ts';
 import type { CoverHeight, CoverKind, CoverMaterial } from './data/index.ts';
+import type { FireMode2 } from './data/weapons.ts';
 
 /** Metres on the map, with x east and y south. Facing is in radians from east. */
 export type Vec2 = { x: number; y: number };
@@ -59,6 +60,7 @@ export type Input2 = {
   stance: Stance | null;
   holdFire: boolean;
   tap: Foe['id'] | null;
+  mode?: FireMode2 | null;
 };
 export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }

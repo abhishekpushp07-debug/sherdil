@@ -12,8 +12,9 @@ export type InputLog2 = {
   readonly entries: [tick: number, input: Input2][];
 };
 
-const idle: Readonly<Required<Input2>> = NEUTRAL;
-const inputFields = Object.keys(idle) as (keyof Input2)[];
+type RequiredControls = Required<Omit<Input2, 'mode'>>;
+const idle: Readonly<RequiredControls> = NEUTRAL;
+const inputFields = Object.keys(idle) as (keyof RequiredControls)[];
 
 /** Record immediately before stepping. End is the first tick outside the recording. */
 export function record2(log: InputLog2, world: World2, input: Input2): void {
@@ -21,14 +22,18 @@ export function record2(log: InputLog2, world: World2, input: Input2): void {
   if (log.scenario !== world.scenarioId || log.seed !== world.seed) throw new Error('Replay log does not match the world');
   if (log.end !== world.tick) throw new Error('Replay recording requires consecutive ticks');
 
-  const previous = log.entries.at(-1)?.[1] ?? idle;
+  const previous: Input2 = log.entries.at(-1)?.[1] ?? idle;
+  const { mode, ...controls } = input;
   const sample: Input2 = {
-    ...input,
+    ...controls,
+    ...(mode == null ? {} : { mode }),
     mx: Number.isFinite(input.mx) ? input.mx : 0,
     my: Number.isFinite(input.my) ? input.my : 0,
     tap: Number.isFinite(input.tap) ? input.tap : null,
   };
-  if (inputFields.some((field) => previous[field] !== sample[field])) log.entries.push([world.tick, sample]);
+  if ((previous.mode ?? undefined) !== sample.mode || inputFields.some((field) => previous[field] !== sample[field])) {
+    log.entries.push([world.tick, sample]);
+  }
   log.end = world.tick + 1;
 }
 
