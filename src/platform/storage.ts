@@ -1,4 +1,4 @@
-import { BACKUP_KEY as bak, SAVE_KEY as key, decodeSave, loadSave, newSave, writeSave, type Save } from '../app/save.ts';
+import { BACKUP_KEY as bak, SAVE_KEY as key, checkPlayerName, decodeSave, loadSave, newSave, writeSave, type Save } from '../app/save.ts';
 
 export type Storage = {
   get(key: string): string | null;
@@ -60,12 +60,14 @@ type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
 type Kit = Pick<Save, 'owned' | 'wearing' | 'coins'>;
 type DailyWallet = Pick<Save, 'playerId' | 'daily' | 'medals' | 'coins'>;
 type Profile = {
+  persistDaily(before: DailyWallet, reward: DailyWallet): boolean;
   readonly save: Save;
   readonly status: Status;
   persist(intent?: 'confirmed-reset'): boolean;
   persistKit(kit: Kit): boolean;
-  persistDaily(before: DailyWallet, reward: DailyWallet): boolean;
+  persistName(name: string): boolean;
 };
+type Update = { kind: 'kit'; kit: Kit } | { kind: 'name'; name: string } | { kind: 'daily'; reward: DailyWallet };
 
 // null is an empty slot. An unreadable slot may contain progress and must be protected.
 function read(store: Store | undefined, name: string): string | null | undefined {
@@ -101,21 +103,21 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     return false;
   }
 
-  function persist(intent?: 'confirmed-reset', kit?: Kit, reward?: DailyWallet): boolean {
+  function persist(intent?: 'confirmed-reset', update?: Update): boolean {
     if (!store || status === 'future' || raw === undefined || backup === undefined || !matches(raw, backup)) return false;
     const next = { ...save, stars: { ...save.stars }, medals: { ...save.medals } };
-    // Hold the candidate inventory aside until the original and backup
-    // slots have both been read back. A rejected offer never reaches play.
-    if (kit) {
-      next.owned = kit.owned;
-      next.wearing = kit.wearing;
-      next.coins = kit.coins;
+    // Publish a staged field only after verifying both slots.
+    if (update?.kind === 'kit') {
+      next.owned = update.kit.owned;
+      next.wearing = update.kit.wearing;
+      next.coins = update.kit.coins;
     }
-    if (reward) {
-      next.daily = { ...reward.daily };
-      next.coins = reward.coins;
-      Object.assign(next.medals, reward.medals);
+    if (update?.kind === 'daily') {
+      next.daily = { ...update.reward.daily };
+      next.coins = update.reward.coins;
+      Object.assign(next.medals, update.reward.medals);
     }
+    if (update?.kind === 'name') next.name = update.name;
     if (intent !== 'confirmed-reset') {
       Object.assign(next.medals, medals);
       for (const [id, earned] of Object.entries(stars)) {
@@ -160,8 +162,15 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     if (save.playerId !== before.playerId || save.playerId !== reward.playerId || save.coins !== before.coins ||
         JSON.stringify(save.daily) !== JSON.stringify(before.daily) ||
         JSON.stringify(save.medals) !== JSON.stringify(before.medals)) return false;
-    return persist(undefined, undefined, reward);
+    return persist(undefined, { kind: 'daily', reward });
   }
 
-  return { save, get status() { return status; }, persist, persistDaily, persistKit: kit => persist(undefined,kit) };
+  return {
+    persistDaily, save, get status() { return status; }, persist,
+    persistKit: kit => persist(undefined, { kind: 'kit', kit }),
+    persistName(name) {
+      const checked = checkPlayerName(name);
+      return checked.kind === 'ok' && persist(undefined, { kind: 'name', name: checked.name });
+    },
+  };
 }

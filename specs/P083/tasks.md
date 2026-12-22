@@ -31,6 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.24 [ASTRA] [T1] Save the new name and send it (repaired)
 - [x] P083.29 [SOL] [T1] Clarify empty cache and retain picker choice types
 - [x] P083.30 [SOL] [T1] Verify historical profiles fill the missing name
+- [x] P083.31 [SOL] [T1] Verify saved display names before publishing them
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -300,5 +301,14 @@ Read:   test/app/save.test.ts
 Change: test/app/save.test.ts
 Do:     Verify historical profiles fill the missing name.
 Check:  npm run test:one -- "save samples: all"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.31  Verify saved display names before publishing them   [SOL] [T1]
+Goal:   Hold a name change until the two local slots can be verified.
+Read:   src/platform/storage.ts, test/app/records-name-write.test.ts
+Change: src/platform/storage.ts, test/app/records-name-write.test.ts
+Do:     Verify saved display names before publishing them.
+Check:  npm run test:one -- "records name write:"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.
