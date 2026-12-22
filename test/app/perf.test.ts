@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { addSample, summary, type PerfWindow } from '../../src/app/perf.ts';
+import { addSample, perfFrame, perfNew, summary, timed, type PerfWindow } from '../../src/app/perf.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -17,4 +18,24 @@ test('perf window: average and worst of known samples', () => {
   assert.equal(full[0], 0);
   assert.equal(addSample(full, -1), full);
   assert.equal(addSample(full, Infinity), full);
+});
+
+test('perf timed: the wrapper records one sample from a fake clock', () => {
+  let clock = 20;
+  let reads = 0;
+  const now = () => { reads++; return clock; };
+  const initial = [4];
+  assert.deepEqual(timed(initial, now, () => { clock += 3.5; }, true), [4, 3.5]);
+  assert.equal(timed(initial, now, () => { clock += 2; }, false), initial);
+  assert.equal(clock, 25.5);
+  assert.equal(reads, 2);
+  const perf = perfNew();
+  assert.equal(perfFrame(perf, 1000), false);
+  for (let i = 1; i < 30; i++) assert.equal(perfFrame(perf, 1000 + i * 16.6), false);
+  perf.ticks = 15;
+  assert.equal(perfFrame(perf, 1500), true);
+  assert.equal(perf.tps, 30);
+  assert.equal(perf.fps, 60);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.equal(main.match(/\btimed\(/g)?.length, 2);
 });

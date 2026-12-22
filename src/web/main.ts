@@ -53,6 +53,7 @@ import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
 import { blockGestures, isDev, padAxes, readScreen, watchBack, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
+import { perfFrame, perfNew, timed } from '../app/perf.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { fieldViews, prepareValley } from './valley.ts';
@@ -104,6 +105,8 @@ type Screen =
   | { at: 'play' } | { at: 'paused' } | ReviveScreen | ResultScreen;
 
 const dev = isDev(location.search);
+let perf = dev && new URLSearchParams(location.search).get('perf') === '1' ? perfNew() : null;
+const perfClock = () => performance.now();
 // A fresh developer run lives only in this tab. It cannot overwrite either real save slot.
 const fresh = dev && new URLSearchParams(location.search).get('fresh') === '1';
 const storage = fresh ? { ...memoryStorage(), persistent: true } : safeStorage(window);
@@ -391,6 +394,7 @@ function start(id: number): void {
   pauseState = { kind: 'running' };
   cardViews = [];
   if (dev) meter = meterNew();
+  if (perf) perf = perfNew();
   tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
   missionLook = lookFor(save.wearing);
@@ -1133,7 +1137,13 @@ function frame(now: number): void {
       if (change) lastEndlessTrack = change;
     }
   } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
-  draw(now);
+  if (perf && screen.at === 'play' && world?.status === 'playing' && !pageAway) {
+    perf.drawMs = timed(perf.drawMs, perfClock, () => draw(now), true);
+    perfFrame(perf, now);
+  } else {
+    if (perf) perf.since = null;
+    draw(now);
+  }
   if (dev) {
     meter = meterFrame(meter, now);
     drawMeter(c, meter);
@@ -1161,7 +1171,12 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
   // Combat runs before the goal can lift or set down a casualty this tick.
   const carrying = world.p.carrying > 0;
   if (recorder) record(recorder, world, input);
-  step(world, input);
+  if (perf && was === 'playing') {
+    const active = world;
+    const before = active.tick;
+    perf.tickMs = timed(perf.tickMs, perfClock, () => step(active, input), true);
+    perf.ticks += active.tick - before;
+  } else step(world, input);
   medalTracker = track(medalTracker, world.events, carrying);
   for (const event of world.events) {
     const cue = soundFor(event);

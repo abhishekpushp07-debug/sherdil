@@ -16,3 +16,44 @@ export function summary(window: PerfWindow): PerfSummary {
     p95: sorted[Math.ceil(0.95 * sorted.length) - 1]!,
   };
 }
+
+export function timed(window: PerfWindow, now: () => number, work: () => void, on: boolean): PerfWindow {
+  if (!on) {
+    work();
+    return window;
+  }
+  const start = now();
+  work();
+  return addSample(window, now() - start);
+}
+
+type Perf = {
+  tickMs: PerfWindow;
+  drawMs: PerfWindow;
+  since: number | null;
+  ticks: number;
+  frames: number;
+  tps: number;
+  fps: number;
+};
+
+export function perfNew(): Perf {
+  return { tickMs: [], drawMs: [], since: null, ticks: 0, frames: 0, tps: 0, fps: 0 };
+}
+
+/** Counts completed playing frames between two RAF timestamps. */
+export function perfFrame(perf: Perf, now: number): boolean {
+  if (perf.since === null) {
+    perf.since = now;
+    perf.ticks = perf.frames = 0;
+    return false;
+  }
+  perf.frames++;
+  const elapsed = now - perf.since;
+  if (elapsed < 500) return false;
+  perf.tps = perf.ticks * 1000 / elapsed;
+  perf.fps = perf.frames * 1000 / elapsed;
+  perf.since = now;
+  perf.ticks = perf.frames = 0;
+  return true;
+}
