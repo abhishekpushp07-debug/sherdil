@@ -760,16 +760,16 @@ class MoraleTest {
         hold(120)
         assertEquals(4, world.foes.size)
 
-        // Of two equally near men the lower number comes first. A nearer one takes his place, and the count starts again.
+        // Of two equally near men the lower number comes first, and a nearer one has to wait until he is done.
         val (first, twin) = List(2) { prisoner(metres = 1.3) }
         hold(30)
         val nearer = prisoner(metres = 1.2)
-        hold(59)
+        hold(29)
         assertEquals(emptyList(), tied())
         hold(1)
-        assertEquals(listOf(nearer), tied())
-        hold(60)
         assertEquals(listOf(first), tied())
+        hold(60)
+        assertEquals(listOf(nearer), tied())
         assertEquals(true, world.foe(twin) != null && world.foe(fighting) != null)
     }
 
@@ -829,5 +829,29 @@ class MoraleTest {
         shakeTo(15.0, 1, men)
         assertEquals(near, surrendered().first())
         assertEquals(still, world.foe(near)!!.velocity)
+    }
+
+    @Test
+    fun `Morale · a small step does not undo the tying`() {
+        val (left, right) = listOf(49.5, 50.5).map { x ->
+            world.addFoe(FoeKind.BANDOOKCHI, Vec2(x, 49.0)).also { world.foe(it)!!.surrendered = true }
+        }
+        repeat(60) { now ->
+            world.soldier.pos = Vec2(if (now / 10 % 2 == 0) 49.95 else 50.05, 50.0)
+            hold(1)
+        }
+        assertEquals(listOf(left), tied())
+
+        // Only when the man himself is out of reach does the other one's count begin.
+        val third = world.addFoe(FoeKind.BANDOOKCHI, Vec2(52.2, 49.0))
+        world.foe(third)!!.surrendered = true
+        world.soldier.pos = Vec2(50.5, 50.0)
+        hold(59)
+        world.soldier.pos = Vec2(52.2, 50.0)
+        hold(59)
+        assertEquals(emptyList(), tied())
+        hold(1)
+        assertEquals(listOf(third), tied())
+        assertEquals(true, world.foe(right) != null)
     }
 }

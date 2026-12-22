@@ -17,13 +17,13 @@ data class TiedMan(val pos: Vec2, val heading: Double)
 /** Whom the soldier is tying, and for how many ticks already. */
 internal data class Tying(val who: Long, val ticks: Int)
 
-/** The nearest prisoner the soldier can tie now. A man who gave up in this very tick has to wait for the next. */
+/** The prisoner the soldier can tie now: the one he has begun with, or else the nearest. A man who gave up in this very tick has to wait for the next. */
 private fun Morale.inReach(world: World): Foe? {
     val soldier = world.soldier
     return world.foes.filter {
         it.surrendered && it.hp > 0.0 && gaveUpAt[it.id] != world.tick && distance(soldier.pos, it.pos) <= REACH &&
             lineOfSight(world, soldier.pos, soldier.eyes, it.pos, it.eyes)
-    }.minWithOrNull(compareBy({ distance(soldier.pos, it.pos) }, { it.id }))
+    }.minWithOrNull(compareBy({ it.id != tying?.who }, { distance(soldier.pos, it.pos) }, { it.id }))
 }
 
 /** His hands are on the rope, so they are not on the trigger. */
