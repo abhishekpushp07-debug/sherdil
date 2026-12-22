@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P011.01 [SOL] [T1] Start the loop file and run app tests
+- [x] P011.01 [SOL] [T1] Start the loop file and run app tests
 - [ ] P011.02 [SOL] [T1] Return no ticks on the first frame
 - [ ] P011.03 [SOL] [T1] Turn banked time into whole ticks
 - [ ] P011.04 [SOL] [T1] Cap the bank at 0.1 seconds
