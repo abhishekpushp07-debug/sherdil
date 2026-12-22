@@ -1,6 +1,8 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Path
 import app.sherdil.ai.fight.Spot
+import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Tell
@@ -23,6 +25,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
+import app.sherdil.rules.between
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
 import app.sherdil.rules.forward
@@ -431,5 +434,40 @@ class FlankTest {
         assertEquals(spot(-20.0) to spot(25.0), push(listOf(spot(0.0), spot(-20.0)), listOf(spot(25.0))), "The first gives way when his best place leaves none for the second")
         assertEquals(spot(0.0, 7.9) to spot(90.0), push(listOf(spot(180.0, 8.1), spot(0.0, 7.9)), listOf(spot(90.0))), "Within eight metres")
         assertEquals(null, push(listOf(spot(0.0)), emptyList()), "Nobody pushes alone")
+    }
+
+    /** Places every quarter of a metre along the way. */
+    private fun Path.places() = points.zipWithNext { a, b -> (0..(distance(a, b) * 4).toInt()).map { between(a, b, it / (distance(a, b) * 4)) } }.flatten()
+
+    @Test
+    fun `Flank · the route avoids the front`() {
+        val known = Vec2(50.0, 50.0)
+        fun hunted() = field().also {
+            it.piece(CoverKind.STONE_WALL_HIGH, 70.0, 20.0, 70.6, 60.0)
+            it.man(52.0, 14.0, FoeKind.DHAAVA).heading = PI
+        }
+        val stand = Input(holdFire = true)
+        val rules = Rules.BASE.withMinds().withPressure()
+
+        val world = hunted()
+        assertEquals(null, planFlank(world, world.foes[0]), "He has not seen anybody yet")
+        repeat(90) { rules.step(world, stand) }
+        val plan = checkNotNull(planFlank(world, world.foes[0]))
+        assertTrue(world.surprises(plan.goal, known, facing = 0.0))
+        fun Path.ahead() = places().count { inFrontArc(known, 0.0, it) && distance(it, known) <= 20.0 }
+        assertTrue(checkNotNull(findPath(gridOf(world), world.foes[0].pos, plan.goal)).ahead() > 0, "The straight way crosses his front")
+        val route = checkNotNull(findPath(world, world.foes[0].pos, plan.goal, plan.avoid))
+        assertEquals(0, route.ahead())
+        assertEquals(plan.goal, route.points.last())
+
+        // The soldier leaves and turns where nobody sees it.
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(30.0, 30.0, 35.0, 0.5))
+        repeat(3) { rules.step(world, stand) }
+        val before = planFlank(world, world.foes[0])
+        world.soldier.pos = Vec2(45.0, 55.0)
+        world.soldier.heading = PI
+        repeat(3) { rules.step(world, stand) }
+        assertEquals(before, planFlank(world, world.foes[0]), "He plans with what he remembers")
+        assertEquals(plan.avoid, before?.avoid)
     }
 }
