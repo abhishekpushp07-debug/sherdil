@@ -10,7 +10,7 @@ import { camera, radioTopFor } from './navigation.ts';
 import { crateBob, fallPose, hitPush, recoil, walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
-import { DEFAULT_LOOK, type Look } from './look.ts';
+import { DEFAULT_LOOK, patchRect, type Look } from './look.ts';
 import { planePos, PLANE_OUTLINE, tintAlpha } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
 import { arrowList, summitClearance } from './hud-edge.ts';
@@ -101,6 +101,13 @@ export function drawSoldier(
     drawHelmet(c, look, gear?.helmet);
     if (band) disc(c, -5, -9, 4.5, band, PAL.ink, 1.4);
   });
+  if (look.patch) {
+    const patch = patchRect(x, y + bob, face);
+    const left = Math.round(patch.x), top = Math.round(patch.y);
+    box(c, left, top, patch.w, 2, PAL.saffron);
+    box(c, left, top + 2, patch.w, 1, PAL.white);
+    box(c, left, top + 3, patch.w, 2, PAL.flagGreen);
+  }
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
 }
 // The simulation indexes the formation by join order. Sort a copy for painting.

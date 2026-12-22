@@ -144,3 +144,21 @@ test('look: patch sits on the left shoulder', () => {
     assert.ok(Math.abs(patch.y + patch.h / 2 - cy) < 1e-10);
   }
 });
+
+test('look: patch bands are saffron, white, green from top', () => {
+  const { c, marks } = fakeCanvas();
+  for (const face of [0, Math.PI / 2, Math.PI, Math.PI * 1.5, 0.71]) {
+    marks.length = 0;
+    drawSoldier(c, 60, 60, face, null, false, { patch: true });
+    const top = patchRect(60, 60, face);
+    const x = Math.round(top.x), y = Math.round(top.y);
+    const bands = marks.filter(mark => mark.mode === 'fill'
+      && mark.path.some(shape => shape.kind === 'box' && shape.w === 7));
+    assert.deepEqual(bands.map(({ colour, path }) => ({ colour, box: path[0] })), [
+      { colour: PAL.saffron, box: { kind: 'box', x, y, w: 7, h: 2 } },
+      { colour: PAL.white, box: { kind: 'box', x, y: y + 2, w: 7, h: 1 } },
+      { colour: PAL.flagGreen, box: { kind: 'box', x, y: y + 3, w: 7, h: 2 } },
+    ]);
+    assert.ok(bands.every(({ transform }) => transform.isIdentity));
+  }
+});
