@@ -196,16 +196,18 @@ class DirectorTest {
         val boulder = field(CoverKind.BOULDER to Shape.Circle(200.0, 100.0, 5.0), CoverKind.BOULDER to Shape.Circle(200.0, 20.0, 5.0))
         check(boulder, mapOf(north(95.0) to false, north(100.0) to false, north(180.0) to false, north(106.0) to true))
         // Low cover on a bank hides a man from someone a little higher, yet he looks out over it.
-        val bank = Scenario(
+        // A bank whose edge is further out hides him by itself.
+        fun bank(edge: Double) = Scenario(
             "bank", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0),
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 175.4, 100.0, 1.0))),
             zones = listOf(
-                Zone(Shape.Box(100.0, 180.0, 200.0, 50.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(100.0, edge, 200.0, 230.0 - edge), Surface.GROUND, ground = 2.9),
                 Zone(Shape.Box(150.0, 175.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
             ),
         ).world(seed = 7)
-        assertFalse(lineOfSight(bank, bank.soldier.pos, 1.6, north(26.0), 1.6))
-        check(bank, mapOf(north(26.0) to false))
+        bank(edge = 190.0).let { assertFalse(lineOfSight(it, it.soldier.pos, 1.6, north(26.0), 1.6)) }
+        check(bank(edge = 190.0), mapOf(north(26.0) to false))
+        check(bank(edge = 180.0), mapOf(north(26.0) to true))
     }
 
     @Test
