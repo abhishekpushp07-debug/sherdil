@@ -715,4 +715,20 @@ class DamageTest {
         alone.foes[0].pos = alone.soldier.pos
         assertTrue(alone.shotsFired() > 0)
     }
+
+    // This stands in until N008 has its own test. The archived runs no longer reach far enough into a fight to show it.
+    @Test
+    fun `Aim · a nearer foe does not steal the aim`() {
+        val world = Scenario(
+            id = "two", size = Size(60.0, 60.0), soldier = Vec2(30.0, 30.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(30.0, 5.0)), ScenarioFoe(6, FoeKind.PEHREDAR, Vec2(30.0, 48.0))),
+        ).world(seed = 7)
+        fun target(): Long? {
+            Rules.BASE.step(world, Input(holdFire = true))
+            return world.soldier.aim.target
+        }
+        assertEquals(6, target(), "The nearer of the two")
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        assertEquals(6, target(), "The other one comes closer, and he stays with his man")
+    }
 }
