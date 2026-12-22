@@ -1,4 +1,4 @@
-import { revive } from '../core/sim.ts';
+import { canRevive, revive } from '../core/sim.ts';
 import type { Vec, World } from '../core/types.ts';
 import type { Ads } from '../platform/ads.ts';
 import { hitTest, SCREENS } from './screens.ts';
@@ -13,7 +13,7 @@ export type Offer =
   | { readonly kind: 'refused' };
 
 export function shouldOffer(world: Readonly<World>, adReady: boolean): boolean {
-  return world.status === 'lost' && world.p.hp <= 0 && !world.revived && adReady;
+  return adReady && canRevive(world);
 }
 
 export function offerStart(): Extract<Offer, { kind: 'waiting' }> {

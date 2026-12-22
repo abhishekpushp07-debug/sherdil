@@ -27,6 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.22 [SOL] [T5] Return to play after accepting
 - [x] P029.23 [SOL] [T1] Finish the mission after refusing
 - [x] P029.24 [SOL] [T1] Offer nothing on the second death
+- [x] P029.27 [SOL] [T1] Keep simultaneous bridge and health losses final
 - [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29
 
 ### P029.01  Add the revived flag to the world   [ASTRA] [T1]
@@ -261,4 +262,13 @@ Change: src/core/data/strings.ts, design/data.json
 Do:     Add concise titles, action and pending labels. Preserve ad test strings for the developer sample.
 Check:  npm run validate
 Expect: All labels have three languages and agree with the design data.
+If stuck: Keep the same indicators in both game views.
+
+### P029.27  Keep simultaneous bridge and health losses final   [SOL] [T1]
+Goal:   Avoid restoring a soldier to an already failed objective.
+Read:   src/core/sim.ts, src/app/revive.ts, test/app/revive.test.ts
+Change: src/core/sim.ts, src/app/revive.ts, test/app/revive.test.ts
+Do:     Share one eligibility rule for the offer, replay and actual recovery.
+Check:  npm run test:one -- "revive offer: simultaneous"
+Expect: One pass for both reasons the bridge can fall.
 If stuck: Keep the same indicators in both game views.

@@ -143,3 +143,20 @@ test('revive offer: the second death offers nothing', () => {
   assert.equal(revive(world), false);
   assert.equal(shouldOffer(fallen(), true), true);
 });
+
+test('revive offer: simultaneous bridge and health losses are final', () => {
+  const world = createWorld(missionById(6), 42, expectedLoadout(6));
+  const hold = world.m.objective;
+  assert.equal(hold.kind, 'hold');
+  world.status = 'lost';
+  world.p.hp = 0;
+  world.goal.leaks = hold.maxLeaks - 1;
+  world.goal.outside = hold.graceSeconds;
+  assert.equal(shouldOffer(world, true), true);
+  for (const reason of [{ leaks: hold.maxLeaks }, { outside: hold.graceSeconds + 1 / 30, leaks: 0 }]) {
+    Object.assign(world.goal, reason);
+    assert.equal(shouldOffer(world, true), false);
+    assert.equal(revive(world), false);
+    assert.equal(world.p.hp, 0);
+  }
+});

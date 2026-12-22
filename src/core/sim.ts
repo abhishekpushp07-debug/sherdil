@@ -32,9 +32,16 @@ export function createWorld(m: MissionDef, seed: number, loadout: Loadout): Worl
   return w;
 }
 
+export function canRevive(w: Readonly<World>): boolean {
+  if (w.revived || w.status !== 'lost' || !(w.p.hp <= 0)) return false;
+  // The bridge may already have fallen on the same tick as the fatal hit.
+  const goal = w.m.objective;
+  return goal.kind !== 'hold' || (w.goal.leaks < goal.maxLeaks && w.goal.outside <= goal.graceSeconds);
+}
+
 /** Restore the player once on request. Neither step nor the bot ever calls revive. */
 export function revive(w: World): boolean {
-  if (w.revived || w.status !== 'lost' || !(w.p.hp <= 0)) return false;
+  if (!canRevive(w)) return false;
   w.p.hp = w.p.maxHp * 0.6;
   w.status = 'playing';
   w.revived = true;
