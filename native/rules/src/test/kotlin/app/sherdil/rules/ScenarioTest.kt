@@ -26,6 +26,7 @@ class ScenarioTest {
         oneProblem("Foe 3 is outside the map", fine.copy(foes = listOf(foe.copy(pos = Vec2(-0.1, 8.0)))))
         oneProblem("Duplicate id 3", fine.copy(items = listOf(item.copy(id = 3))))
         oneProblem("Soldier starts inside cover 1", fine.copy(soldier = Vec2(6.0, 5.3)))
+        oneProblem("Foe 3 starts inside cover 1", fine.copy(foes = listOf(foe.copy(pos = Vec2(6.0, 5.3)))))
         oneProblem("Soldier starts inside cover #1", fine.copy(soldier = Vec2(6.0, 5.3), cover = listOf(wall.copy(id = null))))
     }
 
