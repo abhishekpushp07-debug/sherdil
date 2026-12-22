@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
 import type { HelmetId } from '../look.ts';
+import { rolePack, type PackRole } from './saathi-kit.ts';
 import { breastplate, pouches, shoulder, sternum } from './soldier-carrier.ts';
 import { chinStrap, gaiter } from './soldier-face.ts';
 import { crown } from './soldier-helmet.ts';
@@ -184,7 +185,7 @@ function fieldPack({ loft, tube, tape, pad }: Tailor, chest: Rig['chest'], cloth
   }
 }
 
-function pack(cut: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth) {
+function pack(cut: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth, specialty?: PackRole) {
   const { loft, pad, tube, tape, detail } = cut;
   const { olive, canvas, web } = cloth;
   // Carrier, belt and paired shoulder straps.
@@ -193,7 +194,8 @@ function pack(cut: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth)
   loft(hips, seam, [[0.042,0.195,0.142],[0.104,0.193,0.142]],0.8,false,detail ? 20 : 8,detail);
   if (!detail || !load) {
     if (role === 'ally') {
-      fieldPack(cut,chest,cloth);
+      if (specialty) rolePack(cut, chest, cloth, specialty);
+      else fieldPack(cut,chest,cloth);
     } else if (role === 'heavy') {
       pad(chest,0x37393a,[0,0.212,0.198],[0.392,0.442,0.161]);
       pad(chest,0x56534d,[0,0.227,-0.138],[0.324,0.333,0.084]);
@@ -329,9 +331,10 @@ function winterBoot({ loft, tape, tread, tube }: Tailor, foot: Rig['limbs'][numb
   }
 }
 
-export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth: Cloth = cut.detail ? weathered : plain, commander = false) {
+export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number,
+  cloth: Cloth = cut.detail ? weathered : plain, commander = false, specialty?: PackRole) {
   helmet(cut, r, role, cloth, band, commander);
-  pack(cut, r, role, cloth);
+  pack(cut, r, role, cloth, specialty);
   const { loft, pad, tube, tape, detail } = cut;
   const { olive, canvas, web } = cloth;
   for (const { side: s, upperArm, forearm, thigh, shin, foot } of r.limbs) {

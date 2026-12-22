@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Vector3 } from 'three';
+import { Group, SkinnedMesh, Vector3 } from 'three';
 import { DT, PLAYER, SAATHI_SPEED } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { cast } from '../../src/render/valley/cast.ts';
 import { release } from '../../src/render/valley/release.ts';
+import { makeSaathi } from '../../src/render/valley/soldier.ts';
 
 function rehearsal() {
   const world = createWorld(missionById(4), 1999, expectedLoadout(4));
@@ -68,4 +69,21 @@ test('saathi presence: the at-ease pose lowers the weapon and keeps both grips',
   actor.updateMatrixWorld(true);
   assert.ok(bore() > rest + .10);
   release(squad.root);
+});
+
+test('saathi presence: role packs change the silhouette inside the shared skin budget', () => {
+  const group = new Group();
+  const skins = (['rifle', 'marksman', 'gunner', 'medic'] as const).map(kind => {
+    const { root } = makeSaathi('#f1c40f', undefined, kind);
+    group.add(root);
+    const skin = root.getObjectByName('uniform');
+    assert.ok(skin instanceof SkinnedMesh);
+    assert.equal(root.children.filter(x => x instanceof SkinnedMesh).length, 1);
+    return skin;
+  });
+  assert.equal(new Set(skins.map(skin => skin.geometry)).size, 4);
+  assert.equal(new Set(skins.map(skin => skin.material)).size, 1);
+  const budget = skins[0]!.geometry.index!.count;
+  assert.ok(skins.slice(1).every(skin => skin.geometry.index!.count <= budget));
+  release(group);
 });

@@ -1,7 +1,8 @@
 import { antiGlare } from './visor.ts';
 import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
-import type { EnemyKind } from '../../core/types.ts';
+import type { EnemyKind, SaathiKind } from '../../core/types.ts';
 import type { SoldierLook } from '../draw.ts';
+import type { PackRole } from './saathi-kit.ts';
 import { type Cloth, fabric, fieldCloth, fieldGear, snowFabric } from './soldier-gear.ts';
 import { tailor, type Tailor } from './soldier-mesh.ts';
 
@@ -89,14 +90,15 @@ let weave: ReturnType<typeof fabric> | undefined;
 
 type SpecialKit = 'scope' | 'runner' | 'commander';
 
-function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' | SpecialKit = 'field') {
-  const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}/${cloth.helmet ?? 'standard'}/${cloth.finish}/${!!cloth.patch}`
+function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' | SpecialKit = 'field', specialty?: PackRole) {
+  const style = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}/${cloth.helmet ?? 'standard'}/${cloth.finish}/${!!cloth.patch}`
     : kit === 'field' ? band ?? role : kit;
+  const key = specialty ? `${style}/${specialty}` : style;
   const existing = patterns.get(key);
   if (existing) return existing;
   const cut = tailor(r.bones, role === 'hero', role !== 'hero', role === 'foe' || role === 'heavy');
   uniform(cut, r, role, cloth);
-  fieldGear(cut, r, role, band, cloth, kit === 'commander');
+  fieldGear(cut, r, role, band, cloth, kit === 'commander', specialty);
   if (kit === 'runner') runnerGear(cut, r);
   else weapon(cut, r, role === 'foe' && kit === 'field', kit === 'scope', cloth?.finish);
   if (role === 'heavy') {
@@ -118,7 +120,7 @@ function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' 
   return geometry;
 }
 
-function soldier(role: Role, band?: number, look?: SoldierLook) {
+function soldier(role: Role, band?: number, look?: SoldierLook, specialty?: PackRole) {
   const r = rig(role === 'hero');
   const cloth = fieldCloth(look,role === 'hero'), snow = !!cloth?.snow;
   let material = surfaces.get(snow);
@@ -133,7 +135,7 @@ function soldier(role: Role, band?: number, look?: SoldierLook) {
       if (!surfaces.size) weave = undefined;
     });
   }
-  const mesh = new SkinnedMesh(pattern(r, role, band, cloth), material);
+  const mesh = new SkinnedMesh(pattern(r, role, band, cloth, 'field', specialty), material);
   mesh.name = 'uniform';
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
@@ -188,6 +190,6 @@ export function makePlayerSoldier(look?: SoldierLook) {
   return soldier('hero',undefined,look);
 }
 
-export function makeSaathi(colour: string, look?: SoldierLook) {
-  return soldier('ally', Number.parseInt(colour.slice(1),16),look);
+export function makeSaathi(colour: string, look?: SoldierLook, kind?: SaathiKind) {
+  return soldier('ally', Number.parseInt(colour.slice(1),16), look, kind === 'rifle' ? undefined : kind);
 }
