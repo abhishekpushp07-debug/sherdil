@@ -214,7 +214,19 @@ export function drawWorld(
   for (const s of w.saathi) { const slot = SAATHI_SLOTS[si++]; drawSoldier(c, s.pos.x - cam.x, s.pos.y - cam.y, slot ? w.p.face : 0, BAND[s.kind], false); }
   const p = w.p;
   const bay = p.weapons.bayonet;
-  if (bay > 0) { const L = WEAPONS.bayonet.levels[bay - 1]; if (L) for (let k = 0; k < L.count; k++) { const a = p.orbit + (k * 2 * Math.PI) / L.count; turned(c, p.pos.x - cam.x + Math.cos(a) * L.area, p.pos.y - cam.y + Math.sin(a) * L.area, a + Math.PI / 2, () => { line(c, -BLADE_R, 0, BLADE_R, 0, '#dfe6ec', 5); line(c, -BLADE_R, 0, -BLADE_R + 8, 0, PAL.wood, 6); }); } }
+  const orbit = WEAPONS.bayonet.levels[bay - 1];
+  if (orbit) for (let k = 0; k < orbit.count; k++) {
+    const a = p.orbit + (k * 2 * Math.PI) / orbit.count;
+    const x = p.pos.x - cam.x + Math.cos(a) * orbit.area;
+    const y = p.pos.y - cam.y + Math.sin(a) * orbit.area;
+    turned(c, x, y, a + Math.PI / 2, () => {
+      const guard = -BLADE_R + 8;
+      line(c, -BLADE_R, 0, BLADE_R, 0, PAL.voidBlue, 7);
+      line(c, guard, 0, BLADE_R, 0, PAL.snowShade, 4);
+      line(c, -BLADE_R, 0, guard, 0, PAL.wood, 6);
+      line(c, guard, -4, guard, 4, PAL.gun, 2);
+    });
+  }
   if (p.gussa > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 9, 'rgba(214,48,49,0.20)', PAL.red, 2);
   if (p.tiranga > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 13, 'rgba(255,153,51,0.0)', PAL.saffron, 2.5);
   drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0);

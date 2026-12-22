@@ -24,6 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.19 [SOL] [T1] Check damage is counted by weapon
 - [x] P037.20 [SOL] [T1] Check seconds-to-kill
 - [x] P037.21 [ASTRA] [T5] Bench it in a crowd
+- [x] P037.27 [SOL] [T1] Separate pale blades from snow in overhead view
 - [ ] P037.22 [SOL] [T5] Look at the range pictures
 - [ ] P037.23 [SOL] [T5] Write the as-built note
 - [ ] P037.24 [SOL] [T1] Run the izzat check on new text
@@ -261,4 +262,13 @@ Change: tools/range.ts, test/app/range.test.ts
 Do:     Extend the rotating range with the blade path and read damage from real simulation contacts. Preserve radial measurements.
 Check:  npm run test:one -- "range: orbit damage"
 Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P037.27  Separate pale blades from snow in overhead view   [SOL] [T1]
+Goal:   Show the actual reach and grip at a glance against all three snow tones.
+Read:   src/render/draw.ts
+Change: src/render/draw.ts
+Do:     Draw a dark contour behind the existing 36 px blade. Keep angle, reach, timing and grip unchanged.
+Check:  LOOK: node tools/shots.ts weapons then inspect bayonet levels 1, 4 and 8.
+Expect: Each grip leads into visible steel on snow, with no change to the rules.
 If stuck: Keep the same indicators in both game views.
