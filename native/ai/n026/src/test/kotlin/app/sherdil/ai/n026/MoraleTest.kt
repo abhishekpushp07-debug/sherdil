@@ -4,6 +4,7 @@ import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -1071,5 +1072,38 @@ class MoraleTest {
         assertEquals(other, bestTarget(world))
         tick(Input(tap = man))
         assertEquals(other, world.soldier.aim.target)
+    }
+
+    @Test
+    fun `Morale · a freed person walks to shelter and joins nobody`() {
+        val man = squad(1, size = 1).single()
+        val freed = Civilian(80, Vec2(20.0, 20.0))
+        val other = Civilian(81, Vec2(22.0, 20.0))
+        world.civilians += listOf(freed, other)
+        val shelter = Vec2(20.0, 30.0)
+        free(world, civilian = 80, shelter = shelter)
+        free(world, civilian = 99, shelter = shelter)
+        val arrived = (1..200).filter {
+            tick()
+            Sheltered(80) in world.events
+        }
+        // Nine metres at a run of five metres a second bring him within a metre of it.
+        assertEquals(listOf(54), arrived)
+        assertEquals(1.0, distance(freed.pos, shelter), 1e-6)
+        assertEquals(Vec2(22.0, 20.0), other.pos, "Nobody freed this one")
+        assertEquals(listOf(man), world.foes.map { it.id })
+        assertEquals(setOf(man), below.asked, "Nothing in the fight asks about him")
+        assertEquals(emptyList(), below.runs)
+        assertNull(Morale.of(world)[-81])
+        assertEquals(false, 80L in world.visible)
+
+        // Without a way he waits where he is, and the walk is over once he is gone.
+        free(world, civilian = 81, shelter = Vec2(90.0, 90.0))
+        below.blocked += Vec2(90.0, 90.0)
+        repeat(30) { tick() }
+        assertEquals(Vec2(22.0, 20.0), other.pos)
+        world.civilians -= other
+        tick()
+        assertEquals(emptyMap(), Morale.of(world).freed)
     }
 }

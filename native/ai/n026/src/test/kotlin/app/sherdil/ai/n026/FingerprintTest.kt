@@ -23,6 +23,7 @@ class FingerprintTest {
             prisoners[man] = Prisoner(since = 5, dropped = 6, alone = 7)
             tying = Tying(man, ticks = 8)
             tied[man] = TiedMan(Vec2(4.0, 4.0), heading = 1.0)
+            freed[80] = Vec2(5.0, 5.0)
             record(Deed(man, DeedKind.HARM))
             intel[man] = "bridge"
         }
@@ -94,7 +95,7 @@ class FingerprintTest {
         check { Morale.of(it) }
         val expected = """
             Deed.kind Deed.who Flight.nextTry Flight.way Flight.ways
-            Morale.done Morale.fleeing Morale.intel Morale.prisoners Morale.squadOf Morale.squads Morale.tied Morale.tying
+            Morale.done Morale.fleeing Morale.freed Morale.intel Morale.prisoners Morale.squadOf Morale.squads Morale.tied Morale.tying
             Prisoner.alone Prisoner.dropped Prisoner.since
             SquadNerve.lastCrossfire SquadNerve.morale SquadNerve.remembered SquadNerve.size SquadNerve.stands
             Stand.at Stand.tick TiedMan.heading TiedMan.pos Tying.ticks Tying.who
