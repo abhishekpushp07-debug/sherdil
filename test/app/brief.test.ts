@@ -1,5 +1,5 @@
 import type { Ctx } from '../../src/render/primitives.ts';
-import { createBriefController } from '../../src/app/brief.ts';
+import { createBriefController, ticks } from '../../src/app/brief.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -224,4 +224,17 @@ test('brief: plan drawn in panel', () => {
   };
   controller.draw(c);
   assert.equal(draws, 1);
+});
+
+test('brief: ticks follow stars and marks', () => {
+  const save = newSave();
+  assert.deepEqual(ticks(save, 5), [false, false, false]);
+  save.stars[5] = 1;
+  assert.deepEqual(ticks(save, 5), [true, false, false]);
+  save.stars[5] = 2;
+  save.marks[5] = { quick: false, healthy: true };
+  assert.deepEqual(ticks(save, 5), [true, false, true]);
+  save.marks[5].quick = true;
+  assert.deepEqual(ticks(save, 5), [true, true, true]);
+  assert.equal(save.stars[5], 2);
 });

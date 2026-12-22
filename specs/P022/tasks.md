@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.13 [SOL] [T1] Build the best result line
 - [x] P022.14 [SOL] [T1] Create the brief screen controller
 - [x] P022.15 [SOL] [T1] Draw the map plan panel
-- [ ] P022.16 [SOL] [T1] Draw star goals with ticks
+- [x] P022.16 [SOL] [T1] Draw star goals with ticks
 - [ ] P022.17 [SOL] [T1] Draw reward and best lines
 - [ ] P022.18 [SOL] [T1] Connect play and back buttons
 - [ ] P022.19 [SOL] [T5] Wire the brief into the app

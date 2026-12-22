@@ -2,7 +2,7 @@ import { planCache } from '../render/plan.ts';
 import { missionById } from '../core/data/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawLocation } from '../render/missions.ts';
-import { box, text } from '../render/primitives.ts';
+import { box, line, text } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import type { Controller } from './router.ts';
 import { SCREENS } from './screens.ts';
@@ -109,6 +109,23 @@ export function createBriefController(options: BriefOptions) {
       c.drawImage(plans.get(mission), panel.x, panel.y);
       box(c, panel.x, panel.y, panel.w, panel.h, 'transparent', NIGHT);
       drawScreen(c, story, () => t(key + '.brief'));
+      const earned = ticks(profile, mission.id);
+      box(c, 40, 850, 640, 150, '#112c3c', '#244659', 12);
+      starGoals(mission).forEach((goal, i) => {
+        const y = 876 + i * 49;
+        box(c, 65, y - 13, 26, 26, earned[i] ? GOLD : NIGHT, '#718e9d', 5);
+        if (earned[i]) {
+          line(c, 70, y, 77, y + 6, NIGHT, 4);
+          line(c, 77, y + 6, 86, y - 6, NIGHT, 4);
+        }
+        text(c, goalText(goal, t), 114, y, 26, earned[i] ? GOLD : PAPER, 'left', true);
+      });
     },
   } satisfies Controller & { readonly id: number };
+}
+
+export function ticks(save: Pick<Save, 'stars' | 'marks'>, id: number): [boolean, boolean, boolean] {
+  const marks = save.marks[id];
+  const win = (save.stars[id] ?? 0) > 0;
+  return [win, win && !!marks?.quick, win && !!marks?.healthy];
 }
