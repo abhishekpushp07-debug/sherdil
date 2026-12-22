@@ -47,3 +47,23 @@ test('shop screen: grid has three columns', () => {
     }
   }
 });
+
+test('shop screen: a tile tap selects the item', () => {
+  const state = shopScreenNew();
+  assert.deepEqual(shopHit(state, 330, 560), { kind: 'item', id: 'uniforms:snow' });
+  const chosen = selectShopAt(state, 330, 560);
+  assert.deepEqual(chosen, { tab: 'uniforms', selected: 'uniforms:snow' });
+  assert.equal(selectShopAt(chosen, 330, 560), chosen);
+  assert.deepEqual(shopHit(chosen, 540, 1210), { kind: 'action' });
+  assert.equal(shopHit(state, 540, 1210), null);
+  assert.deepEqual(selectShopAt(chosen, 330, 453), { tab: 'guns', selected: null });
+
+  const { c, marks } = fakeCanvas();
+  const labels: string[] = [];
+  c.fillText = label => { labels.push(label); };
+  const save = newSave();
+  drawShopScreen(c, chosen, save, tr(2));
+  for (const label of ['Barfila Safed', '500 Coins', 'Worn', '10 Stars needed']) assert.ok(labels.includes(label), label);
+  assert.ok(marks.some(mark => mark.mode === 'fill' && mark.colour === '#e6bd83'
+    && mark.path.some(shape => shape.kind === 'box' && shape.x === 260 && shape.y === 510 && shape.w === 200)));
+});

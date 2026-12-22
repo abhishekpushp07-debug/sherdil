@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.03 [SOL] [T1] Add the shop words in three languages (repaired)
 - [x] P080.04 [SOL] [T1] Draw the shop header and tabs
 - [x] P080.05 [SOL] [T1] Lay out the item grid
-- [ ] P080.06 [SOL] [T1] Draw tiles and select one by touch
+- [x] P080.06 [SOL] [T1] Draw tiles and select one by touch
 - [ ] P080.07 [SOL] [T1] Show the soldier wearing the selection
 - [ ] P080.08 [SOL] [T1] Buy an item with coins
 - [ ] P080.09 [SOL] [T1] Take a star item when stars suffice
