@@ -38,14 +38,14 @@ export function missionScene(
   if (rescue) scene.add(rescue.root);
   const supply = objective.kind === 'deliver' ? supplyView(objective) : null;
   if (supply) scene.add(supply.root);
-  function update(fx: Fx): void {
+  function update(fx: Fx, closeView = false): void {
     const { p, goal, m } = world;
     const sight = vision(world);
     const illumination = Math.max(0, goal.flare, p.reveal);
     sky.light(p.pos, sight, !!m.modifiers.night, illumination);
     landscape.breeze(world.tick * DT, !!m.modifiers.blizzard);
     bridge?.updateWater(world.tick);
-    player.update(world);
+    player.update(world, closeView);
     breath?.update(world.tick);
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);

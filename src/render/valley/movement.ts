@@ -108,8 +108,8 @@ export function playerView(reducedMotion = false) {
     }
     return active;
   }
-  function update({ m, p, tick, events, status, revived, safe }: World): void {
-    follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined);
+  function update({ m, p, tick, events, status, revived, safe }: World, closeView = false): void {
+    follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined, closeView);
     const lookout = m.id === 1 ? (!reducedMotion && shot(p, events) ? 'fire' : 'quiet') : undefined;
     // Rise during the first half-second of the three-second protection window.
     const brace = status === 'lost' && p.hp <= 0 ? 1

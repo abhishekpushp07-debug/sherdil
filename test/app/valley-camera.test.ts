@@ -193,3 +193,25 @@ test('valley camera: close goal markers stay on their side at the edges and behi
   assert.ok(bearing(0, 28)!.y > player.y);
   assert.ok(bearing(0, -10000)!.y < player.y);
 });
+
+test('valley camera: switching distance while paused preserves the soldier and clock', () => {
+  for (const id of [1, 5, 8]) {
+    const world = createWorld(missionById(id), 31, expectedLoadout(id));
+    const view = playerView(id === 5);
+    for (const tick of [0, 24, 60]) {
+      world.tick = tick;
+      view.update(world);
+      const original = view.camera.matrixWorld.toArray();
+      const bones = () => ['head', 'left.foot', 'right.foot', 'rifle'].map(name =>
+        view.root.getObjectByName(name)!.getWorldPosition(new Vector3()).toArray());
+      const before = bones();
+      view.update(world, true);
+      assert.equal(view.camera.position.y, 1.2);
+      assert.deepEqual(bones(), before);
+      view.update(world, false);
+      assert.deepEqual(view.camera.matrixWorld.toArray(), original);
+      assert.deepEqual(bones(), before);
+      assert.equal(world.tick, tick);
+    }
+  }
+});
