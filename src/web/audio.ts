@@ -5,6 +5,7 @@ import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts
 
 type Tone = { wave: OscillatorType; from: number; to: number; secs: number; gain: number };
 export const SFX: Readonly<Record<string, Tone>> = {
+  star: { wave: 'triangle', from: 660, to: 1320, secs: 0.25, gain: 0.18 },
   pickup: { wave: 'sine', from: 660, to: 990, secs: 0.12, gain: 0.12 },
   locked: { wave: 'square', from: 160, to: 120, secs: 0.12, gain: 0.08 },
   tap: { wave: 'sine', from: 500, to: 700, secs: 0.05, gain: 0.08 },
@@ -313,4 +314,14 @@ export function playEvents(events: readonly GameEvent[], nowMs: number): void {
       if (tone) emit(tone);
     }
   }
+}
+
+export function starTone(step: 0 | 1 | 2): Tone {
+  const star = SFX.star!;
+  const ratio = [1, 1.25, 1.5][step]!;
+  return { ...star, from: star.from * ratio, to: star.to * ratio };
+}
+
+export function playStar(step: 0 | 1 | 2): void {
+  emit(starTone(step));
 }

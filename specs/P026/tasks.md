@@ -15,6 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.11 [SOL] [T1] Name the win buttons in the screen list (repaired)
 - [x] P026.12 [SOL] [T1] Turn a tap into a result action (repaired)
 - [x] P026.13 [SOL] [T1] Add the double coins hook (repaired)
+- [x] P026.26 [SOL] [T1] Give earned stars a rising three-note cue
 - [ ] P026.14 [SOL] [T5] Show the win screen after a mission
 - [ ] P026.15 [SOL] [T1] Work out how far a lost run got
 - [ ] P026.16 [SOL] [T1] Pick one tip from what hurt most
@@ -252,3 +253,12 @@ Do:     1. Walk the spec success list and point at the code or test for each lin
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no code or test behind it is missing work, so add a line instead of arguing it passes.
+
+### P026.26  Give earned stars a rising three-note cue   [SOL] [T1]
+Goal:   Play each star through the shared mute-aware mixer.
+Read:   src/web/audio.ts, test/app/audio.test.ts
+Change: src/web/audio.ts, test/app/audio.test.ts
+Do:     Use the star recipe and raise both endpoints by a major third and fifth.
+Check:  npm run test:one -- "audio: earned star"
+Expect: One matching recipe and three rising sweeps.
+If stuck: Keep the same indicators in both game views.
