@@ -50,12 +50,19 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
       pad(head,olive,[side*0.104,0.114,0.008],[0.041,0.076,0.065],true);
       tape(head,seam,[[side*.069,.025,-.098],[side*.084,.054,-.082],
         [side*.098,.087,-.042],[side*.1,.123,-.025]],[0,0,side*.019]);
+    } else if (role === 'foe' || role === 'heavy') {
+      lens(head, side);
+      tube(head, dark, [side*.009,.159,-.12], [side*.072,.159,-.113], .003);
+      pad(head, rubber, [side*.094,.123,.005], [.029,.072,.068], true);
     } else pad(head,0x303e3e,[side*.041,.138,-.1],[.082,.046,.048],true);
   }
   if (role === 'foe') {
     loft(head,0x4e3930,[[0.144,0.103,0.126],[0.183,0.107,0.129],[0.239,0.09,0.11],
       [0.278,0.049,0.065],[0.291,0,0]]);
-    loft(head,0x865740,[[0.146,0.104,0.13],[0.196,0.11,0.13]]);
+    loft(head,0x573f32,[[.157,.106,.132],[.165,.111,.136],[.196,.11,.133]],1,false,12,'band');
+    loft(head,0x392e26,[[.167,.093,.068,-.106],[.175,.083,.071,-.106],[.178,0,0,-.106]],.76,false,12);
+    loft(head,cloth.olive,[[.013,.106,.115,-.005],[.03,.111,.13,-.007],[.042,.106,.12,-.013],
+      [.058,.105,.128,-.007],[.092,.094,.122,-.006],[.116,.093,.111]],.88,true,12);
     return;
   }
   if (detail) {
@@ -280,7 +287,14 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth:
   const { loft, pad, tube, tape, detail } = cut;
   const { olive, canvas, web } = cloth;
   for (const { side: s, upperArm, forearm, thigh, shin, foot } of r.limbs) {
-    if (role === 'heavy') pad(upperArm,0x393e44,[s*0.063,-0.054,0],[0.139,0.227,0.224],true);
+    if (role === 'heavy') {
+      // Overlapping plates follow the upper arm rather than the vest.
+      loft(upperArm,0x393e44,[[-.184,.091,.1,0,s*.042],[-.169,.113,.134,0,s*.04],
+        [-.128,.11,.133,0,s*.04],[-.102,.111,.136,0,s*.041]],.78,true,10);
+      loft(upperArm,0x4d545e,[[-.121,.117,.143,0,s*.038],[-.059,.126,.144,0,s*.035],
+        [.015,.118,.126,0,s*.032],[.06,.082,.089,0,s*.02],[.075,0,0]],.85,true,10);
+      loft(upperArm,0x2b313a,[[-.125,.118,.144,0,s*.038],[-.113,.12,.146,0,s*.037]],.78,false,10);
+    }
     else if (band !== undefined) {
       // Replace the shoulder patch with a soft woven sleeve, sharing the atlas.
       loft(upperArm,band,[[-.179,.089,.095],[-.119,.105,.109],
