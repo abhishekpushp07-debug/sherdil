@@ -5,7 +5,8 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.01 [STD] [T1] Put the cover kinds in data
 - [x] S004.02 [STD] [T1] Say which round passes what
 - [x] S004.26 [STD] [T1] Preserve cover fixture contracts before the scenario migration
-- [ ] S004.03 [STD] [T1] Build scenarios from cover kinds
+- [x] S004.03 [STD] [T1] Build scenarios from cover kinds
+- [ ] S004.27 [STD] [T1] Use kind-only cover placements in the crowd benchmark
 - [ ] S004.04 [STD] [T1] Break breakable cover
 - [ ] S004.05 [STD] [T1] Name the eye and cover heights
 - [ ] S004.06 [MAX] [T1] Cross rays with cover shapes
@@ -272,3 +273,12 @@ Do:     1. Check expanded range and crowd cover against placements and the cover
 Check:  npm run test:one -- "world: cover fixtures expand and keep their ids"
 Expect: 1 pass, 0 fail
 If stuck: This check prepares the fixture contracts without changing scenario or world behavior.
+
+### S004.27  Use kind-only cover placements in the crowd benchmark   [STD] [T1]
+Goal:   The crowd fixture uses cover kind placements and preserves its seeded geometry, entity count and explicit IDs.
+Read:   tools/bench2.ts, test/core2/bench.test.ts, src/core2/scenario.ts
+Change: tools/bench2.ts, test/core2/bench.test.ts
+Do:     1. Check that all 150 crowd cover placements contain only their existing id, kind and shape. 2. Remove redundant height, material and health from the benchmark fixture. 3. Keep the seeded layout and id sequence unchanged and require the crowd to expand to the same known cover kind.
+Check:  npm run test:one -- "bench: crowd placements use cover kinds"
+Expect: 1 pass, 0 fail
+If stuck: The benchmark workload should keep the same geometry and number of entities.

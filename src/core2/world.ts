@@ -1,6 +1,7 @@
 import { rngNew } from '../core/rng.ts';
+import { makeCover } from './cover.ts';
 import { FOE_HP, PLAYER2 } from './data/index.ts';
-import { checkScenario, type Scenario2 } from './scenario.ts';
+import { checkScenario, explicitScenarioIds, type Scenario2 } from './scenario.ts';
 import type { Foe, Item, World2 } from './types.ts';
 
 function createFoe({ id, kind, pos, routine }: Scenario2['foes'][number]): Foe {
@@ -28,11 +29,17 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
 
   const soldierId = 0;
   let nextId = soldierId + 1;
-  for (const { id } of [...scenario.cover, ...scenario.items, ...scenario.foes]) {
+  for (const id of explicitScenarioIds(scenario)) {
     if (id === soldierId) throw new Error(`Scenario ${scenario.id} uses reserved soldier id ${soldierId}`);
     if (!Number.isSafeInteger(id)) throw new Error(`Scenario ${scenario.id} has invalid entity id ${id}`);
     nextId = Math.max(nextId, id + 1);
   }
+  const cover = scenario.cover.map(({ id, kind, shape }) => {
+    if (id !== undefined) return makeCover(kind, shape, id);
+    const coverId = nextEntityId(nextId);
+    nextId = coverId + 1;
+    return makeCover(kind, shape, coverId);
+  });
 
   return {
     tick: 0,
@@ -48,7 +55,7 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
     foes: scenario.foes.map(createFoe),
     civilians: [],
     items: scenario.items.map((item) => ({ ...item, pos: { ...item.pos } })),
-    cover: scenario.cover.map((cover) => ({ ...cover, shape: { ...cover.shape } })),
+    cover,
     zones: [],
     objectives: scenario.objectives.map((objective) => ({ ...objective, pos: { ...objective.pos } })),
     events: [],
@@ -56,21 +63,20 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
   };
 }
 
-function nextEntityId(world: World2): number {
-  const id = world.nextId;
+function nextEntityId(id: number): number {
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error('World has no available entity ids');
   return id;
 }
 
 export function addFoe(world: World2, spec: Omit<Scenario2['foes'][number], 'id'>): number {
-  const id = nextEntityId(world);
+  const id = nextEntityId(world.nextId);
   world.foes.push(createFoe({ ...spec, id }));
   world.nextId = id + 1;
   return id;
 }
 
 export function addItem(world: World2, { itemId, pos, count }: Omit<Item, 'id'>): number {
-  const id = nextEntityId(world);
+  const id = nextEntityId(world.nextId);
   world.items.push({ id, itemId, pos: { ...pos }, count });
   world.nextId = id + 1;
   return id;

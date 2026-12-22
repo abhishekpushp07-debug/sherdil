@@ -8,11 +8,11 @@ export function range(): Scenario2 {
     // Placed entities start at ID 1, leaving ID 0 for the soldier.
     cover: [
       {
-        id: 1, kind: 'sandbag_wall', height: 'low', material: 'sandbag', hp: 0,
+        id: 1, kind: 'sandbag_wall',
         shape: { kind: 'box', x: 27, y: 107, w: 2, h: 0.6 },
       },
       {
-        id: 2, kind: 'hut_wall', height: 'wall', material: 'thinwall', hp: 250,
+        id: 2, kind: 'hut_wall',
         shape: { kind: 'box', x: 40, y: 60, w: 4, h: 0.3 },
       },
     ],
