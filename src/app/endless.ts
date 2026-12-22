@@ -160,3 +160,8 @@ export async function weeklyRank(net: Pick<Net, 'topScores'>): Promise<number | 
   // An anonymous public list does not identify this player.
   return null;
 }
+
+export function endlessTrack(seconds: number, bossAlive: boolean): 'ladai' | 'sarhad' | 'commander' {
+  if (bossAlive) return 'commander';
+  return seconds < 180 ? 'ladai' : 'sarhad';
+}

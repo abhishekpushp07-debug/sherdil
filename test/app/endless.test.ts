@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import music from '../../design/music.json' with { type: 'json' };
 import {
-  createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless, submitEndless, weeklyRank,
+  createEndlessController, endlessResult, endlessScore, endlessTrack, lobbyView, offerList, startEndless, submitEndless, weeklyRank,
 } from '../../src/app/endless.ts';
 import { endMission, endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { recordNow } from '../../src/app/revive.ts';
@@ -141,4 +142,10 @@ test('endless: offline boards show a dash', async () => {
   lobby.enter();
   await new Promise<void>(resolve => setImmediate(resolve));
   assert.equal(draws, 1);
+});
+
+test('endless: music changes with time', () => {
+  const tracks = [endlessTrack(0, false), endlessTrack(179, false), endlessTrack(180, false), endlessTrack(1, true), endlessTrack(600, true)];
+  assert.deepEqual(tracks, ['ladai', 'ladai', 'sarhad', 'commander', 'commander']);
+  for (const track of tracks) assert.ok(music.some(row => row.name === track));
 });
