@@ -3,6 +3,7 @@ import test from 'node:test';
 import { describe } from '../../src/app/cards.ts';
 import { MAX_SAATHI_LEVEL, MAX_WEAPON_LEVEL, PASSIVES, PASSIVE_IDS, SAATHI, SAATHI_ORDER, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { applyChoice } from '../../src/core/levelup.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
 function worldForCards() {
@@ -103,5 +104,19 @@ test('cards: saathi numbers', () => {
         { key: 'card.num.power', from: percent, to: percent + 25, unit: '%' },
       ]);
     }
+  }
+});
+
+test('cards: heal stops at the maximum', () => {
+  const world = worldForCards();
+  world.p.maxHp = 120;
+  for (const [hp, after] of [[10, 35], [112.8, 120], [120, 120]] as const) {
+    world.p.hp = hp;
+    const choice = { kind: 'heal' } as const;
+    const rows = describe(choice, world).numbers;
+    assert.equal(world.p.hp, hp);
+    assert.deepEqual(rows, [{ key: 'card.num.heal', from: Math.round(hp), to: after }]);
+    applyChoice(world, choice);
+    assert.equal(world.p.hp, after);
   }
 });

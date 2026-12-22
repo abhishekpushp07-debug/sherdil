@@ -100,7 +100,9 @@ export function describe(choice: Choice, world: World): CardView {
       };
     case 'heal':
       return {
-        icon: 'heal', nameKey: 'card.name.heal', tag: { kind: 'heal' }, textKey: 'card.heal', numbers: [],
+        icon: 'heal', nameKey: 'card.name.heal', tag: { kind: 'heal' }, textKey: 'card.heal', numbers: [{
+          key: 'card.num.heal', from: Math.round(world.p.hp), to: Math.round(Math.min(world.p.maxHp, world.p.hp + 25)),
+        }],
       };
   }
 }

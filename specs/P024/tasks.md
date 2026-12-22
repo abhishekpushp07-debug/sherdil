@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.05 [SOL] [T1] Add weapon numbers to the card (repaired)
 - [x] P024.06 [SOL] [T1] Add passive numbers to the card (repaired)
 - [x] P024.07 [SOL] [T1] Add saathi card numbers (repaired)
-- [ ] P024.08 [SOL] [T1] Add the heal card numbers
+- [x] P024.08 [SOL] [T1] Add the heal card numbers (repaired)
 - [ ] P024.09 [SOL] [T1] Turn a number row into text
 - [ ] P024.10 [SOL] [T5] Draw icons for weapons
 - [ ] P024.11 [SOL] [T5] Draw icons for passives and saathi
@@ -94,7 +94,7 @@ If stuck: Squad level multiplies damage and healing but not wait or range.
 ### P024.08  Add the heal card numbers   [SOL] [T1]
 Goal:   The heal card shows health now and health after, never above the maximum.
 Read:   src/app/cards.ts, src/core/levelup.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/cards.ts, test/app/card-values.test.ts
 Do:     1. Write the test "cards: heal stops at the maximum". 2. Show from as current health and to as current plus 25, capped at maximum. 3. Round both to whole numbers. 4. Test at full health and at 10 health.
 Check:  npm run test:one -- "cards: heal stops"
 Expect: 1 pass, 0 fail
