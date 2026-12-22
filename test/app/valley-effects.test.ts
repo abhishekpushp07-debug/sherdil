@@ -3,9 +3,11 @@ import { test } from 'node:test';
 import { Color, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
 import { WEAPONS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import { fxNew } from '../../src/render/draw.ts';
 import { makeEffects } from '../../src/render/valley/effects.ts';
+import { playerView } from '../../src/render/valley/movement.ts';
 
 const worldFor = (id: number) => createWorld(missionById(id), 1999, loadoutFor([], 0));
 
@@ -206,4 +208,39 @@ test('valley: pooled combat effects age out without rewriting snapshots', () => 
   effects.update(world, fx);
   for (const [name] of live) assert.equal(instanced(effects.root, name).count, 0);
   assert.equal(instanced(effects.root, tracers.name), tracers);
+});
+
+test('valley: INSAS tracers clear the barrel and retain the live projectile path', () => {
+  const w = worldFor(1), fx = fxNew(false);
+  const player = playerView();
+  const flash = player.flash;
+  assert.ok(flash);
+  const effects = makeEffects(flash), plain = makeEffects();
+  const stream = instanced(effects.root, 'shot-tracers');
+  const original = instanced(plain.root, 'shot-tracers');
+  spawn(w, 'bhaari', { x: w.p.pos.x - 300, y: w.p.pos.y - 50 }, 0, false);
+  player.update(w);
+  for (let tick = 1; tick <= 7; tick++) {
+    step(w, { mx: -1, my: 0, pick: -1 });
+    w.events = [];
+    const shot = w.shots[0];
+    assert.ok(shot && shot.src === 'insas');
+    const before = structuredClone(w);
+    player.update(w);
+    effects.update(w, fx);
+    plain.update(w, fx);
+    assert.deepEqual(w, before);
+    assert.equal(original.count, 1);
+    if (tick === 1) {
+      assert.ok(flash.visible);
+      assert.equal(stream.count, 0);
+      continue;
+    }
+    assert.equal(stream.count, 1);
+    const tip = new Vector3(0, 0, .5).applyMatrix4(matrixOf(stream));
+    assert.ok(Math.abs(tip.x - shot.pos.x / 20) < .00001);
+    assert.ok(Math.abs(tip.z - shot.pos.y / 20) < .00001);
+    if (tick === 2) assert.ok(Math.abs(tip.y - flash.getWorldPosition(new Vector3()).y) < .00001);
+    if (tick >= 6) assert.deepEqual(matrixOf(stream), matrixOf(original));
+  }
 });

@@ -92,7 +92,7 @@ export function playerView(reducedMotion = false) {
   const camera = valleyCamera();
   const player = performer(makeSoldier('hero'), 0, reducedMotion);
   player.root.name = 'player';
-  const flash = reducedMotion ? null : muzzleFlash();
+  const flash = reducedMotion ? undefined : muzzleFlash();
   if (flash) player.root.getObjectByName('rifle')!.add(flash);
   const prior = new Float64Array(WEAPON_IDS.length);
   function shot(p: World['p'], events: GameEvent[]): boolean {
@@ -118,5 +118,5 @@ export function playerView(reducedMotion = false) {
     // Use the first recoil tick even when the shell has already consumed the fire event.
     if (flash) flash.visible = recoilStart && status === 'playing';
   }
-  return { root: player.root, camera, update };
+  return { root: player.root, camera, update, flash };
 }

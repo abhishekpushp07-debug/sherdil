@@ -23,7 +23,7 @@ export function missionScene(
   const { size, objective } = world.m;
   const player = playerView(reducedMotion);
   const actors = cast();
-  const effects = makeEffects();
+  const effects = makeEffects(player.flash);
   const cover = missionCover(world.m);
   const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles);
   const bridge = missionBridge(world.m, landscape);

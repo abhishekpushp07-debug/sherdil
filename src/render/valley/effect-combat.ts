@@ -1,8 +1,8 @@
 import {
-  BoxGeometry, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial,
+  BoxGeometry, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial, Vector3,
 } from 'three';
-import type { Group } from 'three';
-import { WEAPONS } from '../../core/data/arsenal.ts';
+import type { Group, Object3D } from 'three';
+import { DT, WEAPONS } from '../../core/data/arsenal.ts';
 import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx } from '../draw.ts';
@@ -14,7 +14,7 @@ const HOSTILE = 0xe48471;
 const RAIL_LIFE = 0.18;
 const BOOM_LIFE = 0.4;
 
-export function makeCombatEffects(root: Group): (world: World, fx: Fx, sight: Sight) => void {
+export function makeCombatEffects(root: Group, flash?: Object3D): (world: World, fx: Fx, sight: Sight) => void {
   const box = new BoxGeometry();
   const fragments = new IcosahedronGeometry(1, 0);
   const glow = new MeshBasicMaterial({ transparent: true, opacity: 0.86, depthWrite: false });
@@ -34,7 +34,10 @@ export function makeCombatEffects(root: Group): (world: World, fx: Fx, sight: Si
   const pools = [tracers, rocks, hazards, charge, aim, rails, sparks, smoke, blades];
   root.add(...pools.map((pool) => pool.mesh));
 
+  const muzzle = flash && new Vector3();
+  const rifleLife = WEAPONS.insas.range / WEAPONS.insas.speed;
   function projectiles(world: World, sight: Sight): void {
+    let sampled = false;
     for (const shot of world.shots) {
       const { x, y } = shot.pos;
       if (shot.life <= 0 || !seen(sight, x, y)) continue;
@@ -47,8 +50,21 @@ export function makeCombatEffects(root: Group): (world: World, fx: Fx, sight: Si
       if (!speed) continue;
       const friendly = shot.side === 'us';
       const length = friendly ? 18 : 13;
+      let height = 1.08;
+      if (flash && muzzle && friendly && shot.src === 'insas') {
+        const age = (rifleLife - shot.life) / DT;
+        // The first step only reaches the bore. The flash replaces the line
+        // through the soldier's arm, then the tracer keeps its simulated X/Z.
+        if (age < 1.5 && flash.visible) continue;
+        if (age < 6) {
+          if (!sampled) flash.getWorldPosition(muzzle);
+          sampled = true;
+          const t = clamp((age - 2) / 4, 0, 1);
+          height += (muzzle.y - height) * (1 - t * t * (3 - 2 * t));
+        }
+      }
       visibleLine(tracers, sight, x - shot.vel.x * length / speed, y - shot.vel.y * length / speed,
-        x, y, 1.08, 0.07, friendly ? FRIENDLY : HOSTILE);
+        x, y, height, 0.07, friendly ? FRIENDLY : HOSTILE);
     }
   }
 
