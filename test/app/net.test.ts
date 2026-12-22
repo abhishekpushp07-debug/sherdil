@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { offlineNet, type NetResult } from '../../src/platform/net.ts';
+import { offlineNet, scriptedNet, type NetResult } from '../../src/platform/net.ts';
 
 function kindName(result: NetResult<unknown>): string {
   switch (result.kind) {
@@ -27,4 +27,26 @@ test('net: offline answers all five', async () => {
   ]);
   assert.equal(results.length, 5);
   for (const result of results) assert.deepEqual(result, { kind: 'offline' });
+});
+
+test('net: scripted fake records calls', async () => {
+  const data = newSave();
+  const save = { kind: 'ok', data: -2 } as const;
+  const load = { kind: 'ok', data: null } as const;
+  const score = { kind: 'refused', reason: 'board closed' } as const;
+  const top = { kind: 'ok' as const, data: [{ place: 1, name: 'Training Pilot', value: 140 }] };
+  const net = scriptedNet({ savePut: save, loadSave: load, submitScore: score, topScores: top });
+
+  assert.deepEqual(await net.savePut(1, data), save);
+  assert.deepEqual(await net.loadSave(), load);
+  assert.deepEqual(await net.submitScore('kills', 1, 140), score);
+  assert.deepEqual(await net.topScores('kills', 1, undefined, 5), top);
+  assert.deepEqual(await net.claimDaily(), { kind: 'offline' });
+  assert.deepEqual(net.calls, [
+    { name: 'savePut', args: [1, data] },
+    { name: 'loadSave', args: [] },
+    { name: 'submitScore', args: ['kills', 1, 140] },
+    { name: 'topScores', args: ['kills', 1, undefined, 5] },
+    { name: 'claimDaily', args: [] },
+  ]);
 });

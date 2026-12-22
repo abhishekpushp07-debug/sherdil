@@ -27,3 +27,26 @@ export const offlineNet: Net = {
   topScores: offlineAnswer,
   claimDaily: offlineAnswer,
 };
+
+type ScriptedAnswers = { readonly [Name in keyof Net]?: Awaited<ReturnType<Net[Name]>> };
+type NetCall = {
+  [Name in keyof Net]: { name: Name; args: Parameters<Net[Name]> };
+}[keyof Net];
+
+export function scriptedNet(answers: ScriptedAnswers = {}): Net & { readonly calls: readonly NetCall[] } {
+  const calls: NetCall[] = [];
+
+  async function record<T>(call: NetCall, reply?: NetResult<T>): Promise<NetResult<T>> {
+    calls.push(call);
+    return reply ?? offlineAnswer();
+  }
+
+  return {
+    calls,
+    savePut: (...args) => record({ name: 'savePut', args }, answers.savePut),
+    loadSave: (...args) => record({ name: 'loadSave', args }, answers.loadSave),
+    submitScore: (...args) => record({ name: 'submitScore', args }, answers.submitScore),
+    topScores: (...args) => record({ name: 'topScores', args }, answers.topScores),
+    claimDaily: (...args) => record({ name: 'claimDaily', args }, answers.claimDaily),
+  };
+}
