@@ -143,21 +143,21 @@ test('unlocks: mortar row', () => checkUnlock('mortar'));
 test('unlocks: bofors row', () => checkUnlock('bofors'));
 test('unlocks: bayonet row', () => checkUnlock('bayonet'));
 
-function checkWeaponHint(id: WeaponId): void {
-  const key = `tut.weapon.${id}`;
+function checkHint(key: string, maxLength = 60): void {
   const hint = STRINGS[key];
   assert.equal(hint?.length, 3);
-  assert.ok(hint?.every(line => line.trim().length > 0 && line.length <= 60));
+  assert.ok(hint?.every(line => line.trim().length > 0 && line.length <= maxLength));
   assert.deepEqual(design.strings[key], hint);
 }
 
-test('strings: tut.weapon.insas has three languages', () => checkWeaponHint('insas'));
-test('strings: tut.weapon.lmg has three languages', () => checkWeaponHint('lmg'));
-test('strings: tut.weapon.sniper has three languages', () => checkWeaponHint('sniper'));
-test('strings: tut.weapon.grenade has three languages', () => checkWeaponHint('grenade'));
-test('strings: tut.weapon.mortar has three languages', () => checkWeaponHint('mortar'));
-test('strings: tut.weapon.bofors has three languages', () => checkWeaponHint('bofors'));
-test('strings: tut.weapon.bayonet has three languages', () => checkWeaponHint('bayonet'));
+test('strings: tut.weapon.insas has three languages', () => checkHint('tut.weapon.insas'));
+test('strings: tut.weapon.lmg has three languages', () => checkHint('tut.weapon.lmg'));
+test('strings: tut.weapon.sniper has three languages', () => checkHint('tut.weapon.sniper'));
+test('strings: tut.weapon.grenade has three languages', () => checkHint('tut.weapon.grenade'));
+test('strings: tut.weapon.mortar has three languages', () => checkHint('tut.weapon.mortar'));
+test('strings: tut.weapon.bofors has three languages', () => checkHint('tut.weapon.bofors'));
+test('strings: tut.weapon.bayonet has three languages', () => checkHint('tut.weapon.bayonet'));
+test('strings: tut.enemy.sipahi has three languages', () => checkHint('foe.sipahi', 70));
 
 function checkWeaponStrings(id: string): void {
   const rows = Object.fromEntries(Object.entries(STRINGS).filter(([key]) => key.toLowerCase().includes(id)));

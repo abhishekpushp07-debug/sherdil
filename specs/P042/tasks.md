@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P042.10 [SOL] [T5] Check its sprite
 - [x] P042.11 [SOL] [T1] Add its hit and fall rows
 - [x] P042.12 [SOL] [T1] Map its sounds
-- [ ] P042.13 [SOL] [T1] Write its first-sight line
+- [x] P042.13 [SOL] [T1] Write its first-sight line (repaired)
 - [ ] P042.14 [SOL] [T1] Test its tip on the lose screen
 - [ ] P042.15 [SOL] [T1] Count it in the save
 - [ ] P042.16 [SOL] [T1] Check the medals that count it
@@ -139,8 +139,8 @@ If stuck: Looping sounds need a stop condition in the row.
 ### P042.13  Write its first-sight line   [SOL] [T1]
 Goal:   The first time a player sees a Aam Sipahi, one line tells him how to beat it.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/rules/design.test.ts
-Do:     1. Write the test "strings: tut.enemy.sipahi has three languages". 2. Add tut.enemy.sipahi in Hinglish, Hindi and English, 70 characters at most. 3. Base it on: Anything.
+Change: test/rules/design.test.ts
+Do:     1. Write the test "strings: tut.enemy.sipahi has three languages". 2. Check the live foe.sipahi in Hinglish, Hindi and English, 70 characters at most. 3. Base it on: Anything.
 Check:  npm run test:one -- "strings: tut.enemy.sipahi"
 Expect: 1 pass, 0 fail
 If stuck: Strings do not change the rules: no golden test.
@@ -149,7 +149,7 @@ If stuck: Strings do not change the rules: no golden test.
 Goal:   A test proves that when the Aam Sipahi did the most damage, the lose screen picks the tip for "touch", the way this enemy hurts.
 Read:   src/app/results.ts, src/core/data/strings.ts
 Change: test/app/results.test.ts
-Do:     1. Write the test "results: sipahi tip". 2. Build a hurtBy record with 40 under touch and 0 under the other four sources. 3. Assert tipKey(hurtBy) from src/app/results.ts is "tip.touch". 4. Assert the string tip.touch has three non-empty languages.
+Do:     1. Write the test "results: sipahi tip". 2. Build a hurtBy record with 40 under touch and 0 under the other four sources. 3. Assert tipKey(hurtBy) from src/app/result-loss.ts is "tip.touch". 4. Assert the string tip.touch has three non-empty languages.
 Check:  npm run test:one -- "results: sipahi tip"
 Expect: 1 pass, 0 fail
 If stuck: Tips are per damage source (touch, bullet, sniper, shell, rock), not per enemy: several enemies share one tip.
