@@ -5,8 +5,9 @@ import { WEAPONS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
-import { fxNew } from '../../src/render/draw.ts';
+import { fxNew, fxStep, PAL } from '../../src/render/draw.ts';
 import { makeEffects } from '../../src/render/valley/effects.ts';
+import { follow, valleyCamera } from '../../src/render/valley/camera.ts';
 import { playerView } from '../../src/render/valley/movement.ts';
 
 const worldFor = (id: number) => createWorld(missionById(id), 1999, loadoutFor([], 0));
@@ -287,4 +288,70 @@ test('valley: the lock warning has gaps and both endpoints match the continuous 
     assert.ok(Math.abs(Math.min(...ends) + .5) < 1e-6);
     assert.ok(Math.abs(Math.max(...ends) - .5) < 1e-6);
   }
+});
+
+test('valley: 16 gold level-up flecks lift clear in each camera through the card delay', () => {
+  const world = worldFor(1), fx = fxNew(false), effects = makeEffects();
+  const pool = instanced(effects.root, 'impact-sparks');
+  const camera = valleyCamera();
+  const center = world.p.pos;
+  const gold = new Color(PAL.josh), color = new Color();
+  fxStep(fx, [{ type: 'levelup', level: 2 }], center);
+  let previousRadius = 0, previousHeight = 0;
+  for (let frame = 0; frame <= 9; frame++) {
+    const before = structuredClone(fx.sparks);
+    effects.update(world, fx);
+    assert.deepEqual(fx.sparks, before);
+    assert.equal(pool.count, 16);
+    let height = 0, radius = 0;
+    const positions = [];
+    for (let i = 0; i < 16; i++) {
+      const matrix = matrixOf(pool, i);
+      const p = new Vector3().setFromMatrixPosition(matrix);
+      const size = new Vector3().setFromMatrixScale(matrix);
+      pool.getColorAt(i, color);
+      assert.equal(color.getHex(), gold.getHex());
+      assert.ok(size.x <= .065 && size.z > size.x && size.z <= .11);
+      radius += Math.hypot(p.x - center.x/20, p.z - center.y/20);
+      height += p.y;
+      positions.push(p);
+    }
+    assert.ok(radius > previousRadius && height > previousHeight);
+    previousRadius = radius;
+    previousHeight = height;
+    for (const [tick, close] of [[4, false], [Infinity, false], [Infinity, true]] as const) {
+      follow(camera, center, tick, close);
+      const projected = positions.map(p => p.clone().project(camera));
+      for (const [i, point] of projected.entries()) {
+        assert.ok(Math.abs(point.x) < .94 && point.y < .74 && point.y > -.9, 'keep clear of the view edges and HUD');
+        for (let j = 0; j < i; j++) {
+          const other = projected[j]!;
+          assert.ok(Math.hypot(360*(point.x-other.x),640*(point.y-other.y)) > 12);
+        }
+      }
+    }
+    fxStep(fx, []);
+  }
+  for (let i = 0; i < 3; i++) fxStep(fx, []);
+  effects.update(world, fx);
+  assert.equal(pool.count, 0);
+});
+
+test('valley: gold flecks share the impact pool without changing other sparks', () => {
+  const world = worldFor(1), fx = fxNew(false), effects = makeEffects();
+  const { x, y } = world.p.pos;
+  const pool = instanced(effects.root, 'impact-sparks'), instances = pool.instanceMatrix;
+  fxStep(fx, [{ type: 'levelup', level: 2 }], world.p.pos);
+  Object.assign(fx.sparks[16]!, { x, y, life: .175, r: 3, color: '#887766' });
+  effects.update(world, fx);
+  assert.equal(pool.count, 17);
+  assert.equal(pool.instanceMatrix, instances);
+  const impact = matrixOf(pool, 16), color = new Color();
+  pool.getColorAt(16, color);
+  assert.equal(color.getHex(), 0x887766);
+  const r = 3 / 20 * (.23 + .5 * .30);
+  const scale = new Vector3().setFromMatrixScale(impact);
+  assert.ok(scale.distanceTo(new Vector3(r, r*.55, r)) < 1e-6);
+  const position = new Vector3().setFromMatrixPosition(impact);
+  assert.ok(position.distanceTo(new Vector3(x/20, .52, y/20)) < 1e-5);
 });
