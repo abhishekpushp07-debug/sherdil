@@ -261,6 +261,15 @@ class DamageTest {
     }
 
     @Test
+    fun `Damage · nobody lives on rounding dust`() {
+        val world = duel(hp = 0.8)
+        applyHit(world, shot.copy(damage = 0.7))
+        applyHit(world, shot.copy(damage = 0.1))
+        assertEquals(0.0, world.foes[0].hp)
+        assertEquals(1, world.events.count { it is Event.Kill })
+    }
+
+    @Test
     fun `Damage · a hit without a victim or real damage changes nothing`() {
         val nothing = listOf(0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY)
         val hits = nothing.map { shot.copy(damage = it) } + nothing.map { shot.copy(scale = it) } +

@@ -1,6 +1,5 @@
 package app.sherdil.rules
 
-import kotlin.math.max
 import kotlin.math.min
 
 /** How much worse a hit is to the head, before the helmet. From docs/v2/ACCURACY.md. */
@@ -47,9 +46,14 @@ fun applyHit(world: World, hit: Hit) {
     val absorbed = if (worn == null) 0.0 else min(worn.left, force * worn.level.share)
     val before = target.hp
     val rest = before - (force - absorbed)
+    val kills = rest < DUST
     // The helmet gives its life for his. It leaves him at most one point, and never more than he had.
-    val saved = rest <= 0.0 && canSave(worn, hit)
-    target.hp = if (saved) min(before, 1.0) else max(0.0, rest)
+    val saved = kills && canSave(worn, hit)
+    target.hp = when {
+        saved -> min(before, 1.0)
+        kills -> 0.0
+        else -> rest
+    }
     world.events += Event.Hit(
         hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
     )
