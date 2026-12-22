@@ -224,3 +224,23 @@ test('look: preview scales by six', () => {
   const after = c.getTransform();
   assert.deepEqual([after.a, after.b, after.c, after.d, after.e, after.f], [1, 0, 0, 1, 3, 7]);
 });
+
+test('look: every shop id resolves', () => {
+  const base = { uniform: 'jungle', gun: 'steel', helmet: 'standard' };
+  assert.deepEqual(lookFor(base), DEFAULT_LOOK);
+  for (const [group, count] of [['uniforms', 12], ['guns', 8], ['helmets', 6]] as const) {
+    const ids = shop[group].map(item => item.id);
+    assert.equal(ids.length, count);
+    assert.equal(new Set(ids).size, count);
+  }
+  for (const item of shop.uniforms) {
+    assert.deepEqual(lookFor({ ...base, uniform: item.id }),
+      { ...DEFAULT_LOOK, body: `#${item.body}`, dark: `#${item.dark}`, patch: item.id === 'patch' });
+  }
+  for (const item of shop.guns) {
+    assert.deepEqual(lookFor({ ...base, gun: item.id }), { ...DEFAULT_LOOK, gun: `#${item.colour}` });
+  }
+  for (const item of shop.helmets) {
+    assert.deepEqual(lookFor({ ...base, helmet: item.id }), { ...DEFAULT_LOOK, helmet: item.id });
+  }
+});
