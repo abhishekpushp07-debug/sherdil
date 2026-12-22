@@ -41,7 +41,7 @@ export function link(parts: Parts, from: Triple, to: Triple, radius: number, pai
   part(parts, cylinder.translate(midpoint.x, midpoint.y, midpoint.z), paint);
 }
 
-export function object(parts: Parts, name: string, roughness = 0.9, metalness = 0): Mesh {
+export function object(parts: Parts, name: string, roughness = 0.9, metalness = 0): Mesh<BufferGeometry, MeshStandardMaterial> {
   const geometry = mergeGeometries(parts);
   for (const piece of parts) piece.dispose();
   const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness, metalness }));

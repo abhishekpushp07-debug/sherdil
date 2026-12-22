@@ -2,55 +2,11 @@ import { BoxGeometry, Color, CylinderGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { block, grain, object, part, type Paint, type Parts } from './object-geometry.ts';
 
-const TIMBER = new Color('#624936');
-const ENDGRAIN = new Color('#a18159');
+export { makePost } from './outpost.ts';
+
 const FROST = new Color('#dbe4e9');
 const STEEL = new Color('#52584a');
 const RUST = new Color('#7a5039');
-
-export function makePost(radius: number, seed: number) {
-  const r = radius;
-  const parts: Parts = [];
-  const wood: Paint = (color, x, y, z, up) => {
-    const n = grain(x, y, z, seed);
-    const streak = 0.5 + Math.sin(76 * (x + z) / r + 2 * y / r) * 0.5;
-    color.copy(TIMBER).lerp(ENDGRAIN, 0.17 + n * 0.2 + streak * 0.25);
-    if (up > 0.5) color.lerp(FROST, 0.24 + 0.50 * n);
-  };
-  for (const [x, z] of [[-0.61, -0.53], [0.61, -0.53], [-0.61, 0.53], [0.61, 0.53]] as const) {
-    const tall = x < 0 || z > 0 ? 0.89 : 0.51;
-    const post = new BoxGeometry(0.115 * r, tall * r, 0.12 * r, 1, 5, 1);
-    part(parts, post.translate(x * r, tall * r / 2, z * r), wood);
-  }
-
-  // Missing boards at the front reveal the interior floor and opposite wall.
-  for (let i = 0; i < 6; i++) {
-    const x = (-0.47 + i * 0.188) * r;
-    block(parts, [0.177 * r, 0.09 * r, 1.13 * r], [x, 0.05 * r, 0], wood);
-    const h = (0.58 + grain(x, 2, 0, seed) * 0.17) * r;
-    part(parts, new BoxGeometry(0.177 * r, h, 0.062 * r, 2, 6, 1).translate(x, h / 2, 0.52 * r), wood);
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const z = (-0.39 + 0.2 * i) * r;
-      const tall = side < 0 ? 0.66 + 0.13 * grain(i, 0, side, seed) : 0.22 + 0.09 * i;
-      const board = new BoxGeometry(0.06 * r, tall * r, 0.185 * r, 1, 6, 2);
-      part(parts, board.rotateX((i % 3 - 1) * 0.032).translate(side * 0.59 * r, tall * r / 2, z), wood);
-    }
-  }
-
-  for (let i = 0; i < 4; i++) {
-    const beam = new BoxGeometry(0.18 * r, 0.06 * r, 0.90 * r, 2, 1, 9);
-    part(parts, beam.rotateX(0.15).translate((-0.53 + 0.181 * i) * r, 0.89 * r, 0.13 * r), wood);
-  }
-  block(parts, [1.22 * r, 0.075 * r, 0.12 * r], [0, 0.846 * r, 0.53 * r], wood);
-  block(parts, [0.79 * r, 0.065 * r, 0.09 * r], [-0.17 * r, 0.915 * r, -0.30 * r], wood);
-  for (const y of [0.24, 0.49]) {
-    block(parts, [1.14 * r, 0.054 * r, 0.054 * r], [0, y * r, 0.474 * r], '#765d47');
-    block(parts, [0.059 * r, 0.053 * r, 0.99 * r], [-0.546 * r, y * r, 0], '#765d47');
-  }
-  return object(parts, 'Damaged timber guard post');
-}
 
 export function makeTruck(radius: number, seed: number) {
   const r = radius;
