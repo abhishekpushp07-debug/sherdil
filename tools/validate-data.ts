@@ -91,6 +91,12 @@ export function checkMissions(missions: readonly MissionDef[], strings: Readonly
       const blank = [0, 1, 2].find((index) => !row[index]?.trim());
       if (blank !== undefined) report(`radio key ${line.key} has a blank translation in slot ${blank + 1}`);
     }
+    if (mission.id !== ENDLESS.id) {
+      for (const stat of ['seconds', 'kills', 'hpLoss'] as const) {
+        const value = mission.par[stat];
+        if (!(value > 0)) report(`par ${stat} must be positive, found ${value}`);
+      }
+    }
   });
 }
 

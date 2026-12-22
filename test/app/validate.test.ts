@@ -136,3 +136,14 @@ test('validate: radio keys exist in all languages', () => {
     { table: 'missions', id: mission.id, message: `radio key ${line.key} has a blank translation in slot 2` },
   ]);
 });
+
+test('validate: par values are positive', () => {
+  assert.deepEqual(checkMissions([...MISSIONS, ENDLESS]), []);
+  const mission = MISSIONS[0]!;
+  const par = { seconds: 0, kills: -1, hpLoss: 0 };
+  const problems = checkMissions([{ ...mission, par }, ENDLESS]);
+  assert.deepEqual(problems.map((p) => p.id), [mission.id, mission.id, mission.id]);
+  assert.deepEqual(problems.map((p) => p.message.split(' ').slice(0, 2).join(' ')), [
+    'par seconds', 'par kills', 'par hpLoss',
+  ]);
+});
