@@ -16,5 +16,9 @@ A WATCH clip has no sound: its criteria are about what is seen. Sound is judged 
 
 For SEE, WATCH and HEAR: if a criterion fails, fix and capture again. Never tick a pocket on a capture that was not looked at after the last change. Keep the capture under `out/`; write one line in the phase's `evidence.md`: the command, the file, what was seen.
 
+## Physical Android checks
+
+Apply the [₹15,000 phone contract](PHONE.md) at the first integrated Sherdil 2 firefight and again on the heaviest scene before S022 signoff. Review the physical traces, controls and restart tests separately from player feedback. A passing build, automated check, SEE or WATCH leaves phone proof pending.
+
 ## Modes
 `MAX`: GPT-6.3 Astra at its highest reasoning effort; use persistent mode for a whole phase when the phase is mostly MAX. `STD`: any capable model at normal effort. `YOU`: the owner.

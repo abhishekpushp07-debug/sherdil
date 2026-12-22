@@ -4,6 +4,8 @@ You are rebuilding this game into a single-player tactical shooter: a story camp
 
 The plan is `specs/S001` to `specs/S100`: 100 phases of 25 pockets. Before the very first pocket, do the one-time merge that `docs/v2/PLAN2.md` describes under "Before the first pocket". **Plan 1 (`specs/P...`) is closed; never continue it.** Why and what stays: `docs/v2/PLAN2.md`. What "good" means: `docs/v2/SCORECARD.md` (90 factors, 360 criteria; target 288).
 
+**Phone budget.** Size every map, firefight and visual effect for smooth 3D play on a ₹15,000 Android phone. Follow the [physical phone checks and scope rules](docs/v2/PHONE.md). Keep the combat choices and mountain scenery strong even if the game gets shorter.
+
 ## The twelve rules
 1. **One pocket per turn.** Open `specs/<phase>/tasks.md`, find the first unticked line, read only its block, do only that. From phase S001 pocket 1 onward `node tools/next-pocket.ts` names it.
 2. **Read little.** This file, the pocket's block, and the files under Read (at most 4). Read only the function or table row the pocket names. Never read a file twice in one session. Never open a PDF.

@@ -37,6 +37,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.20 [STD] [T1] Keep replays true to ammunition (repaired)
 - [x] S006.21 [STD] [T1] Keep the test player supplied
 - [x] S006.22 [MAX] [T5] Show ammunition and its warning
+- [x] S006.39 [MAX] [T0] Set the ₹15,000 Android baseline
 - [ ] S006.23 [STD] [T2] Keep the range check passing
 - [ ] S006.24 [STD] [T3] Re-record golden runs on purpose
 - [ ] S006.25 [STD] [T2] Phase gate: Goli aur reload
@@ -400,3 +401,12 @@ Change: src/core2/types.ts, src/core2/data/index.ts, src/core2/replay.ts, test/c
 Do:     1. Test recording and replaying a requested item even when another item is nearer, with unchanged held requests, a new ID and a neutral release. 2. Add optional Input2.take as item ID or null, preserving typed coverage and sparse replay. 3. Store the specified 2 m pickup distance in typed data. Live pickup belongs to S006.19.
 Check:  npm run test:one -- "replay: take keeps the requested item id"
 Expect: 1 pass, 0 fail
+
+### S006.39  Set the ₹15,000 Android baseline   [MAX] [T0]
+Owner supplement before S006.23. No separate scorecard credit.
+Goal:   Scope the game to sustained, engaging 3D play on an affordable Android phone.
+Read:   AGENTS.md, docs/v2/CHECKS.md
+Change: AGENTS.md, docs/v2/PHONE.md, docs/v2/CHECKS.md
+Do:     1. Define the device, evidence, test stages and scope tradeoffs. 2. Link the requirements from the builder and check instructions. Leave actual phone and player tests pending.
+Check:  LOOK: Follow both links to PHONE.md. Verify the exact-variant price ceiling, both physical milestones, hour-long frame and control evidence, heat and memory checks, restart and resume, separate engagement review, scope cuts and pending status. Confirm that a simulated run cannot pass.
+Expect: Every requirement is present. This check verifies the written contract only.
