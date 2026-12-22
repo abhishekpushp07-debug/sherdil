@@ -1,5 +1,6 @@
+import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
-import { backing, fit, toLogical } from '../app/viewport.ts';
+import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
 import { blockGestures, isDev, readScreen, watchPage, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
@@ -59,8 +60,12 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
 const valley = prepareValley(canvas, invalidate);
 let view = fit(0, 0);
+let landscape = false;
+let pageAway = false;
 function layout(): void {
   const { width, height, ratio, insets } = readScreen(window, getComputedStyle(document.documentElement));
+  landscape = isLandscape(width, height, window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  syncAvailability();
   view = fit(width, height, insets);
   const pixels = backing(width, height, ratio, insets);
   if (canvas.width !== pixels.width) canvas.width = pixels.width;
@@ -103,7 +108,16 @@ function finishIntro(): void {
   screen = { at: 'missions' };
 }
 
-let pausedByPage = false;
+let autoPaused = false;
+function syncAvailability(): void {
+  if (pageAway || landscape) {
+    if (screen.at === 'play') {
+      autoPaused = true;
+      pause();
+    }
+  } else if (autoPaused && screen.at === 'paused') resume();
+}
+
 function pause(): void {
   if (screen.at !== 'play') return;
   resetInput();
@@ -115,7 +129,7 @@ function pause(): void {
   invalidate();
 }
 function resume(): void {
-  pausedByPage = false;
+  autoPaused = false;
   resetInput();
   loop = loopResume(loop);
   screen = { at: 'play' };
@@ -440,6 +454,10 @@ function invalidate(): void {
 }
 function frame(now: number): void {
   pending = false;
+  if (landscape) {
+    drawTurnCard(c, L('screen.turn'));
+    return;
+  }
   if (screen.at === 'play' && world) {
     const frameTime = loopFrame(loop, now);
     loop = frameTime.loop;
@@ -490,7 +508,7 @@ function playTick(now: number): 'go' | 'stop' {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (landscape || pageAway || e.button !== 0) return;
   const p = toLogical(view, e.clientX, e.clientY);
   if (!p || p.x < 0 || p.y < 0 || p.x > VIEW.w || p.y > VIEW.h) return;
   const hit = buttons.find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
@@ -510,7 +528,7 @@ canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
+  if (landscape || pageAway || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (dev) {
     const speed = speedForKey(e.key);
     if (speed !== null) {
@@ -544,9 +562,9 @@ layout();
 
 // A trip to the lock screen or another tab must never cost the player a mission.
 watchPage(window, document, () => {
-  if (screen.at !== 'play') return;
-  pausedByPage = true;
-  pause();
+  pageAway = true;
+  syncAvailability();
 }, () => {
-  if (pausedByPage && screen.at === 'paused') resume();
+  pageAway = false;
+  syncAvailability();
 });

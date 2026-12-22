@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.16 [SOL] [T1] Decide when the screen is landscape
 - [x] P012.17 [SOL] [T1] Add the turn-your-phone words (repaired)
 - [x] P012.18 [SOL] [T1] Draw the turn-your-phone card
-- [ ] P012.19 [SOL] [T5] Show the card and pause in landscape
+- [x] P012.19 [SOL] [T5] Show the card and pause in landscape
 - [ ] P012.20 [SOL] [T5] Keep text sharp on dense screens (repaired)
 - [ ] P012.21 [ASTRA] [T1] Report a lost drawing surface
 - [ ] P012.22 [ASTRA] [T5] Recover after the surface returns
