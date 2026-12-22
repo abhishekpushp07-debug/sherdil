@@ -162,4 +162,43 @@ class MoveTest {
         assertEquals(List(6) { Stance.STAND } + Stance.CROUCH, world.ask(null, 7))
         assertEquals(List(30) { Stance.CROUCH }, world.ask(null, 30))
     }
+
+    @Test
+    fun `Move · prone takes 0,6 s and can be reversed`() {
+        for (other in listOf(Stance.STAND, Stance.CROUCH)) {
+            val world = soldierIn(other)
+            assertEquals(List(17) { other } + Stance.PRONE, world.ask(Stance.PRONE, 18))
+            assertEquals(List(17) { Stance.PRONE } + other, world.ask(other, 18))
+        }
+
+        // Asking for the old stance takes the change back at once.
+        val world = open.world(seed = 7)
+        world.ask(Stance.PRONE, 9)
+        assertEquals(StanceChange(Stance.PRONE, ticksLeft = 9), world.soldier.change)
+        world.ask(Stance.STAND, 1)
+        assertNull(world.soldier.change)
+        assertEquals(List(30) { Stance.STAND }, world.ask(null, 30))
+        // The halfway progress is gone, so the next try takes the whole time.
+        assertEquals(List(17) { Stance.STAND } + Stance.PRONE, world.ask(Stance.PRONE, 18))
+
+        // A different wish on the way down starts again from the stance he still has.
+        val other = open.world(seed = 7)
+        other.ask(Stance.PRONE, 17)
+        assertEquals(List(7) { Stance.STAND } + Stance.CROUCH, other.ask(Stance.CROUCH, 8))
+        other.ask(Stance.STAND, 7)
+        assertEquals(List(17) { Stance.CROUCH } + Stance.PRONE, other.ask(Stance.PRONE, 18))
+    }
+
+    @Test
+    fun `Move · a change of stance goes at the slower pace`() {
+        for ((from, to, speed) in listOf(
+            Triple(Stance.STAND, Stance.CROUCH, 1.3), Triple(Stance.CROUCH, Stance.STAND, 1.3),
+            Triple(Stance.STAND, Stance.PRONE, 0.6), Triple(Stance.PRONE, Stance.STAND, 0.6),
+            Triple(Stance.CROUCH, Stance.PRONE, 0.6), Triple(Stance.PRONE, Stance.CROUCH, 0.6),
+        )) {
+            val world = soldierIn(from)
+            repeat(7) { rules.step(world, Input(mx = 1.0, stance = to)) }
+            assertEquals(speed * 7 / 30, distance(open.soldier, world.soldier.pos), 1e-9, "$from to $to")
+        }
+    }
 }

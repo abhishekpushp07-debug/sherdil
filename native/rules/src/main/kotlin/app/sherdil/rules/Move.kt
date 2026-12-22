@@ -45,7 +45,8 @@ internal fun changeStance(world: World) {
     val wish = world.controls.stance
     if (wish == soldier.stance) soldier.change = null
     else if (wish != null && wish != soldier.change?.to) {
-        soldier.change = StanceChange(wish, if (Stance.PRONE in setOf(wish, soldier.stance)) PRONE_TICKS else CROUCH_TICKS)
+        val low = wish == Stance.PRONE || soldier.stance == Stance.PRONE
+        soldier.change = StanceChange(wish, if (low) PRONE_TICKS else CROUCH_TICKS)
     }
     val change = soldier.change ?: return
     if (change.ticksLeft > 1) {
