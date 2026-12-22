@@ -239,6 +239,11 @@ class PackTest {
         assertEquals(listOf("ammo_84mm_ball" to 1), heavy.fallen(), "A rocket weighs more than a medkit")
         val tie = changePack(1, soldier(Calibre.MM40 to 4, Calibre.MM556 to 150, Calibre.MM9 to 120), Stack("c4", 1))
         assertEquals(listOf("c4" to 1), tie.fallen())
+        val (frag, bottle) = "frag" to "firebottle"
+        for ((first, second) in listOf(frag to bottle, bottle to frag)) {
+            val equal = changePack(1, soldier(Calibre.MM556 to 150, Calibre.MM762 to 115), Stack(first, 1), Stack(second, 1))
+            assertEquals(listOf(first to 1), equal.fallen(), "In a tie the first thing in the bag falls")
+        }
     }
 
     @Test
