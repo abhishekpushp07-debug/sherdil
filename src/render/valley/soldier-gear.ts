@@ -77,6 +77,12 @@ function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: num
   for (const side of [-1,1]) {
     if (!detail) pad(head, rubber,[side*0.041,0.137,-0.093],[0.093,0.063,0.051],true);
     if (detail) {
+      // Tuck the goggle elastic under the ear cups. Each end of the lens
+      // seats in a rubber clip around a small metal pivot.
+      tape(head,0x55564c,[[side*.099,.13,-.071],
+        [side*.105,.131,-.047],[side*.105,.131,-.024]],[0,-side*.026,0]);
+      pad(head,rubber,[side*.098,.131,-.071],[.012,.041,.014],false,6);
+      tube(head,0x82806a,[side*.102,.131,-.071],[side*.106,.131,-.071],.0038,5);
       pad(head,dark,[side*0.095,0.114,0.008],[0.04,0.089,0.078],true,8);
       pad(head,olive,[side*0.104,0.114,0.008],[0.041,0.076,0.065],true);
       tape(head,seam,[[side*.069,.025,-.098],[side*.084,.054,-.082],
@@ -133,10 +139,10 @@ function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: num
     }
     tape(head,canvas,[[s*.079,.078,.048],[s*.088,.111,.041],[s*.096,.152,.046],[s*.108,.206,.066]],[0,0,s*.025]);
     tape(head,dark,[[s*.11,.159,.067],[s*.124,.155,.028],[s*.126,.155,-.022],[s*.116,.158,-.059]],[0,s*.012,0]);
-    pad(head,dark,[s*.125,.117,.01],[.009,.051,.05],true);
+    pad(head,dark,[s*.125,.117,.01],[.009,.051,.05],true,8);
     tube(head,olive,[s*.129,.115,.013],[s*.134,.115,.013],.016,10);
     tube(head,seam,[s*.132,.115,.013],[s*.136,.115,.013],.009,8);
-    for (const z of [-.019,.003,.024]) pad(head,dark,[s*.13,.184,z],[.005,.016,.011]);
+    for (const z of [-.019,.003,.024]) pad(head,dark,[s*.13,.184,z],[.005,.016,.011],false,4);
     if (s > 0) {
       tube(head,seam,[.107,.082,-.015],[.109,.082,-.081],.0035);
       tube(head,seam,[.109,.082,-.081],[.073,.064,-.114],.0035);

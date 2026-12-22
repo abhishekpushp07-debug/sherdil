@@ -34,3 +34,16 @@ test('soldier face: one curved visor with a broken skyline survives the armour f
     assert.ok(new Set(sky.map(p => Math.round(1000*p.y))).size >= 6);
   }
 });
+
+test('soldier face: both visor ends fasten to a woven strap beneath the rim', () => {
+  for (const armoured of [true, false]) {
+    const points = face(armoured);
+    for (const s of [-1,1]) {
+      const temple = points.filter(p => s*p.x > .091 && p.y > .109 && p.y < .15 && p.z < -.03);
+      const strap = temple.filter(p => p.u > .875 && p.u < 1);
+      assert.ok(strap.some(p => p.z < -.062));
+      assert.ok(strap.some(p => p.z > -.054));
+      assert.ok(temple.some(p => s*p.x > .103 && Math.abs(p.z+.071) < .004 && p.u === 0));
+    }
+  }
+});
