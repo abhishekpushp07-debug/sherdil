@@ -78,3 +78,16 @@ test('saathi medic damage and rounds', () => {
 test('saathi medic delay and range', () => {
   assertRangeAndDelay('medic', 295, 305, 0.9, 1);
 });
+
+test('saathi marksman targets toughest', () => {
+  const { world, ally, enemy: stronger } = scenario('marksman', 290);
+  const weaker = spawn(world, 'bhaari', { x: ally.pos.x, y: ally.pos.y - 70 }, Math.PI, false);
+  weaker.maxHp = 1200;
+  weaker.hp = 30;
+  world.enemies = [weaker, stronger];
+
+  updateSaathi(world);
+  assert.equal(firedRounds(world), 1);
+  assert.equal(stronger.maxHp - stronger.hp, 60);
+  assert.equal(weaker.hp, 30);
+});

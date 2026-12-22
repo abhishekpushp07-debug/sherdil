@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.06 [SOL] [T1] Test LMG saathi delay and range (repaired)
 - [x] P040.07 [SOL] [T1] Test medic damage and rounds (repaired)
 - [x] P040.08 [SOL] [T1] Test medic delay and range (repaired)
-- [ ] P040.09 [SOL] [T1] Test the sniper saathi picks the toughest
+- [x] P040.09 [SOL] [T1] Test the sniper saathi picks the toughest (repaired)
 - [ ] P040.10 [SOL] [T1] Test the gunner fires a fan of three
 - [ ] P040.11 [SOL] [T1] Test medic healing and pistol together
 - [ ] P040.12 [SOL] [T1] Test gussa doubles saathi damage
@@ -103,7 +103,7 @@ If stuck: Range is measured from the saathi, not the soldier, and mission 1 must
 ### P040.09  Test the sniper saathi picks the toughest   [SOL] [T1]
 Goal:   A test proves the sniper saathi shoots the enemy with the most health, not the nearest.
 Read:   test/core.test.ts, src/core/combat.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi marksman targets toughest" with a weak near enemy and a strong far one. 2. Place them in different directions so one line cannot hit both. 3. Call updateSaathi once and assert only the strong enemy lost health.
 Check:  npm run test:one -- "saathi marksman targets"
 Expect: 1 pass, 0 fail
