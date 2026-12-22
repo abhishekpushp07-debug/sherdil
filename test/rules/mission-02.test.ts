@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(2);
 
@@ -36,3 +36,5 @@ test('m2: goal', () => {
   assert.equal(w.goal.step, 1);
   assert.equal(w.goal.hold, 0);
 });
+
+test('m2: weather', () => assertClearWeather(mission));
