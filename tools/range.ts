@@ -1,6 +1,7 @@
-import { DT, MAX_WEAPON_LEVEL, WEAPON_IDS, WEAPONS } from '../src/core/data/arsenal.ts';
+import { updateSaathi, updateShots } from '../src/core/combat.ts';
+import { DT, MAX_WEAPON_LEVEL, SAATHI_ORDER, SAATHI_SLOTS, WEAPON_IDS, WEAPONS } from '../src/core/data/arsenal.ts';
 import { createWorld, step } from '../src/core/sim.ts';
-import type { MissionDef, Placed, WeaponId, World } from '../src/core/types.ts';
+import type { MissionDef, Placed, SaathiKind, WeaponId, World } from '../src/core/types.ts';
 
 const start = { x: 500, y: 500 };
 const range: MissionDef = {
@@ -42,6 +43,24 @@ export function tickRange(w: World): void {
   step(w, { mx: 0, my: 0, pick: -1 });
   // Restore the marks after the normal enemy movement, keeping the damage recorded by step.
   pinDummies(w);
+}
+
+export function measureSaathi(kind: SaathiKind): number {
+  const w = makeRange();
+  const slot = SAATHI_SLOTS[0];
+  const pos = { x: w.p.pos.x + slot.x, y: w.p.pos.y + slot.y };
+  w.saathi.push({ kind, pos, cd: 0 });
+  w.enemies.length = 1;
+  w.enemies[0]!.pos = { x: pos.x + 100, y: pos.y };
+
+  const seconds = 60;
+  const ticks = Math.round(seconds / DT);
+  for (let tick = 0; tick < ticks; tick++) {
+    w.events.length = 0;
+    updateSaathi(w);
+    updateShots(w);
+  }
+  return w.stats.damageDealt / seconds;
 }
 
 type Targets = 'one' | 'all' | 'rotating';
@@ -108,6 +127,15 @@ function printMeasurement(weapon: WeaponId, level: number): void {
 }
 
 function main(name: string | undefined, levelText: string | undefined): number {
+  if (name === 'saathi') {
+    const kind = SAATHI_ORDER.find((candidate) => candidate === levelText);
+    if (!kind) {
+      console.error(`Usage: node tools/range.ts saathi <kind>. Choose ${SAATHI_ORDER.join(', ')}.`);
+      return 1;
+    }
+    console.log(`saathi ${kind} ${measureSaathi(kind).toFixed(2)} DPS`);
+    return 0;
+  }
   if (name === 'all') {
     for (const weapon of WEAPON_IDS) for (const level of [1, 4, MAX_WEAPON_LEVEL]) printMeasurement(weapon, level);
     return 0;
@@ -115,7 +143,7 @@ function main(name: string | undefined, levelText: string | undefined): number {
 
   const weapon = WEAPON_IDS.find((id) => id === name);
   if (!weapon) {
-    console.error(name === undefined ? 'Usage: node tools/range.ts <weapon> <level> or all' :
+    console.error(name === undefined ? 'Usage: node tools/range.ts <weapon> <level>, all, or saathi <kind>' :
       `Unknown weapon ${name}. Choose ${WEAPON_IDS.join(', ')} or all.`);
     return 1;
   }

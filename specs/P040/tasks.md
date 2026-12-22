@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.20 [ASTRA] [T1] Emit an event when a saathi fires (repaired)
 - [x] P040.21 [SOL] [T1] Map each saathi to a sound recipe
 - [x] P040.22 [SOL] [T1] Play saathi sounds in the game
-- [ ] P040.23 [SOL] [T1] Add a saathi mode to the range tool
+- [x] P040.23 [SOL] [T1] Add a saathi mode to the range tool
 - [ ] P040.24 [ASTRA] [T1] Compare measured damage with the table
 - [ ] P040.25 [SOL] [T2] Phase gate: the four saathi kinds
 
