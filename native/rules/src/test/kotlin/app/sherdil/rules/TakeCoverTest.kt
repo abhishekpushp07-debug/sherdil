@@ -342,6 +342,9 @@ class TakeCoverTest {
                 foe.hp = foe.kind.hp
                 val gun = checkNotNull(world.soldier.gun)
                 gun.rounds = 10
+                // One round every tick, from a gun that has already fired a little.
+                gun.cooldown = 0.0
+                gun.bloom = 0.1
                 val chance = 0.30 * hitChance(world, Soldier(0, place, 100.0), foe, gun.weapon, gun.bloom)
                 val hit = world.rng.copy().next() < chance
                 world.play(blind)
