@@ -54,8 +54,6 @@ export function makeLandscape(width: number, depth: number, obstacles: readonly 
     ? makeValleyMist(width, depth, saddleMist.reducedMotion) : undefined;
   if (mist) land.add(mist.mesh);
   const breeze = canopy(trees.material);
-  // Partial alpha coverage leaves bright pinholes in fogged tree crowns.
-  if (weather?.night || weather?.blizzard) trees.material.alphaToCoverage = false;
   if (weather?.blizzard) {
     stormHaze(walls.material);
     stormHaze(trees.material);

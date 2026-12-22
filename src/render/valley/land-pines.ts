@@ -200,8 +200,9 @@ function shade(ground: Mesh[], pines: InstancedMesh): void {
 }
 
 export function pines(width: number, depth: number, ground: Mesh[]): InstancedMesh<BufferGeometry, MeshLambertMaterial> {
+  // Alpha-to-coverage can let bright background samples through the crowns.
   const material = new MeshLambertMaterial({
-    map: needles(), alphaTest: .25, alphaToCoverage: true, vertexColors: true, side: DoubleSide,
+    map: needles(), alphaTest: .25, vertexColors: true, side: DoubleSide,
   });
   const count = Math.min(250, Math.ceil(depth * 1.1)) + 148;
   const mesh = new InstancedMesh(pine(), material, count);

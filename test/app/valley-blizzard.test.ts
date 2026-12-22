@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Color, DirectionalLight, FogExp2, HemisphereLight, Mesh, MeshLambertMaterial } from 'three';
-import { missionById } from '../../src/core/data/missions.ts';
+import { Color, DirectionalLight, FogExp2, HemisphereLight, InstancedMesh, MeshLambertMaterial } from 'three';
+import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import { atmosphere } from '../../src/render/valley/atmosphere.ts';
-import { makeLandscape } from '../../src/render/valley/landscape.ts';
+import { missionScene } from '../../src/render/valley/mission.ts';
+import { establish } from '../../src/render/valley/portrait.ts';
 import { release } from '../../src/render/valley/release.ts';
 
+const image = { width: 1536, height: 1024 } as HTMLImageElement;
+
 test('valley blizzard: cools the daylight and preserves sight falloff and flare colour', () => {
-  const weather = atmosphere({ width: 1536, height: 1024 } as HTMLImageElement, false);
+  const weather = atmosphere(image, false);
   const { scene } = weather;
   const pos = { x: 748, y: 1050 };
   const fog = scene.fog;
@@ -40,12 +44,30 @@ test('valley blizzard: cools the daylight and preserves sight falloff and flare 
   weather.dispose();
 });
 
-test('valley blizzard: removes coverage speckles from storm pines only', () => {
-  for (const id of [1, 8, 18]) {
-    const valley = makeLandscape(34, 38, [], missionById(id).modifiers);
-    const pines = valley.getObjectByName('Valley pines');
-    assert.ok(pines instanceof Mesh && pines.material instanceof MeshLambertMaterial);
-    assert.equal(pines.material.alphaToCoverage, id === 1);
-    release(valley);
+test('valley pines: title and missions share a depth-writing needle cutout without alpha-to-coverage', async t => {
+  for (const [name, id] of [
+    ['title'],
+    ['clear daylight', 1],
+    ['clear night', 5],
+    ['day blizzard', 8],
+    ['night blizzard', 18],
+  ] as const) {
+    await t.test(name, () => {
+      const view = id === undefined ? establish(image)
+        : missionScene(image, createWorld(missionById(id), 3, loadoutFor([], 0)));
+      try {
+        const pines = view.scene.getObjectByName('Valley pines');
+        assert.ok(pines instanceof InstancedMesh && pines.material instanceof MeshLambertMaterial);
+        const { material } = pines;
+        assert.equal(material.alphaToCoverage, false);
+        assert.equal(material.alphaTest, .25);
+        assert.ok(material.map);
+        assert.equal(material.transparent, false);
+        assert.equal(material.depthWrite, true);
+      } finally {
+        view.dispose();
+        release(view.scene);
+      }
+    });
   }
 });
