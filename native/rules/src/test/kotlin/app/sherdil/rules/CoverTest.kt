@@ -26,4 +26,30 @@ class CoverTest {
             assertEquals(wanted, material.lets(penetration), "$material against class $penetration")
         }
     }
+
+    @Test
+    fun `Cover · a crate breaks, a stone wall does not`() {
+        val kinds = listOf(CoverKind.STONE_WALL_LOW, CoverKind.CRATE, CoverKind.LOG_PILE, CoverKind.CRATE, CoverKind.TREE)
+        val world = Scenario(
+            "yard", Size(40.0, 40.0), Vec2(5.0, 5.0),
+            cover = kinds.mapIndexed { index, kind -> ScenarioCover(kind, Shape.Box(10.0 + index * 3, 20.0, 2.0, 1.0), id = index + 1L) },
+        ).world(seed = 7)
+        fun left() = world.cover.map { it.id to it.hp }
+        val whole = left()
+
+        for (amount in listOf(0.0, -60.0, Double.NaN, Double.POSITIVE_INFINITY)) damageCover(world, 2, amount)
+        // Rounds pass through a tree, but it never falls.
+        for (id in listOf(1L, 5L, 100L)) damageCover(world, id, 500.0)
+        assertEquals(whole, left())
+
+        damageCover(world, 2, 60.0)
+        assertEquals(listOf(1L to 0.0, 2L to 60.0, 3L to 200.0, 4L to 120.0, 5L to 0.0), left())
+        assertEquals(emptyList(), world.events)
+        repeat(2) { damageCover(world, 2, 60.0) }
+        assertEquals(listOf(1L to 0.0, 3L to 200.0, 4L to 120.0, 5L to 0.0), left())
+        assertEquals(listOf<Event>(Event.CoverBroken(2)), world.events)
+        damageCover(world, 4, 1e9)
+        assertEquals(listOf(1L, 3L, 5L), world.cover.map { it.id })
+        assertEquals(listOf<Event>(Event.CoverBroken(2), Event.CoverBroken(4)), world.events)
+    }
 }
