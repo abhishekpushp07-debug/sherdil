@@ -101,3 +101,19 @@ test('saathi gunner fan of three', () => {
     assert.ok(Math.abs(angles[index]! - expected) <= 0.001, `round ${index + 1}`);
   }
 });
+
+test('saathi medic heals and shoots', () => {
+  const { world } = scenario('medic', 150);
+  world.p.hp = 50;
+  for (let tick = 0; tick < 30; tick++) updateSaathi(world);
+  assert.ok(Math.abs(world.p.hp - 51.2) <= 0.01);
+  assert.ok(world.shots.length > 0);
+  assert.ok(world.shots.every(({ damage }) => damage === 6));
+
+  world.p.hp = world.p.maxHp - 0.01;
+  for (let tick = 0; tick < 30; tick++) {
+    updateSaathi(world);
+    assert.ok(world.p.hp <= world.p.maxHp);
+  }
+  assert.equal(world.p.hp, world.p.maxHp);
+});

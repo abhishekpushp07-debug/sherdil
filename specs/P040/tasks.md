@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.08 [SOL] [T1] Test medic delay and range (repaired)
 - [x] P040.09 [SOL] [T1] Test the sniper saathi picks the toughest (repaired)
 - [x] P040.10 [SOL] [T1] Test the gunner fires a fan of three (repaired)
-- [ ] P040.11 [SOL] [T1] Test medic healing and pistol together
+- [x] P040.11 [SOL] [T1] Test medic healing and pistol together (repaired)
 - [ ] P040.12 [SOL] [T1] Test gussa doubles saathi damage
 - [ ] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again
 - [ ] P040.14 [SOL] [T1] Test saathi obey the night sight limit
@@ -121,7 +121,7 @@ If stuck: Start the saathi on its slot and put the enemy level with it, or the m
 ### P040.11  Test medic healing and pistol together   [SOL] [T1]
 Goal:   A test proves the medic restores 1.2 health per second, stops at maximum and still shoots.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi medic heals and shoots" with soldier health at 50. 2. Call updateSaathi for 30 ticks with one enemy in range and assert health 51.2. 3. Assert at least one pistol shot was fired. 4. Set health just under maximum and assert it never passes maximum.
 Check:  npm run test:one -- "saathi medic heals"
 Expect: 1 pass, 0 fail
