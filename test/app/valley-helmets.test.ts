@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, SkinnedMesh } from 'three';
+import { Bone, Group, SkinnedMesh } from 'three';
 import { DEFAULT_LOOK, type HelmetId } from '../../src/render/look.ts';
 import { release } from '../../src/render/valley/release.ts';
+import { tailor } from '../../src/render/valley/soldier-mesh.ts';
 import { makePlayerSoldier, makeSaathi } from '../../src/render/valley/soldier.ts';
 
 const helmets: HelmetId[] = ['standard', 'net', 'snowcover', 'goggles', 'stripe', 'gold'];
@@ -35,4 +36,25 @@ test('valley helmets: cache each worn cover by helmet, uniform and squad band', 
     assert.equal(patterns.size, helmets.length);
   }
   release(root);
+});
+
+test('valley helmets: thin cords and paired lens rims stay on the same head skin', () => {
+  const head = new Bone();
+  for (const detail of [true, false]) {
+    const cut = tailor([head], detail);
+    cut.tape(head, 0x6d6347, [[0,.22,.14],[0,.3,0],[0,.22,-.14]], [-.005,0,0], true);
+    for (const side of [-1, 1]) {
+      cut.lathe(head,.224,[[.16,.037,0x24251e],[.164,.031,0x20201e],[.168,0,0x566c78]], .045*side);
+    }
+    const geometry = cut.geometry(), pos = geometry.getAttribute('position');
+    const rims = new Set<number>();
+    let cord = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getZ(i) > -.15) cord++;
+      else rims.add(Math.sign(pos.getX(i)));
+    }
+    assert.deepEqual([...rims], [-1, 1]);
+    assert.equal(cord, (detail ? 3 : 2) * 3);
+    geometry.dispose();
+  }
 });

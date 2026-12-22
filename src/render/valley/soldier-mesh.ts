@@ -203,8 +203,8 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
 
   // Lathe a continuous shell around the local -Z axis. Rings can double
   // back over the lip of a lens. Only the two end poles have zero radius.
-  function lathe(bone: Bone, y: number, profile: readonly [number, number, number][]) {
-    const count = 12;
+  function lathe(bone: Bone, y: number, profile: readonly [number, number, number][], x = 0) {
+    const count = detail ? 12 : 8;
     let pole = true;
     for (let row = 0; row < profile.length; row++) {
       const [depth, radius, tint] = profile[row]!;
@@ -212,7 +212,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
       const start = positions.length / 3;
       for (let i = 0; i <= count; i++) {
         const a = 2 * Math.PI * i / count;
-        vertex(radius * Math.cos(a), y + radius * Math.sin(a), -depth, 1, 0, 0);
+        vertex(x + radius * Math.cos(a), y + radius * Math.sin(a), -depth, 1, 0, 0);
       }
       if (radius) joins.push(start, start + count);
       if (row) stitch(start - count - 1, count, pole, !radius);
@@ -222,10 +222,12 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
 
   // Conformal webbing. The path runs along the strap, the vector spans its full width.
   // Rolled selvages catch the light beside the slightly recessed stitching.
-  function tape(bone: Bone, tint: number, path: Point[], across: Point) {
+  function tape(bone: Bone, tint: number, path: Point[], across: Point, cord = false) {
     bind(bone, tint);
     u.set(...across);
-    const profile = detail ? [-.5,-.41,-.34,.34,.41,.5] : [-.5,-.34,.34,.5];
+    // A few millimetres of knotted cord only need a raised spine up close.
+    const profile = cord ? (detail ? [-.5,0,.5] : [-.5,.5])
+      : detail ? [-.5,-.41,-.34,.34,.41,.5] : [-.5,-.34,.34,.5];
     let distance = 0;
     for (let i = 0; i < path.length; i++) {
       const p = path[i]!, prev = path[i-1] ?? p, next = path[i+1] ?? p;
@@ -237,7 +239,8 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
         const edge = Math.abs(t) === .5, welt = Math.abs(t) === .41;
         const rise = edge ? -.65 : welt ? 1 : 0;
         vertex(p[0] + u.x*t + v.x*rise, p[1] + u.y*t + v.y*rise, p[2] + u.z*t + v.z*rise,
-          edge ? .16 : welt ? 1.88 : 1.02, webbingU(t+.5), .14 + distance*2.8);
+          cord ? (detail && edge ? .32 : 1) : edge ? .16 : welt ? 1.88 : 1.02,
+          cord ? 0 : webbingU(t+.5), cord ? 0 : .14 + distance*2.8);
       }
       if (i > 0) stitch(base-profile.length,profile.length-1);
     }
