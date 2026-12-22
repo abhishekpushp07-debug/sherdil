@@ -1,3 +1,6 @@
+import { describe, type CardView } from '../app/cards.ts';
+import { drawCards } from '../app/card-face.ts';
+import { cardBoxes } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
@@ -40,7 +43,7 @@ import { ENDLESS, missionById } from '../core/data/missions.ts';
 import { createI18n, readLang } from '../app/i18n.ts';
 import { LANG_NAMES, STRINGS, type Lang } from '../core/data/strings.ts';
 import { createWorld, starMarks, step } from '../core/sim.ts';
-import type { Choice, Input, World } from '../core/types.ts';
+import type { Input, World } from '../core/types.ts';
 import { PAL, box, camera, radioTopFor, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { clock, missionClock } from '../render/status.ts';
 import { objectiveText } from '../render/field-objective.ts';
@@ -148,6 +151,7 @@ const neutral = { x: 0, y: 0 };
 let stick: Stick = releaseAll();
 
 let pick = -1;
+let cardViews: CardView[] = [];
 let guidePending = false;
 
 function resetInput(): void {
@@ -310,15 +314,6 @@ function wrap(s: string, x: number, y: number, width: number, size: number, colo
   text(c, lineText, x, yy, size, color, 'center');
   return yy + size * 1.45;
 }
-const cardText = (ch: Choice): [string, string] => {
-  switch (ch.kind) {
-    case 'weapon': return [L(`card.${ch.id}`), ch.toLevel === 1 ? L('card.new') : `Lv ${ch.toLevel}`];
-    case 'passive': return [L(`card.${ch.id}`), `Lv ${ch.toLevel}`];
-    case 'saathi': return ch.add ? [L(`card.saathi.${ch.add}`), L('card.new')] : [L('card.saathi.up'), `Lv ${ch.toLevel}`];
-    case 'heal': return [L('card.heal'), '+25'];
-  }
-};
-
 function drawGuide(guide: Guide): void {
   const { page, from } = guide;
   const lesson = lessons[page]!;
@@ -390,16 +385,9 @@ function draw(now: number): void {
       return;
     }
     if (world.status === 'choosing') {
-      box(c, 0, 0, VIEW.w, VIEW.h, 'rgba(10,16,24,0.72)');
-      text(c, L('card.title'), 360, 300, 40, PAL.white, 'center', true);
-      world.choices.forEach((ch, i) => {
-        const [body, tag] = cardText(ch);
-        const y = 400 + i * 220;
-        box(c, 60, y, 600, 190, '#f4f1e8', PAL.josh, 18);
-        box(c, 480, y + 20, 150, 44, tag === L('card.new') ? PAL.red : PAL.olive, undefined, 10);
-        text(c, tag, 555, y + 42, 22, PAL.white, 'center', true);
-        wrap(body, 360, y + 110, 520, 26, PAL.ink);
-        buttons.push({ x: 60, y, w: 600, h: 190, go: () => { pick = i; } });
+      drawCards(c, cardViews, L);
+      cardViews.forEach((_, i) => {
+        buttons.push({ ...cardBoxes()[i]!, go: () => { pick = i; } });
       });
     }
     return;
@@ -760,7 +748,11 @@ function playTick(now: number): 'go' | 'stop' {
   const was = world.status;
   if (recorder) record(recorder, world, input);
   step(world, input);
-  if (world.status !== was) resetInput();
+  if (world.status !== was) {
+    resetInput();
+    const current = world;
+    cardViews = current.status === 'choosing' ? current.choices.map(choice => describe(choice, current)) : [];
+  }
   if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
   if (was === 'playing' && world.status === 'playing' && heartbeat(world.p.hp < world.p.maxHp * 0.3, world.tick)) play('low');
   if (world.status === 'won' || world.status === 'lost') {

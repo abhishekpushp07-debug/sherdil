@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.11 [SOL] [T5] Draw icons for passives and saathi
 - [x] P024.12 [SOL] [T1] Keep the card boxes from the design (repaired)
 - [x] P024.13 [SOL] [T1] Draw the three cards (repaired)
-- [ ] P024.14 [SOL] [T5] Replace the old card drawing
+- [x] P024.14 [SOL] [T5] Replace the old card drawing
 - [ ] P024.15 [SOL] [T1] Find which card was tapped
 - [ ] P024.16 [SOL] [T1] Animate the chosen card for 120 ms
 - [ ] P024.17 [SOL] [T5] Wire tap, growth and pick
