@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
-- [ ] S005.01 [STD] [T1] Put twelve weapons in data
+- [x] S005.01 [STD] [T1] Put twelve weapons in data
 - [ ] S005.02 [STD] [T1] List each weapon's fire modes
 - [ ] S005.03 [STD] [T1] Cut hit chance with range
 - [ ] S005.04 [STD] [T1] Raise chance by lying low
