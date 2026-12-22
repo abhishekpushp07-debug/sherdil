@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P039 Saathi: the squad: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.22 [SOL] [T1] Wire toli medals including Akela
 - [x] P039.23 [ASTRA] [T1] Measure rule time with four saathi
 - [x] P039.24 [ASTRA] [T1] Measure drawing time with four saathi
-- [ ] P039.25 [SOL] [T2] Phase gate: the squad
+- [x] P039.25 [SOL] [T2] Phase gate: the squad
 
 ### P039.01  Test the saathi join order   [SOL] [T1]
 Goal:   A test proves that four saathi cards bring rifle, marksman, gunner and medic in that order.
@@ -252,3 +254,9 @@ Do:     1. Walk the success list in the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no test or code to point at is missing work, so append it rather than ticking it.
+
+## Phase evidence
+
+- test/rules/squad.test.ts covers unlock order, formation, catch-up, all three sources of enemy damage, quarter steps and the level cap. Repeated scope repairs point to this focused suite. test/rules/squad-speed.test.ts checks the existing 220 px/s movement on a diagonal.
+- The card tests and squad-cards preview show new members and the 125 to 150 percent step. test/app/formation.test.ts and test/app/uniform.test.ts protect draw order, role colours and the equipped overhead uniform. V003.29 shows the bands in 3D. test/app/toli.test.ts checks eligibility only.
+- In the integrated build, tools/bench-squad.ts on Mission 20 with 120 enemies measured 0.136 and 0.155 ms per tick over 900 solo and squad ticks respectively. Across 300 matched 720 by 1280 overhead frame pairs, mean draw time rose from 31.979 to 32.206 ms. The increase of 0.227 ms meets the 2 ms allowance. A separate tool-development trial ran at 50.334 and 51.788 ms. These local Node canvas measurements vary with load and do not establish mobile WebGL performance.
