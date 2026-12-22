@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.08 [SOL] [T1] Draw the stats and coins (repaired)
 - [x] P026.09 [SOL] [T1] Name the reward on the win screen
 - [x] P026.10 [SOL] [T1] Choose the buttons on a win (repaired)
-- [ ] P026.11 [SOL] [T1] Name the win buttons in the screen list
+- [x] P026.11 [SOL] [T1] Name the win buttons in the screen list (repaired)
 - [ ] P026.12 [SOL] [T1] Turn a tap into a result action
 - [ ] P026.13 [SOL] [T1] Add the double coins hook
 - [ ] P026.14 [SOL] [T5] Show the win screen after a mission
@@ -121,7 +121,7 @@ If stuck: Mission 21 is Endless and also has no next mission.
 ### P026.11  Name the win buttons in the screen list   [SOL] [T1]
 Goal:   Every win button content in the screen list maps to one ButtonId.
 Read:   design/screens.json, src/app/results.ts
-Change: design/screens.json, src/app/results.ts, test/app/results.test.ts
+Change: src/app/result-buttons.ts, test/app/result-buttons.test.ts
 Do:     1. Write the test "results: every win button id exists": the win screen has all four mapped contents. 2. Add a map in results.ts from result.again, result.next, result.home and result.double to ButtonId. 3. Make sure the double button content is result.double, and move nothing.
 Check:  npm run test:one -- "results: every win button"
 Expect: 1 pass, 0 fail.
