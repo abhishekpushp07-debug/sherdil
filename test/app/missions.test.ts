@@ -178,3 +178,14 @@ test('missions: star total ignores endless', () => {
   assert.deepEqual(starTotal(full), { earned: 60, max: 60 });
   assert.deepEqual(starTotal({ 1: 8, 2: -1, 3: 2, 21: 3 }), { earned: 5, max: 60 });
 });
+
+test('missions: a played save shows stars and locks', () => {
+  const board = createMissionsController(() => ({ stars: { 1: 3, 2: 1, 3: 2 } }), k => k);
+  board.enter();
+  const { c, lines } = recording();
+  board.draw(c, 1);
+  assert.ok(lines.includes('6 / 60'));
+  assert.deepEqual(lines.filter(s => /^[★☆]{3}$/.test(s)), ['★★★', '★☆☆', '★★☆', '☆☆☆']);
+  assert.equal(board.views[3]?.kind, 'open');
+  assert.equal(board.views[4]?.kind, 'locked');
+});
