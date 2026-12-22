@@ -715,6 +715,20 @@ class HandsAdverseTest {
     }
 
     @Test
+    fun `Slots · without the option a dry rifle stays in his hand, reloading or not`() {
+        for (autoReload in listOf(true, false)) {
+            val world = dryDuel(second = Vec2(33.0, 52.0), first = 1e6, Options(autoReload = autoReload, autoSidearm = false))
+            world.untilDry()
+            repeat(100) {
+                assertFalse(world.soldier.action is Action.Swap)
+                world.play(1)
+            }
+            assertEquals(Slot.LONG0, world.soldier.hand)
+            assertEquals(autoReload, world.soldier.ammo[Calibre.MM556] < 150)
+        }
+    }
+
+    @Test
     fun `Slots · an unloaded pistol stays at his side when the rifle runs dry`() {
         val world = dryDuel(second = null, first = 1e6)
         world.soldier[Slot.SIDE]!!.rounds = 0
@@ -784,6 +798,33 @@ class HandsAdverseTest {
             assertNull(world.soldier.action, "$weapon")
             assertTrue(events.none { it is Event.ReloadDone }, "$weapon")
         }
+    }
+
+    @Test
+    fun `Slots · a swap held through a locked belt never fires, and a new press does`() {
+        val world = field()
+        val lmg = world.hold(Slot.LONG0, Weapon.LMG, 10)
+        world.hold(Slot.SIDE, Weapon.PISTOL)
+        world.soldier.hand = Slot.LONG0
+        world.play(1, Input(reload = true))
+        world.play(100)
+        world.play(200, Input(swap = Slot.SIDE))
+        assertEquals(100, lmg.rounds)
+        assertEquals(Slot.LONG0, world.soldier.hand, "The refused swap waited for the belt")
+        world.play(1)
+        world.play(swapTicks(Weapon.PISTOL), Input(swap = Slot.SIDE))
+        assertEquals(Slot.SIDE, world.soldier.hand)
+    }
+
+    @Test
+    fun `Slots · a second wish held through a swap is not queued`() {
+        val world = field()
+        world.hold(Slot.SIDE, Weapon.PISTOL)
+        world.hold(Slot.LONG0, Weapon.INSAS)
+        world.play(1, Input(swap = Slot.SIDE))
+        world.play(60, Input(swap = Slot.KHUKRI))
+        assertEquals(Slot.SIDE, world.soldier.hand)
+        assertNull(world.soldier.action)
     }
 
     @Test
