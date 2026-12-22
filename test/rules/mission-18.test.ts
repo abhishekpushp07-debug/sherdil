@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertBlizzard, assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertNightVision, assertSurvivalClock } from './mission-world.ts';
+import { assertBlizzard, assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertMissionStrings, assertNightVision, assertSurvivalClock } from './mission-world.ts';
 
 const mission = missionById(18);
 
@@ -27,3 +27,5 @@ test('m18: weather', () => {
 test('m18: first arrivals', () => assertFirstArrivals(mission));
 
 test('m18: crates and radio', () => assertMissionSchedule(mission, [['roshni', 80], ['gussa', 150], ['tiranga', 230]], [1, 150]));
+
+test('m18: strings', () => assertMissionStrings(mission.id));
