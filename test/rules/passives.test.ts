@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hurtPlayer, updateShots } from '../../src/core/combat.ts';
+import { addBlast, hurtPlayer, updateBlasts, updateShots } from '../../src/core/combat.ts';
 import { expectedLoadout, loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
@@ -113,5 +113,12 @@ test('jacket cuts sniper', () => {
     enemy.aimT = 0.01;
     updateEnemies(world);
     assert.ok(world.events.some((event) => event.type === 'rail' && event.side === 'them'));
+  });
+});
+
+test('jacket cuts shell', () => {
+  assertJacketCuts('shell', 35, (world) => {
+    addBlast(world, 'them', world.p.pos, 50, 35, 0.01, 'shell');
+    updateBlasts(world);
   });
 });
