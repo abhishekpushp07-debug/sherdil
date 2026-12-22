@@ -5,7 +5,7 @@ import { offerOutcome, offerStart, offerTap, offerTick, recordNow, runRevive, sh
 import { SCREENS } from '../../src/app/screens.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, revive } from '../../src/core/sim.ts';
 import type { Ads } from '../../src/platform/ads.ts';
 
 function fallen() {
@@ -132,4 +132,14 @@ test('revive offer: the run is recorded once', () => {
   assert.equal(recordNow({ ...world, status: 'playing' }, 'lose', false), false);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /!recordNow\(world, decision, runRecorded\)\) return;\s+runRecorded = true;/);
+});
+
+test('revive offer: the second death offers nothing', () => {
+  const world = fallen();
+  assert.equal(revive(world), true);
+  world.p.hp = 0;
+  world.status = 'lost';
+  assert.equal(shouldOffer(world, true), false);
+  assert.equal(revive(world), false);
+  assert.equal(shouldOffer(fallen(), true), true);
 });

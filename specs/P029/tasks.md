@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.21 [SOL] [T5] Open the offer on first death (repaired)
 - [x] P029.22 [SOL] [T5] Return to play after accepting
 - [x] P029.23 [SOL] [T1] Finish the mission after refusing
-- [ ] P029.24 [SOL] [T1] Offer nothing on the second death
+- [x] P029.24 [SOL] [T1] Offer nothing on the second death
 - [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29
 
 ### P029.01  Add the revived flag to the world   [ASTRA] [T1]
