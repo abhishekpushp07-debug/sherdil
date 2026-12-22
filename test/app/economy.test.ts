@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { coinsForRun, endlessCoins, firstStarBonus, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
+import { coinsForRun, doubleCoins, endlessCoins, firstStarBonus, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
 import { endMission } from '../../src/app/progress.ts';
 import { newSave, recordStars } from '../../src/app/save.ts';
 import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts';
@@ -154,4 +154,18 @@ test('economy: totals count once per run', () => {
     byKind: { sipahi: 8, tez: 3, bhaari: 2, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
   });
   assert.equal(final.save.coins, paidLoss.save.coins);
+});
+
+test('economy: doubling works once per run', () => {
+  const save = { ...newSave(), coins: 500 };
+  const first = doubleCoins(Object.freeze(save), 238, false);
+  assert.equal(first.doubled, true);
+  assert.equal(first.save.coins, 738);
+  assert.equal(save.coins, 500);
+
+  const second = doubleCoins(first.save, 238, first.doubled);
+  assert.equal(second.save, first.save);
+  assert.equal(second.doubled, true);
+  assert.deepEqual(doubleCoins(save, -1, false), { save, doubled: false });
+  assert.deepEqual(doubleCoins(save, NaN, false), { save, doubled: false });
 });

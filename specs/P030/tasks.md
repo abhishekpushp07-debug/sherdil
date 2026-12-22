@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.19 [SOL] [T1] Keep lifetime totals in the save
 - [x] P030.20 [SOL] [T1] Pay coins at the end of a mission (repaired)
 - [x] P030.26 [SOL] [T1] Follow the paid save through teaching and objectives
-- [ ] P030.21 [SOL] [T1] Double coins only once
+- [x] P030.21 [SOL] [T1] Double coins only once
 - [ ] P030.22 [SOL] [T5] Connect the double coins button
 - [ ] P030.23 [SOL] [T1] Format large numbers with commas
 - [ ] P030.24 [SOL] [T5] Use the number format on screens
