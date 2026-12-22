@@ -57,3 +57,24 @@ test('grenade: level 8 pattern', () => {
   assert.deepEqual(detonations, [17, 21, 24]);
   assert.equal(world.blasts.length, 0);
 });
+
+test('grenade: waits with no target', () => {
+  const world = grenadeRange();
+  const [dummy] = world.enemies.splice(0);
+  assert.ok(dummy);
+  for (let tick = 0; tick < 2 / DT; tick++) {
+    tickRange(world);
+    assert.equal(world.shots.length, 0);
+    assert.equal(world.blasts.length, 0);
+    assert.ok(!world.events.some((event) => event.type === 'fire' || event.type === 'rail'));
+  }
+
+  world.enemies.push(dummy);
+  let throws = 0;
+  for (let tick = 0; tick < 0.2 / DT; tick++) {
+    tickRange(world);
+    throws += grenadeTriggers(world);
+  }
+  assert.equal(throws, 1);
+  assert.equal(world.blasts.length, 1);
+});
