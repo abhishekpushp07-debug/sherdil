@@ -204,7 +204,9 @@ export function setSound(on: boolean): void {
 }
 
 function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
-  if (current.voices.size >= MAX_VOICES) return false;
+  // A volley can still be ringing when the world freezes and the player chooses.
+  const choice = sound === SFX.levelup || sound === SFX.card;
+  if (current.voices.size >= (choice ? MAX_VOICES : MAX_VOICES - 2)) return false;
   const { context, input, voices, effects } = current;
   const start = context.currentTime;
   const footstep = sound === 'step-snow' || sound === 'step-timber';

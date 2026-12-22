@@ -28,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.22 [SOL] [T5] Read the cards in all languages
 - [x] P024.23 [SOL] [T1] Check many level-ups in a row (repaired)
 - [x] P024.28 [SOL] [T1] Mirror names, recovery text and stat labels
+- [x] P024.29 [SOL] [T1] Keep both choice tones audible under heavy fire
 - [ ] P024.24 [SOL] [T2] Run all card tests together
 - [ ] P024.25 [SOL] [T2] Phase gate: level-up cards
 
@@ -281,4 +282,13 @@ Change: design/data.json
 Do:     Update only the strings object.
 Check:  node --test test/app/strings.test.ts
 Expect: All three languages are available.
+If stuck: Keep the same indicators in both game views.
+
+### P024.29  Keep both choice tones audible under heavy fire   [SOL] [T1]
+Goal:   Effect bursts cannot displace the level-up or pick cue.
+Read:   src/web/audio.ts
+Change: src/web/audio.ts
+Do:     Reserve two of the existing twelve voices for the choice transition.
+Check:  LOOK: use an accelerated mission with Web Audio instrumentation. Accept one pick at 200 ms and attempt a repeat.
+Expect: One 1320 Hz endpoint and one 880 Hz endpoint, with the same twelve-voice cap.
 If stuck: Keep the same indicators in both game views.
