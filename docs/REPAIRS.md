@@ -240,3 +240,5 @@ P036.08 | wrong fact | was: the whole bofors sequence against one dummy always e
 P036.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep translated text in the checked design snapshot.
 
 P037.02 | wrong fact | was: count two projectile objects | now: Probe the two blade positions at 58 px on the first contact. Check the gaps and count no projectile objects.
+
+P037.03 | wrong fact | was: count six projectile objects | now: Probe the six blade positions at 88 px on the first contact. Check the gaps and count no projectile objects.

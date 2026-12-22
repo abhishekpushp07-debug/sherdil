@@ -63,3 +63,7 @@ function assertPattern(level: number, count: number, radius: number, damage: num
 test('bayonet: level 1 pattern', () => {
   assertPattern(1, 2, 58, 8);
 });
+
+test('bayonet: level 8 pattern', () => {
+  assertPattern(8, 6, 88, 24);
+});

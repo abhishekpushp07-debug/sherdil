@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P037.01 [SOL] [T1] Check Bayonet Ghera numbers against the design
 - [x] P037.02 [SOL] [T1] Test the level 1 firing pattern (repaired)
-- [ ] P037.03 [SOL] [T1] Test the level 8 firing pattern
+- [x] P037.03 [SOL] [T1] Test the level 8 firing pattern (repaired)
 - [ ] P037.04 [SOL] [T1] Test that it waits when nothing is near
 - [ ] P037.05 [SOL] [T1] Test range and the night limit
 - [ ] P037.06 [SOL] [T1] Test that a blade hurts only what it touches
@@ -50,7 +50,7 @@ If stuck: Dummies must not move or hurt the soldier, or the numbers drift.
 Goal:   A test proves that one trigger at level 8 makes 6 blades at 88 px.
 Read:   tools/range.ts, src/core/combat.ts
 Change: test/rules/weapon-bayonet.test.ts
-Do:     1. Write the test "bayonet: level 8 pattern". 2. Set the weapon to level 8 on the firing range and step to the first fire event. 3. Assert it is 6 blades at 88 px.
+Do:     1. Write the test "bayonet: level 8 pattern". 2. Probe the six blade positions at 88 px on the first contact. Check the gaps and count no projectile objects.
 Check:  npm run test:one -- "bayonet: level 8 pattern"
 Expect: 1 pass, 0 fail
 If stuck: Level is 1-based; the table index is level minus one.
