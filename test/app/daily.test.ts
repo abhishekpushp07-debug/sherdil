@@ -44,3 +44,10 @@ test('daily missed: ten days away gives the next day', () => {
   assert.deepEqual(statusFor({ lastDay: '2026-01-31', streakDay: 3 }, '2026-02-03'),
     { kind: 'ready', day: 4, coins: 250 });
 });
+
+test('daily back: an earlier date is refused', () => {
+  const daily = { lastDay: '2026-12-01', streakDay: 6 };
+  assert.deepEqual(statusFor(daily, '2026-11-30'), { kind: 'clockBack', lastDay: '2026-12-01' });
+  assert.deepEqual(statusFor(daily, '2026-12-01'), { kind: 'claimed', day: 6 });
+  assert.deepEqual(statusFor(daily, '2026-12-02'), { kind: 'ready', day: 7, coins: 700 });
+});

@@ -22,6 +22,7 @@ export function nextDay({ lastDay, streakDay }: DailyProgress): number {
 }
 
 export function statusFor(daily: DailyProgress, today: string): DailyStatus {
+  if (daily.lastDay !== null && today < daily.lastDay) return { kind: 'clockBack', lastDay: daily.lastDay };
   if (daily.lastDay === today) {
     const day = DAILY_COINS[daily.streakDay - 1] === undefined ? 1 : daily.streakDay;
     return { kind: 'claimed', day };
