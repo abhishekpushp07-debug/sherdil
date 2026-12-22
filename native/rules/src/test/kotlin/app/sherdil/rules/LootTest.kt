@@ -270,4 +270,33 @@ class LootTest {
         assertEquals(listOf(Event.Dropped("lmg", 1), Event.Picked("ak", 1)), early.trades())
         assertEquals(10, early.items.single().gun?.rounds)
     }
+
+
+    @Test
+    fun `Loot · a bigger pack takes more`() {
+        for ((pack, left) in listOf(0 to 1, 1 to 0)) {
+            val world = world(lying(3, "dhaal", 0.5))
+            world.soldier.pack = pack
+            rules.step(world, Input(take = 3))
+            assertEquals(left, world.items.size, "Pack $pack")
+        }
+    }
+
+    @Test
+    fun `Loot · a weapon he cannot take now stays on the ground`() {
+        val world = world(lying(3, "ak", 0.5), lying(4, "khukri", 0.5))
+        val before = world.ground()
+        world.soldier.action = Action.Swap(Slot.SIDE, 20)
+        rules.step(world, Input(take = 3))
+        rules.step(world, Input())
+        rules.step(world, Input(take = 4))
+        assertEquals(before, world.ground())
+    }
+
+    @Test
+    fun `Loot · a dead man takes no gun`() {
+        val world = world(lying(3, "ak", 0.5))
+        rules.with(Stage.INPUT) { it.soldier.hp = 0.0 }.step(world, Input(take = 3))
+        assertEquals(listOf(3L), world.items.map { it.id })
+    }
 }
