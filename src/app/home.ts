@@ -1,3 +1,4 @@
+import { endlessOpen } from './progress.ts';
 import { box, disc, text } from '../render/primitives.ts';
 import { clamp } from '../core/geom.ts';
 import { homeBar, homeButton } from '../render/home.ts';
@@ -43,7 +44,7 @@ export function homeView(save: Save, today: string): HomeView {
     coins: save.coins,
     stars,
     maxStars: MAX_STARS,
-    endlessOpen: (save.stars[10] ?? 0) > 0,
+    endlessOpen: endlessOpen(save),
     dailyBadge: lastDay === null || lastDay < today,
     medalBadge: unseenMedalMarks(save).length,
   };

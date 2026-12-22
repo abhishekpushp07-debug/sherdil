@@ -1,3 +1,4 @@
+import { homeView } from '../../src/app/home.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -255,4 +256,14 @@ test('progress: endless opens only after mission 10', () => {
   assert.equal(endlessOpen(save), false);
   save.stars[10] = 1;
   assert.equal(endlessOpen(save), true);
+});
+
+test('progress: home uses the endless gate', () => {
+  for (const wins of [0, 9, 10]) {
+    const save = newSave();
+    for (let id = 1; id <= wins; id++) save.stars[id] = 1;
+    assert.equal(homeView(save, '2026-01-01').endlessOpen, endlessOpen(save));
+  }
+  const source = readFileSync(new URL('../../src/app/home.ts', import.meta.url), 'utf8');
+  assert.match(source, /from '.\/progress.ts'/);
 });
