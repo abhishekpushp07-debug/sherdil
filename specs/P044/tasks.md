@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P044.01 [SOL] [T1] Check Bhaari Wala numbers against the design
-- [ ] P044.02 [SOL] [T1] Test its health when it arrives
+- [x] P044.02 [SOL] [T1] Test its health when it arrives
 - [ ] P044.03 [SOL] [T1] Test: it walks straight at the soldier
 - [ ] P044.04 [SOL] [T1] Test: it hurts by touch at most once every
 - [ ] P044.05 [SOL] [T1] Test its third rule
