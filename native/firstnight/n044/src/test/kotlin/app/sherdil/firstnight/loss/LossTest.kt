@@ -507,7 +507,10 @@ class LossTest {
 
     @Test
     fun `Loss · a fall names nobody, and a burnt hut or an unknown end has no cause to tell`() {
-        val fall = rules { it.kill(Cause.FALL, by = null, weapon = null, from = it.soldier.pos) }.play(yard()).lossReport(0.0)!!
+        val world = rules { it.kill(Cause.FALL, by = null, weapon = null, from = it.soldier.pos) }.play(yard())
+        val hit = FatalHit(actor = null, kind = null, weapon = null, Cause.FALL, origin = Vec2(30.0, 30.0), distance = 0.0, seen = false)
+        assertEquals(hit, world.fatalHit)
+        val fall = world.lossReport(0.0)!!
         assertEquals(Cause.FALL, fall.cause)
         assertNull(fall.shooter)
         assertNull(fall.bearing)
