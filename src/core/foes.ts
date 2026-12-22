@@ -75,7 +75,10 @@ function walk(w: World, e: Enemy, tx: number, ty: number, speed: number): void {
   e.pos.x += d.x * s * DT;
   e.pos.y += d.y * s * DT;
   if (d.x !== 0 || d.y !== 0) e.face = Math.atan2(d.y, d.x);
-  const r = ENEMIES[e.kind].radius;
+  clearCover(w, e, ENEMIES[e.kind].radius);
+}
+
+function clearCover(w: World, e: Enemy, r: number): void {
   for (const o of w.m.obstacles) {
     // Most obstacles are nowhere near this walker. Check the current
     // position each time because an earlier collision may have pushed it.
@@ -213,6 +216,7 @@ function separate(w: World, shielded: boolean): void {
   // position references so a push still affects every subsequent pair.
   const walkers: Enemy[] = [];
   const radii: number[] = [];
+  const pushed: boolean[] = [];
   for (const enemy of w.enemies) {
     if (enemy.hp <= 0) continue;
     const def = ENEMIES[enemy.kind];
@@ -235,8 +239,11 @@ function separate(w: World, shielded: boolean): void {
       const holdA = shielded && walkers[i]!.kind === 'boss';
       const holdB = shielded && walkers[j]!.kind === 'boss';
       const push = (min - dd) / (holdA || holdB ? 1 : 2);
-      if (!holdA) { a.x -= (dx / dd) * push; a.y -= (dy / dd) * push; }
-      if (!holdB) { b.x += (dx / dd) * push; b.y += (dy / dd) * push; }
+      if (!holdA) { a.x -= (dx / dd) * push; a.y -= (dy / dd) * push; pushed[i] = true; }
+      if (!holdB) { b.x += (dx / dd) * push; b.y += (dy / dd) * push; pushed[j] = true; }
     }
+    // No later pair can move this walker. Check cover once, even after many pushes.
+    const e = walkers[i]!;
+    if (pushed[i] && e.kind !== 'drone') clearCover(w, e, radius);
   }
 }

@@ -20,6 +20,8 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.26 [SOL] [T1] Keep the soldier clear of rocks at the perimeter
 - [x] P050.16 [ASTRA] [T1] Test no tunneling between two close obstacles (repaired)
 - [x] P050.17 [ASTRA] [T1] Test no tunneling for enemies (repaired)
+- [x] P050.28 [SOL] [T1] Restore clearance after the final crowd push
+- [ ] P050.27 [SOL] [T1] Check crowd pressure against rock cover
 - [ ] P050.18 [SOL] [T5] Give every solid obstacle a ground shadow
 - [ ] P050.19 [SOL] [T5] Match drawn size to the blocking circle
 - [ ] P050.20 [SOL] [T5] Polish wire and ice so they read clearly
@@ -261,4 +263,22 @@ Change: src/core/sim.ts
 Do:     Exercise the closest legal margin and keep the last valid step on a squeezed edge.
 Check:  npm run test:one -- "no tunneling: pairs"
 Expect: Stops outside the rock
+If stuck: Keep the same indicators in both game views.
+
+### P050.27  Check crowd pressure against rock cover   [SOL] [T1]
+Goal:   A second walker cannot push the first into a rock.
+Read:   test/rules/crowd-cover.test.ts
+Change: test/rules/crowd-cover.test.ts
+Do:     Test the critical contact tick and subsequent movement.
+Check:  npm run test:one -- "no tunneling: crowd"
+Expect: All ticks remain clear
+If stuck: Keep the same indicators in both game views.
+
+### P050.28  Restore clearance after the final crowd push   [SOL] [T1]
+Goal:   Correct solid contact once per displaced walker.
+Read:   src/core/foes.ts
+Change: src/core/foes.ts
+Do:     Exclude airborne drones and preserve the shield anchor.
+Check:  npm run test:one -- "no tunneling: crowd"
+Expect: No overlap
 If stuck: Keep the same indicators in both game views.
