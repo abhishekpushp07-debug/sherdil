@@ -1,5 +1,6 @@
 import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
-import { fabric, fieldGear } from './soldier-gear.ts';
+import type { SoldierLook } from '../draw.ts';
+import { type Cloth, fabric, fieldCloth, fieldGear, snowFabric } from './soldier-gear.ts';
 import { tailor, type Tailor } from './soldier-mesh.ts';
 
 import { movement } from './soldier-motion.ts';
@@ -49,8 +50,8 @@ const fabricTints = {
   foe: [0x9e765d, 0x725041], heavy: [0x666a71, 0x464850],
 } as const;
 
-function uniform({ loft, detail }: Tailor, { hips, chest, head, limbs }: Rig, role: Role) {
-  const [cotton, canvas] = fabricTints[role];
+function uniform({ loft, detail }: Tailor, { hips, chest, head, limbs }: Rig, role: Role, cloth?: Cloth) {
+  const [cotton, canvas] = cloth?.body !== undefined ? [cloth.body, cloth.olive] : fabricTints[role];
   loft(hips, canvas, [[-0.079, 0, 0], [-0.062, 0.145, 0.102], [0.012, 0.19, 0.137, 0.017],
     [0.1, 0.175, 0.119], [0.136, 0.165, 0.103], [0.14, 0, 0]], 0.86, true);
   loft(chest, cotton, [[-0.059, 0, 0], [-0.044, 0.183, 0.132], [0.005, 0.191, 0.134],
@@ -79,16 +80,17 @@ function uniform({ loft, detail }: Tailor, { hips, chest, head, limbs }: Rig, ro
   }
 }
 
-const patterns = new Map<Role | number, BufferGeometry>();
-let material: MeshStandardMaterial | undefined;
+const patterns = new Map<string | number, BufferGeometry>();
+const surfaces = new Map<boolean, MeshStandardMaterial>();
+let weave: ReturnType<typeof fabric> | undefined;
 
-function pattern(r: Rig, role: Role, band?: number) {
-  const key = band ?? role;
+function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth) {
+  const key = cloth ? `${band ?? role}/${cloth.body}/${cloth.olive}/${cloth.web}` : band ?? role;
   const existing = patterns.get(key);
   if (existing) return existing;
   const cut = tailor(r.bones, role === 'hero');
-  uniform(cut, r, role);
-  fieldGear(cut, r, role, band);
+  uniform(cut, r, role, cloth);
+  fieldGear(cut, r, role, band, cloth);
   weapon(cut, r);
   const geometry = cut.geometry();
   patterns.set(key, geometry);
@@ -96,14 +98,21 @@ function pattern(r: Rig, role: Role, band?: number) {
   return geometry;
 }
 
-function soldier(role: Role, band?: number) {
+function soldier(role: Role, band?: number, look?: SoldierLook) {
   const r = rig(role === 'hero');
+  const cloth = fieldCloth(look,role === 'hero'), snow = !!cloth?.snow;
+  let material = surfaces.get(snow);
   if (!material) {
-    const map = fabric();
+    weave ??= fabric();
+    const map = snow ? snowFabric(weave) : weave;
     material = new MeshStandardMaterial({ vertexColors: true, map, bumpMap: map, bumpScale: .00052, roughness: .86 });
-    material.addEventListener('dispose', () => { material = undefined; });
+    surfaces.set(snow,material);
+    material.addEventListener('dispose', () => {
+      surfaces.delete(snow);
+      if (!surfaces.size) weave = undefined;
+    });
   }
-  const mesh = new SkinnedMesh(pattern(r, role, band), material);
+  const mesh = new SkinnedMesh(pattern(r, role, band, cloth), material);
   mesh.name = 'uniform';
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
@@ -118,6 +127,10 @@ export function makeSoldier(role: Role) {
   return soldier(role);
 }
 
-export function makeSaathi(colour: string) {
-  return soldier('ally', Number.parseInt(colour.slice(1),16));
+export function makePlayerSoldier(look?: SoldierLook) {
+  return soldier('hero',undefined,look);
+}
+
+export function makeSaathi(colour: string, look?: SoldierLook) {
+  return soldier('ally', Number.parseInt(colour.slice(1),16),look);
 }

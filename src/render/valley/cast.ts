@@ -1,7 +1,7 @@
 import { Group, type Object3D } from 'three';
 import { vision } from '../../core/combat.ts';
 import type { EnemyKind, SaathiKind, Vec, World } from '../../core/types.ts';
-import { BAND } from '../draw.ts';
+import { BAND, type SoldierLook } from '../draw.ts';
 import { METRE, yaw } from './camera.ts';
 import { performer } from './movement.ts';
 import { makeSaathi, makeSoldier } from './soldier.ts';
@@ -20,7 +20,7 @@ export function inSight(w: World, point: Vec, limit = vision(w)): boolean {
   return (point.x - w.p.pos.x) ** 2 + (point.y - w.p.pos.y) ** 2 <= radius * radius;
 }
 
-export function cast() {
+export function cast(look?: SoldierLook) {
   const root = new Group();
   root.name = 'actors';
   const active = new Map<number, Member>();
@@ -35,7 +35,7 @@ export function cast() {
       return member;
     }
     if (role === 'bunker' || role === 'top' || role === 'drone') return { root: makeMachine(role), role };
-    const soldier = role === 'foe' || role === 'heavy' ? makeSoldier(role) : makeSaathi(BAND[role]);
+    const soldier = role === 'foe' || role === 'heavy' ? makeSoldier(role) : makeSaathi(BAND[role],look);
     const motion = performer(soldier, (id * 0.137) % 2);
     return { root: motion.root, role, motion };
   }

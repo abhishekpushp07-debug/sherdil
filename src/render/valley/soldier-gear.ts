@@ -1,14 +1,34 @@
+import { Color } from 'three';
+import type { SoldierLook } from '../draw.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
 import type { Rig, Role } from './soldier.ts';
 
-export { fabric } from './soldier-fabric.ts';
+export { fabric, snowFabric } from './soldier-fabric.ts';
 
 const edge = 0xafa079, seam = 0x3e3c30, dark = 0x282923, rubber = 0x272622;
 const weathered = { olive: 0x797b59, canvas: 0x97875e, web: 0x9d9068 };
 const plain = { olive: 0x545840, canvas: 0x68674e, web: 0x726b4f };
 
-function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role, band?: number) {
-  const { olive, canvas, web } = detail ? weathered : plain;
+export type Cloth = { olive: number; canvas: number; web: number; body?: number; snow?: boolean };
+
+// Dye the individual fabrics before sewing. Skin, leather, rifle, buckles and
+// the saathi identification bands keep their original colours.
+export function fieldCloth(look: SoldierLook | undefined, detail: boolean): Cloth | undefined {
+  if (!look) return;
+  const body = new Color(look.body), trim = new Color(look.dark);
+  if (body.getHex() === 0x4f6b3a && trim.getHex() === 0x34482a) return;
+  // The two parade trims are brighter than the fabric. Use them on webbing only.
+  if (trim.r > body.r) {
+    const cloth = detail ? weathered : plain;
+    return { ...cloth, web: trim.lerp(new Color(cloth.web),.42).getHex() };
+  }
+  const snow = Math.min(body.r,body.g,body.b) > .6;
+  const canvas = body.clone().lerp(trim,.37);
+  return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow };
+}
+
+function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number) {
+  const { olive, canvas, web } = cloth;
   // High collar, wrapped lower face and anti-glare goggles.
   loft(head, seam, [[-0.06,0.114,0.102],[-0.01,0.098,0.108],[0.048,0.1,0.111],[0.056,0,0]],0.93,true);
   loft(head, canvas, [[0.014,0.09,0.094,-0.019],[0.046,0.089,0.12,-0.019],
@@ -44,8 +64,8 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
       const a = k*Math.PI/18;
       dome.push([.192+.107*Math.sin(a),.121*Math.cos(a),.147*Math.cos(a)]);
     }
-    loft(head,0x929368,dome,1,'cover',32);
-  } else loft(head, role === 'heavy' ? 0x464953 : 0x77785a, [[0.147,0.109,0.131,0.008],[0.164,0.119,0.15,-0.004],
+    loft(head,cloth.body ?? 0x929368,dome,1,'cover',32);
+  } else loft(head, role === 'heavy' ? 0x464953 : cloth.body ?? 0x77785a, [[0.147,0.109,0.131,0.008],[0.164,0.119,0.15,-0.004],
     [0.203,0.12,0.146],[0.235,0.111,0.136],[0.26,0.095,0.118],[0.281,0.071,0.087],
     [0.296,0.037,0.045],[0.299,0,0]],0.93,true,12);
   loft(head,dark,[[0.149,0.119,0.145,-0.002],[0.157,0.124,0.151,-0.004],[0.166,0.121,0.152,-0.004]],1,false,detail ? 32 : 8);
@@ -81,8 +101,8 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
   }
 }
 
-function pack({ loft, pad, tube, tape, detail }: Tailor, { chest, hips, load }: Rig, role: Role) {
-  const { olive, canvas, web } = detail ? weathered : plain;
+function pack({ loft, pad, tube, tape, detail }: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth) {
+  const { olive, canvas, web } = cloth;
   // Carrier, belt and paired shoulder straps.
   loft(chest, role === 'foe' ? 0x5f4031 : role === 'heavy' ? 0x36383c : olive, [[0.021,0.18,0.138],[0.085,0.182,0.144],[0.26,0.206,0.15],
     [0.367,0.197,0.141],[0.409,0.143,0.114],[0.42,0,0]],0.69,false,detail ? 20 : 8,detail);
@@ -90,7 +110,7 @@ function pack({ loft, pad, tube, tape, detail }: Tailor, { chest, hips, load }: 
   if (!detail || !load) {
     if (role === 'ally') {
       pad(chest,olive,[0,0.202,0.196],[0.329,0.406,0.184]);
-      tube(chest,0xaa9c75,[-0.184,0.37,0.214],[0.184,0.37,0.214],0.071,8);
+      tube(chest,cloth.body ?? 0xaa9c75,[-0.184,0.37,0.214],[0.184,0.37,0.214],0.071,8);
     } else if (role === 'heavy') {
       pad(chest,0x37393a,[0,0.212,0.198],[0.392,0.442,0.161]);
       pad(chest,0x56534d,[0,0.227,-0.138],[0.324,0.333,0.084]);
@@ -124,13 +144,13 @@ function pack({ loft, pad, tube, tape, detail }: Tailor, { chest, hips, load }: 
     pad(chest,canvas,[x,0.136,-0.176],[0.084,0.146,0.065],true);
     pad(chest,web,[x,0.192,-0.198],[0.083,0.052,0.03],true);
   }
-  const bag = load.pack, strap = 0x8e855b;
+  const bag = load.pack, strap = cloth.body !== undefined ? web : 0x8e855b;
   pad(bag,olive,[0,0.207,0.199],[0.345,0.474,0.189],true);
   // Taper the loaded face under the lid and turn the top hem out over it.
-  loft(bag,0x67644a,[[.038,.135,.043,.273],[.137,.145,.051,.278],
+  loft(bag,cloth.body !== undefined ? olive : 0x67644a,[[.038,.135,.043,.273],[.137,.145,.051,.278],
     [.159,.146,.048,.279],[.194,.156,.055,.284],[.247,.157,.058,.284],
     [.312,.152,.052,.282],[.339,.137,.045,.274],[.393,.123,.038,.273]],.57,false,16,true);
-  loft(bag,0x93835c,[[.316,.138,.072,.259],[.323,.163,.092,.255],
+  loft(bag,cloth.body ?? 0x93835c,[[.316,.138,.072,.259],[.323,.163,.092,.255],
     [.335,.17,.098,.255],[.347,.168,.095,.252],[.359,.17,.097,.251],
     [.388,.168,.095,.251,-.002],[.402,.16,.088,.253,-.005],
     [.426,.161,.082,.249,-.004],[.447,.137,.065,.245],[.455,.092,.043,.24],
@@ -157,7 +177,7 @@ function pack({ loft, pad, tube, tape, detail }: Tailor, { chest, hips, load }: 
   // Raised attachment loops between narrow bar tacks. Only their outward faces show.
   for (const y of [.187,.228,.269,.31]) {
     const z = .34 + .005 * Math.sin((y-.19)*26);
-    tape(bag,0x928860,[[-.134,y,z-.029],[-.09,y,z-.003],[-.051,y,z],
+    tape(bag,cloth.body !== undefined ? canvas : 0x928860,[[-.134,y,z-.029],[-.09,y,z-.003],[-.051,y,z],
       [-.025,y-.002,z+.009],[0,y,z],[.027,y-.002,z+.009],[.051,y,z],
       [.09,y,z-.003],[.134,y,z-.029]],[0,.024,0]);
     for (const x of [-.051,0,.051]) {
@@ -223,11 +243,11 @@ function winterBoot({ loft, tape, tread, tube }: Tailor, foot: Rig['limbs'][numb
   }
 }
 
-export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number) {
-  helmet(cut, r, role, band);
-  pack(cut, r, role);
+export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth: Cloth = cut.detail ? weathered : plain) {
+  helmet(cut, r, role, cloth, band);
+  pack(cut, r, role, cloth);
   const { loft, pad, tube, tape, detail } = cut;
-  const { olive, canvas, web } = detail ? weathered : plain;
+  const { olive, canvas, web } = cloth;
   for (const { side: s, upperArm, forearm, thigh, shin, foot } of r.limbs) {
     if (role === 'heavy') pad(upperArm,0x393e44,[s*0.063,-0.054,0],[0.139,0.227,0.224],true);
     else if (band !== undefined) {

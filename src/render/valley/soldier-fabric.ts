@@ -65,6 +65,22 @@ export function fabric() {
     data[m+2] = byte(shade - rub*28);
     data[m+3] = 255;
   }
+  return atlas(data);
+}
+
+// Snow camo keeps the original weave, wear and seams. Remove olive and peat
+// hues only from the camouflage half, with no second procedural bake.
+export function snowFabric(base: DataTexture) {
+  const data = new Uint8Array(base.image.data!.buffer.slice(0));
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const i = (y*512 + x)*4;
+    const grey = byte(41 + (data[i]! + data[i+1]! + data[i+2]!)*.28);
+    data[i] = data[i+1] = data[i+2] = grey;
+  }
+  return atlas(data);
+}
+
+function atlas(data: Uint8Array) {
   const map = new DataTexture(data,512,256);
   map.wrapT = RepeatWrapping;
   map.magFilter = LinearFilter;

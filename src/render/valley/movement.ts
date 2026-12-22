@@ -1,12 +1,13 @@
 import { DT, PLAYER, WEAPON_IDS, WEAPONS } from '../../core/data/arsenal.ts';
 import type { GameEvent, Vec, World } from '../../core/types.ts';
+import type { SoldierLook } from '../draw.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
 import type { TravelPose } from './soldier-motion.ts';
 import { muzzleFlash } from './soldier-rifle.ts';
 import { soldierArmour } from './soldier-armour.ts';
-import { makeSoldier } from './soldier.ts';
+import { makePlayerSoldier } from './soldier.ts';
 
-type Figure = ReturnType<typeof makeSoldier>;
+type Figure = ReturnType<typeof makePlayerSoldier>;
 const fired = (event: GameEvent) => event.type === 'fire';
 
 // Only the simulation clock moves the skeleton. Redrawing a pause frame is idempotent.
@@ -89,9 +90,9 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
   return { root, place, reset };
 }
 
-export function playerView(reducedMotion = false) {
+export function playerView(reducedMotion = false, look?: SoldierLook) {
   const camera = valleyCamera();
-  const player = performer(makeSoldier('hero'), 0, reducedMotion);
+  const player = performer(makePlayerSoldier(look), 0, reducedMotion);
   player.root.name = 'player';
   const equip = soldierArmour(player.root);
   const flash = reducedMotion ? undefined : muzzleFlash();
