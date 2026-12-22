@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
+import type { WeaponDef, WeaponLevel } from '../../src/core/types.ts';
 import { checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
 
 test('validate: clean data has no problems', () => {
@@ -21,4 +22,22 @@ test('validate: weapons have eight levels', () => {
     { table: 'weapons', id: 'insas', message: `expected ${MAX_WEAPON_LEVEL} levels, found 7` },
     { table: 'weapons', id: 'lmg', message: `expected ${MAX_WEAPON_LEVEL} levels, found 9` },
   ]);
+});
+
+test('validate: weapon stats are monotone', () => {
+  assert.deepEqual(checkWeapons(WEAPONS), []);
+  const cases: readonly [WeaponDef, keyof WeaponLevel, Partial<WeaponLevel>][] = [
+    [WEAPONS.insas, 'damage', { damage: 0 }],
+    [WEAPONS.lmg, 'count', { count: 1 }],
+    [WEAPONS.bayonet, 'area', { area: 0 }],
+    [WEAPONS.sniper, 'pierce', { pierce: 0 }],
+    [WEAPONS.bofors, 'cooldown', { cooldown: 100 }],
+  ];
+  for (const [weapon, stat, change] of cases) {
+    const levels = weapon.levels.map((level, i) => i === 1 ? { ...level, ...change } : level);
+    const problems = checkWeapons({ ...WEAPONS, [weapon.id]: { ...weapon, levels } });
+    assert.equal(problems.length, 1, stat);
+    assert.equal(problems[0]?.id, weapon.id);
+    assert.match(problems[0]!.message, new RegExp(`${weapon.id} level 2 ${stat}`));
+  }
 });

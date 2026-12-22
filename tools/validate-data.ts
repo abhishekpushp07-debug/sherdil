@@ -24,6 +24,17 @@ export function checkWeapons(weapons: Readonly<Record<WeaponId, WeaponDef>>): Pr
     if (weapon.levels.length !== MAX_WEAPON_LEVEL) {
       report(`expected ${MAX_WEAPON_LEVEL} levels, found ${weapon.levels.length}`);
     }
+    for (const [index, level] of weapon.levels.entries()) {
+      const previous = weapon.levels[index - 1];
+      if (!previous) continue;
+      const name = `${weapon.id} level ${index + 1}`;
+      for (const stat of ['damage', 'count', 'area', 'pierce'] as const) {
+        if (level[stat] < previous[stat]) report(`${name} ${stat} decreased from ${previous[stat]} to ${level[stat]}`);
+      }
+      if (level.cooldown > previous.cooldown) {
+        report(`${name} cooldown increased from ${previous.cooldown} to ${level.cooldown}`);
+      }
+    }
   });
 }
 
