@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import type { WeaponDef, WeaponLevel } from '../../src/core/types.ts';
-import { checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
+import { checkEnemies, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
 
 test('validate: clean data has no problems', () => {
   assert.deepEqual(validateAll(), []);
@@ -40,4 +41,19 @@ test('validate: weapon stats are monotone', () => {
     assert.equal(problems[0]?.id, weapon.id);
     assert.match(problems[0]!.message, new RegExp(`${weapon.id} level 2 ${stat}`));
   }
+});
+
+test('validate: enemies have hp and radius', () => {
+  assert.deepEqual(checkEnemies(ENEMIES), []);
+  const broken = {
+    ...ENEMIES,
+    sipahi: { ...ENEMIES.sipahi, hp: 0 },
+    tez: { ...ENEMIES.tez, radius: -1 },
+    bhaari: { ...ENEMIES.bhaari, speed: -1 },
+    sniper: { ...ENEMIES.sniper, hp: Infinity },
+    drone: { ...ENEMIES.drone, radius: NaN },
+  };
+  const problems = checkEnemies(broken);
+  assert.deepEqual(problems.map((p) => p.id), ['sipahi', 'tez', 'bhaari', 'sniper', 'drone']);
+  assert.deepEqual(problems.map((p) => p.message.split(' ')[0]), ['hp', 'radius', 'speed', 'hp', 'radius']);
 });

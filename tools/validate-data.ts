@@ -1,5 +1,6 @@
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
-import type { WeaponDef, WeaponId } from '../src/core/types.ts';
+import { ENEMIES } from '../src/core/data/enemies.ts';
+import type { EnemyDef, EnemyKind, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 export type Problem = { table: string; id: string | number; message: string };
 
@@ -38,8 +39,18 @@ export function checkWeapons(weapons: Readonly<Record<WeaponId, WeaponDef>>): Pr
   });
 }
 
+export function checkEnemies(enemies: Readonly<Record<EnemyKind, EnemyDef>>): Problem[] {
+  return checkRows('enemies', Object.values(enemies), (enemy) => enemy.kind, (enemy, report) => {
+    for (const stat of ['hp', 'radius'] as const) {
+      const value = enemy[stat];
+      if (!Number.isFinite(value) || value <= 0) report(`${stat} must be positive and finite, found ${value}`);
+    }
+    if (enemy.speed < 0) report(`speed must be non-negative, found ${enemy.speed}`);
+  });
+}
+
 export function validateAll(): Problem[] {
-  return checkWeapons(WEAPONS);
+  return [...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES)];
 }
 
 function main(): void {
