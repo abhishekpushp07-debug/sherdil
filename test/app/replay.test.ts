@@ -336,3 +336,26 @@ test('replay: the prototype records its runs', async () => {
   assert.match(loop, /record\(recorder, world, input\);\s*step\(world, input\);/);
   assert.match(loop, /recorder.log.end = world.tick;[\s\S]*keepLastReplay\(packLog\(recorder.log\)\)/);
 });
+
+test('replay: short gaps preserve old logs and the full boss run under 20 KiB', () => {
+  const log = newLog(1, 1999, { weapons: ['insas'], passives: [], saathi: [] });
+  log.end = 9000;
+  log.entries.push([1,-1,-1,-1], [4,-1,-1,-1], [38,1,1,-1], [73,0,0,-1]);
+  const packed = packLog(log);
+  assert.deepEqual(unpackLog(packed), { kind: 'ok', log });
+  // Code 1089 and the three-digit gap 2 from an earlier full-gap writer.
+  const old = JSON.stringify({ ...log, entries: 'RBAAC' });
+  assert.deepEqual(unpackLog(old), { kind: 'ok', log: { ...log, entries: [log.entries[0]] } });
+  const { log: boss, world } = recordBot(10, 1999);
+  const text = packLog(boss);
+  assert.equal(world.tick, 13500);
+  assert.ok(Buffer.byteLength(text) < 20480, String(text.length));
+  const read = unpackLog(text);
+  assert.equal(read.kind, 'ok');
+  assert.deepEqual(read.log, boss);
+  assert.equal(fingerprint(playLog(read.log)), fingerprint(world));
+  const digits = (JSON.parse(packed) as { entries: string }).entries;
+  assert.equal(digits.length, 2 + 3 + 3 + 5);
+  const cut = JSON.stringify({ ...log, entries: digits.slice(0, 4) });
+  assert.deepEqual(unpackLog(cut), { kind: 'bad', reason: 'Truncated replay short gap' });
+});

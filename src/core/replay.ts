@@ -1,4 +1,5 @@
-import { missionById } from './data/missions.ts';
+import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from './data/arsenal.ts';
+import { ENDLESS, MISSIONS, missionById } from './data/missions.ts';
 import { createWorld, step } from './sim.ts';
 import { stick } from './stick.ts';
 import type { Input, Loadout, World } from './types.ts';
@@ -86,13 +87,13 @@ export function playLog(log: InputLog): World {
   return world;
 }
 
-import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from './data/arsenal.ts';
-import { ENDLESS, MISSIONS } from './data/missions.ts';
-
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const AXIS_STEPS = 33;
 const MOVE_COUNT = AXIS_STEPS * AXIS_STEPS;
 const PICK_START = 2 * MOVE_COUNT;
+const DOUBLE_START = PICK_START + 3;
+const SHORT_START = DOUBLE_START + MOVE_COUNT;
+const SHORT_COUNT = 32;
 const MAX_GAP = 64 ** 3 - 1;
 
 type PackedLog = Omit<InputLog, 'entries'> & { entries: string };
@@ -165,6 +166,17 @@ export function packLog(log: InputLog): string {
     let code: number;
     if (pick === -1) {
       code = axisCode(mx) * AXIS_STEPS + axisCode(my);
+      if (gap === 2) {
+        entries += writeDigits(DOUBLE_START + code, 2);
+        previous = tick;
+        continue;
+      }
+      if (gap >= 3 && gap < 3 + SHORT_COUNT) {
+        const short = (gap - 3) * MOVE_COUNT + code;
+        entries += writeDigits(SHORT_START * 64 + short, 3);
+        previous = tick;
+        continue;
+      }
       if (gap !== 1) code += MOVE_COUNT;
     } else {
       if (!Number.isInteger(pick) || pick < 0 || pick > 2 || mx !== 0 || my !== 0) throw new Error('replay: invalid card entry');
@@ -189,13 +201,24 @@ export function unpackLog(text: string): UnpackedLog {
   let i = 0;
   while (i < entries.length) {
     if (i + 1 >= entries.length) return bad('Truncated replay entry');
-    const code = readDigits(entries, i, 2);
+    let code = readDigits(entries, i, 2);
     if (code < 0) return bad('Invalid replay character');
-    if (code >= PICK_START + 3) return bad('Invalid replay entry code');
+    if (code >= SHORT_START + Math.ceil(SHORT_COUNT * MOVE_COUNT / 64)) return bad('Invalid replay entry code');
     i += 2;
 
     let gap = 1;
-    if (code >= MOVE_COUNT) {
+    if (code >= SHORT_START) {
+      if (i >= entries.length) return bad('Truncated replay short gap');
+      const tail = readDigits(entries, i++, 1);
+      if (tail < 0) return bad('Invalid replay character');
+      const short = (code - SHORT_START) * 64 + tail;
+      if (short >= SHORT_COUNT * MOVE_COUNT) return bad('Invalid replay entry code');
+      gap = Math.floor(short / MOVE_COUNT) + 3;
+      code = short % MOVE_COUNT;
+    } else if (code >= DOUBLE_START) {
+      gap = 2;
+      code -= DOUBLE_START;
+    } else if (code >= MOVE_COUNT) {
       if (i + 3 > entries.length) return bad('Truncated replay tick gap');
       gap = readDigits(entries, i, 3);
       if (gap < 0) return bad('Invalid replay character');

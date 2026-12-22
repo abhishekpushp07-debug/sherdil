@@ -12,13 +12,15 @@ Each stick axis is snapped to one-sixteenth steps from −1 to 1. The log record
 
 ## Packed format
 
-The file is JSON with the entries stored as one string. The alphabet is `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_`, with each character representing its position from 0 to 63. Each code uses two characters. An explicit gap adds three characters and counts ticks since the previous entry, which starts at tick −1.
+The file is JSON with the entries stored as one string. The alphabet is `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_`, with each character representing its position from 0 to 63. Each code starts with two characters. Short gaps of three through 34 ticks use a third character. An explicit gap adds three characters and counts ticks since the previous entry, which starts at tick −1.
 
 | Code | Meaning | Tick gap |
 | --- | --- | --- |
 | `0`–`1088` | Movement on the 33 × 33 stick grid | One tick |
 | `1089`–`2177` | Movement on the same grid, with `1089` added to the movement code | Explicit gap |
 | `2178`–`2180` | First, second or third upgrade card | Explicit gap |
+| `2181`–`3269` | Movement code plus 2181 | Two ticks |
+| `3270`–`3814` | Read one more character. Subtract 3270 from the two-character code, multiply by 64 and add the final digit. The remainder upon division by 1089 is the movement code. | Integer quotient plus three, up to 34 ticks |
 
 For a movement code, multiply the horizontal axis index by 33 and add the vertical axis index. Each axis index is 0 at −1, 16 at neutral and 32 at 1.
 

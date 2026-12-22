@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.21 [SOL] [T1] Keep the last replay in memory
 - [x] P009.22 [SOL] [T1] Record real play in the prototype
 - [x] P009.23 [SOL] [T5] Write the replay document
+- [x] P009.27 [ASTRA] [T1] Shorten frequent gaps in long replays
 - [ ] P009.24 [SOL] [T5] Write measured log sizes
 - [ ] P009.25 [SOL] [T2] Phase gate: converge phase 9
 
@@ -262,3 +263,12 @@ Do:     Check all integer pairs in the sixteenth-step square and headings all ar
 Check:  npm run test:one -- "replay: stick"
 Expect: Both stick tests pass without changing mission definitions.
 If stuck: The rounded pair 15/16 and 7/16 can cross a rounding boundary on the second pass.
+
+### P009.27  Shorten frequent gaps in long replays   [ASTRA] [T1]
+Goal:   The full 450-second boss fight fits under the P009.24 file limit with every input intact.
+Read:   src/core/replay.ts, test/app/replay.test.ts, docs/REPLAY.md
+Change: src/core/replay.ts, test/app/replay.test.ts, docs/REPLAY.md
+Do:     Reserve extension codes for two-tick and short gaps. Preserve decoding of existing replays. Verify all boundary gaps and the complete seed 1999 Mission 10 log against the decoded input and fingerprint. Document the new codes.
+Check:  npm run test:one -- "replay: short gaps"
+Expect: No loss of precision or ticks. The Mission 10 replay stays under 20480 bytes.
+If stuck: Keep zero gaps, card picks and long gaps in their original representation.
