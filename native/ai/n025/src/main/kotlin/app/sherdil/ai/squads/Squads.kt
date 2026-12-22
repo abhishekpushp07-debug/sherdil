@@ -118,6 +118,9 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** When the newest contact that went out by radio was seen. Every radio man has had it since, so nobody sends it again. */
     internal var aired = -1L
 
+    /** The places the author chose where men may join the fight. */
+    val entries: List<EntryPoint> get() = plan.entries
+
     /** In id order. */
     val all: Collection<Squad> get() = byId.values
 
