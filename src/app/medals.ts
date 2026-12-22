@@ -1,6 +1,7 @@
 import table from '../../design/medals.json' with { type: 'json' };
 import { MISSIONS } from '../core/data/missions.ts';
 import { seconds, starFlags, stars } from '../core/sim.ts';
+import { totalStars } from './progress.ts';
 import { recordMarks, type Save } from './save.ts';
 import type { EnemyKind, GameEvent, HurtBy, RunResult, SaathiKind, WeaponId, World } from '../core/types.ts';
 
@@ -104,10 +105,14 @@ function onRun(test: (facts: RunFacts, save: Save) => boolean): Rule {
   return (save, facts) => facts.kind === 'run' && test(facts, save);
 }
 
+const starsHeld = (n: number) => onRun((_, save) => totalStars(save) >= n);
+
 const rules: Partial<Record<MedalId, Rule>> = {
   pehli_jeet: onRun(f => f.won),
   sher_choti: onRun(f => f.won && f.mission === 10),
   tilak: onRun(f => f.won && f.mission === 20),
+  taare_15: starsHeld(15), taare_30: starsHeld(30),
+  taare_45: starsHeld(45), taare_60: starsHeld(60),
   do_kandhe: onRun(f => f.won && f.mission === 14),
 };
 

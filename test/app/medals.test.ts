@@ -112,3 +112,18 @@ for (const [id, mission] of [
     if (mission !== 1) assert.ok(!check(save, runFacts({ mission: 1, won: true })).includes(id));
   });
 }
+
+for (const [id, required] of [
+  ['taare_15', 15], ['taare_30', 30], ['taare_45', 45], ['taare_60', 60],
+] as const) {
+  const save = newSave();
+  for (let n = 1; n <= required / 3; n++) save.stars[n] = 3;
+  test(`medals taare: ${id} earned`, () => {
+    assert.ok(check(save, runFacts()).includes(id));
+    assert.ok(!check(save, { kind: 'claim' }).includes(id));
+  });
+  test(`medals taare: ${id} not yet`, () => {
+    const short = { ...save, stars: { ...save.stars, 1: 2, 21: 3 } };
+    assert.ok(!check(short, runFacts({ won: true, stars: 2 })).includes(id));
+  });
+}

@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.06 [SOL] [T1] Track carrying hits and Roshni pickups
 - [x] P081.07 [SOL] [T1] Build run facts from a finished world
 - [x] P081.08 [SOL] [T1] Write check() with the mission win medals
-- [ ] P081.09 [SOL] [T1] Add the four total-star medals
+- [x] P081.09 [SOL] [T1] Add the four total-star medals
 - [ ] P081.10 [SOL] [T1] Add total kill and single-run kill medals
 - [ ] P081.11 [SOL] [T1] Add the enemy-kind total medals
 - [ ] P081.12 [SOL] [T1] Add the health medals
