@@ -499,4 +499,13 @@ class LootTest {
         assertEquals(0 to false, reserve(Weapon.LMG, Calibre.MM762, 150, count = 40))
         assertEquals(40 to true, reserve(Weapon.LMG, Calibre.MM762, 60, count = 40))
     }
+
+    @Test
+    fun `Loot · walking takes rounds at exactly 1 metre and no farther`() {
+        for ((metres, left) in listOf(1.0 to 0, 1.01 to 1)) {
+            val world = world(lying(3, "ammo_5.56_ball", metres, 9))
+            rules.step(world, Input())
+            assertEquals(left, world.items.size, "$metres metres")
+        }
+    }
 }
