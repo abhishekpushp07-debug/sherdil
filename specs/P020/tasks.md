@@ -29,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.23 [SOL] [T1] Refresh home on every return
 - [x] P020.24 [SOL] [T0] Fit home labels in three languages
 - [x] P020.28 [SOL] [T1] Synchronize the locked message and leave question
-- [ ] P020.29 [SOL] [T5] Keep keyboard navigation through the new home route
+- [x] P020.29 [SOL] [T5] Keep keyboard navigation through the new home route
 - [ ] P020.25 [SOL] [T2] Phase gate: chowki home
 
 ### P020.01  Summarise coins and stars for home   [SOL] [T1]

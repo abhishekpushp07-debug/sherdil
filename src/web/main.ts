@@ -712,7 +712,9 @@ function frame(now: number): void {
       if (resetGuard.active) invalidate();
     }
     if (id === 'story' && storyCards.state.kind === 'card' && storyCards.state.pressedAt !== null) invalidate();
-    if (id === 'home' && !pageAway && !reducedMotion?.matches && !homeTimer) {
+    const selected = id === 'home' && !home.asking && homeItems[homeFocus];
+    if (selected) box(c, selected.x - 6, selected.y - 6, selected.w + 12, selected.h + 12, 'transparent', GOLD, 12);
+    if (id === 'home' && valley.available() && !home.asking && !pageAway && !reducedMotion?.matches && !homeTimer) {
       homeTimer = window.setTimeout(() => {
         homeTimer = 0;
         if (route && top(route.stack) === 'home' && !pageAway) invalidate();
@@ -798,6 +800,31 @@ function leaveTribute(): void {
   invalidate();
 }
 
+const homeItems = SCREENS.find(item => item.id === 'home')!.elements.filter(item => item.kind === 'button');
+let homeFocus = -1;
+function tapRoute(x: number, y: number): void {
+  if (!route || route.changedAt === undefined) return;
+  const next = tap(route, x, y, performance.now());
+  if (top(route.stack) === 'credits' && top(next.stack) === 'story') {
+    storyPointer = undefined;
+    storyCards.replay(save, leaveReplay);
+  }
+  if (top(next.stack) === 'endless') {
+    route = undefined;
+    start(ENDLESS.id);
+    return;
+  }
+  if (top(next.stack) === 'missions') {
+    route = undefined;
+    screen = { at: 'missions' };
+    buttons = [];
+    invalidate();
+    return;
+  }
+  if (next !== route) invalidate();
+  route = !inspected && top(next.stack) === 'title' ? undefined : next;
+}
+
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (event.kind === 'down') unlockAudio();
   if (landscape || pageAway || surfaceLost) return;
@@ -840,27 +867,8 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     const { x, y } = event;
     if (x < 0 || y < 0 || x > VIEW.w || y > VIEW.h) return;
     if (route) {
-      if (route.changedAt === undefined) return;
-      const next = tap(route, x, y, performance.now());
-      if (top(route.stack) === 'credits' && top(next.stack) === 'story') {
-        storyPointer = undefined;
-        storyCards.replay(save, leaveReplay);
-      }
-      if (top(next.stack) === 'endless') {
-        route = undefined;
-        start(ENDLESS.id);
-        return;
-      }
-      if (top(next.stack) === 'missions') {
-        route = undefined;
-        screen = { at: 'missions' };
-        buttons = [];
-        invalidate();
-        return;
-      }
-      if (next !== route) invalidate();
-      route = !inspected && top(next.stack) === 'title' ? undefined : next;
-      return;
+      homeFocus = -1;
+      return tapRoute(x, y);
     }
     const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (hit) { activate(hit); return; }
@@ -878,6 +886,24 @@ addEventListener('keydown', (e) => {
   if (route && top(route.stack) === 'home' && (home.asking || e.key === 'Escape' || e.key === 'GoBack')) {
     e.preventDefault();
     return;
+  }
+  if (route && top(route.stack) === 'home' && !landscape && !pageAway && !surfaceLost &&
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const chosen = homeItems[Math.max(0, homeFocus)]!;
+      homeFocus = -1;
+      tapRoute(chosen.x + chosen.w / 2, chosen.y + chosen.h / 2);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Tab' || e.key.startsWith('Arrow')) {
+      const back = e.shiftKey || e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+      const count = homeItems.length;
+      homeFocus = homeFocus < 0 ? (back ? count - 1 : 0) : (homeFocus + (back ? -1 : 1) + count) % count;
+      e.preventDefault();
+      invalidate();
+      return;
+    }
   }
   if (route && top(route.stack) === 'tribute') {
     if (!e.repeat && !landscape && !pageAway && !surfaceLost && (e.key === 'Enter' || e.key === ' ')) leaveTribute();
