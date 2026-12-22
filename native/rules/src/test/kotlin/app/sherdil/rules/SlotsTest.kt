@@ -151,4 +151,65 @@ class SlotsTest {
             assertTrue(draw < reloadTicks(gun), "${gun.id} in play")
         }
     }
+
+    /** Plays to the tick in which the rifle fires its last round. Both options are on unless said otherwise. */
+    private fun ranDry(input: Input = Input(), options: Options = Options(autoSidearm = true), setUp: (World) -> Unit = {}): World {
+        val world = duel(options).also(setUp)
+        world.soldier.gun!!.rounds = 1
+        do world.play(input) while (world.events.none { it is Event.Dry } && world.tick < 200)
+        assertTrue(world.events.any { it is Event.Dry })
+        return world
+    }
+
+    /** The same, when that last round kills the foe ahead. */
+    private fun lastRoundKills(setUp: (World) -> Unit = {}): World = (0..20).firstNotNullOf { skipped ->
+        ranDry { world ->
+            world.foes[0].hp = 1.0
+            repeat(skipped) { world.rng.next() }
+            setUp(world)
+        }.takeIf { world -> world.events.any { it is Event.Kill } }
+    }
+
+    private fun World.assertDraws(why: String) {
+        assertEquals<Action?>(Action.Swap(Slot.SIDE, 12), soldier.action, why)
+        assertTrue((1..12).flatMap { play() }.none { it is Event.ReloadStarted }, "The pistol comes before the reload")
+        assertEquals(Slot.SIDE, soldier.hand, why)
+    }
+
+    private fun World.assertStays(why: String) {
+        assertNull(soldier.action, why)
+        repeat(30) { play() }
+        assertEquals(Slot.LONG0, soldier.hand, why)
+    }
+
+    @Test
+    fun `Slots · dry gun draws the sidearm only by rule`() {
+        val drawn = ranDry()
+        drawn.assertDraws("A foe is in sight")
+        repeat(200) { drawn.play() }
+        assertEquals(Slot.SIDE, drawn.soldier.hand, "It never goes back by itself")
+
+        ranDry { it.foes[0].pos = Vec2(30.0, 1.0) }.assertDraws("A foe in sight counts even beyond the pistol's 30 metres")
+        lastRoundKills { it.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)) }.assertDraws("The last round killed one foe and another is in sight")
+        ranDry(Input(swap = Slot.LONG0)).assertDraws("He asks for the gun he already holds")
+
+        ranDry(options = Options(autoSidearm = false)).assertStays("The setting is off")
+        lastRoundKills().assertStays("The last round killed the only foe")
+        ranDry { it.soldier[Slot.SIDE]!!.rounds = 0 }.assertStays("The pistol is empty")
+        ranDry { it.soldier[Slot.SIDE] = null }.assertStays("There is no pistol")
+    }
+
+    @Test
+    fun `Slots · the last kill of the only foe reloads the rifle`() {
+        val world = lastRoundKills()
+        assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), world.play())
+    }
+
+    @Test
+    fun `Slots · an empty rifle he chose stays in his hand`() {
+        val world = duel(Options(autoReload = false, autoSidearm = true))
+        world.soldier.gun!!.rounds = 0
+        repeat(60) { world.play() }
+        assertEquals(Slot.LONG0, world.soldier.hand)
+    }
 }

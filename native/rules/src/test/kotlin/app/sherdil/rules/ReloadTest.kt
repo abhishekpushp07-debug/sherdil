@@ -354,4 +354,13 @@ class ReloadTest {
         assertEquals(expected, lines)
         assertTrue(Gun(1, Weapon.INSAS, 0).low)
     }
+
+    @Test
+    fun `Reload · a reload left over from another gun is given up in silence`() {
+        val world = armed(Weapon.LMG, rounds = 10, reserve = 150)
+        world.soldier.action = Action.Reload(gun = 999, ReloadStage.END, ticksLeft = 1)
+        assertTrue(freeHands(world), "It is not this belt that is past its middle")
+        assertNull(world.soldier.action)
+        assertTrue(world.events.isEmpty())
+    }
 }

@@ -47,7 +47,7 @@ fun cancelReload(world: World): Boolean {
 
 /**
  * Clears his hands for something else, and gives up a reload to do it. True when they are idle now.
- * A swap, a drop, a take and a roll all ask here first. A belt past its middle answers false, and so does any other action.
+ * Ask it last, once everything else allows the action, because the reload is gone once it answers. A belt past its middle answers false, and so does any other action.
  */
 fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
@@ -126,15 +126,16 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
     return true
 }
 
-/** With the option on, a long gun that has just run dry gives way to a loaded pistol while a target is in sight. */
+/** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is still someone to shoot. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
-    val asked = world.controls.holdFire || world.controls.swap != null || world.controls.reload
-    if (!world.options.autoSidearm || asked || soldier.hand == Slot.SIDE || soldier.action != null) return
+    val elsewhere = world.controls.swap.let { it != null && it != soldier.hand }
+    if (!world.options.autoSidearm || world.controls.holdFire || elsewhere || world.controls.reload) return
     val gun = soldier.gun ?: return
-    if (gun.rounds > 0 || (soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
-    val target = soldier.aim.target?.let(world::foe) ?: return
-    if (target.hostile && target.id in world.visible && Event.Dry(gun.weapon) in world.events) startSwap(world, Slot.SIDE)
+    if (soldier.hand == Slot.SIDE || soldier.action != null || Event.Dry(gun.weapon) !in world.events) return
+    if ((soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
+    // The last round may have killed his target, so look again.
+    if (bestTarget(world) != null) startSwap(world, Slot.SIDE)
 }
 
 // The ground
