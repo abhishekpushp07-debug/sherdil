@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { watchPage } from '../../src/platform/page.ts';
+import { isDev, watchPage } from '../../src/platform/page.ts';
 
 test('page: blur and hidden call onAway', () => {
   const win = new EventTarget();
@@ -34,4 +34,11 @@ test('page: blur and hidden call onAway', () => {
   doc.hidden = false;
   doc.dispatchEvent(new Event('visibilitychange'));
   assert.deepEqual(calls, ['away', 'back', 'away', 'back']);
+});
+
+test('page: dev mode needs dev=1', () => {
+  assert.equal(isDev('?dev=1'), true);
+  for (const query of ['', '?dev=0', '?dev=01', '?dev=true', '?debug=1', '?note=dev%3D1']) {
+    assert.equal(isDev(query), false, query);
+  }
 });

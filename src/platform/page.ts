@@ -22,3 +22,7 @@ export function watchPage(win: Target, doc: Target & { readonly hidden: boolean 
     else backIfVisible();
   });
 }
+
+export function isDev(query: string): boolean {
+  return new URLSearchParams(query).get('dev') === '1';
+}
