@@ -248,4 +248,65 @@ class FireTest {
         val most = rhythms().maxOf { held -> rounds { tick -> Input(holdFire = held(tick)) } }
         assertTrue(most <= steady, "Tapping gives $most rounds against $steady")
     }
+
+    @Test
+    fun `Fire · the mode changes only to a listed one`() {
+        val world = lane()
+        fun ask(mode: FireMode?) = Rules.BASE.step(world, Input(holdFire = true, mode = mode))
+        fun mode() = world.soldier.gun?.mode
+        for (asked in listOf(FireMode.AUTO, null, FireMode.BURST)) {
+            ask(asked)
+            assertEquals(FireMode.BURST, mode(), "INSAS asked for $asked")
+        }
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
+        for ((asked, given) in listOf(
+            FireMode.AUTO to FireMode.AUTO, null to FireMode.AUTO, FireMode.SINGLE to FireMode.SINGLE, FireMode.BURST to FireMode.BURST,
+        )) {
+            ask(asked)
+            assertEquals(given, mode(), "AK asked for $asked")
+        }
+        world.soldier.hand = Slot.KHUKRI
+        ask(FireMode.SINGLE)
+        assertEquals(null, mode())
+    }
+
+    @Test
+    fun `Fire · switching the mode never beats a steady burst`() {
+        fun rounds(weapon: Weapon, controls: (Int) -> Input) = lane().apply {
+            soldier[Slot.LONG0] = newGun(weapon).also { it.rounds = 999 }
+        }.shots(101, controls).size
+        for (weapon in listOf(Weapon.INSAS, Weapon.AK)) {
+            val steady = rounds(weapon) { Input() }
+            val most = rhythms().maxOf { first ->
+                rounds(weapon) { tick -> Input(mode = if (first(tick)) FireMode.SINGLE else FireMode.BURST) }
+            }
+            assertTrue(most <= steady, "Switching a ${weapon.id} gives $most rounds against $steady")
+        }
+        // Bloom, not the trigger, limits how many rounds he fires on auto, so here each gap counts.
+        for (other in listOf(FireMode.SINGLE, FireMode.BURST)) {
+            val gaps = rhythms().flatMap { first ->
+                val ak = lane().apply { soldier[Slot.LONG0] = newGun(Weapon.AK) }
+                ak.shots(101) { tick -> Input(mode = if (first(tick)) other else FireMode.AUTO) }.zipWithNext { a, b -> b - a }
+            }
+            assertEquals(3, gaps.min(), "Fewest ticks between rounds, switching between auto and $other")
+        }
+    }
+
+    @Test
+    fun `Fire · a change of mode alone survives a replay`() {
+        val scenario = Scenario("lane", Size(60.0, 120.0), Vec2(20.0, 100.0), foes = listOf(ScenarioFoe(5, FoeKind.BHAARI, Vec2(20.0, 90.0))))
+        val world = scenario.world(seed = 7)
+        val log = InputLog("lane", seed = 7)
+        repeat(60) { tick ->
+            val input = Input(mode = if (tick == 13) FireMode.SINGLE else null)
+            log.record(world, input)
+            Rules.BASE.step(world, input)
+        }
+        assertEquals(listOf(13L, 14L), log.entries.map { it.first })
+        val again = log.play(scenario, Rules.BASE)
+        assertEquals(FireMode.SINGLE, again.soldier.gun?.mode)
+        assertEquals(world.fingerprint(), again.fingerprint())
+        val without = InputLog("lane", 7, end = log.end).play(scenario, Rules.BASE)
+        assertTrue(checkNotNull(without.soldier.gun).rounds < checkNotNull(world.soldier.gun).rounds, "Single uses fewer rounds than burst")
+    }
 }

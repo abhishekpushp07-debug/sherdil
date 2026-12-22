@@ -64,8 +64,7 @@ private fun chooseMode(world: World, gun: Gun) {
     val mode = world.controls.mode ?: return
     if (mode == gun.mode || mode !in gun.weapon.modes) return
     gun.mode = mode
-    gun.burstShots = 0
-    gun.cooldown = 0.0
+    cutBurst(gun)
 }
 
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
