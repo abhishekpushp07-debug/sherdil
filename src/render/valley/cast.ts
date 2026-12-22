@@ -106,7 +106,9 @@ export function cast(look?: SoldierLook, reducedMotion = false) {
     droneLights?.commit();
     for (let i = 0; i < w.saathi.length; i++) {
       const ally = w.saathi[i]!;
-      member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, w.p.face, ally.cd, false, true, 'ally');
+      // The squad checks again after .2 seconds when it has no target.
+      const shotCooldown = ally.cd > .2 ? ally.cd : 0;
+      member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, w.p.face, shotCooldown, false, true, 'ally');
     }
   }
   return { root, update };
