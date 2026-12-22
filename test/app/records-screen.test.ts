@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
-import { drawRecordsScreen, offlineNote, recordsPointer, recordsScreenNew, recordsScroll } from '../../src/app/records-screen.ts';
+import { drawRecordsScreen, offlineNote, recordsPointer, recordsScreenNew, recordsScroll, recordsTap } from '../../src/app/records-screen.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('records words: every new key has three languages', () => {
@@ -82,4 +82,26 @@ test('records note: cached shows the IST time', () => {
   assert.equal(offlineNote({ source: 'fresh', rows: [], time }, t), null);
   assert.equal(offlineNote({ source: 'loading', rows: [], time: null }, t), null);
   assert.equal(offlineNote({ source: 'cached', rows: [], time: Number.POSITIVE_INFINITY }, t), 'Offline');
+});
+
+test('records screen: tabs and arrows reload only when the board changes', () => {
+  const state = { ...recordsScreenNew(), offset: 120 };
+  const calls: string[] = [];
+  const hooks = { reload: (tab: string, choice: string | number) => calls.push(`${tab}:${choice}`),
+    play: (sound: string) => calls.push(sound) };
+  assert.equal(recordsTap(state, 100, 136, hooks).state, state);
+  const endless = recordsTap(state, 400, 136, hooks);
+  assert.equal(endless.action, 'reload');
+  assert.equal(endless.state.offset, 0);
+  const allTime = recordsTap(endless.state, 632, 205, hooks);
+  assert.equal(allTime.state.choices.endless, 'all');
+  const stars = recordsTap(allTime.state, 620, 130, hooks);
+  assert.equal(recordsTap(stars.state, 630, 200, hooks).action, 'none');
+  assert.equal(recordsTap(stars.state, 90, 1218, hooks).action, 'back');
+  assert.equal(recordsTap(stars.state, 620, 1132, hooks).action, 'edit');
+  const held = recordsPointer(stars.state, { kind: 'down', x: 420, y: 400, id: 1 }, 50);
+  assert.equal(recordsTap(held, 420, 140, hooks).action, 'none');
+  const again = recordsTap(stars.state, 418, 136, hooks);
+  assert.equal(again.state.choices.endless, 'all');
+  assert.deepEqual(calls, ['tap', 'endless:week', 'tap', 'endless:all', 'tap', 'stars:0', 'tap', 'endless:all']);
 });

@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.16 [SOL] [T5] Pin the player's own row (repaired)
 - [x] P083.17 [SOL] [T1] Show the offline note with its time (repaired)
 - [x] P083.18 [SOL] [T1] Refresh on open and ignore late answers
-- [ ] P083.19 [SOL] [T5] Make tabs and arrows respond
+- [x] P083.19 [SOL] [T5] Make tabs and arrows respond (repaired)
 - [ ] P083.20 [SOL] [T5] Wire home, Back and reopen
 - [ ] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
 - [ ] P083.22 [SOL] [T1] Refuse names on the bad-word list
@@ -194,7 +194,7 @@ If stuck: A slow answer for another tab must not replace the current list.
 ### P083.19  Make tabs and arrows respond   [SOL] [T5]
 Goal:   Tapping a tab or arrow changes the board and reloads it.
 Read:   src/app/records-screen.ts, src/app/screens.ts
-Change: src/app/records-screen.ts
+Change: src/app/records-screen.ts, test/app/records-screen.test.ts
 Do:     1. Hit-test the four tabs and the two arrows. 2. Change tab or choice, then call loadBoard. 3. Reset the list scroll to the top. 4. Play the tap sound.
 Check:  LOOK: open out/sher-choti.html after npm run build, tap each tab and arrow, and see the heading change each time.
 Expect: every tap changes what is shown

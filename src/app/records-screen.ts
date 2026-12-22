@@ -6,7 +6,7 @@ import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { fitText } from './fitText.ts';
-import { BOARD_CHOICES, BOARD_TABS, formatValue, type BoardChoice, type BoardTab, type BoardView, type ownRow } from './records.ts';
+import { BOARD_TABS, formatValue, newChoices, step, type BoardChoice, type BoardTab, type BoardView, type ownRow } from './records.ts';
 import { SCREENS, type Box } from './screens.ts';
 
 type Label = (key: string) => string;
@@ -22,6 +22,11 @@ export type RecordsScreenOptions = Readonly<{
   numbers?: 'latin' | 'hindi';
   notice?: string;
 }>;
+type RecordsTapOptions = Readonly<{
+  reload?: (tab: BoardTab, choice: BoardChoice) => void;
+  play?: (sound: 'tap') => void;
+}>;
+type RecordsTapResult = Readonly<{ state: RecordsScreenState; action: 'none' | 'reload' | 'back' | 'edit' }>;
 
 const screen = SCREENS.find(row => row.id === 'records');
 if (!screen) throw new Error('Missing records screen');
@@ -40,6 +45,7 @@ const leftPicker = { x: picker.x, y: picker.y, w: 62, h: picker.h };
 const rightPicker = { ...leftPicker, x: picker.x + picker.w - leftPicker.w };
 export const RECORD_LIST_BOX = area('rows: rank, name, value');
 export const RECORD_OWN_BOX = area('your row');
+const backBox = area('menu.back');
 const listRows = { ...RECORD_LIST_BOX, y: RECORD_LIST_BOX.y + 65, h: RECORD_LIST_BOX.h - 65 };
 const rowHeight = 59;
 const muted = '#bed0d9';
@@ -54,7 +60,7 @@ const tabs = BOARD_TABS.map((tab, i) => ({
 export function recordsScreenNew(): RecordsScreenState {
   return {
     tab: 'time',
-    choices: { time: BOARD_CHOICES.time[0]!, kills: BOARD_CHOICES.kills[0]!, endless: 'week', stars: 0 },
+    choices: newChoices(),
     offset: 0,
     drag: null,
   };
@@ -62,6 +68,23 @@ export function recordsScreenNew(): RecordsScreenState {
 
 function contains(bounds: Box, x: number, y: number): boolean {
   return x >= bounds.x && x < bounds.x + bounds.w && y >= bounds.y && y < bounds.y + bounds.h;
+}
+
+export function recordsTap(state: RecordsScreenState, x: number, y: number, hooks: RecordsTapOptions = {}): RecordsTapResult {
+  if (state.drag) return { state, action: 'none' };
+  if (contains(backBox, x, y)) return { state, action: 'back' };
+  if (contains(RECORD_OWN_BOX, x, y)) return { state, action: 'edit' };
+  const hitTab = tabs.find(bounds => contains(bounds, x, y))?.tab;
+  const tab = hitTab ?? state.tab;
+  const choice = state.choices[tab];
+  const direction = hitTab || tab === 'stars' ? null
+    : contains(leftPicker, x, y) ? -1 : contains(rightPicker, x, y) ? 1 : null;
+  const next = direction === null ? choice : step(tab, choice, direction);
+  if (tab === state.tab && next === choice) return { state, action: 'none' };
+  const choices = next === choice ? state.choices : { ...state.choices, [tab]: next };
+  hooks.play?.('tap');
+  hooks.reload?.(tab, next);
+  return { state: { tab, choices, offset: 0, drag: null }, action: 'reload' };
 }
 
 function maxScroll(rowCount: number): number {
