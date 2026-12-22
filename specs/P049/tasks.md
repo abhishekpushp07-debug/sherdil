@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.26 [SOL] [T1] Anchor the shielded Commander during separation
 - [x] P049.08 [SOL] [T1] Test the crowd rule (repaired)
 - [x] P049.09 [SOL] [T5] Make it readable without colour (repaired)
-- [ ] P049.10 [SOL] [T5] Check its sprite
+- [x] P049.10 [SOL] [T5] Check its sprite
 - [ ] P049.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P049.12 [SOL] [T1] Map its sounds
 - [ ] P049.13 [SOL] [T1] Write its first-sight line
