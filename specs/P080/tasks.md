@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.08 [SOL] [T1] Buy an item with coins
 - [x] P080.09 [SOL] [T1] Take a star item when stars suffice
 - [x] P080.10 [SOL] [T1] Ask before spending coins (repaired)
-- [ ] P080.11 [SOL] [T1] Buy from the screen and save it
+- [x] P080.11 [SOL] [T1] Buy from the screen and save it (repaired)
 - [ ] P080.12 [SOL] [T1] Wear an owned item
 - [ ] P080.13 [SOL] [T1] Make the main button wear and save
 - [ ] P080.14 [SOL] [T1] Keep owned items across restarts
@@ -121,7 +121,7 @@ If stuck: While the box is open, taps on tiles behind it must do nothing.
 ### P080.11  Buy from the screen and save it   [SOL] [T1]
 Goal:   Confirming buys the item, saves at once and updates the coin count.
 Read:   src/app/shop-screen.ts, src/app/shop.ts, src/app/save.ts
-Change: src/app/shop-screen.ts, test/app/shop-screen.test.ts
+Change: src/app/shop-flow.ts, test/app/shop-flow.test.ts
 Do:     1. Write the test "shop screen: confirm writes the save", also checking the coin count and a star item claim. 2. On confirm call buy and write the new save. 3. Claim star items directly from the button, with no confirm box. 4. Refresh the tile states and coin bar.
 Check:  npm run test:one -- "shop screen: confirm writes"
 Expect: 1 pass, 0 fail

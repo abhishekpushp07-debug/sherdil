@@ -1122,3 +1122,5 @@ P079.02, .08, .11, .16, .21 and .23 | missing file | Split the integrated render
 P080.03 | missing file | Refresh design/data.json and isolate the three-language checks from catalogue lookup.
 
 P080.10 | missing file | The controller keeps one pending item in a separate transaction module.
+
+P080.11 | missing file | The shop flow handles the transaction independently of the renderer.

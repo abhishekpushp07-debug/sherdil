@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newSave } from '../../src/app/save.ts';
-import { shopAsk, shopCancel, shopConfirmItem, shopFlowNew } from '../../src/app/shop-flow.ts';
+import { loadSave, newSave, writeSave, type Save } from '../../src/app/save.ts';
+import { shopAsk, shopCancel, shopConfirm, shopConfirmItem, shopFlowNew, shopPress } from '../../src/app/shop-flow.ts';
 import { ITEMS } from '../../src/app/shop.ts';
+import { memoryStorage } from '../../src/platform/storage.ts';
 
 test('shop screen: cancel keeps the coins', () => {
   const save = { ...newSave(), coins: 1000 };
@@ -19,4 +20,42 @@ test('shop screen: cancel keeps the coins', () => {
 
   assert.equal(shopAsk(flow, { ...save, coins: 499 }, 'uniforms:snow'), flow);
   assert.equal(shopAsk(flow, save, 'uniforms:patch'), flow);
+});
+
+test('shop screen: confirm writes the save', () => {
+  const now = '2026-12-22T00:00:00.000Z';
+  const storage = memoryStorage();
+  const save = { ...newSave(now), coins: 1000, stars: { 1: 3, 2: 3, 3: 3, 4: 1 } };
+  const before = structuredClone(save);
+  let writes = 0;
+  const write = (next: Save) => { writes++; return writeSave(storage, next, now); };
+  const asked = shopPress(shopFlowNew(), save, 'uniforms:snow', write);
+  assert.equal(asked.kind, 'confirm');
+  assert.equal(asked.save, save);
+  assert.equal(shopPress(asked.flow, save, 'uniforms:patch', write).kind, 'stay');
+  assert.equal(writes, 0);
+
+  const failed = shopConfirm(asked.flow, save, () => ({ kind: 'failed' }));
+  assert.equal(failed.kind, 'write-failed');
+  assert.equal(failed.save, save);
+
+  const bought = shopConfirm(asked.flow, save, write);
+  assert.equal(bought.kind, 'bought');
+  assert.equal(bought.flow.confirmId, null);
+  assert.equal(bought.save.coins, 500);
+  assert.equal(writes, 1);
+  assert.deepEqual(loadSave(storage, now), { kind: 'ok', save: bought.save });
+  assert.equal(shopConfirm(bought.flow, bought.save, write).kind, 'stay');
+  assert.equal(shopConfirm(asked.flow, bought.save, write).kind, 'stay');
+  assert.equal(writes, 1);
+
+  const taken = shopPress(bought.flow, bought.save, 'uniforms:patch', write);
+  assert.equal(taken.kind, 'bought');
+  assert.equal(taken.flow.confirmId, null);
+  assert.equal(taken.save.coins, 500);
+  assert.deepEqual(taken.save.stars, before.stars);
+  assert.deepEqual(taken.save.owned.uniforms, ['jungle', 'snow', 'patch']);
+  assert.equal(writes, 2);
+  assert.deepEqual(loadSave(storage, now), { kind: 'ok', save: taken.save });
+  assert.deepEqual(save, before);
 });
