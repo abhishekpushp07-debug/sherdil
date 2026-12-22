@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P013.20 [SOL] [T1] Map a gamepad to movement
 - [x] P013.21 [SOL] [T1] Read the gamepad in dev
 - [x] P013.22 [SOL] [T1] Choose one input source each tick
-- [ ] P013.23 [SOL] [T5] Wire keys and gamepad in dev
+- [x] P013.23 [SOL] [T5] Wire keys and gamepad in dev
 - [ ] P013.24 [SOL] [T5] Draw the stick half see-through
 - [ ] P013.25 [SOL] [T2] Phase gate: check the success list
 

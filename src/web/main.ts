@@ -1,12 +1,12 @@
 import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
-import { blockGestures, isDev, readScreen, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
+import { blockGestures, isDev, padAxes, readScreen, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
-import { createControls, movement, setMovementKey } from '../app/controls.ts';
+import { clearKeys, keyVector, moveFrom, padVector } from '../app/keys.ts';
 import { FULL, gateStick, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
@@ -91,7 +91,8 @@ campaign.src = campaignArt;
 let world: World | null = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
 let fx: Fx = fxNew(save.blood);
-let controls = createControls();
+const held = clearKeys();
+const neutral = { x: 0, y: 0 };
 let stick: Stick = releaseAll();
 
 function visibleStick() {
@@ -107,7 +108,7 @@ function resetInput(): void {
   const id = stick.kind === 'on' ? stick.id : undefined;
   stick = releaseAll();
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-  controls = createControls();
+  held.clear();
   pick = -1;
   focus = -1;
 }
@@ -504,8 +505,10 @@ function frame(now: number): void {
 
 function playTick(now: number): 'go' | 'stop' {
   if (!world) return 'stop';
-  const keyboard = movement(controls);
-  const { mx, my } = stick.kind === 'on' ? stickVector(stick) : { mx: keyboard.x, my: keyboard.y };
+  const thumb = stick.kind === 'on' ? stickVector(stick) : null;
+  const keyboard = held.size ? keyVector(held) : neutral;
+  const pad = dev && !thumb && world.status === 'playing' ? padVector(padAxes(navigator)) : neutral;
+  const { x: mx, y: my } = moveFrom(thumb ? { x: thumb.mx, y: thumb.my } : null, keyboard, pad);
   const input: Input = { mx, my, pick };
   const was = world.status;
   if (recorder) record(recorder, world, input);
@@ -565,14 +568,14 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (screen.at !== 'play') return;
-  if (world?.status === 'playing') controls = setMovementKey(controls, e.key, true);
+  if (world?.status === 'playing') held.add(e.key.toLowerCase());
   if (world?.status === 'choosing' && pick < 0 && ['1', '2', '3'].includes(e.key)) {
     pick = Number(e.key) - 1;
     buttons = [];
     invalidate();
   }
 });
-addEventListener('keyup', (e) => { controls = setMovementKey(controls, e.key, false); });
+addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); });
 watchContext(canvas, () => {
   surfaceLost = true;
   syncAvailability();
