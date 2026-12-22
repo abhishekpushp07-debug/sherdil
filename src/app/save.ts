@@ -1,5 +1,6 @@
 import shop from '../../design/shop.json' with { type: 'json' };
 import type { EnemyKind } from '../core/types.ts';
+import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import type { Lang } from '../core/data/strings.ts';
 
 export const SAVE_KEY = 'sher-choti-save-v1';
@@ -180,6 +181,16 @@ export function validate(raw: unknown, nowIso: string): Save {
     if (!missionId(key) || !record(run)) continue;
     const { seconds: time, kills } = run;
     if (nonNegative(time) && nonNegative(kills)) save.best[Number(key)] = { seconds: time, kills };
+  }
+  if (record(raw.totals)) {
+    for (const key of ['runs', 'wins', 'kills', 'seconds'] as const) {
+      const value = raw.totals[key];
+      if (nonNegative(value)) save.totals[key] = value;
+    }
+    if (record(raw.totals.byKind)) for (const kind of ENEMY_KINDS) {
+      const value = raw.totals.byKind[kind];
+      if (nonNegative(value)) save.totals.byKind[kind] = value;
+    }
   }
   return save;
 }

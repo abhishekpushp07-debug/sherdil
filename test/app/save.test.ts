@@ -73,6 +73,17 @@ test('save validate: records', () => {
   assert.notEqual(save.best[1], first);
 });
 
+test('save validate: totals', () => {
+  const totals = {
+    runs: 'many', wins: 4, kills: 28, seconds: 12.5,
+    byKind: { sipahi: 10, tez: 7, bhaari: 4, bunker: -1, sniper: '2', top: NaN, unknown: 30 },
+  };
+  assert.deepEqual(validate({ totals }, repairTime).totals, {
+    runs: 0, wins: 4, kills: 28, seconds: 12.5,
+    byKind: { sipahi: 10, tez: 7, bhaari: 4, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
+  });
+});
+
 test('new profiles never share mutable progress, inventory or settings', () => {
   const a = newSave(), b = newSave();
   const untouched = structuredClone(b);
