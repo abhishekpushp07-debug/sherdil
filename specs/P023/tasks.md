@@ -30,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.28 [SOL] [T1] Separate rescue progress from casualty order
 - [x] P023.29 [SOL] [T1] Guide the player toward the remaining shield bunkers
 - [x] P023.30 [SOL] [T1] Mirror the new HUD translations
-- [ ] P023.24 [SOL] [T1] Run all HUD tests together
+- [x] P023.24 [SOL] [T1] Run all HUD tests together
 - [ ] P023.25 [SOL] [T2] Phase gate: HUD
 
 ### P023.01  Move the HUD into its own file   [SOL] [T5]
