@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.14 [SOL] [T1] Guard the core against unseeded luck
 - [x] P050.15 [ASTRA] [T1] Test no tunneling for the soldier (repaired)
 - [x] P050.26 [SOL] [T1] Keep the soldier clear of rocks at the perimeter
-- [ ] P050.16 [ASTRA] [T1] Test no tunneling between two close obstacles (repaired)
+- [x] P050.16 [ASTRA] [T1] Test no tunneling between two close obstacles (repaired)
 - [ ] P050.17 [ASTRA] [T1] Test no tunneling for enemies (repaired)
 - [ ] P050.18 [SOL] [T5] Give every solid obstacle a ground shadow
 - [ ] P050.19 [SOL] [T5] Match drawn size to the blocking circle
