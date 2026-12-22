@@ -34,7 +34,8 @@ export function rowLabel(action: SettingsAction, save: Save, t: (key: string) =>
 export function toggle(save: Save, action: SettingsAction): Save {
   switch (action) {
     case 'sound':
-    case 'music': return { ...save, [action]: !save[action] };
+    case 'music':
+    case 'vibrate': return { ...save, [action]: !save[action] };
     default: return save;
   }
 }

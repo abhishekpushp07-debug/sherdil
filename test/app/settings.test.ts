@@ -59,3 +59,4 @@ function checkSwitch(key: 'sound' | 'music' | 'vibrate' | 'blood'): void {
 
 test('settings saves: sound', () => { checkSwitch('sound'); });
 test('settings saves: music', () => { checkSwitch('music'); });
+test('settings saves: vibrate', () => { checkSwitch('vibrate'); });
