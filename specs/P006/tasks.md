@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P006.07 [SOL] [T1] Check obstacles lie inside the map
 - [x] P006.08 [SOL] [T1] Check wave timings are sensible
 - [x] P006.09 [SOL] [T1] Check supply drops are in time order
-- [ ] P006.10 [SOL] [T1] Check radio keys exist in three languages
+- [x] P006.10 [SOL] [T1] Check radio keys exist in three languages
 - [ ] P006.11 [SOL] [T1] Check mission par values are positive
 - [ ] P006.12 [SOL] [T1] Check crates, enemies and goals are on the map
 - [ ] P006.13 [SOL] [T1] Check star unlock thresholds can be reached

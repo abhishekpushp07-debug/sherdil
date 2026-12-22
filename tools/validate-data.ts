@@ -1,6 +1,7 @@
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
 import { ENEMIES } from '../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../src/core/data/missions.ts';
+import { STRINGS } from '../src/core/data/strings.ts';
 import type { EnemyDef, EnemyKind, MissionDef, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 export type Problem = { table: string; id: string | number; message: string };
@@ -64,7 +65,7 @@ function checkTimes(entries: readonly { readonly t: number }[], kind: 'drop' | '
   }
 }
 
-export function checkMissions(missions: readonly MissionDef[]): Problem[] {
+export function checkMissions(missions: readonly MissionDef[], strings: Readonly<typeof STRINGS> = STRINGS): Problem[] {
   return checkRows('missions', missions, (mission) => mission.id, (mission, report) => {
     const checkPoint = (name: string, point: MissionDef['start']): void => {
       if (!insideMap(point, mission.size)) report(`${name} (${point.x}, ${point.y}) lies outside the map`);
@@ -81,6 +82,15 @@ export function checkMissions(missions: readonly MissionDef[]): Problem[] {
     }
     checkTimes(mission.drops, 'drop', report);
     checkTimes(mission.radio, 'radio', report);
+    for (const line of mission.radio) {
+      const row = Object.hasOwn(strings, line.key) ? strings[line.key] : undefined;
+      if (!row) {
+        report(`radio key ${line.key} is missing from strings`);
+        continue;
+      }
+      const blank = [0, 1, 2].find((index) => !row[index]?.trim());
+      if (blank !== undefined) report(`radio key ${line.key} has a blank translation in slot ${blank + 1}`);
+    }
   });
 }
 

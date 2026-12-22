@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import type { WeaponDef, WeaponLevel } from '../../src/core/types.ts';
 import { checkEnemies, checkMissions, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
 
@@ -117,5 +118,21 @@ test('validate: drops are sorted by time', () => {
   assert.deepEqual(problems.map((p) => p.id), [mission.id, mission.id, mission.id]);
   assert.deepEqual(problems.map((p) => p.message.split(' ').slice(0, 3).join(' ')), [
     'drop 1 time', 'drop 3 time', 'radio 2 time',
+  ]);
+});
+
+test('validate: radio keys exist in all languages', () => {
+  assert.deepEqual(checkMissions([...MISSIONS, ENDLESS], STRINGS), []);
+  const mission = MISSIONS[0]!;
+  const missing = 'm1.fixture.missing';
+  const line = mission.radio[1]!;
+  const row = STRINGS[line.key]!;
+  const strings: typeof STRINGS = { ...STRINGS, [line.key]: [row[0], '   ', row[2]] };
+  const problems = checkMissions([{
+    ...mission, radio: [{ ...mission.radio[0]!, key: missing }, line],
+  }], strings);
+  assert.deepEqual(problems, [
+    { table: 'missions', id: mission.id, message: `radio key ${missing} is missing from strings` },
+    { table: 'missions', id: mission.id, message: `radio key ${line.key} has a blank translation in slot 2` },
   ]);
 });
