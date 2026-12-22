@@ -11,3 +11,9 @@ P003.16 | missing file | was: types and type cases only | now: include test/app/
 P006.24 | missing file | was: selector and validation test only | now: include test/tools/which-tests.test.ts because its full list for a staged mission file must include validation.
 
 P010.23 | missing file | was: the checker only | now: include src/web/valley.ts and src/platform/valleySurface.ts to move the 3D canvas, resize and accessibility APIs behind the platform boundary.
+
+P012.12 | missing file | was: src/web/main.ts | now: include src/web/valley.ts to align the live WebGL canvas with the fitted HUD, including off-centre insets.
+
+P012.17 | missing file | was: src/core/data/strings.ts, test/app/strings.test.ts | now: include design/data.json to keep the exported translation table in sync with the new key.
+
+P012.20 | missing file | was: src/web/main.ts, src/render/draw.ts | now: include src/render/primitives.ts to round text at the shared implementation that draw.ts re-exports.

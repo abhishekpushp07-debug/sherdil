@@ -13,15 +13,15 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.09 [SOL] [T1] Check a desktop window with insets
 - [x] P012.10 [SOL] [T1] Read screen size and insets
 - [x] P012.11 [SOL] [T1] Report resize and rotation
-- [ ] P012.12 [SOL] [T5] Size the canvas from the viewport
+- [ ] P012.12 [SOL] [T5] Size the canvas from the viewport (repaired)
 - [ ] P012.13 [SOL] [T5] Let the page use the whole screen
 - [ ] P012.14 [SOL] [T5] Route pointers through the viewport
 - [ ] P012.15 [SOL] [T5] Block scroll, zoom and long-press menu
 - [ ] P012.16 [SOL] [T1] Decide when the screen is landscape
-- [ ] P012.17 [SOL] [T1] Add the turn-your-phone words
+- [ ] P012.17 [SOL] [T1] Add the turn-your-phone words (repaired)
 - [ ] P012.18 [SOL] [T1] Draw the turn-your-phone card
 - [ ] P012.19 [SOL] [T5] Show the card and pause in landscape
-- [ ] P012.20 [SOL] [T5] Keep text sharp on dense screens
+- [ ] P012.20 [SOL] [T5] Keep text sharp on dense screens (repaired)
 - [ ] P012.21 [ASTRA] [T1] Report a lost drawing surface
 - [ ] P012.22 [ASTRA] [T5] Recover after the surface returns
 - [ ] P012.23 [SOL] [T5] Match the bar colour to the void
@@ -130,7 +130,7 @@ If stuck: visualViewport is missing on some web views, so test for it.
 ### P012.12  Size the canvas from the viewport   [SOL] [T5]
 Goal:   The picture fills the window centred and unstretched, and follows every resize.
 Read:   src/web/main.ts, src/app/viewport.ts, src/platform/page.ts
-Change: src/web/main.ts
+Change: src/web/main.ts, src/web/valley.ts
 Do:     1. Add layout(): read the screen, set canvas width, height and CSS size from backing and the window. 2. Set the context transform so drawing stays in 720 x 1280. 3. Call layout at start and from watchSize.
 Check:  LOOK: open out/sher-choti.html after npm run build, resize the window and see the title undistorted
 Expect: the title screen stays undistorted while the window is resized
@@ -175,7 +175,7 @@ If stuck: A desktop window is wide too, so the touch flag matters.
 ### P012.17  Add the turn-your-phone words   [SOL] [T1]
 Goal:   The turn message exists in Hinglish, Hindi and English.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/strings.test.ts
+Change: src/core/data/strings.ts, test/app/strings.test.ts, design/data.json
 Do:     1. Write the test "strings: screen.turn has three languages" expecting the three texts below. 2. Add the key screen.turn: "Phone seedha karo", "फ़ोन सीधा करो" and "Turn your phone upright". 3. Change no other row of the table. 4. Run npm run typecheck as well.
 Check:  npm run test:one -- "strings: screen.turn"
 Expect: 1 pass, 0 fail
@@ -202,7 +202,7 @@ If stuck: Resume must not undo a pause caused by the page being hidden.
 ### P012.20  Keep text sharp on dense screens   [SOL] [T5]
 Goal:   Words and lines look crisp at device pixel ratio 2 and 3.
 Read:   src/render/draw.ts, src/web/main.ts
-Change: src/web/main.ts, src/render/draw.ts
+Change: src/web/main.ts, src/render/draw.ts, src/render/primitives.ts
 Do:     1. Confirm every frame draws with the backing transform and no extra canvas scaling. 2. Set imageSmoothingQuality to high after each layout. 3. Round text positions in text() in draw.ts to whole game units.
 Check:  LOOK: open out/sher-choti.html at pixel ratio 2, then 3; the small fiction line on the title is sharp.
 Expect: the small fiction line on the title is sharp, not fuzzy
