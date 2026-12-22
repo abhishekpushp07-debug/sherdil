@@ -89,3 +89,18 @@ test('viewport: transform holds on tablet and small', () => {
     checkRoundTrips(view);
   }
 });
+
+test('viewport: transform holds with insets', () => {
+  const view = fit(1280, 720, { left: 40 });
+  near(view.scale, 0.5625);
+  near(view.x, 457.5);
+  near(view.y, 0);
+  assert.ok(view.x >= 40);
+  checkBounds(view, 1280, 720);
+  checkRoundTrips(view);
+
+  const barX = view.x - 100 * view.scale;
+  const barY = view.y + 640 * view.scale;
+  assert.ok(barX >= 40 && barX < view.x);
+  assert.deepEqual(toLogical(view, barX, barY), { x: -100, y: 640 });
+});
