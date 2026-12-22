@@ -49,15 +49,16 @@ export function refillHealth(player: Pick<Player, 'hp' | 'maxHp'>): void {
   player.hp = player.maxHp;
 }
 
-/** Time each playing step in milliseconds, excluding bot decisions and card picks. */
-export function benchRun(a: BenchArgs): { times: number[]; runs: number } {
+/** Time playing steps after warm-up, in milliseconds, excluding bot decisions and card picks. */
+export function benchRun(a: BenchArgs): { times: number[]; runs: number; played: number } {
   const base = missionById(a.mission);
   const m: MissionDef = a.only === null ? base
     : { ...base, placed: [], maxAlive: a.count, waves: [{ from: 0, to: 99999, kind: a.only, every: 0.1, batch: 6, where: 'ring' }] };
   const loadout = expectedLoadout(a.mission);
   const times: number[] = [];
-  let runs = 0;
+  let runs = 0, played = 0;
   mostAlive = 0;
+  const warmup = 90;
   const ticks = Math.round(a.seconds / DT);
   while (times.length < ticks) {
     const w = createWorld(m, 1999 + runs++, loadout);
@@ -66,17 +67,19 @@ export function benchRun(a: BenchArgs): { times: number[]; runs: number } {
     while ((w.status === 'playing' || w.status === 'choosing') && times.length < ticks) {
       if (a.alive) refillHealth(w.p);
       const input = botInput(w);
-      if (w.status === 'playing') {
+      const playing = w.status === 'playing';
+      if (playing && played >= warmup) {
         const t0 = performance.now();
         step(w, input);
         times.push(performance.now() - t0);
       } else {
         step(w, input);
       }
+      if (playing) played++;
       if (w.enemies.length > mostAlive) mostAlive = w.enemies.length;
     }
   }
-  return { times, runs };
+  return { times, runs, played };
 }
 
 function main(): void {

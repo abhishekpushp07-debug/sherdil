@@ -51,3 +51,13 @@ test('bench: alive soldier never dies', () => {
   assert.equal(runs, 1);
   assert.equal(times.length, 900);
 });
+
+test('bench: warm-up is skipped', t => {
+  const args = parseArgs(['1', '1']);
+  let reads = 0;
+  t.mock.method(performance, 'now', () => ++reads / 4);
+  const { times, played } = benchRun(args);
+  assert.equal(times.length, 30);
+  assert.equal(played, times.length + 90);
+  assert.equal(reads, 2 * times.length);
+});
