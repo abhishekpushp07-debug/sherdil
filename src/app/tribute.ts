@@ -4,6 +4,7 @@ import { drawScreen } from './drawScreen.ts';
 import { SCREENS } from './screens.ts';
 import type { Command, Controller } from './router.ts';
 
+export const START_SCREEN = 'tribute';
 export const TRIBUTE_MS = 3000;
 
 export function canLeave(openedAt: number, now: number): boolean {

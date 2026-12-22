@@ -1,4 +1,4 @@
-import { drawTribute, touch, TRIBUTE_MS, tributeController } from '../app/tribute.ts';
+import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from '../app/tribute.ts';
 import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -375,8 +375,6 @@ function draw(now: number): void {
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
     if (!valley.title(c, L('app.title'), L('app.operation'), now)) drawCover(c, L('app.title'), L('app.operation'));
-    wrap(L('app.tribute'), 360, 768, 604, 26, PAPER);
-    wrap(L('app.fiction'), 360, 883, 600, 21, '#acc0cc');
     const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
     const width = returning ? 272 : 418;
     const story = (): void => { screen = { at: 'story', line: 1 }; };
@@ -552,6 +550,9 @@ const controllers: RouterState['controllers'] = {
 if (inspected) {
   route = { stack: [inspected.id], controllers };
   controllers[inspected.id]?.enter();
+} else if (!fontSample) {
+  route = { stack: [START_SCREEN], controllers };
+  controllers[START_SCREEN]?.enter();
 }
 let meter = meterNew();
 let loop = loopNew();

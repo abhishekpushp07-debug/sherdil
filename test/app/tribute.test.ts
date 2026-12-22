@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canLeave, touch, tributeController, TRIBUTE_MS } from '../../src/app/tribute.ts';
+import { canLeave, START_SCREEN, touch, tributeController, TRIBUTE_MS } from '../../src/app/tribute.ts';
 
 test('tribute: 3 s minimum', () => {
   const openedAt = 5000;
@@ -23,4 +23,8 @@ test('tribute: early touch ignored', () => {
   assert.deepEqual(tributeController.action('menu.tap'), { kind: 'stay' });
   assert.deepEqual(touch(openedAt, later), { kind: 'replace', id: 'title' });
   tributeController.leave();
+});
+
+test('tribute: first screen', () => {
+  assert.equal(START_SCREEN, 'tribute');
 });
