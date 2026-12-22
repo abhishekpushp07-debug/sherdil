@@ -42,10 +42,13 @@ test('effects: lmg has a fire row', () => {
   assert.deepEqual(lmg, { ...checkStreak('insas'), id: 'lmg' });
 });
 
-test('effects: insas has a hit row', () => {
-  const hit = effects.hit.find(row => row.id === 'insas');
-  assert.deepEqual(hit, { id: 'insas', flash: 'white', flashFrames: 2, push: 2, blast: false });
-});
+function checkBulletHit(id: string): void {
+  const hit = effects.hit.find(row => row.id === id);
+  assert.deepEqual(hit, { id, flash: 'white', flashFrames: 2, push: 2, blast: false });
+}
+
+test('effects: insas has a hit row', () => checkBulletHit('insas'));
+test('effects: lmg has a hit row', () => checkBulletHit('lmg'));
 
 test('sound map: insas fire', () => {
   const row = soundMap.find(item => item.weapon === 'insas' && item.event === 'fire');

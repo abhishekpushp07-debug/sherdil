@@ -4,7 +4,8 @@
   { "id": "lmg", "kind": "streak", "colour": "josh", "size": 5, "life": 0.034 }
  ],
  "hit": [
-  { "id": "insas", "flash": "white", "flashFrames": 2, "push": 2, "blast": false }
+  { "id": "insas", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },
+  { "id": "lmg", "flash": "white", "flashFrames": 2, "push": 2, "blast": false }
  ],
  "fall": []
 }
