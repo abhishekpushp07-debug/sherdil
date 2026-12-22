@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.15 [SOL] [T1] Wire the title language button
 - [x] P018.16 [SOL] [T1] Wire the title settings button (repaired)
 - [x] P018.17 [SOL] [T1] Add a one time audio unlock
-- [ ] P018.18 [SOL] [T1] Unlock sound on the first touch
+- [x] P018.18 [SOL] [T1] Unlock sound on the first touch
 - [ ] P018.19 [ASTRA] [T1] List the screens that never show ads
 - [ ] P018.20 [ASTRA] [T1] Make the ads module refuse
 - [ ] P018.21 [SOL] [T1] Measure the time to first picture

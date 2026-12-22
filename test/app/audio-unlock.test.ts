@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { play, unlockAudio } from '../../src/web/audio.ts';
 
@@ -39,4 +40,10 @@ test('audio unlock: once', async () => {
   assert.equal(made, 1);
   assert.equal(resumed, 1);
   assert.equal(played, 1);
+});
+
+test('audio unlock: handlers call it', () => {
+  const source = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(source, /\bwatchPointers\(\s*canvas,[\s\S]*?\bevent\s*=>\s*\{\s*if\s*\(event\.kind === 'down'\)\s*unlockAudio\(\);/);
+  assert.match(source, /\baddEventListener\('keydown',\s*\(e\)\s*=>\s*\{\s*unlockAudio\(\);/);
 });

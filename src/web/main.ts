@@ -48,7 +48,7 @@ import { drawPrologue } from '../render/prologue.ts';
 import prologueArt from '../../art/valley/prologue.webp';
 import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
-import { play, playEvents, setSound, setWind } from './audio.ts';
+import { play, playEvents, setSound, setWind, unlockAudio } from './audio.ts';
 
 import { installSalt } from '../platform/entropy.ts';
 import { openProfile, safeStorage } from '../platform/storage.ts';
@@ -714,6 +714,7 @@ function leaveTribute(): void {
 }
 
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
+  if (event.kind === 'down') unlockAudio();
   if (landscape || pageAway || surfaceLost) return;
   if (route && top(route.stack) === 'tribute') {
     if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveTribute();
@@ -743,6 +744,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 addEventListener('keydown', (e) => {
+  unlockAudio();
   if (route && top(route.stack) === 'tribute') {
     if (!e.repeat && !landscape && !pageAway && !surfaceLost && (e.key === 'Enter' || e.key === ' ')) leaveTribute();
     return;
