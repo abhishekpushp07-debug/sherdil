@@ -41,3 +41,47 @@ test('ammo: a weapon takes only its calibre', async () => {
   // @ts-expect-error A string outside Cal is not an ammunition calibre.
   assert.equal(accepts('pistol', 'not-a-calibre'), false);
 });
+
+test('ammo: reserve stops at the carry limit', async () => {
+  const { addAmmo, CALIBRES } = await import('../../src/core2/ammo.ts');
+  const { range } = await import('../../src/core2/scenarios/range.ts');
+  const { createWorld2 } = await import('../../src/core2/world.ts');
+  const { soldier } = createWorld2(range(), 7);
+  const { ammo } = soldier;
+  assert.ok(ammo);
+  assert.deepEqual(ammo, { '9mm': 26, '5.56': 90, '7.62': 0, '12b': 0, '.338': 0, '40mm': 0, '84mm': 0 });
+
+  assert.equal(addAmmo(soldier, '5.56', 10), 0);
+  assert.equal(ammo['5.56'], 100);
+  assert.equal(addAmmo(soldier, '5.56', 200), 150);
+  assert.equal(ammo['5.56'], 150);
+  assert.equal(addAmmo(soldier, '5.56', 1), 1);
+  assert.equal(ammo['5.56'], 150);
+  assert.equal(ammo['9mm'], 26);
+
+  const before = { ...ammo };
+  for (const bad of [-1, 0.5, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => addAmmo(soldier, '9mm', bad), RangeError);
+    assert.deepEqual(ammo, before);
+  }
+
+  const uninitialized = createWorld2(range(), 7).soldier;
+  delete uninitialized.ammo;
+  assert.equal(addAmmo(uninitialized, '9mm', 0), 0);
+  assert.equal(uninitialized.ammo, undefined);
+  const expectedCaps = {
+    '9mm': 120, '5.56': 150, '7.62': 150, '12b': 30, '.338': 20, '40mm': 4, '84mm': 2,
+  } satisfies Record<Cal, number>;
+  const ids = Object.keys(expectedCaps) as Cal[];
+  assert.equal(addAmmo(uninitialized, '84mm', 1), 0);
+  assert.deepEqual(uninitialized.ammo, { '9mm': 0, '5.56': 0, '7.62': 0, '12b': 0, '.338': 0, '40mm': 0, '84mm': 1 });
+  for (const cal of ids) {
+    const bare = createWorld2(range(), 7).soldier;
+    delete bare.ammo;
+    const limit = expectedCaps[cal];
+    assert.equal(CALIBRES[cal].carry, limit);
+    assert.equal(addAmmo(bare, cal, Number.MAX_SAFE_INTEGER), Number.MAX_SAFE_INTEGER - limit, cal);
+    assert.equal(bare.ammo?.[cal], limit, cal);
+  }
+  assert.deepEqual(ammo, before);
+});

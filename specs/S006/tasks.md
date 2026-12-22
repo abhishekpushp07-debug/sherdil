@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.01 [STD] [T1] Put seven calibres in data
 - [x] S006.02 [STD] [T1] Give each weapon only its calibre
 - [x] S006.26 [STD] [T1] Initialize independent starting ammunition reserves
-- [ ] S006.03 [STD] [T1] Carry a counted reserve
+- [x] S006.03 [STD] [T1] Carry a counted reserve
 - [ ] S006.04 [STD] [T1] Weigh the carried rounds
 - [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
 - [ ] S006.06 [STD] [T1] Spend rounds from the magazine
