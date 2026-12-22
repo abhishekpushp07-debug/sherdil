@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.17 [SOL] [T1] Write the unlock popup row
 - [x] P033.18 [SOL] [T1] Write the first-time hint (repaired)
 - [x] P033.19 [SOL] [T1] Check damage is counted by weapon
-- [ ] P033.20 [SOL] [T1] Check seconds-to-kill
+- [x] P033.20 [SOL] [T1] Check seconds-to-kill
 - [ ] P033.21 [ASTRA] [T5] Bench it in a crowd
 - [ ] P033.22 [SOL] [T5] Look at the range pictures
 - [ ] P033.23 [SOL] [T5] Write the as-built note
