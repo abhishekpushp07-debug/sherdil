@@ -13,7 +13,7 @@ import kotlin.math.max
 
 /**
  * A sound a foe remembers. Blur is how many metres the place may be off, and 0 means he knows it exactly. A blurred
- * place can lie inside a wall, so coming within blur of it is near enough.
+ * place can lie inside a wall or on his own side of it, so coming within blur of it is near enough.
  */
 data class Heard(val at: Vec2, val tick: Long, val radius: Double, val blur: Double)
 

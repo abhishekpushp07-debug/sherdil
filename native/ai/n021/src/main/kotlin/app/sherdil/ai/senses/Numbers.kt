@@ -36,6 +36,13 @@ object Hearing {
 
     /** A noise that carries at least this far is a shot or a blast, and it alarms a foe at once. */
     const val ALARM_METRES = 40.0
+
+    /** Metres above the ground: feet, and the ears of a man on his feet. */
+    const val NOISE_HEIGHT = 0.3
+    const val EAR_HEIGHT = 1.6
+
+    /** Through a wall he can tell only which square of the map a noise came from. Its sides are this many metres. */
+    const val SQUARE = 6.0
 }
 
 /** Movement catches the eye: it scales the time a foe needs. */

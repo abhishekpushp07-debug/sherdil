@@ -2,12 +2,16 @@ package app.sherdil.ai.senses
 
 import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
@@ -17,9 +21,12 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -282,6 +289,45 @@ class NoiseTest {
         world.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
         val more = world.addItem("ammo_5.56_ball", SOLDIER_AT, count = 10)
         assertEquals(emptyList(), noises(world, 10, quiet.copy(take = more)))
+    }
+
+    @Test
+    fun `Noise · a whisper behind a stone wall has no exact place`() {
+        // Half the diagonal of a square of 6 m.
+        val blur = 3 * sqrt(2.0)
+        /** The foe stands at (50, 220) and the noise comes from the south of a wall. */
+        fun behind(kind: CoverKind, wallAt: Double, sound: Event, foe: FoeKind = FoeKind.BANDOOKCHI, light: Weather = Weather.CLEAR) =
+            duel(30.0, foe, listOf(Cover(50, kind, Shape.Box(40.0, wallAt, 20.0, 0.4), kind.hp)), light).also { it.hears(sound) }
+        fun whisper(at: Vec2) = Event.Step(0, at, Surface.GROUND, 2.5)
+
+        for ((kind, light) in listOf(FoeKind.BANDOOKCHI to Weather.CLEAR, FoeKind.NISHANCHI to Weather.NIGHT, FoeKind.BHAARI to Weather.FOG)) {
+            val at = Vec2(50.0, 222.0)
+            val world = behind(CoverKind.STONE_WALL_HIGH, 221.0, whisper(at), kind, light)
+            val heard = checkNotNull(world.sense.heard)
+            assertEquals(Heard(Vec2(51.0, 225.0), 0, 2.5, blur), heard)
+            assertTrue(distance(at, heard.at) <= heard.blur)
+            // He is suspicious of that rough place, and he has nothing to aim at.
+            assertEquals(listOf<Event>(Noticed(3, Notice.SUSPICIOUS, heard.at)), world.events.filterIsInstance<Noticed>())
+            assertEquals(heard.at, world.sense.clue)
+            assertEquals(null, world.sense.lastSeen)
+            assertFalse(world.sense.seesNow)
+            // Another whisper from the same square sounds just the same to him.
+            assertEquals(heard, behind(CoverKind.STONE_WALL_HIGH, 221.0, whisper(Vec2(49.0, 222.2)), kind, light).sense.heard)
+        }
+
+        // Without a wall he knows the exact place. A shot behind a wall is as unclear as a whisper.
+        val far = Vec2(50.0, 230.0)
+        assertEquals(Heard(far, 0, 80.0, 0.0), duel(30.0).also { it.hears(noise(far, 80.0)) }.sense.heard)
+        assertEquals(blur, behind(CoverKind.HUT_WALL, 225.0, noise(far, 80.0)).sense.heard?.blur)
+        // Footsteps are near the ground and his ears are not, so a low wall muffles only what is close behind it.
+        assertEquals(blur, behind(CoverKind.STONE_WALL_LOW, 229.0, noise(far, 14.0)).sense.heard?.blur)
+        assertEquals(0.0, behind(CoverKind.STONE_WALL_LOW, 221.0, noise(far, 14.0)).sense.heard?.blur)
+
+        // The last square of a map can reach past its edge, but no foe is sent there.
+        val wall = Cover(50, CoverKind.HUT_WALL, Shape.Box(78.0, 290.0, 20.0, 0.4), CoverKind.HUT_WALL.hp)
+        val edge = duel(30.0, cover = listOf(wall), size = Size(98.0, 296.0))
+        edge.hears(noise(Vec2(97.5, 295.5), 150.0))
+        assertEquals(Heard(Vec2(98.0, 296.0), 0, 150.0, blur), edge.sense.heard)
     }
 }
 
