@@ -1,6 +1,6 @@
-import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector2, type Group } from 'three';
+import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector2, type Group, type Object3D } from 'three';
 import { DT } from '../../core/data/arsenal.ts';
-import type { World } from '../../core/types.ts';
+import type { MissionDef, World } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 import { hash } from './land-noise.ts';
 
@@ -43,7 +43,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function field(root: Group, reducedMotion: boolean) {
+function field(root: Object3D, reducedMotion: boolean) {
   const count = reducedMotion ? 768 : 2304;
   const quad = new PlaneGeometry(2, 2);
   const geometry = new InstancedBufferGeometry();
@@ -74,4 +74,14 @@ export function snowfall(root: Group, reducedMotion = false) {
     storm.uniforms.center.value.set(p.pos.x / METRE, p.pos.y / METRE);
     storm.uniforms.glow.value = m.modifiers.night && goal.flare <= 0 && p.reveal <= 0 ? .5 : 1;
   };
+}
+
+// A briefing has neither a simulation clock nor live flares. Anchor the
+// weather at the deployment point and use only the short camera clock.
+export function briefingSnow(root: Object3D, {start,modifiers}: MissionDef, reduced: boolean) {
+  if (!modifiers.blizzard) return;
+  const {uniforms} = field(root,reduced);
+  uniforms.center.value.set(start.x/METRE,start.y/METRE);
+  uniforms.glow.value = modifiers.night ? .5 : 1;
+  return (seconds: number) => { uniforms.elapsed.value = reduced ? 0 : seconds; };
 }

@@ -1,4 +1,5 @@
 import { bootContact } from './boot-contact.ts';
+import { briefingSnow } from './spindrift.ts';
 import { coldBreath } from './breath.ts';
 import { smooth } from './land-noise.ts';
 import type { SoldierLook } from '../draw.ts';
@@ -41,6 +42,7 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
   const ground = makeLandscape(size.w/METRE,size.h/METRE,obstacles,modifiers,{reducedMotion:reduced});
   const bridge = missionBridge(mission,ground);
   const cover = missionCover(mission);
+  const snow = briefingSnow(sky.scene,mission,reduced);
   sky.scene.add(ground,cover.root);
   if (bridge) sky.scene.add(bridge);
   const sight = Math.min(modifiers.blizzard?.vision ?? Infinity,modifiers.night?.vision ?? Infinity);
@@ -62,6 +64,7 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
     cover.update(mission.start,camera.position);
     ground.breeze(t,!!modifiers.blizzard);
     ground.updateMist?.(t);
+    snow?.(t);
     bridge?.updateWater(t*30);
     return t;
   }

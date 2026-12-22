@@ -188,3 +188,27 @@ test('brief moon: stars and moon remain circular in a landscape inset during the
   shot.dispose();
   release(shot.scene);
 });
+
+test('brief flakes: only storms get a snow field and the card clock cannot outlive the pan', () => {
+  for (const id of [1,8,18]) {
+    const m = MISSIONS[id-1]!;
+    const reduced = id===18;
+    const v = surveyLocation({} as HTMLImageElement,m,reduced);
+    const snow = v.scene.getObjectByName('spindrift');
+    if (id===1) assert.equal(snow,undefined);
+    else {
+      assert.ok(snow instanceof Mesh);
+      const u = snow.material.uniforms;
+      assert.equal(u.glow.value,id===18 ? .5 : 1);
+      assert.equal(snow.geometry.instanceCount,reduced ? 768 : 2304);
+      assert.equal(u.center.value.x,m.start.x/METRE);
+      assert.equal(u.center.value.y,m.start.y/METRE);
+      for (const sec of [0,1.61,8.5]) {
+        v.at(sec);
+        assert.equal(u.elapsed.value,reduced ? 0 : Math.min(sec,4.2));
+      }
+    }
+    v.dispose();
+    release(v.scene);
+  }
+});
