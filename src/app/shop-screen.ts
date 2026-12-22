@@ -4,6 +4,7 @@ import { homeBar } from '../render/home.ts';
 import { lookFor, type Look } from '../render/look.ts';
 import { box, disc, text, type Ctx } from '../render/primitives.ts';
 import { formatCoins } from './economy.ts';
+import { fitText } from './fitText.ts';
 import type { Save } from './save.ts';
 import { SCREENS, type Box } from './screens.ts';
 import { ITEMS, itemState, totalStars, type ItemId, type ShopItem, type Tab } from './shop.ts';
@@ -12,7 +13,11 @@ export type ShopScreenState = Readonly<{ tab: Tab; selected: ItemId | null }>;
 type Label = (key: string) => string;
 export type ShopOptions = {
   backdrop?: HTMLImageElement;
-  preview?: (c: Ctx, bounds: Box, look: Look) => void;
+  preview?: (c: Ctx, bounds: Box, look: Look, tab: Tab, nowMs: number) => void;
+  nowMs?: number;
+  action?: Readonly<{ label: string; enabled?: boolean }> | null;
+  notice?: string;
+  confirm?: Readonly<{ title: string; detail: string; accept: string; cancel: string }>;
 };
 type ShopHit = { kind: 'tab'; tab: Tab } | { kind: 'item'; id: ItemId } | { kind: 'back' } | { kind: 'action' };
 
@@ -30,6 +35,11 @@ const gridArea = area('grid of items, 3 columns, 200 x 190');
 const backBox = area('menu.back');
 const actionBox = area('value:shopAction');
 export const SHOP_PREVIEW_BOX = area('soldier preview');
+export const SHOP_CONFIRM_BOXES = {
+  panel: { x: 72, y: 432, w: 576, h: 398 },
+  cancel: { x: 122, y: 716, w: 222, h: 74 },
+  accept: { x: 376, y: 716, w: 222, h: 74 },
+} as const;
 const tileWidth = 200;
 const gap = (tabsArea.w - tabs.length * tileWidth) / (tabs.length - 1);
 const tabBoxes = tabs.map((tab, column) => ({
@@ -75,6 +85,11 @@ export function shopHit(state: ShopScreenState, x: number, y: number): ShopHit |
   return tile ? { kind: 'item', id: tile.id } : null;
 }
 
+export function shopConfirmHit(x: number, y: number): 'confirm' | 'cancel' | null {
+  if (contains(SHOP_CONFIRM_BOXES.accept, x, y)) return 'confirm';
+  return contains(SHOP_CONFIRM_BOXES.cancel, x, y) ? 'cancel' : null;
+}
+
 export function selectShopAt(state: ShopScreenState, x: number, y: number): ShopScreenState {
   const hit = shopHit(state, x, y);
   if (hit?.kind === 'tab' && hit.tab !== state.tab) return shopScreenNew(hit.tab);
@@ -99,20 +114,35 @@ function backdrop(c: Ctx, image?: HTMLImageElement): void {
   c.fillRect(0, 0, 720, visible);
 }
 
+function fitted(c: Ctx, label: string, bounds: Box, base: number, color: string, align: 'left' | 'center' = 'center'): void {
+  const measure = (word: string, size: number): number => {
+    c.font = `700 ${size}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
+    return c.measureText(word).width;
+  };
+  let shape = fitText(measure, label, bounds.w, base);
+  while (shape.lines.length * shape.size * 1.18 > bounds.h && shape.size > 12) {
+    shape = fitText(measure, label, bounds.w, shape.size - 1);
+  }
+  const step = shape.size * 1.18;
+  const first = bounds.y + (bounds.h - step * (shape.lines.length - 1)) / 2;
+  const x = align === 'left' ? bounds.x : bounds.x + bounds.w / 2;
+  for (const [i, line] of shape.lines.entries()) text(c, line, x, first + i * step, shape.size, color, align, true);
+}
+
 function drawButton(c: Ctx, bounds: Box, label: string, selected = false): void {
   const { x, y, w, h } = bounds;
   const surface = selected ? '#e4bc7c' : '#152d3d';
   box(c, x, y, w, h, surface, selected ? '#ffe0a0' : '#577080', 9);
-  text(c, label, x + w / 2, y + h / 2, 27, selected ? NIGHT : PAPER, 'center', true);
+  fitted(c, label, { x: x + 12, y: y + 6, w: w - 24, h: h - 12 }, 27, selected ? NIGHT : PAPER);
 }
 
-function drawShopPreview(c: Ctx, look: Look, preview: ShopOptions['preview']): void {
+function drawShopPreview(c: Ctx, look: Look, tab: Tab, { preview, nowMs = 0 }: ShopOptions): void {
   const { x, y, w, h } = SHOP_PREVIEW_BOX;
   c.save();
   c.beginPath();
   c.roundRect(x, y, w, h, 16);
   c.clip();
-  if (preview) preview(c, SHOP_PREVIEW_BOX, look);
+  if (preview) preview(c, SHOP_PREVIEW_BOX, look, tab, nowMs);
   else {
     const snow = c.createLinearGradient(x, y, x, y + h);
     snow.addColorStop(0, '#547280');
@@ -150,11 +180,21 @@ function drawTile(c: Ctx, item: ShopItem, bounds: Box, save: Save, t: Label, sel
   drawPreview(c, 0, 0, tileLooks.get(item.id));
   c.restore();
   if (locked) lock(c, x + w - 21, y + 24);
-  text(c, item.name, center, y + 96, 23, PAPER, 'center', true);
+  fitted(c, item.name, { x: x + 10, y: y + 78, w: w - 20, h: 36 }, 23, PAPER);
   const caption = kind === 'worn' || kind === 'owned' ? t(`shop.${kind}`)
     : item.stars > 0 ? `${item.stars} ${t(locked ? 'shop.needStars' : 'records.stars')}`
       : `${formatCoins(item.coins)} ${t('reward.coins')}`;
-  text(c, caption, center, y + 126, 20, locked ? '#c1d0d7' : GOLD, 'center', true);
+  fitted(c, caption, { x: x + 10, y: y + 113, w: w - 20, h: 31 }, 20, locked ? '#c1d0d7' : GOLD);
+}
+
+function drawConfirmation(c: Ctx, confirm: NonNullable<ShopOptions['confirm']>): void {
+  const { panel, accept, cancel } = SHOP_CONFIRM_BOXES;
+  box(c, 0, 0, 720, 1280, '#07121ad7');
+  box(c, panel.x, panel.y, panel.w, panel.h, '#142b3b', '#c9a776', 20);
+  fitted(c, confirm.title, { x: 110, y: 484, w: 500, h: 70 }, 37, GOLD);
+  fitted(c, confirm.detail, { x: 120, y: 568, w: 480, h: 112 }, 27, PAPER);
+  drawButton(c, cancel, confirm.cancel);
+  drawButton(c, accept, confirm.accept, true);
 }
 
 export function drawShopScreen(c: Ctx, state: ShopScreenState, save: Save, t: Label, options: ShopOptions = {}): void {
@@ -163,13 +203,19 @@ export function drawShopScreen(c: Ctx, state: ShopScreenState, save: Save, t: La
   const stars = totalStars(save);
   homeBar(c, coinsBox, 'coins', `${t('reward.coins')} ${formatCoins(save.coins)}`, 0);
   homeBar(c, starsBox, 'stars', `${t('records.stars')} ${stars}`, stars / 60);
-  text(c, t('menu.shop'), 40, 126, 38, GOLD, 'left', true);
-  drawShopPreview(c, lookFor(previewWearing(save.wearing, state.selected)), options.preview);
+  box(c, 25, 101, 170, 53, '#102532cc', undefined, 8);
+  fitted(c, t('menu.shop'), { x: 40, y: 103, w: 147, h: 49 }, 38, PAPER, 'left');
+  drawShopPreview(c, lookFor(previewWearing(save.wearing, state.selected)), state.tab, options);
   for (const bounds of tabBoxes) drawButton(c, bounds, t(`shop.${bounds.tab}`), bounds.tab === state.tab);
   const items = ITEMS.filter(item => item.tab === state.tab);
   for (const [index, bounds] of gridBoxes(items).entries()) {
     drawTile(c, items[index]!, bounds, save, t, bounds.id === state.selected);
   }
   drawButton(c, backBox, t('menu.back'));
+  if (state.selected && options.action) {
+    drawButton(c, actionBox, options.action.label, options.action.enabled !== false);
+  }
+  if (options.notice) fitted(c, options.notice, { x: 192, y: 1170, w: 195, h: 78 }, 21, '#d5dfe2');
+  if (options.confirm) drawConfirmation(c, options.confirm);
   c.restore();
 }

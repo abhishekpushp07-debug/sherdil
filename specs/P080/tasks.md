@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.30 [SOL] [T1] Keep tutorial and mission route checks aligned with the earnings summary
 - [x] P080.21 [ASTRA] [T1] Fail the build on any payment word
 - [x] P080.22 [SOL] [T1] Check shop spends only coins and stars
-- [ ] P080.23 [SOL] [T5] Fit shop text in three languages
+- [x] P080.23 [SOL] [T5] Fit shop text in three languages
 - [ ] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
