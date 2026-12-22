@@ -1,4 +1,5 @@
 import type { World } from '../core/types.ts';
+import type { Save } from './save.ts';
 
 export type PromptId = 'tut.move' | 'tut.josh' | 'tut.cover' | 'tut.red';
 
@@ -22,7 +23,11 @@ export type PromptTrigger = Readonly<{
 const defaultTriggers: readonly PromptTrigger[] = [];
 
 export function tutStart(seen: readonly string[]): TutState {
-  return { active: null, age: 0, movedSeconds: 0, seen: [...seen] };
+  return { active: null, age: 0, movedSeconds: 0, seen: [...new Set(seen)] };
+}
+
+export function tutSeen(state: TutState, save: Save): Save {
+  return { ...save, seen: [...new Set([...save.seen, ...state.seen])] };
 }
 
 export function tutStep(
@@ -48,6 +53,7 @@ export function tutStep(
     const { kills, joshCollected } = world.stats;
     return {
       ...state, active: next.id, age: 0, seconds: next.seconds, movedSeconds,
+      seen: [...state.seen, next.id],
       start: { kills, joshCollected, movedSeconds }, done: next.done,
     };
   }

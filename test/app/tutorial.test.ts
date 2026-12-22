@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tutStart, tutStep, type PromptTrigger } from '../../src/app/tutorial.ts';
+import { newSave } from '../../src/app/save.ts';
+import { tutSeen, tutStart, tutStep, type PromptTrigger } from '../../src/app/tutorial.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
@@ -65,4 +66,22 @@ test('tutorial: a done action removes its prompt', () => {
   assert.equal(tutStep(reading, world, true, 0.5, triggers).active, null);
   world.stats.joshCollected += 1;
   assert.equal(tutStep(reading, world, false, 0, triggers).active, null);
+});
+
+test('tutorial: shown ids are added to seen', () => {
+  const world = tutorialWorld();
+  const triggers: readonly PromptTrigger[] = [{ id: 'tut.move', seconds: 1, when: () => true }];
+  const start = tutStart(['prior', 'prior']);
+  const shown = tutStep(start, world, false, 0, triggers);
+  assert.deepEqual(start.seen, ['prior']);
+  assert.deepEqual(shown.seen, ['prior', 'tut.move']);
+  const ended = tutStep(shown, world, false, 1, triggers);
+  assert.equal(tutStep(ended, world, false, 0, triggers), ended);
+
+  const save = newSave();
+  save.seen = ['from.newer.save', 'tut.move'];
+  const merged = tutSeen(ended, save);
+  assert.notEqual(merged, save);
+  assert.deepEqual(save.seen, ['from.newer.save', 'tut.move']);
+  assert.deepEqual(merged.seen, ['from.newer.save', 'tut.move', 'prior']);
 });
