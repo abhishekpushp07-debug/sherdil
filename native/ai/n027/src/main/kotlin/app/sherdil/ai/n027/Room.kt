@@ -12,7 +12,7 @@ import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import kotlin.math.PI
 
-/** Two men who appear together stand this many metres apart. */
+/** A man who appears beside another place stands this many metres from it. */
 internal const val APART = 2.0
 
 /** The directions tried round a place, clockwise from north. */

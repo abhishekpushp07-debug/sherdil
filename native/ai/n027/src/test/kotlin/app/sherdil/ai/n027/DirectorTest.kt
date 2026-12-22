@@ -1,15 +1,19 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Routine
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
@@ -18,6 +22,7 @@ import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.Zone
 import app.sherdil.rules.contains
+import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.lineOfSight
@@ -26,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -169,6 +175,67 @@ class DirectorTest {
         ).world(seed = 7)
         assertFalse(lineOfSight(bank, bank.soldier.pos, 1.6, north(26.0), 1.6))
         check(bank, mapOf(north(26.0) to false))
+    }
+
+    @Test
+    fun `Director · spawns use fair entry points`() {
+        val wall = CoverKind.BRICK_WALL to Shape.Box(195.0, 260.0, 10.0, 1.0)
+        val seen = north(60.0)
+        val hidden = Vec2(200.0, 270.0)
+        fun squad(vararg entries: Vec2, men: Int = 1, caller: Vec2 = seen) = DueSquad(id = 40, caller, entries.toList(), men)
+
+        assertEquals(listOf(hidden), fairEntry(field(wall), squad(seen, hidden)), "The nearer entry is in plain sight")
+        assertNull(fairEntry(field(wall), squad(seen, north(20.0))))
+        assertNull(fairEntry(field(wall), squad()))
+        assertEquals(listOf(north(160.0)), fairEntry(field(), squad(seen, north(160.0))))
+        val farther = north(170.0)
+        assertEquals(listOf(farther), fairEntry(field(), squad(north(160.0), farther, caller = north(200.0))), "Nearest the caller, not the soldier")
+
+        val rules = Rules.BASE.withDirector(FakeBelow)
+        val world = field(wall)
+        FakeSquads.of(world).due += squad(seen, hidden)
+        rules.step(world, Input())
+        assertEquals(listOf(hidden), world.foes.map { it.pos })
+        assertEquals(listOf(Arrived(40, hidden)), world.events.filterIsInstance<Arrived>())
+        rules.step(world, Input())
+        assertEquals(1, world.foes.size, "He comes only once")
+    }
+
+    @Test
+    fun `Director · every man of a squad gets his own fair place`() {
+        val entry = Vec2(200.0, 270.0)
+        // The wall hides the entry and only some of the ground round it.
+        val narrow = field(CoverKind.BRICK_WALL to Shape.Box(199.0, 266.0, 2.0, 1.0))
+        assertTrue(fairPoint(narrow, entry) && !fairPoint(narrow, Vec2(202.0, 270.0)))
+        val spots = assertNotNull(fairEntry(narrow, DueSquad(1, entry, listOf(entry), men = 3)))
+        assertEquals(3, spots.size)
+        assertTrue(spots.all { fairPoint(narrow, it) })
+        val next = fairEntry(narrow, DueSquad(1, entry, listOf(entry, north(180.0)), men = 9))
+        assertEquals(north(180.0), next?.first(), "Nine do not fit there, so all use the next entry")
+
+        val wide = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0))
+        FakeSquads.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5) }
+        Rules.BASE.withDirector(FakeBelow).step(wide, Input())
+        assertEquals(10, wide.foes.size)
+        for (man in wide.foes) {
+            assertTrue(fairPoint(wide, man.pos))
+            assertTrue(wide.foes.none { it !== man && distance(it.pos, man.pos) < 2 * BODY_RADIUS }, "Nobody arrives on top of another")
+        }
+    }
+
+    @Test
+    fun `Director · a wall that breaks this tick no longer hides an arrival`() {
+        val world = field(CoverKind.HUT_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
+        val entry = Vec2(200.0, 270.0)
+        FakeSquads.of(world).due += DueSquad(1, entry, listOf(entry), men = 1)
+        val breaking = Rules.BASE.with(Stage.DAMAGE) { damageCover(it, it.cover[0].id, 1_000.0) }.withDirector(FakeBelow)
+        breaking.step(world, Input())
+        assertTrue(world.foes.isEmpty() && world.events.none { it is Arrived })
+        assertEquals(1, FakeSquads.of(world).due.size, "The squad waits")
+
+        world.addCover(CoverKind.HUT_WALL, Shape.Box(150.0, 260.0, 100.0, 1.0))
+        Rules.BASE.withDirector(FakeBelow).step(world, Input())
+        assertEquals(listOf(entry), world.foes.map { it.pos })
     }
 
     private companion object {

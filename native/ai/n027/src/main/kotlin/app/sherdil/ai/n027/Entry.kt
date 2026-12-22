@@ -27,3 +27,22 @@ private fun clear(world: World, point: Vec2): Boolean {
     val soldier = world.soldier.pos
     return lineOfSight(world, soldier, Entry.EYES, point, Entry.EYES) || lineOfSight(world, point, Entry.EYES, soldier, Entry.EYES)
 }
+
+/**
+ * The only gate through which anyone appears. It answers with a place for each man, from the entry nearest the
+ * caller where all of them are fair, or null when the squad must wait.
+ */
+fun fairEntry(world: World, squad: DueSquad): List<Vec2>? =
+    squad.entries.sortedBy { distance(it, squad.caller) }.firstNotNullOfOrNull { fairSpots(world, it, squad.men) }
+
+/** The entry itself and then the places round it, nearest first. Someone may still stand in the entry. */
+private fun fairSpots(world: World, entry: Vec2, men: Int): List<Vec2>? {
+    if (!fairPoint(world, entry)) return null
+    val spots = mutableListOf<Vec2>()
+    for (place in 0 until DueSquad.MOST_MEN) {
+        val spot = if (place == 0) entry else beside(entry, APART * (1 + (place - 1) / DIRECTIONS), place - 1)
+        if (fairPoint(world, spot) && fits(world, spot) && openGround(world, entry, spot)) spots += spot
+        if (spots.size == men) return spots
+    }
+    return null
+}
