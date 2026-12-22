@@ -50,6 +50,13 @@ class Records(
             return refuse("The map differs from scenario ${scenario.id}")
         }
         world.parts.keys.find { it !in codecs }?.let { return refuse("Part $it has no codec") }
+        // The rules keep the last input after a tick, so any other object here means that a tick is under way.
+        if (world.tick > 0 && world.controls !== world.lastControls) return refuse("The tick is not finished")
+        try {
+            world.requirePlayable()
+        } catch (problem: IllegalArgumentException) {
+            return refuse(problem.message.orEmpty())
+        }
         return Capture(world.copy(), attempt, step)
     }
 
@@ -68,7 +75,7 @@ class Records(
         open(Envelope.open(MAGIC, bytes))
     } catch (missing: MissingCodec) {
         Reading.Unsupported(missing.message)
-    } catch (problem: RuntimeException) {
+    } catch (problem: Exception) {
         Reading.Damaged(problem.message ?: "The record ends too early")
     }
 
@@ -77,7 +84,9 @@ class Records(
         if (header.rules > rules) return Reading.TooNew("Rules ${header.rules} are newer than $rules")
         val place = place(header.scenario) ?: return Reading.Unsupported("There is no scenario ${header.scenario}")
         if (header.content != place.scenario.content) return Reading.ScenarioChanged(header)
-        return Reading.Opened(header, SaveReader(envelope.payload).world(header, place, codecs))
+        val world = SaveReader(envelope.payload).world(header, place, codecs)
+        world.requirePlayable()
+        return Reading.Opened(header, world)
     }
 
     companion object {
