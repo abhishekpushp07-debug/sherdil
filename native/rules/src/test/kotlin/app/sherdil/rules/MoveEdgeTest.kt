@@ -44,6 +44,21 @@ class MoveEdgeTest {
     }
 
     @Test
+    fun `Move · a hasty thumb sprints only after a whole double push`() {
+        /** Plays each set of controls for its number of ticks and tells how he moves at the end. */
+        fun gait(vararg parts: Pair<Input, Int>): Gait {
+            val world = field(Vec2(1.0, 10.0))
+            for ((input, ticks) in parts) repeat(ticks) { rules.step(world, input) }
+            return world.soldier.gait
+        }
+        val full = Input(mx = 1.0)
+        val half = Input(mx = 0.5)
+        assertEquals(Gait.SPRINT, gait(full to 6, Input() to 1, half to 2, full to 6), "One tick in the middle is a release")
+        assertEquals(Gait.RUN, gait(full to 6, Input() to 2, Input(stance = Stance.CROUCH) to 1, Input(stance = Stance.STAND) to 1, full to 1), "He began to crouch")
+        assertEquals(Gait.RUN, gait(full.copy(sprint = true) to 6, full to 1), "The button was let go")
+    }
+
+    @Test
     fun `Stamina · one empty bar tires him once and holds him for 45 ticks`() {
         val world = field(Vec2(1.0, 10.0)).also { it.soldier.stamina = 1.0 }
         val sprint = Input(mx = 1.0, sprint = true)
