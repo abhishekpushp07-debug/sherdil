@@ -27,6 +27,7 @@ import { syncDaily } from '../app/daily.ts';
 import { createDailyController } from '../app/daily-screen.ts';
 import { drawMedalDetail, drawMedalsScreen, medalTap, medalsPointer, medalsScrollNew, scrollMedals, MEDALS_SCROLL_MAX } from '../app/medals-screen.ts';
 import { type MedalId, MEDAL_IDS, award, awardClaim, factsFromWorld, medalProgress, newTracker, settleMedals, track } from '../app/medals.ts';
+import { createRecordsController } from '../app/records-controller.ts';
 import { createShopController } from '../app/shop-controller.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
@@ -876,6 +877,9 @@ function changePreferences(next: Save): void {
 
 let pending = false;
 let kitSheet: HTMLImageElement | undefined;
+const recordsBoard = createRecordsController({
+  getSave: () => save, t: L, net: offlineNet, storage, now: Date.now, invalidate, routeSound, backdrop: mountain,
+});
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
@@ -931,7 +935,7 @@ const controllers: RouterState['controllers'] = {
     },
     routeSound(name) { routeAnnounced = true; uiSound(liveSfx, name); },
   }),
-  records: room('records'),
+  records: recordsBoard,
   credits,
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
@@ -1436,6 +1440,19 @@ canvas.addEventListener('wheel', event => {
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (event.kind === 'down') void unlock(liveSfx);
   if (landscape || pageAway || surfaceLost) return;
+  if (route && top(route.stack) === 'records') {
+    const now = performance.now();
+    if (route.changedAt !== undefined && now - route.changedAt < FADE_MS) return;
+    recordsBoard.pointer(event);
+    if (event.kind === 'down') {
+      const next = dispatch(route, 'records.touch', event.x, event.y, now);
+      if (next !== route) {
+        route = { ...next, changedAt: now, pressed: null };
+        invalidate();
+      }
+    }
+    return;
+  }
   if (route && top(route.stack) === 'tribute') {
     if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveTribute();
     return;

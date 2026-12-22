@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.17 [SOL] [T1] Show the offline note with its time (repaired)
 - [x] P083.18 [SOL] [T1] Refresh on open and ignore late answers
 - [x] P083.19 [SOL] [T5] Make tabs and arrows respond (repaired)
-- [ ] P083.20 [SOL] [T5] Wire home, Back and reopen
+- [x] P083.20 [SOL] [T5] Wire home, Back and reopen (repaired)
 - [ ] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
 - [ ] P083.22 [SOL] [T1] Refuse names on the bad-word list
 - [ ] P083.23 [SOL] [T5] Edit the name from your row
@@ -203,7 +203,7 @@ If stuck: A drag that scrolls the list must not count as a tap.
 ### P083.20  Wire home, Back and reopen   [SOL] [T5]
 Goal:   Back closes the record screen and reopening keeps the last tab.
 Read:   src/app/screens.ts, src/app/records-screen.ts
-Change: src/app/screens.ts, src/app/records-screen.ts
+Change: src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
 Do:     1. Check the home records button pushes the records screen only once, even on a double tap. 2. Back and the phone's back key pop it. 3. Cancel pending answers when the screen closes. 4. Keep the last chosen tab for this session.
 Check:  LOOK: open out/sher-choti.html after npm run build, open Record Board, tap Wapas, reopen, and see the same tab.
 Expect: Back returns home and reopening keeps the tab
