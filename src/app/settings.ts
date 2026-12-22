@@ -1,5 +1,7 @@
 import { VIEW } from '../core/data/arsenal.ts';
 import { LANG_NAMES } from '../core/data/strings.ts';
+import type { Fx } from '../render/draw.ts';
+import { PAL } from '../render/primitives.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import type { Command, Controller } from './router.ts';
 import type { Save } from './save.ts';
@@ -44,13 +46,22 @@ export function toggle(save: Save, action: SettingsAction): Save {
 export type SettingsHooks = {
   setSound?(on: boolean): void;
   setVibrate?(on: boolean): void;
+  setBlood?(on: boolean): void;
   buzz?(): void;
 };
 
 export function applySettings(before: Save | null, save: Save, hooks: SettingsHooks): void {
   if (before?.sound !== save.sound) hooks.setSound?.(save.sound);
   if (before?.vibrate !== save.vibrate) hooks.setVibrate?.(save.vibrate);
+  if (before?.blood !== save.blood) hooks.setBlood?.(save.blood);
   if (before?.vibrate === false && save.vibrate) hooks.buzz?.();
+}
+
+export function applyBlood(fx: Fx, on: boolean): void {
+  fx.blood = on;
+  if (on) return;
+  fx.decals.length = 0;
+  fx.sparks = fx.sparks.filter(({ color }) => color !== PAL.blood);
 }
 
 type SettingsOptions = {

@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.08 [SOL] [T1] Save the vibration switch
 - [x] P017.09 [SOL] [T1] Save the blood switch
 - [x] P017.10 [SOL] [T1] Apply sound and vibration switches at once
-- [ ] P017.11 [SOL] [T1] Make the blood switch change effects live
+- [x] P017.11 [SOL] [T1] Make the blood switch change effects live
 - [ ] P017.12 [SOL] [T1] Cycle the three languages
 - [ ] P017.13 [SOL] [T1] Redraw in the new language at once
 - [ ] P017.14 [SOL] [T5] Show version and player id

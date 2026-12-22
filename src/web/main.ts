@@ -2,7 +2,7 @@ import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSav
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { webHaptics } from '../platform/haptics.ts';
-import { applySettings, createSettingsController, type SettingsHooks } from '../app/settings.ts';
+import { applyBlood, applySettings, createSettingsController, type SettingsHooks } from '../app/settings.ts';
 import { tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS, push, top } from '../app/stack.ts';
@@ -509,6 +509,7 @@ function getPressed(nowMs: number) {
 const haptics = webHaptics(navigator.vibrate?.bind(navigator));
 const settingsHooks: SettingsHooks = {
   setSound,
+  setBlood: on => applyBlood(fx, on),
   setVibrate: enabled => haptics.setEnabled(enabled),
   buzz: () => haptics.buzz('tap'),
 };

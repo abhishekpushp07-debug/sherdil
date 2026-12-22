@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { createI18n } from '../../src/app/i18n.ts';
 import { newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
-import { actionFor, applySettings, createSettingsController, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, applyBlood, applySettings, createSettingsController, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
+import { fxNew, fxStep, PAL } from '../../src/render/draw.ts';
 
 test('settings strings: three languages', () => {
   const keys = [
@@ -82,4 +83,28 @@ test('settings live: sound', () => {
   controller.action('settings.vibrate');
   controller.action('settings.music');
   assert.deepEqual(calls, ['sound:false', 'vibrate:true', 'sound:true', 'vibrate:false', 'vibrate:true', 'buzz']);
+});
+
+test('settings blood: live', () => {
+  let save = newSave();
+  const fx = fxNew();
+  const kill = { type: 'kill', kind: 'sipahi', pos: { x: 20, y: 30 } } as const;
+  fxStep(fx, [kill, { ...kill, kind: 'drone' }]);
+  const machineSparks = fx.sparks.filter(({ color }) => color !== PAL.blood);
+  assert.equal(fx.decals.length, 1);
+  assert.ok(fx.sparks.length > machineSparks.length && machineSparks.length > 0);
+
+  const controller = createSettingsController({
+    getSave: () => save,
+    t: createI18n(STRINGS, 2).t,
+    changeSave(next: Save) { save = next; },
+    hooks: { setBlood: (on: boolean) => applyBlood(fx, on) },
+  });
+  controller.action('settings.blood');
+  assert.equal(fx.blood, false);
+  assert.deepEqual(fx.decals, []);
+  assert.deepEqual(fx.sparks, machineSparks);
+  fxStep(fx, [kill]);
+  assert.deepEqual(fx.decals, []);
+  assert.ok(fx.sparks.every(({ color }) => color !== PAL.blood));
 });
