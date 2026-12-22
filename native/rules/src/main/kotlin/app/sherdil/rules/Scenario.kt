@@ -50,8 +50,8 @@ data class Scenario(
                     !piece.shape.fitsIn(map) -> add("Cover $label is outside the map")
                     soldier in piece.shape -> add("Soldier starts inside cover $label")
                 }
-                for (foe in foes) if (foe.pos in piece.shape) add("Foe ${foe.id} starts inside cover $label")
-                for (civilian in civilians) if (civilian.pos in piece.shape) add("Civilian ${civilian.id} starts inside cover $label")
+                for (foe in foes) if (piece.shape.holds(foe.pos)) add("Foe ${foe.id} starts inside cover $label")
+                for (civilian in civilians) if (piece.shape.holds(civilian.pos)) add("Civilian ${civilian.id} starts inside cover $label")
             }
             for (item in items) {
                 if (item.pos !in map) add("Item ${item.id} is outside the map")
