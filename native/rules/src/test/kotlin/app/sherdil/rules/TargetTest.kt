@@ -12,7 +12,9 @@ class TargetTest {
         foes = metres.mapIndexed { index, away -> ScenarioFoe(1L + index, FoeKind.BANDOOKCHI, Vec2(30.0, 110.0 - away)) },
     ).world(seed = 7).apply { foes.forEach { it.hp = 1e9 } }
 
-    private fun World.step(input: Input = Input(holdFire = true)): Long? {
+    private val hold = Input(holdFire = true)
+
+    private fun World.step(input: Input = hold): Long? {
         Rules.BASE.step(this, input)
         return soldier.aim.target
     }
@@ -69,6 +71,78 @@ class TargetTest {
             repeat(reloadTicks(Weapon.INSAS)) { world.step() }
             assertEquals(1, world.step(), "The nearest man again after $input")
         }
+    }
+
+    /** The far man is chosen, although the first man is much nearer. */
+    private fun chosen() = world(15.0, 40.0).also { assertEquals(2, it.step(Input(tap = 2, holdFire = true))) }
+
+    @Test
+    fun `Aim · a tapped target holds until dead or hidden`() {
+        val aimed = chosen()
+        aimed.foes[0].aiming = true
+        repeat(100) { assertEquals(2, aimed.step(), "Even while the near man aims at him") }
+
+        // The wall is wide enough for the far man alone.
+        fun World.hideFar() = addCover(CoverKind.BRICK_WALL, Shape.Box(29.0, 80.0, 2.0, 1.0))
+        val hidden = chosen()
+        repeat(2) {
+            val wall = hidden.hideFar()
+            repeat(59) { tick -> assertEquals(2, hidden.step(), "Hidden for ${tick + 1} ticks") }
+            hidden.removeCover(wall)
+            assertEquals(2, hidden.step(), "Seen again, so the two seconds start again")
+        }
+        hidden.hideFar()
+        repeat(59) { hidden.step() }
+        assertEquals(1, hidden.step(), "Hidden for two seconds")
+
+        for (end in listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })) {
+            val world = chosen()
+            end(world.foes[1])
+            assertEquals(1, world.step(), "At once")
+        }
+    }
+
+    @Test
+    fun `Aim · a tapped target survives a new magazine and a sprint`() {
+        val reloading = chosen()
+        reloading.soldier.gun?.rounds = 5
+        for (tick in 1..reloadTicks(Weapon.INSAS)) assertEquals(2, reloading.step(Input(reload = tick == 1, holdFire = true)), "Tick $tick of the reload")
+        assertEquals(21, reloading.soldier.gun?.rounds, "The new magazine and the round in the chamber")
+        val running = chosen()
+        repeat(30) {
+            assertEquals(2, running.step(Input(mx = 1.0, sprint = true, holdFire = true)))
+            assertEquals(Gait.SPRINT, running.soldier.gait)
+        }
+    }
+
+    @Test
+    fun `Aim · a tap is one press on a man in view`() {
+        val world = world(15.0, 40.0)
+        val wall = world.addCover(CoverKind.BRICK_WALL, Shape.Box(29.0, 80.0, 2.0, 1.0))
+        val tap = Input(tap = 2, holdFire = true)
+        repeat(5) { assertEquals(1, world.step(tap)) }
+        world.removeCover(wall)
+        repeat(5) { assertEquals(1, world.step(tap), "The finger went down while he was hidden") }
+        world.step()
+        assertEquals(2, world.step(tap), "A new press")
+        assertEquals(1, world.step(Input(tap = 1, holdFire = true)), "and another man")
+    }
+
+    @Test
+    fun `Aim · a tapped man past the sight limit is watched and never shot`() {
+        fun shots(metres: Double, weapon: Weapon): Int {
+            val world = world(metres)
+            world.soldier[Slot.LONG0] = world.newGun(weapon)
+            return (1..60).sumOf { tick ->
+                assertEquals(1, world.step(Input(tap = if (tick == 1) 1 else null)))
+                world.events.count { it is Event.Shot }
+            }
+        }
+        val far = world(82.0)
+        assertTrue(aimChance(far, far.soldier, far.foes[0], Weapon.INSAS) > Weapon.INSAS.fireAt, "Only the sight stands in the way")
+        assertEquals(0, shots(82.0, Weapon.INSAS))
+        assertTrue(shots(80.0, Weapon.INSAS) > 0)
+        assertTrue(shots(82.0, Weapon.DMR) > 0, "A better sight reaches him")
     }
 
     /** The rule of docs/v2/ACCURACY.md written as one sort, with sight checked for everyone. */
