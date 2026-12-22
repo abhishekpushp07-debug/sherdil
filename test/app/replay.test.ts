@@ -4,9 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { keepLastReplay, lastReplay } from '../../src/app/lastReplay.ts';
 import { botInput } from '../../src/core/bot.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { createPlayer, createRecorder, newLog, nextInput, playLog, record } from '../../src/core/replay.ts';
+import { createPlayer, createRecorder, newLog, nextInput, packLog, playLog, record, unpackLog } from '../../src/core/replay.ts';
 import { fingerprint, runMission } from '../../src/core/run.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
@@ -229,8 +230,6 @@ test('replay: stops at the end tick', () => {
   assert.equal(fingerprint(replay), fingerprint(world));
 });
 
-import { packLog, unpackLog } from '../../src/core/replay.ts';
-
 test('replay: pack round trip', () => {
   const log = newLog(2, 1999, { weapons: ['insas', 'lmg'], passives: ['helmet'], saathi: ['rifle'] });
   log.end = 60;
@@ -319,12 +318,21 @@ test('replay: tool rejects a bad file', t => {
   }
 });
 
-import { keepLastReplay, lastReplay } from '../../src/app/lastReplay.ts';
-
 test('replay: last replay kept in memory', () => {
   assert.deepEqual(lastReplay(), { kind: 'none' });
   keepLastReplay('first');
   assert.deepEqual(lastReplay(), { kind: 'some', text: 'first' });
   keepLastReplay('second');
   assert.deepEqual(lastReplay(), { kind: 'some', text: 'second' });
+});
+
+test('replay: the prototype records its runs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const code = await readFile(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  const start = code.slice(code.indexOf('function start('), code.indexOf('type Btn'));
+  assert.match(start, /createWorld\(missionById\(id\), next.seed, loadout\)/);
+  assert.match(start, /createRecorder\(id, next.seed, loadout\)/);
+  const loop = code.slice(code.indexOf('function frame('));
+  assert.match(loop, /record\(recorder, world, input\);\s*step\(world, input\);/);
+  assert.match(loop, /recorder.log.end = world.tick;[\s\S]*keepLastReplay\(packLog\(recorder.log\)\)/);
 });
