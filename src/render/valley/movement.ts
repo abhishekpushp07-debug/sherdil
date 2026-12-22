@@ -69,10 +69,20 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
         gait.cycleLength = 0.48 + 2.55 * run;
         gait.phase = (gait.phase + distance / gait.cycleLength) % 1;
       }
+      const heading = root.rotation.y;
       if (player && !braced) {
         root.rotation.y = playerHeading(player, gait, root.rotation.y, elapsed, since, moving, travelX, travelZ);
       } else if (player) gait.twist = 0;
       const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
+      if (player && !reducedMotion) {
+        // Express a single normal stride increment in the new local frame.
+        // A stop, seek or large displacement releases both contact points.
+        const frame = gait.support ??= { x: 0, z: 0, turn: 0, active: false };
+        frame.active = moving && !brace && elapsed === DT && distance <= PLAYER.speed * DT * 1.25 / METRE;
+        frame.x = cos*dx - sin*dz;
+        frame.z = sin*dx + cos*dz;
+        frame.turn = root.rotation.y - heading;
+      }
       gait.x = cos * travelX - sin * travelZ;
       gait.z = sin * travelX + cos * travelZ;
       // Cross-steps have less reach than a forward stride with a rolling toe.

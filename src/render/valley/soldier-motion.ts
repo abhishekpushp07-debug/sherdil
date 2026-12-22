@@ -12,6 +12,7 @@ function smooth(value: number) {
 export type TravelPose = {
   phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number;
   reducedMotion?: boolean; watch?: number; brace?: number; twist?: number;
+  support?: { x: number; z: number; turn: number; active: boolean };
 };
 
 // Glance across the pass, settle, then make a shorter check the other way.
@@ -21,7 +22,7 @@ function glance(t: number) {
 }
 
 function travelLegs({ hips, limbs }: Rig) {
-  const feet = limbs.map((leg) => ({ ...leg, target: new Vector3(), yaw: 0, roll: 0 }));
+  const feet = limbs.map((leg) => ({ ...leg, target: new Vector3(), yaw: 0, roll: 0, planted: false }));
   const down = new Vector3(0, -1, 0), up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0);
   const axis = new Vector3(), knee = new Vector3(), shinDirection = new Vector3();
   const shinTurn = new Quaternion(), footTurn = new Quaternion(), pitch = new Quaternion();
@@ -29,6 +30,7 @@ function travelLegs({ hips, limbs }: Rig) {
   return (travel: TravelPose, run: number, settled: number, drive: number): void => {
     for (const leg of feet) {
       const { side, thigh, shin, foot, target } = leg;
+      const px = target.x, pz = target.z, priorYaw = leg.yaw;
       const phase = (travel.phase + (side < 0 ? 0.5 : 0)) % 1;
       const half = travel.cycleLength * travel.stance / 2;
       let reach = half - phase * travel.cycleLength;
@@ -60,6 +62,22 @@ function travelLegs({ hips, limbs }: Rig) {
       target.x -= Math.sin(leg.yaw) * back;
       target.z -= Math.cos(leg.yaw) * back;
       target.y += 0.216 * rise - 0.08 * turn;
+
+      // Hold the previous flat sole in world space during a turn. Release
+      // before crossing legs, overextending the hip or wrenching the ankle.
+      const frame = travel.support;
+      const plant = frame?.active === true && target.y <= .08 + 1e-6;
+      if (plant && leg.planted) {
+        const c = Math.cos(frame.turn), s = Math.sin(frame.turn);
+        const x = c*px - s*pz - frame.x, z = s*px + c*pz - frame.z;
+        const across = x - hips.position.x - thigh.position.x, forward = z - hips.position.z;
+        if (side*x > .02 && across*across + forward*forward < .50**2 && Math.abs(priorYaw-frame.turn) < 1.1) {
+          target.x = x;
+          target.z = z;
+          leg.yaw = priorYaw - frame.turn;
+        }
+      }
+      leg.planted = plant;
 
       // Lower the hips as needed so a long cross-step keeps its boot on the snow.
       const extension = -shin.position.y - foot.position.y - 0.009;

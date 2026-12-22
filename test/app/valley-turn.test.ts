@@ -100,3 +100,27 @@ test('valley turn: a sudden flanking shot keeps its bearing and wrist contact in
   }
   assert.deepEqual(w, before);
 });
+
+test('valley turn: both planted soles hold the ground along a curved run', () => {
+  const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+  const view = playerView();
+  const feet = ['left','right'].map(side => view.root.getObjectByName(side+'.foot')!);
+  const old = [new Vector3(), new Vector3()];
+  let plants = 0, worst = 0;
+  for (w.tick = 0; w.tick < 125; w.tick++) {
+    w.p.pos.x += 4*Math.sin(.08*w.tick);
+    w.p.pos.y -= 4*Math.cos(.08*w.tick);
+    view.update(w);
+    for (const [i,foot] of feet.entries()) {
+      const here = foot.localToWorld(new Vector3(0,-.08,-.065));
+      const prev = old[i]!;
+      if (w.tick > 12 && Math.abs(here.y) < 1e-6 && Math.abs(prev.y) < 1e-6) {
+        plants++;
+        worst = Math.max(worst, here.distanceTo(prev));
+      }
+      prev.copy(here);
+    }
+  }
+  assert.ok(plants > 20);
+  assert.ok(worst < 1e-6, 'sole drift ' + worst);
+});
