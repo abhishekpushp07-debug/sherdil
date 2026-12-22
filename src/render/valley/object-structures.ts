@@ -1,12 +1,35 @@
-import { BoxGeometry, Color, CylinderGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, MathUtils, PlaneGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { block, grain, object, part, type Paint, type Parts } from './object-geometry.ts';
+import { block, grain, link, object, part, type Paint, type Parts } from './object-geometry.ts';
 
 export { makePost } from './outpost.ts';
 
 const FROST = new Color('#dbe4e9');
 const STEEL = new Color('#52584a');
 const RUST = new Color('#7a5039');
+const GLASS_DASH = new Color('#293534');
+const GLASS_SKY = new Color('#748b98');
+
+type WindowSurface = (u: number, v: number, depth: number) => readonly [number, number, number];
+
+// The slim gasket and the baked sky reflection share the truck's opaque mesh.
+function cabWindow(parts: Parts, r: number, surface: WindowSurface): void {
+  for (const pane of [false, true]) {
+    const plane = new PlaneGeometry(1, 1, 1, pane ? 3 : 1);
+    const vertices = plane.getAttribute('position');
+    for (let i = 0; i < vertices.count; i++) {
+      const u = vertices.getX(i) * (pane ? 0.945 : 1);
+      const v = vertices.getY(i) * (pane ? 0.87 : 1);
+      const [x, y, z] = surface(u, v, pane ? 0.002 : 0);
+      vertices.setXYZ(i, x * r, y * r, z * r);
+    }
+    plane.computeVertexNormals();
+    part(parts, plane, pane ? (color, x, y) => {
+      const sky = MathUtils.smoothstep((y - 0.015 * x) / r, 0.678, 0.803);
+      color.copy(GLASS_DASH).lerp(GLASS_SKY, sky);
+    } : '#242b28');
+  }
+}
 
 export function makeTruck(radius: number, seed: number) {
   const r = radius;
@@ -49,19 +72,32 @@ export function makeTruck(radius: number, seed: number) {
       block(parts, [0.044 * r, 0.29 * r, 0.064 * r], [side * 0.46 * r, 0.516 * r, z * r], weathered);
     }
   }
+  const cabRise = (y: number): number => (y - 0.44) / 0.48;
+  const windscreenZ = (y: number): number => -0.481 + 0.075 * cabRise(y);
   for (const side of [-1, 1]) {
     block(parts, [0.055 * r, 0.20 * r, 0.84 * r], [side * 0.433 * r, 0.51 * r, 0.45 * r], weathered);
-    block(parts, [0.024 * r, 0.151 * r, 0.232 * r], [side * 0.424 * r, 0.749 * r, -0.207 * r], '#35454a');
+    cabWindow(parts, r, (u, v, depth) => {
+      const y = 0.753 + 0.176 * v;
+      const z = -0.213 - side * u * (0.258 - 0.062 * v) + 0.028 * v;
+      return [side * (0.436 - 0.018 * cabRise(y) + depth), y, z];
+    });
     block(parts, [0.028 * r, 0.022 * r, 0.064 * r], [side * 0.438 * r, 0.597 * r, -0.14 * r], '#8b8070');
-    const glass = new BoxGeometry(0.309 * r, 0.138 * r, 0.018 * r).rotateX(0.153);
-    part(parts, glass.translate(side * 0.172 * r, 0.76 * r, -0.430 * r), '#34464a');
+    cabWindow(parts, r, (u, v, depth) => {
+      const y = 0.761 + 0.183 * v;
+      return [side * (0.166 - 0.014 * v) - u * (0.318 - 0.018 * v), y, windscreenZ(y) - depth];
+    });
+    link(parts, [side * 0.075 * r, 0.692 * r, (windscreenZ(0.692) - 0.007) * r],
+      [side * 0.241 * r, 0.731 * r, (windscreenZ(0.731) - 0.007) * r], 0.005 * r, '#383b34', 4);
     const lamp = new CylinderGeometry(0.056 * r, 0.056 * r, 0.027 * r, 12).rotateX(Math.PI / 2);
     part(parts, lamp.translate(side * 0.334 * r, 0.481 * r, -0.853 * r), side > 0 ? '#b5b2a0' : '#444643');
   }
   const hatch = new BoxGeometry(0.84 * r, 0.19 * r, 0.035 * r).rotateX(-0.23);
   part(parts, hatch.translate(0, 0.48 * r, 0.875 * r), weathered);
 
-  block(parts, [0.46 * r, 0.15 * r, 0.022 * r], [0, 0.775 * r, 0.024 * r], '#435055');
+  cabWindow(parts, r, (u, v, depth) => {
+    const y = 0.775 + 0.153 * v;
+    return [u * (0.52 - 0.024 * v), y, -0.039 + 0.075 * cabRise(y) + depth];
+  });
   // Open canvas hoops and a pair of crates above the tailgate.
   for (const z of [0.19, 0.83]) {
     const hoop = new TorusGeometry(0.455 * r, 0.016 * r, 3, 8, Math.PI).scale(1, 0.52, 1);
