@@ -347,3 +347,72 @@ test('reload: automatic aim during single round loading', async () => {
     assert.equal(WEAPON_PER_ROUND2[id], id === 'shotgun' || id === 'sniper', id);
   }
 });
+
+test('reload: single rounds allow firing mid-reload', () => {
+  const scenario = range();
+  const [first] = scenario.foes;
+  assert.ok(first);
+  const lane = (id: 'shotgun' | 'sniper', stock: number) => {
+    const world = createWorld2({ ...scenario, cover: [], foes: [first] }, 7);
+    const { soldier } = world;
+    const [foe] = world.foes;
+    const { ammo } = soldier;
+    assert.ok(foe && ammo);
+    const cal = id === 'shotgun' ? '12b' : '.338';
+    const gun = { id, mode: 'single' as const, mag: 0, bloom: 0, cooldown: 0, shotsFired: 0 };
+    soldier.gun = gun;
+    ammo[cal] = stock;
+    foe.pos = { x: soldier.pos.x, y: soldier.pos.y - 5 };
+    foe.hp = 10_000;
+    const tick = (holdFire = false) => step2(world, { ...NEUTRAL, reload: world.tick === 0, holdFire });
+    return { world, soldier, gun, ammo, cal, foe, tick } as const;
+  };
+
+  for (const [id, interval, firstShot] of [['shotgun', 17, 18], ['sniper', 27, 48]] as const) {
+    for (const stock of [2, 7]) {
+      const { world, soldier, gun, ammo, cal, tick } = lane(id, stock);
+      const finish = interval * Math.min(5, stock);
+      for (let elapsed = 1; elapsed <= finish; elapsed++) {
+        tick(true);
+        assert.equal(gun.mag, Math.floor(elapsed / interval), `${id} at tick ${elapsed}`);
+        assert.equal(ammo[cal] + gun.mag, stock);
+        assert.equal(gun.shotsFired, 0);
+        assert.equal(soldier.action === 'none', elapsed === finish);
+        assert.equal(world.events.some(e => e.type === 'reload_done'), elapsed === finish);
+        assert.ok(!world.events.some(e => e.type === 'reload_cancel'));
+      }
+    }
+
+    const { world, soldier, gun, ammo, cal, foe, tick } = lane(id, 5);
+    for (let elapsed = 1; elapsed < firstShot; elapsed++) {
+      tick();
+      assert.equal(soldier.aim?.target, foe.id);
+      assert.equal(gun.shotsFired, 0);
+      assert.equal(gun.mag, elapsed < interval ? 0 : 1);
+      assert.ok(!world.events.some(e => e.type === 'reload_cancel'));
+    }
+    tick();
+    const events = world.events.filter(e => e.type === 'reload_cancel' || e.type === 'shot');
+    assert.deepEqual(events.map(e => e.type), ['reload_cancel', 'shot']);
+    assert.ok(events[1]?.type === 'shot' && events[1].target === foe.id);
+    assert.equal(gun.shotsFired, 1);
+    assert.equal(soldier.action, 'none');
+    for (let i = 0; i < interval; i++) tick();
+    assert.equal(gun.mag, 0);
+    assert.equal(ammo[cal], 4);
+  }
+
+  // Cooldown ends just as the second shell is due. The shot wins that tick.
+  const { world, soldier, gun, ammo, tick } = lane('shotgun', 5);
+  for (let i = 0; i < 32; i++) tick(true);
+  gun.cooldown = 1 / 30;
+  tick();
+  assert.equal(gun.shotsFired, 0);
+  assert.deepEqual(soldier.action, { k: 'reload', stage: 'end', ticksLeft: 1 });
+  assert.ok(!world.events.some(e => e.type === 'reload_cancel'));
+  tick();
+  assert.equal(gun.shotsFired, 1);
+  assert.equal(soldier.action, 'none');
+  assert.equal(gun.mag, 0);
+  assert.equal(ammo['12b'], 4);
+});

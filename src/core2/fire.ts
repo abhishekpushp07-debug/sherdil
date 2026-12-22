@@ -1,16 +1,21 @@
 import { dist, lerp } from '../core/geom.ts';
 import { rnd, rndRange } from '../core/rng.ts';
-import { forgetDeadFoe, hitChance, sightLimit } from './aim.ts';
+import { actionAllowsAim, forgetDeadFoe, hitChance, sightLimit } from './aim.ts';
 import { BLOOM2, DT2, eyeOf, MISS_RADIUS } from './data/index.ts';
 import { fireModes2, WEAPONS2 } from './data/weapons.ts';
 import { bulletPath, crossing } from './los.ts';
 import { handsBusy } from './move.ts';
+import { cancelReload } from './reload.ts';
 import type { Foe, Input2, Soldier, World2 } from './types.ts';
 
 type Gun = NonNullable<Soldier['gun']>;
 
+function canSettle(soldier: Soldier): boolean {
+  return soldier.gun != null && !handsBusy(soldier) && actionAllowsAim(soldier);
+}
+
 export function canFire(soldier: Soldier): boolean {
-  return soldier.gun != null && !handsBusy(soldier) && (soldier.action ?? 'none') === 'none';
+  return canSettle(soldier) && ((soldier.action ?? 'none') === 'none' || (soldier.gun?.mag ?? 0) > 0);
 }
 
 export function setFireMode({ soldier }: World2, { mode }: Input2): void {
@@ -79,7 +84,7 @@ export function updateSettle({ soldier, tick }: World2): void {
   const { target } = aim;
   const alreadyUpdated = aim.settleTick === tick;
   aim.settleTick = tick;
-  if (!gun || target === null || !canFire(soldier)) {
+  if (!gun || target === null || !canSettle(soldier)) {
     aim.settle = gun && target !== null ? settleTicks(gun) : 0;
     delete aim.settleTarget;
     delete aim.settleWeapon;
@@ -169,6 +174,7 @@ export function runGun(world: World2, input: Input2, threshold: number): void {
     return;
   }
   cadence(gun, true, () => {
+    cancelReload(world);
     if (gun.mag !== undefined) gun.mag -= 1;
     resolveShot(world, gun, foe, chance);
     if (gun.mag === 0) {
