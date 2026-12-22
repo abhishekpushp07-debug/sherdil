@@ -379,7 +379,9 @@ function draw(now: number): void {
     title.draw(c, reducedMotion?.matches ? 0 : now / 1000, valley.title(c, now));
     const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
     const width = returning ? 272 : 418;
-    const story = (): void => { screen = { at: 'story', line: 1 }; };
+    const story = (): void => {
+      if (title.action('menu.play').kind === 'play') screen = { at: 'story', line: 1 };
+    };
     box(c, 36, 963, width, 104, GOLD, undefined, 12);
     text(c, L(returning ? 'menu.missions' : 'menu.play'), 36 + width / 2, 1015, 36, NIGHT, 'center', true);
     buttons.push({ x: 36, y: 963, w: width, h: 104, go: returning ? () => { screen = { at: 'missions' }; } : story });

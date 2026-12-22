@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { driftPos, flakes, titleWorld } from '../../src/app/title.ts';
+import { createTitleController, driftPos, flakes, titleWorld } from '../../src/app/title.ts';
 import { VIEW } from '../../src/core/data/arsenal.ts';
 
 test('title scene: no enemies', () => {
@@ -53,4 +53,10 @@ test('title snow: on screen', () => {
     }
   }
   assert.ok(wrapped, 'flakes return to the top');
+});
+
+test('title buttons: play', () => {
+  const title = createTitleController(key => key);
+  assert.deepEqual(title.action('menu.play'), { kind: 'play' });
+  assert.deepEqual(title.action(''), { kind: 'stay' });
 });

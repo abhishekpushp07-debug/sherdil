@@ -52,5 +52,9 @@ export function createTitleController(t: (key: string) => string) {
     c.restore();
     masthead(c, t('app.title'), t('app.operation'));
   }
-  return { draw };
+  function action(content: string) {
+    if (content === 'menu.play') return { kind: 'play' } as const;
+    return { kind: 'stay' } as const;
+  }
+  return { draw, action };
 }
