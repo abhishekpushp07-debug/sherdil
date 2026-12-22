@@ -7,6 +7,7 @@ export type Stick =
 
 export const STICK_OFF: Stick = Object.freeze({ kind: 'off' });
 export const FULL = 60;
+export const DEAD = 8;
 
 export function stickDown(stick: Stick, id: number, x: number, y: number): Stick {
   if (stick.kind === 'on') return stick;
@@ -21,7 +22,9 @@ export function stickMove(stick: Stick, id: number, x: number, y: number): Stick
 export function stickVector(stick: Stick): Pick<Input, 'mx' | 'my'> {
   if (stick.kind === 'off') return { mx: 0, my: 0 };
   const dx = stick.x - stick.ox, dy = stick.y - stick.oy;
-  const scale = Math.max(FULL, Math.hypot(dx, dy));
+  const distance = Math.hypot(dx, dy);
+  if (distance < DEAD) return { mx: 0, my: 0 };
+  const scale = Math.max(FULL, distance);
   const mx = dx / scale, my = dy / scale;
   const length = Math.hypot(mx, my);
   // Division can leave a unit vector a fraction above one.

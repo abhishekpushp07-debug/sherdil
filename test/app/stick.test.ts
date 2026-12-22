@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FULL, STICK_OFF, stickDown, stickMove, stickVector } from '../../src/app/stick.ts';
+import { DEAD, FULL, STICK_OFF, stickDown, stickMove, stickVector } from '../../src/app/stick.ts';
 
 const freshStick = () => stickDown(STICK_OFF, 1, 200, 900);
 
@@ -26,4 +26,13 @@ test('stick: vector never exceeds 1', () => {
   const uneven = stickVector(stickMove(freshStick(), 1, 201, 1031));
   assert.ok(Math.hypot(uneven.mx, uneven.my) <= 1);
   assert.ok(Math.abs(uneven.my / uneven.mx - 131) < 1e-9);
+});
+
+test('stick: 8 px dead zone', () => {
+  assert.equal(DEAD, 8);
+  const stick = freshStick();
+  assert.deepEqual(stickVector(stickMove(stick, 1, 207, 900)), { mx: 0, my: 0 });
+  assert.deepEqual(stickVector(stickMove(stick, 1, 208, 900)), { mx: 8 / FULL, my: 0 });
+  assert.deepEqual(stickVector(stickMove(stick, 1, 209, 900)), { mx: 9 / FULL, my: 0 });
+  assert.deepEqual(stickVector(stickMove(stick, 1, 206, 906)), { mx: 6 / FULL, my: 6 / FULL });
 });
