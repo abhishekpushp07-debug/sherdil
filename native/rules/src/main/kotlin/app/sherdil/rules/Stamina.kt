@@ -4,8 +4,6 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-/** Points of weight a man carries with no pack. */
-const val BARE_CAPACITY = 75.0
 const val CLIMB_COST = 6.0
 val EXHAUSTED_TICKS = ceil(1.5 * TICKS_PER_SECOND).toInt()
 
@@ -15,7 +13,7 @@ private const val HEAVY_LOAD = 0.8
 private const val HEAVY_COST = 1.25
 
 /** Carried weight as a share of what he can carry. */
-val Soldier.load get() = ammo.weight / BARE_CAPACITY
+val Soldier.load get() = ammo.weight / packCapacity(0)
 
 val Soldier.heavyGun get() = Slot.entries.any { (this[it]?.weapon?.weight ?: 0.0) >= HEAVY_GUN }
 

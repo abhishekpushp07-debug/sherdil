@@ -1,0 +1,265 @@
+package app.sherdil.ai.n027
+
+import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Difficulty
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.InputLog
+import app.sherdil.rules.Options
+import app.sherdil.rules.Routine
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Surface
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.Weather
+import app.sherdil.rules.World
+import app.sherdil.rules.Zone
+import app.sherdil.rules.contains
+import app.sherdil.rules.damageCover
+import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
+import app.sherdil.rules.lineOfSight
+import app.sherdil.rules.randomPilot
+import kotlin.math.PI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DirectorTest {
+    @Test
+    fun `Director · one function scales reaction skill and damage`() {
+        val rifleman = Difficulty.entries.map { tuned(FoeKind.BANDOOKCHI, it) }
+        listOf(1.26, 0.9, 0.72, 0.585).zip(rifleman) { react, tuned -> assertEquals(react, tuned.react, 1e-9) }
+        listOf(11.9, 17.0, 23.8, 30.6).zip(rifleman) { hurt, tuned -> assertEquals(hurt, Weapon.AK.damage * tuned.damage, 1e-9) }
+
+        val kinds = Design.rows("enemies")
+        val levels = Design.rows("difficulty")
+        assertEquals(kinds.keys, FoeKind.entries.map { it.id }.toSet())
+        assertEquals(levels.keys, Difficulty.entries.map { it.name.lowercase() }.toSet())
+        for (kind in FoeKind.entries) for (difficulty in Difficulty.entries) {
+            val man = kinds.getValue(kind.id)
+            val level = levels.getValue(difficulty.name.lowercase())
+            val authored = Tuned(
+                man.number("react") * level.number("reaction"),
+                man.number("skill") * level.number("skill"),
+                level.number("enemy_damage"),
+            )
+            assertEquals(authored, tuned(kind, difficulty), "$kind on $difficulty")
+        }
+    }
+
+    /** Men on a grid with a wall beside each and a beat to walk, then an intel man, a radio man and a leader. */
+    private fun camp(extras: Int) = Scenario(
+        id = "camp",
+        size = Size(120.0, 120.0),
+        soldier = Vec2(60.0, 110.0),
+        cover = List(extras) { ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(it % 10 * 10.0 + 6.0, it / 10 * 10.0 + 3.0, 1.0, 4.0)) },
+        foes = List(extras) {
+            val at = Vec2(it % 10 * 10.0 + 5.0, it / 10 * 10.0 + 5.0)
+            ScenarioFoe(1L + it, FoeKind.BANDOOKCHI, at, Routine.Patrol(listOf(at, Vec2(at.x, at.y + 3.0))))
+        } + ScenarioFoe(INTEL, FoeKind.BANDOOKCHI, Vec2(20.0, 80.0)) +
+            ScenarioFoe(902, FoeKind.RADIOWALA, Vec2(40.0, 80.0)) + ScenarioFoe(903, FoeKind.SARDAR, Vec2(60.0, 80.0)),
+    )
+
+    @Test
+    fun `Director · enemy numbers scale by level`() {
+        val named = setOf(INTEL, 902L, 903L)
+        fun Scenario.at(level: Difficulty, seed: Long = 7) = atLevel(seed, level, setOf(INTEL)).world(seed, Options(level))
+        fun extras(count: Int) = Difficulty.entries.map { level -> camp(count).at(level).foes.count { it.id !in named } }
+        assertEquals(listOf(16, 20, 23, 25), extras(20))
+        assertEquals(listOf(8, 10, 12, 13), extras(10))
+        // 57.5 is just under a half when it is worked out in doubles.
+        assertEquals(58, extras(50)[Difficulty.COMMANDO.ordinal])
+        assertEquals(listOf(0, 0, 0, 0), extras(0))
+
+        val camp = camp(20)
+        val authored = camp.foes.associateBy { it.id }
+        for (level in Difficulty.entries) for (seed in 1L..50L) {
+            val world = camp.at(level, seed)
+            assertEquals(world.fingerprint(), camp.at(level, seed).fingerprint())
+            assertNull(world.problem())
+            assertTrue(world.foes.map { it.id }.containsAll(named))
+            for (foe in world.foes) assertTrue(world.cover.none { foe.pos in it.shape }, "Foe ${foe.id} stands in cover")
+            for (copy in world.foes.filter { it.id !in authored }) {
+                val original = camp.foes.single { it.routine == copy.routine && it.kind == copy.kind }
+                assertEquals(2.0, distance(original.pos, copy.pos), 1e-9)
+                assertTrue(distance(copy.pos, world.soldier.pos) >= distance(original.pos, world.soldier.pos))
+                assertTrue(world.foes.none { it !== copy && distance(it.pos, copy.pos) < 0.7 }, "Two men in one place")
+            }
+        }
+        val men = (1L..10L).map { seed -> camp.at(Difficulty.RANGROOT, seed).foes.map { it.id } }
+        assertTrue(men.distinct().size > 5, "The seed chooses who stays")
+        assertEquals(camp.world(7).fingerprint(), camp.at(Difficulty.JAWAN).fingerprint(), "The standard level changes nothing")
+
+        assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN, named = setOf(12_345L)) }
+    }
+
+    @Test
+    fun `Director · a scaled run replays from its log`() {
+        for (level in Difficulty.entries) {
+            val scenario = camp(20).atLevel(seed = 7, level)
+            val world = scenario.world(7, Options(level))
+            val log = InputLog(scenario.id, seed = 7, options = Options(level))
+            val pilot = randomPilot(3)
+            repeat(300) {
+                val input = pilot(world)
+                log.record(world, input)
+                Rules.BASE.step(world, input)
+            }
+            // A replay only knows the authored scenario, the seed and the level.
+            val again = camp(20).atLevel(log.seed, log.options.difficulty)
+            assertEquals(world.fingerprint(), log.play(again, Rules.BASE).fingerprint())
+        }
+    }
+
+    @Test
+    fun `Director · a man without room is not copied`() {
+        // The first man fills a closet. Two metres away is already outside its walls.
+        val closet = listOf(Shape.Box(8.7, 8.7, 2.6, 0.3), Shape.Box(8.7, 11.0, 2.6, 0.3), Shape.Box(8.7, 8.7, 0.3, 2.6), Shape.Box(11.0, 8.7, 0.3, 2.6))
+        fun scenario(vararg men: Vec2) = Scenario(
+            "closet", Size(60.0, 60.0), soldier = Vec2(10.0, 50.0),
+            cover = closet.map { ScenarioCover(CoverKind.BRICK_WALL, it) },
+            foes = men.mapIndexed { index, at -> ScenarioFoe(1L + index, FoeKind.PEHREDAR, at) },
+        )
+        val boxedIn = Vec2(10.0, 10.0)
+        for (seed in 1L..20L) {
+            val world = scenario(boxedIn, Vec2(40.0, 30.0)).atLevel(seed, Difficulty.SHERDIL).world(seed)
+            assertEquals(3, world.foes.size)
+            assertEquals(2.0, distance(Vec2(40.0, 30.0), world.foes.last().pos), 1e-9)
+        }
+        val failure = assertFailsWith<IllegalStateException> {
+            scenario(boxedIn, boxedIn).atLevel(1, Difficulty.SHERDIL)
+        }
+        assertTrue("closet" in failure.message.orEmpty())
+    }
+
+    /** The soldier stands at 200, 200 on open ground, with whatever cover the test needs. */
+    private fun field(vararg cover: Pair<CoverKind, Shape>, weather: Weather = Weather.CLEAR) = Scenario(
+        "field", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0), cover = cover.map { ScenarioCover(it.first, it.second) }, weather = weather,
+    ).world(seed = 7)
+
+    private fun north(metres: Double) = Vec2(200.0, 200.0 - metres)
+
+    @Test
+    fun `Director · entry needs distance and no sight`() {
+        val authored = Design.section("view", "entry")
+        assertEquals(authored.number("min_m"), Entry.MIN_METRES)
+        assertEquals(authored.number("sight_m"), Entry.SIGHT_METRES)
+
+        // Whatever the soldier does and whatever the weather, the answers stay the same.
+        fun check(world: World, expected: Map<Vec2, Boolean>) {
+            for (heading in 0..3) for (stance in Stance.entries) {
+                world.soldier.heading = heading * PI / 2
+                world.soldier.stance = stance
+                for ((point, fair) in expected) assertEquals(fair, fairPoint(world, point), "$point, heading $heading, $stance")
+            }
+        }
+        for (weather in Weather.entries) {
+            check(
+                field(weather = weather),
+                mapOf(
+                    north(0.0) to false, north(24.0) to false, north(60.0) to false, north(149.0) to false,
+                    north(150.0) to false, north(151.0) to true, north(200.0) to true, north(200.5) to false,
+                    Vec2(200.0, Double.NaN) to false,
+                ),
+            )
+            val behindWall = mapOf(north(24.0) to false, north(25.0) to true, north(26.0) to true, north(60.0) to true, Vec2(200.0, 260.0) to false)
+            check(field(CoverKind.STONE_WALL_HIGH to Shape.Box(150.0, 180.0, 100.0, 1.0), weather = weather), behindWall)
+        }
+        check(field(CoverKind.SANDBAG_WALL to Shape.Box(150.0, 180.0, 100.0, 1.0)), mapOf(north(60.0) to false))
+
+        val boulder = field(CoverKind.BOULDER to Shape.Circle(200.0, 100.0, 5.0), CoverKind.BOULDER to Shape.Circle(200.0, 20.0, 5.0))
+        check(boulder, mapOf(north(95.0) to false, north(100.0) to false, north(180.0) to false, north(106.0) to true))
+        // Low cover on a bank hides a man from someone a little higher, yet he looks out over it.
+        val bank = Scenario(
+            "bank", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 175.4, 100.0, 1.0))),
+            zones = listOf(
+                Zone(Shape.Box(100.0, 180.0, 200.0, 50.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(150.0, 175.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
+            ),
+        ).world(seed = 7)
+        assertFalse(lineOfSight(bank, bank.soldier.pos, 1.6, north(26.0), 1.6))
+        check(bank, mapOf(north(26.0) to false))
+    }
+
+    @Test
+    fun `Director · spawns use fair entry points`() {
+        val wall = CoverKind.BRICK_WALL to Shape.Box(195.0, 260.0, 10.0, 1.0)
+        val seen = north(60.0)
+        val hidden = Vec2(200.0, 270.0)
+        fun squad(vararg entries: Vec2, men: Int = 1, caller: Vec2 = seen) = DueSquad(id = 40, caller, entries.toList(), men)
+
+        assertEquals(listOf(hidden), fairEntry(field(wall), squad(seen, hidden)), "The nearer entry is in plain sight")
+        assertNull(fairEntry(field(wall), squad(seen, north(20.0))))
+        assertNull(fairEntry(field(wall), squad()))
+        assertEquals(listOf(north(160.0)), fairEntry(field(), squad(seen, north(160.0))))
+        val farther = north(170.0)
+        assertEquals(listOf(farther), fairEntry(field(), squad(north(160.0), farther, caller = north(200.0))), "Nearest the caller, not the soldier")
+
+        val rules = Rules.BASE.withDirector(FakeBelow)
+        val world = field(wall)
+        FakeSquads.of(world).due += squad(seen, hidden)
+        rules.step(world, Input())
+        assertEquals(listOf(hidden), world.foes.map { it.pos })
+        assertEquals(listOf(Arrived(40, hidden)), world.events.filterIsInstance<Arrived>())
+        rules.step(world, Input())
+        assertEquals(1, world.foes.size, "He comes only once")
+    }
+
+    @Test
+    fun `Director · every man of a squad gets his own fair place`() {
+        val entry = Vec2(200.0, 270.0)
+        // The wall hides the entry and only some of the ground round it.
+        val narrow = field(CoverKind.BRICK_WALL to Shape.Box(199.0, 266.0, 2.0, 1.0))
+        assertTrue(fairPoint(narrow, entry) && !fairPoint(narrow, Vec2(202.0, 270.0)))
+        val spots = assertNotNull(fairEntry(narrow, DueSquad(1, entry, listOf(entry), men = 3)))
+        assertEquals(3, spots.size)
+        assertTrue(spots.all { fairPoint(narrow, it) })
+        val next = fairEntry(narrow, DueSquad(1, entry, listOf(entry, north(180.0)), men = 9))
+        assertEquals(north(180.0), next?.first(), "Nine do not fit there, so all use the next entry")
+
+        val cut = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0), CoverKind.FENCE to Shape.Box(150.0, 271.0, 100.0, 0.4))
+        assertTrue(assertNotNull(fairEntry(cut, DueSquad(1, entry, listOf(entry), men = 6))).all { it.y < 271.0 }, "Nobody lands beyond the fence")
+
+        val wide = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0))
+        FakeSquads.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5) }
+        Rules.BASE.withDirector(FakeBelow).step(wide, Input())
+        assertEquals(10, wide.foes.size)
+        for (man in wide.foes) {
+            assertTrue(fairPoint(wide, man.pos))
+            assertTrue(wide.foes.none { it !== man && distance(it.pos, man.pos) < 2 * BODY_RADIUS }, "Nobody arrives on top of another")
+        }
+    }
+
+    @Test
+    fun `Director · a wall that breaks this tick no longer hides an arrival`() {
+        val world = field(CoverKind.HUT_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
+        val entry = Vec2(200.0, 270.0)
+        FakeSquads.of(world).due += DueSquad(1, entry, listOf(entry), men = 1)
+        val breaking = Rules.BASE.with(Stage.DAMAGE) { damageCover(it, it.cover[0].id, 1_000.0) }.withDirector(FakeBelow)
+        breaking.step(world, Input())
+        assertTrue(world.foes.isEmpty() && world.events.none { it is Arrived })
+        assertEquals(1, FakeSquads.of(world).due.size, "The squad waits")
+
+        world.addCover(CoverKind.HUT_WALL, Shape.Box(150.0, 260.0, 100.0, 1.0))
+        Rules.BASE.withDirector(FakeBelow).step(world, Input())
+        assertEquals(listOf(entry), world.foes.map { it.pos })
+    }
+
+    private companion object {
+        const val INTEL = 901L
+    }
+}

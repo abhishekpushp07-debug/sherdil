@@ -118,7 +118,7 @@ fun heightFactor(world: World, from: Vec2, to: Vec2) =
 /** Metres at which this viewer can see something at a place. A lamp beside it makes night as good as day. */
 fun visionRange(world: World, viewer: Body, at: Vec2): Double {
     val dark = world.weather == Weather.DUSK || world.weather == Weather.NIGHT
-    val lit = dark && world.lamps.any { distance(it, at) <= LAMP_METRES }
+    val lit = dark && world.lamps.any { distance(it, at) <= LAMP_METRES + HAIR }
     val sight = if (viewer is Foe) viewer.kind.sight else SOLDIER_SIGHT
     return sight * (if (lit) Weather.CLEAR else world.weather).sight
 }
