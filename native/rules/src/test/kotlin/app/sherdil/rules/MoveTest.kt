@@ -4,6 +4,7 @@ import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MoveTest {
@@ -140,5 +141,25 @@ class MoveTest {
         assertTrue(sprints(1.0 to 6, 0.5 to 2, 0.0 to 2, 0.5 to 2, 1.0 to 6))
         assertTrue(sprints(1.0 to 6, 0.5 to 3, 0.0 to 3, 0.8 to 3, 1.0 to 1))
         assertFalse(sprints(1.0 to 6, 0.5 to 3, 0.0 to 3, 0.8 to 4, 1.0 to 1))
+    }
+
+    /** Asks for a stance on every tick and lists the stance he has after each one. */
+    private fun World.ask(stance: Stance?, ticks: Int) = List(ticks) {
+        rules.step(this, Input(stance = stance))
+        soldier.stance
+    }
+
+    @Test
+    fun `Move · crouch takes a quarter second`() {
+        val world = open.world(seed = 7)
+        assertEquals(List(7) { Stance.STAND } + Stance.CROUCH, world.ask(Stance.CROUCH, 8))
+        assertEquals(List(30) { Stance.CROUCH }, world.ask(Stance.CROUCH, 30), "Asking for the stance he has changes nothing")
+        assertNull(world.soldier.change)
+        assertEquals(List(7) { Stance.CROUCH } + Stance.STAND, world.ask(Stance.STAND, 8))
+
+        // One short tap is enough. Silence is not a request, so the change goes on.
+        assertEquals(Stance.STAND, world.ask(Stance.CROUCH, 1).last())
+        assertEquals(List(6) { Stance.STAND } + Stance.CROUCH, world.ask(null, 7))
+        assertEquals(List(30) { Stance.CROUCH }, world.ask(null, 30))
     }
 }
