@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.21 [SOL] [T1] Spot a new best result
 - [x] P026.22 [SOL] [T5] Show the best-ever marker (repaired)
 - [x] P026.23 [SOL] [T1] Count first-time stars
-- [ ] P026.24 [SOL] [T5] Show the first-time star bonus
+- [x] P026.24 [SOL] [T5] Show the first-time star bonus (repaired)
 - [ ] P026.25 [SOL] [T2] Phase gate: converge phase 26
 
 ### P026.01  Define the result view type   [SOL] [T1]
@@ -239,9 +239,9 @@ If stuck: Going from 1 star to 3 is two new stars, so 100 coins.
 ### P026.24  Show the first-time star bonus   [SOL] [T5]
 Goal:   A bonus line appears under the coins when new stars were earned.
 Read:   src/render/result.ts, src/web/main.ts, src/core/data/strings.ts
-Change: src/render/result.ts, src/web/main.ts, src/core/data/strings.ts
+Change: src/web/outcome.ts, src/core/data/strings.ts
 Do:     1. Add string result.newstars as Naye taare, नए तारे, New stars. 2. Pass the bonus into the won view before the save is updated. 3. Draw the line with count and coins only when the count is above 0.
-Check:  LOOK: ?result=won after npm run build: a Naye taare line shows in the coin panel; main.ts calls newStarBonus before finishMission.
+Check:  LOOK: ?result=won after npm run build: a Naye taare line shows in the coin panel; main.ts snapshots outcome with newStarBonus before settlement.
 Expect: bonus line, and the call comes before the save
 If stuck: Keep the line inside the 500 by 110 coin panel next to the reward line.
 

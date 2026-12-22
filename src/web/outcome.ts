@@ -1,5 +1,5 @@
 import { howFar, tipKey } from '../app/result-loss.ts';
-import { coinsShown, newBest, resultView, rewardLine, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
+import { coinsShown, newBest, newStarBonus, resultView, rewardLine, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
 import { resultButtonId, resultScreen } from '../app/result-buttons.ts';
 import type { ResultSummary } from '../app/summary.ts';
 import { result } from '../core/sim.ts';
@@ -20,6 +20,7 @@ export type Outcome = {
   started: number | null;
   shown: number;
   best: ReturnType<typeof newBest>;
+  bonus: ReturnType<typeof newStarBonus>;
 };
 
 export function outcome(world: World, seed: number, summary: ResultSummary): Outcome | null {
@@ -27,6 +28,7 @@ export function outcome(world: World, seed: number, summary: ResultSummary): Out
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
     view: resultView(run, 0), best: newBest(summary.before, run),
+    bonus: newStarBonus(summary.before.stars, run.stars),
     reward: run.won ? rewardLine(world.m.reward, summary.before.stars > 0) : null,
     loss: run.won ? null : { progress: howFar(world), tip: tipKey(world.stats.hurtBy) },
     started: null, shown: 0,
@@ -77,8 +79,11 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     const coins = area('coins earned; reward.unlocked');
     const amount = coinsShown(view.coins, view.stars, elapsed);
     drawCoins(c, coins, L('reward.coins'), amount);
+    const { count, coins: bonus } = state.bonus;
+    if (count) text(c, L('result.newstars') + '   ' + count + '   ·   +' + bonus,
+      360, coins.y + coins.h - 21, 24, GOLD, 'center', true);
     if (reward?.length) text(c, L('reward.unlocked') + ' ' + reward.map(L).join('  ·  '),
-      360, coins.y + coins.h - 22, 24, PAPER, 'center', true);
+      360, coins.y + coins.h + (count ? 28 : -22), 24, PAPER, 'center', true);
     animating = filled < view.stars || amount < view.coins;
   } else if (state.loss) {
     rows[2] = { label: L('result.far'), value: state.loss.progress + '%', marker: undefined };

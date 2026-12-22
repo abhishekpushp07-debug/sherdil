@@ -238,6 +238,7 @@ export const STRINGS: Record<string, Row> = {
   'result.again': ['Ek Baar Aur', 'एक बार और', 'One More Time'], 'result.next': ['Agla Mission', 'अगला मिशन', 'Next Mission'], 'result.home': ['Chowki', 'चौकी', 'Base'],
   'result.kills': ['Dher', 'ढेर', 'Kills'],
   'result.time': ['Samay', 'समय', 'Time'],
+  'result.newstars': ['Naye taare', 'नए तारे', 'New stars'],
   'result.far': ['Taraqqi', 'प्रगति', 'Progress'],
   'result.hurt': ['Health gayi', 'हेल्थ गई', 'Health lost'],
   'result.revive': ['Ad dekho, wahi se uthho', 'ऐड देखो, वहीं से उठो', 'Watch an ad, get back up'],
