@@ -122,6 +122,28 @@ class LossTextTest {
     }
 
     @Test
+    fun `Loss text · the arrow points to where the shot came from`() {
+        /** How far right and down of the dial's middle the arrow's tip is, in dp. */
+        fun tip(lookingAt: Double): Pair<Double, Double> {
+            // The shot comes from the west.
+            val report = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.0, reason = null).copy(viewHeading = lookingAt * PI / 180)
+            val image = LossPicture.draw(report, Language.ENGLISH)
+            val reach = (LossPicture.ARROW / 2 * LossPicture.PIXELS).toInt()
+            val (x, y) = LossPicture.dial.run { (this.x * LossPicture.PIXELS).toInt() to (this.y * LossPicture.PIXELS).toInt() }
+            val arrow = (-reach..reach).flatMap { dx -> (-reach..reach).map { dx to it } }
+                .filter { (dx, dy) -> image.getRGB(x + dx, y + dy) == LossPicture.yellow.rgb }
+            val (dx, dy) = arrow.maxBy { (dx, dy) -> dx * dx + dy * dy }
+            return dx / LossPicture.PIXELS to dy / LossPicture.PIXELS
+        }
+        // Looking north-west, he was shot from ahead on the left. Looking south-east, from behind on the right.
+        for ((heading, x, y) in listOf(Triple(315.0, -24.0, -24.0), Triple(135.0, 24.0, 24.0))) {
+            val (right, down) = tip(heading)
+            assertEquals(x, right, 2.0, "looking at $heading")
+            assertEquals(y, down, 2.0, "looking at $heading")
+        }
+    }
+
+    @Test
     fun `Loss text · pictures of a fall are drawn for inspection`() {
         for (language in Language.entries) {
             fun save(name: String, report: LossReport) = LossPicture.save("fall-$name-${language.name.lowercase()}", report, language)
