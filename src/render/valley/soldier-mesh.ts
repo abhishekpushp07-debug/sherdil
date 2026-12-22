@@ -201,6 +201,25 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
   }
 
+  // Lathe a continuous shell around the local -Z axis. Rings can double
+  // back over the lip of a lens. Only the two end poles have zero radius.
+  function lathe(bone: Bone, y: number, profile: readonly [number, number, number][]) {
+    const count = 12;
+    let pole = true;
+    for (let row = 0; row < profile.length; row++) {
+      const [depth, radius, tint] = profile[row]!;
+      bind(bone, tint);
+      const start = positions.length / 3;
+      for (let i = 0; i <= count; i++) {
+        const a = 2 * Math.PI * i / count;
+        vertex(radius * Math.cos(a), y + radius * Math.sin(a), -depth, 1, 0, 0);
+      }
+      if (radius) joins.push(start, start + count);
+      if (row) stitch(start - count - 1, count, pole, !radius);
+      pole = !radius;
+    }
+  }
+
   // Conformal webbing. The path runs along the strap, the vector spans its full width.
   // Rolled selvages catch the light beside the slightly recessed stitching.
   function tape(bone: Bone, tint: number, path: Point[], across: Point) {
@@ -260,7 +279,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
     return result;
   }
-  return { loft, pad, tube, tape, lens, tread, geometry, detail };
+  return { loft, pad, tube, lathe, tape, lens, tread, geometry, detail };
 }
 
 export type Tailor = ReturnType<typeof tailor>;

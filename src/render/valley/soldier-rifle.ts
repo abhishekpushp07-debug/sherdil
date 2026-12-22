@@ -36,7 +36,7 @@ export function muzzleFlash() {
   return flash;
 }
 
-export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig, compact = false, scope = false) {
+export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }: Rig, compact = false, scope = false) {
   const black = 0x202124, steel = 0x393b3b, stock = 0x474438;
   pad(b, black, [0,-0.013,0],[0.047,0.117,0.019],true);
   tube(b,stock,[0,-0.026,0],[0,-0.005,-0.184],0.028);
@@ -55,12 +55,18 @@ export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig, 
     tube(b,black,[0,.088,-.129],[0,.088,-.482],.031);
     tube(b,steel,[0,.088,-.414],[0,.088,-.505],.045);
     pad(b,stock,[0,.003,-.68],[.048,.052,.19],true);
-  } else if (!compact) tube(b,black,[0,0.083,-0.18],[0,0.083,-0.321],0.026);
+  } else if (!compact && !detail) tube(b,black,[0,0.083,-0.18],[0,0.083,-0.321],0.026);
   if (detail) {
-    tube(b,steel,[0,0.083,-0.308],[0,0.083,-0.353],0.035);
-    tube(b,0x263e44,[0,0.083,-0.351],[0,0.083,-0.356],0.025);
-    tube(b,steel,[0,0.083,-0.211],[0,0.083,-0.161],0.032);
-    tube(b,black,[0,0.083,-0.166],[0,0.083,-0.157],0.025);
+    // Recess the blue-green glass within worn rims. The collars, sight and
+    // eyepiece share one continuous surface and the existing fabric skin.
+    const glass = 0x365860, rim = 0x636457;
+    lathe(b,.083,[
+      [.158,0,0x162b32], [.159,.024,glass], [.157,.026,black], [.157,.030,rim],
+      [.161,.032,steel], [.197,.032,black], [.202,.031,rim], [.208,.025,black],
+      [.269,.025,0x333735], [.299,.025,black], [.307,.034,steel], [.313,.035,0x55554d],
+      [.347,.035,black], [.356,.034,rim], [.356,.028,black], [.352,.026,glass],
+      [.355,0,0x162c34],
+    ]);
     tube(b,black,[0,0.031,-0.45],[0,0.031,-0.664],0.01);
     // Rounded flutes replace the nine square blocks. Spend the saved faces
     // where the silhouette is visible above the player's glove.

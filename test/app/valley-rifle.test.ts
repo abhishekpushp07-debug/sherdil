@@ -31,3 +31,14 @@ test('rifle detail: nine rounded ribs sit flush around the handguard without wid
     }
   }
 });
+
+test('rifle detail: front and rear optical glass sit inside round raised rims on the same skin', () => {
+  const { points, triangles } = firearm();
+  assert.ok(triangles <= 22468);
+  for (const [end, radius, glass] of [[.157, .030, .158], [.356, .034, .355]] as const) {
+    const rim = points.filter(p => Math.abs(p.z + end) < 1e-5 && Math.abs(Math.hypot(p.x, p.y-.083) - radius) < 1e-5);
+    const sectors = new Set(rim.map(p => Math.round(Math.atan2(p.x,p.y-.083)*6/Math.PI + 12) % 12));
+    assert.equal(sectors.size,12);
+    assert.ok(points.some(p => Math.hypot(p.x, p.y-.083, p.z + glass) < 1e-5));
+  }
+});
