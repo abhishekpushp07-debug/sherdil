@@ -1138,4 +1138,27 @@ class MoraleTest {
         val mixed = fate({ it.shuffled(Random(3)) }, standing = { it.foes.reverse() })
         assertEquals(listOf(plain.prisoners, plain.runners, plain.tied), with(mixed) { listOf(prisoners, runners, tied) })
     }
+
+    @Test
+    fun `Morale · the last man follows his own nerve`() {
+        val (sardar, man) = squad(1, FoeKind.SARDAR, FoeKind.BANDOOKCHI)
+        for (id in listOf(sardar, man)) world.foe(id)!!.pos = Vec2(50.0, 49.0 - 10 * id)
+        tick()
+        Morale.of(world)[1]!!.morale = 40.0
+        fun shake() = tick { world.events += blast(world.foe(man)!!.pos) }
+        repeat(3) { shake() }
+        assertEquals(31.0, morale(1), "His leader still holds him")
+        assertEquals(emptyList(), nerve())
+
+        // The leader is gone without a trace.
+        world.foes -= world.foe(sardar)!!
+        below.squads = listOf(Roster(1, listOf(man)))
+        tick()
+        assertEquals(31.0, morale(1))
+        shake()
+        assertEquals(21.0 to listOf(NerveLost(1, NerveLevel.SHAKEN)), morale(1) to nerve())
+        shake()
+        assertEquals(listOf(NerveLost(1, NerveLevel.BROKEN)), nerve())
+        assertEquals(true, world.foe(man)!!.surrendered || man in Morale.of(world).fleeing)
+    }
 }
