@@ -1118,3 +1118,5 @@ P079.23 | missing file | Update ordered route and screen fixtures for the new se
 P079.24 | missing file | Bind the existing save callback in the browser controller and exercise disk reload in comfort-options.test.ts.
 
 P079.02, .08, .11, .16, .21 and .23 | missing file | Split the integrated renderer and compatibility checks into P079.26–.29 to keep each verification local to at most three files. The early implementation commits span the affected modules. The 3D locator needed an additional fix when timers moved.
+
+P080.03 | missing file | Refresh design/data.json and isolate the three-language checks from catalogue lookup.

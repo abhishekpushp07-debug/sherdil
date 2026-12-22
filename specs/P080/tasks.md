@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P080.01 [SOL] [T1] Turn the shop table into one item list
 - [x] P080.02 [SOL] [T1] Count stars and name each item state
-- [ ] P080.03 [SOL] [T1] Add the shop words in three languages
+- [x] P080.03 [SOL] [T1] Add the shop words in three languages (repaired)
 - [ ] P080.04 [SOL] [T1] Draw the shop header and tabs
 - [ ] P080.05 [SOL] [T1] Lay out the item grid
 - [ ] P080.06 [SOL] [T1] Draw tiles and select one by touch
@@ -49,7 +49,7 @@ If stuck: A star item with enough stars is claimable, not already owned.
 ### P080.03  Add the shop words in three languages   [SOL] [T1]
 Goal:   Tabs, buttons and messages have shop words in Hinglish, Hindi and English.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/shop.test.ts
+Change: design/data.json, src/core/data/strings.ts, test/app/shop-words.test.ts
 Do:     1. Write the test "shop: words exist in three languages" listing every new shop key. 2. Add keys for the three tab names, buy, take, wear, worn, confirm and cancel. 3. Add keys for not enough coins and stars needed. 4. Write each as Hinglish, Hindi, English and keep labels short.
 Check:  npm run test:one -- "shop: words exist"
 Expect: 1 pass, 0 fail
