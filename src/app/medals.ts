@@ -3,7 +3,7 @@ import { MAX_WEAPON_LEVEL, WEAPON_IDS } from '../core/data/arsenal.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import { seconds, starFlags, stars } from '../core/sim.ts';
 import { totalStars } from './progress.ts';
-import { recordMarks, type Save } from './save.ts';
+import { addCoins, awardMedal, recordMarks, type Save } from './save.ts';
 import { toliNow, toliOnWin } from './toli.ts';
 import type { EnemyKind, GameEvent, HurtBy, RunResult, SaathiKind, WeaponId, World } from '../core/types.ts';
 
@@ -169,4 +169,23 @@ function squadMedals(facts: MedalFacts): MedalId[] {
 export function check(save: Save, facts: MedalFacts): MedalId[] {
   const squad = squadMedals(facts);
   return MEDAL_IDS.filter(id => !Object.hasOwn(save.medals, id) && rules[id](save, facts, squad));
+}
+
+export type MedalAward = { save: Save; earned: MedalId[] };
+
+export function award(save: Save, facts: MedalFacts, today: string): MedalAward {
+  const earned = check(save, facts);
+  if (!earned.length) return { save, earned };
+
+  // Apply the batch together. A refused credit or invalid date leaves all
+  // newly met conditions available to earn on the next eligible event.
+  const coins = earned.reduce((sum, id) => sum + MEDALS.find(row => row.id === id)!.coins, 0);
+  let next = addCoins(save, coins);
+  if (next === save) return { save, earned: [] };
+  for (const id of earned) {
+    const marked = awardMedal(next, id, today);
+    if (marked === next) return { save, earned: [] };
+    next = marked;
+  }
+  return { save: next, earned };
 }

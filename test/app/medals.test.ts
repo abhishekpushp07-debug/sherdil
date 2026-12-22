@@ -4,7 +4,7 @@ import table from '../../design/medals.json' with { type: 'json' };
 import { todayIst } from '../../src/platform/clock.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, seconds } from '../../src/core/sim.ts';
-import { check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
+import { award, check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
 import { decodeSave, newSave, validate } from '../../src/app/save.ts';
 
 test('medals table: 46 unique ids and positive coins', () => {
@@ -350,4 +350,26 @@ test('medals date: every id has a rule', () => {
     ...check(save, { kind: 'claim' }), ...check(save, { kind: 'tribute' }),
   ]);
   assert.deepEqual(observed, new Set(MEDAL_IDS));
+});
+
+test('medals pay: the same medal is never paid twice', () => {
+  const save = newSave(), today = '2026-08-15';
+  save.medals = { pehli_jeet: '2026-02-12', legacy: '2025-06-03' };
+  save.coins = 77;
+  const before = structuredClone(save);
+  const facts = runFacts({
+    mission: 10, today, won: true, damageTaken: 40, hpLeft: 60, saathi: ['medic'], weapons: { lmg: 1 },
+  });
+  const first = award(save, facts, today);
+  assert.deepEqual(save, before);
+  assert.deepEqual(first.earned, ['sher_choti', 'azaadi']);
+  const coins = save.coins + table.find(m => m.id === 'sher_choti')!.coins
+    + table.find(m => m.id === 'azaadi')!.coins;
+  assert.deepEqual(first.save, { ...save, coins, medals: { ...save.medals, sher_choti: today, azaadi: today } });
+  const again = award(first.save, { ...facts, today: '2027-08-15' }, '2027-08-15');
+  assert.equal(again.save, first.save);
+  assert.deepEqual(again.earned, []);
+  const full = { ...save, coins: Number.MAX_SAFE_INTEGER };
+  assert.deepEqual(award(full, facts, today), { save: full, earned: [] });
+  assert.deepEqual(award(save, facts, '2026-02-31'), { save, earned: [] });
 });
