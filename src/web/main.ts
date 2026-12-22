@@ -18,7 +18,7 @@ import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from 
 import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
 import packageMetadata from '../../package.json' with { type: 'json' };
-import { BACKUP_KEY, createSaver, exportText, finishMission, recordMarks, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
+import { BACKUP_KEY, createSaver, exportText, recordMarks, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { webHaptics } from '../platform/haptics.ts';
@@ -41,7 +41,7 @@ import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
-import { loadoutForSave } from '../app/progress.ts';
+import { endMission, loadoutForSave, type Unlock } from '../app/progress.ts';
 import { newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { createMissionsController } from '../app/missions.ts';
 import { VIEW } from '../core/data/arsenal.ts';
@@ -71,7 +71,7 @@ const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
 type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
-type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks; outcome: Outcome | null };
+type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks; outcome: Outcome | null; queue: readonly Unlock[] };
 type Screen =
   | { at: 'title' } | { at: 'missions' }
   | BriefScreen | Guide | Journal
@@ -692,7 +692,7 @@ if (inspected) {
   sample.stats.damageTaken = won ? 18 : 100;
   sample.stats.hurtBy.touch = sample.stats.damageTaken;
   const summary = summarize(save, sample);
-  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), outcome: outcome(sample, 42, summary) };
+  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), queue: [], outcome: outcome(sample, 42, summary) };
 } else if (!fontSample) {
   route = { stack: [START_SCREEN], controllers };
   controllers[START_SCREEN]?.enter();
@@ -876,11 +876,13 @@ function playTick(now: number): 'go' | 'stop' {
     const summary = summarize(save, world);
     const report = outcome(world, recorder?.log.seed ?? 0, summary);
     const before = { stars: { ...save.stars } };
-    Object.assign(save, finishMission(save, summary, summary.byKind));
+    const run = { ...summary, mission: summary.missionId };
+    const settled = endMission(save, run, summary.byKind);
+    Object.assign(save, settled.save);
     Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
     persist();
     guidePending = false;
-    screen = { at: 'result', summary, unlocked: newUnlocks(before, save), outcome: report };
+    screen = { at: 'result', summary, unlocked: newUnlocks(before, save), queue: settled.unlocked, outcome: report };
     recorder = null;
     world = null;
     return 'stop';

@@ -1,6 +1,6 @@
 import { ENDLESS, loadoutFor, missionById, MISSIONS, STAR_UNLOCKS } from '../core/data/missions.ts';
 import type { EnemyKind, Loadout, Reward, RunResult, SaathiKind, Stats } from '../core/types.ts';
-import { recordBest, type Save } from './save.ts';
+import { finishMission, recordBest, type Save } from './save.ts';
 
 type StarProgress = { stars: Readonly<Record<number, number>> };
 
@@ -32,7 +32,9 @@ function rewardUnlocks(reward: Reward): Unlock[] {
   }
 }
 
-export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
+type MissionResult = Readonly<Pick<RunResult, 'mission' | 'won' | 'stars' | 'seconds' | 'kills'>>;
+
+export function applyResult(save: Save, run: MissionResult): { save: Save; unlocked: Unlock[] } {
   if (run.mission === ENDLESS.id && Number.isFinite(run.seconds)) {
     const endlessBest = Math.max(save.endlessBest, run.seconds);
     return { save: { ...save, endlessBest }, unlocked: [] };
@@ -108,4 +110,14 @@ export function recordResult(save: Progress, { missionId, won, stars, seconds, k
 
 export function endlessOpen(save: StarProgress): boolean {
   return (save.stars[10] ?? 0) >= 1;
+}
+
+export function endMission(save: Save, run: MissionResult, byKind: Readonly<Stats['byKind']>): {
+  save: Save; unlocked: Unlock[];
+} {
+  // Unlocks are a difference against the old save. finishMission commits the
+  // same progression plus totals and kill records, including those from losses.
+  const { unlocked } = applyResult(save, run);
+  const next = finishMission(save, { ...run, missionId: run.mission }, byKind);
+  return { save: next, unlocked: next === save ? [] : unlocked };
 }

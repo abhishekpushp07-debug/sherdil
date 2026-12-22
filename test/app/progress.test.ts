@@ -2,7 +2,7 @@ import { homeView } from '../../src/app/home.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, endlessOpen, loadoutForSave, missionOpen, partTwoOpen, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { applyResult, endMission, endlessOpen, loadoutForSave, missionOpen, partTwoOpen, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
 import type { RunResult } from '../../src/core/types.ts';
@@ -266,4 +266,27 @@ test('progress: home uses the endless gate', () => {
   }
   const source = readFileSync(new URL('../../src/app/home.ts', import.meta.url), 'utf8');
   assert.match(source, /from '.\/progress.ts'/);
+});
+
+test('progress: end of mission unlocks once', () => {
+  const first = newSave();
+  const won = runResult({ won: true, stars: 3, kills: 10 });
+  const counts = { ...byKind, sipahi: 10 };
+  const result = endMission(first, won, counts);
+  assert.deepEqual(result.unlocked, [{ kind: 'weapon', id: 'lmg' }]);
+  assert.equal(result.save.stars[1], 3);
+  assert.equal(result.save.totals.runs, 1);
+  assert.equal(result.save.totals.wins, 1);
+  assert.equal(result.save.totals.byKind.sipahi, 10);
+  assert.equal(first.totals.runs, 0);
+  const again = endMission(result.save, { ...won, stars: 1 }, counts);
+  assert.deepEqual(again.unlocked, []);
+  assert.equal(again.save.totals.runs, 2);
+  assert.equal(again.save.stars[1], 3);
+  const rejected = endMission(first, won, { ...counts, sipahi: -1 });
+  assert.equal(rejected.save, first);
+  assert.deepEqual(rejected.unlocked, []);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.equal(main.match(/\bendMission\(/g)?.length, 1);
+  assert.doesNotMatch(main, /\bfinishMission\(/);
 });
