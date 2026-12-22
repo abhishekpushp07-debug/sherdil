@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.15 [STD] [T1] Carry weather and lamps in the world
 - [x] S004.16 [STD] [T1] Give every foe kind its eyes
 - [x] S004.17 [STD] [T1] Set sight range by weather
-- [ ] S004.18 [STD] [T1] See fully beside a lamp
+- [x] S004.18 [STD] [T1] See fully beside a lamp (repaired)
 - [ ] S004.19 [MAX] [T1] Answer who can see whom
 - [ ] S004.20 [STD] [T1] Keep the soldier sight list
 - [ ] S004.21 [STD] [T1] Make a sight test ground
@@ -194,7 +194,7 @@ Criteria: B7.1
 ### S004.18  See fully beside a lamp   [STD] [T1]
 Goal:   A target within 10 metres of a lamp is seen at full range in the dark.
 Read:   src/core2/vision.ts, design2/senses.json
-Change: src/core2/vision.ts, test/core2/vision.test.ts
+Change: src/core2/vision.ts, src/core2/data/index.ts, test/core2/vision.test.ts
 Do:     1. Write the test "vision: lamplight beats the night": at night visionRange of a bandookchi is 45 for a target within 10 m of a lamp, 22.5 otherwise; dusk likewise. 2. Let visionRange take the target position. 3. Within 10 m of a light, dusk and night count as 1.
 Check:  npm run test:one -- "vision: lamplight beats the night"
 Expect: 1 pass, 0 fail

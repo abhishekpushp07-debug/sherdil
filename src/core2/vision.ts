@@ -1,4 +1,4 @@
-import { FOE_EYES, HEIGHT_EDGE, SOLDIER_EYES, WEATHER2 } from './data/index.ts';
+import { FOE_EYES, HEIGHT_EDGE, LAMP_SIGHT_RADIUS, SOLDIER_EYES, WEATHER2 } from './data/index.ts';
 import { groundAt } from './los.ts';
 import type { Foe, Soldier, Vec2, World2 } from './types.ts';
 
@@ -18,6 +18,9 @@ function eyesOf(viewer: Soldier | Foe) {
   return FOE_EYES[viewer.kind];
 }
 
-export function visionRange(world: World2, viewer: Soldier | Foe): number {
-  return eyesOf(viewer).sight * WEATHER2[world.weather];
+export function visionRange(world: World2, viewer: Soldier | Foe, target?: Vec2): number {
+  const { weather, lights } = world;
+  const lit = target !== undefined && (weather === 'dusk' || weather === 'night')
+    && lights.some(({ pos }) => (pos.x - target.x) ** 2 + (pos.y - target.y) ** 2 <= LAMP_SIGHT_RADIUS ** 2);
+  return eyesOf(viewer).sight * WEATHER2[lit ? 'clear' : weather];
 }

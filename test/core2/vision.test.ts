@@ -160,3 +160,39 @@ test('vision: weather sets the range', async () => {
     assert.throws(() => visionRange(world, { ...bandookchi, kind }), /Unknown foe kind/);
   }
 });
+
+test('vision: lamplight beats the night', async () => {
+  const { LAMP_SIGHT_RADIUS } = await import('../../src/core2/data/index.ts');
+  const { visionRange } = await import('../../src/core2/vision.ts');
+  const { light }: { light: string } = JSON.parse(
+    readFileSync(new URL('../../design2/senses.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(LAMP_SIGHT_RADIUS, 10);
+  assert.ok(light.includes(`within ${LAMP_SIGHT_RADIUS} m of a lamp or fire: full`));
+
+  const world = createWorld2({
+    ...SCENARIOS.range(), weather: 'night', lights: [{ pos: { x: 10, y: 10 } }, { pos: { x: 40, y: 40 } }],
+  }, 7);
+  const [viewer] = world.foes;
+  assert.ok(viewer);
+  viewer.pos = { x: 10, y: 10 };
+  const lit = { x: 45, y: 46 };
+  const edge = { x: 46, y: 48 };
+  const justOutside = { x: 46, y: 48.01 };
+  const unlit = { x: 55, y: 55 };
+
+  for (const [weather, normal] of [['night', 22.5], ['dusk', 36]] as const) {
+    world.weather = weather;
+    assert.equal(visionRange(world, viewer, lit), 45);
+    assert.equal(visionRange(world, viewer, edge), 45);
+    assert.equal(visionRange(world, viewer, justOutside), normal);
+    assert.equal(visionRange(world, viewer, unlit), normal);
+    assert.equal(visionRange(world, viewer), normal);
+  }
+
+  for (const [weather, normal] of [['fog', 27], ['storm', 18], ['blizzard', 18], ['clear', 45]] as const) {
+    world.weather = weather;
+    assert.equal(visionRange(world, viewer, lit), normal);
+    assert.equal(visionRange(world, viewer, unlit), normal);
+  }
+});
