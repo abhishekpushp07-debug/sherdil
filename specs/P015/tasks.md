@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.20 [SOL] [T1] Fix every reported overflow
 - [x] P015.21 [ASTRA] [T1] Flag words written in app code
 - [x] P015.22 [SOL] [T1] Allow technical names
-- [ ] P015.23 [SOL] [T0] Clear the violations in app code
+- [x] P015.23 [SOL] [T0] Clear the violations in app code
 - [ ] P015.24 [SOL] [T5] See all three languages on screen
 - [ ] P015.25 [SOL] [T2] Phase gate: check the success list
 
