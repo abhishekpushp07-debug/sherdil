@@ -194,4 +194,58 @@ class FireTest {
         repeat(5) { settle(world) }
         assertEquals(11, settled(), "Back to the first target half way through the second")
     }
+
+    @Test
+    fun `Fire · modes differ in rounds and bloom`() {
+        val (single, burst, auto) = listOf(FireMode.SINGLE, FireMode.BURST, FireMode.AUTO).map { gun(Weapon.AK, it) }
+        assertEquals(listOf(0, 12, 24, 36, 48, 60, 72, 84), single.pull(90))
+        assertEquals(listOf(0, 3, 6, 18, 21, 24, 36, 39, 42, 54, 57, 60, 72, 75, 78), burst.pull(90))
+        assertEquals(List(30) { 3 * it }, auto.pull(90))
+        assertEquals(listOf(0.015, 0.0, 0.6), listOf(single, burst, auto).map { it.bloom }.map { Math.round(it * 1e9) / 1e9 })
+
+        // Neither rate fits whole ticks, and yet a minute holds exactly the authored number of rounds.
+        for ((weapon, rounds) in listOf(Weapon.LMG to 650, Weapon.SMG to 800)) {
+            assertEquals(List(rounds) { it * 1800 / rounds }, gun(weapon, FireMode.AUTO).pull(1800), weapon.id)
+        }
+        // These are fired by hand.
+        for (weapon in listOf(Weapon.UBGL, Weapon.ROCKET)) assertEquals(emptyList(), gun(weapon, FireMode.SINGLE).pull(90), weapon.id)
+    }
+
+    @Test
+    fun `Fire · letting go shortens no pause`() {
+        val ak = gun(Weapon.AK, FireMode.AUTO)
+        assertEquals(listOf(0), ak.pull(1))
+        ak.pull(1, held = false)
+        assertEquals(listOf(1), ak.pull(3), "The next round is due three ticks after the first")
+
+        for (rounds in 1..3) {
+            val burst = gun(Weapon.AK, FireMode.BURST)
+            assertEquals(rounds, burst.pull(rounds * 3 - 2).size)
+            burst.pull(1, held = false)
+            assertEquals(listOf(10, 13, 16), burst.pull(20).take(3), "A full pause of 12 ticks after round $rounds, then a full burst")
+        }
+        val rested = gun(Weapon.AK, FireMode.BURST)
+        rested.pull(1)
+        rested.pull(60, held = false)
+        assertEquals(listOf(0, 3, 6), rested.pull(12), "A long rest owes nothing")
+    }
+
+    /** Ways to hold the trigger or the selector: every rhythm up to 24 ticks, then random ones. */
+    private fun rhythms() = sequence<(Int) -> Boolean> {
+        for (period in 2..24) for (on in 1 until period) for (from in 0 until 3) yield { tick -> (tick + from) % period < on }
+        for (seed in 1L..200L) {
+            val rng = Rng(seed)
+            val flips = BooleanArray(102) { rng.next() < 0.5 }
+            yield { tick -> flips[tick] }
+        }
+    }
+
+    @Test
+    fun `Fire · tapping hold fire never beats a steady burst`() {
+        fun rounds(controls: (Int) -> Input) = lane().apply { soldier.gun?.rounds = 999 }.shots(101, controls).size
+        val steady = rounds { Input() }
+        assertEquals(18, steady)
+        val most = rhythms().maxOf { held -> rounds { tick -> Input(holdFire = held(tick)) } }
+        assertTrue(most <= steady, "Tapping gives $most rounds against $steady")
+    }
 }
