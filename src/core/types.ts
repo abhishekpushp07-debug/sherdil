@@ -190,6 +190,7 @@ export type Choice =
 
 /** An event from the simulation, whose event list is emptied at the start of each playing tick. */
 export type GameEvent =
+  | { type: 'saathi'; kind: SaathiKind }
   | { type: 'fire'; weapon: WeaponId }
   | { type: 'rail'; a: Vec; b: Vec; side: 'us' | 'them' }
   | { type: 'boom'; pos: Vec; r: number; tag: BlastTag }

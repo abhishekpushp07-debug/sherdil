@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.17 [SOL] [T1] Return saathi card numbers from the table
 - [x] P040.18 [SOL] [T1] Add saathi number strings in three languages
 - [x] P040.19 [SOL] [T5] Show saathi numbers on add cards
-- [ ] P040.20 [ASTRA] [T1] Emit an event when a saathi fires
+- [x] P040.20 [ASTRA] [T1] Emit an event when a saathi fires (repaired)
 - [ ] P040.21 [SOL] [T1] Map each saathi to a sound recipe
 - [ ] P040.22 [SOL] [T1] Play saathi sounds in the game
 - [ ] P040.23 [SOL] [T1] Add a saathi mode to the range tool
@@ -203,7 +203,7 @@ If stuck: Lay out the medic card first and fit the others to the same spacing.
 ### P040.20  Emit an event when a saathi fires   [ASTRA] [T1]
 Goal:   Each saathi volley adds one event naming the kind, so the speakers can react.
 Read:   src/core/types.ts, src/core/combat.ts, test/core.test.ts
-Change: src/core/types.ts, src/core/combat.ts, test/core.test.ts
+Change: src/core/types.ts, src/core/combat.ts, test/app/saathi-event.test.ts
 Do:     1. Write the test "saathi fire event" expecting one event per volley of rifle and gunner. 2. Add the union member with type saathi and a kind field to GameEvent. 3. Push it in updateSaathi after a volley, including the sniper saathi. 4. Change no damage, timing or random call.
 Check:  npm run test:one -- "saathi fire event"
 Expect: 1 pass, 0 fail

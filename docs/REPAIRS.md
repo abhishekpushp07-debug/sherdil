@@ -330,3 +330,5 @@ P040.12 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts
 P040.13 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Verify the original ten-second rate target and exact volley intervals in the squad suite.
 
 P040.14 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep night targeting in the same squad role checks.
+
+P040.20 | missing file | was: src/core/types.ts, src/core/combat.ts, test/core.test.ts | now: src/core/types.ts, src/core/combat.ts, test/app/saathi-event.test.ts. Keep the volley event contract in one independent test file.

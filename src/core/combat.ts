@@ -265,6 +265,7 @@ export function updateSaathi(w: World): void {
       const a = angleTo(s.pos, t.pos);
       for (let k = 0; k < def.shots; k++) bullet(w, s.pos, a + (k - (def.shots - 1) / 2) * 0.12, 600, dmg, 0, def.range);
     }
+    w.events.push({ type: 'saathi', kind: s.kind });
     s.cd = def.cooldown;
   }
 }
