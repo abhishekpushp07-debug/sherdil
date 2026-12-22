@@ -18,3 +18,19 @@ test('haptics: vibrate sends a length', () => {
   for (const moment of moments) haptics.buzz(moment);
   assert.deepEqual(lengths, [10, 40, 70]);
 });
+
+test('haptics: off means silent', () => {
+  const lengths: number[] = [];
+  const haptics = webHaptics((length) => { lengths.push(length); });
+  haptics.setEnabled(false);
+  for (const moment of moments) haptics.buzz(moment);
+  assert.deepEqual(lengths, []);
+
+  haptics.setEnabled(true);
+  haptics.buzz('hurt');
+  assert.deepEqual(lengths, [40]);
+
+  const rejected = webHaptics(() => { throw new Error('Vibration unavailable'); });
+  assert.doesNotThrow(() => rejected.buzz('boom'));
+  assert.equal(webHaptics(), noHaptics);
+});
