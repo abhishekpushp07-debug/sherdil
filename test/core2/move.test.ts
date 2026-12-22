@@ -95,11 +95,47 @@ test('move: sprint needs standing and a strong push', () => {
   const world = createWorld2(SCENARIOS.range(), 7);
   const sprint = { ...NEUTRAL, mx: 1, sprint: true };
   step2(world, { ...sprint, stance: 'stand' });
-  assert.equal(world.soldier.gait, 'run');
+  assert.equal(world.soldier.gait, 'sprint');
   step2(world, sprint);
   assert.equal(world.soldier.gait, 'sprint');
   step2(world, { ...sprint, stance: 'crouch' });
-  assert.ok(world.soldier.gait === 'run' || world.soldier.gait === 'walk');
+  assert.ok(['run', 'walk'].includes(world.soldier.gait));
+});
+
+test('move: crouch takes 0.25 s', () => {
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const sprint = { ...NEUTRAL, mx: 1, sprint: true };
+  step2(world, { ...sprint, stance: 'stand' });
+  assert.equal(world.soldier.gait, 'sprint');
+  assert.equal(world.soldier.change ?? null, null);
+
+  for (let tick = 1; tick <= 8; tick++) {
+    step2(world, tick === 1 ? { ...sprint, stance: 'crouch' } : sprint);
+    assert.equal(world.soldier.stance, tick < 8 ? 'stand' : 'crouch');
+    assert.deepEqual(world.soldier.change, tick < 8 ? { to: 'crouch', ticksLeft: 8 - tick } : null);
+    assert.equal(world.soldier.gait, tick < 8 ? 'run' : 'walk');
+  }
+  for (let tick = 1; tick <= 8; tick++) {
+    step2(world, { ...sprint, stance: 'stand' });
+    assert.equal(world.soldier.stance, tick < 8 ? 'crouch' : 'stand');
+    assert.deepEqual(world.soldier.change, tick < 8 ? { to: 'stand', ticksLeft: 8 - tick } : null);
+    if (tick < 8) assert.equal(world.soldier.gait, 'walk');
+  }
+  assert.equal(world.tick, 17);
+  step2(world, { ...NEUTRAL, stance: 'prone' });
+  assert.equal(world.soldier.stance, 'stand');
+
+  const gesture = createWorld2(SCENARIOS.range(), 7);
+  const push = { ...NEUTRAL, mx: 1 };
+  step2(gesture, push);
+  step2(gesture, NEUTRAL);
+  assert.equal(gesture.soldier.tapArmed, true);
+  step2(gesture, { ...push, stance: 'crouch' });
+  assert.equal(gesture.soldier.gait, 'run');
+  step2(gesture, NEUTRAL);
+  step2(gesture, push);
+  assert.equal(gesture.soldier.gait, 'run');
+  assert.equal(gesture.soldier.stance, 'stand');
 });
 
 test('move: double full push sprints', () => {

@@ -1182,3 +1182,5 @@ S002.11 | missing file | was: the typed World2 fixture in test/core2/types.test.
 S003.02 | missing file | was: src/core2/data/index.ts was read-only despite the new stick thresholds | now: allow the data table to hold the specified 0.15 and 0.65 thresholds under rule 10 and add optional Soldier.gait through the types register, preserving the original check.
 
 S003.05 | missing file | was: the stick data table was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.95 full push and nine-tick release window under rule 10, preserving the original check.
+
+S003.06 | missing file | was: the stance timing data file was omitted from Change | now: allow src/core2/data/index.ts to hold the 0.25-second crouch timing and add optional Soldier.change through the types register, preserving the original check.

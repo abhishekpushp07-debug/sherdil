@@ -12,6 +12,7 @@ export type Soldier = Actor & {
   gait?: 'still' | 'walk' | 'run' | 'sprint';
   lastFullTick?: number | null;
   tapArmed?: boolean;
+  change?: { to: Stance; ticksLeft: number } | null;
 };
 export type Foe = Actor & {
   kind: string;

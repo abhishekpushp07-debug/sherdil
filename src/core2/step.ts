@@ -1,4 +1,4 @@
-import { move } from './move.ts';
+import { changeStance, move } from './move.ts';
 import type { Input2, World2 } from './types.ts';
 
 type System = { name: string; run: (world: World2, input: Input2) => Input2 | void };
@@ -21,7 +21,7 @@ export const SYSTEMS: readonly System[] = [
       return mx === input.mx && my === input.my ? input : { ...input, mx, my };
     },
   },
-  { name: 'stance', run: pending },
+  { name: 'stance', run: changeStance },
   { name: 'move', run: move },
   { name: 'stamina', run: pending },
   { name: 'noise', run: pending },

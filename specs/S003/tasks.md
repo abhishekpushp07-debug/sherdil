@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.03 [STD] [T1] Move slowly crouched and prone
 - [x] S003.04 [STD] [T1] Sprint at six metres a second
 - [x] S003.05 [MAX] [T1] Sprint by pushing full twice (repaired)
-- [ ] S003.06 [STD] [T1] Crouch in a quarter second
+- [x] S003.06 [STD] [T1] Crouch in a quarter second (repaired)
 - [ ] S003.07 [STD] [T1] Go prone in 0.6 seconds
 - [ ] S003.08 [STD] [T1] Block firing during a change
 - [ ] S003.09 [MAX] [T1] Spend and refill stamina
@@ -79,7 +79,7 @@ If stuck: Count ticks: 0.3 s is 9 ticks. A held full push alone never sprints.
 ### S003.06  Crouch in a quarter second   [STD] [T1]
 Goal:   Asking to crouch or stand takes 0.25 s, and the stance changes only when it ends.
 Read:   src/core2/move.ts, src/core2/types.ts, src/core2/step.ts
-Change: src/core2/move.ts, src/core2/types.ts, src/core2/step.ts, test/core2/move.test.ts
+Change: src/core2/move.ts, src/core2/data/index.ts, src/core2/step.ts, test/core2/move.test.ts
 Do:     1. Write the test "move: crouch takes 0.25 s": input stance crouch: still stand after 7 ticks, crouch after 8; same back to stand. 2. Add soldier.change {to, ticksLeft} or null, run by the stance system. 3. Keep asking for the current stance harmless; null means no request.
 Check:  npm run test:one -- "move: crouch takes 0.25 s"
 Expect: 1 pass, 0 fail
