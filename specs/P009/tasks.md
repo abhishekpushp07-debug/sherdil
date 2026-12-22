@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P009.01 [SOL] [T1] Define the input log type
+- [x] P009.01 [SOL] [T1] Define the input log type
 - [ ] P009.02 [SOL] [T1] Add the sixteenth-step stick function
 - [ ] P009.03 [ASTRA] [T5] Make the rules read the quantised stick
 - [ ] P009.04 [ASTRA] [T3] Record the golden file again

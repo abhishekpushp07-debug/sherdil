@@ -1,0 +1,21 @@
+import type { Loadout } from './types.ts';
+
+/** Versioned inputs and initial state needed to replay one mission. */
+export type InputLog = {
+  readonly v: 1;
+  readonly seed: number;
+  readonly mission: number;
+  readonly loadout: Loadout;
+  end: number;
+  readonly entries: [tick: number, mx: number, my: number, pick: number][];
+};
+
+export function newLog(mission: number, seed: number, loadout: Loadout): InputLog {
+  if (!Number.isInteger(mission) || mission < 1) throw new Error('replay: mission must be a positive integer');
+  if (!Number.isFinite(seed)) throw new Error('replay: seed must be finite');
+  return {
+    v: 1, seed, mission,
+    loadout: { weapons: [...loadout.weapons], passives: [...loadout.passives], saathi: [...loadout.saathi] },
+    end: 0, entries: [],
+  };
+}
