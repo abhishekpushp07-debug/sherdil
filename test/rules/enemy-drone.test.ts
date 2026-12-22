@@ -6,7 +6,7 @@ import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { EnemyDef, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
@@ -93,4 +93,17 @@ test('drone: brain two', () => {
   assert.equal(w.enemies.length, 0);
   assert.equal(w.stats.kills, 0);
   assert.deepEqual(w.pickups, []);
+});
+
+test('drone: brain three', () => {
+  const w = fresh();
+  const drone = spawn(w, 'drone', { x: w.p.pos.x + 200, y: w.p.pos.y }, 0, false);
+  for (let i = 0; i < stepsIn(1); i++) {
+    step(w, { mx: 0, my: 0, pick: -1 });
+    assert.equal(w.blasts.length, 0);
+    assert.ok(w.events.every(({ type }) => type !== 'boom'));
+  }
+  assert.equal(w.enemies.length, 0);
+  assert.equal(w.stats.byKind.drone, 1);
+  assert.deepEqual(w.pickups, [{ kind: 'josh', value: 2, pos: drone.pos }]);
 });
