@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { hurtEnemy } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
@@ -86,4 +87,22 @@ test('sipahi: brain three', () => {
   assert.ok(marching.pos.y > far.y);
   assert.equal(pursuing.pos.y, near.y);
   assert.ok(pursuing.pos.x < near.x);
+});
+
+test('sipahi: falls and is counted', () => {
+  for (const mission of [1, 6]) {
+    const w = fresh(mission);
+    const pos = { x: w.p.pos.x + 60, y: w.p.pos.y };
+    const enemy = spawn(w, 'sipahi', pos, 0, false);
+    const damage = enemy.hp;
+    hurtEnemy(w, enemy, damage);
+    hurtEnemy(w, enemy, damage);
+
+    assert.equal(enemy.hp, 0);
+    assert.equal(w.stats.kills, 1);
+    assert.equal(w.stats.byKind.sipahi, 1);
+    assert.deepEqual(w.pickups, mission === 1 ? [{ kind: 'josh', pos, value: 1 }] : []);
+    assert.equal(w.p.xp, mission === 6 ? 1 : 0);
+    assert.equal(w.stats.joshCollected, mission === 6 ? 1 : 0);
+  }
 });
