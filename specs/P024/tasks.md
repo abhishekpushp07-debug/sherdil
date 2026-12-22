@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.12 [SOL] [T1] Keep the card boxes from the design (repaired)
 - [x] P024.13 [SOL] [T1] Draw the three cards (repaired)
 - [x] P024.14 [SOL] [T5] Replace the old card drawing
-- [ ] P024.15 [SOL] [T1] Find which card was tapped
+- [x] P024.15 [SOL] [T1] Find which card was tapped (repaired)
 - [ ] P024.16 [SOL] [T1] Animate the chosen card for 120 ms
 - [ ] P024.17 [SOL] [T5] Wire tap, growth and pick
 - [ ] P024.18 [SOL] [T1] Pick with keys 1 2 3 in dev
@@ -157,7 +157,7 @@ If stuck: Rebuild the views when a second level follows at once, or the old card
 ### P024.15  Find which card was tapped   [SOL] [T1]
 Goal:   A tap inside a card returns its index and a tap anywhere else returns nothing.
 Read:   src/app/cards.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/card-selection.ts, test/app/card-selection.test.ts
 Do:     1. Write the test "cards: no way out without choosing". 2. Add cardHit(x, y) returning 0, 1, 2 or null. 3. Test taps on each card, in gaps, on the pause area and in the corners.
 Check:  npm run test:one -- "cards: no way out"
 Expect: 1 pass, 0 fail
