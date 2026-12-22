@@ -4,6 +4,7 @@ import {
   SRGBColorSpace, Vector3,
 } from 'three';
 import type { SoldierLook } from '../draw.ts';
+import { radioHand } from './radio.ts';
 import { makePlayerSoldier } from './soldier.ts';
 
 function cabin(image: HTMLImageElement) {
@@ -91,7 +92,9 @@ export function chowki(image: HTMLImageElement, look?: SoldierLook) {
   const chest = root.getObjectByName('chest')!;
   const left = root.getObjectByName('left.upperArm')!, right = root.getObjectByName('right.upperArm')!;
   const low = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -.61);
-  function advance(seconds: number, angle: number) {
+  const radio = radioHand(root);
+  function advance(seconds: number, angle: number, onWatch = true) {
+    radio.reset();
     root.rotation.y = .80 + angle;
     figure.pose(seconds, 0, 0, false, stance);
     chest.rotation.y += .025 * Math.sin(.79 * seconds);
@@ -110,6 +113,12 @@ export function chowki(image: HTMLImageElement, look?: SoldierLook) {
     rifle.quaternion.premultiply(low);
     left.quaternion.premultiply(low);
     right.quaternion.premultiply(low);
+    if (onWatch) {
+      const time = seconds % 24;
+      const listen = settle(time, .26, .75) - settle(time, 1.98, .79);
+      head.rotation.z -= .086 * listen;
+      radio.reach(listen);
+    }
   }
   return { scene, camera, advance, look, dispose: () => backdrop.dispose() };
 }

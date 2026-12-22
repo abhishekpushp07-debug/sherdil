@@ -1,3 +1,6 @@
+import { createCanvas } from '@napi-rs/canvas';
+import { chowki } from '../../src/render/valley/chowki.ts';
+import { release } from '../../src/render/valley/release.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Object3D, Vector3 } from 'three';
@@ -34,5 +37,30 @@ test('radio: shoulder and hand follow a turning earpiece and return to the stock
     radio.reach(amount);
     connected(root);
     if (amount === 1) atEar(root);
+  }
+});
+
+test('radio: Chowki turn keeps both wrists joined and clears the fitting view', () => {
+  const atlas = Object.assign(createCanvas(48,32),{ naturalWidth:48, naturalHeight:32 });
+  Object.defineProperty(globalThis,'document',{ configurable:true, value:{ createElement: () => createCanvas(16,16) } });
+  try {
+    const pose = chowki(atlas as unknown as HTMLImageElement);
+    const scene = pose.scene;
+    const stock = scene.getObjectByName('right.grip')!.position.clone();
+    for (let i=0; i<=180; ++i) {
+      pose.advance(i/60, i*Math.PI/240);
+      connected(scene);
+      if (i>=61 && i<=118) atEar(scene);
+    }
+    for (const time of [1.4,24.3,25.71,0,4]) {
+      pose.advance(time,1);
+      pose.advance(time,1,false);
+      connected(scene);
+      assert.deepEqual(scene.getObjectByName('right.grip')!.position, stock);
+    }
+    pose.dispose();
+    release(scene);
+  } finally {
+    Reflect.deleteProperty(globalThis,'document');
   }
 });

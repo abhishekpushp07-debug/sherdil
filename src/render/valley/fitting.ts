@@ -31,7 +31,7 @@ export function fitting(image: HTMLImageElement, look: Look, focus: Focus) {
   }
   function inspect(seconds: number) {
     const turn = frame.swing * Math.sin(seconds * .84);
-    view.advance(seconds,frame.yaw - .8 + turn);
+    view.advance(seconds,frame.yaw - .8 + turn,false);
   }
   return { scene, camera, matches, inspect, dispose: view.dispose };
 }
