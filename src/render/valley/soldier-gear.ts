@@ -101,16 +101,47 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
   }
 }
 
-function pack({ loft, pad, tube, tape, detail }: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth) {
+function fieldPack({ loft, tube, tape, pad }: Tailor, chest: Rig['chest'], cloth: Cloth) {
+  const bag = cloth.body === undefined ? 0x86815d : cloth.canvas;
+  const binding = cloth.body === undefined ? 0xb3a477 : cloth.web;
+  const roll = cloth.body ?? 0xb6a47b;
+  // Gather the bottom hem under the load. The flap flares out below the bedroll.
+  loft(chest,bag,[[.001,0,0,.21],[.016,.134,.078,.216],[.052,.158,.097,.218],
+    [.106,.163,.096,.219],[.142,.159,.092,.216],[.246,.157,.091,.217],
+    [.275,.161,.096,.219],[.29,.167,.1,.221],[.327,.159,.088,.215],
+    [.347,0,0,.208]],.59,false,12,true);
+  loft(chest,cloth.body ?? 0x777655,[[.02,0,0,.292],[.032,.124,.045,.298],
+    [.058,.142,.057,.303],[.118,.139,.053,.301],[.134,.122,.044,.299],
+    [.149,0,0,.293]],.5,false,8,true);
+  tape(chest,seam,[[-.131,.111,.322],[-.103,.111,.344],[0,.107,.357],
+    [.103,.111,.344],[.131,.111,.322]],[0,.012,0]);
+  tape(chest,seam,[[-.149,.282,.27],[-.112,.279,.307],[-.047,.276,.317],
+    [.047,.276,.317],[.112,.279,.307],[.149,.282,.27]],[0,.013,0]);
+  tube(chest,roll,[-.19,.372,.235],[.19,.372,.235],.074,10,true);
+  for (const s of [-1,1]) {
+    const x = s*.089;
+    tube(chest,bag,[s*.188,.372,.235],[s*.194,.372,.235],.05,8,true);
+    tape(chest,binding,[[x,.019,.311],[x,.047,.352],[x,.12,.351],[x,.151,.308],
+      [x,.233,.307],[x,.286,.32],[x,.334,.302],[x,.372,.314],
+      [x,.421,.298],[x,.447,.263],[x,.447,.207],[x,.419,.17],[x,.367,.155],
+      [x,.316,.177]],[-.039,0,0]);
+    pad(chest,dark,[x,.218,.308],[.054,.044,.018]);
+    tube(chest,edge,[x-.021,.228,.321],[x+.021,.228,.321],.004,3);
+    tape(chest,cloth.web,[[s*.102,.204,.29],[s*.15,.203,.257],[s*.164,.202,.217],
+      [s*.15,.201,.165],[s*.12,.2,.139]],[0,s*.025,0]);
+  }
+}
+
+function pack(cut: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth) {
+  const { loft, pad, tube, tape, detail } = cut;
   const { olive, canvas, web } = cloth;
   // Carrier, belt and paired shoulder straps.
   loft(chest, role === 'foe' ? 0x5f4031 : role === 'heavy' ? 0x36383c : olive, [[0.021,0.18,0.138],[0.085,0.182,0.144],[0.26,0.206,0.15],
-    [0.367,0.197,0.141],[0.409,0.143,0.114],[0.42,0,0]],0.69,false,detail ? 20 : 8,detail);
+    [0.367,0.197,0.141],[0.409,0.143,0.114],[0.42,0,0]],0.69,false,detail ? 20 : 8,detail || role === 'ally');
   loft(hips, seam, [[0.042,0.195,0.142],[0.104,0.193,0.142]],0.8,false,detail ? 20 : 8,detail);
   if (!detail || !load) {
     if (role === 'ally') {
-      pad(chest,olive,[0,0.202,0.196],[0.329,0.406,0.184]);
-      tube(chest,cloth.body ?? 0xaa9c75,[-0.184,0.37,0.214],[0.184,0.37,0.214],0.071,8);
+      fieldPack(cut,chest,cloth);
     } else if (role === 'heavy') {
       pad(chest,0x37393a,[0,0.212,0.198],[0.392,0.442,0.161]);
       pad(chest,0x56534d,[0,0.227,-0.138],[0.324,0.333,0.084]);

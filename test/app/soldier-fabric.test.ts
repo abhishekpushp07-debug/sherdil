@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SkinnedMesh, Vector3 } from 'three';
-import { makeSoldier } from '../../src/render/valley/soldier.ts';
+import { makeSaathi, makeSoldier } from '../../src/render/valley/soldier.ts';
 
 test('soldier: helmet and pack use the shared fabric atlas within the existing mesh budgets', () => {
   for (const [role, triangles] of [['hero', 22_736], ['ally', 3652], ['foe', 3440], ['heavy', 3672]] as const) {
@@ -52,6 +52,34 @@ test('soldier: textured boots plant their tread on both gait pivots', () => {
     assert.equal(Math.min(...contact), -216);
     assert.equal(Math.max(...contact), 86);
     assert.ok(contact.size > 8 && leather && cuff);
+  }
+  actor.dispose();
+});
+
+test('soldier: saathi packs wrap the bedroll and lower pocket within the same skin', () => {
+  const actor = makeSaathi('#ffffff');
+  const mesh = actor.root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh);
+  const geometry = mesh.geometry, index = geometry.index!;
+  assert.ok(index.count / 3 <= 3652);
+  const pos = geometry.getAttribute('position'), uv = geometry.getAttribute('uv');
+  const skin = geometry.getAttribute('skinIndex');
+  const chest = mesh.skeleton.bones.findIndex(joint => joint.name === 'chest');
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  const panels = new Set<string>();
+  for (let i = 0; i < pos.count; i++) {
+    if (skin.getX(i) !== chest || uv.getX(i) < .5) continue;
+    a.fromBufferAttribute(pos,i).applyMatrix4(mesh.skeleton.boneInverses[chest]!);
+    const weave = uv.getX(i) > .875 ? 'webbing' : 'canvas';
+    if (a.y > .35 && a.z > .2) panels.add('roll ' + weave);
+    if (a.y < .15 && a.z > .33) panels.add('pocket ' + weave);
+  }
+  assert.deepEqual(panels,new Set(['roll canvas','roll webbing','pocket canvas','pocket webbing']));
+  for (let i = 0; i < index.count; i += 3) {
+    a.fromBufferAttribute(pos,index.getX(i));
+    b.fromBufferAttribute(pos,index.getX(i+1));
+    c.fromBufferAttribute(pos,index.getX(i+2));
+    assert.ok(b.sub(a).cross(c.sub(a)).lengthSq() > 0,'No zero-area faces at closed ends');
   }
   actor.dispose();
 });

@@ -6,7 +6,7 @@ type Ring = [y: number, width: number, depth: number, z?: number, x?: number];
 const curve = (v: number, power: number) => Math.sign(v) * Math.abs(v) ** power;
 
 // Work in local joint axes. Bake each part once in bind space into a single indexed skin.
-export function tailor(bones: Bone[], detail: boolean) {
+export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false) {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
   const joints: number[] = [], weights: number[] = [], joins: number[] = [];
   const offset = new Vector3(), color = new Color();
@@ -26,10 +26,13 @@ export function tailor(bones: Bone[], detail: boolean) {
     uv.push(u, v);
   }
 
-  function stitch(base: number, count: number) {
+  function stitch(base: number, count: number, lowerTip = false, upperTip = false) {
     for (let i = 0; i < count; i++) {
       const a = base + i, b = a + count + 1;
-      indices.push(a, b, a + 1, a + 1, b, b + 1);
+      // A ring collapsed to a pole has no edge. Only the opposite
+      // half of each quad contributes to the closed surface.
+      if (!lowerTip) indices.push(a, b, a + 1);
+      if (!upperTip) indices.push(a + 1, b, b + 1);
     }
   }
 
@@ -97,7 +100,11 @@ export function tailor(bones: Bone[], detail: boolean) {
           z + d * curve(Math.sin(a), power) * r, light, u, v);
       }
       if (detail) joins.push(base,base+count);
-      if (j > 0) stitch(base - count - 1, count);
+      if (j > 0) {
+        const lower = rings[j-1]!;
+        stitch(base-count-1,count,omitCollapsed && lower[1] === 0 && lower[2] === 0,
+          omitCollapsed && w === 0 && d === 0);
+      }
     }
   }
 
@@ -152,7 +159,7 @@ export function tailor(bones: Bone[], detail: boolean) {
   }
 
   const axis = new Vector3(), u = new Vector3(), v = new Vector3();
-  function tube(bone: Bone, tint: number, a: Point, b: Point, radius: number, count = detail ? 6 : 5) {
+  function tube(bone: Bone, tint: number, a: Point, b: Point, radius: number, count = detail ? 6 : 5, canvas = false) {
     bind(bone, tint);
     axis.set(b[0]-a[0], b[1]-a[1], b[2]-a[2]).normalize();
     if (Math.abs(axis.z) > 0.9) u.set(0, 1, 0);
@@ -163,7 +170,8 @@ export function tailor(bones: Bone[], detail: boolean) {
     for (const p of [a, b]) {
       for (let i = 0; i <= count; i++) {
         const angle = i * 2 * Math.PI / count, c = Math.cos(angle)*radius, s = Math.sin(angle)*radius;
-        vertex(p[0]+u.x*c+v.x*s, p[1]+u.y*c+v.y*s, p[2]+u.z*c+v.z*s, 1, 0, 0);
+        vertex(p[0]+u.x*c+v.x*s, p[1]+u.y*c+v.y*s, p[2]+u.z*c+v.z*s,
+          1,canvas ? canvasU(i/count) : 0,canvas ? (p === a ? .14 : .86) : 0);
       }
     }
     stitch(start, count);
@@ -179,6 +187,7 @@ export function tailor(bones: Bone[], detail: boolean) {
   function tape(bone: Bone, tint: number, path: Point[], across: Point) {
     bind(bone, tint);
     u.set(...across);
+    const profile = detail ? [-.5,-.41,-.34,.34,.41,.5] : [-.5,-.34,.34,.5];
     let distance = 0;
     for (let i = 0; i < path.length; i++) {
       const p = path[i]!, prev = path[i-1] ?? p, next = path[i+1] ?? p;
@@ -186,13 +195,13 @@ export function tailor(bones: Bone[], detail: boolean) {
       axis.set(next[0]-prev[0],next[1]-prev[1],next[2]-prev[2]);
       v.crossVectors(axis,u).normalize().multiplyScalar(Math.min(.002, u.length()*.086));
       const base = positions.length/3;
-      for (const t of [-.5,-.41,-.34,.34,.41,.5]) {
+      for (const t of profile) {
         const edge = Math.abs(t) === .5, welt = Math.abs(t) === .41;
         const rise = edge ? -.65 : welt ? 1 : 0;
         vertex(p[0] + u.x*t + v.x*rise, p[1] + u.y*t + v.y*rise, p[2] + u.z*t + v.z*rise,
           edge ? .16 : welt ? 1.88 : 1.02, webbingU(t+.5), .14 + distance*2.8);
       }
-      if (i > 0) stitch(base-6,5);
+      if (i > 0) stitch(base-profile.length,profile.length-1);
     }
   }
 
