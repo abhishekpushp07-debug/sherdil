@@ -1,11 +1,13 @@
+import links from '../../design/links.json' with { type: 'json' };
 import { VIEW } from '../core/data/arsenal.ts';
 import { LANG_NAMES, type Lang } from '../core/data/strings.ts';
+import { openLink } from '../platform/link.ts';
 import type { Fx } from '../render/draw.ts';
 import { PAL } from '../render/primitives.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import type { Command, Controller } from './router.ts';
 import type { Save } from './save.ts';
-import { SCREENS } from './screens.ts';
+import { SCREENS, type ScreenDef } from './screens.ts';
 
 export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back';
 
@@ -92,13 +94,22 @@ export function createSettingsController({
   const screen = SCREENS.find(({ id }) => id === 'settings');
   if (!screen) throw new Error('Missing settings screen in design/screens.json');
   const rows = screen.elements.filter(({ kind }) => kind === 'list');
+  const withNotice: ScreenDef = {
+    ...screen,
+    elements: [...screen.elements, { kind: 'text', content: 'settings.privacy.soon', x: 60, y: 879, w: 600, h: 54 }],
+  };
+  let showPrivacyNotice = false;
 
   return {
-    enter() {},
+    enter() { showPrivacyNotice = false; },
     leave() {},
     action(content) {
       const action = actionFor(content);
       if (action === 'back') return { kind: 'pop' };
+      if (action === 'privacy') {
+        showPrivacyNotice = !openLink(links.privacy);
+        return { kind: 'stay' };
+      }
       if (!action) return { kind: 'stay' };
       if (changeSave) {
         const before = getSave();
@@ -127,7 +138,8 @@ export function createSettingsController({
       };
       const lists = Object.fromEntries(rows.map(({ content }) => [content, { columns: 1, rows: [label(content)] }]));
       const pressed = getPressed?.(nowMs);
-      drawScreen(c, screen, label, { lists, palette, heading: 'menu.settings', ...(pressed && { pressed }) });
+      drawScreen(c, showPrivacyNotice ? withNotice : screen, label,
+        { lists, palette, heading: 'menu.settings', ...(pressed && { pressed }) });
     },
   };
 }
