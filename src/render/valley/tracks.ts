@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial, PlaneGeometry, Vector3, type Group,
 } from 'three';
 import type { MissionDef } from '../../core/types.ts';
+import { bootContact } from './boot-contact.ts';
 import { METRE } from './camera.ts';
 
 const trailCapacity = 28;
@@ -66,7 +67,9 @@ function snowHeight(land: Group, mission: MissionDef) {
   if (!color) return () => undefined;
 
   return (x: number, z: number): number | undefined => {
-    if (ice.some((patch) => (x - patch.x) ** 2 + (z - patch.z) ** 2 < patch.radiusSquared)) return;
+    for (const patch of ice) {
+      if ((x - patch.x) ** 2 + (z - patch.z) ** 2 < patch.radiusSquared) return;
+    }
 
     const u = (x - minX) * widthSegments / width, v = (z - minZ) * heightSegments / height;
     const col = Math.floor(u), row = Math.floor(v);
@@ -101,7 +104,10 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
   mesh.receiveShadow = true;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
 
-  const feet = ['left.foot', 'right.foot'].map((name) => ({
+  const contact = bootContact(heightAt);
+  mesh.add(contact.mesh);
+  const feet = ['left.foot', 'right.foot'].map((name, slot) => ({
+    slot,
     joint: hero.getObjectByName(name), lifted: false, x: Infinity, z: Infinity,
   }));
   const sole = new Vector3(), toe = new Vector3(), side = new Vector3(), normal = new Vector3(), transform = new Matrix4();
@@ -116,8 +122,10 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
     let changed = false;
     for (const foot of feet) {
       const { joint } = foot;
-      if (!joint || !moving) { foot.lifted = false; continue; }
+      if (!joint) continue;
       joint.updateWorldMatrix(true, false);
+      contact.place(foot.slot, joint.matrixWorld);
+      if (!moving) { foot.lifted = false; continue; }
       const ankle = joint.matrixWorld.elements[13]!;
       if (ankle > 0.108) foot.lifted = true;
       if (!foot.lifted || ankle > 0.0815) continue;
@@ -152,6 +160,7 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
       foot.z = sole.z;
       changed = true;
     }
+    contact.finish();
     if (changed) mesh.instanceMatrix.needsUpdate = true;
   }
   return { mesh, update };

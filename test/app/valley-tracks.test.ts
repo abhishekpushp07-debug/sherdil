@@ -4,6 +4,7 @@ import { BufferAttribute, Group, Matrix4, Mesh, PlaneGeometry, Vector3 } from 't
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { MissionDef } from '../../src/core/types.ts';
+import { bootContact } from '../../src/render/valley/boot-contact.ts';
 import { missionBridge } from '../../src/render/valley/bridge.ts';
 import { playerView } from '../../src/render/valley/movement.ts';
 import { release } from '../../src/render/valley/release.ts';
@@ -117,8 +118,69 @@ test('valley tracks: skip exposed ground, ice and bridge decks', () => {
     const view = trial(mission, land, deck, surface => steps.push(surface));
     for (let i = 0; i < 38; i++) view.travel();
     assert.equal(view.tracks.mesh.count, 0);
+    assert.equal(view.tracks.mesh.getObjectByName('Boot contact')?.visible, false);
     if (deck) assert.ok(steps.length > 0 && steps.every(surface => surface === 'timber'));
     else assert.deepEqual(steps, []);
     view.dispose();
   }
+});
+
+test('valley tracks: one soft contact layer follows both boots and fades with clearance without stamping', () => {
+  const plays: FootSurface[] = [];
+  const { tracks, figure, dispose } = trial(missionById(1), terrain(snow), null, surface => plays.push(surface));
+  const contact = tracks.mesh.getObjectByName('Boot contact');
+  assert.ok(contact instanceof Mesh);
+  assert.ok(contact.visible && !contact.castShadow && !contact.material.depthWrite);
+  const color = contact.geometry.getAttribute('color');
+  const position = contact.geometry.getAttribute('position');
+  assert.equal(color.itemSize, 4);
+  const peak = (index: number) => {
+    let peak = 0;
+    for (let i = color.count * index / 2; i < color.count * (index + 1) / 2; i++) {
+      peak = Math.max(peak, color.getW(i));
+      if (color.getW(i) > 0) assert.ok(Math.abs(position.getY(i) - elevation(position.getX(i), position.getZ(i))) < 0.015);
+    }
+    return peak;
+  };
+  const left = figure.root.getObjectByName('left.foot')!;
+  const right = figure.root.getObjectByName('right.foot')!;
+  const planted = peak(0);
+  assert.ok(planted > 0.1 && planted < 0.75 && peak(1) > 0.1);
+  left.position.y += 0.075;
+  tracks.update(1);
+  assert.ok(peak(0) > 0 && peak(0) < planted / 2);
+  assert.equal(peak(1), planted);
+  const held = color.array.slice();
+  left.position.y += 0.22;
+  tracks.update(1);
+  assert.deepEqual(color.array, held);
+  tracks.update(2);
+  assert.equal(peak(0), 0);
+  assert.ok(peak(1) > 0);
+  right.position.y += 0.22;
+  tracks.update(3);
+  assert.equal(contact.visible, false);
+  assert.deepEqual(plays, []);
+  assert.equal(tracks.mesh.count, 0);
+  dispose();
+});
+
+test('valley tracks: toe-off shades only the toe and clears when the whole foot lifts', () => {
+  const layer = bootContact(() => 0);
+  const angle = 0.8;
+  const ankle = 0.08 * Math.cos(angle) + 0.216 * Math.sin(angle);
+  const foot = new Matrix4().makeRotationX(-angle).setPosition(0, ankle, 0);
+  layer.place(0, foot);
+  layer.finish();
+  const position = layer.mesh.geometry.getAttribute('position');
+  const color = layer.mesh.geometry.getAttribute('color');
+  assert.ok(layer.mesh.visible);
+  for (let i = 0; i < color.count; i++) {
+    if (color.getW(i) > 0) assert.ok(position.getZ(i) < 0);
+  }
+  foot.setPosition(0, ankle + 0.12, 0);
+  layer.place(0, foot);
+  layer.finish();
+  assert.equal(layer.mesh.visible, false);
+  release(layer.mesh);
 });

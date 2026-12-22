@@ -1,0 +1,58 @@
+import {
+  BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, MeshBasicMaterial, Vector3, type Matrix4,
+} from 'three';
+
+// Feathered bands from toe to heel and across the sole, in boot-local metres.
+const lengthwise = [[-0.33, 0], [-0.25, 0.36], [-0.18, 1], [0.043, 1], [0.12, 0.36], [0.20, 0]] as const;
+const across = [[-0.175, 0], [-0.10, 0.32], [-0.04, 1], [0.04, 1], [0.10, 0.32], [0.175, 0]] as const;
+const size = lengthwise.length * across.length;
+
+export function bootContact(heightAt: (x: number, z: number) => number | undefined) {
+  const geometry = new BufferGeometry();
+  const position = new BufferAttribute(new Float32Array(2 * size * 3), 3).setUsage(DynamicDrawUsage);
+  const color = new BufferAttribute(new Uint8Array(2 * size * 4), 4, true).setUsage(DynamicDrawUsage);
+  const faces: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    color.setXYZW(i, 1, 1, 1, 0);
+    if (i % across.length === 0 || i % size < across.length) continue;
+    const top = i - across.length;
+    faces.push(top - 1, i - 1, top, i - 1, i, top);
+  }
+  geometry.setAttribute('position', position).setAttribute('color', color).setIndex(faces);
+  const mesh = new Mesh(geometry, new MeshBasicMaterial({
+    color: 0x132239, transparent: true, vertexColors: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }));
+  mesh.name = 'Boot contact';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+
+  const point = new Vector3();
+  let visible = false;
+  function place(slot: number, world: Matrix4): void {
+    let i = slot * size;
+    const basis = world.elements;
+    for (let row = 0; row < lengthwise.length; row++) {
+      const band = lengthwise[row]!, z = band[0];
+      point.set(0, -0.08, z).applyMatrix4(world);
+      const ground = heightAt(point.x, point.z);
+      // Fade each band by clearance at the actual sole, even beyond the toe and heel.
+      const edge = Math.max(-0.216, Math.min(0.086, z));
+      const soleY = point.y + (edge - z) * basis[9]!;
+      const gap = ground === undefined ? 1 : Math.max(0, soleY - ground - 0.008);
+      const shade = 0.55 * band[1] * Math.max(0, 1 - gap / 0.105) ** 2;
+      if (shade > 0) visible = true;
+      for (let col = 0; col < across.length; col++) {
+        const sample = across[col]!, x = sample[0];
+        position.setXYZ(i, point.x + basis[0]! * x, (ground ?? 0) + 0.005, point.z + basis[2]! * x);
+        color.setW(i++, sample[1] * shade);
+      }
+    }
+  }
+  function finish(): void {
+    mesh.visible = visible;
+    if (visible) position.needsUpdate = color.needsUpdate = true;
+    visible = false;
+  }
+  return { mesh, place, finish };
+}
