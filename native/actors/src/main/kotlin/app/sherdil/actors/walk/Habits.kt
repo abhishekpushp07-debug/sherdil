@@ -8,6 +8,8 @@ import kotlin.math.floor
 internal class Habits(private val id: Long, private val seed: Long) {
     private val breathSeconds = 3.3 + 1.6 * own(1, 0.6180)
     private val breathStart = own(2, 0.7321)
+    private val glanceTicks = 125 + 60 * own(3, 0.4142)
+    private val glanceStart = own(4, 0.3028)
 
     /** From 0 to 1. The spread keeps neighbouring ids apart, and a different one for each habit keeps any two men from sharing them all. */
     private fun own(what: Long, spread: Double): Double {
@@ -26,6 +28,18 @@ internal class Habits(private val id: Long, private val seed: Long) {
     fun breath(tick: Long): Double {
         val turn = 2 * PI * (tick * DT / breathSeconds + breathStart)
         return StrictMath.sin(turn + 0.35 * StrictMath.sin(turn))
+    }
+
+    /** How far he looks aside, in radians. Once in every few seconds he turns his head, holds it and comes back. */
+    fun glance(tick: Long): Double {
+        val time = tick / glanceTicks + glanceStart
+        val round = floor(time)
+        val nature = (round.toLong() + 1) * 8 + 100 * id
+        val since = (time - round - 0.1 - 0.3 * chance(nature)) * glanceTicks
+        val hold = 22 + 18 * chance(nature + 1)
+        val turned = ease(since / 9) * (1 - ease((since - 9 - hold) / 13))
+        val aside = 0.45 + 0.45 * chance(nature + 2)
+        return if (chance(nature + 3) < 0.5) -aside * turned else aside * turned
     }
 }
 

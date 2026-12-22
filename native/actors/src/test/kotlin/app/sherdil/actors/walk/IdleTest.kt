@@ -48,6 +48,21 @@ class IdleTest {
         assertTrue(one.all { a -> two.all { b -> abs(a - b) > 10 } }, "Full breaths at half ticks $one and $two")
     }
 
+    @Test fun `two idle men look aside at different ticks and a replay repeats them`() {
+        val (one, two) = pair().map { it.looks() }
+        println("Looks aside at ticks $one and $two")
+        assertTrue(one.isNotEmpty() && two.isNotEmpty(), "$one $two")
+        assertTrue(one.all { a -> two.all { b -> abs(a - b) > 10 } }, "$one $two")
+        assertEquals(listOf(one, two), pair().map { it.looks() })
+        for (man in pair()) assertTrue(man.figures.maxOf { abs(aside(it)) } < 60)
+    }
+
+    @Test fun `a man who sets off looks where he goes`() {
+        val seen = pair()[0].looks()[0]
+        val take = film(field(), seen + 40) { if (it <= seen + 5) Input() else stick(app.sherdil.rules.Gait.WALK) }
+        assertTrue(abs(aside(take.atTick(seen + 40))) < 8, "${aside(take.atTick(seen + 40))}")
+    }
+
     @Test fun `sheet of two idle men`() {
         val men = pair()
         men.forEachIndexed { i, man ->

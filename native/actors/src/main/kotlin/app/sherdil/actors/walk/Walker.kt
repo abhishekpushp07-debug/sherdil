@@ -203,7 +203,7 @@ class Walker(val id: Long, private val build: Build = Build(), seed: Long = 0) {
         twist = if (gait == Gait.STILL) 0.0 else if (backwards) turn(PI, off) else off
         hips.turnTo(aim + 0.62 * twist)
         chest.turnTo(aim + 0.2 * twist)
-        head.turnTo(aim)
+        head.turnTo(aim + calm * habits.glance(tick))
     }
 
     /** Where a boot rests beside the root. */
