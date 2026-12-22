@@ -27,6 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.22 [SOL] [T5] Show the best-ever marker (repaired)
 - [x] P026.23 [SOL] [T1] Count first-time stars
 - [x] P026.24 [SOL] [T5] Show the first-time star bonus (repaired)
+- [x] P026.27 [SOL] [T1] Synchronize all result translations
 - [ ] P026.25 [SOL] [T2] Phase gate: converge phase 26
 
 ### P026.01  Define the result view type   [SOL] [T1]
@@ -261,4 +262,13 @@ Change: src/web/audio.ts, test/app/audio.test.ts
 Do:     Use the star recipe and raise both endpoints by a major third and fifth.
 Check:  npm run test:one -- "audio: earned star"
 Expect: One matching recipe and three rising sweeps.
+If stuck: Keep the same indicators in both game views.
+
+### P026.27  Synchronize all result translations   [SOL] [T1]
+Goal:   Keep the shipped language data in step with the new captions and tips.
+Read:   design/data.json
+Change: design/data.json
+Do:     Mirror new entries in the original order and compare all entries with the runtime dictionary.
+Check:  npm run validate
+Expect: The checked-in data matches and validates.
 If stuck: Keep the same indicators in both game views.
