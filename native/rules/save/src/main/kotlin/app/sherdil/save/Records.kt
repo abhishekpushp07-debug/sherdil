@@ -80,6 +80,8 @@ class Records(
     }
 
     private fun open(envelope: Envelope): Reading {
+        require(envelope.format > 0) { "There never was a format ${envelope.format}" }
+        if (envelope.format > FORMAT) return Reading.TooNew("Format ${envelope.format} is newer than $FORMAT")
         val header = SaveReader(envelope.header).header(envelope.format)
         if (header.rules > rules) return Reading.TooNew("Rules ${header.rules} are newer than $rules")
         val place = place(header.scenario) ?: return Reading.Unsupported("There is no scenario ${header.scenario}")
