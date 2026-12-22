@@ -38,3 +38,10 @@ test('i18n: missing key returns key and logs once', () => {
   assert.equal(i18n.t('toString'), 'toString');
   assert.deepEqual(reported, ['no.such', 'toString']);
 });
+
+test('i18n: every string has three texts', () => {
+  const missing = Object.entries(STRINGS)
+    .filter(([, row]) => row.length !== 3 || [...row].some((text) => !text?.trim()))
+    .map(([key]) => key);
+  assert.deepEqual(missing, []);
+});
