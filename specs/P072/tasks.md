@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P072 Endless Mode: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.22 [SOL] [T5] Record the bot baseline in the docs
 - [x] P072.23 [SOL] [T1] Choose the music track by run time
 - [x] P072.24 [SOL] [T1] Hand the chosen track to the player
-- [ ] P072.25 [SOL] [T2] Phase gate: Endless Mode
+- [x] P072.25 [SOL] [T2] Phase gate: Endless Mode
 
 ### P072.01  Build the lobby view from the save   [SOL] [T1]
 Goal:   One function returns the lobby's best time as m:ss and its weekly rank.
@@ -252,3 +254,11 @@ Do:     1. Walk each success line in spec.md and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line without a pointer is missing work, so add a new pocket line for it.
+
+## Verification
+
+- The Home and lobby entry points rely on `endlessOpen`. A fresh browser stayed on Home and showed the Mission 10 lock message. All three languages fit 14 unlocked names.
+- `endlessScore` and `endlessResult` share whole seconds with the summary. The one-time guard and settlement pay one coin per two seconds. A two-second browser run saved one coin with no stars, retried at zero, and returned Home.
+- `test/rules/endless-wave.test.ts` checks arrivals at 312, 612 and 912 seconds. The full-field case in `test/core.test.ts` keeps 220 regular enemies in play throughout the check.
+- `test/app/endless.test.ts` exercises both score submissions, refusal and offline behavior. The game uses the offline adapter. A new lobby visit clears the weekly rank, and stale responses are discarded. Live player ranks await the server phase.
+- The ten-seed run and cap accounting are in `docs/BASELINE.md`. A music selection hook tracks changes for P077.
