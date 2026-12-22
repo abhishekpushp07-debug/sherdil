@@ -6,6 +6,7 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.World
+import kotlin.math.max
 
 /** Every amount that moves morale. The Sardar's 40 and the two break points are authored, the rest are our choices. */
 object Nerve {
@@ -58,18 +59,39 @@ class SquadNerve(val size: Int) {
 class Morale : Part {
     private val squads = sortedMapOf<Long, SquadNerve>()
 
+    /** The squad of every man ever seen, because a man who is gone still belonged somewhere. */
+    private val squadOf = sortedMapOf<Long, Long>()
+
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
     internal fun enrol(roster: Roster) {
         if (roster.men.isNotEmpty()) squads.getOrPut(roster.id) { SquadNerve(roster.men.size) }
+        for (man in roster.men) squadOf[man] = roster.id
     }
 
-    override fun copy() = Morale().also { for ((id, squad) in squads) it.squads[id] = squad.copy() }
+    /** What this tick did to every squad. */
+    internal fun weigh(world: World) {
+        for ((id, squad) in squads) {
+            val deaths = world.events.count { it is Event.Kill && squadOf[it.target] == id }
+            squad.morale = max(0.0, squad.morale - deaths * Nerve.DEATH / squad.size)
+        }
+    }
 
-    override fun digest(into: Digest) = into.addAll(squads.entries) { (id, squad) ->
-        add(id)
-        squad.digest(this)
+    override fun copy() = Morale().also {
+        for ((id, squad) in squads) it.squads[id] = squad.copy()
+        it.squadOf += squadOf
+    }
+
+    override fun digest(into: Digest) = with(into) {
+        addAll(squads.entries) { (id, squad) ->
+            add(id)
+            squad.digest(this)
+        }
+        addAll(squadOf.entries) { (man, squad) ->
+            add(man)
+            add(squad)
+        }
     }
 
     companion object {
@@ -82,3 +104,4 @@ class Morale : Part {
 /** The whole game up to here, with squads that can lose their nerve. */
 fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> below.squads(world).forEach(Morale.of(world)::enrol) }
+    .with(Stage.DAMAGE) { world -> Morale.of(world).weigh(world) }
