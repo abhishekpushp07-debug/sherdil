@@ -104,6 +104,9 @@ enum class Weapon(
 
     /** What the soldier can choose, from the slowest to the fastest. */
     val modes: List<FireMode> = FireMode.entries.filter { it == firstMode || it in selector }
+
+    /** Whether these rounds fit this gun. A blade takes none. */
+    fun accepts(rounds: Calibre) = rounds == calibre
 }
 
 /** One real gun. The serial tells it from every other gun of the same model. */
@@ -118,12 +121,24 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
     var cooldown = 0.0
     var burstShots = 0
 
+    /** The low warning has sounded since the last finished reload. */
+    var warned = false
+
+    /** A quarter of the magazine or less is left. A gun that holds one round is never low. */
+    val low get() = weapon.magazine > 1 && rounds <= weapon.magazine / 4
+    /** The special rounds loaded in it, or null for ball. These two only travel with the gun and change nothing yet. */
+    var ammoType: String? = null
+    var attachments: List<String> = emptyList()
+
     fun copy() = Gun(serial, weapon, rounds).also {
         it.mode = mode
         it.bloom = bloom
         it.bloomIdleTicks = bloomIdleTicks
         it.cooldown = cooldown
         it.burstShots = burstShots
+        it.warned = warned
+        it.ammoType = ammoType
+        it.attachments = attachments
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -135,10 +150,22 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
         add(bloomIdleTicks)
         add(cooldown)
         add(burstShots)
+        add(warned)
+        addOptional(ammoType) { add(it) }
+        addAll(attachments) { add(it) }
     }
 }
 
-enum class Slot { LONG0, LONG1, SIDE, KHUKRI }
+enum class Slot {
+    LONG0, LONG1, SIDE, KHUKRI;
+
+    /** A pistol goes at his side and every other gun on a long place. The khukri's place never holds a gun. */
+    fun fits(weapon: Weapon) = when (this) {
+        LONG0, LONG1 -> weapon.type != WeaponClass.PISTOL && weapon.type != WeaponClass.MELEE
+        SIDE -> weapon.type == WeaponClass.PISTOL
+        KHUKRI -> false
+    }
+}
 
 /** Loose rounds by calibre, never above what a man can carry. */
 class Reserve private constructor(private val rounds: IntArray) {
