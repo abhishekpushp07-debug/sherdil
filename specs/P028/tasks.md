@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P028.01 [SOL] [T1] Create the prompt engine shell
+- [x] P028.01 [SOL] [T1] Create the prompt engine shell
 - [ ] P028.02 [SOL] [T1] Show each prompt only once
 - [ ] P028.03 [SOL] [T1] Show one prompt at a time
 - [ ] P028.04 [SOL] [T1] Remove timed prompts after their time
