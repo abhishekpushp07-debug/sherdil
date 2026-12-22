@@ -74,12 +74,11 @@ internal class HandWork {
     }
 }
 
-/** How long the left hand needs to come home, and how long when it first has to put a box back. */
-private const val HOME_TICKS = 4
-private const val PUT_BACK_TICKS = 8
+/** How far a box has to come straight out before it is free of the gun. */
+private const val BOX_DEPTH = 0.06
 
-/** How far a box stops short of the gun before the last push. */
-private const val SHORT_OF_SEAT = 0.06
+/** The part of the middle stage that he spends on pulling the old box out. */
+private const val PULL_SHARE = 0.15
 
 internal fun atRest(gun: Gun): Handling {
     val sockets = SOCKETS.getValue(gun.weapon)
@@ -113,12 +112,14 @@ private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Vec3): 
     val well = SOCKETS.getValue(gun.weapon).feed!!
     val grip = boxGrip(gun.weapon)
     val seated = well + grip
-    val clear = seated + grip * (SHORT_OF_SEAT / grip.length)
+    val clear = seated + grip.unit() * BOX_DEPTH
     val share = loading.share
     return when (loading.stage) {
         ReloadStage.START -> rest.copy(left = mix(from.left, seated, smooth(share)))
         ReloadStage.MID -> if (share < 0.5) {
-            val palm = along(smooth(share * 2), seated, clear, pouch)
+            // He stops for a moment where the box comes free, so it never turns inside the well.
+            val palm = if (share < PULL_SHARE) mix(seated, clear, smooth(share / PULL_SHARE))
+            else mix(clear, pouch, smooth((share - PULL_SHARE) / (0.5 - PULL_SHARE)))
             rest.copy(left = palm, oldBox = palm - grip)
         } else {
             val palm = mix(pouch, clear, smooth(share * 2 - 1))
@@ -137,28 +138,28 @@ private fun returning(gun: Gun, from: Handling, ticks: Int): Handling {
     val rest = atRest(gun)
     val well = SOCKETS.getValue(gun.weapon).feed!!
     val box = from.oldBox ?: from.newBox
-    if (box == null || box == well) {
-        return if (ticks >= HOME_TICKS) rest else rest.copy(left = mix(from.left, rest.left, ticks / HOME_TICKS.toDouble()))
-    }
-    if (ticks >= PUT_BACK_TICKS) return rest
+    if (box == null || box == well) return rest.copy(left = steps(ticks, from.left, rest.left to 4))
+
     val grip = boxGrip(gun.weapon)
     val seated = well + grip
-    val back = (seated - from.left).length
-    val share = ticks / PUT_BACK_TICKS.toDouble()
-    val isIn = share * (back + (rest.left - seated).length) >= back
-    val left = along(share, from.left, seated, rest.left)
-    return rest.copy(left = left, oldBox = if (isIn) well else left - grip)
+    val out = grip.unit()
+    val way = from.left - seated
+    val free = (way dot out) > BOX_DEPTH || (way - out * (way dot out)).length > 0.001
+    val left = if (free) steps(ticks, from.left, seated + out * BOX_DEPTH to 4, seated to 2, rest.left to 3)
+    else steps(ticks, from.left, seated to 2, rest.left to 3)
+    return rest.copy(left = left, oldBox = if (ticks >= if (free) 6 else 2) well else left - grip)
 }
 
-/** The place this much of the way along a broken line, from 0 to 1. */
-private fun along(share: Double, vararg line: Vec3): Vec3 {
-    var left = share * line.asList().zipWithNext { a, b -> (b - a).length }.sum()
-    for (i in 1 until line.size) {
-        val leg = (line[i] - line[i - 1]).length
-        if (left < leg) return mix(line[i - 1], line[i], left / leg)
-        left -= leg
+/** Goes to one place after another, each in its own number of ticks, so that every corner falls on a tick. */
+private fun steps(ticks: Int, from: Vec3, vararg legs: Pair<Vec3, Int>): Vec3 {
+    var at = from
+    var left = ticks
+    for ((to, takes) in legs) {
+        if (left < takes) return mix(at, to, left.toDouble() / takes)
+        left -= takes
+        at = to
     }
-    return line.last()
+    return at
 }
 
 private fun smooth(share: Double) = share * share * (3 - 2 * share)

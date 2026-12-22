@@ -86,6 +86,14 @@ class BoxTest {
     }
 
     @Test
+    fun `Box · it slides straight in and out of the well, however the reload ends`() {
+        for (weapon in boxed) for (cut in listOf(null) + (2..reloadTicks(weapon))) {
+            val film = film(weapon, 5) { if (it == cut) Input(swap = Slot.SIDE) else Input(reload = it == 1) }
+            film.checkBoxPath(weapon, depth = 0.06, if (cut == null) film.ticks else 1..cut + 10, "$weapon given up on $cut")
+        }
+    }
+
+    @Test
     fun `Box · frames between two ticks lie on the way`() {
         val world = alone().also { it.arm(INSAS, 5) }
         val recent = Recent(world.soldier.id)
