@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, InstancedMesh, Matrix4, ShaderMaterial } from 'three';
+import { BoxGeometry, Color, InstancedMesh, Matrix4, ShaderMaterial, Vector2 } from 'three';
 import { relief } from './land-relief.ts';
 
 /** Bounded volumes in world metres, in far-to-near blend order. */
@@ -13,33 +13,53 @@ export function saddleBanks(width: number, depth: number) {
   });
 }
 
-export function makeValleyMist(width: number, depth: number) {
+export function makeValleyMist(width: number, depth: number, reducedMotion = false) {
   const banks = saddleBanks(width, depth);
+  const wind = new Vector2();
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { mistColor: { value: new Color(0xc4d4da) } },
+    uniforms: { mistColor: { value: new Color(0xc4d4da) }, wind: { value: wind } },
     vertexShader: /* glsl */ `
       varying vec3 proxyPoint;
       varying vec3 eye;
+      varying vec4 bankXZ;
       void main() {
         vec3 radii = vec3(instanceMatrix[0].x, instanceMatrix[1].y, instanceMatrix[2].z);
         vec3 centre = instanceMatrix[3].xyz;
         eye = (cameraPosition - centre) / radii;
+        bankXZ = vec4(centre.xz, radii.xz);
         proxyPoint = position;
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 mistColor;
+      uniform vec2 wind;
       varying vec3 proxyPoint;
       varying vec3 eye;
+      varying vec4 bankXZ;
+      float grain(vec2 p) {
+        p = fract(p * vec2(.1031, .1030));
+        p += dot(p, p.yx + 33.33);
+        return fract(p.x * p.y);
+      }
+      float billow(vec2 p) {
+        vec2 cell = floor(p);
+        vec2 f = smoothstep(0., 1., fract(p));
+        return mix(mix(grain(cell), grain(cell + vec2(1., 0.)), f.x),
+                   mix(grain(cell + vec2(0., 1.)), grain(cell + 1.), f.x), f.y);
+      }
       void main() {
         vec3 ray = normalize(proxyPoint - eye);
         vec3 closest = eye - dot(eye, ray) * ray;
+        vec2 drift = bankXZ.xy + closest.xz * bankXZ.zw - wind;
+        float folds = billow(drift * vec2(.11, .21));
+        float lace = billow(drift * vec2(.28, .53) + vec2(17.4, 23.7));
+        closest.y += (folds - .5) * .44;
         // Integral of squared radial density along the eye ray through the ellipsoid.
         float inside = max(1. - dot(closest, closest), 0.);
-        float opacity = inside * inside * sqrt(inside) * .38;
+        float opacity = inside * inside * sqrt(inside) * (.14 + .31 * folds + .09 * lace);
         if (opacity < .004) discard;
         gl_FragColor = vec4(mistColor, opacity);
         #include <tonemapping_fragment>
@@ -54,5 +74,8 @@ export function makeValleyMist(width: number, depth: number) {
     mesh.setMatrixAt(i, transform);
   }
   mesh.name = 'Distant saddle mist';
-  return { mesh };
+  function update(seconds: number) {
+    if (!reducedMotion) wind.set(seconds * .44, seconds * .15);
+  }
+  return { mesh, update };
 }

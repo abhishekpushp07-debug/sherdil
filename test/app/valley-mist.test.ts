@@ -31,11 +31,28 @@ test('valley mist: all volumes use one small depth-tested batch', () => {
   assert.equal(material.depthWrite, false);
   assert.equal(mesh.castShadow, false);
   assert.equal(mesh.receiveShadow, false);
-  assert.equal(Object.keys(material.uniforms).length, 1);
+  assert.deepEqual(Object.keys(material.uniforms), ['mistColor', 'wind']);
   const matrix = new Matrix4();
   for (const [i, bank] of saddleBanks(70, 90).entries()) {
     mesh.getMatrixAt(i, matrix);
     assert.deepEqual(matrix.elements.slice(12, 15).map(Math.fround),
       [bank.x, bank.y, bank.z].map(Math.fround));
   }
+});
+
+test('valley mist: wind follows simulation time and reduced motion keeps the same banks still', () => {
+  const moving = makeValleyMist(70, 90);
+  const still = makeValleyMist(70, 90, true);
+  const wind = moving.mesh.material.uniforms.wind!.value;
+  moving.update(10);
+  const atTen = wind.toArray();
+  assert.deepEqual(atTen, [4.4, 1.5]);
+  moving.update(10);
+  assert.deepEqual(wind.toArray(), atTen);
+  moving.update(4);
+  assert.deepEqual(wind.toArray(), [1.76, .6]);
+  assert.equal(wind, moving.mesh.material.uniforms.wind!.value);
+  still.update(10);
+  assert.deepEqual(still.mesh.material.uniforms.wind!.value.toArray(), [0, 0]);
+  assert.deepEqual(still.mesh.instanceMatrix.array, moving.mesh.instanceMatrix.array);
 });
