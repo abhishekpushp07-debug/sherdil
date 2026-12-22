@@ -14,6 +14,11 @@ export function chooseTier(p95 = 0): Tier {
   if (!Number.isFinite(p95) || p95 < 11) return 'high';
   return p95 < 17 ? 'middle' : 'low';
 }
+
+export function nextTier(tier: Tier): Tier {
+  if (tier === 'high') return 'middle';
+  return tier === 'middle' ? 'low' : 'high';
+}
 type QualityWindow = Readonly<{
   activeMs: number;
   last: number | null;

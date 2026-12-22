@@ -54,7 +54,7 @@ import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
 import { blockGestures, isDev, padAxes, readScreen, watchBack, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { overlayText, perfFrame, perfNew, summary as perfSummary, timed } from '../app/perf.ts';
-import { QUALITY, qualityFrame, qualityNew } from '../app/quality.ts';
+import { nextTier, QUALITY, qualityFrame, qualityNew, type Tier } from '../app/quality.ts';
 import { stressScene, stressTick } from '../app/stress.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
@@ -110,7 +110,11 @@ const dev = isDev(location.search);
 let perf = dev && new URLSearchParams(location.search).get('perf') === '1' ? perfNew() : null;
 const perfClock = () => performance.now();
 let quality = qualityNew();
-const fieldQuality = () => QUALITY[quality.decision?.tier ?? 'high'];
+let forcedTier: Tier | null = null;
+let qualityLabel = '';
+let labelledField = false;
+const fieldTier = (): Tier => forcedTier ?? quality.decision?.tier ?? 'high';
+const fieldQuality = () => QUALITY[fieldTier()];
 // A fresh developer run lives only in this tab. It cannot overwrite either real save slot.
 const fresh = dev && new URLSearchParams(location.search).get('fresh') === '1';
 const storage = fresh ? { ...memoryStorage(), persistent: true } : safeStorage(window);
@@ -428,6 +432,14 @@ function startStress(): void {
   route = undefined;
   perf = perfNew();
   start(6, true);
+}
+
+function forceFieldQuality(tier: Tier | null): void {
+  if (!dev || !perf || !plantedSteps) return;
+  forcedTier = tier;
+  setFxLimits(fx, fieldQuality());
+  perf = perfNew();
+  invalidate();
 }
 
 type Btn = { x: number; y: number; w: number; h: number; go: () => void };
@@ -1156,7 +1168,7 @@ function frame(now: number): void {
   } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
   const playing = screen.at === 'play' && world?.status === 'playing' && !pageAway;
   const measure = playing ? perf : null;
-  const calibrating = playing && plantedSteps && !quality.decision;
+  const calibrating = playing && plantedSteps && !quality.decision && forcedTier === null;
   let cpuMs: number | null = null;
   if (measure) {
     measure.drawMs = timed(measure.drawMs, perfClock, () => draw(now), true);
@@ -1171,14 +1183,22 @@ function frame(now: number): void {
     if (quality.decision) setFxLimits(fx, fieldQuality());
   }
   if (measure) {
-    if (perfFrame(measure, now) || !measure.labels) {
+    if (perfFrame(measure, now) || !measure.labels || labelledField !== plantedSteps) {
       measure.labels = overlayText(perfSummary(measure.tickMs), perfSummary(measure.drawMs), measure.tps, measure.fps);
+      labelledField = plantedSteps;
+      if (plantedSteps) {
+        const mode = forcedTier ? 'forced' : quality.decision ? 'auto' : 'measuring';
+        qualityLabel = `${fieldTier()} · ${mode} · ${valley.fieldPixelWidth()} px`;
+      }
     }
     box(c, 15, 111, 385, 97, '#081620ed', '#6c8895', 8);
     for (let row = 0; row < measure.labels.length; row++) {
       text(c, measure.labels[row]!, 27, 130 + 27 * row, row === 0 ? 23 : 18, row === 0 ? GOLD : PAPER, 'left', true);
     }
-    button(stressRun ? 'Restart 200-enemy scene' : '200-enemy scene', 15, 214, 294, 54, startStress, '#203e50');
+    if (plantedSteps) button(qualityLabel, 15, 214, 385, 51, () => forceFieldQuality(nextTier(fieldTier())), '#203e50');
+    else text(c, 'Tactical · native', 27, 234, 20, PAPER, 'left', true);
+    button(stressRun ? 'Restart crowd' : '200-enemy scene', 15, 271, 265, 54, startStress, '#203e50');
+    if (plantedSteps && forcedTier) button('Auto', 286, 271, 114, 54, () => forceFieldQuality(null), '#203e50');
   } else if (perf) perf.since = null;
   if (dev && !perf) {
     meter = meterFrame(meter, now);

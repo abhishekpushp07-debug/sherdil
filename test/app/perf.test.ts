@@ -8,7 +8,7 @@ import { step } from '../../src/core/sim.ts';
 import { fxNew, fxStep, fxWatch, setFxLimits, stainAlpha } from '../../src/render/fx.ts';
 import { planCache } from '../../src/render/plan.ts';
 import { fakeCanvas } from './fake-canvas.ts';
-import { chooseTier, fieldRenderUnits, QUALITY, qualityFrame, qualityNew } from '../../src/app/quality.ts';
+import { chooseTier, fieldRenderUnits, nextTier, QUALITY, qualityFrame, qualityNew } from '../../src/app/quality.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -146,6 +146,15 @@ test('quality window: the tier is decided once after five seconds', () => {
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\bqualityFrame\(/);
   assert.match(main, /\bsetFxLimits\(/);
+});
+
+test('quality cycle: high goes to middle, low and back', () => {
+  assert.equal(nextTier('high'), 'middle');
+  assert.equal(nextTier('middle'), 'low');
+  assert.equal(nextTier('low'), 'high');
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\bnextTier\(/);
+  assert.match(main, /\bvalley\.fieldPixelWidth\(/);
 });
 
 test('memory lists: 18000 ticks of effects stay within limits', () => {
