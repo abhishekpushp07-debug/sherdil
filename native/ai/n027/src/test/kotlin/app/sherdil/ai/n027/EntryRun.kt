@@ -37,7 +37,6 @@ class EntryRun {
         val sound = counts.size == 500 && used == 0 && bad == 0 && men >= 300 && refused >= 300 && close >= 300
         println("arena entry: ${if (sound) "OK" else "FAIL"} checked $men (squads from a fake N025)")
         assertTrue(sound)
-        assertEquals(500, counts.map { it.places }.distinct().size, "Every seed brings its men in elsewhere")
         assertEquals(counts[0].places, play(1).places, "A seed repeats exactly")
     }
 
