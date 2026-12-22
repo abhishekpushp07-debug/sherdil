@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import effects from '../../design/effects.json' with { type: 'json' };
 import haptics from '../../design/haptics.json' with { type: 'json' };
+import medals from '../../design/medals.json' with { type: 'json' };
 import soundMap from '../../design/sound-map.json' with { type: 'json' };
 import sounds from '../../design/sfx.json' with { type: 'json' };
 import unlocks from '../../design/unlocks.json' with { type: 'json' };
@@ -172,3 +173,12 @@ test('izzat: grenade strings are clean', () => checkWeaponStrings('grenade'));
 test('izzat: mortar strings are clean', () => checkWeaponStrings('mortar'));
 test('izzat: bofors strings are clean', () => checkWeaponStrings('bofors'));
 test('izzat: bayonet strings are clean', () => checkWeaponStrings('bayonet'));
+
+test('medals: sipahi medals', () => {
+  const normalize = (text: string) => text.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}]+/gu, ' ');
+  const names = ['sipahi', 'सिपाही', ENEMIES.sipahi.name, ...(STRINGS['enemy.sipahi'] ?? [])].map(normalize);
+  for (const medal of medals) {
+    const condition = normalize(medal.how);
+    assert.ok(names.every(name => !condition.includes(name)), medal.id);
+  }
+});
