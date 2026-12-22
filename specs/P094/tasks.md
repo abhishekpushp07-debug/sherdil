@@ -2,28 +2,33 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P094.01 [YOU] [T5] Owner names and connects the cheapest phone
-- [ ] P094.02 [SOL] [T1] Keep rolling timing numbers
+- [x] P094.02 [SOL] [T1] Keep rolling timing numbers
 - [ ] P094.03 [SOL] [T1] Time every tick and every draw
 - [ ] P094.04 [SOL] [T1] Show the speed overlay on the phone
 - [ ] P094.05 [SOL] [T1] Make a 200 enemy test scene
-- [ ] P094.06 [YOU] [T5] Record the starting numbers on the phone
-- [ ] P094.07 [YOU] [T5] Time the parts of a draw
-- [ ] P094.08 [SOL] [T1] Decide when the ground cache is stale
-- [ ] P094.09 [ASTRA] [T5] Cache the ground to an offscreen canvas
-- [ ] P094.10 [ASTRA] [T1] Cache obstacle pictures
-- [ ] P094.11 [SOL] [T1] Know what is on screen
-- [ ] P094.12 [ASTRA] [T5] Skip drawing what is off screen
 - [ ] P094.13 [SOL] [T1] Cap the decals
 - [ ] P094.14 [SOL] [T1] Cap the particles
+- [ ] P094.20 [SOL] [T5] Write the battery and heat test steps
+- [ ] P094.22 [SOL] [T1] Keep effect lists from growing forever
 - [ ] P094.15 [SOL] [T1] Define three quality tiers
 - [ ] P094.16 [ASTRA] [T1] Pick the tier from the first five seconds
 - [ ] P094.17 [SOL] [T1] Show and force the tier in debug
+- [ ] P094.08 [SOL] [T1] Decide when the ground cache is stale
+- [ ] P094.11 [SOL] [T1] Know what is on screen
+- [ ] P094.12 [ASTRA] [T5] Skip drawing what is off screen
+
+## Outstanding measurements and tuning
+
+This build has no attached low-end Android phone. Keep measurements, optional bitmap caches, device tuning and convergence open. Headless Chromium checks cannot supply those results.
+
+- [ ] P094.01 [YOU] [T5] Owner names and connects the cheapest phone
+- [ ] P094.06 [YOU] [T5] Record the starting numbers on the phone
+- [ ] P094.07 [YOU] [T5] Time the parts of a draw
+- [ ] P094.09 [ASTRA] [T5] Cache the ground to an offscreen canvas
+- [ ] P094.10 [ASTRA] [T1] Cache obstacle pictures
 - [ ] P094.18 [YOU] [T5] Measure again and compare
 - [ ] P094.19 [ASTRA] [T5] Find the cost if ticks are slow
-- [ ] P094.20 [SOL] [T5] Write the battery and heat test steps
 - [ ] P094.21 [YOU] [T5] Run the battery and heat test
-- [ ] P094.22 [SOL] [T1] Keep effect lists from growing forever
 - [ ] P094.23 [YOU] [T5] Measure memory over ten minutes
 - [ ] P094.24 [SOL] [T5] Sum up the device results
 - [ ] P094.25 [SOL] [T2] Phase gate: converge and tick the success list
