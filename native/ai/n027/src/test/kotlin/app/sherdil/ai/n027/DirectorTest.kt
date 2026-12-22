@@ -37,6 +37,7 @@ import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.plus
 import app.sherdil.rules.randomPilot
 import app.sherdil.rules.times
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -743,6 +744,91 @@ class DirectorTest {
         repeat(200) { sorted.step(world, Input(holdFire = true)) }
         assertTrue(world.isFar(man))
         assertEquals(open[0], man.pos)
+    }
+
+    /** N021 hears at the very end of a tick, whoever is far. Whoever hears a shot is alert. */
+    private fun Rules.withFakeEars() = with(Stage.END) { world ->
+        for (event in world.events) if (event is Event.Noise) {
+            for (foe in world.foes) if (distance(event.at, foe.pos) <= event.radius) {
+                Fake.of(world).heard[foe.id] = event.at
+                Fake.of(world).threats[foe.id] = Threat.ALERT
+            }
+        }
+    }
+
+    /** One tick in which someone does something loud or harmful in the fire stage. */
+    private fun World.play(act: (World) -> Unit = {}) =
+        Rules.BASE.with(Stage.FIRE) { act(it) }.withFakeMinds().withFakeEars().withDirector(FakeBelow).step(this, Input(holdFire = true))
+
+    @Test
+    fun `Director · noise wakes a far foe`() {
+        val world = beat(*open)
+        val man = world.foes[0]
+        world.play()
+        assertTrue(world.isFar(man))
+        val muzzle = Vec2(200.0, 240.0)
+        // He is full in the world that this tick leaves behind. His eyes and his mind work from the next tick on.
+        world.play { it.events += Event.Noise(it.soldier.id, muzzle, radius = 85.0) }
+        assertFalse(world.isFar(man))
+        assertEquals(muzzle, Fake.of(world).heard[man.id])
+        assertNull(Fake.of(world).looks[man.id])
+        world.play()
+        assertFalse(world.isFar(man))
+        assertEquals(1, Fake.of(world).looks[man.id])
+
+        // A wound alone wakes him too. He gets one full tick to make up his mind about it.
+        val shot = beat(*open)
+        val victim = shot.foes[0]
+        shot.play()
+        shot.play { it.events += hit(victim.id, 20.0) }
+        assertFalse(shot.isFar(victim))
+        val copy = shot.copy()
+        for (each in listOf(shot, copy)) {
+            each.play()
+            assertEquals(1, Fake.of(each).looks[victim.id])
+            each.play()
+            assertTrue(each.isFar(victim), "Still calm, he is far again")
+        }
+
+        // A shout reaches him through the phases below, in the stage in which they think.
+        val told = beat(*open)
+        Rules.BASE.with(Stage.AI) { Fake.of(it).threats[told.foes[0].id] = Threat.SUSPICIOUS }.withDirector(FakeBelow).step(told, Input())
+        assertFalse(told.isFar(told.foes[0]))
+    }
+
+    @Test
+    fun `Director · a noise that wakes forty keeps the best twenty four`() {
+        val world = field(CoverKind.BRICK_WALL to Shape.Box(100.0, 260.0, 200.0, 1.0))
+        val men = List(40) { world.stand(Vec2(160.0 + it * 2, 290.0)) }
+        world.play()
+        assertTrue(men.all { world.isFar(it) })
+        world.play { it.events += Event.Noise(it.soldier.id, Vec2(200.0, 240.0), radius = 85.0) }
+        assertEquals(men.sortedBy { distance(it.pos, world.soldier.pos) }.take(24).toSet(), men.filter { !world.isFar(it) }.toSet())
+        assertEquals(40, Fake.of(world).heard.size, "The others remember what they heard")
+    }
+
+    @Test
+    fun `Director · intensity rows are written as csv`() {
+        val rows = listOf(Sample(0, 0.0, 0, 100.0), Sample(1, 36.5, 3, 87.25), Sample(2, 100.0, 12, 0.0))
+        assertEquals("second,intensity,fighting,health\n0,0.00,0,100.00\n1,36.50,3,87.25\n2,100.00,12,0.00\n", intensityCsv(rows))
+        val local = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            assertEquals("second,intensity,fighting,health\n1,36.50,3,87.25\n", intensityCsv(rows.subList(1, 2)), "A comma always parts two columns")
+        } finally {
+            Locale.setDefault(local)
+        }
+
+        val world = field()
+        world.threaten(Threat.FIGHTING, 3)
+        world.threaten(Threat.OUT, 2)
+        val rules = Rules.BASE.withDirector(FakeBelow)
+        val samples = (0 until 90).mapNotNull {
+            rules.step(world, Input(holdFire = true))
+            if (it == 60) world.soldier.hp = 40.0
+            sample(world, FakeBelow)
+        }
+        assertEquals(listOf(Sample(1, 20.0, 3, 100.0), Sample(2, 36.0, 3, 100.0), Sample(3, 36.0, 3, 40.0)), samples.map { it.copy(intensity = (it.intensity * 100).roundToInt() / 100.0) }, "One row for each second")
     }
 
     private companion object {

@@ -16,6 +16,16 @@ val Vec2.length get() = sqrt(x * x + y * y)
 
 fun distance(a: Vec2, b: Vec2) = (b - a).length
 
+/** Metres from a point to the nearest place on the straight line between two others. */
+fun distanceToLine(point: Vec2, a: Vec2, b: Vec2): Double {
+    val line = b - a
+    val away = point - a
+    val square = line.x * line.x + line.y * line.y
+    if (square == 0.0) return away.length
+    val t = (away.x * line.x + away.y * line.y) / square
+    return distance(point, between(a, b, t.coerceIn(0.0, 1.0)))
+}
+
 /** The point a share t of the way from a to b. */
 fun between(a: Vec2, b: Vec2, t: Double) = Vec2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 

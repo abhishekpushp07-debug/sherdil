@@ -1,5 +1,8 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.pressure.throwGrenade
+import app.sherdil.ai.pressure.withPressure
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -28,12 +31,11 @@ class IzzatTest {
     private fun tick(input: Input = Input(), what: () -> Unit = {}) {
         happening = what
         rules.step(world, input)
-        below.blasts = emptyList()
     }
 
     /** An explosion that really hurts whoever stands within five metres of it. Nobody named means the soldier threw it. */
     private fun explode(at: Vec2, by: Long = world.soldier.id, thrown: Long = world.tick, damage: Double = 30.0) = tick {
-        below.blasts = listOf(Blast(by, at, radius = 5.0, thrown))
+        world.events += Exploded(by, at, radius = 5.0, thrownTick = thrown)
         for (foe in world.foes.toList()) applyHit(world, Hit(foe.id, damage, Cause.BLAST, at, by))
     }
 
@@ -222,5 +224,40 @@ class IzzatTest {
         assertEquals(Word.IZZAT_LOST, izzatWord(before = 100, after = 75))
         assertEquals(Word.IZZAT_GAIN, izzatWord(before = 75, after = 77))
         assertNull(izzatWord(before = 100, after = 100), "Nothing rose, so nothing is said")
+    }
+
+    /** The soldier throws a real grenade at a man who gives up now or before. Answers what he did, once it has gone off. */
+    private fun grenadeAt(alreadyPrisoner: Boolean): List<Deed> {
+        val rules = Rules.BASE.withPressure().withMorale(below)
+        val world = field()
+        val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 35.0))
+        below.squads = listOf(Roster(1, listOf(man)))
+        fun breakHim() {
+            Morale.of(world)[1]!!.morale = 100.0
+            rules.step(world, Input())
+            Morale.of(world)[1]!!.morale = 10.0
+            rules.step(world, Input())
+            assertEquals(true, world.foe(man)!!.surrendered)
+        }
+        rules.step(world, Input())
+        if (alreadyPrisoner) breakHim()
+        throwGrenade(world, world.soldier.id, world.soldier.pos, world.foe(man)!!.pos)
+        if (!alreadyPrisoner) breakHim()
+        var bursts = 0
+        repeat(120) {
+            rules.step(world, Input())
+            bursts += world.events.count { it is Exploded }
+        }
+        assertEquals(1, bursts)
+        assertEquals(true, world.foe(man)!!.hp < 100.0, "It really hurt him")
+        return Morale.of(world).deeds
+    }
+
+    @Test
+    fun `Izzat · a real grenade thrown at a prisoner costs a quarter`() {
+        val deeds = grenadeAt(alreadyPrisoner = true)
+        assertEquals(1, deeds.size)
+        assertEquals(75, izzatAfter(100, deeds))
+        assertEquals(emptyList(), grenadeAt(alreadyPrisoner = false), "He gave up while it was in the air")
     }
 }
