@@ -13,10 +13,10 @@ data class PlannedSquad(val id: Long, val members: List<Long>)
 enum class EntryKind { EDGE, DOOR, VEHICLE }
 
 /** A place where men may join the fight. */
-data class Entry(val id: Long, val pos: Vec2, val kind: EntryKind)
+data class EntryPoint(val id: Long, val pos: Vec2, val kind: EntryKind)
 
 /** What an author decides about squads. It is plain data beside the scenario it belongs to. */
-data class SquadPlan(val squads: List<PlannedSquad> = emptyList(), val entries: List<Entry> = emptyList()) {
+data class SquadPlan(val squads: List<PlannedSquad> = emptyList(), val entries: List<EntryPoint> = emptyList()) {
     /** Everything that is wrong with this plan for that scenario, in words an author can act on. */
     fun problems(scenario: Scenario): List<String> = buildList {
         repeated(squads.map { it.id }).forEach { add("Duplicate squad $it") }

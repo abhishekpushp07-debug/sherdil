@@ -4,7 +4,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /** Cover this close in front of a target shelters whatever is lower than its top. */
 private const val SHELTER_METRES = 1.5
@@ -16,39 +15,24 @@ private const val LAMP_METRES = 10.0
 private const val SOLDIER_SIGHT = 340.0
 private const val HALVED = 0.5
 
+/** A line that reaches a corner within this share of its length touches it. */
+private const val CORNER = 1e-12
+
 /** How far along the line it first touches the shape, from 0 to 1, or null. Starting inside gives 0. */
-fun crossing(from: Vec2, to: Vec2, shape: Shape): Double? = when (shape) {
-    is Shape.Circle -> crossCircle(from, to, shape)
-    is Shape.Box -> crossBox(from, to, shape)
+fun crossing(from: Vec2, to: Vec2, shape: Shape): Double? {
+    if (from in shape) return 0.0
+    if (to !in shape && !touches(from, to, shape)) return null
+    return shape.enter(from, to.x - from.x, to.y - from.y).coerceIn(0.0, 1.0)
 }
 
-private fun crossCircle(from: Vec2, to: Vec2, circle: Shape.Circle): Double? {
-    val line = to - from
-    val x = circle.x - from.x
-    val y = circle.y - from.y
-    val outside = x * x + y * y - circle.r * circle.r
-    if (outside <= 0.0) return 0.0
-    val along = x * line.x + y * line.y
-    if (along <= 0.0) return null
-    // The cross product avoids subtracting two long squared distances when the line only grazes.
-    val cross = x * line.y - y * line.x
-    val reach = circle.r * circle.r * (line.x * line.x + line.y * line.y) - cross * cross
-    if (reach < 0.0) return null
-    return (outside / (along + sqrt(reach))).takeIf { it <= 1.0 }
-}
-
-private fun crossBox(from: Vec2, to: Vec2, box: Shape.Box): Double? {
-    var enter = 0.0
-    var exit = 1.0
-    fun narrow(near: Double, far: Double, step: Double): Boolean {
-        if (step == 0.0) return near <= 0.0 && far >= 0.0
-        enter = max(enter, min(near / step, far / step))
-        exit = min(exit, max(near / step, far / step))
-        return true
-    }
-    val hits = narrow(box.x - from.x, box.x + box.w - from.x, to.x - from.x) &&
-        narrow(box.y - from.y, box.y + box.h - from.y, to.y - from.y)
-    return if (hits && enter <= exit) enter else null
+/** Always worked out from the same end, so rounding never lets one man see through a corner that blocks the other. */
+private fun touches(from: Vec2, to: Vec2, shape: Shape): Boolean {
+    if (to.x < from.x || to.x == from.x && to.y < from.y) return touches(to, from, shape)
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val enter = shape.enter(from, dx, dy)
+    val leave = shape.leave(from, dx, dy)
+    return enter <= leave + CORNER && enter <= 1.0 && leave >= 0.0
 }
 
 private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
@@ -69,28 +53,32 @@ private fun obstructed(
         if (terrain.level && min(eye, target) > height) continue
         // A man can always look and shoot out of the piece he touches.
         val near = crossing(from, to, piece.shape)?.takeIf { it > 0.0 } ?: continue
-        if (eye + (target - eye) * near > height + terrain.height(between(from, to, near))) {
-            // The far face can stand on higher ground, or meet a line that comes down behind the piece.
-            val far = crossing(to, from, piece.shape) ?: continue
-            val top = height + terrain.height(between(to, from, far))
-            val sheltered = target <= top && !towers(ground, farGround) && far * distance(from, to) <= SHELTER_METRES + HAIR
-            if (!sheltered && target + (eye - target) * far > top) continue
-        }
+        val behind = crossing(to, from, piece.shape) ?: continue
+        val sheltered = behind * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground, farGround) &&
+            target <= height + terrain.height(between(to, from, behind))
+        val at = terrain.meets(from, eye, to, target, height, near, max(near, 1 - behind)) ?: if (sheltered) near else continue
         if (contacts == null) return true
-        contacts += Contact(near, piece)
+        contacts += Contact(at, piece)
     }
     return !contacts.isNullOrEmpty()
 }
 
+/** Where the ground itself stops the line, or null. */
+private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
+    if (terrain.level) null else terrain.meets(from, terrain.height(from) + fromHeight, to, terrain.height(to) + toHeight, above = 0.0)
+
 fun lineOfSight(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
-    !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null)
+    !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null) && world.groundStop(from, fromHeight, to, toHeight) == null
 
 /** The same answer without the grid, for checking it. */
 internal fun lineOfSightByHand(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
-    !obstructed(world, from, fromHeight, to, toHeight, world.cover, null)
+    !obstructed(world, from, fromHeight, to, toHeight, world.cover, null) && world.groundStop(from, fromHeight, to, toHeight) == null
 
-/** What a round goes through. Crossed names each piece in order, up to and including the one that stops it. */
-class BulletPath(val crossed: List<Cover>, val stoppedAt: Double?, val scale: Double) {
+/**
+ * What a round goes through. Crossed names each piece in order, up to and including the one that stops it.
+ * When the round stops and no piece stopped it, the ground did.
+ */
+class BulletPath(val crossed: List<Cover>, val stoppedAt: Double?, val stoppedBy: Cover?, val scale: Double) {
     val blocked get() = stoppedAt != null
 }
 
@@ -100,14 +88,16 @@ fun bulletPath(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight:
     val contacts = mutableListOf<Contact>()
     obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), contacts)
     contacts.sortWith(compareBy({ it.t }, { it.piece.id }))
+    val ground = world.groundStop(from, fromHeight, to, toHeight)
     val crossed = mutableListOf<Cover>()
     var scale = 1.0
     for (contact in contacts) {
+        if (ground != null && contact.t > ground) break
         crossed += contact.piece
-        if (!contact.piece.kind.material.lets(penetration)) return BulletPath(crossed, contact.t, 0.0)
+        if (!contact.piece.kind.material.lets(penetration)) return BulletPath(crossed, contact.t, contact.piece, 0.0)
         scale *= HALVED
     }
-    return BulletPath(crossed, null, scale)
+    return BulletPath(crossed, ground, null, if (ground == null) scale else 0.0)
 }
 
 val Body.eyes get() = stance.row.eyes

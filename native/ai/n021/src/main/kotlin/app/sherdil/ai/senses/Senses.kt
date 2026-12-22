@@ -8,6 +8,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.hostile
 import kotlin.math.max
 
 /**
@@ -110,6 +111,9 @@ class Sense {
 class Senses : Part {
     private val byFoe = sortedMapOf<Long, Sense>()
 
+    /** The soldier was rolling at the end of the last tick, so that roll has made its noise. */
+    internal var rolling = false
+
     operator fun get(foe: Foe) = get(foe.id)
 
     operator fun get(id: Long): Sense = byFoe.getOrPut(id) { Sense() }
@@ -117,12 +121,18 @@ class Senses : Part {
     /** The foes the player should be warned of, by id, lowest first. */
     val threats: List<Long> get() = TODO("N021.29")
 
-    override fun copy() = Senses().also { for ((id, sense) in byFoe) it.byFoe[id] = sense.copy() }
+    override fun copy() = Senses().also {
+        for ((id, sense) in byFoe) it.byFoe[id] = sense.copy()
+        it.rolling = rolling
+    }
 
     /** Asking about a foe may give him an empty memory. That is not a change, so empty ones are left out. */
-    override fun digest(into: Digest) = into.addAll(byFoe.entries.filter { it.value.mark != EMPTY }) { (id, sense) ->
-        add(id)
-        sense.digest(this)
+    override fun digest(into: Digest) = with(into) {
+        addAll(byFoe.entries.filter { it.value.mark != EMPTY }) { (id, sense) ->
+            add(id)
+            sense.digest(this)
+        }
+        add(rolling)
     }
 
     companion object {
@@ -137,8 +147,13 @@ class Senses : Part {
     }
 }
 
-/** Makes a foe at least this sure of a place he saw, heard or was told about. It never makes him less sure. */
-fun raise(world: World, foe: Foe, level: Notice, at: Vec2) = learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+/**
+ * Makes a foe at least this sure of a place he saw, heard or was told about. It never makes him less sure, and it does
+ * nothing to a foe who is dead or gave up.
+ */
+fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
+    if (foe.hostile) learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+}
 
 /** Something new about this place makes a foe this aware, and he tells each level he passes on the way up. */
 internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {
@@ -148,5 +163,5 @@ internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {
     sense.unseenTicks = 0
 }
 
-/** Adds eyes and ears to every foe. */
-fun Rules.withSenses(): Rules = with(Stage.SENSES, ::watch)
+/** Adds eyes and ears to every foe. They listen at the end of a tick, after every step and shot of that tick. */
+fun Rules.withSenses(): Rules = with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear)

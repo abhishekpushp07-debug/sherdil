@@ -33,19 +33,19 @@ class StepTest {
     @Test
     fun `Step · events last one tick and death ends the run`() {
         val world = range.world(seed = 7)
-        world.events += Event.Lost
+        world.events += Event.Lost()
         rules.step(world, Input())
         assertEquals(emptyList(), world.events)
 
         world.soldier.hp = 0.0
         rules.step(world, Input())
         assertEquals(Status.LOST, world.status)
-        assertEquals(listOf<Event>(Event.Lost), world.events)
+        assertEquals(listOf<Event>(Event.Lost()), world.events)
         assertEquals(2, world.tick)
 
         rules.step(world, Input(mx = 1.0))
         assertEquals(2, world.tick)
-        assertEquals(listOf<Event>(Event.Lost), world.events)
+        assertEquals(listOf<Event>(Event.Lost()), world.events)
         assertEquals(range.soldier, world.soldier.pos)
     }
 
