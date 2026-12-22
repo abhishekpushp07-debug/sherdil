@@ -2,7 +2,7 @@ import { homeView } from '../../src/app/home.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, endMission, endlessOpen, loadoutForSave, missionOpen, partTwoOpen, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { applyResult, endMission, endlessOpen, loadoutForSave, missionOpen, partTwoOpen, popupNext, recordResult, totalStars, unlocked, wonIds, type Unlock } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
 import type { RunResult } from '../../src/core/types.ts';
@@ -100,6 +100,19 @@ test('totals include both outcomes and Endless runs', () => {
 function runResult(overrides: Partial<RunResult> = {}): RunResult {
   return { mission: 1, seed: 42, won: false, seconds: 120, kills: 5, damageTaken: 100, hpLeft: 0, level: 1, leaks: 0, stars: 0, ...overrides };
 }
+
+test('progress: popups leave the queue one at a time in order', () => {
+  const queue: readonly Unlock[] = Object.freeze([{ kind: 'saathi', id: 'gunner' }, { kind: 'saathi', id: 'medic' }]);
+  const first = popupNext(queue);
+  assert.deepEqual(first, { item: queue[0], rest: [queue[1]] });
+  assert.ok(first);
+  assert.notEqual(first.rest, queue);
+  assert.equal(queue.length, 2);
+  const second = popupNext(first.rest);
+  assert.deepEqual(second, { item: queue[1], rest: [] });
+  assert.ok(second);
+  assert.equal(popupNext(second.rest), null);
+});
 
 test('progress: apply returns a new save and leaves the old one', () => {
   const save = newSave();

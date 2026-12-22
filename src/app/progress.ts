@@ -32,6 +32,11 @@ function rewardUnlocks(reward: Reward): Unlock[] {
   }
 }
 
+export function popupNext(queue: readonly Unlock[]): { item: Unlock; rest: readonly Unlock[] } | null {
+  const item = queue[0];
+  return item ? { item, rest: queue.slice(1) } : null;
+}
+
 type MissionResult = Readonly<Pick<RunResult, 'mission' | 'won' | 'stars' | 'seconds' | 'kills'>>;
 
 export function applyResult(save: Save, run: MissionResult): { save: Save; unlocked: Unlock[] } {
