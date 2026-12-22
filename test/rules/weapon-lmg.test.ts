@@ -133,3 +133,41 @@ test('lmg: the ring turns between bursts', () => {
   assert.ok(first?.length && direction !== undefined);
   assert.ok(first.every((angle) => Math.abs(1 - Math.cos(direction - angle)) > 1e-9), 'a new angle is not a reordering of the same ring');
 });
+
+test('lmg: rate changes', () => {
+  function bursts(powers: Partial<Pick<World['p'], 'gussa' | 'goli' | 'carrying'>>): number {
+    const world = lmgRange();
+    Object.assign(world.p, powers);
+    let count = 0;
+    for (let tick = 0; tick < 10 / DT; tick++) {
+      tickRange(world);
+      count += lmgTriggers(world);
+    }
+    return count;
+  }
+
+  const normal = bursts({});
+  assert.equal(normal, 7);
+  // Sustain the powers for all ten seconds to test rate independently of pickup duration.
+  const cases = [[bursts({ gussa: 11 }), 2], [bursts({ goli: 11 }), 1.5], [bursts({ carrying: 1 }), 0.5]] as const;
+  for (const [count, rate] of cases) {
+    assert.ok(Math.abs(count - normal * rate) <= 1, `rate ${rate}, Count: ${count}`);
+  }
+
+  function damageOfOneHit(gussa: number): number {
+    const world = lmgRange();
+    const dummy = world.enemies[0]!;
+    world.enemies = [dummy];
+    world.p.gussa = gussa;
+    fireWeapons(world);
+    const shot = world.shots[0]!;
+    const time = 70 / Math.hypot(shot.vel.x, shot.vel.y);
+    dummy.pos = { x: world.p.pos.x + shot.vel.x * time, y: world.p.pos.y + shot.vel.y * time };
+    world.shots = [shot];
+    for (let tick = 0; tick < 10 && world.shots.length; tick++) updateShots(world);
+    return dummy.maxHp - dummy.hp;
+  }
+  const damage = damageOfOneHit(0);
+  assert.equal(damage, 6);
+  assert.equal(damageOfOneHit(1), damage * 2);
+});
