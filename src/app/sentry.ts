@@ -55,5 +55,20 @@ export function sentryControl() {
     }
     return true;
   }
-  return { read, toggle, pointer, get close() { return close; } };
+  function back(now: number, spin: number, reduced: boolean) {
+    if (!close) return false;
+    toggle(now,spin,reduced);
+    return true;
+  }
+  function cancel() { finger = undefined; }
+  function key(key: string, now: number, spin: number, reduced: boolean) {
+    const k = key.toLowerCase();
+    if (k==='i') toggle(now,spin,reduced);
+    else if (close && (k==='a'||k==='d')) {
+      cancel();
+      held = shortest(held+(k==='a' ? -1 : 1)*Math.PI/12);
+    } else return false;
+    return true;
+  }
+  return { read, toggle, pointer, cancel, key, back, get close() { return close; } };
 }

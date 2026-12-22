@@ -27,3 +27,32 @@ test('sentry inspection: a swipe turns the figure and reduced motion skips the z
   s.toggle(50,0,true);
   assert.equal(s.read(50,0,true).zoom,0);
 });
+
+test('sentry inspection: vertical swipes, competing fingers and interruption cannot open the lens', () => {
+  const s = sentryControl();
+  const down = {kind:'down',x:250,y:200,id:3} as const;
+  s.pointer(down,0,0,false);
+  assert.equal(s.pointer({...down,id:6,y:660},0,0,false),true);
+  s.pointer({...down,id:6,kind:'up'},0,0,false);
+  assert.equal(s.close,false);
+  s.pointer({...down,kind:'move',y:340},0,0,false);
+  s.pointer({...down,kind:'up'},0,0,false);
+  assert.equal(s.close,false);
+  s.pointer(down,0,0,false);
+  s.cancel();
+  assert.equal(s.pointer({...down,kind:'up'},0,0,false),false);
+  assert.equal(s.close,false);
+});
+
+test('sentry inspection: idle keyboard steps and back restore the same bearing', () => {
+  const s = sentryControl();
+  assert.equal(s.key('a',0,0,true),false);
+  assert.equal(s.key('i',0,0,true),true);
+  assert.equal(s.key('A',0,0,true),true);
+  assert.ok(s.read(0,0,true).angle<0);
+  assert.equal(s.key('d',0,0,true),true);
+  assert.ok(Math.abs(s.read(0,0,true).angle)<1e-6);
+  assert.equal(s.back(0,0,true),true);
+  assert.equal(s.back(0,0,true),false);
+  assert.equal(s.key('ArrowLeft',0,0,true),false);
+});
