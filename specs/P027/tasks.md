@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.03 [SOL] [T1] Keep the highest stars
 - [x] P027.04 [SOL] [T1] Ignore stars on a loss
 - [x] P027.05 [SOL] [T1] Record best time and kills
-- [ ] P027.06 [SOL] [T1] Record the longest Endless run
+- [x] P027.06 [SOL] [T1] Record the longest Endless run
 - [ ] P027.07 [SOL] [T1] List won missions and total stars
 - [ ] P027.08 [SOL] [T1] Build the loadout from the save
 - [ ] P027.09 [SOL] [T1] Start missions with the saved loadout

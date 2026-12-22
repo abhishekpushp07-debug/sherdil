@@ -23,6 +23,10 @@ const missionIds = MISSIONS.map(({ id }) => id);
 export type Unlock = Exclude<Reward, { kind: 'coins' | 'saathi' }> | { readonly kind: 'saathi'; readonly id: SaathiKind };
 
 export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
+  if (run.mission === ENDLESS.id && Number.isFinite(run.seconds)) {
+    const endlessBest = Math.max(save.endlessBest, run.seconds);
+    return { save: { ...save, endlessBest }, unlocked: [] };
+  }
   if (!run.won || !missionIds.includes(run.mission)) return { save: { ...save }, unlocked: [] };
   const stars = { ...save.stars, [run.mission]: Math.max(save.stars[run.mission] ?? 0, run.stars) };
   return { save: recordBest({ ...save, stars }, run.mission, run.seconds, run.kills, true), unlocked: [] };

@@ -144,3 +144,16 @@ test('progress: best keeps the better run', () => {
   assert.deepEqual(faster.best, { 1: { seconds: 90, kills: 20 } });
   assert.deepEqual(lost.best, faster.best);
 });
+
+test('progress: endless keeps the longest time', () => {
+  const initial = newSave();
+  const mission = ENDLESS.id;
+  const longest = applyResult(initial, runResult({ mission, seconds: 120.5 }));
+  const shorter = applyResult(longest.save, runResult({ mission, won: true, stars: 3, seconds: 70 }));
+  assert.equal(initial.endlessBest, 0);
+  assert.equal(longest.save.endlessBest, 120.5);
+  assert.equal(shorter.save.endlessBest, 120.5);
+  assert.deepEqual(shorter.save.stars, {});
+  assert.deepEqual(shorter.save.best, {});
+  assert.deepEqual(shorter.unlocked, []);
+});
