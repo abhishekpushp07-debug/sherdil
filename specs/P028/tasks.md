@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P028 Tutorial prompts: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.26 [SOL] [T1] Keep the design dictionary aligned with the guidance
 - [x] P028.27 [SOL] [T1] Check slow motion at the exact tick boundary
 - [x] P028.24 [SOL] [T5] Play the first mission as a newcomer
-- [ ] P028.25 [SOL] [T2] Phase gate: converge phase 28
+- [x] P028.25 [SOL] [T2] Phase gate: converge phase 28
 
 ### P028.01  Create the prompt engine shell   [SOL] [T1]
 Goal:   A pure step function takes prompt state and a world and returns the new state.
@@ -272,3 +274,11 @@ Do:     Advance by consecutive one-fifteenth second intervals with a live warnin
 Check:  npm run test:one -- "tutorial: fifteen slow"
 Expect: Ordinary speed resumes on the next step.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- The state tests cover all four instructions, danger preemption and a two-second reading gap. A sighting must be alive and within both 420 pixels and current vision. First encounters appear in type order while the enemies remain visible. Reading time stops at card choice.
+- A fresh Chromium profile in Hinglish saw movement, the first Sipahi, orange Josh and the card arrow. The run reached its first upgrade at 2:30 remaining. A restart reached the cards again without replaying those hints. The existing English profile with 245 coins stayed unchanged in both real slots. A separate run checked that no tutorial save changed during combat.
+- In WebGL the design box at 970 overlapped the supply arrows. The field now places guidance below the locator and above the helmet. On the overhead camera, it moves above a low player. Neither view covered the soldier in the checked poses. The first hand had only the starting rifle. Its arrow now points to that card when the centre row is empty.
+- Tests at 10, 30, 60 and 120 frames per second gave fifteen ticks during the first second of warning and thirty the next. A separate fifteen-step check guards against accumulated rounding extending the slowdown.
+- The text fit tool checked 420 captions including 36 tutorial translations with zero overflows. All 709 pre-gate tests passed.
