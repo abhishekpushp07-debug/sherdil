@@ -78,6 +78,7 @@ internal fun advanceReload(world: World) {
         return
     }
     soldier.action = null
+    gun.warned = false
     world.events += Event.ReloadDone(gun.weapon)
 }
 
