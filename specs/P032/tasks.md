@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.03 [SOL] [T1] Test the level 8 firing pattern
 - [x] P032.04 [SOL] [T1] Test that it waits when nothing is near
 - [x] P032.05 [SOL] [T1] Test radial range and the night limit (repaired)
-- [ ] P032.06 [SOL] [T1] Test that the ring turns between bursts
+- [x] P032.06 [SOL] [T1] Test that the ring turns between bursts
 - [ ] P032.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P032.08 [SOL] [T5] Measure real damage per second
 - [ ] P032.09 [SOL] [T5] Draw the card icon

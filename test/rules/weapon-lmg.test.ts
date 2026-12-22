@@ -119,3 +119,17 @@ test('lmg: range and night limit', () => {
     assert.equal(lmgTriggers(night), expected, `night target at ${distance} px`);
   }
 });
+
+test('lmg: the ring turns between bursts', () => {
+  const world = lmgRange();
+  const rings: number[][] = [];
+  for (let tick = 0; tick < 4 / DT && rings.length < 2; tick++) {
+    tickRange(world);
+    if (lmgTriggers(world) > 0) rings.push(world.shots.map(({ vel }) => Math.atan2(vel.y, vel.x)));
+  }
+  assert.equal(rings.length, 2);
+  const [first, second] = rings;
+  const direction = second?.[0];
+  assert.ok(first?.length && direction !== undefined);
+  assert.ok(first.every((angle) => Math.abs(1 - Math.cos(direction - angle)) > 1e-9), 'a new angle is not a reordering of the same ring');
+});
