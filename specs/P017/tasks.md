@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P017 Settings: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.22 [SOL] [T1] Handle the back key in settings
 - [x] P017.23 [SOL] [T1] Prove every choice survives a restart
 - [x] P017.24 [SOL] [T0] Fit all settings labels in three languages
-- [ ] P017.25 [SOL] [T2] Phase gate: settings
+- [x] P017.25 [SOL] [T2] Phase gate: settings
 
 ### P017.01  Add the settings screen strings   [SOL] [T1]
 Goal:   Every word the settings and credits screens need exists in three languages.
@@ -272,3 +274,9 @@ Do:     Provide a distinct confirmed-reset intent while retaining stale-tab chec
 Check:  npm run test:one -- "profiles reset: explicit intent"
 Expect: 1 pass, 0 fail
 If stuck: The last good save should still be in the backup slot.
+
+## Phase evidence
+- Each settings action uses applySettings and the profile saver. The browser changed sound, music preference, vibration, blood and language, reloaded, and checked all five. The controller test covers the same path with memoryStorage. Music playback is scheduled for its own phase.
+- The sound and vibration test covers immediate hooks. A browser mock received one 10 ms request on enabling vibration. The live effects test removes blood spray and stains while retaining other effects.
+- The hold and confirmation tests cover early release, leaving the button, a second finger, the exact three-second threshold, cancel, Escape and affirmative confirmation. The browser imported 77 test coins plus a medal and stars. No kept the balance. Yes cleared progress with language and sound retained on reload. The profile guard still refuses stale and newer data.
+- Settings and credits were checked through the real title and developer routes. The privacy notice stays local until a URL is configured. The text fit tool reported zero overflows in 369 labels. Browser checks used emulated phone sizes, with no physical haptic claim.
