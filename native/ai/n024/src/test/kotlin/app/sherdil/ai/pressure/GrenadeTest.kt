@@ -87,7 +87,7 @@ class GrenadeTest {
         val warned = world.events.filterIsInstance<Danger>().map { it.at }
         assertEquals(2, warned.distinct().size)
         assertEquals(warned, world.play(120).map { it.second }.filterIsInstance<Exploded>().map { it.at })
-        assertEquals(1000 - warned.sumOf { 150 * (1 - distance(it, Vec2(50.0, 32.0)) / 6) }, world.soldier.hp, 1e-9)
+        assertEquals(1000 - world.options.difficulty.damage * warned.sumOf { 150 * (1 - distance(it, Vec2(50.0, 32.0)) / 6) }, world.soldier.hp, 1e-9)
     }
 
     @Test
