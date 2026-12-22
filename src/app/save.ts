@@ -349,6 +349,38 @@ export function importText(text: string, nowIso: string): { kind: 'ok'; save: Sa
   return { kind: 'ok', save: { ...validate(save, nowIso), stars: save.stars } };
 }
 
+const saveShape = newSave();
+
+// The field importer also accepts historical free-form dates and fractional values.
+// Normalize only damaged profiles before handing them to the strict writer.
+function repairForPlay(raw: Record<string, unknown>, nowIso: string): Save {
+  const save = validate(raw, nowIso);
+  const whole = (n: number) => count(Math.floor(n)) ? Math.floor(n) : 0;
+  if (!nonempty(save.playerId)) save.playerId = null;
+  if (!timestamp(save.updatedAt)) save.updatedAt = timestamp(nowIso) ? nowIso : saveShape.updatedAt;
+  save.coins = whole(save.coins);
+  save.cloudVersion = whole(save.cloudVersion);
+  if (!seconds(save.endlessBest)) save.endlessBest = 0;
+  for (const best of Object.values(save.best)) {
+    if (!seconds(best.seconds)) best.seconds = 0;
+    best.kills = whole(best.kills);
+  }
+  const { totals, daily } = save;
+  totals.runs = whole(totals.runs);
+  totals.wins = Math.min(totals.runs, whole(totals.wins));
+  totals.kills = whole(totals.kills);
+  if (!seconds(totals.seconds)) totals.seconds = 0;
+  for (const kind of ENEMY_KINDS) totals.byKind[kind] = whole(totals.byKind[kind]);
+  daily.streakDay = whole(daily.streakDay);
+  daily.claims = whole(daily.claims);
+  if (!day(daily.lastDay)) daily.lastDay = null;
+  for (const [key, date] of Object.entries(save.medals)) {
+    if (!nonempty(key) || !(day(date) || timestamp(date))) delete save.medals[key];
+  }
+  save.seen = save.seen.filter(nonempty);
+  return save;
+}
+
 type Slot = { kind: 'valid'; save: Save } | { kind: 'partial'; value: Record<string, unknown> } | { kind: 'newer' };
 
 function readSlot(raw: string | null): Slot | undefined {
@@ -359,7 +391,11 @@ function readSlot(raw: string | null): Slot | undefined {
   if (typeof value.v === 'number' && value.v > 1) return { kind: 'newer' };
   if ('v' in value && value.v !== 0 && value.v !== 1) return;
   const save = migrate(value);
-  return save ? { kind: 'valid', save } : { kind: 'partial', value };
+  if (save) return { kind: 'valid', save };
+  if (Object.keys(value).some(key => key !== 'v' && Object.hasOwn(saveShape, key))) {
+    return { kind: 'partial', value };
+  }
+  return undefined;
 }
 
 export type LoadResult = { kind: 'ok' | 'backup' | 'fresh' | 'reset'; save: Save } | { kind: 'newer' };
@@ -371,8 +407,8 @@ export function loadSave(storage: Pick<Storage, 'get'>, nowIso: string): LoadRes
   // Keep intact inventories and records. Repair fields only if neither copy is complete.
   if (main?.kind === 'valid') return { kind: 'ok', save: main.save };
   if (backup?.kind === 'valid') return { kind: 'backup', save: backup.save };
-  if (main) return { kind: 'ok', save: validate(main.value, nowIso) };
-  if (backup) return { kind: 'backup', save: validate(backup.value, nowIso) };
+  if (main) return { kind: 'ok', save: repairForPlay(main.value, nowIso) };
+  if (backup) return { kind: 'backup', save: repairForPlay(backup.value, nowIso) };
   return { kind: raw === null && copy === null ? 'fresh' : 'reset', save: newSave(nowIso) };
 }
 

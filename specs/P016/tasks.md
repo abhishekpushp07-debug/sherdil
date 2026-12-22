@@ -25,6 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.20 [SOL] [T5] Add dev keys for export and import
 - [x] P016.21 [ASTRA] [T1] Survive a full or blocked storage
 - [x] P016.22 [SOL] [T1] Add the two save notice strings (repaired)
+- [x] P016.27 [ASTRA] [T1] Verify that repaired saves can be written again
 - [ ] P016.23 [ASTRA] [T5] Port the game to the new save
 - [ ] P016.24 [SOL] [T5] Save at the end of each mission
 - [ ] P016.25 [SOL] [T2] Phase gate: the save system
@@ -262,3 +263,12 @@ Do:     Align the malformed sample with the reset status from P016.10. Keep inta
 Check:  npm run test:one -- "save samples: all load"
 Expect: 1 pass, 0 fail
 If stuck: Check the two-empty-slots case separately in save load: backup.
+
+### P016.27  Verify that repaired saves can be written again   [ASTRA] [T1]
+Goal:   Preserve usable fields when a partial profile contains values that the strict writer would reject.
+Read:   src/app/save.ts, test/app/save.test.ts, docs/SAVE_FORMAT.md
+Change: src/app/save.ts, test/app/save.test.ts
+Do:     Distinguish empty junk from a recoverable profile. Repair invalid dates, impossible counts and missing fields for storage without changing complete profiles.
+Check:  npm run test:one -- "save load: repaired profile is writable"
+Expect: 1 pass, 0 fail
+If stuck: Keep the field validator and the storage acceptance rules independently testable.

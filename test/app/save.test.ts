@@ -539,3 +539,30 @@ test('save quota: keeps playing', () => {
   const blocked = { ...storage, get(): never { throw new Error('NotAllowedError'); } };
   assert.equal(writeSave(blocked, save, repairTime).kind, 'failed');
 });
+
+test('save load: repaired profile is writable', () => {
+  const storage = memoryStorage();
+  for (const raw of ['{}', '{"v":1}', '{"unrecognized":true}']) {
+    storage.set(SAVE_KEY, raw);
+    assert.equal(loadSave(storage, repairTime).kind, 'reset');
+    assert.equal(storage.get(SAVE_KEY), raw);
+  }
+  storage.set(SAVE_KEY, JSON.stringify({
+    v: 1, playerId: '', stars: { 1: 3 }, coins: 17, best: { 1: { seconds: 90, kills: 5.9 } },
+    medals: { old: '2025-03-03', broken: 'today' }, daily: { lastDay: 'tomorrow', claims: 3 },
+    totals: { runs: 1, wins: 7, kills: 8, byKind: { top: 2.2 } },
+    seen: ['guide.basic', ''], updatedAt: 'bad', cloudVersion: 1e24,
+  }));
+  const loaded = loadSave(storage, repairTime);
+  assert.equal(loaded.kind, 'ok');
+  if (loaded.kind !== 'ok') throw new Error('Partial save not recovered');
+  const { save } = loaded;
+  assert.equal(writeSave(storage, save, repairTime).kind, 'ok');
+  assert.deepEqual(save.stars, { 1: 3 });
+  assert.equal(save.coins, 17);
+  assert.equal(save.best[1]?.kills, 5);
+  assert.equal(save.totals.wins, 1);
+  assert.deepEqual(save.medals, { old: '2025-03-03' });
+  assert.deepEqual(save.seen, ['guide.basic']);
+  assert.deepEqual(decodeSave(storage.get(SAVE_KEY)), { kind: 'ok', save });
+});
