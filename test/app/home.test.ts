@@ -1,3 +1,4 @@
+import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { actionFor, homeView, markMedalsSeen } from '../../src/app/home.ts';
@@ -69,4 +70,9 @@ test('home actions: all buttons', () => {
     if (kind !== 'button') assert.equal(actionFor(content), null);
   }
   assert.equal(actionFor('menu.unknown'), null);
+});
+
+test('home route: from play', () => {
+  assert.equal(PLAY_DESTINATION, 'home');
+  assert.ok(SCREENS.some(item => item.id === PLAY_DESTINATION));
 });

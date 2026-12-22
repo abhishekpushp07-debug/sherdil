@@ -30,6 +30,8 @@ export function flakes(seconds: number): (Vec & { size: number })[] {
   });
 }
 
+export const PLAY_DESTINATION = 'home';
+
 export function createTitleController(t: (key: string) => string) {
   let fallback: World | undefined;
   const fx = fxNew(false);

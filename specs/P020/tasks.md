@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.05 [SOL] [T1] Clear the medal badge when opened
 - [x] P020.06 [SOL] [T1] Turn home buttons into actions
 - [x] P020.07 [SOL] [T5] Draw the home screen
-- [ ] P020.08 [SOL] [T5] Lead from play to home
+- [x] P020.08 [SOL] [T5] Lead from play to home
 - [ ] P020.09 [SOL] [T1] Return from a mission to home
 - [ ] P020.10 [SOL] [T1] Let the soldier be drawn in colours
 - [ ] P020.11 [SOL] [T1] Read the worn uniform colours

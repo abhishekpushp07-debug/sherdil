@@ -3,7 +3,7 @@ import { systemClock } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import epilogueArt from '../../art/valley/epilogue.webp';
 import { startupText } from '../app/startup.ts';
-import { createTitleController } from '../app/title.ts';
+import { createTitleController, PLAY_DESTINATION } from '../app/title.ts';
 import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from '../app/tribute.ts';
 import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
@@ -155,6 +155,17 @@ function resetInput(): void {
   held.clear();
   pick = -1;
   focus = -1;
+}
+
+function toHome(): void {
+  resetInput();
+  buttons = [];
+  screen = { at: 'title' };
+  valley.dismiss();
+  setWind(null);
+  route = { stack: [PLAY_DESTINATION], controllers, changedAt: performance.now() };
+  home.enter();
+  invalidate();
 }
 
 function openStory(set: StorySet, destination: () => void): void {
@@ -398,19 +409,18 @@ function draw(now: number): void {
     const intro = storyBeforePlay(1);
     const returning = !intro;
     const width = returning ? 272 : 418;
-    const missions = (): void => { screen = { at: 'missions' }; };
     const begin = (): void => {
       if (title.action('menu.play').kind !== 'play') return;
-      if (intro) openStory(intro, missions);
-      else missions();
+      if (intro) openStory(intro, toHome);
+      else toHome();
     };
     box(c, 36, 963, width, 104, GOLD, undefined, 12);
-    text(c, L(returning ? 'menu.missions' : 'menu.play'), 36 + width / 2, 1015, 36, NIGHT, 'center', true);
+    text(c, L('menu.play'), 36 + width / 2, 1015, 36, NIGHT, 'center', true);
     buttons.push({ x: 36, y: 963, w: width, h: 104, go: begin });
     button(L('records.title'), 52 + width, 963, returning ? 176 : 214, 104, () => {
       screen = { at: 'records', page: 'overview', from: { at: 'title' } };
     }, '#264557');
-    if (returning) button(L('menu.story'), 516, 963, 168, 104, () => openStory('intro', missions), '#264557');
+    if (returning) button(L('menu.story'), 516, 963, 168, 104, () => openStory('intro', toHome), '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
       const result = title.action('settings.lang', save);
       if (result.kind === 'language') i18n.setLang(result.save.lang);
