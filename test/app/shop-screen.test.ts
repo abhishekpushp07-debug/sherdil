@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { drawShopScreen, selectShopAt, shopHit, shopScreenNew } from '../../src/app/shop-screen.ts';
+import { drawShopScreen, gridBoxes, selectShopAt, shopHit, shopScreenNew } from '../../src/app/shop-screen.ts';
+import { ITEMS } from '../../src/app/shop.ts';
 import { tr } from '../../src/core/data/strings.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
@@ -25,5 +26,24 @@ test('shop screen: a tab tap changes the tab', () => {
   drawShopScreen(c, next, save, tr(2));
   for (const label of ['Coins 1,250', 'Stars 3', 'Uniforms', 'Gun colours', 'Helmets']) {
     assert.ok(painted.includes(label), label);
+  }
+});
+
+test('shop screen: grid has three columns', () => {
+  const uniforms = ITEMS.filter(item => item.tab === 'uniforms');
+  const boxes = gridBoxes(uniforms);
+  assert.equal(boxes.length, 12);
+  assert.deepEqual(boxes.map(box => box.id), uniforms.map(item => item.id));
+  assert.deepEqual([...new Set(boxes.map(box => box.x))], [40, 260, 480]);
+  assert.equal(new Set(boxes.map(box => box.y)).size, 4);
+  for (const [index, box] of boxes.entries()) {
+    assert.equal(box.w, 200);
+    assert.equal(box.h, 150);
+    assert.ok(box.x >= 40 && box.x + box.w <= 680);
+    assert.ok(box.y >= 510 && box.y + box.h <= 1130);
+    for (const earlier of boxes.slice(0, index)) {
+      assert.ok(box.x >= earlier.x + earlier.w || earlier.x >= box.x + box.w
+        || box.y >= earlier.y + earlier.h || earlier.y >= box.y + box.h);
+    }
   }
 });

@@ -4,7 +4,7 @@ import { box, text, type Ctx } from '../render/primitives.ts';
 import { formatCoins } from './economy.ts';
 import type { Save } from './save.ts';
 import { SCREENS, type Box } from './screens.ts';
-import { totalStars, type ItemId, type Tab } from './shop.ts';
+import { totalStars, type ItemId, type ShopItem, type Tab } from './shop.ts';
 
 export type ShopScreenState = Readonly<{ tab: Tab; selected: ItemId | null }>;
 type Label = (key: string) => string;
@@ -21,6 +21,7 @@ function area(content: string): Box {
 }
 
 const coinsBox = area('coins'), starsBox = area('stars'), tabsArea = area('3 tabs');
+const gridArea = area('grid of items, 3 columns, 200 x 190');
 const backBox = area('menu.back');
 export const SHOP_PREVIEW_BOX = area('soldier preview');
 const tileWidth = 200;
@@ -28,6 +29,18 @@ const gap = (tabsArea.w - tabs.length * tileWidth) / (tabs.length - 1);
 const tabBoxes = tabs.map((tab, column) => ({
   tab, x: tabsArea.x + column * (tileWidth + gap), y: tabsArea.y, w: tileWidth, h: tabsArea.h,
 }));
+
+export function gridBoxes(items: readonly ShopItem[]): (Box & { id: ItemId })[] {
+  const columns = 3, tileHeight = 150, rows = 4;
+  const columnGap = (gridArea.w - tileWidth * columns) / (columns - 1);
+  const rowGap = (gridArea.h - tileHeight * rows) / (rows - 1);
+  return items.map(({ id }, index) => ({
+    id,
+    x: gridArea.x + (index % columns) * (tileWidth + columnGap),
+    y: Math.round(gridArea.y + Math.floor(index / columns) * (tileHeight + rowGap)),
+    w: tileWidth, h: tileHeight,
+  }));
+}
 
 function contains(box: Box, x: number, y: number): boolean {
   return x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
