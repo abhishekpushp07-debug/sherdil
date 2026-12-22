@@ -532,6 +532,7 @@ class DamageTest {
         val kill = world.events.filterIsInstance<Event.Kill>().single()
         assertEquals(Event.Kill(who = 0, target = 5, at = Vec2(10.0, 5.0), Cause.BULLET, from = Vec2(10.0, 15.0), Weapon.DMR, gun = 31, head = true), kill)
         assertEquals(10.0, kill.distance)
+        assertEquals(null, world.death, "Only the soldier's own death is kept")
 
         // A grenade far from its thrower, who is no longer in the world.
         val blown = duel(hp = 50.0)
@@ -569,6 +570,16 @@ class DamageTest {
         )
         val prints = deaths.map { hit -> duel().also { applyHit(it, hit) }.fingerprint() }
         assertEquals(deaths.size, prints.toSet().size)
+
+        // Both men lie at the same place now, but they died in different ones.
+        val moved = listOf(9.0, 10.0).map { x ->
+            val world = duel()
+            world.soldier.pos = Vec2(x, 15.0)
+            applyHit(world, lethal)
+            world.soldier.pos = Vec2(10.0, 15.0)
+            world.fingerprint()
+        }
+        assertEquals(2, moved.toSet().size)
 
         val byHand = duel().also { it.soldier.hp = 0.0 }
         assertEquals(deaths.size + 1, (prints + byHand.fingerprint()).toSet().size)
