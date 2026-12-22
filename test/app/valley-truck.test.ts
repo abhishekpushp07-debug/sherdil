@@ -108,3 +108,25 @@ test('truck: both windscreen panes share a continuous reflected ridge across the
   assert.ok(Math.max(...left)-Math.min(...right) > .39);
   release(truck);
 });
+
+test('truck: cargo boards and stacked crates retain grain beneath the hold-down straps', () => {
+  const truck = makeTruck(1,9);
+  const pos = truck.geometry.getAttribute('position'), uv = truck.geometry.getAttribute('uv');
+  const boards = new Set<number>(), straps = new Set<number>();
+  let crate = false, gate = false;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)/.96, y = pos.getY(i), z = pos.getZ(i)/.96;
+    if (uv.getX(i) > .75 && uv.getY(i) > .5 && uv.getY(i) < .75) {
+      if (Math.abs(x) > .44 && z > .2) boards.add(Math.sign(x));
+      if (Math.abs(x) < .4 && y > .68) crate = true;
+      if (z > .87 && y > .36) gate = true;
+    }
+    if (x < 0 && z > .26 && z < .6 && y > .763 && uv.getX(i) < .5) {
+      straps.add(Math.sign(x+.14));
+    }
+  }
+  assert.ok(crate && gate);
+  assert.deepEqual([...boards].sort(),[-1,1]);
+  assert.deepEqual([...straps].sort(),[-1,1]);
+  release(truck);
+});

@@ -1,4 +1,4 @@
-import { BufferAttribute, type DataTexture } from 'three';
+import { BufferAttribute, type BufferGeometry, type DataTexture } from 'three';
 import { grain, tile } from './land-grain.ts';
 import { object, type Parts } from './object-geometry.ts';
 
@@ -38,7 +38,12 @@ function atlas() {
       return lane < .008 || lug < -.36 ? .16 : .62 + .36*tile(u,v,128);
     }
     if (u >= .5 && v >= .75) return reflection((u-.53)/.44,(v-.784)/.182);
-    if (u >= .5) return .92;
+    if (u >= .75) {
+      const row = (v-.53)/.19*3;
+      const joint = Math.abs(row-Math.round(row));
+      const wood = .44 + .41*tile(u*.17,v,128) + .34*tile(u,v,128);
+      return wood*(joint < .14 ? .24 : joint < .23 ? 1.15 : .96);
+    }
     const speck = tile(u,v,128);
     const bloom = tile(u,v,16) + .28*tile(u,v,64);
     const drip = tile(u,v*.12,64);
@@ -48,6 +53,22 @@ function atlas() {
   shared = map;
   map.addEventListener('dispose',() => { if (shared === map) shared = undefined; });
   return map;
+}
+
+// Three sawn planks run along each side board, crate face and tailgate.
+export function boards(piece: BufferGeometry) {
+  piece.computeBoundingBox();
+  const { min, max } = piece.boundingBox!;
+  const pos = piece.getAttribute('position'), normal = piece.getAttribute('normal');
+  const uv = new Float32Array(pos.count*2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = (pos.getX(i)-min.x)/(max.x-min.x);
+    const z = (pos.getZ(i)-min.z)/(max.z-min.z);
+    const y = (pos.getY(i)-min.y)/(max.y-min.y);
+    uv[2*i] = .77 + .21*(Math.abs(normal.getX(i)) > .7 ? z : x);
+    uv[2*i+1] = .53 + .19*(Math.abs(normal.getY(i)) > .7 ? z : y);
+  }
+  piece.setAttribute('uv',new BufferAttribute(uv,2));
 }
 
 export function finishTruck(parts: Parts, radius: number) {

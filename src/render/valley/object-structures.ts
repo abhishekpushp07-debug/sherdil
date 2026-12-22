@@ -1,7 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, MathUtils, PlaneGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { block, grain, link, part, type Paint, type Parts } from './object-geometry.ts';
-import { finishTruck } from './truck-finish.ts';
+import { boards, finishTruck } from './truck-finish.ts';
 import { guard, wheel } from './truck-tyres.ts';
 
 export { makePost } from './outpost.ts';
@@ -82,7 +82,8 @@ export function makeTruck(radius: number, seed: number) {
   const cabRise = (y: number): number => (y - 0.44) / 0.48;
   const windscreenZ = (y: number): number => -0.481 + 0.075 * cabRise(y);
   for (const side of [-1, 1]) {
-    block(parts, [0.055 * r, 0.20 * r, 0.84 * r], [side * 0.433 * r, 0.51 * r, 0.45 * r], weathered);
+    block(parts, [0.055 * r, 0.20 * r, 0.84 * r], [side * 0.433 * r, 0.51 * r, 0.45 * r], '#816749');
+    boards(parts.at(-1)!);
     cabWindow(parts, r, (u, v, depth) => {
       const y = 0.753 + 0.176 * v;
       const z = -0.213 - side * u * (0.258 - 0.062 * v) + 0.028 * v;
@@ -99,7 +100,12 @@ export function makeTruck(radius: number, seed: number) {
     part(parts, lamp.translate(side * 0.334 * r, 0.481 * r, -0.853 * r), side > 0 ? '#b5b2a0' : '#444643');
   }
   const hatch = new BoxGeometry(0.84 * r, 0.19 * r, 0.035 * r).rotateX(-0.23);
-  part(parts, hatch.translate(0, 0.48 * r, 0.875 * r), weathered);
+  part(parts, hatch.translate(0, 0.48 * r, 0.875 * r), '#746146');
+  boards(parts.at(-1)!);
+  for (const x of [-.36,.36]) {
+    const hinge = new BoxGeometry(.042*r,.18*r,.013*r).rotateX(-.23);
+    part(parts,hinge.translate(x*r,.485*r,.898*r), '#524e41');
+  }
 
   cabWindow(parts, r, (u, v, depth) => {
     const y = 0.775 + 0.153 * v;
@@ -110,8 +116,14 @@ export function makeTruck(radius: number, seed: number) {
     const hoop = new TorusGeometry(0.455 * r, 0.016 * r, 3, 8, Math.PI).scale(1, 0.52, 1);
     part(parts, hoop.translate(0, 0.645 * r, z * r), '#73745f');
   }
-  block(parts, [0.36 * r, 0.28 * r, 0.30 * r], [0.19 * r, 0.55 * r, 0.66 * r], '#8a7354');
-  block(parts, [0.32 * r, 0.35 * r, 0.24 * r], [-0.14 * r, 0.585 * r, 0.42 * r], '#77715b');
+  block(parts, [0.36 * r, 0.28 * r, 0.30 * r], [0.19 * r, 0.55 * r, 0.66 * r], '#987750');
+  boards(parts.at(-1)!);
+  block(parts, [0.32 * r, 0.35 * r, 0.24 * r], [-0.14 * r, 0.585 * r, 0.42 * r], '#81745c');
+  boards(parts.at(-1)!);
+  for (const x of [-.242,-.038]) {
+    block(parts,[.024*r,.31*r,.014*r],[x*r,.608*r,.544*r],'#464638');
+    block(parts,[.024*r,.013*r,.25*r],[x*r,.761*r,.422*r],'#4f5141');
+  }
   for (const x of [0.08, 0.29]) {
     block(parts, [0.034 * r, 0.22 * r, 0.012 * r], [x * r, 0.59 * r, 0.815 * r], '#57594a');
     block(parts, [0.034 * r, 0.012 * r, 0.30 * r], [x * r, 0.692 * r, 0.66 * r], '#57594a');
