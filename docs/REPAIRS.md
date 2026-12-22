@@ -1228,3 +1228,5 @@ S005.13 | missing file | was: no data file was listed for the target occlusion t
 S005.16 | missing file | was: the shared data table was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.5–2 m miss radius under rule 10 and add hit, miss and kill through the event register, preserving the original check.
 
 S006.05 | missing file | was: no shared data file was listed for the 34 weight threshold | now: allow src/core2/data/index.ts to hold the threshold under rule 10; S006.28 already completed the world and type initialization.
+
+S006.11 | missing file | was: the swap caller lacked access to the event queue for reload cancellation | now: allow src/core2/step.ts to pass the world into startSwap and add reload_cancel through the event register.

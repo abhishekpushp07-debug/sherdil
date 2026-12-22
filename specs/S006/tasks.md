@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.33 [STD] [T1] Keep optional reload controls in replays
 - [x] S006.10 [MAX] [T1] Reload in three stages
 - [x] S006.34 [STD] [T1] Keep movement stamina active during a reload
-- [ ] S006.11 [STD] [T1] Cancel a reload cleanly
+- [x] S006.11 [STD] [T1] Cancel a reload cleanly (repaired)
 - [ ] S006.12 [STD] [T1] Keep one in the chamber
 - [ ] S006.13 [MAX] [T1] Load shell by shell
 - [ ] S006.14 [STD] [T1] Commit a belt past half
@@ -139,7 +139,7 @@ Criteria: D5.1
 ### S006.11  Cancel a reload cleanly   [STD] [T1]
 Goal:   A roll or swap cancels reload and leaves magazine and reserve unchanged.
 Read:   src/core2/reload.ts, src/core2/slots.ts
-Change: src/core2/reload.ts, src/core2/slots.ts, test/core2/reload.test.ts
+Change: src/core2/reload.ts, src/core2/slots.ts, src/core2/step.ts, test/core2/reload.test.ts
 Do:     1. Write the test "reload: roll or swap cancels unchanged": at each stage a swap gives reload_cancel and equal counts; setting action roll, then 90 ticks, also moves no rounds. 2. Export cancelReload(world): boolean with a reload_cancel event; a swap goes ahead only when it returns true. 3. A roll replaces soldier.action, so nothing is moved. Comment that phase 9 roll calls cancelReload first.
 Check:  npm run test:one -- "reload: roll or swap cancels unchanged"
 Expect: 1 pass, 0 fail

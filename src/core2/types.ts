@@ -101,6 +101,7 @@ export type Event2 =
   | { type: 'reload_start'; weapon: WeaponId2 }
   | { type: 'reload_mid'; weapon: WeaponId2 }
   | { type: 'reload_done'; weapon: WeaponId2 }
+  | { type: 'reload_cancel'; weapon: WeaponId2 }
   | { type: 'noise'; pos: Vec2; radius: number }
   | { type: 'impact'; pos: Vec2; material: CoverMaterial | 'ground' }
   | { type: 'hit'; weapon: WeaponId2; target: Foe['id']; at: Vec2; damage: number }

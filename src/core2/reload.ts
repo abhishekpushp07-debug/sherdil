@@ -25,6 +25,16 @@ export function startReload({ soldier, events }: World2): void {
   events.push({ type: 'reload_start', weapon: gun.id });
 }
 
+// The phase 9 roll entry calls this before replacing the action.
+export function cancelReload({ soldier, events }: World2): boolean {
+  const { action, gun } = soldier;
+  if (typeof action !== 'object' || action.k !== 'reload') return false;
+
+  soldier.action = 'none';
+  if (gun) events.push({ type: 'reload_cancel', weapon: gun.id });
+  return true;
+}
+
 export function advanceReload({ soldier, events }: World2): void {
   const { action, gun, ammo } = soldier;
   if (typeof action !== 'object' || action.k !== 'reload') return;

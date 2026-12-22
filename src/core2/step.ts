@@ -45,7 +45,7 @@ export const SYSTEMS: readonly System[] = [
   {
     name: 'fire',
     run(world, input) {
-      startSwap(world.soldier, input.swap);
+      startSwap(world, input.swap);
       if (input.reload) startReload(world);
       fire(world, input);
       // Commit only after this tick's chance to fire has passed.

@@ -1,7 +1,8 @@
 import { clamp, lerp } from '../core/geom.ts';
 import { DT2, HEAVY_WEAPON_WEIGHT2, PLAYER2 } from './data/index.ts';
 import { defaultFireMode2, WEAPONS2, type WeaponId2 } from './data/weapons.ts';
-import type { Gun2, Input2, Slot2, Soldier } from './types.ts';
+import { cancelReload } from './reload.ts';
+import type { Gun2, Input2, Slot2, Soldier, World2 } from './types.ts';
 
 function loadedGun(id: Exclude<WeaponId2, 'khukri'>): Gun2 {
   const mode = defaultFireMode2(id);
@@ -66,12 +67,14 @@ export function swapTicks(drawn: WeaponId2): number {
   return Math.ceil(swapSeconds(WEAPONS2[drawn].weight) / DT2);
 }
 
-export function startSwap(soldier: Soldier, to: Input2['swap']): void {
+export function startSwap(world: World2, to: Input2['swap']): void {
+  const { soldier } = world;
   const { action, hand, stowed } = soldier;
-  if (!to || !hand || !stowed || to === hand || (action ?? 'none') !== 'none') return;
+  if (!to || !hand || !stowed || to === hand || !Object.hasOwn(stowed, to)) return;
 
   const drawn = to === 'khukri' ? 'khukri' : stowed[to]?.id;
-  if (!drawn) return;
+  if (!drawn || !Object.hasOwn(WEAPONS2, drawn)) return;
+  if ((action ?? 'none') !== 'none' && !cancelReload(world)) return;
   soldier.action = { k: 'swap', to, ticksLeft: swapTicks(drawn) };
 }
 
