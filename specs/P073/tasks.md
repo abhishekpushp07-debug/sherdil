@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.20 [SOL] [T1] Make replay change nothing
 - [x] P073.21 [SOL] [T1] Block ads during the endings (repaired)
 - [x] P073.22 [SOL] [T1] Allow skip only after two seconds
-- [ ] P073.23 [SOL] [T1] Apply the skip wait to cards and credits
+- [x] P073.23 [SOL] [T1] Apply the skip wait to cards and credits (repaired)
 - [ ] P073.24 [SOL] [T1] Test every ending trigger
 - [ ] P073.25 [SOL] [T2] Phase gate: the flag and the endings
 
@@ -229,7 +229,7 @@ If stuck: Credits opened from settings must still close at once.
 ### P073.23  Apply the skip wait to cards and credits   [SOL] [T1]
 Goal:   Ending and Part 2 cards shown after a win ignore taps and holds for two seconds.
 Read:   src/app/story.ts, src/app/endings.ts, src/web/main.ts
-Change: src/app/story.ts, test/app/endings.test.ts, src/web/main.ts
+Change: src/app/story.ts, src/web/main.ts, test/app/story.test.ts
 Do:     1. Write the test "endings: cards wait two seconds"; also assert main.ts contains waitMs. 2. Give the story controller an option waitMs, default 0, restarted on each new card. 3. Assert with 2000 that a tap and a hold do nothing before two seconds. 4. In main.ts pass 2000 for cards shown after a win only.
 Check:  npm run test:one -- "endings: cards wait"
 Expect: 1 pass, 0 fail.

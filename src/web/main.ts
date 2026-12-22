@@ -229,7 +229,8 @@ function openStory(set: StorySet, destination: () => void): void {
   resetInput();
   buttons = [];
   storyPointer = undefined;
-  storyCards.start(set, destination);
+  const win = screen.at === 'result' && (set === 'end20' || set === 'part2');
+  storyCards.start(set, destination, win ? { waitMs: 2000, nowMs: performance.now() } : undefined);
   valley.dismiss();
   route = { controllers, stack: ['story'], changedAt: performance.now() };
   invalidate();
@@ -1383,6 +1384,16 @@ addEventListener('keydown', (e) => {
   }
   if (route && top(route.stack) === 'story' && (e.key === 'Escape' || e.key === 'GoBack')) {
     if (route.stack.length > 1) return leaveReplay();
+    if (screen.at === 'result') {
+      e.preventDefault();
+      if (!e.repeat && storyPointer === undefined && !landscape && !pageAway && !surfaceLost) {
+        const time = performance.now();
+        storyCards.down(time);
+        storyCards.up(time);
+        invalidate();
+      }
+      return;
+    }
     storyPointer = undefined;
     storyCards.leave();
     route = undefined;

@@ -100,6 +100,62 @@ test('story hold: tap or skip', () => {
   assert.deepEqual(release(canceled, 1500), twice);
 });
 
+test('endings: cards wait two seconds and replays stay immediate', () => {
+  const marked: string[] = [];
+  const destinations: string[] = [];
+  const story = createStoryController('intro', set => marked.push(set));
+  const card = () => {
+    const state = story.state;
+    assert.equal(state.kind, 'card');
+    return state;
+  };
+
+  story.start('part2', () => destinations.push('continue'), { waitMs: 2_000, nowMs: 1_000 });
+  story.down(1_500);
+  story.up(1_501);
+  assert.equal(card().index, 0);
+  story.down(2_900);
+  assert.equal(card().pressedAt, null);
+  story.tick(4_500);
+  story.up(4_600);
+  assert.equal(card().index, 0);
+
+  story.down(4_700);
+  story.up(4_710);
+  assert.equal(card().index, 1);
+  story.down(6_600);
+  story.tick(7_800);
+  story.up(7_818);
+  assert.equal(card().index, 1);
+  story.down(7_900);
+  story.up(7_901);
+  assert.equal(card().index, 2);
+  story.down(9_900);
+  story.up(9_900);
+  assert.equal(card().index, 2);
+  story.down(9_901);
+  story.tick(10_900);
+  assert.equal(card().index, 2);
+  story.tick(10_901);
+  assert.equal(story.state.kind, 'done');
+  assert.deepEqual(marked, ['part2']);
+  assert.deepEqual(destinations, ['continue']);
+
+  const save = { ...newSave(), seen: ['story.intro', 'story.end20'] };
+  const before = structuredClone(save);
+  story.start('end20', () => destinations.push('unrelated'), { waitMs: 2_000, nowMs: 20_000 });
+  story.replay(save, () => destinations.push('replay-back'));
+  story.down(20_001);
+  story.up(20_002);
+  assert.equal(card().index, 1);
+  story.down(20_003);
+  story.tick(21_003);
+  assert.equal(story.state.kind, 'done');
+  assert.deepEqual(marked, ['part2']);
+  assert.deepEqual(destinations, ['continue', 'replay-back']);
+  assert.deepEqual(save, before);
+});
+
 test('story input: events', () => {
   const completed: { set: StorySet; at: number }[] = [];
   const story = createStoryController('intro', (set: StorySet, at: number) => { completed.push({ set, at }); });

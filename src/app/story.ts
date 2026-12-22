@@ -91,7 +91,7 @@ export type StoryController = Controller & {
   readonly musicTrack: 'chowki';
   replay(save: Save, back: () => void): void;
   readonly state: StoryState;
-  start(set: StorySet, destination?: () => void): void;
+  start(set: StorySet, destination?: () => void, timing?: { readonly waitMs: number; readonly nowMs: number }): void;
   down(nowMs: number): void;
   up(nowMs: number): void;
   cancel(nowMs: number): void;
@@ -104,6 +104,7 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
   let state: StoryState = startStory(set);
   let previous: StoryCard | undefined;
   let changedAt = 0;
+  let waitMs = 0;
   let destination: (() => void) | undefined;
   function update(nextState: StoryState, nowMs: number): void {
     if (nextState === state) return;
@@ -148,18 +149,26 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       const keys = replayKeys(save);
       if (!keys[0]) return back();
       previous = undefined;
+      waitMs = 0;
       destination = back;
       state = { ...startStory('intro'), key: keys[0], replay: keys };
     },
-    start(nextSet, go) {
+    start(nextSet, go, timing) {
       previous = undefined;
+      changedAt = timing?.nowMs ?? 0;
+      const delay = timing?.waitMs ?? 0;
+      waitMs = Number.isFinite(changedAt) && Number.isFinite(delay) ? Math.max(0, delay) : 0;
       destination = go;
       state = startStory(nextSet);
     },
     enter() {},
     leave() { state = cancel(state); },
     action() { return { kind: 'stay' }; },
-    down(nowMs) { state = press(state, nowMs); },
+    down(nowMs) {
+      // Only a press that begins on an unlocked card can advance or skip it.
+      if (waitMs > 0 && nowMs - changedAt < waitMs) return;
+      state = press(state, nowMs);
+    },
     up(nowMs) { update(release(state, nowMs), nowMs); },
     cancel() { state = cancel(state); },
     tick(nowMs) {
