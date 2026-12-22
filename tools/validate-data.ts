@@ -383,17 +383,40 @@ export function checkDesign(file: string, data: unknown): Problem[] {
   }
 }
 
+const designTables = ['animations', 'boards', 'music', 'daily', 'medals', 'shop', 'screens', 'sfx'];
+
+function validateFile(name: string): Problem[] {
+  const file = `design/${name}.json`;
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+  } catch (error) {
+    return [{ table: file, id: 'file', message: String(error) }];
+  }
+  return checkDesign(file, data);
+}
+
 export function validateAll(): Problem[] {
-  return [
+  const problems = [
     ...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS]),
-    ...checkUnlocks(STAR_UNLOCKS, MISSIONS), ...checkRewards(MISSIONS), ...checkStrings(STRINGS, loadDenyWords()),
+    ...checkUnlocks(STAR_UNLOCKS, MISSIONS), ...checkRewards(MISSIONS),
+    ...designTables.flatMap(validateFile),
   ];
+  let denyWords: string[] = [];
+  try {
+    denyWords = loadDenyWords();
+    if (!denyWords.length) problems.push({ table: 'docs/DENY_WORDS.txt', id: 'file', message: 'empty deny list' });
+  } catch (error) {
+    problems.push({ table: 'docs/DENY_WORDS.txt', id: 'file', message: String(error) });
+  }
+  return problems.concat(checkStrings(STRINGS, denyWords));
 }
 
 function main(): void {
   const problems = validateAll();
   for (const problem of problems) console.log(formatProblem(problem));
   if (problems.length) process.exitCode = 1;
+  else console.log('data ok');
 }
 
 if (import.meta.main) main();

@@ -11,6 +11,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `test:app` | Run all app suites including subfolders | not measured | When several app modules change together |
 | `test:golden` | Compare all 20 mission replays to recorded fingerprints | 14.11 | After rule changes |
 | `test:all` | Run all suites under test, including tools and slow golden replays | not measured | For comprehensive regression checks |
+| `validate` | Check game tables, translations, exclusions and eight design files | not measured | After changing data or design files |
 | `which` | Select relevant checks for a set of paths or the working tree | not measured | To identify affected suites before checking |
 | `sim` | Run scripted pilots over missions and seeds | not measured | When changing balance, e.g. `-- all 10` |
 | `build` | Bundle the offline game into out/sherdil.html and its legacy alias | 0.50 | To try a browser change or package the game |
