@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.13 [MAX] [T1] Stop at round cover
 - [x] S003.14 [MAX] [T1] Stop at box cover and walls
 - [x] S003.15 [STD] [T1] Never tunnel through thin walls (repaired)
-- [ ] S003.16 [STD] [T1] Stay steady in a corner
+- [x] S003.16 [STD] [T1] Stay steady in a corner (repaired)
 - [ ] S003.17 [STD] [T1] Make footsteps heard
 - [ ] S003.18 [STD] [T1] Announce stance and tiredness
 - [ ] S003.19 [STD] [T1] Keep replays true to movement
@@ -176,7 +176,7 @@ If stuck: Include the diagonal corners of the square; that is where it leaks.
 ### S003.16  Stay steady in a corner   [STD] [T1]
 Goal:   Pushing into a corner of two covers leaves the soldier still and outside both.
 Read:   src/core2/move.ts
-Change: src/core2/move.ts, test/core2/move.test.ts
+Change: src/core2/move.ts, src/core2/data/index.ts, test/core2/move.test.ts
 Do:     1. Write the test "move: a corner holds without jitter": push into two touching boxes for 90 ticks: outside both, and moving under 1 cm in the last 30. 2. Run the push-out twice per substep. 3. Report gait still when he moved less than 1 mm.
 Check:  npm run test:one -- "move: a corner holds without jitter"
 Expect: 1 pass, 0 fail

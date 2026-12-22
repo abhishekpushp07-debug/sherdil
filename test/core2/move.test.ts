@@ -399,7 +399,7 @@ test('move: sprint never passes a thin wall', () => {
   step2(free, { ...NEUTRAL, mx: 1, sprint: true });
   assert.ok(distances.length >= 2);
   assert.ok(distances.every((distance) => distance > 0 && distance <= thin + tolerance));
-  assert.ok(visits.every(({ count }) => count === distances.length));
+  assert.ok(visits.every(({ count }) => count === 2 * distances.length));
   assert.ok(Math.abs(x - start.x - 0.2) < tolerance);
   assert.equal(pos.y, start.y);
   assert.equal(free.soldier.facing, 0);
@@ -409,9 +409,11 @@ test('move: sprint never passes a thin wall', () => {
     const theta = heading * 2 * Math.PI / 72;
     const input = { ...NEUTRAL, mx: Math.cos(theta), my: Math.sin(theta), sprint: true };
     for (let tick = 1; tick <= 60; tick++) {
+      const { x: previousX, y: previousY } = world.soldier.pos;
       step2(world, input);
-      assert.equal(world.soldier.gait, 'sprint');
       const { x, y } = world.soldier.pos;
+      const movedSquared = (x - previousX) ** 2 + (y - previousY) ** 2;
+      assert.equal(world.soldier.gait, movedSquared < 0.001 ** 2 ? 'still' : 'sprint');
       assert.ok(x >= left + 0.35 - tolerance && x <= right - 0.35 + tolerance
         && y >= top + 0.35 - tolerance && y <= bottom - 0.35 + tolerance, `Heading ${heading}, tick ${tick}`);
       if (tick === 1) {
@@ -432,4 +434,58 @@ test('move: sprint never passes a thin wall', () => {
   step2(overlap, NEUTRAL);
   assert.ok(Math.abs(overlap.soldier.pos.x - left - 0.35) < tolerance);
   assert.equal(overlap.soldier.pos.y, start.y);
+});
+
+test('move: a corner holds without jitter', () => {
+  const wall = (id: number, x: number, y: number, w: number, h: number): Cover => ({
+    id, kind: 'hut_wall', height: 'wall', material: 'thinwall', hp: 250,
+    shape: { kind: 'box', x, y, w, h },
+  });
+  const empty = { ...SCENARIOS.range(), cover: [], items: [], foes: [] };
+  const corner = createWorld2({
+    ...empty,
+    soldier: { x: 28, y: 67 },
+    cover: [wall(1, 30, 60, 2, 10), wall(2, 20, 70, 12, 2)],
+  }, 7);
+  const firstWall = corner.cover[0];
+  assert.ok(firstWall);
+  const { shape } = firstWall;
+  let separationPasses = 0;
+  Object.defineProperty(firstWall, 'shape', { get: () => { separationPasses++; return shape; } });
+
+  const input = { ...NEUTRAL, mx: 1, my: 1, sprint: true };
+  const tolerance = 1e-10;
+  let drift = 0;
+  for (let tick = 1; tick <= 90; tick++) {
+    const { x: beforeX, y: beforeY } = corner.soldier.pos;
+    step2(corner, input);
+    const { x, y } = corner.soldier.pos;
+    assert.ok(x <= 29.65 + tolerance && y <= 69.65 + tolerance, `Overlapped cover at tick ${tick}`);
+    if (tick === 1) {
+      assert.equal(separationPasses, 4);
+      assert.equal(corner.soldier.gait, 'sprint');
+      assert.ok(x > beforeX && y > beforeY);
+    }
+    if (tick > 60) {
+      drift += Math.sqrt((x - beforeX) ** 2 + (y - beforeY) ** 2);
+      assert.equal(corner.soldier.gait, 'still');
+    }
+  }
+  assert.equal(corner.tick, 90);
+  assert.ok(Math.abs(corner.soldier.pos.x - 29.65) < tolerance);
+  assert.ok(Math.abs(corner.soldier.pos.y - 69.65) < tolerance);
+  assert.ok(drift < 0.01);
+
+  const rollback = createWorld2({
+    ...empty, soldier: { x: 0.35, y: 59.65 }, cover: [wall(1, 0.5, 60, 2, 4)],
+  }, 7);
+  step2(rollback, { ...NEUTRAL, my: 1, sprint: true });
+  assert.deepEqual(rollback.soldier.pos, { x: 0.35, y: 59.65 });
+  assert.equal(rollback.soldier.gait, 'still');
+  assert.equal(rollback.soldier.stamina, 100);
+
+  const nearEdge = createWorld2({ ...empty, soldier: { x: 59.6495, y: 70 } }, 7);
+  step2(nearEdge, { ...NEUTRAL, mx: 1, sprint: true });
+  assert.deepEqual(nearEdge.soldier.pos, { x: 59.65, y: 70 });
+  assert.equal(nearEdge.soldier.gait, 'still');
 });

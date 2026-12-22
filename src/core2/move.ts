@@ -1,4 +1,6 @@
-import { CROUCH_TICKS2, DT2, MAX_MOVE_STEP2, PLAYER2, PRONE_TICKS2, SOLDIER_RADIUS, STANCE2, STICK2 } from './data/index.ts';
+import {
+  CROUCH_TICKS2, DT2, MAX_MOVE_STEP2, PLAYER2, PRONE_TICKS2, SOLDIER_RADIUS, STANCE2, STICK2, STILL_DISTANCE2,
+} from './data/index.ts';
 import type { Input2, Shape, Soldier, Vec2, World2 } from './types.ts';
 
 function clampSoldierAxis(position: number, size: number): number {
@@ -81,21 +83,28 @@ export function move({ soldier, size, tick, cover }: World2, { mx, my, sprint, s
   const steps = Math.max(1, Math.ceil(distance / MAX_MOVE_STEP2));
   const scale = distance === 0 ? 0 : distance / (push * steps);
   const { pos } = soldier;
+  const tickStartX = pos.x;
+  const tickStartY = pos.y;
   for (let step = 0; step < steps; step++) {
     const startX = pos.x;
     const startY = pos.y;
     pos.x = clampSoldierAxis(startX + mx * scale, size.w);
     pos.y = clampSoldierAxis(startY + my * scale, size.h);
-    for (const { shape } of cover) {
-      if (shape.kind === 'box') pushOutOfBox(pos, shape);
-      else pushOutOfCircle(pos, startX, startY, shape);
+    for (let pass = 0; pass < 2; pass++) {
+      for (const { shape } of cover) {
+        if (shape.kind === 'box') pushOutOfBox(pos, shape);
+        else pushOutOfCircle(pos, startX, startY, shape);
+      }
     }
     if (pos.x !== clampSoldierAxis(pos.x, size.w) || pos.y !== clampSoldierAxis(pos.y, size.h)) {
       pos.x = startX;
       pos.y = startY;
-      return;
+      break;
     }
   }
+  const dx = pos.x - tickStartX;
+  const dy = pos.y - tickStartY;
+  if (dx * dx + dy * dy < STILL_DISTANCE2 * STILL_DISTANCE2) soldier.gait = 'still';
 }
 
 function pushOutOfCircle(pos: Vec2, startX: number, startY: number, shape: Extract<Shape, { kind: 'circle' }>): void {

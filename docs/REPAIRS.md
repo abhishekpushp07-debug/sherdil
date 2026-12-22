@@ -1196,3 +1196,5 @@ S003.11 | missing file | was: the exhaustion timing data file was omitted from C
 S003.12 | missing file | was: the load and multiplier data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.8 boundary and 1.25 multiplier, with optional Soldier.load and Soldier.heavy fields added through the types register.
 
 S003.15 | missing file | was: the collision substep data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.1 m limit under rule 10, preserving the original check.
+
+S003.16 | missing file | was: the movement threshold data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 1 mm still threshold under rule 10, preserving the original check.
