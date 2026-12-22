@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
 - [x] S002.01 [MAX] [T2] Define the core2 types
-- [ ] S002.02 [STD] [T1] Add core2 numbers and its test script
+- [x] S002.02 [STD] [T1] Add core2 numbers and its test script
 - [ ] S002.03 [STD] [T1] Check scenarios before use
 - [ ] S002.04 [STD] [T1] Add the range scenario
 - [ ] S002.05 [STD] [T1] Create a world from a scenario

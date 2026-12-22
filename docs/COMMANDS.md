@@ -9,6 +9,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `test` | Run core, rules and top-level app tests | 6.78 | For a phase check or a change shared across suites |
 | `test:one` | Run real tests matching a name, failing on an empty match | not measured | For a focused edit, e.g. `-- "rng: same seed"` |
 | `test:app` | Run all app suites including subfolders | not measured | When several app modules change together |
+| `test:core2` | Run all core2 tests including subfolders | not measured | After changes shared across core2 tests |
 | `test:golden` | Compare all 20 mission replays to recorded fingerprints | 14.11 | After rule changes |
 | `test:all` | Run all suites under test, including tools and slow golden replays | not measured | For comprehensive regression checks |
 | `validate` | Check game tables, translations, exclusions and eight design files | not measured | After changing data or design files |
