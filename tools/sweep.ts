@@ -1,9 +1,8 @@
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { botWith } from '../src/core/bot.ts';
-import { MISSIONS } from '../src/core/data/missions.ts';
-import { diffRows, failures, formatTable, fromJson, parseArgs, runRow, spread, toJson, type Row, type RowDiff } from './sweep-lib.ts';
+import { jobs, parallel } from './sweep-worker.ts';
+import { diffRows, failures, formatTable, fromJson, parseArgs, spread, toJson, type Row, type RowDiff } from './sweep-lib.ts';
 
 const baselinePath = new URL('./sweep-last.json', import.meta.url);
 
@@ -50,13 +49,13 @@ function saveTable(rows: readonly Row[], seeds: number): void {
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const { seeds, second, save, force } = parseArgs(process.argv.slice(2));
   const oldRows = readTable();
   const start = performance.now();
-  const rows = MISSIONS.map(mission => runRow(mission.id, seeds));
-  const weapons = botWith('weapons');
-  const secondRows = second > 0 ? MISSIONS.map(mission => runRow(mission.id, second, weapons, 'weapons')) : [];
+  const results = await parallel(jobs(seeds,second));
+  const rows = results.filter(row => row.taste === 'saathi');
+  const secondRows = results.filter(row => row.taste === 'weapons');
   const diffs = oldRows ? diffRows(oldRows, rows) : undefined;
   printTable(rows, diffs);
   if (secondRows.length > 0) {
@@ -81,7 +80,7 @@ function main(): void {
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
