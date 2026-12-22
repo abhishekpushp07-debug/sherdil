@@ -1,3 +1,4 @@
+import type { Ctx } from '../render/primitives.ts';
 import { hitTest, SCREENS, type ScreenDef } from './screens.ts';
 import { FADE_MS, pop, push, replace, top, type Stack } from './stack.ts';
 
@@ -13,6 +14,7 @@ export type Controller = {
   enter(): void;
   leave(): void;
   action(content: string): Command;
+  draw?(ctx: Ctx, nowMs: number): void;
 };
 
 export type RouterState = {

@@ -1,5 +1,9 @@
+import { VIEW } from '../core/data/arsenal.ts';
 import { LANG_NAMES } from '../core/data/strings.ts';
+import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
+import type { Command, Controller } from './router.ts';
 import type { Save } from './save.ts';
+import { SCREENS } from './screens.ts';
 
 export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back';
 
@@ -25,4 +29,49 @@ export function rowLabel(action: SettingsAction, save: Save, t: (key: string) =>
     case 'lang': return `${name}: ${LANG_NAMES[save.lang]}`;
     default: return `${name}: ${t(save[action] ? 'settings.on' : 'settings.off')}`;
   }
+}
+
+type SettingsOptions = {
+  getSave(): Save;
+  t(key: string): string;
+  onAction?(action: Exclude<SettingsAction, 'back'>): Command | void;
+  getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
+};
+
+const palette = {
+  text: '#fff4de', button: '#29352c', buttonEdge: '#bc9e6f', row: '#24372e', rowEdge: '#54675b',
+};
+
+export function createSettingsController({ getSave, t, onAction, getPressed }: SettingsOptions): Controller {
+  const screen = SCREENS.find(({ id }) => id === 'settings');
+  if (!screen) throw new Error('Missing settings screen in design/screens.json');
+  const rows = screen.elements.filter(({ kind }) => kind === 'list');
+
+  return {
+    enter() {},
+    leave() {},
+    action(content) {
+      const action = actionFor(content);
+      if (action === 'back') return { kind: 'pop' };
+      if (!action) return { kind: 'stay' };
+      return onAction?.(action) ?? { kind: 'stay' };
+    },
+    draw(c, nowMs) {
+      const shade = c.createLinearGradient(0, 0, 0, VIEW.h);
+      shade.addColorStop(0, '#1a2922');
+      shade.addColorStop(1, '#101a17');
+      c.fillStyle = shade;
+      c.fillRect(0, 0, VIEW.w, VIEW.h);
+
+      const save = getSave();
+      const label = (content: string) => {
+        const action = actionFor(content);
+        if (action) return rowLabel(action, save, t);
+        return content === 'value:info' ? '' : t(content);
+      };
+      const lists = Object.fromEntries(rows.map(({ content }) => [content, { columns: 1, rows: [label(content)] }]));
+      const pressed = getPressed?.(nowMs);
+      drawScreen(c, screen, label, { lists, palette, heading: 'menu.settings', ...(pressed && { pressed }) });
+    },
+  };
 }

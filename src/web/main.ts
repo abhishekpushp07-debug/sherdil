@@ -1,9 +1,10 @@
 import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
-import { tap, type RouterState } from '../app/router.ts';
+import { createSettingsController } from '../app/settings.ts';
+import { tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
-import { fadeAlpha, FADE_MS } from '../app/stack.ts';
+import { fadeAlpha, FADE_MS, top } from '../app/stack.ts';
 import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
@@ -498,12 +499,20 @@ const fontSample = dev && new URLSearchParams(location.search).get('font') === '
 const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : null;
 const inspected = inspectedId ? SCREENS.find(item => item.id === inspectedId) : undefined;
 let showNumbers = false;
-let inspector: RouterState | undefined = inspected && {
-  stack: [inspected.id],
-  controllers: {
-    [inspected.id]: { enter() {}, leave() {}, action() { return { kind: 'stay' }; } },
-  },
+let route: RouterState | undefined;
+function getPressed(nowMs: number) {
+  const press = route?.pressed;
+  return press ? { content: press.content, elapsedMs: nowMs - press.at } : undefined;
+}
+const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
+const controllers: RouterState['controllers'] = {
+  [inspected?.id ?? 'title']: idleController,
+  settings: createSettingsController({ getSave: () => save, t: L, getPressed }),
 };
+if (inspected) {
+  route = { stack: [inspected.id], controllers };
+  controllers[inspected.id]?.enter();
+}
 let meter = meterNew();
 let loop = loopNew();
 // Static screens repaint on demand. Multiple events before a frame share one redraw.
@@ -543,29 +552,35 @@ function frame(now: number): void {
     c.restore();
     return;
   }
-  if (inspected && inspector) {
-    const start = inspector.changedAt ?? now;
-    if (inspector.changedAt === undefined) inspector = { ...inspector, changedAt: start };
+  if (route) {
+    const id = top(route.stack);
+    const layout = SCREENS.find(item => item.id === id)!;
+    const draw = route.controllers[id]?.draw;
+    const start = route.changedAt ?? now;
+    if (route.changedAt === undefined) route = { ...route, changedAt: start };
     const elapsed = now - start;
-    const press = inspector.pressed;
+    const press = route.pressed;
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     c.globalAlpha = fadeAlpha(elapsed);
-    const samples = {
-      clock: clockText(180), goal: L('goal.survive'), tip: L('tut.move'), cardText: L('card.insas'),
-      shopAction: L('menu.shop'), info: 'v0.1.0', consent: L('settings.privacy'),
-    };
-    drawScreen(c, inspected, content => {
-      if (content === 'N / 6') return '1 / 6';
-      if (content === 'dim panel') return '';
-      if (content === 'sound / music toggles') return L('settings.sound') + '  ·  ' + L('settings.music');
-      const key = content === 'story.N' ? 'story.1' : content.replace(/^mN\./, 'm1.');
-      // The design also describes non-text items such as the map and radio inset.
-      return Object.hasOwn(STRINGS, key) || key.startsWith('value:') ? labelFor(key, L, samples) : content;
-    }, {
-      inspect: true,
-      ...(press && { pressed: { content: press.content, elapsedMs: now - press.at } }),
-    });
-    if (showNumbers) drawNumbers(c, inspected);
+    if (draw) draw(c, now);
+    else {
+      const samples = {
+        clock: clockText(180), goal: L('goal.survive'), tip: L('tut.move'), cardText: L('card.insas'),
+        shopAction: L('menu.shop'), info: 'v0.1.0', consent: L('settings.privacy'),
+      };
+      drawScreen(c, layout, content => {
+        if (content === 'N / 6') return '1 / 6';
+        if (content === 'dim panel') return '';
+        if (content === 'sound / music toggles') return L('settings.sound') + '  ·  ' + L('settings.music');
+        const key = content === 'story.N' ? 'story.1' : content.replace(/^mN\./, 'm1.');
+        // The design also describes non-text items such as the map and radio inset.
+        return Object.hasOwn(STRINGS, key) || key.startsWith('value:') ? labelFor(key, L, samples) : content;
+      }, {
+        inspect: true,
+        ...(press && { pressed: { content: press.content, elapsedMs: now - press.at } }),
+      });
+    }
+    if (showNumbers) drawNumbers(c, layout);
     c.restore();
     if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();
     return;
@@ -628,11 +643,11 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (event.kind === 'down') {
     const { x, y } = event;
     if (x < 0 || y < 0 || x > VIEW.w || y > VIEW.h) return;
-    if (inspector) {
-      if (inspector.changedAt === undefined) return;
-      const next = tap(inspector, x, y, performance.now());
-      if (next !== inspector) invalidate();
-      inspector = next;
+    if (route) {
+      if (route.changedAt === undefined) return;
+      const next = tap(route, x, y, performance.now());
+      if (next !== route) invalidate();
+      route = next;
       return;
     }
     const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
@@ -641,7 +656,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 addEventListener('keydown', (e) => {
-  if (inspector) {
+  if (route) {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key.toLowerCase() === 'l') i18n.setLang(((i18n.lang + 1) % 3) as Lang);
     if (e.key.toLowerCase() === 'n') {

@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.02 [SOL] [T1] Turn design rows into settings actions
 - [x] P017.03 [SOL] [T1] Show each switch state in its label
 - [x] P017.26 [SOL] [T1] Style the settings heading and rows independently
-- [ ] P017.04 [SOL] [T5] Draw the settings screen from the design
+- [x] P017.04 [SOL] [T5] Draw the settings screen from the design
 - [ ] P017.05 [SOL] [T5] Open settings from the title
 - [ ] P017.06 [SOL] [T1] Save the sound switch
 - [ ] P017.07 [SOL] [T1] Save the music switch
