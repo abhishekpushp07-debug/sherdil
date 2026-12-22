@@ -906,4 +906,28 @@ class DamageTest {
         heal(foe, amount = 30.0, limit = 80.0)
         assertEquals(0.0, foe.hp, "The dead stay dead")
     }
+
+    @Test
+    fun `Damage · armour with one point left breaks once`() {
+        for (piece in ArmourPiece.entries) {
+            val head = piece == ArmourPiece.HELMET
+            val world = duel()
+            val foe = world.foes[0]
+            foe[piece] = Armour(ArmourLevel.TWO, left = 1.0)
+            val force = if (head) 220.0 else 100.0
+
+            applyHit(world, shot.copy(head = head))
+            assertEquals(1000.0 - force + 1.0, foe.hp, 1e-9, "It gives its last point and no more")
+            assertEquals(null, foe[piece])
+            assertEquals(1, world.events.count { it == Event.ArmourBroken(5, piece) })
+
+            applyHit(world, shot.copy(head = head))
+            assertEquals(1000.0 - 2 * force + 1.0, foe.hp, 1e-9, "The next hit meets nothing")
+            assertEquals(1, world.events.count { it is Event.ArmourBroken }, "and breaks nothing")
+        }
+        val scratched = duel()
+        scratched.foes[0].vest = Armour(ArmourLevel.TWO, left = 1.0)
+        applyHit(scratched, shot.copy(damage = 1.0))
+        assertEquals(0.6, scratched.foes[0].vest?.left ?: 0.0, 1e-9, "A scratch does not use it up")
+    }
 }
