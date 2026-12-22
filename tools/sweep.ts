@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,7 +74,7 @@ async function main(): Promise<void> {
     for (const difference of spread([...rows, ...secondRows])) {
       const id = String(difference.id).padStart(2);
       const wins = signed(Number((difference.winShare * 100).toFixed(1))).padStart(10);
-      const seconds = signed(difference.seconds).padStart(8);
+      const seconds = signed(Number(difference.seconds.toFixed(1))).padStart(8);
       console.log(`${id} ${wins} ${seconds}${difference.marked ? '  *' : ''}`);
     }
   }
@@ -84,7 +85,10 @@ async function main(): Promise<void> {
   if (failed.length > 0) process.exitCode = 1;
   else console.log('sweep ok');
   if (force || (save && failed.length === 0)) saveTable(rows, seeds);
-  console.log(`Total seconds: ${((performance.now() - start) / 1000).toFixed(1)}`);
+  const elapsed = (performance.now()-start)/1000;
+  console.log(`Available CPUs: ${availableParallelism()}`);
+  if (elapsed>180) console.warn('Warning: sweep exceeded the three-minute target');
+  console.log(`Total seconds: ${elapsed.toFixed(1)}`);
 }
 
 try {
