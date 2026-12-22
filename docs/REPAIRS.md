@@ -74,3 +74,5 @@ P023.09 | missing file | was: src/render/hud.ts, src/core/data/strings.ts, test/
 P023.05 | missing file | was: the status helper and the HUD had a combined four-file change list | now: P023.26 owns status.ts and the matching test. The shared rounding function was first extracted in 1ddacfc.
 
 P023.10 | missing file | was: src/render/hud.ts | now: src/render/field-objective.ts, src/render/field-goals.ts. The HUD draws through the existing objective strip. Preserve the pause details and the danger highlight.
+
+P023.11 | missing file | was: test/app/hud.test.ts | now: test/app/hud-goals.test.ts. Follow the live split HUD and keep focused checks with their renderer.

@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.09 [SOL] [T1] Write goal text for hold, climb, boss (repaired)
 - [x] P023.26 [SOL] [T1] Keep the pause and gameplay clocks in sync
 - [x] P023.10 [SOL] [T5] Draw the goal line (repaired)
-- [ ] P023.11 [SOL] [T1] Test clock and goal text on every mission
+- [x] P023.11 [SOL] [T1] Test clock and goal text on every mission (repaired)
 - [ ] P023.12 [SOL] [T1] Show power timers
 - [ ] P023.13 [SOL] [T1] Show the radio panel for four seconds
 - [ ] P023.14 [SOL] [T1] Draw weapon slots with levels
@@ -122,7 +122,7 @@ If stuck: Measure with the canvas after setting the font, or the width will be w
 ### P023.11  Test clock and goal text on every mission   [SOL] [T1]
 Goal:   One test builds every mission world and checks its clock and goal line in all three languages.
 Read:   src/render/hud.ts, src/core/data/missions.ts
-Change: test/app/hud.test.ts
+Change: test/app/hud-goals.test.ts
 Do:     1. Write the test "hud: every mission has clock and goal text". 2. Create a world for each of the twenty missions and call hudClock and goalText. 3. Check all three languages for undefined, NaN or a raw key. 4. Check the clock matches m:ss.
 Check:  npm run test:one -- "hud: every mission has"
 Expect: 1 pass, 0 fail

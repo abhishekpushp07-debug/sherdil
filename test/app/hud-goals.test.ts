@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
-import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { loadoutFor, missionById, MISSIONS } from '../../src/core/data/missions.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { STOP_R } from '../../src/core/goals.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, seconds } from '../../src/core/sim.ts';
 import { goalText } from '../../src/render/field-goals.ts';
+import { hudClock } from '../../src/render/field-header.ts';
 
 const english = tr(2);
 
@@ -90,5 +91,23 @@ test('hud: goal text for hold, climb and boss', () => {
     const row = STRINGS[key];
     assert.equal(row?.length, 3, key);
     assert.ok(row?.every(label => label.trim()), key);
+  }
+});
+
+test('hud: every mission has clock and goal text', () => {
+  assert.equal(MISSIONS.length, 20);
+  for (const mission of MISSIONS) {
+    const world = worldFor(mission.id);
+    for (const tick of [0, Math.round(61.25 / DT)]) {
+      world.tick = tick;
+      const clock = hudClock(mission.objective, seconds(world));
+      assert.match(clock, /^\d+:[0-5]\d$/, `clock for mission ${mission.id}`);
+      for (const lang of [0, 1, 2] as const) {
+        const line = goalText(world, tr(lang));
+        const context = `goal for mission ${mission.id}, language ${lang}, tick ${tick}`;
+        assert.ok(line.trim().length > 0, context);
+        assert.doesNotMatch(line, /\b(?:undefined|NaN|(?:goal|hud)\.[\w.]+)\b/, context);
+      }
+    }
   }
 });
