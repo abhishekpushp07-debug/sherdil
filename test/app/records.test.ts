@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import { type BoardResult, offlineNet, scriptedNet } from '../../src/platform/net.ts';
 import { BOARD_CHOICES, BOARD_TABS, boardLoader, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownRow, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
-import { migrate, newSave } from '../../src/app/save.ts';
+import { checkName, decodeSave, importText, migrate, newSave, validate } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 
 test('records: campaign starts with zero progress and unknown personal records', () => {
@@ -292,4 +293,24 @@ test('records stale: an older answer is dropped', async () => {
   await closing;
   assert.deepEqual(loader.view, { source: 'none', rows: [], time: null });
   assert.equal(readCache(store, kills), undefined);
+});
+
+test('records name: 2 and 17 characters are refused', () => {
+  assert.deepEqual(checkName(' ab '), { kind: 'length' });
+  assert.deepEqual(checkName('a'.repeat(17)), { kind: 'length' });
+  assert.deepEqual(checkName('  Red   Fox  '), { kind: 'ok', name: 'Red Fox' });
+  assert.deepEqual(checkName('🗻'.repeat(16)), { kind: 'ok', name: '🗻'.repeat(16) });
+  assert.deepEqual(checkName('🗻🗻'), { kind: 'length' });
+  const save = newSave();
+  assert.equal(save.name, 'Fauji');
+  save.coins = 531;
+  save.stars[7] = 2;
+  for (const name of [undefined, 'A', 42, 'x'.repeat(17)]) {
+    const old = { ...save, name };
+    assert.deepEqual(validate(old, save.updatedAt), save);
+    assert.deepEqual(decodeSave(JSON.stringify(old)), { kind: 'ok', save });
+    assert.deepEqual(importText(JSON.stringify(old), save.updatedAt), { kind: 'ok', save });
+  }
+  const doc = readFileSync(new URL('../../docs/SAVE_FORMAT.md', import.meta.url), 'utf8');
+  assert.match(doc, /name: string;.*Fauji/);
 });

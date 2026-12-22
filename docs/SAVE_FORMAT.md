@@ -8,6 +8,7 @@ type Save = {
     holdSkip: 'short' | 'normal' | 'long'; numbers: 'latin' | 'hindi';
   };
   playerId: string | null;          // server id once signed in
+  name: string;                     // board display name, defaults to Fauji
   lang: 0 | 1 | 2;                  // Hinglish, Hindi, English
   blood: boolean; sound: boolean; music: boolean; vibrate: boolean; shake: boolean;
   birthYear: number | null; adsPersonal: boolean;
@@ -40,6 +41,7 @@ Version 2 keeps both existing storage keys. Version 1 gains a private copy of th
 - Loading: parse the main key; if that fails parse the backup; if that fails start a new save and say so once.
 - A save with a higher `v` than the app knows is left untouched and the app asks for an update.
 - A lower `v` is passed through `migrate()`, one step per version, each step a pure function with its own test.
+- `name` stores a display name of 3 to 16 Unicode code points after trimming and collapsing spaces. Missing or refused names default to `Fauji` without changing progress.
 - `shake` controls screen shake. New profiles and older version 1 saves with a missing or invalid value default to on. An explicit `false` keeps the camera still during hits and blasts.
 - `marks` keeps bonus goals earned across won runs for each mission. Missing or damaged entries default to no marks. Older version 1 saves keep their star counts without guessing which goals they met.
 - Stars never go down. Coins never go below zero. A medal date is never overwritten.

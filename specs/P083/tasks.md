@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.18 [SOL] [T1] Refresh on open and ignore late answers
 - [x] P083.19 [SOL] [T5] Make tabs and arrows respond (repaired)
 - [x] P083.20 [SOL] [T5] Wire home, Back and reopen (repaired)
-- [ ] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
+- [x] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
 - [ ] P083.22 [SOL] [T1] Refuse names on the bad-word list
 - [ ] P083.23 [SOL] [T5] Edit the name from your row
 - [ ] P083.24 [ASTRA] [T1] Save the new name and send it

@@ -13,6 +13,7 @@ export type Save = {
   v: 2;
   comfort: Comfort;
   playerId: string | null; // server id once signed in
+  name: string;
   lang: Lang; // Hinglish, Hindi, English
   blood: boolean; sound: boolean; music: boolean; vibrate: boolean; shake: boolean;
   birthYear: number | null; adsPersonal: boolean;
@@ -31,6 +32,20 @@ export type Save = {
   updatedAt: string; // ISO time of the last write
 };
 
+const defaultName = 'Fauji';
+
+export function checkName(text: string): { kind: 'ok'; name: string } | { kind: 'length' } {
+  const name = text.trim().replace(/\s+/gu, ' ');
+  const length = Array.from(name).length;
+  return length >= 3 && length <= 16 ? { kind: 'ok', name } : { kind: 'length' };
+}
+
+function readName(value: unknown): string {
+  if (typeof value !== 'string') return defaultName;
+  const checked = checkName(value);
+  return checked.kind === 'ok' ? checked.name : defaultName;
+}
+
 const freeEquipment: Save['wearing'] = {
   uniform: shop.uniforms[0]?.id ?? 'default',
   gun: shop.guns[0]?.id ?? 'default',
@@ -41,7 +56,7 @@ const freeEquipment: Save['wearing'] = {
 export function newSave(nowIso = '1970-01-01T00:00:00.000Z'): Save {
   return {
     v: 2, comfort: { ...DEFAULT_COMFORT },
-    playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
+    playerId: null, name: defaultName, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
     birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,
@@ -245,7 +260,7 @@ function readCurrent(fields: Record<string, unknown>): Save | null {
   const rawDaily = fields.daily;
   const daily = record(rawDaily) ? { ...rawDaily, unsentDay: readUnsentDay(rawDaily.unsentDay) } : rawDaily;
   const current = {
-    ...fields, daily, comfort: readComfort(fields.comfort), marks: readMarks(fields.marks), shake: fields.shake !== false,
+    ...fields, daily, name: readName(fields.name), comfort: readComfort(fields.comfort), marks: readMarks(fields.marks), shake: fields.shake !== false,
   };
   return validCurrent(current) ? current : null;
 }
@@ -351,6 +366,7 @@ export function validate(raw: unknown, nowIso: string): Save {
   const save = newSave(nowIso);
   if (!record(raw)) return save;
 
+  save.name = readName(raw.name);
   if (raw.v !== 1 && raw.v !== 0) save.comfort = readComfort(raw.comfort);
   if (language(raw.lang)) save.lang = raw.lang;
   for (const flag of ['blood', 'sound', 'music', 'vibrate', 'shake', 'adsPersonal'] as const) {
