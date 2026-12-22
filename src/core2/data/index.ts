@@ -28,6 +28,8 @@ export const NOISE2 = { walk: 6, run: 14, sprint: 20, crouch: 2.5, prone: 1 } as
 
 export const SURFACE_NOISE = { ground: 1, snow: 1.2, wood: 1.5, grass: 0.8 } as const;
 
+export const STRIDE2 = { walk: 0.75, run: 1.2, sprint: 1.6, crouch: 0.6, prone: 0.4 } as const;
+
 export const STANCE2 = {
   stand: { speed: PLAYER2.run, noise: NOISE2.run, sight: 1, accuracy: 1, noticeTime: 1 },
   crouch: { speed: PLAYER2.crouch, noise: NOISE2.crouch, sight: 0.75, accuracy: 1.15, noticeTime: 2 },

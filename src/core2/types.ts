@@ -18,6 +18,7 @@ export type Soldier = Actor & {
   lastFullTick?: number | null;
   tapArmed?: boolean;
   change?: { to: Stance; ticksLeft: number } | null;
+  stepDistance?: number;
 };
 export type Foe = Actor & {
   kind: string;
@@ -48,6 +49,7 @@ export type Input2 = {
 };
 export type Event2 =
   | { type: 'stance'; stance: Stance }
+  | { type: 'step'; pos: Vec2; surface: Zone['surface']; radius: number }
   | { type: 'end'; won: boolean }
   | { type: 'lost' };
 

@@ -1,6 +1,8 @@
 import {
-  CROUCH_TICKS2, DT2, MAX_MOVE_STEP2, PLAYER2, PRONE_TICKS2, SOLDIER_RADIUS, STANCE2, STICK2, STILL_DISTANCE2,
+  CROUCH_TICKS2, DT2, MAX_MOVE_STEP2, NOISE2, PLAYER2, PRONE_TICKS2, SOLDIER_RADIUS,
+  STANCE2, STICK2, STILL_DISTANCE2, STRIDE2, SURFACE_NOISE,
 } from './data/index.ts';
+import { shapeContains } from './scenario.ts';
 import type { Input2, Shape, Soldier, Vec2, World2 } from './types.ts';
 
 function clampSoldierAxis(position: number, size: number): number {
@@ -55,7 +57,9 @@ export function changeStance({ soldier }: World2, { stance }: Input2): void {
   }
 }
 
-export function move({ soldier, size, tick, cover }: World2, { mx, my, sprint, stance: requestedStance }: Input2): void {
+export function move(
+  { soldier, size, tick, cover, zones, events }: World2, { mx, my, sprint, stance: requestedStance }: Input2,
+): void {
   const push = Math.sqrt(mx * mx + my * my);
   const { stance, change } = soldier;
   const standing = stance === 'stand' && !change;
@@ -85,6 +89,7 @@ export function move({ soldier, size, tick, cover }: World2, { mx, my, sprint, s
   const { pos } = soldier;
   const tickStartX = pos.x;
   const tickStartY = pos.y;
+  let travelled = 0;
   for (let step = 0; step < steps; step++) {
     const startX = pos.x;
     const startY = pos.y;
@@ -101,10 +106,26 @@ export function move({ soldier, size, tick, cover }: World2, { mx, my, sprint, s
       pos.y = startY;
       break;
     }
+    const stepX = pos.x - startX;
+    const stepY = pos.y - startY;
+    travelled += Math.sqrt(stepX * stepX + stepY * stepY);
   }
   const dx = pos.x - tickStartX;
   const dy = pos.y - tickStartY;
   if (dx * dx + dy * dy < STILL_DISTANCE2 * STILL_DISTANCE2) soldier.gait = 'still';
+  if (soldier.gait === 'still') return;
+
+  const pace = stance === 'stand' ? soldier.gait : stance;
+  const stride = STRIDE2[pace];
+  soldier.stepDistance = (soldier.stepDistance ?? 0) + travelled;
+  if (soldier.stepDistance < stride) return;
+
+  const surface = zones.find(({ shape }) => shapeContains(shape, pos))?.surface ?? 'ground';
+  const radius = NOISE2[pace] * SURFACE_NOISE[surface];
+  while (soldier.stepDistance >= stride) {
+    soldier.stepDistance -= stride;
+    events.push({ type: 'step', pos: { ...pos }, surface, radius });
+  }
 }
 
 function pushOutOfCircle(pos: Vec2, startX: number, startY: number, shape: Extract<Shape, { kind: 'circle' }>): void {

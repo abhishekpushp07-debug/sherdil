@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.14 [MAX] [T1] Stop at box cover and walls
 - [x] S003.15 [STD] [T1] Never tunnel through thin walls (repaired)
 - [x] S003.16 [STD] [T1] Stay steady in a corner (repaired)
-- [ ] S003.17 [STD] [T1] Make footsteps heard
+- [x] S003.17 [STD] [T1] Make footsteps heard (repaired)
 - [ ] S003.18 [STD] [T1] Announce stance and tiredness
 - [ ] S003.19 [STD] [T1] Keep replays true to movement
 - [ ] S003.20 [STD] [T1] Run a figure of eight
@@ -184,8 +184,8 @@ If stuck: Gait still matters: noise and accuracy read it.
 
 ### S003.17  Make footsteps heard   [STD] [T1]
 Goal:   Moving emits a step event with surface and loudness radius at each stride.
-Read:   src/core2/move.ts, src/core2/types.ts, src/core2/data/index.ts
-Change: src/core2/move.ts, src/core2/types.ts, test/core2/move.test.ts
+Read:   src/core2/move.ts, src/core2/types.ts, src/core2/data/index.ts, src/core2/scenario.ts
+Change: src/core2/move.ts, src/core2/data/index.ts, src/core2/scenario.ts, test/core2/move.test.ts
 Do:     1. Write the test "move: steps carry surface and loudness": walking on snow gives events of radius 7.2; running on wood 21; standing none. 2. Event {type:"step", pos, surface, radius}: radius is NOISE2 value times SURFACE_NOISE. 3. Stride: walk 0.75, run 1.2, sprint 1.6, crouch 0.6, prone 0.4 m. Surface comes from the zone holding the soldier, else ground.
 Check:  npm run test:one -- "move: steps carry surface and loudness"
 Expect: 1 pass, 0 fail

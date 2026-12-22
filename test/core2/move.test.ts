@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import { step2 } from '../../src/core2/step.ts';
-import type { Cover } from '../../src/core2/types.ts';
+import type { Cover, Event2, Stance, Zone } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
 test('move: stances differ in four ways', async () => {
@@ -488,4 +488,67 @@ test('move: a corner holds without jitter', () => {
   step2(nearEdge, { ...NEUTRAL, mx: 1, sprint: true });
   assert.deepEqual(nearEdge.soldier.pos, { x: 59.65, y: 70 });
   assert.equal(nearEdge.soldier.gait, 'still');
+});
+
+test('move: steps carry surface and loudness', () => {
+  const start = { x: 30, y: 110 };
+  const empty = { ...SCENARIOS.range(), soldier: start, cover: [], items: [], foes: [] };
+  const ground = 0;
+  const cases: {
+    stance: Stance; mx: number; sprint: boolean; zone?: Zone; surface: Zone['surface']; stride: number; radius: number;
+  }[] = [
+    {
+      stance: 'stand', mx: 0.4, sprint: false, stride: 0.75, surface: 'snow', radius: 7.2,
+      zone: { shape: { kind: 'circle', x: 31, y: 110, r: 4 }, surface: 'snow', ground },
+    },
+    {
+      stance: 'stand', mx: 1, sprint: false, stride: 1.2, surface: 'wood', radius: 21,
+      zone: { shape: { kind: 'box', x: 30, y: 109, w: 6, h: 1.5 }, surface: 'wood', ground },
+    },
+    { stance: 'stand', mx: 1, sprint: true, stride: 1.6, surface: 'ground', radius: 20 },
+    {
+      stance: 'crouch', mx: 1, sprint: false, stride: 0.6, surface: 'grass', radius: 2,
+      zone: { shape: { kind: 'box', x: 29, y: 109, w: 4, h: 3 }, surface: 'grass', ground },
+    },
+    {
+      stance: 'prone', mx: 1, sprint: false, stride: 0.4, surface: 'ground', radius: 1,
+      zone: { shape: { kind: 'circle', x: 28, y: 108, r: 2.5 }, surface: 'snow', ground },
+    },
+  ];
+  for (const { stance, mx, sprint, zone, surface, stride, radius } of cases) {
+    const world = createWorld2(empty, 7);
+    world.soldier.stance = stance;
+    if (zone) world.zones.push(zone);
+    const steps: { event: Extract<Event2, { type: 'step' }>; x: number }[] = [];
+    const input = { ...NEUTRAL, mx, sprint };
+    for (let tick = 0; tick < 30; tick++) {
+      step2(world, input);
+      const { pos } = world.soldier;
+      for (const event of world.events) {
+        if (event.type !== 'step') continue;
+        assert.equal(event.surface, surface);
+        assert.ok(Math.abs(event.radius - radius) < 1e-10);
+        assert.deepEqual(event.pos, pos);
+        assert.notEqual(event.pos, pos);
+        steps.push({ event, x: pos.x });
+      }
+      assert.equal(steps.length, Math.floor((pos.x - start.x) / stride), `${stance} on ${surface} at tick ${tick + 1}`);
+    }
+    assert.ok(steps.length > 0);
+    step2(world, NEUTRAL);
+    assert.deepEqual(world.events, []);
+    for (const { event, x } of steps) assert.deepEqual(event.pos, { x, y: start.y });
+  }
+
+  const blocked = createWorld2({
+    ...empty,
+    cover: [{ id: 1, kind: 'hut_wall', height: 'wall', material: 'thinwall', hp: 250,
+      shape: { kind: 'box', x: 31, y: 109, w: 0.1, h: 2 } }],
+  }, 7);
+  for (let tick = 0; tick < 60; tick++) {
+    step2(blocked, { ...NEUTRAL, mx: 1, sprint: true });
+    assert.deepEqual(blocked.events, []);
+  }
+  assert.ok(Math.abs(blocked.soldier.pos.x - 30.65) < 1e-10);
+  assert.equal(blocked.soldier.gait, 'still');
 });

@@ -34,7 +34,7 @@ function coverProblem({ id, shape }: Cover, size: Scenario2['size']): string | u
   return undefined;
 }
 
-function contains(shape: Shape, point: Vec2): boolean {
+export function shapeContains(shape: Shape, point: Vec2): boolean {
   const dx = point.x - shape.x;
   const dy = point.y - shape.y;
   if (shape.kind === 'circle') return dx * dx + dy * dy <= shape.r * shape.r;
@@ -57,7 +57,7 @@ export function checkScenario(s: Scenario2): string[] {
   for (const cover of s.cover) {
     const problem = coverProblem(cover, s.size);
     if (problem) problems.push(problem);
-    else if (soldierOnMap && !startCover && contains(cover.shape, s.soldier)) startCover = cover;
+    else if (soldierOnMap && !startCover && shapeContains(cover.shape, s.soldier)) startCover = cover;
   }
   for (const item of s.items) {
     if (!onMap(item.pos, s.size)) problems.push(`Item ${item.id} is outside the map`);
