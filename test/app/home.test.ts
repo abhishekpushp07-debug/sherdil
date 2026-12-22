@@ -4,7 +4,7 @@ import { RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionFor, faceAt, homeBars, homeView, markMedalsSeen, uniformLook } from '../../src/app/home.ts';
+import { actionFor, faceAt, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
@@ -108,4 +108,13 @@ test('home bars: coins', () => {
   const save = newSave();
   assert.equal(homeBars(save).coinText, '0');
   assert.equal(homeBars({ ...save, coins: 1234567 }).coinText, '12,34,567');
+});
+
+test('home bars: stars', () => {
+  assert.deepEqual(starBar(0), { text: '0 / 60', fill: 0 });
+  assert.deepEqual(starBar(30), { text: '30 / 60', fill: 0.5 });
+  assert.deepEqual(starBar(60), { text: '60 / 60', fill: 1 });
+  assert.equal(starBar(61).fill, 1);
+  assert.equal(starBar(-1).fill, 0);
+  assert.equal(starBar(NaN).fill, 0);
 });

@@ -1,3 +1,4 @@
+import { clamp } from '../core/geom.ts';
 import { homeBar, homeButton } from '../render/home.ts';
 import { numberText } from './format.ts';
 import shop from '../../design/shop.json' with { type: 'json' };
@@ -21,6 +22,11 @@ const MAX_STARS = CAMPAIGN_MISSIONS * 3;
 
 export function homeBars(save: Pick<Save, 'coins'>): { coinText: string } {
   return { coinText: numberText(save.coins) };
+}
+
+export function starBar(stars: number): { text: string; fill: number } {
+  const total = Number.isFinite(stars) ? stars : 0;
+  return { text: `${numberText(total)} / ${MAX_STARS}`, fill: clamp(total / MAX_STARS, 0, 1) };
 }
 
 function unseenMedalMarks(save: Save): string[] {
@@ -118,7 +124,10 @@ export function createHomeController(options: HomeOptions) {
       for (const item of body.elements) {
         const key = item.content;
         if (key === 'coins') homeBar(c, item, key, homeBars(view).coinText, 0);
-        if (key === 'stars') homeBar(c, item, key, view.stars + ' / ' + view.maxStars, view.stars / view.maxStars);
+        if (key === 'stars') {
+          const stars = starBar(view.stars);
+          homeBar(c, item, key, stars.text, stars.fill);
+        }
         if (item.kind === 'button') {
           const scale = pressed?.content === key ? pressScale(pressed.elapsedMs) : 1;
           homeButton(c, item, key, options.t(key), key === 'menu.endless' && !view.endlessOpen, scale);
