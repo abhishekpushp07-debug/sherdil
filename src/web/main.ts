@@ -1,3 +1,4 @@
+import { startupText } from '../app/startup.ts';
 import { createTitleController } from '../app/title.ts';
 import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from '../app/tribute.ts';
 import dawn from '../../art/valley/dawn.webp';
@@ -612,8 +613,10 @@ function frame(now: number): void {
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     c.globalAlpha = fadeAlpha(elapsed);
     if (id === 'tribute') {
-      tributeStart ??= now;
+      const firstFrame = tributeStart === undefined;
+      tributeStart ??= performance.now();
       drawTribute(c, tributeStart, now, L, mountain, !!reducedMotion?.matches);
+      if (dev && firstFrame) console.info(startupText(0, performance.now()));
       if (!pageAway && (!reducedMotion?.matches || now - tributeStart < TRIBUTE_MS)) invalidate();
     } else if (draw) {
       const lamp = id === 'credits';
