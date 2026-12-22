@@ -1,18 +1,25 @@
+import { clamp } from '../core/geom.ts';
 import type { MissionDef } from '../core/types.ts';
 
+function nonnegativeCoins(coins: number): number {
+  return Number.isFinite(coins) ? Math.max(0, coins) : 0;
+}
+
 export function winCoins(mission: Pick<MissionDef, 'coins'>, stars: number): number {
-  return Math.round(mission.coins * (1 + 0.25 * stars));
+  if (!Number.isFinite(stars)) return 0;
+  return nonnegativeCoins(Math.round(mission.coins * (1 + 0.25 * clamp(stars, 0, 3))));
 }
 
 export function killCoins(kills: number): number {
-  return Math.floor(Math.max(0, kills) / 10);
+  return nonnegativeCoins(Math.floor(kills / 10));
 }
 
 export function lossCoins(mission: Pick<MissionDef, 'coins'>): number {
-  return Math.round(mission.coins * 0.2);
+  return nonnegativeCoins(Math.round(mission.coins * 0.2));
 }
 
 export function coinsForRun(mission: Pick<MissionDef, 'coins'>, won: boolean, stars: number, kills: number): number {
+  if (!Number.isFinite(mission.coins) || !Number.isFinite(kills) || (won && !Number.isFinite(stars))) return 0;
   const base = won ? winCoins(mission, stars) : lossCoins(mission);
-  return base + killCoins(kills);
+  return nonnegativeCoins(base + killCoins(kills));
 }

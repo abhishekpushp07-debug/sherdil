@@ -22,3 +22,17 @@ test('economy: coinsForRun covers win and loss', () => {
   assert.equal(coinsForRun(mission, true, 3, 280), 238);
   assert.equal(coinsForRun(mission, false, 3, 280), 52);
 });
+
+test('economy: coins are never negative', () => {
+  const mission = missionById(1);
+  assert.equal(coinsForRun(mission, true, -3, -20), 120);
+  assert.equal(coinsForRun(mission, true, 9, 0), 210);
+  assert.equal(coinsForRun({ ...mission, coins: -10 }, false, 0, -20), 0);
+  assert.equal(coinsForRun(mission, true, NaN, 280), 0);
+  assert.equal(coinsForRun(mission, true, 3, NaN), 0);
+  assert.equal(coinsForRun({ ...mission, coins: Infinity }, true, 3, 280), 0);
+  assert.equal(coinsForRun(mission, false, NaN, 0), 24);
+  assert.equal(winCoins(mission, NaN), 0);
+  assert.equal(killCoins(NaN), 0);
+  assert.equal(lossCoins({ ...mission, coins: NaN }), 0);
+});
