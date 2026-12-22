@@ -97,6 +97,9 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 
 - `claude/sherdil-native` is always green: every build passes there. Start from it and merge it every ten pockets.
 - `claude/sherdil-next` holds the newest work of all machines, merged by the lead, and may fail. When the lead names a failure of yours there, merge `origin/claude/sherdil-next` into your branch, repair it there and push your own branch. Only the lead pushes to either.
+- **Merge `origin/claude/sherdil-next` before every push**, so that you meet other people's changes while they are small. Resolve the conflicts there: keep both sides' behaviour, and ask only when they truly disagree.
+- **Who changes a shared rule repairs what it breaks.** After a change in `native/rules`, or in a phase that others build on, run the tests of `native/rules`, `native/actors`, `native/ai` and `native/firstnight` once (add `--continue`) on that merge. When a test of another phase fails only because your rule is now more correct, change that test in the same commit and say so in your evidence. When it fails because your rule is wrong, repair your rule.
+- A new field of `Input`, `Options`, `Gun`, `Soldier` or `Foe` needs an example in `ReplayTest`, `StateGuardTest`, `MoveEdgeTest` and the random pilot. Those tests tell you where.
 
 ## One pocket at a time
 
