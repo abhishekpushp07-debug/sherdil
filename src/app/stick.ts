@@ -8,6 +8,7 @@ export type Stick =
 export const STICK_OFF: Stick = Object.freeze({ kind: 'off' });
 export const FULL = 60;
 export const DEAD = 8;
+export const LEASH = 90;
 
 export function stickDown(stick: Stick, id: number, x: number, y: number): Stick {
   if (stick.kind === 'on') return stick;
@@ -16,7 +17,11 @@ export function stickDown(stick: Stick, id: number, x: number, y: number): Stick
 
 export function stickMove(stick: Stick, id: number, x: number, y: number): Stick {
   if (stick.kind === 'off' || stick.id !== id) return stick;
-  return { ...stick, x, y };
+  const dx = x - stick.ox, dy = y - stick.oy;
+  const distance = Math.hypot(dx, dy);
+  if (distance <= LEASH) return { ...stick, x, y };
+  const ratio = LEASH / distance;
+  return { ...stick, ox: x - dx * ratio, oy: y - dy * ratio, x, y };
 }
 
 export function stickVector(stick: Stick): Pick<Input, 'mx' | 'my'> {

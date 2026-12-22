@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEAD, FULL, STICK_OFF, stickDown, stickMove, stickVector } from '../../src/app/stick.ts';
+import { DEAD, FULL, LEASH, STICK_OFF, stickDown, stickMove, stickVector } from '../../src/app/stick.ts';
 
 const freshStick = () => stickDown(STICK_OFF, 1, 200, 900);
 
@@ -35,4 +35,14 @@ test('stick: 8 px dead zone', () => {
   assert.deepEqual(stickVector(stickMove(stick, 1, 208, 900)), { mx: 8 / FULL, my: 0 });
   assert.deepEqual(stickVector(stickMove(stick, 1, 209, 900)), { mx: 9 / FULL, my: 0 });
   assert.deepEqual(stickVector(stickMove(stick, 1, 206, 906)), { mx: 6 / FULL, my: 6 / FULL });
+});
+
+test('stick: re-centres past 90 px', () => {
+  assert.equal(LEASH, 90);
+  const moved = stickMove(freshStick(), 1, 350, 900);
+  assert.deepEqual(moved, { kind: 'on', id: 1, ox: 260, oy: 900, x: 350, y: 900 });
+  assert.deepEqual(stickVector(stickMove(moved, 1, 250, 900)), { mx: -10 / FULL, my: 0 });
+
+  const diagonal = stickMove(freshStick(), 1, 320, 1060);
+  assert.deepEqual(diagonal, { kind: 'on', id: 1, ox: 266, oy: 988, x: 320, y: 1060 });
 });
