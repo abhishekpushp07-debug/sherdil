@@ -109,3 +109,15 @@ test('revive offer: no thanks goes to lose', () => {
   assert.equal(offerOutcome(offerTick(offerStart(), 5)), 'lose');
   assert.equal(offerOutcome({ kind: 'accepted' }), 'resume');
 });
+
+test('revive offer: a second tap is ignored', () => {
+  const playing = offerTap(offerStart(), accept);
+  assert.equal(playing.kind, 'playing');
+  const again = offerTap(playing, accept);
+  assert.equal(again.kind, 'playing');
+  assert.equal(again, playing);
+  assert.equal(offerTap(again, decline), playing);
+  for (const terminal of [{ kind: 'accepted' }, { kind: 'refused' }] as const) {
+    assert.equal(offerTap(terminal, accept), terminal);
+  }
+});
