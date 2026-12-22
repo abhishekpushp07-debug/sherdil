@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.21 [SOL] [T1] Double coins only once
 - [x] P030.22 [SOL] [T5] Connect the double coins button (repaired)
 - [x] P030.23 [SOL] [T1] Format large numbers with commas
+- [x] P030.27 [SOL] [T1] Use the same coin grouping in the home bar
 - [ ] P030.24 [SOL] [T5] Use the number format on screens
 - [ ] P030.25 [SOL] [T2] Phase gate: converge phase 30
 
@@ -261,4 +262,13 @@ Change: test/app/brief.test.ts, test/app/tutorial.test.ts
 Do:     Require the paid save to reach progress, tutorial flags and star marks before persistence.
 Check:  node --test test/app/brief.test.ts test/app/tutorial.test.ts
 Expect: Save-order assertions pass for the paid path.
+If stuck: Keep the same indicators in both game views.
+
+### P030.27  Use the same coin grouping in the home bar   [SOL] [T1]
+Goal:   Keep every coin amount in groups of three while preserving other local counters.
+Read:   src/app/home.ts, test/app/home.test.ts
+Change: src/app/home.ts, test/app/home.test.ts
+Do:     Format only the coin bar with the wallet formatter and assert the million boundary.
+Check:  npm run test:one -- "home bars: coins"
+Expect: Coin values show 1,234,567 on the home screen.
 If stuck: Keep the same indicators in both game views.

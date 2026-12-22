@@ -1,3 +1,4 @@
+import { formatCoins } from './economy.ts';
 import { endlessOpen } from './progress.ts';
 import { box, disc, text } from '../render/primitives.ts';
 import { clamp } from '../core/geom.ts';
@@ -23,7 +24,7 @@ const CAMPAIGN_MISSIONS = 20;
 const MAX_STARS = CAMPAIGN_MISSIONS * 3;
 
 export function homeBars(save: Pick<Save, 'coins'>): { coinText: string } {
-  return { coinText: numberText(save.coins) };
+  return { coinText: formatCoins(save.coins) };
 }
 
 export function starBar(stars: number): { text: string; fill: number } {

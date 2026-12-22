@@ -108,7 +108,7 @@ test('home turn: 8 s', () => {
 test('home bars: coins', () => {
   const save = newSave();
   assert.equal(homeBars(save).coinText, '0');
-  assert.equal(homeBars({ ...save, coins: 1234567 }).coinText, '12,34,567');
+  assert.equal(homeBars({ ...save, coins: 1234567 }).coinText, '1,234,567');
 });
 
 test('home bars: stars', () => {
