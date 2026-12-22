@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.09 [STD] [T1] Check number ranges in tables
 - [x] S001.10 [STD] [T2] Add the validate2 command
 - [x] S001.11 [STD] [T1] Count scorecard criteria from evidence
-- [ ] S001.12 [STD] [T2] Record the baseline and print score
+- [x] S001.12 [STD] [T2] Record the baseline and print score
 - [ ] S001.13 [MAX] [T1] Drive headless Chrome without a package
 - [ ] S001.14 [MAX] [T1] Make a capture page with a card
 - [ ] S001.15 [STD] [T5] Add the see command

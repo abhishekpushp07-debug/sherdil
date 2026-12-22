@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 type Scorecard = {
   factors: readonly { id: string; crit: readonly string[]; base: readonly number[] }[];
 };
@@ -42,4 +44,18 @@ export function scoreOf(card: Scorecard, text: string, checked?: ReadonlyMap<str
     }
   }
   return { met: counted.size, total: criteria.size, groups, problems, inferred, verified };
+}
+
+if (import.meta.main) {
+  const card: Scorecard = JSON.parse(readFileSync("design2/scorecard.json", "utf8"));
+  const score = scoreOf(card, readFileSync("docs/v2/SCORE.md", "utf8"));
+  if (score.problems.length) {
+    for (const problem of score.problems) console.error(problem);
+    process.exitCode = 1;
+  } else {
+    console.log(`met ${score.met} / ${score.total} (guide count, includes inferred entries)`);
+    console.log(`inferred ${score.inferred} / ${score.total}`);
+    console.log(`verified ${score.verified} / ${score.total}`);
+    for (const [group, count] of Object.entries(score.groups)) console.log(`${group}: ${count}`);
+  }
 }

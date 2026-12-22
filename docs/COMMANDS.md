@@ -13,6 +13,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `test:all` | Run all suites under test, including tools and slow golden replays | not measured | For comprehensive regression checks |
 | `validate` | Check game tables, translations, exclusions and eight design files | not measured | After changing data or design files |
 | `validate2` | Check design2 table IDs, references and numeric ranges | not measured | After changing design2 tables |
+| `score` | Check [score entries](v2/SCORE.md) and report the guide count by group. This command checks formatting only, so recorded claims and inferred baselines do not increase verified coverage. | not measured | After updating score evidence |
 | `which` | Select relevant checks for a set of paths or the working tree | not measured | To identify affected suites before checking |
 | `sim` | Run scripted pilots over missions and seeds | not measured | When changing balance, e.g. `-- all 10` |
 | `sweep` | Compare all 20 missions with the saved [balance table](BALANCE.md) using two pilots | 148.5–307.9 | Manually at a balance gate or before release |
