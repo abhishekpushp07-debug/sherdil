@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createI18n } from '../../src/app/i18n.ts';
-import { newSave } from '../../src/app/save.ts';
+import { newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
-import { actionFor, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, createSettingsController, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 
 test('settings strings: three languages', () => {
@@ -38,3 +38,23 @@ test('settings label: state', () => {
   assert.equal(rowLabel('blood', save, t), 'Show blood: Off');
   assert.equal(rowLabel('lang', save, t), 'Language: हिन्दी');
 });
+
+function checkSwitch(key: 'sound' | 'music' | 'vibrate' | 'blood'): void {
+  const initial = newSave();
+  let current = initial;
+  const writes: Save[] = [];
+  const { t } = createI18n(STRINGS, 2);
+  const controller = createSettingsController({
+    getSave: () => current,
+    t,
+    changeSave(save: Save) { current = save; writes.push(save); },
+  });
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(controller.action(`settings.${key}`), { kind: 'stay' });
+  }
+  assert.equal(initial[key], true);
+  assert.deepEqual(writes, [{ ...initial, [key]: false }, initial]);
+  assert.notEqual(writes[1], initial);
+}
+
+test('settings saves: sound', () => { checkSwitch('sound'); });

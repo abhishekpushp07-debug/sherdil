@@ -31,9 +31,15 @@ export function rowLabel(action: SettingsAction, save: Save, t: (key: string) =>
   }
 }
 
+export function toggle(save: Save, action: SettingsAction): Save {
+  if (action === 'sound') return { ...save, sound: !save.sound };
+  return save;
+}
+
 type SettingsOptions = {
   getSave(): Save;
   t(key: string): string;
+  changeSave?(save: Save): void;
   onAction?(action: Exclude<SettingsAction, 'back'>): Command | void;
   getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
 };
@@ -42,7 +48,7 @@ const palette = {
   text: '#fff4de', button: '#29352c', buttonEdge: '#bc9e6f', row: '#24372e', rowEdge: '#54675b',
 };
 
-export function createSettingsController({ getSave, t, onAction, getPressed }: SettingsOptions): Controller {
+export function createSettingsController({ getSave, t, changeSave, onAction, getPressed }: SettingsOptions): Controller {
   const screen = SCREENS.find(({ id }) => id === 'settings');
   if (!screen) throw new Error('Missing settings screen in design/screens.json');
   const rows = screen.elements.filter(({ kind }) => kind === 'list');
@@ -54,6 +60,14 @@ export function createSettingsController({ getSave, t, onAction, getPressed }: S
       const action = actionFor(content);
       if (action === 'back') return { kind: 'pop' };
       if (!action) return { kind: 'stay' };
+      if (changeSave) {
+        const before = getSave();
+        const save = toggle(before, action);
+        if (save !== before) {
+          changeSave(save);
+          return { kind: 'stay' };
+        }
+      }
       return onAction?.(action) ?? { kind: 'stay' };
     },
     draw(c, nowMs) {
