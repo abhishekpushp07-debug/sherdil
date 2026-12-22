@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.19 [SOL] [T1] Replay the whole story from credits
 - [x] P019.20 [SOL] [T1] Ask for the chowki music track
 - [x] P019.21 [SOL] [T0] Fit all eleven lines in three languages
-- [ ] P019.22 [SOL] [T1] Test the story words against the rules
+- [x] P019.22 [SOL] [T1] Test the story words against the rules
 - [ ] P019.23 [SOL] [T5] Look through all eleven pictures
 - [ ] P019.24 [SOL] [T1] Prove when each set is shown
 - [ ] P019.25 [SOL] [T2] Phase gate: story cards
