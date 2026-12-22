@@ -1,6 +1,7 @@
 import { formatNumber } from '../render/comfort.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
+import { homeBar } from '../render/home.ts';
 import { settingsBackdrop } from '../render/settings.ts';
 import { claim, coinsForDay, DAILY_COINS, statusFor, type DailyStatus } from './daily.ts';
 import { drawScreen } from './drawScreen.ts';
@@ -71,6 +72,8 @@ export function drawDailyScreen(c: Ctx, save: Save, today: string, t: Label, now
     if (index + 1 !== ready) drawDay(c, bounds, index + 1, index < claimed, save, t);
   }
 
+  const balance = formatNumber(save.coins, save.comfort.numbers);
+  homeBar(c, { x: 162, y: 1024, w: 396, h: 68 }, 'coins', t('reward.coins') + ' ' + balance, 0);
   const active = boxes[ready - 1];
   if (!active) return;
   const scale = reducedMotion ? 1 : dailyPulse(nowMs);
