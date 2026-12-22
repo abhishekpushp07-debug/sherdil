@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.10 [SOL] [T5] Record Endless at ten minutes
 - [x] P007.11 [SOL] [T5] Note the machine used
 - [x] P007.12 [SOL] [T1] Set the four millisecond budget
-- [ ] P007.13 [SOL] [T1] Make an over-budget run fail
+- [x] P007.13 [SOL] [T1] Make an over-budget run fail
 - [ ] P007.14 [ASTRA] [T1] Add a crowded stress case
 - [ ] P007.15 [SOL] [T5] Run all budget cases at once
 - [ ] P007.16 [ASTRA] [T1] Build a dummy practice range

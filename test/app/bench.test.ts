@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
-import { benchRun, BUDGET_MS, verdict, mean, parseArgs, percentile, refillHealth } from '../../tools/bench.ts';
+import { benchRun, BUDGET_MS, verdict, exitFor, mean, parseArgs, percentile, refillHealth } from '../../tools/bench.ts';
 
 test('bench: args are parsed', () => {
-  const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false };
+  const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false, check: false };
   assert.deepEqual(parseArgs([]), defaults);
   assert.deepEqual(parseArgs(['8', '30']), { ...defaults, mission: 8, seconds: 30 });
   assert.deepEqual(parseArgs(['21']), { ...defaults, mission: 21 });
@@ -79,4 +79,16 @@ test('bench: budget verdict', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.ok(result.stdout.trim().endsWith(' ' + verdict(ms)), result.stdout);
   }
+});
+
+test('bench: check flag sets exit code', () => {
+  assert.equal(parseArgs(['--check']).check, true);
+  assert.equal(exitFor('OVER'), 1);
+  assert.equal(exitFor('OK'), 0);
+  for (const ms of [1, 4]) {
+    const result = fixedStep(ms, '--check');
+    assert.equal(result.status, exitFor(verdict(ms)), result.stderr);
+    assert.ok(result.stdout.trim().endsWith(' ' + verdict(ms)));
+  }
+  assert.equal(fixedStep(4).status, 0);
 });

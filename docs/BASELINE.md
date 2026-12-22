@@ -37,3 +37,5 @@ These timings cover the game rules only. Drawing, sound, bot decisions, upgrades
 Mission 18 has both night and blizzard. Missions 18 and 20 used `--alive` to keep the soldier alive by refilling health before each step.
 
 Endless also used `--alive`. Its final-minute p99 covers only the last 1,800 of the 18,000 measured ticks to show late crowd cost. The other rows predate this metric.
+
+The simulation budget requires a whole-run p99 below 4 ms. With `--check`, a result of 4 ms or higher prints `OVER` and sets exit code 1.

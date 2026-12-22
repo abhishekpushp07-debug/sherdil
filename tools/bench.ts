@@ -1,4 +1,4 @@
-// node tools/bench.ts [mission] [seconds] [--alive] [--weapon <id> --level <n>] [--only <enemy kind> --count <n>]
+// node tools/bench.ts [mission] [seconds] [--alive] [--check] [--weapon <id> --level <n>] [--only <enemy kind> --count <n>]
 // Times the rules (step only) while the test player plays, and prints the mean and the slowest-1-percent tick in ms.
 // --weapon: the soldier holds only that weapon at that level.  --only: the map sends only that enemy, up to <count> alive.
 // Seconds sets the total sample duration, restarting the mission whenever a run ends.
@@ -11,10 +11,10 @@ import { ENDLESS, expectedLoadout, missionById } from '../src/core/data/missions
 import { createWorld, step } from '../src/core/sim.ts';
 import type { EnemyKind, MissionDef, Player, WeaponId } from '../src/core/types.ts';
 
-export type BenchArgs = { mission: number; seconds: number; weapon: WeaponId | null; level: number; only: EnemyKind | null; count: number; alive: boolean };
+export type BenchArgs = { mission: number; seconds: number; weapon: WeaponId | null; level: number; only: EnemyKind | null; count: number; alive: boolean; check: boolean };
 
 export function parseArgs(argv: readonly string[]): BenchArgs {
-  const a: BenchArgs = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false };
+  const a: BenchArgs = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false, check: false };
   const plain: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!; const v = argv[i + 1] ?? '';
@@ -22,6 +22,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     else if (k === '--level') { a.level = Number(v); i++; }
     else if (k === '--only') { if (!ENEMY_KINDS.includes(v as EnemyKind)) throw new Error(`unknown enemy "${v}"`); a.only = v as EnemyKind; i++; }
     else if (k === '--count') { a.count = Number(v); i++; }
+    else if (k === '--check') a.check = true;
     else if (k === '--alive') a.alive = true;
     else if (k.startsWith('--') || plain.length === 2) throw new Error(`unexpected argument "${k}"`);
     else plain.push(k);
@@ -89,6 +90,8 @@ export function benchRun(a: BenchArgs): {
 export const BUDGET_MS = 4;
 export const verdict = (p99: number): 'OK' | 'OVER' => p99 < BUDGET_MS ? 'OK' : 'OVER';
 
+export const exitFor = (result: ReturnType<typeof verdict>): 0 | 1 => result === 'OK' ? 0 : 1;
+
 function main(): void {
   if (process.argv.length === 3 && process.argv[2] === '--machine') {
     const processors = cpus();
@@ -103,6 +106,7 @@ function main(): void {
   const what = [`mission ${a.mission}`, `${a.seconds} s`, a.alive ? 'alive' : '',
     a.weapon ? `${a.weapon} level ${a.level}` : '', a.only ? `only ${a.only} x ${a.count}` : ''].filter(Boolean).join(', ');
   console.log(`${what}: ${times.length} ticks, mean ${mean(times).toFixed(3)} ms, p99 ${p99.toFixed(3)} ms, max ${max.toFixed(3)} ms, peak enemies ${peakEnemies}, peak shots ${peakShots}, last ${Math.min(60, a.seconds)} s p99 ${tail.toFixed(3)} ms ${verdict(p99)}`);
+  if (a.check) process.exitCode = exitFor(verdict(p99));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) { try { main(); } catch (e) { console.error(String(e instanceof Error ? e.message : e)); process.exit(2); } }
