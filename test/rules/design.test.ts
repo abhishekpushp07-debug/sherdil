@@ -10,6 +10,7 @@ import unlocks from '../../design/unlocks.json' with { type: 'json' };
 import { WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
+import type { WeaponId } from '../../src/core/types.ts';
 import { PAL } from '../../src/render/primitives.ts';
 import { checkStrings, loadDenyWords } from '../../tools/validate-data.ts';
 
@@ -70,13 +71,17 @@ test('haptics: lmg row', () => {
   assert.equal(haptics.find(row => row.weapon === 'lmg')?.vibration, 'none');
 });
 
-test('unlocks: insas row', () => {
-  const unlock = unlocks.find(row => row.id === 'insas');
-  assert.deepEqual(unlock, { id: 'insas', icon: 'insas', title: WEAPONS.insas.name, textKey: 'card.insas' });
-  const text = STRINGS['card.insas'];
+function checkUnlock(id: WeaponId): void {
+  const unlock = unlocks.find(row => row.id === id);
+  const textKey = `card.${id}`;
+  assert.deepEqual(unlock, { id, icon: id, title: WEAPONS[id].name, textKey });
+  const text = STRINGS[textKey];
   assert.equal(text?.length, 3);
   assert.ok(text?.every(line => line.trim().length > 0));
-});
+}
+
+test('unlocks: insas row', () => checkUnlock('insas'));
+test('unlocks: lmg row', () => checkUnlock('lmg'));
 
 test('strings: tut.weapon.insas has three languages', () => {
   const key = 'tut.weapon.insas';
