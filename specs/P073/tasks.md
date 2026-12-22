@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.16 [SOL] [T1] Time the credits roll
 - [x] P073.17 [SOL] [T1] Draw the credits roll
 - [x] P073.18 [SOL] [T1] Roll credits after the homecoming card
-- [ ] P073.19 [SOL] [T5] Add replay buttons to credits
+- [x] P073.19 [SOL] [T5] Add replay buttons to credits (repaired)
 - [ ] P073.20 [SOL] [T1] Make replay change nothing
 - [ ] P073.21 [SOL] [T1] Block ads during the endings
 - [ ] P073.22 [SOL] [T1] Allow skip only after two seconds
@@ -193,7 +193,7 @@ If stuck: Use replace, so back never returns to the card.
 ### P073.19  Add replay buttons to credits   [SOL] [T5]
 Goal:   Credits show a flag button after mission 10 and a homecoming button after 20.
 Read:   design/screens.json, src/app/credits.ts, src/core/data/strings.ts
-Change: design/screens.json, src/app/credits.ts, src/core/data/strings.ts
+Change: design/screens.json, src/app/credits.ts, test/app/credits.test.ts
 Do:     1. Add two buttons on screen credits with string keys in three languages. 2. Show the flag button only when save.stars has 10, homecoming only with 20. 3. Return a navigation result for each button; the next pocket opens them.
 Check:  LOOK: ?dev=1&screen=credits: no replay buttons on a new save, two after importing a finished one.
 Expect: two replay buttons under the text

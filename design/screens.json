@@ -1186,10 +1186,26 @@
    {
     "kind": "button",
     "x": 110,
-    "y": 1040,
+    "y": 966,
     "w": 500,
-    "h": 90,
+    "h": 66,
     "content": "story.replay"
+   },
+   {
+    "kind": "button",
+    "x": 110,
+    "y": 1048,
+    "w": 243,
+    "h": 82,
+    "content": "credits.replayFlag"
+   },
+   {
+    "kind": "button",
+    "x": 367,
+    "y": 1048,
+    "w": 243,
+    "h": 82,
+    "content": "credits.replayHomecoming"
    },
    {
     "kind": "button",

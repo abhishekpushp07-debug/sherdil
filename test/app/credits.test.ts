@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCreditsController } from '../../src/app/credits.ts';
+import { newSave } from '../../src/app/save.ts';
+import { SCREENS } from '../../src/app/screens.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
 test('credits: roll draws three lines and keeps Back fixed', () => {
@@ -32,4 +35,26 @@ test('credits: roll draws three lines and keeps Back fixed', () => {
   assert.deepEqual(credits.tick(100), { y: -630, done: true });
   credits.leave();
   assert.equal(credits.tick(100), null);
+});
+
+test('credits: replay buttons follow campaign wins', () => {
+  const save = newSave();
+  const credits = createCreditsController({ t: key => key, getSave: () => save });
+  const flag = 'credits.replayFlag', homecoming = 'credits.replayHomecoming';
+  for (const key of [flag, homecoming]) {
+    assert.equal(STRINGS[key]?.length, 3);
+    assert.ok(STRINGS[key]?.every(text => text.trim()));
+    assert.ok(SCREENS.find(screen => screen.id === 'credits')?.elements.some(element => element.content === key));
+    assert.deepEqual(credits.action(key), { kind: 'stay' });
+  }
+  assert.equal(credits.takeReplay(), null);
+  save.stars[10] = 1;
+  assert.deepEqual(credits.action(flag), { kind: 'push', id: 'flag' });
+  credits.leave();
+  assert.equal(credits.takeReplay(), 'flag');
+  assert.equal(credits.takeReplay(), null);
+  assert.deepEqual(credits.action(homecoming), { kind: 'stay' });
+  save.stars[20] = 1;
+  assert.deepEqual(credits.action(homecoming), { kind: 'push', id: 'story' });
+  assert.equal(credits.takeReplay(), 'homecoming');
 });

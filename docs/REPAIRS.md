@@ -1038,3 +1038,5 @@ P072.19 | missing file | Group pure Endless wave checks in test/rules/endless-wa
 P072.20 | missing file | Group pure Endless wave checks in test/rules/endless-wave.test.ts to isolate them from full core tests.
 
 P073.11 | missing file | Main supplies the existing localizer to the flag controller. The caption fits without changing the box.
+
+P073.19 | missing file | The localized labels are in the design mirror already. Test both button gates.
