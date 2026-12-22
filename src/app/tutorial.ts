@@ -8,10 +8,24 @@ export type TutState = Readonly<{
   seen: readonly string[];
 }>;
 
+export type PromptTrigger = Readonly<{
+  id: PromptId;
+  when: (world: Readonly<World>) => boolean;
+}>;
+
+const defaultTriggers: readonly PromptTrigger[] = [];
+
 export function tutStart(seen: readonly string[]): TutState {
   return { active: null, age: 0, seen: [...seen] };
 }
 
-export function tutStep(state: TutState, _world: Readonly<World>, _moved: boolean, _dt: number): TutState {
-  return state;
+export function tutStep(
+  state: TutState,
+  world: Readonly<World>,
+  _moved: boolean,
+  _dt: number,
+  triggers: readonly PromptTrigger[] = defaultTriggers,
+): TutState {
+  const next = triggers.find(({ id, when }) => !state.seen.includes(id) && when(world));
+  return next ? { ...state, active: next.id, age: 0 } : state;
 }
