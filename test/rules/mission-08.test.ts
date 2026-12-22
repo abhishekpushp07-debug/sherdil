@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
 import { assertBlizzard, assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertMissionStrings, assertSurvivalClock } from './mission-world.ts';
-import { vision } from '../../src/core/combat.ts';
 
 const mission = missionById(8);
 
