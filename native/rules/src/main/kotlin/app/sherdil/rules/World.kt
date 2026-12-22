@@ -44,7 +44,7 @@ class World(
     /** The foes the soldier sees this tick, by id, lowest first. */
     val visible = mutableListOf<Long>()
     var rng = Rng(seed)
-        private set
+        internal set
 
     /** Other modules' state by module name, in name order. */
     val parts = sortedMapOf<String, Part>()
