@@ -129,6 +129,7 @@ export const STRINGS: Record<string, Row> = {
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
   'credits.respect': ['Izzat ke saath banaya', 'सम्मान के साथ बनाया गया', 'Made with respect'],
 
+  'story.skip': ['Chhodne ke liye dabaayein', 'छोड़ने के लिए दबाए रखें', 'Hold to skip'],
   'story.next': ['Aage', 'आगे', 'Next'],
   'story.1': ['Phoolghati. Garmi ki chhuttiyan. Hari ghaas par bachche patang uda rahe the.', 'फूलघाटी। गर्मी की छुट्टियाँ। हरी घास पर बच्चे पतंग उड़ा रहे थे।', 'Phoolghati. Summer holidays. Children were flying kites on the green meadow.'],
   'story.2': ['Us dopahar jungle se hathiyaarband aatanki utre. Phoolghati phir kabhi waisi nahi rahi.', 'उस दोपहर जंगल से हथियारबंद आतंकी उतरे। फूलघाटी फिर कभी वैसी नहीं रही।', 'That afternoon armed terrorists came down from the forest. Phoolghati was never the same again.'],

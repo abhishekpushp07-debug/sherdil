@@ -1,8 +1,8 @@
 import { drawScreen } from './drawScreen.ts';
 import { SCREENS } from './screens.ts';
 import { drawStoryPicture, type StoryArt } from '../render/storyPicture.ts';
-import { text, line } from '../render/primitives.ts';
-import { GOLD, PAPER } from '../render/cover.ts';
+import { box, text, line } from '../render/primitives.ts';
+import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import type { StillKey } from '../render/stills.ts';
 import type { Controller } from './router.ts';
 import type { Save } from './save.ts';
@@ -100,7 +100,7 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
   }
 
   return {
-    draw(c) {
+    draw(c, now) {
       if (!view || state.kind !== 'card') return;
       text(c, view.t('menu.story'), 360, 81, 34, PAPER, 'center', true);
       line(c, 65, 81, 211, 81, '#a48c63', 1.5);
@@ -111,7 +111,14 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       c.restore();
       line(c, 40, 681, 680, 681, GOLD, 2);
       const words = cardText(state, view.t);
-      drawScreen(c, copy, key => key === 'story.N' ? words.line : words.counter);
+      drawScreen(c, copy, key => key === 'story.N' ? words.line : words.counter, { heading: 'story.N' });
+      box(c, advance.x, advance.y, advance.w, advance.h, GOLD, undefined, 12);
+      text(c, view.t(advance.content), 360, 1115, 32, NIGHT, 'center', true);
+      drawScreen(c, hint, view.t);
+      if (state.pressedAt !== null) {
+        const progress = Math.max(0, Math.min(1, (now - state.pressedAt) / STORY_HOLD_MS));
+        line(c, 221, 1153, 221 + 278 * progress, 1153, '#844918', 4);
+      }
     },
     get state() { return state; },
     start(nextSet) { state = startStory(nextSet); },
@@ -129,6 +136,8 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
 }
 
 const layout = SCREENS.find(screen => screen.id === 'story')!;
+const advance = layout.elements.find(e => e.content === 'story.next')!;
+const hint = { ...layout, elements: layout.elements.filter(e => e.content === 'story.skip') };
 const copy = { ...layout, elements: layout.elements.filter(e => e.content === 'story.N' || e.content === 'N / 6') };
 
 export function cardText(card: StoryCard, t: (key: string) => string) {

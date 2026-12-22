@@ -121,6 +121,14 @@
     "w": 300,
     "h": 90,
     "content": "story.next"
+   },
+   {
+    "kind": "text",
+    "x": 160,
+    "y": 1180,
+    "w": 400,
+    "h": 40,
+    "content": "story.skip"
    }
   ]
  },
