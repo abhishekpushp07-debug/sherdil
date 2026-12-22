@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.07 [SOL] [T1] Trigger the move line
 - [x] P028.08 [SOL] [T1] Trigger the josh line
 - [x] P028.09 [SOL] [T1] Trigger the cover line
-- [ ] P028.10 [SOL] [T1] Trigger the red warning line
+- [x] P028.10 [SOL] [T1] Trigger the red warning line
 - [ ] P028.11 [SOL] [T1] Add the first four enemy lines
 - [ ] P028.12 [SOL] [T1] Add the other four enemy lines
 - [ ] P028.13 [SOL] [T1] Trigger first-sight enemy lines

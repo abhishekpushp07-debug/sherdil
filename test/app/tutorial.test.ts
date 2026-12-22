@@ -5,7 +5,7 @@ import { tutSeen, tutStart, tutStep, type PromptTrigger } from '../../src/app/tu
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { Shot } from '../../src/core/types.ts';
+import type { Blast, Shot } from '../../src/core/types.ts';
 
 function tutorialWorld(mission = 1) {
   return createWorld(missionById(mission), 42, expectedLoadout(mission));
@@ -148,5 +148,26 @@ test('tutorial: cover prompt needs fire and a rock', () => {
   world.shots = [];
   const sniper = spawn(world, 'sniper', { x: x + 800, y }, 0, false);
   sniper.aimAt = { x, y };
-  assert.equal(tutStep(start, world, false, 0).active, 'tut.cover');
+  assert.equal(tutStep(tutStart(['tut.red']), world, false, 0).active, 'tut.cover');
+});
+
+test('tutorial: red prompt starts at first warning', () => {
+  const world = tutorialWorld();
+  const start = tutStart([]);
+  world.tick = 1;
+  const blast: Blast = { side: 'us', pos: { ...world.p.pos }, r: 80, damage: 1, fuse: 2, total: 2, tag: 'mortar' };
+  world.blasts = [blast];
+  const moving = tutStep(start, world, false, 0);
+  assert.equal(moving.active, 'tut.move');
+
+  world.blasts = [{ ...blast, side: 'them' }];
+  assert.equal(tutStep(start, world, false, 0).active, 'tut.red');
+  const warning = tutStep(moving, world, false, 0);
+  assert.equal(warning.active, 'tut.red');
+  assert.deepEqual(warning.seen, ['tut.move', 'tut.red']);
+
+  world.blasts = [];
+  const sniper = spawn(world, 'sniper', { x: world.p.pos.x + 800, y: world.p.pos.y }, 0, false);
+  sniper.aimAt = { ...world.p.pos };
+  assert.equal(tutStep(start, world, false, 0).active, 'tut.red');
 });

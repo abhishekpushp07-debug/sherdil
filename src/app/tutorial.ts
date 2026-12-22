@@ -23,6 +23,10 @@ export type PromptTrigger = Readonly<{
 
 const defaultTriggers: readonly PromptTrigger[] = [
   {
+    id: 'tut.red', seconds: 6,
+    when: world => world.blasts.some(blast => blast.side === 'them') || world.enemies.some(enemy => enemy.aimAt !== null),
+  },
+  {
     id: 'tut.move', seconds: 8,
     when: world => world.m.id === 1 && world.tick > 0,
     done: (_world, start, movedSeconds) => movedSeconds - start.movedSeconds >= 1,
@@ -47,6 +51,15 @@ export function tutSeen(state: TutState, save: Save): Save {
   return { ...save, seen: [...new Set([...save.seen, ...state.seen])] };
 }
 
+function showPrompt(state: TutState, world: Readonly<World>, trigger: PromptTrigger, movedSeconds: number): TutState {
+  const { kills, joshCollected } = world.stats;
+  return {
+    ...state, active: trigger.id, age: 0, seconds: trigger.seconds, movedSeconds,
+    seen: [...state.seen, trigger.id],
+    start: { kills, joshCollected, movedSeconds }, done: trigger.done,
+  };
+}
+
 export function tutStep(
   state: TutState,
   world: Readonly<World>,
@@ -58,6 +71,10 @@ export function tutStep(
   const elapsed = Number.isFinite(dt) && dt > 0 ? dt : 0;
   const movedSeconds = state.movedSeconds + (moved ? elapsed : 0);
   if (state.active !== null) {
+    if (state.active !== 'tut.red' && !state.seen.includes('tut.red')) {
+      const warning = triggers.find(({ id }) => id === 'tut.red');
+      if (warning?.when(world)) return showPrompt(state, world, warning, movedSeconds);
+    }
     const { seconds, start, done, ...previous } = state;
     const age = state.age + elapsed;
     if (age >= seconds || done?.(world, start, movedSeconds)) {
@@ -66,13 +83,6 @@ export function tutStep(
     return elapsed > 0 ? { ...state, age, movedSeconds } : state;
   }
   const next = triggers.find(({ id, when }) => !state.seen.includes(id) && when(world));
-  if (next) {
-    const { kills, joshCollected } = world.stats;
-    return {
-      ...state, active: next.id, age: 0, seconds: next.seconds, movedSeconds,
-      seen: [...state.seen, next.id],
-      start: { kills, joshCollected, movedSeconds }, done: next.done,
-    };
-  }
+  if (next) return showPrompt(state, world, next, movedSeconds);
   return movedSeconds === state.movedSeconds ? state : { ...state, movedSeconds };
 }
