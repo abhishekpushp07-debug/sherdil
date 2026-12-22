@@ -207,6 +207,14 @@ function bayonet(c: Ctx): void {
   line(c, 46, 78, 52, 78, brass, 1.9);
 }
 
+function bayonetSlot(c: Ctx, size: number): void {
+  tilt(c, .68);
+  const stroke = slotStroke(size);
+  shape(c, [[45, 60], [45, 29], [51, 15], [55, 28], [55, 51], [53, 60]], '#76838a', light, stroke);
+  shape(c, [[45, 62], [54, 62], [54, 81], [51, 85], [46, 85], [43, 81]], '#735844', brass, stroke);
+  line(c, 39, 62, 59, 62, light, stroke);
+}
+
 function jacket(c: Ctx): void {
   shape(c, [[27, 23], [39, 19], [44, 28], [56, 28], [61, 19], [73, 23], [77, 43],
     [71, 50], [75, 78], [67, 83], [33, 83], [25, 78], [29, 50], [23, 43]], '#59634b');
@@ -301,6 +309,7 @@ const art: Record<IconId, (c: Ctx) => void> = {
 
 const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = {
   insas: insasSlot, lmg: lmgSlot, sniper: sniperSlot, grenade: grenadeSlot, mortar: mortarSlot, bofors: boforsSlot,
+  bayonet: bayonetSlot,
 };
 
 /** Draw one icon with its top-left corner at (x, y). All measurements are relative to `size`. */
