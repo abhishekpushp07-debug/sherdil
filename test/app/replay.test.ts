@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { botInput } from '../../src/core/bot.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
@@ -295,4 +299,22 @@ test('replay: five minutes under 20 kB', () => {
   const replay = unpackLog(packed);
   assert.equal(replay.kind, 'ok');
   assert.equal(fingerprint(playLog(replay.log)), fingerprint(world));
+});
+
+test('replay: tool rejects a bad file', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'sherdil-replay-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const broken = join(folder, 'broken.replay');
+  writeFileSync(broken, 'this is not replay data');
+  const cases = [
+    { args: ['play', broken], reason: 'Invalid replay JSON' },
+    { args: ['play', join(folder, 'missing.replay')], reason: 'Replay file is missing' },
+    { args: ['unknown'], reason: 'Unknown replay command. Use record or play.' },
+  ];
+  for (const { args, reason } of cases) {
+    const run = spawnSync(process.execPath, ['tools/replay.ts', ...args], { encoding: 'utf8' });
+    assert.equal(run.status, 1);
+    assert.equal(run.stdout, '');
+    assert.equal(run.stderr, `${reason}\n`);
+  }
 });

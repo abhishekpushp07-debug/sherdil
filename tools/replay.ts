@@ -34,7 +34,14 @@ function recordRun(missionText: string | undefined, seedText: string | undefined
 
 function playFile(path: string | undefined): void {
   if (!path) throw new Error('Replay input file is required');
-  const decoded = unpackLog(readFileSync(path, 'utf8'));
+  let packed: string;
+  try {
+    packed = readFileSync(path, 'utf8');
+  } catch (error) {
+    const missing = error instanceof Error && 'code' in error && error.code === 'ENOENT';
+    throw new Error(missing ? 'Replay file is missing' : 'Could not read replay file');
+  }
+  const decoded = unpackLog(packed);
   if (decoded.kind === 'bad') throw new Error(decoded.reason);
   const world = playLog(decoded.log);
   const outcome = result(world, decoded.log.seed);
@@ -46,7 +53,8 @@ function main(args: string[]): void {
     const [command, first, second, third] = args;
     if (command === 'record') recordRun(first, second, third);
     else if (command === 'play') playFile(first);
-    else throw new Error('Usage: node tools/replay.ts record <mission> <seed> <file> or play <file>');
+    else if (command === undefined) throw new Error('Usage: node tools/replay.ts record <mission> <seed> <file> or play <file>');
+    else throw new Error('Unknown replay command. Use record or play.');
   } catch (error) {
     console.error(error instanceof Error ? error.message : 'Replay command failed');
     process.exitCode = 1;
