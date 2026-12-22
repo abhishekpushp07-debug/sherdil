@@ -208,6 +208,10 @@ class AimTest {
         assertEquals(0.74 * 1.15 * 0.35, shot(130.0, ground = 3.0).chance(), 1e-12)
         assertEquals(0.0, shot(146.0, ground = 3.0).chance())
 
+        // A foe below gets nothing from the soldier's height.
+        val above = shot(45.0, ground = 3.0)
+        assertEquals(0.74, hitChance(above, above.foes[0], above.soldier, Weapon.INSAS), 1e-12)
+
         val all = crouched(shot(77.5))
         all.soldier.gait = Gait.WALK
         all.foes[0].posture = Posture.PEEK
