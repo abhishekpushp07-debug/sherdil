@@ -1,3 +1,4 @@
+import { bootContact } from './boot-contact.ts';
 import { coldBreath } from './breath.ts';
 import { smooth } from './land-noise.ts';
 import type { SoldierLook } from '../draw.ts';
@@ -6,7 +7,7 @@ import { atmosphere } from './atmosphere.ts';
 import { missionCover } from './cover.ts';
 import { missionBridge } from './bridge.ts';
 import { makeLandscape } from './landscape.ts';
-import { PerspectiveCamera, Texture } from 'three';
+import { PerspectiveCamera, Raycaster, Texture, Vector3, type Group, type Scene } from 'three';
 import type { MissionDef } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 
@@ -67,6 +68,28 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
   return { ...sky, camera, at, bridge, cover };
 }
 
+// The heels stay planted throughout this shot. Sample the actual face under
+// the stance once and reuse the slope for both soft contact patches.
+function settleBoots(scene: Scene, root: Group) {
+  const surfaces = [scene.getObjectByName('Valley floor')!];
+  const deck = scene.getObjectByName('Weathered timber deck');
+  if (deck) surfaces.push(deck);
+  for (const surface of surfaces) surface.updateWorldMatrix(true,false);
+  const ray = new Raycaster(root.position.clone().setY(.6),new Vector3(0,-1,0),0,1.2);
+  const hit = ray.intersectObjects(surfaces,false)[0];
+  if (!hit?.face) return;
+  const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  if (n.y<.8) return;
+  const p = hit.point;
+  root.position.y = p.y-.005;
+  const contact = bootContact((x,z) => p.y-((x-p.x)*n.x+(z-p.z)*n.z)/n.y);
+  root.updateMatrixWorld();
+  contact.place(0,root.getObjectByName('left.foot')!.matrixWorld);
+  contact.place(1,root.getObjectByName('right.foot')!.matrixWorld);
+  contact.finish();
+  scene.add(contact.mesh);
+}
+
 export function surveyShot(image: HTMLImageElement, mission: MissionDef, reduced: boolean, look?: SoldierLook) {
   const stage = surveyLocation(image,mission,reduced);
   const figure = makePlayerSoldier(look);
@@ -74,6 +97,7 @@ export function surveyShot(image: HTMLImageElement, mission: MissionDef, reduced
   figure.root.position.set(start.x/METRE,0,start.y/METRE);
   figure.root.rotation.y = -.62;
   stage.scene.add(figure.root);
+  settleBoots(stage.scene,figure.root);
   const head = figure.root.getObjectByName('head')!;
   const breath = reduced || mission.modifiers.blizzard ? null : coldBreath(head);
   if (breath) stage.scene.add(breath.mesh);

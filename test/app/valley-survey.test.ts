@@ -1,7 +1,7 @@
 import { lookFor } from '../../src/render/look.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Color, FogExp2, Texture, Vector3 } from 'three';
+import { Color, FogExp2, Mesh, Texture, Vector3 } from 'three';
 import { MISSIONS } from '../../src/core/data/missions.ts';
 import { METRE } from '../../src/render/valley/camera.ts';
 import { release } from '../../src/render/valley/release.ts';
@@ -74,7 +74,7 @@ test('brief kit: the fitted hero retains one skin at the actual start throughout
   const m = MISSIONS[5]!;
   const look = lookFor({ uniform:'snow', gun:'gold', helmet:'goggles' });
   const shot = surveyShot({} as HTMLImageElement,m,false,look);
-  const start = new Vector3(m.start.x/METRE,0,m.start.y/METRE);
+  const start = new Vector3(m.start.x/METRE,shot.figure.root.position.y,m.start.y/METRE);
   const {root} = shot.figure;
   assert.equal(root.parent,shot.scene);
   assert.equal(shot.scene.getObjectsByProperty('name','uniform').length,1);
@@ -145,4 +145,30 @@ test('brief pass: the far peaks follow the pan without exposing a repeated edge'
   assert.ok(left>.34 && top>.16);
   shot.dispose();
   release(shot.scene);
+});
+
+test('brief footing: the boots meet the local face and keep their contact as the chest turns', () => {
+  for (const id of [1,6,16]) {
+    const shot = surveyShot({} as HTMLImageElement,MISSIONS[id-1]!,false);
+    const contact = shot.scene.getObjectByName('Boot contact');
+    assert.ok(contact instanceof Mesh && contact.visible);
+    const pos = contact.geometry.getAttribute('position');
+    const color = contact.geometry.getAttribute('color');
+    const center = shot.figure.root.position;
+    assert.ok(center.y>-.03 && center.y<.05);
+    for (let slot=0;slot<2;slot++) {
+      let dense = 0;
+      for (let i=pos.count*slot/2;i<pos.count*(slot+1)/2;i++) {
+        assert.ok(Math.abs(pos.getY(i)-center.y)<.05);
+        if (color.getW(i)>.3) dense++;
+      }
+      assert.ok(dense>=2);
+    }
+    const revision = pos.version;
+    shot.advance(1.8);
+    shot.advance(4.2);
+    assert.equal(pos.version,revision);
+    shot.dispose();
+    release(shot.scene);
+  }
 });
