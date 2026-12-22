@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.10 [SOL] [T1] Connect the sound switch to the volume
 - [x] P076.11 [SOL] [T1] Unlock audio on the first touch
 - [x] P076.12 [SOL] [T1] Stop sound when the app goes away
-- [ ] P076.13 [SOL] [T1] Map plain game events to sound names
+- [x] P076.13 [SOL] [T1] Map plain game events to sound names
 - [ ] P076.14 [SOL] [T1] Pick sounds for weapons, blasts and deaths
 - [ ] P076.15 [SOL] [T1] Watch the world for incoming danger
 - [ ] P076.16 [ASTRA] [T1] Watch for gunfire, boulders, leaks and shields
