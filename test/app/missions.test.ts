@@ -95,3 +95,9 @@ test('missions: open tile writes', () => {
   drawTile(c, tileView({ ...newSave(), stars: { 1: 2 } }, 1), key => 'translated ' + key);
   assert.deepEqual(lines, ['01', 'translated m1.name', '★★☆']);
 });
+
+test('missions: locked tile writes', () => {
+  const { c, lines } = recording();
+  drawTile(c, tileView(newSave(), 2), key => key);
+  assert.deepEqual(lines, ['02', 'm2.name', 'menu.locked']);
+});

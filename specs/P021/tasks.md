@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P021.05 [SOL] [T1] Describe the star row of a tile
 - [x] P021.06 [SOL] [T1] Build the data for one tile
 - [x] P021.07 [SOL] [T1] Draw an open tile
-- [ ] P021.08 [SOL] [T1] Draw a locked tile
+- [x] P021.08 [SOL] [T1] Draw a locked tile
 - [ ] P021.09 [SOL] [T1] Create the mission list screen controller
 - [ ] P021.10 [SOL] [T5] Wire the screen into the app
 - [ ] P021.11 [SOL] [T1] Check the list fits without scrolling

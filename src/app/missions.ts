@@ -87,6 +87,17 @@ export function drawTile(c: Ctx, view: TileView, t: Translate, atlas?: HTMLImage
   while (px > 20 && c.measureText(name).width > w - 75) c.font = '700 ' + (--px) + 'px ' + family;
   c.fillText(name, x + 65, y + 29, w - 75);
   if (view.kind === 'open') text(c, view.stars, x + 65, y + 64, 26, GOLD);
+  else {
+    c.strokeStyle = edge;
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.arc(x + 74, y + 61, 5, Math.PI, Math.PI * 2);
+    c.stroke();
+    box(c, x + 66, y + 60, 16, 12, edge, undefined, 2);
+    c.fillStyle = '#d1e0e9';
+    c.font = '500 18px ' + family;
+    c.fillText(t('menu.locked'), x + 90, y + 64, w - 99);
+  }
   c.restore();
   box(c, x, y, w, h, 'transparent', open ? '#b3945d' : '#294454', 11);
 }
