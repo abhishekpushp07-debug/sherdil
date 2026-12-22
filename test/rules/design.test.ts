@@ -59,10 +59,8 @@ function checkSound(weapon: string, event: string, expected: string): void {
 test('sound map: insas fire', () => checkSound('insas', 'fire', 'fire'));
 test('sound map: lmg fire', () => checkSound('lmg', 'fire', 'fire_lmg'));
 
-test('sound map: insas impact', () => {
-  const row = soundMap.find(item => item.weapon === 'insas' && item.event === 'impact');
-  assert.equal(row?.sound, 'none');
-});
+test('sound map: insas impact', () => checkSound('insas', 'impact', 'none'));
+test('sound map: lmg impact', () => checkSound('lmg', 'impact', 'none'));
 
 test('haptics: insas row', () => {
   assert.equal(haptics.find(row => row.weapon === 'insas')?.vibration, 'none');
