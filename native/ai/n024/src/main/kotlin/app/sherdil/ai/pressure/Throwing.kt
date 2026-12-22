@@ -6,6 +6,7 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -13,6 +14,7 @@ import app.sherdil.rules.Rng
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 
@@ -51,6 +53,12 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
     return if (state is State.Combat || state is State.Lost) sense.lastSeen else null
 }
 
+/** The place at which he can throw: where he remembers the soldier, when that is where he ducked. A building stops him, and he throws over anything lower. */
+private fun throwTarget(world: World, foe: Foe, ducked: Vec2): Vec2? = quarry(world, foe)?.takeIf { target ->
+    distance(target, ducked) <= SAME_PLACE && distance(foe.pos, target) <= THROW_METRES &&
+        world.cover.none { it.kind.height == CoverHeight.WALL && crossing(foe.pos, target, it.shape) != null }
+}
+
 /** When the soldier stays ducked too long, the nearest man with a grenade who knows the place throws it there. */
 internal fun flushOut(world: World) {
     val pressure = Pressure.of(world)
@@ -58,13 +66,13 @@ internal fun flushOut(world: World) {
     if (pressure.hold || world.tick - spell.since < PATIENCE_TICKS) return
     if (pressure.lastThrow?.let { world.tick - it < PAUSE_TICKS } == true) return
 
-    fun reach(foe: Foe) = quarry(world, foe)?.takeIf { distance(it, spell.at) <= SAME_PLACE }?.let { distance(it, foe.pos) } ?: Double.MAX_VALUE
-    world.foes.filter { grenadesLeft(world, it) > 0 && reach(it) <= THROW_METRES }
-        .sortedWith(compareBy({ reach(it) }, { it.id }))
-        .firstOrNull { startTell(world, it, Act.THROW, WIND_UP_SECONDS) }?.let {
-            pressure.lastThrow = world.tick
-            pressure.windUp = WindUp(it.id, checkNotNull(quarry(world, it)))
-        }
+    val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe, spell.at)?.let { foe to it } }
+    for ((foe, target) in able.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target) }, { (foe, _) -> foe.id }))) {
+        if (!startTell(world, foe, Act.THROW, WIND_UP_SECONDS)) continue
+        pressure.lastThrow = world.tick
+        pressure.windUp = WindUp(foe.id, target)
+        return
+    }
 }
 
 /** The grenade leaves his hand when the warning is over. A man who gives up, or is left far behind, keeps it. */
