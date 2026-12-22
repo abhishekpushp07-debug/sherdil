@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawMeter, meterFrame, meterNew } from '../../src/app/devOverlay.ts';
+import { drawMeter, meterFrame, meterNew, speedForKey } from '../../src/app/devOverlay.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
 test('devOverlay: fps meter averages one second', () => {
@@ -44,4 +44,11 @@ test('devOverlay: drawMeter paints the rate', () => {
   assert.deepEqual(boxes, [[8, 1180]]);
   assert.deepEqual(labels, [['60 fps', 0.5]]);
   assert.equal(ctx.globalAlpha, 0.8);
+});
+
+test('devOverlay: keys choose the speed', () => {
+  assert.equal(speedForKey('-'), 0.25);
+  assert.equal(speedForKey('='), 4);
+  assert.equal(speedForKey('0'), 1);
+  for (const key of ['x', '1', '2', '3']) assert.equal(speedForKey(key), null);
 });

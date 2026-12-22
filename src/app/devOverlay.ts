@@ -25,3 +25,12 @@ export function drawMeter(ctx: Ctx, meter: Meter): void {
   text(ctx, `${meter.fps} fps`, 14, 1193, 16, PAL.white);
   ctx.restore();
 }
+
+export function speedForKey(key: string): number | null {
+  switch (key) {
+    case '-': return 0.25;
+    case '=': return 4;
+    case '0': return 1;
+    default: return null;
+  }
+}
