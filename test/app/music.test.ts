@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
-import { envelope, makeLoop, musicNew, musicTick, notesDue, playNote, setDuck, setTrack, startMusic, stopMusic, TRACKS }
+import { envelope, makeLoop, musicNew, musicTick, notesDue, playNote, setDuck, setMusicOn, setTrack, startMusic, stopMusic, TRACKS }
   from '../../src/audio/music.ts';
 import type { NoteEvent, TrackName } from '../../src/audio/music.ts';
 import { fakeAudio } from './fake-music.ts';
@@ -277,6 +278,44 @@ test('music: duck to 40 percent and back', () => {
   assert.deepEqual(held, [2, 2.4]);
   assert.deepEqual(master.gain.points.at(-1), { kind: 'linear', value: 1, time: 2.6 });
   assert.deepEqual(voice.gain.points, notes);
+});
+
+test('music: switch off books no notes', () => {
+  const main = readFileSync('src/web/main.ts', 'utf8');
+  assert.match(main, /!preferences.music[\s\S]*?setMusicOn\(music, false\);/);
+  assert.match(main, /setMusicOn\(music, preferences.music\)/);
+  assert.match(main, /if \(!music.enabled\) setMusicOn\(music, true\)/);
+  const fake = fakeAudio();
+  const state = musicNew(fake.context);
+  const master = fake.gains[0]!;
+  Object.assign(master.gain, { cancelAndHoldAtTime: () => {} });
+  setMusicOn(state, false);
+  setTrack(state, 'jeet', 71);
+  startMusic(state, () => () => {});
+  setDuck(state, true);
+  fake.clock.now = 4;
+  musicTick(state);
+  assert.equal(fake.oscillators.length, 0);
+  assert.deepEqual(master.gain.points, [{ kind: 'linear', value: 0, time: 0.2 }]);
+
+  const loop = state.loop;
+  const startedAt = state.startedAt;
+  setMusicOn(state, true);
+  assert.equal(state.loop, loop);
+  assert.equal(state.startedAt, startedAt);
+  assert.deepEqual(master.gain.points.at(-1), { kind: 'linear', value: 0.4, time: 4.2 });
+  assert.deepEqual(fake.oscillators.map(source => source.starts[0]), [4, 4, 4, 4]);
+  musicTick(state);
+  assert.equal(fake.oscillators.length, 4);
+
+  fake.clock.now = 4.3;
+  setMusicOn(state, false);
+  setMusicOn(state, false);
+  assert.equal(state.voices.size, 0);
+  assert.ok(fake.oscillators.every(source => source.stops.at(-1) === 4.5));
+  fake.clock.now = 8;
+  musicTick(state);
+  assert.equal(fake.oscillators.length, 4);
 });
 
 test('music: cross-fade takes 1.5 seconds', () => {
