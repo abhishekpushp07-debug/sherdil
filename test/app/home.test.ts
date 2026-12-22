@@ -4,7 +4,7 @@ import { RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionFor, homeView, markMedalsSeen } from '../../src/app/home.ts';
+import { actionFor, homeView, markMedalsSeen, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
@@ -85,4 +85,11 @@ test('home route: from result', () => {
   assert.equal(afterResult({ missionId: 10, won: false }, save, RESULT_EXIT), 'home');
   assert.equal(afterResult({ missionId: 10, won: true }, save, RESULT_EXIT), 'end10');
   assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /RESULT_EXIT/);
+});
+
+test('home look: uniform', () => {
+  const jungle = { body: '#4F6B3A', dark: '#34482A' };
+  assert.deepEqual(uniformLook('jungle'), jungle);
+  assert.deepEqual(uniformLook('snow'), { body: '#DDE3E8', dark: '#9AA6B2' });
+  assert.deepEqual(uniformLook('unknown'), jungle);
 });

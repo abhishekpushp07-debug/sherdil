@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.26 [SOL] [T1] Label the return to the chowki in all languages
 - [x] P020.09 [SOL] [T1] Return from a mission to home
 - [x] P020.10 [SOL] [T1] Let the soldier be drawn in colours
-- [ ] P020.11 [SOL] [T1] Read the worn uniform colours
+- [x] P020.11 [SOL] [T1] Read the worn uniform colours
 - [ ] P020.12 [SOL] [T1] Turn the soldier slowly
 - [ ] P020.13 [SOL] [T5] Draw the large soldier
 - [ ] P020.14 [SOL] [T1] Fill the coin bar

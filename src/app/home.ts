@@ -1,3 +1,5 @@
+import shop from '../../design/shop.json' with { type: 'json' };
+import type { SoldierLook } from '../render/draw.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import { SCREENS } from './screens.ts';
 import type { Controller } from './router.ts';
@@ -52,6 +54,12 @@ export function actionFor(content: string): HomeAction | null {
     case 'menu.settings': return 'settings';
     default: return null;
   }
+}
+
+export function uniformLook(id: string): SoldierLook {
+  const uniform = shop.uniforms.find(item => item.id === id) ?? shop.uniforms[0];
+  if (!uniform) throw new Error('Missing uniforms in design/shop.json');
+  return { body: `#${uniform.body}`, dark: `#${uniform.dark}` };
 }
 
 export const RESULT_EXIT = 'home';
