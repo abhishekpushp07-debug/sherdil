@@ -68,3 +68,47 @@ test('valley allies: full-speed turns grip the snow without changing the cadence
   assert.ok(live.air <= 2);
   assert.deepEqual(live.steps, reduced.steps);
 });
+
+test('valley allies: shoulders lead a sharp change of bearing and a pooled actor starts facing forward', () => {
+  for (const reduced of [false,true]) {
+    const { w, squad, actor, ally } = patrol(reduced);
+    const chest = actor.getObjectByName('chest')!;
+    const facing = () => {
+      const direction = new Vector3(0,0,-1).transformDirection(chest.matrixWorld);
+      return Math.atan2(-direction.x,-direction.z);
+    };
+    actor.updateMatrixWorld(true);
+    let before = actor.rotation.y, torso = facing(), lead = 0;
+    w.p.face -= 2.85;
+    for (let i = 1; i <= 16; i++) {
+      w.tick++;
+      ally.pos.x += 5;
+      squad.update(w);
+      actor.updateMatrixWorld(true);
+      const yaw = actor.rotation.y, angle = facing();
+      assert.ok(Math.abs(yaw - before) < .55, String(yaw - before));
+      assert.ok(Math.abs(angle - torso) < 1);
+      before = yaw;
+      torso = angle;
+      lead = Math.max(lead, torso - yaw);
+    }
+    assert.ok(Math.abs(before-2.85) < .001);
+    if (!reduced) assert.ok(lead > .15);
+
+    w.tick++;
+    w.saathi.pop();
+    squad.update(w);
+    w.p.face = -Math.PI/2;
+    ally.pos.x += 450;
+    w.saathi.push(ally);
+    squad.update(w);
+    assert.equal(squad.root.getObjectByName('ally--1'), actor);
+    assert.ok(Math.abs(actor.rotation.y) < 1e-8);
+    for (const side of ['left','right']) {
+      const point = (name: string, y = 0) => actor.getObjectByName(side+'.'+name)!.localToWorld(new Vector3(0,y,0));
+      assert.ok(Math.abs(point('foot',-.08).y) < 1e-8);
+      assert.ok(point('forearm',-.308).distanceTo(point('grip')) < .001);
+    }
+    release(squad.root);
+  }
+});

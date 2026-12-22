@@ -1,4 +1,5 @@
 import { DT, PLAYER, SAATHI_SPEED, WEAPON_IDS, WEAPONS } from '../../core/data/arsenal.ts';
+import { clamp } from '../../core/geom.ts';
 import type { GameEvent, Vec, World } from '../../core/types.ts';
 import type { SoldierLook } from '../draw.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
@@ -51,10 +52,24 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     const since = (tick - lastFire) * DT;
     const recoil = Math.max(0, 1 - since / 0.16);
     const heading = root.rotation.y;
+    let lead = 0;
     if (!player || braced) {
       const direction = travelGait && turnMode === 'travel' && moving && since > .35 ? Math.atan2(dz, dx) : face;
       const turn = yaw(direction) - root.rotation.y;
-      root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (elapsed && !braced ? Math.min(1, 20 * elapsed) : 1);
+      const blend = elapsed && !braced ? Math.min(1, 20 * elapsed) : 1;
+      let step = Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+      if (turnMode === 'ally' && elapsed) {
+        // A new shared bearing can be behind the formation. Let shoulders
+        // lead a bounded pivot, leaving the stride on its distance clock.
+        step = clamp(step, -13*elapsed, 13*elapsed);
+        if (!reducedMotion) {
+          const prior = gait?.lead ?? 0;
+          const gap = turn - prior;
+          const upper = Math.atan2(Math.sin(gap),Math.cos(gap)) * blend;
+          lead = clamp(prior + clamp(upper,-22*elapsed,22*elapsed) - step, -.78, .78);
+        }
+      }
+      root.rotation.y += step;
     }
     root.position.set(x, 0, z);
     const response = Math.min(1, elapsed * 14);
@@ -73,6 +88,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       if (player && !braced) {
         root.rotation.y = playerHeading(player, gait, root.rotation.y, elapsed, since, moving, travelX, travelZ);
       } else if (player) gait.twist = 0;
+      if (turnMode === 'ally') gait.lead = lead;
       const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
       if ((player || turnMode === 'ally') && !reducedMotion) {
         // Express a single normal stride increment in the new local frame.

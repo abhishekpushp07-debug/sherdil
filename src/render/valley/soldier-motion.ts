@@ -11,7 +11,7 @@ function smooth(value: number) {
 
 export type TravelPose = {
   phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number;
-  reducedMotion?: boolean; watch?: number; brace?: number; twist?: number;
+  reducedMotion?: boolean; watch?: number; brace?: number; twist?: number; lead?: number;
   support?: { x: number; z: number; turn: number; active: boolean; toe?: boolean };
 };
 
@@ -257,6 +257,7 @@ export function movement(r: Rig) {
     }
     // Turn the complete, solved shoulder assembly about the vertical axis.
     // The planted legs remain in the travel frame under the hips.
+    if (travel?.lead) chest.quaternion.premultiply(mount.setFromAxisAngle(axis.set(0,1,0), travel.lead));
     if (travel?.twist !== undefined) {
       let twist = travel.twist;
       if (kick) {
