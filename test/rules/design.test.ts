@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import effects from '../../design/effects.json' with { type: 'json' };
+import soundMap from '../../design/sound-map.json' with { type: 'json' };
+import sounds from '../../design/sfx.json' with { type: 'json' };
 import { WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { PAL } from '../../src/render/primitives.ts';
@@ -27,4 +29,10 @@ test('effects: insas has a fire row', () => {
 test('effects: insas has a hit row', () => {
   const hit = effects.hit.find(row => row.id === 'insas');
   assert.deepEqual(hit, { id: 'insas', flash: 'white', flashFrames: 2, push: 2, blast: false });
+});
+
+test('sound map: insas fire', () => {
+  const row = soundMap.find(item => item.weapon === 'insas' && item.event === 'fire');
+  assert.equal(row?.sound, 'fire');
+  assert.ok(sounds.some(sound => sound.name === row?.sound));
 });
