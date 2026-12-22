@@ -6,7 +6,7 @@ import { tr } from '../../src/core/data/strings.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { blend, contrast, DEFAULT_COMFORT, HUD_PAIRS, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
+import { blend, blinkOn, contrast, DEFAULT_COMFORT, HUD_PAIRS, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
 import { drawHud, hudHit, hudSize } from '../../src/render/hud.ts';
 import { screenCue } from '../../src/render/navigation.ts';
@@ -144,6 +144,20 @@ test('comfort: HUD pairs reach 4.5', () => {
     drawHud(c, world, fx, tr(2), 956);
   }
   assert.deepEqual(used, listed);
+});
+
+test('comfort: blink stays under 3 per second', () => {
+  for (const fps of [30, 60, 144]) {
+    let changes = 0, before = blinkOn(0);
+    for (let frame = 1; frame <= 10 * fps; frame++) {
+      const on = blinkOn(frame / fps);
+      if (on !== before) changes++;
+      before = on;
+    }
+    assert.equal(changes, 40);
+  }
+  const renderer = readFileSync(new URL('../../src/render/draw.ts', import.meta.url), 'utf8');
+  assert.match(renderer, /w\.goal\.outside > 0 && blinkOn\(t\)/);
 });
 
 test('comfort: big text is 1.15 times', () => {

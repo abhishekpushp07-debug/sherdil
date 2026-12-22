@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.12 [SOL] [T1] Write the contrast calculation
 - [x] P079.13 [SOL] [T1] List every HUD text colour pair
 - [x] P079.14 [SOL] [T1] Fix the colour pairs that fail contrast (repaired)
-- [ ] P079.15 [SOL] [T1] Keep blinking under three per second
+- [x] P079.15 [SOL] [T1] Keep blinking under three per second
 - [ ] P079.16 [SOL] [T1] Check every other pulse and flash
 - [ ] P079.17 [SOL] [T1] Choose how long hold-to-skip takes
 - [ ] P079.18 [SOL] [T1] Use the chosen hold time in the story

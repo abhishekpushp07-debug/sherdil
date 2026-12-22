@@ -43,6 +43,10 @@ export function pauseBoxes(left: boolean) {
   return left ? leftPause : rightPause;
 }
 
+export function blinkOn(seconds: number): boolean {
+  return Math.max(0, seconds) % 0.5 < 0.25;
+}
+
 function rgb(colour: string): readonly [number, number, number] {
   if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(colour)) throw new RangeError(`Invalid hex colour ${colour}`);
   const digits = colour.slice(1);

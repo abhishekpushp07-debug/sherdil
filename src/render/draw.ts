@@ -8,7 +8,7 @@ import { vision } from '../core/combat.ts';
 import { clamp } from '../core/geom.ts';
 import type { EnemyKind, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
-import { DEFAULT_COMFORT, shakeOffset, type Comfort } from './comfort.ts';
+import { blinkOn, DEFAULT_COMFORT, shakeOffset, type Comfort } from './comfort.ts';
 import { crateBob, fallPose, hitPush, recoil, walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
@@ -331,7 +331,14 @@ function goalMarks(c: Ctx, w: World, cam: Vec, t: number): void {
     ring(o.base.x, o.base.y, 50, 0, PAL.green);
     o.casualties.forEach((s, i) => { if (i * 2 >= w.goal.step) { ring(s.x, s.y, STOP_R, i * 2 === w.goal.step ? w.goal.hold / o.liftSeconds : 0, PAL.red); drawSoldier(c, s.x - cam.x, s.y - cam.y, 0.4, BAND.rifle, false); } });
   }
-  if (o.kind === 'hold') { const z = o.zone; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeStyle = w.goal.outside > 0 && Math.floor(t * 6) % 2 === 0 ? PAL.red : PAL.green; c.strokeRect(z.x - cam.x, z.y - cam.y, z.w, z.h); c.setLineDash([]); }
+  if (o.kind === 'hold') {
+    const z = o.zone;
+    c.setLineDash([14, 10]);
+    c.lineWidth = 4;
+    c.strokeStyle = w.goal.outside > 0 && blinkOn(t) ? PAL.red : PAL.green;
+    c.strokeRect(z.x - cam.x, z.y - cam.y, z.w, z.h);
+    c.setLineDash([]);
+  }
   if (o.kind === 'climb') {
     const y = o.summitY - cam.y;
     line(c, -cam.x, y, w.m.size.w - cam.x, y, PAL.green, 5);
