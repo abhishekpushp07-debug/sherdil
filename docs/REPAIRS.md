@@ -348,3 +348,5 @@ P041.06 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.
 P041.07 | missing file | was: test/core.test.ts | now: src/core/sim.ts, test/rules/supplies.test.ts. The old subtraction left a positive remainder after 180, 300 and 360 ticks. Spend whole ticks after combat and before a replacement pickup to enforce the precise deadline.
 
 P041.08 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep drop placement with the supply suite.
+
+P041.09 | missing file | was: src/core/goals.ts, test/core.test.ts, test/golden.json | now: src/core/goals.ts, test/rules/crate-cover.test.ts, test/golden.json. Use the focused placement fixture for solid cover and all four corners. Refresh the paired design runs in a separate pocket after the intentional timing and placement changes.

@@ -2,10 +2,11 @@
 import { assertNever } from './assert.ts';
 import { addBlast } from './combat.ts';
 import { DT, PLAYER, POWERS } from './data/arsenal.ts';
+import { SOLID } from './data/enemies.ts';
 import { angleTo, clamp, dist } from './geom.ts';
 import { addJosh } from './levelup.ts';
 import { rnd, rndRange } from './rng.ts';
-import type { PickupKind, World } from './types.ts';
+import type { PickupKind, Vec, World } from './types.ts';
 
 /** Radius of a supply stop and of the circle around a casualty. */
 export const STOP_R = 90;
@@ -68,6 +69,43 @@ export function updateGoal(w: World, t: number): void {
   }
 }
 
+function crateSpot(w: World, angle: number): Vec {
+  const { obstacles, size } = w.m;
+  const spot = {
+    x: clamp(w.p.pos.x + Math.cos(angle) * 190, 40, size.w - 40),
+    y: clamp(w.p.pos.y + Math.sin(angle) * 190, 40, size.h - 40),
+  };
+  const blocker = (p: Vec) => obstacles.findIndex(o => SOLID[o.kind] && dist(p, o.pos) < o.r + PLAYER.r);
+  const first = blocker(spot);
+  if (first < 0) return spot;
+
+  // Push radially first. Near walls or overlapping cover, try the rest of
+  // each rim and keep the closest clear point to the original landing.
+  const result = { ...spot }, candidate = { ...spot };
+  let best = Infinity;
+  for (let k = 0; k < obstacles.length; k++) {
+    const o = obstacles[(first + k) % obstacles.length]!;
+    if (!SOLID[o.kind]) continue;
+    const r = o.r + PLAYER.r + 1e-6; // Keep roundoff outside the collision circle.
+    const d = dist(o.pos, spot);
+    if (d - r >= best) continue;
+    const toward = angleTo(o.pos, spot);
+    for (let i = 0; i < 16; i++) {
+      const a = toward + i * Math.PI / 8;
+      candidate.x = o.pos.x + Math.cos(a) * r;
+      candidate.y = o.pos.y + Math.sin(a) * r;
+      if (candidate.x < 40 || candidate.x > size.w - 40 || candidate.y < 40 || candidate.y > size.h - 40) continue;
+      const shift = dist(spot, candidate);
+      if (shift >= best || blocker(candidate) >= 0) continue;
+      if (k === 0 && i === 0) return candidate;
+      best = shift;
+      result.x = candidate.x;
+      result.y = candidate.y;
+    }
+  }
+  return result;
+}
+
 /** Flares, shelling, falling rocks, power crates and radio lines: everything that runs on the clock. */
 export function updateScript(w: World, t: number): void {
   const p = w.p;
@@ -99,7 +137,7 @@ export function updateScript(w: World, t: number): void {
   if (drop && t >= drop.t) {
     tm.drop++;
     const a = rnd(w.rng) * 2 * Math.PI;
-    w.pickups.push({ kind: drop.kind, pos: { x: clamp(p.pos.x + Math.cos(a) * 190, 40, w.m.size.w - 40), y: clamp(p.pos.y + Math.sin(a) * 190, 40, w.m.size.h - 40) }, value: 0 });
+    w.pickups.push({ kind: drop.kind, pos: crateSpot(w, a), value: 0 });
   }
   const line = w.m.radio[tm.radio];
   if (line && t >= line.t) { tm.radio++; w.events.push({ type: 'radio', key: line.key }); }

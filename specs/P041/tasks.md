@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.06 [SOL] [T1] Test the Dawai medical box (repaired)
 - [x] P041.07 [SOL] [T1] Test that timed powers run out (repaired)
 - [x] P041.08 [SOL] [T1] Test where a dropped crate lands (repaired)
-- [ ] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover
+- [x] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover (repaired)
 - [ ] P041.10 [SOL] [T1] Test the pickup radius
 - [ ] P041.11 [SOL] [T1] Move HUD timers into a pure function
 - [ ] P041.12 [SOL] [T5] Show a shrinking bar on each timer
@@ -103,7 +103,7 @@ If stuck: Copy the mission object before changing drops and obstacles, and set t
 ### P041.09  Keep dropped crates out of solid cover   [ASTRA] [T1]
 Goal:   A dropped crate is pushed out of any rock, sandbag, post or truck.
 Read:   src/core/goals.ts, test/core.test.ts, test/golden.test.ts
-Change: src/core/goals.ts, test/core.test.ts, test/golden.json
+Change: src/core/goals.ts, test/rules/crate-cover.test.ts, test/golden.json
 Do:     1. Write the test "crate never lands in cover", placing each of those four kinds where a drop would fall. 2. After choosing the spot, push it out of solid obstacles to radius plus 14, without new random calls. 3. Then run npm run test:golden once. 4. Only if golden fails: run npm run sim -- all 10, then node tools/export.ts, and say golden re-recorded.
 Check:  npm run test:one -- "crate never lands"
 Expect: 1 pass, 0 fail.
