@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.08 [SOL] [T1] Test where a dropped crate lands (repaired)
 - [x] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover (repaired)
 - [x] P041.26 [SOL] [T1] Refresh the paired ten-seed design runs after the two rule corrections
-- [ ] P041.10 [SOL] [T1] Test the pickup radius
+- [x] P041.10 [SOL] [T1] Test the pickup radius (repaired)
 - [ ] P041.11 [SOL] [T1] Move HUD timers into a pure function
 - [ ] P041.12 [SOL] [T5] Show a shrinking bar on each timer
 - [ ] P041.13 [SOL] [T5] Add a burst effect when a crate is taken
@@ -113,7 +113,7 @@ If stuck: Extra random calls would change every mission for no reason, and no mi
 ### P041.10  Test the pickup radius   [SOL] [T1]
 Goal:   A test proves a crate is taken at 29.9 pixels and stays at 30.5.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "crate pickup radius" with a dawai box beside the soldier. 2. At distance 29.9 call updatePickups and assert it is collected. 3. At distance 30.5 assert it stays on the ground. 4. Assert crates are not pulled by the josh magnet.
 Check:  npm run test:one -- "crate pickup radius"
 Expect: 1 pass, 0 fail

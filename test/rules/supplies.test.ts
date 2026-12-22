@@ -166,3 +166,16 @@ test('crate drop position', () => {
   }
   assert.equal(clamped.size, 4);
 });
+
+test('crate pickup radius', () => {
+  for (const [distance, collected] of [[29.9, true], [30, true], [30.5, false]] as const) {
+    const world = fresh();
+    world.p.hp = 50;
+    const pos = { x: world.p.pos.x + distance, y: world.p.pos.y };
+    world.pickups.push({ kind: 'dawai', pos: { ...pos }, value: 0 });
+    updatePickups(world);
+    assert.equal(world.p.hp, collected ? 80 : 50, `${distance} px`);
+    // The outside crate is within magnet range but stays exactly where it was.
+    assert.deepEqual(world.pickups, collected ? [] : [{ kind: 'dawai', pos, value: 0 }]);
+  }
+});
