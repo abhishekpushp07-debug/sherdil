@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P026 Result screens: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.23 [SOL] [T1] Count first-time stars
 - [x] P026.24 [SOL] [T5] Show the first-time star bonus (repaired)
 - [x] P026.27 [SOL] [T1] Synchronize all result translations
-- [ ] P026.25 [SOL] [T2] Phase gate: converge phase 26
+- [x] P026.25 [SOL] [T2] Phase gate: converge phase 26
 
 ### P026.01  Define the result view type   [SOL] [T1]
 Goal:   A pure function turns a run result into a won or lost view.
@@ -272,3 +274,12 @@ Do:     Mirror new entries in the original order and compare all entries with th
 Check:  npm run validate
 Expect: The checked-in data matches and validates.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- Mission results take a snapshot before the save changes. The separate Endless report continues to compare survival time. The cards use zero coins until P030. New stars show their value without changing the wallet.
+- A Chromium run from the title in English played Mission 1 through 11 upgrade choices and reached 397 kills and three stars at 3:00. One run was saved. The three star sweeps ended at 1320, 1650 and 1980 Hz. Restart reset the clock and XP. Captures of the developer sample at 399, 400, 800 and 1200 ms showed zero, one, two and three filled stars. Frame requests stopped at the last star.
+- A second actual run fell at 1:19 with 60 kills and 44 percent completion. The one tip advised keeping distance. No star was saved and keyboard retry restored full health. All three languages showed the damage-specific tip, the large retry and the return to base in the loss sample.
+- The best marker and first-win unlock appeared on a first victory. Neither appeared on a weaker repeat with three stars already saved. The bonus read 3 and +150 on first completion and disappeared on the repeat. The saved best caption remains distinct. All 11 new strings matched the language data.
+- The result button tests cover both mission boundaries, the optional hook and hidden tap areas. No ad runs here. The campaign controls use the filtered design boxes. No hook is supplied by the game. The journal remains available on wins.
+- The pure result, drawing, sound and progress checks passed. The pre-gate suite reported 660 passes, zero failures.
