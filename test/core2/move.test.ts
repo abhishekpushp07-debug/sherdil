@@ -68,6 +68,43 @@ test('move: crouch and prone speeds', () => {
   }
 });
 
+test('move: hands are busy changing stance or sprinting', async () => {
+  const { handsBusy } = await import('../../src/core2/move.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const { soldier } = world;
+  assert.equal(handsBusy(soldier), false);
+  step2(world, NEUTRAL);
+  assert.equal(soldier.gait, 'still');
+  assert.equal(handsBusy(soldier), false);
+
+  step2(world, { ...NEUTRAL, mx: 0.4 });
+  assert.equal(soldier.gait, 'walk');
+  assert.equal(handsBusy(soldier), false);
+  step2(world, { ...NEUTRAL, mx: 0.7 });
+  assert.equal(soldier.gait, 'run');
+  assert.equal(handsBusy(soldier), false);
+  step2(world, { ...NEUTRAL, mx: 1, sprint: true });
+  assert.equal(soldier.gait, 'sprint');
+  assert.equal(handsBusy(soldier), true);
+  step2(world, NEUTRAL);
+  assert.equal(handsBusy(soldier), false);
+
+  step2(world, { ...NEUTRAL, stance: 'crouch' });
+  assert.equal(soldier.gait, 'still');
+  assert.equal(handsBusy(soldier), true);
+  step2(world, { ...NEUTRAL, mx: 0.4 });
+  assert.equal(soldier.gait, 'walk');
+  assert.equal(handsBusy(soldier), true);
+  for (let tick = 0; tick < 6; tick++) step2(world, NEUTRAL);
+  assert.equal(soldier.stance, 'crouch');
+  assert.equal(handsBusy(soldier), false);
+
+  step2(world, { ...NEUTRAL, stance: 'prone' });
+  assert.equal(handsBusy(soldier), true);
+  step2(world, { ...NEUTRAL, stance: 'crouch' });
+  assert.equal(handsBusy(soldier), false);
+});
+
 test('move: sprint needs standing and a strong push', () => {
   const cases = [
     { stance: 'stand', mx: 1, sprint: true, gait: 'sprint', distance: 6 },

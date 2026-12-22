@@ -1,9 +1,14 @@
 import { CROUCH_TICKS2, DT2, PLAYER2, PRONE_TICKS2, SOLDIER_RADIUS, STANCE2, STICK2 } from './data/index.ts';
-import type { Input2, World2 } from './types.ts';
+import type { Input2, Soldier, World2 } from './types.ts';
 
 function clampSoldierAxis(position: number, size: number): number {
   if (size < 2 * SOLDIER_RADIUS) return size / 2;
   return Math.max(SOLDIER_RADIUS, Math.min(position, size - SOLDIER_RADIUS));
+}
+
+// The phase 5 fire system must check this before firing.
+export function handsBusy(soldier: Soldier): boolean {
+  return soldier.change != null || soldier.gait === 'sprint';
 }
 
 export function changeStance({ soldier }: World2, { stance }: Input2): void {

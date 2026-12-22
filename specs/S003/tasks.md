@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.05 [MAX] [T1] Sprint by pushing full twice (repaired)
 - [x] S003.06 [STD] [T1] Crouch in a quarter second (repaired)
 - [x] S003.07 [STD] [T1] Go prone in 0.6 seconds (repaired)
-- [ ] S003.08 [STD] [T1] Block firing during a change
+- [x] S003.08 [STD] [T1] Block firing during a change
 - [ ] S003.09 [MAX] [T1] Spend and refill stamina
 - [ ] S003.10 [STD] [T1] Charge stamina for rolling and climbing
 - [ ] S003.11 [STD] [T1] Lock out an empty soldier
