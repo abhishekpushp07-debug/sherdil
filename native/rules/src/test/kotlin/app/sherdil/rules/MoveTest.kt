@@ -201,4 +201,18 @@ class MoveTest {
             assertEquals(speed * 7 / 30, distance(open.soldier, world.soldier.pos), 1e-9, "$from to $to")
         }
     }
+
+    @Test
+    fun `Move · starting to crouch forgets a half finished double push`() {
+        val world = open.world(seed = 7)
+        fun gait(push: Double, ticks: Int, stance: Stance? = null): Gait {
+            repeat(ticks) { rules.step(world, Input(mx = push, stance = stance)) }
+            return world.soldier.gait
+        }
+        gait(1.0, ticks = 6)
+        gait(0.0, ticks = 3)
+        assertEquals(Gait.WALK, gait(1.0, ticks = 3, Stance.CROUCH))
+        assertEquals(Gait.RUN, gait(1.0, ticks = 1, Stance.STAND))
+        assertEquals(Gait.RUN, gait(1.0, ticks = 6))
+    }
 }
