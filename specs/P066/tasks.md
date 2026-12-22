@@ -20,11 +20,16 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P066.16 [SOL] [T1] Test the reference run (repaired)
 - [x] P066.17 [ASTRA] [T5] Bench the whole mission (repaired)
 - [x] P066.18 [SOL] [T5] Look at three pictures of the run
+- [x] P066.21 [SOL] [T1] Re-set the star targets (repaired)
+- [ ] P066.23 [SOL] [T1] Run the izzat check
+
+## Pending phone playtest
+
+The owner has not supplied three phone runs. Keep tuning, the verdict and convergence open. Check the no-data star rule and respect independently.
+
 - [ ] P066.19 [YOU] [T5] Ask the owner to play it
 - [ ] P066.20 [ASTRA] [T5] Turn his answers into changes
-- [ ] P066.21 [SOL] [T1] Re-set the star targets
 - [ ] P066.22 [ASTRA] [T2] Apply the agreed changes
-- [ ] P066.23 [SOL] [T1] Run the izzat check
 - [ ] P066.24 [SOL] [T5] Write the as-built note
 - [ ] P066.25 [SOL] [T2] Phase gate: Mission 15: Andheri Ghaati
 
@@ -211,7 +216,7 @@ If stuck: One knob per problem. Never invent a new mechanic.
 ### P066.21  Re-set the star targets   [SOL] [T1]
 Goal:   The star targets are re-set from the numbers of his three runs when he gave them, and the tests quote the same targets as the mission record.
 Read:   src/core/data/missions.ts, specs/P066/playtest.md
-Change: src/core/data/missions.ts, test/rules/mission-15.test.ts, test/app/brief.test.ts
+Change: specs/P066/playtest.md
 Do:     1. If playtest.md lacks kills, time and health for his three runs, or he earned 2 stars on average, change nothing. 2. Otherwise set par so his middle run just earns the second star and his best run the third. 3. Put the new numbers into the tests "m15: stars" and "m15: brief star goals". 4. Write the old and new targets, or "unchanged" and why, in playtest.md.
 Check:  npm run test:one -- "m15: "
 Expect: Every test whose name starts with this mission passes, 0 fail.
