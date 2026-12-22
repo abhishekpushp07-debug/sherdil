@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [ ] P096.06 [YOU] [T5] Play missions 13 to 16 and answer
 - [ ] P096.07 [YOU] [T5] Play missions 17 to 20 and answer
 - [ ] P096.08 [SOL] [T5] Check all twenty forms are complete
-- [ ] P096.09 [SOL] [T5] Make the watcher note sheet
+- [x] P096.09 [SOL] [T5] Make the watcher note sheet
 - [ ] P096.10 [YOU] [T5] Watch Player A on missions 1 to 5
 - [ ] P096.11 [YOU] [T5] Watch Player B on missions 1 to 5
 - [ ] P096.12 [YOU] [T5] Watch Player C on missions 1 to 5
