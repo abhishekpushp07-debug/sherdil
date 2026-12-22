@@ -1,6 +1,7 @@
 package app.sherdil.firstnight.loss
 
 import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Part
@@ -56,13 +57,17 @@ private fun Rules.play(world: World, ticks: Int = 10) = world.also {
 /** A round that cannot miss. */
 private fun World.shootSoldier(by: Long, weapon: Weapon = Weapon.AK) = shootAt(this, foe(by)!!, weapon, soldier, chance = 1.0)
 
+private val WEST_HIT = FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.AK, origin = Vec2(10.0, 30.0), distance = 20.0)
+
+private val World.fatalHit get() = (loss!!.cause as Cause.SoldierFell).hit
+
 class LossTest {
     @Test
     fun `Loss · a fatal shot and a burnt hut leave different records on their own tick`() {
         val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
         val burnt = rules { it.fakePost.hp = 0.0 }.play(yard())
 
-        assertEquals(Loss(3, Cause.SoldierFell(at = Vec2(30.0, 30.0), FatalHit(origin = Vec2(10.0, 30.0)))), shot.loss)
+        assertEquals(Loss(3, Cause.SoldierFell(at = Vec2(30.0, 30.0), WEST_HIT)), shot.loss)
         assertEquals(Loss(3, Cause.PostFell(Post(HUT, "Signal hut", hp = 0.0))), burnt.loss)
     }
 
@@ -94,10 +99,68 @@ class LossTest {
         rules.play(world)
 
         assertEquals(0.5, report.viewHeading)
-        assertEquals(Cause.SoldierFell(Vec2(30.0, 30.0), FatalHit(origin = Vec2(10.0, 30.0))), report.loss.cause)
+        assertEquals(Cause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT), report.loss.cause)
         assertEquals(report.loss, world.loss)
     }
 
     @Test
     fun `Loss · a run that goes on has no report`() = assertNull(rules {}.play(yard()).lossReport(0.0))
+
+    @Test
+    fun `Loss · of two rounds on one tick the one that killed him names the shooter`() {
+        val northFirst = rules {
+            it.soldier.hp = 50.0
+            it.shootSoldier(NORTH, Weapon.PISTOL)
+            it.shootSoldier(WEST)
+        }
+        assertEquals(WEST_HIT, northFirst.play(yard()).fatalHit)
+
+        val westFirst = rules {
+            it.soldier.hp = 50.0
+            it.shootSoldier(WEST)
+            it.shootSoldier(NORTH, Weapon.PISTOL)
+        }
+        val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, origin = Vec2(30.0, 18.0), distance = 12.0)
+        assertEquals(north, westFirst.play(yard()).fatalHit)
+    }
+
+    @Test
+    fun `Loss · a round into a man who has already fallen is not the cause`() {
+        val world = rules {
+            it.soldier.hp = 20.0
+            it.shootSoldier(WEST)
+            it.shootSoldier(NORTH)
+        }.play(yard())
+        assertEquals(2, world.events.count { it is Event.Kill })
+        assertEquals(WEST_HIT, world.fatalHit)
+    }
+
+    @Test
+    fun `Loss · the origin comes from the fatal round when one shooter fires twice`() {
+        val world = rules {
+            it.soldier.hp = 50.0
+            it.foe(WEST)!!.pos = Vec2(14.0, 30.0)
+            it.shootSoldier(WEST)
+            it.foe(WEST)!!.pos = Vec2(10.0, 30.0)
+            it.shootSoldier(WEST)
+            it.foe(WEST)!!.pos = Vec2(6.0, 30.0)
+            it.shootSoldier(WEST)
+        }.play(yard())
+        assertEquals(WEST_HIT, world.fatalHit)
+    }
+
+    @Test
+    fun `Loss · a death without a shot claims no origin, and one without a kill claims no attacker`() {
+        val blade = rules {
+            it.soldier.hp = 0.0
+            it.events += Event.Kill(WEST, Weapon.KHUKRI, it.soldier.id, it.soldier.pos)
+        }.play(yard())
+        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.KHUKRI, origin = null, distance = null), blade.fatalHit)
+
+        val unknown = rules {
+            it.shootSoldier(WEST)
+            it.soldier.hp = 0.0
+        }.play(yard())
+        assertNull(unknown.fatalHit)
+    }
 }
