@@ -1,20 +1,21 @@
 import { DT, PLAYER } from '../../core/data/arsenal.ts';
-import type { Vec, World } from '../../core/types.ts';
+import type { GameEvent, Vec, World } from '../../core/types.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
 import type { TravelPose } from './soldier-motion.ts';
 import { makeSoldier } from './soldier.ts';
 
 type Figure = ReturnType<typeof makeSoldier>;
+const fired = (event: GameEvent) => event.type === 'fire';
 
 // Only the simulation clock moves the skeleton. Redrawing a pause frame is idempotent.
 export function performer(figure: Figure, offset = 0, reducedMotion = false) {
-  let last = -1, lastFire = -100, run = 0, cooldown = 0;
+  let last = -1, lastFire = -100, lastAlert = -100, run = 0, cooldown = 0;
   let gait: TravelPose | undefined;
   let travelX = 0, travelZ = -1, travelSpeed = 0;
   const root = figure.root;
   function reset(): void {
     last = -1;
-    lastFire = -100;
+    lastFire = lastAlert = -100;
     cooldown = run = 0;
     gait = undefined;
     travelX = travelSpeed = 0;
@@ -22,7 +23,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
   }
   function place(
     tick: number, pos: Vec, face: number, cd: number, carrying = false,
-    travelGait = false, turnMode: 'travel' | 'aim' = 'travel',
+    travelGait = false, turnMode: 'travel' | 'aim' = 'travel', lookout?: 'quiet' | 'fire',
   ): void {
     if (tick === last) return;
     const x = pos.x / METRE, z = pos.y / METRE;
@@ -58,7 +59,15 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       // Cross-steps have less reach than a forward stride with a rolling toe.
       if (moving) gait.stance = 0.53 - (0.275 - 0.045 * Math.max(0, -gait.z)) * run;
       gait.blend = travelSpeed > 0 ? Math.min(1, run / travelSpeed) : 0;
-      figure.pose(tick * DT + offset, run, recoil, carrying, gait);
+      if (lookout && !reducedMotion) {
+        // A retry at 0.1 is quiet. Any weapon firing, even without INSAS recoil,
+        // draws the gaze straight back and delays the next glance.
+        if (moving || carrying || cd > .1 || lookout === 'fire') lastAlert = tick;
+        const clear = !run && (tick - lastAlert) * DT > .85;
+        gait.watch = Math.min(1, Math.max(0, (gait.watch ?? 0) + elapsed * (clear ? 3 : -5)));
+      } else gait.watch = 0;
+      const time = lookout && reducedMotion ? 0 : tick * DT + offset;
+      figure.pose(time, run, recoil, carrying, gait);
     } else {
       figure.pose(tick * DT + offset, run, recoil, carrying);
     }
@@ -72,9 +81,10 @@ export function playerView(reducedMotion = false) {
   const camera = valleyCamera();
   const player = performer(makeSoldier('hero'), 0, reducedMotion);
   player.root.name = 'player';
-  function update({ m, p, tick }: World): void {
+  function update({ m, p, tick, events }: World): void {
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined);
-    player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true);
+    const lookout = m.id === 1 ? (events.some(fired) ? 'fire' : 'quiet') : undefined;
+    player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout);
   }
   return { root: player.root, camera, update };
 }

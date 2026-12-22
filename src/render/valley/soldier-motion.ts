@@ -9,7 +9,16 @@ function smooth(value: number) {
   return t * t * (3 - 2 * t);
 }
 
-export type TravelPose = { phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number; reducedMotion?: boolean };
+export type TravelPose = {
+  phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number;
+  reducedMotion?: boolean; watch?: number;
+};
+
+// Glance across the pass, settle, then make a shorter check the other way.
+function glance(t: number) {
+  return smooth((t - .86) / .58) - smooth((t - .08) / .42)
+    + .74 * (smooth((t - 4.08) / .56) - smooth((t - 5.26) / .76));
+}
 
 function travelLegs({ hips, limbs }: Rig) {
   const feet = limbs.map((leg) => ({ ...leg, target: new Vector3(), yaw: 0, roll: 0 }));
@@ -123,7 +132,20 @@ export function movement(r: Rig) {
     const phase = travel ? travel.phase * (2 * Math.PI) : timeSeconds * (2 * Math.PI / 0.54);
     load?.(phase, run, carrying, travel);
     const stride = Math.sin(phase), swing = Math.cos(phase);
-    const breath = Math.sin(timeSeconds * 2.8) * (1 - 0.75 * run);
+    let breath = Math.sin(timeSeconds * 2.8) * (1 - 0.75 * run);
+    const watch = travel?.watch ? smooth(travel.watch) : 0;
+    let scan = 0, shoulder = 0;
+    if (watch) {
+      const t = timeSeconds % 11.8;
+      scan = watch * glance(t);
+      // The shoulders follow the eyes, but yield immediately to a step or recoil.
+      if (!run && !kick) {
+        shoulder = watch * glance(t - .13);
+        // Exhale into the existing cold-air plume during the opening pullback.
+        const exhale = watch * (1 - smooth((timeSeconds - .8) / 1.2));
+        breath -= exhale * (Math.sin(timeSeconds * 1.96) + breath);
+      }
+    }
     const height = 0.962 - run * (0.123 + 0.032 * Math.cos(2 * phase));
     chest.position.y = 0.105 + breath * 0.004;
     const pitch = -0.04 - 0.008 * breath + 0.045 * kick - (carrying ? 0.1 : 0);
@@ -148,7 +170,7 @@ export function movement(r: Rig) {
         height + (bounce - height) * drive - 0.052 * settled, 0.025 * travel.z * run - 0.021 * settled);
       chest.rotation.set(pitch + 0.15 * travel.z * run - lean,
         (0.092 * stride - 0.045 * travel.x) * run * (carrying ? 1 : 0.5) - turn,
-        (-0.034 * support - 0.085 * travel.x) * run + (0.013 + 0.012 * weight) * settled);
+        (-0.034 * support - 0.085 * travel.x) * run + (0.013 + 0.012 * weight) * settled + .019 * shoulder);
       (plant ??= travelLegs(r))(travel, run, settled, drive);
     } else {
       hips.position.set(-0.024 * swing * run, height, 0);
@@ -167,7 +189,8 @@ export function movement(r: Rig) {
       }
     }
 
-    head.rotation.set(-0.8 * chest.rotation.x + 0.01 * breath, -0.77 * chest.rotation.y + gaze, -0.65 * chest.rotation.z);
+    head.rotation.set(-0.8 * chest.rotation.x + 0.01 * breath + .045 * Math.abs(scan),
+      -0.77 * chest.rotation.y + gaze + .32 * scan, -0.65 * chest.rotation.z + .018 * scan);
     rifle.position.y = rifleY;
     aim(run, kick, carrying);
     if (raise !== 0) {

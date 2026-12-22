@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
-import { performer } from '../../src/render/valley/movement.ts';
+import { performer, playerView } from '../../src/render/valley/movement.ts';
 import { rescueView } from '../../src/render/valley/rescue.ts';
 import type { TravelPose } from '../../src/render/valley/soldier-motion.ts';
 
@@ -119,4 +121,61 @@ test('valley stance: a full-speed start and stop keep the gaze and barrel on hea
   assert.ok(hero.point('rifle', 0, -0.86).y > guide.y + 0.1);
   hero.grips();
   hero.dispose();
+});
+
+test('valley lookout: quiet first mission checks both sides with planted feet and a steady barrel', () => {
+  const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+  const player = playerView(), reduced = playerView(true);
+  const point = (name: string, y = 0, z = 0) => player.root.getObjectByName(name)!.localToWorld(new Vector3(0, y, z));
+  const facing = (name: string) => point(name, 0, -1).sub(point(name)).normalize();
+  const still = () => {
+    reduced.root.updateMatrixWorld(true);
+    return reduced.root.getObjectsByProperty('type', 'Bone').map(b => b.matrixWorld.toArray());
+  };
+  player.update(w);
+  reduced.update(w);
+  const rest = still(), aim = facing('rifle');
+  const left = point('left.foot'), right = point('right.foot');
+  let prior = facing('head'), min = 0, max = 0;
+  for (let i = 0; i < 195; i++) {
+    step(w, { mx: 0, my: 0, pick: -1 });
+    player.update(w);
+    reduced.update(w);
+    assert.deepEqual(still(), rest);
+    assert.ok(point('left.foot').distanceTo(left) < 1e-8);
+    assert.ok(point('right.foot').distanceTo(right) < 1e-8);
+    for (const side of ['left', 'right']) {
+      assert.ok(point(side + '.forearm', -.308).distanceTo(point(side + '.grip')) < .001);
+    }
+    const look = facing('head');
+    min = Math.min(min, look.x);
+    max = Math.max(max, look.x);
+    assert.ok(look.angleTo(prior) < .05 && Math.abs(look.x) < .4);
+    assert.ok(aim.angleTo(facing('rifle')) < .01);
+    prior = look;
+  }
+  assert.ok(min < -.15 && max > .22);
+});
+
+test('valley lookout: firing or movement brings the head back to aim', () => {
+  for (const action of ['fire', 'secondary', 'move']) {
+    const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+    const player = playerView();
+    const head = player.root.getObjectByName('head')!;
+    const look = () => head.localToWorld(new Vector3(0, 0, -1)).sub(head.getWorldPosition(new Vector3()));
+    for (w.tick = 0; w.tick <= 15; w.tick++) player.update(w);
+    assert.ok(look().x > .22);
+    for (; w.tick <= 23; w.tick++) {
+      if (action === 'fire') w.p.cd.insas = .42 - (w.tick - 16) / 30;
+      else if (action === 'secondary') w.events = w.tick === 16 ? [{ type: 'fire', weapon: 'lmg' }] : [];
+      else w.p.pos.y -= 5;
+      const before = structuredClone(w);
+      player.update(w);
+      const now = look();
+      player.update(w);
+      assert.deepEqual(w, before);
+      assert.deepEqual(look(), now);
+    }
+    assert.ok(Math.abs(look().x) < .06);
+  }
 });
