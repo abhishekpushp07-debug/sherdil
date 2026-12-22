@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { hurtEnemy } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
-import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -156,4 +156,11 @@ test('bhaari: crowd', () => {
       assert.ok(dist(e.pos, other.pos) >= ENEMIES.bhaari.radius, `overlap between ${e.id} and ${other.id}`);
     }
   }
+});
+
+test('bhaari: appears in the right missions', () => {
+  const appearances = MISSIONS
+    .filter((mission) => mission.waves.some(({ kind }) => kind === 'bhaari') || mission.placed.some(({ kind }) => kind === 'bhaari'))
+    .map(({ id }) => id);
+  assert.deepEqual(appearances, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
 });

@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P044.14 [SOL] [T1] Test its tip on the lose screen
 - [x] P044.15 [SOL] [T1] Count it in the save
 - [x] P044.16 [SOL] [T1] Check the medals that count it
-- [ ] P044.17 [SOL] [T1] Test where it appears
+- [x] P044.17 [SOL] [T1] Test where it appears
 - [ ] P044.18 [SOL] [T1] Test that the bot avoids it
 - [ ] P044.19 [ASTRA] [T5] Bench two hundred of them
 - [ ] P044.20 [SOL] [T1] Test its name is short enough
