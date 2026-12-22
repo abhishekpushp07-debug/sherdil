@@ -1,6 +1,6 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DT, MAX_WEAPON_LEVEL, PASSIVES, SAATHI_ORDER, WEAPONS, WEAPON_IDS, joshNeed } from '../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../src/core/data/enemies.ts';
@@ -13,6 +13,7 @@ import { createWorld, revive, stars, step } from '../src/core/sim.ts';
 import { addBlast, fireWeapons, hurtEnemy, hurtPlayer, updateBlasts, updateShots } from '../src/core/combat.ts';
 import { spawn, updateEnemies } from '../src/core/foes.ts';
 import type { Input, Obstacle, ObstacleKind, Shot, World } from '../src/core/types.ts';
+import { checkSource } from '../tools/constitution-check.ts';
 
 const still: Input = { mx: 0, my: 0, pick: -1 };
 const fresh = (id: number, seed = 7): World => createWorld(missionById(id), seed, expectedLoadout(id));
@@ -469,4 +470,15 @@ test('sandbag uses the seeded rng', () => {
   const stopped = trial(7);
   assert.deepEqual(trial(7), stopped);
   assert.notDeepEqual(trial(8), stopped);
+});
+
+test('core has no unseeded luck', () => {
+  const root = new URL('../', import.meta.url);
+  const files = globSync('src/core/**/*.ts', { cwd: root });
+  assert.ok(files.includes('src/core/rng.ts'));
+  for (const file of files) {
+    const issues = checkSource(file, readFileSync(new URL(file, root), 'utf8'))
+      .filter(({ rule }) => rule === 'Math.random' || rule === 'Date');
+    assert.deepEqual(issues, [], file);
+  }
 });
