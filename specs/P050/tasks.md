@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P050 Cover and ground: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -30,7 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.23 [SOL] [T1] Assert the 150 pixel keep-out on all maps
 - [x] P050.24 [SOL] [T1] Assert the 70 pixel gap on all maps
 - [x] P050.29 [SOL] [T1] Refresh replays after correcting cover contacts
-- [ ] P050.25 [SOL] [T2] Phase gate: cover and ground
+- [x] P050.25 [SOL] [T2] Phase gate: cover and ground
 
 ### P050.01  Test rock walking and speed cells   [SOL] [T1]
 Goal:   Two tests prove whether rock blocks walking and that the soldier moves at full speed beside it.
@@ -292,3 +294,12 @@ Do:     Export production simulations. Compare all 200 campaign outcomes. Keep o
 Check:  npm run test:one -- "replay: short gaps"
 Expect: Four paired runs fit 20 KiB
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- The six movement and projectile groups in test/core.test.ts check solid, wire, ice, shot, sniper, boulder and friendly-fire rules. The sandbag tests exercise probability and one seeded roll per projectile. The source scan catches unseeded time and chance.
+- test/rules/tunneling.test.ts checks 16 quantised directions and boosted movement, paired solids, narrow perimeter gaps and six ground walkers. test/rules/crowd-cover.test.ts checks the second walker's push into a rock. The existing boss anchor check still passes.
+- The all-map clearance tests found at least 151.34 px to key points and 70.01 px between obstacles. The cover and cover-circles previews compare soft shadows, edges, coils and highlights on dark ground and snow.
+- Two fixes affect replays. The wall clamp precedes solid push-out and rejects a squeezed step. Walking enemies check cover after their last crowd displacement. No authored map, loadout or combat value changed.
+- The independent 200-run check agreed with the export. Wins went from 181 to 180 and stars from 468 to 469. Every mission won at least 5 of 10. Mission 10 and 20 now win 7 and 5 respectively. Mission 12 mean simulated duration dropped from 355.8 s to 275.1 s. Review difficulty again at P097.
+- Eighteen campaign fingerprints changed, excluding missions 6 and 16. All ten Endless summaries changed. The long input check keeps the original missions and seeds and adds a 15,839-tick win on 19. Both outcomes on 10 and 19 stay within 20 KiB. Old inputs can now end differently.
