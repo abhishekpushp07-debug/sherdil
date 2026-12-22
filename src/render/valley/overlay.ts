@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { vision } from '../../core/combat.ts';
 import type { Vec, World } from '../../core/types.ts';
-import { hud, radioTopFor, type Ctx, type Fx, type Stick } from '../draw.ts';
+import { drawPickupLabel, hud, radioTopFor, type Ctx, type Fx, type Stick } from '../draw.ts';
 import { drawHudArrow } from '../field-cue.ts';
 import { drawStick } from '../field-stick.ts';
 import { arrowList } from '../hud-edge.ts';
@@ -46,6 +46,10 @@ export function overlay(c: Ctx, camera: PerspectiveCamera, w: World, fx: Fx, lan
   if (stick) drawStick(c, stick, radioTop);
   for (const arrow of arrows) {
     if (!showLocator || !nearLocator(arrow)) drawHudArrow(c, arrow);
+  }
+  if (fx.pickup) {
+    const head = screenPoint(camera, w.p.pos, 2.25);
+    if (head) drawPickupLabel(c, fx.pickup, head.x, head.y, lang);
   }
   hud(c, w, fx, lang, radioTop);
 }

@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.11 [SOL] [T1] Move HUD timers into a pure function (repaired)
 - [x] P041.12 [SOL] [T5] Show a shrinking bar on each timer (repaired)
 - [x] P041.13 [SOL] [T5] Add a burst effect when a crate is taken (repaired)
-- [ ] P041.14 [SOL] [T5] Show the power name when picked up
+- [x] P041.14 [SOL] [T5] Show the power name when picked up (repaired)
 - [ ] P041.15 [SOL] [T1] Choose a sound for each pick-up
 - [ ] P041.16 [SOL] [T1] Play the right pick-up sound in game
 - [ ] P041.17 [SOL] [T1] Compute the air strike plane position
@@ -149,7 +149,7 @@ If stuck: Effects may use the hash helper for spread, but must never touch the w
 ### P041.14  Show the power name when picked up   [SOL] [T5]
 Goal:   The name of the power floats above the soldier for one second.
 Read:   src/render/draw.ts, src/core/data/strings.ts
-Change: src/render/draw.ts, tools/peek.ts
+Change: src/render/draw.ts, src/render/valley/overlay.ts
 Do:     1. Keep a floating label in Fx with a text key and an age. 2. Set it from the pickup event to power. plus the kind. 3. Draw it rising above the soldier and fading over one second. 4. Extend the peek case "burst" to show the label.
 Check:  LOOK: run node tools/peek.ts burst and open out/peek.png; the power name is readable above the soldier.
 Expect: a named label above the spark ring

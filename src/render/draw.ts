@@ -11,7 +11,7 @@ export { drawHud as hud } from './hud.ts';
 import { arrowList } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
-import { box, disc, hash, line, PAL, type Ctx } from './primitives.ts';
+import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 export type { Stick } from './field-stick.ts';
@@ -128,18 +128,21 @@ export function drawPickup(c: Ctx, kind: PickupKind, x: number, y: number, t: nu
 // ---- effects that only the screen cares about (the rules never read these) ----
 type Decal = { x: number; y: number; r: number; age: number; seed: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
+type PowerPickup = Exclude<PickupKind, 'josh'>;
+type PickupLabel = { key: `power.${PowerPickup}`; age: number; colour: string };
 export type Fx = {
   blood: boolean; decals: Decal[]; sparks: Spark[]; booms: { x: number; y: number; r: number; age: number }[];
-  rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; hurt: number; radio: { key: string; age: number } | null; n: number;
+  rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; hurt: number;
+  radio: { key: string; age: number } | null; pickup: PickupLabel | null; n: number;
 };
-export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, n: 0 });
+export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, pickup: null, n: 0 });
 
 const RADIO_TICKS = 4 / DT;
-const PICKUP_COLOURS: Record<Exclude<PickupKind, 'josh'>, string> = {
+const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
 };
 
-function pickupBurst(fx: Fx, kind: Exclude<PickupKind, 'josh'>, pos: Readonly<Vec>): void {
+function pickupBurst(fx: Fx, kind: PowerPickup, pos: Readonly<Vec>): void {
   const turn = hash(fx.n, 0);
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16 + turn) * Math.PI * 2;
@@ -153,8 +156,26 @@ function pickupBurst(fx: Fx, kind: Exclude<PickupKind, 'josh'>, pos: Readonly<Ve
   fx.n++;
 }
 
+export function drawPickupLabel(c: Ctx, label: PickupLabel, x: number, y: number, lang: (key: string) => string): void {
+  const name = lang(label.key);
+  c.save();
+  c.globalAlpha *= 1 - label.age;
+  c.font = '700 24px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif';
+  const width = Math.ceil(c.measureText(name).width) + 24;
+  const center = Math.max(width / 2 + 8, Math.min(VIEW.w - width / 2 - 8, x));
+  const labelY = y - 26 * label.age;
+  box(c, center - width / 2, labelY - 18, width, 36, '#11221eeb', undefined, 7);
+  text(c, name, center, labelY, 24, label.colour, 'center', true);
+  c.restore();
+}
+
 /** Feed one tick of game events into the effects. Pickup events use the soldier's position for their burst. */
 export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>): void {
+  if (fx.pickup) {
+    const ticks = Math.round(fx.pickup.age / DT) + 1;
+    if (ticks >= 1 / DT) fx.pickup = null;
+    else fx.pickup.age = ticks * DT;
+  }
   if (fx.radio) {
     const ticks = Math.round(fx.radio.age / DT) + 1;
     if (ticks >= RADIO_TICKS) fx.radio = null;
@@ -174,7 +195,10 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
       case 'hurt': fx.hurt = 0.35; fx.shake = Math.max(fx.shake, 4); break;
       case 'radio': fx.radio = { key: e.key, age: 0 }; break;
       case 'pickup':
-        if (playerPos && e.kind !== 'josh') pickupBurst(fx, e.kind, playerPos);
+        if (e.kind !== 'josh') {
+          fx.pickup = { key: `power.${e.kind}`, age: 0, colour: PICKUP_COLOURS[e.kind] };
+          if (playerPos) pickupBurst(fx, e.kind, playerPos);
+        }
         break;
       default: break;
     }
@@ -285,6 +309,7 @@ export function drawWorld(
   for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : PAL.red, 4); c.globalAlpha = 1; }
   for (const s of fx.sparks) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
   for (const b of fx.booms) { const f = b.age / 0.4; c.globalAlpha = 1 - f; disc(c, b.x - cam.x, b.y - cam.y, b.r * (0.5 + 0.5 * f), '#f6b93b'); disc(c, b.x - cam.x, b.y - cam.y, b.r * 0.4 * (1 - f), PAL.white); c.globalAlpha = 1; }
+  if (fx.pickup) drawPickupLabel(c, fx.pickup, p.pos.x - cam.x, p.pos.y - cam.y - 58, lang);
 
   if (see < 9000) { // night and storm: dark outside what the soldier can see
     const g = c.createRadialGradient(p.pos.x - cam.x, p.pos.y - cam.y, see * 0.55, p.pos.x - cam.x, p.pos.y - cam.y, see * 1.15);
