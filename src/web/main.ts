@@ -1,3 +1,6 @@
+import ridgeSource from '../../art/valley/ridge.webp';
+import climbSource from '../../art/valley/climb.webp';
+import { createFlag } from '../app/flag.ts';
 import { doubleCoins, settle } from '../app/economy.ts';
 import { offerOutcome, offerStart, offerTap, offerTick, recordNow, runRevive, shouldOffer } from '../app/revive.ts';
 import { fakeAds } from '../platform/ads.ts';
@@ -239,6 +242,7 @@ function syncAvailability(): void {
   }
   if (pageAway || landscape || surfaceLost) {
     resetGuard.cancel();
+    flag.resume();
     storyPointer = undefined;
     storyCards.cancel(performance.now());
     if (screen.at === 'play') pause();
@@ -769,10 +773,24 @@ const briefing = createBriefController({
   selected: () => missionList.chosen ?? 1, getSave: () => save, atlas: campaign, t: L,
 });
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
+const flag = createFlag(play, {
+  reduced: () => !!reducedMotion?.matches,
+  live: valley.onPeak,
+  leave: valley.dismiss,
+  art() {
+    const ridge = new Image(), climb = new Image();
+    ridge.onload = climb.onload = invalidate;
+    ridge.src = ridgeSource;
+    climb.src = climbSource;
+    return { ridge, climb };
+  },
+});
+
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
   story: storyCards,
+  flag,
   home,
   missions: missionList,
   brief: briefing,
@@ -878,6 +896,7 @@ function frame(now: number): void {
     } else if (draw) {
       const lamp = id === 'credits';
       draw(c, lamp && reducedMotion?.matches ? 0 : now);
+      if (id === 'flag' && !flag.done && !pageAway) invalidate();
       if (lamp && !pageAway && !reducedMotion?.matches) invalidate();
     }
     else {
