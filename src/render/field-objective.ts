@@ -13,7 +13,7 @@ function duration(seconds: number, lang: Localize): string {
   return (Math.ceil(seconds * 10 - 1e-8) / 10).toFixed(1) + ' ' + lang('hud.seconds');
 }
 
-export function objectiveText(w: World, lang: Localize): [action: string, detail: string, urgent?: boolean] {
+export function objectiveText(w: World, lang: Localize, compact = false): [action: string, detail: string, urgent?: boolean] {
   const s = objectiveStatus(w);
   switch (s.kind) {
     case 'survive': return [lang('goal.survive'), lang('brief.mission') + ' ' + w.m.id];
@@ -24,7 +24,7 @@ export function objectiveText(w: World, lang: Localize): [action: string, detail
       if (!s.casualty) return [lang('hud.safe'), ''];
       const count = s.casualty + '/' + s.total;
       if (s.phase === 'return') return [lang('pause.return'), count];
-      return [lang(s.phase === 'lift' ? 'hud.lift' : 'hud.find') + '  ' + count,
+      return [lang(s.phase === 'lift' ? 'hud.lift' : 'hud.find') + (compact ? '' : '  ' + count),
         (s.phase === 'lift' ? '' : lang('brief.liftTime') + ' ') + duration(s.liftSeconds, lang)];
     }
     case 'hold': {
@@ -40,7 +40,7 @@ export function objectiveText(w: World, lang: Localize): [action: string, detail
 
 export function drawObjective(c: Ctx, w: World, lang: Localize): void {
   const kind = w.m.objective.kind;
-  const [action, detail, urgent] = objectiveText(w, lang);
+  const [action, detail, urgent] = objectiveText(w, lang, true);
   let left = lang('brief.mission') + ' ' + w.m.id;
   if (kind === 'hold' || kind === 'rescue' || w.m.id === ENDLESS.id) left = action;
   if (kind === 'boss') left = detail;

@@ -1,3 +1,4 @@
+import { objectiveText } from '../../src/render/field-objective.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
@@ -110,4 +111,14 @@ test('hud: every mission has clock and goal text', () => {
       }
     }
   }
+});
+
+test('hud: compact rescue shows only teammates already returned', () => {
+  const rescue = worldFor(14);
+  assert.equal(goalText(rescue, english, true), '0/2');
+  assert.equal(objectiveText(rescue, english, true)[0], 'Reach your teammate');
+  rescue.goal.step = 2;
+  assert.equal(goalText(rescue, english, true), '1/2');
+  assert.equal(objectiveText(rescue, english, true)[0], 'Reach your teammate');
+  assert.ok(objectiveText(rescue, english)[0].endsWith('2/2'));
 });
