@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again (repaired)
 - [x] P040.14 [SOL] [T1] Test saathi obey the night sight limit (repaired)
 - [x] P040.15 [SOL] [T5] Draw four saathi icons by code
-- [ ] P040.16 [SOL] [T5] Place saathi icons on their cards
+- [x] P040.16 [SOL] [T5] Place saathi icons on their cards
 - [ ] P040.17 [SOL] [T1] Return saathi card numbers from the table
 - [ ] P040.18 [SOL] [T1] Add saathi number strings in three languages
 - [ ] P040.19 [SOL] [T5] Show saathi numbers on add cards
