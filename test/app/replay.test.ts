@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { createPlayer, createRecorder, newLog, nextInput, record } from '../../src/core/replay.ts';
+import { createPlayer, createRecorder, newLog, nextInput, playLog, record } from '../../src/core/replay.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
 import type { PassiveId, SaathiKind, WeaponId } from '../../src/core/types.ts';
@@ -130,4 +130,31 @@ test('replay: player gives the pick', () => {
   world.tick = 4;
   assert.deepEqual(nextInput(player, world), { ...changed, pick: 2 });
   assert.deepEqual(nextInput(player, world), changed, 'each pick is returned once');
+});
+
+test('replay: play runs to the end', () => {
+  const loadout = { weapons: [], passives: [], saathi: [] };
+  const empty = newLog(1, 1999, loadout);
+  empty.end = 90;
+  assert.equal(playLog(empty).tick, 90);
+
+  empty.end = 5400;
+  const ended = playLog(empty);
+  assert.equal(ended.status, 'lost');
+  assert.ok(ended.tick < empty.end);
+
+  const choice = newLog(8, 1999, loadout);
+  choice.end = 5400;
+  const waiting = playLog(choice);
+  assert.equal(waiting.status, 'choosing');
+  choice.end = waiting.tick;
+  choice.entries.push([waiting.tick, 0, 0, 0]);
+  const picked = playLog(choice);
+  assert.equal(picked.tick, waiting.tick);
+  assert.equal(picked.status, 'playing');
+  assert.deepEqual(picked.choices, []);
+
+  choice.entries[0] = [waiting.tick, 0, 0, 99];
+  assert.equal(playLog(choice).status, 'choosing');
+  assert.throws(() => playLog({ ...empty, end: Infinity }), /end tick/);
 });

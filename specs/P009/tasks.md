@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.06 [SOL] [T1] Record card picks
 - [x] P009.07 [SOL] [T1] Play back stick movement
 - [x] P009.08 [SOL] [T1] Play back card picks
-- [ ] P009.09 [SOL] [T1] Play a whole log to its end
+- [x] P009.09 [SOL] [T1] Play a whole log to its end
 - [ ] P009.10 [SOL] [T1] Prove mission 1 replays exactly
 - [ ] P009.11 [SOL] [T1] Prove mission 6 replays exactly
 - [ ] P009.12 [SOL] [T1] Prove mission 10 replays exactly

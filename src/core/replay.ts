@@ -1,3 +1,5 @@
+import { missionById } from './data/missions.ts';
+import { createWorld, step } from './sim.ts';
 import { stick } from './stick.ts';
 import type { Input, Loadout, World } from './types.ts';
 
@@ -69,4 +71,17 @@ export function nextInput(player: ReplayPlayer, world: World): Input {
     }
   }
   return { mx: player.mx, my: player.my, pick };
+}
+
+/** Run through end ticks, including a recorded choice at the last tick. */
+export function playLog(log: InputLog): World {
+  if (!Number.isSafeInteger(log.end) || log.end < 0) throw new Error('replay: invalid end tick');
+  const world = createWorld(missionById(log.mission), log.seed, log.loadout);
+  const player = createPlayer(log);
+  while (world.status === 'choosing' || (world.status === 'playing' && world.tick < log.end)) {
+    const input = nextInput(player, world);
+    if (world.status === 'choosing' && !world.choices[input.pick]) break;
+    step(world, input);
+  }
+  return world;
 }
