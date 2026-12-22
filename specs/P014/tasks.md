@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P014 The screen system: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.22 [SOL] [T5] Preview any screen in dev
 - [x] P014.23 [SOL] [T1] Send the back key to the screen
 - [x] P014.24 [SOL] [T5] Number elements like the book wireframes
-- [ ] P014.25 [SOL] [T2] Phase gate: check the success list
+- [x] P014.25 [SOL] [T2] Phase gate: check the success list
 
 ### P014.01  Describe screens and elements as types   [SOL] [T0]
 Goal:   Every screen element has a type the compiler can check case by case.
@@ -262,3 +264,10 @@ Do:     Check the height of the rendered lines as well as width. Provide a fitte
 Check:  npm run test:one -- "drawScreen:"
 Expect: Every inspected box holds its own caption and previous draw checks pass.
 If stuck: Choose the nominal size from the line height before measuring the width.
+
+## Phase evidence
+- loadScreens validates the design definitions with indexed errors. The Chromium developer preview rendered all 22 definitions directly and numbered every element in file order, including 1 through 5 on the title.
+- hitTest covers button and list hits, edges, overlap order and misses. Press feedback in the home preview shrank the selected button to 95% and restored it on release.
+- The stack tests keep a root through back navigation and the keyboard input test covers Escape and GoBack.
+- drawScreen and fitText check fitted line widths, shrinking to 80%, and grapheme wrapping. P014.26 covers vertical limits for shallow label areas and list captions.
+- The transition tests and the home to shop preview cover the 120 ms fade, intermediate opacity, and early press rejection. Unknown or disabled preview routes keep the live game. The inspector uses temporary content pending P015.
