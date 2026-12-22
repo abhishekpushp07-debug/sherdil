@@ -51,7 +51,32 @@ function loft(
 }
 
 function oval(pieces: Parts, at: Point, size: Point, paint: Paint | string): void {
-  part(pieces, new SphereGeometry(1, 9, 6).scale(...size).translate(...at), paint);
+  part(pieces, new SphereGeometry(1, 8, 4).scale(...size).translate(...at), paint);
+}
+
+function along(a: Point, b: Point, t: number): Point {
+  return [a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1]), a[2]+t*(b[2]-a[2])];
+}
+
+function gauntlet(pieces: Parts, elbow: Point, hand: Point, side: number) {
+  const cuff = along(elbow, hand, .73);
+  loft(pieces, cuff, along(elbow,hand,1.19), .059,.057,
+    [[0,1],[.23,1.01],[.34,.74],[.69,.82],[.88,.69],[1,0]], '#342d28', 7);
+  loft(pieces, cuff, along(elbow,hand,.795), .061,.06, [[0,1],[1,1]], '#796346', 7);
+  const grip = new SphereGeometry(1,5,4).scale(.024,.035,.028);
+  part(pieces, grip.translate(hand[0]-side*.033,hand[1]+.012,hand[2]-.007), '#4c4030');
+}
+
+function kneeGuard(pieces: Parts, thigh: Point, knee: Point, foot: Point) {
+  // Face the pad out of the bend, including the knee touching the snow.
+  const k = new Vector3(...knee);
+  const axis = k.clone().sub(new Vector3(...thigh)).normalize()
+    .add(k.clone().sub(new Vector3(...foot)).normalize()).normalize();
+  k.addScaledVector(axis,.049);
+  const shell = new SphereGeometry(1,8,4).scale(.091,.088,.045);
+  shell.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0,0,-1), axis));
+  part(pieces, shell.translate(k.x,k.y,k.z), cloth('#312a26', '#655649', 5));
+  loft(pieces, along(knee,foot,.2), along(knee,foot,.295), .088,.076, [[0,1],[1,.98]], '#6d5c49', 7);
 }
 
 function winterKit(pieces: Parts, [x, y, z]: Point) {
@@ -109,13 +134,16 @@ function crewMember(parts: Parts, pose: Pose, x: number, z: number, turn: number
     const [elbow, hand] = pose.arms[i]!;
     const [knee, foot] = pose.legs[i]!;
     const shoulder: Point = [chest[0] + side * 0.16, chest[1] - 0.045, chest[2] + 0.005];
-    loft(pieces, shoulder, elbow, 0.084, 0.082, SLEEVE, jacket, 8);
-    loft(pieces, elbow, hand, 0.068, 0.064, SLEEVE, jacket, 8);
-    oval(pieces, hand, [0.043, 0.048, 0.060], '#39362f');
+    loft(pieces, shoulder, elbow, 0.084, 0.082, SLEEVE, jacket, 7);
+    loft(pieces, elbow, along(elbow,hand,.81), 0.068, 0.064, SLEEVE, jacket, 7);
+    gauntlet(pieces, elbow, hand, side);
     const thigh: Point = [hip[0] + side * 0.106, hip[1], hip[2]];
-    loft(pieces, thigh, knee, 0.107, 0.096, TROUSER, trousers, 8);
-    loft(pieces, knee, foot, 0.085, 0.072, TROUSER, trousers, 8);
-    oval(pieces, [foot[0], 0.066, foot[2] - 0.053], [0.078, 0.066, 0.133], '#312e27');
+    loft(pieces, thigh, knee, 0.107, 0.096, TROUSER, trousers, 7);
+    loft(pieces, knee, foot, 0.085, 0.072, TROUSER, trousers, 7);
+    kneeGuard(pieces, thigh, knee, foot);
+    loft(pieces, [foot[0],0,foot[2]-.045], [foot[0],.142,foot[2]-.045], .079,.142,
+      [[0,0],[0,.96],[.25,1],[.59,.91],[.94,.55],[1,0]],
+      (out,_x,y) => { out.setHex(y < .028 ? 0x241f1a : 0x493933); },8);
   }
   winterKit(pieces, head);
   // Weathered webbing sits proud of the jacket.
