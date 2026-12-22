@@ -161,7 +161,8 @@ class FireTest {
             Weapon.LMG to 18, Weapon.DMR to 23, Weapon.SNIPER to 48, Weapon.UBGL to 15, Weapon.ROCKET to 27,
         )) {
             val world = lane()
-            world.soldier[Slot.LONG0] = world.newGun(weapon)
+            world.soldier.hand = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
+            world.soldier[world.soldier.hand] = world.newGun(weapon)
             world.soldier.aim.target = 5
             assertEquals(ticks, world.ticksToReady(), weapon.id)
         }
