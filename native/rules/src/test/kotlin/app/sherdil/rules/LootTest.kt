@@ -390,4 +390,22 @@ class LootTest {
         rules.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.step(dead, Input())
         assertEquals(1, dead.items.size)
     }
+
+    @Test
+    fun `Loot · nothing else is ever auto taken`() {
+        val ids = ITEM_ROWS.map { it.id } + "intel" + "key"
+        val world = world(*ids.mapIndexed { index, id -> lying(3L + index, id, 0.0) }.toTypedArray())
+        with(world.soldier) {
+            this[Slot.SIDE] = null
+            hand = Slot.KHUKRI
+            pack = 3
+            for (calibre in Calibre.entries) ammo.take(calibre, ammo[calibre])
+        }
+        repeat(30) { rules.step(world, Input(mx = if (it % 10 < 5) 0.3 else -0.3)) }
+        val carried = ids.filter { itemRow(it)?.calibre == Calibre.MM556 }
+        assertEquals(3, carried.size)
+        assertEquals(ids - carried.toSet(), world.items.map { it.itemId })
+        assertEquals(3, world.soldier.ammo[Calibre.MM556])
+        assertEquals(emptyList(), world.stacks())
+    }
 }
