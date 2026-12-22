@@ -88,10 +88,12 @@ class Director : Part {
     }
 }
 
+internal fun fighting(world: World, below: Below) = world.foes.count { below.threatOf(world, it) == Threat.FIGHTING }
+
 /** Harm to the soldier and men who fight him heat the fight. Quiet cools it. */
 internal fun feel(world: World, below: Below) {
     val director = Director.of(world)
-    val fighters = world.foes.count { below.threatOf(world, it) == Threat.FIGHTING }
+    val fighters = fighting(world, below)
     val harm = world.events.sumOf { if (it is Event.Hit && it.target == world.soldier.id) it.damage else 0.0 }
     if (fighters > 0 || harm > 0.0) director.lastFight = world.tick
     val hurt = director.intensity + harm

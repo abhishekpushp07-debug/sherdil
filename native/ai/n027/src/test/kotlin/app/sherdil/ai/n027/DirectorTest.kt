@@ -36,6 +36,7 @@ import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.plus
 import app.sherdil.rules.randomPilot
 import app.sherdil.rules.times
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -803,6 +804,30 @@ class DirectorTest {
         world.play { it.events += Event.Noise(it.soldier.id, Vec2(200.0, 240.0), radius = 85.0) }
         assertEquals(men.sortedBy { distance(it.pos, world.soldier.pos) }.take(24).toSet(), men.filter { !world.isFar(it) }.toSet())
         assertEquals(40, Fake.of(world).heard.size, "The others remember what they heard")
+    }
+
+    @Test
+    fun `Director · intensity rows are written as csv`() {
+        val rows = listOf(Sample(0, 0.0, 0, 100.0), Sample(1, 36.5, 3, 87.25), Sample(2, 100.0, 12, 0.0))
+        assertEquals("second,intensity,fighting,health\n0,0.00,0,100.00\n1,36.50,3,87.25\n2,100.00,12,0.00\n", intensityCsv(rows))
+        val local = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            assertEquals("second,intensity,fighting,health\n1,36.50,3,87.25\n", intensityCsv(rows.subList(1, 2)), "A comma always parts two columns")
+        } finally {
+            Locale.setDefault(local)
+        }
+
+        val world = field()
+        world.threaten(Threat.FIGHTING, 3)
+        world.threaten(Threat.OUT, 2)
+        val rules = Rules.BASE.withDirector(FakeBelow)
+        val samples = (0 until 90).mapNotNull {
+            rules.step(world, Input(holdFire = true))
+            if (it == 60) world.soldier.hp = 40.0
+            sample(world, FakeBelow)
+        }
+        assertEquals(listOf(Sample(1, 20.0, 3, 100.0), Sample(2, 36.0, 3, 100.0), Sample(3, 36.0, 3, 40.0)), samples.map { it.copy(intensity = (it.intensity * 100).roundToInt() / 100.0) }, "One row for each second")
     }
 
     private companion object {
