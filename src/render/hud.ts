@@ -1,0 +1,14 @@
+import type { World } from '../core/types.ts';
+import type { Fx } from './draw.ts';
+import type { Ctx } from './primitives.ts';
+import { drawPowers, drawRadio, drawWeapons } from './field-panels.ts';
+import { drawObjective } from './field-objective.ts';
+import { drawHeader } from './field-header.ts';
+
+export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null): void {
+  drawHeader(c, w, lang);
+  drawObjective(c, w, lang);
+  drawWeapons(c, w, lang);
+  drawPowers(c, w, lang);
+  drawRadio(c, fx, lang, radioTop);
+}

@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P023.01 [SOL] [T5] Move the HUD into its own file
+- [x] P023.01 [SOL] [T5] Move the HUD into its own file
 - [ ] P023.02 [SOL] [T1] Draw the health bar with low colour
 - [ ] P023.03 [SOL] [T1] Pulse the bar when health is low
 - [ ] P023.04 [SOL] [T1] Draw josh bar and level

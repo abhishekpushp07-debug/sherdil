@@ -7,9 +7,8 @@ import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
 import { fieldCue, knownTarget, radioTopFor } from './navigation.ts';
-import { drawPowers, drawRadio, drawWeapons } from './field-panels.ts';
-import { drawObjective } from './field-objective.ts';
-import { drawHeader } from './field-header.ts';
+import { drawHud } from './hud.ts';
+export { drawHud as hud } from './hud.ts';
 import { drawFieldCue } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
 import { box, disc, hash, line, PAL, type Ctx } from './primitives.ts';
@@ -247,13 +246,5 @@ export function drawWorld(
     const cue = fieldCue(w, cam, point, radioTop);
     if (cue) drawFieldCue(c, cue, next?.kind ?? 'target');
   }
-  if (showHud) hud(c, w, fx, lang, radioTop);
-}
-
-export function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null): void {
-  drawHeader(c, w, lang);
-  drawObjective(c, w, lang);
-  drawWeapons(c, w, lang);
-  drawPowers(c, w, lang);
-  drawRadio(c, fx, lang, radioTop);
+  if (showHud) drawHud(c, w, fx, lang, radioTop);
 }
