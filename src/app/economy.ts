@@ -11,3 +11,8 @@ export function killCoins(kills: number): number {
 export function lossCoins(mission: Pick<MissionDef, 'coins'>): number {
   return Math.round(mission.coins * 0.2);
 }
+
+export function coinsForRun(mission: Pick<MissionDef, 'coins'>, won: boolean, stars: number, kills: number): number {
+  const base = won ? winCoins(mission, stars) : lossCoins(mission);
+  return base + killCoins(kills);
+}

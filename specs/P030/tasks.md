@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.01 [SOL] [T1] Pay coins for a win by stars
 - [x] P030.02 [SOL] [T1] Pay one coin per ten kills
 - [x] P030.03 [SOL] [T1] Pay a fifth for a loss
-- [ ] P030.04 [SOL] [T1] Combine into coinsForRun
+- [x] P030.04 [SOL] [T1] Combine into coinsForRun
 - [ ] P030.05 [SOL] [T1] Keep coins from going negative
 - [ ] P030.06 [SOL] [T1] Pay only new stars
 - [ ] P030.07 [SOL] [T1] Pay for an Endless run
