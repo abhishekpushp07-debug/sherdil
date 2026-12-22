@@ -562,7 +562,7 @@ function draw(now: number): void {
     plantedSteps = drawn3d;
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
-    if (!drawn3d) drawWorld(c, world, fx, L, null, true, missionLook);
+    if (!drawn3d) drawWorld(c, world, fx, L, null, true, missionLook, save.comfort);
     if (screen.at === 'revive') {
       drawChance(c, screen, dev, L);
       if (screen.offer.kind === 'waiting') {

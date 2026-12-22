@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.04 [SOL] [T1] Give danger circles a dashed outline
 - [x] P079.05 [SOL] [T1] Give sniper aim lines the same cue
 - [x] P079.06 [SOL] [T1] Calm the screen shake when asked
-- [ ] P079.07 [SOL] [T1] Hand comfort choices to the frame drawing
+- [x] P079.07 [SOL] [T1] Hand comfort choices to the frame drawing (repaired)
 - [ ] P079.08 [SOL] [T1] Scale HUD text to 115 percent
 - [ ] P079.09 [SOL] [T5] Make room for the larger HUD text
 - [ ] P079.10 [SOL] [T1] Mirror the pause button for left hands
@@ -85,7 +85,7 @@ If stuck: If effects moved to their own file, the move of the frame may still si
 ### P079.07  Hand comfort choices to the frame drawing   [SOL] [T1]
 Goal:   drawWorld takes the comfort choices, and the game loop passes the saved ones every frame.
 Read:   src/render/draw.ts, src/app/loop.ts, src/render/comfort.ts
-Change: src/render/draw.ts, src/app/loop.ts, test/app/comfort.test.ts
+Change: src/render/draw.ts, src/web/main.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: drawWorld accepts comfort": less shake gives no movement, and loop.ts passes save.comfort. 2. Add a last parameter comfort to drawWorld with DEFAULT_COMFORT as default and give it to shakeOffset. 3. Pass the saved choices from the drawWorld call in loop.ts. 4. Read the value each frame, so a changed setting applies at once.
 Check:  npm run test:one -- "comfort: drawWorld accepts"
 Expect: 1 pass, 0 fail

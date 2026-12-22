@@ -8,7 +8,7 @@ import { vision } from '../core/combat.ts';
 import { clamp } from '../core/geom.ts';
 import type { EnemyKind, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
-import { shakeOffset } from './comfort.ts';
+import { DEFAULT_COMFORT, shakeOffset, type Comfort } from './comfort.ts';
 import { crateBob, fallPose, hitPush, recoil, walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
@@ -360,10 +360,11 @@ function drawShade(c: Ctx, x: number, y: number, radius: number, edge: string, s
 /** Draw one whole frame of the game at 720 x 1280. */
 export function drawWorld(
   c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null = null, showHud = true, look?: Partial<Look>,
+  comfort: Readonly<Comfort> = DEFAULT_COMFORT,
 ): void {
   const t = w.tick * DT;
   const cam = camera(w);
-  const shake = shakeOffset(fx.shake, false);
+  const shake = shakeOffset(fx.shake, comfort.lessShake);
   c.save();
   if (fx.shakeOn && shake > 0.5) c.translate((hash(w.tick, 1) - 0.5) * shake, (hash(w.tick, 2) - 0.5) * shake);
   ground(c, w, cam);

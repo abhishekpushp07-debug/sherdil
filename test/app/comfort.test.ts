@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
@@ -70,4 +71,25 @@ test('comfort: less shake cuts movement', () => {
     assert.equal(shakeOffset(strength, true), 0);
     assert.equal(shakeOffset(strength, false), strength);
   }
+});
+
+test('comfort: drawWorld accepts comfort', () => {
+  const world = createWorld(missionById(1), 71, expectedLoadout(1));
+  const fx = fxNew(false);
+  const { c, marks } = fakeCanvas();
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /drawWorld\(c, world, fx, L, null, true, missionLook, save\.comfort\)/);
+  fx.shake = 9;
+  drawWorld(c, world, fx, key => key, null, false);
+  assert.ok(marks[0] && !marks[0].transform.isIdentity);
+
+  const calm = { ...DEFAULT_COMFORT, lessShake: true };
+  marks.length = 0;
+  drawWorld(c, world, fx, key => key, null, false, undefined, calm);
+  assert.ok(marks[0]?.transform.isIdentity);
+  const previous = c.getImageData(50, 50, 1, 1).data;
+  fx.hurt = 0.35;
+  drawWorld(c, world, fx, key => key, null, false, undefined, calm);
+  const hurt = c.getImageData(50, 50, 1, 1).data;
+  assert.ok(hurt[0]! - hurt[1]! > previous[0]! - previous[1]!);
 });

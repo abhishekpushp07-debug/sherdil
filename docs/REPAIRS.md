@@ -1088,3 +1088,5 @@ P077.14 | missing file | The fake gain node needs to handle cancellation at the 
 P078.14 | missing file | Mission creation and both drawing paths live in src/web/main.ts. Update the previous integration assertion to check the complete look.
 
 P079.02 | missing file | Keep the read-only storage fixture ahead of the new version in both slots.
+
+P079.07 | missing file | The browser owns mission rendering in src/web/main.ts, not app/loop.ts.
