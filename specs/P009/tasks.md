@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.26 [ASTRA] [T1] Keep a recorded stick direction stable on playback
 - [x] P009.03 [ASTRA] [T5] Make the rules read the quantised stick
 - [x] P009.04 [ASTRA] [T3] Record the golden file again
-- [ ] P009.05 [SOL] [T1] Record stick changes only
+- [x] P009.05 [SOL] [T1] Record stick changes only
 - [ ] P009.06 [SOL] [T1] Record card picks
 - [ ] P009.07 [SOL] [T1] Play back stick movement
 - [ ] P009.08 [SOL] [T1] Play back card picks

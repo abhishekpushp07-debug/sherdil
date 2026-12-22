@@ -1,4 +1,5 @@
-import type { Loadout } from './types.ts';
+import { stick } from './stick.ts';
+import type { Input, Loadout, World } from './types.ts';
 
 /** Versioned inputs and initial state needed to replay one mission. */
 export type InputLog = {
@@ -18,4 +19,22 @@ export function newLog(mission: number, seed: number, loadout: Loadout): InputLo
     loadout: { weapons: [...loadout.weapons], passives: [...loadout.passives], saathi: [...loadout.saathi] },
     end: 0, entries: [],
   };
+}
+
+type Recorder = { log: InputLog; mx: number; my: number };
+
+export function createRecorder(mission: number, seed: number, loadout: Loadout): Recorder {
+  return { log: newLog(mission, seed, loadout), mx: 0, my: 0 };
+}
+
+/** Record just before stepping, with the stick initially neutral. */
+export function record(recorder: Recorder, world: World, input: Input): void {
+  const { tick, status } = world;
+  recorder.log.end = tick;
+  if (status !== 'playing') return;
+  const { mx, my } = stick(input.mx, input.my);
+  if (mx === recorder.mx && my === recorder.my) return;
+  recorder.log.entries.push([tick, mx, my, -1]);
+  recorder.mx = mx;
+  recorder.my = my;
 }

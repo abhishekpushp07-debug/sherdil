@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newLog } from '../../src/core/replay.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { createRecorder, newLog, record } from '../../src/core/replay.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
 import type { PassiveId, SaathiKind, WeaponId } from '../../src/core/types.ts';
 
@@ -46,4 +48,24 @@ test('replay: stick steps', () => {
   assert.deepEqual(stick(Number.MAX_VALUE, -Number.MAX_VALUE), { mx: 0.6875, my: -0.6875 });
   assert.deepEqual(stick(Infinity, 1), { mx: 0, my: 0 });
   assert.deepEqual(stick(1, NaN), { mx: 0, my: 0 });
+});
+
+test('replay: recorder stores changes only', () => {
+  const loadout = { weapons: [], passives: [], saathi: [] };
+  const world = createWorld(missionById(1), 1999, loadout);
+  const recorder = createRecorder(1, 1999, loadout);
+  record(recorder, world, { mx: 0, my: 0, pick: -1 });
+  assert.deepEqual(recorder.log.entries, []);
+
+  world.tick = 1;
+  record(recorder, world, { mx: 0.51, my: -0.04, pick: -1 });
+  world.tick = 2;
+  record(recorder, world, { mx: 0.49, my: -0.05, pick: -1 });
+  assert.deepEqual(recorder.log.entries, [[1, 0.5, -0.0625, -1]]);
+  assert.equal(recorder.log.end, 2);
+
+  world.tick = 3;
+  record(recorder, world, { mx: 0.03, my: 0, pick: -1 });
+  assert.deepEqual(recorder.log.entries, [[1, 0.5, -0.0625, -1], [3, 0, 0, -1]]);
+  assert.equal(recorder.log.end, 3);
 });
