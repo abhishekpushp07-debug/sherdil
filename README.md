@@ -6,6 +6,8 @@ Sherdil is a survival game for phones. A perspective 3D camera follows an animat
 
 The [3D build notes](docs/VALLEY.md) describe the opening camera move, the six cinematic story stills, character movement, snow and bridge missions. The [quality criteria](docs/QUALITY.md) track the evidence still needed for release.
 
+See the [2,400-pocket build record](docs/BUILD-2400.md) for the exact revision, counts and verification limits.
+
 ## What is here
 
 | Path | What |
@@ -38,7 +40,11 @@ Open `out/sherdil.html` in a modern browser. The built game runs offline. The bu
 
 | Action | Touch or mouse | Keyboard |
 |---|---|---|
+| Inspect the sentry at Chowki | Tap the soldier, drag to turn, tap again to leave | I to inspect, A and D to turn, Escape to leave |
+| Switch between the mission scene and its map | Tap the scene or the map | M |
+| Check the hazards before starting | Tap Hazards | I |
 | Move | Press and drag in the play area | Arrow keys or WASD |
+| Change the field camera | Pause and choose among the three views | C switches between wide and close during play |
 | Use menus | Tap or click a button | Tab or arrow keys to move focus, Enter or Space to activate |
 | Pick an upgrade | Tap or click a card | 1, 2, or 3 |
 | Pause or resume | Use the pause or resume button | Esc or P |

@@ -223,3 +223,42 @@ Tap the live portrait or press I to move closer. Drag left or right to turn. The
 - V020.01–03 give a resting ally a responsive gaze. The carrier settles into a braced pose for lift and return. A low field litter sits beside the base. In matched controlled Mission 4 states with waves off, the approach, carry and successful return preserved timing and positions. The visible litter and shadow add two draws and 664 triangles at arrival.
 - V021.01–07 put tread and load on the tyres, seat the cab over closed wheel arches, add frosted finish, steel rims and a painted ridge reflection in the glass, and secure the cargo behind the timber gate. Fixed reflections share a 128 × 128 atlas. The vehicle uses 2,194 triangles in one draw. The matched Mission 1 field view stayed at 22 draws.
 - V022.01–03 cool the storm light and fade the distant treeline without bleaching the nearby actors or cutting bright holes through the canopy. Matched Mission 8 and 18 views kept the same HUD pixels. Reduced motion holds 768 grains in world space. Normal motion moves 2,304.
+
+## V023 · Arriving at each mission
+
+Tap the briefing scene or press M for the map. Tap again or press M to return. Play starts the mission at any point. Hazards and I open the detailed briefing. A device without WebGL goes straight to the plan. A motion-reduced device goes straight to the final pose.
+
+- V023.01–06 build the 4.2-second arc at the mission’s actual departure point. The camera test samples 85 positions on each of the 20 maps. The equipped soldier checks the high pass, exhales in the cold and looks down the trail. The animation uses its own clock and creates no live world, spawns or rewards.
+- V023.07–11 place the scene in a 640 × 560 logical opening on the shared graphics surface. The map is created on demand and the 3D return button stays outside its markers. The render stops when the camera settles. A 360 × 640 touch run returned to an identical resting frame after a map visit. With reduced motion, the M and Shift-M round trip restored the identical image without another 3D draw. I still led to mission details.
+- V023.12–15 pan the distant panorama with the view. The nearest terrain, cabin, cedars, rivers and soldiers have depth. Contact shadows follow the slope sampled under the stationary boots. The moon respects the frame’s aspect ratio. Blizzard briefings use the same snow field as their missions.
+- V023.16–18 add a repeatable camera review tool, keep bright sample holes out of the distant cedars and show the hands and equipment in profile. The stance test projects the head and the end of the prop at 127 points along the sweep. The tool can capture a chosen frame without advancing gameplay.
+
+To sample a frame, bundle the browser helper from the project root.
+
+```sh
+node_modules/.bin/esbuild tools/brief-frames.ts --bundle --global-name=BriefFrames --loader:.webp=dataurl --outfile=out/brief-frames.js
+```
+
+In a local page with that script loaded, call the following in the console.
+
+```js
+const shots = await BriefFrames.studio()
+const { image, calls, triangles } = shots.sample(6, 2.1)
+shots.dispose()
+```
+
+The image is a PNG data URL. The last argument of `sample(8, 0, true)` selects reduced motion. This helper stays outside the offline file.
+
+## V024 · Saathi movement and equipment
+
+V024.01–05 distinguish a search retry from a real volley, use the companion pace for walking, lower the weapon at ease and fit compact packs for different roles. A firing companion turns toward nearby visible activity. Its visual bearing may differ from the simulation’s target priority.
+
+Matched Mission 17 idle, rear, moving and volley captures kept the serialized game state and draw counts identical. The three lighter packs saved a total of 2,700 submitted triangles including the shadow pass. These are geometry counts from a controlled scene. Phone frame timing remains unmeasured.
+
+## V025 · A high glide
+
+V025.01–05 bring a bearded vulture across clear daylight briefings. Its 2.82 m span, separated flight feathers, banking path and tail trim use one draw and 80 triangles. The 127-point check projects the silhouette through the camera move. Night and blizzard views omit the bird. Reduced motion holds the final pose.
+
+## V026 · Impressions in the snow
+
+V026.01–04 fit contact across the width of each boot. A granular six-chevron tread follows the outsole. Snow slowly softens the older tracks, faster during a blizzard. Each stays where it landed. Timber and ice retain their surface rules. The comparison held six footfall cues and the draw count constant. Each print uses two triangles, saving 576 triangles over six prints. The close inspection used reduced motion to isolate contact and tread from the powder spray.
