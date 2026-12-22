@@ -504,3 +504,5 @@ P053.09 | missing file | was test/rules/mission-02.test.ts. Now test/rules/missi
 P053.10 | missing file | was test/app/progress.test.ts. Now test/rules/mission-02-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P053.11 | missing file | was test/app/economy.test.ts. Now test/rules/mission-02-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P053.12 | missing file | was src/app/boards.ts, test/app/boards.test.ts. Now test/app/boards.test.ts. Reuse mission fixtures and keep each named check independent.
