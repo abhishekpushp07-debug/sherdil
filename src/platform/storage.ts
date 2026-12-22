@@ -57,7 +57,8 @@ export function safeStorage(win: { readonly localStorage: NativeStorage }): Brow
 type NativeProfileStore = Pick<NativeStorage, 'getItem' | 'setItem'>;
 type Store = Pick<Storage, 'get' | 'set'> & { readonly persistent?: boolean };
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
-type Profile = { readonly save: Save; readonly status: Status; persist(intent?: 'confirmed-reset'): boolean };
+type Kit = Pick<Save, 'owned' | 'wearing' | 'coins'>;
+type Profile = { persistKit(kit: Kit): boolean; readonly save: Save; readonly status: Status; persist(intent?: 'confirmed-reset'): boolean };
 
 // null is an empty slot. An unreadable slot may contain progress and must be protected.
 function read(store: Store | undefined, name: string): string | null | undefined {
@@ -93,9 +94,16 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     return false;
   }
 
-  function persist(intent?: 'confirmed-reset'): boolean {
+  function persist(intent?: 'confirmed-reset', kit?: Kit): boolean {
     if (!store || status === 'future' || raw === undefined || backup === undefined || !matches(raw, backup)) return false;
     const next = { ...save, stars: { ...save.stars }, medals: { ...save.medals } };
+    // Hold the candidate inventory aside until the original and backup
+    // slots have both been read back. A rejected offer never reaches play.
+    if (kit) {
+      next.owned = kit.owned;
+      next.wearing = kit.wearing;
+      next.coins = kit.coins;
+    }
     if (intent !== 'confirmed-reset') {
       Object.assign(next.medals, medals);
       for (const [id, earned] of Object.entries(stars)) {
@@ -134,5 +142,5 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     return true;
   }
 
-  return { save, get status() { return status; }, persist };
+  return { save, get status() { return status; }, persist, persistKit: kit => persist(undefined,kit) };
 }

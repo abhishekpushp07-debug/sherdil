@@ -27,6 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.21 [ASTRA] [T1] Fail the build on any payment word
 - [x] P080.22 [SOL] [T1] Check shop spends only coins and stars
 - [x] P080.23 [SOL] [T5] Fit shop text in three languages
+- [x] P080.31 [SOL] [T1] Publish the fitted kit only after verifying the save and backup
 - [ ] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
@@ -270,5 +271,14 @@ Read:   test/app/brief.test.ts, test/app/tutorial.test.ts
 Change: test/app/brief.test.ts, test/app/tutorial.test.ts
 Do:     Verify the order from the result through the tutorial snapshot.
 Check:  node --test test/app/brief.test.ts test/app/tutorial.test.ts
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P080.31  Publish the fitted kit only after verifying the save and backup   [SOL] [T1]
+Goal:   Protect the current balance against rejected writes.
+Read:   src/platform/storage.ts, test/app/storage.test.ts
+Change: src/platform/storage.ts, test/app/storage.test.ts
+Do:     Hold the selected kit aside until the backup and save have been verified.
+Check:  npm run test:one -- "storage: fitting room commits"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.

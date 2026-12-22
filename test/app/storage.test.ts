@@ -348,3 +348,36 @@ test('profiles reset: explicit intent clears protected history without overwriti
   assert.equal(openProfile(() => ahead).persist('confirmed-reset'), false);
   assert.equal(ahead.data.get(key), future);
 });
+
+test('storage: fitting room commits only the chosen kit and publishes after a durable write', () => {
+  const original = JSON.stringify({ ...newSave(), coins: 900, stars: { 5: 3 } });
+  const disk = memory(original);
+  const profile = openProfile(() => disk);
+  const offer = structuredClone(profile.save);
+  offer.coins -= 500;
+  offer.owned.uniforms.push('snow');
+  offer.wearing.uniform = 'snow';
+  offer.stars[5] = 0;
+  offer.music = false;
+  const write = disk.setItem;
+  disk.setItem = (name, value) => {
+    assert.equal(profile.save.coins,900);
+    if (name === key) throw new Error('full');
+    write(name,value);
+  };
+  assert.equal(profile.persistKit(offer),false);
+  assert.deepEqual(profile.save,JSON.parse(original));
+  assert.equal(disk.getItem(key),original);
+  disk.setItem = write;
+  assert.equal(profile.persistKit(offer),true);
+  assert.equal(disk.getItem(bak),original);
+  const reloaded = openProfile(() => disk);
+  assert.deepEqual(reloaded.save,profile.save);
+  assert.equal(profile.save.coins,400);
+  assert.equal(profile.save.wearing.uniform,'snow');
+  assert.equal(profile.save.music,true);
+  assert.equal(profile.save.stars[5],3);
+  disk.data.set(key,future);
+  assert.equal(profile.persistKit(offer),false);
+  assert.equal(disk.getItem(key),future);
+});
