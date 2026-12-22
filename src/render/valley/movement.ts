@@ -47,7 +47,8 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     const elapsed = last < 0 ? 0 : (tick - last) * DT;
     const distance = Math.hypot(dx, dz);
     const moving = !braced && elapsed > 0 && distance > 0.001;
-    const speed = moving ? Math.min(1, distance * METRE / (elapsed * PLAYER.speed)) : 0;
+    const pace = turnMode === 'ally' ? SAATHI_SPEED : PLAYER.speed;
+    const speed = moving ? Math.min(1, distance * METRE / (elapsed * pace)) : 0;
     // A 100 ms retry polls for targets. Only a real shot starts recoil.
     if (!braced && cd > 0.1 && cd > cooldown) lastFire = tick;
     const since = (tick - lastFire) * DT;
