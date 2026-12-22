@@ -1,4 +1,5 @@
 import { DT } from '../../core/data/arsenal.ts';
+import { flareLight, nightRadius } from '../weather.ts';
 import { vision } from '../../core/combat.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx, SoldierLook } from '../draw.ts';
@@ -47,8 +48,8 @@ export function missionScene(
   function update(fx: Fx, closeView = false): void {
     const { p, goal, m } = world;
     const sight = vision(world);
-    const illumination = Math.max(0, goal.flare, p.reveal);
-    sky.light(p.pos, sight, !!m.modifiers.night, illumination, !!m.modifiers.blizzard);
+    const illumination = Math.max(flareLight(world), Math.min(1, p.reveal * 2));
+    sky.light(p.pos, sight, !!m.modifiers.night, illumination, !!m.modifiers.blizzard, nightRadius(world));
     landscape.breeze(world.tick * DT, !!m.modifiers.blizzard);
     bridge?.updateWater(world.tick);
     player.update(world, closeView);

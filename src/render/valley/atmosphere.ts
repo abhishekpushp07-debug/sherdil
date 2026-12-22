@@ -75,16 +75,14 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
   const flareLight = new Color(0xffd59c);
   const storm = new Color(0xc5d4de);
   let pass: ReturnType<typeof moonlitPass> | undefined;
-  function light(pos: Vec, sight: number, afterDusk: boolean, secondsLeft = 0, blizzard = false): void {
+  function light(pos: Vec, sight: number, afterDusk: boolean, illumination = 0, blizzard = false, nightSight = sight): void {
     sun.target.position.set(pos.x / METRE, 0, pos.y / METRE);
     sun.position.copy(sun.target.position);
     sun.position.x -= 12;
     sun.position.y += 16;
     sun.position.z -= 10;
     const limited = sight < 9000;
-    // A flare changes sight immediately in the rules. Keep the night sky and let
-    // the last half second of the warm illumination die out over the moonlight.
-    const flare = afterDusk ? Math.min(1, secondsLeft * 2) : 0;
+    const flare = afterDusk ? illumination : 0;
     night.copy(moon).lerp(embers, flare);
     if (!portrait && !afterDusk && !limited && day === undefined) day = daySky(image, plate);
     scene.background = afterDusk ? night : limited ? storm : plate;
@@ -101,7 +99,9 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     // At 220 m the high pass still needs rock detail. Haze softens the
     // far plane at 420 m. Restricted visibility keeps its own falloff.
     const daylight = portrait ? .009 : .0041;
-    fog.density = limited ? 0.83 / (14 + sight / METRE) : afterDusk ? .013 : daylight;
+    const fieldFog = limited ? .83 / (14 + sight / METRE) : afterDusk ? .013 : daylight;
+    const nightFog = .83 / (14 + nightSight / METRE);
+    fog.density = afterDusk ? nightFog + (fieldFog - nightFog) * flare : fieldFog;
     sky.intensity = afterDusk ? .54 + .38 * flare : 1.65;
     sun.intensity = afterDusk ? .36 + 2.15 * flare : limited ? 1.2 : 2.65;
     sun.color.set(afterDusk ? 0xa0caff : 0xffe0ba).lerp(flareLight, flare);
