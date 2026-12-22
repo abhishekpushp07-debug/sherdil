@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P013.01 [SOL] [T1] Start the stick where the thumb lands
 - [x] P013.02 [SOL] [T1] Give full speed at 60 units
-- [ ] P013.03 [SOL] [T1] Limit the vector to length one
+- [x] P013.03 [SOL] [T1] Limit the vector to length one
 - [ ] P013.04 [SOL] [T1] Ignore tiny movements
 - [ ] P013.05 [SOL] [T1] Drag the centre along past 90
 - [ ] P013.06 [SOL] [T1] Ignore a second finger

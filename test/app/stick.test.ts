@@ -17,3 +17,13 @@ test('stick: 60 px is full deflection', () => {
   assert.deepEqual(stickVector(stickMove(stick, 1, 230, 900)), { mx: 0.5, my: 0 });
   assert.deepEqual(stickVector(STICK_OFF), { mx: 0, my: 0 });
 });
+
+test('stick: vector never exceeds 1', () => {
+  const diagonal = stickVector(stickMove(freshStick(), 1, 280, 980));
+  assert.ok(Math.abs(Math.hypot(diagonal.mx, diagonal.my) - 1) < 1e-12);
+  assert.equal(diagonal.mx, diagonal.my);
+
+  const uneven = stickVector(stickMove(freshStick(), 1, 201, 1031));
+  assert.ok(Math.hypot(uneven.mx, uneven.my) <= 1);
+  assert.ok(Math.abs(uneven.my / uneven.mx - 131) < 1e-9);
+});

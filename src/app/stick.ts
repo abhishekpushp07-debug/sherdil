@@ -20,5 +20,10 @@ export function stickMove(stick: Stick, id: number, x: number, y: number): Stick
 
 export function stickVector(stick: Stick): Pick<Input, 'mx' | 'my'> {
   if (stick.kind === 'off') return { mx: 0, my: 0 };
-  return { mx: (stick.x - stick.ox) / FULL, my: (stick.y - stick.oy) / FULL };
+  const dx = stick.x - stick.ox, dy = stick.y - stick.oy;
+  const scale = Math.max(FULL, Math.hypot(dx, dy));
+  const mx = dx / scale, my = dy / scale;
+  const length = Math.hypot(mx, my);
+  // Division can leave a unit vector a fraction above one.
+  return length > 1 ? { mx: mx / length, my: my / length } : { mx, my };
 }
