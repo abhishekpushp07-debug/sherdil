@@ -68,3 +68,33 @@ test('watch: a new enemy blast warns once', () => {
   sniper.aimAt = { x: 90, y: 60 };
   assert.deepEqual(watch(memory, w), [{ name: 'aim', pos }]);
 });
+
+test('watch: leak and shield sound once', () => {
+  const w = createWorld(missionById(10), 1999, expectedLoadout(10));
+  const memory = watchNew(w);
+  const names = () => watch(memory, w).map(cue => cue.name).sort();
+  const stone = { side: 'rock' as const, pos: { x: 240, y: 110 }, vel: { x: 0, y: 200 },
+    damage: 9, life: 1, pierce: 0, r: 24, hit: [] };
+  assert.deepEqual(names(), []);
+  w.shots.push(stone, { ...stone, side: 'them' }, { ...stone, side: 'us' });
+  w.tick++;
+  assert.deepEqual(names(), ['boulder', 'mg']);
+  assert.deepEqual(names(), []);
+  w.goal.leaks++;
+  for (const enemy of w.enemies) if (enemy.kind === 'bunker') enemy.hp = 0;
+  stone.life = 0;
+  w.shots = [];
+  w.tick++;
+  assert.deepEqual(names(), ['crack', 'leak', 'shield']);
+  assert.deepEqual(names(), []);
+  w.shots.push({ ...stone, life: 0.01 });
+  assert.deepEqual(names(), ['boulder']);
+  w.tick++;
+  w.shots = [];
+  assert.deepEqual(names(), []);
+  const other = createWorld(missionById(1), 1999, expectedLoadout(1));
+  spawn(other, 'bunker', { x: 0, y: 0 }, 0, false);
+  const normal = watchNew(other);
+  other.enemies = [];
+  assert.deepEqual(watch(normal, other), []);
+});

@@ -1,5 +1,8 @@
-import { saathiSound, type SfxName } from '../audio/sfx.ts';
-import type { Blast, Enemy, GameEvent, Vec, WeaponId, World } from '../core/types.ts';
+import { type SfxName } from '../audio/sfx.ts';
+import { DT } from '../core/data/arsenal.ts';
+import { bossShielded } from '../core/foes.ts';
+import { dist2 } from '../core/geom.ts';
+import type { Blast, Enemy, GameEvent, Shot, Status, Vec, WeaponId, World } from '../core/types.ts';
 
 export type SoundCue = { readonly name: SfxName; readonly pos?: Readonly<Vec> };
 
@@ -39,14 +42,59 @@ export function soundFor(event: GameEvent): SoundCue | null {
 }
 
 export type SoundMemory = {
+  readonly projectiles: WeakSet<Shot>;
+  readonly rocks: Map<Shot, number>;
+  leaks: number;
+  shield: boolean;
   readonly blasts: WeakSet<Blast>;
   readonly aimPoints: WeakMap<Enemy, Readonly<Vec>>;
+  tick: number;
+  status: Status;
+  gussa: boolean;
+  tiranga: boolean;
+  josh: number;
+  readonly position: Vec;
+  walkTicks: number;
 };
+
+function shieldUp(w: Readonly<World>): boolean {
+  return w.enemies.some(e => e.kind === 'boss' && e.hp > 0) && bossShielded(w);
+}
 
 export function watchNew(w: Readonly<World>): SoundMemory {
   const aimPoints = new WeakMap<Enemy, Readonly<Vec>>();
   for (const enemy of w.enemies) if (enemy.aimAt) aimPoints.set(enemy, enemy.aimAt);
-  return { blasts: new WeakSet(w.blasts), aimPoints };
+  const rocks = new Map<Shot, number>();
+  for (const shot of w.shots) if (shot.side === 'rock') rocks.set(shot, shot.life);
+  return {
+    projectiles: new WeakSet(w.shots), rocks, leaks: w.goal.leaks, shield: shieldUp(w),
+    blasts: new WeakSet(w.blasts), aimPoints, tick: w.tick, status: w.status,
+    gussa: w.p.gussa > 0, tiranga: w.p.tiranga > 0, josh: w.stats.joshCollected,
+    position: { ...w.p.pos }, walkTicks: 0,
+  };
+}
+
+function watchField(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]): void {
+  for (const shot of w.shots) {
+    if (shot.side === 'us' || shot.life <= 0) continue;
+    if (!memory.projectiles.has(shot)) {
+      memory.projectiles.add(shot);
+      cues.push({ name: shot.side === 'rock' ? 'boulder' : 'mg', pos: { ...shot.pos } });
+    }
+    if (shot.side === 'rock') memory.rocks.set(shot, shot.life);
+  }
+  // Collisions set life to zero before removal. Compare against the preceding
+  // sample so natural expiry at the end of the flight remains silent.
+  for (const [rock, life] of memory.rocks) {
+    if (w.shots.includes(rock)) continue;
+    if (life > DT * Math.max(1, w.tick - memory.tick)) cues.push({ name: 'crack', pos: { ...rock.pos } });
+    memory.rocks.delete(rock);
+  }
+  if (w.goal.leaks > memory.leaks) cues.push({ name: 'leak' });
+  memory.leaks = w.goal.leaks;
+  const shield = shieldUp(w);
+  if (memory.shield && !shield) cues.push({ name: 'shield' });
+  memory.shield = shield;
 }
 
 function watchDanger(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]): void {
@@ -72,5 +120,7 @@ export function watch(memory: SoundMemory, w: Readonly<World>): SoundCue[] {
   const cues: SoundCue[] = [];
   if (w.status === 'won' || w.status === 'lost') return cues;
   watchDanger(memory, w, cues);
+  watchField(memory, w, cues);
+  memory.tick = w.tick;
   return cues;
 }
