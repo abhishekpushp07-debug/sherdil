@@ -1,3 +1,4 @@
+import { clamp } from '../core/geom.ts';
 import { DT, POWERS, VIEW } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import type { Blast, EnemyKind, GameEvent, PickupKind, Vec } from '../core/types.ts';
@@ -33,6 +34,7 @@ export const BLOOD: Readonly<Record<EnemyKind, BloodRecipe | null>> = {
 
 const STAIN_CAP = 220;
 const STAIN_SECONDS = 25;
+const BOOM_SECONDS = 0.4;
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
@@ -117,7 +119,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   for (const r of fx.rails) r.age += DT;
   fx.decals = fx.decals.filter((d) => d.age < STAIN_SECONDS).slice(-STAIN_CAP);
   fx.sparks = fx.sparks.filter((s) => s.life > 0);
-  fx.booms = fx.booms.filter((b) => b.age < 0.4);
+  fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS);
   fx.rails = fx.rails.filter((r) => r.age < 0.18);
   fx.shake *= 0.85; fx.hurt = Math.max(0, fx.hurt - DT);
 }
@@ -135,10 +137,21 @@ export function drawStains(c: Ctx, fx: Fx, cam: Vec): void {
   }
 }
 
+export function boomPose(age: number, radius: number): { disc: number; core: number; alpha: number } {
+  const progress = clamp(age / BOOM_SECONDS, 0, 1);
+  return { disc: radius * (0.5 + 0.5 * progress), core: radius * 0.4 * (1 - progress), alpha: 1 - progress };
+}
+
 export function drawBursts(c: Ctx, fx: Fx, cam: Vec): void {
   for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : PAL.red, 4); c.globalAlpha = 1; }
   for (const s of fx.sparks) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
-  for (const b of fx.booms) { const f = b.age / 0.4; c.globalAlpha = 1 - f; disc(c, b.x - cam.x, b.y - cam.y, b.r * (0.5 + 0.5 * f), '#f6b93b'); disc(c, b.x - cam.x, b.y - cam.y, b.r * 0.4 * (1 - f), PAL.white); c.globalAlpha = 1; }
+  for (const b of fx.booms) {
+    const pose = boomPose(b.age, b.r);
+    c.globalAlpha = pose.alpha;
+    disc(c, b.x - cam.x, b.y - cam.y, pose.disc, '#f6b93b');
+    disc(c, b.x - cam.x, b.y - cam.y, pose.core, PAL.white);
+    c.globalAlpha = 1;
+  }
 }
 
 export function drawHurt(c: Ctx, fx: Fx): void {

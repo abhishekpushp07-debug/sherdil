@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.09 [SOL] [T5] Wire the blood setting to effects (repaired)
 - [x] P074.10 [SOL] [T1] Cap stains at 220
 - [x] P074.11 [SOL] [T1] Fade stains over 25 seconds
-- [ ] P074.12 [SOL] [T1] Pose the blast disc and core
+- [x] P074.12 [SOL] [T1] Pose the blast disc and core
 - [ ] P074.13 [SOL] [T1] Shake the screen by blast size
 - [ ] P074.14 [ASTRA] [T1] Add a shake comfort field to the save
 - [ ] P074.15 [SOL] [T5] Add the shake switch to settings

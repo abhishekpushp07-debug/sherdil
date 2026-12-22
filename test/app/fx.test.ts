@@ -5,7 +5,7 @@ import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
-import { BLOOD, drawBursts, drawHurt, drawStains, fxNew, fxStep, setBlood, stainAlpha } from '../../src/render/fx.ts';
+import { BLOOD, boomPose, drawBursts, drawHurt, drawStains, fxNew, fxStep, setBlood, stainAlpha } from '../../src/render/fx.ts';
 import { PAL, type Ctx } from '../../src/render/paint.ts';
 
 const kill = (kind: EnemyKind = 'sipahi'): GameEvent => ({ type: 'kill', kind, pos: { x: 60, y: 90 } });
@@ -143,4 +143,12 @@ test('fx: stains fade out in 25 seconds', () => {
   assert.equal(fx.decals.length, 1);
   for (let tick = 0; tick < Math.round(2 / DT); tick++) fxStep(fx, []);
   assert.deepEqual(fx.decals, []);
+});
+
+test('fx: blast grows and core shrinks', () => {
+  assert.deepEqual(boomPose(-1, 100), { disc: 50, core: 40, alpha: 1 });
+  assert.deepEqual(boomPose(0, 100), { disc: 50, core: 40, alpha: 1 });
+  assert.deepEqual(boomPose(0.2, 100), { disc: 75, core: 20, alpha: 0.5 });
+  assert.deepEqual(boomPose(0.4, 100), { disc: 100, core: 0, alpha: 0 });
+  assert.deepEqual(boomPose(1, 100), { disc: 100, core: 0, alpha: 0 });
 });
