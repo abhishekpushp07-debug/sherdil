@@ -63,6 +63,12 @@ export function checkMissions(missions: readonly MissionDef[]): Problem[] {
     for (const [index, obstacle] of mission.obstacles.entries()) {
       checkPoint(`obstacle ${index + 1} centre`, obstacle.pos);
     }
+    for (const [index, wave] of mission.waves.entries()) {
+      const name = `wave ${index + 1}`;
+      if (!(wave.from < wave.to)) report(`${name} from ${wave.from} must be below to ${wave.to}`);
+      if (!(wave.every > 0)) report(`${name} every must be positive, found ${wave.every}`);
+      if (!(wave.batch >= 1)) report(`${name} batch must be at least one, found ${wave.batch}`);
+    }
   });
 }
 

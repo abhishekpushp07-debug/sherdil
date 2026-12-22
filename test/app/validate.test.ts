@@ -86,3 +86,19 @@ test('validate: obstacles are inside the map', () => {
     table: 'missions', id: mission.id, message: `obstacle 2 centre (${outside.pos.x}, 0) lies outside the map`,
   }]);
 });
+
+test('validate: waves have from below to', () => {
+  assert.deepEqual(checkMissions([...MISSIONS, ENDLESS]), []);
+  const mission = MISSIONS[0]!;
+  const first = mission.waves[0]!;
+  const waves = [
+    { ...first, from: first.to },
+    { ...mission.waves[1]!, every: 0 },
+    { ...mission.waves[2]!, batch: 0 },
+  ];
+  const problems = checkMissions([{ ...mission, waves }]);
+  assert.deepEqual(problems.map((p) => p.id), [mission.id, mission.id, mission.id]);
+  assert.deepEqual(problems.map((p) => p.message.split(' ').slice(0, 3).join(' ')), [
+    'wave 1 from', 'wave 2 every', 'wave 3 batch',
+  ]);
+});
