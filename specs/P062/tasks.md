@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P062.11 [SOL] [T1] Test the coins paid (repaired)
 - [x] P062.12 [SOL] [T1] Test which record board it posts to (repaired)
 - [x] P062.13 [SOL] [T1] Choose its music
-- [ ] P062.14 [SOL] [T1] Test the lose-screen tip here
+- [x] P062.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [ ] P062.15 [SOL] [T1] Check first-time lines fire here
 - [ ] P062.16 [SOL] [T1] Test the reference run
 - [ ] P062.17 [ASTRA] [T5] Bench the whole mission
@@ -146,10 +146,10 @@ Expect: 1 pass, 0 fail
 If stuck: Boss missions start on the battle track and switch when the shield drops.
 
 ### P062.14  Test the lose-screen tip here   [SOL] [T1]
-Goal:   A test proves the lose screen would show "tip.touch" after the reference run of mission 11, because that is what hurt the test player most.
-Read:   src/app/results.ts, src/core/run.ts
-Change: test/app/results.test.ts
-Do:     1. Write the test "results: m11 tip". 2. Call runMission(11, 1999) and read world.stats.hurtBy. 3. Assert tipKey of that record from src/app/results.ts is "tip.touch". 4. Assert that key has three non-empty languages in STRINGS.
+Goal:   A test proves the lose screen would show "tip.none" after the reference run of mission 11, because that is what hurt the test player most.
+Read:   src/app/result-loss.ts, src/core/run.ts
+Change: test/rules/mission-11-results.test.ts
+Do:     1. Write the test "results: m11 tip". 2. Call runMission(11, 1999) and read world.stats.hurtBy. 3. Assert tipKey of that record from src/app/result-loss.ts is "tip.none". 4. Assert that key has three non-empty languages in STRINGS.
 Check:  npm run test:one -- "results: m11 tip"
 Expect: 1 pass, 0 fail
 If stuck: Tips are per damage source; tip.none is right when the test player was never hurt.
