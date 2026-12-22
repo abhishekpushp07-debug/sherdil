@@ -63,3 +63,18 @@ test('valley glass: smooth cylindrical wrap stays continuous across the raised n
   }
   release(root);
 });
+
+test('valley glass: scope coating is masked to the two recessed discs and follows scene lighting', () => {
+  const {root} = makeSoldier('hero');
+  const mesh = root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh && mesh.material instanceof MeshStandardMaterial);
+  const shader = { fragmentShader: ShaderLib.standard.fragmentShader } as Parameters<MeshStandardMaterial['onBeforeCompile']>[0];
+  mesh.material.onBeforeCompile(shader,{} as WebGLRenderer);
+  const code = shader.fragmentShader;
+  assert.ok(code.includes('float opticRadius = -vMapUv.y - 4.'));
+  assert.ok(code.includes('if (scopeGlass > 0.)'));
+  assert.ok(code.includes('reflect(-sightEye,nonPerturbedNormal)'));
+  assert.ok(code.includes('film*skyLight'));
+  assert.equal(code.split('#include <opaque_fragment>').length,2);
+  release(root);
+});
