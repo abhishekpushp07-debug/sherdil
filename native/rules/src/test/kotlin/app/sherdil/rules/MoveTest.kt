@@ -408,4 +408,30 @@ class MoveTest {
             }
         }
     }
+
+    @Test
+    fun `Move · sprint never passes a thin wall`() {
+        // A square room four metres wide inside, and the same room with the walls built in another order.
+        val room = arrayOf<Shape>(
+            Shape.Box(7.9, 7.9, 4.2, 0.1), Shape.Box(7.9, 12.0, 4.2, 0.1), Shape.Box(7.9, 8.0, 0.1, 4.0), Shape.Box(12.0, 8.0, 0.1, 4.0),
+        )
+        val near = 8.35 - 1e-6
+        val far = 11.65 + 1e-6
+        for (walls in listOf(room, room.reversedArray())) for (start in listOf(Vec2(10.0, 10.0), Vec2(8.35, 8.35), Vec2(11.6, 9.0))) {
+            for (degrees in 0 until 360 step 5) {
+                val world = field(start, *walls)
+                world.push(towards(degrees.toDouble(), sprint = true), 60) {
+                    assertTrue(it.x in near..far && it.y in near..far, "$degrees degrees left the room at $it")
+                }
+                // Even one move of seven metres stays inside.
+                val end = slide(world, start, forward(degrees * PI / 180) * 7.0).end
+                assertTrue(end.x in near..far && end.y in near..far, "$degrees degrees jumped to $end")
+            }
+        }
+        // He starts squeezed against the wall, and the far side of it is nearer than his own.
+        for (metres in listOf(0.05, 0.1, 0.2, 7.0)) {
+            val end = slide(field(Vec2(10.0, 10.0), *room), Vec2(8.01, 10.0), Vec2(-metres, 0.0)).end
+            assertTrue(end.x >= 8.01 - 1e-9, "Pushed $metres m through the wall to $end")
+        }
+    }
 }
