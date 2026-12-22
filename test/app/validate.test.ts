@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { MissionDef, WeaponDef, WeaponLevel } from '../../src/core/types.ts';
-import { checkEnemies, checkMissions, checkRewards, checkStrings, checkUnlocks, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
+import {
+  checkEnemies, checkMissions, checkRewards, checkStrings, checkUnlocks, checkWeapons,
+  formatProblem, loadDenyWords, validateAll, type Problem,
+} from '../../tools/validate-data.ts';
 
 test('validate: star unlocks are reachable', () => {
   const missions = [...MISSIONS, ENDLESS];
@@ -81,8 +83,7 @@ test('validate: strings have three texts', () => {
 });
 
 test('validate: deny list loads', () => {
-  const file = readFileSync(new URL('../../docs/DENY_WORDS.txt', import.meta.url), 'utf8');
-  const words = file.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+  const words = loadDenyWords();
   assert.ok(words.length >= 20);
   assert.equal(new Set(words).size, words.length);
   for (const word of words) {
@@ -90,6 +91,19 @@ test('validate: deny list loads', () => {
     assert.equal(word, word.toLowerCase());
   }
   for (const allowed of ['india', 'insas', 'bofors']) assert.ok(!words.includes(allowed));
+});
+
+test('validate: denied words are reported', () => {
+  assert.deepEqual(checkStrings(STRINGS, loadDenyWords()), []);
+  const denied = ['vorkali', 'भूंजिका'];
+  const problems = checkStrings({
+    ...STRINGS,
+    'test.denied': ['(Vorkali!) ke baad', 'यह भूंजिका है।', 'Vorkalika and भूंजिकापुर are longer.'],
+  }, denied);
+  assert.deepEqual(problems, [
+    { table: 'strings', id: 'test.denied', message: 'language 1 contains denied word "Vorkali"' },
+    { table: 'strings', id: 'test.denied', message: 'language 2 contains denied word "भूंजिका"' },
+  ]);
 });
 
 test('validate: clean data has no problems', () => {

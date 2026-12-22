@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
 import { ENEMIES } from '../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../src/core/data/missions.ts';
@@ -197,7 +198,15 @@ export function checkRewards(missions: readonly MissionDef[], unlocks: typeof ST
   return problems;
 }
 
-export function checkStrings(strings: Readonly<Record<string, unknown>>): Problem[] {
+export function loadDenyWords(): string[] {
+  const file = readFileSync(new URL('../docs/DENY_WORDS.txt', import.meta.url), 'utf8');
+  return file.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+}
+
+const foldedWord = (word: string): string => word.normalize('NFC').toLowerCase();
+
+export function checkStrings(strings: Readonly<Record<string, unknown>>, denyWords: readonly string[] = []): Problem[] {
+  const denied = new Set(denyWords.map(foldedWord));
   return checkRows('strings', Object.entries(strings), ([key]) => key, ([, row], report) => {
     if (!Array.isArray(row)) {
       report('expected an array of 3 language entries');
@@ -206,7 +215,14 @@ export function checkStrings(strings: Readonly<Record<string, unknown>>): Proble
     const texts: readonly unknown[] = row;
     if (texts.length !== 3) report(`expected 3 language entries, found ${texts.length}`);
     for (const [index, text] of texts.entries()) {
-      if (typeof text !== 'string' || text.trim() === '') report(`language ${index + 1} must contain non-empty text`);
+      if (typeof text !== 'string' || text.trim() === '') {
+        report(`language ${index + 1} must contain non-empty text`);
+        continue;
+      }
+      if (denied.size === 0) continue;
+      for (const word of text.match(/[\p{L}\p{M}]+/gu) ?? []) {
+        if (denied.has(foldedWord(word))) report(`language ${index + 1} contains denied word "${word}"`);
+      }
     }
   });
 }
@@ -214,7 +230,7 @@ export function checkStrings(strings: Readonly<Record<string, unknown>>): Proble
 export function validateAll(): Problem[] {
   return [
     ...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS]),
-    ...checkUnlocks(STAR_UNLOCKS, MISSIONS), ...checkRewards(MISSIONS), ...checkStrings(STRINGS),
+    ...checkUnlocks(STAR_UNLOCKS, MISSIONS), ...checkRewards(MISSIONS), ...checkStrings(STRINGS, loadDenyWords()),
   ];
 }
 
