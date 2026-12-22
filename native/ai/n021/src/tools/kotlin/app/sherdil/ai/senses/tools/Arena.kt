@@ -3,6 +3,7 @@ package app.sherdil.ai.senses.tools
 import app.sherdil.ai.senses.withSenses
 import app.sherdil.rules.Cover
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Input
 import app.sherdil.rules.Player
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Size
@@ -30,6 +31,7 @@ private class Arena(val least: Int, val run: Report.() -> Unit)
 
 private val ARENAS = mapOf(
     "senses" to Arena(least = 12, Report::senses),
+    "noise" to Arena(least = 6, Report::noise),
 )
 
 fun main(args: Array<String>) {
@@ -55,3 +57,5 @@ fun field(
     seed = 1, size = size, soldier = Soldier(1, soldier, Player.HP), nextId = 10_000,
     foes = foes, cover = cover, weather = weather,
 )
+
+fun Rules.play(world: World, ticks: Int, input: Input) = repeat(ticks) { step(world, input) }
