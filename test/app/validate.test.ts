@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
@@ -77,6 +78,18 @@ test('validate: strings have three texts', () => {
   assert.match(problems[1]!.message, /language 2 must contain non-empty text/);
   assert.match(problems[2]!.message, /language 2 must contain non-empty text/);
   assert.match(problems[3]!.message, /expected an array of 3 language entries/);
+});
+
+test('validate: deny list loads', () => {
+  const file = readFileSync(new URL('../../docs/DENY_WORDS.txt', import.meta.url), 'utf8');
+  const words = file.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+  assert.ok(words.length >= 20);
+  assert.equal(new Set(words).size, words.length);
+  for (const word of words) {
+    assert.match(word, /^[\p{L}\p{M}]+$/u);
+    assert.equal(word, word.toLowerCase());
+  }
+  for (const allowed of ['india', 'insas', 'bofors']) assert.ok(!words.includes(allowed));
 });
 
 test('validate: clean data has no problems', () => {

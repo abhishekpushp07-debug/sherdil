@@ -1,0 +1,43 @@
+# Developer-only game text screening rules.
+
+# People
+churchill
+jinnah
+macarthur
+musharraf
+rommel
+
+# Military formations and organizations
+interpol
+luftwaffe
+nato
+spetsnaz
+wehrmacht
+
+# Operations and battles
+barbarossa
+kargil
+meghdoot
+panipat
+stalingrad
+tobruk
+verdun
+waterloo
+ypres
+कारगिल
+
+# Foreign countries
+afghanistan
+bangladesh
+bhutan
+china
+france
+germany
+japan
+nepal
+pakistan
+russia
+अफ़ग़ानिस्तान
+चीन
+नेपाल
+पाकिस्तान
