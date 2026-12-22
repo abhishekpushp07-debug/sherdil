@@ -280,6 +280,7 @@ export const STRINGS: Record<string, Row> = {
   'tut.weapon.lmg': ['Beech mein raho, LMG ka ghera dono taraf pahunche.', 'बीच में रहें, ताकि एलएमजी का घेरा दोनों तरफ़ पहुँचे।', 'Stay near the middle so the LMG ring reaches both sides.'],
   'tut.weapon.sniper': ['Peeche hato, auto-fire ki line jhund se guzre.', 'पीछे हटें, ताकि ऑटो-फ़ायर की रेखा झुंड से गुज़रे।', 'Move back so the auto-fire line crosses a group.'],
   'tut.weapon.grenade': ['Dushmanon ke paas ghoomo, sunahra ghera sabko dhake.', 'दुश्मनों के पास घूमें ताकि वे सुनहरे घेरे में आएँ।', 'Circle nearby foes to fit them in one amber marker.'],
+  'tut.weapon.mortar': ['Peeche raho, dushman sunahre gheron mein aayein.', 'पीछे रहें ताकि दुश्मन सुनहरे घेरों में आएँ।', 'Stay back so foes walk into the amber markers.'],
   'foe.sipahi': ['Aam Sipahi. Peeche hato, goli khud chalegi.', 'आम सिपाही। पीछे हटें, गोली अपने आप चलेगी।', 'Foot Soldier. Back away and let auto-fire work.'],
   'foe.tez': ['Tez Wala. Chalte raho.', 'तेज़ वाला। चलते रहें।', 'Runner. Keep moving.'],
   'foe.bhaari': ['Bhaari Wala. Use baaki dushmanon se door le jao.', 'भारी वाला। उसे बाकी दुश्मनों से दूर ले जाएँ।', 'Heavy. Draw it away from the other enemies.'],

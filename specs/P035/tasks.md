@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P035.15 [SOL] [T1] Map the impact sound
 - [x] P035.16 [SOL] [T1] Decide the vibration
 - [x] P035.17 [SOL] [T1] Write the unlock popup row
-- [ ] P035.18 [SOL] [T1] Write the first-time hint
+- [x] P035.18 [SOL] [T1] Write the first-time hint (repaired)
 - [ ] P035.19 [SOL] [T1] Check damage is counted by weapon
 - [ ] P035.20 [SOL] [T1] Check seconds-to-kill
 - [ ] P035.21 [ASTRA] [T5] Bench it in a crowd
@@ -184,7 +184,7 @@ If stuck: The INSAS is never unlocked; give it a row anyway so the table is comp
 ### P035.18  Write the first-time hint   [SOL] [T1]
 Goal:   The first time a player takes the Mortar, one line tells him how to use it.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/rules/design.test.ts
+Change: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts
 Do:     1. Write the test "strings: tut.weapon.mortar has three languages". 2. Add the key tut.weapon.mortar in Hinglish, Hindi and English, 60 characters at most. 3. Say what to do, not what it is: where to stand to get the most from it.
 Check:  npm run test:one -- "strings: tut.weapon.mortar"
 Expect: 1 pass, 0 fail
