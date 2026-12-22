@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
-import { ITEMS } from '../../src/app/shop.ts';
+import { newSave } from '../../src/app/save.ts';
+import { ITEMS, itemState, totalStars } from '../../src/app/shop.ts';
 
 test('shop: 26 items with unique ids', () => {
   assert.equal(ITEMS.length, 26);
@@ -9,4 +10,19 @@ test('shop: 26 items with unique ids', () => {
   const rows = Object.entries(shop).flatMap(([tab, rows]) =>
     rows.map(({ id, name, coins, stars }) => ({ id: tab + ':' + id, tab, rowId: id, name, coins, stars })));
   assert.deepEqual(ITEMS, rows);
+});
+
+test('shop: item state covers five cases', () => {
+  const save = newSave();
+  save.coins = 500;
+  save.stars = { 1: 3, 4: 3, 5: 2, 20: 2, 21: 3 };
+  assert.equal(totalStars(save), 10);
+  assert.equal(itemState(save, 'guns:steel').kind, 'worn');
+  save.owned.guns = ['sand'];
+  save.wearing.gun = 'sand';
+  assert.equal(itemState(save, 'guns:steel').kind, 'owned');
+  assert.equal(itemState(save, 'uniforms:snow').kind, 'buyable');
+  assert.equal(itemState(save, 'uniforms:patch').kind, 'buyable');
+  assert.equal(itemState(save, 'helmets:goggles').kind, 'no-coins');
+  assert.equal(itemState(save, 'helmets:gold').kind, 'need-stars');
 });
