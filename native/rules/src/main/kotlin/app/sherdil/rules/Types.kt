@@ -370,7 +370,8 @@ enum class Weather(val sight: Double) {
     CLEAR(1.0), DUSK(0.8), NIGHT(0.5), FOG(0.6), BLIZZARD(0.4), STORM(0.4)
 }
 
-enum class Difficulty { RANGROOT, JAWAN, COMMANDO, SHERDIL }
+/** How hard the enemy is. Damage scales whatever a foe does to the soldier. From design2/difficulty.json. */
+enum class Difficulty(val damage: Double) { RANGROOT(0.35), JAWAN(0.5), COMMANDO(0.7), SHERDIL(0.9) }
 
 /** What the player chose before the run. The two easier levels reload an empty gun by themselves. */
 data class Options(

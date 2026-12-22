@@ -114,7 +114,7 @@ class DamageTest {
         val world = duel()
         world.soldier.vest = ArmourLevel.ONE.newVest()
         applyHit(world, shot.copy(target = 0, by = 5, damage = 20.0, scale = 0.5))
-        assertEquals(93.0, world.soldier.hp, "The soldier's own vest works, after cover took half")
+        assertEquals(96.5, world.soldier.hp, "The soldier's own vest works, after cover and the standard difficulty took half each")
     }
 
     @Test
@@ -485,5 +485,40 @@ class DamageTest {
             zones = listOf(Zone(Shape.Box(0.0, 180.0, 20.0, 20.0), Surface.GROUND, ground = 5.0)),
         ).world(seed = 7)
         assertEquals(27.0, force(hill), 1e-9, "High ground carries full damage farther")
+    }
+
+    @Test
+    fun `Damage · difficulty scales enemy hits`() {
+        val table = Design.table("difficulty").asJsonArray.map { it.asJsonObject }.map { it.need("id").asString to it.number("enemy_damage") }
+        assertEquals(table, Difficulty.entries.map { it.name.lowercase() to it.damage })
+
+        /** The world after one hit on a soldier in this helmet. */
+        fun after(difficulty: Difficulty, hit: Hit, helmet: Armour? = null): World {
+            val world = Scenario("levels", Size(20.0, 20.0), Vec2(10.0, 15.0)).world(seed = 7, Options(difficulty))
+            world.soldier.helmet = helmet
+            applyHit(world, hit)
+            return world
+        }
+        fun lost(difficulty: Difficulty, hit: Hit) = 100.0 - after(difficulty, hit).soldier.hp
+
+        // Nobody with id 5 is in this world. A grenade can land after its thrower has died or gone.
+        val shotAtHim = Hit(target = 0, damage = 34.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK)
+        for ((level, damage) in Difficulty.entries.zip(listOf(11.9, 17.0, 23.8, 30.6))) {
+            assertEquals(damage, lost(level, shotAtHim), 1e-9, "$level")
+            assertEquals(damage, lost(level, shotAtHim.copy(cause = Cause.BLAST, weapon = null)), 1e-9, "a blast on $level")
+            assertEquals(34.0, lost(level, shotAtHim.copy(cause = Cause.BLAST, by = 0)), 1e-9, "his own grenade on $level")
+            assertEquals(34.0, lost(level, shotAtHim.copy(cause = Cause.FALL, by = null)), 1e-9, "a fall on $level")
+        }
+        val world = duel()
+        applyHit(world, shot)
+        applyHit(world, shot.copy(by = 9, cause = Cause.BLAST))
+        assertEquals(800.0, world.foes[0].hp, "What foes suffer is never scaled")
+
+        val sniped = shotAtHim.copy(damage = 220.0, weapon = Weapon.SNIPER, head = true)
+        val easy = after(Difficulty.RANGROOT, sniped, ArmourLevel.THREE.newHelmet()).soldier
+        assertEquals(23.77, easy.hp, 1e-9, "Softened first, so this one does not kill")
+        assertEquals(136.83, easy.helmet?.left ?: 0.0, 1e-9)
+        val standard = after(Difficulty.JAWAN, sniped, ArmourLevel.THREE.newHelmet()).soldier
+        assertEquals(1.0 to null, standard.hp to standard.helmet, "This one would, so the helmet saves him")
     }
 }

@@ -14,7 +14,7 @@ enum class Cause { BULLET, BLAST, FALL, BLADE }
  */
 data class Hit(
     val target: Long,
-    /** After range loss, and before cover, difficulty, the head and armour. */
+    /** After range loss, and before cover, difficulty, the head and armour. Only applyHit applies difficulty, never the caller. */
     val damage: Double,
     val cause: Cause,
     /** The muzzle, or the centre of a blast rather than whoever threw it. */
@@ -47,7 +47,10 @@ private fun canSave(worn: Armour?, hit: Hit) =
 /** The only way anyone loses health. A hit on someone dead or gone, or with no real damage, changes nothing. */
 fun applyHit(world: World, hit: Hit) {
     val target = if (hit.target == world.soldier.id) world.soldier else world.foe(hit.target) ?: return
-    val force = hit.damage * hit.scale * if (hit.head) HEAD_DAMAGE else 1.0
+    // The attacker is not looked up, because a grenade can land after its thrower has died or gone.
+    val byFoe = hit.by != null && hit.by != world.soldier.id
+    val difficulty = if (byFoe && target is Soldier) world.options.difficulty.damage else 1.0
+    val force = hit.damage * hit.scale * difficulty * if (hit.head) HEAD_DAMAGE else 1.0
     // The damage is checked as well, because two negative numbers make a positive force.
     if (target.hp <= 0.0 || !positive(hit.damage) || !positive(force)) return
     // A blast or a blade meets armour as a bullet does. Nothing worn softens a fall.
