@@ -2,6 +2,7 @@
 // Times the rules (step only) while the test player plays, and prints the mean and the slowest-1-percent tick in ms.
 // --weapon: the soldier holds only that weapon at that level.  --only: the map sends only that enemy, up to <count> alive.
 // Seconds sets the total sample duration, restarting the mission whenever a run ends.
+import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { botInput } from '../src/core/bot.ts';
 import { DT, WEAPON_IDS } from '../src/core/data/arsenal.ts';
@@ -86,6 +87,11 @@ export function benchRun(a: BenchArgs): {
 }
 
 function main(): void {
+  if (process.argv.length === 3 && process.argv[2] === '--machine') {
+    const processors = cpus();
+    console.log(`Node ${process.version}, ${processors[0]?.model.trim() ?? 'unreported CPU'}, ${processors.length} logical cores`);
+    return;
+  }
   const a = parseArgs(process.argv.slice(2));
   const { times, peakEnemies, peakShots } = benchRun(a);
   const tail = percentile(times.slice(-Math.round(60 / DT)), 99);

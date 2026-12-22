@@ -20,6 +20,10 @@ Skills verified by `node tools/skills-check.ts` are cheap-tests, izzat-check, le
 
 ## Rule timings on 2026-12-22
 
+Node v24.22.3, AMD EPYC 7763 64-Core Processor, 5 logical cores
+
+Results from different machines cannot be compared directly.
+
 | Mission | Seconds | Mean ms | p99 ms | Peak enemies | Peak shots | Last 60 s p99 ms | Health |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | 1 | 180 | 0.026 | 0.188 | 36 | 15 | — | Normal |

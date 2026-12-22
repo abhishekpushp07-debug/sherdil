@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.08 [SOL] [T5] Record missions 1 and 8
 - [x] P007.09 [SOL] [T5] Record missions 18 and 20
 - [x] P007.10 [SOL] [T5] Record Endless at ten minutes
-- [ ] P007.11 [SOL] [T5] Note the machine used
+- [x] P007.11 [SOL] [T5] Note the machine used
 - [ ] P007.12 [SOL] [T1] Set the four millisecond budget
 - [ ] P007.13 [SOL] [T1] Make an over-budget run fail
 - [ ] P007.14 [ASTRA] [T1] Add a crowded stress case
