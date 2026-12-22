@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
@@ -38,4 +39,54 @@ test('stamina: sprint drains and rest refills', () => {
   soldier.stamina = 0.1;
   step2(world, sprint);
   assert.equal(soldier.stamina, 0);
+});
+
+test('stamina: rolling and climbing spend it', async () => {
+  const { canRoll, spendRoll } = await import('../../src/core2/stamina.ts');
+  const { CLIMB_COST2 } = await import('../../src/core2/data/index.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const { soldier } = world;
+  const sprint = { ...NEUTRAL, mx: 1, sprint: true };
+
+  assert.equal(canRoll(soldier), true);
+  assert.equal(spendRoll(soldier), true);
+  assert.equal(soldier.stamina, 65);
+  soldier.action = 'roll';
+  step2(world, NEUTRAL);
+  step2(world, sprint);
+  assert.equal(soldier.stamina, 65);
+  soldier.action = 'none';
+
+  soldier.stamina = 34.99;
+  assert.equal(canRoll(soldier), false);
+  assert.equal(spendRoll(soldier), false);
+  assert.equal(soldier.stamina, 34.99);
+  soldier.stamina = 35;
+  soldier.lockTicks = 1;
+  assert.equal(canRoll(soldier), false);
+  assert.equal(spendRoll(soldier), false);
+  assert.equal(soldier.stamina, 35);
+  soldier.lockTicks = 0;
+  assert.equal(canRoll(soldier), true);
+  assert.equal(spendRoll(soldier), true);
+  assert.equal(soldier.stamina, 0);
+  assert.equal(spendRoll(soldier), false);
+  assert.equal(soldier.stamina, 0);
+
+  const climbing = createWorld2(SCENARIOS.range(), 7);
+  climbing.soldier.action = 'climb';
+  for (let tick = 1; tick <= 30; tick++) {
+    step2(climbing, tick <= 15 ? NEUTRAL : sprint);
+    assert.ok(Math.abs((climbing.soldier.stamina ?? NaN) - (100 - tick * 6 / 30)) < 1e-10);
+  }
+  assert.equal(climbing.tick, 30);
+  assert.ok(Math.abs((climbing.soldier.stamina ?? NaN) - 94) < 1e-10);
+  climbing.soldier.stamina = 0.1;
+  step2(climbing, NEUTRAL);
+  assert.equal(climbing.soldier.stamina, 0);
+
+  const { gear }: { gear: { id: string; effect: string }[] } = JSON.parse(
+    readFileSync(new URL('../../design2/gear.json', import.meta.url), 'utf8'),
+  );
+  assert.ok(gear.find(({ id }) => id === 'rope')?.effect.includes(`${CLIMB_COST2} stamina a second while climbing`));
 });

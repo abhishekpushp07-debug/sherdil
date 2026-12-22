@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.08 [STD] [T1] Block firing during a change
 - [x] S003.09 [MAX] [T1] Spend and refill stamina (repaired)
 - [x] S003.26 [STD] [T1] Verify stamina and cooldown on a fresh spawn
-- [ ] S003.10 [STD] [T1] Charge stamina for rolling and climbing
+- [x] S003.10 [STD] [T1] Charge stamina for rolling and climbing (repaired)
 - [ ] S003.11 [STD] [T1] Lock out an empty soldier
 - [ ] S003.12 [STD] [T1] Charge more for weight
 - [ ] S003.13 [MAX] [T1] Stop at round cover
@@ -119,7 +119,7 @@ Criteria: B6.1
 ### S003.10  Charge stamina for rolling and climbing   [STD] [T1]
 Goal:   A roll costs 35 stamina at once and climbing costs 6 a second.
 Read:   src/core2/stamina.ts, design2/gear.json
-Change: src/core2/stamina.ts, src/core2/types.ts, test/core2/stamina.test.ts
+Change: src/core2/stamina.ts, src/core2/data/index.ts, test/core2/stamina.test.ts
 Do:     1. Write the test "stamina: rolling and climbing spend it": spendRoll takes 100 to 65; 30 climbing ticks take 6. 2. Add soldier.action none|roll|climb (a union); climbing drains in the stamina system. 3. Export canRoll(soldier) (stamina 35 or more, not locked) and spendRoll(soldier).
 Check:  npm run test:one -- "stamina: rolling and climbing spend it"
 Expect: 1 pass, 0 fail
