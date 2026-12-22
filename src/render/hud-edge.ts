@@ -3,13 +3,14 @@ import { vision } from '../core/combat.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { dist2 } from '../core/geom.ts';
 import type { Pickup, Vec, World } from '../core/types.ts';
+import type { Supply } from './pickup-icon.ts';
 import { destination, type Destination } from './destination.ts';
 import { camera, edgeCue, screenCue, type Cue } from './navigation.ts';
 
 type ArrowProjection = { player: Vec; point(pos: Vec): Vec };
 type FieldPlacement = { world: World; player: Vec; radioTop: number | null };
 type GoalSymbol = Destination['kind'] | 'target';
-type ArrowKind = { kind: 'goal'; symbol: GoalSymbol } | { kind: 'crate' | 'medical' };
+type ArrowKind = { kind: 'goal'; symbol: GoalSymbol } | { kind: 'crate' | 'medical'; pickup: Supply };
 export type HudArrow = Cue & ArrowKind;
 
 const origin = { x: 0, y: 0 };
@@ -53,7 +54,7 @@ export function arrowList(w: World, radioTop: number | null = null, projection?:
     .sort((a, b) => Number(b.kind === 'dawai') - Number(a.kind === 'dawai'));
   for (const { kind, pos } of items) {
     if (arrows.length >= 4) break;
-    add(pos, { kind: kind === 'dawai' ? 'medical' : 'crate' });
+    if (kind !== 'josh') add(pos, { kind: kind === 'dawai' ? 'medical' : 'crate', pickup: kind });
   }
   return arrows;
 }

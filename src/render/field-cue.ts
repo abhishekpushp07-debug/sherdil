@@ -1,5 +1,6 @@
 import { GOLD, NIGHT, PAPER } from './cover.ts';
 import type { HudArrow } from './hud-edge.ts';
+import { drawPickupIcon, type Supply } from './pickup-icon.ts';
 import { box, disc, line, type Ctx } from './primitives.ts';
 
 type CueKind = 'delivery' | 'rescue' | 'return' | 'hold' | 'summit' | 'target' | 'crate' | 'medical';
@@ -58,7 +59,7 @@ function pictogram(c: Ctx, kind: CueKind): void {
 }
 
 /** Draw at logical canvas coordinates, with zero radians pointing right. */
-export function drawFieldCue(c: Ctx, cue: { x: number; y: number; angle: number }, kind: CueKind, accent = GOLD): void {
+export function drawFieldCue(c: Ctx, cue: { x: number; y: number; angle: number }, kind: CueKind, accent = GOLD, pickup?: Supply): void {
   c.save();
   c.translate(cue.x, cue.y);
   disc(c, 0, 0, 23, NIGHT);
@@ -79,11 +80,12 @@ export function drawFieldCue(c: Ctx, cue: { x: number; y: number; angle: number 
   c.fill();
   c.restore();
 
-  pictogram(c, kind);
+  if (pickup) drawPickupIcon(c, pickup, 0, 0);
+  else pictogram(c, kind);
   c.restore();
 }
 
 export function drawHudArrow(c: Ctx, arrow: HudArrow): void {
   if (arrow.kind === 'goal') drawFieldCue(c, arrow, arrow.symbol, '#a3dfb6');
-  else drawFieldCue(c, arrow, arrow.kind, arrow.kind === 'medical' ? PAPER : GOLD);
+  else drawFieldCue(c, arrow, arrow.kind, arrow.kind === 'medical' ? PAPER : GOLD, arrow.pickup);
 }

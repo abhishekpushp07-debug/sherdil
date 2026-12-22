@@ -79,17 +79,23 @@ const languageFirst = first === '0' || first === '1' || first === '2';
 const lang = Number((languageFirst ? first : second) ?? 2);
 const variant = languageFirst ? second : first;
 const kind = SAATHI_ORDER.find(id => id === variant);
-if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst' && mode !== 'plane')
+if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst' && mode !== 'plane' && mode !== 'arrows')
   || (lang !== 0 && lang !== 1 && lang !== 2)
   || (variant !== undefined && (mode !== 'squad-cards' || (variant !== 'level' && kind === undefined)))) {
-  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst|plane> [0|1|2] [level|rifle|marksman|gunner|medic]');
+  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst|plane|arrows> [0|1|2] [level|rifle|marksman|gunner|medic]');
 }
 const world = createWorld(missionById(1), 9, expectedLoadout(1));
 const canvas = createCanvas(VIEW.w, VIEW.h);
 const c = canvas.getContext('2d') as unknown as Ctx;
-if (mode === 'timers' || mode === 'burst' || mode === 'plane') {
+if (mode === 'timers' || mode === 'burst' || mode === 'plane' || mode === 'arrows') {
   const fx = fxNew();
-  if (mode === 'timers') {
+  if (mode === 'arrows') {
+    world.pickups = [
+      { kind: 'hawai', pos: { x: 120, y: 550 }, value: 0 },
+      { kind: 'goli', pos: { x: 1320, y: 995 }, value: 0 },
+      { kind: 'dawai', pos: { x: 775, y: 1735 }, value: 0 },
+    ];
+  } else if (mode === 'timers') {
     Object.assign(world.p, { gussa: 7.2, goli: 1.5, reveal: 10, tiranga: 4.4 });
     world.tick = 9;
   } else if (mode === 'burst') {

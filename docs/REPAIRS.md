@@ -366,3 +366,5 @@ P041.18 | missing file | was: src/render/draw.ts, tools/peek.ts | now: src/rende
 P041.18 | missing file | was: src/render/valley/effect-combat.ts, tools/peek.ts | now: src/render/draw.ts, src/render/valley/effect-combat.ts, tools/peek.ts. The shared flight needs the POWERS import after integration with the newer squad gear renderer.
 
 P041.22 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/hud-edge.ts, src/render/hud.ts, test/app/hud.test.ts. Both 3D and overhead fields already request indicators from hud-edge before the final HUD pass.
+
+P041.23 | missing file | was: src/render/hud.ts, tools/peek.ts | now: src/render/field-cue.ts, src/render/hud-edge.ts, tools/peek.ts. Shared markers are drawn by field-cue after the weather layer in both camera views.

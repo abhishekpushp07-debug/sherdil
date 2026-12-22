@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.21 [SOL] [T1] Compute the edge arrow position
 - [x] P041.22 [SOL] [T1] Choose which pick-ups get arrows (repaired)
 - [x] P041.28 [SOL] [T1] Share supply artwork between the map and the edge of the screen
-- [ ] P041.23 [SOL] [T5] Draw arrows toward crates off screen
+- [x] P041.23 [SOL] [T5] Draw arrows toward crates off screen (repaired)
 - [ ] P041.24 [SOL] [T5] Check all six powers in one played picture
 - [ ] P041.25 [SOL] [T2] Phase gate: powers on the field
 
@@ -232,7 +232,7 @@ If stuck: drawHud already draws crate arrows from phase 23, so replace that filt
 ### P041.23  Draw arrows toward crates off screen   [SOL] [T5]
 Goal:   Each edge arrow for a hidden crate carries a small picture of that crate.
 Read:   src/render/hud.ts, src/render/draw.ts, tools/peek.ts
-Change: src/render/hud.ts, tools/peek.ts
+Change: src/render/field-cue.ts, src/render/hud-edge.ts, tools/peek.ts
 Do:     1. In drawHud, draw a small drawPickup icon just inside each crate arrow. 2. Keep the arrows after night and storm darkness. 3. Add the peek case arrows with three crates far outside the view, drawn with drawWorld.
 Check:  LOOK: run node tools/peek.ts arrows and open out/peek.png; three arrows with small crate pictures sit on the edges.
 Expect: three edge arrows pointing outward
