@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P042 Enemy: Aam Sipahi: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P042.22 [SOL] [T1] Run the izzat check
 - [x] P042.23 [SOL] [T5] Regenerate its picture
 - [x] P042.24 [SOL] [T5] Write the as-built note
-- [ ] P042.25 [SOL] [T2] Phase gate: Enemy: Aam Sipahi
+- [x] P042.25 [SOL] [T2] Phase gate: Enemy: Aam Sipahi
 
 ### P042.01  Check Aam Sipahi numbers against the design   [SOL] [T1]
 Goal:   A test proves the Aam Sipahi's numbers in the code equal the design table.
@@ -252,3 +254,7 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+## Phase evidence
+
+The numbers, health, brain, campaign appearances and Endless distinction are checked by test/rules/enemy-sipahi.test.ts. The mission 1 frame, sprite and 3D wrist tests distinguish this contact unit by the short forward stock and cap. A defeat from contact selects the translated touch tip. The performance spread, two timing conditions and remaining cue checks are recorded in docs/asbuilt/enemy-sipahi.md.
