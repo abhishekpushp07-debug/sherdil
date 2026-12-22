@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { NEUTRAL } from '../../src/core2/bot2.ts';
 import { fingerprint2 } from '../../src/core2/fingerprint.ts';
 import type { InputLog2 } from '../../src/core2/replay.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import { step2, SYSTEMS } from '../../src/core2/step.ts';
-import type { Input2, World2 } from '../../src/core2/types.ts';
+import type { Input2, Soldier, World2 } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
 test('replay: a log replays to the same fingerprint', async (t) => {
@@ -70,4 +71,63 @@ test('replay: a log replays to the same fingerprint', async (t) => {
   const terminal = playLog2(log, scenario);
   assert.equal(terminal.tick, 1);
   assert.equal(terminal.status, 'lost');
+});
+
+test('replay: sprint and stance replay the same', async () => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const scenario = SCENARIOS.range();
+  const seed = 7;
+  const world = createWorld2(scenario, seed);
+  const [foe] = world.foes;
+  assert.ok(foe);
+
+  const changes: [number, Partial<Input2>][] = [
+    [0, { mx: 1 }], [6, { mx: 0 }], [10, { mx: 1 }], [14, { mx: 0.5 }],
+    [16, { sprint: true }], [18, { mx: 0.8 }], [22, { stance: 'crouch' }], [23, { stance: null }],
+    [30, { holdFire: true }], [31, { tap: foe.id }], [32, { my: -0.5 }],
+    [33, { stance: 'prone' }], [34, { stance: null }], [55, { stance: 'stand' }], [56, { stance: null }],
+  ];
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed, end: 0, entries: [] };
+  const expected: InputLog2['entries'] = [];
+  const input = { ...NEUTRAL };
+  let cursor = 0;
+  for (let tick = 0; tick < 60; tick++) {
+    const change = changes[cursor];
+    if (change?.[0] === tick) {
+      Object.assign(input, change[1]);
+      expected.push([tick, { ...input }]);
+      cursor++;
+    }
+    record2(log, world, input);
+    step2(world, input);
+    if (tick === 10 || tick === 18) {
+      assert.equal(world.soldier.gait, 'sprint');
+      assert.ok((world.soldier.stamina ?? Infinity) < 100);
+    }
+    if (tick === 29) assert.equal(world.soldier.stance, 'crouch');
+    if (tick === 50) assert.equal(world.soldier.stance, 'prone');
+  }
+  assert.equal(world.tick, 60);
+  assert.equal(log.end, 60);
+  assert.deepEqual(log.entries, expected);
+  assert.equal(log.entries.length, changes.length);
+  assert.deepEqual(world.soldier.change, { to: 'stand', ticksLeft: 13 });
+  assert.ok((world.soldier.stepDistance ?? 0) > 0);
+
+  const replay = playLog2(JSON.parse(JSON.stringify(log)), scenario);
+  assert.deepEqual(replay, world);
+  const original = fingerprint2(world);
+  assert.equal(fingerprint2(replay), original);
+  const mutations: Partial<Soldier>[] = [
+    { stamina: 75 }, { lockTicks: 1 }, { gait: 'still' }, { stance: 'crouch' },
+    { change: null }, { change: { to: 'crouch', ticksLeft: 13 } }, { change: { to: 'stand', ticksLeft: 12 } },
+    { lastFullTick: world.tick }, { tapArmed: true }, { stepDistance: 0 }, { tiredPending: true },
+    { action: 'climb' }, { load: 0.81 }, { heavy: true },
+  ];
+  for (const mutation of mutations) {
+    assert.notEqual(fingerprint2({ ...world, soldier: { ...world.soldier, ...mutation } }), original,
+      JSON.stringify(mutation));
+  }
+  const reordered = { ...world, soldier: { ...world.soldier, change: { ticksLeft: 13, to: 'stand' as const } } };
+  assert.equal(fingerprint2(reordered), original);
 });

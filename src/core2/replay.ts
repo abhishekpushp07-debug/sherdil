@@ -1,3 +1,4 @@
+import { NEUTRAL } from './bot2.ts';
 import type { Scenario2 } from './scenario.ts';
 import { step2 } from './step.ts';
 import type { Input2, World2 } from './types.ts';
@@ -11,7 +12,7 @@ export type InputLog2 = {
   readonly entries: [tick: number, input: Input2][];
 };
 
-const idle: Readonly<Required<Input2>> = { mx: 0, my: 0, sprint: false, stance: null, holdFire: false, tap: null };
+const idle: Readonly<Required<Input2>> = NEUTRAL;
 const inputFields = Object.keys(idle) as (keyof Input2)[];
 
 /** Record immediately before stepping. End is the first tick outside the recording. */
