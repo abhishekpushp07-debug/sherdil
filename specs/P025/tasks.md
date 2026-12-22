@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P025 Pause: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -30,7 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.28 [SOL] [T1] Mirror the restart prompt and button translations
 - [x] P025.29 [SOL] [T1] Keep new attempts distinct through a restart
 - [x] P025.24 [SOL] [T2] Run all pause tests together
-- [ ] P025.25 [SOL] [T2] Phase gate: pause
+- [x] P025.25 [SOL] [T2] Phase gate: pause
 
 ### P025.01  Define the pause states   [SOL] [T1]
 Goal:   A small state type says whether the fight is running, paused, asking to restart or counting down.
@@ -292,3 +294,11 @@ Do:     Derive the attempt immediately after the pre-mission story check, before
 Check:  npm run test:one -- "seed: the app starts"
 Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/app/pause.test.ts compares 600 uninterrupted game ticks with the same inputs and three interruptions. The complete worlds matched. A ten-second clock test discarded all paused frames. Chromium 3D and overhead screen captures were identical across a 2.5-second pause. A second pair during combat matched after another second.
+- The HUD, Escape and Back routes enter the same pause state. Resume was checked at the boundaries of each displayed number. A stopped upgrade retained its selection after a 30-second break and finished once. Injected page lifecycle and focus events returned to the panel and interrupted an active countdown. The headless tab switch itself did not emit a hide event, so real mobile lifecycle verification remains open.
+- The restart prompt keeps its positive control away from the original tap. Restarting after 30 seconds cleared clock, kills and upgrades. An existing 614-byte timestamped save exported before and after leaving matched byte for byte. Completing the optional guide may save that preference independently.
+- Both preferences survived page reloads in all three languages. The music volume function provides the level for the future player. Only sound effects and weather currently play. The state, timing and panel code have separate files and more than three corresponding file-list repairs.
+- After ordering the attempt seed before pause state initialisation, all 639 tests including the existing seed check passed.
