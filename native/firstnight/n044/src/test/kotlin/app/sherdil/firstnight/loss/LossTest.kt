@@ -221,4 +221,30 @@ class LossTest {
         assertNotEquals(burn("Signal hut").loss, burn("सिग्नल झोपड़ी").loss)
         assertEquals(burn("Signal hut").fingerprint(), burn("सिग्नल झोपड़ी").fingerprint())
     }
+
+    @Test
+    fun `Loss · when he falls and the hut burns together both are kept and his fall comes first`() {
+        val both = listOf(Cause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT), Cause.PostFell(BURNT_HUT))
+        val hutFirst = rules { it.fakePost.hp = 0.0; it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+        val soldierFirst = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST); it.fakePost.hp = 0.0 }
+
+        for (rules in listOf(hutFirst, soldierFirst)) {
+            val world = rules.play(yard())
+            assertEquals(Loss(3, both), world.loss)
+            assertEquals(both[0], world.loss!!.primary)
+            assertEquals(PostLost(BURNT_HUT), world.events.single { it is PostLost })
+
+            val replay = rules.play(rules.play(yard(), ticks = 2).copy())
+            assertEquals(world.loss, replay.loss)
+            assertEquals(world.fingerprint(), replay.fingerprint())
+        }
+    }
+
+    @Test
+    fun `Loss · a hut that burned first ends the run before a later shot can count`() {
+        val world = rules { it.fakePost.hp = 0.0; it.soldier.hp = 20.0 }
+            .with(Stage.AI) { if (it.tick == 4L) it.shootSoldier(WEST) }
+            .play(yard())
+        assertEquals(Loss(3, listOf(Cause.PostFell(BURNT_HUT))), world.loss)
+    }
 }

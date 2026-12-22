@@ -70,11 +70,11 @@ private class LossPart(val loss: Loss) : Part {
     }
 }
 
-private fun causesOf(world: World, post: Post?): List<Cause> = when {
-    world.soldier.hp <= 0.0 -> listOf(Cause.SoldierFell(world.soldier.pos, fatalHit(world)))
-    post != null && post.hp <= 0.0 -> listOf(Cause.PostFell(post))
-    else -> emptyList()
-}
+/** His own fall is what the player just lived through, so it comes before the post. */
+private fun causesOf(world: World, post: Post?) = listOfNotNull(
+    if (world.soldier.hp <= 0.0) Cause.SoldierFell(world.soldier.pos, fatalHit(world)) else null,
+    if (post != null && post.hp <= 0.0) Cause.PostFell(post) else null,
+)
 
 /** The only place that reads raw combat events, so richer ones can replace them here. */
 private fun fatalHit(world: World): FatalHit? {
