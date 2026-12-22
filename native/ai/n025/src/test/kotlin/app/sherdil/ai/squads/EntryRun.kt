@@ -8,7 +8,6 @@ import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
-import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
@@ -45,9 +44,7 @@ class EntryRun {
 
     private fun play(seed: Long): Count {
         val world = map(seed).world(seed)
-        val rules = Rules.BASE.withSquads().with(Stage.DAMAGE) { world ->
-            for (due in Squads.of(world).due) fairEntry(world, due)?.let { arrive(world, due, it) }
-        }
+        val rules = Rules.BASE.withSquads().withArrivals()
         val pilot = randomPilot(seed)
         val rng = Rng(seed + 10_000)
         val entries = listOf(
