@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P008.01 [SOL] [T5] Record whether speed work runs at all
+- [x] P008.01 [SOL] [T5] Record whether speed work runs at all
 - [ ] P008.02 [SOL] [T5] Record the starting numbers
 - [ ] P008.03 [ASTRA] [T5] Add a fast fingerprint guard test
 - [ ] P008.04 [ASTRA] [T5] Add a uniform grid module

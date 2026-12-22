@@ -44,3 +44,11 @@ The counter samples new object and array identities in tracked world lists after
 
 The count misses short-lived temporary objects that disappear before sampling.
 Mission 20 was busiest on average at 8.839 new identities per step, and Endless had the highest single-step count at 71.
+
+## Phase 8
+
+PHASE8: not needed
+
+The decision run in P007.24 measured stress p99 at 3.848 ms, within the 4 ms limit. Following that decision, P008.02 through P008.24 are skipped. Their checklist marks only acknowledge the skip. They do not represent work delivered.
+
+The earlier P007.15 check measured 5.576 ms with the same 220 enemies and 300 shots. The 1.728 ms difference between runs exceeds the 0.152 ms margin on the decision run. Neither result establishes sustained phone performance. Keep this variation in view when profiling a handset. No optimization or change to the rules is attributed to that difference.
