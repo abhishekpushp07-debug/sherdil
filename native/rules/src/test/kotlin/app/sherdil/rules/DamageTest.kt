@@ -816,4 +816,22 @@ class DamageTest {
         val end = row.run(seed = 7, careless, script(0L to Input(holdFire = true)), maxTicks = 900)
         assertEquals(Triple(Status.LOST, 0, 0.0), Triple(end.status, end.kills, end.hp), "His own death is no kill of his")
     }
+
+    @Test
+    fun `Damage · a man who gives up between aim and fire is not shot`() {
+        val world = Scenario(
+            id = "two", size = Size(20.0, 60.0), soldier = Vec2(10.0, 50.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 35.0)), ScenarioFoe(6, FoeKind.PEHREDAR, Vec2(4.0, 30.0))),
+        ).world(seed = 7)
+        world.foes.forEach { it.hp = 1e6 }
+        while (world.events.none { it is Event.Shot }) Rules.BASE.step(world, Input(tap = 5))
+        assertEquals(5, world.soldier.aim.tapped)
+
+        val surrender = Rules.BASE.with(Stage.AIM) { it.foes[0].surrendered = true }
+        repeat(60) { tick ->
+            surrender.step(world, Input(tap = 5))
+            assertTrue(world.events.none { it is Event.Shot && it.target == 5L }, "tick $tick")
+            if (tick > 0) assertEquals(6L to null, world.soldier.aim.target to world.soldier.aim.tapped, "The tap lets go and he turns to the armed one")
+        }
+    }
 }
