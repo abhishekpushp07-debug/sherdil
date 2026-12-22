@@ -186,7 +186,7 @@ class ObjectivesTest {
         world.play(89, light)
         Rules.BASE.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.withMission().step(world, light)
         assertEquals(Status.LOST, world.status)
-        assertEquals(listOf<Event>(Event.Lost), world.events)
+        assertEquals(listOf<Event>(Event.Lost(world.death)), world.events)
     }
 
     @Test
@@ -369,7 +369,7 @@ class ObjectivesTest {
         burning.play(1, quiet)
         assertEquals(Status.LOST, burning.status)
         assertContains(burning.events, NightEvent.HutBurnt)
-        assertFalse(Event.Lost in burning.events, "The soldier still stands")
+        assertFalse(burning.events.any { it is Event.Lost }, "The soldier still stands")
     }
 
     @Test

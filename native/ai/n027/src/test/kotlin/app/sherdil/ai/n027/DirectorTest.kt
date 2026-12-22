@@ -285,7 +285,7 @@ class DirectorTest {
         repeat(60) { feel(world, FakeBelow) }
         assertEquals(36.0, world.heat, 1e-9, "Twelve for each man who fights")
 
-        world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, Weapon.INSAS, fighters[0].id, north(0.0)))
+        world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, fighters[0].id, north(0.0), Cause.BULLET, from = north(20.0), Weapon.INSAS, gun = null, head = false))
         feel(world, FakeBelow)
         assertEquals(56.0, world.heat, 1e-9, "Only harm to the soldier counts")
         world.events.clear()
