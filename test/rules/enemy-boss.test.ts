@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { botMove } from '../../src/core/bot.ts';
 import { hurtEnemy } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
@@ -199,4 +200,10 @@ test('boss: appears in the right missions', () => {
     .filter((mission) => mission.waves.some(({ kind }) => kind === 'boss') || mission.placed.some(({ kind }) => kind === 'boss'))
     .map(({ id }) => id);
   assert.deepEqual(appearances, [10, 20]);
+});
+
+test('boss: the bot reacts', () => {
+  const w = fresh();
+  spawn(w, 'boss', { x: w.p.pos.x + 150, y: w.p.pos.y }, 0, false);
+  assert.ok(botMove(w).x < 0);
 });
