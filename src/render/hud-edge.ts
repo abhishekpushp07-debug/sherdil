@@ -37,11 +37,20 @@ export function arrowList(w: World, radioTop: number | null = null, projection?:
   const sightSq = vision(w) ** 2;
   const arrows: HudArrow[] = [];
   const add = (pos: Vec, kind: ArrowKind) => {
-    const point = toScreen(pos);
-    // In the overhead climb, keep pointing north until the ridge emerges
-    // from the status panel. The projected 3D line has its own perspective.
-    const hidden = !projection && kind.kind === 'goal' && kind.symbol === 'summit' && point.y < summitClearance;
-    const cue = edgeArrow(hidden ? { x: point.x, y: -1 } : point, field);
+    let point = toScreen(pos);
+    // Known routes remain navigable outside the visible pool of snow.
+    // Send the bearing to the safe edge just as the 3D camera does.
+    // Crates and hostile targets still require actual sight.
+    if (!projection && kind.kind === 'goal' && kind.symbol !== 'target') {
+      const d2 = dist2(pos, player);
+      const obscured = point.y < summitClearance || point.y > (radioTop ?? 1172);
+      if (d2 > 0 && (obscured || d2 > sightSq)) {
+        const scale = 2 * VIEW.h / Math.sqrt(d2);
+        point = { x: field.player.x + (pos.x - player.x) * scale,
+          y: field.player.y + (pos.y - player.y) * scale };
+      }
+    }
+    const cue = edgeArrow(point, field);
     // Keep complete badges apart so items in the same direction share one marker.
     if (cue && arrows.every(arrow => dist2(arrow, cue) >= 78 ** 2)) arrows.push({ ...cue, ...kind });
   };

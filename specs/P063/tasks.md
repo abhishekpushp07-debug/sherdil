@@ -2,6 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
+- [x] P063.26 [SOL] [T1] Keep known route markers legible in darkness and snow
 - [ ] P063.01 [SOL] [T1] Check the mission record
 - [ ] P063.02 [SOL] [T1] Check the map is fair
 - [ ] P063.03 [SOL] [T1] Test the goal rule here
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P063.26  Keep known route markers legible in darkness and snow   [SOL] [T1]
+Goal:   Mark a known destination outside the sight pool without exposing items or hostile units.
+Read:   src/render/hud-edge.ts, test/app/hud-edge.test.ts
+Change: src/render/hud-edge.ts, test/app/hud-edge.test.ts
+Do:     Reuse the safe bearing outside the sight radius and under the HUD. Check the second night supply stop with and without a flare, and a blizzard rescue.
+Check:  npm run test:one -- "hud: marked routes stay legible"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

@@ -107,3 +107,29 @@ test('hud: shield directs the player to living bunkers before the Commander', ()
     assert.deepEqual(goalTargets(w), [commander.pos]);
   }
 });
+
+test('hud: marked routes stay legible through darkness and snow without exposing hidden crates', () => {
+  const w = world(12);
+  w.p.pos = { x: 409, y: 4158 };
+  w.goal.step = 1;
+  w.pickups = [{ kind: 'goli', pos: { x: 940, y: 4158 }, value: 1 }];
+  const before = structuredClone(w);
+  const [cue] = arrowList(w);
+  assert.ok(cue && cue.kind === 'goal' && cue.symbol === 'delivery');
+  assert.equal(cue.y, 202);
+  assert.ok(cue.angle > -Math.PI / 2 && cue.angle < 0);
+  assert.equal(arrowList(w).length, 1);
+  assert.deepEqual(w, before);
+  w.p.pos = { x: 600, y: 3880 };
+  w.goal.flare = 5;
+  assert.ok(!arrowList(w).some(a => a.kind === 'goal'));
+  w.goal.flare = 0;
+  assert.equal(arrowList(w)[0]?.kind, 'goal');
+  w.p.pos.y = 3540;
+  assert.ok(!arrowList(w).some(a => a.kind === 'goal'));
+  const rescue = world(14);
+  rescue.p.pos = { x: 840, y: 2300 };
+  const marker = arrowList(rescue)[0];
+  assert.ok(marker && marker.kind === 'goal' && marker.symbol === 'rescue');
+  assert.equal(marker.y, 202);
+});
