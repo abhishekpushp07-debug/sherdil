@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.18 [SOL] [T1] Test Jacket unlocks at mission 8 (repaired)
 - [x] P038.19 [SOL] [T1] Test Helmet and Dawai unlock by stars (repaired)
 - [x] P038.20 [SOL] [T1] Give the soldier sprite a gear setting
-- [ ] P038.21 [SOL] [T5] Draw the jacket on the soldier
+- [x] P038.21 [SOL] [T5] Draw the jacket on the soldier
 - [ ] P038.22 [SOL] [T5] Draw the helmet on the soldier
 - [ ] P038.23 [SOL] [T1] Add passive number strings in three languages
 - [ ] P038.24 [SOL] [T5] Put the translated stat lines on cards

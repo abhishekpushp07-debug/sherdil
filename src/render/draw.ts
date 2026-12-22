@@ -30,7 +30,7 @@ export function gearOf(player: Pick<World['p'], 'passives'>) {
 
 export function drawSoldier(
   c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look?: SoldierLook,
-  _gear?: ReturnType<typeof gearOf>,
+  gear?: ReturnType<typeof gearOf>,
 ): void {
   const body = look?.body ?? PAL.olive;
   const dark = look?.dark ?? PAL.oliveDark;
@@ -39,6 +39,11 @@ export function drawSoldier(
     box(c, -13, -7, 8, 14, dark, undefined, 2);      // pack
     line(c, 4, 6, 24, 6, PAL.gun, 4);                // rifle
     disc(c, 0, 0, PLAYER.r, body, dark);            // body
+    if (gear?.jacket) {
+      box(c, -11, -9, 16, 18, PAL.ink, undefined, 3);
+      box(c, -10, -8, 14, 16, dark, undefined, 2);
+      for (const y of [-5, 0, 5]) line(c, -9, y, -5, y, PAL.bagDark, 1.4);
+    }
     disc(c, 3, 0, 8.5, dark);                       // helmet
     disc(c, 5, 0, 3, body);
     if (band) disc(c, -5, -9, 3.5, band, PAL.ink, 1);
