@@ -29,7 +29,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.36 [STD] [T1] Initialize difficulty and assisted-fire settings
 - [x] S006.15 [STD] [T1] Reload by himself on empty (repaired)
 - [x] S006.16 [STD] [T1] Warn at a quarter magazine (repaired)
-- [ ] S006.17 [MAX] [T1] Draw the sidearm when dry
+- [x] S006.17 [MAX] [T1] Draw the sidearm when dry
 - [ ] S006.18 [STD] [T1] Drop a weapon on the ground
 - [ ] S006.19 [STD] [T1] Take a gun with one input
 - [ ] S006.20 [STD] [T1] Keep replays true to ammunition

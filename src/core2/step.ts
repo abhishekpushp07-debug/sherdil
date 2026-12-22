@@ -4,7 +4,7 @@ import { BASE_CARRY_CAPACITY2 } from './data/index.ts';
 import { fire, updateSettle } from './fire.ts';
 import { changeStance, move } from './move.ts';
 import { advanceReload, startReload } from './reload.ts';
-import { advanceSwap, startSwap } from './slots.ts';
+import { advanceSwap, drawOnDry, startSwap } from './slots.ts';
 import { stamina } from './stamina.ts';
 import type { Input2, World2 } from './types.ts';
 import { updateVisible } from './vision.ts';
@@ -51,6 +51,7 @@ export const SYSTEMS: readonly System[] = [
       // Commit only after this tick's chance to fire has passed.
       advanceReload(world);
       if (advanceSwap(world.soldier)) updateSettle(world);
+      if (!input.holdFire && !input.swap && !input.reload) drawOnDry(world);
     },
   },
   { name: 'damage', run: pending },

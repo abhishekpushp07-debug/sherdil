@@ -87,3 +87,17 @@ export function advanceSwap(soldier: Soldier): boolean {
   soldier.action = 'none';
   return selectSlot(soldier, action.to);
 }
+
+/** React only to the last round fired this tick, after its target has taken damage. */
+export function drawOnDry(world: World2): void {
+  if (!world.settings.autoSidearm) return;
+  const { hand, gun, aim, stowed, action } = world.soldier;
+  if ((hand !== 'long0' && hand !== 'long1') || gun?.mag !== 0 || (action ?? 'none') !== 'none') return;
+  const pistol = stowed?.side;
+  if (!pistol || WEAPONS2[pistol.id].cls !== 'pistol' || (pistol.mag ?? 0) <= 0) return;
+  const target = aim?.target;
+  if (target == null || !world.visible.includes(target)) return;
+  if (!world.events.some(e => e.type === 'dry' && e.weapon === gun.id)) return;
+  if (!world.foes.some(foe => foe.id === target && foe.hp > 0 && !foe.surrendered)) return;
+  startSwap(world, 'side');
+}

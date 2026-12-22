@@ -198,3 +198,110 @@ test('slots: sidearm draw beats every long reload', async () => {
   assert.equal(shortest, 0.55);
   assert.deepEqual(longGuns.filter(([, { reload }]) => reload === shortest).map(([id]) => id), ['shotgun']);
 });
+
+test('slots: dry gun draws the sidearm only by rule', async () => {
+  const { NEUTRAL } = await import('../../src/core2/bot2.ts');
+  const { step2 } = await import('../../src/core2/step.ts');
+  const { drawOnDry } = await import('../../src/core2/slots.ts');
+  const scenario = range();
+  const [first] = scenario.foes;
+  assert.ok(first);
+  const hold = { ...NEUTRAL, holdFire: true };
+  const lane = (seed = 7) => {
+    const world = createWorld2({ ...scenario, cover: [], foes: [first] }, seed);
+    const { soldier, settings } = world;
+    const { gun, aim, stowed } = soldier;
+    const [foe] = world.foes;
+    assert.ok(gun && aim && stowed?.side && foe);
+    const pistol = stowed.side;
+    gun.mag = pistol.mag = 1;
+    foe.hp = 10_000;
+    settings.autoSidearm = settings.autoReload = true;
+    for (let i = 0; i < 11; i++) step2(world, { ...hold, tap: foe.id });
+    assert.equal(aim.target, foe.id);
+    assert.equal(gun.mag, 1);
+    return { world, soldier, gun, aim, pistol, foe, stowed };
+  };
+
+  for (const autoReload of [false, true]) {
+    const { world, soldier, gun, pistol, stowed } = lane();
+    world.settings.autoReload = autoReload;
+    step2(world, NEUTRAL);
+    assert.deepEqual(world.events.filter(e => e.type === 'dry'), [{ type: 'dry', weapon: 'insas' }]);
+    assert.deepEqual(soldier.action, { k: 'swap', to: 'side', ticksLeft: 12 });
+    assert.equal(gun.mag, 0);
+    assert.equal(pistol.mag, 1);
+    for (let tick = 1; tick <= 12; tick++) {
+      step2(world, NEUTRAL);
+      assert.equal(soldier.hand, tick < 12 ? 'long0' : 'side');
+      assert.ok(!world.events.some(e => e.type === 'shot' || e.type === 'reload_start'));
+    }
+    assert.equal(stowed.long0, gun);
+    assert.equal(soldier.gun, pistol);
+    stowed.long1 = { ...gun, mag: 5 };
+    for (let tick = 1; tick <= 6; tick++) step2(world, NEUTRAL);
+    assert.equal(pistol.mag, 0);
+    assert.ok(world.events.some(e => e.type === 'dry' && e.weapon === 'pistol'));
+    for (let i = 0; i < 50; i++) {
+      step2(world, hold);
+      assert.equal(soldier.hand, 'side');
+    }
+    assert.equal(pistol.mag, autoReload ? WEAPONS2.pistol.mag : 0);
+  }
+
+  for (const reason of ['disabled', 'empty', 'missing'] as const) {
+    const { world, soldier, pistol, stowed } = lane();
+    if (reason === 'disabled') world.settings.autoSidearm = false;
+    if (reason === 'empty') pistol.mag = 0;
+    if (reason === 'missing') stowed.side = null;
+    step2(world, NEUTRAL);
+    assert.ok(world.events.some(e => e.type === 'dry'));
+    assert.equal(soldier.action ?? 'none', 'none', reason);
+    step2(world, NEUTRAL);
+    assert.ok(world.events.some(e => e.type === 'reload_start'), reason);
+  }
+
+  // Reuse a real dry event to isolate targeting checks after shot resolution.
+  const { world, soldier, aim, foe } = lane();
+  world.settings.autoSidearm = false;
+  step2(world, NEUTRAL);
+  world.settings.autoSidearm = true;
+  aim.target = null;
+  drawOnDry(world);
+  assert.equal(soldier.action ?? 'none', 'none');
+  aim.target = foe.id;
+  world.visible.length = 0;
+  assert.equal(soldier.tapped?.id, foe.id);
+  drawOnDry(world);
+  assert.equal(soldier.action ?? 'none', 'none');
+  world.visible.push(foe.id);
+  foe.surrendered = true;
+  drawOnDry(world);
+  assert.equal(soldier.action ?? 'none', 'none');
+  foe.surrendered = false;
+  drawOnDry(world);
+  assert.deepEqual(soldier.action, { k: 'swap', to: 'side', ticksLeft: 12 });
+
+  const empty = lane();
+  empty.gun.mag = 0;
+  empty.world.settings.autoReload = false;
+  step2(empty.world, NEUTRAL);
+  assert.equal(empty.soldier.action ?? 'none', 'none');
+
+  const manual = lane();
+  step2(manual.world, { ...NEUTRAL, reload: true });
+  assert.ok(manual.world.events.some(e => e.type === 'reload_start'));
+  assert.equal(manual.gun.mag, 1);
+  assert.equal(manual.soldier.hand, 'long0');
+
+  for (let seed = 1; seed <= 32; seed++) {
+    const final = lane(seed);
+    final.foe.hp = 1;
+    step2(final.world, NEUTRAL);
+    if (!final.world.events.some(e => e.type === 'kill')) continue;
+    assert.equal(final.gun.mag, 0);
+    assert.equal(final.soldier.action ?? 'none', 'none');
+    return;
+  }
+  assert.fail('expected a final-round kill');
+});
