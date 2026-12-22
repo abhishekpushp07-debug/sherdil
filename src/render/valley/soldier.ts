@@ -123,7 +123,7 @@ function soldier(role: Role, band?: number, look?: SoldierLook) {
   // and borrow one shared, bind-space skin per silhouette. Release traverses
   // inactive skins too, so switching jobs cannot orphan GPU buffers.
   let active = mesh;
-  let scoped: SkinnedMesh | undefined;
+  let scoped: typeof mesh | undefined;
   function issue(kind: EnemyKind) {
     if (role !== 'foe') return;
     if (kind === 'sniper' && !scoped) {

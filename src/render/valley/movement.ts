@@ -7,7 +7,7 @@ import { muzzleFlash } from './soldier-rifle.ts';
 import { soldierArmour } from './soldier-armour.ts';
 import { makePlayerSoldier } from './soldier.ts';
 
-type Figure = ReturnType<typeof makePlayerSoldier>;
+type Figure = Pick<ReturnType<typeof makePlayerSoldier>, 'root' | 'pose' | 'dispose'>;
 const fired = (event: GameEvent) => event.type === 'fire';
 
 // Only the simulation clock moves the skeleton. Redrawing a pause frame is idempotent.
