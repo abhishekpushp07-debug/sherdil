@@ -1112,3 +1112,5 @@ P079.20 | missing file | Keep the checks in the owning rendering module and the 
 P079.21 | missing file | Header, objectives, boss bar, power timers, radio and rifle cards are drawn by separate render modules.
 
 P079.22 | missing file | Mirror the new strings without touching recorded mission runs.
+
+P079.23 | missing file | Update ordered route and screen fixtures for the new settings page.

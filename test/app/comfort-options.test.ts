@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { newSave } from '../../src/app/save.ts';
+import { SCREENS } from '../../src/app/screens.ts';
+import { actionFor, createSettingsController } from '../../src/app/settings.ts';
 import { press, release, startStory, tick as tickStory } from '../../src/app/story.ts';
 import { heartbeat } from '../../src/audio/sfx.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
@@ -93,4 +96,20 @@ test('comfort: words in three languages', () => {
     for (const label of row) assert.ok(label.trim().length > 0 && label.length < 24, `${key}: ${label}`);
     assert.match(row[1], /\p{Script=Devanagari}/u, key);
   }
+});
+
+test('comfort: screen list has five rows', () => {
+  const screen = SCREENS.find(({ id }) => id === 'comfort');
+  assert.ok(screen);
+  assert.deepEqual(screen.elements.filter(({ kind }) => kind === 'list').map(row => row.content),
+    ['comfort.lessShake', 'comfort.bigText', 'comfort.leftPause', 'comfort.holdSkip', 'comfort.numbers']);
+  assert.ok(screen.elements.some(element => element.kind === 'button' && element.content === 'menu.back'));
+
+  const settings = SCREENS.find(({ id }) => id === 'settings');
+  const button = settings?.elements.find(element => element.kind === 'button' && element.content === 'settings.comfort');
+  const info = settings?.elements.find(element => element.content === 'value:info');
+  assert.ok(button && info && button.y + button.h <= info.y);
+  const controller = createSettingsController({ getSave: newSave, t: key => key });
+  assert.equal(actionFor(button.content), 'comfort');
+  assert.deepEqual(controller.action(button.content), { kind: 'push', id: 'comfort' });
 });

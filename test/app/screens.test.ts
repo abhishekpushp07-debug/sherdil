@@ -33,7 +33,7 @@ test('screens: loader rejects a box off screen', () => {
 });
 
 test('screens: the shipped list loads', () => {
-  assert.equal(SCREENS.length, 22);
+  assert.equal(SCREENS.length, 23);
   const title = SCREENS.find(definition => definition.id === 'title');
   assert.ok(title?.elements.some(item => item.kind === 'text' && item.content === 'app.title'));
   assert.ok(SCREENS.some(definition => definition.id === 'hud'));

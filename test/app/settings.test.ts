@@ -29,7 +29,7 @@ test('settings actions: every row', () => {
   assert.ok(screen);
   const tappable = screen.elements.filter(({ kind }) => kind === 'list' || kind === 'button');
   assert.deepEqual(tappable.map(({ content }) => actionFor(content)),
-    ['sound', 'music', 'vibrate', 'blood', 'shake', 'lang', 'privacy', 'credits', 'back', 'reset']);
+    ['sound', 'music', 'vibrate', 'blood', 'shake', 'lang', 'privacy', 'credits', 'comfort', 'back', 'reset']);
   assert.ok(tappable.some(({ content }) => content === 'settings.credits'));
   assert.equal(actionFor('value:info'), null);
 });

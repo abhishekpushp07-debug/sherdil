@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.20 [SOL] [T1] Format numbers in the chosen style (repaired)
 - [x] P079.21 [SOL] [T1] Show numbers in that style everywhere (repaired)
 - [x] P079.22 [SOL] [T1] Add the comfort words in three languages (repaired)
-- [ ] P079.23 [SOL] [T1] Add the comfort section to settings
+- [x] P079.23 [SOL] [T1] Add the comfort section to settings (repaired)
 - [ ] P079.24 [SOL] [T1] Bind the rows and test they apply
 - [ ] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
 
@@ -229,7 +229,7 @@ If stuck: Only add rows; changing an existing string can break other screens.
 ### P079.23  Add the comfort section to settings   [SOL] [T1]
 Goal:   The design has a five row comfort screen, and the settings comfort button maps to opening it.
 Read:   design/screens.json, src/app/settings.ts, test/app/settings.test.ts
-Change: design/screens.json, src/app/settings.ts, test/app/comfort.test.ts
+Change: design/screens.json, src/app/settings.ts, test/app/comfort-options.test.ts, test/app/screens.test.ts, test/app/settings.test.ts
 Do:     1. Write the test "comfort: screen list has five rows", also asserting actionFor(settings.comfort) pushes the comfort screen. 2. Add a comfort screen with title, five rows and a back button. 3. Add the settings.comfort button in free space above the version line. 4. Add its action in settings.ts so every settings button still has one.
 Check:  npm run test:one -- "comfort: screen list has"
 Expect: 1 pass, 0 fail

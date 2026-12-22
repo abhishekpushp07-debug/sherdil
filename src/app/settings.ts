@@ -11,7 +11,7 @@ import type { Command, Controller } from './router.ts';
 import { newSave, type Save } from './save.ts';
 import { hitTest, pressScale, SCREENS, type ScreenDef } from './screens.ts';
 
-export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'shake' | 'lang' | 'privacy' | 'credits' | 'back' | 'reset';
+export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'shake' | 'lang' | 'privacy' | 'credits' | 'comfort' | 'back' | 'reset';
 
 export function actionFor(content: string): SettingsAction | null {
   switch (content) {
@@ -23,6 +23,7 @@ export function actionFor(content: string): SettingsAction | null {
     case 'settings.lang': return 'lang';
     case 'settings.privacy': return 'privacy';
     case 'settings.credits': return 'credits';
+    case 'settings.comfort': return 'comfort';
     case 'menu.back': return 'back';
     case 'settings.reset': return 'reset';
     default: return null;
@@ -33,7 +34,7 @@ export function rowLabel(action: SettingsAction, save: Save, t: (key: string) =>
   if (action === 'back') return t('menu.back');
   const name = t(`settings.${action}`);
   switch (action) {
-    case 'privacy': case 'credits': case 'reset': return name;
+    case 'privacy': case 'credits': case 'comfort': case 'reset': return name;
     case 'lang': return `${name}: ${LANG_NAMES[save.lang]}`;
     default: return `${name}: ${t(save[action] ? 'settings.on' : 'settings.off')}`;
   }
@@ -117,7 +118,7 @@ export function createSettingsController({
     action(content) {
       const action = actionFor(content);
       if (action === 'back') return { kind: 'pop' };
-      if (action === 'credits') return { kind: 'push', id: 'credits' };
+      if (action === 'credits' || action === 'comfort') return { kind: 'push', id: action };
       if (action === 'privacy') {
         showPrivacyNotice = !openLink(links.privacy);
         return { kind: 'stay' };
