@@ -24,7 +24,8 @@ internal class CoverGrid(pieces: List<Cover>) {
         for (piece in pieces) {
             val entry = Entry(piece)
             val (left, top, right, bottom) = piece.shape.bounds
-            for (column in cell(left)..cell(right)) for (row in cell(top)..cell(bottom)) {
+            // The margin keeps a piece on a border or a corner from being lost to rounding.
+            for (column in cell(left - HAIR)..cell(right + HAIR)) for (row in cell(top - HAIR)..cell(bottom + HAIR)) {
                 cells.getOrPut(key(column, row)) { ArrayList(2) } += entry
             }
         }

@@ -16,8 +16,10 @@ class StateGuardTest {
         java.lang.Long::class.java to 77L,
         StanceChange::class.java to StanceChange(Stance.PRONE, 3),
         Action::class.java to Action.Reload(ReloadStage.MID, 9),
+        Shelter::class.java to Shelter(cover = 1, heading = 2.0, Guard.DUCKED),
         Reserve::class.java to Reserve(Calibre.MM762 to 5),
         Aim::class.java to Aim().also { it.settle = 4 },
+        Armour::class.java to Armour(ArmourLevel.TWO, 5.0),
     )
 
     private fun changed(field: Field, owner: Any): Any {
@@ -53,7 +55,7 @@ class StateGuardTest {
                 checked++
             }
         }
-        assertTrue(checked >= 41, "Only $checked fields were checked")
+        assertTrue(checked >= 45, "Only $checked fields were checked")
     }
 
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also { it.civilians += Civilian(90, Vec2(1.0, 1.0)) }
