@@ -47,16 +47,22 @@ export function ridges(width: number, depth: number): Mesh {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const normal = geometry.getAttribute('normal');
-  const color = new Color(), snow = new Color(0xe5eff7);
+  const color = new Color(), snow = new Color(0xe5eff7), shade = new Color(0xa4bfdb);
   const colors = new Float32Array(pos.length);
   const uv = new Float32Array(pos.length / 3 * 2);
   for (let i = 0; i < pos.length / 3; i++) {
     const x = pos[i * 3]!, h = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!;
     const grain = hash(i, 75), streak = noise(x * .15, z * .13);
     const bed = .5 + .5 * Math.sin(h * 2.9 + x * .76 + z * .22 + streak * 8);
-    const deposit = normal.getY(i) + Math.min(.28, h * .012) + streak * .25 + grain * .2;
-    color.setHex(0x656468).multiplyScalar(.42 + bed * .45 + grain * .48);
-    color.lerp(snow, smooth((deposit - .77) * 4)).multiplyScalar(.7 + .32 * streak);
+    // Snow catches on ledges. Less sticks to steep, wind-scoured faces,
+    // even near the top. Vary the snow edge along the folded rock strata.
+    const sunward = Math.max(0, normal.getY(i) * .71 - normal.getX(i) * .55 - normal.getZ(i) * .44);
+    const exposure = .14 * (streak - .5) + .075 * (grain - .5) + .052 * (bed - .5);
+    const deposit = normal.getY(i) + Math.min(.066, h * .0035) + exposure;
+    const cover = smooth((deposit - .645) * 5.1);
+    color.setHex(0x655f5b).multiplyScalar(.34 + bed * .48 + grain * .41);
+    color.lerp(shade, cover).lerp(snow, cover * (.22 + .78 * sunward));
+    color.multiplyScalar(.77 + .29 * streak);
     color.toArray(colors, i * 3);
     uv[i * 2] = (z + .2 * x) / 13;
     uv[i * 2 + 1] = (.9 * h + Math.abs(x - width / 2) * .8) / 14;
