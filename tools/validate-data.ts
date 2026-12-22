@@ -1,6 +1,7 @@
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
 import { ENEMIES } from '../src/core/data/enemies.ts';
-import type { EnemyDef, EnemyKind, WeaponDef, WeaponId } from '../src/core/types.ts';
+import { ENDLESS, MISSIONS } from '../src/core/data/missions.ts';
+import type { EnemyDef, EnemyKind, MissionDef, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 export type Problem = { table: string; id: string | number; message: string };
 
@@ -49,8 +50,18 @@ export function checkEnemies(enemies: Readonly<Record<EnemyKind, EnemyDef>>): Pr
   });
 }
 
+function insideMap(point: MissionDef['start'], size: MissionDef['size']): boolean {
+  return point.x >= 0 && point.x <= size.w && point.y >= 0 && point.y <= size.h;
+}
+
+export function checkMissions(missions: readonly MissionDef[]): Problem[] {
+  return checkRows('missions', missions, (mission) => mission.id, (mission, report) => {
+    if (!insideMap(mission.start, mission.size)) report('start lies outside the map');
+  });
+}
+
 export function validateAll(): Problem[] {
-  return [...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES)];
+  return [...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS])];
 }
 
 function main(): void {

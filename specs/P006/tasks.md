@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P006.03 [SOL] [T1] Check every weapon has eight levels
 - [x] P006.04 [SOL] [T1] Check weapon numbers only improve with level
 - [x] P006.05 [SOL] [T1] Check enemies have positive hp and radius
-- [ ] P006.06 [SOL] [T1] Check every mission starts inside its map
+- [x] P006.06 [SOL] [T1] Check every mission starts inside its map
 - [ ] P006.07 [SOL] [T1] Check obstacles lie inside the map
 - [ ] P006.08 [SOL] [T1] Check wave timings are sensible
 - [ ] P006.09 [SOL] [T1] Check supply drops are in time order

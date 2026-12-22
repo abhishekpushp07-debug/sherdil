@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
+import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
 import type { WeaponDef, WeaponLevel } from '../../src/core/types.ts';
-import { checkEnemies, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
+import { checkEnemies, checkMissions, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
 
 test('validate: clean data has no problems', () => {
   assert.deepEqual(validateAll(), []);
@@ -56,4 +57,19 @@ test('validate: enemies have hp and radius', () => {
   const problems = checkEnemies(broken);
   assert.deepEqual(problems.map((p) => p.id), ['sipahi', 'tez', 'bhaari', 'sniper', 'drone']);
   assert.deepEqual(problems.map((p) => p.message.split(' ')[0]), ['hp', 'radius', 'speed', 'hp', 'radius']);
+});
+
+test('validate: start is inside the map', () => {
+  assert.deepEqual(checkMissions([...MISSIONS, ENDLESS]), []);
+  const mission = MISSIONS[0]!;
+  assert.deepEqual(checkMissions([
+    { ...mission, start: { x: 0, y: 0 } },
+    { ...ENDLESS, start: { x: ENDLESS.size.w, y: ENDLESS.size.h } },
+  ]), []);
+  const problems = checkMissions([
+    { ...mission, start: { ...mission.start, x: -1 } },
+    { ...ENDLESS, start: { ...ENDLESS.start, y: ENDLESS.size.h + 1 } },
+  ]);
+  assert.deepEqual(problems.map((p) => p.id), [mission.id, ENDLESS.id]);
+  assert.ok(problems.every((p) => p.table === 'missions' && p.message.startsWith('start')));
 });
