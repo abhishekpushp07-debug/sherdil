@@ -2,21 +2,21 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P051.01 [SOL] [T1] Test that night limits weapon aiming
-- [ ] P051.02 [SOL] [T1] Test that night limits saathi aiming
-- [ ] P051.03 [SOL] [T1] Move the hidden-enemy rule into one function
-- [ ] P051.04 [SOL] [T1] Test flare timing on a night mission
-- [ ] P051.05 [SOL] [T1] Test that roshni lifts night vision
-- [ ] P051.06 [SOL] [T1] Test soldier speed in a blizzard
-- [ ] P051.07 [SOL] [T1] Test enemy speed in a blizzard
-- [ ] P051.08 [SOL] [T1] Test blizzard vision with and without night
-- [ ] P051.09 [SOL] [T1] Test shell numbers for every shelled mission
-- [ ] P051.10 [SOL] [T1] Test shell landing spread and damage
-- [ ] P051.11 [SOL] [T1] Test boulder spawn and speed
-- [ ] P051.12 [SOL] [T1] Test that a boulder damages once
-- [ ] P051.13 [SOL] [T1] Test that boulders break on cover
-- [ ] P051.14 [SOL] [T1] Test the march rule and aggro distance
-- [ ] P051.15 [SOL] [T1] Test march spawn side
+- [x] P051.01 [SOL] [T1] Test that night limits weapon aiming (repaired)
+- [ ] P051.02 [SOL] [T1] Test that night limits saathi aiming (repaired)
+- [ ] P051.03 [SOL] [T1] Move the hidden-enemy rule into one function (repaired)
+- [ ] P051.04 [SOL] [T1] Test flare timing on a night mission (repaired)
+- [ ] P051.05 [SOL] [T1] Test that roshni lifts night vision (repaired)
+- [ ] P051.06 [SOL] [T1] Test soldier speed in a blizzard (repaired)
+- [ ] P051.07 [SOL] [T1] Test enemy speed in a blizzard (repaired)
+- [ ] P051.08 [SOL] [T1] Test blizzard vision with and without night (repaired)
+- [ ] P051.09 [SOL] [T1] Test shell numbers for every shelled mission (repaired)
+- [ ] P051.10 [SOL] [T1] Test shell landing spread and damage (repaired)
+- [ ] P051.11 [SOL] [T1] Test boulder spawn and speed (repaired)
+- [ ] P051.12 [SOL] [T1] Test that a boulder damages once (repaired)
+- [ ] P051.13 [SOL] [T1] Test that boulders break on cover (repaired)
+- [ ] P051.14 [SOL] [T1] Test the march rule and aggro distance (repaired)
+- [ ] P051.15 [SOL] [T1] Test march spawn side (repaired)
 - [ ] P051.16 [SOL] [T1] Name the darkness states for drawing
 - [ ] P051.17 [SOL] [T5] Check the night and storm gradient
 - [ ] P051.18 [SOL] [T1] Make snow streaks a tested function
@@ -30,18 +30,18 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 ### P051.01  Test that night limits weapon aiming   [SOL] [T1]
 Goal:   A test proves no gun fires at an enemy farther than the night vision radius.
-Read:   src/core/combat.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: night stops aiming past vision" in test/core.test.ts. 2. On mission 5 keep one sipahi 300 px east of the soldier and remove all others. 3. Call fireWeapons once without step and assert no fire event. 4. Move it to 200 px, set p.cd.insas to 0, call again and assert one fire event.
+Read:   src/core/combat.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: night stops aiming past vision" in test/rules/weather.test.ts. 2. On mission 5 keep one sipahi 300 px east of the soldier and remove all others. 3. Call fireWeapons once without step and assert no fire event. 4. Move it to 200 px, set p.cd.insas to 0, call again and assert one fire event.
 Check:  npm run test:one -- "weather: night stops aiming past vision"
 Expect: 1 pass, 0 fail
 If stuck: Do not call step, because the enemy walks into sight and the soldier then fires.
 
 ### P051.02  Test that night limits saathi aiming   [SOL] [T1]
 Goal:   A test proves the saathi also cannot aim past the night vision radius.
-Read:   src/core/combat.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: night limits saathi aim" in test/core.test.ts. 2. On mission 5 put one rifle saathi on its slot and one enemy 260 px from the saathi. 3. Call updateSaathi once and assert no shot was added. 4. Move the enemy to 200 px from the saathi, set its cd to 0 and assert one shot.
+Read:   src/core/combat.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: night limits saathi aim" in test/rules/weather.test.ts. 2. On mission 5 put one rifle saathi on its slot and one enemy 260 px from the saathi. 3. Call updateSaathi once and assert no shot was added. 4. Move the enemy to 200 px from the saathi, set its cd to 0 and assert one shot.
 Check:  npm run test:one -- "weather: night limits saathi aim"
 Expect: 1 pass, 0 fail
 If stuck: Sight is measured from the saathi here, so take both distances from its position.
@@ -49,116 +49,116 @@ If stuck: Sight is measured from the saathi here, so take both distances from it
 ### P051.03  Move the hidden-enemy rule into one function   [SOL] [T1]
 Goal:   The drawing code asks one tested function whether night or storm hides an enemy.
 Read:   src/render/draw.ts, src/core/combat.ts
-Change: src/render/weather.ts, src/render/draw.ts, test/app/weather.test.ts
-Do:     1. Write the test "weather: far enemy is hidden at night" in test/app/weather.test.ts. 2. In it also assert the text of src/render/draw.ts contains isHidden(. 3. Add isHidden(w, e) in weather.ts: beyond vision plus 30 px, except bunker and boss. 4. Use isHidden in drawWorld and delete the old inline test there.
+Change: src/render/weather.ts, src/render/draw.ts, test/rules/weather.test.ts
+Do:     1. Write the test "weather: far enemy is hidden at night" in test/rules/weather.test.ts. 2. In it also assert the text of src/render/draw.ts contains isHidden(. 3. Add isHidden(w, e) in weather.ts: beyond vision plus 30 px, except bunker and boss. 4. Use isHidden in drawWorld and delete the old inline test there.
 Check:  npm run test:one -- "weather: far enemy is hidden at night"
 Expect: 1 pass, 0 fail
 If stuck: Keep the 30 px margin, or enemies will pop in late at the edge.
 
 ### P051.04  Test flare timing on a night mission   [SOL] [T1]
 Goal:   A test proves a flare starts every 32 seconds on mission 5 and lasts 6 seconds.
-Read:   src/core/goals.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: flare fires on time and ends" in test/core.test.ts. 2. Call updateScript each tick on a fresh mission 5 world, without moving enemies. 3. Assert no flare at 31 seconds, one flare event at 32, and darkness again after 38.
+Read:   src/core/goals.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: flare fires on time and ends" in test/rules/weather.test.ts. 2. Call updateScript each tick on a fresh mission 5 world, without moving enemies. 3. Assert no flare at 31 seconds, one flare event at 32, and darkness again after 38.
 Check:  npm run test:one -- "weather: flare fires on time and ends"
 Expect: 1 pass, 0 fail
 If stuck: Small float error adds up, so allow one tick either side of each time.
 
 ### P051.05  Test that roshni lifts night vision   [SOL] [T1]
 Goal:   A test proves reveal time restores full sight at night but not in a storm.
-Read:   src/core/combat.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: roshni lifts the night" in test/core.test.ts. 2. On mission 5 set p.reveal to 12 and assert vision returns 9999. 3. On mission 18 do the same and assert vision equals the blizzard value, 280.
+Read:   src/core/combat.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: roshni lifts the night" in test/rules/weather.test.ts. 2. On mission 5 set p.reveal to 12 and assert vision returns 9999. 3. On mission 18 do the same and assert vision equals the blizzard value, 280.
 Check:  npm run test:one -- "weather: roshni lifts the night"
 Expect: 1 pass, 0 fail
 If stuck: Do not change vision(); the storm limit is meant to stay.
 
 ### P051.06  Test soldier speed in a blizzard   [SOL] [T1]
 Goal:   A test proves the soldier walks at the mission's blizzard speed factor.
-Read:   src/core/sim.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: blizzard slows the soldier" in test/core.test.ts. 2. For missions 8, 14 and 18 step once with full right stick from open ground. 3. Assert the distance equals base speed times the mission factor times one tick.
+Read:   src/core/sim.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: blizzard slows the soldier" in test/rules/weather.test.ts. 2. For missions 8, 14 and 18 step once with full right stick from open ground. 3. Assert the distance equals base speed times the mission factor times one tick.
 Check:  npm run test:one -- "weather: blizzard slows the soldier"
 Expect: 1 pass, 0 fail
 If stuck: Ice or an obstacle changes speed, so place the soldier on clear ground first.
 
 ### P051.07  Test enemy speed in a blizzard   [SOL] [T1]
 Goal:   A test proves walking enemies move at the mission's blizzard speed factor.
-Read:   src/core/foes.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: blizzard slows the enemy" in test/core.test.ts. 2. For missions 8, 14 and 18 place one sipahi 200 px away on clear ground. 3. Step once and assert its distance moved equals speed times factor times one tick.
+Read:   src/core/foes.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: blizzard slows the enemy" in test/rules/weather.test.ts. 2. For missions 8, 14 and 18 place one sipahi 200 px away on clear ground. 3. Step once and assert its distance moved equals speed times factor times one tick.
 Check:  npm run test:one -- "weather: blizzard slows the enemy"
 Expect: 1 pass, 0 fail
 If stuck: Separation pushes enemies apart, so keep only one enemy in the world.
 
 ### P051.08  Test blizzard vision with and without night   [SOL] [T1]
 Goal:   A test proves storm vision holds by day and the smaller limit wins when both apply.
-Read:   src/core/combat.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: storm vision takes the smaller limit" in test/core.test.ts. 2. Assert vision is 300 on mission 8 and 360 on mission 14. 3. Assert mission 18 gives 280 both with and without a flare.
+Read:   src/core/combat.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: storm vision takes the smaller limit" in test/rules/weather.test.ts. 2. Assert vision is 300 on mission 8 and 360 on mission 14. 3. Assert mission 18 gives 280 both with and without a flare.
 Check:  npm run test:one -- "weather: storm vision takes the smaller limit"
 Expect: 1 pass, 0 fail
 If stuck: A flare only lifts the night limit, never the storm limit.
 
 ### P051.09  Test shell numbers for every shelled mission   [SOL] [T1]
 Goal:   A test proves each shelled mission drops the right count, radius, damage and fuse.
-Read:   src/core/goals.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: shelling matches each mission table" in test/core.test.ts. 2. Loop over every mission with shelling and call updateScript until the first volley. 3. Assert blast count, radius, damage and fuse equal that mission's modifiers record.
+Read:   src/core/goals.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: shelling matches each mission table" in test/rules/weather.test.ts. 2. Loop over every mission with shelling and call updateScript until the first volley. 3. Assert blast count, radius, damage and fuse equal that mission's modifiers record.
 Check:  npm run test:one -- "weather: shelling matches each mission table"
 Expect: 1 pass, 0 fail
 If stuck: The fuse counts down only in updateBlasts, so it still equals the table here.
 
 ### P051.10  Test shell landing spread and damage   [SOL] [T1]
 Goal:   A test proves shells land within 200 px and hurt the soldier at most once each.
-Read:   src/core/combat.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: shells land near and hit once" in test/core.test.ts. 2. Make one volley on mission 7 and assert both offsets are within 200 px. 3. Put the soldier inside one blast, run its fuse out, and assert one damage amount. 4. Put the soldier outside and assert no damage.
+Read:   src/core/combat.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: shells land near and hit once" in test/rules/weather.test.ts. 2. Make one volley on mission 7 and assert both offsets are within 200 px. 3. Put the soldier inside one blast, run its fuse out, and assert one damage amount. 4. Put the soldier outside and assert no damage.
 Check:  npm run test:one -- "weather: shells land near and hit once"
 Expect: 1 pass, 0 fail
 If stuck: Two blasts can overlap, so clear the list and add your own for damage checks.
 
 ### P051.11  Test boulder spawn and speed   [SOL] [T1]
 Goal:   A test proves boulders appear on schedule, above the soldier, at the mission speed.
-Read:   src/core/goals.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: boulders roll on the clock" in test/core.test.ts. 2. For missions 9 and 19 call updateScript until the first rock shot appears. 3. Assert time equals every, y is 760 px above, and x stays within the map. 4. Assert vel.y equals the mission speed and vel.x is zero.
+Read:   src/core/goals.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: boulders roll on the clock" in test/rules/weather.test.ts. 2. For missions 9 and 19 call updateScript until the first rock shot appears. 3. Assert time equals every, y is 760 px above, and x stays within the map. 4. Assert vel.y equals the mission speed and vel.x is zero.
 Check:  npm run test:one -- "weather: boulders roll on the clock"
 Expect: 1 pass, 0 fail
 If stuck: The x position is random within 300 px and clamped 40 px from the edges.
 
 ### P051.12  Test that a boulder damages once   [SOL] [T1]
 Goal:   A test proves one boulder takes its damage once while it rolls through the soldier.
-Read:   src/core/combat.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: a boulder hurts only once" in test/core.test.ts. 2. Place one rock shot just above the soldier on mission 9, with obstacles cleared. 3. Call updateShots for two seconds and assert health fell by the boulder damage times scale.dmg.
+Read:   src/core/combat.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: a boulder hurts only once" in test/rules/weather.test.ts. 2. Place one rock shot just above the soldier on mission 9, with obstacles cleared. 3. Call updateShots for two seconds and assert health fell by the boulder damage times scale.dmg.
 Check:  npm run test:one -- "weather: a boulder hurts only once"
 Expect: 1 pass, 0 fail
 If stuck: Copy the mission before clearing obstacles, or other tests see the change.
 
 ### P051.13  Test that boulders break on cover   [SOL] [T1]
 Goal:   A test proves rocks, posts and trucks stop a boulder but sandbags and wire do not.
-Read:   src/core/combat.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: a boulder breaks on cover" in test/core.test.ts. 2. Build a copied mission with one obstacle directly between a boulder and the soldier. 3. For rock, post and truck assert the boulder is gone and health is full. 4. For sandbag and wire assert the soldier is hurt.
+Read:   src/core/combat.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: a boulder breaks on cover" in test/rules/weather.test.ts. 2. Build a copied mission with one obstacle directly between a boulder and the soldier. 3. For rock, post and truck assert the boulder is gone and health is full. 4. For sandbag and wire assert the soldier is hurt.
 Check:  npm run test:one -- "weather: a boulder breaks on cover"
 Expect: 1 pass, 0 fail
 If stuck: COVER value 1 breaks boulders; the sandbag's 0.5 does not count.
 
 ### P051.14  Test the march rule and aggro distance   [SOL] [T1]
 Goal:   A test proves marching enemies head for the far edge and turn on a near soldier.
-Read:   src/core/foes.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: march walks down and turns close" in test/core.test.ts. 2. On mission 6 place a sipahi 300 px to one side and assert it walks down. 3. Place it 100 px away and assert it walks toward the soldier. 4. Push one past the exit line and assert leaks rose by one.
+Read:   src/core/foes.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: march walks down and turns close" in test/rules/weather.test.ts. 2. On mission 6 place a sipahi 300 px to one side and assert it walks down. 3. Place it 100 px away and assert it walks toward the soldier. 4. Push one past the exit line and assert leaks rose by one.
 Check:  npm run test:one -- "weather: march walks down and turns close"
 Expect: 1 pass, 0 fail
 If stuck: The turn distance is MARCH_AGGRO, 120 px, so test well either side of it.
 
 ### P051.15  Test march spawn side   [SOL] [T1]
 Goal:   A test proves bridge missions spawn every walking enemy at the far end.
-Read:   src/core/foes.ts, test/core.test.ts
-Change: test/core.test.ts
-Do:     1. Write the test "weather: march enemies come from far end" in test/core.test.ts. 2. Step missions 6 and 16 for 20 seconds, picking card 0 whenever cards open. 3. Record each new enemy's first position, leaving out enemies with fixed true. 4. Assert each recorded one starts within 10 px of y 20.
+Read:   src/core/foes.ts, test/rules/weather.test.ts
+Change: test/rules/weather.test.ts
+Do:     1. Write the test "weather: march enemies come from far end" in test/rules/weather.test.ts. 2. Step missions 6 and 16 for 20 seconds, picking card 0 whenever cards open. 3. Record each new enemy's first position, leaving out enemies with fixed true. 4. Assert each recorded one starts within 10 px of y 20.
 Check:  npm run test:one -- "weather: march enemies come from far end"
 Expect: 1 pass, 0 fail
 If stuck: Enemies placed by the map have fixed set to true, so leave them out.

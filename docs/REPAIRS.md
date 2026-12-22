@@ -428,3 +428,33 @@ P050.15 | missing file | was: test/core.test.ts, src/core/sim.ts | now: test/rul
 P050.16 | missing file | was: src/core/sim.ts, test/core.test.ts | now: test/rules/tunneling.test.ts. Keep the contact fixtures together. Any rule correction has its own named check and commit.
 
 P050.17 | missing file | was: test/core.test.ts, src/core/foes.ts | now: test/rules/tunneling.test.ts. Keep the contact fixtures together. Any rule correction has its own named check and commit.
+
+P051.01 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.02 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.03 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/app/weather.test.ts.
+
+P051.04 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.05 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.06 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.07 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.08 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.09 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.10 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.11 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.12 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.13 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.14 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
+
+P051.15 | missing file | Keep the weather fixtures in test/rules/weather.test.ts instead of test/core.test.ts.
