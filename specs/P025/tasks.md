@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.04 [ASTRA] [T1] Stop stepping while paused (repaired)
 - [x] P025.05 [SOL] [T1] Add the pause strings (repaired)
 - [x] P025.06 [SOL] [T1] Point the design list at string keys (repaired)
-- [ ] P025.07 [SOL] [T1] Draw the pause panel
+- [x] P025.07 [SOL] [T1] Draw the pause panel (repaired)
 - [ ] P025.08 [SOL] [T1] Draw the countdown number
 - [ ] P025.09 [SOL] [T1] Find the tapped pause button
 - [ ] P025.10 [SOL] [T5] Open pause from the HUD button
@@ -85,7 +85,7 @@ If stuck: The toggles row has a descriptive content string, not a key, so skip l
 ### P025.07  Draw the pause panel   [SOL] [T1]
 Goal:   The pause panel shows over a dimmed, frozen battlefield with title and three buttons.
 Read:   src/app/pause.ts, design/screens.json, src/app/drawScreen.ts
-Change: src/app/pause.ts, test/app/pause.test.ts
+Change: src/app/pause-view.ts, test/app/pause-view.test.ts
 Do:     1. Write the test "pause: panel writes title and buttons": four translated words when paused, nothing when running. 2. Add drawPause(ctx, state, toggles, t) using the screen drawing routine. 3. Draw the dim layer first, then the panel, title and three buttons at their design boxes. 4. Draw nothing when the state is running.
 Check:  npm run test:one -- "pause: panel writes title"
 Expect: 1 pass, 0 fail
