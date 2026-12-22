@@ -1,7 +1,7 @@
 import shop from '../../design/shop.json' with { type: 'json' };
 import type { SoldierLook } from '../render/draw.ts';
 import { uniformLook } from './home.ts';
-import { totalStars } from './progress.ts';
+import { MISSIONS } from '../core/data/missions.ts';
 import { spendCoins, type Save } from './save.ts';
 
 // Resolve a worn uniform, sharing the home portrait's fallback.
@@ -26,7 +26,15 @@ export const ITEMS: readonly ShopItem[] = Object.freeze(tabs.flatMap(tab =>
   shop[tab].map(({ id, name, coins, stars }): ShopItem =>
     Object.freeze({ id: `${tab}:${id}`, tab, rowId: id, name, coins, stars }))));
 
-export { totalStars };
+// Only valid story records may satisfy a threshold, even on a damaged save.
+export function totalStars(save: Pick<Save, 'stars'>): number {
+  let total = 0;
+  for (const { id } of MISSIONS) {
+    const n = save?.stars?.[id];
+    if (n !== undefined && Number.isInteger(n) && n > 0 && n <= 3) total += n;
+  }
+  return total;
+}
 
 type Inventory = Pick<Save, 'owned' | 'wearing' | 'coins' | 'stars'>;
 export type ItemState = { kind: 'worn' } | { kind: 'owned' } | { kind: 'buyable' }
@@ -35,19 +43,24 @@ export type ItemState = { kind: 'worn' } | { kind: 'owned' } | { kind: 'buyable'
 const byId = new Map<string, ShopItem>(ITEMS.map(item => [item.id, item]));
 const slot = { uniforms: 'uniform', guns: 'gun', helmets: 'helmet' } as const;
 
+function lookup(save: Inventory, id: string): ShopItem | undefined {
+  const item = byId.get(id);
+  if (item && Array.isArray(save?.owned?.[item.tab])
+    && typeof save.wearing?.[slot[item.tab]] === 'string') return item;
+  return undefined;
+}
+
 function owns(save: Inventory, item: ShopItem): boolean {
-  const owned = save.owned?.[item.tab];
-  return (item.coins === 0 && item.stars === 0)
-    || (Array.isArray(owned) && owned.includes(item.rowId));
+  return (item.coins === 0 && item.stars === 0) || save.owned[item.tab].includes(item.rowId);
 }
 
 export function itemState(save: Inventory, id: string): ItemState {
-  const item = byId.get(id);
+  const item = lookup(save, id);
   if (!item) return { kind: 'unknown' };
   if (owns(save, item)) {
-    return save.wearing?.[slot[item.tab]] === item.rowId ? { kind: 'worn' } : { kind: 'owned' };
+    return save.wearing[slot[item.tab]] === item.rowId ? { kind: 'worn' } : { kind: 'owned' };
   }
-  if (item.stars && (!save.stars || totalStars(save) < item.stars)) return { kind: 'need-stars' };
+  if (item.stars && totalStars(save) < item.stars) return { kind: 'need-stars' };
   if (item.coins && (!Number.isSafeInteger(save.coins) || save.coins < item.coins)) return { kind: 'no-coins' };
   return { kind: 'buyable' };
 }
@@ -69,7 +82,7 @@ export function buy(save: Save, id: string): BuyResult {
 export type WearResult = { kind: 'ok'; save: Save } | { kind: 'not-owned' | 'unknown' };
 
 export function wear(save: Save, id: string): WearResult {
-  const item = byId.get(id);
+  const item = lookup(save, id);
   if (!item) return { kind: 'unknown' };
   if (!owns(save, item)) return { kind: 'not-owned' };
   const wearing = { ...save.wearing, [slot[item.tab]]: item.rowId };

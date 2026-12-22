@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { memoryStorage } from '../../src/platform/storage.ts';
-import { loadSave, newSave, SAVE_KEY, writeSave } from '../../src/app/save.ts';
+import { loadSave, newSave, SAVE_KEY, type Save, writeSave } from '../../src/app/save.ts';
 import { buy, ITEMS, itemState, totalStars, wear } from '../../src/app/shop.ts';
 
 test('shop: 26 items with unique ids', () => {
@@ -152,4 +152,26 @@ test('shop: all 26 items can be had', () => {
     assert.equal(save.wearing[slot[tab]], rowId, id);
     assert.equal(itemState(save, id).kind, 'worn', id);
   }
+});
+
+test('shop: unknown id and empty save are safe', () => {
+  const save = newSave();
+  for (const id of ['', 'guns:net', 'uniforms:gold', 'helmets:gold:extra', '__proto__']) {
+    assert.deepEqual(itemState(save, id), { kind: 'unknown' });
+    assert.deepEqual(buy(save, id), { kind: 'unknown' });
+    assert.deepEqual(wear(save, id), { kind: 'unknown' });
+  }
+  assert.equal(buy(save, 'guns:sand').kind, 'no-coins');
+  assert.equal(buy(save, 'uniforms:patch').kind, 'need-stars');
+  const empty = {} as Save;
+  assert.notEqual(buy(empty, 'helmets:net').kind, 'ok');
+  assert.notEqual(wear(empty, 'guns:steel').kind, 'ok');
+  assert.notEqual(buy({ ...empty, coins: 500 }, 'helmets:net').kind, 'ok');
+  assert.equal(totalStars(empty), 0);
+  save.stars = { 1: 10, 2: Infinity, 3: NaN, 42: 3 };
+  assert.equal(buy(save, 'uniforms:patch').kind, 'need-stars');
+  save.stars = { 1: 3, 2: 3, 3: 3, 4: 1 };
+  const earned = buy(save, 'uniforms:patch');
+  assert.equal(earned.kind, 'ok');
+  assert.equal(earned.save.coins, 0);
 });

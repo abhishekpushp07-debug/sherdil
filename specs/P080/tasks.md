@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.15 [SOL] [T1] Refuse to buy the same item twice
 - [x] P080.16 [SOL] [T1] Never let coins go below zero
 - [x] P080.17 [SOL] [T1] Test buying all twenty-six items
-- [ ] P080.18 [SOL] [T1] Test the shop edge cases
+- [x] P080.18 [SOL] [T1] Test the shop edge cases
 - [ ] P080.19 [SOL] [T1] Play the buy sound on success
 - [ ] P080.20 [SOL] [T1] Play locked and say why
 - [ ] P080.21 [ASTRA] [T1] Fail the build on any payment word
