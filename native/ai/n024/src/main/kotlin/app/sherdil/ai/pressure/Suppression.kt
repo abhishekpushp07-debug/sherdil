@@ -72,7 +72,10 @@ private fun shake(gun: Gun, bloom: Double) {
 /** One round that passed close to one man. */
 data class NearRound(val who: Long, val shot: Event.Shot)
 
-/** The soldier felt a round pass. Strength is his suppression. Bearing is the shooter's from where he faces, positive to the right. */
+/**
+ * The soldier felt a round pass. Strength is all his suppression after that round, so a screen shows the newest or the darkest
+ * event and never adds them up. Bearing is the shooter's from where he faces, positive to the right.
+ */
 data class Suppressed(val strength: Double, val bearing: Double) : Event
 
 /** Every round of this tick beside every living man it passed, whoever fired it. */
