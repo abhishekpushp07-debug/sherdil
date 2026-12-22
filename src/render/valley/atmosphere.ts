@@ -2,10 +2,50 @@ import { Color, DirectionalLight, FogExp2, HemisphereLight, Scene, SRGBColorSpac
 import type { Vec } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 
+// Extend the daylight above the first row of painted clouds. Keep the skyline
+// on the same texels below it, where foreground peaks meet the distant plate.
+function daySky(image: HTMLImageElement, plate: Texture) {
+  const w = image.naturalWidth, h = image.naturalHeight;
+  if (!w || !h || !image.ownerDocument) return null;
+  const pad = Math.ceil(h * (plate.offset.y + plate.repeat.y - 1));
+  // Reclaim the off-screen left edge and forest hidden beneath the valley.
+  // Keep the same texel budget and align shifts to the visible mip levels.
+  const left = Math.floor(w * plate.offset.x / 16) * 16;
+  const canvas = image.ownerDocument.createElement('canvas');
+  canvas.width = w - left;
+  canvas.height = Math.floor(w * h / canvas.width / 16) * 16;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  // Soft cirrus at altitude. Carry the wisps upwind into the sky below.
+  ctx.drawImage(image, 0, 0, w * .31, h * .08, 0, 0, canvas.width, pad);
+  ctx.save();
+  ctx.transform(1, 0, -3.4, -1.95, -left, pad);
+  ctx.drawImage(image, 0, 0, w, h * .052, 0, 0, w, h * .052);
+  ctx.transform(-1, 0, 0, 1, 2 * w, 0);
+  ctx.drawImage(image, 0, 0, w, h * .052, 0, 0, w, h * .052);
+  ctx.restore();
+  const sky = ctx.createLinearGradient(0, 0, 0, pad);
+  sky.addColorStop(0, 'rgba(38,87,141,.60)');
+  sky.addColorStop(.63, '#7394c0');
+  sky.addColorStop(.76, 'rgba(115,148,192,.85)');
+  sky.addColorStop(1, 'rgba(115,148,192,0)');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, pad);
+  ctx.drawImage(image, -left, pad);
+  plate.offset.x = (plate.offset.x * w - left) / canvas.width;
+  plate.offset.y = 1 - ((1 - plate.offset.y) * h + pad) / canvas.height;
+  plate.repeat.x *= w / canvas.width;
+  plate.repeat.y *= h / canvas.height;
+  plate.image = canvas;
+  plate.needsUpdate = true;
+  return canvas;
+}
+
 // A fixed distant skyline. Every foreground surface is depth-tested geometry.
 export function atmosphere(image: HTMLImageElement, portrait: boolean) {
   const scene = new Scene();
   const plate = new Texture(image);
+  let day: HTMLCanvasElement | null | undefined;
   plate.colorSpace = SRGBColorSpace;
   plate.needsUpdate = true;
   const span = portrait ? 840 : 545;
@@ -44,6 +84,7 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     // the last half second of the warm illumination die out over the moonlight.
     const flare = afterDusk ? Math.min(1, secondsLeft * 2) : 0;
     night.copy(moon).lerp(embers, flare);
+    if (!portrait && !afterDusk && !limited && day === undefined) day = daySky(image, plate);
     scene.background = afterDusk ? night : limited ? storm : plate;
     fog.color.set(afterDusk ? night : limited ? storm : 0xbad3df);
     // At 220 m the high pass still needs rock detail. Haze softens the
@@ -55,5 +96,10 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     sun.color.set(afterDusk ? 0xa0caff : 0xffe0ba).lerp(flareLight, flare);
     fill.intensity = afterDusk ? .32 + .12 * flare : .55;
   }
-  return { scene, light, dispose: () => { plate.dispose(); sun.shadow.dispose(); } };
+  function dispose() {
+    plate.dispose();
+    sun.shadow.dispose();
+    if (day) day.width = 0;
+  }
+  return { scene, light, dispose };
 }
