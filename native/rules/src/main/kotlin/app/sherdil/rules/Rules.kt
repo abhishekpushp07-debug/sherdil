@@ -30,6 +30,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.STANCE, ::changeStance)
             .with(Stage.STANCE, ::takeCover)
             .with(Stage.MOVE, ::moveSoldier)
+            .with(Stage.MOVE, ::stepAside)
             .with(Stage.STAMINA, ::spendStamina)
             .with(Stage.SENSES, ::lookAround)
             .with(Stage.AIM, ::chooseTarget)

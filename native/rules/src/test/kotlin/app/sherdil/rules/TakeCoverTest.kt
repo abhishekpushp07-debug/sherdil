@@ -157,6 +157,58 @@ class TakeCoverTest {
         assertEquals(0.0, screened.chanceOnSoldier(), "Another piece can still block the flanker")
     }
 
+    @Test
+    fun `Cover · peeking past high cover clears the side`() {
+        val duck = Input(aad = true, holdFire = true)
+        val peek = Input(holdFire = true)
+        val post = Shape.Box(28.0, 28.0, 2.0, 0.4)
+        for (kind in listOf(CoverKind.STONE_WALL_HIGH, CoverKind.BRICK_WALL)) for ((x, side) in listOf(29.7 to 0.6, 28.3 to -0.6)) {
+            val at = Vec2(x, 29.0)
+            val world = world(at, kind to post, foe = Vec2(x, 10.0)).play(duck, ticks = 10)
+            assertEquals(emptyList(), world.visible)
+            world.play(peek, ticks = 10)
+            assertEquals(Guard.PEEKING to Stance.STAND, world.soldier.guard to world.soldier.stance)
+            assertEquals(side, world.soldier.pos.x - x, 1e-9, "$kind")
+            assertEquals(listOf(9L), world.visible)
+            world.play(duck, ticks = 10)
+            assertEquals(Guard.DUCKED, world.soldier.guard)
+            assertEquals(0.0, distance(at, world.soldier.pos), 1e-9, "He comes back")
+            assertEquals(emptyList(), world.visible)
+        }
+
+        fun World.stepped(): Double {
+            val from = soldier.pos
+            play(duck, ticks = 10).play(peek, ticks = 10)
+            return soldier.pos.x - from.x
+        }
+        val ahead = Vec2(29.7, 10.0)
+        assertEquals(0.0, world(ahead.copy(y = 29.0), CoverKind.STONE_WALL_LOW to post, foe = ahead).stepped(), "He looks over low cover")
+        assertEquals(0.0, world(Vec2(29.0, 29.0), CoverKind.BRICK_WALL to Shape.Box(20.0, 28.0, 18.0, 0.4), foe = ahead).stepped(), "Neither side is clear")
+        assertEquals(0.0, world(Vec2(29.7, 29.0), CoverKind.BRICK_WALL to post, foe = Vec2(40.0, 25.0)).stepped(), "He sees well from here")
+        val shut = world(Vec2(29.7, 29.0), CoverKind.BRICK_WALL to post, CoverKind.BRICK_WALL to Shape.Box(30.1, 28.0, 0.4, 4.0), foe = ahead)
+        assertEquals(0.0, shut.stepped(), 1e-9, "Another wall stands there")
+
+        val shutOut = world(Vec2(29.7, 29.0), CoverKind.BRICK_WALL to post, foe = ahead)
+        shutOut.stepped()
+        shutOut.addCover(CoverKind.CRATE, Shape.Box(28.9, 28.6, 1.0, 1.0))
+        shutOut.play(duck, ticks = 10)
+        assertTrue(shutOut.soldier.pos.x >= 30.25 - 1e-9, "The way back is shut")
+        assertEquals(Vec2(0.0, 0.0), shutOut.soldier.shelter?.lean, "His place is where he stands now")
+    }
+
+    @Test
+    fun `Cover · peeking looks for the last target first`() {
+        val world = world(Vec2(30.0, 29.0), CoverKind.BRICK_WALL to Shape.Box(29.5, 28.0, 1.0, 0.4), foe = Vec2(24.0, 10.0))
+        val nearer = world.addFoe(FoeKind.BANDOOKCHI, Vec2(36.0, 14.0))
+        world.soldier.aim.target = 9
+        world.play(Input(aad = true, holdFire = true), ticks = 5).play(Input(holdFire = true), ticks = 10)
+        assertEquals(listOf(9L), world.visible)
+        world.play(Input(aad = true, holdFire = true), ticks = 10)
+        world.foes[0].surrendered = true
+        world.play(Input(holdFire = true), ticks = 10)
+        assertEquals(listOf(nearer), world.visible, "A man who gave up is no target")
+    }
+
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)
 
     /** A sandbag wall along y = 28 to 28.4, this wide, and a soldier somewhere south of it. */
