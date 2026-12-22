@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import effects from '../../design/effects.json' with { type: 'json' };
+import haptics from '../../design/haptics.json' with { type: 'json' };
 import soundMap from '../../design/sound-map.json' with { type: 'json' };
 import sounds from '../../design/sfx.json' with { type: 'json' };
 import { WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
@@ -40,4 +41,8 @@ test('sound map: insas fire', () => {
 test('sound map: insas impact', () => {
   const row = soundMap.find(item => item.weapon === 'insas' && item.event === 'impact');
   assert.equal(row?.sound, 'none');
+});
+
+test('haptics: insas row', () => {
+  assert.equal(haptics.find(row => row.weapon === 'insas')?.vibration, 'none');
 });
