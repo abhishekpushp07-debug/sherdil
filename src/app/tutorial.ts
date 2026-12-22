@@ -32,6 +32,11 @@ const defaultTriggers: readonly PromptTrigger[] = [
     when: world => world.pickups.some(({ kind, pos }) => kind === 'josh' && dist2(pos, world.p.pos) <= 220 ** 2),
     done: (world, start) => world.stats.joshCollected > start.joshCollected,
   },
+  {
+    id: 'tut.cover', seconds: 6,
+    when: world => world.m.obstacles.some(({ kind, pos }) => kind === 'rock' && dist2(pos, world.p.pos) <= 250 ** 2)
+      && (world.shots.some(shot => shot.side === 'them') || world.enemies.some(enemy => enemy.aimAt !== null)),
+  },
 ];
 
 export function tutStart(seen: readonly string[]): TutState {

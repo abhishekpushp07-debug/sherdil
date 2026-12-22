@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
 import { tutSeen, tutStart, tutStep, type PromptTrigger } from '../../src/app/tutorial.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
+import type { Shot } from '../../src/core/types.ts';
 
 function tutorialWorld(mission = 1) {
   return createWorld(missionById(mission), 42, expectedLoadout(mission));
@@ -121,4 +123,30 @@ test('tutorial: josh prompt waits for a near drop', () => {
   assert.equal(tutStep(josh, world, false, 6).active, null);
   world.stats.joshCollected++;
   assert.equal(tutStep(josh, world, false, 0).active, null);
+});
+
+test('tutorial: cover prompt needs fire and a rock', () => {
+  const world = tutorialWorld(2);
+  const start = tutStart([]);
+  const { x, y } = world.p.pos;
+  const shot: Shot = { side: 'them', pos: { x, y }, vel: { x: 0, y: 1 }, damage: 1, pierce: 0, life: 1, r: 1, hit: [] };
+  world.shots = [shot];
+  world.m = { ...world.m, obstacles: [{ kind: 'rock', pos: { x: x + 251, y }, r: 40 }] };
+  assert.equal(tutStep(start, world, false, 0).active, null);
+
+  world.m = { ...world.m, obstacles: [{ kind: 'rock', pos: { x: x + 250, y }, r: 40 }] };
+  world.shots = [];
+  assert.equal(tutStep(start, world, false, 0).active, null);
+  world.shots = [{ ...shot, side: 'us' }];
+  assert.equal(tutStep(start, world, false, 0).active, null);
+
+  world.shots = [shot];
+  const cover = tutStep(start, world, false, 0);
+  assert.equal(cover.active, 'tut.cover');
+  assert.equal(tutStep(cover, world, false, 6).active, null);
+
+  world.shots = [];
+  const sniper = spawn(world, 'sniper', { x: x + 800, y }, 0, false);
+  sniper.aimAt = { x, y };
+  assert.equal(tutStep(start, world, false, 0).active, 'tut.cover');
 });
