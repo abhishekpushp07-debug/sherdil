@@ -66,6 +66,10 @@ test('haptics: insas row', () => {
   assert.equal(haptics.find(row => row.weapon === 'insas')?.vibration, 'none');
 });
 
+test('haptics: lmg row', () => {
+  assert.equal(haptics.find(row => row.weapon === 'lmg')?.vibration, 'none');
+});
+
 test('unlocks: insas row', () => {
   const unlock = unlocks.find(row => row.id === 'insas');
   assert.deepEqual(unlock, { id: 'insas', icon: 'insas', title: WEAPONS.insas.name, textKey: 'card.insas' });

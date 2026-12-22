@@ -1,3 +1,4 @@
 [
- { "weapon": "insas", "vibration": "none" }
+ { "weapon": "insas", "vibration": "none" },
+ { "weapon": "lmg", "vibration": "none" }
 ]
