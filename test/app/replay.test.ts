@@ -285,3 +285,14 @@ test('replay: broken text is refused', () => {
   assert.deepEqual(unpackLog('{'), { kind: 'bad', reason: 'Invalid replay JSON' });
   assert.deepEqual(unpackLog('null'), { kind: 'bad', reason: 'Invalid replay header' });
 });
+
+test('replay: five minutes under 20 kB', () => {
+  const { log, world } = recordBot(8, 1999);
+  assert.ok(log.end >= 9000);
+  const packed = packLog(log);
+  const bytes = Buffer.byteLength(packed, 'utf8');
+  assert.ok(bytes < 20480, `Packed replay measured ${bytes} bytes`);
+  const replay = unpackLog(packed);
+  assert.equal(replay.kind, 'ok');
+  assert.equal(fingerprint(playLog(replay.log)), fingerprint(world));
+});

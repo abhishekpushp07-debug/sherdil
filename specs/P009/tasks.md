@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.14 [SOL] [T1] Pack a log into a short string
 - [x] P009.15 [SOL] [T1] Pack long gaps and picks
 - [x] P009.16 [SOL] [T1] Refuse broken log text
-- [ ] P009.17 [SOL] [T1] Keep a five minute log under 20 kB
+- [x] P009.17 [SOL] [T1] Keep a five minute log under 20 kB
 - [ ] P009.18 [SOL] [T1] Save a bot replay to a file
 - [ ] P009.19 [SOL] [T1] Play a replay file
 - [ ] P009.20 [SOL] [T1] Explain bad replay files clearly
