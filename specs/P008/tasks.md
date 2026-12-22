@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P008 Crowd speed: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P008.22 [ASTRA] [T5] Skip hit tests for shots far from everyone (skipped by P007.24)
 - [x] P008.23 [ASTRA] [T5] Measure the shot early-out (skipped by P007.24)
 - [x] P008.24 [ASTRA] [T5] Run the golden check and write the result (skipped by P007.24)
-- [ ] P008.25 [SOL] [T2] Phase gate: converge phase 8
+- [x] P008.25 [SOL] [T2] Phase gate: converge phase 8
 
 ### P008.01  Record whether speed work runs at all   [SOL] [T5]
 Goal:   docs/PERFORMANCE.md has a phase 8 section saying whether the speed pockets run or are skipped.
@@ -252,3 +254,9 @@ Do:     1. Walk the success list in spec.md and point at the code or test for ea
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not mark it Converged while any success line still has nothing to point at.
+
+## Phase evidence
+
+- The measured decision and the difference between the two runs are recorded in `docs/PERFORMANCE.md`. Stress p99 was 3.848 ms on the decision run and 5.576 ms in the preceding six-case check.
+- Each conditional card from P008.02 through P008.24 directed a skip. All 23 are excluded from delivered work. No performance improvement is claimed.
+- The source and tests were unchanged from the P007 gate, including the golden record. There are no candidate changes to compare or retain.
