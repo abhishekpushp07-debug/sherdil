@@ -45,6 +45,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.FIRE, ::advanceSwap)
             .with(Stage.FIRE, ::drawOnDry)
             .with(Stage.ITEMS, ::takeItem)
+            .with(Stage.ITEMS, ::walkOver)
             .with(Stage.END, ::endRun)
     }
 }
