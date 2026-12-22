@@ -184,13 +184,25 @@ let pick = -1;
 let cardViews: CardView[] = [];
 let selection: CardSelection = { kind: 'idle' };
 let cardsOpenedAt = 0;
+// Keep input and the card overlay on the same clock. Only effects advance during the ring.
+const ringDuration = 300;
+const ringSteps = Math.round(ringDuration / (DT * 1000));
+let ringStep = ringSteps;
+function showLevelRing(now: number): void {
+  const age = ringDuration + now - cardsOpenedAt;
+  const target = now >= cardsOpenedAt ? ringSteps : Math.floor(age / (1000 * DT));
+  while (ringStep < target) {
+    fxStep(fx, []);
+    ringStep++;
+  }
+}
 let tutorial = tutStart(save.seen);
 let arrowTimer = 0;
 const hintArea = SCREENS.find(s => s.id === 'hud')!.elements.find(e => e.content === 'tutorial prompt')!;
 let choiceAt = 0;
 
 function selectUpgrade(index: CardIndex | null): void {
-  if (index === null || !cardViews[index] || selection.kind !== 'idle' || pick >= 0) return;
+  if (ringStep < ringSteps || index === null || !cardViews[index] || selection.kind !== 'idle' || pick >= 0) return;
   const now = performance.now();
   const next = chooseCard(selection, index, now - cardsOpenedAt);
   if (next === selection) return;
@@ -207,6 +219,7 @@ function resetInput(preserveChoice = false): void {
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   held.clear();
   if (!preserveChoice) {
+    ringStep = ringSteps;
     pick = -1;
     selection = { kind: 'idle' };
   }
@@ -290,6 +303,7 @@ function updateCountdown(now: number): void {
   if (pauseState.kind === 'running') {
     // Preserve the amount of growth seen on the last frame before the interruption.
     if (selection.kind === 'chosen') choiceAt = now;
+    if (ringStep < ringSteps) cardsOpenedAt = now + ringDuration - ringStep * (DT * 1000);
     loop = loopResume(loop);
     screen = { at: 'play' };
   } else invalidate();
@@ -519,7 +533,7 @@ function draw(now: number): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused' || screen.at === 'revive') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
-    const drawn3d = valley.play(c, world, fx, L, null, playing);
+    const drawn3d = valley.play(c, world, fx, L, null, playing, ringStep);
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
     if (!drawn3d) drawWorld(c, world, fx, L, null, true, uniformColors(save));
@@ -569,7 +583,7 @@ function draw(now: number): void {
       }
       return;
     }
-    if (cardsShown(world.status, pauseState)) {
+    if (ringStep === ringSteps && cardsShown(world.status, pauseState)) {
       const chosen = selection.kind === 'chosen' ? selection.index : pick;
       const elapsed = selection.kind === 'chosen' ? selection.elapsed : Infinity;
       drawCards(c, cardViews, L, chosen, reducedMotion?.matches ? 0 : elapsed);
@@ -972,6 +986,7 @@ function frame(now: number): void {
   if (screen.at === 'revive') tickChance(now);
   if (screen.at === 'paused') updateCountdown(now);
   if (screen.at === 'play' && world) {
+    if (world.status === 'choosing' && ringStep < ringSteps) showLevelRing(now);
     if (world.status === 'choosing' && selection.kind === 'chosen') {
       const update = tickCards(selection, now - choiceAt);
       choiceAt = now;
@@ -1007,7 +1022,7 @@ function frame(now: number): void {
       if (screen.at === 'title' && !route && !pageAway) invalidate();
     }, 50);
   }
-  if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0 || selection.kind === 'chosen')) invalidate();
+  if (screen.at === 'play' && (world?.status === 'playing' || ringStep < ringSteps || pick >= 0 || selection.kind === 'chosen')) invalidate();
 }
 
 function playTick(now: number, realStep: number): 'go' | 'stop' {
@@ -1034,7 +1049,10 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
     if (sound === 'levelup') world.events = world.events.filter(event => event.type !== 'levelup');
     if (sound) play(sound);
     const current = world;
-    if (current.status === 'choosing') cardsOpenedAt = now;
+    if (current.status === 'choosing') {
+      cardsOpenedAt = now + ringDuration;
+      ringStep = 0;
+    }
     cardViews = current.status === 'choosing' ? choiceViews(current) : [];
   }
   if (world.events.length) {

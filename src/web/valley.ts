@@ -47,7 +47,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
   let titleStart: number | undefined;
   let titleSettled = false;
   let viewMode: FieldView = 'valley';
-  let drawnTick = -1;
+  let drawnTick = -1, drawnRing = -1;
   let drawnDown = false, drawnBlood = false;
   let drawnHelmet = false, drawnJacket = false;
   let sizeDirty = true;
@@ -176,7 +176,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     c.drawImage(resting, 0, 0, 720, 640);
     return true;
   }
-  function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean): boolean {
+  function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean, ringStep = 0): boolean {
     if (!playing) muteFootsteps();
     if (!image.naturalWidth) return false;
     try {
@@ -196,10 +196,11 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
       const down = w.status === 'lost' && w.p.hp <= 0;
       // Choosing a card can unlock visible gear on the same tick as the last draw.
       const helmet = w.p.passives.helmet > 0, jacket = w.p.passives.jacket > 0;
-      if (drawnTick !== w.tick || drawnBlood !== fx.blood || drawnDown !== down || helmet !== drawnHelmet || jacket !== drawnJacket) {
+      if (drawnTick !== w.tick || drawnRing !== ringStep || drawnBlood !== fx.blood || drawnDown !== down || helmet !== drawnHelmet || jacket !== drawnJacket) {
         field.update(fx, viewMode === 'close');
         renderer.render(field.scene, field.camera);
         drawnTick = w.tick;
+        drawnRing = ringStep;
         drawnBlood = fx.blood;
         drawnDown = down;
         drawnHelmet = helmet;

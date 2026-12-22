@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.18 [SOL] [T5] Match the blast to its row (repaired)
 - [x] P075.19 [SOL] [T5] Match screen shake to its row (repaired)
 - [x] P075.20 [SOL] [T5] Match the hurt flash to its row (repaired)
-- [ ] P075.21 [SOL] [T5] Show the level-up ring before cards
+- [x] P075.21 [SOL] [T5] Show the level-up ring before cards (repaired)
 - [ ] P075.22 [SOL] [T5] Match the boss shield to its row
 - [ ] P075.23 [ASTRA] [T1] Check every animation ignores frame rate
 - [ ] P075.24 [ASTRA] [T5] Measure draw time after and compare
@@ -211,7 +211,7 @@ If stuck: Blood off does not remove this glow; it is a damage warning.
 ### P075.21  Show the level-up ring before cards   [SOL] [T5]
 Goal:   The level-up sparks visibly leave the soldier before the cards cover him.
 Read:   src/web/main.ts, src/render/fx.ts, design/animations.json
-Change: src/web/main.ts, docs/ANIMATIONS.md
+Change: src/web/main.ts, src/web/valley.ts, docs/ANIMATIONS.md
 Do:     1. When choosing begins, keep calling fxStep with no events for 0.3 s in main.ts. 2. Draw the cards and accept card taps only after that delay. 3. Do not call the rules step during the delay. 4. Tick the Level-up row in docs/ANIMATIONS.md.
 Check:  LOOK: npm run build, level up in mission 1: a ring flies out, then cards appear; docs/ANIMATIONS.md has Level-up ticked.
 Expect: the ring, then the three cards, and a ticked row
