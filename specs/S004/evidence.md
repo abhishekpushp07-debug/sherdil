@@ -1,0 +1,1 @@
+S004.22 | SEE: npm run see -- sight | out/see/sight.png | Four foes have east-facing cones. Solid green rays reach foes 6 and 7 in the open. Dashed red rays reach foes 4 and 5 behind the high boulder and brick wall. The labels and cover heights are readable at full and half size.

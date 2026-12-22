@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.30 [STD] [T1] Initialize an independent sight list per world
 - [x] S004.20 [STD] [T1] Keep the soldier sight list
 - [x] S004.21 [STD] [T1] Make a sight test ground
-- [ ] S004.22 [MAX] [T5] Draw cones and blocked rays
+- [x] S004.22 [MAX] [T5] Draw cones and blocked rays
 - [ ] S004.23 [STD] [T1] Let the test player hide
 - [ ] S004.24 [STD] [T3] Re-record golden runs on purpose
 - [ ] S004.28 [STD] [T4] Measure blocked and clear sight in the crowd
