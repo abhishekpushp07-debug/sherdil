@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { botWith } from '../../src/core/bot.ts';
-import { cardOdds } from '../../tools/card-odds.ts';
+import { cardOdds, neverOffered } from '../../tools/card-odds.ts';
 import { spread, failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
@@ -143,4 +143,18 @@ test('card odds: the same seed gives the same counts', () => {
   for (const share of Object.values(shares)) assert.ok(share >= 0 && share <= 1);
   assert.deepEqual(cardOdds(1, 4), { 'weapon:insas': 1, heal: 1 });
   assert.throws(() => cardOdds(1, 0), /positive integer/);
+});
+
+test('card never: a card with zero share is listed', () => {
+  const loadout = { weapons: ['insas', 'sniper'], passives: ['helmet', 'jacket'], saathi: ['rifle', 'medic'] } as const;
+  const first = {
+    eligible: ['weapon:insas', 'passive:helmet', 'saathi:rifle'] as const,
+    shares: { 'weapon:insas': .7, 'passive:helmet': 0 },
+  };
+  const later = {
+    eligible: ['passive:helmet', 'saathi:rifle'] as const,
+    shares: { 'saathi:rifle': .3 },
+  };
+  assert.deepEqual(neverOffered(loadout, [first, later]), ['passive:helmet']);
+  assert.deepEqual(neverOffered(loadout, [first, { ...later, shares: { ...later.shares, 'passive:helmet': .2 } }]), []);
 });
