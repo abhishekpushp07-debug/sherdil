@@ -86,3 +86,7 @@ export function creditsRoll(seconds: number, contentHeight: number): { y: number
   const y = Math.max(-height, VIEW.h - 60 * elapsed);
   return { y, done: y + height <= 0 };
 }
+
+export function endingNext(step: 'homecoming' | 'credits'): 'credits' | 'result' {
+  return step === 'homecoming' ? 'credits' : 'result';
+}

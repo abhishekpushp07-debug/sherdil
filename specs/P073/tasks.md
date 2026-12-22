@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.15 [SOL] [T1] Mark the Part 2 cards as seen
 - [x] P073.16 [SOL] [T1] Time the credits roll
 - [x] P073.17 [SOL] [T1] Draw the credits roll
-- [ ] P073.18 [SOL] [T1] Roll credits after the homecoming card
+- [x] P073.18 [SOL] [T1] Roll credits after the homecoming card
 - [ ] P073.19 [SOL] [T5] Add replay buttons to credits
 - [ ] P073.20 [SOL] [T1] Make replay change nothing
 - [ ] P073.21 [SOL] [T1] Block ads during the endings

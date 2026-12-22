@@ -1,4 +1,4 @@
-import { afterWin, markPart2, part2Due } from '../app/endings.ts';
+import { afterWin, endingNext, markPart2, part2Due } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
 import climbSource from '../../art/valley/climb.webp';
 import { createFlag } from '../app/flag.ts';
@@ -798,6 +798,7 @@ const controllers: RouterState['controllers'] = {
   missions: missionList,
   brief: briefing,
   hud: idleController,
+  win: idleController,
   endless: createEndlessController({ getSave: () => save, t: L, backdrop: mountain, net: offlineNet, invalidate }),
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits,
@@ -875,7 +876,8 @@ function frame(now: number): void {
   if (route && top(route.stack) === 'story') storyCards.tick(now);
   if (route && top(route.stack) === 'credits') {
     const roll = credits.tick((now - (route.changedAt ?? now)) / 1000);
-    if (roll && !pageAway) invalidate();
+    if (roll?.done) finishCredits();
+    else if (roll && !pageAway) invalidate();
   }
   if (!route && screen.at === 'missions') {
     route = { controllers, stack: ['home', 'missions'], changedAt: now };
@@ -1134,10 +1136,25 @@ function finishRun(): void {
     resetInput();
     valley.dismiss();
     flag.enter();
-    route = { controllers, stack: ['result', 'flag'], changedAt: performance.now() };
+    route = { controllers, stack: ['win', 'flag'], changedAt: performance.now() };
   } else if (ending.show === 'end20') {
-    openStory('end20', invalidate);
+    openStory('end20', rollCredits);
   }
+  invalidate();
+}
+
+function rollCredits(): void {
+  if (endingNext('homecoming') !== 'credits') return;
+  credits.enter();
+  credits.startRoll();
+  route = { controllers, stack: ['win', 'credits'], changedAt: performance.now() };
+  invalidate();
+}
+
+function finishCredits(): void {
+  if (endingNext('credits') !== 'result') return;
+  credits.leave();
+  route = undefined;
   invalidate();
 }
 
@@ -1176,6 +1193,7 @@ function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
   const now = performance.now();
   const next = tap(route, x, y, now);
+  if (top(route.stack) === 'credits' && top(next.stack) === 'win') return finishCredits();
   if (next !== route && top(route.stack) === 'brief' && next.pressed?.content === 'brief.hazards') {
     route = undefined;
     preview(briefing.id);
@@ -1377,6 +1395,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (top(route.stack) !== 'settings' || resetGuard.back().kind === 'pop') {
       const next = dispatch(route, 'menu.back');
+      if (top(next.stack) === 'win') return finishCredits();
       route = !inspected && top(next.stack) === 'title' ? undefined
         : { ...next, changedAt: performance.now(), pressed: null };
     }
