@@ -327,4 +327,30 @@ class DamageTest {
         assertEquals(1, draws(Weapon.INSAS, chance = 1.0, wall = true))
         assertEquals(3, draws(Weapon.INSAS, chance = 0.0), "One for the miss and two for where it lands")
     }
+
+    @Test
+    fun `Damage · distance weakens damage like accuracy`() {
+        assertEquals(listOf(27.0, 27.0), listOf(5.0, 45.0).map { damageAt(Weapon.INSAS, it) })
+        assertEquals(9.45, damageAt(Weapon.INSAS, 110.0), 1e-9)
+        assertEquals(0.0, damageAt(Weapon.INSAS, 127.0))
+        assertEquals(30.3, damageAt(Weapon.AK, 45.0), 0.05)
+
+        for (weapon in Weapon.entries) {
+            assertEquals(weapon.damage, damageAt(weapon, weapon.bestRange), "$weapon at its best range")
+            assertEquals(weapon.damage * 0.35, damageAt(weapon, weapon.maxRange * 1.0000001), 1e-4, "$weapon at its greatest range")
+            assertEquals(0.0, damageAt(weapon, weapon.maxRange * 1.16), "$weapon beyond it")
+        }
+        // High ground carries a round farther. It never makes it stronger than the weapon.
+        assertEquals(27.0, damageAt(Weapon.INSAS, 5.0, boost = 1.15))
+        assertEquals(27.0, damageAt(Weapon.INSAS, 45.0 * 1.15, boost = 1.15), 1e-9)
+
+        val field = Scenario("field", Size(20.0, 200.0), Vec2(10.0, 150.0), foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 105.0)))).world(seed = 7)
+        fun chanceAt(metres: Double): Double {
+            field.foes[0].pos = Vec2(10.0, 150.0 - metres)
+            return hitChance(field, field.soldier, field.foes[0], Weapon.INSAS)
+        }
+        for (metres in listOf(60.0, 80.0, 110.0, 127.0)) {
+            assertEquals(damageAt(Weapon.INSAS, metres) / 27.0, chanceAt(metres) / chanceAt(45.0), 1e-9, "Both fade alike at $metres m")
+        }
+    }
 }

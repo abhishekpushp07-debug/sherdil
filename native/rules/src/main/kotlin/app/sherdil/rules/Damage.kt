@@ -30,6 +30,9 @@ data class Hit(
     val scale: Double = 1.0,
 )
 
+/** What a round still does this far away. It fades as accuracy does, and high ground stretches the distance by the boost. */
+fun damageAt(weapon: Weapon, metres: Double, boost: Double = 1.0) = weapon.damage * rangeFactor(weapon, metres, boost)
+
 /** The chance that a hit is to the head. A shooter who stands still behind a real scope picks his spot. */
 fun headChance(shooter: Body, weapon: Weapon): Double {
     val still = if (shooter is Soldier) shooter.gait == Gait.STILL else shooter.velocity.length == 0.0
