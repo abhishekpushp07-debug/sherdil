@@ -313,6 +313,7 @@ export function drawWorld(
   if (fx.plane) drawPlaneShadow(c, fx.plane, cam);
   for (const b of w.blasts) { // warning circles: red = theirs (run), amber = ours
     const x = b.pos.x - cam.x, y = b.pos.y - cam.y, f = 1 - b.fuse / b.total;
+    if (b.side === 'them') disc(c, x, y, b.r, 'transparent', PAL.ink, 6);
     disc(c, x, y, b.r, b.side === 'them' ? 'rgba(214,48,49,0.13)' : 'rgba(243,156,18,0.10)', b.side === 'them' ? PAL.warn : PAL.ours, b.side === 'them' ? 3 : 1.5);
     disc(c, x, y, b.r * f, b.side === 'them' ? 'rgba(214,48,49,0.30)' : 'rgba(243,156,18,0.18)');
   }
