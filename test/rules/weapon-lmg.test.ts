@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fireWeapons, updateShots } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import type { Shot, World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -76,4 +80,42 @@ test('lmg: waits with no target', () => {
     bursts += lmgTriggers(world);
   }
   assert.equal(bursts, 1);
+});
+
+test('lmg: range and night limit', () => {
+  function fireAt(world: World, distance: number) {
+    world.enemies = [];
+    const dummy = spawn(world, 'sipahi', { x: world.p.pos.x + distance, y: world.p.pos.y }, 0, false);
+    fireWeapons(world);
+    return dummy;
+  }
+
+  const near = lmgRange();
+  const closeDummy = fireAt(near, 301);
+  assert.equal(lmgTriggers(near), 1);
+  const round = near.shots[0]!;
+  assert.equal(round.life, 300 / WEAPONS.lmg.speed);
+  // Align a target at the same distance with one ray to isolate projectile reach from ring phase.
+  const flightTime = 301 / Math.hypot(round.vel.x, round.vel.y);
+  closeDummy.pos = { x: near.p.pos.x + round.vel.x * flightTime, y: near.p.pos.y + round.vel.y * flightTime };
+  for (let tick = 0; tick < 30 && near.shots.length; tick++) updateShots(near);
+  assert.ok(closeDummy.hp < closeDummy.maxHp);
+
+  const outer = lmgRange();
+  const distantDummy = fireAt(outer, 359);
+  assert.equal(lmgTriggers(outer), 1);
+  for (let tick = 0; tick < 30 && outer.shots.length; tick++) updateShots(outer);
+  assert.equal(distantDummy.hp, distantDummy.maxHp);
+  const outside = lmgRange();
+  fireAt(outside, 360);
+  assert.equal(lmgTriggers(outside), 0);
+
+  for (const [distance, expected] of [[251, 1], [299, 1], [300, 0]] as const) {
+    const night = createWorld(missionById(5), 1999, { weapons: ['lmg'], passives: [], saathi: [] });
+    night.p.weapons.insas = 0;
+    night.p.weapons.lmg = 1;
+    night.goal.flare = 0;
+    fireAt(night, distance);
+    assert.equal(lmgTriggers(night), expected, `night target at ${distance} px`);
+  }
 });

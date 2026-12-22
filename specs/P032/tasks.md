@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.02 [SOL] [T1] Test the level 1 firing pattern
 - [x] P032.03 [SOL] [T1] Test the level 8 firing pattern
 - [x] P032.04 [SOL] [T1] Test that it waits when nothing is near
-- [ ] P032.05 [SOL] [T1] Test range and the night limit
+- [x] P032.05 [SOL] [T1] Test radial range and the night limit (repaired)
 - [ ] P032.06 [SOL] [T1] Test that the ring turns between bursts
 - [ ] P032.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P032.08 [SOL] [T5] Measure real damage per second
@@ -65,10 +65,10 @@ Expect: 1 pass, 0 fail
 If stuck: With no target the cooldown is set to 0.1 s, not to the full value.
 
 ### P032.05  Test range and the night limit   [SOL] [T1]
-Goal:   A test proves the LMG cannot aim beyond its range or beyond what the soldier can see.
+Goal:   Distinguish the rotating burst trigger from the flight distance and target radius.
 Read:   tools/range.ts, src/core/combat.ts, src/core/data/missions.ts
 Change: test/rules/weapon-lmg.test.ts
-Do:     1. Write the test "lmg: range and night limit". 2. Place one dummy just outside 300 px and assert it is never hurt. 3. Repeat on mission 5 with the dummy at 300 px and no flare; assert it is not targeted.
+Do:     1. Write the test "lmg: range and night limit". 2. Check the 300 px projectile lifetime and a hit that clips a dummy at 301 px. 3. Check the radial trigger immediately inside and at its cutoff of 360 px in daylight and 300 px on mission 5 with no flare.
 Check:  npm run test:one -- "lmg: range and night limit"
 Expect: 1 pass, 0 fail
 If stuck: Vision comes from vision(world); set goal.flare to 0 so the night is dark.

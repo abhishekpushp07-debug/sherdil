@@ -218,3 +218,5 @@ P030.22 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/ou
 P030.24 | missing file | was: src/web/main.ts, src/render/result.ts | now: src/web/main.ts, src/render/result.ts, src/web/outcome.ts. The outcome presenter owns bonus amounts. The home bar has its own format check in P030.27.
 
 P031.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep the new three-language hint in the design snapshot as well as the runtime.
+
+P032.05 | wrong fact | was: a dummy just past 300 px cannot be hurt | now: the LMG weapon record sets the radial burst trigger at 1.2 times the smaller of range and visibility. Its rounds can touch a dummy whose centre lies beyond their nominal travel. Test both cutoffs, the lifetime and an actual edge hit.
