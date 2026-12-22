@@ -4,6 +4,7 @@ import { assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './
 import assert from 'node:assert/strict';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 
 const mission = missionById(6);
 
@@ -27,4 +28,14 @@ test('m6: goal', () => {
   assert.equal(w.status, 'lost');
   assert.ok(w.goal.outside > goal.graceSeconds);
   assert.equal(w.goal.leaks, 0);
+});
+
+test('m6: weather', () => {
+  const w = worldWithoutWaves(mission);
+  assert.equal(w.m.modifiers.march, true);
+  const pos = { x: w.p.pos.x + 180, y: w.p.pos.y + 240 };
+  const enemy = spawn(w, 'sipahi', pos, 0, false);
+  updateEnemies(w);
+  assert.equal(enemy.pos.x, pos.x);
+  assert.ok(enemy.pos.y > pos.y);
 });
