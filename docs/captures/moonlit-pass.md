@@ -18,3 +18,7 @@ A 19-tick centered window filters only the tracking position. The camera starts 
 | 1157 | 8.567 | Final pose | 30 |
 
 The independent pilot pass matches the inputs, positions, yaw, health, kill count, flare and living enemy count of the full render. The raw frame hashes are all distinct.
+
+## V005.11 · Sound
+
+The audio pass uses the mission event stream, 31 boot contacts, wind and the game mixer. The offline Web Audio graph ran from the start to carry earlier sounds through the cut. The extracted section runs from 30.000 to 38.600 seconds. It has 82 voice starts and 412,800 mono samples at 48 kHz. The flare sound starts at 2.000 seconds in the clip. Short 50 ms and 150 ms fades protect the beginning and end from clicks. One gain adjustment applies to the entire clip.
