@@ -373,3 +373,21 @@ test('valley: enemy blast outlines have twelve gaps while grenades keep a contin
   effects.update(world,fx);
   assert.equal(hostile.count + friendly.count,0);
 });
+
+test('valley: sniper dashes widen during lock without shifting the end of the warning', () => {
+  const world = worldFor(1), effects = makeEffects(), fx = fxNew(false);
+  const { x,y } = world.p.pos;
+  const enemy = spawn(world,'sniper',{ x, y },0,false);
+  enemy.aimAt = { x: x + 300, y };
+  const aim = instanced(effects.root,'aim-warning');
+  for (const [remaining, width] of [[1.4,.083],[.7,.14525],[.001,.20741]] as const) {
+    enemy.aimT = remaining;
+    effects.update(world,fx);
+    assert.equal(aim.count,1);
+    const transform = matrixOf(aim);
+    assert.ok(Math.abs(new Vector3().setFromMatrixScale(transform).x - width) < .0001);
+    const tip = new Vector3(0,0,.5).applyMatrix4(transform);
+    assert.ok(Math.abs(tip.x - (x+560)/20) < .00001);
+    assert.ok(Math.abs(tip.z-y/20) < .00001);
+  }
+});

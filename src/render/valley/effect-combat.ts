@@ -5,6 +5,7 @@ import {
 import type { Group, Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DT, WEAPONS } from '../../core/data/arsenal.ts';
+import { ENEMIES } from '../../core/data/enemies.ts';
 import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
 import { RAIL_SECONDS, type Fx } from '../fx.ts';
@@ -168,8 +169,12 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
       const dz = enemy.aimAt.y - y;
       const distance = Math.hypot(dx, dz);
       if (!distance) continue;
-      const scale = 560 / distance;
-      visibleLine(aim, sight, x, y, x + dx * scale, y + dz * scale, 0.91, 0.083, HOSTILE);
+      const attack = ENEMIES.sniper.attack;
+      if (attack.kind !== 'snipe') continue;
+      const scale = attack.range / distance;
+      const lock = 1 - clamp(enemy.aimT / attack.aim, 0, 1);
+      const width = .083 + .1245 * lock;
+      visibleLine(aim, sight, x, y, x + dx * scale, y + dz * scale, .91, width, HOSTILE);
     }
   }
 
