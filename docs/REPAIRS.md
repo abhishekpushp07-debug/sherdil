@@ -852,3 +852,5 @@ P066.04 | missing file | was test/rules/mission-15.test.ts. Now test/rules/missi
 P066.05 | wrong fact | The first export bucket covers [0, 10) seconds, as specified by the 300-step check.
 
 P066.09 | missing file | was test/rules/mission-15.test.ts. Now test/rules/mission-15-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P066.10 | missing file | was test/app/progress.test.ts. Now test/rules/mission-15-results.test.ts. Reuse mission fixtures and keep each named check independent.

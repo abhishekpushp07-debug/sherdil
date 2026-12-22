@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import {
-  checkMissionStars,
+  checkMissionCoinReward, checkMissionStars,
 } from './mission-results.ts';
 
 test('m15: stars', () => checkMissionStars(15));
+test('progress: m15 reward', () => checkMissionCoinReward(15, 480));
