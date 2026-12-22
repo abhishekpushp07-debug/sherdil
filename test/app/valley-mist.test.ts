@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Matrix4 } from 'three';
 import { relief } from '../../src/render/valley/land-relief.ts';
-import { saddleBanks } from '../../src/render/valley/mist.ts';
+import { makeValleyMist, saddleBanks } from '../../src/render/valley/mist.ts';
 
 test('valley mist: three low banks follow the saddle outside the field', () => {
   for (const [width, depth] of [[70, 90], [75, 115], [23, 85], [45, 700]] as const) {
@@ -17,5 +18,24 @@ test('valley mist: three low banks follow the saddle outside the field', () => {
       assert.ok(bank.halfDepth > 6 * bank.halfHeight);
       if (i > 0) assert.ok(bank.z > banks[i - 1]!.z);
     }
+  }
+});
+
+test('valley mist: all volumes use one small depth-tested batch', () => {
+  const { mesh } = makeValleyMist(70, 90);
+  const { material, geometry } = mesh;
+  assert.equal(mesh.count, 3);
+  assert.equal(geometry.index?.count, 36);
+  assert.equal(material.transparent, true);
+  assert.equal(material.depthTest, true);
+  assert.equal(material.depthWrite, false);
+  assert.equal(mesh.castShadow, false);
+  assert.equal(mesh.receiveShadow, false);
+  assert.equal(Object.keys(material.uniforms).length, 1);
+  const matrix = new Matrix4();
+  for (const [i, bank] of saddleBanks(70, 90).entries()) {
+    mesh.getMatrixAt(i, matrix);
+    assert.deepEqual(matrix.elements.slice(12, 15).map(Math.fround),
+      [bank.x, bank.y, bank.z].map(Math.fround));
   }
 });
