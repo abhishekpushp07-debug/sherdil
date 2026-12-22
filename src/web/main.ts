@@ -9,7 +9,7 @@ import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from 
 import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
 import packageMetadata from '../../package.json' with { type: 'json' };
-import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
+import { BACKUP_KEY, createSaver, exportText, finishMission, recordMarks, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { webHaptics } from '../platform/haptics.ts';
@@ -38,7 +38,7 @@ import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, missionById } from '../core/data/missions.ts';
 import { createI18n, readLang } from '../app/i18n.ts';
 import { LANG_NAMES, STRINGS, type Lang } from '../core/data/strings.ts';
-import { createWorld, step } from '../core/sim.ts';
+import { createWorld, starMarks, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, camera, radioTopFor, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { clock, missionClock } from '../render/status.ts';
@@ -771,6 +771,7 @@ function playTick(now: number): 'go' | 'stop' {
     const summary = summarize(save, world);
     const before = { stars: { ...save.stars } };
     Object.assign(save, finishMission(save, summary, summary.byKind));
+    Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
     persist();
     guidePending = false;
     screen = { at: 'result', summary, unlocked: newUnlocks(before, save) };

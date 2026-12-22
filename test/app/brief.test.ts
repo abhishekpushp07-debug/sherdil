@@ -147,3 +147,12 @@ test('brief: marks are never forgotten', () => {
   const other = recordMarks(second, 1, healthy);
   assert.deepEqual(other.marks, { 1: { quick: false, healthy: true }, 2: { quick: true, healthy: true } });
 });
+
+test('brief: app records marks', () => {
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  const result = main.indexOf('finishMission(save, summary, summary.byKind)');
+  assert.ok(result >= 0);
+  const flush = main.indexOf('persist();', result);
+  assert.ok(flush > result);
+  assert.match(main.slice(result, flush), /recordMarks\(save, world\.m\.id, starMarks\(world\)\)/);
+});
