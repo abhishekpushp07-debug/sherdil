@@ -200,3 +200,14 @@ test('drawScreen: the inspector captions all shipped element kinds', () => {
     }
   }
 });
+
+test('drawScreen: palette stays local to a screen', () => {
+  const { ctx, sizes } = recordingContext();
+  const title = screen({ kind: 'text', content: 'title', x: 0, y: 0, w: 600, h: 65 });
+  const palette = { text: '#fff4de', button: '#29352c', buttonEdge: '#bc9e6f', row: '#24372e', rowEdge: '#54675b' };
+  drawScreen(ctx, title, key => key, { heading: 'title', palette });
+  assert.equal(ctx.fillStyle, palette.text);
+  drawScreen(ctx, title, key => key);
+  assert.equal(ctx.fillStyle, '#ffffff');
+  assert.deepEqual(sizes, [40, 28]);
+});

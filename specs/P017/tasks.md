@@ -5,6 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.01 [SOL] [T1] Add the settings screen strings (repaired)
 - [x] P017.02 [SOL] [T1] Turn design rows into settings actions
 - [x] P017.03 [SOL] [T1] Show each switch state in its label
+- [x] P017.26 [SOL] [T1] Style the settings heading and rows independently
 - [ ] P017.04 [SOL] [T5] Draw the settings screen from the design
 - [ ] P017.05 [SOL] [T5] Open settings from the title
 - [ ] P017.06 [SOL] [T1] Save the sound switch
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; new work goes only at the end of the list.
+
+### P017.26  Style the settings heading and rows independently   [SOL] [T1]
+Goal:   The settings page can match the field palette without recoloring other screens or resizing their headings.
+Read:   src/app/drawScreen.ts, test/app/drawScreen.test.ts
+Change: src/app/drawScreen.ts, test/app/drawScreen.test.ts
+Do:     Add optional theme colors and heading selector. Test with and without them on the same context.
+Check:  npm run test:one -- "drawScreen: palette stays local"
+Expect: 1 pass, 0 fail
+If stuck: Pass the options into the renderer at draw time.

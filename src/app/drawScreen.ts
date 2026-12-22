@@ -12,6 +12,14 @@ export type ScreenDrawOptions = {
   readonly icons?: Readonly<Record<string, IconPainter>>;
   readonly lists?: Readonly<Record<string, ListContent>>;
   readonly pressed?: { readonly content: string; readonly elapsedMs: number };
+  readonly heading?: string;
+  readonly palette?: {
+    readonly text: string;
+    readonly button: string;
+    readonly buttonEdge: string;
+    readonly row: string;
+    readonly rowEdge: string;
+  };
 };
 
 export function labelFor(content: string, t: (key: string) => string, values: Readonly<Record<string, string>>): string {
@@ -21,7 +29,7 @@ export function labelFor(content: string, t: (key: string) => string, values: Re
   return Object.hasOwn(values, key) ? values[key] ?? '' : '';
 }
 
-function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bold = false): void {
+function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bold = false, color: string = PAL.white): void {
   if (w <= 0 || h <= 0) return;
   const width = w - 2 * Math.min(12, w / 8);
   const font = (px: number) => `${bold ? '700' : '500'} ${px}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
@@ -35,7 +43,7 @@ function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bol
   const lines = spacing * fitted.lines.length <= h + 1e-8 ? fitted.lines : [label];
   const top = y + (h - (lines.length - 1) * spacing) / 2;
   c.font = font(fitted.size);
-  c.fillStyle = PAL.white;
+  c.fillStyle = color;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   for (const [i, line] of lines.entries()) {
@@ -44,6 +52,7 @@ function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bol
 }
 
 export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) => string, options?: ScreenDrawOptions): void {
+  const palette = options?.palette;
   for (const element of screen.elements) {
     const { kind, content, x, y, w, h } = element;
     if (options?.inspect && kind !== 'text' && kind !== 'button') {
@@ -55,16 +64,18 @@ export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) =
       case 'panel':
         box(c, x, y, w, h, '#193743', undefined, 12);
         break;
-      case 'text':
-        drawLabel(c, label(content), element, 28);
+      case 'text': {
+        const heading = content === options?.heading;
+        drawLabel(c, label(content), element, heading ? 40 : 28, heading, palette?.text);
         break;
+      }
       case 'button': {
         const pressed = options?.pressed;
         const scale = pressed?.content === content ? pressScale(pressed.elapsedMs) : 1;
         const width = w * scale, height = h * scale;
         const bounds = scale === 1 ? element : { x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height };
-        box(c, bounds.x, bounds.y, bounds.w, bounds.h, '#2c4b57', PAL.ink, 12 * scale);
-        drawLabel(c, label(content), bounds, 30 * scale, true);
+        box(c, bounds.x, bounds.y, bounds.w, bounds.h, palette?.button ?? '#2c4b57', palette?.buttonEdge ?? PAL.ink, 12 * scale);
+        drawLabel(c, label(content), bounds, 30 * scale, true, palette?.text);
         break;
       }
       case 'bar': {
@@ -98,8 +109,8 @@ export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) =
           const top = y + Math.floor(index / list.columns) * (tileHeight + gap);
           if (top + tileHeight > y + h) break;
           const left = x + index % list.columns * (tileWidth + gap);
-          box(c, left, top, tileWidth, tileHeight, '#244450', undefined, 10);
-          drawLabel(c, row, { x: left, y: top, w: tileWidth, h: tileHeight }, 26);
+          box(c, left, top, tileWidth, tileHeight, palette?.row ?? '#244450', palette?.rowEdge, 10);
+          drawLabel(c, row, { x: left, y: top, w: tileWidth, h: tileHeight }, 26, false, palette?.text);
         }
         break;
       }
