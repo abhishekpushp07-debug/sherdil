@@ -3,29 +3,29 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P008.01 [SOL] [T5] Record whether speed work runs at all
-- [ ] P008.02 [SOL] [T5] Record the starting numbers
-- [ ] P008.03 [ASTRA] [T5] Add a fast fingerprint guard test
-- [ ] P008.04 [ASTRA] [T5] Add a uniform grid module
-- [ ] P008.05 [ASTRA] [T5] Pin down crowd separation before changing it
-- [ ] P008.06 [ASTRA] [T5] Use the grid for enemy separation
-- [ ] P008.07 [ASTRA] [T5] Measure the separation grid
-- [ ] P008.08 [ASTRA] [T5] Use the grid for shot hits
-- [ ] P008.09 [ASTRA] [T5] Check all missions after the grid changes
-- [ ] P008.10 [ASTRA] [T5] Measure the shot hit grid
-- [ ] P008.11 [ASTRA] [T5] Add an in-place compaction helper
-- [ ] P008.12 [ASTRA] [T5] Compact shots and blasts in place
-- [ ] P008.13 [ASTRA] [T5] Measure shot and blast compaction
-- [ ] P008.14 [ASTRA] [T5] Compact the enemy list in place
-- [ ] P008.15 [ASTRA] [T5] Measure enemy list compaction
-- [ ] P008.16 [ASTRA] [T5] Reuse one list for range searches
-- [ ] P008.17 [ASTRA] [T5] Stop making throwaway points in hot loops
-- [ ] P008.18 [ASTRA] [T5] Measure the reused points and lists
-- [ ] P008.19 [ASTRA] [T5] Cache obstacle lists once per mission
-- [ ] P008.20 [ASTRA] [T5] Use the obstacle cache in hot loops
-- [ ] P008.21 [ASTRA] [T5] Measure the obstacle cache
-- [ ] P008.22 [ASTRA] [T5] Skip hit tests for shots far from everyone
-- [ ] P008.23 [ASTRA] [T5] Measure the shot early-out
-- [ ] P008.24 [ASTRA] [T5] Run the golden check and write the result
+- [x] P008.02 [SOL] [T5] Record the starting numbers (skipped by P007.24)
+- [x] P008.03 [ASTRA] [T5] Add a fast fingerprint guard test (skipped by P007.24)
+- [x] P008.04 [ASTRA] [T5] Add a uniform grid module (skipped by P007.24)
+- [x] P008.05 [ASTRA] [T5] Pin down crowd separation before changing it (skipped by P007.24)
+- [x] P008.06 [ASTRA] [T5] Use the grid for enemy separation (skipped by P007.24)
+- [x] P008.07 [ASTRA] [T5] Measure the separation grid (skipped by P007.24)
+- [x] P008.08 [ASTRA] [T5] Use the grid for shot hits (skipped by P007.24)
+- [x] P008.09 [ASTRA] [T5] Check all missions after the grid changes (skipped by P007.24)
+- [x] P008.10 [ASTRA] [T5] Measure the shot hit grid (skipped by P007.24)
+- [x] P008.11 [ASTRA] [T5] Add an in-place compaction helper (skipped by P007.24)
+- [x] P008.12 [ASTRA] [T5] Compact shots and blasts in place (skipped by P007.24)
+- [x] P008.13 [ASTRA] [T5] Measure shot and blast compaction (skipped by P007.24)
+- [x] P008.14 [ASTRA] [T5] Compact the enemy list in place (skipped by P007.24)
+- [x] P008.15 [ASTRA] [T5] Measure enemy list compaction (skipped by P007.24)
+- [x] P008.16 [ASTRA] [T5] Reuse one list for range searches (skipped by P007.24)
+- [x] P008.17 [ASTRA] [T5] Stop making throwaway points in hot loops (skipped by P007.24)
+- [x] P008.18 [ASTRA] [T5] Measure the reused points and lists (skipped by P007.24)
+- [x] P008.19 [ASTRA] [T5] Cache obstacle lists once per mission (skipped by P007.24)
+- [x] P008.20 [ASTRA] [T5] Use the obstacle cache in hot loops (skipped by P007.24)
+- [x] P008.21 [ASTRA] [T5] Measure the obstacle cache (skipped by P007.24)
+- [x] P008.22 [ASTRA] [T5] Skip hit tests for shots far from everyone (skipped by P007.24)
+- [x] P008.23 [ASTRA] [T5] Measure the shot early-out (skipped by P007.24)
+- [x] P008.24 [ASTRA] [T5] Run the golden check and write the result (skipped by P007.24)
 - [ ] P008.25 [SOL] [T2] Phase gate: converge phase 8
 
 ### P008.01  Record whether speed work runs at all   [SOL] [T5]
