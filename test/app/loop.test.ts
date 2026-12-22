@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loopFrame, loopNew, loopPause, loopResume, MAX_BANK } from '../../src/app/loop.ts';
+import { loopFrame, loopNew, loopPause, loopResume, loopSpeed, MAX_BANK, type Loop } from '../../src/app/loop.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 
 test('loop: a new loop has an empty bank', () => {
@@ -91,4 +91,33 @@ test('loop: two away signals need one return', () => {
   const first = loopFrame(loopResume(twice), 10000);
   assert.equal(first.ticks, 0);
   assert.equal(loopFrame(first.loop, 10034).ticks, 1);
+});
+
+function oneSecond(loop: Loop, hz: number): { loop: Loop; ticks: number } {
+  let frame = loopFrame(loop, 0);
+  let ticks = 0;
+  for (let i = 1; i <= hz; i++) {
+    frame = loopFrame(frame.loop, i * 1000 / hz);
+    ticks += frame.ticks;
+  }
+  return { loop: frame.loop, ticks };
+}
+
+test('loop: speed scales banked time', () => {
+  const start = Object.freeze(loopNew());
+  const slow = oneSecond(loopSpeed(start, 0.25), 60);
+  const fastLoop = loopSpeed(start, 4);
+  const fast = oneSecond(fastLoop, 60);
+  assert.equal(start.speed, 1);
+  assert.equal(slow.ticks, 7);
+  assert.ok(Math.abs(slow.loop.bank - DT / 2) < 1e-9);
+  assert.equal(fast.ticks, 120);
+
+  const fastHitch = loopFrame(loopFrame(fastLoop, 0).loop, 500);
+  assert.equal(fastHitch.ticks, 3);
+  assert.equal(fastHitch.loop.bank, 0);
+
+  assert.equal(oneSecond(loopSpeed(start, 0), 60).ticks, 0);
+  assert.equal(loopSpeed(start, -1), start);
+  assert.equal(loopSpeed(start, Infinity), start);
 });
