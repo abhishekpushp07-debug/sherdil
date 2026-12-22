@@ -88,7 +88,7 @@ internal fun startSwap(world: World) = startSwap(world, world.controls.swap)
 
 private fun startSwap(world: World, to: Slot?) {
     val soldier = world.soldier
-    if (to == null || to == soldier.hand) return
+    if (to == null || to == soldier.hand || soldier.hp <= 0.0) return
     val drawn = if (to == Slot.KHUKRI) Weapon.KHUKRI else soldier[to]?.weapon ?: return
     if (soldier.action != null && !cancelReload(world)) return
     soldier.action = Action.Swap(to, swapTicks(drawn))
@@ -97,6 +97,7 @@ private fun startSwap(world: World, to: Slot?) {
 internal fun advanceSwap(world: World) {
     val soldier = world.soldier
     val swap = soldier.action as? Action.Swap ?: return
+    if (soldier.hp <= 0.0) return
     if (swap.ticksLeft > 1) {
         soldier.action = swap.copy(ticksLeft = swap.ticksLeft - 1)
         return
