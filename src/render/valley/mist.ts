@@ -4,12 +4,12 @@ import { relief } from './land-relief.ts';
 /** Bounded volumes in world metres, in far-to-near blend order. */
 export function saddleBanks(width: number, depth: number) {
   return [
-    { offset: 1.5, z: -119, halfWidth: 26, halfHeight: 3.5, halfDepth: 30 },
-    { offset: -4.2, z: -83, halfWidth: 22, halfHeight: 2.8, halfDepth: 26 },
-    { offset: 3.8, z: -46, halfWidth: 19, halfHeight: 2.5, halfDepth: 20 },
-  ].map(({ offset, ...bank }) => {
+    { offset: -3.0, lift: 5.8, z: -119, halfWidth: 29, halfHeight: 3.5, halfDepth: 30 },
+    { offset: 4.5, lift: 4.7, z: -83, halfWidth: 24, halfHeight: 2.8, halfDepth: 26 },
+    { offset: -3.5, lift: 3.6, z: -46, halfWidth: 24, halfHeight: 3.1, halfDepth: 21 },
+  ].map(({ offset, lift, ...bank }) => {
     const x = width / 2 + offset;
-    return { ...bank, x, y: relief(x, bank.z, width, depth) + .7 * bank.halfHeight };
+    return { ...bank, x, y: relief(x, bank.z, width, depth) + lift };
   });
 }
 
@@ -59,9 +59,11 @@ export function makeValleyMist(width: number, depth: number, reducedMotion = fal
         closest.y += (folds - .5) * .44;
         // Integral of squared radial density along the eye ray through the ellipsoid.
         float inside = max(1. - dot(closest, closest), 0.);
-        float opacity = inside * inside * sqrt(inside) * (.14 + .31 * folds + .09 * lace);
+        float opacity = inside * inside * sqrt(inside) * (.17 + .36 * folds + .10 * lace);
         if (opacity < .004) discard;
-        gl_FragColor = vec4(mistColor, opacity);
+        float sunward = smoothstep(-.55, .60, closest.y);
+        vec3 color = mix(mistColor * vec3(.82, .91, .97), mistColor, sunward);
+        gl_FragColor = vec4(color, opacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

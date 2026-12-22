@@ -15,8 +15,8 @@ test('valley mist: three low banks follow the saddle outside the field', () => {
       assert.ok(Math.abs(bank.x - width / 2) <= 6);
       assert.ok(bank.z + bank.halfDepth < -24);
       const ground = relief(bank.x, bank.z, width, depth);
-      assert.ok(bank.y - bank.halfHeight <= ground);
-      assert.ok(bank.y + bank.halfHeight < ground + 8);
+      assert.ok(bank.y - bank.halfHeight >= ground && bank.y - bank.halfHeight < ground + 3);
+      assert.ok(bank.y + bank.halfHeight < ground + 10);
       assert.ok(bank.halfWidth > 6 * bank.halfHeight);
       assert.ok(bank.halfDepth > 6 * bank.halfHeight);
       if (i > 0) assert.ok(bank.z > banks[i - 1]!.z);
