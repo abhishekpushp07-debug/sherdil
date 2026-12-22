@@ -8,7 +8,7 @@ import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { EnemyDef } from '../../src/core/types.ts';
+import type { EnemyDef, Vec, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
@@ -105,4 +105,35 @@ test('bhaari: falls and is counted', () => {
     assert.equal(w.p.xp, mission === 6 ? 5 : 0);
     assert.equal(w.stats.joshCollected, mission === 6 ? 5 : 0);
   }
+});
+
+function assertInMap(w: World, { x, y }: Vec): void {
+  assert.ok(x >= 0 && x <= w.m.size.w && y >= 0 && y <= w.m.size.h, `outside map at (${x}, ${y})`);
+}
+
+test('bhaari: obstacles', () => {
+  const w = fresh();
+  const { x, y } = w.p.pos;
+  const start = { x: x - 200, y };
+  const rock = { kind: 'rock', pos: { x: x - 100, y }, r: 30 } as const;
+  w.m = { ...w.m, obstacles: [rock] };
+  const walker = spawn(w, 'bhaari', start, 0, false);
+
+  const clearance = rock.r + ENEMIES.bhaari.radius;
+  for (let i = 0; i < 3 / DT; i++) {
+    updateEnemies(w);
+    assertInMap(w, walker.pos);
+    assert.ok(dist(rock.pos, walker.pos) >= clearance - 1e-8);
+  }
+  assert.ok(Math.abs(walker.pos.x - (rock.pos.x - clearance)) < 1e-8);
+  assert.equal(walker.pos.y, y);
+
+  const wired = fresh();
+  wired.m = { ...wired.m, obstacles: [{ kind: 'wire', pos: start, r: 100 }] };
+  const slowed = spawn(wired, 'bhaari', start, 0, false);
+  for (let i = 0; i < 1 / DT; i++) {
+    updateEnemies(wired);
+    assertInMap(wired, slowed.pos);
+  }
+  assert.ok(Math.abs(dist(start, slowed.pos) - ENEMIES.bhaari.speed / 2) < 1e-8);
 });

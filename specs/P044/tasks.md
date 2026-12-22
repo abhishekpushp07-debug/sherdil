@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P044.04 [SOL] [T1] Test: it hurts by touch at most once every
 - [x] P044.05 [SOL] [T1] Test its third rule
 - [x] P044.06 [SOL] [T1] Test what it leaves behind
-- [ ] P044.07 [SOL] [T1] Test it against rocks and wire
+- [x] P044.07 [SOL] [T1] Test it against rocks and wire
 - [ ] P044.08 [SOL] [T1] Test the crowd rule
 - [ ] P044.09 [SOL] [T5] Make it readable without colour
 - [ ] P044.10 [SOL] [T5] Check its sprite
