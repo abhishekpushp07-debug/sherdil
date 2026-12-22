@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, readCache, writeCache } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, readCache, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -190,4 +190,17 @@ test('records cache: a written list reads back with its time', () => {
   assert.equal(readCache(store, first), undefined);
   assert.equal(readCache(store, boardQuery('endless', 'week', '2026-01-11'))?.time, 102);
   assert.equal(readCache(store, boardQuery('endless', 'week', '2026-01-12'))?.time, 103);
+});
+
+test('records load: fresh rows are cached', async () => {
+  const store = memoryStorage(), query = boardQuery('kills', 1, '2026-08-01');
+  const rows = Array.from({ length: 53 }, (_, i) => ({ place: i + 1, name: 'Player ' + i, value: 87 - i }));
+  const net = scriptedNet({ board: { kind: 'ok', rows } });
+  const view = await loadBoard(query, net, store, 123);
+  assert.deepEqual(net.calls, [{ name: 'board', args: [{ ...query, limit: 50 }] }]);
+  assert.deepEqual(view, { source: 'fresh', rows: rows.slice(0, 50), time: 123 });
+  assert.deepEqual(readCache(store, query), { rows: view.rows, time: 123 });
+  const full = { get: store.get, set() { throw new Error('quota'); } };
+  assert.equal((await loadBoard(query, net, full, 124)).source, 'fresh');
+  assert.equal(readCache(store, query)?.time, 123);
 });

@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.05 [ASTRA] [T1] Type the board fetch and its fake
 - [x] P083.26 [SOL] [T1] Move anonymous Endless lookup to the weekly board
 - [x] P083.06 [SOL] [T1] Cache the last list with its time
-- [ ] P083.07 [SOL] [T1] Load a board and fill the cache
+- [x] P083.07 [SOL] [T1] Load a board and fill the cache
 - [ ] P083.08 [SOL] [T1] Fall back to the cache when offline
 - [ ] P083.09 [SOL] [T1] Add the record screen words
 - [ ] P083.10 [SOL] [T1] Step through the picker choices

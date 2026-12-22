@@ -1,7 +1,7 @@
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import type { Storage } from '../platform/storage.ts';
-import type { Board, BoardQuery, BoardRow } from '../platform/net.ts';
+import type { Board, BoardQuery, BoardRow, Net } from '../platform/net.ts';
 import { boardFor } from './boards.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
 import type { Save } from './save.ts';
@@ -117,13 +117,18 @@ function queryKey({ board, mission, week }: BoardQuery): string {
   return `${board}:${mission}:${week}`;
 }
 
+function numeric(value: unknown): number {
+  if (typeof value === 'number') return value;
+  return typeof value === 'string' && value.trim() ? Number(value) : NaN;
+}
+
 // Only the public columns survive, even if the transport supplies more.
 function publicRows(value: unknown): BoardRow[] | undefined {
   if (!Array.isArray(value)) return;
   const rows: BoardRow[] = [];
   for (const row of value.slice(0, 50)) {
     if (!row || typeof row.name !== 'string' || !row.name.trim() || Array.from(row.name).length > 16) return;
-    const place = Number(row.place), score = Number(row.value);
+    const place = numeric(row.place), score = numeric(row.value);
     if (!Number.isSafeInteger(place) || place < 1 || !Number.isFinite(score) || score < 0) return;
     rows.push({ place, name: row.name, value: score });
   }
@@ -156,4 +161,19 @@ export function writeCache(storage: BoardStorage, query: BoardQuery, rows: reado
   try {
     storage.set(cacheKey, JSON.stringify([{ key, rows: list, time }, ...older]));
   } catch { /* A full cache cannot prevent a fresh board from opening. */ }
+}
+
+export type BoardView = ({ source: 'fresh' | 'cached' } & Snapshot)
+  | { source: 'none' | 'loading'; rows: readonly BoardRow[]; time: null };
+
+export async function loadBoard(
+  query: BoardQuery, net: Pick<Net, 'board'>, storage: BoardStorage, now: number,
+): Promise<BoardView> {
+  const answer = await net.board({ ...query, limit: 50 });
+  const rows = answer.kind === 'ok' && publicRows(answer.rows);
+  if (rows) {
+    writeCache(storage, query, rows, now);
+    return { source: 'fresh', rows, time: now };
+  }
+  return { source: 'none', rows: [], time: null };
 }
