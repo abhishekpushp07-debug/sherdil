@@ -67,3 +67,19 @@ test('squad slots', () => {
   const positions = new Set(world.saathi.map(({ pos: { x, y } }) => `${x},${y}`));
   assert.equal(positions.size, world.saathi.length);
 });
+
+test('squad catches up', () => {
+  const world = fresh(['rifle']);
+  const start = { x: world.p.pos.x + SAATHI_SLOTS[0].x + 240, y: world.p.pos.y + SAATHI_SLOTS[0].y + 320 };
+  world.saathi.push({ kind: 'rifle', pos: start, cd: 0 });
+  let previous = slotGap(world, 0);
+  assert.equal(previous, 400);
+
+  for (let tick = 1; tick <= 90; tick++) {
+    updateSaathi(world);
+    const gap = slotGap(world, 0);
+    assert.ok(gap <= previous + 1e-9, `gap grew on tick ${tick}`);
+    previous = gap;
+  }
+  assert.ok(previous <= 2);
+});
