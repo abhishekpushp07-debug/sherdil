@@ -308,7 +308,14 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth:
       // Replace the shoulder patch with a soft woven sleeve, sharing the atlas.
       loft(upperArm,band,[[-.179,.089,.095],[-.119,.105,.109],
         [-.055,.095,.1]],1,false,8,'band');
-    } else pad(upperArm,role === 'foe' ? 0x663726 : olive,[s*0.076,-0.107,0],[0.045,0.146,0.132],true);
+    } else if (role === 'foe') {
+      const dye = cloth.body ?? 0x84543b;
+      loft(upperArm,dye,[[-.192,.075,.085],[-.158,.088,.095],[-.079,.104,.108],
+        [-.016,.097,.095],[.025,.081,.086]],.9,true,10);
+      loft(upperArm,cloth.web,[[-.186,.083,.092],[-.171,.09,.097]],.92,false,10,true);
+      tape(upperArm,cloth.web,[[s*.073,-.022,-.06],[s*.093,-.032,-.034],
+        [s*.101,-.036,.02],[s*.079,-.041,.065]],[0,-s*.013,0]);
+    } else pad(upperArm,olive,[s*.076,-.107,0],[.045,.146,.132],true);
     pad(thigh,olive,[s*0.091,-0.233,0],[0.068,0.183,0.181],true);
     pad(thigh,canvas,[s*0.114,-0.174,0],[0.039,0.065,0.177],true);
     pad(shin,seam,[0,-0.021,-0.076],[0.14,0.155,0.058],true);

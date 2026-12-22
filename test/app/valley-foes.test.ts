@@ -55,6 +55,7 @@ test('valley: reissued marksman skin keeps the original skeleton and one visible
   const scoped = uniform(figure);
   assert.ok(front(figure) > 1.15);
   assert.equal(base.skeleton, scoped.skeleton);
+  assert.ok(scoped.geometry.index!.count / 3 < 4600);
   assert.equal(base.visible, false);
   assert.equal(scoped.visible, true);
   const other = makeSoldier('foe');
