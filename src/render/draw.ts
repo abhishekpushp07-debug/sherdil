@@ -13,6 +13,7 @@ export { drawHud as hud } from './hud.ts';
 import { arrowList } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
+import { isHidden } from './weather.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
@@ -382,8 +383,7 @@ export function drawWorld(
   const see = vision(w);
   const shielded = bossShielded(w);
   for (const e of w.enemies) {
-    const dx = e.pos.x - w.p.pos.x, dy = e.pos.y - w.p.pos.y;
-    if (dx * dx + dy * dy > (see + 30) * (see + 30) && e.kind !== 'bunker' && e.kind !== 'boss') continue; // hidden by night or storm
+    if (isHidden(w, e, see)) continue;
     if (e.aimAt) {
       const a = Math.atan2(e.aimAt.y - e.pos.y, e.aimAt.x - e.pos.x);
       const x = e.pos.x - cam.x, y = e.pos.y - cam.y;

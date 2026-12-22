@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fireWeapons, updateSaathi } from '../../src/core/combat.ts';
 import { SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
@@ -6,6 +7,7 @@ import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { Saathi } from '../../src/core/types.ts';
+import { isHidden } from '../../src/render/weather.ts';
 
 function fresh(id: number, open = false) {
   const mission = missionById(id);
@@ -41,4 +43,23 @@ test('weather: night limits saathi aim', () => {
   saathi.cd = 0;
   updateSaathi(w);
   assert.equal(w.shots.length, 1);
+});
+
+test('weather: far enemy is hidden at night', () => {
+  const w = fresh(5, true);
+  const { x, y } = w.p.pos;
+  const enemy = spawn(w, 'sipahi', { x: x + 280, y }, 0, false);
+  assert.equal(isHidden(w, enemy), false);
+  enemy.pos.x++;
+  assert.equal(isHidden(w, enemy), true);
+  assert.equal(isHidden(w, { ...enemy, kind: 'bunker' }), false);
+  assert.equal(isHidden(w, { ...enemy, kind: 'boss' }), false);
+  w.goal.flare = 1;
+  assert.equal(isHidden(w, enemy), false);
+
+  const storm = fresh(8, true);
+  enemy.pos = { x: storm.p.pos.x + 331, y: storm.p.pos.y };
+  assert.equal(isHidden(storm, enemy), true);
+  const draw = readFileSync(new URL('../../src/render/draw.ts', import.meta.url), 'utf8');
+  assert.match(draw, /\bisHidden\(/);
 });
