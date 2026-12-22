@@ -1,5 +1,7 @@
-import { BoxGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { BoxGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry } from 'three';
 import type { Group } from 'three';
+import { ENEMIES } from '../../core/data/enemies.ts';
+import { bossShielded } from '../../core/foes.ts';
 import { clamp } from '../../core/geom.ts';
 import { STOP_R } from '../../core/goals.ts';
 import type { World } from '../../core/types.ts';
@@ -12,7 +14,22 @@ const AMBER = 0xd0ad6c;
 const RUST = 0xbf7867;
 const PROGRESS_SEGMENTS = 48;
 
+function commanderShield() {
+  // Match the overhead 6 px dash and gap, closed evenly around the last dash.
+  const radius = ENEMIES.boss.radius + 12;
+  const pairs = Math.round(2 * Math.PI * radius / 12);
+  const ring = new RingGeometry((radius - 1.5) * METRES, (radius + 1.5) * METRES, pairs * 2);
+  // Each angular panel is two triangles. Keep alternate panels in one draw.
+  ring.setIndex(Array.from(ring.index!.array).filter((_, i) => i % 12 < 6));
+  const mesh = new Mesh(ring.rotateX(-Math.PI / 2), new MeshBasicMaterial({
+    color: 0x345471, transparent: true, opacity: .88, depthWrite: false,
+  }));
+  mesh.name = 'commander-shield';
+  return mesh;
+}
+
 export function makeObjectives(root: Group): (world: World, sight: Sight) => void {
+  let shield: Mesh | undefined;
   const outline = new MeshBasicMaterial({ transparent: true, opacity: 0.82, depthWrite: false });
   const prop = new MeshStandardMaterial({ roughness: 0.68, metalness: 0.12 });
   const blocks = new BoxGeometry();
@@ -30,6 +47,18 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
   function mark(world: World, sight: Sight): void {
     if (world.status === 'won' || world.status === 'lost') return;
     const { objective } = world.m;
+    if (objective.kind === 'boss') {
+      if (!bossShielded(world)) return;
+      const boss = world.enemies.find(e => e.kind === 'boss' && e.hp > 0);
+      if (!boss || !seen(sight, boss.pos.x, boss.pos.y)) return;
+      if (!shield) {
+        shield = commanderShield();
+        root.add(shield);
+      }
+      shield.position.set(boss.pos.x * METRES, .03, boss.pos.y * METRES);
+      shield.visible = true;
+      return;
+    }
     if (objective.kind === 'hold') {
       const { x, y, w, h } = objective.zone;
       const tint = world.goal.outside > 0 ? RUST : SAFE;
@@ -68,6 +97,7 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
   return (world, sight) => {
     for (const pool of pools) pool.reset();
     progress.visible = false;
+    if (shield) shield.visible = false;
     mark(world, sight);
 
     for (const pickup of world.pickups) {
