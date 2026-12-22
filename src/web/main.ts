@@ -590,6 +590,7 @@ const controllers: RouterState['controllers'] = {
   story: storyCards,
   home,
   missions: missionList,
+  brief: idleController,
   endless: idleController,
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
@@ -800,18 +801,14 @@ let homeFocus = -1;
 function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
   const now = performance.now();
-  if (top(route.stack) === 'missions' && now - route.changedAt >= FADE_MS) {
-    const tile = missionList.views.find(({ box: b }) =>
-      x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
-    if (tile?.kind === 'open') {
-      missionList.leave();
-      route = undefined;
-      preview(tile.id);
-      invalidate();
-      return;
-    }
-  }
   const next = tap(route, x, y, now);
+  if (top(route.stack) === 'missions' && top(next.stack) === 'brief' && missionList.chosen !== null) {
+    // Until P022 owns this route, keep the existing briefing, loadout and guide.
+    route = undefined;
+    preview(missionList.chosen);
+    invalidate();
+    return;
+  }
   missionFocus = -1;
   if (top(route.stack) === 'credits' && top(next.stack) === 'story') {
     storyPointer = undefined;

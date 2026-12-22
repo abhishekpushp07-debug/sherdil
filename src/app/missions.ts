@@ -111,27 +111,32 @@ const headings = layout.elements.filter(e => e.kind === 'text');
 export function createMissionsController(
   getSave: () => Pick<Save, 'stars'>, t: Translate, atlas?: HTMLImageElement,
 ) {
+  let chosen: number | null = null;
   let views: TileView[] = [];
   let totals: number[] = [];
   return {
     enter() {
+      chosen = null;
       const save = getSave();
       views = BLOCKS.flatMap(group => group.map(id => tileView(save, id)));
       totals = BLOCKS.map(group => group.reduce((sum, id) => sum + clamp(save.stars[id] ?? 0, 0, 3), 0));
     },
     leave() {},
     get views() { return views; },
+    get chosen() { return chosen; },
     action(content: string, x?: number, y?: number) {
       if (content === 'menu.back') return { kind: 'pop' };
       const action = x === undefined || y === undefined ? null : tapAction(views, x, y);
-      return action?.kind === 'brief' ? { kind: 'push', id: 'brief' } : { kind: 'stay' };
+      if (action?.kind !== 'brief') return { kind: 'stay' };
+      chosen = action.id;
+      return { kind: 'push', id: 'brief' };
     },
     draw(c, _now) {
       drawScreen(c, back, t);
       headings.forEach((heading, i) => chapter(c, t(heading.content), heading.y + heading.h / 2, totals[i] ?? 0));
       for (const view of views) drawTile(c, view, t, atlas);
     },
-  } satisfies Controller & { readonly views: readonly TileView[] };
+  } satisfies Controller & { readonly views: readonly TileView[]; readonly chosen: number | null };
 }
 
 export function tileAt(views: readonly TileView[], x: number, y: number): TileView | null {
