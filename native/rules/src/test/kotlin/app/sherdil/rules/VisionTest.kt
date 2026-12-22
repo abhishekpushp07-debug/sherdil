@@ -52,4 +52,33 @@ class VisionTest {
         assertEquals(Weather.CLEAR, plain.weather)
         assertEquals(emptyList(), plain.lamps)
     }
+
+    @Test
+    fun `Vision · every foe kind has its eyes`() {
+        val authored = Design.table("enemies").asJsonArray.map { it.asJsonObject }
+            .associate { it.need("id").asString to (it.number("vision") to it.number("cone")) }
+        assertEquals(12, authored.size)
+        assertEquals(authored, FoeKind.entries.associate { it.id to (it.sight to it.cone) })
+
+        for (kind in FoeKind.entries) {
+            val world = open.copy(foes = listOf(watcher.copy(kind = kind))).world(seed = 7)
+            fun seen(metres: Double, degrees: Double): Boolean {
+                world.soldier.pos = watcher.pos + forward(degrees * DEGREE) * metres
+                return canSee(world, world.foes[0], world.soldier)
+            }
+            val (sight, cone) = authored.getValue(kind.id)
+            assertEquals(true to false, seen(sight - 0.01, 0.0) to seen(sight + 0.01, 0.0), "Range of $kind")
+            for (side in listOf(-1, 1)) {
+                assertEquals(true to false, seen(5.0, side * (cone / 2 - 0.1)) to seen(5.0, side * (cone / 2 + 0.1)), "Cone of $kind")
+            }
+        }
+
+        // The soldier sees all round him, so he sees a man straight behind as far off as any other.
+        val world = open.copy(soldier = Vec2(250.0, 10.0), foes = listOf(watcher.copy(pos = Vec2(250.0, 350.0)))).world(seed = 7)
+        val foe = world.foes[0]
+        assertEquals(0.0, world.soldier.heading)
+        assertTrue(canSee(world, world.soldier, foe))
+        foe.pos = Vec2(250.0, 350.01)
+        assertEquals(false, canSee(world, world.soldier, foe))
+    }
 }
