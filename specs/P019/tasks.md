@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.11 [SOL] [T5] Show the line and card counter
 - [x] P019.12 [SOL] [T5] Add next button and skip hint
 - [x] P019.13 [SOL] [T1] Work out the cross fade amount
-- [ ] P019.14 [SOL] [T5] Cross fade between cards
+- [x] P019.14 [SOL] [T5] Cross fade between cards (repaired)
 - [ ] P019.15 [SOL] [T5] Play the intro before the first mission
 - [ ] P019.16 [SOL] [T5] Play part two before mission 11
 - [ ] P019.17 [SOL] [T1] Play an ending after missions 10 and 20
@@ -148,7 +148,7 @@ If stuck: A simple smooth step curve is gentle enough; no easing library.
 ### P019.14  Cross fade between cards   [SOL] [T5]
 Goal:   The new card fades in over the old one without a black flash.
 Read:   src/app/story.ts, src/app/screens.ts
-Change: src/app/story.ts
+Change: src/app/story.ts, src/web/main.ts
 Do:     1. Keep the previous card key and the change time in the story state. 2. Draw the old picture and line fully, then the new ones with fadeAlpha as global alpha. 3. Set global alpha back to 1 afterwards. 4. Allow a tap during the fade to advance at once.
 Check:  LOOK: after npm run build open ?dev=1&screen=story and tap; the next picture blends in with no black frame.
 Expect: a soft blend between two cards

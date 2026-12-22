@@ -1,7 +1,8 @@
+import { drawTiranga } from '../render/tiranga.ts';
 import { drawScreen } from './drawScreen.ts';
 import { SCREENS } from './screens.ts';
 import { drawStoryPicture, type StoryArt } from '../render/storyPicture.ts';
-import { box, text, line } from '../render/primitives.ts';
+import { box, text, line, type Ctx } from '../render/primitives.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import type { StillKey } from '../render/stills.ts';
 import type { Controller } from './router.ts';
@@ -90,11 +91,15 @@ export type StoryController = Controller & {
 };
 
 export function createStoryController(set: StorySet, onDone?: (set: StorySet, nowMs: number) => void,
-  view?: { t: (key: string) => string; art: StoryArt },
+  view?: { t: (key: string) => string; art: StoryArt; reduced: () => boolean; invalidate(): void },
 ): StoryController {
   let state: StoryState = startStory(set);
+  let previous: StoryCard | undefined;
+  let changedAt = 0;
   function update(nextState: StoryState, nowMs: number): void {
     if (nextState === state) return;
+    previous = state.kind === 'card' && nextState.kind === 'card' ? state : undefined;
+    changedAt = nowMs;
     state = nextState;
     if (state.kind === 'done') onDone?.(state.set, nowMs);
   }
@@ -105,13 +110,15 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       text(c, view.t('menu.story'), 360, 81, 34, PAPER, 'center', true);
       line(c, 65, 81, 211, 81, '#a48c63', 1.5);
       line(c, 509, 81, 655, 81, '#a48c63', 1.5);
-      c.save();
-      c.translate(40, 160);
-      drawStoryPicture(c, state.key, view.art);
-      c.restore();
+      const still = view.reduced();
+      const alpha = previous && !still ? fadeAlpha(now - changedAt) : 1;
+      const flag = state.key === 'story.p2.1' || state.key === 'story.end1';
+      const seconds = still ? 0 : now / 1000;
+      if (previous && alpha < 1) paint(c, previous, view.art, view.t, seconds, 1);
+      else previous = undefined;
+      paint(c, state, view.art, view.t, seconds, alpha);
+      if (previous || (flag && !still)) view.invalidate();
       line(c, 40, 681, 680, 681, GOLD, 2);
-      const words = cardText(state, view.t);
-      drawScreen(c, copy, key => key === 'story.N' ? words.line : words.counter, { heading: 'story.N' });
       box(c, advance.x, advance.y, advance.w, advance.h, GOLD, undefined, 12);
       text(c, view.t(advance.content), 360, 1115, 32, NIGHT, 'center', true);
       drawScreen(c, hint, view.t);
@@ -121,7 +128,7 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       }
     },
     get state() { return state; },
-    start(nextSet) { state = startStory(nextSet); },
+    start(nextSet) { previous = undefined; state = startStory(nextSet); },
     enter() {},
     leave() { state = cancel(state); },
     action() { return { kind: 'stay' }; },
@@ -133,6 +140,20 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       if (done) update(done, nowMs);
     },
   };
+}
+
+function paint(c: Ctx, card: StoryCard, art: StoryArt, t: (key: string) => string, seconds: number, alpha: number): void {
+  c.save();
+  c.globalAlpha *= alpha;
+  c.save();
+  c.translate(40, 160);
+  drawStoryPicture(c, card.key, art);
+  if (art.campaign.naturalWidth && (card.key === 'story.p2.1' || card.key === 'story.end1')) drawTiranga(c, seconds);
+  c.restore();
+  const words = cardText(card, t);
+  if (alpha < 1) box(c, 40, 720, 640, 330, NIGHT);
+  drawScreen(c, copy, key => key === 'story.N' ? words.line : words.counter, { heading: 'story.N' });
+  c.restore();
 }
 
 const layout = SCREENS.find(screen => screen.id === 'story')!;

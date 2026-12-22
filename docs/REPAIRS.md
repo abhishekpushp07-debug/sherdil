@@ -45,3 +45,5 @@ P018.20 | missing file | was: src/platform/ads.ts, src/platform/index.ts, test/a
 P018.12 | missing file | was: four files including the masthead placement in 8d2ee23 | now: list only title, main and valley for scene integration. Track the ornament and script-specific masthead check separately in P018.26 to respect the three-file card limit.
 
 P019.10 | missing file | was: src/app/story.ts, src/web/main.ts | now: src/app/story.ts, src/web/main.ts, src/render/storyPicture.ts. Select a cinematic atlas panel for each key. Keep drawStill as a decoding fallback.
+
+P019.14 | missing file | was: src/app/story.ts | now: src/app/story.ts, src/web/main.ts. Schedule only active transitions and honor the page motion setting.

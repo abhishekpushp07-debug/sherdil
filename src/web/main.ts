@@ -551,7 +551,11 @@ const storyCards = createStoryController('intro', () => {
   storyPointer = undefined;
   route = undefined;
   invalidate();
-}, { t: L, art: { intro: stills, campaign: epilogue } });
+}, {
+  t: L, art: { intro: stills, campaign: epilogue },
+  reduced: () => !!reducedMotion?.matches,
+  invalidate: () => { if (!pageAway) invalidate(); },
+});
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
