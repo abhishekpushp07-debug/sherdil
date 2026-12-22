@@ -1,5 +1,6 @@
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
+import type { Board } from '../platform/net.ts';
 import { boardFor } from './boards.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
 import type { Save } from './save.ts';
@@ -70,3 +71,17 @@ export const BOARD_CHOICES: Readonly<Record<BoardTab, readonly BoardChoice[]>> =
   endless: ['week', 'all'],
   stars: [0],
 };
+
+export function boardQuery(tab: BoardTab, choice: BoardChoice, today: string) {
+  const board: Board = tab === 'endless' && choice === 'week' ? 'endless_week' : tab;
+  const mission = tab === 'stars' ? 0 : tab === 'endless' ? ENDLESS.id : Number(choice);
+  let week = '1970-01-05';
+  if (board === 'endless_week') {
+    // today is already an IST day. UTC calendar arithmetic avoids applying
+    // the device's time zone or daylight-saving transitions a second time.
+    const monday = new Date(today + 'T00:00:00Z');
+    monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+    week = monday.toISOString().slice(0, 10);
+  }
+  return { board, mission, week };
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOARD_CHOICES, BOARD_TABS } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -135,4 +135,15 @@ test('records tabs: time and kills lists match the design', () => {
   assert.deepEqual(BOARD_CHOICES.kills, [1,5,6,7,8,11,15,16,18]);
   assert.deepEqual(BOARD_CHOICES.endless, ['week', 'all']);
   assert.deepEqual(BOARD_CHOICES.stars, [0]);
+});
+
+test('records query: the week starts on Monday in IST', () => {
+  const sunday = '2027-01-03';
+  assert.deepEqual(boardQuery('endless', 'week', sunday), { board: 'endless_week', mission: 21, week: '2026-12-28' });
+  assert.equal(boardQuery('endless', 'week', '2027-01-04').week, '2027-01-04');
+  const week = '1970-01-05';
+  assert.deepEqual(boardQuery('endless', 'all', sunday), { board: 'endless', mission: 21, week });
+  assert.deepEqual(boardQuery('stars', 0, sunday), { board: 'stars', mission: 0, week });
+  assert.deepEqual(boardQuery('time', 9, sunday), { board: 'time', mission: 9, week });
+  assert.deepEqual(boardQuery('kills', 1, sunday), { board: 'kills', mission: 1, week });
 });
