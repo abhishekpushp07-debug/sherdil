@@ -16,6 +16,9 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.shootAt
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -246,5 +249,42 @@ class LossTest {
             .with(Stage.AI) { if (it.tick == 4L) it.shootSoldier(WEST) }
             .play(yard())
         assertEquals(Loss(3, listOf(Cause.PostFell(BURNT_HUT))), world.loss)
+    }
+
+    @Test
+    fun `Loss · after a right turn a western hit points behind and to the left`() {
+        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
+        fun bearing(degrees: Double) = world.lossReport(degrees * PI / 180)!!.bearing!! * 180 / PI
+
+        assertEquals(-90.0, bearing(0.0), 1e-9)
+        assertEquals(-135.0, bearing(45.0), 1e-9)
+        assertEquals(0.0, bearing(-90.0), 1e-9)
+        assertEquals(90.0, bearing(180.0), 1e-9)
+        assertEquals(-135.0, bearing(45.0 + 3 * 360), 1e-9)
+    }
+
+    @Test
+    fun `Loss · the arrow points where the last camera would draw the shooter`() {
+        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
+        val toShooter = Vec2(-1.0, 0.0)
+        for (heading in listOf(0.3, 2.0, -2.5)) {
+            val report = world.lossReport(heading)!!
+            val ahead = Vec2(sin(heading), -cos(heading))
+            val right = Vec2(cos(heading), sin(heading))
+            assertEquals(toShooter.x * ahead.x + toShooter.y * ahead.y, cos(report.bearing!!), 1e-9)
+            assertEquals(toShooter.x * right.x + toShooter.y * right.y, sin(report.bearing!!), 1e-9)
+        }
+    }
+
+    @Test
+    fun `Loss · there is no bearing without a direction to give`() {
+        val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
+        assertNull(shot.lossReport(Double.NaN)!!.bearing)
+        assertNull(shot.lossReport(Double.POSITIVE_INFINITY)!!.bearing)
+
+        val touching = rules { it.soldier.hp = 20.0; it.foe(WEST)!!.pos = it.soldier.pos; it.shootSoldier(WEST) }.play(yard())
+        assertNull(touching.lossReport(0.0)!!.bearing)
+        assertNull(rules { it.soldier.hp = 0.0 }.play(yard()).lossReport(0.0)!!.bearing)
+        assertNull(rules { it.fakePost.hp = 0.0 }.play(yard()).lossReport(0.0)!!.bearing)
     }
 }
