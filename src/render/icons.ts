@@ -151,8 +151,10 @@ function grenadeSlot(c: Ctx, size: number): void {
   c.strokeStyle = brass; c.lineWidth = stroke; c.stroke();
 }
 
+const mortarBase = [[26, 76], [43, 68], [65, 69], [75, 79], [71, 84], [27, 84]] as const;
+
 function mortar(c: Ctx): void {
-  shape(c, [[26, 76], [43, 68], [65, 69], [75, 79], [71, 84], [27, 84]], '#6e6046');
+  shape(c, mortarBase, '#6e6046');
   line(c, 55, 49, 53, 72, brass, 3.8);
   line(c, 55, 49, 74, 74, brass, 3.8);
   line(c, 56, 58, 70, 65, shadow, 3);
@@ -162,6 +164,13 @@ function mortar(c: Ctx): void {
   line(c, 62, 22, 69, 26, navy, 2.5);
   disc(c, 55, 49, 4.4, navy, brass, 2);
   line(c, 31, 80, 68, 80, light, 1.8);
+}
+
+function mortarSlot(c: Ctx, size: number): void {
+  const stroke = slotStroke(size);
+  shape(c, mortarBase, '#6e6046', brass, stroke);
+  line(c, 55, 49, 73, 74, brass, stroke);
+  shape(c, [[33, 70], [57, 26], [61, 18], [73, 25], [67, 32], [43, 75], [39, 75]], steel, brass, stroke);
 }
 
 function bofors(c: Ctx): void {
@@ -283,7 +292,7 @@ const art: Record<IconId, (c: Ctx) => void> = {
 };
 
 const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = {
-  insas: insasSlot, lmg: lmgSlot, sniper: sniperSlot, grenade: grenadeSlot,
+  insas: insasSlot, lmg: lmgSlot, sniper: sniperSlot, grenade: grenadeSlot, mortar: mortarSlot,
 };
 
 /** Draw one icon with its top-left corner at (x, y). All measurements are relative to `size`. */
