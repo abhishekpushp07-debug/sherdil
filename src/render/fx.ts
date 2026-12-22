@@ -50,6 +50,8 @@ export const BLOOD: Readonly<Record<EnemyKind, BloodRecipe | null>> = {
 const STAIN_CAP = 220;
 const STAIN_SECONDS = 25;
 const BOOM_SECONDS = 0.4;
+const BOOM_CAP = 60;
+const RAIL_CAP = 40;
 const BLAST_SHAKE = 5;
 const BIG_BLAST_SHAKE = 9;
 const HIT_SHAKE = 4;
@@ -143,7 +145,9 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   for (const r of fx.rails) r.age += DT;
   fx.decals = fx.decals.filter((d) => d.age < STAIN_SECONDS).slice(-STAIN_CAP);
   fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS);
+  if (fx.booms.length > BOOM_CAP) fx.booms.splice(0, fx.booms.length - BOOM_CAP);
   fx.rails = fx.rails.filter((r) => r.age < 0.18);
+  if (fx.rails.length > RAIL_CAP) fx.rails.splice(0, fx.rails.length - RAIL_CAP);
   fx.shake = fx.shakeOn ? fx.shake * 0.85 : 0;
   fx.hurt = Math.max(0, fx.hurt - DT);
 }

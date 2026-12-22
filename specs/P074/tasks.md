@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.18 [SOL] [T1] Burst a ring at level up
 - [x] P074.19 [SOL] [T1] Burst when the boss shield falls
 - [x] P074.20 [SOL] [T5] Check the shield burst on screen
-- [ ] P074.21 [SOL] [T1] Count effects in a heavy fight
+- [x] P074.21 [SOL] [T1] Count effects in a heavy fight
 - [ ] P074.22 [SOL] [T1] Check effect counts fade to zero
 - [ ] P074.23 [ASTRA] [T1] Forbid rules from reading effects
 - [ ] P074.24 [SOL] [T1] Prove effects leave the run unchanged

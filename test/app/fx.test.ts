@@ -274,3 +274,23 @@ test('fx: shield fall bursts 24 sparks', () => {
   fxWatch(silent, noBoss);
   assert.ok(silent.sparks.every(({ life }) => life <= 0));
 });
+
+test('fx: all effect lists stay capped', () => {
+  const fx = fxNew();
+  const events = Array.from({ length: 1000 }, (_, i): GameEvent[] => {
+    const pos = { x: i, y: 0 };
+    return [
+      { type: 'kill', kind: 'sipahi', pos },
+      { type: 'boom', tag: 'shell', pos, r: 80 },
+      { type: 'rail', side: 'us', a: pos, b: { x: i, y: 50 } },
+    ];
+  }).flat();
+  fxStep(fx, events);
+
+  assert.equal(fx.decals.length, 220);
+  assert.equal(fx.sparks.filter(({ life }) => life > 0).length, 300);
+  assert.equal(fx.booms.length, 60);
+  assert.equal(fx.rails.length, 40);
+  assert.deepEqual(fx.booms.map(({ x }) => x), Array.from({ length: 60 }, (_, i) => 940 + i));
+  assert.deepEqual(fx.rails.map(({ a }) => a.x), Array.from({ length: 40 }, (_, i) => 960 + i));
+});
