@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P076.01 [SOL] [T1] Load the forty sound recipes
-- [ ] P076.02 [SOL] [T1] Play one tone recipe on a fake context
+- [x] P076.02 [SOL] [T1] Play one tone recipe on a fake context
 - [ ] P076.03 [SOL] [T1] Play noise recipes through a low-pass filter
 - [ ] P076.04 [SOL] [T1] Create the engine that ignores bad input
 - [ ] P076.05 [SOL] [T1] Write the per-second limit as a pure function
