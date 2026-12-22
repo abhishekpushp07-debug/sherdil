@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.squads.Arrived
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -52,9 +53,6 @@ enum class NerveLevel(internal val at: Double) { SHAKEN(Nerve.SHAKEN), BROKEN(Ne
 
 /** A squad's morale fell to a break point. */
 data class NerveLost(val squad: Long, val level: NerveLevel) : Event
-
-/** Reinforcements came in here. The director says so, and whoever fights nearby takes heart. */
-data class Arrived(val squad: Long, val at: Vec2) : Event
 
 /** He reached a way out and left the world alive. */
 data class Escaped(val who: Long) : Event

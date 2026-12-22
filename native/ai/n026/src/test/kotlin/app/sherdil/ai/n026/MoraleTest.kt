@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.squads.Arrived
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
@@ -741,8 +742,10 @@ class MoraleTest {
         world.soldier.pos = Vec2(50.0, 50.0)
         hold(59)
         assertEquals(emptyList(), tied(), "So does stepping away")
-        val enemy = world.addFoe(FoeKind.BANDOOKCHI, Vec2(90.0, 90.0))
+        // Near enough for a pistol round to keep its force.
+        val enemy = world.addFoe(FoeKind.BANDOOKCHI, Vec2(60.0, 60.0))
         tick(Input(tie = true)) { shootAt(world, world.foe(enemy)!!, Weapon.PISTOL, world.soldier, chance = 1.0) }
+        assertEquals(1, world.events.count { it is Event.Hit && it.target == world.soldier.id })
         hold(59)
         assertEquals(emptyList(), tied(), "And a hit on the soldier")
         tick(Input(tie = true)) { shootAt(world, world.foe(enemy)!!, Weapon.PISTOL, world.soldier, chance = 0.0) }
