@@ -2,11 +2,16 @@ package app.sherdil.rules
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 /** How far a piece of cover may be from the soldier's centre to its edge for him to use it, in metres. */
 const val COVER_REACH = 0.8
 
 /** Sums of metres or radians this close are the same, so an exact edge counts wherever it lies on the map. */
 private const val ROUNDING = 1e-9
+
+/** The time to rise and to duck. */
+val PEEK_TICKS = ceil(0.2 * TICKS_PER_SECOND).toInt()
+val DUCK_TICKS = ceil(0.15 * TICKS_PER_SECOND).toInt()
 
 /** How far he steps out past high cover, in metres. */
 private const val STEP_ASIDE = 0.6
@@ -24,6 +29,8 @@ data class Shelter(
     /** From him to the piece. This side is protected, wherever he looks. */
     val heading: Double,
     val guard: Guard,
+    /** How long he has been rising or ducking. */
+    val ticks: Int = 0,
     /** The last foe he aimed at. */
     val mark: Long? = null,
     /** Which way he steps out past high cover: 1 to the right of the heading, -1 to the left, 0 not at all. */
@@ -35,6 +42,7 @@ data class Shelter(
         add(cover)
         add(heading)
         add(guard)
+        add(ticks)
         addOptional(mark) { add(it) }
         add(side)
         add(lean)
@@ -89,7 +97,7 @@ internal fun takeCover(world: World) {
     val shelter = if (old == null) {
         val reach = (if (held) coverInReach(world, soldier.pos) else null) ?: return
         Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED, mark = soldier.aim.target)
-    } else old.copy(guard = if (held) Guard.DUCKED else Guard.PEEKING, mark = soldier.aim.target ?: old.mark)
+    } else old.after(held).copy(mark = soldier.aim.target ?: old.mark)
     val ducked = shelter.guard == Guard.DUCKED
     if (old?.guard != shelter.guard) world.events += if (ducked) Event.Ducked else Event.Peeked
     soldier.shelter = shelter
@@ -98,19 +106,33 @@ internal fun takeCover(world: World) {
     if (ducked) soldier.heading = shelter.heading
 }
 
+/** One more tick with the button held or not. He stays as he is until the change is complete, and a new wish counts from zero. */
+private fun Shelter.after(held: Boolean): Shelter {
+    val wish = if (held) Guard.DUCKED else Guard.PEEKING
+    return when {
+        wish == guard -> copy(ticks = 0)
+        ticks + 1 < changeTicks(wish) -> copy(ticks = ticks + 1)
+        else -> copy(guard = wish, ticks = 0)
+    }
+}
+
+private fun changeTicks(to: Guard) = if (to == Guard.PEEKING) PEEK_TICKS else DUCK_TICKS
+
 /** Takes him out past the edge of high cover while he is up, and back again while he ducks. */
 internal fun stepAside(world: World) {
     val soldier = world.soldier
     val shelter = soldier.shelter ?: return
     val up = !world.controls.aad
     val side = if (!up) 0 else if (shelter.side != 0) shelter.side else clearSide(world, shelter)
-    val wanted = shelter.aside(side) - shelter.lean
-    if (wanted.length < ROUNDING && side == shelter.side) return
-    val moved = slide(world, soldier.pos, wanted).end - soldier.pos
+    val left = shelter.aside(side) - shelter.lean
+    if (left.length < ROUNDING && side == shelter.side) return
+    val pace = STEP_ASIDE / changeTicks(if (up) Guard.PEEKING else Guard.DUCKED)
+    val step = if (left.length > pace) left * (pace / left.length) else left
+    val moved = slide(world, soldier.pos, step).end - soldier.pos
     soldier.pos += moved
     soldier.velocity += moved * TICKS_PER_SECOND.toDouble()
     // When something blocks the way back, his place is where he stands now.
-    val stuck = !up && distance(moved, wanted) > ROUNDING
+    val stuck = !up && distance(moved, step) > ROUNDING
     soldier.shelter = shelter.copy(side = side, lean = if (stuck) Vec2(0.0, 0.0) else shelter.lean + moved)
 }
 

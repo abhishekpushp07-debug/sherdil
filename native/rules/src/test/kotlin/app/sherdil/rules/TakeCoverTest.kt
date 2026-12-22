@@ -209,6 +209,46 @@ class TakeCoverTest {
         assertEquals(listOf(nearer), world.visible, "A man who gave up is no target")
     }
 
+    @Test
+    fun `Cover · releasing aad peeks`() {
+        val duck = Input(aad = true, holdFire = true)
+        val peek = Input(holdFire = true)
+        val low = world(sandbags(4.0), Vec2(30.0, 29.0), foe = Vec2(30.0, 10.0)).play(duck)
+        fun guards(input: Input, ticks: Int) = List(ticks) { low.play(input).soldier.guard }
+        val seen = mutableListOf<Event>()
+
+        repeat(5) {
+            assertEquals(Guard.DUCKED to 0.0, low.play(peek).soldier.guard to low.chanceOnSoldier(), "Tick ${it + 1}")
+            seen += low.events
+        }
+        assertEquals(emptyList(), seen)
+        assertEquals(Guard.PEEKING to Stance.STAND, low.play(peek).soldier.guard to low.soldier.stance)
+        assertEquals(listOf<Event>(Event.Peeked), low.events)
+        assertTrue(low.chanceOnSoldier() > 0.0)
+        assertEquals(List(9) { Guard.PEEKING }, guards(peek, 9))
+
+        assertEquals(List(4) { Guard.PEEKING } + Guard.DUCKED, guards(duck, 5))
+        assertEquals(listOf<Event>(Event.Ducked), low.events)
+
+        // A tap starts the wait again, in both directions.
+        assertEquals(List(5) { Guard.DUCKED }, guards(peek, 5))
+        guards(duck, 1)
+        assertEquals(List(5) { Guard.DUCKED } + Guard.PEEKING, guards(peek, 6))
+        guards(duck, 4)
+        guards(peek, 1)
+        assertEquals(List(4) { Guard.PEEKING } + Guard.DUCKED, guards(duck, 5))
+
+        // Past high cover he moves out and back evenly over the same ticks.
+        val high = world(Vec2(29.7, 29.0), CoverKind.BRICK_WALL to Shape.Box(28.0, 28.0, 2.0, 0.4), foe = Vec2(29.7, 10.0)).play(duck)
+        fun places(input: Input, ticks: Int) = List(ticks) { high.play(input).soldier.pos.x - 29.7 }
+        fun assertNear(want: List<Double>, got: List<Double>) = want.zip(got).forEach { (a, b) -> assertEquals(a, b, 1e-9, "$got") }
+        assertNear(listOf(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.6), places(peek, 7))
+        assertNear(listOf(0.48, 0.36, 0.24, 0.12, 0.0, 0.0), places(duck, 6))
+        assertNear(listOf(0.1, 0.2), places(peek, 2))
+        assertEquals(3.0, high.soldier.velocity.x, 1e-9)
+        assertNear(listOf(0.08, 0.0), places(duck, 2))
+    }
+
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)
 
     /** A sandbag wall along y = 28 to 28.4, this wide, and a soldier somewhere south of it. */
