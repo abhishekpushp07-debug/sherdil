@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fireWeapons, updateSaathi } from '../../src/core/combat.ts';
-import { SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
+import { fireWeapons, updateSaathi, vision } from '../../src/core/combat.ts';
+import { DT, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
+import { updateScript } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { Saathi } from '../../src/core/types.ts';
+import type { Saathi, World } from '../../src/core/types.ts';
 import { isHidden } from '../../src/render/weather.ts';
 
 function fresh(id: number, open = false) {
@@ -62,4 +63,28 @@ test('weather: far enemy is hidden at night', () => {
   assert.equal(isHidden(storm, enemy), true);
   const draw = readFileSync(new URL('../../src/render/draw.ts', import.meta.url), 'utf8');
   assert.match(draw, /\bisHidden\(/);
+});
+
+function scriptTick(w: World): void {
+  w.events = [];
+  w.tick++;
+  updateScript(w, w.tick * DT);
+}
+
+test('weather: flare fires on time and ends', () => {
+  const w = fresh(5);
+  const flareTicks: number[] = [];
+  let end = 0;
+  while (w.tick < Math.round(65 / DT)) {
+    const lit = w.goal.flare > 0;
+    scriptTick(w);
+    for (const event of w.events) if (event.type === 'flare') flareTicks.push(w.tick);
+    if (lit && w.goal.flare <= 0) end = w.tick;
+    if (w.tick === Math.round(31 / DT)) assert.equal(w.goal.flare, 0);
+  }
+
+  assert.equal(flareTicks.length, 2);
+  assert.ok(Math.abs(flareTicks[0]! - Math.round(32 / DT)) <= 1);
+  assert.ok(Math.abs(flareTicks[1]! - Math.round(64 / DT)) <= 1);
+  assert.ok(Math.abs(end - Math.round(38 / DT)) <= 1);
 });
