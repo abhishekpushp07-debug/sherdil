@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.17 [SOL] [T1] Choose how long hold-to-skip takes (repaired)
 - [x] P079.18 [SOL] [T1] Use the chosen hold time in the story (repaired)
 - [x] P079.19 [SOL] [T1] Make vibration fully optional (repaired)
-- [ ] P079.20 [SOL] [T1] Format numbers in the chosen style
+- [x] P079.20 [SOL] [T1] Format numbers in the chosen style (repaired)
 - [ ] P079.21 [SOL] [T1] Show numbers in that style everywhere
 - [ ] P079.22 [SOL] [T1] Add the comfort words in three languages
 - [ ] P079.23 [SOL] [T1] Add the comfort section to settings
@@ -202,7 +202,7 @@ If stuck: Some phones have no vibration, so the call must never throw.
 ### P079.20  Format numbers in the chosen style   [SOL] [T1]
 Goal:   Numbers show Indian grouping with either English or Hindi digits.
 Read:   src/render/comfort.ts
-Change: src/render/comfort.ts, test/app/comfort.test.ts
+Change: src/render/comfort.ts, test/app/comfort-options.test.ts
 Do:     1. Write the test "comfort: 125000 shows as 1,25,000". 2. Add formatNumber(value, style) with Indian comma grouping. 3. For hindi style replace each digit with its Devanagari digit. 4. Check zero, a clock time and a five digit number.
 Check:  npm run test:one -- "comfort: 125000 shows as"
 Expect: 1 pass, 0 fail

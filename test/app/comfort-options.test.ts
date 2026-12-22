@@ -6,7 +6,7 @@ import { heartbeat } from '../../src/audio/sfx.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { buzz } from '../../src/platform/haptics.ts';
 import { fxNew, fxStep, hurtAlpha } from '../../src/render/fx.ts';
-import { skipProgress, skipSeconds } from '../../src/render/comfort.ts';
+import { formatNumber, skipProgress, skipSeconds } from '../../src/render/comfort.ts';
 
 test('comfort: hurt edge does not strobe', () => {
   const fx = fxNew();
@@ -67,4 +67,16 @@ test('comfort: vibration off never buzzes', () => {
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /buzz\(haptics, preferences\.vibrate, 10\)/);
   assert.doesNotMatch(main, /\bhaptics(?:\s*\.(?:buzz|vibrate))?\s*\(|\.vibrate(?:\?\.)?\s*\(/);
+});
+
+test('comfort: 125000 shows as 1,25,000', () => {
+  assert.equal(formatNumber(125000, 'latin'), '1,25,000');
+  assert.equal(formatNumber(125000, 'hindi'), '१,२५,०००');
+  assert.equal(formatNumber(0, 'latin'), '0');
+  assert.equal(formatNumber(0, 'hindi'), '०');
+  assert.equal(formatNumber('03:12', 'latin'), '03:12');
+  assert.equal(formatNumber('03:12', 'hindi'), '०३:१२');
+  assert.equal(formatNumber(12345, 'latin'), '12,345');
+  assert.equal(formatNumber(-1790468.5, 'hindi'), '-१७,९०,४६८.५');
+  assert.equal(formatNumber('1,25,000', 'hindi'), '१,२५,०००');
 });

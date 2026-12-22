@@ -1106,3 +1106,5 @@ P079.17 | missing file | Keep skip, radio, vibration and persistence cases toget
 P079.18 | missing file | The browser starts the story controller. Use its existing clock and pass the saved choice from the browser.
 
 P079.19 | missing file | The web haptics adapter is also used by the browser, guard both paths.
+
+P079.20 | missing file | Keep the checks in the owning rendering module and the preferences fixture.

@@ -136,3 +136,16 @@ export function skipSeconds(choice: Comfort['holdSkip']): number {
 export function skipProgress(heldSeconds: number, choice: Comfort['holdSkip']): number {
   return heldSeconds > 0 ? Math.min(1, heldSeconds / skipSeconds(choice)) : 0;
 }
+
+const HINDI_DIGITS = '०१२३४५६७८९';
+
+export function formatNumber(value: number | string, style: Comfort['numbers']): string {
+  let text = String(value);
+  const parts = /^([+-]?)([0-9]{4,})(\.[0-9]+)?$/.exec(text);
+  if (parts) {
+    const [, sign, digits, fraction = ''] = parts;
+    const leading = digits!.slice(0, -3).replace(/\B(?=(?:[0-9]{2})+$)/g, ',');
+    text = `${sign}${leading},${digits!.slice(-3)}${fraction}`;
+  }
+  return style === 'hindi' ? text.replace(/[0-9]/g, digit => HINDI_DIGITS[Number(digit)]!) : text;
+}
