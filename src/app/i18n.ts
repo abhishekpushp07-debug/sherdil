@@ -12,7 +12,10 @@ export function createI18n(table: Table, initial: Lang, _logMissing?: (key: stri
   let current = initial;
   return {
     get lang() { return current; },
-    t(key) { return Object.hasOwn(table, key) ? table[key]?.[current] ?? key : key; },
+    t(key) {
+      const row = Object.hasOwn(table, key) ? table[key] : undefined;
+      return row?.[current] || row?.[2] || key;
+    },
     setLang(lang) { current = lang; },
   };
 }

@@ -16,3 +16,13 @@ test('i18n: t uses the current language', () => {
   assert.equal(i18n.lang, 2);
   assert.equal(i18n.t('menu.play'), 'Play');
 });
+
+test('i18n: falls back to English', () => {
+  const translated = createI18n({ 'menu.play': ['Khelo', '', 'Play'] }, 1);
+  assert.equal(translated.t('menu.play'), 'Play');
+
+  const missing = createI18n({ 'menu.play': ['Khelo', '', ''] }, 1);
+  assert.equal(missing.t('menu.play'), 'menu.play');
+  missing.setLang(2);
+  assert.equal(missing.t('menu.play'), 'menu.play');
+});
