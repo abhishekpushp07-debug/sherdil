@@ -45,3 +45,50 @@ test('records controller: close and reopen restores the last tab and choice', as
   assert.ok(labels.includes('All-time') && labels.includes('Hill Watch'));
   assert.deepEqual(dispatch(reopened, 'records.touch', 90, 1230).stack, ['home']);
 });
+
+test('records controller: refused edits never reach storage or the adapter', () => {
+  const save = newSave();
+  const net = scriptedNet();
+  let text: string | null = null;
+  let reject = true;
+  const writes: string[] = [];
+  const sounds: string[] = [];
+  const t = tr(2);
+  const records = createRecordsController({
+    getSave: () => save, t, net, storage: memoryStorage(), now: () => Date.UTC(2026, 11, 22),
+    invalidate() {}, routeSound: sound => sounds.push(sound), ask: () => text,
+    writeName(name) {
+      writes.push(name);
+      if (reject) return false;
+      save.name = name;
+      return true;
+    },
+  });
+  const { c } = fakeCanvas();
+  const labels: string[] = [];
+  c.fillText = label => { labels.push(label); };
+  function edit(response: string | null) {
+    text = response;
+    labels.length = 0;
+    records.action('records.touch', 600, 1128);
+    records.draw?.(c, 200);
+  }
+  records.enter();
+  edit('ab');
+  assert.ok(labels.includes(t('records.nameLength')));
+  edit(null);
+  assert.ok(!labels.includes(t('records.nameLength')) && labels.includes('Fauji'));
+  assert.deepEqual(writes, []);
+  edit('Hill Watch');
+  assert.ok(labels.includes(t('save.unavailable')) && labels.includes('Fauji'));
+  assert.deepEqual(writes, ['Hill Watch']);
+  assert.equal(net.calls.every(call => call.name === 'board'), true);
+  reject = false;
+  edit('  Hill   Watch  ');
+  assert.ok(labels.includes('Hill Watch') && !labels.includes(t('save.unavailable')));
+  assert.deepEqual(writes, ['Hill Watch', 'Hill Watch']);
+  assert.deepEqual(net.calls.filter(call => call.name === 'setName').map(call => call.args[0]), ['Hill Watch']);
+  edit('Hill Watch');
+  assert.equal(writes.length, 2);
+  assert.deepEqual(sounds, ['locked', 'tap', 'locked', 'tap', 'tap']);
+});

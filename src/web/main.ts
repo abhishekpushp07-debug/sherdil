@@ -879,6 +879,7 @@ let pending = false;
 let kitSheet: HTMLImageElement | undefined;
 const recordsBoard = createRecordsController({
   getSave: () => save, t: L, net: offlineNet, storage, now: Date.now, invalidate, routeSound, backdrop: mountain,
+  writeName: profile.persistName,
 });
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,

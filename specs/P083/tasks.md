@@ -32,6 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.29 [SOL] [T1] Clarify empty cache and retain picker choice types
 - [x] P083.30 [SOL] [T1] Verify historical profiles fill the missing name
 - [x] P083.31 [SOL] [T1] Verify saved display names before publishing them
+- [x] P083.32 [SOL] [T1] Wire record name edits to the guarded profile
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -310,5 +311,14 @@ Read:   src/platform/storage.ts, test/app/records-name-write.test.ts
 Change: src/platform/storage.ts, test/app/records-name-write.test.ts
 Do:     Verify saved display names before publishing them.
 Check:  npm run test:one -- "records name write:"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.32  Wire record name edits to the guarded profile   [SOL] [T1]
+Goal:   A refusal should leave both the network and saved name alone.
+Read:   src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
+Change: src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
+Do:     Wire record name edits to the guarded profile.
+Check:  npm run test:one -- "records controller: refused edits"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.
