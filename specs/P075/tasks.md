@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P075.01 [ASTRA] [T1] Write a draw-time measuring tool
 - [x] P075.02 [SOL] [T5] Record draw time before the animations
-- [ ] P075.03 [SOL] [T1] Add shared time-based animation helpers
+- [x] P075.03 [SOL] [T1] Add shared time-based animation helpers
 - [ ] P075.04 [SOL] [T5] Bob the walking soldier
 - [ ] P075.05 [SOL] [T5] Kick the rifle back on firing
 - [ ] P075.06 [SOL] [T5] Flash and push a hit enemy
