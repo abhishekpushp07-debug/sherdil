@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P072.01 [SOL] [T1] Build the lobby view from the save
+- [x] P072.01 [SOL] [T1] Build the lobby view from the save
 - [ ] P072.02 [SOL] [T1] Check the lobby screen list and strings
 - [ ] P072.03 [SOL] [T5] Draw the lobby screen
 - [ ] P072.04 [SOL] [T1] List what the cards can offer
