@@ -4,7 +4,7 @@ import { RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionFor, homeView, markMedalsSeen, uniformLook } from '../../src/app/home.ts';
+import { actionFor, faceAt, homeView, markMedalsSeen, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
@@ -92,4 +92,14 @@ test('home look: uniform', () => {
   assert.deepEqual(uniformLook('jungle'), jungle);
   assert.deepEqual(uniformLook('snow'), { body: '#DDE3E8', dark: '#9AA6B2' });
   assert.deepEqual(uniformLook('unknown'), jungle);
+});
+
+test('home turn: 8 s', () => {
+  assert.equal(faceAt(0), 0);
+  assert.equal(faceAt(2), Math.PI / 2);
+  assert.equal(faceAt(8), 0);
+  assert.equal(faceAt(10), Math.PI / 2);
+  assert.equal(faceAt(-2), Math.PI * 1.5);
+  const beforeWrap = faceAt(7.999);
+  assert.ok(beforeWrap > Math.PI && beforeWrap < Math.PI * 2);
 });

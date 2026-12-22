@@ -62,6 +62,12 @@ export function uniformLook(id: string): SoldierLook {
   return { body: `#${uniform.body}`, dark: `#${uniform.dark}` };
 }
 
+export function faceAt(seconds: number): number {
+  const period = 8;
+  const elapsed = ((seconds % period) + period) % period;
+  return elapsed * (2 * Math.PI / period);
+}
+
 export const RESULT_EXIT = 'home';
 
 type HomeOptions = {
