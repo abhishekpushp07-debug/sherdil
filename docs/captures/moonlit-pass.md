@@ -26,3 +26,16 @@ The audio pass uses the mission event stream, 31 boot contacts, wind and the gam
 ## V005.12 · Encoded film
 
 Sherdil-Night.mp4 is an offline review file separate from the game download. It uses H.264 High, Rec. 709 at 720 × 1280, with mono AAC. Both streams start at zero and last 8.600 seconds. All 258 decoded frame hashes are distinct. Peak audio measured −1.4 dBFS and mean audio measured −23.8 dBFS. The [verification record](moonlit-pass.json) identifies the export, source trace, audio, capture scripts and streams.
+
+## Second capture after the turn update
+
+V006.05 compares the same 258 frames of the initial patrol with revision `9b3a4924`. The original seed, camera, inputs and health agree throughout. See the [comparison](patrol-comparison.json) and [motion measurements](turn-analysis.json). Results below cover only ticks 900 through 1157.
+
+| Measurement | Original | Updated |
+| --- | ---: | ---: |
+| Maximum soldier turn per tick | 116.84° | 37.82° |
+| Maximum first ally turn per tick | 118.03° | 17.19° |
+| Mean soldier sole drift per consecutive contact pair | 251 mm | 72 mm |
+| Mean first ally sole drift per consecutive contact pair | 241 mm | 65 mm |
+
+All 19 INSAS shots matched the simulated bearing within 0.001°. Each soldier still has ten consecutive flat-contact pairs with more than 75 mm of slip. These measurements use a reference plane. A toe pivot and a flat sole are measured separately.
