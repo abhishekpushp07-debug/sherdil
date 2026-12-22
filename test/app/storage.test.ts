@@ -324,3 +324,27 @@ test('profiles keep recoverable data and protect both slots during repair', () =
   assert.equal(guarded.persist(), false);
   assert.deepEqual(newer.writes, []);
 });
+
+test('profiles reset: explicit intent clears protected history without overwriting a changed slot', () => {
+  const before = JSON.stringify({ ...newSave(), stars: { 1: 3 }, medals: { first: '2025-07-01' }, coins: 67 });
+  const store = memory(before);
+  const profile = openProfile(() => store);
+  const stale = openProfile(() => store);
+  Object.assign(profile.save, newSave());
+  assert.equal(profile.persist(), true);
+  assert.equal(profile.save.stars[1], 3);
+  assert.equal(profile.save.medals.first, '2025-07-01');
+  const previous = store.data.get(key);
+  Object.assign(profile.save, newSave());
+  assert.equal(profile.persist('confirmed-reset'), true);
+  const loaded = openProfile(() => store);
+  assert.deepEqual(loaded.save.stars, {});
+  assert.deepEqual(loaded.save.medals, {});
+  assert.equal(store.data.get(bak), previous);
+  const snapshot = new Map(store.data);
+  assert.equal(stale.persist('confirmed-reset'), false);
+  assert.deepEqual(store.data, snapshot);
+  const ahead = memory(future);
+  assert.equal(openProfile(() => ahead).persist('confirmed-reset'), false);
+  assert.equal(ahead.data.get(key), future);
+});

@@ -57,7 +57,7 @@ export function safeStorage(win: { readonly localStorage: NativeStorage }): Brow
 type NativeProfileStore = Pick<NativeStorage, 'getItem' | 'setItem'>;
 type Store = Pick<Storage, 'get' | 'set'> & { readonly persistent?: boolean };
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
-type Profile = { readonly save: Save; readonly status: Status; persist(): boolean };
+type Profile = { readonly save: Save; readonly status: Status; persist(intent?: 'confirmed-reset'): boolean };
 
 // null is an empty slot. An unreadable slot may contain progress and must be protected.
 function read(store: Store | undefined, name: string): string | null | undefined {
@@ -93,11 +93,14 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     return false;
   }
 
-  function persist(): boolean {
+  function persist(intent?: 'confirmed-reset'): boolean {
     if (!store || status === 'future' || raw === undefined || backup === undefined || !matches(raw, backup)) return false;
-    const next = { ...save, stars: { ...save.stars }, medals: { ...save.medals, ...medals } };
-    for (const [id, earned] of Object.entries(stars)) {
-      next.stars[Number(id)] = Math.max(next.stars[Number(id)] ?? 0, earned);
+    const next = { ...save, stars: { ...save.stars }, medals: { ...save.medals } };
+    if (intent !== 'confirmed-reset') {
+      Object.assign(next.medals, medals);
+      for (const [id, earned] of Object.entries(stars)) {
+        next.stars[Number(id)] = Math.max(next.stars[Number(id)] ?? 0, earned);
+      }
     }
     const source = store;
     let pendingBackup = backup;

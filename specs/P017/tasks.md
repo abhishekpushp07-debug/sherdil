@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.18 [SOL] [T1] Add the hidden reset button to the design
 - [x] P017.19 [SOL] [T1] Time the three second hold
 - [x] P017.20 [ASTRA] [T1] Reset progress but keep preferences
+- [x] P017.27 [ASTRA] [T1] Keep confirmed resets separate from ordinary progress writes
 - [ ] P017.21 [ASTRA] [T5] Confirm before erasing
 - [ ] P017.22 [SOL] [T1] Handle the back key in settings
 - [ ] P017.23 [SOL] [T1] Prove every choice survives a restart
@@ -262,3 +263,12 @@ Do:     Add optional theme colors and heading selector. Test with and without th
 Check:  npm run test:one -- "drawScreen: palette stays local"
 Expect: 1 pass, 0 fail
 If stuck: Pass the options into the renderer at draw time.
+
+### P017.27  Keep confirmed resets separate from ordinary progress writes   [ASTRA] [T1]
+Goal:   A deliberate reset can clear historical stars and medal dates. A normal save cannot.
+Read:   src/platform/storage.ts, test/app/storage.test.ts
+Change: src/platform/storage.ts, test/app/storage.test.ts
+Do:     Provide a distinct confirmed-reset intent while retaining stale-tab checks, newer-version protection and backup rotation.
+Check:  npm run test:one -- "profiles reset: explicit intent"
+Expect: 1 pass, 0 fail
+If stuck: The last good save should still be in the backup slot.
