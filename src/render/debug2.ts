@@ -1,5 +1,8 @@
+import { tr, type Lang } from '../core/data/strings.ts';
 import { NEUTRAL } from '../core2/bot2.ts';
-import { COVER_HEIGHT, FOE_EYES } from '../core2/data/index.ts';
+import { COVER_HEIGHT, FOE_EYES, LOW_MAG_FRACTION2 } from '../core2/data/index.ts';
+import { WEAPONS2 } from '../core2/data/weapons.ts';
+import { range } from '../core2/scenarios/range.ts';
 import { sight } from '../core2/scenarios/sight.ts';
 import { step2 } from '../core2/step.ts';
 import type { Foe, World2 } from '../core2/types.ts';
@@ -11,7 +14,7 @@ const green = '#5aefa7', red = '#ff706f';
 const stone = { low: '#997c58', high: '#d5a563', wall: '#ffe1a4' };
 const cone = (foe: Foe) => FOE_EYES[foe.kind as keyof typeof FOE_EYES].cone;
 
-export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
+export function drawDebug2(canvas: HTMLCanvasElement, world: World2, ammoLang?: Lang): void {
   const ctx = canvas.getContext('2d')!;
   const { soldier, foes, cover, size } = world;
   const targets = foes.map(foe => ({ foe, visible: canSee(world, soldier, foe) }));
@@ -57,10 +60,11 @@ export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
     ctx.fill();
   }
 
-  const panel = wide ? 866 : 44;
+  const showAmmo = ammoLang !== undefined;
+  const panel = wide ? (showAmmo ? 670 : 866) : 44;
   const right = width - 44;
   const location = `${world.weather.toUpperCase()}   ·   ${size.w} × ${size.h} m`;
-  text('Line of sight', panel, 68, 46);
+  text(showAmmo ? 'Firing range' : 'Line of sight', panel, 68, 46);
   text(location, wide ? panel : right, wide ? 116 : 69, 21, muted, wide ? 'left' : 'right');
   for (const [i, label] of ['Visible', 'Blocked'].entries()) {
     const x = wide ? panel : panel + 350 * i;
@@ -71,7 +75,7 @@ export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
     text(String(i === 0 ? count : foes.length - count), wide ? right : x + 229, y, 28, colour, 'right');
   }
 
-  const areaW = wide ? 756 : 632, areaH = wide ? 640 : 540;
+  const areaW = wide ? panel - 110 : 632, areaH = wide ? 640 : 540;
   const unit = Math.min(areaW / size.w, areaH / size.h);
   const w = size.w * unit, h = size.h * unit;
   ctx.save();
@@ -116,7 +120,7 @@ export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
   for (const { height, shape } of cover) {
     ctx.fillStyle = stone[height];
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = showAmmo ? 1 : 3;
     const x = shape.x * unit, y = shape.y * unit;
     if (shape.kind === 'circle') {
       disc(x, y, shape.r * unit);
@@ -147,7 +151,8 @@ export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
     ctx.lineTo(-6, -8);
     ctx.fill();
     ctx.restore();
-    text(`Foe ${id}`, x, y + (y < sy ? -37 : 38), 22, white, 'center', true);
+    if (showAmmo) text(`Foe ${id}`, x + 29, y, 22, white, 'left', true);
+    else text(`Foe ${id}`, x, y + (y < sy ? -37 : 38), 22, white, 'center', true);
   }
   ctx.fillStyle = white;
   disc(sx, sy, 17);
@@ -155,7 +160,8 @@ export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
   disc(sx, sy, 12);
   ctx.fillStyle = white;
   disc(sx, sy, 7);
-  text('You', sx - 30, sy, 22, white, 'right', true);
+  if (showAmmo) text('You', sx + 29, sy, 22, white, 'left', true);
+  else text('You', sx - 30, sy, 22, white, 'right', true);
   ctx.strokeStyle = '#577584';
   ctx.lineWidth = 3;
   ctx.strokeRect(0, 0, w, h);
@@ -167,6 +173,36 @@ export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
     const view = same ? `${cone(first)}° cone   ·   ${visionRange(world, first)} m range` : 'Varies by foe';
     text('Foe view', panel, wide ? 331 : 821, 24, cyan);
     text(view, wide ? panel : right, wide ? 370 : 821, 23, cyan, wide ? 'left' : 'right');
+  }
+  if (showAmmo) {
+    const { gun, ammo } = soldier;
+    if (gun && gun.mag !== undefined) {
+      const t = tr(ammoLang);
+      const { mag: capacity, cal } = WEAPONS2[gun.id];
+      const low = gun.mag <= Math.floor(capacity * LOW_MAG_FRACTION2);
+      const y = wide ? 476 : 935;
+      const left = panel + 24, end = right - 24;
+      ctx.fillStyle = '#172d38';
+      ctx.beginPath();
+      ctx.roundRect(panel, y, right - panel, 200, 16);
+      ctx.fill();
+      const key = `hud.weapon.${gun.id}`;
+      text(t(key) === key ? gun.id.toUpperCase() : t(key), left, y + 46, 36);
+      text(`${gun.mag} / ${cal ? ammo?.[cal] ?? 0 : 0}`, end, y + 46, 46, white, 'right');
+      const pitch = (end - left) / capacity;
+      for (let i = 0; i < capacity; i++) {
+        ctx.fillStyle = i < gun.mag ? (low ? red : cyan) : '#44606e';
+        ctx.fillRect(left + i * pitch, y + 90, pitch * 0.82, 24);
+      }
+      if (low) {
+        ctx.fillStyle = red;
+        disc(left + 14, y + 157, 14);
+        text('!', left + 14, y + 158, 22, ink, 'center');
+        text(t('hud2.lowAmmo'), left + 44, y + 158, 32, red);
+      }
+    }
+    ctx.restore();
+    return;
   }
   const key = wide ? 462 : 931;
   text('Cover', panel, key, 29);
@@ -187,13 +223,24 @@ export function drawDebug2(canvas: HTMLCanvasElement, world: World2): void {
   ctx.restore();
 }
 
-export async function sightScene(canvas: HTMLCanvasElement, seed: number) {
-  const start = () => createWorld2(sight(), seed);
+function debugFrames(canvas: HTMLCanvasElement, seed: number, start: () => World2, ammoLang?: Lang) {
   let world = start();
   return (tick: number) => {
     if (tick < world.tick) world = start();
     while (world.tick < tick && world.status === 'playing') step2(world, NEUTRAL);
-    drawDebug2(canvas, world);
+    drawDebug2(canvas, world, ammoLang);
     return { seed, tick: world.tick };
   };
+}
+
+export async function sightScene(canvas: HTMLCanvasElement, seed: number) {
+  return debugFrames(canvas, seed, () => createWorld2(sight(), seed));
+}
+
+export async function lowAmmoScene(canvas: HTMLCanvasElement, seed: number) {
+  return debugFrames(canvas, seed, () => {
+    const world = createWorld2(range(), seed);
+    world.soldier.gun!.mag = 4;
+    return world;
+  }, 0);
 }

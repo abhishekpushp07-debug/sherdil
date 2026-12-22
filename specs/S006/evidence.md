@@ -1,0 +1,2 @@
+S006.22 | `npm run see -- lowammo --tick 1` | `out/see/lowammo.png` | First capture showed INSAS, 4 / 90 and red Goli kam in the lower third. LOW touched the player label on the map.
+S006.22 | `npm run see -- lowammo --tick 1` | `out/see/lowammo.png` | Final 1280 × 720 frame shows INSAS and 4 / 90 in white above four red magazine segments and the red Goli kam warning, all in the lower third. LOW and You are separated.

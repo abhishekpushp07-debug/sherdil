@@ -213,6 +213,8 @@ export const STRINGS: Record<string, Row> = {
 
   'hud.level': ['Level', 'लेवल', 'Level'], 'hud.kills': ['Dher', 'ढेर', 'Kills'], 'radio.tag': ['RADIO', 'रेडियो', 'RADIO'],
   'hud.pause': ['Roko', 'रोकें', 'Pause'],
+  'hud2.lowAmmo': ['Goli kam', 'गोली कम', 'Low ammo'],
+  'hud2.reload': ['Goli bharo', 'गोली भरो', 'Reload'],
   'hud.weapon.insas': ['INSAS', 'इंसास', 'INSAS'],
   'hud.weapon.lmg': ['LMG', 'एलएमजी', 'LMG'],
   'hud.weapon.sniper': ['Sniper', 'स्नाइपर', 'Sniper'],
