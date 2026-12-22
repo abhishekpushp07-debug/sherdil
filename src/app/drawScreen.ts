@@ -1,4 +1,5 @@
 import { box, PAL, text, type Ctx } from '../render/primitives.ts';
+import { fitText } from './fitText.ts';
 import type { Box, ScreenDef } from './screens.ts';
 
 type BarValue = { readonly fraction: number; readonly caption: string };
@@ -11,6 +12,25 @@ export type ScreenDrawOptions = {
   readonly lists?: Readonly<Record<string, ListContent>>;
 };
 
+function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bold = false): void {
+  if (w <= 0 || h <= 0) return;
+  const width = w - 2 * Math.min(12, w / 8);
+  const font = (px: number) => `${bold ? '700' : '500'} ${px}px system-ui, "Noto Sans", "Inter", sans-serif`;
+  const fitted = fitText((line, trialSize) => {
+    c.font = font(trialSize);
+    return c.measureText(line).width;
+  }, label, width, size);
+  const spacing = fitted.size * 1.3;
+  const top = y + (h - (fitted.lines.length - 1) * spacing) / 2;
+  c.font = font(fitted.size);
+  c.fillStyle = PAL.white;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (const [i, line] of fitted.lines.entries()) {
+    c.fillText(line, Math.round(x + w / 2), Math.round(top + i * spacing), width);
+  }
+}
+
 export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) => string, options?: ScreenDrawOptions): void {
   for (const element of screen.elements) {
     const { kind, content, x, y, w, h } = element;
@@ -19,11 +39,11 @@ export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) =
         box(c, x, y, w, h, '#193743', undefined, 12);
         break;
       case 'text':
-        text(c, label(content), x + w / 2, y + h / 2, 28, PAL.white, 'center');
+        drawLabel(c, label(content), element, 28);
         break;
       case 'button':
         box(c, x, y, w, h, '#2c4b57', PAL.ink, 12);
-        text(c, label(content), x + w / 2, y + h / 2, 30, PAL.white, 'center', true);
+        drawLabel(c, label(content), element, 30, true);
         break;
       case 'bar': {
         box(c, x, y, w, h, '#1d3440', undefined, 6);
@@ -57,7 +77,7 @@ export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) =
           if (top + tileHeight > y + h) break;
           const left = x + index % list.columns * (tileWidth + gap);
           box(c, left, top, tileWidth, tileHeight, '#244450', undefined, 10);
-          text(c, row, left + tileWidth / 2, top + tileHeight / 2, 26, PAL.white, 'center');
+          drawLabel(c, row, { x: left, y: top, w: tileWidth, h: tileHeight }, 26);
         }
         break;
       }

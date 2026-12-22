@@ -11,10 +11,11 @@ function screen(...elements: Element[]): ScreenDef {
 type Call = { kind: 'box' | 'edge'; bounds: readonly [number, number, number, number] }
   | { kind: 'text'; value: string; x: number; y: number; bold: boolean; align: CanvasTextAlign };
 
-function recordingContext(): { ctx: Ctx; calls: Call[] } {
+function recordingContext(): { ctx: Ctx; calls: Call[]; sizes: number[] } {
   const calls: Call[] = [];
+  const sizes: number[] = [];
   let bounds: [number, number, number, number] = [0, 0, 0, 0];
-  const ctx: Pick<Ctx, 'font' | 'textAlign' | 'beginPath' | 'rect' | 'roundRect' | 'fill' | 'stroke' | 'fillText' | 'save' | 'restore'> = {
+  const ctx: Pick<Ctx, 'font' | 'textAlign' | 'beginPath' | 'rect' | 'roundRect' | 'fill' | 'stroke' | 'fillText' | 'save' | 'restore' | 'measureText'> = {
     font: '',
     textAlign: 'left',
     save() {},
@@ -24,21 +25,27 @@ function recordingContext(): { ctx: Ctx; calls: Call[] } {
     roundRect(x, y, w, h) { bounds = [x, y, w, h]; },
     fill() { calls.push({ kind: 'box', bounds }); },
     stroke() { calls.push({ kind: 'edge', bounds }); },
-    fillText(value, x, y) { calls.push({ kind: 'text', value, x, y, bold: ctx.font.startsWith('700 '), align: ctx.textAlign }); },
+    fillText(value, x, y) {
+      calls.push({ kind: 'text', value, x, y, bold: ctx.font.startsWith('700 '), align: ctx.textAlign });
+      sizes.push(fontSize(ctx.font));
+    },
+    measureText(value) { return { width: value.length * fontSize(ctx.font) * 0.5 } as TextMetrics; },
   };
-  return { ctx: ctx as unknown as Ctx, calls };
+  return { ctx: ctx as unknown as Ctx, calls, sizes };
 }
+
+const fontSize = (font: string): number => Number.parseFloat(font.split(' ')[1] ?? '0');
 
 test('drawScreen: draws panel and text', () => {
   const { ctx, calls } = recordingContext();
   drawScreen(ctx, screen(
     { kind: 'panel', content: 'unused', x: 10, y: 20, w: 220, h: 80 },
     { kind: 'text', content: 'title', x: 20, y: 30, w: 180, h: 60 },
-  ), (key) => `Localized ${key}`);
+  ), (key) => `Local ${key}`);
 
   assert.deepEqual(calls, [
     { kind: 'box', bounds: [10, 20, 220, 80] },
-    { kind: 'text', value: 'Localized title', x: 110, y: 60, bold: false, align: 'center' },
+    { kind: 'text', value: 'Local title', x: 110, y: 60, bold: false, align: 'center' },
   ]);
 });
 
@@ -104,4 +111,28 @@ test('drawScreen: draws a list', () => {
   const short = recordingContext();
   drawScreen(short.ctx, screen({ ...element, h: 163 }), (key) => key, options);
   assert.deepEqual(short.calls, calls.slice(0, 4));
+});
+
+test('drawScreen: long labels stay inside', () => {
+  const phrase = 'Field radio detachment';
+  const panels: Element[] = [
+    { kind: 'text', content: 'text', x: 0, y: 20, w: 168, h: 110 },
+    { kind: 'button', content: 'button', x: 0, y: 160, w: 168, h: 110 },
+    { kind: 'list', content: 'list', x: 0, y: 300, w: 168, h: 72 },
+  ];
+  const { ctx, calls, sizes } = recordingContext();
+  drawScreen(ctx, screen(...panels), () => phrase, { lists: { list: { columns: 1, rows: [phrase] } } });
+  const labels = calls.filter((call) => call.kind === 'text').map((call, i) => ({ ...call, size: sizes[i]! }));
+
+  for (const area of panels) {
+    const lines = labels.filter((label) => label.y >= area.y && label.y <= area.y + area.h);
+    assert.ok(lines.length > 1, area.kind);
+    assert.equal(lines.map((line) => line.value).join(' '), phrase);
+    assert.ok(Math.abs((lines[0]!.y + lines.at(-1)!.y) / 2 - (area.y + area.h / 2)) <= 0.5);
+    for (const [i, line] of lines.entries()) {
+      assert.equal(line.x, area.x + area.w / 2);
+      assert.ok(line.value.length * line.size * 0.5 <= area.w);
+      if (i > 0) assert.ok(Math.abs(line.y - lines[i - 1]!.y - line.size * 1.3) < 1);
+    }
+  }
 });

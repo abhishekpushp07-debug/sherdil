@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.09 [SOL] [T1] Draw a list
 - [x] P014.10 [SOL] [T1] Shrink long text to fit
 - [x] P014.11 [SOL] [T1] Wrap text that still does not fit
-- [ ] P014.12 [SOL] [T1] Use fitted text in every element
+- [x] P014.12 [SOL] [T1] Use fitted text in every element
 - [ ] P014.13 [SOL] [T1] Find which element was touched
 - [ ] P014.14 [SOL] [T1] Time the press animation
 - [ ] P014.15 [SOL] [T1] Show the pressed button
