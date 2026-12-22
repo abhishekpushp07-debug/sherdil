@@ -1,11 +1,34 @@
+import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
+import type { WeaponDef, WeaponId } from '../src/core/types.ts';
+
 export type Problem = { table: string; id: string | number; message: string };
+
+function checkRows<Row>(
+  table: string, rows: readonly Row[], identify: (row: Row) => Problem['id'],
+  check: (row: Row, report: (message: string) => void) => void,
+): Problem[] {
+  const problems: Problem[] = [];
+  for (const row of rows) {
+    const id = identify(row);
+    check(row, (message) => problems.push({ table, id, message }));
+  }
+  return problems;
+}
 
 export function formatProblem(problem: Problem): string {
   return `${problem.table}[${problem.id}]: ${problem.message}`.replace(/[\r\n]+/g, ' ');
 }
 
+export function checkWeapons(weapons: Readonly<Record<WeaponId, WeaponDef>>): Problem[] {
+  return checkRows('weapons', Object.values(weapons), (weapon) => weapon.id, (weapon, report) => {
+    if (weapon.levels.length !== MAX_WEAPON_LEVEL) {
+      report(`expected ${MAX_WEAPON_LEVEL} levels, found ${weapon.levels.length}`);
+    }
+  });
+}
+
 export function validateAll(): Problem[] {
-  return [];
+  return checkWeapons(WEAPONS);
 }
 
 function main(): void {

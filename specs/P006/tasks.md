@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P006.01 [SOL] [T1] Make test:one run only the named test
 - [x] P006.02 [SOL] [T1] Start the data validator with a problem list
-- [ ] P006.03 [SOL] [T1] Check every weapon has eight levels
+- [x] P006.03 [SOL] [T1] Check every weapon has eight levels
 - [ ] P006.04 [SOL] [T1] Check weapon numbers only improve with level
 - [ ] P006.05 [SOL] [T1] Check enemies have positive hp and radius
 - [ ] P006.06 [SOL] [T1] Check every mission starts inside its map
