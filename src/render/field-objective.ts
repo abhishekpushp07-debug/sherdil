@@ -1,3 +1,5 @@
+import { ENDLESS } from '../core/data/missions.ts';
+import { goalText } from './field-goals.ts';
 import type { World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
 import { AMBER } from './field-ink.ts';
@@ -37,7 +39,12 @@ export function objectiveText(w: World, lang: Localize): [action: string, detail
 }
 
 export function drawObjective(c: Ctx, w: World, lang: Localize): void {
+  const kind = w.m.objective.kind;
   const [action, detail, urgent] = objectiveText(w, lang);
+  let left = lang('brief.mission') + ' ' + w.m.id;
+  if (kind === 'hold' || kind === 'rescue' || w.m.id === ENDLESS.id) left = action;
+  if (kind === 'boss') left = detail;
+  const right = goalText(w, lang, true);
   const color = urgent ? '#ffb59e' : AMBER;
   if (urgent) box(c, 14, 113, 691, 44, '#743b32a6', undefined, 5);
   c.save();
@@ -46,6 +53,12 @@ export function drawObjective(c: Ctx, w: World, lang: Localize): void {
   box(c, -9, -9, 18, 18, 'transparent', color);
   disc(c, 0, 0, 3, color);
   c.restore();
-  text(c, action, 60, 135, 26, PAPER, 'left', true);
-  text(c, detail, 697, 135, 26, color, 'right', true);
+  label(c, left, 60, 295, PAPER, 'left');
+  label(c, right, 697, 320, color, 'right');
+}
+
+function label(c: Ctx, value: string, x: number, width: number, color: string, align: CanvasTextAlign): void {
+  c.font = '700 26px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif';
+  const size = Math.min(26, Math.floor(26 * width / Math.max(1, c.measureText(value).width)));
+  text(c, value, x, 135, size, color, align, true);
 }

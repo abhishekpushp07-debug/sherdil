@@ -8,7 +8,7 @@ function progressPercent(remaining: number, total: number): number {
   return total > 0 ? Math.floor(clamp((total - remaining) / total, 0, 1) * 100) : 0;
 }
 
-export function goalText(world: World, t: (key: string) => string): string {
+export function goalText(world: World, t: (key: string) => string, compact = false): string {
   const status = objectiveStatus(world);
   const objective = world.m.objective;
   switch (status.kind) {
@@ -23,13 +23,14 @@ export function goalText(world: World, t: (key: string) => string): string {
     case 'destroy': return `${t('goal.destroy')} ${status.remaining}`;
     case 'rescue': {
       const returned = status.casualty === null ? status.total : status.casualty - 1;
-      const line = `${t('goal.rescue')} ${returned}/${status.total}`;
+      const count = `${returned}/${status.total}`;
+      const line = compact ? count : `${t('goal.rescue')} ${count}`;
       if (status.phase !== 'lift' || objective.kind !== 'rescue') return line;
       return `${line} · ${progressPercent(status.liftSeconds, objective.liftSeconds)}%`;
     }
     case 'hold': {
       const line = `${t('hud.past')} ${status.leaks}/${status.maxLeaks}`;
-      if (status.graceSeconds === null) return line;
+      if (compact || status.graceSeconds === null) return line;
       return `${line} · ${t('hud.return')} ${Math.ceil(status.graceSeconds)} ${t('hud.seconds')}`;
     }
     case 'climb': return `${t('goal.climb')} ${status.meters} ${t('hud.meters')}`;
@@ -37,6 +38,7 @@ export function goalText(world: World, t: (key: string) => string): string {
       if (status.shielded) {
         let bunkers = 0;
         for (const enemy of world.enemies) if (enemy.kind === 'bunker' && enemy.hp > 0) bunkers++;
+        if (compact) return `${t('hud.bunkers')} ${bunkers}`;
         return `${t('goal.boss')} · ${bunkers}`;
       }
       const commander = world.enemies.find(enemy => enemy.kind === 'boss' && enemy.hp > 0);

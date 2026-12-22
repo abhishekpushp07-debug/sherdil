@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.08 [SOL] [T1] Write goal text for destroy and rescue (repaired)
 - [x] P023.09 [SOL] [T1] Write goal text for hold, climb, boss (repaired)
 - [x] P023.26 [SOL] [T1] Keep the pause and gameplay clocks in sync
-- [ ] P023.10 [SOL] [T5] Draw the goal line
+- [x] P023.10 [SOL] [T5] Draw the goal line (repaired)
 - [ ] P023.11 [SOL] [T1] Test clock and goal text on every mission
 - [ ] P023.12 [SOL] [T1] Show power timers
 - [ ] P023.13 [SOL] [T1] Show the radio panel for four seconds
@@ -113,7 +113,7 @@ If stuck: Add hud.return and hud.boss in all three languages, or the key names w
 ### P023.10  Draw the goal line   [SOL] [T5]
 Goal:   The goal line is drawn from goalText, right aligned in its box at the top right.
 Read:   src/render/hud.ts, design/screens.json
-Change: src/render/hud.ts
+Change: src/render/field-objective.ts, src/render/field-goals.ts
 Do:     1. Replace the old goal code in drawHud with goalText. 2. Right align it in the goal line box. 3. Reduce the font until the text is at most 320 px wide. 4. Build and check a survive mission.
 Check:  LOOK: out/sher-choti.html, mission 1; the top right shows the hold out words with time falling.
 Expect: The number changes every second and stays inside the screen.
