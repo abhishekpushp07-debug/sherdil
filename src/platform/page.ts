@@ -40,3 +40,9 @@ export function readScreen(win: Pick<Window, 'innerWidth' | 'innerHeight' | 'dev
     insets: { top: inset('--sat'), right: inset('--sar'), bottom: inset('--sab'), left: inset('--sal') },
   };
 }
+
+export function watchSize(win: Target & { readonly visualViewport?: Target | null }, onChange: () => void): void {
+  win.addEventListener('resize', onChange);
+  win.addEventListener('orientationchange', onChange);
+  win.visualViewport?.addEventListener('resize', onChange);
+}

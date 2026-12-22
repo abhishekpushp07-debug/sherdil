@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isDev, readScreen, watchPage } from '../../src/platform/page.ts';
+import { isDev, readScreen, watchPage, watchSize } from '../../src/platform/page.ts';
 
 test('page: blur and hidden call onAway', () => {
   const win = new EventTarget();
@@ -56,4 +56,26 @@ test('page: reads size, ratio and insets', () => {
   properties.set('--sat', 'unset');
   properties.set('--sab', 'Infinity');
   assert.deepEqual(readScreen(win, style).insets, { top: 0, right: 0, bottom: 0, left: 0 });
+});
+
+test('page: resize and rotate call back', () => {
+  const visualViewport = new EventTarget();
+  const win = Object.assign(new EventTarget(), { visualViewport });
+  const calls: string[] = [];
+  watchSize(win, () => calls.push('changed'));
+
+  win.dispatchEvent(new Event('resize'));
+  assert.equal(calls.length, 1);
+  win.dispatchEvent(new Event('orientationchange'));
+  assert.equal(calls.length, 2);
+  visualViewport.dispatchEvent(new Event('resize'));
+  assert.equal(calls.length, 3);
+
+  for (const headless of [new EventTarget(), Object.assign(new EventTarget(), { visualViewport: null })]) {
+    let resizeCount = 0;
+    watchSize(headless, () => resizeCount++);
+    headless.dispatchEvent(new Event('resize'));
+    headless.dispatchEvent(new Event('orientationchange'));
+    assert.equal(resizeCount, 2);
+  }
 });
