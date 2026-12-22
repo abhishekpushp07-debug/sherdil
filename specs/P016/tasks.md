@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P016 The save system: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.27 [ASTRA] [T1] Verify that repaired saves can be written again
 - [x] P016.23 [ASTRA] [T5] Port the game to the new save (repaired)
 - [x] P016.24 [SOL] [T5] Save at the end of each mission
-- [ ] P016.25 [SOL] [T2] Phase gate: the save system
+- [x] P016.25 [SOL] [T2] Phase gate: the save system
 
 ### P016.01  Define the Save type from the format document   [SOL] [T5]
 Goal:   The Save type and the two storage key names exist in code with the fields of the format document.
@@ -272,3 +274,10 @@ Do:     Distinguish empty junk from a recoverable profile. Repair invalid dates,
 Check:  npm run test:one -- "save load: repaired profile is writable"
 Expect: 1 pass, 0 fail
 If stuck: Keep the field validator and the storage acceptance rules independently testable.
+
+## Phase evidence
+- finishMission matches recordResult for wins, losses and Endless. Chromium counted one primary write on a loss, one run after reload, and matching developer export. A victory with 11 upgrades persisted three stars and 397 kills through reload. An older driver that skipped the initial frame stopped with 26 seconds left. The current fixed-step driver exercised all 11 upgrade taps.
+- A real browser profile with a broken primary loaded the previous three stars. Three settings changes coalesced and left the original good backup intact. Hiding the page flushed a language change immediately.
+- The save rule tests protect high scores, nonnegative balances and medal dates. The sample loader covers both old inventory IDs and the unversioned prototype. The strict raw decoder rejects missing fields, while the loader can repair a missing marker.
+- The browser checks covered reset notification, no write on opening damaged data, developer import and export of 77 coins, and read-only handling for a newer save. Bad imports leave both slots alone. Ordinary play has no import or export shortcuts.
+- Quota and blocked storage tests exercise failed writes, latest-value retry, stale tabs and readback. The live browser fallback remains in memory when storage access is blocked. Test devices for this phase were emulated in Chromium.
