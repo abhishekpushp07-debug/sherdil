@@ -5,3 +5,4 @@ import { missionById } from '../../src/core/data/missions.ts';
 
 test('boards: m1 board', () => assert.equal(boardFor(missionById(1)), 'kills'));
 test('boards: m2 board', () => assert.equal(boardFor(missionById(2)), 'time'));
+test('boards: m3 board', () => assert.equal(boardFor(missionById(3)), 'time'));
