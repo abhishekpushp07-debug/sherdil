@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.15 [SOL] [T1] Work out how far a lost run got (repaired)
 - [x] P026.16 [SOL] [T1] Pick one tip from what hurt most (repaired)
 - [x] P026.17 [SOL] [T1] Add the six tip lines (repaired)
-- [ ] P026.18 [SOL] [T1] Set the lost screen buttons
+- [x] P026.18 [SOL] [T1] Set the lost screen buttons (repaired)
 - [ ] P026.19 [SOL] [T1] Draw the lost screen
 - [ ] P026.20 [SOL] [T5] Show the lost screen after a loss
 - [ ] P026.21 [SOL] [T1] Spot a new best result
@@ -185,7 +185,7 @@ If stuck: Do not name any real place, unit or person in a tip.
 ### P026.18  Set the lost screen buttons   [SOL] [T1]
 Goal:   The lost view offers only a big again button and home.
 Read:   src/app/results.ts, design/screens.json
-Change: src/app/results.ts, design/screens.json, test/app/results.test.ts
+Change: src/app/result-buttons.ts, test/app/result-buttons.test.ts
 Do:     1. Write the test "results: lost offers again and home only". 2. Make buttonsFor return again and home for a lost view, ignoring the double hook. 3. Make sure the lose buttons read result.again and result.home. 4. Keep again 500 by 130, the biggest button on the screen. 5. In the same test, assert that the again box in the screen list is larger than home.
 Check:  npm run test:one -- "results: lost offers"
 Expect: 1 pass, 0 fail.

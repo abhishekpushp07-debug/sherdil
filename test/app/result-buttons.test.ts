@@ -41,3 +41,24 @@ test('results: double coins hides when no hook is given', () => {
   assert.equal(hasDouble(resultScreen(won, {})), false);
   assert.equal(hasDouble(resultScreen(won, { onDouble: () => assert.fail('rendering cannot invoke the hook') })), true);
 });
+
+test('results: lost offers again and home only', () => {
+  const lost = { kind: 'lost', mission: 19 } as const;
+  assert.deepEqual(buttonsFor(lost, false), ['again', 'home']);
+  assert.deepEqual(buttonsFor(lost, true), ['again', 'home']);
+
+  const screen = SCREENS.find(screen => screen.id === 'lose');
+  assert.ok(screen);
+  const buttons = screen.elements.filter(element => element.kind === 'button');
+  assert.deepEqual(buttons.map(button => button.content), ['result.again', 'result.home']);
+  const [again, home] = buttons;
+  assert.ok(again && home);
+  assert.equal(again.w, 500);
+  assert.equal(again.h, 130);
+  assert.ok(again.w * again.h > home.w * home.h);
+
+  assert.equal(resultTap(lost, true, { x: 360, y: 825 }), 'again');
+  assert.equal(resultTap(lost, true, { x: 360, y: 960 }), 'home');
+  assert.equal(resultTap(lost, true, { x: 360, y: 1048 }), null);
+  assert.equal(resultTap(lost, true, { x: 490, y: 1160 }), null);
+});

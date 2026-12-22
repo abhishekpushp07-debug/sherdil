@@ -15,7 +15,7 @@ export function resultButtonId(content: string): ButtonId | null {
 }
 
 export function buttonsFor(view: ResultButtonView, hasDoubleHook: boolean): ButtonId[] {
-  if (view.kind !== 'won') return [];
+  if (view.kind === 'lost') return ['again', 'home'];
 
   const buttons: ButtonId[] = ['again'];
   if (view.mission < 20) buttons.push('next');
