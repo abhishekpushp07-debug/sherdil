@@ -97,4 +97,34 @@ class SightTest {
         )
         assertEquals(true to false, bothWays(own, from, STAND, to, PRONE))
     }
+
+    @Test
+    fun `Los · crouched behind low cover is unseen`() {
+        val target = Vec2(20.0, 14.0)
+        val front = Vec2(10.0, 14.0)
+        val side = Vec2(20.0, 4.0)
+        fun wall(kind: CoverKind) = field(piece(kind, Shape.Box(17.0, 10.0, 2.2, 8.0)))
+        val low = wall(CoverKind.STONE_WALL_LOW)
+        for (hidden in listOf(CROUCH, PRONE)) {
+            assertEquals(false, lineOfSight(low, front, STAND, target, hidden))
+            assertEquals(true, lineOfSight(low, side, STAND, target, hidden))
+        }
+        assertEquals(true, lineOfSight(low, front, STAND, target, STAND))
+        assertEquals(true, lineOfSight(low, target, CROUCH, front, STAND), "Cover beside the viewer hides only what lies below his line")
+        val high = wall(CoverKind.STONE_WALL_HIGH)
+        assertEquals(false, lineOfSight(high, front, STAND, target, STAND))
+        assertEquals(true, lineOfSight(high, side, STAND, target, STAND))
+
+        // The shelter reaches a metre and a half behind the cover, and only as high as its top.
+        for (gap in listOf(1.5, 1.501)) for (shape in listOf(
+            Shape.Box(target.x - gap - 2, 10.0, 2.0, 8.0), Shape.Circle(target.x - gap - 1, target.y, 1.0),
+        )) {
+            val world = field(piece(CoverKind.ROCK, shape))
+            assertEquals(gap > 1.5, lineOfSight(world, front, STAND, target, CROUCH), "$shape")
+            assertEquals(true, lineOfSight(world, front, STAND, target, CROUCH + 0.001), "$shape")
+        }
+        // This wall is 1.2 metres west of him but 2 metres away along the diagonal line.
+        val slanted = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(17.0, 10.0, 1.8, 8.0)))
+        assertEquals(true, lineOfSight(slanted, Vec2(14.0, 6.0), STAND, target, CROUCH))
+    }
 }
