@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.18 [SOL] [T1] Give each unlock its words
 - [x] P027.19 [SOL] [T1] Draw the unlock popup
 - [x] P027.20 [SOL] [T5] Show popups over the win screen
-- [ ] P027.21 [SOL] [T1] Replay the campaign at one star
+- [x] P027.21 [SOL] [T1] Replay the campaign at one star (repaired)
 - [ ] P027.22 [SOL] [T1] Replay Part 2 at one star
 - [ ] P027.23 [SOL] [T1] Replay the campaign at three stars
 - [ ] P027.24 [SOL] [T1] Prove stars never go down
@@ -213,7 +213,7 @@ If stuck: The win screen buttons behind the popup must not receive the same tap.
 ### P027.21  Replay the campaign at one star   [SOL] [T1]
 Goal:   A test wins all first ten missions and matches the owner's unlock list step by step.
 Read:   src/app/progress.ts, test/app/progress.test.ts
-Change: test/app/progress.test.ts
+Change: test/app/progress-sweep.test.ts
 Do:     1. Write the test "progress: campaign at one star follows the owner list". 2. Expect lmg, grenade, mortar, rifle, marksman, then bayonet and sniper, bofors, jacket. 3. Then expect gunner and medic, then endless and helmet. 4. Feed each new save into the next call and compare each step exactly.
 Check:  npm run test:one -- "progress: campaign at one"
 Expect: 1 pass, 0 fail.

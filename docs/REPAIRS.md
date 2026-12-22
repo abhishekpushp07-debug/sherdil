@@ -178,3 +178,5 @@ P027.09 | missing file | was: src/web/main.ts, test/app/progress.test.ts | now: 
 P027.13 | missing file | was: src/app/progress.ts, test/app/progress.test.ts | now: src/app/progress.ts, src/app/missions.ts, test/app/progress.test.ts. Move the existing Part 2 tile check to the shared gate, keeping progress independent of menu drawing and avoiding circular imports.
 
 P027.20 | wrong fact | Use ?dev=1&result=won&unlock=1 so sample rewards are only accessible in the existing developer mode. The shipping entry still opens the tribute.
+
+P027.21 | missing file | was: test/app/progress.test.ts | now: test/app/progress-sweep.test.ts. Keep complete campaign sweeps separate from the single-mission progression fixtures.
