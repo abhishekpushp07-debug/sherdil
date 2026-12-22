@@ -37,3 +37,10 @@ test('daily wrap: after day 7 comes day 1', () => {
   assert.equal(nextDay({ lastDay: '2026-12-20', streakDay: 2 }), 3);
   assert.deepEqual(statusFor({ ...completed, streakDay: 2 }, '2026-12-21'), { kind: 'ready', day: 3, coins: 200 });
 });
+
+test('daily missed: ten days away gives the next day', () => {
+  assert.deepEqual(statusFor({ lastDay: '2026-12-01', streakDay: 3 }, '2026-12-11'),
+    { kind: 'ready', day: 4, coins: 250 });
+  assert.deepEqual(statusFor({ lastDay: '2026-01-31', streakDay: 3 }, '2026-02-03'),
+    { kind: 'ready', day: 4, coins: 250 });
+});
