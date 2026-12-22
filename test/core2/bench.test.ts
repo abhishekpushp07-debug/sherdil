@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { rnd, rngNew } from '../../src/core/rng.ts';
+import { COVER_KINDS } from '../../src/core2/data/index.ts';
 import { checkScenario } from '../../src/core2/scenario.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
@@ -38,4 +40,26 @@ test('bench: the crowd has 200 foes and 400 items', async () => {
   crowd.foes.pop();
   assert.deepEqual(crowdScenario(), repeat);
   assert.deepEqual(checkScenario(repeat), []);
+});
+
+test('bench: crowd placements use cover kinds', async () => {
+  const { crowdScenario } = await import('../../tools/bench2.ts');
+  const crowd = crowdScenario();
+  const rng = rngNew(7);
+  // The existing 200 foes and 400 items each draw two coordinates before the cover.
+  for (let draw = 0; draw < 1200; draw++) rnd(rng);
+  const expected = Array.from({ length: 150 }, (_, index) => ({
+    id: 601 + index,
+    kind: 'sandbag_wall',
+    shape: { kind: 'box', x: rnd(rng) * 398, y: rnd(rng) * 560, w: 2, h: 0.6 },
+  }));
+  assert.deepEqual([crowd.foes.length, crowd.items.length, crowd.cover.length], [200, 400, 150]);
+  assert.deepEqual(crowd.cover, expected);
+  assert.deepEqual(checkScenario(crowd), []);
+
+  const world = createWorld2(crowd, 7);
+  assert.deepEqual(world.cover, expected.map((placement) => ({ ...placement, ...COVER_KINDS.sandbag_wall })));
+  const ids = [...world.foes, ...world.items, ...world.cover].map(({ id }) => id);
+  assert.deepEqual(ids, Array.from({ length: 750 }, (_, index) => index + 1));
+  assert.equal(world.nextId, 751);
 });

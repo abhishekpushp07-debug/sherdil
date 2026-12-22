@@ -30,7 +30,7 @@ export function crowdScenario(): Scenario2 {
       id: nextId++, itemId: 'bandage', pos: scatter(), count: 1,
     })),
     cover: Array.from({ length: 150 }, () => ({
-      id: nextId++, kind: 'sandbag_wall', height: 'low', material: 'sandbag', hp: 0,
+      id: nextId++, kind: 'sandbag_wall',
       shape: { kind: 'box', ...scatter(), ...sandbag },
     })),
     objectives: [],

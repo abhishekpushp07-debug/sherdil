@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.02 [STD] [T1] Say which round passes what
 - [x] S004.26 [STD] [T1] Preserve cover fixture contracts before the scenario migration
 - [x] S004.03 [STD] [T1] Build scenarios from cover kinds
-- [ ] S004.27 [STD] [T1] Use kind-only cover placements in the crowd benchmark
+- [x] S004.27 [STD] [T1] Use kind-only cover placements in the crowd benchmark
 - [ ] S004.04 [STD] [T1] Break breakable cover
 - [ ] S004.05 [STD] [T1] Name the eye and cover heights
 - [ ] S004.06 [MAX] [T1] Cross rays with cover shapes
