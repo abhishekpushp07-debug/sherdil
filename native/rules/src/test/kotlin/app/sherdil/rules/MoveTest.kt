@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import kotlin.math.ceil
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -214,5 +215,45 @@ class MoveTest {
         assertEquals(Gait.WALK, gait(1.0, ticks = 3, Stance.CROUCH))
         assertEquals(Gait.RUN, gait(1.0, ticks = 1, Stance.STAND))
         assertEquals(Gait.RUN, gait(1.0, ticks = 6))
+    }
+
+    @Test
+    fun `Move · hands are busy changing stance or sprinting`() {
+        /** A carbine on automatic, already firing at a man who never falls. Idle hands fire in any few ticks. */
+        fun firing() = SCENARIOS.getValue("range")().copy(cover = emptyList()).world(seed = 7).also {
+            it.soldier[Slot.LONG0] = it.newGun(Weapon.CARBINE)
+            it.foes.first().hp = 1e6
+            repeat(12) { _ -> rules.step(it, Input(mode = FireMode.AUTO)) }
+        }
+        fun World.shots(input: Input, ticks: Int) = List(ticks) {
+            rules.step(this, input)
+            events.count { it is Event.Shot }
+        }
+        val settleTicks = ceil(0.26 * 30).toInt()
+
+        for ((input, busyTicks) in listOf(Input(stance = Stance.CROUCH) to 7, Input(stance = Stance.PRONE) to 17, Input(my = -1.0, sprint = true) to 7)) {
+            assertTrue(firing().shots(Input(), busyTicks).sum() > 0, "He would fire if he stood still")
+            val world = firing()
+            assertFalse(world.soldier.handsBusy)
+            repeat(busyTicks) {
+                assertEquals(0, world.shots(input, 1).single(), "Busy tick ${it + 1}, $input")
+                assertTrue(world.soldier.handsBusy, "Busy tick ${it + 1}, $input")
+            }
+            // On the next tick his hands are free, and he must settle again before the first round.
+            val after = if (input.sprint) Input() else input
+            val quiet = List(settleTicks) {
+                val shots = world.shots(after, 1).single()
+                assertFalse(world.soldier.handsBusy, "Free tick ${it + 1}, $input")
+                shots
+            }
+            assertEquals(List(settleTicks - 1) { 0 }, quiet.dropLast(1), "$input")
+            assertEquals(1, quiet.last(), "$input")
+        }
+
+        for (input in listOf(Input(), Input(my = -0.4), Input(my = -1.0))) {
+            val world = firing()
+            world.shots(input, 5)
+            assertFalse(world.soldier.handsBusy, "$input")
+        }
     }
 }

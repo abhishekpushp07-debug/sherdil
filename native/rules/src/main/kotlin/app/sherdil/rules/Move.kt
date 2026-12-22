@@ -87,9 +87,8 @@ internal fun moveSoldier(world: World) {
 /** Sets the gait from the stick and answers with a speed in metres per second. */
 private fun chooseGait(world: World, push: Double): Double {
     val soldier = world.soldier
-    val wish = world.controls.stance
     val upright = soldier.stance == Stance.STAND && soldier.change == null
-    val canSprint = upright && (wish == null || wish == Stance.STAND) && soldier.lockTicks <= 0 && soldier.stamina > 0.0
+    val canSprint = upright && soldier.lockTicks <= 0 && soldier.stamina > 0.0
     val full = canSprint && push >= Stick.FULL
     val last = soldier.fullPushTick
     // A thumb passes through the middle on its way out and back, so only a released stick arms the sprint
