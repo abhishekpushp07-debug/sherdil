@@ -24,6 +24,18 @@ test('replay: a new log is empty', () => {
   assert.throws(() => newLog(NaN, 1999, loadout), /mission/);
 });
 
+test('replay: stick input survives a second pass through the rules', () => {
+  function check(x: number, y: number): void {
+    const input = stick(x, y);
+    assert.deepEqual(stick(input.mx, input.my), input);
+  }
+  for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) check(i / 16, j / 16);
+  for (let i = 0; i < 4096; i++) {
+    const angle = i * Math.PI / 2048;
+    check(Math.sin(angle), Math.cos(angle));
+  }
+});
+
 test('replay: stick steps', () => {
   assert.deepEqual(stick(3, 0), { mx: 1, my: 0 });
   assert.deepEqual(stick(1, 1), { mx: 0.6875, my: 0.6875 });

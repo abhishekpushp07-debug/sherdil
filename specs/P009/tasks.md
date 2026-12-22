@@ -4,6 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P009.01 [SOL] [T1] Define the input log type
 - [x] P009.02 [SOL] [T1] Add the sixteenth-step stick function
+- [x] P009.26 [ASTRA] [T1] Keep a recorded stick direction stable on playback
 - [ ] P009.03 [ASTRA] [T5] Make the rules read the quantised stick
 - [ ] P009.04 [ASTRA] [T3] Record the golden file again
 - [ ] P009.05 [SOL] [T1] Record stick changes only
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in spec.md and point at the code or test for ea
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not mark it Converged while any success line still has nothing to point at.
+
+### P009.26  Keep a recorded stick direction stable on playback   [ASTRA] [T1]
+Goal:   Sending a recorded pair through the rule input filter again never changes either axis.
+Read:   src/core/stick.ts, test/app/replay.test.ts
+Change: src/core/stick.ts, test/app/replay.test.ts
+Do:     Check all integer pairs in the sixteenth-step square and headings all around its circular boundary. Correct the rounded edge cases that otherwise move a second time when read back. Preserve the existing stick examples.
+Check:  npm run test:one -- "replay: stick"
+Expect: Both stick tests pass without changing mission definitions.
+If stuck: The rounded pair 15/16 and 7/16 can cross a rounding boundary on the second pass.
