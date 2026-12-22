@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { playRecipe, RECIPES, SFX_NAMES } from '../../src/audio/sfx.ts';
+import { play, playRecipe, RECIPES, SFX_NAMES, sfxNew } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -71,4 +71,28 @@ test('sfx: noise goes through a lowpass filter', () => {
   playRecipe(other.context, recipe);
   assert.equal(other.buffers.length, 1);
   assert.notEqual(other.buffers[0], buffers[0]);
+});
+
+test('sfx: no context and unknown name stay silent', () => {
+  const { context, oscillators } = fakeAudio();
+  let factories = 0;
+  const state = sfxNew(() => { factories++; return context; });
+  assert.equal(play(state, '__proto__'), false);
+  assert.equal(play(state, 'not-a-recipe'), false);
+  assert.equal(factories, 0);
+  assert.deepEqual(oscillators, []);
+  assert.equal(play(state, 'tap'), true);
+  assert.equal(factories, 1);
+  assert.equal(oscillators.length, 1);
+
+  assert.equal(play(sfxNew(() => null), 'fire'), false);
+  let unavailable = 0;
+  const absent = sfxNew(() => { unavailable++; throw new Error('Audio unavailable'); });
+  assert.equal(play(absent, 'fire'), false);
+  assert.equal(play(absent, 'boom'), false);
+  assert.equal(unavailable, 1);
+
+  const broken = sfxNew(() => ({ ...context, createGain() { throw new Error('Audio unavailable'); } }));
+  assert.equal(play(broken, 'fire'), false);
+  assert.deepEqual(oscillators.at(-1)?.starts, []);
 });

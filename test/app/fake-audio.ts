@@ -45,7 +45,7 @@ export function fakeAudio(currentTime = 4) {
   const filters: ReturnType<typeof filterNode>[] = [];
   const destination = {};
   const context = {
-    currentTime, destination, sampleRate: 48_000,
+    currentTime, destination, sampleRate: 48_000, state: 'running' as AudioContextState,
     createBuffer(channels: number, length: number, rate: number) {
       const buffer = audioBuffer(channels, length, rate);
       buffers.push(buffer);

@@ -112,3 +112,39 @@ export function playRecipe(context: BaseAudioContext, recipe: Recipe, volume = 1
   source.stop(end);
   return true;
 }
+
+export type SfxState = {
+  readonly makeContext: () => AudioContext | null;
+  context: AudioContext | null;
+  attempted: boolean;
+};
+
+export function sfxNew(makeContext: () => AudioContext | null): SfxState {
+  return { makeContext, context: null, attempted: false };
+}
+
+function getContext(state: SfxState): AudioContext | null {
+  if (state.attempted) return state.context;
+  state.attempted = true;
+  try {
+    state.context = state.makeContext();
+  } catch {
+    // This device can run the game with no audio context.
+  }
+  return state.context;
+}
+
+function isSfxName(name: string): name is SfxName {
+  return Object.hasOwn(RECIPES, name);
+}
+
+export function play(state: SfxState, name: string): boolean {
+  if (!isSfxName(name)) return false;
+  const context = getContext(state);
+  if (!context || context.state !== 'running') return false;
+  try {
+    return playRecipe(context, RECIPES[name]);
+  } catch {
+    return false;
+  }
+}

@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.01 [SOL] [T1] Load the forty sound recipes
 - [x] P076.02 [SOL] [T1] Play one tone recipe on a fake context
 - [x] P076.03 [SOL] [T1] Play noise recipes through a low-pass filter
-- [ ] P076.04 [SOL] [T1] Create the engine that ignores bad input
+- [x] P076.04 [SOL] [T1] Create the engine that ignores bad input (repaired)
 - [ ] P076.05 [SOL] [T1] Write the per-second limit as a pure function
 - [ ] P076.06 [SOL] [T1] Make play obey the limit
 - [ ] P076.07 [SOL] [T1] Make far sounds quieter beyond 500 px
@@ -58,7 +58,7 @@ If stuck: Math.random is allowed here because this file is outside src/core.
 ### P076.04  Create the engine that ignores bad input   [SOL] [T1]
 Goal:   A sound handle plays by name and stays silent when the device has no audio.
 Read:   src/audio/sfx.ts, test/app/fake-audio.ts
-Change: src/audio/sfx.ts, test/app/sfx.test.ts
+Change: src/audio/sfx.ts, test/app/fake-audio.ts, test/app/sfx.test.ts
 Do:     1. Write the test "sfx: no context and unknown name stay silent". 2. Add sfxNew(makeContext) returning a plain state type that holds the context or null. 3. Add play(state, name) that looks up the recipe and calls playRecipe. 4. Catch a failing context so the game continues without sound.
 Check:  npm run test:one -- "sfx: no context and unknown"
 Expect: 1 pass, 0 fail
