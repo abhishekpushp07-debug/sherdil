@@ -121,6 +121,10 @@ test('sound map: bayonet impact', () => checkSound('bayonet', 'impact', 'blade')
 test('sound map: sipahi', () => checkSound('sipahi', 'fall', 'kill', 'enemy'));
 test('sound map: tez', () => checkSound('tez', 'fall', 'kill', 'enemy'));
 test('sound map: bhaari', () => checkSound('bhaari', 'fall', 'kill_big', 'enemy'));
+test('sound map: bunker', () => {
+  checkSound('bunker', 'burst', 'mg', 'enemy');
+  checkSound('bunker', 'fall', 'kill_big', 'enemy');
+});
 
 function checkVibration(weapon: string, expected: string): void {
   assert.equal(haptics.find(row => row.weapon === weapon)?.vibration, expected);
