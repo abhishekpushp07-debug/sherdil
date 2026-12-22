@@ -22,7 +22,8 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.15 [STD] [T1] Hold all fire on goli roko
 - [x] S005.16 [MAX] [T1] Roll seeded dice for hits (repaired)
 - [x] S005.17 [STD] [T1] Let cover take the shot
-- [ ] S005.18 [STD] [T1] Make every shot audible
+- [x] S005.18 [STD] [T1] Make every shot audible
+- [ ] S005.29 [STD] [T1] Isolate movement events from live firing
 - [ ] S005.19 [MAX] [T1] Measure hit rate and kill time
 - [ ] S005.20 [MAX] [T1] Check the range against the design
 - [ ] S005.21 [MAX] [T2] Pass the check for every gun
@@ -297,3 +298,13 @@ Do:     1. Confirm that running automatic target selection through the aim stage
 Check:  npm run test:one -- "fire: settle delays the first shot"
 Expect: 1 pass, 0 fail
 If stuck: Keep the test focused on the settle updater; a live firing pocket will verify automatic targeting and settle together.
+
+### S005.29  Isolate movement events from live firing   [STD] [T1]
+Supplement after S005.18. No separate scorecard credit.
+Goal:   The stance and exhaustion fixture checks exact movement events independently of combat audio and hits.
+Read:   test/core2/move.test.ts
+Change: test/core2/move.test.ts
+Do:     Run the named test first. Where live opponents introduce shots, use holdFire in the fixture's inputs. Keep its exact stance, exhaustion, and no-event assertions.
+Check:  npm run test:one -- "move: stance and tired events fire once"
+Expect: 1 pass, 0 fail
+If stuck: Confirm that the fixture uses the normal step path and only suppresses outgoing fire.

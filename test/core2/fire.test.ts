@@ -453,7 +453,8 @@ test('fire: seeded dice hit, miss and kill', async () => {
       }
       assert.ok(health > 0);
       const hit = rnd(expected) < chance;
-      const result = world.events[1];
+      assert.deepEqual(world.events[1], { type: 'noise', pos: soldier.pos, radius: weapon.noise });
+      const result = world.events[2];
       assert.ok(result && (result.type === 'hit' || result.type === 'miss'));
       assert.equal(result.type, hit ? 'hit' : 'miss');
       assert.equal(result.target, foe.id);
@@ -470,16 +471,20 @@ test('fire: seeded dice hit, miss and kill', async () => {
         assert.ok(Math.abs(dx - radius * Math.cos(angle)) < 1e-12);
         assert.ok(Math.abs(dy - radius * Math.sin(angle)) < 1e-12);
         assert.equal(foe.hp, health);
+        assert.deepEqual(world.events[3], { type: 'impact', pos: result.at, material: 'ground' });
       }
       assert.deepEqual(world.rng, expected);
       trace.push({ tick: world.tick, result, hp: foe.hp });
       if (foe.hp === 0) {
-        assert.deepEqual(world.events.map(e => e.type), ['shot', 'hit', 'kill']);
+        assert.deepEqual(world.events.map(e => e.type), ['shot', 'noise', 'hit', 'kill']);
         assert.equal(soldier.aim?.target, null);
         assert.equal(soldier.tapped, null);
         assert.equal(pickTarget(world), null);
         kills++;
-      } else assert.equal(world.events.length, 2);
+      } else {
+        assert.deepEqual(world.events.map(e => e.type), hit
+          ? ['shot', 'noise', 'hit'] : ['shot', 'noise', 'miss', 'impact']);
+      }
     }
     assert.equal(kills, 1);
     assert.equal(gun.shotsFired, trace.length);
@@ -501,7 +506,7 @@ test('fire: seeded dice hit, miss and kill', async () => {
   foe.hp = 1;
   gun.cooldown = -0.25;
   step2(world, NEUTRAL);
-  assert.deepEqual(world.events.map(e => e.type), ['shot', 'hit', 'kill']);
+  assert.deepEqual(world.events.map(e => e.type), ['shot', 'noise', 'hit', 'kill']);
   assert.equal(gun.shotsFired, 1);
   assert.equal(foe.hp, 0);
 });
@@ -536,11 +541,13 @@ test('fire: cover blocks and weakens a round', async () => {
     const hp = foe.hp;
     const round = { weapon: gun.id, target: foe.id };
     resolveShot(world, gun, foe, 1);
+    const at = { x: 30, y: 25 };
     assert.deepEqual(world.events, [
       { type: 'shot', ...round, from, to },
-      damage === 0
-        ? { type: 'miss', ...round, at: { x: 30, y: 25 } }
-        : { type: 'hit', ...round, at: to, damage },
+      { type: 'noise', pos: from, radius: WEAPONS2.insas.noise },
+      ...(damage === 0
+        ? [{ type: 'miss', ...round, at }, { type: 'impact', pos: at, material: 'stone' }]
+        : [{ type: 'hit', ...round, at: to, damage }]),
     ]);
     assert.equal(foe.hp, hp - damage);
   }
@@ -561,4 +568,47 @@ test('fire: cover blocks and weakens a round', async () => {
     assert.equal(world.events.some(({ type }) => type === 'shot'), false);
     assert.equal(world.soldier.gun?.shotsFired ?? 0, 0);
   }
+});
+
+test('fire: a shot makes noise', async () => {
+  const { resolveShot } = await import('../../src/core2/fire.ts');
+  const scenario = range();
+  const world = createWorld2({
+    ...scenario, soldier: { x: 20, y: 20 },
+    cover: [{ id: 10, kind: 'stone_wall_high', shape: { kind: 'box', x: 30, y: 19, w: 2, h: 2 } }],
+    foes: [{ ...scenario.foes[0]!, pos: { x: 40, y: 20 } }],
+  }, 7);
+  const { soldier, cover } = world;
+  const [foe] = world.foes;
+  assert.ok(soldier.gun && foe);
+  soldier.gun.id = 'ak';
+  const gun = soldier.gun;
+  const origin = { ...soldier.pos };
+
+  world.cover = [];
+  resolveShot(world, gun, foe, 1);
+  resolveShot(world, gun, foe, 0);
+  world.cover = cover;
+  resolveShot(world, gun, foe, 1);
+
+  assert.deepEqual(world.events.map(({ type }) => type), [
+    'shot', 'noise', 'hit', 'shot', 'noise', 'miss', 'impact', 'shot', 'noise', 'miss', 'impact',
+  ]);
+  const noises = world.events.filter((event) => event.type === 'noise');
+  assert.equal(noises.length, 3);
+  soldier.pos.x += 1;
+  for (const event of noises) {
+    assert.deepEqual(event, { type: 'noise', pos: origin, radius: 85 });
+    assert.notEqual(event.pos, soldier.pos);
+  }
+  assert.equal(new Set(noises.map(({ pos }) => pos)).size, 3);
+
+  const [groundMiss, coverMiss] = world.events.filter((event) => event.type === 'miss');
+  const [groundImpact, coverImpact] = world.events.filter((event) => event.type === 'impact');
+  assert.ok(groundMiss && coverMiss && groundImpact && coverImpact);
+  assert.deepEqual(groundImpact, { type: 'impact', pos: groundMiss.at, material: 'ground' });
+  const distance = Math.hypot(groundImpact.pos.x - foe.pos.x, groundImpact.pos.y - foe.pos.y);
+  assert.ok(distance >= 0.5 && distance <= 2);
+  assert.deepEqual(coverMiss.at, { x: 30, y: 20 });
+  assert.deepEqual(coverImpact, { type: 'impact', pos: coverMiss.at, material: 'stone' });
 });

@@ -105,18 +105,24 @@ export function resolveShot(world: World2, gun: Gun, foe: Foe, chance: number): 
   const { events, rng, soldier } = world;
   const weapon = gun.id, target = foe.id;
   const from = { ...soldier.pos }, to = { ...foe.pos };
-  events.push({ type: 'shot', weapon, from, to, target });
+  const { dmg, pen, noise } = WEAPONS2[weapon];
+  events.push(
+    { type: 'shot', weapon, from, to, target },
+    { type: 'noise', pos: { ...from }, radius: noise },
+  );
   // A shot always draws for accuracy. A scattered miss also draws angle and distance.
   if (rnd(rng) < chance) {
-    const { dmg, pen } = WEAPONS2[weapon];
     const path = bulletPath(world, from, eyeOf(soldier), to, eyeOf(foe), pen);
     if (path.blocked) {
       const blockerId = path.crossed.at(-1);
       const blocker = world.cover.find(({ id }) => id === blockerId);
       const contact = blocker && crossing(from, to, blocker.shape);
-      if (contact == null) throw new Error('Blocked bullet path has no cover contact');
+      if (!blocker || contact == null) throw new Error('Blocked bullet path has no cover contact');
       const at = { x: lerp(from.x, to.x, contact), y: lerp(from.y, to.y, contact) };
-      events.push({ type: 'miss', weapon, target, at });
+      events.push(
+        { type: 'miss', weapon, target, at },
+        { type: 'impact', pos: { ...at }, material: blocker.material },
+      );
       return;
     }
 
@@ -131,7 +137,10 @@ export function resolveShot(world: World2, gun: Gun, foe: Foe, chance: number): 
     const angle = rnd(rng) * 2 * Math.PI;
     const radius = rndRange(rng, MISS_RADIUS.min, MISS_RADIUS.max);
     const at = { x: foe.pos.x + radius * Math.cos(angle), y: foe.pos.y + radius * Math.sin(angle) };
-    events.push({ type: 'miss', weapon, target, at });
+    events.push(
+      { type: 'miss', weapon, target, at },
+      { type: 'impact', pos: { ...at }, material: 'ground' },
+    );
   }
 }
 
