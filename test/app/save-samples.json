@@ -1,0 +1,45 @@
+[
+  {
+    "name": "full v1 save",
+    "raw": {
+      "v": 1,
+      "playerId": null,
+      "lang": 1,
+      "blood": true,
+      "sound": false,
+      "music": true,
+      "vibrate": true,
+      "birthYear": null,
+      "adsPersonal": false,
+      "stars": { "1": 3, "2": 2 },
+      "best": { "1": { "seconds": 180, "kills": 40 } },
+      "endlessBest": 92.5,
+      "coins": 75,
+      "totals": {
+        "runs": 3,
+        "wins": 2,
+        "kills": 71,
+        "seconds": 325.5,
+        "byKind": { "sipahi": 49, "tez": 16, "bhaari": 5, "bunker": 0, "sniper": 0, "top": 0, "drone": 1, "boss": 0 }
+      },
+      "owned": { "uniforms": ["default"], "guns": ["default"], "helmets": ["default"] },
+      "wearing": { "uniform": "default", "gun": "default", "helmet": "default" },
+      "medals": { "first": "2026-01-01" },
+      "daily": { "lastDay": "2026-01-01", "streakDay": 2, "claims": 2 },
+      "seen": ["intro"],
+      "cloudVersion": 0,
+      "updatedAt": "2026-01-01T10:00:00.000Z"
+    },
+    "expected": { "kind": "ok", "stars": { "1": 3, "2": 2 }, "coins": 75 }
+  },
+  {
+    "name": "unversioned prototype",
+    "raw": { "stars": { "1": 3, "11": 2 }, "blood": false, "lang": 2 },
+    "expected": { "kind": "ok", "stars": { "1": 3, "11": 2 }, "coins": 0 }
+  },
+  {
+    "name": "malformed storage text",
+    "raw": "{ unreadable save",
+    "expected": { "kind": "fresh", "stars": {}, "coins": 0 }
+  }
+]

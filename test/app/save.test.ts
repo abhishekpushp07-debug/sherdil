@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
+import samples from './save-samples.json' with { type: 'json' };
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
@@ -207,6 +208,21 @@ test('save validate: medals and daily', () => {
   assert.deepEqual(validate({ daily: { lastDay: 12, streakDay: 2.8, claims: -1 } }, repairTime).daily, {
     lastDay: null, streakDay: 2, claims: 0,
   });
+});
+
+test('save samples: all load', () => {
+  for (const sample of samples) {
+    const storage = memoryStorage();
+    const raw = typeof sample.raw === 'string' ? sample.raw : JSON.stringify(sample.raw);
+    storage.set(SAVE_KEY, raw);
+    const loaded = loadSave(storage, repairTime);
+    assert.equal(loaded.kind, sample.expected.kind, sample.name);
+    assert.ok('save' in loaded, sample.name);
+    assert.deepEqual(loaded.save.stars, sample.expected.stars, sample.name);
+    assert.equal(loaded.save.coins, sample.expected.coins, sample.name);
+    assert.equal(storage.get(SAVE_KEY), raw, sample.name);
+    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, sample.raw);
+  }
 });
 
 test('new profiles never share mutable progress, inventory or settings', () => {

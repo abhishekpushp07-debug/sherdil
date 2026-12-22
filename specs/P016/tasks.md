@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.11 [ASTRA] [T1] Write with a backup copy first
 - [x] P016.12 [SOL] [T1] Debounce writes and flush on leaving
 - [x] P016.13 [ASTRA] [T1] Add the migrate step chain (repaired)
-- [ ] P016.14 [SOL] [T1] Build the migration test harness
+- [x] P016.14 [SOL] [T1] Build the migration test harness
 - [ ] P016.15 [SOL] [T1] Make sure stars never go down
 - [ ] P016.16 [SOL] [T1] Keep coins from ever going negative
 - [ ] P016.17 [SOL] [T1] Never overwrite a medal date
