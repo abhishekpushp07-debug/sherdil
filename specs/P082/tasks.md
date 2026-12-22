@@ -32,6 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.32 [SOL] [T1] Verify saved profiles and resets with a pending reward date
 - [x] P082.22 [ASTRA] [T1] Send today's offline claim on reconnect
 - [x] P082.23 [SOL] [T1] Use the online flow from the screen
+- [x] P082.33 [SOL] [T1] Preserve raw legacy profiles alongside the pending-day default
 - [ ] P082.24 [SOL] [T5] Check the whole daily flow by hand
 - [ ] P082.25 [SOL] [T2] Phase gate: confirm phase 82 is complete
 
@@ -321,4 +322,13 @@ Change: test/app/save.test.ts, test/app/settings.test.ts
 Do:     Load the old format, repair invalid dates and check fresh and reset profiles.
 Check:  node --test --test-name-pattern="fresh v2|save validate: medals|decode preserves populated|settings reset: keeps" test/app/save.test.ts test/app/settings.test.ts
 Expect: All four cases pass
+If stuck: Keep the same indicators in both game views.
+
+### P082.33  Preserve raw legacy profiles alongside the pending-day default   [SOL] [T1]
+Goal:   Prove the date appears only on the loaded profile.
+Read:   test/app/save.test.ts
+Change: test/app/save.test.ts
+Do:     Check the old samples against the expected profile and original disk text.
+Check:  npm run test:one -- "save samples: all"
+Expect: One group passes
 If stuck: Keep the same indicators in both game views.
