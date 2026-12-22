@@ -136,3 +136,17 @@ test('drawScreen: long labels stay inside', () => {
     }
   }
 });
+
+test('drawScreen: pressed button is scaled', () => {
+  const { ctx, calls } = recordingContext();
+  drawScreen(ctx, screen(
+    { kind: 'button', content: 'first', x: 10, y: 20, w: 200, h: 100 },
+    { kind: 'button', content: 'second', x: 10, y: 140, w: 200, h: 100 },
+  ), (key) => key, { pressed: { content: 'first', elapsedMs: 60 } });
+
+  assert.deepEqual(calls.filter((call) => call.kind === 'box'), [
+    { kind: 'box', bounds: [15, 22.5, 190, 95] },
+    { kind: 'box', bounds: [10, 140, 200, 100] },
+  ]);
+  assert.deepEqual(calls.filter((call) => call.kind === 'text').map(({ x, y }) => [x, y]), [[110, 70], [110, 190]]);
+});

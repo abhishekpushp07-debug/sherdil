@@ -1,6 +1,6 @@
 import { box, PAL, text, type Ctx } from '../render/primitives.ts';
 import { fitText } from './fitText.ts';
-import type { Box, ScreenDef } from './screens.ts';
+import { pressScale, type Box, type ScreenDef } from './screens.ts';
 
 type BarValue = { readonly fraction: number; readonly caption: string };
 type IconPainter = (ctx: Ctx, area: Box) => void;
@@ -10,6 +10,7 @@ export type ScreenDrawOptions = {
   readonly values?: Readonly<Record<string, BarValue>>;
   readonly icons?: Readonly<Record<string, IconPainter>>;
   readonly lists?: Readonly<Record<string, ListContent>>;
+  readonly pressed?: { readonly content: string; readonly elapsedMs: number };
 };
 
 function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bold = false): void {
@@ -41,10 +42,15 @@ export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) =
       case 'text':
         drawLabel(c, label(content), element, 28);
         break;
-      case 'button':
-        box(c, x, y, w, h, '#2c4b57', PAL.ink, 12);
-        drawLabel(c, label(content), element, 30, true);
+      case 'button': {
+        const pressed = options?.pressed;
+        const scale = pressed?.content === content ? pressScale(pressed.elapsedMs) : 1;
+        const width = w * scale, height = h * scale;
+        const bounds = scale === 1 ? element : { x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height };
+        box(c, bounds.x, bounds.y, bounds.w, bounds.h, '#2c4b57', PAL.ink, 12 * scale);
+        drawLabel(c, label(content), bounds, 30 * scale, true);
         break;
+      }
       case 'bar': {
         box(c, x, y, w, h, '#1d3440', undefined, 6);
         const value = options?.values?.[content];
