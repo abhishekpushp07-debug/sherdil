@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
+import type { HelmetId } from '../look.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
 import type { Rig, Role } from './soldier.ts';
 
@@ -9,22 +10,24 @@ const edge = 0xafa079, seam = 0x3e3c30, dark = 0x282923, rubber = 0x272622;
 const weathered = { olive: 0x797b59, canvas: 0x97875e, web: 0x9d9068 };
 const plain = { olive: 0x545840, canvas: 0x68674e, web: 0x726b4f };
 
-export type Cloth = { olive: number; canvas: number; web: number; body?: number; snow?: boolean };
+export type Cloth = { olive: number; canvas: number; web: number; body?: number; snow?: boolean; helmet?: HelmetId };
 
 // Dye the individual fabrics before sewing. Skin, leather, rifle, buckles and
 // the saathi identification bands keep their original colours.
 export function fieldCloth(look: SoldierLook | undefined, detail: boolean): Cloth | undefined {
   if (!look) return;
   const body = new Color(look.body), trim = new Color(look.dark);
-  if (body.getHex() === 0x4f6b3a && trim.getHex() === 0x34482a) return;
+  const cloth = detail ? weathered : plain, helmet = look.helmet ?? 'standard';
+  if (body.getHex() === 0x4f6b3a && trim.getHex() === 0x34482a) {
+    return helmet === 'standard' ? undefined : { ...cloth, helmet };
+  }
   // The two parade trims are brighter than the fabric. Use them on webbing only.
   if (trim.r > body.r) {
-    const cloth = detail ? weathered : plain;
-    return { ...cloth, web: trim.lerp(new Color(cloth.web),.42).getHex() };
+    return { ...cloth, helmet, web: trim.lerp(new Color(cloth.web),.42).getHex() };
   }
   const snow = Math.min(body.r,body.g,body.b) > .6;
   const canvas = body.clone().lerp(trim,.37);
-  return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow };
+  return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow, helmet };
 }
 
 function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number, commander = false) {
