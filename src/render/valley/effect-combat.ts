@@ -45,7 +45,7 @@ function sparkMaterial(glow: MeshBasicMaterial) {
   return material;
 }
 
-function blastRim() {
+function blastRim(dashed: boolean) {
   // Keep the contrasting bands in the warning batch and inside the damage radius.
   const bands = ([
     [0.90, 0.925, 0.05],
@@ -53,6 +53,12 @@ function blastRim() {
     [0.97, 1, 0.05],
   ] as const).map(([inner, outer, shade]) => {
     const band = new RingGeometry(inner, outer, 48);
+    // A missing sector in every four carries the warning in silhouette.
+    // Cut all three bands together, keeping the outside radius unchanged.
+    if (dashed) {
+      const faces = Array.from(band.index!.array);
+      band.setIndex(faces.filter((_, i) => Math.floor(i / 6) % 4 !== 3));
+    }
     const colour = new Float32Array(band.getAttribute('position').count * 3).fill(shade);
     band.setAttribute('color', new BufferAttribute(colour, 3));
     return band;
@@ -98,7 +104,8 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
   const tracers = instances('shot-tracers', box, glow, 192);
   const rocks = instances('rockfall', new DodecahedronGeometry(1, 0), solid, 24);
   const rim = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.94, depthWrite: false });
-  const hazards = instances('blast-warning', blastRim(), rim, 40);
+  const hazards = instances('blast-warning', blastRim(true), rim, 40);
+  const friendly = instances('blast-friendly', blastRim(false), rim, 40);
   const charge = instances('blast-charge', new CircleGeometry(1, 36).rotateX(-Math.PI / 2), wash, 40);
   const aim = instances('aim-warning', sightDashes(), warning, 36);
   const rails = instances('rail-streaks', box, glow, 32);
@@ -106,7 +113,7 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
   const smoke = instances('blast-plumes', fragments, dust, 64);
   const blades = instances('bayonet-orbit', box, solid, 24);
   const planeShadow = makePlaneShadow();
-  const pools = [tracers, rocks, hazards, charge, aim, rails, sparks, smoke, blades];
+  const pools = [tracers, rocks, hazards, friendly, charge, aim, rails, sparks, smoke, blades];
   root.add(...pools.map((pool) => pool.mesh), planeShadow);
 
   const muzzle = flash && new Vector3();
@@ -149,7 +156,8 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
       if (blast.fuse <= 0 || !seen(sight, x, y)) continue;
       const radius = blast.r * METRES;
       const tint = blast.side === 'us' ? FRIENDLY : HOSTILE;
-      hazards.put(x * METRES, 0.1, y * METRES, radius, 1, radius, tint);
+      const outline = blast.side === 'us' ? friendly : hazards;
+      outline.put(x * METRES, 0.1, y * METRES, radius, 1, radius, tint);
       const growth = radius * warnFill(blast);
       if (growth > 0) charge.put(x * METRES, 0.085, y * METRES, growth, 1, growth, tint);
     }

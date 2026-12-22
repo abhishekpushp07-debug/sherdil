@@ -355,3 +355,21 @@ test('valley: gold flecks share the impact pool without changing other sparks', 
   const position = new Vector3().setFromMatrixPosition(impact);
   assert.ok(position.distanceTo(new Vector3(x/20, .52, y/20)) < 1e-5);
 });
+
+test('valley: enemy blast outlines have twelve gaps while grenades keep a continuous rim', () => {
+  const world = worldFor(1), effects = makeEffects(), fx = fxNew(false);
+  const blast = { pos: { ...world.p.pos }, r: 80, fuse: .4, total: 1, damage: 4 };
+  world.blasts = [{ ...blast, side: 'them', tag: 'shell' }, { ...blast, side: 'us', tag: 'grenade' }];
+  effects.update(world,fx);
+  const hostile = instanced(effects.root, 'blast-warning');
+  const friendly = instanced(effects.root, 'blast-friendly');
+  assert.equal(hostile.count,1);
+  assert.equal(friendly.count,1);
+  assert.deepEqual(matrixOf(friendly),matrixOf(hostile));
+  const plain = Array.from(friendly.geometry.index!.array);
+  assert.equal(plain.length, 48 * 6 * 3);
+  assert.deepEqual(Array.from(hostile.geometry.index!.array),plain.filter((_,i) => i%24 < 18));
+  world.blasts.length = 0;
+  effects.update(world,fx);
+  assert.equal(hostile.count + friendly.count,0);
+});
