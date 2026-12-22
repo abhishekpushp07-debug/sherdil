@@ -22,12 +22,11 @@ enum class StepKind(val id: String) {
     KILL("kill"),
     EXTRACT("extract"),
     DEFUSE("defuse"),
-    SURVIVE("survive");
-
-    companion object {
-        fun of(id: String) = requireNotNull(entries.find { it.id == id }) { "Unknown step kind $id" }
-    }
+    SURVIVE("survive"),
 }
+
+/** The chain of this night. These five kinds have rules, and each has its own class of step. */
+internal val PLAYED = listOf(StepKind.REACH, StepKind.PLANT, StepKind.DEFEND, StepKind.COLLECT, StepKind.MARK)
 
 /** A marked place for one device. The heading points the device at whoever comes. */
 data class Spot(val id: Long, val at: Vec2, val heading: Double)
@@ -68,7 +67,11 @@ sealed interface Step {
     }
 
     /** A step of a later operation. It can be authored, but nothing plays it yet. */
-    data class Planned(override val id: String, override val kind: StepKind) : Step
+    data class Planned(override val id: String, override val kind: StepKind) : Step {
+        init {
+            require(kind !in PLAYED) { "Step $id of kind ${kind.id} needs its own places and times" }
+        }
+    }
 }
 
 internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
@@ -80,29 +83,44 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
     /** Everyone he can meet, from the first tick to the last. */
     val roster = scenario.foes + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { it.men }
 
-    /** The scenario with everything that is added later, so all ids and places are checked and reserved together. */
+    /** The scenario with everyone and everything that comes later, so their ids are reserved from the start. */
     private val whole = scenario.copy(
         foes = roster,
-        items = scenario.items + steps.flatMap { step ->
-            when (step) {
-                is Step.Plant -> step.spots.map { ScenarioItem(it.id, "spot", it.at) }
-                is Step.Collect -> listOf(ScenarioItem(step.radio, "radio", scenario.soldier))
-                is Step.Mark -> listOf(ScenarioItem(step.fire, "fire", step.at))
-                else -> emptyList()
-            }
-        },
+        items = scenario.items + steps.filterIsInstance<Step.Collect>().map { ScenarioItem(it.radio, "radio", scenario.soldier) },
     )
 
     /** Everything that stops this mission from being played, in words an author can act on. */
-    fun problems(): List<String> = whole.problems() + buildList {
+    fun problems(): List<String> = whole.problems() + markerProblems() + buildList {
         if (steps.size !in LENGTHS) add("A mission has ${LENGTHS.first} to ${LENGTHS.last} steps, not ${steps.size}")
         steps.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Step $it is there twice") }
         for (step in steps) when (step) {
             is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
             is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
+            is Step.Defend -> if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
             else -> {}
         }
+    }
+
+    /** Markers are places and not things, but the take button names them by id like everything else. */
+    private fun markerProblems(): List<String> {
+        val markers = steps.flatMap { step ->
+            when (step) {
+                is Step.Plant -> step.spots.map { it.id to it.at }
+                is Step.Mark -> listOf(step.fire to step.at)
+                else -> emptyList()
+            }
+        }
+        val placed = whole.cover.mapNotNull { it.id } + whole.items.map { it.id } + whole.foes.map { it.id }
+        val ids = placed + markers.map { it.first }
+        return markers.flatMap { (id, at) ->
+            buildList {
+                if (ids.count { it == id } > 1) add("Duplicate id $id")
+                // The world numbers new things from above the highest placed id.
+                if (id !in 1..<(placed.maxOrNull() ?: 0)) add("Marker $id is not below the highest placed id")
+                if (at !in scenario.size) add("Marker $id is outside the map")
+            }
+        }.distinct()
     }
 
     /** The world on the first tick. Everything that comes later keeps its id. */
