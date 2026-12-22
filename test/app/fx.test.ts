@@ -66,3 +66,18 @@ test('fx: blood table per enemy kind', () => {
     assert.deepEqual(BLOOD[kind], expected, kind);
   }
 });
+
+test('fx: kill follows the blood table', () => {
+  for (const kind of ENEMY_KINDS) {
+    const recipe = BLOOD[kind];
+    if (!recipe) continue;
+    const first = fxNew();
+    const second = fxNew();
+    fxStep(first, [kill(kind)]);
+    fxStep(second, [kill(kind)]);
+    assert.equal(first.sparks.length, recipe.spray, kind);
+    assert.equal(first.decals.length, 1, kind);
+    assert.equal(first.decals[0]?.r, recipe.stain, kind);
+    assert.deepEqual(first, second, kind);
+  }
+});

@@ -80,13 +80,21 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   }
   for (const e of events) {
     switch (e.type) {
-      case 'kill':
-        if (fx.blood && e.kind !== 'drone' && e.kind !== 'bunker') {
-          fx.decals.push({ x: e.pos.x, y: e.pos.y, r: 9 + ENEMIES[e.kind].radius * 0.7, age: 0, seed: fx.n });
-          for (let i = 0; i < 6; i++) { const a = hash(fx.n, i) * Math.PI * 2, s = 40 + hash(i, fx.n) * 110; fx.sparks.push({ x: e.pos.x, y: e.pos.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35, color: PAL.blood, r: 2.6 }); }
-        } else for (let i = 0; i < 6; i++) { const a = hash(fx.n, i) * Math.PI * 2; fx.sparks.push({ x: e.pos.x, y: e.pos.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.3, color: '#555', r: 2.5 }); }
+      case 'kill': {
+        const blood = fx.blood ? BLOOD[e.kind] : null;
+        if (blood) fx.decals.push({ x: e.pos.x, y: e.pos.y, r: blood.stain, age: 0, seed: fx.n });
+        const count = blood?.spray ?? 6;
+        for (let i = 0; i < count; i++) {
+          const angle = hash(fx.n, i) * Math.PI * 2;
+          const speed = blood ? 40 + hash(i, fx.n) * 110 : 90;
+          fx.sparks.push({
+            x: e.pos.x, y: e.pos.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            life: blood ? 0.35 : 0.3, color: blood ? PAL.blood : '#555', r: blood ? 2.6 : 2.5,
+          });
+        }
         fx.n++;
         break;
+      }
       case 'boom': fx.booms.push({ x: e.pos.x, y: e.pos.y, r: e.r, age: 0 }); fx.shake = Math.max(fx.shake, e.r > 100 ? 9 : 5); break;
       case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
       case 'hurt': fx.hurt = 0.35; fx.shake = Math.max(fx.shake, 4); break;

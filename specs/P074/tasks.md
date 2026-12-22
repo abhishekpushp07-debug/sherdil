@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.02 [SOL] [T1] Move effect state into fx.ts
 - [x] P074.03 [SOL] [T1] Move effect drawing into fx.ts
 - [x] P074.04 [SOL] [T1] Put blood amounts in one table
-- [ ] P074.05 [SOL] [T1] Spray and stain from the table
+- [x] P074.05 [SOL] [T1] Spray and stain from the table
 - [ ] P074.06 [SOL] [T1] Keep drone and bunker bloodless
 - [ ] P074.07 [SOL] [T1] Keep our soldiers bloodless
 - [ ] P074.08 [SOL] [T1] Switch blood off at once
