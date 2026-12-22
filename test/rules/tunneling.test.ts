@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DT, PLAYER, POWERS } from '../../src/core/data/arsenal.ts';
-import { ENEMIES } from '../../src/core/data/enemies.ts';
+import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { spawn } from '../../src/core/foes.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
@@ -86,5 +86,26 @@ test('no tunneling: pairs', () => {
   for (const { input, y } of approaches) {
     const start = { x: PLAYER.r, y: y < 0 ? 990 : 810 };
     walkPair(start, input, { x: 70, y: 900 }, { x: 70, y: 1050 }, true);
+  }
+});
+
+test('no tunneling: enemies', () => {
+  const rock: Obstacle = { kind: 'rock', r: 20, pos: centre };
+  // Beyond the ranged units' preferred distance. One walker at a time, even for a summoning boss.
+  const m = { ...missionById(1), start: { x: 1300, y: centre.y }, obstacles: [rock], placed: [], maxAlive: 1 };
+  for (const kind of ENEMY_KINDS) {
+    const def = ENEMIES[kind];
+    if (!def.speed || def.attack.kind === 'dive') continue; // Drones fly over cover.
+    const w = createWorld(m, 7, expectedLoadout(1));
+    w.tick = 1; // Wave spawns can walk, unlike placed snipers and guns.
+    const e = spawn(w, kind, { x: centre.x - 100, y: centre.y }, 0, false);
+    const clearance = rock.r + def.radius;
+    for (let tick = 0; tick < 300; tick++) {
+      updateEnemies(w);
+      assert.ok(dist(e.pos, centre) >= clearance - epsilon, kind + ' at tick ' + w.tick);
+      assert.ok(e.pos.x < centre.x, kind + ' crossed the rock');
+      w.tick++;
+    }
+    assert.ok(Math.abs(e.pos.x - (centre.x - clearance)) < epsilon, kind + ' reached cover');
   }
 });
