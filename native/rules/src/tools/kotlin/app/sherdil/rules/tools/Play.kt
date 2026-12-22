@@ -2,6 +2,7 @@ package app.sherdil.rules.tools
 
 import app.sherdil.rules.Pilot
 import app.sherdil.rules.Rules
+import app.sherdil.rules.fighter
 import app.sherdil.rules.figureEight
 import app.sherdil.rules.idle
 import app.sherdil.rules.randomPilot
@@ -13,6 +14,7 @@ val PILOTS: Map<String, (seed: Long) -> Pilot> = mapOf(
     "idle" to { _ -> idle },
     "random" to ::randomPilot,
     "figure8" to { _ -> figureEight() },
+    "fighter" to { _ -> fighter },
 )
 
 private val SEEDS = Regex("""(\d{1,18})(?:-(\d{1,18}))?""")
