@@ -34,3 +34,18 @@ test('outpost: weathered cedar grain follows the boards on the shared atlas', ()
   }
   assert.ok(across > 2*along, 'cedar fibres run along the timber');
 });
+
+test('outpost: rough-cut fieldstone meets the timber sill in irregular courses', () => {
+  const post = makePost(1,7);
+  const pos = post.geometry.getAttribute('position'), normals = post.geometry.getAttribute('normal');
+  assert.ok(pos.count / 3 <= 2964);
+  const joints = new Set<number>();
+  let bevels = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (x < .04 || x > .53 || y > .267 || z < .492 || z > .55) continue;
+    joints.add(Math.round(y * 1000));
+    if (normals.getZ(i) > .15 && normals.getZ(i) < .9) bevels++;
+  }
+  assert.ok(joints.size > 20 && bevels > 20);
+});

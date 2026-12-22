@@ -1,8 +1,9 @@
 import { BoxGeometry, BufferAttribute, Color, Matrix4, PlaneGeometry } from 'three';
 import { grain as surface, tile } from './land-grain.ts';
 import { block, grain, object, part, type Paint, type Parts } from './object-geometry.ts';
+import { foundation } from './outpost-masonry.ts';
 
-const CEDAR = new Color(0x603b28), SUN = new Color(0xc39060), STONE = new Color(0x887c6f);
+const CEDAR = new Color(0x603b28), SUN = new Color(0xc39060);
 const SILVERED = new Color(0x8c8071), FROST = new Color(0xe3edf3), PACKED = new Color(0xaabdc8);
 const SHADE = new Color(0x84a7bf), DAWN = new Color(0xffdfba);
 const frame = '#4a2e20';
@@ -66,20 +67,9 @@ export function makePost(radius: number, seed: number) {
     wood(out, x, y, z, up);
     out.multiplyScalar((.51 + .21 * grain(x, y, z, seed)) * (up > .7 ? 1.4 : 1));
   };
-  const stone: Paint = (out, x, y, z) => {
-    out.copy(STONE).multiplyScalar((.48 + grain(x, y, z, seed) * .78) * (y > .26 ? .52 : 1));
-  };
+  foundation(rough,seed);
   block(parts, [1.15, .85, .98], [0, .425, 0], '#352a25');
   for (const side of [-1, 1]) {
-    for (let row = 0; row < 4; row++) {
-      const n = row % 2 ? 8 : 7;
-      for (let i = 0; i < n; i++) {
-        const x = (i + .5) / n - .5;
-        const y = .037 + .072 * row;
-        block(rough, [1.18 / n - .007, .067, .087], [x * 1.18, y, side * (.494 + .01 * grain(i, row, side, seed))], stone);
-        block(rough, [.065, .067, .99 / n - .007], [side * .57, y, x * .99], stone);
-      }
-    }
     for (let i = 0; i < 7; i++) {
       const y = .345 + i * .079;
       block(parts, [.036, .074, .99], [side * .58, y, 0], wood);
