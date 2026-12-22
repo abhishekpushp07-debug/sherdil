@@ -81,3 +81,20 @@ test('music: sarhad adds two ticks per beat', () => {
     if ('hz' in note) assert.ok(TRACKS.sarhad.notes.includes(note.hz));
   }
 });
+
+test('music: commander drum, bass and fast pluck', () => {
+  const steady = makeLoop('commander', 71, false);
+  const fast = makeLoop('commander', 71, true);
+  assert.deepEqual(steady.events.filter(note => note.kind === 'drum').map(note => note.beat),
+    Array.from({ length: 128 }, (_, i) => i / 2));
+  assert.deepEqual(steady.events.filter(note => note.kind === 'bass').map(note => note.beat),
+    Array.from({ length: 64 }, (_, beat) => beat));
+  const withoutPluck = (notes: typeof steady.events) => notes.filter(note => note.kind !== 'pluck');
+  assert.deepEqual(withoutPluck(steady.events), withoutPluck(fast.events));
+  const pluckCount = (notes: typeof steady.events) => notes.filter(note => note.kind === 'pluck').length;
+  assert.ok(pluckCount(steady.events) > 0);
+  assert.equal(pluckCount(fast.events), 2 * pluckCount(steady.events));
+  for (const note of fast.events) {
+    if ('hz' in note) assert.ok(TRACKS.commander.notes.includes(note.hz));
+  }
+});

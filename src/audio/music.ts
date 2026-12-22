@@ -61,7 +61,7 @@ function battleRhythm(notes: readonly number[]): NoteEvent[] {
   return events;
 }
 
-function battlePlucks(notes: readonly number[], rng: Rng): NoteEvent[] {
+function battlePlucks(notes: readonly number[], rng: Rng, fast = false): NoteEvent[] {
   const first = rndInt(rng, notes.length);
   const second = (first + 1 + rndInt(rng, notes.length - 1)) % notes.length;
   const phrase = [
@@ -73,7 +73,14 @@ function battlePlucks(notes: readonly number[], rng: Rng): NoteEvent[] {
   for (let bar = 0; bar < LOOP_BEATS; bar += 4) {
     const root = bar < 32 ? first : second;
     for (const { offset, step, strength } of phrase) {
-      events.push({ kind: 'pluck', beat: bar + offset, length: 0.54, hz: notes[(root + step) % notes.length]!, strength });
+      const degree = (root + step) % notes.length;
+      events.push({ kind: 'pluck', beat: bar + offset, length: fast ? 0.3 : 0.54, hz: notes[degree]!, strength });
+      if (fast) {
+        events.push({
+          kind: 'pluck', beat: bar + offset + 0.25, length: 0.29,
+          hz: notes[(degree + 1) % notes.length]!, strength: strength * 0.56,
+        });
+      }
     }
   }
   return events;
@@ -102,7 +109,18 @@ function raat(notes: readonly number[], rng: Rng): NoteEvent[] {
   return events;
 }
 
-export function makeLoop(name: 'chowki' | 'ladai' | 'raat' | 'sarhad', seed: number): MusicLoop {
+function commander(notes: readonly number[], rng: Rng, fast: boolean): NoteEvent[] {
+  const events = battlePlucks(notes, rng, fast);
+  const bass = [0, 0, 2, 0, 3, 0, 1, 1] as const;
+  for (let beat = 0; beat < LOOP_BEATS; beat++) {
+    events.push({ kind: 'drum', beat, length: 0.26, strength: beat % 4 === 0 ? 1 : 0.82 });
+    events.push({ kind: 'drum', beat: beat + 0.5, length: 0.19, strength: 0.43 });
+    events.push({ kind: 'bass', beat, length: 0.78, hz: notes[bass[beat % bass.length]!]!, strength: 0.87 });
+  }
+  return events;
+}
+
+export function makeLoop(name: Exclude<TrackName, 'jeet'>, seed: number, fast = false): MusicLoop {
   const { notes } = TRACKS[name];
   const rng = rngNew(seed);
   let events: NoteEvent[];
@@ -111,6 +129,7 @@ export function makeLoop(name: 'chowki' | 'ladai' | 'raat' | 'sarhad', seed: num
     case 'ladai':
     case 'sarhad': events = battle(notes, rng, name === 'sarhad'); break;
     case 'raat': events = raat(notes, rng); break;
+    case 'commander': events = commander(notes, rng, fast); break;
   }
   events.sort((a, b) => a.beat - b.beat);
   return { name, beats: LOOP_BEATS, once: false, events };
