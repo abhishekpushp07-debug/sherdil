@@ -50,7 +50,12 @@ export function sentryControl() {
     }
     if (finger.dragging) held = shortest(finger.initial+dx*TAU/760);
     if (e.kind === 'up') {
-      if (!finger.dragging) toggle(now,spin,reduced);
+      if (!finger.dragging) {
+        const side = finger.x<360 ? -1 : 1;
+        const onArrow = Math.abs(finger.x-360-side*306)<=49 && Math.abs(finger.y-328)<=49;
+        if (close && onArrow) held = shortest(held+side*Math.PI/12);
+        else toggle(now,spin,reduced);
+      }
       finger = undefined;
     }
     return true;

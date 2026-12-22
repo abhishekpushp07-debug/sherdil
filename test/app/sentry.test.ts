@@ -56,3 +56,15 @@ test('sentry inspection: idle keyboard steps and back restore the same bearing',
   assert.equal(s.back(0,0,true),false);
   assert.equal(s.key('ArrowLeft',0,0,true),false);
 });
+
+test('sentry inspection: side arrows step in opposite directions without closing', () => {
+  const s = sentryControl();
+  s.toggle(0,0,false);
+  for (const x of [666,54]) {
+    for (const kind of ['down','up'] as const) {
+      assert.ok(s.pointer({id:1,kind,x,y:328},500,1,false));
+    }
+    assert.ok(s.close);
+    assert.ok(Math.abs(s.read(550,1,false).angle-(x===666 ? Math.PI/12 : 0))<1e-6);
+  }
+});
