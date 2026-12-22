@@ -29,3 +29,11 @@ export function gunColour(id: string): string {
   const row = shop.guns.find(gun => gun.id === id);
   return row ? `#${row.colour}` : DEFAULT_LOOK.gun;
 }
+
+export function lookFor(wearing: Readonly<{ uniform: string; gun: string; helmet: string }>): Look {
+  return {
+    ...uniformColours(wearing.uniform),
+    gun: gunColour(wearing.gun),
+    helmet: helmets.find(id => id === wearing.helmet) ?? DEFAULT_LOOK.helmet,
+  };
+}

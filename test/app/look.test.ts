@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
-import { DEFAULT_LOOK, gunColour, uniformColours } from '../../src/render/look.ts';
+import { DEFAULT_LOOK, gunColour, lookFor, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 
 test('look: default is jungle, steel and standard', () => {
@@ -30,4 +30,13 @@ test('look: eight gun colours', () => {
     assert.equal(gunColour(row.id), `#${row.colour}`);
   }
   assert.equal(gunColour('missing'), DEFAULT_LOOK.gun);
+});
+
+test('look: unknown ids fall back to default', () => {
+  const wearing = { uniform: 'patch', gun: 'snow', helmet: 'net' };
+  assert.deepEqual(lookFor(wearing), { ...DEFAULT_LOOK, gun: '#CCD4DB', helmet: 'net', patch: true });
+  assert.deepEqual(lookFor({ uniform: 'snow', gun: 'unknown', helmet: 'gold' }), {
+    body: '#DDE3E8', dark: '#9AA6B2', gun: DEFAULT_LOOK.gun, helmet: 'gold', patch: false,
+  });
+  assert.deepEqual(lookFor({ uniform: 'bad', gun: 'bad', helmet: 'bad' }), DEFAULT_LOOK);
 });
