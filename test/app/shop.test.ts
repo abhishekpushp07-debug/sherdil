@@ -111,3 +111,17 @@ test('shop: second buy is refused', () => {
     assert.deepEqual(buy(worn.save, 'helmets:net'), { kind: 'owned' });
   }
 });
+
+test('shop: one coin short is refused', () => {
+  const save = newSave();
+  for (const coins of [499, -2, 500.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    const short = { ...save, coins };
+    const before = structuredClone(short);
+    assert.deepEqual(buy(short, 'uniforms:snow'), { kind: 'no-coins' });
+    assert.equal(itemState(short, 'uniforms:snow').kind, 'no-coins');
+    assert.deepEqual(short, before);
+  }
+  const exact = buy({ ...save, coins: 500 }, 'uniforms:snow');
+  assert.equal(exact.kind, 'ok');
+  assert.equal(exact.save.coins, 0);
+});
