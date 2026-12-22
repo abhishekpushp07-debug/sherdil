@@ -269,6 +269,71 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · he follows a foe who crosses, and does not dither between two`() {
+        val duck = Input(aad = true, holdFire = true)
+        val peek = Input(holdFire = true)
+        val post = CoverKind.BRICK_WALL to Shape.Box(29.5, 28.0, 1.0, 0.4)
+        val world = world(Vec2(30.0, 29.0), post, foe = Vec2(36.0, 14.0)).play(duck).play(peek, ticks = 10)
+        assertEquals(30.6, world.soldier.pos.x, 1e-9)
+        world.foes[0].pos = Vec2(24.0, 14.0)
+        world.play(peek, ticks = 15)
+        assertEquals(29.4 to listOf(9L), world.soldier.pos.x.rounded() to world.visible)
+        world.foes[0].pos = Vec2(36.0, 24.0)
+        world.play(peek, ticks = 15)
+        assertEquals(30.0 to listOf(9L), world.soldier.pos.x.rounded() to world.visible, "Home comes before the other side")
+        world.foes[0].pos = Vec2(24.0, 14.0)
+        world.play(peek, ticks = 15)
+        world.foes[0].pos = Vec2(30.0, 14.0)
+        world.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 20.0, 20.0, 0.4))
+        world.play(peek, ticks = 15)
+        assertEquals(29.4, world.soldier.pos.x, 1e-9, "He waits where he last saw someone")
+
+        val two = world(Vec2(30.0, 29.0), post, foe = Vec2(36.0, 14.0)).also { it.addFoe(FoeKind.BANDOOKCHI, Vec2(24.0, 14.5)) }
+        two.play(duck).play(peek, ticks = 10)
+        val place = two.soldier.pos
+        repeat(60) {
+            // Now one is nearer, now the other.
+            two.foes[0].pos = Vec2(36.0, if (it % 2 == 0) 13.0 else 16.0)
+            assertEquals(place, two.play(peek).soldier.pos)
+        }
+    }
+
+    private fun Double.rounded() = Math.round(this * 1e6) / 1e6
+
+    @Test
+    fun `Cover · he picks the side that serves him best`() {
+        val duck = Input(aad = true, holdFire = true)
+        val peek = Input(holdFire = true)
+        val post = CoverKind.BRICK_WALL to Shape.Box(29.5, 28.0, 1.0, 0.4)
+        for ((left, right) in listOf(14.5 to 14.0, 14.0 to 14.5)) {
+            // The higher y is nearer, and the nearer one comes first in the list.
+            val places = listOf(Vec2(24.0, left), Vec2(36.0, right)).sortedByDescending { it.y }
+            val world = world(Vec2(30.0, 29.0), post, foe = places[0]).also { it.addFoe(FoeKind.BANDOOKCHI, places[1]) }
+            world.play(duck).play(peek, ticks = 10)
+            assertEquals(if (left > right) 29.4 else 30.6, world.soldier.pos.x, 1e-9)
+        }
+
+        // He taps the button while he is out to the right. The foe on the left is nearer to his place, though not to where he is.
+        val tapped = world(Vec2(30.0, 29.0), post, foe = Vec2(24.0, 14.1)).also { it.addFoe(FoeKind.BANDOOKCHI, Vec2(36.0, 14.0)) }
+        tapped.play(duck)
+        tapped.soldier.pos = Vec2(30.4, 29.0)
+        tapped.soldier.shelter = tapped.soldier.shelter?.copy(lean = Vec2(0.4, 0.0))
+        tapped.play(peek, ticks = 15)
+        assertEquals(29.4, tapped.soldier.pos.x, 1e-9)
+
+        val narrow = CoverKind.BRICK_WALL to Shape.Box(29.6, 28.0, 0.8, 0.4)
+        val beside = CoverKind.BRICK_WALL to Shape.Box(30.65, 28.6, 0.4, 3.0)
+        val hemmed = world(Vec2(30.0, 29.0), narrow, beside, foe = Vec2(30.0, 10.0)).play(duck).play(peek, ticks = 10)
+        assertEquals(29.4 to listOf(9L), hemmed.soldier.pos.x.rounded() to hemmed.visible, "The right side is walled up")
+
+        // Low cover hides nobody from a standing man, so he stays even when a hut hides the foe from here.
+        val low = CoverKind.SANDBAG_WALL to Shape.Box(28.0, 28.0, 4.0, 0.4)
+        val hut = CoverKind.HUT_WALL to Shape.Box(29.0, 24.0, 1.2, 0.4)
+        val over = world(Vec2(30.0, 29.0), low, hut, foe = Vec2(30.0, 10.0)).play(duck).play(peek, ticks = 10)
+        assertEquals(emptyList<Long>() to 30.0, over.visible to over.soldier.pos.x)
+    }
+
+    @Test
     fun `Cover · releasing aad peeks`() {
         val duck = Input(aad = true, holdFire = true)
         val peek = Input(holdFire = true)

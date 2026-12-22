@@ -16,9 +16,7 @@ val DUCK_TICKS = ceil(0.15 * TICKS_PER_SECOND).toInt()
 
 /** How far he steps out past high cover, in metres. */
 private const val STEP_ASIDE = 0.6
-
-/** The places he looks from, in the order he prefers them. */
-private val SIDES = intArrayOf(0, 1, -1)
+private val SIDES = intArrayOf(1, -1)
 
 /** What is left of his hit chance when he only holds the gun out. */
 private const val BLIND = 0.3
@@ -129,7 +127,7 @@ internal fun stepAside(world: World) {
     val soldier = world.soldier
     val shelter = soldier.shelter ?: return
     val up = !world.controls.aad
-    val side = if (!up) 0 else if (shelter.side != 0) shelter.side else clearSide(world, shelter)
+    val side = if (up) bestSide(world, shelter) else 0
     val left = shelter.aside(side) - shelter.lean
     if (left.length < ROUNDING) return
     val pace = STEP_ASIDE / changeTicks(if (up) Guard.PEEKING else Guard.DUCKED)
@@ -147,29 +145,40 @@ private fun Shelter.aside(side: Int): Vec2 {
     return Vec2(-front.y, front.x) * (side * STEP_ASIDE)
 }
 
-/** The side of high cover from which he sees his last target, or else the nearest foe in view. 0 when no step helps or none is needed. */
-private fun clearSide(world: World, shelter: Shelter): Int {
+/**
+ * The side of high cover to look from, or 0 for his own place. The side he is on comes first while it shows him anyone,
+ * so two foes never make him sway. Then comes his own place, then the side that shows the nearest foe. When nobody can be
+ * seen from anywhere he stays where he is.
+ */
+private fun bestSide(world: World, shelter: Shelter): Int {
     val piece = world.cover.find { it.id == shelter.cover } ?: return 0
     if (piece.kind.height == CoverHeight.LOW) return 0
-    val men = Array(SIDES.size) { standing(world, shelter, SIDES[it]) }
 
     // His own cover hides most foes, and on level ground nobody looks over it. Asking it first saves most of the full checks.
-    fun sees(man: Soldier, foe: Foe) =
+    fun sees(man: Soldier, foe: Foe) = foe.hostile &&
         !(world.terrain.level && (crossing(man.pos, foe.pos, piece.shape) ?: 0.0) > 0.0) && canSee(world, man, foe)
 
-    val mark = shelter.mark?.let(world::foe)?.takeIf { it.hostile }
-    if (mark != null) for ((index, man) in men.withIndex()) if (sees(man, mark)) return SIDES[index]
+    val now = standing(world, shelter, shelter.side)
+    val mark = shelter.mark?.let(world::foe)
+    // From his own place he steps out for the foe he was fighting, even when he sees another.
+    if (mark != null && shelter.side == 0 && !sees(now, mark)) for (side in SIDES) {
+        if (sees(standing(world, shelter, side), mark)) return side
+    }
+    if (world.foes.any { sees(now, it) }) return shelter.side
+    val home = standing(world, shelter, 0)
+    if (shelter.side != 0 && world.foes.any { sees(home, it) }) return 0
 
-    var best = 0
+    var best = shelter.side
     var least = Double.MAX_VALUE
-    for (foe in world.foes) {
-        if (!foe.hostile) continue
-        if (sees(men[0], foe)) return 0
-        val metres = distance(men[0].pos, foe.pos)
-        if (metres >= least) continue
-        val index = if (sees(men[1], foe)) 1 else if (sees(men[2], foe)) 2 else continue
-        best = SIDES[index]
-        least = metres
+    for (side in SIDES) {
+        if (side == shelter.side) continue
+        val man = standing(world, shelter, side)
+        for (foe in world.foes) {
+            val metres = distance(home.pos, foe.pos)
+            if (metres >= least || !sees(man, foe)) continue
+            best = side
+            least = metres
+        }
     }
     return best
 }
@@ -185,7 +194,7 @@ internal fun blindFire(world: World, gun: Gun): Boolean {
     val soldier = world.soldier
     val shelter = soldier.shelter?.takeIf { it.guard == Guard.DUCKED && world.controls.blind } ?: return false
     if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || soldier.handsBusy || !soldier.actionAllowsAim) return false
-    val risen = standing(world, shelter, clearSide(world, shelter))
+    val risen = standing(world, shelter, bestSide(world, shelter))
     fun chance(foe: Foe) = if (!foe.hostile || distance(risen.pos, foe.pos) > gun.weapon.sight.limit) 0.0
     else hitChance(world, risen, foe, gun.weapon, gun.bloom, soldier.gait)
 
