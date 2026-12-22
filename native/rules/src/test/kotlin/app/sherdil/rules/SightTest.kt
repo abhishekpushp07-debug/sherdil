@@ -1,0 +1,264 @@
+package app.sherdil.rules
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val STAND = 1.6
+private const val CROUCH = 1.0
+private const val PRONE = 0.3
+
+class SightTest {
+    private fun piece(kind: CoverKind, shape: Shape, id: Long = 1) = Cover(id, kind, shape, kind.hp)
+
+    private fun field(vararg cover: Cover, zones: List<Zone> = emptyList()) =
+        World(seed = 7, Size(60.0, 120.0), Soldier(0, Vec2(1.0, 1.0), 100.0), nextId = 1000, cover = cover.toList(), zones = zones)
+
+    /** What the first man sees of the second, then the second of the first. */
+    private fun bothWays(world: World, a: Vec2, heightA: Double, b: Vec2, heightB: Double) =
+        lineOfSight(world, a, heightA, b, heightB) to lineOfSight(world, b, heightB, a, heightA)
+
+    private data class Trace(val stoppedAt: Double?, val scale: Double, val crossed: List<Long>)
+
+    private fun trace(path: BulletPath) = Trace(path.stoppedAt, path.scale, path.crossed.map { it.id })
+
+    @Test
+    fun `Los · heights are as designed`() {
+        assertEquals(listOf(1.0, 2.2, 3.0), listOf(CoverHeight.LOW, CoverHeight.HIGH, CoverHeight.WALL).map { it.metres })
+        val soldier = Soldier(0, Vec2(1.0, 1.0), 100.0)
+        val foe = Foe(1, FoeKind.BANDOOKCHI, Vec2(2.0, 1.0), 100.0, Routine.Stand)
+        for ((stance, eyes) in listOf(Stance.STAND to STAND, Stance.CROUCH to CROUCH, Stance.PRONE to PRONE)) {
+            for (body in listOf(soldier, foe)) {
+                body.stance = stance
+                assertEquals(eyes, body.eyes, "$stance")
+            }
+        }
+    }
+
+    @Test
+    fun `Los · segments cross circles and boxes`() {
+        val circle = Shape.Circle(5.0, 4.0, 1.0)
+        val box = Shape.Box(4.0, 3.0, 3.0, 2.0)
+        val left = Vec2(0.0, 4.0)
+        val right = Vec2(10.0, 4.0)
+        val centre = Vec2(5.0, 4.0)
+        val edge = Vec2(4.0, 4.0)
+        for (shape in listOf(circle, box)) {
+            assertEquals(0.4, crossing(left, right, shape))
+            assertEquals(if (shape == circle) 0.4 else 0.3, crossing(right, left, shape))
+            assertEquals(3.0 / 8, crossing(Vec2(5.0, 8.0), Vec2(5.0, 0.0), shape))
+            // It ends on the edge, or starts on it or inside.
+            assertEquals(1.0, crossing(left, edge, shape))
+            for (start in listOf(edge, centre)) for (end in listOf(left, start)) assertEquals(0.0, crossing(start, end, shape))
+            // Grazing one side counts.
+            assertEquals(if (shape == circle) 0.5 else 0.4, crossing(Vec2(0.0, 3.0), Vec2(10.0, 3.0), shape))
+            // It stops short, points away, passes beside, or has no length.
+            assertNull(crossing(left, Vec2(3.99, 4.0), shape))
+            assertNull(crossing(Vec2(3.0, 4.0), left, shape))
+            assertNull(crossing(Vec2(0.0, 2.0), Vec2(10.0, 2.0), shape))
+            assertNull(crossing(Vec2(3.0, 0.0), Vec2(3.0, 8.0), shape))
+            assertNull(crossing(left, left, shape))
+        }
+        // This diagonal touches only the corner of the box, and the next one passes just outside it.
+        assertEquals(0.5, crossing(Vec2(1.0, 6.0), Vec2(7.0, 0.0), box))
+        assertNull(crossing(Vec2(1.0, 5.99), Vec2(7.0, -0.01), box))
+
+        // A very long line still tells a graze from a miss.
+        fun across(y: Double) = crossing(Vec2(5 - 1e6, y), Vec2(5 + 1e6, y), circle)
+        assertNull(across(3 - 1e-8))
+        assertEquals(0.5, across(3.0))
+        assertTrue(checkNotNull(across(3 + 1e-8)) in 0.499999999..<0.5)
+    }
+
+    @Test
+    fun `Los · a high boulder hides, a low rock seen over`() {
+        val from = Vec2(10.0, 4.0)
+        val to = Vec2(20.0, 4.0)
+        fun middle(kind: CoverKind) = piece(kind, Shape.Circle(15.0, 4.0, 1.0))
+        assertEquals(true to true, bothWays(field(), from, STAND, to, STAND))
+        assertEquals(true to true, bothWays(field(middle(CoverKind.ROCK)), from, STAND, to, STAND))
+        for (kind in listOf(CoverKind.BOULDER, CoverKind.BRICK_WALL)) {
+            assertEquals(false to false, bothWays(field(middle(kind)), from, STAND, to, STAND))
+            val top = kind.height.metres
+            assertEquals(false to false, bothWays(field(middle(kind)), from, top, to, top), "A line level with the top is blocked")
+            assertEquals(true to true, bothWays(field(middle(kind)), from, top + 0.01, to, top + 0.01))
+        }
+        // The line clears the near face of the third wall and comes down on its far edge.
+        for ((x, clear) in listOf(12.0 to true, 13.0 to false, 14.0 to false, 17.0 to false)) {
+            val world = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(x, 3.0, 2.0, 2.0)))
+            assertEquals(clear to clear, bothWays(world, from, 1.5, to, 0.5), "Wall at $x")
+        }
+        // He looks out from his own boulder, but nobody sees in. Walls behind either man do not matter.
+        val own = field(
+            piece(CoverKind.BOULDER, Shape.Circle(10.0, 4.0, 1.0), id = 1),
+            piece(CoverKind.BRICK_WALL, Shape.Box(6.0, 3.0, 2.0, 2.0), id = 2),
+            piece(CoverKind.BRICK_WALL, Shape.Box(21.0, 3.0, 2.0, 2.0), id = 3),
+        )
+        assertEquals(true to false, bothWays(own, from, STAND, to, PRONE))
+    }
+
+    @Test
+    fun `Los · crouched behind low cover is unseen`() {
+        val target = Vec2(20.0, 14.0)
+        val front = Vec2(10.0, 14.0)
+        val side = Vec2(20.0, 4.0)
+        fun wall(kind: CoverKind) = field(piece(kind, Shape.Box(17.0, 10.0, 2.2, 8.0)))
+        val low = wall(CoverKind.STONE_WALL_LOW)
+        for (hidden in listOf(CROUCH, PRONE)) {
+            assertEquals(false, lineOfSight(low, front, STAND, target, hidden))
+            assertEquals(true, lineOfSight(low, side, STAND, target, hidden))
+        }
+        assertEquals(true, lineOfSight(low, front, STAND, target, STAND))
+        assertEquals(true, lineOfSight(low, target, CROUCH, front, STAND), "Cover beside the viewer hides only what lies below his line")
+        val high = wall(CoverKind.STONE_WALL_HIGH)
+        assertEquals(false, lineOfSight(high, front, STAND, target, STAND))
+        assertEquals(true, lineOfSight(high, side, STAND, target, STAND))
+
+        // The shelter reaches a metre and a half behind the cover, and only as high as its top.
+        for (gap in listOf(1.5, 1.501)) for (shape in listOf(
+            Shape.Box(target.x - gap - 2, 10.0, 2.0, 8.0), Shape.Circle(target.x - gap - 1, target.y, 1.0),
+        )) {
+            val world = field(piece(CoverKind.ROCK, shape))
+            assertEquals(gap > 1.5, lineOfSight(world, front, STAND, target, CROUCH), "$shape")
+            assertEquals(true, lineOfSight(world, front, STAND, target, CROUCH + 0.001), "$shape")
+        }
+        // 16.1 less 14.6 rounds to a hair more than a metre and a half, yet the map says he is sheltered.
+        val rounded = field(piece(CoverKind.ROCK, Shape.Box(14.1, 13.0, 0.5, 2.0)))
+        assertEquals(false, lineOfSight(rounded, Vec2(11.1, 14.0), STAND, Vec2(16.1, 14.0), CROUCH))
+        // This wall is 1.2 metres west of him but 2 metres away along the diagonal line.
+        val slanted = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(17.0, 10.0, 1.8, 8.0)))
+        assertEquals(true, lineOfSight(slanted, Vec2(14.0, 6.0), STAND, target, CROUCH))
+    }
+
+    @Test
+    fun `Los · height lets the viewer see over`() {
+        val from = Vec2(10.0, 10.0)
+        val to = Vec2(30.0, 10.0)
+        val shape = Shape.Box(19.0, 8.0, 2.0, 4.0)
+        val wall = piece(CoverKind.STONE_WALL_LOW, shape)
+        fun hill(x: Double, ground: Double) = Zone(Shape.Circle(x, 10.0, 0.5), Surface.GRASS, ground)
+        fun seen(vararg zones: Zone, eye: Double = STAND, target: Double = PRONE) =
+            lineOfSight(field(wall, zones = zones.toList()), from, eye, to, target)
+
+        assertEquals(false, seen())
+        assertEquals(true, seen(hill(from.x, 6.0)))
+        assertEquals(true, seen(hill(to.x, 6.0)))
+        assertEquals(false, seen(hill(from.x, 6.0), hill(to.x, 6.0), Zone(shape, Surface.GROUND, 6.0)))
+        assertEquals(true, seen(target = STAND))
+        assertEquals(false, seen(Zone(shape, Surface.GROUND, 6.0), target = STAND), "The wall stands on the hill too")
+        for (face in listOf(19.0, 21.0)) assertEquals(false, seen(hill(face, 6.0), target = STAND), "Only the face at $face is raised")
+
+        // From three metres up he looks down behind the wall that shelters a crouched man.
+        val close = piece(CoverKind.STONE_WALL_LOW, Shape.Box(27.0, 8.0, 2.0, 4.0))
+        for ((above, low) in listOf(2.99 to 4.0, 3.0 to 4.0, 3.0 to 1.1)) {
+            val world = field(close, zones = listOf(hill(from.x, low + above), hill(to.x, low), hill(29.0, low)))
+            assertEquals(above == 3.0, lineOfSight(world, from, STAND, to, CROUCH), "$above metres above $low")
+        }
+    }
+
+    @Test
+    fun `Los · stone and sandbags stop every round`() {
+        val from = Vec2(10.0, 10.0)
+        val to = Vec2(20.0, 10.0)
+        fun wall(kind: CoverKind, x: Double, id: Long) = piece(kind, Shape.Box(x, 9.0, 1.0, 2.0), id)
+        val classes = (Weapon.entries.map { it.penetration } + 4).toSet()
+        assertEquals((0..4).toSet(), classes)
+        val solid = CoverKind.entries.filter { it.material == CoverMaterial.STONE || it.material == CoverMaterial.SANDBAG }
+        assertEquals(6, solid.size)
+        for (kind in solid) for (penetration in classes) {
+            val top = kind.height.metres
+            val world = field(wall(kind, 15.0, 8))
+            val stopped = bulletPath(world, from, top, to, top, penetration)
+            assertEquals(Trace(0.5, 0.0, listOf(8)), trace(stopped), "Class $penetration against $kind")
+            assertEquals(Trace(null, 1.0, emptyList()), trace(bulletPath(world, from, top + 0.1, to, top + 0.1, penetration)))
+        }
+
+        // It stops at the first solid piece it meets, whatever order they were built in.
+        val row = field(
+            wall(CoverKind.BRICK_WALL, 18.0, 5), wall(CoverKind.SANDBAG_WALL, 15.0, 9),
+            wall(CoverKind.CRATE, 12.0, 7), wall(CoverKind.BRICK_WALL, 15.0, 4),
+        )
+        assertEquals(Trace(0.5, 0.0, listOf(7, 4)), trace(bulletPath(row, from, 1.0, to, 1.0, 4)))
+        assertEquals(Trace(0.1, 0.0, listOf(5)), trace(bulletPath(row, to, 1.0, from, 1.0, 4)))
+
+        // Sandbags that shelter a crouched man stop the round too, until the shooter is high enough.
+        for ((ground, blocked) in listOf(0.0 to true, 3.0 to false)) {
+            val world = field(wall(CoverKind.SANDBAG_WALL, 18.0, 1), zones = listOf(Zone(Shape.Circle(10.0, 10.0, 1.0), Surface.GROUND, ground)))
+            assertEquals(blocked, bulletPath(world, from, STAND, to, CROUCH, 4).blocked)
+        }
+    }
+
+    @Test
+    fun `Los · wood halves a round, thin wall needs class two`() {
+        val from = Vec2(10.0, 10.0)
+        val to = Vec2(30.0, 10.0)
+        fun wall(kind: CoverKind, x: Double, id: Long) = piece(kind, Shape.Box(x, 9.0, 1.0, 2.0), id)
+        val crate = wall(CoverKind.CRATE, 12.0, 8)
+        val hut = wall(CoverKind.HUT_WALL, 16.0, 4)
+        val brick = wall(CoverKind.BRICK_WALL, 20.0, 3)
+        val farCrate = piece(CoverKind.CRATE, Shape.Circle(24.0, 10.0, 1.0), id = 2)
+        fun shot(penetration: Int, vararg cover: Cover) = trace(bulletPath(field(*cover), from, 1.0, to, 1.0, penetration))
+
+        assertEquals(Trace(null, 0.5, listOf(8)), shot(1, crate))
+        assertEquals(Trace(0.1, 0.0, listOf(8)), shot(0, crate))
+        assertEquals(Trace(0.3, 0.0, listOf(4)), shot(1, hut))
+        assertEquals(Trace(null, 0.5, listOf(4)), shot(2, hut))
+        // Every piece halves what is left, in the order the round meets them.
+        assertEquals(Trace(null, 0.25, listOf(8, 2)), shot(1, farCrate, crate))
+        assertEquals(Trace(null, 0.125, listOf(8, 4, 2)), shot(3, farCrate, hut, crate))
+        // The near crate lets it by, then the first piece that is too strong ends it.
+        assertEquals(Trace(0.3, 0.0, listOf(8, 4)), shot(1, farCrate, brick, hut, crate))
+        assertEquals(Trace(0.5, 0.0, listOf(8, 4, 3)), shot(2, farCrate, brick, hut, crate))
+        val back = bulletPath(field(crate, hut, brick, farCrate), to, 1.0, from, 1.0, 2)
+        assertEquals(listOf(2L, 3L), back.crossed.map { it.id })
+    }
+
+    @Test
+    fun `Los · grid and brute force agree`() {
+        val rng = Rng(7)
+        val cover = (1L..150L).map { id ->
+            val x = rng.between(3.0, 57.0)
+            val y = rng.between(3.0, 117.0)
+            if (id % 2 == 0L) piece(CoverKind.HUT_WALL, Shape.Box(x, y, rng.between(0.5, 3.0), rng.between(0.5, 3.0)), id)
+            else piece(CoverKind.CRATE, Shape.Circle(x, y, rng.between(0.5, 2.0)), id)
+        }
+        val world = field(*cover.toTypedArray())
+        fun clearRays(): Int {
+            val rays = Rng(19)
+            fun point() = Vec2(rays.between(0.0, 60.0), rays.between(0.0, 120.0))
+            return (1..2000).count { ray ->
+                val from = point()
+                val to = point()
+                val eye = rays.between(0.3, 2.5)
+                val target = rays.between(0.3, 2.5)
+                val clear = lineOfSight(world, from, eye, to, target)
+                assertEquals(lineOfSightByHand(world, from, eye, to, target), clear, "Ray $ray")
+                clear
+            }
+        }
+        val before = clearRays()
+        assertTrue(before in 200..1800, "$before clear rays prove little")
+        for (piece in world.cover.take(10)) damageCover(world, piece.id, piece.hp)
+        assertEquals(140, world.cover.size)
+        assertTrue(clearRays() > before)
+
+        // A long wall lies in several cells, but a round goes through it once.
+        val long = field(piece(CoverKind.CRATE, Shape.Box(10.0, 8.0, 30.0, 2.0)))
+        assertEquals(Trace(null, 0.5, listOf(1)), trace(bulletPath(long, Vec2(1.0, 9.0), 1.0, Vec2(55.0, 9.0), 1.0, 1)))
+        // Each of these lines leaves a column so close to a corner that rounding once put it in the wrong row.
+        for ((shape, from, to) in listOf(
+            Triple(Shape.Box(20.0, 10.0, 0.5, 0.6), Vec2(26.9, 4.7), Vec2(6.199999999999999, 20.6)),
+            Triple(Shape.Box(10.0, 10.0, 1.0, 0.5), Vec2(8.8, 21.8), Vec2(10.6, 4.1)),
+            Triple(Shape.Box(10.0, 10.0, 0.3, 0.2), Vec2(1.6, 18.4), Vec2(16.3, 3.7)),
+        )) {
+            val corner = field(piece(CoverKind.BRICK_WALL, shape))
+            val byHand = lineOfSightByHand(corner, from, STAND, to, STAND) to lineOfSightByHand(corner, to, STAND, from, STAND)
+            assertTrue(byHand != true to true, "$shape is not in the way, so it proves nothing")
+            assertEquals(byHand, bothWays(corner, from, STAND, to, STAND), "$shape")
+        }
+        // The grid saves work only if it leaves out what is far from the line.
+        val far = field(piece(CoverKind.BRICK_WALL, Shape.Circle(4.0, 46.0, 1.0)))
+        assertEquals(emptyList(), far.grid.along(Vec2(1.0, 1.0), Vec2(55.0, 55.0)))
+    }
+}
