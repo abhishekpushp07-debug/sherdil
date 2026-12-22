@@ -57,3 +57,19 @@ test('records screen: drag scrolls fifty rows inside the list', () => {
   drawRecordsScreen(c, state, { source: 'none', rows: [], time: null }, own, tr(2));
   assert.ok(words.includes('No records yet'));
 });
+
+test('records screen: your row is pinned when the board scrolls', () => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({ place: i + 1, name: `Guest ${i + 1}`, value: 80 + i }));
+  const view = { source: 'fresh', rows, time: 0 } as const;
+  const state = recordsScreenNew();
+  const { c } = fakeCanvas();
+  const pinned: [string, number, number][] = [];
+  c.fillText = (label, x, y) => { if (y >= 1090 && y < 1170) pinned.push([label, x, y]); };
+  const own = { name: 'Training Fauji', place: null, value: null };
+  drawRecordsScreen(c, state, view, own, tr(2));
+  const top = pinned.splice(0);
+  assert.ok(top.some(([label]) => label === 'Your record') && top.some(([label]) => label === own.name));
+  assert.equal(top.filter(([label]) => label === '—').length, 2);
+  drawRecordsScreen(c, recordsScroll(state, 10_000, rows.length), view, own, tr(2));
+  assert.deepEqual(pinned, top);
+});

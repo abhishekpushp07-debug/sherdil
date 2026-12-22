@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.13 [SOL] [T5] Draw the four tabs (repaired)
 - [x] P083.14 [SOL] [T5] Draw the mission picker
 - [x] P083.15 [SOL] [T5] Draw rank, name and value rows (repaired)
-- [ ] P083.16 [SOL] [T5] Pin the player's own row
+- [x] P083.16 [SOL] [T5] Pin the player's own row (repaired)
 - [ ] P083.17 [SOL] [T1] Show the offline note with its time
 - [ ] P083.18 [SOL] [T1] Refresh on open and ignore late answers
 - [ ] P083.19 [SOL] [T5] Make tabs and arrows respond
@@ -167,7 +167,7 @@ If stuck: Remove the temporary fake rows before you finish.
 ### P083.16  Pin the player's own row   [SOL] [T5]
 Goal:   The player's row stays at the bottom however far the list is scrolled.
 Read:   src/app/records-screen.ts, src/app/records.ts
-Change: src/app/records-screen.ts
+Change: src/app/records-screen.ts, test/app/records-screen.test.ts
 Do:     1. Draw ownRow in the panel box below the list. 2. Label it with the your row text. 3. Show dashes where value or place is unknown. 4. Give it a colour different from the list rows.
 Check:  LOOK: open out/sher-choti.html after npm run build, scroll Record Board, and see your row stay fixed at the bottom.
 Expect: your row does not move

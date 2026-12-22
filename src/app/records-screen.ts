@@ -40,6 +40,7 @@ const picker = area('mission picker');
 const leftPicker = { x: picker.x, y: picker.y, w: 62, h: picker.h };
 const rightPicker = { ...leftPicker, x: picker.x + picker.w - leftPicker.w };
 export const RECORD_LIST_BOX = area('rows: rank, name, value');
+export const RECORD_OWN_BOX = area('your row');
 const listRows = { ...RECORD_LIST_BOX, y: RECORD_LIST_BOX.y + 65, h: RECORD_LIST_BOX.h - 65 };
 const rowHeight = 59;
 const muted = '#bed0d9';
@@ -177,7 +178,16 @@ function drawRows(c: Ctx, state: RecordsScreenState, view: RecordsBoardView, t: 
   }
 }
 
-export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: RecordsBoardView, _own: OwnRecord, t: Label,
+function drawOwn(c: Ctx, own: OwnRecord, tab: BoardTab, t: Label, numbers: NumberStyle, notice?: string): void {
+  const { x, y, w, h } = RECORD_OWN_BOX;
+  box(c, x, y, w, h, '#293e44', '#b99662', 10);
+  label(c, t('records.yourRow'), { x: x + 19, y: y + 5, w: 225, h: 27 }, 18, gold, 'left');
+  label(c, t('records.nameEdit'), { x: x + w - 174, y: y + 5, w: 152, h: 27 }, 18, gold, 'right');
+  recordLine(c, own, tab, y + 29, numbers);
+  if (notice) label(c, notice, { x: 203, y: 1202, w: 478, h: 56 }, 21, PAPER, 'left');
+}
+
+export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: RecordsBoardView, own: OwnRecord, t: Label,
   options: RecordsScreenOptions = {}): void {
   c.save();
   backdrop(c, options.backdrop);
@@ -191,5 +201,6 @@ export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: Recor
   }
   drawPicker(c, state, t);
   drawRows(c, state, view, t, options.numbers ?? 'latin');
+  drawOwn(c, own, state.tab, t, options.numbers ?? 'latin', options.notice);
   c.restore();
 }
