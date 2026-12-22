@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { applyResult, type Unlock } from '../../src/app/progress.ts';
+import { newSave } from '../../src/app/save.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, stars } from '../../src/core/sim.ts';
@@ -28,4 +30,14 @@ export function checkMissionStars(id: number): void {
   assert.equal(stars(world), 3);
   world.status = 'lost';
   assert.equal(stars(world), 0);
+}
+
+export function checkMissionReward(id: number, expected: readonly Unlock[]): void {
+  const save = newSave();
+  for (let previous = 1; previous < id; previous++) save.stars[previous] = 1;
+  const result = { mission: id, won: true, stars: 1, seconds: 180, kills: 0 };
+  const first = applyResult(save, result);
+  assert.deepEqual(first.unlocked.slice(0, expected.length), expected);
+  assert.equal(first.save.stars[id], 1);
+  assert.deepEqual(applyResult(first.save, result).unlocked, []);
 }
