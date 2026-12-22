@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P062.06 [SOL] [T1] Test crates and radio times
 - [x] P062.07 [SOL] [T1] Check the four strings
 - [x] P062.08 [SOL] [T1] Test the brief for this mission
-- [ ] P062.09 [SOL] [T1] Test the stars here
+- [x] P062.09 [SOL] [T1] Test the stars here (repaired)
 - [ ] P062.10 [SOL] [T1] Test the reward on first win
 - [ ] P062.11 [SOL] [T1] Test the coins paid
 - [ ] P062.12 [SOL] [T1] Test which record board it posts to
@@ -103,7 +103,7 @@ If stuck: If a number differs, the mission record is the truth: fix the brief co
 ### P062.09  Test the stars here   [SOL] [T1]
 Goal:   A test proves the three stars of mission 11 follow its targets.
 Read:   src/core/sim.ts
-Change: test/rules/mission-11.test.ts
+Change: test/rules/mission-11-results.test.ts
 Do:     1. Write the test "m11: stars". 2. Build three finished worlds: a bare win, a win meeting the kills target, a win meeting both targets. 3. Assert stars() returns 1, 2 and 3; a lost world returns 0.
 Check:  npm run test:one -- "m11: stars"
 Expect: 1 pass, 0 fail
