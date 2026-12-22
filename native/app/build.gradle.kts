@@ -31,6 +31,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("com.google.android.filament:filament-android:1.70.2")
 }
 
