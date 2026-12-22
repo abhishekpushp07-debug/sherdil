@@ -102,6 +102,18 @@ function sniper(c: Ctx): void {
   line(c, 45, 50, 56, 50, light, 1.8);
 }
 
+function sniperSlot(c: Ctx, size: number): void {
+  tilt(c, -.28);
+  const stroke = slotStroke(size);
+  shape(c, [[12, 49], [23, 43], [36, 44], [42, 47], [67, 47], [65, 54], [42, 58],
+    [37, 66], [31, 66], [31, 59], [22, 61], [13, 66]], '#666347', brass, stroke);
+  line(c, 66, 49, 89, 49, light, stroke);
+  line(c, 41, 36, 41, 46, brass, stroke);
+  line(c, 55, 36, 55, 46, brass, stroke);
+  line(c, 33, 35, 64, 35, light, stroke);
+  line(c, 59, 35, 64, 35, brass, Math.max(stroke, 7));
+}
+
 function grenade(c: Ctx): void {
   tilt(c, .22);
   disc(c, 66, 28, 5.5, navy, light, 2);
@@ -254,7 +266,7 @@ const art: Record<IconId, (c: Ctx) => void> = {
   squad, heal,
 };
 
-const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = { insas: insasSlot, lmg: lmgSlot };
+const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = { insas: insasSlot, lmg: lmgSlot, sniper: sniperSlot };
 
 /** Draw one icon with its top-left corner at (x, y). All measurements are relative to `size`. */
 export function drawIcon(c: Ctx, id: IconId, x: number, y: number, size: number): void {
