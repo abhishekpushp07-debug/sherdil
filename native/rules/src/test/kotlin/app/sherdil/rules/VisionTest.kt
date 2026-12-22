@@ -81,4 +81,26 @@ class VisionTest {
         foe.pos = Vec2(250.0, 350.01)
         assertEquals(false, canSee(world, world.soldier, foe))
     }
+
+    @Test
+    fun `Vision · weather sets the range`() {
+        val authored = Design.table("weather").asJsonArray.map { it.asJsonObject }.associate { it.need("id").asString to it.number("vision") }
+        assertEquals(authored, Weather.entries.associate { it.name.lowercase() to it.sight })
+
+        val ranges = mapOf(
+            Weather.CLEAR to listOf(45.0, 35.0, 340.0), Weather.DUSK to listOf(36.0, 28.0, 272.0), Weather.NIGHT to listOf(22.5, 17.5, 170.0),
+            Weather.FOG to listOf(27.0, 21.0, 204.0), Weather.BLIZZARD to listOf(18.0, 14.0, 136.0), Weather.STORM to listOf(18.0, 14.0, 136.0),
+        )
+        assertEquals(Weather.entries.toSet(), ranges.keys)
+        for ((weather, wanted) in ranges) {
+            val world = open.copy(weather = weather, foes = listOf(watcher, watcher.copy(id = 6, kind = FoeKind.PEHREDAR))).world(seed = 7)
+            val foe = world.foes[0]
+            assertEquals(wanted, listOf(foe, world.foes[1], world.soldier).map { visionRange(world, it, east(0.0)) }, "$weather")
+            foe.heading = PI / 2
+            for ((past, seen) in listOf(-0.01 to true, 0.01 to false)) {
+                world.soldier.pos = east(wanted[0] + past)
+                assertEquals(seen, canSee(world, foe, world.soldier), "$weather, $past past the range")
+            }
+        }
+    }
 }
