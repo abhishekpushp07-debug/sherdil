@@ -72,6 +72,8 @@ class SightTest {
         assertEquals(0.5, crossing(Vec2(1.0, 6.0), Vec2(7.0, 0.0), box))
         assertNull(crossing(Vec2(1.0, 5.99), Vec2(7.0, -0.01), box))
 
+        assertNull(crossing(Vec2(0.0, 0.0), Vec2(10.0, 10.0), Shape.Box(5.0001, 2.0, 3.0, 3.0)), "A tenth of a millimetre is a miss")
+
         // A very long line still tells a graze from a miss.
         fun across(y: Double) = crossing(Vec2(5 - 1e6, y), Vec2(5 + 1e6, y), circle)
         assertNull(across(3 - 1e-8))
@@ -425,9 +427,17 @@ class SightTest {
         val cliff = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(48.0, 45.0, 2.0, 10.0)), zones = listOf(strip(50.0, 60.0, 5.0)))
         assertEquals(true to true, bothWays(cliff, at(10.0), 5.5, at(90.0), 5.5))
 
-        // The same holds where rounding puts the shared edge a hair apart: this wall stands wholly in the dip along the line.
-        val sunk = field(piece(CoverKind.BRICK_WALL, Shape.Box(35.0, 39.0, 8.0, 5.5)), zones = listOf(Zone(Shape.Box(41.0, 25.5, 3.5, 19.0), Surface.GROUND, -2.0)))
-        assertEquals(true to true, bothWays(sunk, Vec2(30.25, 57.75), STAND, Vec2(58.25, 27.25), STAND))
+        // The same holds when rounding parts the two edges: 1.1 and 2.2 come to a hair more than 3.3.
+        val sunk = field(piece(CoverKind.BRICK_WALL, Shape.Box(1.1, 45.0, 2.2, 10.0)), zones = listOf(strip(1.0, 1.0 + 2.3, -2.0)))
+        assertEquals(true to true, bothWays(sunk, at(0.2), STAND, at(5.0), STAND))
+        // Nor does it shelter a man who crouches on that cliff, or beside the pit it stands in.
+        val foot = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(48.0, 45.0, 2.0, 10.0)), zones = listOf(strip(0.0, 20.0, 5.0), strip(50.0, 60.0, 5.0)))
+        assertEquals(true, lineOfSight(foot, at(10.0), STAND, at(51.0), CROUCH))
+        val pit = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(48.0, 45.0, 1.5, 10.0)), zones = listOf(strip(47.0, 49.8, -1.0)))
+        assertEquals(true, lineOfSight(pit, at(30.0), STAND, at(50.5), CROUCH))
+        // A round meant for a man behind sandbags hits their near face.
+        val sheltered = field(piece(CoverKind.SANDBAG_WALL, Shape.Box(17.0, 45.0, 2.0, 10.0)))
+        assertEquals(0.7, checkNotNull(bulletPath(sheltered, at(10.0), STAND, at(20.0), CROUCH, 3).stoppedAt), 1e-9)
 
         // A round that comes down on a deep piece stops where it lands, not at the near face.
         val deep = field(piece(CoverKind.SANDBAG_WALL, Shape.Box(20.0, 40.0, 20.0, 20.0)))
@@ -446,16 +456,28 @@ class SightTest {
     @Test
     fun `Los · a sloping mountain hides the far side`() {
         // Any terrain works without a line test of its own. This one rises to six metres at 50 and falls again.
-        val slope = object : Terrain {
-            override fun height(at: Vec2) = maxOf(0.0, 6 - StrictMath.abs(at.x - 50) / 5)
-            override fun surface(at: Vec2) = Surface.GROUND
-        }
-        val world = World(seed = 7, Size(100.0, 100.0), Soldier(0, Vec2(1.0, 1.0), 100.0), nextId = 1, terrain = slope)
+        fun shaped(vararg cover: Cover, rise: (Double) -> Double) = World(
+            seed = 7, Size(100.0, 100.0), Soldier(0, Vec2(1.0, 1.0), 100.0), nextId = 9, cover = cover.toList(),
+            terrain = object : Terrain {
+                override fun height(at: Vec2) = rise(at.x)
+                override fun surface(at: Vec2) = Surface.GROUND
+            },
+        )
         fun at(x: Double) = Vec2(x, 50.0)
+        val world = shaped { maxOf(0.0, 6 - StrictMath.abs(it - 50) / 5) }
         assertEquals(false to false, bothWays(world, at(10.0), STAND, at(90.0), STAND))
         assertEquals(true to true, bothWays(world, at(10.0), STAND, at(48.0), STAND))
         assertEquals(true to true, bothWays(world, at(50.0), STAND, at(90.0), STAND))
         val stop = 10 + 80 * checkNotNull(bulletPath(world, at(10.0), STAND, at(90.0), STAND, 3).stoppedAt)
         assertEquals(28.0, stop, 0.5)
+        // A crest a metre wide at its foot is not stepped over.
+        assertEquals(false to false, bothWays(shaped { maxOf(0.0, 3 - 6 * StrictMath.abs(it - 49.5)) }, at(10.0), STAND, at(90.0), STAND))
+
+        // Cover rises with the slope under it, and counts only where it stands.
+        val boulder = piece(CoverKind.BOULDER, Shape.Box(50.0, 45.0, 1.0, 10.0))
+        assertEquals(true to true, bothWays(shaped { it / 10 }, at(30.0), STAND, at(70.0), STAND))
+        assertEquals(false to false, bothWays(shaped(boulder) { it / 10 }, at(30.0), STAND, at(70.0), STAND))
+        val low = piece(CoverKind.STONE_WALL_LOW, Shape.Box(50.0, 45.0, 1.0, 10.0))
+        assertEquals(true to true, bothWays(shaped(low) { 0.001 }, at(30.0), STAND, at(70.0), 0.9))
     }
 }
