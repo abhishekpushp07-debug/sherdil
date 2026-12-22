@@ -1,32 +1,82 @@
-import { CatmullRomCurve3, Color, IcosahedronGeometry, SphereGeometry, TubeGeometry, Vector3 } from 'three';
+import {
+  BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial,
+  SphereGeometry, TubeGeometry, Vector3, type Texture,
+} from 'three';
 import { grain, object, part, type Parts } from './object-geometry.ts';
 
-const SLATE = new Color('#59616a');
-const SHALE = new Color('#82796c');
+const SLATE = new Color('#62656a');
+const SHALE = new Color('#958579');
 const SNOW = new Color('#e2e9ec');
 const HESSIAN = new Color('#847755');
 const LINEN = new Color('#b2a488');
 
-export function makeRock(radius: number, seed: number) {
-  const parts: Parts = [];
-  const shape = new IcosahedronGeometry(1, 9);
-  const vertices = shape.getAttribute('position');
-  for (let i = 0; i < vertices.count; i++) {
-    const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i);
-    const ribs = Math.sin(7 * y - 2.4 * x + 3 * z + seed) * 0.041;
-    const uneven = 0.865 + 0.074 * Math.sin(4 * x + 3 * z + seed) + ribs + 0.015 * grain(x, y, z, seed);
-    const height = Math.max(0, y * 0.62 + 0.43 + 0.077 * Math.sin(5 * x - 3 * z + seed));
-    vertices.setXYZ(i, (x * uneven + 0.09 * y) * radius, height * radius, (z * uneven * 0.94 - 0.09 * y) * radius);
+// Broken beds narrow into an offset summit. Close pairs leave a shelf where powder can lodge.
+const ROCK_BEDS = [
+  [0, 0.72], [0.11, 0.96], [0.32, 0.93], [0.42, 0.90],
+  [0.49, 0.79], [0.53, 0.70], [0.77, 0.61], [0.93, 0.47], [0.98, 0.32],
+] as const;
+
+export function makeRock(radius: number, seed: number, granite?: Texture) {
+  const sides = 9;
+  const turn = grain(5, 0, 4, seed) * Math.PI * 2;
+  const rings = ROCK_BEDS.map(([height, width], bed) => Array.from({ length: sides }, (_, side) => {
+    const angle = turn + side * 2 * Math.PI / sides + (grain(3, side, 1, seed) - 0.5) * 0.36;
+    const fracture = grain(4, side, 0, seed) - 0.5;
+    const intact = (1 + Math.sin(angle - turn + 0.85)) / 2;
+    const shoulder = bed === 5 ? 0.15 : bed === 6 ? 0.105 : bed === 4 || bed === 7 ? 0.045 : 0;
+    const edge = (width + shoulder * intact) * (0.95 + 0.15 * fracture + 0.09 * (grain(1, side, bed, seed) - 0.5));
+    const x = Math.cos(angle) * edge - height * 0.19;
+    const z = Math.sin(angle) * edge * 0.84 - height * 0.08;
+    const extent = Math.max(1, Math.hypot(x, z) / 0.998);
+    const tilt = 0.18 * x - 0.12 * z + 0.11 * fracture;
+    return new Vector3(x / extent, height + Math.min(1, height * 4) * tilt, z / extent);
+  }));
+
+  const pos: number[] = [], colors: number[] = [], uv: number[] = [];
+  const normal = new Vector3(), edge = new Vector3(), tint = new Color();
+  function facet(a: Vector3, b: Vector3, c: Vector3, bed: number, cap = false): void {
+    normal.subVectors(b, a).cross(edge.subVectors(c, a)).normalize();
+    const up = normal.y;
+    for (const { x, y, z } of [a, b, c]) {
+      const grainy = grain(x, y, z, seed);
+      const layer = Math.sin(38 * (y - 0.18 * x + 0.12 * z) + 3 * grainy);
+      const shelf = bed === 4 || bed === 5;
+      const shelter = shelf ? 0.18 * Math.sin(4 * x + 6 * z + seed * 0.23) - 0.015 : 0;
+      const drift = up + 0.11 * grainy + 0.22 * y + 0.19 * z + shelter;
+      const snow = Math.max(0, Math.min(1, (drift - 0.71) * 3.9));
+      tint.copy(SLATE).lerp(SHALE, 0.29 + 0.21 * layer + 0.21 * grainy);
+      tint.multiplyScalar(0.87 + 0.21 * grainy - (bed === 3 ? 0.15 : 0));
+      tint.lerp(SNOW, snow * (0.84 + grainy * 0.16));
+      pos.push(x * radius, y * radius, z * radius);
+      colors.push(tint.r, tint.g, tint.b);
+      uv.push(seed * 0.19 + (x * 0.81 + z * 0.48) * radius * 0.62,
+        seed * 0.17 + (cap ? z : y - 0.18 * x + 0.12 * z) * radius * 0.7);
+    }
   }
-  shape.computeVertexNormals();
-  part(parts, shape, (color, x, y, z, up) => {
-    const noise = grain(x, y, z, seed);
-    const stratum = 0.5 + 0.5 * Math.sin(42 * y / radius + 10 * x / radius - 6 * z / radius);
-    const snow = Math.max(0, Math.min(1, (up + y / radius - 1.34 + 0.12 * noise) * 2.45));
-    color.copy(SLATE).lerp(SHALE, 0.25 * stratum + 0.24 * noise).lerp(SNOW, snow);
-    color.multiplyScalar(0.78 + 0.24 * noise + 0.12 * stratum);
-  });
-  return object(parts, 'Snow-dusted slate outcrop');
+
+  for (let bed = 0; bed < rings.length - 1; bed++) {
+    const lower = rings[bed]!, upper = rings[bed + 1]!;
+    for (let side = 0; side < sides; side++) {
+      const next = (side + 1) % sides;
+      facet(lower[side]!, upper[side]!, lower[next]!, bed);
+      facet(lower[next]!, upper[side]!, upper[next]!, bed);
+    }
+  }
+  const rim = rings.at(-1)!;
+  const crown = new Vector3(-0.24, 1.015, -0.04);
+  for (let i = 0; i < sides; i++) facet(crown, rim[(i + 1) % sides]!, rim[i]!, rings.length - 1, true);
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({
+    vertexColors: true, roughness: 0.96, map: granite ?? null, bumpMap: granite ?? null, bumpScale: 0.095,
+  }));
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.name = 'Snow-dusted slate outcrop';
+  return mesh;
 }
 
 function bag(parts: Parts, size: number, x: number, y: number, z: number, angle: number, seed: number): void {

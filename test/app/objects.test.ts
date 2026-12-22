@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Box3, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { missionById } from '../../src/core/data/missions.ts';
+import { missionCover } from '../../src/render/valley/cover.ts';
 import { makeCover, makeMachine } from '../../src/render/valley/objects.ts';
+import { release } from '../../src/render/valley/release.ts';
 
 function meshes(model: Object3D): Mesh[] {
   const found: Mesh[] = [];
@@ -35,6 +38,31 @@ test('cover boulders and sandbags match the obstacle radius and sit on the groun
     assert.deepEqual(values(first), values(same));
     assert.notDeepEqual(values(first), values(changed));
   }
+});
+
+test('cover rock facets share scene granite and their bases meet the snow', () => {
+  const mission = missionById(1);
+  const rocks = mission.obstacles.filter(({ kind }) => kind === 'rock').slice(0, 2);
+  assert.equal(rocks.length, 2);
+  const { root } = missionCover({ ...mission, obstacles: rocks });
+  const [first, second] = meshes(root).filter(({ name }) => name === 'Snow-dusted slate outcrop');
+  assert.ok(first?.material instanceof MeshStandardMaterial && second?.material instanceof MeshStandardMaterial);
+  const granite = first.material.map;
+  assert.ok(granite);
+  assert.equal(first.material.bumpMap, granite);
+  assert.equal(second.material.map, granite);
+  assert.equal(second.material.bumpMap, granite);
+  for (const mesh of [first, second]) {
+    assert.equal(mesh.position.y, -0.025);
+    assert.ok(Math.abs(new Box3().setFromObject(mesh).min.y + 0.025) < 1e-6);
+    const { position, uv } = mesh.geometry.attributes;
+    assert.ok(position && uv && position.count === uv.count && position.count / 3 < 200);
+  }
+
+  let releases = 0;
+  granite.addEventListener('dispose', () => { releases++; });
+  release(root);
+  assert.equal(releases, 1);
 });
 
 test('timber posts and disabled trucks have grounded distinct cover footprints', () => {

@@ -2,6 +2,8 @@ import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial } from 'three
 import { SOLID } from '../../core/data/enemies.ts';
 import type { MissionDef, Vec } from '../../core/types.ts';
 import { METRE } from './camera.ts';
+import { granite } from './land-grain.ts';
+import { makeRock } from './object-cover.ts';
 import { block, object, type Parts } from './object-geometry.ts';
 import { makeCover } from './objects.ts';
 
@@ -33,13 +35,15 @@ export function missionCover({ size, obstacles }: MissionDef) {
   const root = new Group();
   root.add(boundary(size.w / METRE, size.h / METRE));
   const solid: { mesh: Mesh; surface: MeshStandardMaterial; radius: number; height: number }[] = [];
+  let stone: ReturnType<typeof granite> | undefined;
   obstacles.forEach(({ kind, pos, r }, i) => {
-    const mesh = makeCover(kind, r / METRE, i + 1);
-    mesh.position.set(pos.x / METRE, 0, pos.y / METRE);
+    const radius = r / METRE;
+    const mesh = kind === 'rock' ? makeRock(radius, i + 1, stone ??= granite()) : makeCover(kind, radius, i + 1);
+    mesh.position.set(pos.x / METRE, kind === 'rock' ? -0.025 : 0, pos.y / METRE);
     root.add(mesh);
     if (!SOLID[kind] || !(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) return;
     mesh.geometry.computeBoundingBox();
-    solid.push({ mesh, surface: mesh.material, radius: r / METRE, height: mesh.geometry.boundingBox.max.y });
+    solid.push({ mesh, surface: mesh.material, radius, height: mesh.geometry.boundingBox.max.y + mesh.position.y });
   });
 
   // Test the sightline to the boots, including the near side of each cover volume.
