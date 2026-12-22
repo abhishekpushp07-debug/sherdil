@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+test('range2: trials never run dry', async () => {
+  const { measure, distances } = await import('../../tools/range2.ts');
+  for (const weapon of ['lmg', 'pistol'] as const) {
+    const trials = 8;
+    const result = measure(weapon, distances(weapon).at(-1)!, trials);
+    assert.equal(result.kills, trials, weapon);
+    assert.equal(result.capped, 0, weapon);
+    assert.ok(result.ttkSeconds > 0 && result.ttkSeconds < 60, weapon);
+    assert.ok(result.totalShots >= result.hits && result.hits >= trials, weapon);
+    assert.equal(result.loadedRounds, 10_000 * trials, weapon);
+    assert.equal(result.roundsSpent, result.totalShots, weapon);
+    assert.equal(result.dryEvents, 0, weapon);
+    assert.equal(result.reloadEvents, 0, weapon);
+  }
+});
+
 test('range2: measured rate is near the rule', async t => {
   const { measure, guns, distances } = await import('../../tools/range2.ts');
   assert.deepEqual(guns, ['pistol', 'smg', 'shotgun', 'insas', 'ak', 'carbine', 'lmg', 'dmr', 'sniper']);

@@ -7,6 +7,7 @@ import { range } from '../src/core2/scenarios/range.ts';
 import { createWorld2 } from '../src/core2/world.ts';
 
 const maxTicks = Math.round(60 / DT2);
+const trialRounds = 10_000;
 export const guns = (Object.keys(WEAPONS2) as WeaponId2[]).filter(id => WEAPONS2[id].rpm > 0);
 
 export function distances(id: WeaponId2): number[] {
@@ -31,11 +32,14 @@ export function measure(weapon: WeaponId2, metres: number, trials: number, shotL
   };
   const mode = defaultFireMode2(weapon)!;
   let totalShots = 0, hits = 0, ticks = 0, capped = 0;
+  let loadedRounds = 0, roundsSpent = 0, kills = 0, dryEvents = 0, reloadEvents = 0;
   for (let seed = 1; seed <= trials; seed++) {
-    const world = createWorld2(lane, seed);
+    const world = createWorld2(lane, seed, { settings: { autoReload: false } });
     const foe = world.foes[0]!;
     foe.hp = 100;
-    world.soldier.gun = { id: weapon, mode, bloom: 0, cooldown: 0 };
+    const gun = { id: weapon, mode, bloom: 0, cooldown: 0, mag: trialRounds };
+    world.soldier.gun = gun;
+    loadedRounds += gun.mag;
     world.soldier.aim!.target = foe.id;
     world.visible.push(foe.id);
     while (foe.hp > 0 && world.tick < maxTicks) {
@@ -45,13 +49,20 @@ export function measure(weapon: WeaponId2, metres: number, trials: number, shotL
       for (const event of world.events) {
         if (event.type === 'shot') totalShots++;
         if (event.type === 'hit' && totalShots <= shotLimit) hits++;
+        if (event.type === 'kill') kills++;
+        if (event.type === 'dry') dryEvents++;
+        if (event.type.startsWith('reload_')) reloadEvents++;
       }
     }
+    roundsSpent += trialRounds - gun.mag;
     ticks += world.tick;
     if (foe.hp > 0) capped++;
   }
   const shots = Math.min(totalShots, shotLimit);
-  return { trials, shots, totalShots, hits, hitRate: shots ? hits / shots : 0, ttkSeconds: ticks * DT2 / trials, capped };
+  return {
+    trials, shots, totalShots, hits, hitRate: shots ? hits / shots : 0, ttkSeconds: ticks * DT2 / trials,
+    capped, kills, loadedRounds, roundsSpent, dryEvents, reloadEvents,
+  };
 }
 
 type Design = {

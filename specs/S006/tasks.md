@@ -39,7 +39,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.22 [MAX] [T5] Show ammunition and its warning
 - [x] S006.39 [MAX] [T0] Set the ₹15,000 Android baseline
 - [x] S006.40 [STD] [T1] Check an hour of phone frame timings
-- [ ] S006.23 [STD] [T2] Keep the range check passing
+- [x] S006.23 [STD] [T2] Keep the range check passing
 - [ ] S006.24 [STD] [T3] Re-record golden runs on purpose
 - [ ] S006.25 [STD] [T2] Phase gate: Goli aur reload
 
