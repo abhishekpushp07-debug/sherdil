@@ -39,7 +39,12 @@ test('cover boulders and sandbags match the obstacle radius and sit on the groun
 
 test('timber posts and disabled trucks have grounded distinct cover footprints', () => {
   const post = coverBounds(makeCover('post', 2.3, 16), 2.3);
-  const truck = coverBounds(makeCover('truck', 2.1, 18), 2.1);
+  const truckModel = makeCover('truck', 2.1, 18);
+  const [truckMesh, ...otherMeshes] = meshes(truckModel);
+  assert.ok(truckMesh);
+  assert.equal(otherMeshes.length, 0, 'truck draw call budget');
+  assert.ok(truckMesh.geometry.getAttribute('position').count / 3 <= 2_200, 'truck triangle budget');
+  const truck = coverBounds(truckModel, 2.1);
   assert.ok(post.max.x - post.min.x > truck.max.x - truck.min.x);
   assert.ok(truck.max.z - truck.min.z > post.max.z - post.min.z);
   assert.ok(truck.max.y > 1.45 && post.max.y > 1.75);

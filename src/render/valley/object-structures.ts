@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, CylinderGeometry } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { block, grain, object, part, type Paint, type Parts } from './object-geometry.ts';
 
@@ -60,6 +60,33 @@ export function makeTruck(radius: number, seed: number) {
   }
   const hatch = new BoxGeometry(0.84 * r, 0.19 * r, 0.035 * r).rotateX(-0.23);
   part(parts, hatch.translate(0, 0.48 * r, 0.875 * r), weathered);
+
+  block(parts, [0.46 * r, 0.15 * r, 0.022 * r], [0, 0.775 * r, 0.024 * r], '#435055');
+  // Open canvas hoops and a pair of crates above the tailgate.
+  for (const z of [0.19, 0.83]) {
+    const hoop = new TorusGeometry(0.455 * r, 0.016 * r, 3, 8, Math.PI).scale(1, 0.52, 1);
+    part(parts, hoop.translate(0, 0.645 * r, z * r), '#73745f');
+  }
+  block(parts, [0.36 * r, 0.28 * r, 0.30 * r], [0.19 * r, 0.55 * r, 0.66 * r], '#8a7354');
+  block(parts, [0.32 * r, 0.35 * r, 0.24 * r], [-0.14 * r, 0.585 * r, 0.42 * r], '#77715b');
+  for (const x of [0.08, 0.29]) {
+    block(parts, [0.034 * r, 0.22 * r, 0.012 * r], [x * r, 0.59 * r, 0.815 * r], '#57594a');
+    block(parts, [0.034 * r, 0.012 * r, 0.30 * r], [x * r, 0.692 * r, 0.66 * r], '#57594a');
+  }
+
+  // Rear frame, oxidized tail lamps and a spare mounted off centre.
+  block(parts, [0.91 * r, 0.074 * r, 0.062 * r], [0, 0.284 * r, 0.882 * r], '#42443a');
+  for (const side of [-1, 1]) {
+    block(parts, [0.111 * r, 0.064 * r, 0.036 * r], [side * 0.36 * r, 0.363 * r, 0.891 * r], '#353832');
+    block(parts, [0.078 * r, 0.043 * r, 0.014 * r], [side * 0.36 * r, 0.362 * r, 0.916 * r], '#a15e46');
+  }
+  const spare = new TorusGeometry(0.119 * r, 0.046 * r, 5, 12);
+  part(parts, spare.translate(-0.18 * r, 0.535 * r, 0.915 * r), '#292e2e');
+  const spareHub = new CylinderGeometry(0.074 * r, 0.091 * r, 0.031 * r, 10).rotateX(Math.PI / 2);
+  part(parts, spareHub.translate(-0.18 * r, 0.535 * r, 0.937 * r), '#817b69');
+  const spareLock = new CylinderGeometry(0.030 * r, 0.030 * r, 0.014 * r, 6).rotateX(Math.PI / 2);
+  part(parts, spareLock.translate(-0.18 * r, 0.535 * r, 0.957 * r), '#454941');
+
   block(parts, [0.44 * r, 0.146 * r, 0.026 * r], [0, 0.454 * r, -0.856 * r], '#262a2b');
   for (const x of [-0.17, -0.115, -0.057, 0, 0.057, 0.115, 0.17]) {
     block(parts, [0.018 * r, 0.119 * r, 0.01 * r], [x * r, 0.451 * r, -0.873 * r], '#7a7768');
