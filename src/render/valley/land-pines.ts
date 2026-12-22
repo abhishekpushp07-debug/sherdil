@@ -26,26 +26,32 @@ function needles(): DataTexture {
   const rand = () => hash(++seed, 118);
   for (let x = 0; x < 16; x++) for (let y = 0; y < 128; y += 11) {
     const bark = hash(x, y / 11) * .64 + hash(x, 45) * .36;
-    stroke(x, y, 0, 10, 0, bark < .34 ? 0x43291c : bark < .72 ? 0x815331 : 0xb68559);
+    stroke(x, y, 0, 10, 0, bark < .34 ? 0x39281f : bark < .72 ? 0x684432 : 0xa5744e);
   }
-  for (const start of [20, 138]) {
-    // Hang sprays from a bowed leader. Snow rests in clumps on the upper twigs.
-    for (let i = 0; i < 36; i++) {
-      const t = i / 36;
-      const x = start + 101 * t, y = 74 + 4 * Math.sin(5 * t) - 24 * t * t;
+  // Four sprays share the same atlas. A sheltered bough carries very little
+  // powder, while exposed twigs carry drifts broken by hanging needle tips.
+  for (let panel = 0; panel < 4; panel++) {
+    const start = panel < 2 ? 20 : 138, base = (panel % 2) * 64;
+    for (let i = 0; i < 34; i++) {
+      const t = i / 34;
+      const x = start + 97 * t;
+      const y = base + 37 + 3 * Math.sin((5 + panel) * t) - 12 * t * t;
       const above = i % 2 === 0;
-      const length = (.43 + rand() * .57) * (1 - .9 * t);
-      const dx = 2 + length * (6 + 21 * rand());
-      const dy = (above ? 41 : -65) * length;
-      stroke(x, y, 4, -2 * t, 1, 0x573c28);
+      const length = (.44 + rand() * .56) * (1 - .8 * t);
+      const dx = 3 + length * (8 + 17 * rand());
+      const dy = (above ? 17 : -27) * length;
+      stroke(x, y, 4, -t, 0, 0x573c28);
       stroke(x, y, dx, dy, 0, 0x273928);
-      const snow = start > 20 && above && Math.sin(19 * t) + rand() > .1;
-      for (let j = 0; j < 17; j++) {
+      const snow = above && rand() < panel * .3;
+      for (let j = 0; j < 12; j++) {
         const f = rand();
         const px = x + dx * f, py = y + dy * f;
-        const col = above ? (rand() < .5 ? 0x71895e : 0x42664f) : (rand() < .6 ? 0x213b31 : 0x456851);
-        stroke(px, py, 1 + rand() * 7, 5 - rand() * 23, 0, col);
-        if (snow && f > .24) stroke(px, py + 3, 2 + rand() * 5, 3 - rand() * 6, 2, 0xf5f7f1);
+        const col = above ? (rand() < .5 ? 0x657a56 : 0x335443) : (rand() < .6 ? 0x20362c : 0x456450);
+        stroke(px, py, 1 + rand() * 5, 2 - rand() * 12, 0, col);
+        if (snow && f > .29) {
+          stroke(px, py, 4, -2, 1, 0x9cabb6);
+          stroke(px, py + 2, 3, -1, 1, rand() > .42 ? 0xfffdf5 : 0xe2ecf3);
+        }
       }
     }
   }
@@ -72,23 +78,27 @@ function pine(): BufferGeometry {
   }
   // Offset the lower branches more than the crown to break up horizontal rows.
   for (let i = 0; i < 78; i++) {
-    const t = i / 78, h = .16 + .84 * t + (.155 * t + .12 * (hash(i, 314) - .5)) * (1 - t);
-    const a = i * 2.4 + hash(i, 348) * 2.6;
+    const t = i / 78, h = .17 + .83 * t + (.15 * t + .14 * (hash(i, 314) - .5)) * (1 - t);
+    const a = i * 2.4 + hash(i, 348) * 2.28;
     const dx = Math.sin(a), dz = Math.cos(a);
-    const span = (.029 + .222 * (1 - t ** 1.25)) * (.45 + hash(i, 14) * .75);
-    const down = span * (.028 - .33 * t + .38 * hash(i, 4));
-    const lift = .014 + span * (.31 + .24 * hash(i, 99));
-    const fan = span * (hash(i, 75) - .5);
+    const span = (.03 + .202 * (1 - t ** 1.25)) * (.54 + hash(i, 14) * .66);
+    const down = span * (.026 - .31 * t + .34 * hash(i, 4));
+    const lift = .015 + span * (.255 + .17 * hash(i, 99));
+    const fan = span * (hash(i, 75) - .5) * .94;
     const bx = dx * span, bz = dz * span;
     const j = pos.length / 3;
-    pos.push(-dz * fan * .045, h - lift * .6, dx * fan * .045,
+    // Overlap the trunk and keep the sprays planar as they spread outward.
+    pos.push(-bx * .13 - dz * fan * .65, h - lift * .65, -bz * .13 + dx * fan * .65,
       bx - dz * fan, h - down - lift, bz + dx * fan,
-      dz * fan * .045, h + lift * .6, -dx * fan * .045,
+      -bx * .13 + dz * fan * .65, h + lift * .65, -bz * .13 - dx * fan * .65,
       bx + dz * fan, h - down + lift, bz - dx * fan);
-    const u = hash(i, 70) < .51 ? 138 / 256 : 20 / 256;
-    uv.push(u, 0, u + .44, 0, u, 1, u + .44, 1);
+    // The crown and outer tips catch the most powder and morning light.
+    const u = hash(i, 70) < .41 + .37 * t ? 138 / 256 : 20 / 256;
+    // Trim empty borders from each card to limit overdraw at the tree line.
+    const v = hash(i, 217) < .5 ? .55 : .05;
+    uv.push(u, v, u + .42, v, u, v + .4, u + .42, v + .4);
     const light = .71 + .95 * hash(i, 59) + .49 * t;
-    for (const s of [.16, light * .55, .49, light]) colors.push(s, s, s);
+    for (const s of [.15, light * .49, .55, light * 1.19]) colors.push(s, s, s);
     faces.push(j, j + 1, j + 2, j + 1, j + 3, j + 2);
   }
   const geometry = new BufferGeometry();

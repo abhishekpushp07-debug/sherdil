@@ -33,13 +33,21 @@ test('pines: mixed crowns and snow sprays share the original tree budget', () =>
   const map = trees.material.map;
   assert.deepEqual([map.image.width, map.image.height], [256, 128]);
   const { uv } = attributes;
-  // The bark and the two branch patterns occupy separate atlas columns.
+  // Each bough samples just one half-height spray, while the bark uses the full strip.
   const panels = new Set<string>();
-  for (let i = 0; i < uv.count; i++) {
-    const x = uv.getX(i) * map.image.width;
-    panels.add(x < 16 ? 'bark' : x < 136 ? 'green' : 'snow');
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+    const x = (uv.getX(a) + uv.getX(b) + uv.getX(c)) * map.image.width / 3;
+    if (x < 16) {
+      panels.add('bark');
+      continue;
+    }
+    const y = [uv.getY(a), uv.getY(b), uv.getY(c)];
+    assert.ok(Math.max(...y) < .5 || Math.min(...y) > .5);
+    panels.add((x < 136 ? 'sheltered' : 'exposed') + (y[0]! < .5 ? '-low' : '-high'));
   }
-  assert.equal(panels.size, 3);
+  assert.equal(panels.size, 5);
+  assert.equal(trees.castShadow, false);
   const m = trees.instanceMatrix.array;
   let irregular = 0;
   for (let i = 0; i < m.length; i += 16) {
