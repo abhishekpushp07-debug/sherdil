@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.07 [SOL] [T5] Draw the home screen
 - [x] P020.08 [SOL] [T5] Lead from play to home
 - [x] P020.26 [SOL] [T1] Label the return to the chowki in all languages
-- [ ] P020.09 [SOL] [T1] Return from a mission to home
+- [x] P020.09 [SOL] [T1] Return from a mission to home
 - [ ] P020.10 [SOL] [T1] Let the soldier be drawn in colours
 - [ ] P020.11 [SOL] [T1] Read the worn uniform colours
 - [ ] P020.12 [SOL] [T1] Turn the soldier slowly

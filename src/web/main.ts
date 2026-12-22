@@ -1,4 +1,4 @@
-import { createHomeController } from '../app/home.ts';
+import { createHomeController, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import epilogueArt from '../../art/valley/epilogue.webp';
@@ -263,8 +263,10 @@ function activate(btn: Btn): void {
   focus = -1;
   buttons = [];
   play('pickup');
-  const step = screen.at === 'result' ? afterResult(screen.summary, save, btn.go) : btn.go;
+  const destination = btn.go === toHome ? RESULT_EXIT : btn.go;
+  const step = screen.at === 'result' ? afterResult(screen.summary, save, destination) : btn.go;
   if (typeof step === 'function') step();
+  else if (step === RESULT_EXIT) toHome();
   else openStory(step, btn.go);
   invalidate();
 }
@@ -519,7 +521,7 @@ function draw(now: number): void {
     const hasNext = won && missionId < 20;
     button(L('result.again'), 70, hasNext ? 884 : 954, 580, 96, () => start(missionId));
     if (hasNext) button(L('result.next'), 70, 1000, 580, 96, () => preview(missionId + 1), '#935020');
-    button(L('menu.missions'), 70, 1120, 280, 94, () => { screen = { at: 'missions' }; }, '#294558');
+    button(L('menu.home'), 70, 1120, 280, 94, toHome, '#294558');
     button(L('records.title'), 370, 1120, 280, 94, () => {
       screen = { at: 'records', page: 'overview', from: result };
     }, '#294558');

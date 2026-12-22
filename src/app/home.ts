@@ -54,6 +54,8 @@ export function actionFor(content: string): HomeAction | null {
   }
 }
 
+export const RESULT_EXIT = 'home';
+
 type HomeOptions = {
   getSave(): Save;
   today(): string;

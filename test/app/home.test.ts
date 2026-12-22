@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { afterResult } from '../../src/app/story.ts';
+import { RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -75,4 +78,11 @@ test('home actions: all buttons', () => {
 test('home route: from play', () => {
   assert.equal(PLAY_DESTINATION, 'home');
   assert.ok(SCREENS.some(item => item.id === PLAY_DESTINATION));
+});
+
+test('home route: from result', () => {
+  const save = newSave();
+  assert.equal(afterResult({ missionId: 10, won: false }, save, RESULT_EXIT), 'home');
+  assert.equal(afterResult({ missionId: 10, won: true }, save, RESULT_EXIT), 'end10');
+  assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /RESULT_EXIT/);
 });
