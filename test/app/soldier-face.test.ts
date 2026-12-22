@@ -58,3 +58,17 @@ test('soldier face: winter canvas follows a projecting nose, chin and tucked jaw
   assert.ok(depth(.036) < depth(.1) - .012);
   assert.ok(cloth.filter(p => p.y > .08 && Math.abs(p.x) > .03).every(p => p.z > -.127));
 });
+
+test('soldier face: helmet webbing wraps under the chin with two strap slides', () => {
+  const points = face();
+  for (const s of [-1,1]) {
+    const side = points.filter(p => p.x*s > .02 && p.z < -.034 && p.y > 0 && p.y < .11);
+    const strap = side.filter(p => p.u > .875);
+    assert.ok(strap.some(p => p.y < .019 && p.z < -.084 && p.x*s < .046));
+    assert.ok(strap.some(p => p.y > .094 && p.x*s > .089));
+    const slide = side.filter(p => p.u === 0 && p.y > .045 && p.y < .073 && p.x*s > .06
+      && p.z < -.065 && p.z > -.105 && p.tint.r > .12);
+    assert.ok(slide.some(p => p.y < .055));
+    assert.ok(slide.some(p => p.y > .063));
+  }
+});

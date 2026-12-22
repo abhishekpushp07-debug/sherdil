@@ -41,3 +41,15 @@ export function gaiter({ panel }: Tailor, head: Bone, tint: number) {
     ];
   },true);
 }
+
+// The webbing turns under the jaw and disappears behind the ear seal.
+// Two brushed-metal bars capture the weave where it lies flat on the cheek.
+export function chinStrap({ tape, tube }: Tailor, head: Bone, side: number) {
+  tape(head,0x575449,[
+    [side*.019,.007,-.078],[side*.035,.016,-.096],[side*.052,.032,-.098],
+    [side*.070,.058,-.082],[side*.086,.082,-.060],[side*.095,.107,-.044],
+    [side*.099,.124,-.029],
+  ],[.009,-side*.014,side*.011]);
+  tube(head,0x86816f,[side*.064,.061,-.092],[side*.075,.044,-.080],.0022,4);
+  tube(head,0x746e59,[side*.070,.071,-.085],[side*.081,.054,-.073],.0022,4);
+}

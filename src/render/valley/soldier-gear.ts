@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
 import type { HelmetId } from '../look.ts';
-import { gaiter } from './soldier-face.ts';
+import { chinStrap, gaiter } from './soldier-face.ts';
 import { crown } from './soldier-helmet.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
 import type { Rig, Role } from './soldier.ts';
@@ -84,9 +84,8 @@ function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: num
       pad(head,rubber,[side*.098,.131,-.071],[.012,.041,.014],false,6);
       tube(head,0x82806a,[side*.102,.131,-.071],[side*.106,.131,-.071],.0038,5);
       pad(head,dark,[side*0.095,0.114,0.008],[0.04,0.089,0.078],true,8);
-      pad(head,olive,[side*0.104,0.114,0.008],[0.041,0.076,0.065],true);
-      tape(head,seam,[[side*.069,.025,-.098],[side*.084,.054,-.082],
-        [side*.098,.087,-.042],[side*.1,.123,-.025]],[0,0,side*.019]);
+      pad(head,olive,[side*0.104,0.114,0.008],[0.041,0.076,0.065],true,10);
+      chinStrap(cut,head,side);
     } else if (role === 'foe' || role === 'heavy') {
       lens(head, side);
       tube(head, dark, [side*.009,.159,-.12], [side*.072,.159,-.113], .003);
