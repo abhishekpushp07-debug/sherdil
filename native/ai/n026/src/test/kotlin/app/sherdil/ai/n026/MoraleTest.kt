@@ -31,6 +31,7 @@ import app.sherdil.rules.plus
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import kotlin.math.PI
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -1105,5 +1106,36 @@ class MoraleTest {
         world.civilians -= other
         tick()
         assertEquals(emptyMap(), Morale.of(world).freed)
+    }
+
+    @Test
+    fun `Morale · the order of the roster changes nobody's fate`() {
+        class Fate(val prisoners: List<Long>, val runners: List<Long>, val tied: List<Long>, val fingerprint: String)
+
+        fun fate(listed: (List<Long>) -> List<Long>, standing: (World) -> Unit = {}): Fate {
+            val world = field()
+            val below = FakeBelow()
+            val rules = Rules.BASE.withMorale(below)
+            // Every second man is near the soldier, the first one in arm's length.
+            val men = List(6) { world.addFoe(FoeKind.BANDOOKCHI, if (it % 2 == 0) Vec2(50.0 + it, 49.0) else Vec2(50.0 + it, 20.0)) }
+            standing(world)
+            fun tick(input: Input = Input()) {
+                // The list is turned around again and again while they run and give up.
+                below.squads = listOf(Roster(1, if (world.tick % 2 == 0L) men else listed(men)))
+                rules.step(world, input)
+            }
+            tick()
+            Morale.of(world)[1]!!.morale = 10.0
+            repeat(70) { tick(Input(tie = true)) }
+            return Fate(
+                world.foes.filter { it.surrendered }.map { it.id }.sorted(), Morale.of(world).fleeing.keys.toList(),
+                Morale.of(world).tied.keys.toList(), world.fingerprint(),
+            )
+        }
+        val plain = fate({ it })
+        assertEquals(listOf(listOf(3L, 5L), listOf(2L, 4L, 6L), listOf(1L)), with(plain) { listOf(prisoners, runners, tied) })
+        assertEquals(plain.fingerprint, fate({ it.reversed() }).fingerprint)
+        val mixed = fate({ it.shuffled(Random(3)) }, standing = { it.foes.reverse() })
+        assertEquals(listOf(plain.prisoners, plain.runners, plain.tied), with(mixed) { listOf(prisoners, runners, tied) })
     }
 }
