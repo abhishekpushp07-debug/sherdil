@@ -508,4 +508,64 @@ class LootTest {
             assertEquals(left, world.items.size, "$metres metres")
         }
     }
+
+
+    @Test
+    fun `Loot · a swapped gun is no readier than before and the new one must be aimed`() {
+        val world = world(lying(3, "ak", 1.5))
+        world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+        world.soldier.gun!!.apply { cooldown = 0.9; bloom = 0.5; burstShots = 2 }
+        world.soldier.aim.apply { settle = 5; settledOn = 8; settledGun = 9 }
+        takeGun(world, world.items.single())
+        val insas = world.items.single().gun!!
+        assertEquals(listOf(0.9, 0.5, 2), listOf(insas.cooldown, insas.bloom, insas.burstShots))
+        assertEquals(listOf(0, null, null), world.soldier.aim.let { listOf(it.settle, it.settledOn, it.settledGun) })
+    }
+
+    @Test
+    fun `Loot · a drop and a take in one tick trade one gun for one`() {
+        val world = world(lying(3, "ak", 1.5))
+        rules.step(world, Input(drop = true, take = 3))
+        assertEquals(listOf(Event.Dropped("insas", 1), Event.Picked("ak", 1)), world.trades())
+        assertEquals(listOf("insas"), world.items.map { it.itemId })
+        assertEquals(Weapon.AK, world.soldier[Slot.LONG0]?.weapon)
+        assertNull(world.soldier[Slot.LONG1])
+    }
+
+    @Test
+    fun `Loot · a pistol only ever changes places with the pistol`() {
+        val world = world(lying(3, "pistol", 1.5))
+        val old = world.soldier[Slot.SIDE]
+        rules.step(world, Input(take = 3))
+        assertEquals(old?.serial, world.items.single().gun?.serial)
+        assertEquals(Weapon.INSAS, world.soldier.gun?.weapon)
+        assertNull(world.soldier[Slot.LONG1])
+    }
+
+    @Test
+    fun `Loot · the long gun in his hand is the one he trades`() {
+        val world = world(lying(3, "ak", 1.5))
+        world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+        world.soldier.hand = Slot.LONG1
+        rules.step(world, Input(take = 3))
+        assertEquals("dmr", world.items.single().itemId)
+        assertEquals(Weapon.AK, world.soldier.gun?.weapon)
+    }
+
+    @Test
+    fun `State · which attachment a gun carries changes the fingerprint`() {
+        val prints = listOf("att_reddot", "att_scope2").map { id ->
+            world().also { it.soldier.gun!!.attachments = listOf(id) }.fingerprint()
+        }
+        assertEquals(2, prints.toSet().size)
+    }
+
+    @Test
+    fun `Loot · a dead man and a far piece change nothing he wears`() {
+        val dead = world(lying(3, "vest3", 0.5))
+        rules.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.step(dead, Input(take = 3))
+        val far = world(lying(3, "vest3", 2.1))
+        rules.step(far, Input(take = 3))
+        for (world in listOf(dead, far)) assertEquals(null to 1, world.soldier.vest to world.items.size)
+    }
 }
