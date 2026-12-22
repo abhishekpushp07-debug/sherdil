@@ -1,3 +1,4 @@
+import { BACKUP_KEY, exportText, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { tap, type RouterState } from '../app/router.ts';
@@ -54,7 +55,8 @@ type Screen =
   | BriefScreen | Guide | Journal
   | { at: 'play' } | { at: 'paused' } | ResultScreen;
 
-const profile = openProfile(() => safeStorage(window));
+const storage = safeStorage(window);
+const profile = openProfile(() => storage);
 const sessionSalt = installSalt();
 let attempts: Record<number, number> = {};
 const { save, persist } = profile;
@@ -632,6 +634,23 @@ addEventListener('keydown', (e) => {
   }
   if (landscape || pageAway || surfaceLost || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (dev) {
+    const key = e.key.toLowerCase();
+    if (key === 'e' || key === 'i') {
+      if (!storage.persistent) return;
+      const now = new Date().toISOString();
+      const stored = loadSave(storage, now);
+      if (!storage.persistent || stored.kind === 'newer') return;
+      if (key === 'e') window.prompt('Export Sherdil save', exportText(stored.save));
+      else {
+        const main = storage.get(SAVE_KEY), backup = storage.get(BACKUP_KEY);
+        const raw = window.prompt('Import Sherdil save');
+        if (!raw) return;
+        const next = importText(raw, now);
+        if (next.kind !== 'ok' || storage.get(SAVE_KEY) !== main || storage.get(BACKUP_KEY) !== backup) return;
+        if (storage.persistent && writeSave(storage, next.save, now).kind === 'ok' && storage.persistent) location.reload();
+      }
+      return;
+    }
     const speed = speedForKey(e.key);
     if (speed !== null) {
       loop = loopSpeed(loop, speed);
