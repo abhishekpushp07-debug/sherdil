@@ -182,3 +182,21 @@ test('bunker: two courses of sandbags wrap a forward-facing barrel in one draw',
   assert.deepEqual(sectors.map(row => row.size), [12,12]);
   release(model);
 });
+
+test('artillery: both crouched crew silhouettes share the carriage draw', () => {
+  const model = makeMachine('top');
+  const parts = meshes(model);
+  assert.equal(parts.length, 1);
+  const mesh = parts[0]!;
+  assert.ok(mesh.material instanceof MeshStandardMaterial && mesh.material.vertexColors);
+  assert.ok(mesh.geometry.getAttribute('position').count / 3 < 4200);
+  const bounds = new Box3().setFromObject(model, true);
+  assert.ok(bounds.max.y > 1.10 && bounds.max.y < 1.20);
+
+  // Above the shield there are two separated heads, one on each side of the gun.
+  const direction = new Vector3(0, 0, 1);
+  const trace = (x: number) => new Raycaster(new Vector3(x, 1.075, -2), direction, 0, 3).intersectObject(mesh);
+  assert.ok(trace(-0.74).length > 0);
+  assert.equal(trace(0).length, 0);
+  assert.ok(trace(0.68).length > 0);
+});
