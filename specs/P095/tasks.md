@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P095.19 [ASTRA] [T1] Run missions in parallel
 - [x] P095.20 [SOL] [T1] Prove parallel equals one at a time
 - [x] P095.21 [ASTRA] [T1] Fit the full run inside three minutes
-- [ ] P095.22 [SOL] [T5] Keep the sweep for gates only
+- [x] P095.22 [SOL] [T5] Keep the sweep for gates only
 - [ ] P095.23 [SOL] [T5] Write how to read the balance report
 - [ ] P095.24 [SOL] [T5] Save the first baseline table
 - [ ] P095.25 [SOL] [T2] Phase gate: converge and tick the success list

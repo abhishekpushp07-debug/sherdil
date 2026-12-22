@@ -24,6 +24,7 @@ Use a label followed by a number for every count, as in `Kills: 5`.
 | `npm test` | 3 s | end of a phase, or when a file under `src/core` changed |
 | `npm run test:golden` | 10 s | only when a file under `src/core` changed |
 | `npm run sim -- <id|all> 10` | 5-90 s | only when mission numbers changed |
+| `npm run sweep` | varies | balance phase gates and release only |
 | `npm run test:server` | 3 s | only when a file under `server/` changed |
 | `npm run build` | 1 s | when `src/render`, `src/app` or `src/web` changed |
 | `npm run which` | 0 s | any time: prints the list above for your changed files |
