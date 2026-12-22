@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { vision } from '../../src/core/combat.ts';
+import { DT } from '../../src/core/data/arsenal.ts';
 import { SOLID } from '../../src/core/data/enemies.ts';
 import { expectedLoadout } from '../../src/core/data/missions.ts';
 import { dist } from '../../src/core/geom.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { Input, MissionDef } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
@@ -40,4 +42,18 @@ export function worldWithoutWaves(mission: MissionDef) {
   const w = createWorld({ ...mission, waves: [] }, 7, expectedLoadout(mission.id));
   w.p.hp = w.p.maxHp = 1_000_000;
   return w;
+}
+
+export function assertClearWeather(mission: MissionDef): void {
+  assert.deepEqual(mission.modifiers, { night: null, blizzard: null, shelling: null, rockfall: null, march: false });
+  const w = worldWithoutWaves({ ...mission, placed: [] });
+  // Leave unrelated objective completion out of the forecast observation.
+  w.m = { ...w.m, objective: { kind: 'survive', seconds: 41 } };
+  for (let tick = 1; tick <= 40 / DT; tick++) {
+    step(w, still);
+    assert.equal(vision(w), 9999);
+    assert.ok(w.blasts.every(({ side }) => side === 'us'));
+    assert.ok(w.shots.every(({ side }) => side === 'us'));
+  }
+  assert.equal(w.tick, 40 / DT);
 }

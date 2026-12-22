@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { step } from '../../src/core/sim.ts';
-import { assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(1);
 
@@ -22,3 +22,5 @@ test('m1: goal', () => {
   assert.equal(w.status, 'won');
   assert.ok(w.events.some(event => event.type === 'end' && event.won));
 });
+
+test('m1: weather', () => assertClearWeather(mission));

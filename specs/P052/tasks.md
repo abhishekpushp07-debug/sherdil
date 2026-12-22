@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P052.01 [SOL] [T1] Check the mission record (repaired)
 - [x] P052.02 [SOL] [T1] Check the map is fair (repaired)
 - [x] P052.03 [SOL] [T1] Test the goal rule here (repaired)
-- [ ] P052.04 [SOL] [T1] Test that the weather is clear
+- [x] P052.04 [SOL] [T1] Test that the weather is clear (repaired)
 - [ ] P052.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P052.06 [SOL] [T1] Test crates and radio times
 - [ ] P052.07 [SOL] [T1] Check the four strings
@@ -58,7 +58,7 @@ If stuck: Copy the mission and empty its waves; never change the shared record.
 ### P052.04  Test that the weather is clear   [SOL] [T1]
 Goal:   A test proves this mission has no night, storm, shelling or falling rocks.
 Read:   src/core/goals.ts, src/core/combat.ts
-Change: test/rules/mission-01.test.ts
+Change: test/rules/mission-01.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m1: weather". 2. Assert all four weather fields are null and march is false. 3. Run 40 seconds and assert vision(world) stayed 9999 and no blast or shot with side them or rock exists without an enemy.
 Check:  npm run test:one -- "m1: weather"
 Expect: 1 pass, 0 fail
