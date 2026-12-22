@@ -1,6 +1,9 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import app.sherdil.rules.tools.BENCH_RULES
+import app.sherdil.rules.tools.SAMPLES
+import app.sherdil.rules.tools.WARM_UP
 import app.sherdil.rules.tools.coverPilot
 import app.sherdil.rules.tools.goldenProblems
 import app.sherdil.rules.tools.p99
@@ -9,6 +12,7 @@ import app.sherdil.rules.tools.playRows
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class ToolsTest {
@@ -61,18 +65,25 @@ class ToolsTest {
     }
 
     @Test
-    fun `Bench · the runner meets cover while he runs and while he sprints`() {
+    fun `Bench · the runner meets cover and shoots while he is timed`() {
         val world = SCENARIOS.getValue("crowd")().world(seed = 1)
         val pilot = coverPilot(1)
-        val bumps = mutableListOf<Boolean>()
+        val bumps = mutableSetOf<Boolean>()
         val gaits = mutableSetOf<Gait>()
-        repeat(1200) {
+        var shooting = 0
+        repeat(WARM_UP + SAMPLES) { tick ->
             val input = pilot(world)
-            Rules.BASE.step(world, input)
+            BENCH_RULES.step(world, input)
+            if (tick < WARM_UP) return@repeat
+            assertNotNull(world.soldier.gun, "His hands are empty on tick $tick")
             gaits += world.soldier.gait
             if (world.soldier.bumped) bumps += input.sprint
+            if (world.events.any { it is Event.Shot }) shooting++
         }
-        assertEquals(setOf(true, false), bumps.toSet())
+        assertEquals(Status.PLAYING, world.status)
+        assertEquals(setOf(true, false), bumps)
         assertTrue(gaits.containsAll(listOf(Gait.RUN, Gait.SPRINT)))
+        // Fewer than one tick in a hundred would never show in the p99.
+        assertTrue(shooting > SAMPLES / 100, "He fires on only $shooting timed ticks")
     }
 }
