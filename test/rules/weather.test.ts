@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fireWeapons, updateSaathi, vision } from '../../src/core/combat.ts';
 import { DT, PLAYER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
@@ -110,5 +111,17 @@ test('weather: blizzard slows the soldier', () => {
     const start = { ...w.p.pos };
     step(w, { mx: 1, my: 0, pick: -1 });
     assert.ok(Math.abs(dist(start, w.p.pos) - PLAYER.speed * blizzard.playerSpeed * DT) < 1e-8, `mission ${id}`);
+  }
+});
+
+test('weather: blizzard slows the enemy', () => {
+  for (const id of stormMissions) {
+    const w = fresh(id, true);
+    const blizzard = w.m.modifiers.blizzard;
+    assert.ok(blizzard);
+    const pos = { x: w.p.pos.x + 200, y: w.p.pos.y };
+    const enemy = spawn(w, 'sipahi', pos, 0, false);
+    step(w, { mx: 0, my: 0, pick: -1 });
+    assert.ok(Math.abs(dist(pos, enemy.pos) - ENEMIES.sipahi.speed * blizzard.enemySpeed * DT) < 1e-8, `mission ${id}`);
   }
 });
