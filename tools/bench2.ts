@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { rndRange, rngNew } from '../src/core/rng.ts';
 import { NEUTRAL } from '../src/core2/bot2.ts';
+import { eyeOf } from '../src/core2/data/index.ts';
+import { lineOfSight } from '../src/core2/los.ts';
 import type { Scenario2 } from '../src/core2/scenario.ts';
 import { step2 } from '../src/core2/step.ts';
 import type { Vec2 } from '../src/core2/types.ts';
@@ -41,6 +43,7 @@ function main(): number {
   const warmup = 300;
   const samples = 3000;
   const budget = 4;
+  const sightLines = 60;
   const scenario = crowdScenario();
   const world = createWorld2(scenario, 7);
   const east = { ...NEUTRAL, mx: 1 };
@@ -55,6 +58,9 @@ function main(): number {
   if (!target) throw new Error('Crowd has no cover to approach');
   let approaching = true;
   let bumps = 0;
+  let sightTime = 0;
+  let visible = 0;
+  let blocked = 0;
 
   for (let tick = 0; tick < warmup + samples; tick++) {
     if (world.status !== 'playing') throw new Error(`Crowd stopped at tick ${world.tick}`);
@@ -70,11 +76,22 @@ function main(): number {
       };
       const start = performance.now();
       step2(world, input);
-      times.push(performance.now() - start);
-      if (world.soldier.coverBumped) {
+      const sightStart = performance.now();
+      const { soldier } = world;
+      const soldierHeight = eyeOf(soldier);
+      for (let line = 0; line < sightLines; line++) {
+        const foe = world.foes[line];
+        if (!foe) throw new Error(`Crowd needs ${sightLines} foes for sight at tick ${world.tick}`);
+        if (lineOfSight(world, foe.pos, eyeOf(foe), soldier.pos, soldierHeight)) visible += 1;
+        else blocked += 1;
+      }
+      const end = performance.now();
+      sightTime += end - sightStart;
+      times.push(end - start);
+      if (soldier.coverBumped) {
         bumps += 1;
         approaching = false;
-      } else if (!approaching && distanceSquared(pos, home) < 1) {
+      } else if (!approaching && distanceSquared(soldier.pos, home) < 1) {
         approaching = true;
       }
     }
@@ -82,8 +99,11 @@ function main(): number {
   }
 
   const p99 = percentile(times, 99);
-  console.log(`bench2 foes ${scenario.foes.length} items ${scenario.items.length} p99 ${p99} ms budget ${budget} bumps ${bumps}`);
-  return bumps > 0 && Number.isFinite(p99) && p99 < budget ? 0 : 1;
+  const share = 100 * sightTime / times.reduce((total, time) => total + time, 0);
+  console.log(`bench2 foes ${scenario.foes.length} items ${scenario.items.length} p99 ${p99} ms budget ${budget} bumps ${bumps}`
+    + ` sight lines ${sightLines} sight share ${share.toFixed(2)}%`);
+  const allLinesTraced = visible + blocked === samples * sightLines;
+  return bumps > 0 && allLinesTraced && Number.isFinite(share) && Number.isFinite(p99) && p99 < budget ? 0 : 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
