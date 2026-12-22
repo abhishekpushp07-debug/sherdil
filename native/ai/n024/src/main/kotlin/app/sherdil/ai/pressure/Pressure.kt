@@ -18,10 +18,13 @@ class Pressure : Part {
     val grenades: List<Grenade> get() = live
     internal val live = mutableListOf<Grenade>()
 
+    internal var spell: Spell? = null
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
         it.live += live
+        it.spell = spell
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -32,6 +35,7 @@ class Pressure : Part {
             add(strain.since)
         }
         addAll(live) { it.digest(this) }
+        addOptional(spell) { it.digest(this) }
     }
 
     companion object {
@@ -43,5 +47,6 @@ class Pressure : Part {
 fun Rules.withPressure(): Rules = this
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
+    .with(Stage.AI, ::countDucked)
     .with(Stage.FIRE, ::burnFuses)
     .with(Stage.DAMAGE, ::suppress)
