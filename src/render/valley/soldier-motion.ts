@@ -12,7 +12,7 @@ function travelLegs({ hips, limbs }: Rig) {
   const axis = new Vector3(), knee = new Vector3(), shinDirection = new Vector3();
   const shinTurn = new Quaternion(), footTurn = new Quaternion(), pitch = new Quaternion();
 
-  return (travel: TravelPose, run: number): void => {
+  return (travel: TravelPose, run: number, settled: number): void => {
     for (const { side, thigh, shin, foot, target } of feet) {
       const phase = (travel.phase + (side < 0 ? 0.5 : 0)) % 1;
       const half = travel.cycleLength * travel.stance / 2;
@@ -27,8 +27,8 @@ function travelLegs({ hips, limbs }: Rig) {
       }
       reach *= travel.blend;
       const lateral = Math.abs(travel.x) * travel.blend;
-      target.set(side * (0.102 + 0.027 * lateral) + travel.x * reach,
-        0.08 + lift, side * (0.044 * (1 - travel.blend) + 0.102 * lateral) + travel.z * reach);
+      target.set(side * (0.102 + 0.027 * lateral + 0.082 * settled) + travel.x * reach,
+        0.08 + lift, side * (0.044 * (1 - travel.blend) + 0.102 * lateral + 0.115 * settled) + travel.z * reach);
 
       // Lower the hips as needed so a long cross-step keeps its boot on the snow.
       const extension = -shin.position.y - foot.position.y - 0.002;
@@ -50,7 +50,7 @@ function travelLegs({ hips, limbs }: Rig) {
       thigh.quaternion.setFromUnitVectors(down, knee.normalize());
       shinTurn.setFromUnitVectors(down, shinDirection);
       shin.quaternion.copy(thigh.quaternion).invert().multiply(shinTurn);
-      footTurn.setFromAxisAngle(up, -0.42 * travel.x * travel.blend - side * 0.07);
+      footTurn.setFromAxisAngle(up, -0.42 * travel.x * travel.blend - side * (0.07 + 0.09 * settled));
       pitch.setFromAxisAngle(right, -(target.y - 0.08) * 2.4);
       foot.quaternion.copy(shinTurn).invert().multiply(footTurn).multiply(pitch);
     }
@@ -60,7 +60,9 @@ function travelLegs({ hips, limbs }: Rig) {
 export function movement(r: Rig) {
   const aim = gripPose(r);
   let plant: ReturnType<typeof travelLegs> | undefined;
-  const { hips, chest, head, limbs } = r;
+  const { hips, chest, head, limbs, rifle } = r;
+  const rifleY = rifle.position.y, shoulderY = limbs[0]!.upperArm.position.y;
+  const axis = new Vector3(1, 0, 0), mount = new Quaternion();
   return function pose(timeSeconds: number, runAmount: number, recoil: number, carrying: boolean, travel?: TravelPose) {
     const run = unit(runAmount), kick = unit(recoil);
     const phase = travel ? travel.phase * (2 * Math.PI) : timeSeconds * (2 * Math.PI / 0.54);
@@ -70,12 +72,27 @@ export function movement(r: Rig) {
     chest.position.y = 0.105 + breath * 0.004;
     const pitch = -0.04 - 0.008 * breath + 0.045 * kick - (carrying ? 0.1 : 0);
 
-    if (travel && travel.blend > 0) {
+    let raise = 0, gaze = 0;
+    if (travel) {
+      // Use the same ankle solver through the last step. The left boot leads at rest.
+      const blend = unit(travel.blend);
+      const settled = 1 - blend * blend * (3 - 2 * blend);
+      // Stay shouldered through acceleration. Drop the barrel gently with speed,
+      // independent of torso lean, and leave the carrier's low-ready pose intact.
+      const lean = carrying ? 0 : 0.078 * settled;
+      const turn = carrying ? 0 : 0.18 + 0.08 * run;
+      if (!carrying) {
+        raise = 0.15 + lean + 0.008 * breath - (0.15 * travel.z + 0.025) * run;
+        gaze = 0.23 * turn + (0.02 * Math.sin(timeSeconds * 0.94) - 0.008) * settled;
+      }
       const support = Math.cos(phase - travel.stance * Math.PI);
-      hips.position.set((0.032 * support + 0.015 * travel.x) * run, height, 0.025 * travel.z * run);
-      chest.rotation.set(pitch + 0.15 * travel.z * run,
-        (0.092 * stride - 0.045 * travel.x) * run, (-0.034 * support - 0.085 * travel.x) * run);
-      (plant ??= travelLegs(r))(travel, run);
+      const weight = Math.sin(timeSeconds * 1.06);
+      hips.position.set((0.032 * support + 0.015 * travel.x) * run + (-0.024 + 0.007 * weight) * settled,
+        height - 0.052 * settled, 0.025 * travel.z * run - 0.021 * settled);
+      chest.rotation.set(pitch + 0.15 * travel.z * run - lean,
+        (0.092 * stride - 0.045 * travel.x) * run * (carrying ? 1 : 0.5) - turn,
+        (-0.034 * support - 0.085 * travel.x) * run + (0.013 + 0.012 * weight) * settled);
+      (plant ??= travelLegs(r))(travel, run, settled);
     } else {
       hips.position.set(-0.024 * swing * run, height, 0);
       chest.rotation.set(pitch - 0.2 * run, 0.136 * stride * run, 0.039 * swing * run);
@@ -93,7 +110,18 @@ export function movement(r: Rig) {
       }
     }
 
-    head.rotation.set(-0.8 * chest.rotation.x + 0.01 * breath, -0.77 * chest.rotation.y, -0.65 * chest.rotation.z);
+    head.rotation.set(-0.8 * chest.rotation.x + 0.01 * breath, -0.77 * chest.rotation.y + gaze, -0.65 * chest.rotation.z);
+    rifle.position.y = rifleY;
     aim(run, kick, carrying);
+    if (raise !== 0) {
+      // Rotate the solved rifle and arms together about the line joining both shoulders.
+      // Counter the breathing pitch without cancelling recoil or changing either grip.
+      mount.setFromAxisAngle(axis, raise);
+      rifle.position.y -= shoulderY;
+      rifle.position.applyQuaternion(mount);
+      rifle.position.y += shoulderY;
+      rifle.quaternion.premultiply(mount);
+      for (const { upperArm } of limbs) upperArm.quaternion.premultiply(mount);
+    }
   };
 }
