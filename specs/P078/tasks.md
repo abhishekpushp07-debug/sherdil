@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.09 [SOL] [T1] Draw the stripe and gold helmets
 - [x] P078.10 [SOL] [T1] Place the shoulder patch by facing
 - [x] P078.11 [SOL] [T1] Draw the patch upright, saffron on top
-- [ ] P078.12 [SOL] [T1] Keep the saathi band visible
+- [x] P078.12 [SOL] [T1] Keep the saathi band visible
 - [ ] P078.13 [SOL] [T1] Pass the look through drawWorld
 - [ ] P078.14 [SOL] [T1] Use the saved choice in the game
 - [ ] P078.15 [SOL] [T1] Add a six times size preview

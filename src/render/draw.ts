@@ -80,6 +80,10 @@ function drawHelmet(c: Ctx, look: Partial<Look>, armoured = false): void {
   return assertNever(helmet);
 }
 
+function drawBand(c: Ctx, band: string): void {
+  disc(c, -5, -9, 4.5, band, PAL.ink, 1.4);
+}
+
 export function drawSoldier(
   c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look: Partial<Look> = DEFAULT_LOOK,
   gear?: ReturnType<typeof gearOf>, bob = 0, kick = 0,
@@ -99,7 +103,7 @@ export function drawSoldier(
       for (const y of [-5, 0, 5]) line(c, -9, y, -5, y, PAL.bagDark, 1.4);
     }
     drawHelmet(c, look, gear?.helmet);
-    if (band) disc(c, -5, -9, 4.5, band, PAL.ink, 1.4);
+    if (band && !look.patch) drawBand(c, band);
   });
   if (look.patch) {
     const patch = patchRect(x, y + bob, face);
@@ -107,6 +111,7 @@ export function drawSoldier(
     box(c, left, top, patch.w, 2, PAL.saffron);
     box(c, left, top + 2, patch.w, 1, PAL.white);
     box(c, left, top + 3, patch.w, 2, PAL.flagGreen);
+    if (band) turned(c, x, y + bob, face, () => drawBand(c, band));
   }
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
 }

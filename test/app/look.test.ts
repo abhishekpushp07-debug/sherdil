@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { PLAYER } from '../../src/core/data/arsenal.ts';
-import { drawEnemy, drawSoldier } from '../../src/render/draw.ts';
+import { BAND, drawEnemy, drawSoldier } from '../../src/render/draw.ts';
 import { DEFAULT_LOOK, gunColour, lookFor, patchRect, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -160,5 +160,25 @@ test('look: patch bands are saffron, white, green from top', () => {
       { colour: PAL.flagGreen, box: { kind: 'box', x, y: y + 3, w: 7, h: 2 } },
     ]);
     assert.ok(bands.every(({ transform }) => transform.isIdentity));
+  }
+});
+
+test('look: saathi keep the band on any uniform', () => {
+  const { c, marks } = fakeCanvas();
+  for (const uniform of ['patch', 'whitecamo']) {
+    const look = lookFor({ uniform, gun: 'steel', helmet: 'snowcover' });
+    for (const band of Object.values(BAND)) {
+      marks.length = 0;
+      drawSoldier(c, 50, 50, 0.7, band, false, look);
+      const isBand = ({ path }: typeof marks[number]) =>
+        path.some(shape => shape.kind === 'arc' && shape.x === -5 && shape.y === -9 && shape.r === 4.5);
+      const fill = marks.findIndex(mark => isBand(mark) && mark.mode === 'fill' && mark.colour === band);
+      assert.ok(fill > 0);
+      assert.ok(isBand(marks[fill + 1]!) && marks[fill + 1]?.colour === PAL.ink);
+      if (look.patch) {
+        const green = marks.findIndex(mark => mark.mode === 'fill' && mark.colour === PAL.flagGreen);
+        assert.ok(green > 0 && green < fill);
+      }
+    }
   }
 });
