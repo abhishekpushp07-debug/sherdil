@@ -11,11 +11,14 @@ data class Handling(
     val left: Point,
     val right: Point,
 
-    /** The top of the box that is in the gun, or that he is taking away from it. */
+    /** The box that is in the gun, or that he is taking away from it. The point is the one that sits at the feed socket. */
     val oldBox: Point? = null,
 
-    /** The top of the box that he is bringing. Once it is in, it is the old one. */
+    /** The box that he is bringing. Once it is in, it is the old one. */
     val newBox: Point? = null,
+
+    /** How far back the bolt, the slide or the pump is, from 0 for closed to 1. */
+    val bolt: Double = 0.0,
 )
 
 /** Follows one soldier's hands from tick to tick. Each piece of work starts where the hands really were. */
@@ -64,6 +67,7 @@ internal class HandWork {
             right = blend(from.right, to.right, fraction),
             oldBox = part(from.oldBox, to.oldBox),
             newBox = part(from.newBox, to.newBox),
+            bolt = from.bolt + (to.bolt - from.bolt) * fraction,
         )
     }
 }
@@ -81,40 +85,47 @@ internal fun atRest(gun: Gun): Handling {
         left = sockets.support!!,
         right = sockets.grip,
         oldBox = sockets.feed.takeIf { gun.weapon.feed == Feed.CLOSED_BOLT },
+        // The slide stays back after the last round and runs forward on the tick that brings new ones.
+        bolt = if (gun.weapon == Weapon.PISTOL && gun.rounds == 0) 1.0 else 0.0,
     )
 }
 
 private fun reloading(gun: Gun, loading: Loading, from: Handling, pouch: Point) = when (gun.weapon.feed) {
-    Feed.CLOSED_BOLT -> changeBox(gun.weapon, loading, from, pouch)
+    Feed.CLOSED_BOLT -> changeBox(gun, loading, from, pouch)
     else -> atRest(gun)
 }
 
-/** From the top of a box to the palm that holds it. The 9 mm box lies on its side, and the others hang down. */
-private fun boxGrip(weapon: Weapon) = if (weapon == Weapon.SMG) Point(-0.08, 0.0, 0.0) else Point(0.0, -0.08, 0.0)
+/** From the gun's edge to the palm on a seated box. The SMG's lies on its side, and only the pistol's foot sticks out. */
+private fun boxGrip(weapon: Weapon) = when (weapon) {
+    Weapon.SMG -> Point(-0.08, 0.0, 0.0)
+    Weapon.PISTOL -> Point(0.0, -0.03, 0.0)
+    else -> Point(0.0, -0.08, 0.0)
+}
 
 /**
  * The left hand takes the old box to the pouch and comes back with the new one. It never lets a box go, so a reload
  * that is given up always has one to put back.
  */
-private fun changeBox(weapon: Weapon, loading: Loading, from: Handling, pouch: Point): Handling {
-    val well = SOCKETS.getValue(weapon).feed!!
-    val grip = boxGrip(weapon)
+private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Point): Handling {
+    val rest = atRest(gun)
+    val well = SOCKETS.getValue(gun.weapon).feed!!
+    val grip = boxGrip(gun.weapon)
     val seated = well + grip
     val clear = seated + grip * (SHORT_OF_SEAT / grip.length)
     val share = loading.share
     return when (loading.stage) {
-        ReloadStage.START -> from.copy(left = blend(from.left, seated, smooth(share)))
+        ReloadStage.START -> rest.copy(left = blend(from.left, seated, smooth(share)))
         ReloadStage.MID -> if (share < 0.5) {
             val palm = along(smooth(share * 2), seated, clear, pouch)
-            from.copy(left = palm, oldBox = palm - grip)
+            rest.copy(left = palm, oldBox = palm - grip)
         } else {
             val palm = blend(pouch, clear, smooth(share * 2 - 1))
-            from.copy(left = palm, oldBox = null, newBox = palm - grip)
+            rest.copy(left = palm, oldBox = null, newBox = palm - grip)
         }
         // It goes in faster and faster, so it is plainly open until the tick that seats it.
         ReloadStage.END -> {
             val palm = blend(clear, seated, share * share)
-            from.copy(left = palm, oldBox = null, newBox = if (share == 1.0) well else palm - grip)
+            rest.copy(left = palm, oldBox = null, newBox = if (share == 1.0) well else palm - grip)
         }
     }
 }
