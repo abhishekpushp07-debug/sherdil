@@ -62,7 +62,7 @@ class LossTest {
         val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
         val burnt = rules { it.fakePost.hp = 0.0 }.play(yard())
 
-        assertEquals(Loss(3, Cause.SoldierFell(at = Vec2(30.0, 30.0))), shot.loss)
+        assertEquals(Loss(3, Cause.SoldierFell(at = Vec2(30.0, 30.0), FatalHit(origin = Vec2(10.0, 30.0)))), shot.loss)
         assertEquals(Loss(3, Cause.PostFell(Post(HUT, "Signal hut", hp = 0.0))), burnt.loss)
     }
 
@@ -80,4 +80,24 @@ class LossTest {
         assertEquals(world.fingerprint(), world.copy().fingerprint())
         assertNotEquals(world.fingerprint(), world.copy().also { it.parts -= "n044" }.fingerprint())
     }
+
+    @Test
+    fun `Loss · turning the camera and moving the shooter later leave the report alone`() {
+        val rules = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+        var camera = 0.5
+        val world = rules.play(yard(), ticks = 4)
+        val report = world.lossReport(camera)!!
+
+        camera = 2.0
+        world.foe(WEST)!!.pos = Vec2(50.0, 50.0)
+        world.soldier.pos = Vec2(5.0, 5.0)
+        rules.play(world)
+
+        assertEquals(0.5, report.viewHeading)
+        assertEquals(Cause.SoldierFell(Vec2(30.0, 30.0), FatalHit(origin = Vec2(10.0, 30.0))), report.loss.cause)
+        assertEquals(report.loss, world.loss)
+    }
+
+    @Test
+    fun `Loss · a run that goes on has no report`() = assertNull(rules {}.play(yard()).lossReport(0.0))
 }
