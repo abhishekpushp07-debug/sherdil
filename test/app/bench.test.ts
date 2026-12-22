@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
-import { benchRun, BUDGET_MS, verdict, exitFor, mean, parseArgs, percentile, refillHealth } from '../../tools/bench.ts';
+import { ENDLESS, expectedLoadout } from '../../src/core/data/missions.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
+import { benchRun, BUDGET_MS, verdict, exitFor, mean, parseArgs, percentile, refillHealth, topUpStress } from '../../tools/bench.ts';
 
 test('bench: args are parsed', () => {
-  const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false, check: false };
+  const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false, check: false, stress: false };
   assert.deepEqual(parseArgs([]), defaults);
   assert.deepEqual(parseArgs(['8', '30']), { ...defaults, mission: 8, seconds: 30 });
   assert.deepEqual(parseArgs(['21']), { ...defaults, mission: 21 });
@@ -91,4 +93,37 @@ test('bench: check flag sets exit code', () => {
     assert.ok(result.stdout.trim().endsWith(' ' + verdict(ms)));
   }
   assert.equal(fixedStep(4).status, 0);
+});
+
+test('bench: stress keeps the crowd', t => {
+  const args = parseArgs(['1', '1', '--stress', '--check']);
+  assert.equal(args.stress, true);
+  assert.equal(args.mission, ENDLESS.id);
+  assert.equal(args.alive, true);
+  assert.equal(args.check, true);
+
+  const w = createWorld(ENDLESS, 1999, expectedLoadout(ENDLESS.id));
+  for (let tick = 0; tick < 15; tick++) {
+    topUpStress(w);
+    assert.equal(w.enemies.length, 220);
+    assert.equal(w.shots.length, 300);
+    for (const side of ['us', 'them']) assert.equal(w.shots.filter(s => s.side === side).length, 150);
+    assert.ok(w.enemies.every(e => e.hp > 0));
+    assert.ok(w.shots.every(s => s.life > 0));
+    // Expire an enemy and several shots inside each step to exercise replenishment.
+    w.enemies[0]!.hp = 0;
+    for (const shot of w.shots.slice(0, 5)) shot.life = 0;
+    step(w, { mx: 0, my: 0, pick: -1 });
+    assert.ok(w.enemies.length < 220);
+  }
+  assert.equal(w.tick, 15);
+
+  let reads = 0;
+  t.mock.method(performance, 'now', () => ++reads / 4);
+  const result = benchRun(args);
+  assert.equal(result.runs, 1);
+  assert.equal(result.peakEnemies, 220);
+  assert.equal(result.peakShots, 300);
+  assert.equal(result.times.length, 30);
+  assert.equal(reads, 60);
 });
