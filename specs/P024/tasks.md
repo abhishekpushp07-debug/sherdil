@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.26 [SOL] [T1] Only offer distinct actions that can benefit the player
 - [x] P024.27 [SOL] [T1] Show capped recovery and the full-health return action
 - [x] P024.22 [SOL] [T5] Read the cards in all languages
-- [ ] P024.23 [SOL] [T1] Check many level-ups in a row
+- [x] P024.23 [SOL] [T1] Check many level-ups in a row (repaired)
 - [ ] P024.24 [SOL] [T2] Run all card tests together
 - [ ] P024.25 [SOL] [T2] Phase gate: level-up cards
 
@@ -231,7 +231,7 @@ If stuck: Hindi needs more height than English, so leave extra space between lin
 ### P024.23  Check many level-ups in a row   [SOL] [T1]
 Goal:   Ten level-ups in a row give ten single picks, and a double tap picks only once.
 Read:   src/web/main.ts, src/app/cards.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/card-selection.ts, src/web/main.ts, test/app/cards.test.ts
 Do:     1. Write the test "cards: ten picks in a row": ten choosing states, each tapped twice, give exactly ten upgrades. 2. Ignore taps for the first 200 ms of new cards. 3. Reset the chosen state whenever new cards appear.
 Check:  npm run test:one -- "cards: ten picks in a row"
 Expect: 1 pass, 0 fail

@@ -153,13 +153,17 @@ let stick: Stick = releaseAll();
 let pick = -1;
 let cardViews: CardView[] = [];
 let selection: CardSelection = { kind: 'idle' };
+let cardsOpenedAt = 0;
 let choiceAt = 0;
 let cardScale = 1;
 
 function selectUpgrade(index: CardIndex | null): void {
   if (index === null || !cardViews[index] || selection.kind !== 'idle' || pick >= 0) return;
-  selection = chooseCard(selection, index);
-  choiceAt = performance.now();
+  const now = performance.now();
+  const next = chooseCard(selection, index, now - cardsOpenedAt);
+  if (next === selection) return;
+  selection = next;
+  choiceAt = now;
   focus = -1;
   invalidate();
 }
@@ -777,6 +781,7 @@ function playTick(now: number): 'go' | 'stop' {
     if (sound === 'levelup') world.events = world.events.filter(event => event.type !== 'levelup');
     if (sound) play(sound);
     const current = world;
+    if (current.status === 'choosing') cardsOpenedAt = now;
     cardViews = current.status === 'choosing' ? choiceViews(current) : [];
   }
   if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }

@@ -27,8 +27,8 @@ export type CardSelection =
 
 const animationMs = 120;
 
-export function chooseCard(state: CardSelection, index: CardIndex | null): CardSelection {
-  if (state.kind === 'chosen' || index === null) return state;
+export function chooseCard(state: CardSelection, index: CardIndex | null, openMs = 200): CardSelection {
+  if (openMs < 200 || state.kind === 'chosen' || index === null) return state;
   return { kind: 'chosen', index, elapsed: 0 };
 }
 

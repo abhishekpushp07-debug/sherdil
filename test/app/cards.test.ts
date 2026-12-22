@@ -1,3 +1,6 @@
+import { joshNeed } from '../../src/core/data/arsenal.ts';
+import { checkLevelUp } from '../../src/core/levelup.ts';
+import { chooseCard, tickCards } from '../../src/app/card-selection.ts';
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { drawCards } from '../../src/app/card-face.ts';
@@ -109,4 +112,29 @@ test('cards: padding cannot spend an upgrade on a full-health heal', () => {
   assert.deepEqual(choiceViews(w).map(v => v.icon), ['heal']);
   w.p.hp = w.p.maxHp;
   assert.deepEqual(choiceViews(w).map(v => v.icon), ['heal']);
+});
+
+test('cards: ten picks in a row apply ten upgrades despite repeated taps', () => {
+  const w = createWorld(missionById(10), 18, loadoutFor([1, 2, 3, 4, 5, 6, 7, 8, 9], 27));
+  let picks = 0;
+  for (let i = 0; i < 10; i++) {
+    w.p.xp = joshNeed(w.p.level);
+    checkLevelUp(w);
+    assert.equal(w.status, 'choosing');
+    const idle = { kind: 'idle' } as const;
+    assert.equal(chooseCard(idle, 1, 199), idle);
+    const first = chooseCard(idle, 0, 200);
+    const double = chooseCard(first, 1, 213);
+    assert.equal(double, first);
+    const chosen = tickCards(double, 120);
+    assert.equal(chosen.pick, 0);
+    assert.equal(tickCards(chosen.state, 1000).pick, null);
+    step(w, { mx: 0, my: 0, pick: chosen.pick });
+    assert.equal(w.status, 'playing');
+    picks++;
+  }
+  const sum = (levels: Record<string, number>) => Object.values(levels).reduce((a, b) => a + b, 0);
+  assert.equal(sum(w.p.weapons) - 1 + sum(w.p.passives) + w.saathi.length + w.saathiLevel - 1, 10);
+  assert.equal(picks, 10);
+  assert.equal(w.tick, 0);
 });
