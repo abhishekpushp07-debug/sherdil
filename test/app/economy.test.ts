@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { coinsForRun, endlessCoins, firstStarBonus, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
 import { endMission } from '../../src/app/progress.ts';
 import { newSave, recordStars } from '../../src/app/save.ts';
 import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts';
+
+test('economy: main settles before progress', () => {
+  const code = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  const pay = code.indexOf('settle(save, world.m, summary.won, summary.stars, summary.kills)');
+  assert.ok(pay > code.indexOf('runRecorded = true;') && pay > 0);
+  assert.ok(code.indexOf('endMission(payment.save, run, summary.byKind)') > pay);
+  assert.equal(code.match(/\bsettle\(/g)?.length, 1);
+});
 
 test('economy: a win pays by stars', () => {
   const mission = missionById(1);

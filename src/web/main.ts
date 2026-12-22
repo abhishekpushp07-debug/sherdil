@@ -1,3 +1,4 @@
+import { settle } from '../app/economy.ts';
 import { offerOutcome, offerStart, offerTap, offerTick, recordNow, runRevive, shouldOffer } from '../app/revive.ts';
 import { fakeAds } from '../platform/ads.ts';
 import { drawChance, reviveLayout, type ReviveScreen } from './second-chance.ts';
@@ -1027,10 +1028,11 @@ function finishRun(): void {
     }
   }
   const summary = summarize(save, world);
-  const report = outcome(world, recorder?.log.seed ?? 0, summary);
+  const payment = settle(save, world.m, summary.won, summary.stars, summary.kills);
+  const report = outcome(world, recorder?.log.seed ?? 0, summary, payment.earned);
   const before = { stars: { ...save.stars } };
   const run = { ...summary, mission: summary.missionId };
-  const settled = endMission(save, run, summary.byKind);
+  const settled = endMission(payment.save, run, summary.byKind);
   Object.assign(save, tutSeen(tutorial, settled.save));
   Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
   persist();

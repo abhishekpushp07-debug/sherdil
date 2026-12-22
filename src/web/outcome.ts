@@ -16,6 +16,7 @@ type Actions = { again: () => void; home: () => void; next: () => void };
 type Button = (label: string, x: number, y: number, w: number, h: number, go: () => void, color?: string) => void;
 export type Outcome = {
   view: ResultView;
+  earned: number;
   weapons: ReturnType<typeof topWeapons>;
   reward: readonly string[] | null;
   loss: { progress: number; tip: string } | null;
@@ -25,12 +26,12 @@ export type Outcome = {
   bonus: ReturnType<typeof newStarBonus>;
 };
 
-export function outcome(world: World, seed: number, summary: ResultSummary): Outcome | null {
+export function outcome(world: World, seed: number, summary: ResultSummary, earned = 0): Outcome | null {
   if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
-    weapons: topWeapons(world.stats.byWeapon),
-    view: resultView(run, 0), best: newBest(summary.before, run),
+    earned, weapons: topWeapons(world.stats.byWeapon),
+    view: resultView(run, earned), best: newBest(summary.before, run),
     bonus: newStarBonus(summary.before.stars, run.stars),
     reward: run.won ? rewardLine(world.m.reward, summary.before.stars > 0) : null,
     loss: run.won ? null : { progress: howFar(world), tip: tipKey(world.stats.hurtBy) },
@@ -93,6 +94,7 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
       360, coins.y + coins.h + (count ? 28 : -22), 24, PAPER, 'center', true);
     animating = filled < view.stars || amount < view.coins;
   } else if (state.loss) {
+    if (state.earned) drawCoins(c, { x: 110, y: 1040, w: 500, h: 110 }, L('reward.coins'), state.earned);
     rows[2] = { label: L('result.far'), value: state.loss.progress + '%', marker: undefined };
     drawLost(c, { stats: area('kills, time, how far'), tip: area('value:tip') }, rows, L(state.loss.tip), damage);
   }

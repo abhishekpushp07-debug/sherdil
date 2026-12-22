@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.17 [SOL] [T1] Settle one run into the save
 - [x] P030.18 [SOL] [T1] Pay mission bonus coins once
 - [x] P030.19 [SOL] [T1] Keep lifetime totals in the save
-- [ ] P030.20 [SOL] [T1] Pay coins at the end of a mission
+- [x] P030.20 [SOL] [T1] Pay coins at the end of a mission (repaired)
 - [ ] P030.21 [SOL] [T1] Double coins only once
 - [ ] P030.22 [SOL] [T5] Connect the double coins button
 - [ ] P030.23 [SOL] [T1] Format large numbers with commas
@@ -202,7 +202,7 @@ If stuck: Do not add a second totals counter; if this fails, report where the do
 ### P030.20  Pay coins at the end of a mission   [SOL] [T1]
 Goal:   main.ts settles each finished mission on the old save, then passes that save to endMission.
 Read:   src/web/main.ts, src/app/economy.ts, src/app/progress.ts
-Change: src/web/main.ts, test/app/economy.test.ts
+Change: src/web/main.ts, src/web/outcome.ts, test/app/economy.test.ts
 Do:     1. Write the test "economy: main settles before progress" reading src/web/main.ts as text. 2. Assert it contains settle( and that this comes before endMission( in the file. 3. Inside the existing once-only guard call settle, then endMission with settle's save. 4. Put the earned total into the result view instead of zero; leaving from pause pays nothing.
 Check:  npm run test:one -- "economy: main settles"
 Expect: 1 pass, 0 fail.
