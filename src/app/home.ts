@@ -30,3 +30,8 @@ export function homeView(save: Save, today: string): HomeView {
     medalBadge: unseenMedalMarks(save).length,
   };
 }
+
+export function markMedalsSeen(save: Save): Save {
+  const marks = unseenMedalMarks(save);
+  return marks.length === 0 ? save : { ...save, seen: [...save.seen, ...marks] };
+}

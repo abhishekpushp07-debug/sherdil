@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { homeView } from '../../src/app/home.ts';
+import { homeView, markMedalsSeen } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 
 const TODAY = '2025-03-01';
@@ -43,4 +43,17 @@ test('home badge: medals', () => {
   assert.equal(homeView({ ...save, medals }, TODAY).medalBadge, 2);
   const seen = ['tut.move', 'story.intro', 'medal:first', 'marksman'];
   assert.equal(homeView({ ...save, medals, seen }, TODAY).medalBadge, 1);
+});
+
+test('home badge: cleared', () => {
+  const medals = { first: '2024-01-01', marksman: TODAY, summit: '2024-12-31' };
+  const seen = ['tut.move', 'medal:first', 'story.intro'];
+  const save = { ...newSave(), medals, seen };
+  const opened = markMedalsSeen(save);
+  assert.notEqual(opened, save);
+  assert.deepEqual(save.seen, ['tut.move', 'medal:first', 'story.intro']);
+  assert.deepEqual(opened.seen, [...seen, 'medal:marksman', 'medal:summit']);
+  assert.equal(opened.medals, medals);
+  assert.equal(homeView(opened, TODAY).medalBadge, 0);
+  assert.equal(markMedalsSeen(opened), opened);
 });
