@@ -93,6 +93,11 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 8. **One rule for a fair entry, in the lowest module that needs it.** `Entry.kt` moves from N027 to N025 unchanged: 25 m or more away and unseen within 150 m, one open spot for each man, nearest to the caller. N025.16 and N025.22 prove it, and N027 calls it. `arrive` in N025 also emits the one event `Arrived(squad, at)`, which N026 and N027 read. Nobody else declares either.
 9. **A route may avoid a front.** The search in N023 takes an optional `Avoid(at, heading)`: cells within 60 degrees of that heading and 25 m cost six times as much, and cells in sight of that place cost three times as much (S014.03). `avoid` is a writable field of the fighter, copied and fingerprinted. It holds the front the foe last saw, never the true one. N024 sets it.
 
+## Two joint branches
+
+- `claude/sherdil-native` is always green: every build passes there. Start from it and merge it every ten pockets.
+- `claude/sherdil-next` holds the newest work of all machines, merged by the lead, and may fail. When the lead names a failure of yours there, merge `origin/claude/sherdil-next` into your branch, repair it there and push your own branch. Only the lead pushes to either.
+
 ## One pocket at a time
 
 1. Three agents work on each machine: a **builder**, a **breaker** and a **reviewer**. The builder writes the failing test, sees it fail for the right reason, then writes the least code that passes. The breaker writes the adverse case and breaks the production code to see the proof fail. The reviewer reads the diff cold, against the acceptance line, and reruns the check. While one pocket is in review, the builder starts the next.

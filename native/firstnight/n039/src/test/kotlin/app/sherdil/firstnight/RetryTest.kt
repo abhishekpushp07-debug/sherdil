@@ -81,6 +81,28 @@ class RetryTest {
         assertEquals(0, attempt.run)
     }
 
+    @Test
+    fun `Retry · a finger that was down when the post became safe does not take the radio`() {
+        val attempt = Attempt(Yard.mission, Rules.BASE, 7)
+        val hold = Input(take = Yard.RADIO, holdFire = true)
+        with(Night.of(attempt.world)) {
+            arrived = 0
+            pressure = -6300
+            spotStates.fill(SpotState.SPENT)
+            radioAt = attempt.world.soldier.pos
+        }
+        attempt.step(hold)
+        assertEquals("collect", Night.of(attempt.world).step?.id)
+        attempt.world.soldier.hp = 0.0
+        attempt.step(hold)
+        attempt.retry()
+        attempt.step(Input())
+        assertEquals("collect", Night.of(attempt.world).step?.id)
+        attempt.step(hold)
+        attempt.step(Input())
+        assertEquals("mark", Night.of(attempt.world).step?.id)
+    }
+
     /** Example values for fields that can be null. */
     private fun changed(now: Any?, type: Class<*>): Any = when {
         now is Boolean -> !now
@@ -109,7 +131,7 @@ class RetryTest {
         for (field in facts) check(field.name) { world -> Night.of(world).let { field.set(it, changed(field.get(it), field.type)) } }
         assertTrue(facts.size >= 12, "Only ${facts.size} facts were checked")
 
-        val collections = mapOf<String, (Night) -> Unit>("spots" to { it.spots[1] = SpotState.SPENT }, "orders" to { it.orders[11] = Vec2(1.0, 1.0) })
+        val collections = mapOf<String, (Night) -> Unit>("spotStates" to { it.spotStates[1] = SpotState.SPENT }, "givenOrders" to { it.givenOrders[11] = Vec2(1.0, 1.0) })
         for ((name, change) in collections) check(name) { change(Night.of(it)) }
         val authored = setOf("mission", "reach", "plant", "defend", "collect", "mark")
         assertEquals(authored + collections.keys, fixed.map { it.name }.toSet(), "Check the new collection here too")

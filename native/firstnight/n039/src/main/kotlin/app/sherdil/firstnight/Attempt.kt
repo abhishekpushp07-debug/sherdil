@@ -8,7 +8,7 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.World
 
 /** One sitting with a mission: the world he plays, and the place a loss sends him back to. */
-class Attempt(mission: Mission, rules: Rules, seed: Long, private val options: Options = Options()) {
+class Attempt(mission: Mission, rules: Rules, seed: Long, options: Options = Options()) {
     private val rules = rules.withMission()
     var world = mission.start(seed, options)
         private set
@@ -24,7 +24,7 @@ class Attempt(mission: Mission, rules: Rules, seed: Long, private val options: O
         val before = Night.of(world).step
         rules.step(world, input)
         // On the hardest level the only checkpoint is the start.
-        if (options.difficulty != Difficulty.SHERDIL && Night.of(world).step !== before) checkpoint = world.copy()
+        if (world.options.difficulty != Difficulty.SHERDIL && Night.of(world).step !== before) checkpoint = world.copy()
     }
 
     /** After a loss he plays the last step again. A second press does nothing. */

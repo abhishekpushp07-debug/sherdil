@@ -12,8 +12,8 @@ import kotlin.test.assertNotEquals
 class WeaponRecordTest {
     private val table = Design.table("weapons").asJsonArray.map { it.asJsonObject }
 
-    /** Prose, and three fields that no Kotlin rule carries yet. They must still be there. */
-    private val notCompared = setOf("feel", "role", "name", "tier", "slots")
+    /** Words for people, then two fields that Weapon does not carry yet. They must still be there. */
+    private val notCompared = setOf("name", "feel", "role", "tier", "slots")
 
     /** The Kotlin record written the way design2/weapons.json writes it. */
     private fun authored(weapon: Weapon) = JsonObject().apply {
