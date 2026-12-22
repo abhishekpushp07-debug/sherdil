@@ -2,6 +2,7 @@ package app.sherdil.ai.senses
 
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
@@ -171,6 +172,47 @@ class SensesTest {
         assertEquals(aware, world.sense.aware)
         GAME.play(world, 1)
         assertTrue(world.sense.aware < aware)
+    }
+
+    @Test
+    fun `Senses · each threshold speaks once`() {
+        val world = duel(30.0)
+        val told = mutableListOf<Pair<Long, Noticed>>()
+        fun play(ticks: Int) = repeat(ticks) {
+            GAME.step(world, Input())
+            world.events.filterIsInstance<Noticed>().mapTo(told) { world.tick to it }
+        }
+        play(80)
+        fun noticed(level: Notice) = Noticed(3, level, SOLDIER_AT)
+        // A share of 100 in 36 ticks passes 35 on tick 13 and 70 on tick 26.
+        assertEquals(listOf(13L to noticed(Notice.SUSPICIOUS), 26L to noticed(Notice.ALERT), 36L to noticed(Notice.SEEN)), told)
+
+        // He may say it again when his awareness has faded and comes back.
+        world.foes[0].heading = 0.0
+        play(45 + 10)
+        world.foes[0].heading = PI
+        play(10)
+        assertEquals(noticed(Notice.SEEN), told[3].second)
+        assertEquals(4, told.size)
+    }
+
+    @Test
+    fun `Senses · a warning lifts a foe and tells every level it passes`() {
+        val world = duel(30.0)
+        val foe = world.foes[0]
+        val place = Vec2(7.0, 8.0)
+        world.sense.unseenTicks = 30
+        raise(world, foe, Notice.ALERT, place)
+        assertEquals(70.0, world.sense.aware)
+        assertEquals(0, world.sense.unseenTicks)
+        assertEquals(listOf<Event>(Noticed(3, Notice.SUSPICIOUS, place), Noticed(3, Notice.ALERT, place)), world.events)
+
+        world.events.clear()
+        world.sense.unseenTicks = 30
+        raise(world, foe, Notice.SUSPICIOUS, place)
+        assertEquals(70.0, world.sense.aware)
+        assertEquals(0, world.sense.unseenTicks)
+        assertEquals(emptyList(), world.events)
     }
 
     @Test

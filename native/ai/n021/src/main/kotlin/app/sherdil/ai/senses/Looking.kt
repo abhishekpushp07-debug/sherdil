@@ -45,13 +45,12 @@ private fun look(world: World, foe: Foe, sense: Sense) {
     val seconds = noticeTime(world, foe)
     sense.seesNow = seconds.isFinite()
     if (!sense.seesNow) return fade(sense)
-    sense.unseenTicks = 0
     sense.lastSeen = world.soldier.pos
     sense.lastSeenHeading = world.soldier.heading
     sense.lastSeenTick = world.tick
     val aware = sense.aware + FULL * DT / seconds
     // Adding up many small shares leaves dust, and dust must not cost him a tick.
-    sense.aware = if (aware > FULL - 1e-9) FULL else aware
+    learn(world, foe, if (aware > FULL - 1e-9) FULL else aware, world.soldier.pos)
 }
 
 private fun fade(sense: Sense) {

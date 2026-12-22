@@ -8,6 +8,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import kotlin.math.max
 
 /**
  * A sound a foe remembers. Blur is how many metres the place may be off, and 0 means he knows it exactly. A blurred
@@ -137,8 +138,14 @@ class Senses : Part {
 }
 
 /** Makes a foe at least this sure of a place he saw, heard or was told about. It never makes him less sure. */
-fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
-    TODO("N021.09")
+fun raise(world: World, foe: Foe, level: Notice, at: Vec2) = learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+
+/** Something new about this place makes a foe this aware, and he tells each level he passes on the way up. */
+internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {
+    val sense = Senses.of(world)[foe]
+    for (level in Notice.entries) if (sense.aware < level.aware && level.aware <= aware) world.events += Noticed(foe.id, level, at)
+    sense.aware = aware
+    sense.unseenTicks = 0
 }
 
 /** Adds eyes and ears to every foe. */
