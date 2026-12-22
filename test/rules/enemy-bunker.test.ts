@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { hurtEnemy } from '../../src/core/combat.ts';
+import { DT, PLAYER } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { dist } from '../../src/core/geom.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { EnemyDef } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
@@ -77,4 +79,21 @@ test('bunker: brain two', () => {
     hurtEnemy(w, bunker, 100);
     assert.equal(before - bunker.hp, expected, `incoming damage at angle ${angle}`);
   }
+});
+
+test('bunker: brain three', () => {
+  const w = fresh();
+  const start = { ...w.p.pos };
+  const pos = { x: start.x + 90, y: start.y };
+  const bunker = spawn(w, 'bunker', pos, 0, false);
+  w.p.weapons.insas = 0;
+  const clearance = ENEMIES.bunker.radius + PLAYER.r;
+  for (let i = 0; i < 10 / DT; i++) {
+    step(w, { mx: 1, my: 0, pick: -1 });
+    assert.ok(dist(w.p.pos, bunker.pos) >= clearance - 1e-8);
+  }
+  assert.equal(w.tick, 10 / DT);
+  assert.deepEqual(bunker.pos, pos);
+  assert.ok(w.p.pos.x > start.x);
+  assert.ok(Math.abs(w.p.pos.x - (pos.x - clearance)) < 1e-8);
 });
