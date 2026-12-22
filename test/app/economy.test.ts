@@ -54,3 +54,33 @@ test('economy: endless pays by kills only', () => {
   assert.equal(coinsForRun(withCoins, true, 3, 280), 28);
   assert.equal(coinsForRun(withCoins, false, 3, 280), 28);
 });
+
+test('economy: coin table wins for all twenty missions', () => {
+  const expected = [
+    [120, 150, 180, 210],
+    [140, 175, 210, 245],
+    [160, 200, 240, 280],
+    [180, 225, 270, 315],
+    [200, 250, 300, 350],
+    [220, 275, 330, 385],
+    [240, 300, 360, 420],
+    [260, 325, 390, 455],
+    [280, 350, 420, 490],
+    [300, 375, 450, 525],
+    [320, 400, 480, 560],
+    [340, 425, 510, 595],
+    [360, 450, 540, 630],
+    [380, 475, 570, 665],
+    [400, 500, 600, 700],
+    [420, 525, 630, 735],
+    [440, 550, 660, 770],
+    [460, 575, 690, 805],
+    [480, 600, 720, 840],
+    [500, 625, 750, 875],
+  ];
+  for (const [index, row] of expected.entries()) {
+    const mission = missionById(index + 1);
+    const actual = [0, 1, 2, 3].map(stars => coinsForRun(mission, true, stars, 0));
+    assert.deepEqual(actual, row, `mission ${index + 1} win coins`);
+  }
+});
