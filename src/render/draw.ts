@@ -1,4 +1,5 @@
 // Draw the world and its effects in logical canvas coordinates.
+import { assertNever } from '../core/assert.ts';
 import { BLADE_R, DT, PLAYER, VIEW, WEAPONS } from '../core/data/arsenal.ts';
 import { ENEMIES, SOLID } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
@@ -36,6 +37,39 @@ export function gearOf(player: Pick<World['p'], 'passives'>) {
   return { jacket: player.passives.jacket > 0, helmet: player.passives.helmet > 0 };
 }
 
+function drawHelmet(c: Ctx, look: Partial<Look>, armoured = false): void {
+  const body = look.body ?? DEFAULT_LOOK.body;
+  const dark = look.dark ?? DEFAULT_LOOK.dark;
+  if (armoured) {
+    disc(c, 3, 0, 10, dark, PAL.ink, 1.6);
+    disc(c, 3.5, 0, 8.4, body);
+    c.beginPath();
+    c.arc(3.5, 0, 6.8, -1.25, -0.12);
+    c.strokeStyle = PAL.bag;
+    c.lineWidth = 1.8;
+    c.stroke();
+  } else {
+    disc(c, 3, 0, 8.5, dark);
+    disc(c, 5, 0, 3, body);
+  }
+  const helmet = look.helmet ?? DEFAULT_LOOK.helmet;
+  switch (helmet) {
+    case 'net':
+      line(c, -1, -5, 6, 3, PAL.bagDark, 1.7);
+      line(c, 2, -5, 8, 3, PAL.bagDark, 1.7);
+      line(c, -2, 2, 5, -5, PAL.bagDark, 1.7);
+      line(c, 1, 5, 8, -2, PAL.bagDark, 1.7);
+      return;
+    case 'standard':
+    case 'snowcover':
+    case 'goggles':
+    case 'stripe':
+    case 'gold':
+      return;
+  }
+  return assertNever(helmet);
+}
+
 export function drawSoldier(
   c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look: Partial<Look> = DEFAULT_LOOK,
   gear?: ReturnType<typeof gearOf>, bob = 0, kick = 0,
@@ -54,18 +88,7 @@ export function drawSoldier(
       box(c, -10, -8, 14, 16, dark, undefined, 2);
       for (const y of [-5, 0, 5]) line(c, -9, y, -5, y, PAL.bagDark, 1.4);
     }
-    if (gear?.helmet) {
-      disc(c, 3, 0, 10, dark, PAL.ink, 1.6);
-      disc(c, 3.5, 0, 8.4, body);
-      c.beginPath();
-      c.arc(3.5, 0, 6.8, -1.25, -0.12);
-      c.strokeStyle = PAL.bag;
-      c.lineWidth = 1.8;
-      c.stroke();
-    } else {
-      disc(c, 3, 0, 8.5, dark);
-      disc(c, 5, 0, 3, body);
-    }
+    drawHelmet(c, look, gear?.helmet);
     if (band) disc(c, -5, -9, 4.5, band, PAL.ink, 1.4);
   });
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }

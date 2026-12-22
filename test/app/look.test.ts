@@ -72,3 +72,19 @@ test('look: the rifle uses the gun colour', () => {
   assert.ok(marks.some(mark => mark.mode === 'stroke' && mark.colour === PAL.gun));
   assert.ok(!marks.some(mark => mark.colour === gun.toLowerCase()));
 });
+
+test('look: net helmet draws crossed lines', () => {
+  const { c, marks } = fakeCanvas();
+  drawSoldier(c, 40, 50, 0, null, false, { helmet: 'net' });
+  const lines = marks.filter(mark => mark.mode === 'stroke' && mark.colour === PAL.bagDark)
+    .flatMap(mark => mark.path.filter(shape => shape.kind === 'line'));
+  assert.equal(lines.length, 4);
+  assert.equal(lines.filter(({ from, to }) => to[1] > from[1]).length, 2);
+  assert.equal(lines.filter(({ from, to }) => to[1] < from[1]).length, 2);
+  for (const { from, to } of lines) {
+    for (const [x, y] of [from, to]) assert.ok(Math.hypot(x - 3, y) < 8.5);
+  }
+  marks.length = 0;
+  drawSoldier(c, 40, 50, 0, null, false, { helmet: 'standard' });
+  assert.ok(!marks.some(mark => mark.mode === 'stroke' && mark.colour === PAL.bagDark));
+});

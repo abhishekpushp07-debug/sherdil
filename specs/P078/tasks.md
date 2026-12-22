@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.04 [SOL] [T1] Build a look from what is worn
 - [x] P078.05 [SOL] [T1] Let drawSoldier take the uniform colours
 - [x] P078.06 [SOL] [T1] Draw the rifle in the gun colour
-- [ ] P078.07 [SOL] [T1] Draw the standard and net helmets
+- [x] P078.07 [SOL] [T1] Draw the standard and net helmets
 - [ ] P078.08 [SOL] [T1] Draw the snow cover and goggles helmets
 - [ ] P078.09 [SOL] [T1] Draw the stripe and gold helmets
 - [ ] P078.10 [SOL] [T1] Place the shoulder patch by facing
