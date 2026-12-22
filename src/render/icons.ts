@@ -22,11 +22,11 @@ function plate(c: Ctx): void {
   c.strokeStyle = '#e5bd7738'; c.lineWidth = 1; c.stroke();
 }
 
-function shape(c: Ctx, corners: ReadonlyArray<readonly [number, number]>, fill = steel, edge = brass): void {
+function shape(c: Ctx, corners: ReadonlyArray<readonly [number, number]>, fill = steel, edge = brass, width = 2.2): void {
   c.beginPath();
   for (const [x, y] of corners) c.lineTo(x, y);
   c.closePath(); c.fillStyle = fill; c.fill();
-  c.strokeStyle = edge; c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke();
+  c.strokeStyle = edge; c.lineWidth = width; c.lineJoin = 'round'; c.stroke();
 }
 
 function tilt(c: Ctx, angle: number): void {
@@ -45,6 +45,16 @@ function insas(c: Ctx): void {
   line(c, 36, 44, 36, 41, brass, 2);
   line(c, 41, 48, 46, 48, light, 1.8);
   line(c, 58, 48, 65, 48, light, 1.6);
+}
+
+function insasSlot(c: Ctx, size: number): void {
+  tilt(c, -.24);
+  const stroke = Math.max(2, size * .032) * 100 / size;
+  shape(c, [[13, 45], [27, 44], [35, 45], [63, 44], [70, 47], [70, 51], [56, 55],
+    [55, 60], [61, 69], [55, 74], [48, 68], [46, 55], [41, 55], [39, 65], [33, 64],
+    [33, 55], [25, 55], [14, 62]], '#755b40', brass, stroke);
+  line(c, 70, 47, 87, 47, light, stroke);
+  line(c, 78, 47, 77, 41, brass, stroke);
 }
 
 function lmg(c: Ctx): void {
@@ -234,6 +244,7 @@ const art: Record<IconId, (c: Ctx) => void> = {
 export function drawIcon(c: Ctx, id: IconId, x: number, y: number, size: number): void {
   c.save(); c.translate(x, y); c.scale(size / 100, size / 100);
   plate(c);
-  art[id](c);
+  if (id === 'insas' && size > 0 && size <= 40) insasSlot(c, size);
+  else art[id](c);
   c.restore();
 }
