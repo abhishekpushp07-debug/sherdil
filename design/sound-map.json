@@ -20,5 +20,8 @@
  { "enemy": "bunker", "event": "fall", "sound": "kill_big" },
  { "enemy": "sniper", "event": "lock", "sound": "aim" },
  { "enemy": "sniper", "event": "shot", "sound": "rail" },
- { "enemy": "sniper", "event": "fall", "sound": "kill" }
+ { "enemy": "sniper", "event": "fall", "sound": "kill" },
+ { "enemy": "top", "event": "fire", "sound": "whistle" },
+ { "enemy": "top", "event": "land", "sound": "boom" },
+ { "enemy": "top", "event": "fall", "sound": "kill_big" }
 ]
