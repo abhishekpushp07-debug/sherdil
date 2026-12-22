@@ -176,3 +176,5 @@ P026.24 | missing file | was: src/render/result.ts, src/web/main.ts, src/core/da
 P027.09 | missing file | was: src/web/main.ts, test/app/progress.test.ts | now: src/web/main.ts, test/app/progress.test.ts, src/app/unlocks.ts. Reuse the loadout rule in the journal and records too. Both the recorder and combat receive the same loadout.
 
 P027.13 | missing file | was: src/app/progress.ts, test/app/progress.test.ts | now: src/app/progress.ts, src/app/missions.ts, test/app/progress.test.ts. Move the existing Part 2 tile check to the shared gate, keeping progress independent of menu drawing and avoiding circular imports.
+
+P027.20 | wrong fact | Use ?dev=1&result=won&unlock=1 so sample rewards are only accessible in the existing developer mode. The shipping entry still opens the tribute.

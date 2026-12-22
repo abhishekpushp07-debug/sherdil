@@ -5,6 +5,7 @@ import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts
 
 type Tone = { wave: OscillatorType; from: number; to: number; secs: number; gain: number };
 export const SFX: Readonly<Record<string, Tone>> = {
+  medal: { wave: 'triangle', from: 659, to: 1319, secs: 0.6, gain: 0.2 },
   star: { wave: 'triangle', from: 660, to: 1320, secs: 0.25, gain: 0.18 },
   pickup: { wave: 'sine', from: 660, to: 990, secs: 0.12, gain: 0.12 },
   locked: { wave: 'square', from: 160, to: 120, secs: 0.12, gain: 0.08 },

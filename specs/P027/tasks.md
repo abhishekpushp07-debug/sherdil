@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.17 [SOL] [T1] Queue the unlock popups
 - [x] P027.18 [SOL] [T1] Give each unlock its words
 - [x] P027.19 [SOL] [T1] Draw the unlock popup
-- [ ] P027.20 [SOL] [T5] Show popups over the win screen
+- [x] P027.20 [SOL] [T5] Show popups over the win screen
 - [ ] P027.21 [SOL] [T1] Replay the campaign at one star
 - [ ] P027.22 [SOL] [T1] Replay Part 2 at one star
 - [ ] P027.23 [SOL] [T1] Replay the campaign at three stars
@@ -205,8 +205,8 @@ If stuck: Give the fake measureText a width of 10, or the wrapping code breaks i
 Goal:   Items in the unlocked list appear over the win screen one at a time until tapped away.
 Read:   src/web/main.ts, src/app/progress.ts, src/render/unlock.ts
 Change: src/web/main.ts, src/web/audio.ts
-Do:     1. For the dev address ?result=won&unlock=1, set the unlocked list to lmg then grenade. 2. When the win screen opens, fill the popup queue from unlocked. 3. While the queue has items, draw the popup and pass taps only to ok, which calls popupNext. 4. Copy the medal row from design/sfx.json into SFX and play it on ok.
-Check:  LOOK: npm run build, open out/sher-choti.html?result=won&unlock=1; an LMG popup, then ok shows Grenade, then ok shows the win screen.
+Do:     1. For the dev address ?dev=1&result=won&unlock=1, set the unlocked list to lmg then grenade. 2. When the win screen opens, fill the popup queue from unlocked. 3. While the queue has items, draw the popup and pass taps only to ok, which calls popupNext. 4. Copy the medal row from design/sfx.json into SFX and play it on ok.
+Check:  LOOK: npm run build, open out/sher-choti.html?dev=1&result=won&unlock=1; an LMG popup, then ok shows Grenade, then ok shows the win screen.
 Expect: Two popups appear in that order and the plain win screen follows.
 If stuck: The win screen buttons behind the popup must not receive the same tap.
 

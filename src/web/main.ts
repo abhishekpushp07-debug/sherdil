@@ -1,3 +1,4 @@
+import { drawUnlock } from '../render/unlock.ts';
 import { drawOutcome, outcome, type Outcome } from './outcome.ts';
 import { drawPauseButton } from '../render/field-header.ts';
 import { cardsShown, togglePauseSetting, leaveMission, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
@@ -41,7 +42,7 @@ import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
-import { endMission, loadoutForSave, type Unlock } from '../app/progress.ts';
+import { endMission, loadoutForSave, popupNext, unlockKey, type Unlock } from '../app/progress.ts';
 import { newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { createMissionsController } from '../app/missions.ts';
 import { VIEW } from '../core/data/arsenal.ts';
@@ -319,6 +320,13 @@ function activate(btn: Btn): void {
   if (screen.at === 'title' && profile.status === 'reset') resetAcknowledged = true;
   focus = -1;
   buttons = [];
+  // The only hot area while an award is up is its acknowledgement.
+  // Do not advance the story or leak a press to the retry button below.
+  if (screen.at === 'result' && screen.queue.length) {
+    btn.go();
+    invalidate();
+    return;
+  }
   if (screen.at !== 'play') play('pickup');
   const destination = btn.go === toHome ? RESULT_EXIT : btn.go;
   const step = screen.at === 'result' ? afterResult(screen.summary, save, destination) : btn.go;
@@ -429,6 +437,24 @@ function pausedObjective(w: World): void {
   text(c, detail, 658, 283, 24, urgent ? '#ffb59e' : GOLD, 'right', true);
   text(c, L(caption), 62, 327, 23, '#adcedc');
   text(c, clock(time.seconds), 658, 327, 27, PAPER, 'right', true);
+}
+
+const awardElements = SCREENS.find(s => s.id === 'unlock')!.elements;
+const awardArea = (content: string) => awardElements.find(e => e.content === content)!;
+const awardBoxes = {
+  panel: awardArea('panel with rays behind the item'), title: awardArea('reward.unlocked'),
+  icon: awardArea('item picture, 6x'), copy: awardArea('value:cardText'),
+};
+const awardOk = awardArea('menu.ok');
+function drawAward(result: ResultScreen, item: Unlock): void {
+  drawUnlock(c, awardBoxes, L('reward.unlocked'), L(unlockKey(item)), item);
+  const { x, y, w, h } = awardOk;
+  button(L(awardOk.content), x, y, w, h, () => {
+    const popup = popupNext(result.queue);
+    if (!popup) return;
+    screen = { ...result, queue: popup.rest };
+    play('medal');
+  });
 }
 
 function draw(now: number): void {
@@ -566,8 +592,12 @@ function draw(now: number): void {
     const again = () => start(missionId);
     const records = () => { screen = { at: 'records', page: 'overview', from: result }; };
     if (result.outcome) {
-      const active = drawOutcome(c, result.outcome, now, !!reducedMotion?.matches, L, campaign, button,
+      const item = result.queue[0];
+      // Hold the first frame behind the award. Reveal the stars only when the player can see them.
+      const front = item ? { ...result.outcome, started: now } : result.outcome;
+      const active = drawOutcome(c, front, now, !!reducedMotion?.matches, L, campaign, item ? () => {} : button,
         { again, home: toHome, next: () => preview(missionId + 1) });
+      if (item) return drawAward(result, item);
       if (active && !pageAway) invalidate();
       if (result.outcome.view.kind === 'won') button(L('records.title'), 370, 1120, 240, 80, records, '#294558');
     } else {
@@ -692,7 +722,9 @@ if (inspected) {
   sample.stats.damageTaken = won ? 18 : 100;
   sample.stats.hurtBy.touch = sample.stats.damageTaken;
   const summary = summarize(save, sample);
-  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), queue: [], outcome: outcome(sample, 42, summary) };
+  const queue: Unlock[] = won && new URLSearchParams(location.search).get('unlock') === '1'
+    ? [{ kind: 'weapon', id: 'lmg' }, { kind: 'weapon', id: 'grenade' }] : [];
+  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), queue, outcome: outcome(sample, 42, summary) };
 } else if (!fontSample) {
   route = { stack: [START_SCREEN], controllers };
   controllers[START_SCREEN]?.enter();
