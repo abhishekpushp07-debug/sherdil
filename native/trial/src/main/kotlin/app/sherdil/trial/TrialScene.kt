@@ -6,9 +6,14 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 
-internal interface TrialScene {
+internal interface TrialScene : TrialTouch.Sink {
     val id: String
     fun open(engine: Engine, assets: TrialAssets): Scene = engine.createScene()
+    override fun touch(action: TrialTouch.Action, pointerId: Int, x: Int, y: Int) {
+        if (action == TrialTouch.Action.DOWN) {
+            Log.i("SherdilTrial", "scene=$id touch down pointer=$pointerId x=$x y=$y")
+        }
+    }
     fun update(frameTimeNanos: Long, elapsedNanos: Long, ticks: Long, firstActiveFrame: Boolean) = Unit
     fun draw(renderer: Renderer, view: View) = renderer.render(view)
     fun close(engine: Engine, scene: Scene) = engine.destroyScene(scene)

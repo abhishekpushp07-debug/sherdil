@@ -6,12 +6,14 @@ import android.os.Bundle
 import android.util.Log
 import android.view.Choreographer
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.TextView
+import app.sherdil.trial.TrialTouch.Action
 import com.google.android.filament.Engine
 import com.google.android.filament.SwapChain
 import com.google.android.filament.gltfio.Gltfio
@@ -60,9 +62,34 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
         }
         surfaceView = SurfaceView(this).apply {
             contentDescription = getString(R.string.app_name)
+            setOnTouchListener(::onSurfaceTouch)
             holder.addCallback(this@TrialActivity)
         }
         setContentView(surfaceView)
+    }
+
+    private fun onSurfaceTouch(view: View, event: MotionEvent): Boolean {
+        if (!framesActive) return false
+        val touch = renderer.touch
+        // MotionEvent positions already exclude the view's offset and window insets.
+        fun send(index: Int, action: Action) = touch.send(
+            action, event.getPointerId(index), event.getX(index), event.getY(index), view.width, view.height
+        )
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touch.cancelAll()
+                return send(event.actionIndex, Action.DOWN)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> send(event.actionIndex, Action.DOWN)
+            MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) send(i, Action.MOVE)
+            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
+                val canceled = Build.VERSION.SDK_INT >= 33 && event.flags and MotionEvent.FLAG_CANCELED != 0
+                send(event.actionIndex, if (canceled) Action.CANCEL else Action.UP)
+            }
+            MotionEvent.ACTION_CANCEL -> touch.cancelAll()
+            else -> return false
+        }
+        return true
     }
 
     override fun onResume() {

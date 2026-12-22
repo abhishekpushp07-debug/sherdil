@@ -24,6 +24,7 @@ internal class TrialRenderer(
     private var draws = 0L
     private var warmupFence: Fence? = null
     private var warmedUp = false
+    val touch = TrialTouch(content)
 
     init {
         Log.i("SherdilTrial", "scene=${content.id} open")
@@ -42,6 +43,7 @@ internal class TrialRenderer(
     fun resize(width: Int, height: Int) {
         val current = view.viewport
         if (current.width == width && current.height == height) return
+        touch.resize(width, height)
         view.viewport = Viewport(0, 0, width, height)
         val shortSide = minOf(width, height).toDouble()
         val x = width / shortSide
@@ -50,7 +52,10 @@ internal class TrialRenderer(
         Log.i("SherdilTrial", "viewport width=$width height=$height engineId=${System.identityHashCode(engine)}")
     }
 
-    fun pause() = clock.pause()
+    fun pause() {
+        touch.cancelAll()
+        clock.pause()
+    }
 
     fun draw(chain: SwapChain, frameTimeNanos: Long) {
         warmupFence?.let { fence ->
