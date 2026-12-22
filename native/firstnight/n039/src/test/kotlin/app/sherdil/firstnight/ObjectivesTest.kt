@@ -63,8 +63,10 @@ class ObjectivesTest {
         assertContains(problems(Step.Reach("reach", Vec2(-1.0, 50.0))), "Step reach is outside the map")
         assertContains(problems(Step.Collect("collect", Yard.RADIO, scout = 99)), "Nobody has the scout's id 99")
         assertContains(problems(Step.Plant("plant", emptyList(), 60)), "Step plant has no spots")
+        val defend = Yard.STEPS[2] as Step.Defend
+        assertContains(problems(defend.copy(fence = 99)), "Step defend has no fence 99")
         val nobody = listOf(Yard.PROBES[0].copy(men = emptyList()))
-        assertContains(problems(Step.Defend("defend", Yard.HUT, nobody, 210)), "Step defend has a group with no men")
+        assertContains(problems(defend.copy(probes = nobody)), "Step defend has a group with no men")
     }
 
     @Test
@@ -316,7 +318,7 @@ class ObjectivesTest {
         }
         world.play(1741)
         world.play(60, place(0))
-        assertEquals(listOf<Event>(NightEvent.DevicePlaced(1), NightEvent.StepDone("plant")), world.events)
+        assertEquals(listOf<Event>(NightEvent.DevicePlaced(1), NightEvent.FlareUp, NightEvent.StepDone("plant")), world.events)
         assertEquals(1800, Night.of(world).pressure)
         assertTrue(Night.of(world).ready)
     }

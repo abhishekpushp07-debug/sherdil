@@ -37,6 +37,8 @@ sealed interface NightEvent : Event {
     data class DevicePlaced(val spot: Long) : NightEvent
     data class DeviceFired(val spot: Long) : NightEvent
 
+    /** The attack begins. */
+    data object FlareUp : NightEvent
     data class Entered(val foe: Long) : NightEvent
 
     /** The post is lost although the soldier still stands. */
@@ -68,6 +70,9 @@ class Night(val mission: Mission) : Part {
     val spots: List<SpotState> get() = spotStates
     internal val spotStates = MutableList(plant.spots.size) { SpotState.EMPTY }
     val ready get() = SpotState.EMPTY !in spots
+
+    var flareBurning = false
+        internal set
 
     /** Men beside the hut, summed over the ticks of the attack. */
     internal var hutLoss = 0
@@ -111,6 +116,7 @@ class Night(val mission: Mission) : Part {
         it.arrived = arrived
         it.pressure = pressure
         spots.forEachIndexed { index, spot -> it.spotStates[index] = spot }
+        it.flareBurning = flareBurning
         it.hutLoss = hutLoss
         it.givenOrders.putAll(orders)
         it.postHeld = postHeld
@@ -128,6 +134,7 @@ class Night(val mission: Mission) : Part {
         addOptional(arrived) { add(it) }
         addOptional(pressure) { add(it) }
         addAll(spots) { add(it) }
+        add(flareBurning)
         add(hutLoss)
         addAll(orders.entries) { (foe, goal) ->
             add(foe)
@@ -151,7 +158,10 @@ class Night(val mission: Mission) : Part {
 }
 
 /** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
-fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor).with(Stage.DAMAGE, ::fireDevices).with(Stage.END, ::playMission)
+fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
+    .with(Stage.SENSES, ::lookByFlare)
+    .with(Stage.DAMAGE, ::fireDevices)
+    .with(Stage.END, ::playMission)
 
 private fun playMission(world: World) {
     // The rules have already ended a run in which he fell, so a loss always comes before a success.

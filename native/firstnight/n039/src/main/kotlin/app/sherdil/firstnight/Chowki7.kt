@@ -164,6 +164,9 @@ private val WEST = Probe(
     enters = 0, wait = Vec2(3.0, 118.0), advances = ticks(140), goal = Vec2(78.5, 96.0),
 )
 
+/** It hangs over the west side, so the saddle, the yard and the west trench are all in its light. */
+private val FLARE = Shape.Circle(35.0, 108.0, 55.0)
+
 /** Pehli Raat. The places are in metres, x to the east and y to the south. */
 fun chowki7() = Mission(
     Scenario(
@@ -187,7 +190,7 @@ fun chowki7() = Mission(
             ),
             seconds = 60,
         ),
-        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), seconds = 210),
+        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), 210, FLARE, ChowkiId.WEST_FENCE),
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),

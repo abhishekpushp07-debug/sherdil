@@ -57,7 +57,10 @@ sealed interface Step {
         override val kind get() = StepKind.PLANT
     }
 
-    data class Defend(override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int) : Step {
+    /** The flare lights a part of the map when the attack begins. The fence falls when it burns out. */
+    data class Defend(
+        override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int, val flare: Shape.Circle, val fence: Long,
+    ) : Step {
         override val kind get() = StepKind.DEFEND
     }
 
@@ -108,7 +111,10 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
         for (step in steps) when (step) {
             is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
             is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
-            is Step.Defend -> if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+            is Step.Defend -> {
+                if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+                if (scenario.cover.none { it.id == step.fence }) add("Step ${step.id} has no fence ${step.fence}")
+            }
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
             else -> {}
         }

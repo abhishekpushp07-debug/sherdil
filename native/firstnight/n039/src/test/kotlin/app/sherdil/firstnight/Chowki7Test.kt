@@ -18,6 +18,7 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.canSee
 import app.sherdil.rules.carriedWeight
@@ -247,5 +248,69 @@ class Chowki7Test {
             }
             assertFalse(canSee(world, guard, world.soldier), "Guard ${guard.id} sees him before he has moved")
         }
+    }
+
+    /** Both devices are placed and he looks out from the west trench. The attack begins with the next tick. */
+    private fun flareNight(change: World.() -> Unit = {}): World {
+        val run = mission.start(1)
+        run.foes.clear()
+        Night.of(run).arrived = 0
+        Night.of(run).spotStates.fill(SpotState.ARMED)
+        run.soldier.pos = Vec2(73.0, 114.5)
+        run.change()
+        return run
+    }
+
+    private val rules = Rules.BASE.withMission()
+    private val quiet = Input(holdFire = true)
+
+    @Test
+    fun `Chowki7 · flare at defend start`() {
+        val run = flareNight()
+        assertFalse(litByFlare(run, defend.probes[2].wait))
+        var flares = 0
+        repeat(600) { tick ->
+            rules.step(run, quiet)
+            flares += run.events.count { it == NightEvent.FlareUp }
+            assertEquals(listOf(112L, 113L, 114L, 115L), shownByFlare(run).filter { it >= 112 }, "At tick $tick")
+            assertTrue(run.cover.any { it.id == ChowkiId.WEST_FENCE })
+        }
+        assertEquals(1, flares)
+        val saddle = Vec2(5.7, 118.0)
+        assertTrue(run.cover.any { metresTo(it.shape, saddle) == 0.0 })
+
+        rules.step(run, quiet)
+        assertEquals(emptyList(), shownByFlare(run))
+        assertFalse(litByFlare(run, defend.probes[2].wait))
+        assertTrue(Event.CoverBroken(ChowkiId.WEST_FENCE) in run.events)
+        assertTrue(run.cover.none { metresTo(it.shape, saddle) < BODY_RADIUS }, "The saddle is open for a man")
+        rules.step(run, quiet)
+        assertFalse(Event.CoverBroken(ChowkiId.WEST_FENCE) in run.events)
+    }
+
+    @Test
+    fun `Chowki7 · in the light he sees a man the night would hide, but not through a wall`() {
+        val run = flareNight()
+        repeat(2) { rules.step(run, quiet) }
+        val scout = run.foe(ChowkiId.SCOUT)!!
+        scout.pos = Vec2(12.0, 118.0)
+        run.foe(113)!!.pos = Vec2(3.0, 100.0)
+        // A prone man is lost in the dark at this distance.
+        run.soldier.pos = Vec2(98.5, 118.3)
+        scout.stance = Stance.PRONE
+        assertFalse(canSee(run, run.soldier, scout))
+        rules.step(run, quiet)
+        assertTrue(ChowkiId.SCOUT in run.visible)
+        assertFalse(113L in run.visible, "The ridge hides him")
+        repeat(600) { rules.step(run, quiet) }
+        assertFalse(ChowkiId.SCOUT in run.visible, "The dark is back")
+    }
+
+    @Test
+    fun `Chowki7 · a fence that was broken before falls without a second sound`() {
+        val run = flareNight { removeCover(ChowkiId.WEST_FENCE) }
+        repeat(601) { rules.step(run, quiet) }
+        assertFalse(run.events.any { it is Event.CoverBroken })
+        assertFalse(Night.of(run).flareBurning)
     }
 }
