@@ -67,7 +67,7 @@ data class Intel(val who: Long, val id: String, val remaining: Int) : Event
 /** Left alone too long, he took his weapon back. */
 data class TookUpArms(val who: Long) : Event
 
-/** The soldier's blast reached a man who had given himself up. */
+/** The soldier hurt a man who had given himself up. It is said once for each man in a run. */
 data class Harmed(val who: Long) : Event
 
 /** Where the soldier stood when he hit someone. */
@@ -138,12 +138,23 @@ class Morale : Part {
 
     internal val fleeing = sortedMapOf<Long, Flight>()
 
-    /** When each man raised his hands. Someone who was a prisoner from the start is not listed. */
-    internal val gaveUpAt = sortedMapOf<Long, Long>()
+    /** Everyone who raised his hands and was not armed again, tied and fallen men too. Someone who was a prisoner from the start is not listed. */
+    internal val prisoners = sortedMapOf<Long, Prisoner>()
     internal var tying: Tying? = null
 
     /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
     val tied = sortedMapOf<Long, TiedMan>()
+
+    private val done = linkedSetOf<Deed>()
+
+    /** What the soldier did to helpless men in this run, in order. */
+    val deeds get() = done.toList()
+
+    /** False when this deed is already written down. */
+    internal fun record(deed: Deed) = done.add(deed)
+
+    /** What the mission wants a man to tell, by his id. The mission fills this in when it builds the world. */
+    val intel = sortedMapOf<Long, String>()
 
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
@@ -198,6 +209,12 @@ class Morale : Part {
 
     internal fun isBroken(man: Long) = squads.getValue(squadOf.getValue(man)).morale <= Nerve.BROKEN + ROUNDING
 
+    /** How many of his squad can still fight. */
+    internal fun comrades(world: World, man: Long): Int {
+        val squad = squadOf[man] ?: return 0
+        return world.foes.count { it.hostile && squadOf[it.id] == squad }
+    }
+
     /** A man who gives up or gets away still lives, so his squad feels half a loss. A Sardar who gives up costs as much as one who falls. */
     internal fun charge(world: World, foe: Foe) {
         val id = squadOf.getValue(foe.id)
@@ -212,9 +229,11 @@ class Morale : Part {
         for ((id, squad) in squads) it.squads[id] = squad.copy()
         it.squadOf += squadOf
         for ((man, flight) in fleeing) it.fleeing[man] = flight.copy()
-        it.gaveUpAt += gaveUpAt
+        it.prisoners += prisoners
         it.tying = tying
         it.tied += tied
+        it.done += done
+        it.intel += intel
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -230,9 +249,11 @@ class Morale : Part {
             add(man)
             flight.digest(this)
         }
-        addAll(gaveUpAt.entries) { (man, tick) ->
+        addAll(prisoners.entries) { (man, prisoner) ->
             add(man)
-            add(tick)
+            add(prisoner.since)
+            addOptional(prisoner.dropped) { add(it) }
+            add(prisoner.alone)
         }
         addOptional(tying) {
             add(it.who)
@@ -243,10 +264,21 @@ class Morale : Part {
             add(left.pos)
             add(left.heading)
         }
+        addAll(done) {
+            add(it.who)
+            add(it.kind)
+        }
+        addAll(intel.entries) { (man, id) ->
+            add(man)
+            add(id)
+        }
     }
 
     companion object {
         const val NAME = "n026"
+
+        /** For those who only look. It leaves the world as it is. */
+        internal fun peek(world: World) = world.parts[NAME] as Morale?
 
         fun of(world: World): Morale = world.parts.getOrPut(NAME) { Morale() } as Morale
     }
@@ -256,7 +288,9 @@ class Morale : Part {
 fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
     .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
-    .with(Stage.AI) { world -> Morale.of(world).holdFire(world) }
+    .with(Stage.AI, ::holdFire)
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
+    .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world, below) }
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
     .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).watch(world, below) }

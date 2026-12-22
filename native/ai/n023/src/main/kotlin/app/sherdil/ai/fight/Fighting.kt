@@ -81,30 +81,45 @@ internal class Route {
     }
 }
 
+/** What a foe asks for: a way to a place, hidden from the threat, or out of the front of a man he avoids. */
+private data class Wish(val to: Vec2, val threat: Vec2?, val avoid: Avoid?) {
+    fun digest(into: Digest) = with(into) {
+        add(to)
+        addOptional(threat) { add(it) }
+        addOptional(avoid) { it.digest(this) }
+    }
+}
+
 /** A foe waiting for his path. The search begins from where he stands when his turn comes. */
-private class Request(val foe: Long, val to: Vec2, val threat: Vec2?, val avoid: Avoid?) {
+private class Request(val foe: Long, var wish: Wish) {
     var from: Vec2? = null
 
-    /** Nodes spent on it so far. */
+    /** What he wants by now. A search that has begun is finished first, or a man after a moving goal would never get a path. */
+    var newest = wish
+
+    /** Spent on it so far. */
     var spent = 0
 
-    fun copy() = Request(foe, to, threat, avoid).also {
+    fun copy() = Request(foe, wish).also {
         it.from = from
+        it.newest = newest
         it.spent = spent
     }
 
     fun digest(into: Digest) = with(into) {
         add(foe)
-        add(to)
-        addOptional(threat) { add(it) }
-        addOptional(avoid) { it.digest(this) }
+        wish.digest(this)
         addOptional(from) { add(it) }
+        newest.digest(this)
         add(spent)
     }
 }
 
-/** The most nodes that all searches together open in one tick. */
+/** What all searches together may spend in one tick, counted in nodes. */
 private const val NODES_PER_TICK = 1500
+
+/** Naming the areas of a grid again takes as long as one node for this many cells. */
+private const val CELLS_PER_NODE = 35
 
 private const val PART = "n023"
 
@@ -118,6 +133,9 @@ class Fighting private constructor() : Part {
     /** Whether the seeker holds the first request. A copy starts without that memory and searches the same nodes again. */
     private var seeking = false
 
+    /** Work on the grid that the next search tick must pay for. */
+    private var owed = 0
+
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
     internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
@@ -126,13 +144,14 @@ class Fighting private constructor() : Part {
     internal fun refresh(world: World) {
         val old = grid
         if (old?.matches(world) == true) return
-        grid = old?.changed(world.cover) ?: Grid(world.size, world.cover)
+        grid = old?.changed(world.cover)?.also { if (it.renamed) owed += it.cells / CELLS_PER_NODE } ?: Grid(world.size, world.cover)
         val blocked = old?.lacks(world) == true
         for (fighter in fighters.values) if (blocked || fighter.route.stuck) {
             fighter.route.goal = null
             fighter.route.stuck = false
         }
         requests.firstOrNull()?.let {
+            it.wish = it.newest
             it.from = null
             it.spent = 0
         }
@@ -144,11 +163,19 @@ class Fighting private constructor() : Part {
         val route = this[foe].route
         route.goal = to
         route.stuck = false
-        val avoid = this[foe].avoid
-        if (requests.any { it.foe == foe.id && it.to == to && it.avoid == avoid }) return
-        withdraw(foe.id)
-        if (threat == null && avoid == null && checkNotNull(grid).clear(foe.pos, to)) answer(foe, Path(listOf(foe.pos, to)))
-        else requests += Request(foe.id, to, threat, avoid)
+        val wish = Wish(to, threat, this[foe].avoid)
+        val waiting = requests.find { it.foe == foe.id }
+        when {
+            threat == null && wish.avoid == null && checkNotNull(grid).clear(foe.pos, to) -> {
+                withdraw(foe.id)
+                answer(foe, Path(listOf(foe.pos, to)))
+            }
+            waiting == null -> requests += Request(foe.id, wish)
+            else -> {
+                waiting.newest = wish
+                if (waiting.from == null) waiting.wish = wish
+            }
+        }
     }
 
     internal fun waits(foe: Foe) = requests.any { it.foe == foe.id }
@@ -166,15 +193,18 @@ class Fighting private constructor() : Part {
         route.next = if (path != null && !checkNotNull(grid).clear(foe.pos, path.points[1])) 0 else 1
     }
 
-    /** One tick of searching, first come first served. Answers with the nodes it opened. */
+    /** One tick of searching, first come first served. Answers with what the searches spent. */
     internal fun search(world: World): Int {
-        var left = NODES_PER_TICK
-        while (left > 0) {
+        val budget = NODES_PER_TICK - owed
+        var left = budget
+        owed = 0
+        while (left >= BEGINNING) {
             val request = requests.firstOrNull() ?: break
             val foe = checkNotNull(world.foe(request.foe))
             if (!seeking) {
                 val from = request.from ?: foe.pos.also { request.from = it }
-                seeker.begin(checkNotNull(grid), from, request.to, request.threat, request.avoid)
+                val (to, threat, avoid) = request.wish
+                seeker.begin(checkNotNull(grid), from, to, threat, avoid)
                 seeking = true
             }
             seeker.advance(world, request.spent + left)
@@ -184,8 +214,12 @@ class Fighting private constructor() : Part {
             seeking = false
             requests.removeFirst()
             answer(foe, seeker.path)
+            if (request.newest != request.wish) {
+                requests += Request(request.foe, request.newest)
+                this[foe].route.stuck = false
+            }
         }
-        return NODES_PER_TICK - left
+        return budget - left
     }
 
     /** Everyone else gives back whatever he holds: the dead, those who gave up and those who are far away. */
@@ -199,6 +233,7 @@ class Fighting private constructor() : Part {
     /** The grid follows from the cover, so copies share it and the digest leaves it out. */
     override fun copy() = Fighting().also {
         it.grid = grid
+        it.owed = owed
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for (request in requests) it.requests += request.copy()
     }
@@ -210,6 +245,7 @@ class Fighting private constructor() : Part {
             fighter.digest(this)
         }
         addAll(requests) { it.digest(this) }
+        add(owed)
     }
 
     companion object {
