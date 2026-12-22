@@ -1,4 +1,4 @@
-// node tools/bench.ts [mission] [seconds] [--weapon <id> --level <n>] [--only <enemy kind> --count <n>]
+// node tools/bench.ts [mission] [seconds] [--alive] [--weapon <id> --level <n>] [--only <enemy kind> --count <n>]
 // Times the rules (step only) while the test player plays, and prints the mean and the slowest-1-percent tick in ms.
 // --weapon: the soldier holds only that weapon at that level.  --only: the map sends only that enemy, up to <count> alive.
 // Seconds sets the total sample duration, restarting the mission whenever a run ends.
@@ -8,12 +8,12 @@ import { DT, WEAPON_IDS } from '../src/core/data/arsenal.ts';
 import { ENEMY_KINDS } from '../src/core/data/enemies.ts';
 import { ENDLESS, expectedLoadout, missionById } from '../src/core/data/missions.ts';
 import { createWorld, step } from '../src/core/sim.ts';
-import type { EnemyKind, MissionDef, WeaponId } from '../src/core/types.ts';
+import type { EnemyKind, MissionDef, Player, WeaponId } from '../src/core/types.ts';
 
-export type BenchArgs = { mission: number; seconds: number; weapon: WeaponId | null; level: number; only: EnemyKind | null; count: number };
+export type BenchArgs = { mission: number; seconds: number; weapon: WeaponId | null; level: number; only: EnemyKind | null; count: number; alive: boolean };
 
 export function parseArgs(argv: readonly string[]): BenchArgs {
-  const a: BenchArgs = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200 };
+  const a: BenchArgs = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false };
   const plain: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!; const v = argv[i + 1] ?? '';
@@ -21,6 +21,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     else if (k === '--level') { a.level = Number(v); i++; }
     else if (k === '--only') { if (!ENEMY_KINDS.includes(v as EnemyKind)) throw new Error(`unknown enemy "${v}"`); a.only = v as EnemyKind; i++; }
     else if (k === '--count') { a.count = Number(v); i++; }
+    else if (k === '--alive') a.alive = true;
     else if (k.startsWith('--') || plain.length === 2) throw new Error(`unexpected argument "${k}"`);
     else plain.push(k);
   }
@@ -44,6 +45,10 @@ export function percentile(xs: readonly number[], p: number): number {
 /** Set by benchRun: the most enemies alive at once in the last run, so a reader can see the load was real. */
 export let mostAlive = 0;
 
+export function refillHealth(player: Pick<Player, 'hp' | 'maxHp'>): void {
+  player.hp = player.maxHp;
+}
+
 /** Time each playing step in milliseconds, excluding bot decisions and card picks. */
 export function benchRun(a: BenchArgs): { times: number[]; runs: number } {
   const base = missionById(a.mission);
@@ -59,6 +64,7 @@ export function benchRun(a: BenchArgs): { times: number[]; runs: number } {
     if (a.weapon !== null) { for (const id of WEAPON_IDS) w.p.weapons[id] = 0; w.p.weapons[a.weapon] = a.level; }
     if (a.only !== null) { w.p.hp = 1e9; w.p.maxHp = 1e9; }   // the crowd must build up: nobody may win or lose
     while ((w.status === 'playing' || w.status === 'choosing') && times.length < ticks) {
+      if (a.alive) refillHealth(w.p);
       const input = botInput(w);
       if (w.status === 'playing') {
         const t0 = performance.now();

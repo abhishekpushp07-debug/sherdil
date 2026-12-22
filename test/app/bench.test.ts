@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
-import { benchRun, mean, parseArgs, percentile } from '../../tools/bench.ts';
+import { benchRun, mean, parseArgs, percentile, refillHealth } from '../../tools/bench.ts';
 
 test('bench: args are parsed', () => {
-  const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200 };
+  const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false };
   assert.deepEqual(parseArgs([]), defaults);
   assert.deepEqual(parseArgs(['8', '30']), { ...defaults, mission: 8, seconds: 30 });
   assert.deepEqual(parseArgs(['21']), { ...defaults, mission: 21 });
@@ -39,4 +39,15 @@ test('bench: restarts after a run ends', () => {
   const { times, runs } = benchRun(args);
   assert.equal(times.length, Math.round(args.seconds / DT));
   assert.ok(runs >= 2);
+});
+
+test('bench: alive soldier never dies', () => {
+  const soldier = { hp: 1, maxHp: 123 };
+  refillHealth(soldier);
+  assert.equal(soldier.hp, 123);
+  const args = parseArgs(['21', '30', '--alive']);
+  assert.equal(args.alive, true);
+  const { times, runs } = benchRun(args);
+  assert.equal(runs, 1);
+  assert.equal(times.length, 900);
 });
