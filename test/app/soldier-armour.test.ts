@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SkinnedMesh } from 'three';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
+import { playerView } from '../../src/render/valley/movement.ts';
 import { release } from '../../src/render/valley/release.ts';
 import { soldierArmour } from '../../src/render/valley/soldier-armour.ts';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
@@ -92,4 +95,25 @@ test('armour: jacket and helmet share one draw, fitted at rest or mid-stride', (
   both.addEventListener('dispose', () => current++);
   release(root);
   assert.deepEqual([source,current],[1,1]);
+});
+
+test('armour: real selections update the paused uniform without moving the camera or advancing time', () => {
+  const w = createWorld(missionById(1), 22, expectedLoadout(1));
+  const view = playerView();
+  view.update(w, true);
+  const mesh = view.root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh);
+  const camera = view.camera.matrixWorld.toArray();
+  for (const [id, toLevel] of [['helmet', 1], ['dawai', 1], ['jacket', 1], ['helmet', 2], ['jacket', 2]] as const) {
+    const before: SkinnedMesh['geometry'] = mesh.geometry;
+    w.status = 'choosing';
+    w.choices = [{ kind: 'passive', id, toLevel }];
+    step(w, { mx: 0, my: 0, pick: 0 });
+    view.update(w, true);
+    assert.equal(w.tick, 0);
+    assert.equal(w.p.passives[id], toLevel);
+    assert.deepEqual(view.camera.matrixWorld.toArray(), camera);
+    assert.equal(before !== mesh.geometry, id !== 'dawai' && toLevel === 1);
+  }
+  release(view.root);
 });

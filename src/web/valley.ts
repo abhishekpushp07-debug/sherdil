@@ -45,6 +45,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let viewMode: FieldView = 'valley';
   let drawnTick = -1;
   let drawnDown = false;
+  let drawnHelmet = false, drawnJacket = false;
   let sizeDirty = true;
   let footstepsActive = false;
 
@@ -188,11 +189,15 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       footstepsActive = playing;
       fit(renderer);
       const down = w.status === 'lost' && w.p.hp <= 0;
-      if (drawnTick !== w.tick || drawnDown !== down) {
+      // Choosing a card can unlock visible gear on the same tick as the last draw.
+      const helmet = w.p.passives.helmet > 0, jacket = w.p.passives.jacket > 0;
+      if (drawnTick !== w.tick || drawnDown !== down || helmet !== drawnHelmet || jacket !== drawnJacket) {
         field.update(fx, viewMode === 'close');
         renderer.render(field.scene, field.camera);
         drawnTick = w.tick;
         drawnDown = down;
+        drawnHelmet = helmet;
+        drawnJacket = jacket;
       }
       overlay(c, field.camera, w, fx, lang, stick);
       return true;

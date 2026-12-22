@@ -3,6 +3,7 @@ import type { GameEvent, Vec, World } from '../../core/types.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
 import type { TravelPose } from './soldier-motion.ts';
 import { muzzleFlash } from './soldier-rifle.ts';
+import { soldierArmour } from './soldier-armour.ts';
 import { makeSoldier } from './soldier.ts';
 
 type Figure = ReturnType<typeof makeSoldier>;
@@ -92,6 +93,7 @@ export function playerView(reducedMotion = false) {
   const camera = valleyCamera();
   const player = performer(makeSoldier('hero'), 0, reducedMotion);
   player.root.name = 'player';
+  const equip = soldierArmour(player.root);
   const flash = reducedMotion ? undefined : muzzleFlash();
   if (flash) player.root.getObjectByName('rifle')!.add(flash);
   const prior = new Float64Array(WEAPON_IDS.length);
@@ -109,6 +111,7 @@ export function playerView(reducedMotion = false) {
     return active;
   }
   function update({ m, p, tick, events, status, revived, safe }: World, closeView = false): void {
+    equip(p.passives);
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined, closeView);
     const lookout = m.id === 1 ? (!reducedMotion && shot(p, events) ? 'fire' : 'quiet') : undefined;
     // Rise during the first half-second of the three-second protection window.
