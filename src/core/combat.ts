@@ -235,7 +235,9 @@ export function updateBlasts(w: World): void {
 export function updateSaathi(w: World): void {
   const p = w.p;
   const boost = 1 + 0.25 * (w.saathiLevel - 1);
-  const rate = p.tiranga > 0 ? POWERS.tiranga.saathiRate : 1;
+  const tirangaActive = p.tiranga > 0;
+  const rate = tirangaActive ? POWERS.tiranga.saathiRate : 1;
+  const expiryTolerance = tirangaActive ? 1e-12 : 0;
   let i = 0;
   for (const s of w.saathi) {
     const slot = must(SAATHI_SLOTS[i++], 'saathi slot');
@@ -249,7 +251,8 @@ export function updateSaathi(w: World): void {
     const def = SAATHI[s.kind];
     if (def.heal > 0) p.hp = Math.min(p.maxHp, p.hp + def.heal * boost * DT);
     s.cd -= DT * rate;
-    if (s.cd > 0) continue;
+    // Accelerated cooldowns can leave a positive rounding residue on the expiry tick.
+    if (s.cd > expiryTolerance) continue;
     const see = Math.min(def.range, vision(w));
     const dmg = def.damage * boost * (p.gussa > 0 ? POWERS.gussa.damage : 1);
     if (s.kind === 'marksman') {

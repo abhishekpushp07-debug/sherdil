@@ -14,6 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.10 [SOL] [T1] Test the gunner fires a fan of three (repaired)
 - [x] P040.11 [SOL] [T1] Test medic healing and pistol together (repaired)
 - [x] P040.12 [SOL] [T1] Test gussa doubles saathi damage (repaired)
+- [x] P040.26 [SOL] [T1] Expire boosted squad cooldowns on their intended tick
 - [ ] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again
 - [ ] P040.14 [SOL] [T1] Test saathi obey the night sight limit
 - [ ] P040.15 [SOL] [T5] Draw four saathi icons by code
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no test or code to point at is missing work, so append it rather than ticking it.
+
+### P040.26  Expire boosted squad cooldowns on their intended tick   [SOL] [T1]
+Goal:   Make a 0.45 second cooldown at 1.5 times normal speed expire after nine ticks.
+Read:   src/core/combat.ts, design/data.json, test/golden.json
+Change: src/core/combat.ts, design/data.json, test/golden.json
+Do:     Clear only accelerated fractional residue. Compare all twenty campaign missions on ten seeds against the old results before recording the intentional replay change.
+Check:  npm run test:golden
+Expect: 20 recorded outcomes agree at seed 1999 and ordinary cooldown behavior remains unchanged.
+If stuck: Keep the same indicators in both game views.
