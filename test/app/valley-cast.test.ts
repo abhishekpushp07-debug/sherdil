@@ -54,12 +54,14 @@ test('valley cast shows drone lights only while armed and within sight', () => {
   const drone = spawn(w, 'drone', { x: x + 8, y: y - 60 }, 0, false);
   const distant = spawn(w, 'drone', { x, y: y - 700 }, 0, false);
   distant.aimT = 0.4;
-  const lights = crowd.root.getObjectByName('drone-arming-lights');
-  assert.ok(lights instanceof InstancedMesh);
   crowd.update(w);
-  assert.equal(lights.count, 0);
+  assert.equal(crowd.root.getObjectByName('drone-arming-lights'), undefined);
 
   drone.aimT = 0.4;
+  crowd.update(w);
+  const lights = crowd.root.getObjectByName('drone-arming-lights');
+  assert.ok(lights instanceof InstancedMesh);
+  assert.equal(lights.count, 1);
   const matrix = new Matrix4();
   for (const tick of [1, 9]) {
     w.tick = tick;
