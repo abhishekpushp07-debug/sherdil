@@ -121,12 +121,15 @@ private val ROW_BY_ID = (ITEM_ROWS + MISSION_ROWS).associateBy { it.id }
 /** The row of an item id, or null when nothing in the game has that id. */
 fun itemRow(id: String): ItemRow? = ROW_BY_ID[id]
 
-/** Also false for a place that is not a number. */
-internal fun Soldier.near(item: Item, metres: Double): Boolean {
+/** Squared, and without a new vector, because every item on the map is measured each tick. */
+private fun Soldier.squaredTo(item: Item): Double {
     val dx = item.pos.x - pos.x
     val dy = item.pos.y - pos.y
-    return dx * dx + dy * dy <= metres * metres
+    return dx * dx + dy * dy
 }
+
+/** Also false for a place that is not a number. */
+internal fun Soldier.near(item: Item, metres: Double) = squaredTo(item) <= metres * metres
 
 /** The item a new press names. He must let go before the next one, so a button that follows the offer never slides to a neighbour. */
 internal val World.newTake get() = controls.take.takeIf { lastControls.take == null }
@@ -141,5 +144,26 @@ internal fun takeItem(world: World) {
     takeIntoPack(world, item)
 }
 
-/** The thing on the ground that the take button should name, or null when nothing needs a choice. */
-fun offeredItem(world: World): Item? = TODO("N011.08")
+/** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
+private fun Soldier.takesByWalking(row: ItemRow): Boolean {
+    val calibre = row.calibre ?: return false
+    return Slot.entries.any { this[it]?.weapon?.accepts(calibre) == true } && room(row) > 0
+}
+
+/** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */
+fun offeredItem(world: World): Item? {
+    val soldier = world.soldier
+    if (soldier.hp <= 0.0) return null
+    var best: Item? = null
+    var bestSquared = REACH * REACH
+    for (item in world.items) {
+        val squared = soldier.squaredTo(item)
+        if (!(squared <= bestSquared) || best != null && squared == bestSquared && item.id > best.id) continue
+        val row = itemRow(item.itemId) ?: continue
+        // A blade on the ground is no gun he can take, and he always has his own.
+        if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(row)) continue
+        best = item
+        bestSquared = squared
+    }
+    return best
+}

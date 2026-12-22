@@ -144,4 +144,50 @@ class LootTest {
         rules.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.step(dead, Input(take = 3))
         assertEquals(5, dead.items.size)
     }
+
+    @Test
+    fun `Loot · nearest item in reach is offered`() {
+        val world = world(lying(3, "bandage", 1.5), lying(4, "bandage", 0.8), lying(5, "bandage", 2.5))
+        assertEquals(4L, offeredItem(world)?.id)
+        world.items.removeAll { it.id != 5L }
+        assertNull(offeredItem(world))
+        world.items.single().pos = Vec2(32.0, 110.0)
+        assertEquals(5L, offeredItem(world)?.id, "Exactly 2 metres is in reach")
+        world.items.single().pos = Vec2(Double.NaN, 110.0)
+        assertNull(offeredItem(world))
+    }
+
+    @Test
+    fun `Loot · rounds that walking over would take are not offered`() {
+        fun offer(itemId: String, metres: Double, change: Soldier.() -> Unit = {}) =
+            world(lying(3, itemId, metres), lying(4, "bandage", 1.9)).also { it.soldier.change() }.let(::offeredItem)?.itemId
+        assertEquals("bandage", offer("ammo_5.56_ball", 0.5))
+        assertEquals("bandage", offer("ammo_5.56_ap", 1.5), "He only has to walk one step further")
+        assertEquals("bandage", offer("ammo_5.56_ball", 0.5) { hand = Slot.KHUKRI }, "The gun on his back counts")
+        assertEquals("bandage", offer("ammo_9mm_ball", 0.5))
+        assertEquals("ammo_5.56_ball", offer("ammo_5.56_ball", 0.5) { pack = 3; ammo.add(Calibre.MM556, 60) }, "At the carry limit")
+        assertEquals("ammo_5.56_ball", offer("ammo_5.56_ball", 0.5) { bag += Stack("medkit", 2) }, "Too heavy")
+        assertEquals("ammo_7.62_ball", offer("ammo_7.62_ball", 0.5), "No gun of his fires it")
+        assertEquals("ammo_9mm_ball", offer("ammo_9mm_ball", 0.5) { this[Slot.SIDE] = null })
+    }
+
+    @Test
+    fun `Loot · equal distance goes to the lowest id and the offer changes nothing`() {
+        val world = world(lying(9, "frag", 1.0), lying(3, "smoke", -1.0), lying(5, "bandage", 1.0))
+        val before = world.fingerprint()
+        assertEquals(3L, offeredItem(world)?.id)
+        world.items.reverse()
+        assertEquals(3L, offeredItem(world)?.id)
+        world.items.reverse()
+        assertEquals(before, world.fingerprint())
+    }
+
+    @Test
+    fun `Loot · guns and gear are offered, a khukri never, and a dead man nothing`() {
+        for (id in listOf("ak", "pistol", "vest1", "helmet3", "pack2", "intel", "key")) assertEquals(id, offeredItem(world(lying(3, id, 1.0)))?.itemId)
+        val world = world(lying(3, "khukri", 0.5), lying(4, "bandage", 1.0))
+        assertEquals("bandage", offeredItem(world)?.itemId)
+        world.soldier.hp = 0.0
+        assertNull(offeredItem(world))
+    }
 }

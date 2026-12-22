@@ -53,12 +53,18 @@ fun addToBag(soldier: Soldier, itemId: String, count: Int): Int {
 /** Why nothing went in: the pack has no room for even one, or he already has every round of that calibre he may carry. */
 enum class Refusal { HEAVY, LIMIT }
 
+/** How many more units of this could go in, by weight and by the limit of its calibre. */
+internal fun Soldier.room(row: ItemRow): Int {
+    val byWeight = if (row.tenths == 0) Int.MAX_VALUE else freeTenths / row.tenths
+    return if (row.calibre == null) byWeight else minOf(byWeight, row.calibre.carry - ammo[row.calibre])
+}
+
 /** Moves as many units as fit from the ground into the pack. The rest stay where they are. */
 internal fun takeIntoPack(world: World, item: Item) {
     val soldier = world.soldier
     val row = itemRow(item.itemId) ?: return
-    val fitting = if (row.tenths == 0) item.count else minOf(item.count, soldier.freeTenths / row.tenths)
-    val taken = fitting - addToBag(soldier, item.itemId, fitting)
+    val taken = minOf(item.count, soldier.room(row))
+    addToBag(soldier, item.itemId, taken)
     item.count -= taken
     if (item.count == 0) world.items -= item
     if (taken > 0) {
