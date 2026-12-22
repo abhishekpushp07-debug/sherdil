@@ -1,4 +1,5 @@
 import type { TrackName } from '../audio/music.ts';
+import type { MissionDef } from '../core/types.ts';
 
 export type ScreenTrack = TrackName | 'mission' | 'silence';
 
@@ -11,4 +12,9 @@ const screenTracks: Readonly<Record<string, ScreenTrack>> = {
 
 export function trackForScreen(screenId: string): ScreenTrack {
   return Object.hasOwn(screenTracks, screenId) ? screenTracks[screenId]! : 'silence';
+}
+
+export function trackForMission(mission: Pick<MissionDef, 'modifiers' | 'part'>): TrackName {
+  if (mission.modifiers.night || mission.modifiers.blizzard) return 'raat';
+  return mission.part === 2 ? 'sarhad' : 'ladai';
 }
