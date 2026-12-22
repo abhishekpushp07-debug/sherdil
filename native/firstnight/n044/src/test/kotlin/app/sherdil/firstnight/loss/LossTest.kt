@@ -46,6 +46,9 @@ private const val WEST = 1L
 private const val NORTH = 2L
 private const val HUT = 90L
 
+/** So little health that any round that reaches him is fatal, whatever the difficulty, the wall or the luck of a head hit. */
+private const val LAST_POINT = 1.0
+
 /** Stands in for the signal hut until its phase is merged. */
 private class FakePost(var hp: Double) : Part {
     override fun copy() = FakePost(hp)
@@ -102,7 +105,7 @@ private fun World.kill(cause: Cause, by: Long?, weapon: Weapon?, from: Vec2) =
 class LossTest {
     @Test
     fun `Loss · a fatal shot and a burnt hut leave different records on their own tick`() {
-        val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
+        val shot = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard())
         val burnt = rules { it.fakePost.hp = 0.0 }.play(yard())
 
         assertEquals(Loss(3, listOf(LossCause.SoldierFell(at = Vec2(30.0, 30.0), WEST_HIT, reason = null))), shot.loss)
@@ -128,7 +131,7 @@ class LossTest {
 
     @Test
     fun `Loss · turning the camera and moving the shooter later leave the report alone`() {
-        val rules = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+        val rules = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
         var camera = 0.5
         val world = rules.play(yard(), ticks = 4)
         val report = world.lossReport(camera)!!
@@ -152,14 +155,14 @@ class LossTest {
         // At full health even a hit to the head leaves him standing, so the second round is always the fatal one.
         val northFirst = rules {
             it.shootSoldier(NORTH, Weapon.PISTOL)
-            it.soldier.hp = 20.0
+            it.soldier.hp = LAST_POINT
             it.shootSoldier(WEST)
         }
         assertEquals(WEST_HIT, northFirst.play(yard()).fatalHit)
 
         val westFirst = rules {
             it.shootSoldier(WEST)
-            it.soldier.hp = 20.0
+            it.soldier.hp = LAST_POINT
             it.shootSoldier(NORTH, Weapon.PISTOL)
         }
         val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, Cause.BULLET, origin = Vec2(30.0, 18.0), distance = 12.0, seen = true)
@@ -169,7 +172,7 @@ class LossTest {
     @Test
     fun `Loss · a round into a man who has already fallen is not the cause`() {
         val world = rules {
-            it.soldier.hp = 20.0
+            it.soldier.hp = LAST_POINT
             it.shootSoldier(WEST)
             it.shootSoldier(NORTH)
         }.play(yard())
@@ -182,7 +185,7 @@ class LossTest {
         val world = rules {
             it.foe(WEST)!!.pos = Vec2(14.0, 30.0)
             it.shootSoldier(WEST)
-            it.soldier.hp = 20.0
+            it.soldier.hp = LAST_POINT
             it.foe(WEST)!!.pos = Vec2(10.0, 30.0)
             it.shootSoldier(WEST)
             it.foe(WEST)!!.pos = Vec2(6.0, 30.0)
@@ -203,7 +206,7 @@ class LossTest {
     @Test
     fun `Loss · a round that misses after he falls is not the cause`() {
         val world = rules {
-            it.soldier.hp = 20.0
+            it.soldier.hp = LAST_POINT
             it.shootSoldier(WEST)
             it.shootSoldier(NORTH, chance = 0.0)
         }.play(yard())
@@ -232,7 +235,7 @@ class LossTest {
 
     @Test
     fun `Loss · a man healed on the tick he was hit plays on`() {
-        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+        val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
             .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = 40.0 }
             .play(yard())
         assertEquals(Status.PLAYING, world.status)
@@ -256,8 +259,8 @@ class LossTest {
     @Test
     fun `Loss · when he falls and the hut burns together both are kept and his fall comes first`() {
         val both = listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT, reason = null), LossCause.PostFell(BURNT_HUT))
-        val hutFirst = rules { it.fakePost.hp = 0.0; it.soldier.hp = 20.0; it.shootSoldier(WEST) }
-        val soldierFirst = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST); it.fakePost.hp = 0.0 }
+        val hutFirst = rules { it.fakePost.hp = 0.0; it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
+        val soldierFirst = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST); it.fakePost.hp = 0.0 }
 
         for (rules in listOf(hutFirst, soldierFirst)) {
             val world = rules.play(yard())
@@ -273,7 +276,7 @@ class LossTest {
 
     @Test
     fun `Loss · a hut that burned first ends the run before a later shot can count`() {
-        val world = rules { it.fakePost.hp = 0.0; it.soldier.hp = 20.0 }
+        val world = rules { it.fakePost.hp = 0.0; it.soldier.hp = LAST_POINT }
             .with(Stage.AI) { if (it.tick == 4L) it.shootSoldier(WEST) }
             .play(yard())
         assertEquals(Loss(3, listOf(LossCause.PostFell(BURNT_HUT))), world.loss)
@@ -281,7 +284,7 @@ class LossTest {
 
     @Test
     fun `Loss · after a right turn a western hit points behind and to the left`() {
-        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
+        val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard())
         fun bearing(degrees: Double) = world.lossReport(degrees * PI / 180)!!.bearing!! * 180 / PI
 
         assertEquals(-90.0, bearing(0.0), 1e-9)
@@ -293,7 +296,7 @@ class LossTest {
 
     @Test
     fun `Loss · the arrow points where the last camera would draw the shooter`() {
-        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
+        val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard())
         val toShooter = Vec2(-1.0, 0.0)
         for (heading in listOf(0.3, 2.0, -2.5)) {
             val report = world.lossReport(heading)!!
@@ -306,11 +309,11 @@ class LossTest {
 
     @Test
     fun `Loss · there is no bearing without a direction to give`() {
-        val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
+        val shot = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard())
         assertNull(shot.lossReport(Double.NaN)!!.bearing)
         assertNull(shot.lossReport(Double.POSITIVE_INFINITY)!!.bearing)
 
-        val touching = rules { it.soldier.hp = 20.0; it.foe(WEST)!!.pos = it.soldier.pos; it.shootSoldier(WEST) }.play(yard())
+        val touching = rules { it.soldier.hp = LAST_POINT; it.foe(WEST)!!.pos = it.soldier.pos; it.shootSoldier(WEST) }.play(yard())
         assertNull(touching.lossReport(0.0)!!.bearing)
         assertNull(rules { it.soldier.hp = 0.0 }.play(yard()).lossReport(0.0)!!.bearing)
         assertNull(rules { it.fakePost.hp = 0.0 }.play(yard()).lossReport(0.0)!!.bearing)
@@ -318,11 +321,11 @@ class LossTest {
 
     @Test
     fun `Loss · a hit from the side while ducked names the exposed side and the front stops the same round`() {
-        val side = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard().duckBehind())
+        val side = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard().duckBehind())
         assertEquals(Reason.EXPOSED_SIDE, side.fall.reason)
 
-        val front = rules { it.soldier.hp = 20.0; it.shootSoldier(NORTH) }.play(yard().duckBehind())
-        assertEquals(20.0, front.soldier.hp)
+        val front = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(NORTH) }.play(yard().duckBehind())
+        assertEquals(LAST_POINT, front.soldier.hp)
         assertNull(front.loss)
     }
 
@@ -348,13 +351,13 @@ class LossTest {
 
     @Test
     fun `Loss · no side was exposed when he stood, had no cover, or a second piece faced the shot`() {
-        val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+        val shot = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
         assertNull(shot.play(yard().duckBehind(), duck = false).fall.reason)
         assertNull(shot.play(yard().also { it.soldier.stance = Stance.CROUCH }).fall.reason)
         assertNull(shot.play(yard().duckBehind(shape = Shape.Box(29.0, 28.5, 2.0, 0.6))).fall.reason)
 
         val fence = Shape.Box(29.0, 29.0, 0.6, 2.0)
-        val throughWood = rules { it.soldier.hp = 10.0; it.shootSoldier(WEST) }
+        val throughWood = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
         assertNull(throughWood.play(yard().duckBehind().also { it.addCover(CoverKind.FENCE, fence) }).fall.reason)
     }
 
@@ -362,10 +365,10 @@ class LossTest {
     fun `Loss · cover counts as it stood when the round landed`() {
         val shape = Shape.Box(29.0, 28.65, 2.0, 1.0)
         fun World.breakCrate() = damageCover(this, cover.single().id, 500.0)
-        val brokenAfter = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST); it.breakCrate() }
+        val brokenAfter = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST); it.breakCrate() }
         assertEquals(Reason.EXPOSED_SIDE, brokenAfter.play(yard().duckBehind(CoverKind.CRATE, shape)).fall.reason)
 
-        val brokenBefore = rules { it.breakCrate(); it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+        val brokenBefore = rules { it.breakCrate(); it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
         assertNull(brokenBefore.play(yard().duckBehind(CoverKind.CRATE, shape)).fall.reason)
     }
 
@@ -385,7 +388,7 @@ class LossTest {
         val rock = Shape.Circle(30.0, 29.05, 0.6)
         fun reasonFrom(degrees: Double) = rules {
             it.foe(WEST)!!.pos = it.soldier.pos + forward(degrees * PI / 180) * 15.0
-            it.soldier.hp = 20.0
+            it.soldier.hp = LAST_POINT
             it.shootSoldier(WEST)
         }.play(yard().duckBehind(CoverKind.ROCK, rock)).fall.reason
 
@@ -400,7 +403,7 @@ class LossTest {
         world.soldier.ammo.add(Calibre.BORE12, 10)
         val rules = rules {}
             .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> it.soldier.reload(left) } }
-            .with(stage) { if (it.tick == 3L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+            .with(stage) { if (it.tick == 3L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
         // The buttons are pressed on the fatal tick itself, because a held one counts only when it goes down.
         repeat(4) { rules.step(world, (if (it == 3) input else Input()).copy(holdFire = true)) }
         return world.fall.reason
@@ -427,12 +430,12 @@ class LossTest {
     fun `Loss · a reload beside cover was not in the open`() {
         val world = yard().duckBehind()
         world.soldier.action = world.soldier.reload(60)
-        assertNull(rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(world, duck = false).fall.reason)
+        assertNull(rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(world, duck = false).fall.reason)
     }
 
     /** Plays until the west man shoots him dead on this tick. */
     private fun shotOn(tick: Long, world: World, input: Input = Input()): World {
-        val rules = rules {}.with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+        val rules = rules {}.with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
         while (world.status == Status.PLAYING && world.tick <= tick) rules.step(world, input.copy(holdFire = true))
         return world
     }
@@ -479,7 +482,7 @@ class LossTest {
 
     @Test
     fun `Loss · a man he could see is named with his distance and bearing`() {
-        val report = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard()).lossReport(0.0)!!
+        val report = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard()).lossReport(0.0)!!
         assertEquals(Cause.BULLET, report.cause)
         assertEquals(Shooter(FoeKind.BANDOOKCHI, distance = 20.0, bearing = -PI / 2), report.shooter)
     }
@@ -489,7 +492,7 @@ class LossTest {
         // His round comes through the thin wall, and he steps into the open afterwards.
         val world = yard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 25.0, 0.3, 10.0)) }
         rules {
-            it.soldier.hp = 10.0
+            it.soldier.hp = LAST_POINT
             it.shootSoldier(WEST)
             it.foe(WEST)!!.pos = Vec2(28.0, 30.0)
             it.visible += WEST
@@ -504,13 +507,13 @@ class LossTest {
     fun `Loss · a man who dies or leaves on the same tick is still the one he saw`() {
         val fallen = rules {
             it.foe(WEST)!!.hp = 1.0
-            it.soldier.hp = 20.0
+            it.soldier.hp = LAST_POINT
             shootAt(it, it.soldier, Weapon.INSAS, it.foe(WEST)!!, chance = 1.0)
             it.shootSoldier(WEST)
         }.play(yard())
         assertEquals(WEST_HIT, fallen.fatalHit)
 
-        val gone = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST); it.foes.clear() }.play(yard())
+        val gone = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST); it.foes.clear() }.play(yard())
         assertEquals(WEST_HIT, gone.fatalHit)
         assertEquals(FoeKind.BANDOOKCHI, gone.lossReport(0.0)!!.shooter!!.kind)
     }
@@ -534,8 +537,8 @@ class LossTest {
 
     @Test
     fun `Loss · a kill he was healed from does not explain how he fell later on the same tick`() {
-        val healed = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = 20.0 }
+        val healed = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
+            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = LAST_POINT }
 
         val noShot = healed.with(Stage.OBJECTIVES) { if (it.tick == 3L) it.soldier.hp = 0.0 }.play(yard())
         assertNull(noShot.fatalHit)
@@ -546,8 +549,8 @@ class LossTest {
 
     @Test
     fun `Loss · a kill on an earlier tick does not explain a later fall`() {
-        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = 20.0 }
+        val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
+            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = LAST_POINT }
             .with(Stage.AI) { if (it.tick == 5L) it.soldier.hp = 0.0 }
             .play(yard())
         assertEquals(Loss(5, listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
@@ -564,7 +567,7 @@ class LossTest {
             fun world() = yard().also { world -> walls.forEach { world.addCover(CoverKind.HUT_WALL, it) } }
             fun shot(tick: Long, reloading: Boolean) = rules {}
                 .with(Stage.INPUT) { if (reloading) it.soldier.action = it.soldier.reload(40) }
-                .with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }
+                .with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
                 .play(world(), ticks = tick.toInt() + 1)
             assertNull(shot(100, reloading = false).fall.reason)
             assertNull(shot(100, reloading = true).fall.reason)
@@ -579,7 +582,7 @@ class LossTest {
             return rules {}.with(Stage.AI) {
                 if (it.tick == 100L) {
                     if (breakFirst) damageCover(it, wall, 500.0)
-                    it.soldier.hp = 10.0
+                    it.soldier.hp = LAST_POINT
                     it.shootSoldier(WEST)
                     damageCover(it, wall, 500.0)
                 }
@@ -603,7 +606,7 @@ class LossTest {
         fun report(wall: Boolean): LossReport {
             val world = yard().duckBehind()
             if (wall) world.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 25.0, 0.3, 10.0))
-            return rules { it.soldier.hp = 10.0; it.shootSoldier(WEST) }.play(world).also {
+            return rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(world).also {
                 assertEquals(Reason.EXPOSED_SIDE, it.fall.reason)
             }.lossReport(0.0)!!
         }
@@ -613,7 +616,7 @@ class LossTest {
 
     @Test
     fun `Loss · the bearing is measured from where he was hit, even if his body is moved later that tick`() {
-        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+        val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
             .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.pos = Vec2(30.0, 40.0) }
             .play(yard())
         assertEquals(-PI / 2, world.lossReport(0.0)!!.shooter!!.bearing!!, 1e-9)
@@ -625,7 +628,7 @@ class LossTest {
             val world = yard().also { it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(x, 28.0, 0.4, 4.0)) }
             val reason = rules {}
                 .with(Stage.INPUT) { if (reloading) it.soldier.action = it.soldier.reload(40) }
-                .with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+                .with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
                 .play(world, ticks = 101).fall.reason
             assertEquals(if (reloading) Reason.RELOADING_IN_THE_OPEN else Reason.OPEN_GROUND, reason, "Sandbags at $x")
         }
@@ -642,7 +645,7 @@ class LossTest {
     @Test
     fun `Loss · the reason belongs to the place he was hit, even if his body is moved later that tick`() {
         fun moved(world: World, to: Vec2) = rules {}
-            .with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }
+            .with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
             .with(Stage.ITEMS) { if (it.tick == 100L) it.soldier.pos = to }
             .play(world, ticks = 101).fall.reason
         val wall = Shape.Box(28.3, 25.0, 0.2, 10.0)
@@ -667,7 +670,7 @@ class LossTest {
         val world = yard()
         val wall = world.addCover(CoverKind.HUT_WALL, Shape.Box(28.3, 25.0, 0.2, 10.0))
         damageCover(world, wall, CoverKind.HUT_WALL.hp - 5.0)
-        rules {}.with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }.play(world, ticks = 101)
+        rules {}.with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }.play(world, ticks = 101)
         assertTrue(Event.CoverBroken(wall) in world.events)
         assertNull(world.fall.reason)
     }
@@ -676,7 +679,7 @@ class LossTest {
     fun `Loss · sandbags he ducked behind and then walked away from expose no side`() {
         fun shotAfterWalking(ticks: Long): World {
             val world = yard().duckBehind()
-            val rules = rules {}.with(Stage.AI) { if (it.tick == ticks) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+            val rules = rules {}.with(Stage.AI) { if (it.tick == ticks) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
             // He keeps the button held and walks south, away from the sandbags.
             while (world.status == Status.PLAYING) rules.step(world, Input(holdFire = true, aad = true, my = if (world.tick == 0L) 0.0 else 1.0))
             return world
@@ -690,7 +693,7 @@ class LossTest {
     @Test
     fun `Loss · a man who has risen to look over his cover exposes no side`() {
         val world = yard().duckBehind()
-        val rules = rules {}.with(Stage.AI) { if (it.tick == 40L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+        val rules = rules {}.with(Stage.AI) { if (it.tick == 40L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
         while (world.status == Status.PLAYING) rules.step(world, Input(holdFire = true, aad = world.tick < 5))
         assertEquals(Guard.PEEKING, world.soldier.guard)
         assertNull(world.fall.reason)
