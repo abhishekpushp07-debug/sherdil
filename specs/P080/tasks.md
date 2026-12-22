@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P080 Dukaan (shop): tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -34,7 +36,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.29 [SOL] [T1] Announce shop actions and expire notices
 - [x] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [x] P080.33 [SOL] [T1] Pause hidden shop previews through the platform adapter
-- [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
+- [x] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
 ### P080.01  Turn the shop table into one item list   [SOL] [T1]
 Goal:   All 26 items are one typed list with unique ids.
