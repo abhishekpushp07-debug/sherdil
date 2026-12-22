@@ -23,3 +23,15 @@ test('home lock: endless', () => {
   assert.equal(homeView({ ...save, stars: { 10: 1 } }, TODAY).endlessOpen, true);
   assert.equal(homeView({ ...save, stars: { 20: 3 } }, TODAY).endlessOpen, false);
 });
+
+test('home badge: daily', () => {
+  const save = newSave();
+  assert.equal(homeView(save, TODAY).dailyBadge, true);
+
+  const yesterday = { ...save, daily: { ...save.daily, lastDay: '2025-02-28' } };
+  assert.equal(homeView(yesterday, TODAY).dailyBadge, true);
+
+  const claimed = { ...yesterday, daily: { ...yesterday.daily, lastDay: TODAY } };
+  assert.equal(homeView(claimed, TODAY).dailyBadge, false);
+  assert.equal(homeView({ ...save, daily: { ...save.daily, lastDay: '2025-03-02' } }, TODAY).dailyBadge, false);
+});

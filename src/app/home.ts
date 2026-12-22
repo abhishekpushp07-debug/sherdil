@@ -5,13 +5,21 @@ export type HomeView = {
   readonly stars: number;
   readonly maxStars: number;
   readonly endlessOpen: boolean;
+  readonly dailyBadge: boolean;
 };
 
 const CAMPAIGN_MISSIONS = 20;
 const MAX_STARS = CAMPAIGN_MISSIONS * 3;
 
-export function homeView(save: Save, _today: string): HomeView {
+export function homeView(save: Save, today: string): HomeView {
   let stars = 0;
   for (let mission = 1; mission <= CAMPAIGN_MISSIONS; mission++) stars += save.stars[mission] ?? 0;
-  return { coins: save.coins, stars, maxStars: MAX_STARS, endlessOpen: (save.stars[10] ?? 0) > 0 };
+  const { lastDay } = save.daily;
+  return {
+    coins: save.coins,
+    stars,
+    maxStars: MAX_STARS,
+    endlessOpen: (save.stars[10] ?? 0) > 0,
+    dailyBadge: lastDay === null || lastDay < today,
+  };
 }
