@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P020 Chowki (home): tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -30,7 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.24 [SOL] [T0] Fit home labels in three languages
 - [x] P020.28 [SOL] [T1] Synchronize the locked message and leave question
 - [x] P020.29 [SOL] [T5] Keep keyboard navigation through the new home route
-- [ ] P020.25 [SOL] [T2] Phase gate: chowki home
+- [x] P020.25 [SOL] [T2] Phase gate: chowki home
 
 ### P020.01  Summarise coins and stars for home   [SOL] [T1]
 Goal:   A pure function gives the coin count and the total stars from the save.
@@ -292,3 +294,12 @@ Do:     Use the same button bounds and navigation path as a tap. Give Tab and ar
 Check:  LOOK: press Enter through the story to the home controls, move focus and return to Missions. Open a briefing with Enter.
 Expect: visible focus, no second input, mission 1 reachable with the keyboard
 If stuck: Keep story and tribute ahead of generic menu handling.
+
+## Phase evidence
+
+- The home refresh test re-entered after changing the balance, stars, medal marks and daily state. Chromium rendered 12,34,567 and a 9+ badge. Medals were marked only once.
+- The live chowki scene uses the shared WebGL renderer, the equipped uniform palette and an eight-second turn. The standalone turn check covered 73 poses and three draw calls. Reduced motion holds the pose. The static WebP on devices without WebGL uses the default uniform.
+- Browser navigation covered the mission list, settings, all four local summary rooms, Back, and the confirmed leave prompt. The rooms are read-only. Shop transactions, daily claims, online scoring and new medals are future features.
+- An eligible profile started Endless. A locked profile stayed at the chowki with the requirement and one tone. Back, No and the browser Yes closed the dialog. Touches behind it were blocked. The hook test proved the save flush precedes exit.
+- All 381 measured translations fit, including the six prompt translations. Tab and arrow focus and keyboard-only passage to Mission 1 were checked.
+- P020.13 added the two live renderer integration files. Extra pockets cover the home label, sound cue, translation mirror and keyboard path.
