@@ -74,7 +74,8 @@ data class Loss(val tick: Long, val causes: List<Cause>) {
 val World.loss: Loss? get() = (parts[PART] as LossWatch?)?.loss
 
 /** Add it after every rule that can end the run. It explains a loss and never decides one. */
-fun Rules.withLossRecord(post: (World) -> Post?): Rules = this
+fun Rules.withLossRecord(post: (World) -> Post?): Rules = Stage.entries
+    .fold(this) { rules, stage -> rules.with(stage) { it.watch.checkAlive(it) } }
     .with(Stage.SENSES) { it.watch.look(it) }
     .with(Stage.END) { world ->
         val causes = if (world.status == Status.LOST) causesOf(world, post(world)) else emptyList()
@@ -96,11 +97,18 @@ private class LossWatch : Part {
     /** Ticks in a row without cover in reach. */
     var openTicks = 0
 
+    /** The events of this tick up to here did not kill him, because he was alive after them. */
+    var survived = 0
+
     // These three are taken again on every tick before anyone fires, because cover can break and men can fall or leave
-    // later in it. Copies and fingerprints leave them out.
+    // later in it. Copies and fingerprints leave out everything that lasts one tick.
     var near = emptyList<Cover>()
     var foes = emptyList<Foe>()
     var visible = emptyList<Long>()
+
+    fun checkAlive(world: World) {
+        if (world.soldier.hp > 0.0) survived = world.events.size
+    }
 
     fun look(world: World) {
         near = world.cover.filter { distance(nearestPoint(it.shape, world.soldier.pos), world.soldier.pos) <= COVER_REACH }
@@ -129,13 +137,13 @@ private fun causesOf(world: World, post: Post?) = listOfNotNull(
 /** The only place that reads raw combat events, so richer ones can replace them here. */
 private fun soldierFell(world: World): Cause.SoldierFell {
     val soldier = world.soldier
-    // A later round can also report a kill on a man who has already fallen, so the first one counts.
-    val end = world.events.indexOfFirst { it is Event.Kill && it.target == soldier.id }
+    val watch = world.watch
+    // A later round can also report a kill on a man who has already fallen, so the first one after he was last alive counts.
+    val end = world.events.withIndex().indexOfFirst { (at, it) -> at >= watch.survived && it is Event.Kill && it.target == soldier.id }
     val kill = world.events.getOrNull(end) as? Event.Kill ?: return Cause.SoldierFell(soldier.pos, hit = null, reason = null)
     val before = world.events.take(end)
     val shot = before.filterIsInstance<Event.Shot>()
         .lastOrNull { it.who == kill.who && it.weapon == kill.weapon && it.target == kill.target }
-    val watch = world.watch
     val hit = FatalHit(
         kill.who, watch.foes.find { it.id == kill.who }?.kind, kill.weapon,
         shot?.from, shot?.let { distance(it.from, kill.at) }, seen = kill.who in watch.visible,
