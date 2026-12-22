@@ -21,7 +21,8 @@ import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { recordResult, unlocked, wonIds } from '../app/progress.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, MISSIONS, missionById } from '../core/data/missions.ts';
-import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
+import { createI18n, readLang } from '../app/i18n.ts';
+import { LANG_NAMES, STRINGS, type Lang } from '../core/data/strings.ts';
 import { createWorld, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, camera, radioTopFor, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
@@ -61,7 +62,14 @@ function syncLanguage(): void {
   document.documentElement.lang = ['hi-Latn', 'hi', 'en'][save.lang]!;
 }
 syncLanguage();
-const L = (key: string): string => tr(save.lang)(key);
+const i18n = createI18n(STRINGS, readLang(save.lang), key => console.warn('Missing translation', key));
+const L = i18n.t;
+i18n.onChange(lang => {
+  save.lang = lang;
+  syncLanguage();
+  persist();
+  invalidate();
+});
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
 const valley = prepareValley(canvas, invalidate);
@@ -348,7 +356,7 @@ function draw(now: number): void {
     }, '#264557');
     if (returning) button(L('menu.story'), 516, 963, 168, 104, story, '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
-      save.lang = ((save.lang + 1) % 3) as Lang; syncLanguage(); persist();
+      i18n.setLang(((i18n.lang + 1) % 3) as Lang);
     });
     setting(258, L('settings.sound'), L(save.sound ? 'settings.on' : 'settings.off'), () => {
       save.sound = !save.sound; setSound(save.sound); persist();
