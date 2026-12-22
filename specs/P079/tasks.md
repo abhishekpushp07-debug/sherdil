@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.14 [SOL] [T1] Fix the colour pairs that fail contrast (repaired)
 - [x] P079.15 [SOL] [T1] Keep blinking under three per second
 - [x] P079.16 [SOL] [T1] Check every other pulse and flash (repaired)
-- [ ] P079.17 [SOL] [T1] Choose how long hold-to-skip takes
+- [x] P079.17 [SOL] [T1] Choose how long hold-to-skip takes (repaired)
 - [ ] P079.18 [SOL] [T1] Use the chosen hold time in the story
 - [ ] P079.19 [SOL] [T1] Make vibration fully optional
 - [ ] P079.20 [SOL] [T1] Format numbers in the chosen style
@@ -175,7 +175,7 @@ If stuck: Rapid hits can restart the red edge many times a second.
 ### P079.17  Choose how long hold-to-skip takes   [SOL] [T1]
 Goal:   Three choices set the hold time: half a second, one second or two.
 Read:   src/render/comfort.ts
-Change: src/render/comfort.ts, test/app/comfort.test.ts
+Change: src/render/comfort.ts, test/app/comfort-options.test.ts
 Do:     1. Write the test "comfort: skip times are 0.5, 1 and 2 seconds". 2. Add skipSeconds(choice) with a switch over short, normal and long. 3. Add skipProgress(held, choice) from 0 to 1. 4. Check progress never goes above 1.
 Check:  npm run test:one -- "comfort: skip times are"
 Expect: 1 pass, 0 fail

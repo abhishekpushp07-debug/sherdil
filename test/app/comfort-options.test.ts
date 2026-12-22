@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { heartbeat } from '../../src/audio/sfx.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { fxNew, fxStep, hurtAlpha } from '../../src/render/fx.ts';
+import { skipProgress, skipSeconds } from '../../src/render/comfort.ts';
 
 test('comfort: hurt edge does not strobe', () => {
   const fx = fxNew();
@@ -23,4 +24,16 @@ test('comfort: hurt edge does not strobe', () => {
   assert.equal(isolated.hurt, 0.35);
   for (let tick = 0; tick < 11; tick++) fxStep(isolated, []);
   assert.equal(isolated.hurt, 0);
+});
+
+test('comfort: skip times are 0.5, 1 and 2 seconds', () => {
+  for (const [choice, seconds] of [['short', 0.5], ['normal', 1], ['long', 2]] as const) {
+    assert.equal(skipSeconds(choice), seconds);
+    assert.equal(skipProgress(0, choice), 0);
+    assert.equal(skipProgress(seconds / 2, choice), 0.5);
+    assert.equal(skipProgress(seconds, choice), 1);
+    assert.equal(skipProgress(seconds * 2, choice), 1);
+  }
+  assert.equal(skipProgress(-0.5, 'short'), 0);
+  assert.equal(skipProgress(NaN, 'normal'), 0);
 });

@@ -124,3 +124,15 @@ export const HUD_PAIRS = [
   { label: 'Tiranga timer', front: '#54bc74', back: '#101a17' },
   { label: 'Rifle level', front: AMBER, back: '#27372c' },
 ] as const;
+
+export function skipSeconds(choice: Comfort['holdSkip']): number {
+  switch (choice) {
+    case 'short': return 0.5;
+    case 'normal': return 1;
+    case 'long': return 2;
+  }
+}
+
+export function skipProgress(heldSeconds: number, choice: Comfort['holdSkip']): number {
+  return heldSeconds > 0 ? Math.min(1, heldSeconds / skipSeconds(choice)) : 0;
+}
