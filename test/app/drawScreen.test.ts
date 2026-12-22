@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { drawScreen } from '../../src/app/drawScreen.ts';
+import type { Element, ScreenDef } from '../../src/app/screens.ts';
+import type { Ctx } from '../../src/render/primitives.ts';
+
+function screen(...elements: Element[]): ScreenDef {
+  return { id: 'fixture', title: 'fixture', how: 'fixture', elements };
+}
+
+type Call = { kind: 'box' | 'edge'; bounds: readonly [number, number, number, number] }
+  | { kind: 'text'; value: string; x: number; y: number; bold: boolean; align: CanvasTextAlign };
+
+function recordingContext(): { ctx: Ctx; calls: Call[] } {
+  const calls: Call[] = [];
+  let bounds: [number, number, number, number] = [0, 0, 0, 0];
+  const ctx: Pick<Ctx, 'font' | 'textAlign' | 'beginPath' | 'rect' | 'roundRect' | 'fill' | 'stroke' | 'fillText'> = {
+    font: '',
+    textAlign: 'left',
+    beginPath() {},
+    rect(x, y, w, h) { bounds = [x, y, w, h]; },
+    roundRect(x, y, w, h) { bounds = [x, y, w, h]; },
+    fill() { calls.push({ kind: 'box', bounds }); },
+    stroke() { calls.push({ kind: 'edge', bounds }); },
+    fillText(value, x, y) { calls.push({ kind: 'text', value, x, y, bold: ctx.font.startsWith('700 '), align: ctx.textAlign }); },
+  };
+  return { ctx: ctx as unknown as Ctx, calls };
+}
+
+test('drawScreen: draws panel and text', () => {
+  const { ctx, calls } = recordingContext();
+  drawScreen(ctx, screen(
+    { kind: 'panel', content: 'unused', x: 10, y: 20, w: 220, h: 80 },
+    { kind: 'text', content: 'title', x: 20, y: 30, w: 180, h: 60 },
+  ), (key) => `Localized ${key}`);
+
+  assert.deepEqual(calls, [
+    { kind: 'box', bounds: [10, 20, 220, 80] },
+    { kind: 'text', value: 'Localized title', x: 110, y: 60, bold: false, align: 'center' },
+  ]);
+});
