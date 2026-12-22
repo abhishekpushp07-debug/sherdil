@@ -8,8 +8,8 @@ import app.sherdil.rules.World
 /** The men of one squad who are still in the world, lowest id first. */
 data class Roster(val id: Long, val men: List<Long>)
 
-/** An explosion of this tick. Nobody beyond the radius feels it. */
-data class Blast(val by: Long, val at: Vec2, val radius: Double)
+/** An explosion of this tick, and the tick it left his hand. Nobody beyond the radius feels it. */
+data class Blast(val by: Long, val at: Vec2, val radius: Double, val thrown: Long)
 
 /** Everything morale asks of the phases below it. Tests hand in a small one of their own. */
 interface Below {

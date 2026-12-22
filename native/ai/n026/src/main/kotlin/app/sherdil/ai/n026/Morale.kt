@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -10,6 +11,7 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
@@ -38,6 +40,9 @@ object Nerve {
     /** Hits from this far apart, within this time, come from two sides. */
     const val CROSSFIRE_ANGLE = PI / 3
     const val CROSSFIRE_TICKS = 3 * TICKS_PER_SECOND
+
+    /** Reinforcements steady those who see them come, up to this many metres away. */
+    const val HELP_RANGE = 40.0
 }
 
 /** Far smaller than anything a player notices, so a limit that is met exactly still counts after rounding. */
@@ -125,16 +130,26 @@ class Morale : Part {
     }
 
     /** What this tick did to every squad. */
-    internal fun weigh(world: World) {
+    internal fun weigh(world: World, below: Below) {
+        val blasts = below.blasts(world).filter { it.by == world.soldier.id }
+        val arrivals = below.arrivals(world)
         for ((id, squad) in squads) {
             val men = world.foes.filter { it.hostile && squadOf[it.id] == id }
             val fallen = world.events.filterIsInstance<Event.Kill>().filter { squadOf[it.target] == id }
             var cost = fallen.sumOf { if (world.foe(it.target)?.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size }
             val hit = world.events.find { it is Event.Hit && it.who == world.soldier.id && squadOf[it.target] == id } as Event.Hit?
             if (hit != null && squad.crossfire(world.tick, world.soldier.pos, centreOf(men) ?: hit.at)) cost += Nerve.CROSSFIRE
+            // The men a blast has just killed were in it too.
+            val reached = men + fallen.mapNotNull { world.foe(it.target) }
+            cost += Nerve.GRENADE * blasts.count { blast -> reached.any { distance(it.pos, blast.at) <= blast.radius } }
             // A living Sardar stops the fall at his floor. He never lifts a squad that is already lower.
             val floor = if (men.any { it.kind == FoeKind.SARDAR }) min(squad.morale, Nerve.SARDAR_FLOOR) else 0.0
             squad.morale = max(floor, squad.morale - cost)
+
+            var gain = 0.0
+            if (arrivals.any { at -> men.any { distance(it.pos, at) <= Nerve.HELP_RANGE } }) gain += Nerve.HELP
+            if (cost == 0.0 && men.isNotEmpty() && men.none { below.engaged(world, it) }) gain += Nerve.RECOVER * DT
+            squad.morale = min(Nerve.START, squad.morale + gain)
         }
     }
 
@@ -166,4 +181,4 @@ class Morale : Part {
 /** The whole game up to here, with squads that can lose their nerve. */
 fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
-    .with(Stage.DAMAGE) { world -> Morale.of(world).weigh(world) }
+    .with(Stage.DAMAGE) { world -> Morale.of(world).weigh(world, below) }

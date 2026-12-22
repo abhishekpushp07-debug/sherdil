@@ -38,7 +38,11 @@ class MoraleTest {
     private fun tick(shots: () -> Unit = {}) {
         shooting = shots
         rules.step(world, Input())
+        below.blasts = emptyList()
+        below.arrivals = emptyList()
     }
+
+    private fun blast(at: Vec2, by: Long = world.soldier.id) = Blast(by, at, radius = 5.0, thrown = world.tick)
 
     /** A real round that always finds him. */
     private fun shoot(man: Long, by: Body = world.soldier) = shootAt(world, by, Weapon.INSAS, world.foe(man)!!, chance = 1.0)
@@ -222,5 +226,55 @@ class MoraleTest {
         val others = squad(2, FoeKind.SARDAR, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI)
         tick { others.take(3).reversed().forEach { kill(it) } }
         assertEquals(20.0, morale(2), "Forty for him and twenty for each of the two")
+    }
+
+    @Test
+    fun `Morale · blasts lower and arrivals raise`() {
+        val near = squad(1, size = 4)
+        val far = world.addFoe(FoeKind.BANDOOKCHI, Vec2(40.0, 90.0))
+        below.squads += Roster(2, listOf(far))
+        tick { below.blasts = listOf(blast(Vec2(41.0, 30.0))) }
+        assertEquals(listOf<Double?>(90.0, 100.0), listOf(morale(1), morale(2)), "Once for the squad, however many men it reaches")
+        tick { below.blasts = listOf(blast(Vec2(40.0, 25.0)), blast(Vec2(43.0, 35.0))) }
+        assertEquals(70.0, morale(1), "Each blast counts, and its edge is still inside")
+        tick { below.blasts = listOf(blast(Vec2(40.0, 24.9)), blast(Vec2(41.0, 30.0), by = far)) }
+        assertEquals(70.0, morale(1), "Out of reach, or not thrown by the soldier")
+        tick {
+            kill(near[3])
+            below.blasts = listOf(blast(Vec2(48.0, 30.0)))
+        }
+        assertEquals(40.0, morale(1), "It reached only the man it killed")
+        tick { below.blasts = listOf(blast(Vec2(48.0, 30.0))) }
+        assertEquals(40.0, morale(1), "His body feels nothing")
+
+        Morale.of(world)[2]!!.morale = 50.0
+        tick { below.arrivals = listOf(Vec2(40.0, 70.0), Vec2(42.0, 70.0)) }
+        assertEquals(listOf<Double?>(65.0, 75.0), listOf(morale(1), morale(2)), "Forty metres is near enough, and one group is one help")
+        tick { below.arrivals = listOf(Vec2(40.0, 71.0)) }
+        assertEquals(listOf<Double?>(65.0, 100.0), listOf(morale(1), morale(2)))
+        tick { below.arrivals = listOf(Vec2(40.0, 71.0)) }
+        assertEquals(100.0, morale(2), "Never above a hundred")
+    }
+
+    @Test
+    fun `Morale · a calm squad finds its nerve again`() {
+        val men = squad(1, size = 2)
+        val gone = squad(2, size = 1)
+        tick { kill(gone[0]) }
+        Morale.of(world)[1]!!.morale = 50.0
+        below.calm += men[0]
+        repeat(30) { tick() }
+        assertEquals(50.0, morale(1), "One of them still fights")
+        below.calm += men[1]
+        repeat(30) { tick() }
+        assertEquals(51.0, morale(1)!!, 1e-9)
+        assertEquals(20.0, morale(2), "Nobody is left to find it")
+
+        Morale.of(world)[1]!!.morale = 70.0
+        tick { kill(men[0]) }
+        assertEquals(30.0, morale(1), "A tick with a loss is not calm")
+        Morale.of(world)[1]!!.morale = 99.99
+        tick()
+        assertEquals(100.0, morale(1))
     }
 }
