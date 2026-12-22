@@ -15,6 +15,7 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import kotlin.test.Test
@@ -258,6 +259,29 @@ class NoiseTest {
         Rules.BASE.with(Stage.NOISE) { it.events += noise(SOLDIER_AT, 80.0) }.withSenses().step(world, Input())
         assertEquals(Status.LOST, world.status)
         assertEquals(null, world.sense.heard)
+    }
+
+    @Test
+    fun `Noise · a pickup is heard once, where he stands`() {
+        val pickup = Event.Noise(0, SOLDIER_AT, 8.0)
+        val quiet = Input(holdFire = true)
+        for ((name, gun) in listOf("bandage" to null, "ak" to Weapon.AK)) {
+            val world = duel(30.0, FoeKind.DHAAVA, weather = Weather.NIGHT)
+            val thing = world.addItem(name, Vec2(50.0, 251.0), gun = gun?.let { world.newGun(it) })
+            assertEquals(emptyList(), noises(world, 5, quiet))
+            assertEquals(listOf(6L to pickup), noises(world, 10, quiet.copy(take = thing)), name)
+        }
+
+        // Walking over two kinds of rounds takes both in one tick, and that is one noise. What does not fit makes none.
+        val world = duel(30.0)
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.soldier[Slot.SIDE] = world.newGun(Weapon.PISTOL)
+        for (rounds in listOf("ammo_9mm_ball", "ammo_5.56_ball")) world.addItem(rounds, SOLDIER_AT, count = 10)
+        assertEquals(listOf(1L to pickup), noises(world, 10, quiet))
+        assertEquals(10, world.soldier.ammo[Calibre.MM556])
+        world.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
+        val more = world.addItem("ammo_5.56_ball", SOLDIER_AT, count = 10)
+        assertEquals(emptyList(), noises(world, 10, quiet.copy(take = more)))
     }
 }
 
