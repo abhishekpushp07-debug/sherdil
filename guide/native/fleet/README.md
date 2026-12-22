@@ -92,6 +92,10 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 7. **The soldier faces the man he aims at.** On a tick in which he has a target, is not sprinting, rolling, climbing or ducked, his heading points at that target. Otherwise it follows the stick as before. Walking sideways or backwards while he aims is then real movement, so his legs follow the change of position and not the heading. Flankers (N024) and the dark edge of the screen need his true front. (N008, `Fire.kt`)
 8. **One rule for a fair entry, in the lowest module that needs it.** `Entry.kt` moves from N027 to N025 unchanged: 25 m or more away and unseen within 150 m, one open spot for each man, nearest to the caller. N025.16 and N025.22 prove it, and N027 calls it. `arrive` in N025 also emits the one event `Arrived(squad, at)`, which N026 and N027 read. Nobody else declares either.
 9. **A route may avoid a front.** The search in N023 takes an optional `Avoid(at, heading)`: cells within 60 degrees of that heading and 25 m cost six times as much, and cells in sight of that place cost three times as much (S014.03). `avoid` is a writable field of the fighter, copied and fingerprinted. It holds the front the foe last saw, never the true one. N024 sets it.
+10. **A far man hears a shout.** Far men do nothing by themselves, but a shout or a radio report tells them like anyone else, so the director can wake them (N027.15).
+11. **One mark for a man who has left the fight.** `Mind.out` in N022 is writable, copied and fingerprinted. N026 sets it while a man runs for an exit. N022 to N025 skip him as they skip a man who surrendered, and N027 reads the same mark and leaves him alone.
+12. **A far patrol walks the same path as a near one.** N022 gives `walkRoutine(world, foe, ticks)`, which moves a calm man several ticks in one call, with the same stops and turns. A man whom N022 skips has no velocity.
+13. **`world.death` belongs to the current fall.** Healing a man back above 0 clears it. (N010)
 
 ## Two joint branches
 
