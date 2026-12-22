@@ -14,7 +14,7 @@ class MindGuardTest {
     private val here = Vec2(3.0, 4.0)
     private val there = Vec2(5.0, 6.0)
 
-    private val walk = Progress(here, gained = 0.1, ticks = 3, tick = 5, arrived = false)
+    private val walk = Progress(here, at = here, gained = 0.1, ticks = 3)
 
     /** Example values for fields that can be null or hold a richer type. */
     private val samples = mapOf<Class<*>, Any>(
@@ -86,7 +86,10 @@ class MindGuardTest {
     fun `Mind · every part of a warning and a walk counts in the fingerprint`() {
         fun prints(changes: List<(Mind) -> Unit>) = changes.map { change -> field(here).also { change(it.mind()) }.fingerprint() }
         val warnings = listOf(Pending(Act.BURST, 3), Pending(Act.BURST, 4), Pending(Act.RUSH, 3))
-        val walks = listOf(walk, walk.copy(to = there), walk.copy(gained = 0.2), walk.copy(ticks = 4), walk.copy(tick = 6), walk.copy(arrived = true))
+        val walks = listOf(
+            walk, walk.copy(to = there), walk.copy(at = there), walk.copy(gained = 0.2), walk.copy(ticks = 4),
+            walk.copy(around = here), walk.copy(around = there), walk.copy(arrived = true),
+        )
         val all = prints(warnings.map { value -> { it.pending = value } }) + prints(walks.map { value -> { it.progress = value } })
         assertEquals(warnings.size + walks.size, all.toSet().size)
     }

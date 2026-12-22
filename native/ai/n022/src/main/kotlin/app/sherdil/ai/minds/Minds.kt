@@ -61,6 +61,7 @@ class Mind {
         state = next
         ticksLeft = null
         there = false
+        progress = null
     }
 
     /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
@@ -159,7 +160,10 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     // What another man tells him can be older than the last thing he heard himself.
     val noise = sense.heard?.takeIf { it.tick != mind.noiseTick }
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
-    if (back) mind.there = false
+    if (back) {
+        mind.there = false
+        mind.progress = null
+    }
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = sense.heard?.tick ?: mind.noiseTick

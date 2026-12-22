@@ -174,6 +174,21 @@ class WaitsTest {
     }
 
     @Test
+    fun `States · a man who was far away gets a fresh try at a wall`() {
+        val world = fighting(at = Vec2(20.0, 10.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 10.6, 10.0, 0.4))
+        world.play(30)
+        world.play(80)
+        world.sense().far = true
+        world.play(100)
+        world.sense().far = false
+        world.play(1 + 60)
+        assertTrue(!world.mind().there, "He gave up at once")
+        world.play(35)
+        assertTrue(world.mind().there)
+    }
+
+    @Test
     fun `States · with real eyes he follows a man who hides to where he saw him last`() {
         val world = field(Vec2(20.0, 30.0), soldier = spot)
         val rules = Rules.BASE.withMinds()
