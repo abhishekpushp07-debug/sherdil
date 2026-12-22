@@ -158,3 +158,27 @@ test('the three machine models share a placement origin and turn about the verti
     assert.ok(Math.abs(turned.min.y - bounds.min.y) < 1e-5);
   }
 });
+
+test('bunker: two courses of sandbags wrap a forward-facing barrel in one draw', () => {
+  const model = makeMachine('bunker');
+  const pieces = meshes(model);
+  assert.equal(pieces.length, 1);
+  const points = pieces[0]!.geometry.getAttribute('position');
+  assert.ok(points.count / 3 < 5200);
+  const sectors = [new Set<number>(), new Set<number>()];
+  let tip = 0;
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    if (z < -1.8) {
+      assert.ok(Math.abs(x) < .08 && y > .57 && y < .74);
+      tip = Math.min(tip, z);
+    }
+    if (y < .5 && Math.hypot(x,z) > 1.44) {
+      const sector = Math.floor((Math.atan2(x,z) / Math.PI + 1) * 6) % 12;
+      sectors[y < .25 ? 0 : 1]!.add(sector);
+    }
+  }
+  assert.ok(tip < -1.9);
+  assert.deepEqual(sectors.map(row => row.size), [12,12]);
+  release(model);
+});

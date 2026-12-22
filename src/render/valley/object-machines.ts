@@ -1,5 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Shape } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { bag } from './object-cover.ts';
 import { block, grain, link, object, part, type Paint, type Parts } from './object-geometry.ts';
 
 const CONCRETE = new Color('#686c66');
@@ -32,7 +33,19 @@ export function makeBunker() {
     block(parts, [0.23, 0.042, 0.05], [side * 0.61, 0.378, -1.17], '#5c6058', side * 0.16);
     block(parts, [0.23, 0.036, 0.052], [side * 0.79, 0.214, -1.05], '#777b71', side * 0.34);
   }
-  link(parts, [0, 0.652, -0.83], [0, 0.649, -1.28], 0.040, '#333b3a', 10);
+  // Stagger the hessian seams. Keep the silhouette inside the same 1.5 m
+  // collision footprint apart from the barrel that indicates the firing arc.
+  for (let course = 0; course < 2; course++) {
+    const radius = course ? 1.238 : 1.265;
+    for (let i = 0; i < 12; i++) {
+      const angle = (i + course * .5) * Math.PI / 6;
+      bag(parts, 1, Math.sin(angle) * radius, .137 + .225 * course, Math.cos(angle) * radius,
+        angle, 13 * course + i, true);
+    }
+  }
+  link(parts, [0,.652,-.83], [0,.652,-1.88], .053, '#343733', 10);
+  link(parts, [0,.652,-1.16], [0,.652,-1.48], .079, '#43453e', 10);
+  link(parts, [0,.652,-1.81], [0,.652,-1.96], .072, '#212628', 10);
   return object(parts, 'Low concrete bunker', 0.91);
 }
 

@@ -93,8 +93,8 @@ export function makeRock(radius: number, seed: number, granite?: Texture) {
   return mesh;
 }
 
-function bag(parts: Parts, size: number, x: number, y: number, z: number, angle: number, seed: number): void {
-  const fill = new SphereGeometry(1, 18, 12);
+export function bag(parts: Parts, size: number, x: number, y: number, z: number, angle: number, seed: number, compact = false): void {
+  const fill = new SphereGeometry(1, compact ? 10 : 18, compact ? 6 : 12);
   const points = fill.getAttribute('position');
   const power = (n: number, p: number): number => Math.sign(n) * Math.pow(Math.abs(n), p);
   for (let i = 0; i < points.count; i++) {
@@ -114,7 +114,7 @@ function bag(parts: Parts, size: number, x: number, y: number, z: number, angle:
     const a = i * Math.PI / 8;
     return new Vector3(0.331 * size * power(Math.cos(a), 0.57), 0, 0.22 * size * power(Math.sin(a), 0.66));
   });
-  const trim = new TubeGeometry(new CatmullRomCurve3(seam, true), 20, 0.008 * size, 4, true);
+  const trim = new TubeGeometry(new CatmullRomCurve3(seam, true), compact ? 12 : 20, 0.008 * size, compact ? 3 : 4, true);
   part(parts, trim.rotateY(angle).translate(x, y, z), '#756750');
 }
 
