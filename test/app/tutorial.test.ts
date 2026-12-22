@@ -281,3 +281,14 @@ test('tutorial: half scale gives half the ticks', () => {
   }
   assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /timeScale\(tutorial\)/);
 });
+
+test('tutorial: fifteen slow ticks use exactly one second of warning time', () => {
+  const world = tutorialWorld(2);
+  world.blasts.push({ side: 'them', pos: { ...world.p.pos }, r: 80, damage: 1, fuse: 2, total: 2, tag: 'shell' });
+  let state = tutStep(tutStart([]), world, false, 0);
+  for (let tick = 0; tick < 15; tick++) {
+    assert.equal(timeScale(state), 0.5);
+    state = tutStep(state, world, false, 1 / 15);
+  }
+  assert.equal(timeScale(state), 1);
+});

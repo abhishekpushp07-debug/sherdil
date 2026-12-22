@@ -71,7 +71,7 @@ export function tutSeen(state: TutState, save: Save): Save {
 }
 
 export function timeScale(state: TutState): 0.5 | 1 {
-  return state.active === 'tut.red' && state.age < 1 ? 0.5 : 1;
+  return state.active === 'tut.red' && state.age + timeEpsilon < 1 ? 0.5 : 1;
 }
 
 function showPrompt(state: TutState, world: Readonly<World>, trigger: Prompt, movedSeconds: number): TutState {

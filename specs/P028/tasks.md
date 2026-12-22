@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.22 [SOL] [T1] Check the four lines in three languages (repaired)
 - [x] P028.23 [SOL] [T2] Fit every prompt inside the panel
 - [x] P028.26 [SOL] [T1] Keep the design dictionary aligned with the guidance
+- [x] P028.27 [SOL] [T1] Check slow motion at the exact tick boundary
 - [ ] P028.24 [SOL] [T5] Play the first mission as a newcomer
 - [ ] P028.25 [SOL] [T2] Phase gate: converge phase 28
 
@@ -261,4 +262,13 @@ Change: design/data.json
 Do:     Update only the affected language arrays and compare all runtime keys.
 Check:  npm run validate
 Expect: The shipped dictionary matches.
+If stuck: Keep the same indicators in both game views.
+
+### P028.27  Check slow motion at the exact tick boundary   [SOL] [T1]
+Goal:   End the reaction window after fifteen slowed simulation steps.
+Read:   src/app/tutorial.ts, test/app/tutorial.test.ts
+Change: src/app/tutorial.ts, test/app/tutorial.test.ts
+Do:     Advance by consecutive one-fifteenth second intervals with a live warning. Compare with the shared time tolerance.
+Check:  npm run test:one -- "tutorial: fifteen slow"
+Expect: Ordinary speed resumes on the next step.
 If stuck: Keep the same indicators in both game views.
