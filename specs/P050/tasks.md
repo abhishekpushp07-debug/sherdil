@@ -29,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.22 [SOL] [T1] Test ice speeds only the soldier
 - [x] P050.23 [SOL] [T1] Assert the 150 pixel keep-out on all maps
 - [x] P050.24 [SOL] [T1] Assert the 70 pixel gap on all maps
+- [x] P050.29 [SOL] [T1] Refresh replays after correcting cover contacts
 - [ ] P050.25 [SOL] [T2] Phase gate: cover and ground
 
 ### P050.01  Test rock walking and speed cells   [SOL] [T1]
@@ -281,4 +282,13 @@ Change: src/core/foes.ts
 Do:     Exclude airborne drones and preserve the shield anchor.
 Check:  npm run test:one -- "no tunneling: crowd"
 Expect: No overlap
+If stuck: Keep the same indicators in both game views.
+
+### P050.29  Refresh replays after correcting cover contacts   [SOL] [T1]
+Goal:   Prove both outcomes fit the existing playback cap with the corrected rules.
+Read:   design/data.json, test/golden.json, test/app/replay.test.ts
+Change: design/data.json, test/golden.json, test/app/replay.test.ts
+Do:     Export production simulations. Compare all 200 campaign outcomes. Keep old seed checks, include both wins and losses and assert a full 13500 tick victory.
+Check:  npm run test:one -- "replay: short gaps"
+Expect: Four paired runs fit 20 KiB
 If stuck: Keep the same indicators in both game views.
