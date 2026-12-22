@@ -1,3 +1,4 @@
+import { howFar, tipKey } from '../app/result-loss.ts';
 import { coinsShown, resultView, rewardLine, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
 import { resultButtonId, resultScreen } from '../app/result-buttons.ts';
 import type { ResultSummary } from '../app/summary.ts';
@@ -6,7 +7,7 @@ import type { World } from '../core/types.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawLocation } from '../render/missions.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
-import { drawCoins, drawStars, drawStatRows } from '../render/result.ts';
+import { drawCoins, drawStars, drawStatRows, drawLost } from '../render/result.ts';
 import { playStar } from './audio.ts';
 
 type Label = (key: string) => string;
@@ -15,15 +16,18 @@ type Button = (label: string, x: number, y: number, w: number, h: number, go: ()
 export type Outcome = {
   view: ResultView;
   reward: readonly string[] | null;
+  loss: { progress: number; tip: string } | null;
   started: number | null;
   shown: number;
 };
 
 export function outcome(world: World, seed: number, summary: ResultSummary): Outcome | null {
-  if (summary.kind === 'endless' || !summary.won) return null;
+  if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
-    view: resultView(run, 0), reward: rewardLine(world.m.reward, summary.before.stars > 0),
+    view: resultView(run, 0),
+    reward: run.won ? rewardLine(world.m.reward, summary.before.stars > 0) : null,
+    loss: run.won ? null : { progress: howFar(world), tip: tipKey(world.stats.hurtBy) },
     started: null, shown: 0,
   };
 }
@@ -72,6 +76,9 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     if (reward?.length) text(c, L('reward.unlocked') + ' ' + reward.map(L).join('  ·  '),
       360, coins.y + coins.h - 22, 24, PAPER, 'center', true);
     animating = filled < view.stars || amount < view.coins;
+  } else if (state.loss) {
+    rows[2] = { label: L('result.far'), value: state.loss.progress + '%' };
+    drawLost(c, { stats: area('kills, time, how far'), tip: area('value:tip') }, rows, L(state.loss.tip));
   }
   for (const { content, x, y, w, h } of elements) {
     const id = resultButtonId(content);

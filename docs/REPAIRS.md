@@ -166,3 +166,5 @@ P026.17 | missing file | was: src/core/data/strings.ts, test/app/results.test.ts
 P026.18 | missing file | was: src/app/results.ts, design/screens.json, test/app/results.test.ts | now: src/app/result-buttons.ts, test/app/result-buttons.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
 
 P026.19 | missing file | was: src/render/result.ts, test/app/results.test.ts | now: src/render/result.ts, test/app/result-paint.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
+
+P026.20 | missing file | was: src/web/main.ts, src/core/data/strings.ts | now: src/web/main.ts, src/web/outcome.ts, src/core/data/strings.ts. Use the shared report for campaign losses and keep the existing Endless record comparison.

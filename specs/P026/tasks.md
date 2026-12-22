@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.17 [SOL] [T1] Add the six tip lines (repaired)
 - [x] P026.18 [SOL] [T1] Set the lost screen buttons (repaired)
 - [x] P026.19 [SOL] [T1] Draw the lost screen (repaired)
-- [ ] P026.20 [SOL] [T5] Show the lost screen after a loss
+- [x] P026.20 [SOL] [T5] Show the lost screen after a loss (repaired)
 - [ ] P026.21 [SOL] [T1] Spot a new best result
 - [ ] P026.22 [SOL] [T5] Show the best-ever marker
 - [ ] P026.23 [SOL] [T1] Count first-time stars
@@ -203,7 +203,7 @@ If stuck: Hindi lines are taller, so leave space between the two tip lines and c
 ### P026.20  Show the lost screen after a loss   [SOL] [T5]
 Goal:   The lost screen shows a tip and a large Ek Baar Aur button, and a lost mission opens it.
 Read:   src/web/main.ts, src/app/results.ts, src/render/result.ts
-Change: src/web/main.ts, src/core/data/strings.ts
+Change: src/web/main.ts, src/web/outcome.ts, src/core/data/strings.ts
 Do:     1. On world status lost, build the lost view and switch to the lose screen. 2. Add string result.far in three languages and add the howFar row with it. 3. Route again to a restart and home through afterResult. 4. Extend the dev address option with ?result=lost.
 Check:  LOOK: ?result=lost after npm run build: tip and largest Ek Baar Aur button, Home leads home; main.ts opens it in its lost branch.
 Expect: tip, big button, working Home

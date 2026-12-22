@@ -682,12 +682,14 @@ const controllers: RouterState['controllers'] = {
 if (inspected) {
   route = { stack: [inspected.id], controllers };
   controllers[inspected.id]?.enter();
-} else if (sampleResult === 'won') {
+} else if (sampleResult === 'won' || sampleResult === 'lost') {
   const sample = createWorld(missionById(1), 42, equipmentFor(save));
-  sample.status = 'won';
-  sample.tick = 5400;
-  sample.stats.kills = 320;
-  sample.stats.damageTaken = 18;
+  sample.status = sampleResult;
+  const won = sampleResult === 'won';
+  sample.tick = won ? 5400 : 3510;
+  sample.stats.kills = won ? 320 : 175;
+  sample.stats.damageTaken = won ? 18 : 100;
+  sample.stats.hurtBy.touch = sample.stats.damageTaken;
   const summary = summarize(save, sample);
   screen = { at: 'result', summary, unlocked: newUnlocks(save, save), outcome: outcome(sample, 42, summary) };
 } else if (!fontSample) {
