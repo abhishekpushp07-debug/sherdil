@@ -123,3 +123,13 @@ test('progress: a weaker win keeps the higher stars', () => {
     assert.equal(previous.stars[1], first);
   }
 });
+
+test('progress: a loss changes no stars and unlocks nothing', () => {
+  const initial = newSave();
+  initial.stars[1] = 2;
+  const { save, unlocked } = applyResult(initial, runResult({ stars: 3 }));
+  assert.notEqual(save, initial);
+  assert.deepEqual(save, initial);
+  assert.deepEqual(save.stars, { 1: 2 });
+  assert.deepEqual(unlocked, []);
+});
