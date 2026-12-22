@@ -456,9 +456,20 @@ function invalidate(): void {
 }
 function frame(now: number): void {
   pending = false;
-  if (surfaceLost) return;
+  if (surfaceLost || !view.scale) return;
+  // Cover the bars in backing pixels. Only the fitted rectangle may reveal WebGL.
+  c.save();
+  c.resetTransform();
+  c.fillStyle = PAL.voidBlue;
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.restore();
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, VIEW.w, VIEW.h);
+  c.clip();
   if (landscape) {
     drawTurnCard(c, L('screen.turn'));
+    c.restore();
     return;
   }
   if (screen.at === 'play' && world) {
@@ -475,6 +486,7 @@ function frame(now: number): void {
   }
   const btn = buttons[focus];
   if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
+  c.restore();
   if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0)) invalidate();
 }
 

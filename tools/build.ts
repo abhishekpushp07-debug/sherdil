@@ -8,10 +8,10 @@ const html = `<!doctype html><html lang="hi-Latn"><head><meta charset="utf-8">
 <!-- ${license} -->
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Sherdil</title>
-<meta name="theme-color" content="#091923">
+<meta name="theme-color" content="#33475b">
 <style>
 :root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
-html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#091923}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#33475b}
 canvas{position:absolute;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 #game{inset:0;width:100vw;height:100vh}
 #valley{pointer-events:none}
