@@ -144,3 +144,26 @@ test('loop: a 2 s stall gives 3 ticks', () => {
   assert.equal(next.ticks, 0);
   assert.equal(loopFrame(next.loop, 2034).ticks, 1);
 });
+
+test('loop: matches the prototype tick count', () => {
+  const gaps = [4, 16, 17, 40, 12, 6, 25, 31, 9];
+  let now = 0;
+  let bank = 0;
+  let original = 0;
+  let current = 0;
+  let loop = loopFrame(loopNew(), now).loop;
+  for (let i = 0; i < 600; i++) {
+    const gap = gaps[i % gaps.length]!;
+    now += gap;
+    bank += Math.min(0.1, gap / 1000);
+    while (bank >= DT) {
+      bank -= DT;
+      original++;
+    }
+    const result = loopFrame(loop, now);
+    loop = result.loop;
+    current += result.ticks;
+  }
+  assert.ok(Math.abs(current - now / 1000 * 30) <= 1);
+  assert.ok(Math.abs(current - original) <= 1);
+});

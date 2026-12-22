@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.20 [SOL] [T5] Run the prototype on the new loop
 - [x] P011.21 [SOL] [T5] Pause the prototype when the page hides
 - [x] P011.22 [SOL] [T5] Wire the counter and dev keys
-- [ ] P011.23 [SOL] [T1] Lock the old timing in a test
+- [x] P011.23 [SOL] [T1] Lock the old timing in a test
 - [ ] P011.24 [SOL] [T5] Play one whole mission on the new loop
 - [ ] P011.25 [SOL] [T2] Phase gate: check the success list
 
