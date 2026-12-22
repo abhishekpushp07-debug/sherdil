@@ -1,4 +1,5 @@
 import type { Bone } from 'three';
+import { canvasU } from './soldier-fabric.ts';
 import type { Cloth } from './soldier-gear.ts';
 import type { Tailor } from './soldier-mesh.ts';
 
@@ -30,4 +31,35 @@ export function shoulder(cut: Tailor, chest: Bone, side: number, { web }: Cloth)
     [x,.176,-.137],[x,.261,-.154],[x,.283,-.158],
     [x,.297,-.172],[x,.305,-.173],[x,.31,-.164],[x,.305,-.151],
   ],[.045,0,0]);
+}
+
+// A loaded canvas pocket, from the tucked base up under the flap, around
+// the rolled lip and back to the carrier. Each row is height, half-width,
+// half-depth, centre depth and occlusion, in the chest's local axes.
+const pocket = [
+  [.083,.036,.002,-.121,.42],[.073,.039,.028,-.171,.58],
+  [.087,.042,.034,-.174,.97],[.124,.041,.032,-.176,1.1],
+  [.153,.042,.034,-.175,.52],[.158,.043,.038,-.176,.69],
+  [.164,.044,.039,-.176,1.2],[.19,.043,.037,-.176,1],
+  [.223,.042,.035,-.171,1.14],[.235,.04,.023,-.154,.98],
+  [.228,.038,.002,-.117,.61],
+] as const;
+
+export function pouches({ panel, tape, tube }: Tailor, chest: Bone, { canvas, web, olive }: Cloth) {
+  for (const side of [-1,0,1]) {
+    const x = .092*side, z = .008*Math.abs(side);
+    panel(chest,12,pocket.length-1,(i,j) => {
+      const [y,w,d,centre,light] = pocket[j]!;
+      const a = (i/6-1)*Math.PI, s = Math.sin(a), c = Math.cos(a);
+      const dx = w*Math.sign(s)*Math.abs(s)**.46;
+      const ripple = Math.sin(3*a + 79*y + 1.6*side);
+      const depth = centre-d*Math.sign(c)*Math.abs(c)**.46 + .0017*ripple;
+      const tuck = j >= 8 ? .006*s*s : 0;
+      return [x+dx,y+.002*ripple-tuck,z+depth+.22*side*dx,
+        j < 5 ? canvas : web,light+.18*ripple,canvasU(.04+.92*i/12),.828+(y-.234)*2.2];
+    },true);
+    tape(chest,olive,[[x,.118,z-.209],[x,.136,z-.214],[x,.16,z-.219],
+      [x,.189,z-.216],[x,.213,z-.205]],[.026,0,.0057*side]);
+    tube(chest,0x383630,[x,.135,z-.211],[x,.135,z-.218],.007,6);
+  }
 }

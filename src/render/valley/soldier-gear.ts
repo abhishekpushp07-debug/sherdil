@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
 import type { HelmetId } from '../look.ts';
-import { shoulder } from './soldier-carrier.ts';
+import { pouches, shoulder } from './soldier-carrier.ts';
 import { chinStrap, gaiter } from './soldier-face.ts';
 import { crown } from './soldier-helmet.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
@@ -225,11 +225,7 @@ function pack(cut: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth)
     tape(pouch,canvas,[[s*.227,.002,.044],[s*.237,.057,.044],[s*.236,.088,.044],[s*.219,.109,.044]],[0,0,s*.027]);
     tube(pouch,dark,[s*.233,.045,.043],[s*.242,.045,.043],.007);
   }
-  for (const x of [-0.092,0,0.092]) {
-    pad(chest,seam,[x,0.163,-0.166],[0.079,0.185,0.05]);
-    pad(chest,canvas,[x,0.136,-0.176],[0.084,0.146,0.065],true);
-    pad(chest,web,[x,0.192,-0.198],[0.083,0.052,0.03],true);
-  }
+  pouches(cut,chest,cloth);
   const bag = load.pack, strap = cloth.body !== undefined ? web : 0x8e855b;
   pad(bag,olive,[0,0.207,0.199],[0.345,0.474,0.189],true);
   // Taper the loaded face under the lid and turn the top hem out over it.

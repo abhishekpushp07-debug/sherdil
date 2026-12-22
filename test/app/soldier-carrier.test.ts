@@ -38,3 +38,15 @@ test('soldier carrier: webbing folds around both shoulder adjusters', () => {
     }
   }
 });
+
+test('soldier carrier: each of three curved pocket flaps has a web tab and a snap', () => {
+  for (const armoured of [false,true]) {
+    const points = front(armoured);
+    for (const x of [-.092,0,.092]) {
+      const pocket = points.filter(p => Math.abs(p.x-x) < .02 && p.y > .11 && p.y < .25);
+      assert.ok(pocket.some(p => p.y > .22 && p.u > .5 && p.u < .875 && p.z < -.177));
+      assert.ok(pocket.some(p => p.z < -.204 && p.u > .875));
+      assert.ok(pocket.some(p => p.z < -.202 && p.u === 0 && p.y < .15));
+    }
+  }
+});
