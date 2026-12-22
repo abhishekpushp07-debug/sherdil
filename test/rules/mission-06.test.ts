@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertFirstArrivals, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
 import assert from 'node:assert/strict';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
@@ -39,3 +39,5 @@ test('m6: weather', () => {
   assert.equal(enemy.pos.x, pos.x);
   assert.ok(enemy.pos.y > pos.y);
 });
+
+test('m6: first arrivals', () => assertFirstArrivals(mission));
