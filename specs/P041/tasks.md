@@ -11,6 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.07 [SOL] [T1] Test that timed powers run out (repaired)
 - [x] P041.08 [SOL] [T1] Test where a dropped crate lands (repaired)
 - [x] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover (repaired)
+- [x] P041.26 [SOL] [T1] Refresh the paired ten-seed design runs after the two rule corrections
 - [ ] P041.10 [SOL] [T1] Test the pickup radius
 - [ ] P041.11 [SOL] [T1] Move HUD timers into a pure function
 - [ ] P041.12 [SOL] [T5] Show a shrinking bar on each timer
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no test or code to point at is missing work, so append it rather than ticking it.
+
+### P041.26  Refresh the paired ten-seed design runs after the two rule corrections   [SOL] [T1]
+Goal:   Keep the exported outcomes aligned with golden checks.
+Read:   design/data.json
+Change: design/data.json
+Do:     Copy the paired design export after verifying all other sections are unchanged.
+Check:  npm run test:golden
+Expect: All twenty outcomes agree.
+If stuck: Keep the same indicators in both game views.
