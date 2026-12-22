@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.10 [SOL] [T1] Drift the title camera slowly
 - [x] P018.11 [SOL] [T1] Make falling snow from time alone
 - [x] P018.12 [SOL] [T5] Draw the snowy scene behind the title (repaired)
-- [ ] P018.13 [SOL] [T5] Keep the title words readable
+- [x] P018.13 [SOL] [T5] Keep the title words readable
 - [ ] P018.14 [SOL] [T5] Wire the play button
 - [ ] P018.15 [SOL] [T1] Wire the title language button
 - [ ] P018.16 [SOL] [T1] Wire the title settings button

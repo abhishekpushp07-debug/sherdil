@@ -4,7 +4,7 @@ import { createWorld } from '../core/sim.ts';
 import type { Vec, World } from '../core/types.ts';
 import { drawWorld, fxNew } from '../render/draw.ts';
 import { masthead } from '../render/valley/masthead.ts';
-import { disc, hash, type Ctx } from '../render/primitives.ts';
+import { disc, hash, PAL, type Ctx } from '../render/primitives.ts';
 
 export function titleWorld(): World {
   return createWorld(missionById(1), 1, loadoutFor([], 0));
@@ -41,6 +41,15 @@ export function createTitleController(t: (key: string) => string) {
     for (const { x, y, size } of flakes(seconds)) {
       disc(c, x, y, size * .72, size > 2.7 ? '#fcfdffac' : '#d6e8fb88');
     }
+    const veil = c.createLinearGradient(0, 0, 0, 330);
+    veil.addColorStop(0, PAL.ink);
+    veil.addColorStop(.64, PAL.ink);
+    veil.addColorStop(1, PAL.ink + '00');
+    c.save();
+    c.fillStyle = veil;
+    c.globalAlpha *= .45;
+    c.fillRect(0, 0, VIEW.w, 330);
+    c.restore();
     masthead(c, t('app.title'), t('app.operation'));
   }
   return { draw };
