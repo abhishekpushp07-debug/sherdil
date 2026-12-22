@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.16 [MAX] [T1] Roll seeded dice for hits (repaired)
 - [x] S005.17 [STD] [T1] Let cover take the shot
 - [x] S005.18 [STD] [T1] Make every shot audible
-- [ ] S005.29 [STD] [T1] Isolate movement events from live firing
+- [x] S005.29 [STD] [T1] Isolate movement events from live firing
 - [ ] S005.19 [MAX] [T1] Measure hit rate and kill time
 - [ ] S005.20 [MAX] [T1] Check the range against the design
 - [ ] S005.21 [MAX] [T2] Pass the check for every gun

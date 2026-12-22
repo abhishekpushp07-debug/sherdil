@@ -555,11 +555,12 @@ test('move: steps carry surface and loudness', () => {
 
 test('move: stance and tired events fire once', async () => {
   const { spendRoll } = await import('../../src/core2/stamina.ts');
+  const holdFire = { ...NEUTRAL, holdFire: true };
   const world = createWorld2(SCENARIOS.range(), 7);
   for (const [from, to] of [['stand', 'crouch'], ['crouch', 'stand']] as const) {
-    const button = { ...NEUTRAL, stance: to };
+    const button = { ...holdFire, stance: to };
     for (let tick = 1; tick < 8; tick++) {
-      step2(world, tick === 1 ? button : NEUTRAL);
+      step2(world, tick === 1 ? button : holdFire);
       assert.deepEqual(world.events, []);
     }
     step2(world, button);
@@ -567,17 +568,17 @@ test('move: stance and tired events fire once', async () => {
     step2(world, button);
     assert.deepEqual(world.events, []);
   }
-  step2(world, { ...NEUTRAL, stance: 'prone' });
+  step2(world, { ...holdFire, stance: 'prone' });
   assert.deepEqual(world.events, []);
-  step2(world, { ...NEUTRAL, stance: 'stand' });
+  step2(world, { ...holdFire, stance: 'stand' });
   assert.deepEqual(world.events, []);
   for (let tick = 0; tick < 18; tick++) {
-    step2(world, NEUTRAL);
+    step2(world, holdFire);
     assert.deepEqual(world.events, []);
   }
 
   const sprinting = createWorld2(SCENARIOS.range(), 7);
-  const sprint = { ...NEUTRAL, mx: 1, sprint: true };
+  const sprint = { ...holdFire, mx: 1, sprint: true };
   sprinting.soldier.stamina = 0.1;
   step2(sprinting, sprint);
   assert.equal(sprinting.soldier.stamina, 0);
@@ -596,11 +597,11 @@ test('move: stance and tired events fire once', async () => {
   const climbing = createWorld2(SCENARIOS.range(), 7);
   climbing.soldier.action = 'climb';
   climbing.soldier.stamina = 0.1;
-  step2(climbing, NEUTRAL);
+  step2(climbing, holdFire);
   assert.equal(climbing.soldier.stamina, 0);
   assert.deepEqual(climbing.events, [{ type: 'tired' }]);
   for (let tick = 0; tick < 47; tick++) {
-    step2(climbing, NEUTRAL);
+    step2(climbing, holdFire);
     assert.equal(climbing.soldier.stamina, 0);
     assert.deepEqual(climbing.events, []);
   }
@@ -611,9 +612,9 @@ test('move: stance and tired events fire once', async () => {
   assert.equal(spendRoll(rolling.soldier), true);
   assert.equal(rolling.soldier.stamina, 0);
   assert.deepEqual(rolling.events, []);
-  step2(rolling, NEUTRAL);
+  step2(rolling, holdFire);
   assert.deepEqual(rolling.events, [{ type: 'tired' }]);
   assert.equal(spendRoll(rolling.soldier), false);
-  step2(rolling, NEUTRAL);
+  step2(rolling, holdFire);
   assert.deepEqual(rolling.events, []);
 });
