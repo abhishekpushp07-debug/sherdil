@@ -318,8 +318,9 @@ function storyBeforePlay(mission: number): StorySet | null {
 
 let runRecorded = false;
 function start(id: number): void {
-  if (id === ENDLESS.id && !endlessOpen(save)) return;
-  const set = storyBeforePlay(id);
+  const endless = id === ENDLESS.id;
+  if (endless && !endlessOpen(save)) return;
+  const set = endless ? null : storyBeforePlay(id);
   if (set) return openStory(set, () => start(id));
   const next = startSeed(attempts, id, sessionSalt);
   saver.flush();
@@ -330,7 +331,7 @@ function start(id: number): void {
   if (dev) meter = meterNew();
   tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
-  world = id === ENDLESS.id ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout);
+  world = endless ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout);
   weatherAudio = undefined;
   recorder = createRecorder(id, next.seed, loadout);
   runRecorded = false;
