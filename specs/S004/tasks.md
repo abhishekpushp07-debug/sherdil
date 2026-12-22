@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.10 [STD] [T1] Reward shooting from above
 - [x] S004.11 [MAX] [T1] Stop bullets at stone and sandbags
 - [x] S004.12 [STD] [T1] Let rounds through thin cover (repaired)
-- [ ] S004.13 [MAX] [T1] Look up cover by grid
+- [x] S004.13 [MAX] [T1] Look up cover by grid (repaired)
 - [ ] S004.14 [STD] [T4] Time sight for sixty foes
 - [ ] S004.15 [STD] [T1] Carry weather and lamps in the world
 - [ ] S004.16 [STD] [T1] Give every foe kind its eyes
@@ -146,7 +146,7 @@ If stuck: Order crossed cover by distance from the shooter.
 ### S004.13  Look up cover by grid   [MAX] [T1]
 Goal:   A 10 metre grid gives the same sight answers as checking every cover piece.
 Read:   src/core2/los.ts, src/core2/cover.ts
-Change: src/core2/los.ts, src/core2/cover.ts, test/core2/los.test.ts
+Change: src/core2/los.ts, src/core2/cover.ts, src/core2/data/index.ts, test/core2/los.test.ts
 Do:     1. Write the test "los: grid and brute force agree": 2000 seeded rays over 150 random cover pieces agree; after removing ten pieces they still agree. 2. Build the grid lazily per cover array; rebuild when cover is removed. 3. Test only cover in cells the ray passes through. 4. Keep the brute-force path exported for the test.
 Check:  npm run test:one -- "los: grid and brute force agree"
 Expect: 1 pass, 0 fail

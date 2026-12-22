@@ -1,5 +1,5 @@
 import { dist } from '../core/geom.ts';
-import { penetrates } from './cover.ts';
+import { coverAlong, penetrates } from './cover.ts';
 import { COVER_HEIGHT, COVER_PENETRATION_SCALE, TARGET_COVER_DISTANCE, TARGET_COVER_RISE } from './data/index.ts';
 import { shapeContains } from './scenario.ts';
 import type { Cover, Shape, Vec2, World2 } from './types.ts';
@@ -56,11 +56,12 @@ type Contact = { t: number; piece: Cover };
 
 // Sight can stop immediately. Shots need all intersections in order of travel.
 function obstructed(
-  world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number, hits?: Contact[],
+  world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number,
+  pieces: readonly Cover[], hits?: Contact[],
 ): boolean {
   const viewerGround = groundAt(world, from), targetGround = groundAt(world, to);
   const eye = viewerGround + eyeHeight, target = targetGround + targetHeight;
-  for (const piece of world.cover) {
+  for (const piece of pieces) {
     const { shape } = piece;
     const h = COVER_HEIGHT[piece.height];
     if (!world.zones.length && Math.min(eye, target) > h) continue;
@@ -82,13 +83,17 @@ function obstructed(
 }
 
 export function lineOfSight(world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number): boolean {
-  return !obstructed(world, from, eyeHeight, to, targetHeight);
+  return !obstructed(world, from, eyeHeight, to, targetHeight, coverAlong(world.cover, from, to));
+}
+
+export function lineOfSightBrute(world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number): boolean {
+  return !obstructed(world, from, eyeHeight, to, targetHeight, world.cover);
 }
 
 /** Crossed IDs include the first blocking piece, if any, and nothing beyond it. */
 export function bulletPath(world: World2, from: Vec2, fromHeight: number, to: Vec2, toHeight: number, pen: number) {
   const hits: Contact[] = [];
-  obstructed(world, from, fromHeight, to, toHeight, hits);
+  obstructed(world, from, fromHeight, to, toHeight, coverAlong(world.cover, from, to), hits);
   hits.sort((a, b) => a.t - b.t || a.piece.id - b.piece.id);
   const crossed: number[] = [];
   let scale = 1;

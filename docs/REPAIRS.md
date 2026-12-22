@@ -1206,3 +1206,5 @@ S004.08 | missing file | was: the data table was read-only despite the new 1.5 m
 S004.09 | missing file | was: the 3 m ground difference threshold had no data file in Change | now: allow src/core2/data/index.ts to hold that limit under rule 10, preserving the original check.
 
 S004.12 | missing file | was: the data file for the per-cover damage multiplier was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.5 multiplier, preserving the original check.
+
+S004.13 | missing file | was: no shared data file was listed for the 10 m grid | now: allow src/core2/data/index.ts to hold the specified cell size under rule 10, preserving the original check.

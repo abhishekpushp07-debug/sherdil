@@ -249,3 +249,64 @@ test('los: wood halves a round, thin wall needs class two', async () => {
   assert.deepEqual(bulletPath(world, to, 1, from, 1, 2), { blocked: true, scale: 0, crossed: [2, 3] });
   assert.deepEqual(world, before);
 });
+
+test('los: grid and brute force agree', async () => {
+  const { rndRange, rngNew } = await import('../../src/core/rng.ts');
+  const { damageCover, makeCover } = await import('../../src/core2/cover.ts');
+  const { bulletPath, lineOfSight, lineOfSightBrute } = await import('../../src/core2/los.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const rng = rngNew(7);
+  world.cover = Array.from({ length: 150 }, (_, i) => {
+    const x = rndRange(rng, 3, 57), y = rndRange(rng, 3, 117);
+    return i % 2
+      ? makeCover('hut_wall', { kind: 'box', x, y, w: rndRange(rng, 0.5, 3), h: rndRange(rng, 0.5, 3) }, i + 1)
+      : makeCover('crate', { kind: 'circle', x, y, r: rndRange(rng, 0.5, 2) }, i + 1);
+  });
+
+  function compareRays() {
+    const rays = rngNew(19);
+    const point = () => ({ x: rndRange(rays, 0, 60), y: rndRange(rays, 0, 120) });
+    let visible = 0;
+    for (let i = 0; i < 2000; i++) {
+      const a = point(), b = point();
+      const eye = rndRange(rays, 0.3, 2.5), target = rndRange(rays, 0.3, 2.5);
+      const clear = lineOfSight(world, a, eye, b, target);
+      assert.equal(clear, lineOfSightBrute(world, a, eye, b, target), `ray ${i}`);
+      if (clear) visible++;
+    }
+    assert.ok(visible > 0 && visible < 2000);
+    return visible;
+  }
+  const before = compareRays();
+  for (const { id, hp } of world.cover.slice(0, 10)) damageCover(world, id, hp);
+  assert.equal(world.cover.length, 140);
+  assert.ok(compareRays() > before);
+
+  const a = { x: 5, y: 15 }, b = { x: 15, y: 5 };
+  world.cover = [makeCover('crate', { kind: 'box', x: 10, y: 10, w: 1, h: 1 }, 1)];
+  assert.equal(lineOfSight(world, a, 1, b, 1), false);
+  assert.equal(lineOfSight(world, b, 1, a, 1), false);
+  assert.equal(lineOfSight(world, a, 1, a, 1), true);
+  assert.equal(lineOfSight(world, a, 1, { x: 10, y: 10 }, 1), false);
+
+  const far = makeCover('brick_wall', { kind: 'circle', x: 4, y: 46, r: 1 }, 2);
+  let reads = 0;
+  damageCover(world, 1, world.cover[0]!.hp);
+  world.cover.push({ ...far, get shape() { reads++; return far.shape; } });
+  assert.equal(lineOfSight(world, a, 1, b, 1), true); // Same length after removal and addition.
+  assert.ok(reads > 0);
+  reads = 0;
+  assert.equal(lineOfSight(world, { x: 1, y: 1 }, 1, { x: 55, y: 55 }, 1), true);
+  assert.equal(reads, 0, 'a distant shape inside the ray bounding box must be culled');
+
+  const left = { x: 1, y: 10 }, right = { x: 55, y: 10 };
+  world.cover.push(makeCover('crate', { kind: 'box', x: 10, y: 8, w: 30, h: 2 }, 3));
+  assert.deepEqual(bulletPath(world, left, 1, right, 1, 1), { blocked: false, scale: 0.5, crossed: [3] });
+  assert.equal(lineOfSight(world, { x: 40, y: 1 }, 1, { x: 40, y: 25 }, 1), false);
+  world.cover.pop();
+  assert.equal(lineOfSight(world, left, 1, right, 1), true);
+  world.cover.length = 0;
+  assert.equal(lineOfSight(world, a, 1, b, 1), true);
+  world.cover.push(makeCover('crate', { kind: 'circle', x: 10, y: 10, r: 1 }, 4));
+  assert.equal(lineOfSight(world, a, 1, b, 1), false);
+});
