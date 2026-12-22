@@ -164,4 +164,84 @@ class AimTest {
         Rules.BASE.step(world, Input(my = 1.0))
         assertEquals(1.0, factor())
     }
+
+    /** A soldier with one foe this many metres east. The ground under the soldier can be raised. */
+    private fun shot(metres: Double, ground: Double = 0.0, cover: List<ScenarioCover> = emptyList()) = field.copy(
+        size = Size(500.0, 120.0), cover = cover,
+        foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0 + metres, 20.0))),
+        zones = if (ground == 0.0) emptyList() else listOf(Zone(Shape.Circle(10.0, 20.0, 0.5), Surface.GROUND, ground)),
+    ).world(seed = 7)
+
+    private fun World.chance(weapon: Weapon = Weapon.INSAS, bloom: Double = 0.0) = hitChance(this, soldier, foes[0], weapon, bloom)
+
+    @Test
+    fun `Aim · hit chance is the documented formula`() {
+        fun crouched(world: World) = world.apply { soldier.stance = Stance.CROUCH }
+        assertEquals(0.851, crouched(shot(45.0)).chance(), 1e-12)
+        assertEquals(0.95, crouched(shot(45.0, ground = 3.0)).chance())
+
+        // High ground helps the aim even well inside the best range, and stretches the range as well.
+        assertEquals(0.74 * 1.15, shot(45.0, ground = 3.0).chance(), 1e-12)
+        assertEquals(0.74 * 0.675, shot(77.5).chance(), 1e-12)
+        val stretched = 1 - 0.65 * (77.5 - 51.75) / (126.5 - 51.75)
+        assertEquals(0.74 * 1.15 * stretched, shot(77.5, ground = 3.0).chance(), 1e-12)
+        assertEquals(0.74 * 0.675, shot(77.5, ground = 2.99).chance(), 1e-12)
+        assertEquals(0.0, shot(130.0).chance())
+        assertEquals(0.74 * 1.15 * 0.35, shot(130.0, ground = 3.0).chance(), 1e-12)
+        assertEquals(0.0, shot(146.0, ground = 3.0).chance())
+
+        val all = crouched(shot(77.5))
+        all.soldier.gait = Gait.WALK
+        all.foes[0].posture = Posture.PEEK
+        assertEquals(0.74 * 0.675 * 1.15 * 0.7 * 0.8 * 0.5, all.chance(bloom = 0.2), 1e-12)
+    }
+
+    @Test
+    fun `Aim · a poor shot keeps a small chance and an impossible one has none`() {
+        val poor = shot(77.5)
+        assertEquals(0.02, poor.chance(bloom = 0.999))
+        poor.soldier.gait = Gait.SPRINT
+        assertEquals(0.0, poor.chance())
+        poor.soldier.gait = Gait.STILL
+        for (action in listOf(Action.Roll(0.0, 5), Action.Climb(5), Action.Swap(Slot.SIDE, 5))) {
+            poor.soldier.action = action
+            assertEquals(0.0, poor.chance(), "$action")
+        }
+
+        val hidden = shot(45.0, cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(30.0, 19.0, 1.0, 2.0))))
+        assertEquals(0.0, hidden.chance())
+        assertEquals(0.0, hitChance(hidden, hidden.foes[0], hidden.soldier, Weapon.INSAS))
+        val open = shot(45.0)
+        assertEquals(0.74, hitChance(open, open.foes[0], open.soldier, Weapon.INSAS), 1e-12)
+    }
+
+    @Test
+    fun `Aim · every gun follows the formula at every range, stance, gait and height`() {
+        for (weapon in Weapon.entries) for (share in listOf(0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0)) for (ground in listOf(0.0, 3.0)) {
+            val metres = weapon.bestRange * share
+            val world = shot(metres, ground)
+            val high = if (ground == 3.0) 1.15 else 1.0
+            val best = weapon.bestRange * high
+            val most = weapon.maxRange * high
+            val range = when {
+                metres <= best -> 1.0
+                metres < most -> 1 - 0.65 * (metres - best) / (most - best)
+                metres <= 1.15 * most -> 0.35
+                else -> 0.0
+            }
+            for ((stance, steady) in Stance.entries.zip(listOf(1.0, 1.15, 1.3))) for (gait in Gait.entries) for (bloom in listOf(0.0, 0.6)) {
+                world.soldier.stance = stance
+                world.soldier.gait = gait
+                val moving = when (gait) {
+                    Gait.STILL -> 1.0
+                    Gait.WALK -> weapon.moving
+                    Gait.RUN -> weapon.moving / 2
+                    Gait.SPRINT -> 0.0
+                }
+                val raw = weapon.accuracy * high * range * steady * moving * (1 - bloom)
+                val expected = if (raw == 0.0) 0.0 else raw.coerceIn(0.02, 0.95)
+                assertEquals(expected, world.chance(weapon, bloom), 1e-12, "${weapon.id} at $metres m, $ground m up, $stance, $gait, bloom $bloom")
+            }
+        }
+    }
 }
