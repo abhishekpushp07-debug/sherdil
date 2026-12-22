@@ -30,6 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.31 [SOL] [T1] Publish the fitted kit only after verifying the save and backup
 - [x] P080.27 [SOL] [T1] Open and preview the live shop
 - [x] P080.32 [SOL] [T1] Connect shop input, durable gear, shared WebGL preview and one-shot sound cues
+- [x] P080.28 [SOL] [T1] Persist confirmed shop actions
 - [ ] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
@@ -300,5 +301,14 @@ Read:   src/web/main.ts
 Change: src/web/main.ts
 Do:     Check the live input route, WebGL preview, write callback and one-shot audio.
 Check:  LOOK: inspect the controller and its preview in a live browser.
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P080.28  Persist confirmed shop actions   [SOL] [T1]
+Goal:   A canceled selection must leave the player balance untouched.
+Read:   src/app/shop-controller.ts, test/app/shop-controller.test.ts
+Change: src/app/shop-controller.ts, test/app/shop-controller.test.ts
+Do:     Exercise the controller modal, then accept and wear once.
+Check:  npm run test:one -- "shop controller: saves confirmed"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.

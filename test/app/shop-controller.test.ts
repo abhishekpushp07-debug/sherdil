@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { dispatch, type RouterState } from '../../src/app/router.ts';
-import { newSave, type Save } from '../../src/app/save.ts';
+import { loadSave, newSave, writeSave, type Save } from '../../src/app/save.ts';
 import { createShopController } from '../../src/app/shop-controller.ts';
-import { gridBoxes, SHOP_PREVIEW_BOX } from '../../src/app/shop-screen.ts';
+import { gridBoxes, SHOP_CONFIRM_BOXES, SHOP_PREVIEW_BOX } from '../../src/app/shop-screen.ts';
 import { ITEMS, type Tab } from '../../src/app/shop.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
+import { memoryStorage } from '../../src/platform/storage.ts';
 import { lookFor, type Look } from '../../src/render/look.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
 function fixture(initial = newSave()) {
   let save = initial;
+  const storage = memoryStorage();
+  const now = '2026-12-22T00:00:00.000Z';
   const writes: Save[] = [];
   const sounds: string[] = [];
   const previews: { look: Look; tab: Tab; at: number }[] = [];
@@ -21,7 +24,14 @@ function fixture(initial = newSave()) {
   c.fillText = label => { labels.push(label); };
   const controller = createShopController({
     getSave: () => save,
-    write(next) { writes.push(next); save = next; return { kind: 'ok' }; },
+    write(next) {
+      const result = writeSave(storage, next, now);
+      if (result.kind === 'ok') {
+        writes.push(next);
+        save = next;
+      }
+      return result;
+    },
     routeSound: sound => { sounds.push(sound); },
     invalidate() { invalidations++; },
     dismiss() { dismissed++; },
@@ -36,6 +46,7 @@ function fixture(initial = newSave()) {
     get save() { return save; },
     get invalidations() { return invalidations; },
     get dismissed() { return dismissed; },
+    reload: () => loadSave(storage, now),
     draw(at = 0) {
       labels.length = 0;
       controller.draw?.(c, at);
@@ -71,4 +82,54 @@ test('shop controller: opens and previews selections', () => {
   assert.ok(shop.invalidations > 0);
   assert.deepEqual(dispatch(route, 'menu.back').stack, ['home']);
   assert.equal(shop.dismissed, 1);
+});
+
+test('shop controller: saves confirmed buys and wear', () => {
+  const initial = { ...newSave(), coins: 500, stars: { 1: 3, 2: 3, 3: 3, 4: 1 } };
+  const shop = fixture(initial);
+  const { controller } = shop;
+  const { accept, cancel } = SHOP_CONFIRM_BOXES;
+  const action = () => controller.action('shop.touch', 540, 1215, 200);
+  controller.enter();
+  controller.action('shop.touch', ...tile('uniforms', 'uniforms:snow'), 100);
+  assert.ok(shop.draw().includes('Buy'));
+  action();
+  assert.ok(shop.draw().includes('Spend coins?'));
+  assert.match(shop.draw().join(' '), /Barfila Safed · 500 Coins/);
+  assert.equal(controller.action('shop.touch', 100, 1230, 210).kind, 'stay');
+  controller.action('shop.touch', ...tile('uniforms', 'uniforms:desert'), 220);
+  assert.match(shop.draw().join(' '), /Barfila Safed · 500 Coins/);
+  assert.equal(shop.writes.length, 0);
+  assert.equal(controller.action('menu.back').kind, 'stay');
+  assert.ok(!shop.draw().includes('Spend coins?'));
+
+  action();
+  controller.action('shop.touch', cancel.x + 10, cancel.y + 10, 230);
+  assert.ok(!shop.draw().includes('Spend coins?'));
+  assert.equal(shop.writes.length, 0);
+  action();
+  controller.action('shop.touch', accept.x + 10, accept.y + 10, 240);
+  assert.ok(shop.draw().includes('Wear'));
+  assert.equal(shop.save.coins, 0);
+  assert.equal(shop.save.wearing.uniform, initial.wearing.uniform);
+  assert.equal(shop.writes.length, 1);
+  assert.deepEqual(shop.reload(), { kind: 'ok', save: shop.save });
+
+  action();
+  assert.ok(shop.draw().includes('Worn'));
+  assert.equal(shop.save.wearing.uniform, 'snow');
+  action();
+  assert.equal(shop.writes.length, 2);
+  assert.deepEqual(shop.reload(), { kind: 'ok', save: shop.save });
+
+  controller.action('shop.touch', ...tile('uniforms', 'uniforms:patch'), 260);
+  assert.ok(shop.draw().includes('Take'));
+  action();
+  assert.ok(!shop.draw().includes('Spend coins?'));
+  assert.ok(shop.draw().includes('Wear'));
+  assert.ok(shop.save.owned.uniforms.includes('patch'));
+  assert.equal(shop.save.coins, 0);
+  assert.deepEqual(shop.save.stars, initial.stars);
+  assert.equal(shop.writes.length, 3);
+  assert.deepEqual(shop.reload(), { kind: 'ok', save: shop.save });
 });
