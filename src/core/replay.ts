@@ -31,6 +31,10 @@ export function createRecorder(mission: number, seed: number, loadout: Loadout):
 export function record(recorder: Recorder, world: World, input: Input): void {
   const { tick, status } = world;
   recorder.log.end = tick;
+  if (status === 'choosing') {
+    if (Number.isInteger(input.pick) && input.pick >= 0) recorder.log.entries.push([tick, 0, 0, input.pick]);
+    return;
+  }
   if (status !== 'playing') return;
   const { mx, my } = stick(input.mx, input.my);
   if (mx === recorder.mx && my === recorder.my) return;

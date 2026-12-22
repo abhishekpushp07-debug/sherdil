@@ -69,3 +69,21 @@ test('replay: recorder stores changes only', () => {
   assert.deepEqual(recorder.log.entries, [[1, 0.5, -0.0625, -1], [3, 0, 0, -1]]);
   assert.equal(recorder.log.end, 3);
 });
+
+test('replay: recorder stores picks', () => {
+  const loadout = { weapons: [], passives: [], saathi: [] };
+  const world = createWorld(missionById(1), 1999, loadout);
+  const recorder = createRecorder(1, 1999, loadout);
+  const held = { mx: 0.5, my: 0.25, pick: -1 };
+  record(recorder, world, held);
+  world.tick = 1;
+  world.status = 'choosing';
+  record(recorder, world, { mx: -1, my: 0, pick: -1 });
+  record(recorder, world, { mx: -1, my: 0, pick: 0.5 });
+  record(recorder, world, { mx: -1, my: 1, pick: 0 });
+  assert.equal(recorder.log.end, 1);
+
+  world.status = 'playing';
+  record(recorder, world, held);
+  assert.deepEqual(recorder.log.entries, [[0, 0.5, 0.25, -1], [1, 0, 0, 0]]);
+});
