@@ -1,10 +1,15 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
+import kotlin.math.abs
 /** How far a piece of cover may be from the soldier's centre to its edge for him to use it, in metres. */
 const val COVER_REACH = 0.8
 
 /** Sums of metres or radians this close are the same, so an exact edge counts wherever it lies on the map. */
 private const val ROUNDING = 1e-9
+
+/** Cover protects this far to either side of its front, in radians. */
+private const val HALF_ARC = PI / 3
 
 /** How a soldier uses cover: not at all, hidden behind it, or up to look and shoot. */
 enum class Guard { OPEN, DUCKED, PEEKING }
@@ -73,4 +78,12 @@ internal fun takeCover(world: World) {
 }
 
 /** Whether someone at this place faces the front of the cover or shield that this body is using. */
-fun insideArc(world: World, body: Body, from: Vec2): Boolean = TODO("N012.04 for $world, $body and $from")
+fun insideArc(world: World, body: Body, from: Vec2): Boolean {
+    val toShooter = from - body.pos
+    if (toShooter.length == 0.0) return false
+    val front = when (body) {
+        is Soldier -> body.shelter?.heading
+        is Foe -> if (body.posture == Posture.SHIELD) body.heading else coverInReach(world, body.pos)?.let { headingOf(it.front) }
+    } ?: return false
+    return abs(turn(front, headingOf(toShooter))) <= HALF_ARC + ROUNDING
+}

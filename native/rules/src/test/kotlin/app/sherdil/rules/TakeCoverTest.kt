@@ -85,6 +85,37 @@ class TakeCoverTest {
         assertEquals(Guard.OPEN, world(sandbags(10.0), Vec2(29.0, 29.0)).play(Input(), ticks = 5).soldier.guard)
     }
 
+    @Test
+    fun `Cover · front arc is 120 degrees`() {
+        fun around(at: Vec2, degrees: Double, front: Double = 0.0) = at + forward(Math.toRadians(front + degrees)) * 20.0
+        fun answers(world: World, body: Body, front: Double) = listOf(0.0, 59.0, 60.0, 61.0, 180.0, -59.0, -60.0, -61.0)
+            .map { insideArc(world, body, around(body.pos, it, front)) }
+        val wanted = listOf(true, true, true, false, false, true, true, false)
+
+        for ((front, at, wall) in listOf(
+            Triple(0.0, Vec2(30.0, 29.0), Shape.Box(28.0, 28.0, 4.0, 0.4)),
+            Triple(90.0, Vec2(30.0, 29.0), Shape.Box(30.6, 27.0, 0.4, 4.0)),
+            // Here the arc runs across the place where headings jump from 180 to -180 degrees.
+            Triple(180.0, Vec2(30.0, 29.0), Shape.Box(28.0, 29.6, 4.0, 0.4)),
+        )) {
+            val world = world(at, CoverKind.SANDBAG_WALL to wall, foe = at)
+            assertFalse(insideArc(world, world.soldier, around(at, 0.0, front)), "Nobody is safe before he ducks")
+            world.play(Input(aad = true))
+            assertEquals(wanted, answers(world, world.soldier, front), "Front $front")
+            world.soldier.heading += 2.0
+            assertEquals(wanted, answers(world, world.soldier, front), "Looking elsewhere changes nothing")
+            assertFalse(insideArc(world, world.soldier, at))
+
+            val foe = world.foes[0]
+            foe.heading = 2.0
+            assertEquals(wanted, answers(world, foe, front), "A foe uses the cover beside him")
+            foe.posture = Posture.SHIELD
+            assertEquals(wanted, answers(world, foe, Math.toDegrees(2.0)), "A shield protects where he holds it")
+        }
+        val open = world(Vec2(30.0, 30.0), foe = Vec2(20.0, 20.0))
+        assertFalse(insideArc(open, open.foes[0], Vec2(20.0, 10.0)))
+    }
+
     /** A sandbag wall along y = 28 to 28.4, this wide, and a soldier somewhere south of it. */
     private fun sandbags(width: Double) = CoverKind.SANDBAG_WALL to Shape.Box(30.0 - width / 2, 28.0, width, 0.4)
 
