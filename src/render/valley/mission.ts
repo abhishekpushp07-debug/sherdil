@@ -34,7 +34,7 @@ export function missionScene(
   const cover = missionCover(world.m);
   const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles, world.m.modifiers, { reducedMotion });
   const bridge = missionBridge(world.m, landscape);
-  const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant);
+  const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant, reducedMotion);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh, health.mesh);
   if (bridge) scene.add(bridge);
   const breath = world.m.id === 1 && !reducedMotion && !world.m.modifiers.blizzard

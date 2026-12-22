@@ -90,7 +90,7 @@ function snowHeight(land: Group, mission: MissionDef) {
 }
 
 export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge: Group | null,
-  onPlant?: (surface: FootSurface) => void) {
+  onPlant?: (surface: FootSurface) => void, reducedMotion = false) {
   const deck = bridge?.getObjectByName('Weathered timber deck');
   const timber = deck ? new Box3().setFromObject(deck) : null;
   const snowAt = snowHeight(land, mission);
@@ -106,8 +106,9 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
 
   const contact = bootContact(heightAt);
-  const powder = footPowder(!!mission.modifiers.night);
-  mesh.add(contact.mesh, powder.mesh);
+  const powder = reducedMotion ? null : footPowder(!!mission.modifiers.night);
+  mesh.add(contact.mesh);
+  if (powder) mesh.add(powder.mesh);
   const feet = ['left.foot', 'right.foot'].map((name, slot) => ({
     slot,
     joint: hero.getObjectByName(name), lifted: false, x: Infinity, z: Infinity,
@@ -123,7 +124,7 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
     last = tick;
     x = hero.position.x;
     z = hero.position.z;
-    powder.update(tick);
+    powder?.update(tick);
     let changed = false;
     for (const foot of feet) {
       const { joint } = foot;
@@ -163,8 +164,10 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
       cursor = (cursor + 1) % trailCapacity;
       foot.x = sole.x;
       foot.z = sole.z;
-      const drift = powderTrail(dx, dz, elapsed);
-      if (drift) powder.kick(sole.x, y, sole.z, drift);
+      if (powder) {
+        const drift = powderTrail(dx, dz, elapsed);
+        if (drift) powder.kick(sole.x, y, sole.z, drift);
+      }
       changed = true;
     }
     contact.finish();

@@ -30,10 +30,12 @@ function terrain(tint: number[]): Group {
   return group;
 }
 
-function trial(mission: MissionDef, land: Group, bridge: Group | null = null, onPlant?: (surface: FootSurface) => void) {
+function trial(mission: MissionDef, land: Group, bridge: Group | null = null, onPlant?: (surface: FootSurface) => void,
+  reducedMotion = false,
+) {
   const world = createWorld(mission, 13, expectedLoadout(mission.id));
   const figure = playerView();
-  const tracks = footTracks(figure.root, land, mission, bridge, onPlant);
+  const tracks = footTracks(figure.root, land, mission, bridge, onPlant, reducedMotion);
   function update() {
     figure.update(world);
     tracks.update(world.tick);
@@ -98,6 +100,31 @@ test('valley tracks: shuffles leave prints without powder', () => {
   }
   assert.ok(tracks.mesh.count > 0);
   dispose();
+});
+
+test('valley tracks: particles freeze on redraw, settle after a gap and respect reduced motion', () => {
+  const mission = { ...missionById(1), obstacles: [] };
+  const live = trial(mission, terrain(snow));
+  const { mesh, origin } = powderLayer(live.tracks.mesh);
+  for (let i = 0; i < 40 && !mesh.visible; i++) live.travel();
+  assert.equal(mesh.visible, true);
+  const before = origin.array.slice();
+  const count = live.tracks.mesh.count;
+  live.update();
+  assert.deepEqual(origin.array, before);
+  assert.equal(live.tracks.mesh.count, count);
+  live.world.tick += 24;
+  live.world.p.pos.y -= 120;
+  live.update();
+  assert.equal(mesh.visible, false);
+  live.dispose();
+
+  const sounds: FootSurface[] = [];
+  const reduced = trial(mission, terrain(snow), null, surface => sounds.push(surface), true);
+  for (let i = 0; i < 40; i++) reduced.travel();
+  assert.ok(reduced.tracks.mesh.count > 0 && sounds.length > 0);
+  assert.equal(reduced.tracks.mesh.getObjectByName('Snow powder at planted boots'), undefined);
+  reduced.dispose();
 });
 
 test('valley tracks: stamp the actual grounded boot on the snow surface', () => {
