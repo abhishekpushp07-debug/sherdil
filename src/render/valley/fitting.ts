@@ -9,7 +9,7 @@ type Focus = 'uniforms' | 'guns' | 'helmets';
 const frames = {
   uniforms: { x: -.02, y: 1.34, z: -2.52, fov: 25, yaw: -.83, swing: .22 },
   guns:     { x: -.25, y: 1.22, z: -2.65, fov: 25.5, yaw: 1.07, swing: .09 },
-  helmets:  { x: .01, y: 1.61, z: -1.55, fov: 22, yaw: -.13, swing: .4 },
+  helmets:  { x: -.054, y: 1.575, z: -1.55, fov: 22, yaw: -.13, swing: .4 },
 } as const;
 
 export function fitting(image: HTMLImageElement, look: Look, focus: Focus) {
