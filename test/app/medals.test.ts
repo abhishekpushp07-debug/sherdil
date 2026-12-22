@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import table from '../../design/medals.json' with { type: 'json' };
+import { todayIst } from '../../src/platform/clock.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, seconds } from '../../src/core/sim.ts';
 import { check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
@@ -312,4 +313,41 @@ test('medals other: shraddhanjali earned', () => {
 test('medals other: shraddhanjali not yet', () => {
   assert.ok(!check(newSave(), { kind: 'claim' }).includes('shraddhanjali'));
   assert.ok(!check(newSave(), runFacts({ won: true })).includes('shraddhanjali'));
+});
+
+for (const [id, month, day] of [
+  ['azaadi', 8, 15], ['gantantra', 1, 26], ['vijay_diwas', 7, 26],
+] as const) {
+  const midnight = Date.UTC(2026, month - 1, day - 1, 18, 30);
+  test(`medals date: ${id} earned`, () => {
+    assert.ok(check(newSave(), runFacts({ today: todayIst(midnight) })).includes(id));
+  });
+  test(`medals date: ${id} not yet`, () => {
+    assert.ok(!check(newSave(), runFacts({ today: todayIst(midnight - 1) })).includes(id));
+  });
+}
+
+test('medals date: every id has a rule', () => {
+  const save = newSave();
+  save.daily.claims = 30;
+  save.totals.kills = 20000;
+  for (const kind of Object.keys(save.totals.byKind) as (keyof typeof save.totals.byKind)[]) {
+    save.totals.byKind[kind] = 500;
+  }
+  for (let i = 1; i <= 20; i++) {
+    save.stars[i] = 3;
+    save.marks[i] = { quick: true, healthy: true };
+  }
+  const days = ['2026-08-15', '2026-01-26', '2026-07-26'];
+  const won = [4,5,6,7,9,10,14,20].flatMap((mission, i) =>
+    check(save, runFacts({ mission, won: true, today: days[i%3]!, damageTaken: 0, hpLeft: 100 })));
+  const endless = runFacts({
+    mission: 21, seconds: 1200, kills: 1000, weapons: { insas: 8, lmg: 8, mortar: 8 },
+    saathi: ['gunner', 'medic', 'rifle', 'marksman'], saathiLevel: 5,
+  });
+  const observed = new Set([
+    ...won, ...check(save, endless), ...check(save, runFacts({ mission: 1, won: true, hpLeft: 9 })),
+    ...check(save, { kind: 'claim' }), ...check(save, { kind: 'tribute' }),
+  ]);
+  assert.deepEqual(observed, new Set(MEDAL_IDS));
 });

@@ -115,11 +115,12 @@ function counting(need: number, read: Counter['read'], when: MedalFacts['kind'] 
   return rule;
 }
 
+const onDate = (day: string) => onRun(f => /^\d{4}-/.test(f.today) && f.today.slice(5) === day);
 const survived = (seconds: number) => onRun(f => f.mission === ENDLESS.id && f.seconds >= seconds);
 const careerKills = (need: number) => counting(need, save => save.totals.kills);
 const byKind = (kind: EnemyKind, need: number) => counting(need, save => save.totals.byKind[kind]);
 
-const rules: Partial<Record<MedalId, Rule>> = {
+const rules: Record<MedalId, Rule> = {
   pehli_jeet: onRun(f => f.won),
   sher_choti: onRun(f => f.won && f.mission === 10),
   tilak: onRun(f => f.won && f.mission === 20),
@@ -152,6 +153,7 @@ const rules: Partial<Record<MedalId, Rule>> = {
   endless_5: survived(300), endless_10: survived(600), endless_20: survived(1200),
   roz_7: counting(7, save => save.daily.claims, 'claim'),
   roz_30: counting(30, save => save.daily.claims, 'claim'),
+  azaadi: onDate('08-15'), gantantra: onDate('01-26'), vijay_diwas: onDate('07-26'),
   shraddhanjali: (_, facts) => facts.kind === 'tribute',
 };
 
@@ -166,5 +168,5 @@ function squadMedals(facts: MedalFacts): MedalId[] {
 
 export function check(save: Save, facts: MedalFacts): MedalId[] {
   const squad = squadMedals(facts);
-  return MEDAL_IDS.filter(id => !Object.hasOwn(save.medals, id) && rules[id]?.(save, facts, squad));
+  return MEDAL_IDS.filter(id => !Object.hasOwn(save.medals, id) && rules[id](save, facts, squad));
 }
