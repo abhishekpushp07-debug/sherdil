@@ -67,9 +67,14 @@ function drawHelmet(c: Ctx, look: Partial<Look>, armoured = false): void {
       disc(c, 8.4, -3.3, 2.8, '#b4d7e4', PAL.ink, 1.5);
       disc(c, 8.4, 3.3, 2.8, '#b4d7e4', PAL.ink, 1.5);
       return;
-    case 'standard':
     case 'stripe':
+      line(c, -3.5, 0, 10, 0, '#f0cf57', 2.6);
+      return;
     case 'gold':
+      disc(c, 3, 0, 8, '#c9a227', PAL.ink, 1.3);
+      disc(c, 1.2, -3, 1.2, PAL.white);
+      return;
+    case 'standard':
       return;
   }
   return assertNever(helmet);

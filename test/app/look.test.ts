@@ -106,3 +106,25 @@ test('look: snow cover and goggles differ', () => {
   assert.ok(lenses[0]!.y * lenses[1]!.y < 0);
   assert.ok(!marks.some(mark => mark.mode === 'fill' && mark.colour === PAL.white));
 });
+
+test('look: stripe and gold use their colours', () => {
+  const { c, marks } = fakeCanvas();
+  const looks = new Set<string>();
+  for (const row of shop.helmets) {
+    marks.length = 0;
+    const look = lookFor({ uniform: 'black', gun: 'steel', helmet: row.id });
+    drawSoldier(c, 40, 50, 0, null, false, look);
+    looks.add(JSON.stringify(marks));
+    if (row.id === 'stripe') {
+      const stripe = marks.find(mark => mark.mode === 'stroke' && mark.colour === '#f0cf57')?.path[0];
+      assert.ok(stripe?.kind === 'line' && stripe.to[0] - stripe.from[0] >= 10 && stripe.from[1] === stripe.to[1]);
+    }
+    if (row.id === 'gold') {
+      assert.ok(marks.some(mark => mark.mode === 'fill' && mark.colour === '#c9a227'
+        && mark.path.some(shape => shape.kind === 'arc' && shape.r >= 7)));
+      assert.ok(marks.some(mark => mark.mode === 'fill' && mark.colour === PAL.white
+        && mark.path.some(shape => shape.kind === 'arc' && shape.r < 2)));
+    }
+  }
+  assert.equal(looks.size, 6);
+});
