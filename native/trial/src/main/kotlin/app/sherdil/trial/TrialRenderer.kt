@@ -1,6 +1,5 @@
 package app.sherdil.trial
 
-import android.content.res.AssetManager
 import android.util.Log
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
@@ -10,7 +9,7 @@ import com.google.android.filament.SwapChain
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 
-internal class TrialRenderer(private val engine: Engine, assets: AssetManager) {
+internal class TrialRenderer(private val engine: Engine, assets: TrialAssets) {
     private companion object {
         const val TURN_NANOS = 8_000_000_000L
     }

@@ -5,11 +5,13 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.Choreographer
+import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.widget.TextView
 import com.google.android.filament.Engine
 import com.google.android.filament.SwapChain
 import com.google.android.filament.gltfio.Gltfio
@@ -17,12 +19,6 @@ import com.google.android.filament.gltfio.Gltfio
 class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCallback {
     companion object {
         private const val TAG = "SherdilTrial"
-
-        init {
-            // Gltfio initializes Filament before loading its own JNI library.
-            Gltfio.init()
-            Log.i(TAG, "Filament and gltfio JNI initialized")
-        }
     }
 
     private lateinit var engine: Engine
@@ -39,10 +35,25 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            TrialAssets.load(assets::open, ::startTrial)
+        } catch (error: TrialAssetException) {
+            Log.e(TAG, "Trial asset error ${error.message}")
+            setContentView(TextView(this).apply {
+                gravity = Gravity.CENTER
+                text = getString(R.string.asset_error, error.path)
+            })
+        }
+    }
+
+    private fun startTrial(loaded: TrialAssets) {
+        // Gltfio initializes Filament before loading its own JNI library.
+        Gltfio.init()
+        Log.i(TAG, "Filament and gltfio JNI initialized")
         engine = Engine.create(Engine.Backend.OPENGL)
         check(engine.isValid && engine.backend == Engine.Backend.OPENGL)
         Log.i(TAG, "engine created id=${System.identityHashCode(engine)} backend=${engine.backend} valid=true")
-        renderer = TrialRenderer(engine, assets)
+        renderer = TrialRenderer(engine, loaded)
         surfaceView = SurfaceView(this).apply {
             contentDescription = getString(R.string.app_name)
             holder.addCallback(this@TrialActivity)
@@ -53,6 +64,7 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
     override fun onResume() {
         super.onResume()
         enterImmersiveMode()
+        if (!::surfaceView.isInitialized) return
         resumed = true
         Log.i(TAG, "resume callbacks=$callbackTotal")
         updateFrameDelivery()
@@ -73,9 +85,11 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
     }
 
     override fun onPause() {
-        resumed = false
-        updateFrameDelivery()
-        Log.i(TAG, "pause callbacks=$callbackTotal")
+        if (::surfaceView.isInitialized) {
+            resumed = false
+            updateFrameDelivery()
+            Log.i(TAG, "pause callbacks=$callbackTotal")
+        }
         super.onPause()
     }
 
@@ -136,11 +150,13 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
     }
 
     override fun onDestroy() {
-        surfaceView.holder.removeCallback(this)
-        releaseSwapChain()
-        renderer.destroy()
-        engine.destroy()
-        Log.i(TAG, "engine destroyed id=${System.identityHashCode(engine)}")
+        if (::surfaceView.isInitialized) {
+            surfaceView.holder.removeCallback(this)
+            releaseSwapChain()
+            renderer.destroy()
+            engine.destroy()
+            Log.i(TAG, "engine destroyed id=${System.identityHashCode(engine)}")
+        }
         super.onDestroy()
     }
 }

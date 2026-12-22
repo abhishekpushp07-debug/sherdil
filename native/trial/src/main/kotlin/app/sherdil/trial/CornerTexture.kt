@@ -1,6 +1,5 @@
 package app.sherdil.trial
 
-import android.content.res.AssetManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -18,14 +17,13 @@ import com.google.android.filament.VertexBuffer.VertexAttribute
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-internal class CornerTexture(private val engine: Engine, private val scene: Scene, assets: AssetManager) {
+internal class CornerTexture(private val engine: Engine, private val scene: Scene, assets: TrialAssets) {
     private companion object {
-        const val IMAGE = "textures/corners.rgba"
         const val STRIDE = 20
     }
 
-    private val material = assets.buffer("materials/corners.filamat").let {
-        Material.Builder().payload(it, it.remaining()).build(engine)
+    private val material = assets.cornersMaterial.let { bytes ->
+        Material.Builder().payload(bytes.uploadBuffer(), bytes.size).build(engine)
     }
     private val instance = material.createInstance()
     private val texture = Texture.Builder()
@@ -46,12 +44,11 @@ internal class CornerTexture(private val engine: Engine, private val scene: Scen
     private val entity = engine.entityManager.create()
 
     init {
-        val pixels = assets.buffer(IMAGE)
+        val pixels = assets.pixels.uploadBuffer()
         val count = pixels.remaining()
-        require(count == 16) { "$IMAGE expected 16 RGBA bytes, read $count" }
         val upload = Texture.PixelBufferDescriptor(pixels, Texture.Format.RGBA, Texture.Type.UBYTE)
         upload.setCallback(Handler(Looper.getMainLooper())) {
-            Log.i("SherdilTrial", "texture $IMAGE upload released bytes=$count")
+            Log.i("SherdilTrial", "texture ${TrialAssets.IMAGE} upload released bytes=$count")
         }
         texture.setImage(engine, 0, upload)
         instance.setParameter("corners", texture, TextureSampler(
@@ -79,11 +76,6 @@ internal class CornerTexture(private val engine: Engine, private val scene: Scen
             .receiveShadows(false)
             .build(engine, entity)
         scene.addEntity(entity)
-    }
-
-    private fun AssetManager.buffer(path: String): ByteBuffer {
-        val bytes = open(path).use { it.readBytes() }
-        return ByteBuffer.allocateDirect(bytes.size).apply { put(bytes); flip() }
     }
 
     private fun ByteBuffer.vertex(x: Float, y: Float, u: Float, v: Float) {

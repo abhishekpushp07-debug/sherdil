@@ -1,6 +1,5 @@
 package app.sherdil.trial
 
-import android.content.res.AssetManager
 import android.opengl.Matrix
 import android.util.Log
 import com.google.android.filament.Box
@@ -12,13 +11,10 @@ import com.google.android.filament.Scene
 import com.google.android.filament.VertexBuffer
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
-internal class Triangle(private val engine: Engine, private val scene: Scene, assets: AssetManager) {
+internal class Triangle(private val engine: Engine, private val scene: Scene, assets: TrialAssets) {
     private companion object {
         // tools/pack_triangle.py writes the vertex block followed by unsigned short indices.
-        const val MESH = "meshes/triangle.bin"
         const val VERTEX_COUNT = 387
         const val INDEX_COUNT = 1155
         const val STRIDE = 16
@@ -26,8 +22,7 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
         const val INDEX_BYTES = INDEX_COUNT * Short.SIZE_BYTES
     }
 
-    private val material = assets.open("materials/triangle.filamat").use {
-        val bytes = it.readBytes()
+    private val material = assets.triangleMaterial.let { bytes ->
         Material.Builder().payload(bytes.uploadBuffer(), bytes.size).build(engine)
     }
     private val instance = material.createInstance()
@@ -48,11 +43,8 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
     private val model = FloatArray(16)
 
     init {
-        val mesh = assets.open(MESH).use { it.readBytes() }
-        require(mesh.size == VERTEX_BYTES + INDEX_BYTES) {
-            "$MESH expected ${VERTEX_BYTES + INDEX_BYTES} bytes, read ${mesh.size}"
-        }
-        Log.i("SherdilTrial", "mesh $MESH bytes=${mesh.size}")
+        val mesh = assets.mesh
+        Log.i("SherdilTrial", "mesh ${TrialAssets.MESH} bytes=${mesh.size}")
         vertices.setBufferAt(engine, 0, mesh.uploadBuffer(0, VERTEX_BYTES))
         indices.setBuffer(engine, mesh.uploadBuffer(VERTEX_BYTES, INDEX_BYTES))
         // Separate transforms keep the reference circle still while the triangle rotates.
@@ -70,12 +62,6 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
             .build(engine, id)
         scene.addEntity(id)
     }
-
-    private fun ByteArray.uploadBuffer(offset: Int = 0, count: Int = size) =
-        ByteBuffer.allocateDirect(count).order(ByteOrder.LITTLE_ENDIAN).apply {
-            put(this@uploadBuffer, offset, count)
-            flip()
-        }
 
     fun rotateClockwise(degrees: Float) {
         Matrix.setRotateM(model, 0, -degrees, 0f, 0f, 1f)
