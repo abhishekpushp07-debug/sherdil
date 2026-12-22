@@ -177,13 +177,18 @@ class MoveEdgeTest {
         assertEquals(1.0 + (54 * 6.0 + 65 * 4.2) / 30, world.soldier.pos.y, 1e-9)
     }
 
-    /** Two thin walls, two boulders, or one of each, this far apart around x = 10. */
+    /** Walls, boulders and passages that leave this many metres free around x = 10. */
     private fun gaps(metres: Double): List<Array<Shape>> {
         val west = 10 - metres / 2
         val east = 10 + metres / 2
         val planks = arrayOf<Shape>(Shape.Box(west - 3, 9.95, 3.0, 0.1), Shape.Box(east, 9.95, 3.0, 0.1))
         val boulders = arrayOf<Shape>(Shape.Circle(west - 1, 10.0, 1.0), Shape.Circle(east + 1, 10.0, 1.0))
-        return listOf(planks, boulders, arrayOf(boulders[0], planks[1]), arrayOf(planks[1], boulders[0]))
+        val corridor = arrayOf<Shape>(Shape.Box(west - 3, 9.0, 3.0, 2.0), Shape.Box(east, 9.0, 3.0, 2.0))
+        // Two metres wide at both ends, narrower in two steps towards the middle.
+        val funnel = listOf(9.2 to 1.0, 9.6 to 0.6).flatMap { (north, side) ->
+            listOf(Shape.Box(6.0, north, 4 - side, 2 * (10 - north)), Shape.Box(10 + side, north, 4 - side, 2 * (10 - north)))
+        }.toTypedArray<Shape>() + planks
+        return listOf(planks, boulders, arrayOf(boulders[0], planks[1]), arrayOf(planks[1], boulders[0]), corridor, funnel)
     }
 
     /** Runs or sprints at the gap from two metres away and tells whether he reaches the other side. */
@@ -200,6 +205,7 @@ class MoveEdgeTest {
 
     @Test
     fun `Move · a gap narrower than a body stops him from both ends`() {
+        // Between two round things less than a centimetre too close, he may slip past the tightest point within one piece of a move.
         for (metres in listOf(0.1, 0.6, 0.69)) for ((index, cover) in gaps(metres).withIndex()) {
             for (side in listOf(1, -1)) for (degrees in -15..15) for (sprint in listOf(false, true)) {
                 assertFalse(passes(cover, side, degrees, x = 9.8, sprint), "$metres m, cover $index, side $side, $degrees degrees, sprint $sprint")
@@ -208,9 +214,11 @@ class MoveEdgeTest {
     }
 
     @Test
-    fun `Move · a gap just wider than a body lets him through`() {
-        for ((index, cover) in gaps(0.71).withIndex()) for (side in listOf(1, -1)) for (x in listOf(9.8, 10.0, 10.2)) for (sprint in listOf(false, true)) {
-            assertTrue(passes(cover, side, 0, x, sprint), "Cover $index, side $side, from $x, sprint $sprint")
+    fun `Move · a gap as wide as a body lets him through`() {
+        for (metres in listOf(0.7, 0.71, 0.9)) for ((index, cover) in gaps(metres).withIndex()) {
+            for (side in listOf(1, -1)) for (x in listOf(9.8, 10.0, 10.2)) for (sprint in listOf(false, true)) {
+                assertTrue(passes(cover, side, 0, x, sprint), "$metres m, cover $index, side $side, from $x, sprint $sprint")
+            }
         }
     }
 }
