@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pauseStep, worldRuns, type PauseState } from '../../src/app/pause.ts';
+import { countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
 
 test('pause: only running lets the world move', () => {
   assert.equal(worldRuns({ kind: 'running' }), true);
@@ -26,4 +26,26 @@ test('pause: button opens and resume counts down', () => {
   assert.equal(pauseStep(running, 'restart'), running);
   assert.equal(pauseStep(countdown, 'resume'), countdown);
   assert.equal(pauseStep(confirm, 'open'), confirm);
+});
+
+test('pause: countdown shows 3 2 1 then runs', () => {
+  let state = pauseStep({ kind: 'paused' }, 'resume');
+  assert.equal(countdownNumber(state), 3);
+  assert.equal(tickCountdown(state, -1), state);
+  assert.equal(tickCountdown(state, NaN), state);
+
+  state = tickCountdown(state, 0.99);
+  assert.equal(countdownNumber(state), 3);
+  state = tickCountdown(state, 0.01);
+  assert.equal(countdownNumber(state), 2);
+  state = tickCountdown(state, 0.37);
+  assert.equal(countdownNumber(state), 2);
+  state = tickCountdown(state, 0.63);
+  assert.equal(countdownNumber(state), 1);
+  state = tickCountdown(state, 0.19);
+  assert.equal(countdownNumber(state), 1);
+  state = tickCountdown(state, 0.81);
+  assert.equal(countdownNumber(state), null);
+  assert.equal(worldRuns(state), true);
+  assert.equal(tickCountdown(state, 99), state);
 });

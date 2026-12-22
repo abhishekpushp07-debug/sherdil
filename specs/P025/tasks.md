@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P025.01 [SOL] [T1] Define the pause states
 - [x] P025.02 [SOL] [T1] Change state from pause events
-- [ ] P025.03 [SOL] [T1] Count down three, two, one
+- [x] P025.03 [SOL] [T1] Count down three, two, one
 - [ ] P025.04 [ASTRA] [T1] Stop stepping while paused
 - [ ] P025.05 [SOL] [T1] Add the pause strings
 - [ ] P025.06 [SOL] [T1] Point the design list at string keys

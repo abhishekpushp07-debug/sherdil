@@ -27,3 +27,18 @@ export function pauseStep(state: PauseState, event: PauseEvent): PauseState {
   }
   return state;
 }
+
+// Uneven frame deltas can leave tiny residues at exact second boundaries.
+const COUNTDOWN_EPSILON = 1e-9;
+
+export function tickCountdown(state: PauseState, dtSeconds: number): PauseState {
+  if (state.kind !== 'countdown' || !Number.isFinite(dtSeconds) || dtSeconds <= 0) return state;
+  const seconds = state.seconds - dtSeconds;
+  return seconds <= COUNTDOWN_EPSILON ? { kind: 'running' } : { kind: 'countdown', seconds };
+}
+
+export function countdownNumber(state: PauseState): 3 | 2 | 1 | null {
+  if (state.kind !== 'countdown') return null;
+  const number = Math.ceil(state.seconds - COUNTDOWN_EPSILON);
+  return number === 3 || number === 2 || number === 1 ? number : null;
+}
