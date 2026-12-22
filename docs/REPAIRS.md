@@ -336,3 +336,5 @@ P040.20 | missing file | was: src/core/types.ts, src/core/combat.ts, test/core.t
 P041.01 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
 
 P041.02 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
+
+P041.03 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.

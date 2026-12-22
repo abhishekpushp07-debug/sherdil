@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P041.01 [SOL] [T1] Test the Gussa power (repaired)
 - [x] P041.02 [SOL] [T1] Test the Goli ammo power (repaired)
-- [ ] P041.03 [SOL] [T1] Test the Roshni light power
+- [x] P041.03 [SOL] [T1] Test the Roshni light power (repaired)
 - [ ] P041.04 [SOL] [T1] Test the Tiranga power
 - [ ] P041.05 [SOL] [T1] Test the Hawai air strike
 - [ ] P041.06 [SOL] [T1] Test the Dawai medical box
@@ -49,7 +49,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Read the cool
 ### P041.03  Test the Roshni light power   [SOL] [T1]
 Goal:   A test proves roshni gives 12 seconds of sight and slows every living enemy for 6 seconds.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/combat.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "power roshni" that places that pick-up on the soldier and calls updatePickups. 2. Spawn three enemies before pickup. 3. Assert p.reveal is 12 and each enemy slow is 6. 4. Assert vision is no longer limited on a night mission copy.
 Check:  npm run test:one -- "power roshni"
 Expect: 1 pass, 0 fail

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fireWeapons } from '../../src/core/combat.ts';
+import { fireWeapons, vision } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
@@ -42,4 +42,22 @@ test('power goli', () => {
   collectAtPlayer(world, 'goli');
   assert.equal(world.p.goli, 6);
   assertRifleEffect(world, 9, 1.5);
+});
+
+test('power roshni', () => {
+  const world = fresh();
+  const fullSight = vision(world);
+  const night = missionById(5).modifiers.night;
+  assert.ok(night);
+  world.m = { ...world.m, modifiers: { ...world.m.modifiers, night: { ...night } } };
+  assert.equal(vision(world), night.vision);
+  const { x, y } = world.p.pos;
+  spawn(world, 'sipahi', { x: x + 100, y }, Math.PI, false);
+  spawn(world, 'drone', { x: x - 180, y }, 0, false);
+  spawn(world, 'bhaari', { x, y: y + 350 }, -Math.PI / 2, false);
+
+  collectAtPlayer(world, 'roshni');
+  assert.equal(world.p.reveal, 12);
+  assert.deepEqual(world.enemies.map(({ slow }) => slow), [6, 6, 6]);
+  assert.equal(vision(world), fullSight);
 });
