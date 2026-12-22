@@ -1,5 +1,5 @@
 import shop from '../../design/shop.json' with { type: 'json' };
-import type { SoldierLook } from '../render/draw.ts';
+import { type Ctx, drawSoldier, type SoldierLook } from '../render/draw.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import { SCREENS } from './screens.ts';
 import type { Controller } from './router.ts';
@@ -71,6 +71,9 @@ export function faceAt(seconds: number): number {
 export const RESULT_EXIT = 'home';
 
 type HomeOptions = {
+  portrait(c: Ctx, seconds: number, angle: number, look: SoldierLook): boolean;
+  reduced(): boolean;
+  dismiss(): void;
   getSave(): Save;
   today(): string;
   t(key: string): string;
@@ -79,19 +82,34 @@ type HomeOptions = {
 
 const homeLayout = SCREENS.find(screen => screen.id === 'home')!;
 
+const body = { ...homeLayout, elements: homeLayout.elements.filter(e => e.kind !== 'panel') };
+const panel = homeLayout.elements.find(e => e.kind === 'panel')!;
+
 export function createHomeController(options: HomeOptions) {
   function read() {
     return homeView(options.getSave(), options.today());
   }
   let view = read();
+  let started: number | undefined;
   return {
-    enter() { view = read(); },
-    leave() {},
+    enter() { view = read(); started = undefined; },
+    leave() { options.dismiss(); },
     get view() { return view; },
     action(_content: string) { return { kind: 'stay' } as const; },
     draw(c, now) {
+      started ??= now;
+      const seconds = options.reduced() ? 0 : (now - started) / 1000;
+      const angle = faceAt(seconds);
+      const look = uniformLook(options.getSave().wearing.uniform);
+      if (!options.portrait(c, seconds, angle, look)) {
+        c.save();
+        c.translate(panel.x + panel.w / 2, panel.y + panel.h / 2);
+        c.scale(6, 6);
+        drawSoldier(c, 0, 0, angle, null, false, look);
+        c.restore();
+      }
       const pressed = options.getPressed(now);
-      drawScreen(c, homeLayout, options.t, {
+      drawScreen(c, body, options.t, {
         values: {
           coins: { caption: String(view.coins), fraction: 0 },
           stars: { caption: String(view.stars) + ' / ' + view.maxStars, fraction: view.stars / view.maxStars },

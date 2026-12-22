@@ -49,3 +49,5 @@ P019.10 | missing file | was: src/app/story.ts, src/web/main.ts | now: src/app/s
 P019.14 | missing file | was: src/app/story.ts | now: src/app/story.ts, src/web/main.ts. Schedule only active transitions and honor the page motion setting.
 
 P019.17 | missing file | was: src/web/main.ts, test/app/story.test.ts | now: src/web/main.ts, test/app/story.test.ts, src/app/story.ts. The step defining afterResult needs the module named in the instructions.
+
+P020.13 | missing file | was: src/app/home.ts | now: src/app/home.ts, src/web/main.ts, src/web/valley.ts. Render the live scene using the shared WebGL surface. Retain the design-sized tactical figure as fallback.

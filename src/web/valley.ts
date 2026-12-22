@@ -1,3 +1,5 @@
+import { chowki } from '../render/valley/chowki.ts';
+import type { SoldierLook } from '../render/draw.ts';
 import restingSentry from '../../art/valley/portrait.webp';
 import { valleySurface } from '../platform/valleySurface.ts';
 import { PCFShadowMap, WebGLRenderer } from 'three';
@@ -31,6 +33,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let portrait: ReturnType<typeof establish> | undefined;
   let still: HTMLImageElement | undefined;
 
+  let quarters: ReturnType<typeof chowki> | undefined;
   let field: ReturnType<typeof missionScene> | undefined;
   let titleStart: number | undefined;
   let titleSettled = false;
@@ -63,12 +66,13 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
 
   function dismiss(): void {
     muteFootsteps();
-    const view = field ?? portrait;
+    const view = field ?? portrait ?? quarters;
     if (!view) return;
     view.dispose();
     release(view.scene);
     renderer?.renderLists.dispose();
     portrait = undefined;
+    quarters = undefined;
     field = undefined;
     drawnTick = -1;
   }
@@ -102,7 +106,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (renderer && available() && (!titleSettled || !portrait || sizeDirty)) {
-        if (field) dismiss();
+        if (field || quarters) dismiss();
         portrait ??= establish(image);
         fit(renderer);
         titleStart ??= now;
@@ -129,6 +133,26 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       } else c.drawImage(still, 0, 0, 720, 1280);
     }
     return true;
+  }
+  function home(c: Ctx, atlas: HTMLImageElement, seconds: number, angle: number, look: SoldierLook): boolean {
+    if (!atlas.naturalWidth) return false;
+    try {
+      if (renderer === undefined) renderer = rendererFor(surface);
+      if (renderer && available()) {
+        if (!quarters) {
+          dismiss();
+          quarters = chowki(atlas);
+        }
+        fit(renderer);
+        quarters.advance(seconds, angle, look);
+        renderer.render(quarters.scene, quarters.camera);
+        c.clearRect(0, 0, 720, 600);
+        return true;
+      }
+    } catch (error) {
+      disabled(error);
+    }
+    return false;
   }
   function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean): boolean {
     if (!playing) muteFootsteps();
@@ -159,5 +183,5 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       return false;
     }
   }
-  return { layout, title, play, switchView, available, dismiss, muteFootsteps, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
+  return { layout, title, home, play, switchView, available, dismiss, muteFootsteps, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
 }

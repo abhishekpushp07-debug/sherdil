@@ -578,6 +578,9 @@ const storyCards = createStoryController('intro', set => {
 });
 const home = createHomeController({
   getSave: () => save, today: systemClock().today, t: L, getPressed,
+  portrait: (ctx, seconds, angle, look) => valley.home(ctx, epilogue, seconds, angle, look),
+  reduced: () => !!reducedMotion?.matches,
+  dismiss: valley.dismiss,
 });
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
@@ -608,6 +611,7 @@ let loop = loopNew();
 // Static screens repaint on demand. Multiple events before a frame share one redraw.
 let pending = false;
 let snowTimer = 0;
+let homeTimer = 0;
 function invalidate(): void {
   if (pending) return;
   pending = true;
@@ -688,6 +692,12 @@ function frame(now: number): void {
       if (resetGuard.active) invalidate();
     }
     if (id === 'story' && storyCards.state.kind === 'card' && storyCards.state.pressedAt !== null) invalidate();
+    if (id === 'home' && !pageAway && !reducedMotion?.matches && !homeTimer) {
+      homeTimer = window.setTimeout(() => {
+        homeTimer = 0;
+        if (route && top(route.stack) === 'home' && !pageAway) invalidate();
+      }, 32);
+    }
     if (showNumbers) drawNumbers(c, layout);
     c.restore();
     if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();

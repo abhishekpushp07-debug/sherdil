@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.10 [SOL] [T1] Let the soldier be drawn in colours
 - [x] P020.11 [SOL] [T1] Read the worn uniform colours
 - [x] P020.12 [SOL] [T1] Turn the soldier slowly
-- [ ] P020.13 [SOL] [T5] Draw the large soldier
+- [x] P020.13 [SOL] [T5] Draw the large soldier (repaired)
 - [ ] P020.14 [SOL] [T1] Fill the coin bar
 - [ ] P020.15 [SOL] [T1] Fill the star bar
 - [ ] P020.16 [SOL] [T5] Draw the two badges
@@ -140,7 +140,7 @@ If stuck: Angles are in radians, matching the face value used in play.
 ### P020.13  Draw the large soldier   [SOL] [T5]
 Goal:   The soldier stands six times normal size in the middle panel, turning.
 Read:   src/app/home.ts, src/render/draw.ts
-Change: src/app/home.ts
+Change: src/app/home.ts, src/web/main.ts, src/web/valley.ts
 Do:     1. Save the canvas, move to the panel centre and scale by six. 2. Call drawSoldier at zero, zero with faceAt, no band, not carrying and the worn colours. 3. Restore the canvas. 4. Check that he stays inside the 400 by 400 panel at every angle.
 Check:  LOOK: after npm run build open ?dev=1&screen=home; a large soldier in the worn colours turns slowly inside the panel.
 Expect: a big turning soldier inside the panel
