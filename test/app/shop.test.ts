@@ -175,3 +175,25 @@ test('shop: unknown id and empty save are safe', () => {
   assert.equal(earned.kind, 'ok');
   assert.equal(earned.save.coins, 0);
 });
+
+test('shop: buying changes only coins and owned', () => {
+  const save = newSave();
+  save.coins = 1000;
+  save.stars[1] = 3;
+  save.totals.kills = 19;
+  save.seen.push('bunker');
+  const before = structuredClone(save);
+  const purchase = buy(save, 'helmets:goggles');
+  assert.equal(purchase.kind, 'ok');
+  const after = { ...before, coins: 100, owned: { ...before.owned, helmets: ['standard', 'goggles'] } };
+  assert.deepEqual(purchase.save, after);
+  const equipped = wear(purchase.save, 'helmets:goggles');
+  assert.equal(equipped.kind, 'ok');
+  assert.deepEqual(equipped.save, { ...after, wearing: { ...before.wearing, helmet: 'goggles' } });
+  assert.deepEqual(purchase.save, after);
+  assert.deepEqual(save, before);
+
+  for (const row of [...Object.values(shop).flat(), ...ITEMS]) {
+    assert.ok(!('strength' in row) && !('speed' in row), row.id);
+  }
+});
