@@ -99,6 +99,12 @@ function wardrobe(mesh: SkinnedMesh) {
   };
 }
 
+// A minimum-jerk turn comes to rest without a snap at either end of the glance.
+function settle(seconds: number, start: number, duration: number): number {
+  const t = Math.min(1, Math.max(0, (seconds - start) / duration));
+  return t * t * t * (10 + t * (6 * t - 15));
+}
+
 export function chowki(image: HTMLImageElement) {
   const scene = new Scene(), camera = new PerspectiveCamera(60, 9 / 16, .1, 12);
   camera.position.set(0, 1.5, -4.88);
@@ -125,8 +131,14 @@ export function chowki(image: HTMLImageElement) {
     root.rotation.y = .80 + angle;
     figure.pose(seconds, 0, 0, false, stance);
     chest.rotation.y += .025 * Math.sin(.79 * seconds);
-    head.rotation.x -= .024 + .016 * Math.sin(1.15 * seconds);
-    head.rotation.y += -.32 + .064 * Math.sin(.86 * seconds);
+    // Check the ridge, then glance down the path. The unequal holds drift
+    // against the eight-second turntable, leaving the shoulders and sights alone.
+    const watch = seconds % 10.7;
+    const ridge = settle(watch, .18, .78) - settle(watch, 1.74, 1.13);
+    const path = settle(watch, 4.86, .88) - settle(watch, 6.82, .96);
+    head.rotation.y += -.32 - .40 * ridge + .35 * path;
+    head.rotation.x += -.024 + .058 * ridge - .071 * path;
+    head.rotation.z += .018 * ridge - .012 * path;
     // Lower the weapon and both solved arms about the shoulder line to preserve the grips.
     rifle.position.y -= left.position.y;
     rifle.position.applyQuaternion(low);
