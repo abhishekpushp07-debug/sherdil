@@ -1,0 +1,98 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Part
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+
+enum class Mood { CALM, ENGAGED, SEARCHING }
+
+/** Where the soldier was, the tick he was noticed there, and the message that carried the news. */
+data class Contact(val place: Vec2, val seen: Long, val message: Long) {
+    internal fun digest(into: Digest) = with(into) {
+        add(place)
+        add(seen)
+        add(message)
+    }
+}
+
+class Member internal constructor(val id: Long) {
+    internal fun copy() = Member(id)
+
+    internal fun digest(into: Digest) = into.add(id)
+}
+
+/** Men who fight together. The members are in id order, and the fallen stay on the list. */
+class Squad internal constructor(val id: Long, val members: List<Member>) {
+    var state = Mood.CALM
+        internal set
+
+    /** The newest contact that a shout or a radio gave this squad. A man who missed it does not know it. */
+    var lastKnown: Contact? = null
+        internal set
+
+    internal fun copy() = Squad(id, members.map { it.copy() }).also {
+        it.state = state
+        it.lastKnown = lastKnown
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        addAll(members) { it.digest(this) }
+        add(state)
+        addOptional(lastKnown) { it.digest(this) }
+    }
+}
+
+/** Every squad in the world, and what its men tell each other. */
+class Squads private constructor(private val plan: SquadPlan) : Part {
+    private val byId = sortedMapOf<Long, Squad>()
+    private val byFoe = hashMapOf<Long, Squad>()
+
+    /** In id order. */
+    val all: Collection<Squad> get() = byId.values
+
+    /** The squad of this foe. A man who appeared after this tick's AI stage has none until the next tick. */
+    operator fun get(foe: Foe): Squad? = byFoe[foe.id]
+
+    private fun add(squad: Squad) {
+        byId[squad.id] = squad
+        for (member in squad.members) byFoe[member.id] = squad
+    }
+
+    /** A man nobody planned for forms his own squad. */
+    internal fun enlist(world: World) {
+        for (foe in world.foes.filter { it.id !in byFoe }.sortedBy { it.id }) {
+            add(Squad(if (byId.isEmpty()) 1 else byId.lastKey() + 1, listOf(Member(foe.id))))
+        }
+    }
+
+    override fun copy() = Squads(plan).also { copy -> all.forEach { copy.add(it.copy()) } }
+
+    override fun digest(into: Digest) = with(into) {
+        plan.digest(this)
+        addAll(all) { it.digest(this) }
+    }
+
+    companion object {
+        internal const val NAME = "n025"
+
+        /** The squads the rules keep. Before the first tick of a world without a plan this only shows what they will be. */
+        fun of(world: World): Squads = world.parts[NAME] as Squads? ?: build(world, SquadPlan())
+
+        internal fun build(world: World, plan: SquadPlan) = Squads(plan).also { squads ->
+            for (squad in plan.squads) squads.add(Squad(squad.id, squad.members.sorted().map(::Member)))
+            squads.enlist(world)
+        }
+    }
+}
+
+/** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
+fun Rules.withSquads(): Rules = with(Stage.AI) { world ->
+    val squads = Squads.of(world)
+    world.parts[Squads.NAME] = squads
+    squads.enlist(world)
+}
