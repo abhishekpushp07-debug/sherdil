@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Color, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
+import { Color, DataTexture, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { WEAPONS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { fxNew, fxStep, PAL } from '../../src/render/draw.ts';
 import { makeEffects } from '../../src/render/valley/effects.ts';
+import { release } from '../../src/render/valley/release.ts';
 import { follow, valleyCamera } from '../../src/render/valley/camera.ts';
 import { playerView } from '../../src/render/valley/movement.ts';
 
@@ -463,4 +464,35 @@ test('valley: nearby cases cast and receive light on the snow without a permanen
   effects.update(world, fx);
   assert.equal(cases.castShadow, false);
   assert.equal(cases.count, 0);
+});
+
+test('valley: case edges catch light and worn paint stays on the case batch', () => {
+  const effects = makeEffects();
+  const cases = instanced(effects.root, 'pickup-cases');
+  const { geometry, material } = cases;
+  assert.ok(material instanceof MeshStandardMaterial && material.map instanceof DataTexture);
+  assert.notEqual(material, instanced(effects.root, 'pickup-canisters').material);
+  assert.notEqual(geometry, instanced(effects.root, 'objective-border').geometry);
+  geometry.computeBoundingBox();
+  assert.deepEqual(geometry.boundingBox!.getSize(new Vector3()).toArray(), [1, 1, 1]);
+  const normal = geometry.getAttribute('normal');
+  let chamfer = 0;
+  for (let i = 0; i < normal.count; i++) {
+    if (Math.abs(normal.getX(i) * normal.getZ(i)) > .1) chamfer++;
+  }
+  assert.ok(chamfer > 0 && normal.count <= 324);
+  const { data, width, height } = material.map.image;
+  assert.ok(data instanceof Uint8Array);
+  assert.ok(width === 128 && height === width && material.map.generateMipmaps);
+  const average = (row: number) => {
+    let sum = 0;
+    for (let i = 0; i < width; i++) sum += data[4 * (row * width + i)]!;
+    return sum / width;
+  };
+  assert.ok(average(64) > average(10) + 28);
+  assert.ok(average(125) > average(64));
+  let freed = 0;
+  material.map.addEventListener('dispose', () => freed++);
+  release(effects.root);
+  assert.equal(freed, 1);
 });

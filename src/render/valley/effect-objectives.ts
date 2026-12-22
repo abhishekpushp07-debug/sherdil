@@ -6,6 +6,7 @@ import { clamp, dist2 } from '../../core/geom.ts';
 import { STOP_R } from '../../core/goals.ts';
 import type { World } from '../../core/types.ts';
 import { destination } from '../destination.ts';
+import { fieldCase } from './case-finish.ts';
 import { flatRing, instances, METRES, seen, visibleLine } from './effect-pool.ts';
 import type { Sight } from './effect-pool.ts';
 
@@ -35,7 +36,8 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
   const blocks = new BoxGeometry();
   const rings = instances('objective-ring', flatRing(0.97), outline, 1);
   const borders = instances('objective-border', blocks, outline, 4);
-  const cases = instances('pickup-cases', blocks, prop, 96);
+  const kit = fieldCase();
+  const cases = instances('pickup-cases', kit.geometry, kit.material, 96);
   cases.mesh.receiveShadow = true;
   const canisters = instances('pickup-canisters', new CylinderGeometry(0.5, 0.5, 1, 8), prop, 224);
   const progress = new Mesh(flatRing(0.94, PROGRESS_SEGMENTS), new MeshBasicMaterial({
