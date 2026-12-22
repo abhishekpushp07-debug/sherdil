@@ -1,7 +1,7 @@
 import { tap } from '../../src/app/router.ts';
 import { createCanvas } from '@napi-rs/canvas';
 import type { Ctx } from '../../src/render/primitives.ts';
-import { createMissionsController, drawTile, shakeOffset, tapAction, tileAt } from '../../src/app/missions.ts';
+import { createMissionsController, drawTile, shakeOffset, starTotal, tapAction, tileAt } from '../../src/app/missions.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isOpen, missionBlocks, starRow, tileBox, tileView } from '../../src/app/missions.ts';
@@ -170,4 +170,11 @@ test('missions: shake settles to zero', () => {
   assert.ok(shakeOffset(25) > 7 && shakeOffset(25) < 8);
   assert.ok(shakeOffset(75) < 0);
   assert.ok(Math.abs(shakeOffset(275)) < 1);
+});
+
+test('missions: star total ignores endless', () => {
+  assert.deepEqual(starTotal({}), { earned: 0, max: 60 });
+  const full = Object.fromEntries(missionBlocks().flat().map(id => [id, 3]));
+  assert.deepEqual(starTotal(full), { earned: 60, max: 60 });
+  assert.deepEqual(starTotal({ 1: 8, 2: -1, 3: 2, 21: 3 }), { earned: 5, max: 60 });
 });

@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P021.17 [SOL] [T1] Play the locked sound on a locked tap
 - [x] P021.18 [SOL] [T1] Work out the shake offset
 - [x] P021.19 [SOL] [T5] Shake the tapped locked tile
-- [ ] P021.20 [SOL] [T1] Count the star total
+- [x] P021.20 [SOL] [T1] Count the star total
 - [ ] P021.21 [SOL] [T5] Show the star total in the header
 - [ ] P021.22 [SOL] [T1] Test star display on a played save
 - [ ] P021.23 [SOL] [T1] Refresh tiles after returning from play

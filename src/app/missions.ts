@@ -122,7 +122,7 @@ export function createMissionsController(
       shake = null;
       const save = getSave();
       views = BLOCKS.flatMap(group => group.map(id => tileView(save, id)));
-      totals = BLOCKS.map(group => group.reduce((sum, id) => sum + clamp(save.stars[id] ?? 0, 0, 3), 0));
+      totals = BLOCKS.map(group => chapterTotal(group, save.stars));
     },
     leave() { shake = null; },
     get moving() { return shake !== null; },
@@ -176,4 +176,13 @@ export function shakeOffset(elapsed: number): number {
   if (!(elapsed > 0 && elapsed < SHAKE_MS)) return 0;
   const progress = elapsed / SHAKE_MS;
   return 8 * (1 - progress) * Math.sin(6 * Math.PI * progress);
+}
+
+function chapterTotal(group: readonly number[], stars: Readonly<Record<number, number>>): number {
+  return group.reduce((sum, id) => sum + clamp(Math.floor(stars[id] || 0), 0, 3), 0);
+}
+
+export function starTotal(stars: Readonly<Record<number, number>>) {
+  const campaign = BLOCKS.flat();
+  return { earned: chapterTotal(campaign, stars), max: campaign.length * 3 };
 }
