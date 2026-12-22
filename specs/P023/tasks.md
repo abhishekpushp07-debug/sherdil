@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.26 [SOL] [T1] Keep the pause and gameplay clocks in sync
 - [x] P023.10 [SOL] [T5] Draw the goal line (repaired)
 - [x] P023.11 [SOL] [T1] Test clock and goal text on every mission (repaired)
-- [ ] P023.12 [SOL] [T1] Show power timers
+- [x] P023.12 [SOL] [T1] Show power timers (repaired)
 - [ ] P023.13 [SOL] [T1] Show the radio panel for four seconds
 - [ ] P023.14 [SOL] [T1] Draw weapon slots with levels
 - [ ] P023.15 [SOL] [T5] Draw the pause button
@@ -131,7 +131,7 @@ If stuck: A raw key on screen starts with goal. or hud., so search for those two
 ### P023.12  Show power timers   [SOL] [T1]
 Goal:   powerRows lists each active power with whole seconds left.
 Read:   src/render/hud.ts, design/screens.json
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-panels.ts, test/app/hud-panels.test.ts, src/render/hud.ts
 Do:     1. Write the test "hud: power timers list active ones". 2. Add powerRows(player) returning key, seconds and colour for gussa, goli, roshni and tiranga. 3. Skip powers at zero and round seconds up. 4. Draw the rows inside the design list box.
 Check:  npm run test:one -- "hud: power timers"
 Expect: 1 pass, 0 fail

@@ -1,6 +1,6 @@
 import type { Fx } from './draw.ts';
 import { MAX_WEAPON_SLOTS, POWERS, WEAPON_IDS } from '../core/data/arsenal.ts';
-import type { World } from '../core/types.ts';
+import type { Player, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
 import { AMBER, EDGE, PANEL } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
@@ -10,9 +10,23 @@ type Localize = (key: string) => string;
 const INSET = '#27372c';
 const SHADE = '#101a17';
 const TIMED_POWERS = [
-  ['gussa', 'gussa'], ['goli', 'goli'], ['roshni', 'reveal'], ['tiranga', 'tiranga'],
+  ['gussa', '#ffab75'], ['goli', AMBER], ['roshni', PAPER], ['tiranga', '#54bc74'],
 ] as const;
 type TimedPower = (typeof TIMED_POWERS)[number][0];
+type PowerTimers = Pick<Player, 'gussa' | 'goli' | 'reveal' | 'tiranga'>;
+
+function remainingPower(player: PowerTimers, key: TimedPower): number {
+  return player[key === 'roshni' ? 'reveal' : key];
+}
+
+export function powerRows(player: PowerTimers): { key: TimedPower; seconds: number; colour: string }[] {
+  const rows = [];
+  for (const [key, colour] of TIMED_POWERS) {
+    const seconds = remainingPower(player, key);
+    if (seconds > 0) rows.push({ key, seconds: Math.ceil(seconds), colour });
+  }
+  return rows;
+}
 
 function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
   c.save();
@@ -57,9 +71,7 @@ function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
 export function drawPowers(c: Ctx, w: World, lang: Localize): void {
   c.save();
   let y = 179;
-  for (const [key, field] of TIMED_POWERS) {
-    const seconds = w.p[field];
-    if (seconds <= 0) continue;
+  for (const { key, seconds, colour } of powerRows(w.p)) {
     const mid = y + 25;
     box(c, 491, y, 218, 50, PANEL, EDGE, 8);
     disc(c, 517, mid, 17, SHADE);
@@ -69,14 +81,14 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
     const timerX = 681;
     disc(c, timerX, mid, 18, SHADE, EDGE, 2);
     const start = -Math.PI / 2;
-    const progress = Math.min(1, seconds / POWERS[key].seconds);
+    const progress = Math.min(1, remainingPower(w.p, key) / POWERS[key].seconds);
     c.beginPath();
     c.arc(timerX, mid, 18, start, start + Math.PI * 2 * progress);
-    c.strokeStyle = AMBER;
+    c.strokeStyle = colour;
     c.lineWidth = 2.5;
     c.lineCap = 'round';
     c.stroke();
-    text(c, `${Math.ceil(seconds)}`, timerX, mid, 23, AMBER, 'center', true);
+    text(c, `${seconds}`, timerX, mid, 23, colour, 'center', true);
     y += 56;
   }
   c.restore();
