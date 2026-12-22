@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { botInput } from '../../src/core/bot.ts';
 import { vision } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { SOLID } from '../../src/core/data/enemies.ts';
 import { expectedLoadout } from '../../src/core/data/missions.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
-import type { Input, MissionDef } from '../../src/core/types.ts';
+import type { EnemyKind, Input, MissionDef } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   missions: MissionDef[];
+  runs: Record<number, { buckets: Partial<Record<EnemyKind, number>>[] } | undefined>;
 };
 
 export function assertMissionRecord(mission: MissionDef): void {
@@ -56,4 +58,21 @@ export function assertClearWeather(mission: MissionDef): void {
     assert.ok(w.shots.every(({ side }) => side === 'us'));
   }
   assert.equal(w.tick, 40 / DT);
+}
+
+export function assertFirstArrivals(mission: MissionDef): void {
+  const published = design.runs[mission.id]?.buckets[0];
+  assert.ok(published, `missing first arrival bucket for mission ${mission.id}`);
+  const w = createWorld(mission, 1999, expectedLoadout(mission.id));
+  const counts: Partial<Record<EnemyKind, number>> = {};
+  const end = Math.round(10 / DT);
+  while (w.tick < end && (w.status === 'playing' || w.status === 'choosing')) {
+    const firstNewId = w.nextId;
+    step(w, botInput(w));
+    // The exporter gives tick 300 to the next ten-second bucket.
+    if (w.tick === end) break;
+    for (const enemy of w.enemies) if (enemy.id >= firstNewId) counts[enemy.kind] = (counts[enemy.kind] ?? 0) + 1;
+  }
+  assert.equal(w.tick, end);
+  assert.deepEqual(counts, published);
 }

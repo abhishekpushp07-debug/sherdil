@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P052.02 [SOL] [T1] Check the map is fair (repaired)
 - [x] P052.03 [SOL] [T1] Test the goal rule here (repaired)
 - [x] P052.04 [SOL] [T1] Test that the weather is clear (repaired)
-- [ ] P052.05 [SOL] [T1] Test the first minute of arrivals
+- [x] P052.05 [SOL] [T1] Test the first ten seconds of arrivals (repaired)
 - [ ] P052.06 [SOL] [T1] Test crates and radio times
 - [ ] P052.07 [SOL] [T1] Check the four strings
 - [ ] P052.08 [SOL] [T1] Test the brief for this mission
@@ -64,10 +64,10 @@ Check:  npm run test:one -- "m1: weather"
 Expect: 1 pass, 0 fail
 If stuck: Values live in the mission record, not in the weather code.
 
-### P052.05  Test the first minute of arrivals   [SOL] [T1]
+### P052.05  Test the first ten seconds of arrivals   [SOL] [T1]
 Goal:   A test proves the first enemies arrive as in the reference run.
 Read:   src/core/foes.ts, src/core/bot.ts
-Change: test/rules/mission-01.test.ts
+Change: test/rules/mission-01.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m1: first arrivals". 2. Create the world with expectedLoadout and seed 1999, note the highest enemy id at tick 0, then step 300 ticks with botInput. 3. Count by kind every enemy with a higher id; assert the counts equal runs[1].buckets[0] in design/data.json (today {"sipahi": 4}).
 Check:  npm run test:one -- "m1: first arrivals"
 Expect: 1 pass, 0 fail
