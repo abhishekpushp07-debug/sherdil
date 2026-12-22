@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fireWeapons } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
-import { step } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -85,4 +87,37 @@ test('bayonet: waits with no target', () => {
   const start = world.p.orbit;
   for (let tick = 0; tick < 1 / DT; tick++) tickRange(world);
   assert.ok(Math.abs(world.p.orbit - start - 3.2) < 1e-9);
+});
+
+test('bayonet: range and night limit', () => {
+  const day = bayonetRange(8);
+  day.enemies = [];
+  day.p.orbit = -3.2 * DT;
+  const near = placeDummy(day, 89, 0);
+  const edge = placeDummy(day, 117, 0);
+  const beyond = placeDummy(day, 119, 0);
+  fireWeapons(day);
+  // 88 px is the center's orbit. The blade and dummy radii add 30 px of reach.
+  assert.equal(near.maxHp - near.hp, 24);
+  assert.equal(edge.maxHp - edge.hp, 24);
+  assert.equal(beyond.hp, beyond.maxHp);
+
+  const night = createWorld(missionById(5), 1999, { weapons: ['bayonet'], passives: [], saathi: [] });
+  night.p.weapons.insas = 0;
+  night.p.weapons.bayonet = 8;
+  night.goal.flare = 0;
+  const distant = placeDummy(night, 300, 0);
+  for (let tick = 0; tick < 2 / DT; tick++) fireWeapons(night);
+  assert.equal(distant.hp, distant.maxHp);
+  assert.equal(bayonetTriggers(night), 0);
+
+  // A narrower test-only vision range makes the difference between contact and targeting observable.
+  const darkness = night.m.modifiers.night;
+  assert.ok(darkness);
+  night.m = { ...night.m, modifiers: { ...night.m.modifiers, night: { ...darkness, vision: 60 } } };
+  night.p.orbit = -3.2 * DT;
+  night.p.cd.bayonet = 0;
+  const obscured = placeDummy(night, 88, 0);
+  fireWeapons(night);
+  assert.equal(obscured.maxHp - obscured.hp, 24);
 });

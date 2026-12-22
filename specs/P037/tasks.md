@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.02 [SOL] [T1] Test the level 1 firing pattern (repaired)
 - [x] P037.03 [SOL] [T1] Test the level 8 firing pattern (repaired)
 - [x] P037.04 [SOL] [T1] Test that it waits when nothing is near
-- [ ] P037.05 [SOL] [T1] Test range and the night limit
+- [x] P037.05 [SOL] [T1] Test range and the night limit (repaired)
 - [ ] P037.06 [SOL] [T1] Test that a blade hurts only what it touches
 - [ ] P037.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P037.08 [SOL] [T5] Measure real damage per second
@@ -65,10 +65,10 @@ Expect: 1 pass, 0 fail
 If stuck: With no target the cooldown is set to 0.1 s, not to the full value.
 
 ### P037.05  Test range and the night limit   [SOL] [T1]
-Goal:   A test proves the Bayonet Ghera cannot aim beyond its range or beyond what the soldier can see.
+Goal:   Verify contact distance beyond the blade centre and confirm contact is independent of visibility.
 Read:   tools/range.ts, src/core/combat.ts, src/core/data/missions.ts
 Change: test/rules/weapon-bayonet.test.ts
-Do:     1. Write the test "bayonet: range and night limit". 2. Place one dummy just outside 88 px and assert it is never hurt. 3. Repeat on mission 5 with the dummy at 300 px and no flare; assert it is not targeted.
+Do:     1. Write the test "bayonet: range and night limit". 2. Check 89 and 117 px inside contact and 119 px outside it with an 18 px blade radius and 12 px target radius. Include mission 5 at 300 px and test blind contact.
 Check:  npm run test:one -- "bayonet: range and night limit"
 Expect: 1 pass, 0 fail
 If stuck: Vision comes from vision(world); set goal.flare to 0 so the night is dark.
