@@ -107,7 +107,7 @@ class LossTest {
 
         assertEquals(Loss(3, listOf(LossCause.SoldierFell(at = Vec2(30.0, 30.0), WEST_HIT, reason = null))), shot.loss)
         assertEquals(Loss(3, listOf(LossCause.PostFell(BURNT_HUT))), burnt.loss)
-        assertEquals(listOf<Event>(Event.Lost), shot.events.filter { it is Event.Lost || it is PostLost })
+        assertEquals(listOf<Event>(Event.Lost(shot.death)), shot.events.filter { it is Event.Lost || it is PostLost })
         assertEquals(listOf<Event>(PostLost(BURNT_HUT)), burnt.events)
     }
 

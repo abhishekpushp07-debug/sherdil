@@ -21,10 +21,10 @@ interface Below {
     /** He knows about the soldier and is in the fight. A squad finds its nerve again only when nobody is. */
     fun engaged(world: World, foe: Foe): Boolean
 
-    /** Moves him one tick along a path, at his running speed. */
-    fun run(world: World, foe: Foe, to: Vec2)
+    /** Moves him one tick along a path, at his running speed, even after he stopped fighting. False when there is no path. */
+    fun run(world: World, foe: Foe, to: Vec2): Boolean
 
-    /** From now on he takes no orders, speaks to nobody and leaves his weapon alone. */
+    /** From now on he takes no orders and neither sees, calls, shouts, throws nor shoots. */
     fun stopFighting(world: World, foe: Foe)
 
     /** Takes the gun out of his hands, or answers null when he has none. */
@@ -34,7 +34,4 @@ interface Below {
     fun rejoin(world: World, foe: Foe, gun: Gun)
 
     fun blasts(world: World): List<Blast>
-
-    /** Where reinforcements came in this tick. */
-    fun arrivals(world: World): List<Vec2>
 }

@@ -51,7 +51,7 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
             world.foes += Foe(man.id, man.kind, at, man.kind.hp, man.routine).also { it.heading = headingOf(goal - at) }
             world.events += NightEvent.Entered(man.id)
         }
-        orders[man.id] = goal
+        givenOrders[man.id] = goal
     }
 }
 
