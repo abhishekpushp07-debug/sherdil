@@ -1,4 +1,8 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import {
+  DataTexture, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter,
+  MeshStandardMaterial, PlaneGeometry, SRGBColorSpace,
+} from 'three';
+import { DT } from '../../core/data/arsenal.ts';
 import { hash, noise, smooth } from './land-noise.ts';
 
 const width = .184, length = .36;
@@ -67,8 +71,10 @@ function stampTexture(): Uint8Array<ArrayBuffer> {
 
 let stampPixels: Uint8Array<ArrayBuffer> | undefined;
 
-export function bootImpression() {
+export function bootImpression(slots: number, blizzard = false) {
   const geometry = new PlaneGeometry(width, length).rotateX(-Math.PI / 2);
+  const birth = new InstancedBufferAttribute(new Float32Array(slots), 1).setUsage(DynamicDrawUsage);
+  geometry.setAttribute('impressionBirth', birth);
   const map = new DataTexture(stampPixels ??= stampTexture(), columns, rows);
   map.colorSpace = SRGBColorSpace;
   map.generateMipmaps = true;
@@ -79,5 +85,26 @@ export function bootImpression() {
     map, transparent: true, depthWrite: false, roughness: 1,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
-  return { geometry, material };
+  const time = { value: 0 }, settle = { value: (blizzard ? 11 : 30) / DT };
+  material.onBeforeCompile = shader => {
+    shader.uniforms.impressionTick = time;
+    shader.uniforms.impressionSettle = settle;
+    // Let loose snow fill the edges while keeping old tread visible. Settling
+    // changes opacity only, so a stationary foot leaves the print in place.
+    shader.vertexShader = `attribute float impressionBirth;
+uniform float impressionTick, impressionSettle;
+varying float impressionVisibility;
+` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+impressionVisibility = 1. - .47 * smoothstep(.2 * impressionSettle, impressionSettle, impressionTick - impressionBirth);`);
+    shader.fragmentShader = 'varying float impressionVisibility;\n' + shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\ndiffuseColor.a *= impressionVisibility;');
+  };
+  return {
+    geometry, material,
+    age(tick: number) { time.value = tick; },
+    stamp(index: number, tick: number) {
+      birth.setX(index, tick);
+      birth.needsUpdate = true;
+    },
+  };
 }

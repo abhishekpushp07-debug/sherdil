@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DataTexture, Matrix4, Mesh, Vector3 } from 'three';
+import { DT } from '../../src/core/data/arsenal.ts';
 import { bootContact } from '../../src/render/valley/boot-contact.ts';
 import { bootImpression } from '../../src/render/valley/boot-impression.ts';
 import { release } from '../../src/render/valley/release.ts';
@@ -48,7 +49,7 @@ test('boot imprint: the low edge shades more strongly on a banked sole', () => {
 });
 
 test('boot imprint: heel and forefoot chevrons compress snow inside a feathered two-triangle stamp', () => {
-  const { geometry, material } = bootImpression();
+  const { geometry, material } = bootImpression(1);
   assert.equal(geometry.getIndex()?.count, 6);
   const map = material.map;
   assert.ok(map instanceof DataTexture && material.transparent && !material.depthWrite);
@@ -65,7 +66,7 @@ test('boot imprint: heel and forefoot chevrons compress snow inside a feathered 
 });
 
 test('boot imprint: compacted snow has repeatable grains through the arch', () => {
-  const first = bootImpression(), next = bootImpression();
+  const first = bootImpression(1), next = bootImpression(1);
   const { width, data } = stampImage(first.material.map);
   const tones = new Set<number>();
   for (let y = 46; y < 53; y++) for (let x = 27; x < 37; x++) {
@@ -78,4 +79,28 @@ test('boot imprint: compacted snow has repeatable grains through the arch', () =
   assert.notEqual(next.material.map, first.material.map);
   release(new Mesh(first.geometry, first.material));
   release(new Mesh(next.geometry, next.material));
+});
+
+test('boot imprint: settling follows simulation time and leaves each print in place', () => {
+  for (const storm of [false, true]) {
+    const imprint = bootImpression(4, storm);
+    const { geometry, material } = imprint;
+    const shader = {
+      vertexShader: '#include <begin_vertex>', fragmentShader: '#include <map_fragment>', uniforms: {},
+    } as Parameters<typeof material.onBeforeCompile>[0];
+    material.onBeforeCompile(shader, {} as Parameters<typeof material.onBeforeCompile>[1]);
+    imprint.stamp(1, 11);
+    imprint.stamp(3, 44);
+    const points = geometry.getAttribute('position').array.slice();
+    imprint.age(300);
+    imprint.age(300);
+    assert.equal(shader.uniforms.impressionTick?.value, 300);
+    assert.equal(shader.uniforms.impressionSettle?.value, (storm ? 11 : 30) / DT);
+    const birth = geometry.getAttribute('impressionBirth');
+    assert.equal(birth.getX(1), 11);
+    assert.equal(birth.getX(3), 44);
+    assert.deepEqual(geometry.getAttribute('position').array, points);
+    assert.match(shader.fragmentShader, /diffuseColor\.a \*= impressionVisibility/);
+    release(new Mesh(geometry, material));
+  }
 });

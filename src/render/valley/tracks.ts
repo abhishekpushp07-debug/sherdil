@@ -57,7 +57,7 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
   const timber = deck ? new Box3().setFromObject(deck) : null;
   const snowAt = snowHeight(land, mission);
   const heightAt = (x: number, z: number) => overDeck(timber, x, z, soleRadius) ? undefined : snowAt(x, z);
-  const impression = bootImpression();
+  const impression = bootImpression(trailCapacity, !!mission.modifiers.blizzard);
   const mesh = new InstancedMesh(impression.geometry, impression.material, trailCapacity);
   mesh.name = 'Player boot impressions';
   mesh.count = 0;
@@ -84,6 +84,7 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
     last = tick;
     x = hero.position.x;
     z = hero.position.z;
+    impression.age(tick);
     powder?.update(tick);
     let changed = false;
     for (const foot of feet) {
@@ -120,6 +121,7 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
       side.crossVectors(toe, normal);
       transform.makeBasis(side, normal, toe.negate()).setPosition(sole.x, y + 0.0035, sole.z);
       mesh.setMatrixAt(cursor, transform);
+      impression.stamp(cursor, tick);
       mesh.count = Math.min(trailCapacity, mesh.count + 1);
       cursor = (cursor + 1) % trailCapacity;
       foot.x = sole.x;
