@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { MISSIONS } from '../../src/core/data/missions.ts';
 import { METRE } from '../../src/render/valley/camera.ts';
-import { approachCamera, approachSeconds } from '../../src/render/valley/survey.ts';
+import { release } from '../../src/render/valley/release.ts';
+import { approachCamera, approachSeconds, surveyLocation } from '../../src/render/valley/survey.ts';
 
 test('brief camera: each entry sweep clears cover, the helmet and the view controls', () => {
   for (const m of MISSIONS) {
@@ -24,5 +25,25 @@ test('brief camera: each entry sweep clears cover, the helmet and the view contr
     assert.notDeepEqual(camera.matrixWorld,end);
     lens.at(approachSeconds+50);
     assert.deepEqual(camera.matrixWorld,end);
+  }
+});
+
+test('brief terrain: landmarks occupy their actual map positions and the crossing has a deck', () => {
+  for (const m of [MISSIONS[0]!,MISSIONS[5]!]) {
+    const original = JSON.stringify(m);
+    const view = surveyLocation({} as HTMLImageElement,m,false);
+    assert.ok(view.scene.getObjectByName('Valley'));
+    assert.equal(!!view.bridge,m.id===6);
+    if (m.id===6) assert.ok(view.scene.getObjectByName('Steel trusses and cable rails'));
+    for (const [i,o] of m.obstacles.entries()) {
+      const point = view.cover.root.children[i+1]!.position;
+      assert.equal(point.x,o.pos.x/METRE);
+      assert.equal(point.z,o.pos.y/METRE);
+    }
+    view.at(1.2);
+    view.at(10);
+    assert.equal(JSON.stringify(m),original);
+    view.dispose();
+    release(view.scene);
   }
 });

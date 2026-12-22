@@ -1,3 +1,7 @@
+import { atmosphere } from './atmosphere.ts';
+import { missionCover } from './cover.ts';
+import { missionBridge } from './bridge.ts';
+import { makeLandscape } from './landscape.ts';
 import { PerspectiveCamera } from 'three';
 import type { MissionDef } from '../../core/types.ts';
 import { METRE } from './camera.ts';
@@ -19,4 +23,28 @@ export function approachCamera({start}: Pick<MissionDef,'start'>) {
   }
   at(0);
   return { camera,at };
+}
+
+// Build only the static location. This view has no World, opponents, rewards,
+// hidden objectives or live input. The map remains the complete route guide.
+export function surveyLocation(image: HTMLImageElement, mission: MissionDef, reduced: boolean) {
+  const {size,obstacles,modifiers} = mission;
+  const sky = atmosphere(image,!modifiers.night);
+  const ground = makeLandscape(size.w/METRE,size.h/METRE,obstacles,modifiers,{reducedMotion:reduced});
+  const bridge = missionBridge(mission,ground);
+  const cover = missionCover(mission);
+  sky.scene.add(ground,cover.root);
+  if (bridge) sky.scene.add(bridge);
+  const lens = approachCamera(mission);
+  const {camera} = lens;
+  function at(seconds: number) {
+    const t = reduced ? approachSeconds : Math.min(approachSeconds,Math.max(0,seconds));
+    lens.at(t);
+    cover.update(mission.start,camera.position);
+    ground.breeze(t,!!modifiers.blizzard);
+    ground.updateMist?.(t);
+    bridge?.updateWater(t*30);
+    return t;
+  }
+  return { ...sky, camera, at, bridge, cover };
 }
