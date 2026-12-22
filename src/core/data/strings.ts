@@ -165,6 +165,13 @@ export const STRINGS: Record<string, Row> = {
 
   'hud.level': ['Level', 'लेवल', 'Level'], 'hud.kills': ['Dher', 'ढेर', 'Kills'], 'radio.tag': ['RADIO', 'रेडियो', 'RADIO'],
   'hud.pause': ['Roko', 'रोकें', 'Pause'],
+  'hud.weapon.insas': ['INSAS', 'इंसास', 'INSAS'],
+  'hud.weapon.lmg': ['LMG', 'एलएमजी', 'LMG'],
+  'hud.weapon.sniper': ['Sniper', 'स्नाइपर', 'Sniper'],
+  'hud.weapon.grenade': ['Grenade', 'ग्रेनेड', 'Grenade'],
+  'hud.weapon.mortar': ['Mortar', 'मोर्टार', 'Mortar'],
+  'hud.weapon.bofors': ['Bofors', 'बोफ़ोर्स', 'Bofors'],
+  'hud.weapon.bayonet': ['Bayonet', 'बैयोनेट', 'Bayonet'],
   'goal.survive': ['Tike raho', 'टिके रहो', 'Hold out'], 'goal.deliver': ['Rasad pahuchao', 'रसद पहुँचाओ', 'Deliver supplies'],
   'goal.destroy': ['Nishane baaki:', 'निशाने बाक़ी:', 'Targets left:'], 'goal.rescue': ['Saathi ko chowki tak lao', 'साथी को चौकी तक लाओ', 'Bring him to the post'],
   'goal.hold': ['Pul mat chhodo. Nikal gaye:', 'पुल मत छोड़ो। निकल गए:', 'Hold the bridge. Slipped past:'], 'goal.climb': ['Choti tak:', 'चोटी तक:', 'To the top:'], 'goal.boss': ['Pehle bunker, phir Commander', 'पहले बंकर, फिर कमांडर', 'Bunkers first, then the Commander'],

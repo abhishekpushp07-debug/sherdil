@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.11 [SOL] [T1] Test clock and goal text on every mission (repaired)
 - [x] P023.12 [SOL] [T1] Show power timers (repaired)
 - [x] P023.13 [SOL] [T1] Show the radio panel for four seconds (repaired)
-- [ ] P023.14 [SOL] [T1] Draw weapon slots with levels
+- [x] P023.14 [SOL] [T1] Draw weapon slots with levels (repaired)
 - [ ] P023.15 [SOL] [T5] Draw the pause button
 - [ ] P023.16 [SOL] [T1] Keep pause taps from moving the soldier
 - [ ] P023.17 [SOL] [T1] Point to off-screen goals
@@ -149,7 +149,7 @@ If stuck: Read how fxStep already ages the radio before changing it; one tick is
 ### P023.14  Draw weapon slots with levels   [SOL] [T1]
 Goal:   weaponSlots lists at most four owned weapons with a translated short name and level.
 Read:   src/render/hud.ts, src/core/data/strings.ts
-Change: src/render/hud.ts, src/core/data/strings.ts, test/app/hud.test.ts
+Change: src/core/data/strings.ts, src/render/field-panels.ts, test/app/hud-panels.test.ts
 Do:     1. Write the test "hud: weapon slots show owned weapons": levels, at most four, short keys in three languages. 2. Add weaponSlots(player, t) listing owned weapons with name and level. 3. Add short keys hud.weapon.insas to hud.weapon.bayonet in three languages. 4. Draw at most four slots from x 20, y 1196.
 Check:  npm run test:one -- "hud: weapon slots"
 Expect: 1 pass, 0 fail

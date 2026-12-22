@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { DT } from '../../src/core/data/arsenal.ts';
+import { DT, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { fxNew, fxStep, type Ctx } from '../../src/render/draw.ts';
-import { drawRadio, powerRows } from '../../src/render/field-panels.ts';
+import { drawRadio, powerRows, weaponSlots } from '../../src/render/field-panels.ts';
 
 test('hud: power timers list active ones', () => {
   const active = powerRows({ gussa: 0.01, goli: 0, reveal: 2.3, tiranga: 6 });
@@ -38,4 +38,25 @@ test('hud: radio lasts four seconds', () => {
 
   fxStep(fx, []);
   assert.equal(fx.radio, null);
+});
+
+test('hud: weapon slots show owned weapons', () => {
+  const player = { weapons: { insas: 2, lmg: 0, sniper: 1, grenade: 4, mortar: 3, bofors: 8, bayonet: 1 } };
+  for (const lang of [tr(0), tr(1), tr(2)]) {
+    for (const id of WEAPON_IDS) {
+      const key = `hud.weapon.${id}`;
+      assert.ok(lang(key).length > 0);
+      assert.notEqual(lang(key), key);
+      assert.ok(lang(key).length < 12);
+    }
+    const slots = weaponSlots(player, lang);
+    assert.deepEqual(slots, [
+      { name: lang('hud.weapon.insas'), level: 2 },
+      { name: lang('hud.weapon.sniper'), level: 1 },
+      { name: lang('hud.weapon.grenade'), level: 4 },
+      { name: lang('hud.weapon.mortar'), level: 3 },
+    ]);
+    const onlyBayonet = { weapons: { insas: 0, lmg: 0, sniper: 0, grenade: 0, mortar: 0, bofors: 0, bayonet: 6 } };
+    assert.deepEqual(weaponSlots(onlyBayonet, lang), [{ name: lang('hud.weapon.bayonet'), level: 6 }]);
+  }
 });

@@ -94,9 +94,9 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
   c.restore();
 }
 
-function wrap(c: Ctx, label: string, width: number, size: number, bold = false): string[] {
+function wrap(c: Ctx, label: string, width: number, size: number): string[] {
   if (!label.includes(' ')) return [label];
-  c.font = `${bold ? 700 : 500} ${size}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
+  c.font = `500 ${size}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
   const rows: string[] = [];
   let row = '';
   for (const word of label.split(/\s+/)) {
@@ -112,28 +112,28 @@ function wrap(c: Ctx, label: string, width: number, size: number, bold = false):
   return rows;
 }
 
+export function weaponSlots(player: Pick<Player, 'weapons'>, lang: Localize): { name: string; level: number }[] {
+  const slots = [];
+  for (const id of WEAPON_IDS) {
+    const level = player.weapons[id];
+    if (level <= 0) continue;
+    slots.push({ name: lang(`hud.weapon.${id}`), level });
+    if (slots.length === MAX_WEAPON_SLOTS) break;
+  }
+  return slots;
+}
+
 export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
   c.save();
-  let slot = 0;
-  for (const id of WEAPON_IDS) {
-    const level = w.p.weapons[id];
-    if (level <= 0) continue;
-    if (slot === MAX_WEAPON_SLOTS) break;
-
-    const x = 15 + slot * 174;
-    const mid = x + 83;
-    box(c, x, 1173, 166, 95, PANEL, EDGE, 8);
-    const label = lang(`card.${id}`);
-    const colon = label.indexOf(':');
-    const name = colon < 0 ? label : label.slice(0, colon);
-    const rows = wrap(c, name, 146, 25, true);
-    const top = 1205 - (rows.length - 1) * 13;
-    rows.forEach((row, i) => text(c, row, mid, top + 26 * i, 25, PAPER, 'center', true));
-
-    box(c, x + 15, 1234, 136, 26, INSET, undefined, 5);
-    text(c, `${lang('hud.level')} ${level}`, mid, 1247, 21, AMBER, 'center', true);
-    slot++;
-  }
+  const label = lang('hud.level');
+  weaponSlots(w.p, lang).forEach(({ name, level }, i) => {
+    const x = 20 + 100 * i;
+    const mid = x + 46;
+    box(c, x, 1196, 92, 64, PANEL, EDGE, 8);
+    text(c, name, mid, 1215, 18, PAPER, 'center', true);
+    box(c, x + 8, 1230, 76, 22, INSET, undefined, 5);
+    text(c, `${label} ${level}`, mid, 1241, 18, AMBER, 'center', true);
+  });
   c.restore();
 }
 
