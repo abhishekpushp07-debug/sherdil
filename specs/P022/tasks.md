@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.10 [ASTRA] [T1] Record earned marks after a run
 - [x] P022.11 [SOL] [T1] Call the recorder at mission end
 - [x] P022.26 [ASTRA] [T1] Check legacy save fixtures and the optional marks record
-- [ ] P022.27 [SOL] [T1] Mirror the six goal and reward labels
+- [x] P022.27 [SOL] [T1] Mirror the six goal and reward labels
 - [ ] P022.12 [SOL] [T1] Build the reward line
 - [ ] P022.13 [SOL] [T1] Build the best result line
 - [ ] P022.14 [SOL] [T1] Create the brief screen controller
