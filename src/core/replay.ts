@@ -50,12 +50,23 @@ export function createPlayer(log: InputLog): ReplayPlayer {
 }
 
 export function nextInput(player: ReplayPlayer, world: World): Input {
-  for (;;) {
-    const entry = player.log.entries[player.cursor];
-    if (!entry || entry[0] > world.tick || entry[3] >= 0) break;
-    player.mx = entry[1];
-    player.my = entry[2];
-    player.cursor++;
+  const { status, tick } = world;
+  const { entries } = player.log;
+  let pick = -1;
+  if (status === 'choosing') {
+    const entry = entries[player.cursor];
+    if (entry && entry[0] === tick && entry[3] >= 0) {
+      pick = entry[3];
+      player.cursor++;
+    }
+  } else if (status === 'playing') {
+    for (;;) {
+      const entry = entries[player.cursor];
+      if (!entry || entry[0] > tick || entry[3] >= 0) break;
+      player.mx = entry[1];
+      player.my = entry[2];
+      player.cursor++;
+    }
   }
-  return { mx: player.mx, my: player.my, pick: -1 };
+  return { mx: player.mx, my: player.my, pick };
 }

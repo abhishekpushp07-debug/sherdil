@@ -103,3 +103,31 @@ test('replay: player holds last move', () => {
   assert.deepEqual(nextInput(player, world), { mx: -0.25, my: 0.0625, pick: -1 });
   assert.deepEqual(nextInput(player, world), { mx: -0.25, my: 0.0625, pick: -1 });
 });
+
+test('replay: player gives the pick', () => {
+  const loadout = { weapons: [], passives: [], saathi: [] };
+  const world = createWorld(missionById(1), 1999, loadout);
+  const log = newLog(1, 1999, loadout);
+  log.entries.push([0, 0.5, 0.25, -1], [1, 0, 0, 0], [1, 0, -0.5, -1], [4, 0, 0, 2]);
+  const player = createPlayer(log);
+  const initial = { mx: 0.5, my: 0.25, pick: -1 };
+  const changed = { mx: 0, my: -0.5, pick: -1 };
+  assert.deepEqual(nextInput(player, world), initial);
+  world.tick = 1;
+  assert.deepEqual(nextInput(player, world), initial, 'playing cannot consume a pick');
+
+  world.status = 'choosing';
+  assert.deepEqual(nextInput(player, world), { ...initial, pick: 0 });
+  const cursor = player.cursor;
+  assert.deepEqual(nextInput(player, world), initial, 'the move at this tick waits for play to resume');
+  assert.equal(player.cursor, cursor);
+  world.status = 'playing';
+  assert.deepEqual(nextInput(player, world), changed);
+
+  world.tick = 3;
+  world.status = 'choosing';
+  assert.deepEqual(nextInput(player, world), changed, 'a later pick does not advance the cursor');
+  world.tick = 4;
+  assert.deepEqual(nextInput(player, world), { ...changed, pick: 2 });
+  assert.deepEqual(nextInput(player, world), changed, 'each pick is returned once');
+});
