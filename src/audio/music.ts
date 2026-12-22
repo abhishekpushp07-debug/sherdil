@@ -142,6 +142,24 @@ export function makeLoop(name: TrackName, seed: number, fast = false): MusicLoop
   return { name, beats: LOOP_BEATS, once: false, events };
 }
 
+export function notesDue(loop: MusicLoop, fromBeat: number, toBeat: number): { note: NoteEvent; beat: number }[] {
+  const from = Math.max(0, fromBeat);
+  if (!Number.isFinite(fromBeat) || !Number.isFinite(toBeat) || from >= toBeat || !(loop.beats > 0)) return [];
+  const first = Math.floor(from / loop.beats);
+  const last = loop.once ? 1 : Math.ceil(toBeat / loop.beats);
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) return [];
+
+  const due: { note: NoteEvent; beat: number }[] = [];
+  for (let lap = first; lap < last; lap++) {
+    const start = lap * loop.beats;
+    for (const note of loop.events) {
+      const beat = start + note.beat;
+      if (beat >= from && beat < toBeat) due.push({ note, beat });
+    }
+  }
+  return due;
+}
+
 const envelopes = {
   hold: { attack: 0.56, peak: 0.055, release: 0.84 },
   flute: { attack: 0.055, peak: 0.072, release: 0.21 },

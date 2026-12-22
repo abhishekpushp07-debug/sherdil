@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
-import { envelope, makeLoop, playNote, TRACKS } from '../../src/audio/music.ts';
+import { envelope, makeLoop, notesDue, playNote, TRACKS } from '../../src/audio/music.ts';
 import type { NoteEvent, TrackName } from '../../src/audio/music.ts';
 import { fakeAudio } from './fake-music.ts';
 
@@ -156,4 +156,21 @@ test('music: a note creates the right sound source', () => {
   assert.equal(noiseSources[1]?.edges[0], filters[2]);
   assert.equal(filters[1]?.type, 'lowpass');
   assert.equal(filters[2]?.type, 'bandpass');
+});
+
+test('music: notes due wraps over the loop end', () => {
+  const loop = makeLoop('ladai', 71);
+  const expected = [
+    ...loop.events.filter(note => note.beat >= 63).map(note => ({ note, beat: note.beat })),
+    ...loop.events.filter(note => note.beat < 1).map(note => ({ note, beat: note.beat + 64 })),
+  ];
+  assert.ok(expected.some(event => event.beat === 64));
+  assert.deepEqual(notesDue(loop, 63, 65), expected);
+  assert.deepEqual([...notesDue(loop, 63, 64), ...notesDue(loop, 64, 65)], expected);
+  assert.deepEqual(notesDue(loop, -1, 1), notesDue(loop, 0, 1));
+  assert.deepEqual(notesDue(loop, 64, 64), []);
+
+  const once = makeLoop('jeet', 71);
+  assert.equal(notesDue(once, 0, once.beats + 1).length, once.events.length);
+  assert.deepEqual(notesDue(once, once.beats, once.beats + 1), []);
 });

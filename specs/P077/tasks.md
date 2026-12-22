@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.08 [SOL] [T1] Generate the victory notes that play once
 - [x] P077.09 [SOL] [T1] Give every note a soft start and end
 - [x] P077.10 [SOL] [T1] Sound a single note on the context (repaired)
-- [ ] P077.11 [SOL] [T1] Pick the notes due in a time window
+- [x] P077.11 [SOL] [T1] Pick the notes due in a time window
 - [ ] P077.12 [SOL] [T1] Schedule notes slightly ahead of time
 - [ ] P077.13 [SOL] [T1] Start and stop the music clock
 - [ ] P077.14 [ASTRA] [T1] Cross-fade between tracks in 1.5 seconds
