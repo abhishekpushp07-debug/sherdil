@@ -21,7 +21,7 @@ Arrows point at what a layer may import. Nothing imports upward. `core` imports 
 | `src/web/` | main.ts (loop, menus and input), valley.ts (WebGL lifecycle), audio.ts (synthesis) | playable prototype |
 | `src/app/` | loop, screens, save, progress, economy, medals, shop, daily, tutorial | to build |
 | `src/audio/` | sfx.ts (40 recipes), music.ts (6 generated loops) | to build |
-| `src/platform/` | storage, ads, haptics, net: one small interface each, two implementations | to build |
+| `src/platform/` | storage, haptics, ads, network and clock adapters | browser and test support |
 | `design/` | screens.json, medals.json, shop.json, sfx.json, music.json, daily.json, data.json | written |
 | `server/` | schema.sql, local-stub.sql, test.ts | done, 5 tests |
 | `android/` | the Capacitor project | generated in phase 90 |
@@ -46,6 +46,20 @@ A `World` is plain data: the mission, the soldier, arrays of enemies, shots, bla
 The web shell places a WebGL 2 canvas beneath the transparent control canvas. The simulation runs at 30 ticks per second. Three.js draws in metres with 20 game units per metre. World x maps to scene X, world y to Z, and Y is height. An original mountain skyline under `art/valley/` is embedded in the HTML. All nearer terrain and characters use geometry. Art, GPU resources and time outside the simulation stay out of saved state.
 
 The tactical renderer is available through pause and takes over if the GPU context is unavailable. Both views use the same localized HUD and the same `World` and `Fx`. The current view releases geometry, shared textures, skinning and instance buffers together when dismissed. The offline build includes the Three.js licence.
+
+## Browser capabilities
+
+| Part | Behavior in this build |
+| --- | --- |
+| Storage | The game reads the existing profile and backup through guarded storage. Failed access leaves a session copy and reports that it cannot persist. |
+| Haptics | The adapter maps three cues to optional vibration. It stays silent when disabled or unavailable. |
+| Ads | A local fake models reward decisions, waiting and overlapping requests. No live ads run. |
+| Network | The default server is an offline fake. Tests can script replies and inspect the calls. |
+| Clock | The day rolls over at 18:30 UTC for India. Elapsed time uses a separate monotonic timer. |
+
+The composition functions live in `src/platform/index.ts`. The prototype uses the profile adapter directly. The canvas helper handles WebGL surface creation, display scaling and reduced-motion preferences. The source check allows phone globals under platform and render, with a temporary exception for the main entry point.
+
+A Chromium run with a fresh profile at 360 × 640 completed Mission 1 in the tactical view using scripted keyboard inputs. The result showed three stars, 397 kills and the new LMG. After reload the mission list and briefing retained all three stars, the best kill count was 397 and the save was byte-for-byte unchanged. The separate 3D checks covered the opening animation, reduced motion and movement in Mission 1.
 
 ## What happens in one frame
 1. The browser calls the loop with the time. Time since the last frame is added to a bank (at most 0.1 s).
