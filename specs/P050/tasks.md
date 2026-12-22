@@ -16,9 +16,9 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.12 [SOL] [T1] Test ice fire cells
 - [x] P050.13 [SOL] [T1] Test sandbag luck follows the seed
 - [x] P050.14 [SOL] [T1] Guard the core against unseeded luck
-- [ ] P050.15 [ASTRA] [T1] Test no tunneling for the soldier
-- [ ] P050.16 [ASTRA] [T1] Test no tunneling between two close obstacles
-- [ ] P050.17 [ASTRA] [T1] Test no tunneling for enemies
+- [x] P050.15 [ASTRA] [T1] Test no tunneling for the soldier (repaired)
+- [ ] P050.16 [ASTRA] [T1] Test no tunneling between two close obstacles (repaired)
+- [ ] P050.17 [ASTRA] [T1] Test no tunneling for enemies (repaired)
 - [ ] P050.18 [SOL] [T5] Give every solid obstacle a ground shadow
 - [ ] P050.19 [SOL] [T5] Match drawn size to the blocking circle
 - [ ] P050.20 [SOL] [T5] Polish wire and ice so they read clearly
@@ -157,7 +157,7 @@ If stuck: The comment at the top of rng.ts names Math.random, so an unstripped s
 ### P050.15  Test no tunneling for the soldier   [ASTRA] [T1]
 Goal:   A test proves the soldier never ends a tick inside solid cover even at the fastest speed.
 Read:   test/core.test.ts, src/core/sim.ts, src/core/data/missions.ts
-Change: test/core.test.ts, src/core/sim.ts
+Change: test/rules/tunneling.test.ts
 Do:     1. Write the test "no tunneling: soldier" with tiranga on and a sandbag of radius 20. 2. Walk into it from 16 directions for 90 ticks each. 3. After every tick assert distance from centre is at least radius plus 14. 4. Assert he never crosses to the far side head-on, and fix movePlayer only if this fails.
 Check:  npm run test:one -- "no tunneling: soldier"
 Expect: 1 pass, 0 fail
@@ -166,7 +166,7 @@ If stuck: The fastest step is about 8 pixels a tick, so a failure points at push
 ### P050.16  Test no tunneling between two close obstacles   [ASTRA] [T1]
 Goal:   A test proves the soldier cannot be squeezed into cover beside a post or a fixed enemy.
 Read:   test/core.test.ts, src/core/sim.ts, src/core/data/missions.ts
-Change: src/core/sim.ts, test/core.test.ts
+Change: test/rules/tunneling.test.ts
 Do:     1. Write the test "no tunneling: pairs" with two solid circles exactly 70 apart edge to edge. 2. Walk the soldier at and between them from 16 angles with tiranga on. 3. Repeat with a bunker 70 from a rock and at a map edge. 4. Fix movePlayer only if this fails.
 Check:  npm run test:one -- "no tunneling: pairs"
 Expect: 1 pass, 0 fail
@@ -175,7 +175,7 @@ If stuck: Pushing out of one circle can push into the next, so assert against ev
 ### P050.17  Test no tunneling for enemies   [ASTRA] [T1]
 Goal:   A test proves that no enemy kind that walks ever ends a tick inside solid cover.
 Read:   test/core.test.ts, src/core/foes.ts, src/core/data/enemies.ts
-Change: test/core.test.ts, src/core/foes.ts
+Change: test/rules/tunneling.test.ts
 Do:     1. Write the test "no tunneling: enemies" with a small rock between each walking kind and the soldier. 2. Run updateEnemies for 300 ticks and check distance after every tick. 3. Assert every enemy stays at least both radii from the rock centre. 4. Fix walk only if this fails.
 Check:  npm run test:one -- "no tunneling: enemies"
 Expect: 1 pass, 0 fail

@@ -422,3 +422,9 @@ P049.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P049.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
 
 P049.21 | wrong fact | There are no arrival rows for boss. Placed health uses the published mission scale.
+
+P050.15 | missing file | was: test/core.test.ts, src/core/sim.ts | now: test/rules/tunneling.test.ts. Keep the contact fixtures together. Any rule correction has its own named check and commit.
+
+P050.16 | missing file | was: src/core/sim.ts, test/core.test.ts | now: test/rules/tunneling.test.ts. Keep the contact fixtures together. Any rule correction has its own named check and commit.
+
+P050.17 | missing file | was: test/core.test.ts, src/core/foes.ts | now: test/rules/tunneling.test.ts. Keep the contact fixtures together. Any rule correction has its own named check and commit.
