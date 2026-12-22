@@ -16,12 +16,12 @@ class World(
     civilians: List<Civilian> = emptyList(),
     items: List<Item> = emptyList(),
     cover: List<Cover> = emptyList(),
-    val zones: List<Zone> = emptyList(),
+    zones: List<Zone> = emptyList(),
     val scenarioId: String? = null,
     val options: Options = Options(),
     val weather: Weather = Weather.CLEAR,
-    val lamps: List<Vec2> = emptyList(),
-    val terrain: Terrain = ZoneTerrain(zones),
+    lamps: List<Vec2> = emptyList(),
+    val terrain: Terrain = ZoneTerrain(zones.toList()),
 ) {
     /** Completed ticks. */
     var tick = 0L
@@ -32,6 +32,8 @@ class World(
     val foes = foes.toMutableList()
     val civilians = civilians.toMutableList()
     val items = items.toMutableList()
+    val zones = zones.toList()
+    val lamps = lamps.toList()
     private val pieces = cover.toMutableList()
 
     /** Change it only through breakCover and addCover, so sight never uses a piece that is gone. */
@@ -42,7 +44,7 @@ class World(
     /** The foes the soldier sees this tick, by id, lowest first. */
     val visible = mutableListOf<Long>()
     var rng = Rng(seed)
-        private set
+        internal set
 
     /** Other modules' state by module name, in name order. */
     val parts = sortedMapOf<String, Part>()
@@ -103,14 +105,16 @@ class World(
 
     /** The first impossible fact about this world, or null when it is sound. */
     fun problem(): String? {
-        fun body(name: String, pos: Vec2, hp: Double, heading: Double) = when {
-            pos !in size -> "$name is outside the map"
-            !hp.isFinite() || hp < 0.0 -> "$name has impossible health"
-            !heading.isFinite() -> "$name has no heading"
+        fun body(name: String, body: Body) = when {
+            body.pos !in size -> "$name is outside the map"
+            !body.hp.isFinite() || body.hp < 0.0 -> "$name has impossible health"
+            !body.heading.isFinite() -> "$name has no heading"
+            body.vest?.let { it.fits(it.level.vestDurability) } == false -> "$name has an impossible vest"
+            body.helmet?.let { it.fits(it.level.helmetDurability) } == false -> "$name has an impossible helmet"
             else -> null
         }
-        body("Soldier", soldier.pos, soldier.hp, soldier.heading)?.let { return it }
-        for (foe in foes) body("Foe ${foe.id}", foe.pos, foe.hp, foe.heading)?.let { return it }
+        body("Soldier", soldier)?.let { return it }
+        for (foe in foes) body("Foe ${foe.id}", foe)?.let { return it }
         for (civilian in civilians) if (civilian.pos !in size) return "Civilian ${civilian.id} is outside the map"
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"

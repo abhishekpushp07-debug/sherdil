@@ -7,6 +7,9 @@ operator fun Vec2.plus(other: Vec2) = Vec2(x + other.x, y + other.y)
 operator fun Vec2.minus(other: Vec2) = Vec2(x - other.x, y - other.y)
 operator fun Vec2.times(scale: Double) = Vec2(x * scale, y * scale)
 
+/** Metres lost to rounding at most. Distances such as 4.1 less 1.1 come out a little under or over what the map says. */
+internal const val HAIR = 1e-9
+
 val Vec2.length get() = sqrt(x * x + y * y)
 
 fun distance(a: Vec2, b: Vec2) = (b - a).length
