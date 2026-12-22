@@ -9,7 +9,7 @@ import { makeEffects } from './effects.ts';
 import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
-import { makeSoldier } from './soldier.ts';
+import { rescueView } from './rescue.ts';
 import { footTracks } from './tracks.ts';
 
 export function missionScene(image: HTMLImageElement, world: World) {
@@ -26,11 +26,8 @@ export function missionScene(image: HTMLImageElement, world: World) {
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh);
   if (bridge) scene.add(bridge);
 
-  const rescue = objective.kind === 'rescue' ? makeSoldier('ally') : null;
-  if (rescue) {
-    rescue.root.name = 'casualty';
-    scene.add(rescue.root);
-  }
+  const rescue = objective.kind === 'rescue' ? rescueView(player.root) : null;
+  if (rescue) scene.add(rescue.root);
   function update(fx: Fx): void {
     const { p, goal, m } = world;
     const sight = vision(world);
@@ -44,20 +41,9 @@ export function missionScene(image: HTMLImageElement, world: World) {
     effects.update(world, fx);
     if (rescue && objective.kind === 'rescue') {
       const person = objective.casualties[Math.floor(goal.step / 2)];
-      rescue.root.visible = !!person && (p.carrying > 0 || inSight(world, person, sight));
-      if (person && rescue.root.visible) {
-        rescue.pose(world.tick / 30, 0, 0, true);
-        if (p.carrying) {
-          rescue.root.rotation.set(0, player.root.rotation.y, Math.PI / 2, 'YXZ');
-          rescue.root.position.copy(player.root.position);
-          rescue.root.translateY(-0.95);
-          rescue.root.translateZ(0.09);
-          rescue.root.position.y = 1.5;
-        } else {
-          rescue.root.rotation.set(-Math.PI / 2, -0.35, 0, 'YXZ');
-          rescue.root.position.set(person.x / METRE, 0.29, person.y / METRE + 0.8);
-        }
-      }
+      const carrying = p.carrying > 0;
+      const visible = person && (carrying || inSight(world, person, sight));
+      rescue.update(visible ? person : undefined, carrying, world.tick / 30);
     }
   }
   return { world, scene, camera: player.camera, update, dispose: sky.dispose };
