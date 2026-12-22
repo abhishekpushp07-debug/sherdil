@@ -326,6 +326,8 @@ data class Input(
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
+    /** Held to tie a man who has given up. */
+    val tie: Boolean = false,
     /** Held to stay behind cover. Letting go rises to look and shoot. */
     val aad: Boolean = false,
     val blind: Boolean = false,
@@ -345,6 +347,7 @@ data class Input(
         add(reload)
         add(drop)
         addOptional(take) { add(it) }
+        add(tie)
         add(aad)
         add(blind)
         add(roll)

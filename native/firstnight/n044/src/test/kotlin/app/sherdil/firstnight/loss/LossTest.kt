@@ -17,6 +17,7 @@ import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -37,6 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val WEST = 1L
 private const val NORTH = 2L
@@ -67,8 +69,9 @@ private fun rules(hutName: String = "Signal hut", onTick3: (World) -> Unit) = Ru
     .with(Stage.OBJECTIVES) { if (it.fakePost.hp <= 0.0) it.status = Status.LOST }
     .withLossRecord { Post(HUT, hutName, it.fakePost.hp, maxHp = 250.0) }
 
-private fun Rules.play(world: World, ticks: Int = 10) = world.also {
-    repeat(ticks) { step(world, Input(holdFire = true)) }
+/** He holds the button that ducks behind whatever is in reach. In the open it does nothing. */
+private fun Rules.play(world: World, ticks: Int = 10, duck: Boolean = true) = world.also {
+    repeat(ticks) { step(world, Input(holdFire = true, aad = duck)) }
 }
 
 /** A round that cannot miss, unless the chance is 0. */
@@ -82,11 +85,13 @@ private val BURNT_HUT = Post(HUT, "Signal hut", hp = 0.0, maxHp = 250.0)
 private val World.fall get() = loss!!.primary as LossCause.SoldierFell
 private val World.fatalHit get() = fall.hit
 
-/** Sandbags just north of the soldier, who crouches behind them. */
+/** Sandbags just north of the soldier, who ducks behind them. */
 private fun World.duckBehind(kind: CoverKind = CoverKind.SANDBAG_WALL, shape: Shape = Shape.Box(29.0, 29.05, 2.0, 0.6)) = also {
     addCover(kind, shape)
-    soldier.stance = Stance.CROUCH
 }
+
+/** A reload of the gun in his hand with this many ticks to go. */
+private fun Soldier.reload(ticksLeft: Int) = Action.Reload(gun!!.serial, ReloadStage.MID, ticksLeft)
 
 /** Enough harm to kill him by the only way anyone loses health. */
 private fun World.kill(cause: Cause, by: Long?, weapon: Weapon?, from: Vec2) =
@@ -142,23 +147,23 @@ class LossTest {
 
     @Test
     fun `Loss · of two rounds on one tick the one that killed him names the shooter`() {
+        // At full health even a hit to the head leaves him standing, so the second round is always the fatal one.
         val northFirst = rules {
-            it.soldier.hp = 50.0
             it.shootSoldier(NORTH, Weapon.PISTOL)
+            it.soldier.hp = 20.0
             it.shootSoldier(WEST)
         }
         assertEquals(WEST_HIT, northFirst.play(yard()).fatalHit)
 
         val westFirst = rules {
-            it.soldier.hp = 50.0
             it.shootSoldier(WEST)
+            it.soldier.hp = 20.0
             it.shootSoldier(NORTH, Weapon.PISTOL)
         }
         val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, Cause.BULLET, origin = Vec2(30.0, 18.0), distance = 12.0, seen = true)
         assertEquals(north, westFirst.play(yard()).fatalHit)
     }
 
-    // Provisional: shootAt can still kill a fallen man again. Once every round goes through applyHit it cannot.
     @Test
     fun `Loss · a round into a man who has already fallen is not the cause`() {
         val world = rules {
@@ -166,16 +171,16 @@ class LossTest {
             it.shootSoldier(WEST)
             it.shootSoldier(NORTH)
         }.play(yard())
-        assertEquals(2, world.events.count { it is Event.Kill })
+        assertEquals(2, world.events.count { it is Event.Shot && it.target == world.soldier.id })
         assertEquals(WEST_HIT, world.fatalHit)
     }
 
     @Test
     fun `Loss · the origin comes from the fatal round when one shooter fires twice`() {
         val world = rules {
-            it.soldier.hp = 50.0
             it.foe(WEST)!!.pos = Vec2(14.0, 30.0)
             it.shootSoldier(WEST)
+            it.soldier.hp = 20.0
             it.foe(WEST)!!.pos = Vec2(10.0, 30.0)
             it.shootSoldier(WEST)
             it.foe(WEST)!!.pos = Vec2(6.0, 30.0)
@@ -321,25 +326,28 @@ class LossTest {
 
     @Test
     fun `Loss · the protected side ends 60 degrees from the nearest face of the cover`() {
-        fun reasonAt(degrees: Double): Reason? {
+        fun reasonAt(degrees: Double, wallFrom: Double): Reason? {
             val from = Vec2(30.0, 30.0) + forward(degrees * PI / 180) * 15.0
-            // The soldier crouches at the west end of a long wall, so its middle lies far to his right.
-            val world = yard().duckBehind(shape = Shape.Box(29.8, 29.05, 10.0, 0.6))
+            val world = yard().duckBehind(shape = Shape.Box(wallFrom, 29.05, 10.0, 0.6))
             return rules {
                 it.foe(WEST)!!.pos = from
                 it.kill(Cause.BULLET, WEST, Weapon.AK, from)
             }.play(world).fall.reason
         }
-        assertNull(reasonAt(-59.0))
-        assertNull(reasonAt(59.0))
-        assertEquals(Reason.EXPOSED_SIDE, reasonAt(-61.0))
-        assertEquals(Reason.EXPOSED_SIDE, reasonAt(61.0))
+        // He ducks at one end of a long wall, so its middle lies far to one side of him.
+        val atWestEnd = 29.8
+        val atEastEnd = 20.2
+        assertNull(reasonAt(-59.0, atWestEnd))
+        assertEquals(Reason.EXPOSED_SIDE, reasonAt(-61.0, atWestEnd))
+        assertNull(reasonAt(59.0, atEastEnd))
+        assertEquals(Reason.EXPOSED_SIDE, reasonAt(61.0, atEastEnd))
+        assertNull(reasonAt(61.0, atWestEnd), "That round came through his own wall")
     }
 
     @Test
     fun `Loss · no side was exposed when he stood, had no cover, or a second piece faced the shot`() {
         val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
-        assertNull(shot.play(yard().duckBehind().also { it.soldier.stance = Stance.STAND }).fall.reason)
+        assertNull(shot.play(yard().duckBehind(), duck = false).fall.reason)
         assertNull(shot.play(yard().also { it.soldier.stance = Stance.CROUCH }).fall.reason)
         assertNull(shot.play(yard().duckBehind(shape = Shape.Box(29.0, 28.5, 2.0, 0.6))).fall.reason)
 
@@ -362,7 +370,7 @@ class LossTest {
     @Test
     fun `Loss · a blast comes before an exposed side, and a fall or a blade has no reason`() {
         fun reason(cause: Cause, by: Long?) = rules { it.kill(cause, by, weapon = null, from = Vec2(10.0, 30.0)) }
-            .with(Stage.INPUT) { it.soldier.action = Action.Reload(it.soldier.gun!!.serial, ReloadStage.MID, 40) }
+            .with(Stage.INPUT) { it.soldier.action = it.soldier.reload(40) }
         assertEquals(Reason.BLAST, reason(Cause.BLAST, WEST).play(yard().duckBehind()).fall.reason)
         assertEquals(Reason.EXPOSED_SIDE, reason(Cause.BULLET, WEST).play(yard().duckBehind()).fall.reason)
         assertNull(reason(Cause.BLADE, WEST).play(yard().duckBehind()).fall.reason)
@@ -389,9 +397,10 @@ class LossTest {
         world.soldier[Slot.LONG0] = world.newGun(weapon, rounds = 1)
         world.soldier.ammo.add(Calibre.BORE12, 10)
         val rules = rules {}
-            .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> Action.Reload(it.soldier.gun!!.serial, ReloadStage.MID, left) } }
+            .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> it.soldier.reload(left) } }
             .with(stage) { if (it.tick == 3L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
-        repeat(4) { rules.step(world, input.copy(holdFire = true)) }
+        // The buttons are pressed on the fatal tick itself, because a held one counts only when it goes down.
+        repeat(4) { rules.step(world, (if (it == 3) input else Input()).copy(holdFire = true)) }
         return world.fall.reason
     }
 
@@ -404,7 +413,7 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a reload that ends after the round landed on the same tick still counts`() {
+    fun `Loss · a reload that was in his hands when the round landed still counts at the end of the tick`() {
         val swap = Input(swap = Slot.SIDE)
         assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(1, Stage.AI))
         assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(40, Stage.AI, swap))
@@ -415,9 +424,8 @@ class LossTest {
     @Test
     fun `Loss · a reload beside cover was not in the open`() {
         val world = yard().duckBehind()
-        world.soldier.stance = Stance.STAND
-        world.soldier.action = Action.Reload(world.soldier.gun!!.serial, ReloadStage.START, 60)
-        assertNull(rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(world).fall.reason)
+        world.soldier.action = world.soldier.reload(60)
+        assertNull(rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(world, duck = false).fall.reason)
     }
 
     /** Plays until the west man shoots him dead on this tick. */
@@ -507,7 +515,10 @@ class LossTest {
 
     @Test
     fun `Loss · a fall names nobody, and a burnt hut or an unknown end has no cause to tell`() {
-        val fall = rules { it.kill(Cause.FALL, by = null, weapon = null, from = it.soldier.pos) }.play(yard()).lossReport(0.0)!!
+        val world = rules { it.kill(Cause.FALL, by = null, weapon = null, from = it.soldier.pos) }.play(yard())
+        val hit = FatalHit(actor = null, kind = null, weapon = null, Cause.FALL, origin = Vec2(30.0, 30.0), distance = 0.0, seen = false)
+        assertEquals(hit, world.fatalHit)
+        val fall = world.lossReport(0.0)!!
         assertEquals(Cause.FALL, fall.cause)
         assertNull(fall.shooter)
         assertNull(fall.bearing)
@@ -550,7 +561,7 @@ class LossTest {
         for (walls in listOf(hut, wall)) {
             fun world() = yard().also { world -> walls.forEach { world.addCover(CoverKind.HUT_WALL, it) } }
             fun shot(tick: Long, reloading: Boolean) = rules {}
-                .with(Stage.INPUT) { if (reloading) it.soldier.action = Action.Reload(it.soldier.gun!!.serial, ReloadStage.MID, 40) }
+                .with(Stage.INPUT) { if (reloading) it.soldier.action = it.soldier.reload(40) }
                 .with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }
                 .play(world(), ticks = tick.toInt() + 1)
             assertNull(shot(100, reloading = false).fall.reason)
@@ -604,5 +615,58 @@ class LossTest {
             .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.pos = Vec2(30.0, 40.0) }
             .play(yard())
         assertEquals(-PI / 2, world.lossReport(0.0)!!.shooter!!.bearing!!, 1e-9)
+    }
+
+    @Test
+    fun `Loss · sandbags in front of the rifleman do not shelter a man in the open`() {
+        for (x in listOf(10.8, 19.8)) for (reloading in listOf(false, true)) {
+            val world = yard().also { it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(x, 28.0, 0.4, 4.0)) }
+            val reason = rules {}
+                .with(Stage.INPUT) { if (reloading) it.soldier.action = it.soldier.reload(40) }
+                .with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+                .play(world, ticks = 101).fall.reason
+            assertEquals(if (reloading) Reason.RELOADING_IN_THE_OPEN else Reason.OPEN_GROUND, reason, "Sandbags at $x")
+        }
+    }
+
+    @Test
+    fun `Loss · sandbags a metre from him still shelter`() {
+        val world = yard().also { it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(28.6, 28.0, 0.4, 4.0)) }
+        val reason = rules {}.with(Stage.AI) { if (it.tick == 100L) it.kill(Cause.BULLET, WEST, Weapon.AK, it.foe(WEST)!!.pos) }
+            .play(world, ticks = 101).fall.reason
+        assertNull(reason)
+    }
+
+    @Test
+    fun `Loss · the reason belongs to the place he was hit, even if his body is moved later that tick`() {
+        fun moved(world: World, to: Vec2) = rules {}
+            .with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }
+            .with(Stage.ITEMS) { if (it.tick == 100L) it.soldier.pos = to }
+            .play(world, ticks = 101).fall.reason
+        val wall = Shape.Box(28.3, 25.0, 0.2, 10.0)
+        assertNull(moved(yard().also { it.addCover(CoverKind.HUT_WALL, wall) }, to = Vec2(25.0, 30.0)))
+        // From there the same shooter would be in front of the sandbags.
+        assertEquals(Reason.EXPOSED_SIDE, moved(yard().duckBehind(), to = Vec2(10.0, 50.0)))
+    }
+
+    @Test
+    fun `Loss · a shot into the body after a deadly fall does not make the shooter the cause`() {
+        val world = rules { it.shootSoldier(WEST) }
+            .with(Stage.MOVE) { if (it.tick == 3L) it.kill(Cause.FALL, by = null, weapon = null, from = it.soldier.pos) }
+            .play(yard())
+        assertEquals(1, world.events.count { it is Event.Shot && it.target == world.soldier.id })
+        assertEquals(Cause.FALL, world.fatalHit!!.cause)
+        assertNull(world.fatalHit!!.actor)
+        assertNull(world.fatalHit!!.weapon)
+    }
+
+    @Test
+    fun `Loss · a wall that the fatal round itself broke still stood between them`() {
+        val world = yard()
+        val wall = world.addCover(CoverKind.HUT_WALL, Shape.Box(28.3, 25.0, 0.2, 10.0))
+        damageCover(world, wall, CoverKind.HUT_WALL.hp - 5.0)
+        rules {}.with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }.play(world, ticks = 101)
+        assertTrue(Event.CoverBroken(wall) in world.events)
+        assertNull(world.fall.reason)
     }
 }

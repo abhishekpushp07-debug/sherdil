@@ -45,20 +45,43 @@ class ObjectivesTest {
     @Test
     fun `Objectives · a step is one of 12 kinds`() {
         assertEquals(12, StepKind.entries.size)
-        assertEquals("Unknown step kind dance", assertFailsWith<IllegalArgumentException> { StepKind.of("dance") }.message)
         val authored = JsonParser.parseString(File(System.getProperty("repo"), "design2/missions.json").readText()).asJsonArray
-        val used = authored.flatMap { it.asJsonObject["steps"].asJsonArray }.map { StepKind.of(it.asJsonArray[0].asString) }
-        assertEquals(StepKind.entries.toSet(), used.toSet())
+        val used = authored.flatMap { it.asJsonObject["steps"].asJsonArray }.map { it.asJsonArray[0].asString }
+        assertEquals(StepKind.entries.map { it.id }.toSet(), used.toSet())
     }
 
     @Test
     fun `Objectives · a mistake in a chain is named`() {
         fun problems(step: Step) = Mission(Yard.SCENARIO, Yard.STEPS.map { if (it.kind == step.kind) step else it }).problems()
         assertContains(problems(Step.Mark("mark", Yard.RADIO, Yard.FIRE_AT)), "Duplicate id 3")
+        assertContains(problems(Step.Mark("mark", 1, Yard.FIRE_AT)), "Duplicate id 1")
+        assertContains(problems(Step.Mark("mark", 999, Yard.FIRE_AT)), "Marker 999 is not below the highest placed id")
+        assertContains(problems(Step.Mark("mark", 0, Yard.FIRE_AT)), "Marker 0 is not below the highest placed id")
+        assertContains(problems(Step.Mark("mark", Yard.FIRE, Vec2(50.0, 101.0))), "Marker 4 is outside the map")
         assertContains(problems(Step.Mark("reach", Yard.FIRE, Yard.FIRE_AT)), "Step reach is there twice")
         assertContains(problems(Step.Reach("reach", Vec2(-1.0, 50.0))), "Step reach is outside the map")
         assertContains(problems(Step.Collect("collect", Yard.RADIO, scout = 99)), "Nobody has the scout's id 99")
         assertContains(problems(Step.Plant("plant", emptyList(), 60)), "Step plant has no spots")
+        val nobody = listOf(Yard.PROBES[0].copy(men = emptyList()))
+        assertContains(problems(Step.Defend("defend", Yard.HUT, nobody, 210)), "Step defend has a group with no men")
+    }
+
+    @Test
+    fun `Objectives · later men, markers and the radio keep their ids and are not in the world yet`() {
+        val world = Yard.world()
+        assertEquals(emptyList(), world.foes)
+        assertEquals(emptyList(), world.items)
+        val authored = Yard.mission.roster.map { it.id } + Yard.SPOTS.map { it.id } + Yard.RADIO + Yard.FIRE + Yard.SCENARIO.cover.mapNotNull { it.id }
+        assertTrue(world.addItem("bandage", Vec2(1.0, 1.0)) > authored.max())
+        assertEquals(null, world.problem())
+    }
+
+    @Test
+    fun `Objectives · a step without rules is refused with a reason`() {
+        val vague = assertFailsWith<IllegalArgumentException> { Step.Planned("go", StepKind.REACH) }
+        assertEquals("Step go of kind reach needs its own places and times", vague.message)
+        val later = assertFailsWith<IllegalArgumentException> { Mission(Yard.SCENARIO, chain(5)).start(1) }
+        assertEquals("Only a chain of reach, plant, defend, collect, mark can be played", later.message)
     }
 
     @Test
@@ -282,7 +305,7 @@ class ObjectivesTest {
     @Test
     fun `Objectives · a last placement on the final tick starts one attack`() {
         val world = preparing {
-            it.spots[1] = SpotState.ARMED
+            it.spotStates[1] = SpotState.ARMED
         }
         world.play(1741)
         world.play(60, place(0))
@@ -293,7 +316,7 @@ class ObjectivesTest {
 
     /** One armed device that looks south, with the soldier far away and one man at this place in front of it. */
     private fun ambush(ahead: Double, side: Double = 0.0, change: World.(Foe) -> Unit = {}) = preparing {
-        it.spots[0] = SpotState.ARMED
+        it.spotStates[0] = SpotState.ARMED
         soldier.pos = Vec2(5.0, 5.0)
         val foe = Foe(10, FoeKind.BANDOOKCHI, Yard.SPOTS[0].at + Vec2(side, ahead), hp = 100.0, Routine.Stand)
         foes += foe
@@ -336,7 +359,7 @@ class ObjectivesTest {
     private fun attacked(change: World.(Night) -> Unit = {}) = Yard.world {
         it.arrived = 0
         it.pressure = 0
-        it.spots.fill(SpotState.SPENT)
+        it.spotStates.fill(SpotState.SPENT)
         it.floor = Floor.ROOM
         soldier.pos = Vec2(48.0, 48.0)
         change(it)
@@ -375,7 +398,7 @@ class ObjectivesTest {
     @Test
     fun `Objectives · only armed men beside the hut burn it, and only during the attack`() {
         fun health(place: Vec2, change: World.(Night) -> Unit = {}): Double {
-            val world = attacked { for (probe in Yard.PROBES) for (man in probe.men) it.orders[man.id] = man.pos }
+            val world = attacked { for (probe in Yard.PROBES) for (man in probe.men) it.givenOrders[man.id] = man.pos }
             world.foes += Foe(10, FoeKind.BANDOOKCHI, place, hp = 100.0, Routine.Stand)
             world.foes += Foe(11, FoeKind.BANDOOKCHI, place, hp = 100.0, Routine.Stand)
             world.change(Night.of(world))
@@ -387,7 +410,7 @@ class ObjectivesTest {
         assertEquals(100.0, health(Vec2(42.99, 50.0)))
         assertEquals(100.0, health(beside) { foes.forEach { it.surrendered = true } })
         assertEquals(100.0, health(beside) { foes.forEach { it.hp = 0.0 } })
-        assertEquals(100.0, health(beside) { it.pressure = null; it.spots.fill(SpotState.EMPTY) })
+        assertEquals(100.0, health(beside) { it.pressure = null; it.spotStates.fill(SpotState.EMPTY) })
         assertEquals(100.0, health(beside) { it.postHeld = true })
     }
 
@@ -405,7 +428,7 @@ class ObjectivesTest {
     @Test
     fun `Objectives · with a spot still open the clock waits at zero`() {
         val world = attacked {
-            it.spots[0] = SpotState.EMPTY
+            it.spotStates[0] = SpotState.EMPTY
             Kit.of(this).add(DEVICE)
         }
         world.play(6400, quiet)

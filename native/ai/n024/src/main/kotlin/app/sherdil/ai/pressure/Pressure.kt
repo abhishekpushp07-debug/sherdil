@@ -20,11 +20,21 @@ class Pressure : Part {
 
     internal var spell: Spell? = null
 
+    /** The tick at which the last throw began. */
+    internal var lastThrow: Long? = null
+    internal var windUp: WindUp? = null
+
+    /** Grenades each foe has used. */
+    internal val used = sortedMapOf<Long, Int>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
         it.live += live
         it.spell = spell
+        it.lastThrow = lastThrow
+        it.windUp = windUp
+        it.used += used
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -36,6 +46,15 @@ class Pressure : Part {
         }
         addAll(live) { it.digest(this) }
         addOptional(spell) { it.digest(this) }
+        addOptional(lastThrow) { add(it) }
+        addOptional(windUp) {
+            add(it.by)
+            add(it.target)
+        }
+        addAll(used.entries) { (who, count) ->
+            add(who)
+            add(count)
+        }
     }
 
     companion object {
@@ -43,10 +62,13 @@ class Pressure : Part {
     }
 }
 
-/** Suppression, flanking and grenades. */
+/** Suppression, flanking and grenades. It stands on the senses and the minds, so add those first. */
 fun Rules.withPressure(): Rules = this
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
     .with(Stage.AI, ::countDucked)
+    .with(Stage.AI, ::letGo)
+    .with(Stage.AI, ::flushOut)
     .with(Stage.FIRE, ::burnFuses)
+    .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)

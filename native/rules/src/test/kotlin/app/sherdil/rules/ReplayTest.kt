@@ -228,7 +228,7 @@ class ReplayTest {
         val inputs = listOf(
             Input(mx = 0.5), Input(my = 0.5), Input(sprint = true), Input(stance = Stance.PRONE), Input(holdFire = true), Input(tap = 5),
             Input(mode = FireMode.BURST), Input(swap = Slot.SIDE), Input(reload = true), Input(drop = true), Input(take = 5),
-            Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)),
+            Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true),
         )
         differ("Input", fields(Input::class.java), inputs.map { input -> range.world(seed = 7).also { it.lastControls = input } })
 
