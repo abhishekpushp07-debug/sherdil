@@ -10,6 +10,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.plus
+import app.sherdil.rules.reloadTicks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -60,6 +61,12 @@ class ContactTest {
     @Test
     fun `Contact · a belt closes its lid once`() {
         assertEquals(listOf(LID_CLOSE to 179L), loadedWith(Weapon.LMG, 0).contacts(200) { RELOAD }.map { it.name to it.tick })
+    }
+
+    @Test
+    fun `Contact · a launcher takes its one round like a shell`() {
+        val world = loadedWith(Weapon.UBGL, 0)
+        assertEquals(listOf(SHELL_FEED to reloadTicks(Weapon.UBGL) - 1L), world.contacts(120) { RELOAD }.map { it.name to it.tick })
     }
 
     @Test
