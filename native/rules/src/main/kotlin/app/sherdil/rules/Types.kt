@@ -332,6 +332,8 @@ interface Event {
     data class ReloadMid(val weapon: Weapon) : Event
     data class ReloadDone(val weapon: Weapon) : Event
     data class ReloadCancelled(val weapon: Weapon) : Event
+
+    data class PackRefused(val itemId: String, val reason: Refusal) : Event
 }
 
 /** Light and air decide how far anyone sees. The factor scales sight in the open. */

@@ -106,4 +106,69 @@ class PackTest {
         assertFailsWith<IllegalArgumentException> { addToBag(soldier, "frag", -1) }
         assertEquals(emptyList(), soldier.stacks())
     }
+
+    /** Offers a soldier something lying at his feet, and answers with what is left there and what he was told. */
+    private fun take(soldier: Soldier, itemId: String, count: Int): Pair<Int, List<Event>> {
+        val world = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier, nextId = 100)
+        world.addItem(itemId, soldier.pos, count)
+        takeIntoPack(world, world.items.single())
+        return (world.items.singleOrNull()?.count ?: 0) to world.events.toList()
+    }
+
+    private fun refused(itemId: String, reason: Refusal) = listOf(Event.PackRefused(itemId, reason))
+
+    @Test
+    fun `Pack · an item over capacity is refused`() {
+        val soldier = soldier()
+        addToBag(soldier, "frag", 14)
+        assertEquals(70.0, soldier.carriedWeight)
+        assertEquals(1 to refused("medkit", Refusal.HEAVY), take(soldier, "medkit", 1))
+        assertEquals(70.0, soldier.carriedWeight)
+
+        assertEquals(10 to emptyList(), take(soldier, "ammo_5.56_ball", 20))
+        assertEquals(10, soldier.ammo[Calibre.MM556])
+        assertEquals(75.0, soldier.carriedWeight)
+        assertEquals(20 to refused("ammo_5.56_ball", Refusal.HEAVY), take(soldier, "ammo_5.56_ball", 20))
+    }
+
+    @Test
+    fun `Pack · what fits is taken and leaves the ground`() {
+        val soldier = soldier()
+        assertEquals(0 to emptyList(), take(soldier, "bandage", 7))
+        assertEquals(listOf("bandage" to 5, "bandage" to 2), soldier.stacks())
+    }
+
+    @Test
+    fun `Pack · small rounds fill the last gap exactly`() {
+        val nine = soldier(Calibre.MM556 to 140)
+        nine.ammo.add(Calibre.MM9, 1)
+        assertEquals(4.7, 75.0 - nine.carriedWeight, 1e-9)
+        assertEquals(5 to emptyList(), take(nine, "ammo_9mm_ball", 20))
+        val gap = soldier(Calibre.MM762 to 117)
+        assertEquals(4.8, 75.0 - gap.carriedWeight, 1e-9)
+        assertEquals(4 to emptyList(), take(gap, "ammo_9mm_ball", 20))
+        assertEquals(75.0, gap.carriedWeight)
+        val last = soldier(Calibre.MM762 to 124)
+        assertEquals(1 to emptyList(), take(last, "ammo_7.62_ball", 2))
+    }
+
+    @Test
+    fun `Pack · a full calibre is refused for its limit, even when the pack is full too`() {
+        val roomy = soldier(Calibre.MM556 to 145)
+        roomy.pack = 1
+        assertEquals(15 to emptyList(), take(roomy, "ammo_5.56_ball", 20))
+        assertEquals(20 to refused("ammo_5.56_ball", Refusal.LIMIT), take(roomy, "ammo_5.56_ball", 20))
+        val both = soldier(Calibre.MM556 to 150)
+        assertEquals(75.0, both.carriedWeight)
+        assertEquals(20 to refused("ammo_5.56_ball", Refusal.LIMIT), take(both, "ammo_5.56_ball", 20))
+    }
+
+    @Test
+    fun `Pack · an overloaded soldier can still take what weighs nothing`() {
+        val soldier = soldier(Calibre.MM556 to 150, Calibre.MM762 to 150)
+        assertEquals(165.0, soldier.carriedWeight)
+        assertEquals(1 to refused("painkiller", Refusal.HEAVY), take(soldier, "painkiller", 1))
+        for (id in listOf("intel", "key", "stone")) assertEquals(0 to emptyList(), take(soldier, id, 1), id)
+        assertEquals(165.0, soldier.carriedWeight)
+    }
 }
