@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.16 [STD] [T1] Run a scenario to an end
 - [x] S002.17 [STD] [T1] Read a seed or a seed range
 - [x] S002.18 [STD] [T4] Add the play2 command
-- [ ] S002.19 [MAX] [T3] Record golden replays for core2
+- [x] S002.19 [MAX] [T3] Record golden replays for core2
 - [ ] S002.20 [STD] [T1] Ask for golden2 on core2 changes
 - [ ] S002.21 [STD] [T1] Build a crowd for timing
 - [ ] S002.22 [STD] [T4] Hold the step budget
