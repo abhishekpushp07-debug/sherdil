@@ -72,3 +72,18 @@ test('tez: brain two', () => {
   assert.ok(hits.slice(1).every((tick, i) => (tick - hits[i]!) * DT >= 0.6), hits.join(', '));
   assert.equal(w.stats.hurtBy.touch, 5 * ENEMIES.tez.touch * w.m.scale.dmg);
 });
+
+test('tez: brain three', () => {
+  const w = fresh(6);
+  const { x, y } = w.p.pos;
+  const far = { x: x + 180, y: y + 240 };
+  const near = { x: x + 100, y };
+  const marching = spawn(w, 'tez', far, 0, false);
+  const pursuing = spawn(w, 'tez', near, 0, false);
+  updateEnemies(w);
+
+  assert.equal(marching.pos.x, far.x);
+  assert.ok(marching.pos.y > far.y);
+  assert.equal(pursuing.pos.y, near.y);
+  assert.ok(pursuing.pos.x < near.x);
+});
