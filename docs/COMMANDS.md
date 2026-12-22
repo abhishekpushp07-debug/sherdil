@@ -25,6 +25,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `sweep` | Compare all 20 missions with the saved [balance table](BALANCE.md) using two pilots | 148.5–307.9 | Manually at a balance gate or before release |
 | `bench:all` | Run five timing cases and a fixed crowd in sequence | not measured | Before deciding on crowd optimizations |
 | `bench` | Time playing steps after warm-up and report peak enemies and shots | not measured | When measuring rules performance, e.g. `-- 1 30` |
+| `bench2` | Warm up the core2 crowd for 300 ticks, then time 3,000 ticks and require a p99 below 4 ms | not measured | When checking the core2 step budget |
 | `build` | Bundle the offline game into out/sherdil.html and its legacy alias | 0.50 | To try a browser change or package the game |
 | `test:server` | Test the schema and access rules in memory | 14.50 | After a database change |
 | `gate` | Run the checks selected for the phase and verify its checklist | not measured | At the end of a phase |
