@@ -141,7 +141,16 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
     }
 }
 
-enum class Slot { LONG0, LONG1, SIDE, KHUKRI }
+enum class Slot {
+    LONG0, LONG1, SIDE, KHUKRI;
+
+    /** A pistol goes at his side and every other gun on a long place. The khukri's place never holds a gun. */
+    fun fits(weapon: Weapon) = when (this) {
+        LONG0, LONG1 -> weapon.type != WeaponClass.PISTOL && weapon.type != WeaponClass.MELEE
+        SIDE -> weapon.type == WeaponClass.PISTOL
+        KHUKRI -> false
+    }
+}
 
 /** Loose rounds by calibre, never above what a man can carry. */
 class Reserve private constructor(private val rounds: IntArray) {

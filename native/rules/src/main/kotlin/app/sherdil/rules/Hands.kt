@@ -8,8 +8,6 @@ const val REACH = 2.0
 private const val RELOAD_MID = 0.3
 private const val RELOAD_END = 0.8
 
-private val LONG_SLOTS = listOf(Slot.LONG0, Slot.LONG1)
-
 // Reloading
 
 /** How long one reload action takes. A gun fed round by round needs one action for each round. */
@@ -108,11 +106,19 @@ internal fun advanceSwap(world: World) {
     soldier.aim.unsettle()
 }
 
+/** Puts a gun in the first empty place that fits it. False when there is none or he already carries this very gun. */
+fun putGun(soldier: Soldier, gun: Gun): Boolean {
+    if (Slot.entries.any { soldier[it]?.serial == gun.serial }) return false
+    val place = Slot.entries.find { it.fits(gun.weapon) && soldier[it] == null } ?: return false
+    soldier[place] = gun
+    return true
+}
+
 /** With the option on, a long gun that has just run dry gives way to a loaded pistol while a target is in sight. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
     val asked = world.controls.holdFire || world.controls.swap != null || world.controls.reload
-    if (!world.options.autoSidearm || asked || soldier.hand !in LONG_SLOTS || soldier.action != null) return
+    if (!world.options.autoSidearm || asked || soldier.hand == Slot.SIDE || soldier.action != null) return
     val gun = soldier.gun ?: return
     if (gun.rounds > 0 || (soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
     val target = soldier.aim.target?.let(world::foe) ?: return
@@ -146,7 +152,7 @@ fun takeGun(world: World, item: Item): Boolean {
     if (soldier.hp <= 0.0 || item !in world.items || distance(item.pos, soldier.pos) > REACH) return false
     if (soldier.action != null && soldier.action !is Action.Reload) return false
 
-    val places = if (gun.weapon.type == WeaponClass.PISTOL) listOf(Slot.SIDE) else LONG_SLOTS
+    val places = Slot.entries.filter { it.fits(gun.weapon) }
     val slot = places.find { soldier[it] == null } ?: places.find { it == soldier.hand } ?: places.first()
     if (slot == soldier.hand && !freeHands(world)) return false
 
