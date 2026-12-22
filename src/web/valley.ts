@@ -156,7 +156,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     }
     return true;
   }
-  function home(c: Ctx, atlas: HTMLImageElement, seconds: number, angle: number, look: SoldierLook): boolean {
+  function home(c: Ctx, atlas: HTMLImageElement, seconds: number, angle: number, look: SoldierLook, zoom = 0): boolean {
     if (!atlas.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
@@ -166,6 +166,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
           quarters = chowki(atlas, look);
         }
         fit(renderer);
+        quarters.focus(zoom);
         quarters.advance(seconds, angle);
         renderer.render(quarters.scene, quarters.camera);
         c.clearRect(0, 0, 720, 600);

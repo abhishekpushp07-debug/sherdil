@@ -85,3 +85,29 @@ test('chowki camera: keep the entire helmet below the wallet through a full turn
     Reflect.deleteProperty(globalThis,'document');
   }
 });
+
+test('chowki inspection: only a live scene can turn and each fresh visit restores the full figure', () => {
+  const save = newSave();
+  const zooms: number[] = [];
+  let live = false;
+  const home = createHomeController({
+    getSave: () => save, today: () => '2026-12-22', t: key => key, getPressed: () => undefined,
+    update() {}, portrait(_c,_seconds,_angle,_look,zoom) { zooms.push(zoom); return true; },
+    live: () => live, reduced: () => true, dismiss() {},
+  });
+  const {c} = fakeCanvas();
+  home.enter();
+  assert.equal(home.inspect.key('i',10),false);
+  home.draw(c,20);
+  live = true;
+  home.draw(c,30);
+  assert.ok(home.inspect.key('i',35));
+  home.draw(c,40);
+  home.ask(true);
+  assert.equal(home.inspect.key('i',45),false);
+  home.ask(false);
+  home.leave();
+  home.enter();
+  home.draw(c,50);
+  assert.deepEqual(zooms,[0,0,1,0]);
+});

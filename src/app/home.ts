@@ -1,3 +1,5 @@
+import type { PagePointer } from '../platform/page.ts';
+import { sentryControl } from './sentry.ts';
 import { statusFor } from './daily.ts';
 import { lookFor } from '../render/look.ts';
 import { formatCoins } from './economy.ts';
@@ -114,7 +116,8 @@ export function homeLeave(askingLeave: boolean, yes: boolean, hooks: { flush(): 
 export const RESULT_EXIT = 'home';
 
 type HomeOptions = {
-  portrait(c: Ctx, seconds: number, angle: number, look: SoldierLook): boolean;
+  portrait(c: Ctx, seconds: number, angle: number, look: SoldierLook, zoom: number): boolean;
+  live?(): boolean;
   reduced(): boolean;
   dismiss(): void;
   getSave(): Save;
@@ -138,12 +141,21 @@ export function createHomeController(options: HomeOptions) {
   let look = lookFor(options.getSave().wearing);
   let started: number | undefined;
   let asking = false;
+  let turn = sentryControl(), spin = 0;
+  const enabled = () => !asking && !!options.live?.();
+  const inspect = {
+    pointer: (e: PagePointer, now: number) => enabled() && turn.pointer(e,now,spin,options.reduced()),
+    key: (k: string, now: number) => enabled() && turn.key(k,now,spin,options.reduced()),
+    back: (now: number) => enabled() && turn.back(now,spin,options.reduced()),
+    cancel: () => turn.cancel(),
+  };
   return {
-    enter() { view = read(); look = lookFor(options.getSave().wearing); started = undefined; },
-    leave() { options.dismiss(); },
+    inspect,
+    enter() { turn = sentryControl(); spin = 0; view = read(); look = lookFor(options.getSave().wearing); started = undefined; },
+    leave() { turn.cancel(); options.dismiss(); },
     get view() { return view; },
     get asking() { return asking; },
-    ask(show: boolean) { asking = show; },
+    ask(show: boolean) { turn.cancel(); asking = show; },
     action(content: string): Command {
       if (asking) return { kind: 'stay' };
       const id = actionFor(content);
@@ -160,8 +172,9 @@ export function createHomeController(options: HomeOptions) {
     draw(c, now) {
       started ??= now;
       const seconds = options.reduced() ? 0 : (now - started) / 1000;
-      const angle = faceAt(seconds);
-      if (!options.portrait(c, seconds, angle, look)) {
+      spin = faceAt(seconds);
+      const {angle,zoom} = turn.read(now,spin,options.reduced());
+      if (!options.portrait(c, seconds, angle, look, zoom)) {
         c.save();
         c.translate(panel.x + panel.w / 2, panel.y + panel.h / 2);
         c.scale(6, 6);
@@ -202,7 +215,7 @@ export function createHomeController(options: HomeOptions) {
         }
       }
     },
-  } satisfies Controller & { readonly view: HomeView; readonly asking: boolean; ask(show: boolean): void };
+  } satisfies Controller & { inspect: typeof inspect; readonly view: HomeView; readonly asking: boolean; ask(show: boolean): void };
 }
 
 const answers = [
