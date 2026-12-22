@@ -46,6 +46,10 @@ function main(): number {
   const sightLines = 60;
   const scenario = crowdScenario();
   const world = createWorld2(scenario, 7);
+  // Standing observers can see over low sandbags. Prone observers can be blocked by them.
+  world.foes.slice(0, sightLines).forEach((foe, index) => {
+    if (index % 2 === 1) foe.stance = 'prone';
+  });
   const east = { ...NEUTRAL, mx: 1 };
   const west = { ...NEUTRAL, mx: -1 };
   const times: number[] = [];
@@ -101,9 +105,10 @@ function main(): number {
   const p99 = percentile(times, 99);
   const share = 100 * sightTime / times.reduce((total, time) => total + time, 0);
   console.log(`bench2 foes ${scenario.foes.length} items ${scenario.items.length} p99 ${p99} ms budget ${budget} bumps ${bumps}`
-    + ` sight lines ${sightLines} sight share ${share.toFixed(2)}%`);
+    + ` sight lines ${sightLines} sight share ${share.toFixed(2)}% visible ${visible} blocked ${blocked}`);
   const allLinesTraced = visible + blocked === samples * sightLines;
-  return bumps > 0 && allLinesTraced && Number.isFinite(share) && Number.isFinite(p99) && p99 < budget ? 0 : 1;
+  return bumps > 0 && allLinesTraced && visible > 0 && blocked > 0
+    && Number.isFinite(share) && Number.isFinite(p99) && p99 < budget ? 0 : 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

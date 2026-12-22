@@ -30,7 +30,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.22 [MAX] [T5] Draw cones and blocked rays
 - [x] S004.23 [STD] [T1] Let the test player hide
 - [x] S004.24 [STD] [T3] Re-record golden runs on purpose
-- [ ] S004.28 [STD] [T4] Measure blocked and clear sight in the crowd
+- [x] S004.28 [STD] [T4] Measure blocked and clear sight in the crowd
 - [ ] S004.25 [STD] [T2] Phase gate: Nazar ki rekha aur aad
 
 ### S004.01  Put the cover kinds in data   [STD] [T1]
