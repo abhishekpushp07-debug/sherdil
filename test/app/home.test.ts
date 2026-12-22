@@ -4,7 +4,7 @@ import { RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionFor, faceAt, homeView, markMedalsSeen, uniformLook } from '../../src/app/home.ts';
+import { actionFor, faceAt, homeBars, homeView, markMedalsSeen, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
@@ -102,4 +102,10 @@ test('home turn: 8 s', () => {
   assert.equal(faceAt(-2), Math.PI * 1.5);
   const beforeWrap = faceAt(7.999);
   assert.ok(beforeWrap > Math.PI && beforeWrap < Math.PI * 2);
+});
+
+test('home bars: coins', () => {
+  const save = newSave();
+  assert.equal(homeBars(save).coinText, '0');
+  assert.equal(homeBars({ ...save, coins: 1234567 }).coinText, '12,34,567');
 });

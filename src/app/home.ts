@@ -1,7 +1,9 @@
+import { homeBar, homeButton } from '../render/home.ts';
+import { numberText } from './format.ts';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { type Ctx, drawSoldier, type SoldierLook } from '../render/draw.ts';
-import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
-import { SCREENS } from './screens.ts';
+import type { ScreenDrawOptions } from './drawScreen.ts';
+import { pressScale, SCREENS } from './screens.ts';
 import type { Controller } from './router.ts';
 import type { Save } from './save.ts';
 
@@ -16,6 +18,10 @@ export type HomeView = {
 
 const CAMPAIGN_MISSIONS = 20;
 const MAX_STARS = CAMPAIGN_MISSIONS * 3;
+
+export function homeBars(save: Pick<Save, 'coins'>): { coinText: string } {
+  return { coinText: numberText(save.coins) };
+}
 
 function unseenMedalMarks(save: Save): string[] {
   const seen = new Set(save.seen);
@@ -109,13 +115,15 @@ export function createHomeController(options: HomeOptions) {
         c.restore();
       }
       const pressed = options.getPressed(now);
-      drawScreen(c, body, options.t, {
-        values: {
-          coins: { caption: String(view.coins), fraction: 0 },
-          stars: { caption: String(view.stars) + ' / ' + view.maxStars, fraction: view.stars / view.maxStars },
-        },
-        ...(pressed && { pressed }),
-      });
+      for (const item of body.elements) {
+        const key = item.content;
+        if (key === 'coins') homeBar(c, item, key, homeBars(view).coinText, 0);
+        if (key === 'stars') homeBar(c, item, key, view.stars + ' / ' + view.maxStars, view.stars / view.maxStars);
+        if (item.kind === 'button') {
+          const scale = pressed?.content === key ? pressScale(pressed.elapsedMs) : 1;
+          homeButton(c, item, key, options.t(key), key === 'menu.endless' && !view.endlessOpen, scale);
+        }
+      }
     },
   } satisfies Controller & { readonly view: HomeView };
 }

@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.11 [SOL] [T1] Read the worn uniform colours
 - [x] P020.12 [SOL] [T1] Turn the soldier slowly
 - [x] P020.13 [SOL] [T5] Draw the large soldier (repaired)
-- [ ] P020.14 [SOL] [T1] Fill the coin bar
+- [x] P020.14 [SOL] [T1] Fill the coin bar
 - [ ] P020.15 [SOL] [T1] Fill the star bar
 - [ ] P020.16 [SOL] [T5] Draw the two badges
 - [ ] P020.17 [SOL] [T5] Send missions to the mission list
