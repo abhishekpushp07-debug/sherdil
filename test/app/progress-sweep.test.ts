@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, type Unlock } from '../../src/app/progress.ts';
+import { applyResult, totalStars, type Unlock } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
@@ -29,5 +29,18 @@ test('progress: campaign at one star follows the owner list', () => {
     save = result.save;
     assert.deepEqual(result.unlocked, unlocks, `mission ${mission} unlocks`);
     assert.equal(save.stars[mission], 1);
+  }
+});
+
+test('progress: campaign part two adds only dawai', () => {
+  let save = newSave();
+  for (let mission = 1; mission <= 10; mission++) save = applyResult(save, win(mission)).save;
+
+  for (let mission = 11; mission <= 20; mission++) {
+    const result = applyResult(save, win(mission));
+    save = result.save;
+    const expected = mission === 14 ? [{ kind: 'passive', id: 'dawai' }] : [];
+    assert.deepEqual(result.unlocked, expected, `mission ${mission} unlocks`);
+    assert.equal(totalStars(save), mission, `total after mission ${mission}`);
   }
 });

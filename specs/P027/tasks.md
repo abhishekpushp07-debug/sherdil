@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.19 [SOL] [T1] Draw the unlock popup
 - [x] P027.20 [SOL] [T5] Show popups over the win screen
 - [x] P027.21 [SOL] [T1] Replay the campaign at one star (repaired)
-- [ ] P027.22 [SOL] [T1] Replay Part 2 at one star
+- [x] P027.22 [SOL] [T1] Replay Part 2 at one star (repaired)
 - [ ] P027.23 [SOL] [T1] Replay the campaign at three stars
 - [ ] P027.24 [SOL] [T1] Prove stars never go down
 - [ ] P027.25 [SOL] [T2] Phase gate: converge phase 27
@@ -222,7 +222,7 @@ If stuck: Sniper arrives at mission 6 because six stars are reached there, so do
 ### P027.22  Replay Part 2 at one star   [SOL] [T1]
 Goal:   A test continues through mission 20 and finds only the Dawai unlock.
 Read:   test/app/progress.test.ts
-Change: test/app/progress.test.ts
+Change: test/app/progress-sweep.test.ts
 Do:     1. Write the test "progress: campaign part two adds only dawai". 2. Start from a save with missions 1 to 10 at one star. 3. Win missions 11 to 20 at one star each. 4. Expect dawai at mission 14, when the total reaches 14, and empty lists elsewhere.
 Check:  npm run test:one -- "progress: campaign part two"
 Expect: 1 pass, 0 fail.
