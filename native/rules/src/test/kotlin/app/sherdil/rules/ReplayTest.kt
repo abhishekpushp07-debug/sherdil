@@ -45,6 +45,8 @@ class ReplayTest {
             "soldier health" to { it.soldier.hp = 99.0 },
             "soldier heading" to { it.soldier.heading = 1.0 },
             "soldier stance" to { it.soldier.stance = Stance.PRONE },
+            "a thing in the bag" to { it.soldier.bag += Stack("frag", 1) },
+            "another thing in the bag" to { it.soldier.bag += Stack("smoke", 1) },
             "foe place" to { it.foes[1].pos = Vec2(1.0, 1.0) },
             "foe health" to { it.foes[1].hp = 1.0 },
             "foe heading" to { it.foes[1].heading = 1.0 },

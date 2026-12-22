@@ -35,7 +35,7 @@ class StateGuardTest {
 
     @Test
     fun `State · every mutable field is copied and fingerprinted`() {
-        val owners: List<(World) -> Any> = listOf({ it.soldier }, { it.soldier.gun!! }, { it.soldier.aim }, { it.foes[0] }, { it.civilians[0] }, { it.items[0] }, { it.cover[0] })
+        val owners: List<(World) -> Any> = listOf({ it.soldier }, { it.soldier.gun!! }, { it.soldier.aim }, { it.soldier.bag[0] }, { it.foes[0] }, { it.civilians[0] }, { it.items[0] }, { it.cover[0] })
         var checked = 0
         for (owner in owners) {
             val fields = generateSequence<Class<*>>(owner(world()).javaClass) { it.superclass }.flatMap { it.declaredFields.asSequence() }
@@ -53,8 +53,11 @@ class StateGuardTest {
                 checked++
             }
         }
-        assertTrue(checked >= 41, "Only $checked fields were checked")
+        assertTrue(checked >= 43, "Only $checked fields were checked")
     }
 
-    private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also { it.civilians += Civilian(90, Vec2(1.0, 1.0)) }
+    private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also {
+        it.civilians += Civilian(90, Vec2(1.0, 1.0))
+        it.soldier.bag += Stack("frag", 2)
+    }
 }
