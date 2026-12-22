@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.17 [SOL] [T1] Show and force the tier in debug
 - [x] P094.08 [SOL] [T1] Decide when the ground cache is stale (repaired)
 - [x] P094.11 [SOL] [T1] Know what is on screen (repaired)
-- [ ] P094.12 [ASTRA] [T5] Skip drawing what is off screen
+- [x] P094.12 [ASTRA] [T5] Skip drawing what is off screen
 
 ## Outstanding measurements and tuning
 

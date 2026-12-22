@@ -20,6 +20,7 @@ import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
 import { darkness, flareLight, isHidden, nightRadius, streak, warnFill } from './weather.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './paint.ts';
+import { visible } from './cache.ts';
 
 import { drawBursts, drawHurt, drawStains, type Fx, type PickupLabel, type Plane } from './fx.ts';
 
@@ -373,13 +374,28 @@ export function drawWorld(
   const cam = camera(w);
   const shake = shakeOffset(fx.shake, comfort.lessShake);
   c.save();
-  if (fx.shakeOn && shake > 0.5) c.translate((hash(w.tick, 1) - 0.5) * shake, (hash(w.tick, 2) - 0.5) * shake);
+  let viewCam = cam;
+  if (fx.shakeOn && shake > 0.5) {
+    const x = (hash(w.tick, 1) - 0.5) * shake, y = (hash(w.tick, 2) - 0.5) * shake;
+    c.translate(x, y);
+    viewCam = { x: cam.x - x, y: cam.y - y };
+  }
   ground(c, w, cam);
-  for (const o of w.m.obstacles) if (o.kind === 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
+  for (const o of w.m.obstacles) {
+    if (o.kind === 'ice' && visible(o.pos, o.r + 2, viewCam, VIEW)) {
+      drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
+    }
+  }
   drawStains(c, fx, cam);
   goalMarks(c, w, cam, t);
-  for (const o of w.m.obstacles) if (o.kind !== 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
-  for (const k of w.pickups) drawPickup(c, k.kind, k.pos.x - cam.x, k.pos.y - cam.y, t);
+  for (const o of w.m.obstacles) {
+    if (o.kind !== 'ice' && visible(o.pos, o.r * 1.04 + 8, viewCam, VIEW)) {
+      drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
+    }
+  }
+  for (const k of w.pickups) {
+    if (visible(k.pos, 20, viewCam, VIEW)) drawPickup(c, k.kind, k.pos.x - cam.x, k.pos.y - cam.y, t);
+  }
 
   if (fx.plane) drawPlaneShadow(c, fx.plane, cam);
   for (const b of w.blasts) { // warning circles: red = theirs (run), amber = ours
@@ -408,7 +424,8 @@ export function drawWorld(
   const shielded = bossShielded(w);
   for (const e of w.enemies) {
     if (isHidden(w, e, see)) continue;
-    const { attack } = ENEMIES[e.kind];
+    const { attack, radius } = ENEMIES[e.kind];
+    // The warning can cross the view even when the sniper cannot be seen.
     if (e.aimAt && attack.kind === 'snipe') {
       const a = Math.atan2(e.aimAt.y - e.pos.y, e.aimAt.x - e.pos.x);
       const x = e.pos.x - cam.x, y = e.pos.y - cam.y;
@@ -417,6 +434,8 @@ export function drawWorld(
       line(c, x, y, x + Math.cos(a) * attack.range, y + Math.sin(a) * attack.range, 'rgba(214,48,49,0.75)', width);
       c.setLineDash([]);
     }
+    // Leave room for weapons, shields, shadows, health bars and hit recoil.
+    if (!visible(e.pos, radius + 26, viewCam, VIEW)) continue;
     const hit = fx.enemyHits.get(e.id);
     const push = hit ? hitPush((w.tick - hit.tick) * DT) : 0;
     drawEnemy(c, e.kind, e.pos.x - cam.x + push * (hit?.dx ?? 0), e.pos.y - cam.y + push * (hit?.dy ?? 0),
@@ -444,6 +463,10 @@ export function drawWorld(
   if (p.tiranga > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 13, 'rgba(255,153,51,0.0)', PAL.saffron, 2.5);
   drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0, look, gearOf(p), walkBob(t, fx.walk?.moving ?? false), recoil(fx.fireAge));
   for (const s of w.shots) {
+    // Allied trails extend behind the bullet head. Rocks have an offset shadow.
+    const reach = s.side === 'rock' ? s.r + 14 : s.side === 'us'
+      ? Math.max(Math.abs(s.vel.x), Math.abs(s.vel.y)) * 0.034 + 3 : 7;
+    if (!visible(s.pos, reach, viewCam, VIEW)) continue;
     const x = s.pos.x - cam.x, y = s.pos.y - cam.y;
     if (s.side === 'rock') {
       c.beginPath();
