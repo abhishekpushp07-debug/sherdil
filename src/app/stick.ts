@@ -35,6 +35,10 @@ export function stickUp(stick: Stick, id: number): Stick {
   return stick.kind === 'on' && stick.id === id ? STICK_OFF : stick;
 }
 
+export function releaseAll(): Stick {
+  return STICK_OFF;
+}
+
 export function stickEvent(stick: Stick, event: StickEvent): Stick {
   switch (event.kind) {
     case 'down': return stickDown(stick, event.id, event.x, event.y);
