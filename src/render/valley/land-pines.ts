@@ -119,7 +119,7 @@ function shade(ground: Mesh[], pines: InstancedMesh): void {
   }
 }
 
-export function pines(width: number, depth: number, ground: Mesh[]): InstancedMesh {
+export function pines(width: number, depth: number, ground: Mesh[]): InstancedMesh<BufferGeometry, MeshLambertMaterial> {
   const material = new MeshLambertMaterial({ map: needles(), alphaTest: .37, vertexColors: true, side: DoubleSide });
   const count = Math.min(250, Math.ceil(depth * 1.1)) + 148;
   const mesh = new InstancedMesh(pine(), material, count);

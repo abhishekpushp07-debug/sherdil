@@ -1,3 +1,4 @@
+import { DT } from '../../core/data/arsenal.ts';
 import { vision } from '../../core/combat.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx } from '../draw.ts';
@@ -33,6 +34,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
     const sight = vision(world);
     const illumination = Math.max(0, goal.flare, p.reveal);
     sky.light(p.pos, sight, !!m.modifiers.night, illumination);
+    landscape.breeze(world.tick * DT, !!m.modifiers.blizzard);
     bridge?.updateWater(world.tick);
     player.update(world);
     tracks.update(world.tick);

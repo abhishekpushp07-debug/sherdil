@@ -18,7 +18,8 @@ export function establish(image: HTMLImageElement) {
   const rim = new DirectionalLight(0xffd09b, 2.1);
   rim.position.set(-8, 2, -3);
   sky.scene.add(rim);
-  sky.scene.add(makeLandscape(28, 36), figure.root);
+  const valley = makeLandscape(28, 36);
+  sky.scene.add(valley, figure.root);
   sky.light({ x: 280, y: 109 }, 10000, false);
   const head = figure.root.getObjectByName('head')!;
   // A single short physical camera move. The sentry shifts his gaze toward the
@@ -30,6 +31,7 @@ export function establish(image: HTMLImageElement) {
     const remaining = 1 - progress * progress * (3 - 2 * progress);
     camera.position.set(14 - .22 * remaining, 1.04 - .13 * remaining, 8 + .55 * remaining);
     const gaze = Math.min(1, Math.max(0, (t - .42) / 1.74));
+    valley.breeze(t, false);
     figure.pose(t, 0, 0, false);
     head.rotation.y -= .31 * (1 - gaze * gaze * (3 - 2 * gaze));
     head.rotation.x += .055 * Math.sin(gaze * Math.PI);
