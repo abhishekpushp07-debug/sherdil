@@ -186,7 +186,10 @@ internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? 
     return if (shelter.guard == Guard.DUCKED && piece.kind.material.hard) 0.0 else null
 }
 
-/** Whether someone at this place faces the front of the cover or shield that this body is using. */
+/**
+ * Whether someone at this place faces the front of the cover or shield that this body is using. The soldier uses cover
+ * once he ducks. A foe with a raised shield uses that, and any other foe uses whatever cover is in reach, whatever his posture.
+ */
 fun insideArc(world: World, body: Body, from: Vec2): Boolean {
     val toShooter = from - body.pos
     if (toShooter.length == 0.0) return false
