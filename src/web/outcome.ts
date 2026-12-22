@@ -12,11 +12,12 @@ import { drawCoins, drawStars, drawStatRows, drawLost } from '../render/result.t
 import { playStar } from './audio.ts';
 
 type Label = (key: string) => string;
-type Actions = { again: () => void; home: () => void; next: () => void };
+type Actions = { again: () => void; home: () => void; next: () => void; onDouble: (() => void) | undefined; doubleLabel: string };
 type Button = (label: string, x: number, y: number, w: number, h: number, go: () => void, color?: string) => void;
 export type Outcome = {
   view: ResultView;
   earned: number;
+  double: 'ready' | 'pending' | 'paid' | 'off';
   weapons: ReturnType<typeof topWeapons>;
   reward: readonly string[] | null;
   loss: { progress: number; tip: string } | null;
@@ -30,6 +31,7 @@ export function outcome(world: World, seed: number, summary: ResultSummary, earn
   if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
+    double: run.won && earned > 0 ? 'ready' : 'off',
     earned, weapons: topWeapons(world.stats.byWeapon),
     view: resultView(run, earned), best: newBest(summary.before, run),
     bonus: newStarBonus(summary.before.stars, run.stars),
@@ -62,7 +64,7 @@ function header(c: Ctx, atlas: HTMLImageElement, view: ResultView, L: Label): vo
 export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolean, L: Label,
   atlas: HTMLImageElement, button: Button, actions: Actions): boolean {
   const { view, reward } = state;
-  const elements = resultScreen(view).elements;
+  const elements = resultScreen(view, actions.onDouble ? { onDouble: actions.onDouble } : {}).elements;
   const area = (name: string) => elements.find(e => e.content === name)!;
   header(c, atlas, view, L);
   const title = area(view.kind === 'won' ? 'result.won' : 'result.lost');
@@ -100,7 +102,9 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
   }
   for (const { content, x, y, w, h } of elements) {
     const id = resultButtonId(content);
-    if (id && id !== 'double') button(L(content), x, y, w, h, actions[id],
+    if (id === 'double') {
+      if (actions.onDouble) button(actions.doubleLabel, x, y, w, h, actions.onDouble, '#815721');
+    } else if (id) button(L(content), x, y, w, h, actions[id],
       id === 'home' ? '#294558' : id === 'next' ? '#935020' : undefined);
   }
   return animating;

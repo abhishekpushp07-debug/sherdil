@@ -212,3 +212,5 @@ P030.14 | missing file | was: src/core/types.ts, src/core/combat.ts | now: src/c
 P030.16 | missing file | was: src/app/results.ts, src/render/result.ts, src/web/main.ts | now: src/web/outcome.ts, src/render/result.ts, src/web/main.ts. The result presenter owns the per-run screen data and the shared stats renderer owns the two columns.
 
 P030.20 | missing file | was: src/web/main.ts, test/app/economy.test.ts | now: src/web/main.ts, src/web/outcome.ts, test/app/economy.test.ts. The presentation of the paid amount lives in the outcome presenter, including defeat.
+
+P030.22 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/outcome.ts. The outcome presenter filters optional buttons and labels. Keep the reward and save guard in the shell.

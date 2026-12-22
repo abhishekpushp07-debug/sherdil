@@ -1,4 +1,4 @@
-import { settle } from '../app/economy.ts';
+import { doubleCoins, settle } from '../app/economy.ts';
 import { offerOutcome, offerStart, offerTap, offerTick, recordNow, runRevive, shouldOffer } from '../app/revive.ts';
 import { fakeAds } from '../platform/ads.ts';
 import { drawChance, reviveLayout, type ReviveScreen } from './second-chance.ts';
@@ -340,9 +340,9 @@ function activate(btn: Btn): void {
   if (screen.at === 'title' && profile.status === 'reset') resetAcknowledged = true;
   focus = -1;
   buttons = [];
-  // The only hot area while an award is up is its acknowledgement.
+  // Acknowledging a popup and claiming coins both stay on the report.
   // Do not advance the story or leak a press to the retry button below.
-  if (screen.at === 'result' && screen.queue.length) {
+  if (screen.at === 'result' && (screen.queue.length || btn.go === doubleReward)) {
     btn.go();
     invalidate();
     return;
@@ -651,10 +651,15 @@ function draw(now: number): void {
       // Hold the first frame behind the award. Reveal the stars only when the player can see them.
       const front = item ? { ...result.outcome, started: now } : result.outcome;
       const active = drawOutcome(c, front, now, !!reducedMotion?.matches, L, campaign, item ? () => {} : button,
-        { again, home: toHome, next: () => preview(missionId + 1) });
+        { again, home: toHome, next: () => preview(missionId + 1),
+          onDouble: !item && front.double === 'ready' && ads.isReady() ? doubleReward : undefined,
+          doubleLabel: dev ? L('result.double') : '2× ' + L('reward.coins') });
       if (item) return drawAward(result, item);
       if (active && !pageAway) invalidate();
-      if (result.outcome.view.kind === 'won') button(L('records.title'), 370, 1120, 240, 80, records, '#294558');
+      if (result.outcome.view.kind === 'won') {
+        button(L('records.title'), 460, 44, 220, 72, records, '#132a38e8');
+        if (result.outcome.double === 'pending') text(c, '…', 490, 1160, 36, GOLD, 'center', true);
+      }
     } else {
       drawReport(c, result.summary, L, result.unlocked, campaign);
       button(L('result.again'), 70, 954, 580, 96, again);
@@ -1013,6 +1018,31 @@ function tapChance(x: number, y: number): void {
   invalidate();
 }
 
+async function doubleReward(): Promise<void> {
+  if (screen.at !== 'result' || screen.queue.length) return;
+  const current = screen;
+  const report = current.outcome;
+  if (!report || report.view.kind !== 'won' || report.double !== 'ready') return;
+  report.double = 'pending';
+  invalidate();
+  try {
+    const reward = await ads.showRewarded('win');
+    if (screen !== current || reward.kind !== 'earned') return;
+    const paid = doubleCoins(save, report.earned, false);
+    if (!paid.doubled) return;
+    Object.assign(save, paid.save);
+    report.view = { ...report.view, coins: report.earned * 2 };
+    report.double = 'paid';
+    persist();
+    play('pickup');
+  } catch {
+    // A failed request leaves the original payout intact.
+  } finally {
+    if (report.double === 'pending') report.double = 'ready';
+    invalidate();
+  }
+}
+
 function finishRun(): void {
   if (!world || runRecorded) return;
   const decision = screen.at === 'revive' ? offerOutcome(screen.offer) : 'lose';
@@ -1256,6 +1286,12 @@ addEventListener('keydown', (e) => {
   if (landscape || pageAway || surfaceLost || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (dev) {
     const key = e.key.toLowerCase();
+    if (key === 'v' && !route && screen.at === 'play' && world?.status === 'playing') {
+      recorder = null;
+      world.status = 'won';
+      finishRun();
+      return;
+    }
     if (key === 'k' && !route && screen.at === 'play' && world?.status === 'playing') {
       recorder = null;
       world.p.hp = 0;

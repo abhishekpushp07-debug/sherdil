@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.20 [SOL] [T1] Pay coins at the end of a mission (repaired)
 - [x] P030.26 [SOL] [T1] Follow the paid save through teaching and objectives
 - [x] P030.21 [SOL] [T1] Double coins only once
-- [ ] P030.22 [SOL] [T5] Connect the double coins button
+- [x] P030.22 [SOL] [T5] Connect the double coins button (repaired)
 - [ ] P030.23 [SOL] [T1] Format large numbers with commas
 - [ ] P030.24 [SOL] [T5] Use the number format on screens
 - [ ] P030.25 [SOL] [T2] Phase gate: converge phase 30
@@ -221,7 +221,7 @@ If stuck: Double only this run's earnings, never the whole coin balance.
 ### P030.22  Connect the double coins button   [SOL] [T5]
 Goal:   The win screen button adds the run coins once more, only after an earned ad.
 Read:   src/web/main.ts, src/app/economy.ts, src/platform/ads.ts
-Change: src/web/main.ts
+Change: src/web/main.ts, src/web/outcome.ts
 Do:     1. Pass onDouble into the win screen options and hide the button while the ad is pending. 2. In it call showRewarded and apply doubleCoins only when the result kind is earned. 3. Save the new coins and keep the button hidden. 4. In dev only, make key v set the world status to won.
 Check:  LOOK: npm run build, open ?dev=1, start mission 1, press v, press double coins; the number doubles once and the button goes.
 Expect: The coin number doubles once and no second press is possible.
