@@ -10,24 +10,25 @@ import app.sherdil.rules.eyes
 import app.sherdil.rules.lineOfSight
 
 private const val REACH = 1.5
-private const val TIE_TICKS = 2 * TICKS_PER_SECOND
+internal const val TIE_TICKS = 2 * TICKS_PER_SECOND
 
 data class TiedMan(val pos: Vec2, val heading: Double)
 
 /** Whom the soldier is tying, and for how many ticks already. */
 internal data class Tying(val who: Long, val ticks: Int)
 
-/** The nearest prisoner the soldier can tie now. A man who gave up in this very tick has to wait for the next. */
-private fun Morale.inReach(world: World): Foe? {
+/** The prisoner the soldier can tie now: the one he has begun with, or else the nearest. A man who gave up in this very tick has to wait for the next. */
+internal fun inReach(world: World): Foe? {
+    val morale = Morale.peek(world)
     val soldier = world.soldier
     return world.foes.filter {
-        it.surrendered && it.hp > 0.0 && gaveUpAt[it.id] != world.tick && distance(soldier.pos, it.pos) <= REACH &&
+        it.surrendered && it.hp > 0.0 && morale?.prisoners?.get(it.id)?.since != world.tick && distance(soldier.pos, it.pos) <= REACH &&
             lineOfSight(world, soldier.pos, soldier.eyes, it.pos, it.eyes)
-    }.minWithOrNull(compareBy({ distance(soldier.pos, it.pos) }, { it.id }))
+    }.minWithOrNull(compareBy({ it.id != morale?.tying?.who }, { distance(soldier.pos, it.pos) }, { it.id }))
 }
 
 /** His hands are on the rope, so they are not on the trigger. */
-internal fun Morale.holdFire(world: World) {
+internal fun holdFire(world: World) {
     if (world.controls.tie && inReach(world) != null) world.controls = world.controls.copy(holdFire = true)
 }
 
@@ -47,5 +48,7 @@ internal fun Morale.tie(world: World) {
     tying = null
     leave(world, man)
     tied[man.id] = TiedMan(man.pos, man.heading)
+    record(Deed(man.id, DeedKind.TIE))
     world.events += Tied(man.id)
+    world.events += Intel(man.id, intel[man.id] ?: "remaining", comrades(world, man.id))
 }

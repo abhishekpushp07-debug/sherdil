@@ -45,3 +45,17 @@ fun randomPilot(seed: Long): Pilot {
         input
     }
 }
+
+/** Walks up to the nearest foe until the gun is at its best, and keeps it loaded. He turns to the pistol when the long gun has nothing left. */
+val fighter: Pilot = { world ->
+    val soldier = world.soldier
+    val gun = soldier.gun
+    val foe = world.foes.filter { it.hostile }.minByOrNull { distance(soldier.pos, it.pos) }
+    if (gun == null || foe == null) Input()
+    else {
+        val way = foe.pos - soldier.pos
+        val step = if (way.length > gun.weapon.bestRange) way * (1 / way.length) else Vec2(0.0, 0.0)
+        val spent = gun.weapon.calibre?.let { soldier.ammo[it] } == 0
+        Input(mx = step.x, my = step.y, swap = if (gun.rounds == 0 && spent) Slot.SIDE else null, reload = gun.rounds == 0)
+    }
+}
