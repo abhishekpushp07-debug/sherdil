@@ -20,3 +20,56 @@ export type ScreenDef = {
   readonly how: string;
   readonly elements: readonly Element[];
 };
+
+type ScreenLoad =
+  | { kind: 'ok'; screens: readonly ScreenDef[] }
+  | { kind: 'error'; message: string };
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function elementKind(kind: unknown): kind is Element['kind'] {
+  return kind === 'panel' || kind === 'button' || kind === 'text' || kind === 'bar' || kind === 'icon' || kind === 'list';
+}
+
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function invalid(message: string): ScreenLoad {
+  return { kind: 'error', message };
+}
+
+export function loadScreens(data: unknown): ScreenLoad {
+  if (!Array.isArray(data)) return invalid('screens must be an array');
+  const definitions: readonly unknown[] = data;
+  const screens: ScreenDef[] = [];
+  const ids = new Set<string>();
+  for (const [index, value] of definitions.entries()) {
+    const entry = `screen[${index}]`;
+    if (!object(value)) return invalid(`${entry}: expected a screen definition`);
+    const { id, title, how } = value;
+    if (typeof id !== 'string' || id.trim() === '') return invalid(`${entry}: id must be non-empty text`);
+    const name = `${entry} "${id}"`;
+    if (ids.has(id)) return invalid(`${name}: duplicate id`);
+    if (typeof title !== 'string') return invalid(`${name}: title must be text`);
+    if (typeof how !== 'string') return invalid(`${name}: how must be text`);
+    if (!Array.isArray(value.elements)) return invalid(`${name}: elements must be an array`);
+
+    const rawElements: readonly unknown[] = value.elements;
+    const elements: Element[] = [];
+    for (const [item, element] of rawElements.entries()) {
+      const where = `${name} element[${item}]`;
+      if (!object(element)) return invalid(`${where}: expected an element definition`);
+      const { kind, content, x, y, w, h } = element;
+      if (!elementKind(kind)) return invalid(`${where}: unknown kind${typeof kind === 'string' ? ` "${kind}"` : ''}`);
+      if (typeof content !== 'string') return invalid(`${where}: content must be text`);
+      if (!finite(x) || !finite(y) || !finite(w) || !finite(h)) return invalid(`${where}: x, y, w and h must be finite numbers`);
+      elements.push({ kind, content, x, y, w, h });
+    }
+    ids.add(id);
+    screens.push({ id, title, how, elements });
+  }
+  return { kind: 'ok', screens };
+}
