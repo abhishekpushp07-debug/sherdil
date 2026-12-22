@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P040.01 [SOL] [T1] Test rifleman damage and rounds
+- [x] P040.01 [SOL] [T1] Test rifleman damage and rounds (repaired)
 - [ ] P040.02 [SOL] [T1] Test rifleman delay and range
 - [ ] P040.03 [SOL] [T1] Test sniper saathi damage and rounds
 - [ ] P040.04 [SOL] [T1] Test sniper saathi delay and range
@@ -31,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 ### P040.01  Test rifleman damage and rounds   [SOL] [T1]
 Goal:   A test proves the rifleman deals 10 damage with 1 round per volley.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi rifle damage and rounds" on a mission 1 world. 2. Use one rifleman, one tough enemy 150 pixels away, and call updateSaathi once. 3. Count the new shots in w.shots and read their damage. 4. Assert damage 10 and 1 fired per volley at squad level 1.
 Check:  npm run test:one -- "saathi rifle damage"
 Expect: 1 pass, 0 fail
