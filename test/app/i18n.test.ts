@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createI18n } from '../../src/app/i18n.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
+
+test('i18n: t uses the current language', () => {
+  const i18n = createI18n(STRINGS, 0);
+  assert.equal(i18n.lang, 0);
+  assert.equal(i18n.t('menu.play'), 'Khelo');
+
+  i18n.setLang(1);
+  assert.equal(i18n.lang, 1);
+  assert.equal(i18n.t('menu.play'), 'खेलो');
+
+  i18n.setLang(2);
+  assert.equal(i18n.lang, 2);
+  assert.equal(i18n.t('menu.play'), 'Play');
+});
