@@ -47,3 +47,30 @@ test('truck: wheel arches, packed snow and a cab step meet the chassis on each s
   }
   release(truck);
 });
+
+test('truck: worn steel shares a small colour and bump atlas within the same draw', () => {
+  const a = makeTruck(1,1), b = makeTruck(2.3,7);
+  const map = a.material.map;
+  assert.ok(map && map === b.material.map && map === a.material.bumpMap);
+  assert.deepEqual([map.image.width,map.image.height],[128,128]);
+  assert.equal(a.geometry.groups.length,0);
+  const uv = a.geometry.getAttribute('uv');
+  assert.ok(uv.count === a.geometry.getAttribute('position').count);
+  let minimum = 1, maximum = 0;
+  for (let i = 0; i < uv.count; i++) {
+    assert.ok(uv.getX(i) >= 0 && uv.getX(i) <= 1 && uv.getY(i) >= 0 && uv.getY(i) <= 1);
+    if (uv.getX(i) < .5) {
+      minimum = Math.min(minimum,uv.getY(i));
+      maximum = Math.max(maximum,uv.getY(i));
+    }
+  }
+  assert.ok(maximum-minimum > .75);
+  let disposed = 0;
+  map.addEventListener('dispose',() => disposed++);
+  release(a);
+  assert.equal(disposed,1);
+  const replacement = makeTruck(1,1);
+  assert.notEqual(replacement.material.map,map);
+  release(replacement);
+  release(b);
+});

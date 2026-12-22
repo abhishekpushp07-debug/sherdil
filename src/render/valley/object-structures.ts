@@ -1,12 +1,13 @@
 import { BoxGeometry, Color, CylinderGeometry, MathUtils, PlaneGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { block, grain, link, object, part, type Paint, type Parts } from './object-geometry.ts';
+import { block, grain, link, part, type Paint, type Parts } from './object-geometry.ts';
+import { finishTruck } from './truck-finish.ts';
 import { guard, wheel } from './truck-tyres.ts';
 
 export { makePost } from './outpost.ts';
 
 const FROST = new Color('#dbe4e9');
-const STEEL = new Color('#52584a');
+const STEEL = new Color('#69725e');
 const RUST = new Color('#7a5039');
 const GLASS_DASH = new Color('#293534');
 const GLASS_SKY = new Color('#748b98');
@@ -38,9 +39,9 @@ export function makeTruck(radius: number, seed: number) {
   const weathered: Paint = (color, x, y, z, up) => {
     const n = grain(x, y, z, seed);
     const flake = 0.5 + 0.5 * Math.sin(31 * x + 27 * z - 18 * y);
-    color.copy(STEEL).lerp(RUST, 0.15 + 0.45 * flake * n);
-    color.multiplyScalar(0.72 + 0.27 * n);
-    if (up > 0.8) color.lerp(FROST, 0.12 + 0.44 * n);
+    color.copy(STEEL).lerp(RUST, 0.08 + 0.55 * flake * n);
+    color.multiplyScalar(0.72 + 0.38 * n);
+    if (up > 0.8) color.lerp(FROST, 0.19 + 0.58 * n);
   };
   block(parts, [0.86 * r, 0.16 * r, 1.66 * r], [0, 0.24 * r, 0], '#242725');
   for (const side of [-1, 1]) {
@@ -128,6 +129,5 @@ export function makeTruck(radius: number, seed: number) {
     block(parts, [0.018 * r, 0.119 * r, 0.01 * r], [x * r, 0.451 * r, -0.873 * r], '#7a7768');
   }
   block(parts, [0.96 * r, 0.063 * r, 0.065 * r], [0, 0.285 * r, -0.87 * r], '#34362f', 0.047);
-  for (const piece of parts) piece.scale(0.96, 1, 0.96);
-  return object(parts, 'Weathered disabled cargo truck', 0.84, 0.1);
+  return finishTruck(parts,r);
 }
