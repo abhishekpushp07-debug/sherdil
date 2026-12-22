@@ -1,3 +1,4 @@
+import { establish } from '../../src/render/valley/portrait.ts';
 import { createCanvas } from '@napi-rs/canvas';
 import { chowki } from '../../src/render/valley/chowki.ts';
 import { release } from '../../src/render/valley/release.ts';
@@ -63,4 +64,26 @@ test('radio: Chowki turn keeps both wrists joined and clears the fitting view', 
   } finally {
     Reflect.deleteProperty(globalThis,'document');
   }
+});
+
+test('radio: the opening shot reaches the receiver and settles even after a time jump', () => {
+  const shot = establish({} as HTMLImageElement);
+  const root = shot.figure.root;
+  const grip = root.getObjectByName('right.grip')!;
+  const stock = grip.position.clone();
+  let elbow = point(root,'right.forearm');
+  for (let i=0; i<=195; ++i) {
+    shot.advance(i/60);
+    connected(root);
+    if (i>=56 && i<=112) atEar(root);
+    const next = point(root,'right.forearm');
+    if (i) assert.ok(elbow.distanceTo(next)<.04, 'elbow jump at frame '+i);
+    elbow = next;
+  }
+  shot.advance(1.5);
+  assert.equal(shot.advance(Infinity),false);
+  connected(root);
+  assert.deepEqual(grip.position,stock);
+  assert.equal(grip.quaternion.w,1);
+  release(shot.scene);
 });

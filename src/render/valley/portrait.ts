@@ -1,3 +1,5 @@
+import { radioHand } from './radio.ts';
+import { smooth } from './land-noise.ts';
 import { DirectionalLight } from 'three';
 import { coldBreath } from './breath.ts';
 import { atmosphere } from './atmosphere.ts';
@@ -24,6 +26,7 @@ export function establish(image: HTMLImageElement, look?: SoldierLook) {
   sky.scene.add(valley, figure.root);
   sky.light({ x: 280, y: 109 }, 10000, false);
   const head = figure.root.getObjectByName('head')!;
+  const radio = radioHand(figure.root);
   const vapor = coldBreath(head);
   sky.scene.add(vapor.mesh);
   // A single short physical camera move. The sentry shifts his gaze toward the
@@ -36,9 +39,13 @@ export function establish(image: HTMLImageElement, look?: SoldierLook) {
     camera.position.set(14 - .22 * remaining, 1.04 - .13 * remaining, 8 + .55 * remaining);
     const gaze = Math.min(1, Math.max(0, (t - .42) / 1.74));
     valley.breeze(t, false);
+    radio.reset();
     figure.pose(t, 0, 0, false);
     head.rotation.y -= .31 * (1 - gaze * gaze * (3 - 2 * gaze));
     head.rotation.x += .055 * Math.sin(gaze * Math.PI);
+    const listen = smooth((t - .11) / .82) * smooth((2.71 - t) / .83);
+    head.rotation.z -= .074 * listen;
+    radio.reach(listen);
     vapor.update(t);
     return t < duration;
   }
