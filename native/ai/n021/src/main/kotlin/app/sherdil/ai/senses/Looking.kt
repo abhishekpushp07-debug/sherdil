@@ -9,9 +9,12 @@ import app.sherdil.rules.Surface
 import app.sherdil.rules.World
 import app.sherdil.rules.canSee
 import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
 import app.sherdil.rules.row
 import kotlin.math.max
 
+/** Ticks between the looks of a foe who does not see the soldier. */
+private const val LOOK_EVERY = 3
 private val FULL = Notice.SEEN.aware
 
 /** Seconds to notice a man who stands still in the open, by straight lines between the design's points. */
@@ -51,7 +54,10 @@ internal fun watch(world: World) {
 }
 
 private fun look(world: World, foe: Foe, sense: Sense) {
-    val seconds = noticeTime(world, foe)
+    // A foe who sees him keeps looking. The others take turns, which saves most of the work.
+    val turn = sense.seesNow || (world.tick + foe.id) % LOOK_EVERY == 0L
+    val looks = turn && foe.hostile && !sense.far && !sense.asleep
+    val seconds = if (looks) noticeTime(world, foe) else Double.POSITIVE_INFINITY
     sense.seesNow = seconds.isFinite()
     if (!sense.seesNow) return fade(sense)
     sense.lastSeen = world.soldier.pos

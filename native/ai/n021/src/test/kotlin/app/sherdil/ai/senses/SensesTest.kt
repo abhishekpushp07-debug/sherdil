@@ -3,6 +3,7 @@ package app.sherdil.ai.senses
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
@@ -18,6 +19,7 @@ import java.lang.reflect.Modifier
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -272,6 +274,51 @@ class SensesTest {
         assertEquals(100.0, aware(lying(9.0), Input(mx = 1.0)))
         assertEquals(100.0, aware(lying(9.0, stance = Stance.CROUCH)))
         assertEquals(100.0, aware(lying(9.0, stance = Stance.STAND)))
+    }
+
+    @Test
+    fun `Senses · stepping the world fills a watching foe`() {
+        val world = duel(20.0, FoeKind.SARDAR, weather = Weather.DUSK)
+        world.soldier.stance = Stance.CROUCH
+        val watching = world.foes[0]
+        fun another(change: Foe.(Sense) -> Unit): Foe {
+            val foe = checkNotNull(world.foe(world.addFoe(FoeKind.SARDAR, watching.pos)))
+            foe.heading = PI
+            foe.change(Senses.of(world)[foe])
+            return foe
+        }
+        val blind = mapOf(
+            "faces away" to another { heading = 0.0 },
+            "is dead" to another { hp = 0.0 },
+            "gave up" to another { surrendered = true },
+            "is far from the action" to another { it.far = true },
+            "sleeps" to another { it.asleep = true },
+        )
+        GAME.play(world, 60)
+        assertEquals(100.0, Senses.of(world)[watching].aware)
+        for ((why, foe) in blind) assertEquals(0.0, Senses.of(world)[foe].aware, "A foe who $why noticed him")
+
+        // The same happens to a foe who was looking, and what he knew fades.
+        for (change in listOf<Foe.(Sense) -> Unit>({ hp = 0.0 }, { surrendered = true }, { it.far = true }, { it.asleep = true })) {
+            val later = world.copy()
+            later.foes[0].change(later.sense)
+            GAME.play(later, 47)
+            assertFalse(later.sense.seesNow)
+            assertEquals(99.0, later.sense.aware)
+            assertEquals(59, later.sense.lastSeenTick)
+        }
+    }
+
+    @Test
+    fun `Senses · foes take turns to look, so noticing starts at most two ticks late`() {
+        val world = duel(30.0)
+        for (id in 100L..104L) checkNotNull(world.foe(world.addFoe(FoeKind.BANDOOKCHI, world.foes[0].pos))).heading = PI
+        val seen = mutableMapOf<Long, Long>()
+        repeat(40) {
+            GAME.step(world, Input())
+            for (event in world.events) if (event is Noticed && event.level == Notice.SEEN) seen[event.foe] = world.tick
+        }
+        assertEquals(mapOf(3L to 36L, 100L to 38L, 101L to 37L, 102L to 36L, 103L to 38L, 104L to 37L), seen.toSortedMap())
     }
 
     @Test
