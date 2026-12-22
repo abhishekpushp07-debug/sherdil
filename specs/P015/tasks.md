@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.04 [SOL] [T1] Require all three languages
 - [x] P015.05 [SOL] [T1] Format seconds as minutes and seconds
 - [x] P015.06 [SOL] [T1] Format large numbers
-- [ ] P015.07 [SOL] [T5] Use the formatters in the result screen
+- [x] P015.07 [SOL] [T5] Use the formatters in the result screen (repaired)
 - [ ] P015.08 [SOL] [T1] Tell screens when language changes
 - [ ] P015.09 [SOL] [T1] Keep the chosen language
 - [ ] P015.10 [SOL] [T5] Switch the prototype to i18n
@@ -84,10 +84,10 @@ If stuck: Web views differ in locale support, so avoid relying on it.
 
 ### P015.07  Use the formatters in the result screen   [SOL] [T5]
 Goal:   The prototype result screen formats its time and kills with the shared functions.
-Read:   src/web/main.ts, src/app/format.ts
-Change: src/web/main.ts
+Read:   src/web/report.ts, src/app/format.ts
+Change: src/web/report.ts
 Do:     1. Use clockText for the endless result time. 2. Use numberText for kills. 3. Change nothing else on the screen.
-Check:  LOOK: open src/web/main.ts: the result block calls clockText and numberText; after npm run build, a lost mission 1 shows Kills.
+Check:  LOOK: open src/web/report.ts: the result block calls clockText and numberText; after npm run build, a lost mission 1 shows Kills.
 Expect: both calls are in the code and the result still shows kills
 If stuck: The draw layer has its own clock; leave it, since render cannot import app.
 

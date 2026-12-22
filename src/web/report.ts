@@ -1,3 +1,4 @@
+import { clockText, numberText } from '../app/format.ts';
 import type { MissionBrief } from '../app/briefing.ts';
 import type { ResultSummary } from '../app/summary.ts';
 import { formatPlayTime } from '../app/records.ts';
@@ -27,11 +28,11 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
   if (unlocked.endless) rewards.push(L('menu.endless'));
   const endless = run.kind === 'endless';
   const fraction = Math.round((run.elapsed - run.seconds) * 100);
-  const time = formatPlayTime(run.seconds)! + (fraction && !endless ? '.' + String(fraction).padStart(2, '0') : '');
-  const best = endless ? formatPlayTime(run.after) : [
+  const time = endless ? clockText(run.seconds) : formatPlayTime(run.seconds)! + (fraction ? '.' + String(fraction).padStart(2, '0') : '');
+  const best = endless ? clockText(run.after) : [
     run.after.stars ? '★ ' + run.after.stars : null,
     formatPlayTime(run.after.seconds),
-    L('hud.kills') + ' ' + run.after.kills,
+    L('hud.kills') + ' ' + numberText(run.after.kills ?? 0),
   ].filter(Boolean).join('  ·  ');
   const changes = endless ? [run.record] : Object.values(run.records);
   const recordLabel = changes.includes('improved') ? 'result.improved'
@@ -40,14 +41,14 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
     comparison: endless ? {
       label: run.before > 0 ? L('report.previous') : '',
       value: !run.before ? L('report.firstTime') : run.delta === 0 ? L('report.matched')
-        : (run.delta > 0 ? '+' : '−') + formatPlayTime(Math.abs(run.delta)),
+        : (run.delta > 0 ? '+' : '−') + clockText(Math.abs(run.delta)),
     } : null,
     title: L(endless ? 'app.operation' : 'm' + run.missionId + '.name'),
     headline: L(endless ? 'menu.endless' : run.won ? 'result.won' : 'result.lost'),
     success: run.won || endless,
     score: endless ? time : '★'.repeat(run.stars) + '☆'.repeat(3 - run.stars),
     stats: [
-      { label: L('hud.kills'), value: String(run.kills) },
+      { label: L('hud.kills'), value: numberText(run.kills) },
       { label: L('hud.level'), value: String(run.level) },
       endless ? { label: L('report.damage'), value: String(Math.ceil(run.damageTaken)) }
         : { label: L('brief.time'), value: time },
@@ -55,7 +56,7 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
     goals: run.criteria?.map(item => ({
       label: goalLabel(item, L), earned: item.earned,
       actual: item.kind === 'damage' ? String(Math.ceil(run.damageTaken * 100) / 100)
-        : item.kind === 'time' ? time : item.kind === 'kills' ? String(run.kills) : '',
+        : item.kind === 'time' ? time : item.kind === 'kills' ? numberText(run.kills) : '',
     })) ?? [],
     rewards: rewards.length ? L('reward.unlocked') + ' ' + rewards.join('  ·  ') : '',
     best: L(recordLabel) + '  ·  ' + best,
