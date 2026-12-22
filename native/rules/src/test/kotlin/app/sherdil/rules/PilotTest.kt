@@ -89,6 +89,8 @@ class PilotTest {
             "Cover 2 has impossible health" to { it.cover[1].hp = -1.0 },
             "Civilian 90 is outside the map" to { it.civilians += Civilian(90, Vec2(-1.0, 1.0)) },
             "Id 5 is used twice" to { it.civilians += Civilian(5, Vec2(1.0, 1.0)) },
+            "Id 8 is used twice" to { it.soldier[Slot.LONG1] = it.soldier.gun },
+            "Id 8 is used twice" to { it.addItem("insas", Vec2(1.0, 1.0), gun = it.soldier.gun) },
         )
         assertNull(range.world(seed = 7).problem())
         for ((problem, damage) in breaks) assertEquals(problem, range.world(seed = 7).also(damage).problem())
