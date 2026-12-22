@@ -124,3 +124,22 @@ Mission 17 includes a second set of three runs, listed after the first three. Al
 | 18 | 138 | 24 | 0.163 | 1.601 | 1.601, 1.857, 15.580 |
 | 19 | 80 | 21 | 0.206 | 2.732 | 2.732, 4.150, 11.586 |
 | 20 | 99 | 34 | 0.128 | 0.929 | 1.793, 0.929, 1.002 |
+
+## Endless bot baseline
+
+The 2026-12-22 run of `node tools/endless-baseline.ts` used the simulated player. Five runs reached the 1,200-second cap while the soldier was still alive. Human survival times remain unmeasured.
+
+| Seed | Seconds | Kills | Level | End |
+| ---: | ---: | ---: | ---: | --- |
+| 1999 | 1200.0 | 10485 | 45 | Time cap |
+| 2000 | 591.0 | 2809 | 28 | Defeat |
+| 2001 | 467.1 | 1826 | 22 | Defeat |
+| 2002 | 1200.0 | 10664 | 45 | Time cap |
+| 2003 | 1200.0 | 10617 | 45 | Time cap |
+| 2004 | 1200.0 | 10540 | 45 | Time cap |
+| 2005 | 384.4 | 1262 | 20 | Defeat |
+| 2006 | 487.4 | 1966 | 24 | Defeat |
+| 2007 | 1200.0 | 10556 | 45 | Time cap |
+| 2008 | 540.8 | 2377 | 25 | Defeat |
+
+Median survival was **895.5 seconds**.
