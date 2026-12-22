@@ -29,8 +29,11 @@ import app.sherdil.rules.contains
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.forward
 import app.sherdil.rules.lineOfSight
+import app.sherdil.rules.plus
 import app.sherdil.rules.randomPilot
+import app.sherdil.rules.times
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -539,6 +542,55 @@ class DirectorTest {
         assertEquals(listOf(true, false), asSensesFindIt.distinct(), "Far at first, then near as the soldier comes closer")
         assertTrue(asSensesFindIt[0])
         assertFalse(asSensesFindIt[1], "A step to 79.9 m shows him inside the gun's limit in the same tick")
+    }
+
+    @Test
+    fun `Director · full minds are capped at twenty four`() {
+        val world = field()
+        fun full() = world.foes.filter { !world.isFar(it) }.map { it.id }
+        // Sixty men on rays from the soldier, each a little farther off than the one before.
+        val men = List(60) { world.stand(Vec2(200.0, 200.0) + forward(it.toDouble()) * (10.0 + it)) }
+        fun threaten(threat: Threat, vararg places: Int) = places.forEach { Fake.of(world).threats[men[it].id] = threat }
+        fun nearest(count: Int) = men.take(count).map { it.id }
+
+        sortFoes(world, FakeBelow)
+        assertEquals(nearest(24), full())
+        threaten(Threat.FIGHTING, 57, 58, 59)
+        threaten(Threat.ALERT, 50, 51)
+        threaten(Threat.SUSPICIOUS, 40)
+        sortFoes(world, FakeBelow)
+        assertEquals(nearest(18) + listOf(40, 50, 51, 57, 58, 59).map { men[it].id }, full(), "Threat first, then distance")
+        val chosen = full()
+        repeat(30) { sortFoes(world, FakeBelow) }
+        assertEquals(chosen, full(), "Nothing moved, so nobody changes")
+
+        threaten(Threat.FIGHTING, *(20..59).toList().toIntArray())
+        sortFoes(world, FakeBelow)
+        assertEquals((20..43).map { men[it].id }, full(), "The nearest of forty fighters")
+        threaten(Threat.OUT, *(20..39).toList().toIntArray())
+        sortFoes(world, FakeBelow)
+        assertEquals((0..3).map { men[it].id } + (40..59).map { men[it].id }, full(), "Those who gave up take no places")
+    }
+
+    @Test
+    fun `Director · a rival takes a place only when he is five metres nearer`() {
+        val world = field()
+        val men = List(24) { world.stand(north(30.0)) }
+        val rival = world.stand(north(40.0))
+        fun rivalAt(metres: Double): Boolean {
+            rival.pos = north(metres)
+            sortFoes(world, FakeBelow)
+            assertEquals(24, world.foes.count { !world.isFar(it) })
+            return !world.isFar(rival)
+        }
+        assertEquals(listOf(false, false, false, true, true, false), listOf(40.0, 29.0, 25.1, 24.9, 34.9, 35.1).map(::rivalAt))
+
+        // The same men listed in another order make the same choice.
+        val turned = field()
+        repeat(30) { turned.stand(north(30.0)) }
+        turned.foes.reverse()
+        sortFoes(turned, FakeBelow)
+        assertEquals(turned.foes.map { it.id }.sorted().take(24), turned.foes.filter { !turned.isFar(it) }.map { it.id }.sorted())
     }
 
     private companion object {

@@ -11,22 +11,53 @@ object Near {
 
     /** A far foe comes back inside this, so nobody flickers on the border. */
     const val BACK_WITHIN = 75.0
+
+    /** No more foes than this think fully in one tick. */
+    const val MOST_FULL = 24
+
+    /** A rival must be this much nearer to take the place of someone who thinks fully. */
+    const val KEEP = 5.0
 }
+
+/** One threat outweighs any distance on any map. */
+private const val THREAT_METRES = 1e6
 
 /**
  * Decides who thinks fully in this tick. It runs before senses, once the soldier has moved. Being far only spares
  * thought: the soldier sees and aims at a far foe like any other.
  */
 internal fun sortFoes(world: World, below: Below) {
-    for (foe in world.foes) below.setFar(world, foe, isFar(world, below, foe))
+    // The chosen so far, most pressing first. A lower rank presses more.
+    val chosen = arrayOfNulls<Foe>(Near.MOST_FULL)
+    val ranks = DoubleArray(Near.MOST_FULL)
+    var count = 0
+    for (foe in world.foes) {
+        val threat = below.threatOf(world, foe)
+        val metres = distance(world.soldier.pos, foe.pos)
+        val wasFar = below.isFar(world, foe)
+        val rank = metres - (if (wasFar) 0.0 else Near.KEEP) - threat.ordinal * THREAT_METRES
+        var place = count
+        while (place > 0 && (rank < ranks[place - 1] || rank == ranks[place - 1] && foe.id < chosen[place - 1]!!.id)) place--
+        // The free tests come first, because the last one may need a line of sight.
+        if (threat == Threat.OUT || place == Near.MOST_FULL || threat == Threat.CALM && tooFar(world, foe, metres, wasFar)) {
+            below.setFar(world, foe, true)
+            continue
+        }
+        if (count == Near.MOST_FULL) below.setFar(world, chosen[--count]!!, true)
+        for (later in count downTo place + 1) {
+            chosen[later] = chosen[later - 1]
+            ranks[later] = ranks[later - 1]
+        }
+        chosen[place] = foe
+        ranks[place] = rank
+        count++
+    }
+    for (index in 0 until count) below.setFar(world, chosen[index]!!, false)
 }
 
-private fun isFar(world: World, below: Below, foe: Foe): Boolean {
-    val threat = below.threatOf(world, foe)
-    if (threat != Threat.CALM) return threat == Threat.OUT
-    val metres = distance(world.soldier.pos, foe.pos)
-    if (metres < Near.BACK_WITHIN || metres <= Near.FAR_BEYOND && !below.isFar(world, foe)) return false
-    // Lines of sight cost the most, so only the few who are within range get one.
+/** Out where neither the soldier nor the foe himself could have the other in sight. */
+private fun tooFar(world: World, foe: Foe, metres: Double, wasFar: Boolean): Boolean {
+    if (metres < Near.BACK_WITHIN || metres <= Near.FAR_BEYOND && !wasFar) return false
     val reach = world.soldier.gun?.weapon?.sight?.limit ?: 0.0
     return !(metres <= reach && canSee(world, world.soldier, foe) || metres <= foe.kind.sight && canSee(world, foe, world.soldier))
 }
