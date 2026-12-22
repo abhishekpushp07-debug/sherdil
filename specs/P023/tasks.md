@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.12 [SOL] [T1] Show power timers (repaired)
 - [x] P023.13 [SOL] [T1] Show the radio panel for four seconds (repaired)
 - [x] P023.14 [SOL] [T1] Draw weapon slots with levels (repaired)
-- [ ] P023.15 [SOL] [T5] Draw the pause button
+- [x] P023.15 [SOL] [T5] Draw the pause button (repaired)
 - [ ] P023.16 [SOL] [T1] Keep pause taps from moving the soldier
 - [ ] P023.17 [SOL] [T1] Point to off-screen goals
 - [ ] P023.18 [SOL] [T1] Place arrows on the screen edge
@@ -158,7 +158,7 @@ If stuck: Four slots of 92 with gaps of 8 fit the 400 px row; do not widen them.
 ### P023.15  Draw the pause button   [SOL] [T5]
 Goal:   A pause button with two bars shows at the top right below the top strip.
 Read:   src/render/hud.ts, design/screens.json
-Change: src/render/hud.ts
+Change: src/render/hud.ts, design/screens.json
 Do:     1. Draw a 60 by 60 rounded dark button at x 640, y 100. 2. Draw two white bars inside it, using no text or image. 3. Export the box as PAUSE_BOX for the input code. 4. Build and look.
 Check:  LOOK: out/sher-choti.html, start mission 1; a pause button with two bars is visible at top right.
 Expect: The button is clear against snow and covers no text.

@@ -353,57 +353,57 @@
    {
     "kind": "bar",
     "x": 20,
-    "y": 18,
-    "w": 260,
-    "h": 22,
+    "y": 43,
+    "w": 253,
+    "h": 10,
     "content": "health"
    },
    {
     "kind": "bar",
     "x": 20,
-    "y": 50,
-    "w": 260,
-    "h": 12,
+    "y": 88,
+    "w": 253,
+    "h": 10,
     "content": "josh"
    },
    {
     "kind": "text",
     "x": 20,
-    "y": 66,
-    "w": 120,
-    "h": 22,
+    "y": 57,
+    "w": 253,
+    "h": 28,
     "content": "hud.level"
    },
    {
     "kind": "text",
-    "x": 280,
-    "y": 10,
-    "w": 160,
-    "h": 50,
+    "x": 300,
+    "y": 5,
+    "w": 169,
+    "h": 91,
     "content": "value:clock"
    },
    {
     "kind": "text",
-    "x": 500,
-    "y": 14,
-    "w": 200,
-    "h": 28,
+    "x": 481,
+    "y": 5,
+    "w": 105,
+    "h": 91,
     "content": "hud.kills"
    },
    {
     "kind": "text",
-    "x": 380,
-    "y": 48,
+    "x": 377,
+    "y": 110,
     "w": 320,
-    "h": 28,
+    "h": 48,
     "content": "value:goal"
    },
    {
     "kind": "list",
-    "x": 20,
-    "y": 110,
-    "w": 190,
-    "h": 150,
+    "x": 491,
+    "y": 179,
+    "w": 218,
+    "h": 218,
     "content": "active power timers"
    },
    {
@@ -418,16 +418,16 @@
     "kind": "list",
     "x": 20,
     "y": 1196,
-    "w": 400,
+    "w": 392,
     "h": 64,
     "content": "weapon slots with level"
    },
    {
     "kind": "button",
-    "x": 588,
-    "y": 100,
-    "w": 112,
-    "h": 60,
+    "x": 604,
+    "y": 8,
+    "w": 102,
+    "h": 90,
     "content": "hud.pause"
    }
   ]
