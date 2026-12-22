@@ -225,7 +225,7 @@ test('brief: marks are never forgotten', () => {
 
 test('brief: app records marks', () => {
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
-  const result = main.search(/endMission\(payment\.save, run, summary\.byKind\)/);
+  const result = main.search(/endMission\(earnings\.save, run, summary\.byKind\)/);
   assert.ok(result >= 0);
   const flush = main.indexOf('persist();', result);
   assert.ok(flush > result);

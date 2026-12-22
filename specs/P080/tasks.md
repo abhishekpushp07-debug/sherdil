@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.19 [SOL] [T1] Play the buy sound on success (repaired)
 - [x] P080.20 [SOL] [T1] Play locked and say why (repaired)
 - [x] P080.26 [SOL] [T1] Name the mission settlement earnings in code and checks
+- [x] P080.30 [SOL] [T1] Keep tutorial and mission route checks aligned with the earnings summary
 - [ ] P080.21 [ASTRA] [T1] Fail the build on any payment word
 - [ ] P080.22 [SOL] [T1] Check shop spends only coins and stars
 - [ ] P080.23 [SOL] [T5] Fit shop text in three languages
@@ -260,5 +261,14 @@ Read:   src/web/main.ts, src/web/outcome.ts, test/app/economy.test.ts
 Change: src/web/main.ts, src/web/outcome.ts, test/app/economy.test.ts
 Do:     Rename the mission balance locally, then exercise coin ordering.
 Check:  node --test test/app/economy.test.ts
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P080.30  Keep tutorial and mission route checks aligned with the earnings summary   [SOL] [T1]
+Goal:   Keep the route and tutorial assertions current with the mission earnings variable.
+Read:   test/app/brief.test.ts, test/app/tutorial.test.ts
+Change: test/app/brief.test.ts, test/app/tutorial.test.ts
+Do:     Verify the order from the result through the tutorial snapshot.
+Check:  node --test test/app/brief.test.ts test/app/tutorial.test.ts
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.
