@@ -6,7 +6,7 @@ import shop from '../../design/shop.json' with { type: 'json' };
 import { type Ctx, drawSoldier, type SoldierLook } from '../render/draw.ts';
 import type { ScreenDrawOptions } from './drawScreen.ts';
 import { pressScale, SCREENS } from './screens.ts';
-import type { Controller } from './router.ts';
+import type { Command, Controller } from './router.ts';
 import type { Save } from './save.ts';
 
 export type HomeView = {
@@ -108,7 +108,11 @@ export function createHomeController(options: HomeOptions) {
     enter() { view = read(); started = undefined; },
     leave() { options.dismiss(); },
     get view() { return view; },
-    action(_content: string) { return { kind: 'stay' } as const; },
+    action(content: string): Command {
+      const id = actionFor(content);
+      if (id === 'missions') return { kind: 'push', id };
+      return { kind: 'stay' };
+    },
     draw(c, now) {
       started ??= now;
       const seconds = options.reduced() ? 0 : (now - started) / 1000;

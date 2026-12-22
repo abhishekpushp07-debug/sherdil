@@ -457,7 +457,7 @@ function draw(now: number): void {
       const tile = missionTile(c, m.id, L(`m${m.id}.name`), L('menu.locked'), open ? save.stars[m.id] ?? 0 : null, campaign);
       if (open) buttons.push({ ...tile, go: () => preview(m.id) });
     }
-    button(L('menu.back'), 28, 1164, 240, 90, () => { screen = { at: 'title' }; }, '#294558');
+    button(L('menu.back'), 28, 1164, 240, 90, toHome, '#294558');
     if (unlocked(save, ENDLESS.id)) {
       button(L('menu.endless'), 286, 1164, 406, 90, () => preview(ENDLESS.id), '#935020');
     } else {
@@ -588,6 +588,7 @@ const controllers: RouterState['controllers'] = {
   tribute: tributeController,
   story: storyCards,
   home,
+  missions: idleController,
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
@@ -816,6 +817,13 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
         storyPointer = undefined;
         storyCards.replay(save, leaveReplay);
       }
+      if (top(next.stack) === 'missions') {
+        route = undefined;
+        screen = { at: 'missions' };
+        buttons = [];
+        invalidate();
+        return;
+      }
       if (next !== route) invalidate();
       route = !inspected && top(next.stack) === 'title' ? undefined : next;
       return;
@@ -895,6 +903,7 @@ addEventListener('keydown', (e) => {
     }
   }
   if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+    if (screen.at === 'missions' && e.key === 'Escape') return toHome();
     if ((screen.at === 'brief' || screen.at === 'guide' || screen.at === 'records') && e.key === 'Escape') {
       screen = screen.at === 'records' ? leaveJournal(screen) : screen.from;
       focus = -1;

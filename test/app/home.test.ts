@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterResult } from '../../src/app/story.ts';
-import { RESULT_EXIT } from '../../src/app/home.ts';
+import { createHomeController, RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -117,4 +117,20 @@ test('home bars: stars', () => {
   assert.equal(starBar(61).fill, 1);
   assert.equal(starBar(-1).fill, 0);
   assert.equal(starBar(NaN).fill, 0);
+});
+
+function homeFixture() {
+  let save = { ...newSave(), medals: { found: '2026-12-22' } } as ReturnType<typeof newSave>;
+  let writes = 0;
+  const controller = createHomeController({
+    getSave: () => save, today: () => TODAY, t: key => key, getPressed: () => undefined,
+    portrait: () => true, reduced: () => true, dismiss() {},
+  });
+  return { controller, get writes() { return writes; }, get save() { return save; } };
+}
+
+test('home nav: missions', () => {
+  const { controller } = homeFixture();
+  controller.enter();
+  assert.deepEqual(controller.action('menu.missions'), { kind: 'push', id: 'missions' });
 });
