@@ -41,7 +41,7 @@ export function missionScene(
     ? fieldBreath(player.root.getObjectByName('head')!, player.camera.position) : null;
   if (breath) scene.add(breath.mesh);
 
-  const rescue = objective.kind === 'rescue' ? rescueView(player.root) : null;
+  const rescue = objective.kind === 'rescue' ? rescueView(player.root, reducedMotion) : null;
   if (rescue) scene.add(rescue.root);
   const supply = objective.kind === 'deliver' ? supplyView(objective) : null;
   if (supply) scene.add(supply.root);

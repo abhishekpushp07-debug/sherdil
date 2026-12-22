@@ -3,13 +3,14 @@ import type { Vec } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 import { makeSoldier } from './soldier.ts';
 
-const { lerp, smoothstep } = MathUtils;
+const { clamp, lerp, smoothstep } = MathUtils;
 const seat = 0.146, recline = 1.18;
 
-export function rescueView(player: Group) {
+export function rescueView(player: Group, reducedMotion = false) {
   const { root } = makeSoldier('ally');
   root.name = 'casualty';
   const support = player.getObjectByName('chest')!;
+  const carrierHead = player.getObjectByName('head')!;
   const mesh = root.getObjectByName('uniform');
   // The resting and draped poses occupy a lower, wider volume than a standing ally.
   if (mesh instanceof SkinnedMesh && mesh.boundingSphere) {
@@ -37,7 +38,7 @@ export function rescueView(player: Group) {
   });
   bone('rifle').scale.setScalar(0);
 
-  const anchor = new Vector3(), turn = new Quaternion();
+  const anchor = new Vector3(), witness = new Vector3(), turn = new Quaternion();
   const resting = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -0.35);
   let previous: Vec | undefined, last = -1, lift = 0, lowering = false;
 
@@ -50,7 +51,8 @@ export function rescueView(player: Group) {
     if (!point) return;
     const x = point.x / METRE, z = point.y / METRE;
     const dx = player.position.x - x, dz = player.position.z - z;
-    const close = dx * dx + dz * dz <= 1.4 * 1.4;
+    const distanceSquared = dx * dx + dz * dz;
+    const close = distanceSquared <= 1.4 * 1.4;
 
     // Hold is cumulative. If contact breaks, lower back to the original spot from
     // the last supported position instead of dragging the ally after the player.
@@ -75,12 +77,23 @@ export function rescueView(player: Group) {
     const grip = smoothstep(lift, 0.16, 0.305) * (1 - smoothstep(lift, 0.34, 0.64));
     root.position.set(lerp(x, anchor.x, reach), anchor.y * rise, lerp(z, anchor.z, reach));
     root.quaternion.slerpQuaternions(resting, turn, reach);
-    const breath = Math.sin(seconds * 2.4), sway = Math.sin(seconds * 8.5);
+    const breath = reducedMotion ? 0 : Math.sin(seconds * 2.4);
+    const sway = reducedMotion ? 0 : Math.sin(seconds * 8.5);
     hips.position.set(0.212 * reach + 0.23 * brace, lerp(seat, 0.613, rise) + 0.08 * brace,
       0.266 * reach + 0.32 * brace);
     hips.rotation.set(lerp(recline, -Math.PI / 2, roll), 0, Math.PI / 2 * roll);
     chest.rotation.set(lerp(-0.49 + 0.014 * breath, -0.31 + 0.017 * breath, roll), 0, 0.12 * roll);
-    head.rotation.set(lerp(-0.49 + 0.02 * breath, -0.48 + 0.028 * sway, trail), lerp(0.22, -0.31, roll), 0.16 - 0.08 * roll);
+    let pitch = lerp(-0.49 + 0.02 * breath, -0.48 + 0.028 * sway, trail);
+    let yaw = lerp(0.22, -0.31, roll);
+    const attention = (1 - smoothstep(distanceSquared, 2.25, 25)) * (1 - smoothstep(lift, .05, .40));
+    if (attention > 0 && !carrying) {
+      chest.worldToLocal(carrierHead.getWorldPosition(witness)).sub(head.position);
+      const level = Math.hypot(witness.x, witness.z);
+      // Acknowledge the approaching carrier without turning the planted torso.
+      yaw = lerp(yaw, -.65 * witness.x / Math.max(.12, level), attention);
+      pitch = lerp(pitch, clamp(Math.atan2(witness.y, level), -.7, .23), attention);
+    }
+    head.rotation.set(pitch, yaw, 0.16 - 0.08 * roll);
     for (const { side, arm, forearm, thigh, shin, foot, restingThigh, restingShin, restingFoot } of limbs) {
       const left = side < 0;
       const hands = smoothstep(lift, left ? 0.22 : 0.11, left ? 0.84 : 0.76);
