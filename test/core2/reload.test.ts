@@ -416,3 +416,80 @@ test('reload: single rounds allow firing mid-reload', () => {
   assert.equal(gun.mag, 0);
   assert.equal(ammo['12b'], 4);
 });
+
+test('reload: belt cannot be cancelled after half', async () => {
+  const { WEAPON_BELT2, WEAPONS2 } = await import('../../src/core2/data/weapons.ts');
+  const { cancelReload, reloadTicks } = await import('../../src/core2/reload.ts');
+  const scenario = { ...range(), cover: [], foes: [] };
+  const hold = { ...NEUTRAL, holdFire: true };
+  assert.equal(reloadTicks('lmg'), 180);
+  assert.deepEqual(Object.keys(WEAPON_BELT2).sort(), Object.keys(WEAPONS2).sort());
+  assert.deepEqual(Object.entries(WEAPON_BELT2).filter(([, belt]) => belt).map(([id]) => id), ['lmg']);
+
+  const lane = (elapsed: number, id: 'lmg' | 'insas' = 'lmg') => {
+    const world = createWorld2(scenario, 7);
+    const { soldier } = world;
+    const { ammo, stowed } = soldier;
+    const cal = WEAPONS2[id].cal;
+    assert.ok(ammo && cal && stowed?.side);
+    const pistol = stowed.side;
+    const gun = { id, mode: 'burst' as const, mag: 7, bloom: 0, cooldown: 0 };
+    soldier.gun = gun;
+    ammo[cal] = 110;
+    for (let tick = 0; tick < elapsed; tick++) step2(world, { ...hold, reload: tick === 0 });
+    assert.equal(world.tick, elapsed);
+    assert.deepEqual(soldier.action, { k: 'reload', stage: 'mid', ticksLeft: reloadTicks(id) - elapsed });
+    return { world, soldier, gun, pistol, ammo, reserve: { ...ammo } };
+  };
+
+  for (const [elapsed, canCancel] of [[87, true], [90, true], [91, false], [93, false]] as const) {
+    const direct = lane(elapsed);
+    const action = structuredClone(direct.soldier.action);
+    assert.equal(cancelReload(direct.world), canCancel, `direct at tick ${elapsed}`);
+    assert.deepEqual(direct.soldier.action, canCancel ? 'none' : action);
+    assert.deepEqual(direct.world.events, canCancel ? [{ type: 'reload_cancel', weapon: 'lmg' }] : []);
+    assert.equal(direct.gun.mag, 7);
+    assert.deepEqual(direct.ammo, direct.reserve);
+
+    const { world, soldier, gun, pistol, ammo, reserve } = lane(elapsed);
+    step2(world, { ...hold, swap: 'side' });
+    assert.equal(soldier.gun, gun);
+    assert.equal(gun.mag, 7);
+    assert.deepEqual(ammo, reserve);
+    if (canCancel) {
+      assert.deepEqual(soldier.action, { k: 'swap', to: 'side', ticksLeft: 11 });
+      assert.deepEqual(world.events, [{ type: 'reload_cancel', weapon: 'lmg' }]);
+      for (let tick = 0; tick < 11; tick++) step2(world, hold);
+      assert.equal(soldier.gun, pistol);
+      assert.equal(soldier.stowed?.long0, gun);
+      assert.equal(gun.mag, 7);
+      assert.deepEqual(ammo, reserve);
+    } else {
+      assert.deepEqual(soldier.action, { k: 'reload', stage: 'mid', ticksLeft: 179 - elapsed });
+      assert.deepEqual(world.events, []);
+      while (world.tick < 180) {
+        step2(world, hold);
+        assert.equal(soldier.hand, 'long0');
+        if (world.tick < 180) {
+          assert.equal(gun.mag, 7);
+          assert.deepEqual(ammo, reserve);
+        }
+      }
+      assert.deepEqual(world.events, [{ type: 'reload_done', weapon: 'lmg' }]);
+      assert.equal(soldier.action, 'none');
+      assert.equal(gun.mag, 100);
+      assert.deepEqual(ammo, { ...reserve, '7.62': reserve['7.62'] - 93 });
+      for (let tick = 0; tick < 12; tick++) step2(world, hold);
+      assert.equal(soldier.hand, 'long0');
+      assert.equal(soldier.action, 'none');
+      assert.equal(soldier.gun, gun);
+      assert.equal(soldier.stowed?.side, pistol);
+    }
+  }
+
+  const magazine = lane(37, 'insas');
+  assert.equal(cancelReload(magazine.world), true);
+  assert.deepEqual(magazine.world.events, [{ type: 'reload_cancel', weapon: 'insas' }]);
+  assert.equal(magazine.gun.mag, 7);
+  assert.deepEqual(magazine.ammo, magazine.reserve);
+});

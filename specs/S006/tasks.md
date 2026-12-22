@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.12 [STD] [T1] Keep one in the chamber
 - [x] S006.35 [MAX] [T1] Keep targets visible between single rounds
 - [x] S006.13 [MAX] [T1] Load shell by shell
-- [ ] S006.14 [STD] [T1] Commit a belt past half
+- [x] S006.14 [STD] [T1] Commit a belt past half
 - [ ] S006.15 [STD] [T1] Reload by himself on empty
 - [ ] S006.16 [STD] [T1] Warn at a quarter magazine
 - [ ] S006.17 [MAX] [T1] Draw the sidearm when dry

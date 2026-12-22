@@ -1,5 +1,5 @@
 import { DT2, RELOAD_STAGE2 } from './data/index.ts';
-import { WEAPON_CHAMBER2, WEAPON_PER_ROUND2, WEAPONS2, type WeaponId2 } from './data/weapons.ts';
+import { WEAPON_BELT2, WEAPON_CHAMBER2, WEAPON_PER_ROUND2, WEAPONS2, type WeaponId2 } from './data/weapons.ts';
 import type { World2 } from './types.ts';
 
 export type ReloadStage = 'start' | 'mid' | 'end';
@@ -29,6 +29,8 @@ export function startReload({ soldier, events }: World2): void {
 export function cancelReload({ soldier, events }: World2): boolean {
   const { action, gun } = soldier;
   if (typeof action !== 'object' || action.k !== 'reload') return false;
+  // Exactly half is still cancellable. The next elapsed tick commits a belt.
+  if (gun && WEAPON_BELT2[gun.id] && action.ticksLeft * 2 < reloadTicks(gun.id)) return false;
 
   soldier.action = 'none';
   if (gun) events.push({ type: 'reload_cancel', weapon: gun.id });
