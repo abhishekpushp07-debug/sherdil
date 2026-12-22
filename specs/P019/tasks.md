@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.02 [SOL] [T1] Show the intro before first play
 - [x] P019.03 [SOL] [T1] Show part two before mission 11
 - [x] P019.04 [SOL] [T1] Show one ending after missions 10 and 20
-- [ ] P019.05 [SOL] [T1] Remember each set as seen
+- [x] P019.05 [SOL] [T1] Remember each set as seen
 - [ ] P019.06 [SOL] [T1] Step through cards on tap
 - [ ] P019.07 [SOL] [T1] Skip the set with a one second hold
 - [ ] P019.08 [SOL] [T1] Keep a hold from also counting as tap

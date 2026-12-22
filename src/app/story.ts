@@ -25,3 +25,8 @@ export function setFor(event: StoryEvent, save: Save): StorySet | null {
   }
   return null;
 }
+
+export function markStory(save: Save, set: StorySet): Save {
+  const key = `story.${set}`;
+  return save.seen.includes(key) ? save : { ...save, seen: [...save.seen, key] };
+}

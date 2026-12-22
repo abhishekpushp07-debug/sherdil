@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { setFor, STORY_SETS } from '../../src/app/story.ts';
+import { markStory, setFor, STORY_SETS } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
 test('story sets: sizes', () => {
@@ -39,4 +39,13 @@ test('story when: wins', () => {
   assert.equal(setFor({ kind: 'won', mission: 9 }, save), null);
   assert.equal(setFor(won10, { ...save, seen: ['story.end10'] }), null);
   assert.equal(setFor(won20, { ...save, seen: ['story.end20'] }), null);
+});
+
+test('story seen: once', () => {
+  const save = { ...newSave(), seen: ['tut.move', 'story.end10'] };
+  const marked = markStory(save, 'intro');
+  assert.deepEqual(save.seen, ['tut.move', 'story.end10']);
+  assert.deepEqual(marked.seen, ['tut.move', 'story.end10', 'story.intro']);
+  assert.equal(markStory(marked, 'intro'), marked);
+  assert.equal(setFor({ kind: 'play', mission: 1 }, marked), null);
 });
