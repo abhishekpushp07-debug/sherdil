@@ -51,6 +51,27 @@ class GaitTest {
         assertTrue(lifts > 0 && gap(lifts) < 0.12 - 0.004, "The gap to the standing foot is ${gap(lifts)} m at frame $lifts, from 0.12 m at rest")
     }
 
+    @Test fun `a walking man always has a boot on the ground`() {
+        assertEquals(0.0, walk.measure.flight().value, "${walk.measure.flight()}")
+    }
+
+    @Test fun `every step comes down on the heel, settles on the sole and leaves from the toe`() {
+        for (leg in listOf(left, right)) for (plant in plants(level, leg)) {
+            val order = plant.map { frame ->
+                val loaded = level.figures[frame].loaded
+                when {
+                    leg.heel in loaded && leg.toe in loaded -> 'S'
+                    leg.heel in loaded -> 'H'
+                    leg.ball in loaded -> 'B'
+                    else -> 'T'
+                }
+            }
+            val turns = order.filterIndexed { i, c -> i == 0 || order[i - 1] != c }.joinToString("")
+            assertEquals("HSBT", turns, "${leg.name} foot from frame ${plant.first}")
+            assertTrue(order.count { it == 'S' } >= 8, "The whole sole carries him for a moment")
+        }
+    }
+
     @Test fun `sheets of a level pass`() {
         for (gait in listOf(Gait.WALK, Gait.RUN, Gait.SPRINT)) {
             val take = film(field(), 60) { stick(gait) }
