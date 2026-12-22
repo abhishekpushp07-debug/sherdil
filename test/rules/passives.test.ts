@@ -57,3 +57,17 @@ test('passive cards stop at level 5', () => {
     world.p.passives[id] = 5;
   }
 });
+
+test('helmet heals on pick', () => {
+  const world = fresh();
+  world.p.hp = 40;
+  for (const [level, hp, maxHp] of [[1, 60, 120], [2, 80, 140]] as const) {
+    world.status = 'choosing';
+    world.choices = [{ kind: 'passive', id: 'helmet', toLevel: level }];
+    step(world, { ...still, pick: 0 });
+    assert.equal(world.status, 'playing');
+    assert.equal(world.tick, 0);
+    assert.equal(world.p.hp, hp);
+    assert.equal(world.p.maxHp, maxHp);
+  }
+});

@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.08 [SOL] [T5] Draw the jacket icon by code
 - [x] P038.09 [SOL] [T5] Draw the helmet and Dawai icons by code
 - [x] P038.10 [SOL] [T5] Place passive icons on their cards (repaired)
-- [ ] P038.11 [SOL] [T1] Prove a picked helmet heals at once
+- [x] P038.11 [SOL] [T1] Prove a picked helmet heals at once (repaired)
 - [ ] P038.12 [SOL] [T1] Test the jacket against touch damage
 - [ ] P038.13 [SOL] [T1] Test the jacket against bullet damage
 - [ ] P038.14 [SOL] [T1] Test the jacket against sniper damage
@@ -121,7 +121,7 @@ If stuck: Panels are 600 by 190, so the icon centre sits about 70 px from the le
 ### P038.11  Prove a picked helmet heals at once   [SOL] [T1]
 Goal:   A test proves that picking a helmet raises current health by 20 along with the maximum.
 Read:   test/core.test.ts, src/core/levelup.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "helmet heals on pick" with health set to 40 of 100. 2. Apply a helmet choice through step while the world status is choosing. 3. Assert health is 60 and maximum health is 120. 4. Pick a second helmet and assert 80 and 140.
 Check:  npm run test:one -- "helmet heals on pick"
 Expect: 1 pass, 0 fail
