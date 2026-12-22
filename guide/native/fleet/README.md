@@ -56,7 +56,39 @@ Other builds use the same wrapper: `native/rules/gradlew -p native/ai :n021:test
 | N026 | morale, surrender, tying, izzat; `Rules.withMorale()` |
 | N027 | difficulty, intensity, near and far foes; `Rules.withDirector()` |
 
+Agreed after the start, because the director (N027) sits above the other enemy phases and can only write to state that they own:
+
+| Phase | Provides for N027 |
+|---|---|
+| N021 | `Senses.of(world)[foe].far`, writable, copied and in the digest. A far foe skips sight and still hears on the same tick. |
+| N022 to N026 | Skip a foe whose `far` is true: no states, paths, guns or squad work. |
+| N023 | `tuned(kind, difficulty)`: a foe's reaction and skill at this level. Damage is not in it. |
+| N024 | `Pressure.of(world).hold`. While it is true, no new flank, push or grenade starts. Running ones finish. |
+| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. It also says how many men it has. `arrive(world, squad, spots)` puts one man on each spot, chooses no place itself and takes the squad off the list. Only the director calls it, because each man's own spot must pass the fair-entry rule. |
+
+Also agreed between the phases:
+
+| Phase | Provides | For |
+|---|---|---|
+| N010 | `applyHit` refuses the soldier's bullets and blade on a foe with `surrendered` set. His blast does hurt that man, as N010.17 and rule 8 of IZZAT2 say, and N026 makes it cost izzat. | N026 |
+| N023 | `coverScore(world, foe, threat, spot)`, public and pure. A writable `spot` for each foe, to which he runs and from which he fights. A writable `holds`: he keeps his spot, stays down 0.8 s between bursts and may fire blind at his last known place. | N025 |
+| N024 | One event for each explosion with thrower, place, radius and the tick it left the hand. A blast hit can be told from a gunshot. | N026 |
+| N026 | Works on far men too, because a squad can break anywhere. It moves a man who runs for an exit, so N027 leaves him alone. | N027 |
+
+The clock asks for the player's input once for each tick that is really played: `GameClock.advance(nanos, { tick -> input })`.
+
 When you need something that is not merged yet, first fetch its branch and merge it into yours. If it does not exist, write against the signature above with a small fake in your test, and note the pocket as waiting for a rerun.
+
+## Decisions of the lead
+
+These settle questions where a card was silent or two cards disagreed. Each one is a repaired card, so name it in your evidence.
+
+1. **The soldier fires at a man who peeks.** `fireAt` asks whether his aim is good enough, so it is compared with the chance before the peeking half. The round itself still has half the chance. Without this, a standing man with an INSAS has 0.37 at 30 m against a threshold of 0.40 and never answers a foe who peeks. (N008, `Fire.kt`)
+2. **Nobody shoots from a place where he cannot be shot.** A man who crouches or lies within 1.5 m of cover that hides him from his target may watch over it, but his chance to hit that target is 0 until he rises. It is one rule for both sides, in `targetFactor`: a direct shot needs a clear line in both directions. Blind fire has its own rule. (N008, `Aim.kt`)
+3. **Difficulty numbers live in the rules**, beside `Difficulty`. `applyHit` in N010 multiplies damage to the soldier by `Difficulty.damage`, once. Everyone else passes plain weapon damage.
+4. **Walking takes its route from above.** N022 moves in a straight line by default and takes a route function in `withMinds(...)`. N023 passes its path finder there.
+5. `trigger` and `recover` in `Fire.kt` are public, so foes share the soldier's fire timing.
+6. **Blind fire** happens in the lost state (N023.18) and also on a squad's order to cover a flanker (N025.12). Both aim only at the last known place, at 15 percent. A foe without that order keeps N023.18 as written.
 
 ## One pocket at a time
 
@@ -72,7 +104,7 @@ When you need something that is not merged yet, first fetch its branch and merge
 - The least code that fully solves the pocket. Plain names. Few branches. No unused options, no speculative interfaces, no classes that only forward. Comments say why in a sentence of ordinary English.
 - A test name says what a player or a developer would notice. A test must fail when the behaviour is missing, broken or late.
 - The phone costs ₹15,000 and its processor is several times slower than this machine. The rules, the senses and the enemies together get 4 ms at p99 here in the crowd, and less is better. Do not allocate in inner loops without need.
-- Follow `docs/v2/IZZAT2.md`: no real place, person, unit, religion or country. Our soldier is never shown bleeding. Surrendered men and civilians are never harmed by his guns.
+- Follow `docs/v2/IZZAT2.md`: no real place, person, unit, religion or country. Our soldier is never shown bleeding. The soldier's bullets and blade never hurt a man who surrendered, and nothing of his ever hurts a civilian. A blast on a prisoner is possible and costs izzat.
 - Pictures for inspection come from plain Kotlin on the JVM and go to `build/`. Look at them yourself. Commit one only when a reviewer needs it, under 300 KB, in `guide/native/evidence/Claude/`.
 - Do not commit `native/rules/golden.txt`. When a rule changes on purpose, say so in the evidence, and the lead records it again after the merge.
 - Do not reformat or rename what another machine owns. Ask the lead through your evidence file, under **Requests**, with a failing example.

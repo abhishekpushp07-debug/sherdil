@@ -629,7 +629,8 @@ class MoraleTest {
     /** A fight with this gun until the first round leaves. In that very tick the target's nerve breaks. */
     private fun surrenderUnderFire(weapon: Weapon, seed: Long) {
         val world = World(seed, Size(100.0, 100.0), Soldier(0, Vec2(50.0, 50.0), 100.0), nextId = 1, options = Options(autoReload = true))
-        world.soldier[Slot.LONG0] = world.newGun(weapon)
+        world.soldier.hand = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
+        world.soldier[world.soldier.hand] = world.newGun(weapon)
         world.soldier.ammo.add(weapon.calibre!!, weapon.calibre!!.carry)
         val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 42.0))
         val behind = world.addFoe(FoeKind.BHAARI, Vec2(50.0, 40.0))

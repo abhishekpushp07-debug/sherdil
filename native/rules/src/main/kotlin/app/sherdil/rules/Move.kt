@@ -45,7 +45,8 @@ internal fun changeStance(world: World) {
     val wish = world.controls.stance
     if (wish == soldier.stance) soldier.change = null
     else if (wish != null && wish != soldier.change?.to) {
-        soldier.change = StanceChange(wish, if (Stance.PRONE in setOf(wish, soldier.stance)) PRONE_TICKS else CROUCH_TICKS)
+        val low = wish == Stance.PRONE || soldier.stance == Stance.PRONE
+        soldier.change = StanceChange(wish, if (low) PRONE_TICKS else CROUCH_TICKS)
     }
     val change = soldier.change ?: return
     if (change.ticksLeft > 1) {
@@ -86,17 +87,18 @@ internal fun moveSoldier(world: World) {
 /** Sets the gait from the stick and answers with a speed in metres per second. */
 private fun chooseGait(world: World, push: Double): Double {
     val soldier = world.soldier
-    val wish = world.controls.stance
     val upright = soldier.stance == Stance.STAND && soldier.change == null
-    val canSprint = upright && (wish == null || wish == Stance.STAND) && soldier.lockTicks <= 0 && soldier.stamina > 0.0
+    val canSprint = upright && soldier.lockTicks <= 0 && soldier.stamina > 0.0
     val full = canSprint && push >= Stick.FULL
+    val last = soldier.fullPushTick
+    // A thumb passes through the middle on its way out and back, so only a released stick arms the sprint
+    // and only easing off straight from a full push ends it.
     if (full) soldier.fullPushTick = world.tick
-    else {
-        val last = soldier.fullPushTick
-        // Only a released stick arms the sprint. The second push keeps it armed while it stays full.
-        soldier.sprintArmed = canSprint && push < Stick.WALK && last != null && world.tick - last <= Stick.DOUBLE_PUSH_TICKS
-        if (!soldier.sprintArmed) soldier.fullPushTick = null
-    }
+    else if (!canSprint || last == null || world.tick - last > Stick.DOUBLE_PUSH_TICKS) {
+        soldier.fullPushTick = null
+        soldier.sprintArmed = false
+    } else if (push < Stick.WALK) soldier.sprintArmed = true
+    else if (last == world.tick - 1) soldier.sprintArmed = false
     val sprint = canSprint && (world.controls.sprint || full && soldier.sprintArmed)
     soldier.gait = when {
         push < Stick.WALK -> Gait.STILL

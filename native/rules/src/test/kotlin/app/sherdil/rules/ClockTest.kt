@@ -94,6 +94,36 @@ class ClockTest {
     }
 
     @Test
+    fun `Clock · a quick tap reaches exactly one tick`() {
+        val taps = ArrayDeque<Long>()
+        val heard = mutableListOf<Pair<Long, Input>>()
+        val asked = mutableListOf<Long>()
+        val clock = GameClock(Rules.EMPTY.with(Stage.INPUT) { heard += it.tick to it.controls }, range.world(seed = 7))
+        fun advance(millis: Long) = clock.advance(millis * second / 1000, { tick ->
+            asked += tick
+            east.copy(tap = taps.removeFirstOrNull())
+        })
+
+        taps += 5
+        assertEquals(0, advance(10).steps)
+        assertEquals(1, advance(24).steps, "The tap waits for the first real tick")
+        taps += 6
+        assertEquals(3, advance(100).steps)
+        taps += 7
+        clock.paused = true
+        advance(100)
+        clock.paused = false
+        assertEquals(1, advance(34).steps)
+        clock.world.status = Status.LOST
+        taps += 8
+        advance(100)
+        assertEquals(listOf(0L to 5L, 1L to 6L, 2L to null, 3L to null, 4L to 7L), heard.map { (tick, input) -> tick to input.tap })
+        assertEquals(setOf(1.0), heard.map { it.second.mx }.toSet())
+        assertEquals(listOf(0L, 1L, 2L, 3L, 4L), asked)
+        assertEquals(listOf(8L), taps.toList(), "A finished run takes no tap")
+    }
+
+    @Test
     fun `Clock · pausing again and again costs no draw and no tick`() {
         val steady = play(60)
         val paused = play(60) { clock ->
