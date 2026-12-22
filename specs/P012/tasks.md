@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.02 [SOL] [T1] Leave bars on long or wide screens
 - [x] P012.03 [SOL] [T1] Cap the pixel ratio at two
 - [x] P012.04 [SOL] [T1] Work out the canvas pixel size
-- [ ] P012.05 [SOL] [T1] Keep clear of notches and bars
+- [x] P012.05 [SOL] [T1] Keep clear of notches and bars
 - [ ] P012.06 [SOL] [T1] Turn a touch into game coordinates
 - [ ] P012.07 [SOL] [T1] Check two tall phone sizes
 - [ ] P012.08 [SOL] [T1] Check a tablet and a small phone

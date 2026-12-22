@@ -26,3 +26,13 @@ test('viewport: backing size follows the ratio', () => {
   assert.equal(fractional.height, 959);
   assert.equal(fractional.scale, 482 / 720);
 });
+
+test('viewport: safe area insets shrink the space', () => {
+  assert.deepEqual(fit(360, 800, { top: 40, bottom: 20 }), { scale: 0.5, x: 0, y: 90 });
+  assert.deepEqual(fit(500, 640, { left: 100, right: 20 }), { scale: 0.5, x: 110, y: 0 });
+  assert.deepEqual(fit(360, 800, { left: 360 }), { scale: 0, x: 0, y: 0 });
+  assert.deepEqual(fit(360, 640, { left: -4, top: NaN }), fit(360, 640));
+  assert.deepEqual(backing(360, 800, 3, { top: 40, bottom: 20 }), {
+    width: 720, height: 1600, scale: 1, x: 0, y: 180,
+  });
+});

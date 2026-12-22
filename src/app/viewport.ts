@@ -3,12 +3,21 @@ import { VIEW } from '../core/data/arsenal.ts';
 /** Scale and top-left position of the fitted game, in CSS pixels. */
 export type View = { scale: number; x: number; y: number };
 
-export function fit(width: number, height: number): View {
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+export type Insets = { top: number; right: number; bottom: number; left: number };
+
+function safeInset(value = 0): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+export function fit(width: number, height: number, insets: Partial<Insets> = {}): View {
+  const left = safeInset(insets.left), top = safeInset(insets.top);
+  const safeWidth = width - left - safeInset(insets.right);
+  const safeHeight = height - top - safeInset(insets.bottom);
+  if (!Number.isFinite(safeWidth) || !Number.isFinite(safeHeight) || safeWidth <= 0 || safeHeight <= 0) {
     return { scale: 0, x: 0, y: 0 };
   }
-  const scale = Math.min(width / VIEW.w, height / VIEW.h);
-  return { scale, x: (width - VIEW.w * scale) / 2, y: (height - VIEW.h * scale) / 2 };
+  const scale = Math.min(safeWidth / VIEW.w, safeHeight / VIEW.h);
+  return { scale, x: left + (safeWidth - VIEW.w * scale) / 2, y: top + (safeHeight - VIEW.h * scale) / 2 };
 }
 
 export function ratio(devicePixelRatio?: number): number {
@@ -21,8 +30,16 @@ function pixels(length: number, density: number): number {
   return Number.isSafeInteger(count) && count > 0 ? count : 0;
 }
 
-export function backing(width: number, height: number, devicePixelRatio?: number): View & { width: number; height: number } {
+export function backing(
+  width: number, height: number, devicePixelRatio?: number, insets?: Partial<Insets>,
+): View & { width: number; height: number } {
   const density = ratio(devicePixelRatio);
   const pixelWidth = pixels(width, density), pixelHeight = pixels(height, density);
-  return { width: pixelWidth, height: pixelHeight, ...fit(pixelWidth, pixelHeight) };
+  const pixelInsets = insets && {
+    top: safeInset(insets.top) * density,
+    right: safeInset(insets.right) * density,
+    bottom: safeInset(insets.bottom) * density,
+    left: safeInset(insets.left) * density,
+  };
+  return { width: pixelWidth, height: pixelHeight, ...fit(pixelWidth, pixelHeight, pixelInsets) };
 }
