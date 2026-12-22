@@ -102,3 +102,7 @@ function unkeyedWords(ids: readonly string[]): string[] {
 test('i18n: menu screens use keys', () => {
   assert.deepEqual(unkeyedWords(['title', 'story', 'home', 'missions', 'brief']), []);
 });
+
+test('i18n: battle screens use keys', () => {
+  assert.deepEqual(unkeyedWords(['hud', 'cards', 'pause', 'revive', 'win', 'lose', 'unlock']), []);
+});
