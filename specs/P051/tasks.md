@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P051.02 [SOL] [T1] Test that night limits saathi aiming (repaired)
 - [x] P051.03 [SOL] [T1] Move the hidden-enemy rule into one function (repaired)
 - [x] P051.04 [SOL] [T1] Test flare timing on a night mission (repaired)
-- [ ] P051.05 [SOL] [T1] Test that roshni lifts night vision (repaired)
+- [x] P051.05 [SOL] [T1] Test that roshni lifts night vision (repaired)
 - [ ] P051.06 [SOL] [T1] Test soldier speed in a blizzard (repaired)
 - [ ] P051.07 [SOL] [T1] Test enemy speed in a blizzard (repaired)
 - [ ] P051.08 [SOL] [T1] Test blizzard vision with and without night (repaired)

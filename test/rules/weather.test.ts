@@ -88,3 +88,13 @@ test('weather: flare fires on time and ends', () => {
   assert.ok(Math.abs(flareTicks[1]! - Math.round(64 / DT)) <= 1);
   assert.ok(Math.abs(end - Math.round(38 / DT)) <= 1);
 });
+
+test('weather: roshni lifts the night', () => {
+  const night = fresh(5);
+  const storm = fresh(18);
+  assert.equal(vision(night), 250);
+  night.p.reveal = 12;
+  storm.p.reveal = 12;
+  assert.equal(vision(night), 9999);
+  assert.equal(vision(storm), 280);
+});
