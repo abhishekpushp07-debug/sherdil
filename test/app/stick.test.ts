@@ -90,3 +90,16 @@ test('stick: a new touch works after release', () => {
   assert.deepEqual(fresh, { kind: 'on', id: 2, ox: 620, oy: 1000, x: 620, y: 1000 });
   assert.deepEqual(stickVector(fresh), { mx: 0, my: 0 });
 });
+
+test('stick: left and right sides behave alike', () => {
+  const left = stickDown(STICK_OFF, 1, 100, 900);
+  const right = stickDown(STICK_OFF, 2, 620, 900);
+  const leftDrag = stickVector(stickMove(left, 1, 130, 940));
+  const rightDrag = stickVector(stickMove(right, 2, 590, 940));
+  assert.deepEqual(leftDrag, { mx: 30 / FULL, my: 40 / FULL });
+  assert.deepEqual(rightDrag, { mx: -leftDrag.mx, my: leftDrag.my });
+
+  const vertical = { mx: 0, my: -40 / FULL };
+  assert.deepEqual(stickVector(stickMove(left, 1, 100, 860)), vertical);
+  assert.deepEqual(stickVector(stickMove(right, 2, 620, 860)), vertical);
+});
