@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hitTest, loadScreens, pressScale, SCREENS, type ScreenDef } from '../../src/app/screens.ts';
+import { backTarget, focusOrder, hitTest, loadScreens, pressScale, SCREENS, type ScreenDef } from '../../src/app/screens.ts';
 
 const element = { kind: 'panel', x: 20, y: 60, w: 320, h: 200, content: 'Valley view' };
 const screen = { id: 'title', title: 'Sherdil', how: 'Open the mission list from the title.', elements: [element] };
@@ -63,4 +63,24 @@ test('screens: press dips and recovers', () => {
   assert.equal(pressScale(60), 0.95);
   assert.ok(pressScale(30) > pressScale(60) && pressScale(30) < 1);
   assert.ok(Math.abs(pressScale(30) - pressScale(90)) < 1e-12);
+});
+
+test('screens: back picks the back button', () => {
+  const back = { ...element, kind: 'button', y: 400, content: 'menu.back' } as const;
+  const page: ScreenDef = {
+    ...screen,
+    elements: [
+      back,
+      { ...element, kind: 'list', x: 210, y: 90, content: 'missions' },
+      { ...element, kind: 'button', x: 20, y: 90, content: 'menu.play' },
+      { ...element, kind: 'text', content: 'label' },
+      { ...element, kind: 'panel', content: 'frame' },
+      { ...element, kind: 'bar', content: 'hp' },
+      { ...element, kind: 'icon', content: 'mark' },
+    ],
+  };
+  assert.equal(backTarget(page), 'menu.back');
+  assert.equal(backTarget({ ...page, elements: [{ ...back, kind: 'text' }] }), null);
+  assert.deepEqual(focusOrder(page), ['menu.play', 'missions', 'menu.back']);
+  assert.equal(page.elements[0], back);
 });

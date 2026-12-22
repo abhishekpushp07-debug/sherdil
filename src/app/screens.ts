@@ -84,10 +84,14 @@ const shipped = loadScreens(screenData);
 if (shipped.kind === 'error') throw new Error(`design/screens.json: ${shipped.message}`);
 export const SCREENS = shipped.screens;
 
+function touchable(element: Element): boolean {
+  return element.kind === 'button' || element.kind === 'list';
+}
+
 export function hitTest(screen: ScreenDef, x: number, y: number): string | null {
   for (let i = screen.elements.length - 1; i >= 0; i--) {
     const element = screen.elements[i];
-    if (!element || (element.kind !== 'button' && element.kind !== 'list')) continue;
+    if (!element || !touchable(element)) continue;
     if (x >= element.x && x <= element.x + element.w && y >= element.y && y <= element.y + element.h) return element.content;
   }
   return null;
@@ -97,4 +101,12 @@ export function pressScale(elapsedMs: number): number {
   const duration = 120;
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0 || elapsedMs >= duration) return 1;
   return 1 - 0.05 * Math.sin(Math.PI * elapsedMs / duration) ** 2;
+}
+
+export function focusOrder(screen: ScreenDef): string[] {
+  return screen.elements.filter(touchable).sort((a, b) => a.y - b.y || a.x - b.x).map(element => element.content);
+}
+
+export function backTarget(screen: ScreenDef): 'menu.back' | null {
+  return screen.elements.some(element => element.kind === 'button' && element.content === 'menu.back') ? 'menu.back' : null;
 }
