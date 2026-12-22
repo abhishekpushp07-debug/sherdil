@@ -168,3 +168,9 @@ test('bot: wins mission 1 with three stars on seed 1999', () => {
   assert.equal(r.won, true);
   assert.equal(r.stars, 3);
 });
+
+test('revive: a new world is not revived and has no safe time', () => {
+  const w = fresh(1);
+  assert.equal(w.revived, false);
+  assert.equal(w.safe, 0);
+});

@@ -13,7 +13,7 @@ import type { Input, Loadout, MissionDef, RunResult, World } from './types.ts';
 
 export function createWorld(m: MissionDef, seed: number, loadout: Loadout): World {
   const w: World = {
-    tick: 0, rng: rngNew(seed), m, loadout,
+    tick: 0, rng: rngNew(seed), m, loadout, revived: false, safe: 0,
     p: {
       pos: { x: m.start.x, y: m.start.y }, hp: PLAYER.hp, maxHp: PLAYER.hp, level: 1, xp: 0,
       weapons: { insas: 1, lmg: 0, sniper: 0, grenade: 0, mortar: 0, bofors: 0, bayonet: 0 },

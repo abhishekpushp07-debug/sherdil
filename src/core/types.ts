@@ -215,6 +215,7 @@ export type Timers = { shell: number; flare: number; rock: number; drop: number;
 
 /** The full mutable simulation state for one run, including its random state and tick counter. */
 export type World = {
+  revived: boolean; safe: number; // seconds of protection after revival
   tick: number; rng: Rng; m: MissionDef; loadout: Loadout;
   p: Player; enemies: Enemy[]; shots: Shot[]; blasts: Blast[];
   saathi: Saathi[]; saathiLevel: number; pickups: Pickup[];
