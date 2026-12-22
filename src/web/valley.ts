@@ -116,13 +116,13 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     drawnTick = -1;
     invalidate();
   }
-  function title(c: Ctx, now: number): boolean {
+  function title(c: Ctx, now: number, outfit?: () => SoldierLook): boolean {
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (renderer && available() && (!titleSettled || !portrait || sizeDirty)) {
         if (field || quarters || crest) dismiss();
-        portrait ??= establish(image);
+        portrait ??= establish(image, outfit?.());
         fit(renderer);
         titleStart ??= now;
         if (display.reducedMotion()) titleSettled = true;

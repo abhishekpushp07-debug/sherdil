@@ -143,6 +143,7 @@ i18n.onChange(lang => {
 });
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
+const titleOutfit = () => lookFor(profile.save.wearing);
 let missionLook = DEFAULT_LOOK;
 const valley = prepareValley(canvas, invalidate, () => missionLook);
 let view = fit(0, 0);
@@ -635,7 +636,7 @@ function draw(now: number): void {
   if (screen.at !== 'title' && !world) valley.dismiss();
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
-    title.draw(c, reducedMotion?.matches ? 0 : now / 1000, valley.title(c, now));
+    title.draw(c, reducedMotion?.matches ? 0 : now / 1000, valley.title(c, now, titleOutfit));
     const intro = storyBeforePlay(1);
     const returning = !intro;
     const width = returning ? 272 : 418;
