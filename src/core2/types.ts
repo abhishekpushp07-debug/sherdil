@@ -113,10 +113,14 @@ export type Event2 =
   | { type: 'end'; won: boolean }
   | { type: 'lost' };
 
+export type Difficulty2 = 'rangroot' | 'jawan' | 'commando' | 'sherdil';
+
 export type World2 = {
   tick: number;
   seed: number;
   rng: Rng;
+  difficulty: Difficulty2;
+  settings: { autoReload: boolean; autoSidearm: boolean };
   nextId: number;
   scenarioId?: string;
   size: { w: number; h: number };

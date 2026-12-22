@@ -493,3 +493,39 @@ test('reload: belt cannot be cancelled after half', async () => {
   assert.equal(magazine.gun.mag, 7);
   assert.deepEqual(magazine.ammo, magazine.reserve);
 });
+
+test('reload: world settings follow difficulty', () => {
+  const scenario = range();
+  const regular = createWorld2(scenario, 7);
+  assert.equal(regular.difficulty, 'jawan');
+  assert.deepEqual(regular.settings, { autoReload: true, autoSidearm: false });
+
+  for (const [difficulty, autoReload] of [
+    ['rangroot', true], ['jawan', true], ['commando', false], ['sherdil', false],
+  ] as const) {
+    const world = createWorld2(scenario, 7, { difficulty });
+    assert.equal(world.difficulty, difficulty);
+    assert.deepEqual(world.settings, { autoReload, autoSidearm: false });
+    assert.notEqual(world.settings, regular.settings);
+  }
+
+  const off = createWorld2(scenario, 7, { settings: { autoReload: false } });
+  assert.equal(off.difficulty, 'jawan');
+  assert.deepEqual(off.settings, { autoReload: false, autoSidearm: false });
+  assert.deepEqual(createWorld2(scenario, 7, { difficulty: 'sherdil', settings: { autoReload: true } }).settings,
+    { autoReload: true, autoSidearm: false });
+  assert.deepEqual(createWorld2(scenario, 7, { difficulty: 'rangroot', settings: { autoSidearm: true } }).settings,
+    { autoReload: true, autoSidearm: true });
+
+  const settings = { autoReload: false, autoSidearm: true };
+  const first = createWorld2(scenario, 7, { difficulty: 'rangroot', settings });
+  const second = createWorld2(scenario, 7, { difficulty: 'rangroot', settings });
+  assert.notEqual(first.settings, settings);
+  assert.notEqual(first.settings, second.settings);
+  settings.autoSidearm = false;
+  assert.deepEqual(first.settings, { autoReload: false, autoSidearm: true });
+  first.settings.autoReload = true;
+  assert.deepEqual(settings, { autoReload: false, autoSidearm: false });
+  assert.deepEqual(second.settings, { autoReload: false, autoSidearm: true });
+  assert.deepEqual(regular.settings, { autoReload: true, autoSidearm: false });
+});

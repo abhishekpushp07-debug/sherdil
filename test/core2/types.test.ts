@@ -22,6 +22,7 @@ test('types: the eight core shapes exist', () => {
     tick: 0, seed, rng: rngNew(seed), nextId: cover.id + 1, size: { w: 10, h: 6 }, soldier,
     foes: [foe], visible: [], civilians: [], items: [item], cover: [cover], zones: [zone],
     weather: 'clear', lights: [],
+    difficulty: 'jawan', settings: { autoReload: true, autoSidearm: false },
     events: [event], status: 'playing',
   };
 

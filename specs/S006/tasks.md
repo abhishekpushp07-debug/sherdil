@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.35 [MAX] [T1] Keep targets visible between single rounds
 - [x] S006.13 [MAX] [T1] Load shell by shell
 - [x] S006.14 [STD] [T1] Commit a belt past half
+- [x] S006.36 [STD] [T1] Initialize difficulty and assisted-fire settings
 - [ ] S006.15 [STD] [T1] Reload by himself on empty
 - [ ] S006.16 [STD] [T1] Warn at a quarter magazine
 - [ ] S006.17 [MAX] [T1] Draw the sidearm when dry
@@ -369,4 +370,13 @@ Read:   src/core2/aim.ts, src/core2/data/weapons.ts, src/core2/fire.ts, src/core
 Change: src/core2/aim.ts, src/core2/data/weapons.ts, test/core2/reload.test.ts
 Do:     1. Test live untapped acquisition during an empty shotgun or sniper reload. Keep empty guns, swaps and magazine reloads from firing. 2. Flag just the shotgun and sniper for per-round loading outside the raw weapon table. 3. Allow those reloads to aim while keeping other busy actions blocked. Transfers and firing interruptions belong to S006.13.
 Check:  npm run test:one -- "reload: automatic aim during single round loading"
+Expect: 1 pass, 0 fail
+
+### S006.36  Initialize difficulty and assisted-fire settings   [STD] [T1]
+Supplement before S006.15. No separate scorecard credit.
+Goal:   Every world has typed difficulty and a fresh settings record.
+Read:   src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts, test/core2/reload.test.ts
+Change: src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts, test/core2/reload.test.ts
+Do:     1. Verify the default Jawan world, all four difficulty defaults, partial overrides and input/world copy independence. 2. Add required world difficulty and settings, preserving two-argument creation and accepting optional third-argument overrides. Auto sidearm defaults to off. 3. Update the existing typed world fixture. Reload behavior belongs to S006.15.
+Check:  npm run test:one -- "reload: world settings follow difficulty"
 Expect: 1 pass, 0 fail

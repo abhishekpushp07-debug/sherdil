@@ -24,7 +24,12 @@ function createFoe({ id, kind, pos, routine }: Scenario2['foes'][number]): Foe {
   };
 }
 
-export function createWorld2(scenario: Scenario2, seed: number): World2 {
+type WorldOptions2 = {
+  difficulty?: World2['difficulty'];
+  settings?: Partial<World2['settings']>;
+};
+
+export function createWorld2(scenario: Scenario2, seed: number, options: WorldOptions2 = {}): World2 {
   const problems = checkScenario(scenario);
   if (problems.length > 0) throw new Error(`Invalid scenario ${scenario.id}: ${problems.join(', ')}`);
 
@@ -42,10 +47,16 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
     return makeCover(kind, shape, coverId);
   });
 
+  const difficulty = options.difficulty ?? 'jawan';
   return {
     tick: 0,
     seed,
     rng: rngNew(seed),
+    difficulty,
+    settings: {
+      autoReload: options.settings?.autoReload ?? (difficulty === 'rangroot' || difficulty === 'jawan'),
+      autoSidearm: options.settings?.autoSidearm ?? false,
+    },
     nextId,
     scenarioId: scenario.id,
     size: { ...scenario.size },
