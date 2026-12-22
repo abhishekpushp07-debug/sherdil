@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P076 Sound effects: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.22 [SOL] [T1] Beat the low-health warning once a second
 - [x] P076.23 [SOL] [T1] Prove every sound has a way to play
 - [x] P076.24 [SOL] [T5] Make a listen page for forty sounds
-- [ ] P076.25 [SOL] [T2] Phase gate: prove phase 076 is done
+- [x] P076.25 [SOL] [T2] Phase gate: prove phase 076 is done
 
 ### P076.01  Load the forty sound recipes   [SOL] [T1]
 Goal:   The audio code knows all forty sound names and their numbers from one table.
@@ -252,3 +254,10 @@ Do:     1. Walk the success list of the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; add new ones after the last.
+
+## Verification
+
+- P076.01–.04 load the forty authored sound recipes. P076.23 exercises every event, watcher and UI mapping. The shop purchase cue is exercised through uiSound in advance of the shop. P076.24 uses the same table in out/listen.html. A Chromium review visited 40 of 40 buttons with one context, 40 destination connections and nonzero PCM for every cue.
+- P076.05–.06 test the sliding one-second limits. The live mixer receives the accepted cue and its attenuated volume only after that check. The 3D view uses boot contact instead of the periodic overhead step.
+- P076.09–.12 cover muting, gesture unlock and visibility. P076.18 connects them to the saved setting and the page lifecycle. In Mission 1 Chromium opened a single audio context, played a single 500 to 700 Hz button tone, started no voices while muted, resumed fire on unmute and suspended and resumed the same context across page events.
+- P076.07–.08 check loudness beside the player and at 1,200 px. P076.13–.22 carry positioned cues through the common engine. The 3D mixer retains its compressor, wind and terrain-specific steps.
