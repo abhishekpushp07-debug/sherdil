@@ -45,3 +45,22 @@ test('i18n: every string has three texts', () => {
     .map(([key]) => key);
   assert.deepEqual(missing, []);
 });
+
+test('i18n: setLang notifies at once', () => {
+  const i18n = createI18n(STRINGS, 0);
+  const seen: { lang: number; text: string }[] = [];
+  const unsubscribe = i18n.onChange((lang) => {
+    assert.equal(i18n.lang, lang);
+    seen.push({ lang, text: i18n.t('menu.play') });
+  });
+  i18n.setLang(1);
+  assert.deepEqual(seen, [{ lang: 1, text: 'खेलो' }]);
+  i18n.setLang(1);
+  unsubscribe();
+
+  let removeLater = () => {};
+  i18n.onChange(() => { removeLater(); });
+  removeLater = i18n.onChange(() => assert.fail('A removed listener ran'));
+  i18n.setLang(2);
+  assert.deepEqual(seen, [{ lang: 1, text: 'खेलो' }]);
+});
