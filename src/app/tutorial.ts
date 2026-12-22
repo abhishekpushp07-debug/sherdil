@@ -10,6 +10,7 @@ export type TutState = Readonly<{
   seen: readonly string[];
   movedSeconds: number;
   gap: number;
+  cardArrow: boolean;
 }> & (
   | Readonly<{ active: null; age: 0 }>
   | Readonly<{ active: PromptId; age: number; seconds: number; start: PromptStart; done: PromptTrigger['done'] }>
@@ -62,7 +63,7 @@ function nearbyFoePrompts(world: Readonly<World>, seen: readonly string[]): read
 }
 
 export function tutStart(seen: readonly string[]): TutState {
-  return { active: null, age: 0, gap: 0, movedSeconds: 0, seen: [...new Set(seen)] };
+  return { active: null, age: 0, cardArrow: false, gap: 0, movedSeconds: 0, seen: [...new Set(seen)] };
 }
 
 export function tutSeen(state: TutState, save: Save): Save {
@@ -85,6 +86,10 @@ export function tutStep(
   dt: number,
   triggers: readonly PromptTrigger[] = defaultTriggers,
 ): TutState {
+  if (world.status === 'choosing') {
+    return state.seen.includes('cards') ? state : { ...state, cardArrow: true, seen: [...state.seen, 'cards'] };
+  }
+  if (state.cardArrow) return { ...state, cardArrow: false };
   if (world.status !== 'playing') return state;
   const elapsed = Number.isFinite(dt) && dt > 0 ? dt : 0;
   const movedSeconds = state.movedSeconds + (moved ? elapsed : 0);

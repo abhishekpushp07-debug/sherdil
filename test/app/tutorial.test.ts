@@ -15,7 +15,7 @@ test('tutorial: nothing shows when no trigger is true', () => {
   const world = tutorialWorld(2);
   const start = tutStart([]);
   const next = tutStep(start, world, false, 0);
-  assert.deepEqual(next, { active: null, age: 0, gap: 0, movedSeconds: 0, seen: [] });
+  assert.deepEqual(next, { active: null, age: 0, cardArrow: false, gap: 0, movedSeconds: 0, seen: [] });
 });
 
 test('tutorial: a seen prompt never shows again', () => {
@@ -213,4 +213,25 @@ test('tutorial: two new kinds show one after another', () => {
 
   world.blasts.push({ side: 'them', pos: { x, y }, r: 80, damage: 1, fuse: 2, total: 2, tag: 'shell' });
   assert.equal(tutStep(waiting, world, false, 0).active, 'tut.red');
+});
+
+test('tutorial: arrow shows on the first cards only', () => {
+  const world = tutorialWorld();
+  world.tick = 1;
+  const prompt = tutStep(tutStart([]), world, false, 0);
+  assert.equal(prompt.active, 'tut.move');
+  world.status = 'choosing';
+  const choosing = tutStep(prompt, world, false, 0);
+  assert.equal(choosing.cardArrow, true);
+  assert.equal(choosing.active, 'tut.move');
+  assert.deepEqual(choosing.seen, ['tut.move', 'cards']);
+  assert.equal(tutStep(choosing, world, false, 20), choosing);
+
+  world.status = 'playing';
+  const resumed = tutStep(choosing, world, false, 0);
+  assert.equal(resumed.cardArrow, false);
+  assert.equal(resumed.active, 'tut.move');
+  world.status = 'choosing';
+  assert.equal(tutStep(resumed, world, false, 0).cardArrow, false);
+  assert.equal(tutStep(tutStart(['cards']), world, false, 0).cardArrow, false);
 });
