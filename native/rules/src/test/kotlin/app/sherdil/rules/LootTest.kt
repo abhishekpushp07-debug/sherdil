@@ -190,4 +190,21 @@ class LootTest {
         world.soldier.hp = 0.0
         assertNull(offeredItem(world))
     }
+
+    @Test
+    fun `Loot · a scenario gun comes loaded`() {
+        val serials = mutableSetOf<Long>()
+        for (weapon in Weapon.entries - Weapon.KHUKRI) {
+            val world = world(lying(3, weapon.id, 1.0), lying(4, weapon.id, 9.0))
+            for (slot in listOf(Slot.LONG0, Slot.SIDE)) world.soldier[slot] = null
+            rules.step(world, Input(take = 3))
+            val gun = Slot.entries.firstNotNullOf { world.soldier[it] }
+            assertEquals(listOf(weapon, weapon.magazine, weapon.firstMode), listOf(gun.weapon, gun.rounds, gun.mode), weapon.id)
+            assertEquals(listOf(0.0, 0.0), listOf(gun.bloom, gun.cooldown), "${weapon.id} is ready to fire")
+            serials += gun.serial
+            assertEquals(2, setOf(gun.serial, world.items.single().gun?.serial).size, "Two guns of one model are two guns")
+            assertTrue(gun.serial !in listOf(0L, 3L, 4L))
+        }
+        assertEquals(1, world(lying(3, "khukri", 1.0)).items.count { it.gun == null }, "A blade is no gun")
+    }
 }
