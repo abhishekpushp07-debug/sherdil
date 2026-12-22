@@ -4,6 +4,7 @@ import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
 import app.sherdil.rules.World
 
 /** Every amount that moves morale. The Sardar's 40 and the two break points are authored, the rest are our choices. */
@@ -40,10 +41,36 @@ data class TookUpArms(val who: Long) : Event
 /** The soldier's blast reached a man who had given himself up. */
 data class Harmed(val who: Long) : Event
 
+/** How a squad holds up. Its size is the number of men it started with. */
+class SquadNerve(val size: Int) {
+    var morale = Nerve.START
+        internal set
+
+    internal fun copy() = SquadNerve(size).also { it.morale = morale }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(size)
+        add(morale)
+    }
+}
+
 /** Everything this phase remembers, in the world under "n026". */
 class Morale : Part {
-    override fun copy(): Morale = TODO()
-    override fun digest(into: Digest): Unit = TODO()
+    private val squads = sortedMapOf<Long, SquadNerve>()
+
+    operator fun get(squad: Long): SquadNerve? = squads[squad]
+
+    /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
+    internal fun enrol(roster: Roster) {
+        if (roster.men.isNotEmpty()) squads.getOrPut(roster.id) { SquadNerve(roster.men.size) }
+    }
+
+    override fun copy() = Morale().also { for ((id, squad) in squads) it.squads[id] = squad.copy() }
+
+    override fun digest(into: Digest) = into.addAll(squads.entries) { (id, squad) ->
+        add(id)
+        squad.digest(this)
+    }
 
     companion object {
         const val NAME = "n026"
@@ -53,4 +80,5 @@ class Morale : Part {
 }
 
 /** The whole game up to here, with squads that can lose their nerve. */
-fun Rules.withMorale(below: Below): Rules = TODO()
+fun Rules.withMorale(below: Below): Rules = this
+    .with(Stage.AI) { world -> below.squads(world).forEach(Morale.of(world)::enrol) }
