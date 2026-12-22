@@ -73,6 +73,7 @@ fun main(args: Array<String>) {
         walks[step] = walked - stepped
         if (world.soldier.bumped) bumps++
     }
+    check(world.tick == (WARM_UP + SAMPLES).toLong()) { "The run ended at tick ${world.tick}, so later samples are empty" }
     val slowStep = p99(steps) / 1e6
     val slowWalk = p99(walks) / 1e6
     println("Crowd step p99: %.4f ms over %d warmed steps, limit %.4f ms, bumps %d".format(slowStep, SAMPLES, limit, bumps))

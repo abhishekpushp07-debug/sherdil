@@ -64,6 +64,14 @@ toolTask("goldenRecord", "Records the canonical replays again, on purpose", "Gol
 
 toolTask("bench", "Fails when a step of the crowd, or 200 walking enemies, take 4 ms or more at p99", "BenchKt")
 
+toolTask("picture", "Draws a scenario from above into build/: --args=\"range 60\"", "PictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
+toolTask("lootPicture", "Draws things of every tier and the load into build/lootground.png", "LootPictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
 tasks.check {
     dependsOn(golden)
 }
