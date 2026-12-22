@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P070.01 [SOL] [T1] Check the mission record
 - [x] P070.02 [SOL] [T1] Check the map is fair
 - [x] P070.03 [SOL] [T1] Test the goal rule here (repaired)
-- [ ] P070.04 [SOL] [T1] Test the weather here
+- [x] P070.04 [SOL] [T1] Test the weather here (repaired)
 - [ ] P070.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P070.06 [SOL] [T1] Test crates and radio times
 - [ ] P070.07 [SOL] [T1] Check the four strings
@@ -58,7 +58,7 @@ If stuck: Copy the mission and empty its waves; never change the shared record.
 ### P070.04  Test the weather here   [SOL] [T1]
 Goal:   A test proves the shelling and rockfall of this mission use their written values.
 Read:   src/core/goals.ts, src/core/combat.ts
-Change: test/rules/mission-19.test.ts
+Change: test/rules/mission-09.test.ts, test/rules/mission-19.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m19: weather". 2. Assert shelling is every 8, count 1, radius 74, damage 20, fuse 1.6; rockfall is every 1.9, damage 20, speed 215. 3. Shelling: with waves emptied, run 12 seconds and assert at least one blast with side them and tag shell appeared. 4. Rockfall: with waves emptied, run 10 seconds and assert at least one shot with side rock appeared.
 Check:  npm run test:one -- "m19: weather"
 Expect: 1 pass, 0 fail

@@ -263,3 +263,15 @@ export function assertSummitCrossing(mission: MissionDef): void {
   assert.ok(w.p.pos.y < goal.summitY);
   assert.equal(w.status, 'won');
 }
+
+export function assertRockfall(mission: MissionDef, expected: NonNullable<MissionDef['modifiers']['rockfall']>): void {
+  const w = worldWithoutWaves(mission);
+  assert.deepEqual(w.m.modifiers.rockfall, expected);
+  let rocks = false;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    step(w, still);
+    rocks ||= w.shots.some(({ side }) => side === 'rock');
+  }
+  assert.equal(w.tick, 10 / DT);
+  assert.ok(rocks);
+}

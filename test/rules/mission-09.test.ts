@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertMissionStrings, assertSummitCrossing, still, worldWithoutWaves } from './mission-world.ts';
-import assert from 'node:assert/strict';
-import { DT } from '../../src/core/data/arsenal.ts';
-import { step } from '../../src/core/sim.ts';
+import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertMissionStrings, assertRockfall, assertSummitCrossing } from './mission-world.ts';
 
 const mission = missionById(9);
 
@@ -13,17 +10,7 @@ test('m9: map is fair', () => assertMapFair(mission));
 
 test('m9: goal', () => assertSummitCrossing(mission));
 
-test('m9: weather', () => {
-  const w = worldWithoutWaves(mission);
-  assert.deepEqual(w.m.modifiers.rockfall, { every: 2, damage: 22, speed: 200 });
-  let rocks = false;
-  for (let tick = 0; tick < 10 / DT; tick++) {
-    step(w, still);
-    rocks ||= w.shots.some(({ side }) => side === 'rock');
-  }
-  assert.equal(w.tick, 10 / DT);
-  assert.ok(rocks);
-});
+test('m9: weather', () => assertRockfall(mission, { every: 2, damage: 22, speed: 200 }));
 
 test('m9: first arrivals', () => assertFirstArrivals(mission));
 
