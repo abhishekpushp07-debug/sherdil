@@ -24,8 +24,13 @@ function turned(c: Ctx, x: number, y: number, a: number, f: () => void): void {
 // ---- sprites (all drawn facing +x, then rotated) ----
 export type SoldierLook = { readonly body: string; readonly dark: string };
 
+export function gearOf(player: Pick<World['p'], 'passives'>) {
+  return { jacket: player.passives.jacket > 0, helmet: player.passives.helmet > 0 };
+}
+
 export function drawSoldier(
   c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look?: SoldierLook,
+  _gear?: ReturnType<typeof gearOf>,
 ): void {
   const body = look?.body ?? PAL.olive;
   const dark = look?.dark ?? PAL.oliveDark;
@@ -229,7 +234,7 @@ export function drawWorld(
   }
   if (p.gussa > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 9, 'rgba(214,48,49,0.20)', PAL.red, 2);
   if (p.tiranga > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 13, 'rgba(255,153,51,0.0)', PAL.saffron, 2.5);
-  drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0);
+  drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0, undefined, gearOf(p));
   for (const s of w.shots) {
     const x = s.pos.x - cam.x, y = s.pos.y - cam.y;
     if (s.side === 'rock') { disc(c, x, y + 6, s.r, 'rgba(0,0,0,0.2)'); disc(c, x, y, s.r, PAL.rockDark, PAL.ink); disc(c, x - 6, y - 7, s.r * 0.4, PAL.rock); }

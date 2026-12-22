@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.17 [SOL] [T1] Test that Dawai healing stops at maximum (repaired)
 - [x] P038.18 [SOL] [T1] Test Jacket unlocks at mission 8 (repaired)
 - [x] P038.19 [SOL] [T1] Test Helmet and Dawai unlock by stars (repaired)
-- [ ] P038.20 [SOL] [T1] Give the soldier sprite a gear setting
+- [x] P038.20 [SOL] [T1] Give the soldier sprite a gear setting
 - [ ] P038.21 [SOL] [T5] Draw the jacket on the soldier
 - [ ] P038.22 [SOL] [T5] Draw the helmet on the soldier
 - [ ] P038.23 [SOL] [T1] Add passive number strings in three languages
