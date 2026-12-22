@@ -82,3 +82,11 @@ test('stick: blur releases any finger', () => {
   assert.equal(stick, STICK_OFF);
   assert.equal(stickMove(stick, 1, 260, 900), STICK_OFF);
 });
+
+test('stick: a new touch works after release', () => {
+  const old = stickMove(freshStick(), 1, 350, 900);
+  const released = stickUp(old, 1);
+  const fresh = stickDown(released, 2, 620, 1000);
+  assert.deepEqual(fresh, { kind: 'on', id: 2, ox: 620, oy: 1000, x: 620, y: 1000 });
+  assert.deepEqual(stickVector(fresh), { mx: 0, my: 0 });
+});
