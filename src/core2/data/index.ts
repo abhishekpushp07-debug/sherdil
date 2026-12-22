@@ -54,6 +54,14 @@ export const FOE_HP = {
 export type CoverHeight = 'low' | 'high' | 'wall';
 export type CoverMaterial = 'wood' | 'tin' | 'sandbag' | 'stone' | 'ice' | 'earth' | 'thinwall' | 'steel';
 
+export const COVER_HEIGHT = { low: 1, high: 2.2, wall: 3 } as const satisfies Record<CoverHeight, number>;
+export const EYE_HEIGHT = { stand: 1.6, crouch: 1, prone: 0.3 } as const;
+
+/** Eye height in metres above the ground beneath the actor. */
+export function eyeOf({ stance }: { stance: keyof typeof EYE_HEIGHT }): number {
+  return EYE_HEIGHT[stance];
+}
+
 export const COVER_KINDS = {
   sandbag_wall: { height: 'low', material: 'sandbag', hp: 0 },
   stone_wall_low: { height: 'low', material: 'stone', hp: 0 },
