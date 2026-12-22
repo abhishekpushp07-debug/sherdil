@@ -64,7 +64,7 @@ class RollTest {
         val at = world.soldier.pos
         repeat(9) {
             assertFalse(startRoll(world, 0.0), "Tick $it after the roll")
-            world.play(Input(my = 0.5, roll = it % 2 == 0))
+            world.play(Input(my = 0.5, roll = it % 2 == 1))
             assertTrue(world.events.none { event -> event is Event.Shot || event == Event.Tired })
             assertNull(world.soldier.aim.settledOn, "He cannot even steady his gun yet")
         }
@@ -72,7 +72,7 @@ class RollTest {
         assertEquals(at.x, world.soldier.pos.x)
         assertEquals(65.0 + 9 * Player.REFILL / 30, world.soldier.stamina, 1e-9)
         assertEquals(Stance.STAND, world.soldier.stance)
-        assertTrue(world.copy().play(Input()).play(Input(roll = true)).soldier.action is Action.Roll, "Now he can roll again")
+        assertTrue(world.copy().play(Input(roll = true)).soldier.action is Action.Roll, "Now he can roll again")
         assertTrue((1..30).any { world.play(Input()).events.any { event -> event is Event.Shot } })
 
         val tired = world().also { it.soldier.stamina = 34.9 }
