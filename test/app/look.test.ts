@@ -8,6 +8,7 @@ import { createWorld } from '../../src/core/sim.ts';
 import { BAND, drawEnemy, drawPreview, drawSoldier, drawWorld, fxNew } from '../../src/render/draw.ts';
 import { DEFAULT_LOOK, gunColour, lookFor, patchRect, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
+import { drawStill, STILL_KEYS } from '../../src/render/stills.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('look: the game passes the saved look to both field cameras once per mission', () => {
@@ -242,5 +243,24 @@ test('look: every shop id resolves', () => {
   }
   for (const item of shop.helmets) {
     assert.deepEqual(lookFor({ ...base, helmet: item.id }), { ...DEFAULT_LOOK, helmet: item.id });
+  }
+});
+
+test('look: stills use the default look', () => {
+  const { c, marks } = fakeCanvas();
+  const alternate = lookFor({ uniform: 'whitecamo', gun: 'gold', helmet: 'gold' });
+  for (const key of STILL_KEYS) {
+    marks.length = 0;
+    drawStill(c, key);
+    const original = marks.slice();
+    drawSoldier(c, 650, 650, 0, null, false, alternate);
+    marks.length = 0;
+    drawStill(c, key);
+    assert.deepEqual(marks, original, key);
+    const bodies = marks.filter(mark => mark.mode === 'fill'
+      && mark.path.some(shape => shape.kind === 'arc' && shape.x === 0 && shape.y === 0 && shape.r === PLAYER.r));
+    const expected = key === 'story.6' ? 1 : key === 'story.end1' ? 4 : 0;
+    assert.equal(bodies.length, expected, key);
+    assert.ok(bodies.every(body => body.colour === PAL.olive), key);
   }
 });

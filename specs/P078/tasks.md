@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.19 [SOL] [T5] Look for pale looks lost on snow
 - [x] P078.20 [SOL] [T5] Check the patch and helmets close up
 - [x] P078.21 [SOL] [T1] Check every item id has a drawing
-- [ ] P078.22 [SOL] [T1] Keep story pictures unchanged
+- [x] P078.22 [SOL] [T1] Keep story pictures unchanged
 - [ ] P078.23 [SOL] [T1] Make sure looks never change the rules
 - [ ] P078.24 [SOL] [T5] Write the looks guide note
 - [ ] P078.25 [SOL] [T2] Phase gate: prove phase 78 is done
