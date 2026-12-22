@@ -15,6 +15,9 @@ export type StoryEvent =
   | { readonly kind: 'won'; readonly mission: number };
 
 export function setFor(event: StoryEvent, save: Save): StorySet | null {
-  if (event.kind === 'play' && !save.seen.includes('story.intro')) return 'intro';
+  if (event.kind === 'play') {
+    if (!save.seen.includes('story.intro')) return 'intro';
+    if (event.mission === 11 && !save.seen.includes('story.part2')) return 'part2';
+  }
   return null;
 }

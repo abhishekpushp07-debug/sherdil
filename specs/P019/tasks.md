@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P019.01 [SOL] [T1] List the four story card sets
 - [x] P019.02 [SOL] [T1] Show the intro before first play
-- [ ] P019.03 [SOL] [T1] Show part two before mission 11
+- [x] P019.03 [SOL] [T1] Show part two before mission 11
 - [ ] P019.04 [SOL] [T1] Show one ending after missions 10 and 20
 - [ ] P019.05 [SOL] [T1] Remember each set as seen
 - [ ] P019.06 [SOL] [T1] Step through cards on tap

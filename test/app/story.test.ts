@@ -18,3 +18,14 @@ test('story when: first play', () => {
   assert.deepEqual(save.seen, []);
   assert.equal(setFor({ kind: 'play', mission: 12 }, { ...save, stars: { 11: 1 } }), 'intro');
 });
+
+test('story when: mission 11', () => {
+  const play = { kind: 'play', mission: 11 } as const;
+  assert.equal(setFor(play, newSave()), 'intro');
+  const save = { ...newSave(), seen: ['story.intro'] };
+  assert.equal(setFor(play, save), 'part2');
+  assert.equal(setFor(play, { ...save, seen: [...save.seen, 'story.part2'] }), null);
+  for (let mission = 12; mission <= 21; mission++) {
+    assert.equal(setFor({ kind: 'play', mission }, save), null);
+  }
+});
