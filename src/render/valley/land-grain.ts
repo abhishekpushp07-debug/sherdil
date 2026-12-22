@@ -27,10 +27,16 @@ export function grain(size: number, sample: (u: number, v: number) => number): D
 
 export function granite(): DataTexture {
   return grain(256, (u, v) => {
-    const grain = tile(u, v, 128);
-    const vein = tile(u, v, 16) + tile(u, v, 32) * .48 + tile(u, v, 64) * .21;
-    const beds = tile(u, v, 4) * .12 + vein * .05;
-    const layer = Math.abs(tile(u + v, 3 * v + beds, 8) - .5);
-    return .52 + grain * .58 + .2 * vein - .45 * smooth(1 - layer * 7);
+    const fleck = tile(u, v, 128);
+    const grit = tile(u, v, 64);
+    const vein = tile(u, v, 16) + grit * .36 + fleck * .18;
+    const warp = .17 * tile(u, v, 4) + .052 * vein;
+    // Bedding runs across the face, interrupted by steeper fracture lines.
+    const layer = tile(u, 4 * v + warp, 4);
+    const joint = tile(2 * u + v + warp * .55, v, 4);
+    const crack = Math.min(Math.abs(layer - .45), 1.7 * Math.abs(joint - .67));
+    const mica = smooth((vein - .9) * 4);
+    const shade = .13 + .47 * fleck + .41 * grit + .09 * vein + .51 * mica;
+    return shade * (.22 + .78 * smooth(14 * crack));
   });
 }

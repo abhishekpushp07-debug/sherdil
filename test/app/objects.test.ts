@@ -65,6 +65,29 @@ test('cover rock facets share scene granite and their bases meet the snow', () =
   assert.equal(releases, 1);
 });
 
+test('outcrops vary their profiles while keeping snow aloft and rock at the base', () => {
+  const heights: number[] = [];
+  for (let seed = 1; seed <= 16; seed++) {
+    const rock = makeCover('rock', 1, seed);
+    const height = coverBounds(rock, 1).max.y;
+    heights.push(height);
+    const [mesh, ...others] = meshes(rock);
+    assert.ok(mesh && others.length === 0, 'one draw per outcrop');
+    const { position, color } = mesh.geometry.attributes;
+    assert.ok(position && color && position.count === color.count);
+    assert.ok(position.count / 3 <= 153, 'original boulder triangle budget');
+    let crown = 0, foot = 0;
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i) / height;
+      const light = color.getY(i);
+      if (y > .85 && light > .55) crown++;
+      if (y < .2 && light < .25) foot++;
+    }
+    assert.ok(crown > 3 && foot > 3, 'powdered crown above weathered stone');
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > .24, 'mix low slabs with tall blocks');
+});
+
 test('timber posts and disabled trucks have grounded distinct cover footprints', () => {
   const postModel = makeCover('post', 2.3, 16);
   const [postMesh, ...extraPostMeshes] = meshes(postModel);
