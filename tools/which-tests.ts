@@ -58,7 +58,7 @@ export function checksFor(files: readonly string[], phaseWide = false): string[]
   if (has(/^src\/core\/data\/missions/)) checks.push('npm run sim -- all 10');
 
   if (has(/^(src|test)\/core2\//)) checks.push('node --test test/core2/**/*.test.ts');
-  if (has(/^test\/golden2\.test\.ts$/)) checks.push('node --test test/golden2.test.ts');
+  if (has(/^src\/core2\/|^test\/golden2\.(json|test\.ts)$/)) checks.push('npm run golden2');
   if (has(/^(src\/(app2|render\/field2|film)|test\/app2)\//)) checks.push('node --test test/app2/**/*.test.ts');
   if (has(/^design2\//)) checks.push('npm run validate2');
 
