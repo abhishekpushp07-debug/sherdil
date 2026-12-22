@@ -1,4 +1,4 @@
-import { tutStart, tutStep } from '../app/tutorial.ts';
+import { tutSeen, tutStart, tutStep } from '../app/tutorial.ts';
 import { drawArrow, drawPrompt } from '../render/tutorial.ts';
 import { drawUnlock } from '../render/unlock.ts';
 import { drawOutcome, outcome, type Outcome } from './outcome.ts';
@@ -406,6 +406,13 @@ function drawGuide(guide: Guide): void {
   }, '#294558');
 }
 
+function keepLessons(next: typeof save): void {
+  if (next.seen.length === save.seen.length && !guidePending) return;
+  save.seen = next.seen;
+  persist();
+  guidePending = false;
+}
+
 function pauseAction(action: PauseAction): void {
   if (screen.at !== 'paused' || !world) return;
   focus = -1;
@@ -417,6 +424,7 @@ function pauseAction(action: PauseAction): void {
   if (action === 'restart' || action === 'no' || action === 'yes') {
     const next = pauseStep(pauseState, action);
     if (pauseState.kind === 'confirm' && next.kind === 'running') {
+      keepLessons(tutSeen(tutorial, save));
       return start(world.m.id);
     }
     pauseState = next;
@@ -428,7 +436,7 @@ function pauseAction(action: PauseAction): void {
     resetInput();
     pauseState = { kind: 'running' };
     valley.dismiss();
-    if (guidePending) { persist(); guidePending = false; }
+    keepLessons(tutSeen(tutorial, save));
     screen = leaveMission(save).screen;
   }
   invalidate();
@@ -933,7 +941,7 @@ function playTick(now: number): 'go' | 'stop' {
     const before = { stars: { ...save.stars } };
     const run = { ...summary, mission: summary.missionId };
     const settled = endMission(save, run, summary.byKind);
-    Object.assign(save, settled.save);
+    Object.assign(save, tutSeen(tutorial, settled.save));
     Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
     persist();
     guidePending = false;

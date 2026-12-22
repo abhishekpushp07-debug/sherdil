@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.16 [SOL] [T1] Draw the prompt panel
 - [x] P028.17 [SOL] [T1] Draw the first cards arrow
 - [x] P028.18 [SOL] [T5] Run the prompts during play (repaired)
-- [ ] P028.19 [SOL] [T1] Keep seen prompts after a mission
+- [x] P028.19 [SOL] [T1] Keep seen prompts after a mission
 - [ ] P028.20 [SOL] [T1] Slow time for the first warning
 - [ ] P028.21 [SOL] [T1] Apply the time scale in the loop
 - [ ] P028.22 [SOL] [T1] Check the four lines in three languages

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
@@ -236,4 +237,13 @@ test('tutorial: arrow shows on the first cards only', () => {
   world.status = 'choosing';
   assert.equal(tutStep(resumed, world, false, 0).cardArrow, false);
   assert.equal(tutStep(tutStart(['cards']), world, false, 0).cardArrow, false);
+});
+
+test('tutorial: main keeps seen lines', () => {
+  const source = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.equal(source.match(/\btutSeen\(/g)?.length, 3);
+  const confirm = source.slice(source.indexOf('function pauseAction'), source.indexOf('function pausedObjective'));
+  assert.match(confirm, /tutSeen\(tutorial, save\)[^]*?start\(world.m.id\)/);
+  assert.match(confirm, /action === 'leave'[^]*?tutSeen\(tutorial, save\)[^]*?leaveMission\(save\)/);
+  assert.match(source, /endMission\(save, run, summary.byKind\)[^]*?tutSeen\(tutorial, settled.save\)[^]*?persist\(\)/);
 });
