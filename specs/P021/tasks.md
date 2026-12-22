@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P021.09 [SOL] [T1] Create the mission list screen controller
 - [x] P021.10 [SOL] [T5] Wire the screen into the app (repaired)
 - [x] P021.11 [SOL] [T1] Check the list fits without scrolling
-- [ ] P021.12 [SOL] [T5] Look at the list in all languages
+- [x] P021.12 [SOL] [T5] Look at the list in all languages
 - [ ] P021.13 [SOL] [T1] Add the hit test for tiles
 - [ ] P021.14 [SOL] [T1] Turn a tap into an action
 - [ ] P021.15 [SOL] [T5] Open the brief on tap
