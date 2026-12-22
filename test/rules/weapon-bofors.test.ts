@@ -195,3 +195,16 @@ test('bofors: card text shows the change', () => {
     { key: 'card.num.area', from: 154, to: 160 },
   ]);
 });
+
+test('bofors: damage is counted under its name', () => {
+  const world = boforsRange(8);
+  let damage = 0;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    // The range restores dummy health before each step, isolating each tick's impacts.
+    tickRange(world);
+    for (const dummy of world.enemies) damage += dummy.maxHp - dummy.hp;
+  }
+  assert.ok(damage > 0);
+  assert.equal(world.stats.byWeapon.bofors, damage);
+  assert.equal(world.stats.damageDealt, damage);
+});
