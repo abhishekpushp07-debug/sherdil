@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P043 Enemy: Tez Wala: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P043.22 [SOL] [T1] Run the izzat check
 - [x] P043.23 [SOL] [T5] Regenerate its picture
 - [x] P043.24 [SOL] [T5] Write the as-built note
-- [ ] P043.25 [SOL] [T2] Phase gate: Enemy: Tez Wala
+- [x] P043.25 [SOL] [T2] Phase gate: Enemy: Tez Wala
 
 ### P043.01  Check Tez Wala numbers against the design   [SOL] [T1]
 Goal:   A test proves the Tez Wala's numbers in the code equal the design table.
@@ -252,3 +254,7 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+## Phase evidence
+
+The numbers, three behaviours and appearances match test/rules/enemy-tez.test.ts. Mission 2 shows the distinctive blade and stripe. The runner kit in soldier-runner.ts is tested through rig reuse and 130 live ticks in valley-foes.test.ts. The first encounter and touch tip have three languages. The actual benchmark spread and sprite checks are in docs/asbuilt/enemy-tez.md.
