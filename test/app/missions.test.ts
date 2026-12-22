@@ -1,6 +1,7 @@
+import { tap } from '../../src/app/router.ts';
 import { createCanvas } from '@napi-rs/canvas';
 import type { Ctx } from '../../src/render/primitives.ts';
-import { createMissionsController, drawTile, tileAt } from '../../src/app/missions.ts';
+import { createMissionsController, drawTile, tapAction, tileAt } from '../../src/app/missions.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isOpen, missionBlocks, starRow, tileBox, tileView } from '../../src/app/missions.ts';
@@ -138,4 +139,15 @@ test('missions: tap finds the tile', () => {
   assert.equal(tileAt(tiles, 360, 135), null);
   assert.equal(tileAt(tiles, 120, 207), null);
   assert.equal(tileAt(tiles, 84, 1252), null);
+});
+
+test('missions: open tap opens brief, locked tap does not', () => {
+  const board = createMissionsController(() => newSave(), key => key);
+  board.enter();
+  const route = { stack: ['missions'], controllers: { missions: board, brief: board } } as const;
+  assert.deepEqual(tapAction(board.views, 100, 120), { kind: 'brief', id: 1 });
+  assert.deepEqual(tapAction(board.views, 400, 120), { kind: 'locked', id: 2 });
+  assert.equal(tapAction(board.views, 356, 120), null);
+  assert.deepEqual(tap(route, 400, 120, 600).stack, ['missions']);
+  assert.deepEqual(tap(route, 100, 120, 650).stack, ['missions', 'brief']);
 });

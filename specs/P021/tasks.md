@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P021.11 [SOL] [T1] Check the list fits without scrolling
 - [x] P021.12 [SOL] [T5] Look at the list in all languages
 - [x] P021.13 [SOL] [T1] Add the hit test for tiles
-- [ ] P021.14 [SOL] [T1] Turn a tap into an action
+- [x] P021.14 [SOL] [T1] Turn a tap into an action
 - [ ] P021.15 [SOL] [T5] Open the brief on tap
 - [ ] P021.16 [SOL] [T1] Add the locked sound recipe
 - [ ] P021.17 [SOL] [T1] Play the locked sound on a locked tap

@@ -121,8 +121,10 @@ export function createMissionsController(
     },
     leave() {},
     get views() { return views; },
-    action(content: string) {
-      return content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' };
+    action(content: string, x?: number, y?: number) {
+      if (content === 'menu.back') return { kind: 'pop' };
+      const action = x === undefined || y === undefined ? null : tapAction(views, x, y);
+      return action?.kind === 'brief' ? { kind: 'push', id: 'brief' } : { kind: 'stay' };
     },
     draw(c, _now) {
       drawScreen(c, back, t);
@@ -134,4 +136,14 @@ export function createMissionsController(
 
 export function tileAt(views: readonly TileView[], x: number, y: number): TileView | null {
   return views.find(({ box: b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) ?? null;
+}
+
+export type MissionsAction =
+  | { readonly kind: 'brief'; readonly id: number }
+  | { readonly kind: 'locked'; readonly id: number };
+
+export function tapAction(views: readonly TileView[], x: number, y: number): MissionsAction | null {
+  const target = tileAt(views, x, y);
+  if (!target) return null;
+  return { kind: target.kind === 'open' ? 'brief' : 'locked', id: target.id };
 }

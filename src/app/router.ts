@@ -13,7 +13,7 @@ export type Command =
 export type Controller = {
   enter(): void;
   leave(): void;
-  action(content: string): Command;
+  action(content: string, x?: number, y?: number, nowMs?: number): Command;
   draw?(ctx: Ctx, nowMs: number): void;
 };
 
@@ -29,12 +29,12 @@ function controllerAt(state: RouterState, id: ScreenId): Controller | undefined 
   return Object.hasOwn(state.controllers, id) ? state.controllers[id] : undefined;
 }
 
-export function dispatch(state: RouterState, content: string): RouterState {
+export function dispatch(state: RouterState, content: string, x?: number, y?: number, nowMs?: number): RouterState {
   const id = top(state.stack);
   const current = controllerAt(state, id);
   if (!current) return state;
 
-  const command = current.action(content);
+  const command = current.action(content, x, y, nowMs);
   let stack: Stack;
   switch (command.kind) {
     case 'stay': return state;
@@ -60,7 +60,7 @@ export function tap(state: RouterState, x: number, y: number, nowMs: number): Ro
   const content = hitTest(screen, x, y);
   if (content === null) return state;
 
-  const next = dispatch(state, content);
+  const next = dispatch(state, content, x, y, nowMs);
   if (top(next.stack) !== id) return { ...next, changedAt: nowMs, pressed: null };
   return { ...next, pressed: { content, at: nowMs } };
 }
