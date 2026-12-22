@@ -17,3 +17,13 @@ export type Net = {
   topScores(board: Board, mission: number, week?: string, limit?: number): Promise<NetResult<ScoreRow[]>>;
   claimDaily(): Promise<NetResult<number>>;
 };
+
+const offlineAnswer = async (): Promise<NetResult<never>> => ({ kind: 'offline' });
+
+export const offlineNet: Net = {
+  savePut: offlineAnswer,
+  loadSave: offlineAnswer,
+  submitScore: offlineAnswer,
+  topScores: offlineAnswer,
+  claimDaily: offlineAnswer,
+};

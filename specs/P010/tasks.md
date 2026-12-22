@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.10 [SOL] [T1] Make the fake interstitial finish
 - [x] P010.11 [SOL] [T1] Block a second ad while one shows
 - [x] P010.12 [ASTRA] [T5] Define the five server calls
-- [ ] P010.13 [SOL] [T1] Add the offline server fake
+- [x] P010.13 [SOL] [T1] Add the offline server fake
 - [ ] P010.14 [SOL] [T1] Add a scripted server fake for tests
 - [ ] P010.15 [SOL] [T1] Work out today in India time
 - [ ] P010.16 [SOL] [T1] Test the midnight and year edges
