@@ -10,7 +10,7 @@ export { healthView, pulseAlpha, joshFraction, hudClock, killsText } from './fie
 export { goalText } from './field-goals.ts';
 export { PAUSE_BOX };
 export { powerRows, weaponSlots } from './field-panels.ts';
-export { goalTargets, edgeArrow, arrowList } from './hud-edge.ts';
+export { goalTargets, edgeArrow, arrowList, crateTargets } from './hud-edge.ts';
 
 export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null): void {
   drawHeader(c, w, lang);

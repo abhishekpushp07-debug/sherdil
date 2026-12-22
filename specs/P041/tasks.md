@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.19 [SOL] [T1] Add a warm light tint for flares
 - [x] P041.20 [SOL] [T1] Make crates bob with a moving shadow
 - [x] P041.21 [SOL] [T1] Compute the edge arrow position
-- [ ] P041.22 [SOL] [T1] Choose which pick-ups get arrows
+- [x] P041.22 [SOL] [T1] Choose which pick-ups get arrows (repaired)
 - [ ] P041.23 [SOL] [T5] Draw arrows toward crates off screen
 - [ ] P041.24 [SOL] [T5] Check all six powers in one played picture
 - [ ] P041.25 [SOL] [T2] Phase gate: powers on the field
@@ -222,7 +222,7 @@ If stuck: edgeArrow was built in phase 23, so do not add a second one.
 ### P041.22  Choose which pick-ups get arrows   [SOL] [T1]
 Goal:   crateTargets returns at most four crates, nearest first, and never josh.
 Read:   src/render/hud.ts, src/core/types.ts, test/app/hud.test.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/hud-edge.ts, src/render/hud.ts, test/app/hud.test.ts
 Do:     1. Write the test "hud: arrow targets" with josh, dawai, goli and three gussa crates. 2. Add crateTargets(pickups, soldier) in hud.ts, leaving the input unchanged. 3. Skip josh, sort by distance to the soldier and keep four. 4. Make drawHud use it for the crate arrows.
 Check:  npm run test:one -- "hud: arrow targets"
 Expect: 1 pass, 0 fail

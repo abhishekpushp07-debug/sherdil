@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
-import { edgeArrow, bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
+import { crateTargets, edgeArrow, bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
 import { crateBob, planePos, tintAlpha } from '../../src/render/hudmath.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -196,4 +196,12 @@ test('hud: edge arrow for a crate', () => {
   for (const arrow of [cue(1050, 970), cue(537, 1730)]) {
     assert.ok(arrow && arrow.x >= 30 && arrow.x <= 690 && arrow.y >= 180 && arrow.y <= 1070);
   }
+});
+
+test('hud: arrow targets', () => {
+  const kinds = ['josh', 'dawai', 'goli', 'gussa', 'gussa', 'gussa', 'roshni'] as const;
+  const items = kinds.map((kind, i) => ({ kind, pos: { x: [20, 10, 50, 100, 12, 31, 21][i]!, y: 10 }, value: i === 6 ? -1 : 0 }));
+  const before = structuredClone(items);
+  assert.deepEqual(crateTargets(items, { x: 20, y: 10 }), [items[4], items[1], items[5], items[2]]);
+  assert.deepEqual(items, before);
 });

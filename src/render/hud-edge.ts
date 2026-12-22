@@ -2,7 +2,7 @@ import { bossShielded } from '../core/foes.ts';
 import { vision } from '../core/combat.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { dist2 } from '../core/geom.ts';
-import type { Vec, World } from '../core/types.ts';
+import type { Pickup, Vec, World } from '../core/types.ts';
 import { destination, type Destination } from './destination.ts';
 import { camera, edgeCue, screenCue, type Cue } from './navigation.ts';
 
@@ -19,6 +19,11 @@ const edgeBounds = { x: 30, y: 180, w: 660, h: 890 };
 export function edgeArrow(screenPoint: Vec, field?: FieldPlacement): Cue | null {
   return field ? screenCue(field.world, origin, field.player, screenPoint, field.radioTop, edgeBounds.y + edgeBounds.h)
     : edgeCue(centre, screenPoint, origin, edgeBounds, 0);
+}
+
+export function crateTargets(pickups: readonly Pickup[], soldier: Vec): Pickup[] {
+  return pickups.filter(({ kind, value }) => kind !== 'josh' && value >= 0)
+    .sort((a, b) => dist2(a.pos, soldier) - dist2(b.pos, soldier)).slice(0, 4);
 }
 
 export function arrowList(w: World, radioTop: number | null = null, projection?: ArrowProjection): HudArrow[] {
@@ -44,8 +49,8 @@ export function arrowList(w: World, radioTop: number | null = null, projection?:
     }
   }
 
-  const items = w.pickups.filter(({ kind, pos, value }) => kind !== 'josh' && value >= 0 && dist2(pos, player) <= sightSq)
-    .sort((a, b) => Number(b.kind === 'dawai') - Number(a.kind === 'dawai') || dist2(a.pos, player) - dist2(b.pos, player));
+  const items = crateTargets(w.pickups.filter(({ pos }) => dist2(pos, player) <= sightSq), player)
+    .sort((a, b) => Number(b.kind === 'dawai') - Number(a.kind === 'dawai'));
   for (const { kind, pos } of items) {
     if (arrows.length >= 4) break;
     add(pos, { kind: kind === 'dawai' ? 'medical' : 'crate' });
