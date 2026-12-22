@@ -1,0 +1,189 @@
+package app.sherdil.rules
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ReloadTest {
+    @Test
+    fun `Reload · firing empties the magazine`() {
+        val world = duel()
+        val gun = world.soldier.gun!!
+        world.soldier.ammo.take(Calibre.MM556, 90)
+        var shots = 0
+        var dry = 0
+        repeat(20 * TICKS_PER_SECOND) {
+            val events = world.play()
+            val fired = events.count { it is Event.Shot }
+            shots += fired
+            assertEquals(20 - shots, gun.rounds, "Tick ${world.tick}")
+            val ranOut = events.count { it is Event.Dry }
+            assertEquals(if (fired > 0 && gun.rounds == 0) 1 else 0, ranOut, "Tick ${world.tick}")
+            dry += ranOut
+        }
+        assertEquals(20, shots)
+        assertEquals(1, dry)
+        assertEquals(1, world.visible.size, "The foe is still there to be shot at")
+    }
+
+    @Test
+    fun `Reload · a last round is fired once even when two are due`() {
+        val world = armed(Weapon.AK, rounds = 1, reserve = 0)
+        while (!world.soldier.ready) world.play(Input(holdFire = true))
+        val gun = world.soldier.gun!!
+        gun.mode = FireMode.AUTO
+        // A tenth of a second late, it owes two rounds in this tick.
+        gun.cooldown = -0.1
+        val events = world.play()
+        assertEquals(1, events.count { it is Event.Shot })
+        assertEquals(1, events.count { it is Event.Dry })
+        assertEquals(0, gun.rounds)
+    }
+
+    private val reloading = Input(holdFire = true, reload = true)
+
+    @Test
+    fun `Reload · stages and time`() {
+        val world = duel()
+        val soldier = world.soldier
+        val gun = soldier.gun!!
+        gun.rounds = 0
+        val happened = mutableListOf<Pair<Int, Event>>()
+        val stages = mutableListOf<ReloadStage?>()
+        for (tick in 1..80) {
+            // One press is enough.
+            world.play(if (tick == 1) reloading else Input(holdFire = true)).forEach { happened += tick to it }
+            stages += (soldier.action as? Action.Reload)?.stage
+            assertEquals(if (tick < 72) 0 to 90 else 20 to 70, gun.rounds to soldier.ammo[Calibre.MM556], "Tick $tick")
+        }
+        val expected = listOf(1 to Event.ReloadStarted(gun.weapon), 22 to Event.ReloadMid(gun.weapon), 72 to Event.ReloadDone(gun.weapon))
+        assertEquals(expected, happened)
+        // Three tenths of 72 ticks is 21.6 and eight tenths is 57.6.
+        val lengths = stages.groupingBy { it }.eachCount()
+        assertEquals(mapOf(ReloadStage.START to 21, ReloadStage.MID to 36, ReloadStage.END to 14, null to 9), lengths)
+        assertEquals(stages.sortedBy { it?.ordinal ?: 9 }, stages, "The stages come in order")
+    }
+
+    @Test
+    fun `Reload · every gun takes its authored time`() {
+        val authored = Design.table("weapons").asJsonArray.associate { it.asJsonObject.need("id").asString to it.asJsonObject.need("reload").asBigDecimal }
+        for (weapon in Weapon.entries - Weapon.KHUKRI) {
+            val total = exactTicks(authored.getValue(weapon.id))
+            assertEquals(total, reloadTicks(weapon), weapon.id)
+            for (done in 0..total) {
+                val stage = if (done * 10 >= total * 8) ReloadStage.END else if (done * 10 >= total * 3) ReloadStage.MID else ReloadStage.START
+                assertEquals(stage, reloadStage(total, total - done), "${weapon.id} after $done of $total ticks")
+            }
+
+            // One round in reserve, so a gun fed round by round is done after one action too.
+            val world = armed(weapon, rounds = 0, reserve = 1)
+            val took = (1..300).first { Event.ReloadDone(weapon) in world.play(reloading) }
+            assertEquals(total, took, weapon.id)
+            assertEquals(1 to 0, world.soldier.gun!!.rounds to world.soldier.ammo[weapon.calibre!!], "Only what the reserve holds, ${weapon.id}")
+        }
+    }
+
+    @Test
+    fun `Reload · a needless or impossible reload never starts`() {
+        fun refused(why: String, setUp: (World) -> Unit) {
+            val world = duel().also(setUp)
+            val before = world.soldier.action
+            val rounds = world.allRounds(Calibre.MM556)
+            assertTrue(world.play(reloading).none { it is Event.ReloadStarted }, why)
+            assertEquals(before?.javaClass, world.soldier.action?.javaClass, why)
+            assertEquals(rounds, world.allRounds(Calibre.MM556), why)
+        }
+        refused("The magazine is full") {}
+        refused("Nothing in reserve") {
+            it.soldier.gun!!.rounds = 0
+            it.soldier.ammo.take(Calibre.MM556, 90)
+        }
+        refused("He is drawing another gun") {
+            it.soldier.gun!!.rounds = 0
+            it.soldier.action = Action.Swap(Slot.SIDE, 9)
+        }
+        refused("A khukri has no magazine") { it.soldier.hand = Slot.KHUKRI }
+        refused("He is dead") {
+            it.soldier.gun!!.rounds = 0
+            it.soldier.hp = 0.0
+        }
+    }
+
+    @Test
+    fun `Reload · a dead man fills no gun`() {
+        val world = armed(Weapon.INSAS, rounds = 0, reserve = 90)
+        repeat(71) { world.play(reloading) }
+        world.soldier.hp = 0.0
+        assertTrue(world.play(reloading).none { it is Event.ReloadDone })
+        assertEquals(0 to 90, world.soldier.gun!!.rounds to world.soldier.ammo[Calibre.MM556])
+    }
+
+    @Test
+    fun `Reload · one gun's reload never fills another`() {
+        val world = armed(Weapon.LMG, rounds = 0, reserve = 150)
+        val pistol = world.newGun(Weapon.PISTOL, rounds = 0)
+        putGun(world.soldier, pistol)
+        world.soldier.ammo.add(Calibre.MM9, 26)
+        repeat(100) { world.play(reloading) }
+        world.soldier.hand = Slot.SIDE
+        world.play(Input(holdFire = true))
+        assertNull(world.soldier.action)
+        repeat(100) { world.play(Input(holdFire = true)) }
+        assertEquals(0, pistol.rounds)
+        assertEquals(150 to 26, world.allRounds(Calibre.MM762) to world.allRounds(Calibre.MM9))
+    }
+
+    @Test
+    fun `Reload · the gun being loaded counts in the fingerprint`() {
+        fun loading(serial: Long) = duel().also { it.soldier.action = Action.Reload(serial, ReloadStage.MID, 9) }
+        assertEquals(loading(5).fingerprint(), loading(5).fingerprint())
+        assertNotEquals(loading(5).fingerprint(), loading(6).fingerprint())
+    }
+
+    @Test
+    fun `Reload · roll or swap cancels unchanged`() {
+        for ((ticks, stage) in listOf(10 to ReloadStage.START, 40 to ReloadStage.MID, 71 to ReloadStage.END)) {
+            fun halfway() = duel().also { world ->
+                world.soldier.gun!!.rounds = 4
+                repeat(ticks) { world.play(reloading) }
+                assertEquals(stage, (world.soldier.action as Action.Reload).stage)
+            }
+            val swapping = halfway()
+            val rifle = swapping.soldier.gun!!
+            assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), swapping.play(Input(holdFire = true, swap = Slot.SIDE)))
+            repeat(90) { swapping.play(Input(holdFire = true)) }
+            assertEquals(Slot.SIDE, swapping.soldier.hand)
+            assertEquals(4 to 90, rifle.rounds to swapping.soldier.ammo[Calibre.MM556], "Swap at $stage")
+
+            val rolling = halfway()
+            assertTrue(freeHands(rolling))
+            assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), rolling.events.takeLast(1))
+            rolling.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
+            repeat(90) { rolling.play(Input(holdFire = true)) }
+            assertEquals(4 to 90, rolling.soldier.gun!!.rounds to rolling.soldier.ammo[Calibre.MM556], "Roll at $stage")
+        }
+    }
+
+    @Test
+    fun `Reload · hands are free when idle or done with a reload they could give up`() {
+        val world = armed(Weapon.LMG, rounds = 10, reserve = 150)
+        assertTrue(freeHands(world))
+        assertTrue(world.events.isEmpty())
+        world.play(reloading)
+        assertTrue(freeHands(world))
+        assertNull(world.soldier.action)
+
+        repeat(91) { world.play(if (it == 0) reloading else Input()) }
+        val belt = world.soldier.action
+        assertFalse(freeHands(world), "A belt past its middle holds even a man who wants to roll")
+        assertEquals(belt, world.soldier.action)
+
+        val swap = Action.Swap(Slot.KHUKRI, 5)
+        world.soldier.action = swap
+        assertFalse(freeHands(world))
+        assertEquals<Action?>(swap, world.soldier.action)
+    }
+}
