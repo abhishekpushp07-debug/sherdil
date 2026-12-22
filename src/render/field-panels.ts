@@ -73,20 +73,16 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
   let y = 179;
   for (const { key, seconds, colour, share } of powerRows(w.p)) {
     const mid = y + 25;
-    box(c, 491, y, 218, 50, PANEL, EDGE, 8);
+    const blink = seconds <= 2 && Math.floor(w.tick / 8) % 2 === 1;
+    box(c, 491, y, 218, 50, PANEL, blink ? colour : EDGE, 8);
     disc(c, 517, mid, 17, SHADE);
     powerIcon(c, key, 517, mid);
-    text(c, lang(`hud.power.${key}`), 542, mid, 26, PAPER, 'left', true);
+    text(c, lang(`hud.power.${key}`), 542, mid - 3, 26, PAPER, 'left', true);
+    box(c, 542, y + 39, 109, 4, SHADE, undefined, 2);
+    box(c, 542, y + 39, 109 * share, 4, '#fff', undefined, 2);
 
     const timerX = 681;
     disc(c, timerX, mid, 18, SHADE, EDGE, 2);
-    const start = -Math.PI / 2;
-    c.beginPath();
-    c.arc(timerX, mid, 18, start, start + Math.PI * 2 * share);
-    c.strokeStyle = colour;
-    c.lineWidth = 2.5;
-    c.lineCap = 'round';
-    c.stroke();
     text(c, `${seconds}`, timerX, mid, 23, colour, 'center', true);
     y += 56;
   }

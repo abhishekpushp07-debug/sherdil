@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.26 [SOL] [T1] Refresh the paired ten-seed design runs after the two rule corrections
 - [x] P041.10 [SOL] [T1] Test the pickup radius (repaired)
 - [x] P041.11 [SOL] [T1] Move HUD timers into a pure function (repaired)
-- [ ] P041.12 [SOL] [T5] Show a shrinking bar on each timer
+- [x] P041.12 [SOL] [T5] Show a shrinking bar on each timer (repaired)
 - [ ] P041.13 [SOL] [T5] Add a burst effect when a crate is taken
 - [ ] P041.14 [SOL] [T5] Show the power name when picked up
 - [ ] P041.15 [SOL] [T1] Choose a sound for each pick-up
@@ -131,7 +131,7 @@ If stuck: powerRows was built in phase 23; roshni uses the reveal field and last
 ### P041.12  Show a shrinking bar on each timer   [SOL] [T5]
 Goal:   Each power label has a bar that empties as its time runs out.
 Read:   src/render/hud.ts, tools/peek.ts
-Change: src/render/hud.ts, tools/peek.ts
+Change: src/render/field-panels.ts, tools/peek.ts
 Do:     1. In drawHud, draw a thin white bar under each power row, width times share. 2. Blink the row during its last two seconds. 3. Add the peek case timers: a world with all four timed powers at different times, drawn with drawWorld.
 Check:  LOOK: run node tools/peek.ts timers and open out/peek.png; four labels show seconds and four bars of different lengths.
 Expect: four stacked timers with unequal bars

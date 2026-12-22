@@ -354,3 +354,5 @@ P041.09 | missing file | was: src/core/goals.ts, test/core.test.ts, test/golden.
 P041.10 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Test the collection radius beside the other supplies.
 
 P041.11 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-panels.ts, test/app/hud.test.ts. The shared HUD reexports its power list from field-panels.ts.
+
+P041.12 | missing file | was: src/render/hud.ts, tools/peek.ts | now: src/render/field-panels.ts, tools/peek.ts. The shared HUD already owns its power slots in field-panels.ts.

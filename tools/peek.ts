@@ -1,6 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
-import { BAND, drawSoldier, gearOf, PAL } from '../src/render/draw.ts';
 import { uniformLook } from '../src/app/home.ts';
 import { drawCards } from '../src/app/card-face.ts';
 import { describe } from '../src/app/cards.ts';
@@ -10,6 +9,7 @@ import { tr } from '../src/core/data/strings.ts';
 import { applyChoice } from '../src/core/levelup.ts';
 import { createWorld } from '../src/core/sim.ts';
 import type { World } from '../src/core/types.ts';
+import { BAND, drawSoldier, gearOf, PAL, drawWorld, fxNew } from '../src/render/draw.ts';
 import { box, type Ctx } from '../src/render/primitives.ts';
 
 function passiveCards(world: World) {
@@ -79,18 +79,24 @@ const languageFirst = first === '0' || first === '1' || first === '2';
 const lang = Number((languageFirst ? first : second) ?? 2);
 const variant = languageFirst ? second : first;
 const kind = SAATHI_ORDER.find(id => id === variant);
-if ((mode !== 'passive-cards' && mode !== 'squad-cards') || (lang !== 0 && lang !== 1 && lang !== 2)
+if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers') || (lang !== 0 && lang !== 1 && lang !== 2)
   || (variant !== undefined && (mode !== 'squad-cards' || (variant !== 'level' && kind === undefined)))) {
-  throw new Error('Usage: node tools/peek.ts gear, squad, uniforms, passive-cards [0|1|2] or squad-cards [0|1|2] [level|rifle|marksman|gunner|medic]');
+  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers> [0|1|2] [level|rifle|marksman|gunner|medic]');
 }
 const world = createWorld(missionById(1), 9, expectedLoadout(1));
-const kinds = kind ? [kind] : SAATHI_ORDER.filter(id => id !== 'marksman');
-const views = mode === 'passive-cards' ? passiveCards(world)
-  : variant === 'level' ? squadLevelCards(world)
-    : kinds.map(add => describe({ kind: 'saathi', add, toLevel: 1 }, world));
 const canvas = createCanvas(VIEW.w, VIEW.h);
 const c = canvas.getContext('2d') as unknown as Ctx;
-box(c, 0, 0, VIEW.w, VIEW.h, '#38505b');
-drawCards(c, views, tr(lang));
+if (mode === 'timers') {
+  Object.assign(world.p, { gussa: 7.2, goli: 1.5, reveal: 10, tiranga: 4.4 });
+  world.tick = 9;
+  drawWorld(c, world, fxNew(), tr(lang));
+} else {
+  const kinds = kind ? [kind] : SAATHI_ORDER.filter(id => id !== 'marksman');
+  const views = mode === 'passive-cards' ? passiveCards(world)
+    : variant === 'level' ? squadLevelCards(world)
+      : kinds.map(add => describe({ kind: 'saathi', add, toLevel: 1 }, world));
+  box(c, 0, 0, VIEW.w, VIEW.h, '#38505b');
+  drawCards(c, views, tr(lang));
+}
 mkdirSync('out', { recursive: true });
 writeFileSync('out/peek.png', canvas.toBuffer('image/png'));
