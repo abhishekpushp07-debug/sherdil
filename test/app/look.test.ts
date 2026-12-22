@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { PLAYER } from '../../src/core/data/arsenal.ts';
-import { drawSoldier } from '../../src/render/draw.ts';
+import { drawEnemy, drawSoldier } from '../../src/render/draw.ts';
 import { DEFAULT_LOOK, gunColour, lookFor, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -57,4 +57,18 @@ test('look: drawSoldier fills with look colours', () => {
     && path.some(shape => shape.kind === 'arc' && shape.r === 8.5)));
   assert.ok(fills.some(({ colour, path }) => colour === PAL.red
     && path.some(shape => shape.kind === 'box' && shape.w === 3 && shape.h === 8)));
+});
+
+test('look: the rifle uses the gun colour', () => {
+  const { c, marks } = fakeCanvas();
+  const gun = gunColour('snow');
+  drawSoldier(c, 40, 50, 0, null, false, { gun });
+  const rifle = marks.filter(mark => mark.mode === 'stroke' && mark.path.some(shape =>
+    shape.kind === 'line' && shape.from[0] === 4 && shape.to[0] === 24));
+  assert.deepEqual(rifle.map(mark => mark.colour), [PAL.ink, gun.toLowerCase()]);
+
+  marks.length = 0;
+  drawEnemy(c, 'sipahi', 40, 50, 0, 1, false, false);
+  assert.ok(marks.some(mark => mark.mode === 'stroke' && mark.colour === PAL.gun));
+  assert.ok(!marks.some(mark => mark.colour === gun.toLowerCase()));
 });

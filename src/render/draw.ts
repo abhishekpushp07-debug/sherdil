@@ -42,10 +42,12 @@ export function drawSoldier(
 ): void {
   const body = look.body ?? DEFAULT_LOOK.body;
   const dark = look.dark ?? DEFAULT_LOOK.dark;
+  const gun = look.gun ?? DEFAULT_LOOK.gun;
   disc(c, x + 2, y + 4, PLAYER.r, 'rgba(0,0,0,0.18)');
   turned(c, x, y + bob, face, () => {
     box(c, -13, -7, 8, 14, dark, undefined, 2);      // pack
-    line(c, 4 - kick, 6, 24 - kick, 6, PAL.gun, 4);                // rifle
+    if (gun !== DEFAULT_LOOK.gun) line(c, 4 - kick, 6, 24 - kick, 6, PAL.ink, 6);
+    line(c, 4 - kick, 6, 24 - kick, 6, gun, 4);
     disc(c, 0, 0, PLAYER.r, body, dark);            // body
     if (gear?.jacket) {
       box(c, -11, -9, 16, 18, PAL.ink, undefined, 3);
