@@ -5,7 +5,7 @@ import { addBlast, fireWeapons, updateBlasts, updateSaathi, updateShots, vision 
 import { DT, PLAYER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
-import { spawn } from '../../src/core/foes.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { updateScript } from '../../src/core/goals.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -242,4 +242,23 @@ test('weather: a boulder breaks on cover', () => {
     assert.equal(w.shots.length, stops ? 0 : 1, kind);
     assert.equal(w.p.hp, hp - (stops ? 0 : w.m.modifiers.rockfall!.damage * w.m.scale.dmg), kind);
   }
+});
+
+test('weather: march walks down and turns close', () => {
+  const w = fresh(6, true);
+  const { x, y } = w.p.pos;
+  const far = { x: x + 180, y: y + 240 };
+  const near = { x: x + 100, y };
+  const marching = spawn(w, 'sipahi', far, 0, false);
+  const pursuing = spawn(w, 'sipahi', near, 0, false);
+  const exit = spawn(w, 'sipahi', { x, y: w.m.size.h - 31 }, 0, false);
+
+  updateEnemies(w);
+  assert.equal(marching.pos.x, far.x);
+  assert.ok(marching.pos.y > far.y);
+  assert.equal(pursuing.pos.y, y);
+  assert.ok(pursuing.pos.x < near.x);
+  assert.equal(w.goal.leaks, 1);
+  assert.ok(!w.enemies.includes(exit));
+  assert.equal(w.stats.kills, 0);
 });
