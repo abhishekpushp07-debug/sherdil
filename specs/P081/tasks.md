@@ -30,6 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.23 [SOL] [T5] Draw the two-column medal grid (repaired)
 - [x] P081.24 [SOL] [T5] Draw medal icons by code (repaired)
 - [x] P081.29 [SOL] [T1] Distinguish a medal tap from a scrolling gesture
+- [x] P081.30 [SOL] [T1] Explain each medal in large type with its one-time coin reward
 - [ ] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
 
 ### P081.01  Load the medal table with typed ids   [SOL] [T1]
@@ -290,5 +291,14 @@ Read:   src/app/medals-screen.ts, test/app/medals-screen.test.ts
 Change: src/app/medals-screen.ts, test/app/medals-screen.test.ts
 Do:     Distinguish a medal tap from a scrolling gesture.
 Check:  npm run test:one -- "medals inspect: taps follow"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P081.30  Explain each medal in large type with its one-time coin reward   [SOL] [T1]
+Goal:   Allow the player to read the full condition on a small screen.
+Read:   src/app/medals-screen.ts, test/app/medals-screen.test.ts
+Change: src/app/medals-screen.ts, test/app/medals-screen.test.ts
+Do:     Explain each medal in large type with its one-time coin reward.
+Check:  npm run test:one -- "medals detail: show"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.

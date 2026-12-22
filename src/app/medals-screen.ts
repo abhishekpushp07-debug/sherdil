@@ -197,3 +197,25 @@ export function medalTap(state: MedalScrollState, event: PagePointer): MedalId |
   if (Math.hypot(event.x - held.x, event.y - held.origin) > 14) return null;
   return medalAt(event.x, event.y, state.offset) === held.card ? held.card : null;
 }
+
+// This is a read-only explanation. Coin credit belongs to the original event.
+export function drawMedalDetail(c: Ctx, id: MedalId, profile: Profile, t: Label, progress: MedalProgress | null): void {
+  const item = MEDALS.find(m => m.id === id)!;
+  const date = profile.medals[id], digits = profile.comfort.numbers;
+  const line = (value: string, y: number, h: number, size: number, color = PAPER) =>
+    fitted(c, formatNumber(value, digits), { x: 98, y, w: 524, h }, size, color, 'center');
+  box(c, 0, 0, 720, 1280, '#03101cdd');
+  box(c, 58, 245, 604, 790, '#142b3b', date ? GOLD : '#7895a4', 22);
+  c.save();
+  c.translate(360, 377);
+  c.scale(3.2, 3.2);
+  drawMedalIcon(c, 0, 0, medalFamily(item.id), !!date);
+  c.restore();
+  line(t('medal.name.' + id), 482, 104, 45);
+  line(t('medal.how.' + id), 590, 146, 33, cold);
+  if (date) line(t('medals.earned') + '  ·  ' + medalDate(date, profile, t), 738, 60, 28, GOLD);
+  else if (progress) line(progress.have + ' / ' + progress.need, 738, 60, 30);
+  line(item.coins + ' ' + t('reward.coins'), 800, 68, 38, GOLD);
+  box(c, 174, 902, 372, 88, '#e6bc78', undefined, 11);
+  line(t('menu.ok'), 902, 88, 33, NIGHT);
+}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import medals from '../../design/medals.json' with { type: 'json' };
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { newSave } from '../../src/app/save.ts';
-import { medalAt, medalTap, drawMedalsScreen, medalCellBox, medalFamily, MEDALS_LIST_BOX, MEDALS_SCROLL_MAX, medalsBackHit,
+import { drawMedalDetail, medalAt, medalTap, drawMedalsScreen, medalCellBox, medalFamily, MEDALS_LIST_BOX, MEDALS_SCROLL_MAX, medalsBackHit,
   medalsPointer, medalsScrollNew, scrollMedals } from '../../src/app/medals-screen.ts';
 import { drawMedalIcon } from '../../src/render/medal-icon.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -91,4 +91,26 @@ test('medals inspect: taps follow scrolled cards but a swipe cannot open one', (
   const moved = medalsPointer(start, { ...up, kind: 'move', y: 138 });
   const returned = medalsPointer(moved, { ...up, kind: 'move' });
   assert.equal(medalTap(returned, up), null);
+});
+
+test('medals detail: show the goal and coin amount without claiming again', () => {
+  const save = newSave();
+  save.medals.shraddhanjali = '2026-12-22';
+  const { c } = fakeCanvas();
+  const labels: string[] = [];
+  c.fillText = value => labels.push(value);
+  const before = JSON.stringify(save);
+  drawMedalDetail(c, 'shraddhanjali', save, tr(2), null);
+  assert.match(labels.join(' '), /Read the tribute to the end\. Earned.*22 Dec 2026.*50 Coins OK/);
+  for (const lang of [0, 1, 2] as const) {
+    for (const item of medals) {
+      labels.length = 0;
+      drawMedalDetail(c, item.id as Parameters<typeof drawMedalDetail>[1], save, tr(lang), null);
+      assert.ok(labels.join(' ').includes(item.coins + ' ' + tr(lang)('reward.coins')));
+      assert.ok(c.getTransform().isIdentity);
+    }
+  }
+  drawMedalDetail(c, 'taare_15', save, tr(2), { have: 4, need: 15 });
+  assert.ok(labels.includes('4 / 15'));
+  assert.equal(JSON.stringify(save), before);
 });
