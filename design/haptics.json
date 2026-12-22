@@ -1,5 +1,6 @@
 [
  { "weapon": "insas", "vibration": "none" },
  { "weapon": "lmg", "vibration": "none" },
- { "weapon": "sniper", "vibration": "none" }
+ { "weapon": "sniper", "vibration": "none" },
+ { "weapon": "grenade", "vibration": "light" }
 ]
