@@ -46,7 +46,7 @@ export const SYSTEMS: readonly System[] = [
     name: 'fire',
     run(world, input) {
       startSwap(world, input.swap);
-      if (input.reload) startReload(world);
+      if (input.reload || (world.settings.autoReload && world.soldier.gun?.mag === 0)) startReload(world);
       fire(world, input);
       // Commit only after this tick's chance to fire has passed.
       advanceReload(world);

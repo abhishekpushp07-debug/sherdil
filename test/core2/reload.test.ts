@@ -353,7 +353,9 @@ test('reload: single rounds allow firing mid-reload', () => {
   const [first] = scenario.foes;
   assert.ok(first);
   const lane = (id: 'shotgun' | 'sniper', stock: number) => {
-    const world = createWorld2({ ...scenario, cover: [], foes: [first] }, 7);
+    const world = createWorld2({ ...scenario, cover: [], foes: [first] }, 7, {
+      settings: { autoReload: false },
+    });
     const { soldier } = world;
     const [foe] = world.foes;
     const { ammo } = soldier;
@@ -528,4 +530,86 @@ test('reload: world settings follow difficulty', () => {
   assert.deepEqual(settings, { autoReload: false, autoSidearm: false });
   assert.deepEqual(second.settings, { autoReload: false, autoSidearm: true });
   assert.deepEqual(regular.settings, { autoReload: true, autoSidearm: false });
+});
+
+test('reload: auto reload follows the setting', () => {
+  const scenario = range();
+  const [first] = scenario.foes;
+  assert.ok(first);
+  const hold = { ...NEUTRAL, holdFire: true };
+
+  const shootDry = (options?: Parameters<typeof createWorld2>[2], stock = 90) => {
+    const world = createWorld2({ ...scenario, cover: [], foes: [first] }, 7, options);
+    const { soldier } = world;
+    const { gun, ammo } = soldier;
+    assert.ok(gun && ammo);
+    gun.mag = 1;
+    ammo['5.56'] = stock;
+    for (let tick = 1; tick < 11; tick++) {
+      step2(world, NEUTRAL);
+      assert.deepEqual(world.events, []);
+      assert.equal(gun.mag, 1);
+    }
+    step2(world, NEUTRAL);
+    assert.equal(world.tick, 11);
+    assert.equal(world.events.filter(({ type }) => type === 'shot').length, 1);
+    assert.deepEqual(world.events.filter(({ type }) => type === 'dry'), [{ type: 'dry', weapon: 'insas' }]);
+    assert.ok(!world.events.some(({ type }) => type === 'reload_start'));
+    assert.equal(soldier.action ?? 'none', 'none');
+    assert.equal(gun.mag, 0);
+    assert.equal(ammo['5.56'], stock);
+    return { world, soldier, gun, ammo };
+  };
+
+  for (const [options, automatic] of [
+    [undefined, true],
+    [{ difficulty: 'rangroot' }, true],
+    [{ difficulty: 'commando' }, false],
+    [{ difficulty: 'jawan', settings: { autoReload: false } }, false],
+    [{ difficulty: 'sherdil', settings: { autoReload: true } }, true],
+  ] as const) {
+    const { world, soldier, gun, ammo } = shootDry(options);
+    step2(world, hold);
+    assert.equal(world.tick, 12);
+    assert.equal(gun.mag, 0);
+    assert.equal(ammo['5.56'], 90);
+    if (automatic) {
+      assert.deepEqual(world.events, [{ type: 'reload_start', weapon: 'insas' }]);
+      assert.deepEqual(soldier.action, { k: 'reload', stage: 'start', ticksLeft: 71 });
+      for (let tick = 0; tick < 71; tick++) step2(world, hold);
+      assert.deepEqual(world.events, [{ type: 'reload_done', weapon: 'insas' }]);
+      assert.equal(gun.mag, 20);
+      assert.equal(ammo['5.56'], 70);
+    } else {
+      assert.deepEqual(world.events, []);
+      assert.equal(soldier.action ?? 'none', 'none');
+      for (let tick = 0; tick < 15; tick++) {
+        step2(world, NEUTRAL);
+        assert.deepEqual(world.events, []);
+        assert.equal(gun.mag, 0);
+      }
+      step2(world, { ...hold, reload: true });
+      assert.deepEqual(world.events, [{ type: 'reload_start', weapon: 'insas' }]);
+      assert.deepEqual(soldier.action, { k: 'reload', stage: 'start', ticksLeft: 71 });
+    }
+  }
+
+  const noReserve = shootDry(undefined, 0);
+  step2(noReserve.world, { ...hold, reload: true });
+  assert.deepEqual(noReserve.world.events, []);
+  assert.equal(noReserve.soldier.action ?? 'none', 'none');
+  assert.equal(noReserve.gun.mag, 0);
+  assert.equal(noReserve.ammo['5.56'], 0);
+
+  const swapped = shootDry();
+  step2(swapped.world, { ...hold, swap: 'side' });
+  assert.deepEqual(swapped.world.events, []);
+  assert.deepEqual(swapped.soldier.action, { k: 'swap', to: 'side', ticksLeft: 11 });
+  for (let tick = 0; tick < 11; tick++) step2(swapped.world, hold);
+  assert.equal(swapped.soldier.gun?.id, 'pistol');
+  assert.equal(swapped.soldier.gun?.mag, 13);
+  assert.equal(swapped.soldier.stowed?.long0, swapped.gun);
+  assert.equal(swapped.gun.mag, 0);
+  assert.equal(swapped.ammo['5.56'], 90);
+  assert.equal(swapped.soldier.action, 'none');
 });

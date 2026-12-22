@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.13 [MAX] [T1] Load shell by shell
 - [x] S006.14 [STD] [T1] Commit a belt past half
 - [x] S006.36 [STD] [T1] Initialize difficulty and assisted-fire settings
-- [ ] S006.15 [STD] [T1] Reload by himself on empty
+- [x] S006.15 [STD] [T1] Reload by himself on empty (repaired)
 - [ ] S006.16 [STD] [T1] Warn at a quarter magazine
 - [ ] S006.17 [MAX] [T1] Draw the sidearm when dry
 - [ ] S006.18 [STD] [T1] Drop a weapon on the ground
@@ -180,7 +180,7 @@ If stuck: A refused swap must not queue itself.
 ### S006.15  Reload by himself on empty   [STD] [T1]
 Goal:   With autoReload on, an empty gun reloads at once; off, it waits for the button.
 Read:   src/core2/reload.ts, src/core2/types.ts, src/core2/world.ts
-Change: src/core2/reload.ts, src/core2/types.ts, src/core2/world.ts, test/core2/reload.test.ts
+Change: src/core2/step.ts, test/core2/reload.test.ts
 Do:     1. Write the test "reload: auto reload follows the setting": on: reload starts the tick after dry; off: nothing until Input2.reload. 2. Add world.settings {autoReload, autoSidearm} and world.difficulty (default jawan). 3. autoReload default true for rangroot and jawan, false for commando and sherdil. 4. createWorld2 takes optional {difficulty, settings}; the test builds rangroot and commando worlds.
 Check:  npm run test:one -- "reload: auto reload follows the setting"
 Expect: 1 pass, 0 fail
