@@ -33,6 +33,7 @@ private val ARENAS = mapOf(
     "senses" to Arena(least = 12, Report::senses),
     "noise" to Arena(least = 6, Report::noise),
     "picture" to Arena(least = 3, Report::picture),
+    "sneak" to Arena(least = 2, Report::sneak),
 )
 
 fun main(args: Array<String>) {
