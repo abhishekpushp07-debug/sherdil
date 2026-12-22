@@ -50,3 +50,26 @@ export const FOE_HP = {
   sardar: 110,
   bhaari: 420,
 } as const;
+
+export type CoverHeight = 'low' | 'high' | 'wall';
+export type CoverMaterial = 'wood' | 'tin' | 'sandbag' | 'stone' | 'ice' | 'earth' | 'thinwall' | 'steel';
+
+export const COVER_KINDS = {
+  sandbag_wall: { height: 'low', material: 'sandbag', hp: 0 },
+  stone_wall_low: { height: 'low', material: 'stone', hp: 0 },
+  stone_wall_high: { height: 'high', material: 'stone', hp: 0 },
+  boulder: { height: 'high', material: 'stone', hp: 0 },
+  rock: { height: 'low', material: 'stone', hp: 0 },
+  log_pile: { height: 'low', material: 'wood', hp: 200 },
+  crate: { height: 'low', material: 'wood', hp: 120 },
+  fence: { height: 'low', material: 'wood', hp: 80 },
+  tin_sheet: { height: 'high', material: 'tin', hp: 100 },
+  hut_wall: { height: 'wall', material: 'thinwall', hp: 250 },
+  brick_wall: { height: 'wall', material: 'stone', hp: 0 },
+  tree: { height: 'high', material: 'wood', hp: 0 },
+  wreck: { height: 'high', material: 'steel', hp: 0 },
+  ice_block: { height: 'low', material: 'ice', hp: 150 },
+  berm: { height: 'low', material: 'earth', hp: 0 },
+} as const satisfies Record<string, { height: CoverHeight; material: CoverMaterial; hp: number }>;
+
+export type CoverKind = keyof typeof COVER_KINDS;
