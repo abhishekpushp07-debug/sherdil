@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P048.07 [SOL] [T1] Test it against rocks and wire
 - [x] P048.08 [SOL] [T1] Test the crowd rule
 - [x] P048.09 [SOL] [T5] Make it readable without colour (repaired)
-- [ ] P048.10 [SOL] [T5] Check its sprite
+- [x] P048.10 [SOL] [T5] Check its sprite
 - [ ] P048.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P048.12 [SOL] [T1] Map its sounds
 - [ ] P048.13 [SOL] [T1] Write its first-sight line
