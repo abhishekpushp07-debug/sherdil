@@ -116,7 +116,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       if (lookout && !reducedMotion && !brace) {
         // A retry at 0.1 is quiet. Any weapon firing, even without INSAS recoil,
         // draws the gaze straight back and delays the next glance.
-        if (moving || carrying || cd > .1 || lookout === 'fire') lastAlert = tick;
+        if (moving || carrying || assistance > 0 || cd > .1 || lookout === 'fire') lastAlert = tick;
         const clear = !run && (tick - lastAlert) * DT > .85;
         gait.watch = Math.min(1, Math.max(0, (gait.watch ?? 0) + elapsed * (clear ? 3 : -5)));
       } else gait.watch = 0;

@@ -50,3 +50,22 @@ test('campaign watch: reduced motion holds a quiet pose past the opening without
     release(view.root);
   }
 });
+
+test('campaign watch: a rescuer looks back to the casualty during the lift and through the carry', () => {
+  const { w, view, facing } = patrol(4);
+  // The carried rifle points down and across the body. Compare gaze with the torso heading.
+  const glance = () => Math.abs(facing('head').cross(facing('player')).y);
+  for (w.tick = 0; w.tick <= 15; w.tick++) view.update(w);
+  assert.ok(glance() > .22);
+  for (; w.tick <= 35; w.tick++) {
+    view.update(w, true, .72);
+    if (w.tick >= 22) assert.ok(glance() < .06 && facing('head').y < -.4, 'lift tick ' + w.tick);
+  }
+  w.p.carrying = 1;
+  for (; w.tick <= 145; w.tick++) view.update(w, true);
+  assert.ok(glance() < .06);
+  w.p.carrying = 0;
+  for (; w.tick <= 370; w.tick++) view.update(w, true);
+  assert.ok(glance() > .22);
+  release(view.root);
+});
