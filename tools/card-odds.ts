@@ -1,5 +1,7 @@
+import { fileURLToPath } from 'node:url';
+import { botPick } from '../src/core/bot.ts';
 import { expectedLoadout, missionById } from '../src/core/data/missions.ts';
-import { rollChoices } from '../src/core/levelup.ts';
+import { applyChoice, rollChoices } from '../src/core/levelup.ts';
 import { createWorld } from '../src/core/sim.ts';
 import type { Choice, PassiveId, SaathiKind, WeaponId, World } from '../src/core/types.ts';
 
@@ -33,3 +35,26 @@ function countOffers(world: World, rolls: number): OfferShares {
 export function cardOdds(id: number, rolls = DEFAULT_ROLLS, seed = DEFAULT_SEED): OfferShares {
   return countOffers(createOfferWorld(id, seed), rolls);
 }
+
+function main(): void {
+  const id = Number(process.argv[2] ?? 10);
+  const world = createOfferWorld(id, DEFAULT_SEED);
+  let picked = 0;
+  console.log(`Mission ${world.m.id} ${world.m.name} · Offers per stage: ${DEFAULT_ROLLS}`);
+  for (const [name, target] of [['Early', 0], ['Middle', 4], ['Late', 10]] as const) {
+    while (picked < target) {
+      world.p.level++;
+      world.choices = rollChoices(world);
+      applyChoice(world, world.choices[botPick(world)]!);
+      picked++;
+    }
+    console.log(`${name} · Cards applied: ${picked}`);
+    console.log('Card                  Share');
+    const shares = countOffers(world, DEFAULT_ROLLS);
+    for (const [card, share] of Object.entries(shares).sort(([a], [b]) => a.localeCompare(b))) {
+      console.log(`${card.padEnd(21)} ${(share * 100).toFixed(1).padStart(5)}%`);
+    }
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

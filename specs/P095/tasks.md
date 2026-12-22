@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P095.14 [SOL] [T1] Measure the second taste in the sweep
 - [x] P095.15 [SOL] [T1] Print the spread between the two tastes
 - [x] P095.16 [SOL] [T1] Simulate the card offers
-- [ ] P095.17 [SOL] [T2] Show odds early, middle and late
+- [x] P095.17 [SOL] [T2] Show odds early, middle and late
 - [ ] P095.18 [SOL] [T1] Flag cards that are never offered
 - [ ] P095.19 [ASTRA] [T1] Run missions in parallel
 - [ ] P095.20 [SOL] [T1] Prove parallel equals one at a time
