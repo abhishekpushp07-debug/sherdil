@@ -20,10 +20,10 @@ internal const val DIRECTIONS = 8
 
 internal fun beside(at: Vec2, metres: Double, direction: Int) = at + forward(direction % DIRECTIONS * 2 * PI / DIRECTIONS) * metres
 
-/** A man fits here, on the map, clear of cover and of everyone alive. */
+/** A man fits here, on the map, clear of cover and of other people. The soldier is never this near a new man. */
 internal fun fits(world: World, at: Vec2) = at in world.size &&
     world.cover.none { it.shape.gap(at) < BODY_RADIUS } &&
-    distance(world.soldier.pos, at) >= 2 * BODY_RADIUS &&
+    world.civilians.none { distance(it.pos, at) < 2 * BODY_RADIUS } &&
     world.foes.none { it.hp > 0.0 && distance(it.pos, at) < 2 * BODY_RADIUS }
 
 /** Nothing, however low, stands between two places. A wall that touches the first one counts. */

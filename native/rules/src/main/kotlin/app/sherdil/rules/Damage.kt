@@ -14,7 +14,7 @@ enum class Cause { BULLET, BLAST, FALL, BLADE }
  */
 data class Hit(
     val target: Long,
-    /** After range loss, and before cover, difficulty, the head and armour. */
+    /** After range loss, and before cover, difficulty, the head and armour. Only applyHit applies difficulty, never the caller. */
     val damage: Double,
     val cause: Cause,
     /** The muzzle, or the centre of a blast rather than whoever threw it. */
@@ -44,10 +44,21 @@ fun headChance(shooter: Body, weapon: Weapon): Double {
 private fun canSave(worn: Armour?, hit: Hit) =
     hit.head && hit.cause == Cause.BULLET && hit.weapon?.calibre == Calibre.MM86 && worn == ArmourLevel.THREE.newHelmet()
 
-/** The only way anyone loses health. A hit on someone dead or gone, or with no real damage, changes nothing. */
+/** Whoever gave up is safe from the soldier's bullets and blade. A blast does not choose, and the game makes him answer for it. */
+private fun spared(world: World, target: Body, hit: Hit) =
+    target is Foe && target.surrendered && hit.by == world.soldier.id && hit.cause != Cause.BLAST
+
+/**
+ * The only way anyone loses health, so explosions must come through here too. A hit on someone dead or gone, or with no
+ * real damage, changes nothing. Neither does a hit on a civilian: he has no health, and this looks only for fighters.
+ */
 fun applyHit(world: World, hit: Hit) {
     val target = if (hit.target == world.soldier.id) world.soldier else world.foe(hit.target) ?: return
-    val force = hit.damage * hit.scale * if (hit.head) HEAD_DAMAGE else 1.0
+    if (spared(world, target, hit)) return
+    // The attacker is not looked up, because a grenade can land after its thrower has died or gone.
+    val byFoe = hit.by != null && hit.by != world.soldier.id
+    val difficulty = if (byFoe && target is Soldier) world.options.difficulty.damage else 1.0
+    val force = hit.damage * hit.scale * difficulty * if (hit.head) HEAD_DAMAGE else 1.0
     // The damage is checked as well, because two negative numbers make a positive force.
     if (target.hp <= 0.0 || !positive(hit.damage) || !positive(force)) return
     // A blast or a blade meets armour as a bullet does. Nothing worn softens a fall.
@@ -72,6 +83,8 @@ fun applyHit(world: World, hit: Hit) {
         if (target[piece] == null) world.events += Event.ArmourBroken(target.id, piece)
     }
     if (target.hp > 0.0) return
-    world.events += Event.Kill(hit.by, hit.weapon, target.id, target.pos)
+    val kill = Event.Kill(hit.by, target.id, target.pos, hit.cause, hit.from, hit.weapon, hit.gun, hit.head)
+    world.events += kill
+    if (target is Soldier) world.death = kill
     forget(world, target.id)
 }

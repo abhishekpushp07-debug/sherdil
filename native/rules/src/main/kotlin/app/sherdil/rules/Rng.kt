@@ -1,7 +1,7 @@
 package app.sherdil.rules
 
 /** Seeded random numbers (mulberry32). The rules draw from here and nowhere else. */
-class Rng private constructor(private var state: Int) {
+class Rng private constructor(internal var state: Int) {
     constructor(seed: Long) : this(seed.toInt())
 
     /** The next draw, from 0 up to but not including 1. */
