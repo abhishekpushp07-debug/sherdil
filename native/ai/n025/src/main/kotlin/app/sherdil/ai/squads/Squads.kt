@@ -20,9 +20,16 @@ data class Contact(val place: Vec2, val seen: Long, val message: Long) {
 }
 
 class Member internal constructor(val id: Long) {
-    internal fun copy() = Member(id)
+    internal var voice = Voice.QUIET
 
-    internal fun digest(into: Digest) = into.add(id)
+    internal fun copy() = Member(id).also {
+        it.voice = voice
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        add(voice)
+    }
 }
 
 /** Men who fight together. The members are in id order, and the fallen stay on the list. */
@@ -52,6 +59,9 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     private val byId = sortedMapOf<Long, Squad>()
     private val byFoe = hashMapOf<Long, Squad>()
 
+    /** One counter for everything that is said, so an id is never used twice. */
+    internal var nextMessage = 1L
+
     /** In id order. */
     val all: Collection<Squad> get() = byId.values
 
@@ -70,11 +80,15 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
         }
     }
 
-    override fun copy() = Squads(plan).also { copy -> all.forEach { copy.add(it.copy()) } }
+    override fun copy() = Squads(plan).also { copy ->
+        all.forEach { copy.add(it.copy()) }
+        copy.nextMessage = nextMessage
+    }
 
     override fun digest(into: Digest) = with(into) {
         plan.digest(this)
         addAll(all) { it.digest(this) }
+        add(nextMessage)
     }
 
     companion object {
@@ -91,8 +105,10 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
 }
 
 /** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
-fun Rules.withSquads(): Rules = with(Stage.AI) { world ->
-    val squads = Squads.of(world)
-    world.parts[Squads.NAME] = squads
-    squads.enlist(world)
-}
+fun Rules.withSquads(minds: FoeMinds = NoMinds): Rules = this
+    .with(Stage.AI) { world ->
+        val squads = Squads.of(world)
+        world.parts[Squads.NAME] = squads
+        squads.enlist(world)
+    }
+    .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world, minds) }
