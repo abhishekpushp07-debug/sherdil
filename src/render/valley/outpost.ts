@@ -1,10 +1,26 @@
-import { BoxGeometry, BufferAttribute, Color } from 'three';
+import { BoxGeometry, BufferAttribute, Color, Matrix4, PlaneGeometry } from 'three';
 import { grain as surface, tile } from './land-grain.ts';
 import { block, grain, object, part, type Paint, type Parts } from './object-geometry.ts';
 
 const CEDAR = new Color(0x603b28), SUN = new Color(0xc39060), STONE = new Color(0x887c6f);
 const SILVERED = new Color(0x8c8071), FROST = new Color(0xe3edf3), PACKED = new Color(0xaabdc8);
+const SHADE = new Color(0x84a7bf), DAWN = new Color(0xffdfba);
 const frame = '#4a2e20';
+
+// Reserve the last 96 texels across the existing grain map for the six panes.
+// A reflected tree line crosses the muntins, while frost forms on each pane's edge.
+function glazing(x: number, y: number): number {
+  const speck = tile(x, y, 64);
+  const mist = tile(x, y, 16) + .5 * speck;
+  const edge = Math.min(.5 - Math.abs(x * 3 % 1 - .5), .5 - Math.abs(y * 2 % 1 - .5));
+  const ice = Math.max(0, 1 - edge * 6 + (mist - .6) * .7);
+  const ridge = .45 + .15 * Math.sin(4 * x - 1.5) + .15 * tile(x, 0, 8);
+  const branches = Math.abs(x * 13 % 1 - .5) * (1.7 + .4 * Math.sin(y * 147));
+  const pine = (1 - branches) * (.05 + .18 * tile(x, .1, 16));
+  const sky = Math.min(1, Math.max(0, (y - ridge - pine) * 48));
+  const reflection = .075 + .115 * mist + .66 * sky + .1 * Math.sin(6 * y);
+  return reflection + ice * .4 + .07 * speck;
+}
 
 function snowCap(parts: Parts, side: number, slope: number, seed: number): void {
   const snow = new BoxGeometry(.78, .056, 1.252, 5, 1, 5);
@@ -32,15 +48,20 @@ function snowCap(parts: Parts, side: number, slope: number, seed: number): void 
 // A timber post with a stone plinth, open shutters and a snow-loaded roof.
 // Work in fractions of the solid obstacle. Even the overhang sits inside its radius.
 export function makePost(radius: number, seed: number) {
-  const parts: Parts = [];
+  const parts: Parts = [], upright: Parts = [], rough: Parts = [], panes: Parts = [];
   const wood: Paint = (out, x, y, z, up) => {
     const variation = grain(x, y, z, seed);
     const silvering = Math.max(0, .65 - y) * (.1 + .19 * variation);
+    const eaves = Math.max(0, Math.min(1, (y + .48 * Math.abs(x) - 1.06) * 6));
     out.copy(CEDAR).lerp(SUN, .08 + variation * .32).lerp(SILVERED, silvering)
-      .multiplyScalar(up < -.4 ? .44 : .96);
+      .multiplyScalar(up < -.4 ? .44 : 1.09 - .52 * eaves);
+  };
+  const trim: Paint = (out, x, y, z, up) => {
+    wood(out, x, y, z, up);
+    out.multiplyScalar((.51 + .21 * grain(x, y, z, seed)) * (up > .7 ? 1.4 : 1));
   };
   const stone: Paint = (out, x, y, z) => {
-    out.copy(STONE).multiplyScalar(.48 + grain(x, y, z, seed) * .78);
+    out.copy(STONE).multiplyScalar((.48 + grain(x, y, z, seed) * .78) * (y > .26 ? .52 : 1));
   };
   block(parts, [1.15, .85, .98], [0, .425, 0], '#352a25');
   for (const side of [-1, 1]) {
@@ -49,8 +70,8 @@ export function makePost(radius: number, seed: number) {
       for (let i = 0; i < n; i++) {
         const x = (i + .5) / n - .5;
         const y = .037 + .072 * row;
-        block(parts, [1.18 / n - .007, .067, .087], [x * 1.18, y, side * (.494 + .01 * grain(i, row, side, seed))], stone);
-        block(parts, [.065, .067, .99 / n - .007], [side * .57, y, x * .99], stone);
+        block(rough, [1.18 / n - .007, .067, .087], [x * 1.18, y, side * (.494 + .01 * grain(i, row, side, seed))], stone);
+        block(rough, [.065, .067, .99 / n - .007], [side * .57, y, x * .99], stone);
       }
     }
     for (let i = 0; i < 7; i++) {
@@ -74,44 +95,74 @@ export function makePost(radius: number, seed: number) {
     beam(.81, .062, 1.266, 1.072, 0, '#413633');
     beam(.815, .022, 1.268, 1.111, 0, '#566269');
     for (const z of [-.57, -.25, .08, .38, .576]) beam(.787, .068, .05, 1.013, z, wood);
-    snowCap(parts, side, slope, seed);
+    snowCap(rough, side, slope, seed);
     for (let i = 0; i < 4; i++) {
-      block(parts, [.05, .123 + i * .073, .048], [side * (.45 - i * .102), .935 + i * .036, .528], frame);
+      block(upright, [.05, .123 + i * .073, .048], [side * (.45 - i * .102), .935 + i * .036, .528], frame);
     }
   }
 
   block(parts, [.41, .817, .055], [-.246, .41, .565], '#251f19');
-  for (let i = 0; i < 5; i++) block(parts, [.062, .733, .029], [-.38 + .067 * i, .378, .594], wood);
+  for (let i = 0; i < 5; i++) block(upright, [.062, .733, .029], [-.38 + .067 * i, .378, .594], wood);
   for (const y of [.14, .627]) block(parts, [.347, .048, .022], [-.24, y, .614], frame);
   block(parts, [.04, .036, .044], [-.127, .406, .623], '#c2a46c');
+  const brace = new BoxGeometry(.047, .439, .022);
+  brace.applyMatrix4(new Matrix4().makeShear(0, 0, .64, 0, 0, 0));
+  part(upright, brace.translate(-.24, .3835, .614), trim);
   block(parts, [.447, .336, .042], [.265, .579, .54], '#231e1b');
+  const glass: Paint = (out, x, y) => {
+    const high = (y - .45) / .26;
+    out.copy(SHADE).lerp(FROST, high).lerp(DAWN, high * (.59 - x))
+      .multiplyScalar(y > .69 || y < .46 ? .8 : 1.32);
+  };
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-    const glass = j ? '#81a1ae' : i === 2 ? '#485b66' : '#596872';
-    block(parts, [.11, .12, .027], [.14 + i * .125, .511 + j * .138, .558], glass);
+    const pane = new PlaneGeometry(.11, .12).translate(.14 + i * .125, .511 + j * .138, .5715);
+    part(panes, pane, glass);
   }
+  for (const x of [.063, .467]) block(upright, [.046, .305, .072], [x, .579, .57], trim);
+  for (const x of [.2025, .3275]) block(parts, [.019, .293, .043], [x, .58, .568], frame);
+  block(parts, [.39, .024, .048], [.265, .58, .569], trim);
+  block(parts, [.491, .045, .107], [.265, .728, .563], trim);
   block(parts, [.482, .04, .124], [.265, .41, .558], frame);
   block(parts, [.21, .016, .054], [.148, .436, .586], '#c3d2da');
   block(parts, [.142, .013, .044], [.373, .435, .59], '#d1dce3');
   for (const x of [-.007, .535]) {
-    block(parts, [.071, .342, .029], [x, .575, .574], wood);
-    for (const y of [.493, .666]) block(parts, [.074, .016, .014], [x, y, .591], '#393839');
+    const yaw = x > .265 ? -.34 : .34;
+    block(upright, [.071, .342, .029], [x, .575, .574], wood, yaw);
+    for (const y of [.493, .666]) block(parts, [.074, .016, .014], [x, y, .591], '#393839', yaw);
   }
-  block(parts, [.082, .414, .08], [0, 1.021, .546], frame);
-  const post = object(parts, 'Damaged timber guard post');
+  block(upright, [.082, .414, .08], [0, 1.021, .546], frame);
+  // Separate grain directions in the same atlas and draw call.
+  const count = (list: Parts) => list.reduce((sum, mesh) => sum + mesh.getAttribute('position').count, 0);
+  const uprightStart = count(parts), roughStart = uprightStart + count(upright), glassStart = roughStart + count(rough);
+  const post = object([...parts, ...upright, ...rough, ...panes], 'Damaged timber guard post');
   const geometry = post.geometry;
   const pos = geometry.getAttribute('position'), normal = geometry.getAttribute('normal');
   const uv = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    uv[i * 2] = (Math.abs(normal.getX(i)) > .7 ? z : x) * 1.8;
-    uv[i * 2 + 1] = (Math.abs(normal.getY(i)) > .7 ? z : y) * 1.8;
+    const across = Math.abs(normal.getX(i)) > .7 ? z : x;
+    const along = Math.abs(normal.getY(i)) > .7 ? z : y;
+    if (i >= glassStart) {
+      uv[i * 2] = x + .5475;
+      uv[i * 2 + 1] = .125 + (y - .442) * .906;
+    } else if (i >= roughStart) {
+      uv[i * 2] = .8125 + across * .21;
+      uv[i * 2 + 1] = .626 + along * .24;
+    } else {
+      uv[i * 2] = .31 + (i >= uprightStart ? along - .62 : across) * .39;
+      uv[i * 2 + 1] = (i >= uprightStart ? across : along) * 1.8;
+    }
   }
   geometry.setAttribute('uv', new BufferAttribute(uv, 2));
   geometry.scale(radius, radius, radius);
   const map = surface(256, (u, v) => {
+    if (u >= .625) {
+      if (v < .43) return glazing((u - .625) / .375, Math.max(0, Math.min(1, (v - .125) * 4)));
+      return .59 + .45 * tile(u, v, 256) + .22 * tile(u, v, 64);
+    }
     const warp = tile(u, v, 4);
-    const fibres = tile(u * .125, v + .047 * warp, 128);
-    return .65 + .31 * fibres + .34 * tile(u, v, 256) - .14 * warp;
+    const fibres = tile(u * .5, v + .033 * warp, 128);
+    return .44 + .48 * fibres + .45 * tile(u, v, 256) - .17 * warp;
   });
   post.material.map = post.material.bumpMap = map;
   post.material.bumpScale = .024;

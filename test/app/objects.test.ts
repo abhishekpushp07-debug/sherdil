@@ -115,6 +115,20 @@ test('timber shelter shutters leave both rows of panes exposed', () => {
   }
 });
 
+test('timber post glazing sits behind the crossbars and the door brace stands off its boards', () => {
+  const post = makeCover('post', 1, 1);
+  const front = (x: number, y: number) => {
+    const [hit] = new Raycaster(new Vector3(x, y, .8), new Vector3(0, 0, -1)).intersectObject(post);
+    assert.ok(hit);
+    return hit.point.z;
+  };
+  const pane = front(.265, .649);
+  for (const x of [.2025, .3275]) assert.ok(front(x, .649) > pane + .01);
+  assert.ok(front(.265, .58) > pane + .01);
+  assert.ok(front(.265, .728) > pane + .03);
+  assert.ok(front(-.24, .384) > front(-.31, .384) + .01);
+});
+
 test('ice lies flat with a bright surface while wire remains raised', () => {
   const ice = makeCover('ice', 3, 22);
   const wire = makeCover('wire', 2.1, 22);
