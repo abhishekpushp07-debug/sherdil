@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.14 [SOL] [T1] Pay one coin per two seconds (repaired)
 - [x] P072.15 [SOL] [T1] Send scores to both endless boards
 - [x] P072.16 [SOL] [T1] Survive offline board calls and show rank (repaired)
-- [ ] P072.17 [SOL] [T1] Test the commander arrives every five minutes
+- [x] P072.17 [SOL] [T1] Test the commander arrives every five minutes (repaired)
 - [ ] P072.18 [ASTRA] [T1] Let the commander arrive on a full field
 - [ ] P072.19 [SOL] [T1] Test the wave interval tier table
 - [ ] P072.20 [SOL] [T1] Test that power crates cycle
@@ -175,7 +175,7 @@ If stuck: The server computes the Monday reset; the app never works out weeks it
 ### P072.17  Test the commander arrives every five minutes   [SOL] [T1]
 Goal:   A test proves a commander arrives near 5 minutes and every 300 seconds after.
 Read:   src/core/foes.ts, src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/endless-wave.test.ts
 Do:     1. Write the test "endless: commander arrives every five minutes" in test/core.test.ts. 2. Step mission 21 for 930 seconds, refilling health and picking card zero. 3. Record each new boss's time, then empty the enemy list every tick. 4. Assert three arrivals, the first from 300 to 320 seconds, then 300 apart.
 Check:  npm run test:one -- "endless: commander arrives every five minutes"
 Expect: 1 pass, 0 fail
