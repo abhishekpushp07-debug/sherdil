@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.20 [SOL] [T5] Wire home, Back and reopen (repaired)
 - [x] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
 - [x] P083.27 [SOL] [T1] Include the nonpersonal name in the fresh profile check
-- [ ] P083.22 [SOL] [T1] Refuse names on the bad-word list
+- [x] P083.22 [SOL] [T1] Refuse names on the bad-word list
 - [ ] P083.23 [SOL] [T5] Edit the name from your row
 - [ ] P083.24 [ASTRA] [T1] Save the new name and send it
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete

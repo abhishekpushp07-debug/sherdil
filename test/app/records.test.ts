@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import banned from '../../design/bad_words.json' with { type: 'json' };
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import { type BoardResult, offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardLoader, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownRow, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardLoader, boardQuery, checkPlayerName, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownRow, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { checkName, decodeSave, importText, migrate, newSave, validate } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -313,4 +314,18 @@ test('records name: 2 and 17 characters are refused', () => {
   }
   const doc = readFileSync(new URL('../../docs/SAVE_FORMAT.md', import.meta.url), 'utf8');
   assert.match(doc, /name: string;.*Fauji/);
+});
+
+test('records words: a listed word with spaces is refused', () => {
+  for (const word of banned) {
+    assert.equal(word, word.toLowerCase());
+    assert.ok(Array.from(word).length >= 4);
+    assert.deepEqual(checkPlayerName(word), { kind: 'notAllowed' });
+  }
+  assert.deepEqual(checkPlayerName('A d-M.I n'), { kind: 'notAllowed' });
+  assert.deepEqual(checkPlayerName('XＡＤＭＩＮ2'), { kind: 'notAllowed' });
+  assert.deepEqual(checkPlayerName('a\u200bdmin'), { kind: 'notAllowed' });
+  assert.deepEqual(checkPlayerName('ab'), { kind: 'length' });
+  assert.deepEqual(checkPlayerName('  Snow   Fox  '), { kind: 'ok', name: 'Snow Fox' });
+  assert.deepEqual(checkPlayerName('पहाड़ी'), { kind: 'ok', name: 'पहाड़ी' });
 });
