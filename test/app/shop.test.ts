@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { newSave } from '../../src/app/save.ts';
-import { buy, ITEMS, itemState, totalStars } from '../../src/app/shop.ts';
+import { buy, ITEMS, itemState, totalStars, wear } from '../../src/app/shop.ts';
 
 test('shop: 26 items with unique ids', () => {
   assert.equal(ITEMS.length, 26);
@@ -54,4 +54,18 @@ test('shop: star gate at exactly the number', () => {
   assert.deepEqual(result.save.stars, before.stars);
   assert.equal(result.save.coins, before.coins);
   assert.deepEqual(save, before);
+});
+
+test('shop: wear refuses an item not owned', () => {
+  const save = newSave();
+  save.coins = 500;
+  assert.deepEqual(wear(save, 'uniforms:snow'), { kind: 'not-owned' });
+  assert.equal(wear(save, 'uniforms:jungle').kind, 'ok');
+  const paid = buy(save, 'uniforms:snow');
+  assert.equal(paid.kind, 'ok');
+  const worn = wear(paid.save, 'uniforms:snow');
+  assert.equal(worn.kind, 'ok');
+  assert.deepEqual(worn.save.wearing, { uniform: 'snow', helmet: 'standard', gun: 'steel' });
+  assert.equal(paid.save.wearing.uniform, 'jungle');
+  assert.deepEqual(wear(paid.save, 'guns:snow'), { kind: 'not-owned' });
 });

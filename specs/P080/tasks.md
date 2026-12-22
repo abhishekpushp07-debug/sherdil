@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.09 [SOL] [T1] Take a star item when stars suffice
 - [x] P080.10 [SOL] [T1] Ask before spending coins (repaired)
 - [x] P080.11 [SOL] [T1] Buy from the screen and save it (repaired)
-- [ ] P080.12 [SOL] [T1] Wear an owned item
+- [x] P080.12 [SOL] [T1] Wear an owned item
 - [ ] P080.13 [SOL] [T1] Make the main button wear and save
 - [ ] P080.14 [SOL] [T1] Keep owned items across restarts
 - [ ] P080.15 [SOL] [T1] Refuse to buy the same item twice

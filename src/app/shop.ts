@@ -65,3 +65,13 @@ export function buy(save: Save, id: string): BuyResult {
   const owned = { ...save.owned, [tab]: [...save.owned[tab], rowId] };
   return { kind: 'ok', save: { ...paid.save, owned } };
 }
+
+export type WearResult = { kind: 'ok'; save: Save } | { kind: 'not-owned' | 'unknown' };
+
+export function wear(save: Save, id: string): WearResult {
+  const item = byId.get(id);
+  if (!item) return { kind: 'unknown' };
+  if (!owns(save, item)) return { kind: 'not-owned' };
+  const wearing = { ...save.wearing, [slot[item.tab]]: item.rowId };
+  return { kind: 'ok', save: { ...save, wearing } };
+}
