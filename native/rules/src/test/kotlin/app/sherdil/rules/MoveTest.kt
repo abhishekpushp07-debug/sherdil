@@ -334,4 +334,78 @@ class MoveTest {
             }
         }
     }
+
+    @Test
+    fun `Move · boxes stop and slide`() {
+        val wall = Shape.Box(4.0, 8.0, 12.0, 1.0)
+        for (sprint in listOf(false, true)) for (degrees in listOf(-60.0, -45.0, 10.0, 45.0, 85.0)) {
+            val world = field(Vec2(10.0, 9.35), wall)
+            val input = towards(degrees, sprint)
+            val across = input.mx * (if (sprint) 6.0 else 4.2) / 30
+            var x = 10.0
+            world.push(input, 20) {
+                assertEquals(9.35, it.y, 1e-9, "$degrees degrees")
+                assertEquals(across, it.x - x, 1e-9, "He keeps his sideways pace. $degrees degrees")
+                x = it.x
+            }
+        }
+
+        // Round a corner he keeps half his width from the point instead of snapping to one side.
+        val corner = field(Vec2(16.1, 10.0), wall)
+        val gaps = mutableListOf<Double>()
+        corner.push(towards(0.0), 30) { if (it.x > 16.0 && it.y in 8.0..9.35) gaps += hypot(it.x - 16.0, max(0.0, it.y - 9.0)) }
+        assertTrue(gaps.isNotEmpty() && gaps.all { it < 0.351 }, "$gaps")
+        assertTrue(corner.soldier.pos.y < 8.0)
+    }
+
+    @Test
+    fun `Move · walls built end to end have no seam to catch on`() {
+        val west = Shape.Box(3.0, 9.0, 3.0, 1.0)
+        val east = Shape.Box(6.0, 9.0, 3.0, 1.0)
+        for (walls in listOf(listOf(west, east), listOf(east, west))) for (sprint in listOf(false, true)) for (degrees in listOf(5.0, 30.0, 60.0, 85.0)) {
+            val world = field(Vec2(5.7, 10.35), *walls.toTypedArray())
+            val input = towards(degrees, sprint)
+            val across = input.mx * (if (sprint) 6.0 else 4.2) / 30
+            var x = 5.7
+            world.push(input, (0.6 / across).toInt() + 1) {
+                assertEquals(across, it.x - x, 1e-9, "$degrees degrees, sprint $sprint, at $it")
+                x = it.x
+            }
+            assertTrue(x > 6.0)
+        }
+    }
+
+    @Test
+    fun `Move · a gap between two walls lets him through only when he fits`() {
+        for (depth in listOf(0.1, 2.0)) for (side in listOf(1, -1)) for (degrees in -20..20 step 5) for ((gap, passes) in listOf(0.6 to false, 0.699 to false, 0.701 to true)) {
+            val world = field(Vec2(10.0, 10.0 + side * (depth / 2 + 1)), Shape.Box(5.0, 10 - depth / 2, 5 - gap / 2, depth), Shape.Box(10 + gap / 2, 10 - depth / 2, 5.0, depth))
+            world.push(towards(degrees + if (side > 0) 0.0 else 180.0), 60) {
+                if (!passes) assertTrue((it.y - 10) * side > depth / 2, "Squeezed into $gap m at $it")
+            }
+            if (passes && degrees == 0) assertTrue((world.soldier.pos.y - 10) * side < -depth / 2, "Stopped by $gap m at ${world.soldier.pos}")
+        }
+    }
+
+    @Test
+    fun `Move · a heap of cover never traps, throws or depends on its order`() {
+        val rng = Rng(7)
+        repeat(400) { round ->
+            val heap = List(6) {
+                val x = rng.between(7.0, 12.0)
+                val y = rng.between(7.0, 12.0)
+                if (it % 2 == 0) Shape.Circle(x, y, rng.between(0.2, 1.0)) else Shape.Box(x, y, rng.between(0.1, 2.0), rng.between(0.1, 2.0))
+            }
+            val at = Vec2(rng.between(6.0, 14.0), rng.between(6.0, 14.0))
+            if (heap.any { metresTo(it, at) < 0.36 }) return@repeat
+            val world = field(at, *heap.toTypedArray())
+            val turned = field(at, *heap.reversed().toTypedArray())
+            repeat(3) {
+                val input = towards(rng.between(0.0, 360.0), sprint = true)
+                world.push(input, 40) {
+                    rules.step(turned, input)
+                    assertTrue(distance(it, turned.soldier.pos) < 1e-6, "Round $round, $it or ${turned.soldier.pos}")
+                }
+            }
+        }
+    }
 }
