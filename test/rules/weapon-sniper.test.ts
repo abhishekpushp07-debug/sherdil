@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WEAPONS } from '../../src/core/data/arsenal.ts';
+import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { step } from '../../src/core/sim.ts';
 import type { GameEvent, World } from '../../src/core/types.ts';
@@ -68,4 +68,24 @@ test('sniper: level 8 pattern', () => {
     { x: x + 640, y }, { x, y: y - 640 }, { x, y: y + 640 },
   ]);
   assert.deepEqual([east, north, south, west, nearest].map((dummy) => dummy.maxHp - dummy.hp), [170, 170, 170, 0, 0]);
+});
+
+test('sniper: waits with no target', () => {
+  const world = sniperRange();
+  const [dummy] = world.enemies.splice(0);
+  assert.ok(dummy);
+  for (let tick = 0; tick < 2 / DT; tick++) {
+    tickRange(world);
+    assert.equal(world.shots.length, 0);
+    assert.equal(world.blasts.length, 0);
+    assert.ok(!world.events.some((event) => event.type === 'rail' || event.type === 'fire'));
+  }
+
+  world.enemies.push(dummy);
+  let lines = 0;
+  for (let tick = 0; tick < 0.2 / DT; tick++) {
+    tickRange(world);
+    lines += rails(world).length;
+  }
+  assert.equal(lines, 1);
 });
