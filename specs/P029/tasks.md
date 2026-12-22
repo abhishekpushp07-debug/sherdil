@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.12 [SOL] [T1] Count down five seconds
 - [x] P029.13 [SOL] [T1] Draw the offer panel and ring
 - [x] P029.14 [SOL] [T1] Add the offer button words
-- [ ] P029.15 [SOL] [T1] Turn taps into accept or refuse
+- [x] P029.15 [SOL] [T1] Turn taps into accept or refuse
 - [ ] P029.16 [SOL] [T1] Revive after a watched ad
 - [ ] P029.17 [SOL] [T1] Treat a failed ad as refusal
 - [ ] P029.18 [SOL] [T1] Stop the ring while the ad plays

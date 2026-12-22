@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { offerStart, offerTick, shouldOffer, type Offer } from '../../src/app/revive.ts';
+import { offerStart, offerTap, offerTick, shouldOffer, type Offer } from '../../src/app/revive.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -46,4 +46,15 @@ test('revive offer: every button has three languages', () => {
   assert.deepEqual(buttons?.map(({ content }) => content), ['revive.accept', 'revive.no']);
   assert.deepEqual(STRINGS['revive.accept'], ['Ad dekho, 60% health', 'ऐड देखो, 60% हेल्थ', 'Watch ad, 60% health']);
   assert.deepEqual(STRINGS['revive.no'], ['Nahi', 'नहीं', 'No thanks']);
+});
+
+const accept = { x: 360, y: 635 };
+const decline = { x: 360, y: 765 };
+
+test('revive offer: a tap returns accept or refuse', () => {
+  const waiting = offerStart();
+  assert.deepEqual(offerTap(waiting, accept), { kind: 'playing' });
+  assert.deepEqual(offerTap(waiting, decline), { kind: 'refused' });
+  assert.equal(offerTap(waiting, { x: 360, y: 480 }), waiting, 'title is inert');
+  assert.equal(offerTap(waiting, { x: 0, y: 0 }), waiting, 'outside is inert');
 });
