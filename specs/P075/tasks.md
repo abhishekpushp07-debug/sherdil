@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P075 Small animations: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.23 [ASTRA] [T1] Check every animation ignores frame rate
 - [x] P075.24 [ASTRA] [T5] Measure draw time after and compare
 - [x] P075.26 [SOL] [T1] Bound the hit history and keep snapshots comparable
-- [ ] P075.25 [SOL] [T2] Phase gate: small animations
+- [x] P075.25 [SOL] [T2] Phase gate: small animations
 
 ### P075.01  Write a draw-time measuring tool   [ASTRA] [T1]
 Goal:   One command draws a crowded scene 300 times and prints the mean and 99th percentile draw times.
