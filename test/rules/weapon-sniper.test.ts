@@ -122,3 +122,20 @@ test('sniper: range and night limit', () => {
     assert.equal(outside.maxHp - outside.hp, 48, 'a launched rail can also hit this target');
   }
 });
+
+test('sniper: the line hurts everything on it', () => {
+  const world = sniperRange();
+  world.enemies = [];
+  const target = placeDummy(world, 70, 0, 1200);
+  const behind = [150, 230, 310].map((distance) => placeDummy(world, distance, 0));
+  // Sipahi radius is 12 px, with 6 px of allowance at the edge of the line.
+  const clipped = placeDummy(world, 220, 17);
+  const missed = placeDummy(world, 220, -19);
+
+  step(world, { mx: 0, my: 0, pick: -1 });
+  assert.equal(world.tick, 1);
+  assert.equal(rails(world).length, 1);
+  for (const dummy of [target, ...behind, clipped]) assert.equal(dummy.maxHp - dummy.hp, 48);
+  assert.equal(missed.hp, missed.maxHp);
+  assert.equal(world.shots.length, 0);
+});

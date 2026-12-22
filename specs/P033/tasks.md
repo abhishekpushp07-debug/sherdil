@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.03 [SOL] [T1] Test the level 8 firing pattern
 - [x] P033.04 [SOL] [T1] Test that it waits when nothing is near
 - [x] P033.05 [SOL] [T1] Test range and the night limit
-- [ ] P033.06 [SOL] [T1] Test that the line hurts everything on it
+- [x] P033.06 [SOL] [T1] Test that the line hurts everything on it
 - [ ] P033.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P033.08 [SOL] [T5] Measure real damage per second
 - [ ] P033.09 [SOL] [T5] Draw the card icon
