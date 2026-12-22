@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurtPlayer } from '../../src/core/combat.ts';
-import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { applyChoice } from '../../src/core/levelup.ts';
+import { expectedLoadout, loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 
 const still = { mx: 0, my: 0, pick: -1 };
@@ -38,5 +38,22 @@ test('passive dawai levels match the table', () => {
     for (let tick = 0; tick < 30; tick++) step(world, still);
     assert.equal(world.stats.damageTaken, 0);
     assert.ok(Math.abs(world.p.hp - (50 + 0.4 * level)) <= 0.01, `dawai level ${level}`);
+  }
+});
+
+test('passive cards stop at level 5', () => {
+  const loadout = loadoutFor([8], 14);
+  assert.equal(loadout.passives.length, 3);
+  const world = createWorld(missionById(1), 7, loadout);
+  world.p.passives = { jacket: 5, helmet: 5, dawai: 5 };
+  for (let roll = 0; roll < 200; roll++) {
+    assert.ok(rollChoices(world).every((choice) => choice.kind !== 'passive'));
+  }
+
+  for (const id of loadout.passives) {
+    world.p.passives[id] = 4;
+    const passives = rollChoices(world).filter((choice) => choice.kind === 'passive');
+    assert.deepEqual(passives, [{ kind: 'passive', id, toLevel: 5 }]);
+    world.p.passives[id] = 5;
   }
 });

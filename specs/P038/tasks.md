@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.01 [SOL] [T1] Test every Jacket level against the table (repaired)
 - [x] P038.02 [SOL] [T1] Test every Helmet level against the table (repaired)
 - [x] P038.03 [SOL] [T1] Test every Dawai level against the table (repaired)
-- [ ] P038.04 [SOL] [T1] Test that passives stop at level 5
+- [x] P038.04 [SOL] [T1] Test that passives stop at level 5 (repaired)
 - [ ] P038.05 [SOL] [T1] Add a pure function for passive card numbers
 - [ ] P038.06 [SOL] [T1] Show current and next number on passive cards
 - [ ] P038.07 [SOL] [T5] Draw passive card numbers on the card screen
@@ -58,7 +58,7 @@ If stuck: Call step with a still input; no enemy can reach the soldier in the fi
 ### P038.04  Test that passives stop at level 5   [SOL] [T1]
 Goal:   A test proves that a passive already at level 5 is never offered again.
 Read:   test/core.test.ts, src/core/levelup.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "passive cards stop at level 5" with all three passives unlocked at level 5. 2. Call rollChoices 200 times on the same mission 1 world. 3. Assert no returned choice has kind passive. 4. Set one passive to level 4 and assert it can appear again, only as level 5.
 Check:  npm run test:one -- "passive cards stop at level 5"
 Expect: 1 pass, 0 fail

@@ -256,3 +256,5 @@ P038.01 | missing file | was: test/core.test.ts | now: test/rules/passives.test.
 P038.02 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.
 
 P038.03 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.
+
+P038.04 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.
