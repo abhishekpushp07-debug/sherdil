@@ -185,6 +185,7 @@ function enemyPalette(id: string, allowed: readonly (keyof typeof PAL)[]) {
 
 test('izzat: sipahi is clean', () => enemyPalette('sipahi', ['foe', 'foeDark', 'gun']));
 test('izzat: tez is clean', () => enemyPalette('tez', ['gun', 'foeSteel', 'foeFast', 'foeDark', 'red']));
+test('izzat: bhaari is clean', () => enemyPalette('bhaari', ['gun', 'foeHeavy', 'ink', 'foe']));
 
 test('izzat: insas strings are clean', () => checkNamedStrings('insas'));
 test('izzat: lmg strings are clean', () => checkNamedStrings('lmg'));
