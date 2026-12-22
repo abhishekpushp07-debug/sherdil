@@ -22,14 +22,21 @@ fun recover(gun: Gun) {
     gun.bloom = max(0.0, gun.bloom - gun.weapon.bloomRecovery * DT)
 }
 
+/** A burst cut short still owes its whole pause, counted from its last round. Otherwise tapping would beat the authored rate. */
+private fun cutBurst(gun: Gun) {
+    if (gun.burstShots == 0) return
+    gun.burstShots = 0
+    gun.cooldown += gun.weapon.burstPause - 60 / gun.weapon.rpm
+}
+
 /** One tick of the trigger, which also steadies the gun. It calls shot for each round that leaves, and stops when shot answers false. */
 fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
     val weapon = gun.weapon
     recover(gun)
     gun.cooldown -= DT
     if (!held || weapon.rpm == 0.0) {
+        cutBurst(gun)
         gun.cooldown = max(0.0, gun.cooldown)
-        gun.burstShots = 0
         return 0
     }
     var fired = 0
@@ -55,8 +62,7 @@ private fun chooseMode(world: World, gun: Gun) {
     val mode = world.controls.mode ?: return
     if (mode == gun.mode || mode !in gun.weapon.modes) return
     gun.mode = mode
-    gun.burstShots = 0
-    gun.cooldown = 0.0
+    cutBurst(gun)
 }
 
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
@@ -64,7 +70,9 @@ internal fun fire(world: World) {
     val soldier = world.soldier
     soldier.gun?.let { chooseMode(world, it) }
     settle(world)
+    for (slot in Slot.entries) if (slot != soldier.hand) soldier[slot]?.let(::recover)
     val gun = soldier.gun ?: return
+    if (blindFire(world, gun)) return
     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
     else soldier.aim.target?.let(world::foe)?.takeIf {
         it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit
@@ -76,11 +84,16 @@ internal fun fire(world: World) {
     }
     // The two differ only for a man who peeks, so nobody else is looked at twice.
     val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom) else aim
+    fireOn(world, gun, soldier, foe, chance)
+}
+
+/** Fires as fast as the gun allows. The shooter is the soldier, or a stand-in where he holds his gun out of cover. */
+internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: Double) {
     trigger(gun, held = true) {
         cancelReload(world)
         val wasLow = gun.low
         gun.rounds--
-        shootAt(world, soldier, gun.weapon, foe, chance, gun.serial)
+        shootAt(world, shooter, gun.weapon, foe, chance, gun.serial)
         if (gun.low && !wasLow && !gun.warned) {
             gun.warned = true
             world.events += Event.LowMagazine(gun.weapon, gun.rounds)

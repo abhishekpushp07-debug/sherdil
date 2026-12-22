@@ -263,7 +263,7 @@ class AimTest {
         }
         val ahead = Vec2(40.0, 20.0)
         assertEquals(0.0 to 0.0, factors(Guard.DUCKED, ahead))
-        assertEquals(1.0 to 1.0, factors(Guard.PEEKING, ahead))
+        assertEquals(1.0 to 0.5, factors(Guard.PEEKING, ahead), "He is only half in view while he peeks")
         assertEquals(1.0 to 1.0, factors(Guard.OPEN, ahead))
         assertEquals(1.0 to 1.0, factors(Guard.DUCKED, Vec2(40.0, 30.0)), "A foe on the flank and the soldier can hit each other")
     }

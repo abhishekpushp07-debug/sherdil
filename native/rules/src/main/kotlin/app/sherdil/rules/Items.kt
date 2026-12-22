@@ -5,9 +5,6 @@ enum class ItemKind(val id: String) {
     THROWABLE("throwable"), HEALTH("health"), INTEL("intel"), KEY("key"),
 }
 
-/** How rare a find is, from the plainest to the best. */
-enum class Tier(val id: String) { AAM("aam"), ACHHA("achha"), DURLABH("durlabh"), KHAAS("khaas") }
-
 /** Gear that has its own place on the body instead of in the bag. */
 enum class Wear(val id: String) { VEST("vest"), HELMET("helmet"), PACK("pack") }
 
@@ -21,7 +18,7 @@ data class ItemRow(
 }
 
 // Guns and rounds take their weight and their limit from the tables that already hold them.
-private fun gun(weapon: Weapon, tier: Tier) = ItemRow(weapon.id, ItemKind.WEAPON, weapon.weight, tier)
+private fun gun(weapon: Weapon) = ItemRow(weapon.id, ItemKind.WEAPON, weapon.weight, weapon.tier)
 
 private fun rounds(calibre: Calibre, type: String, tier: Tier) =
     ItemRow("ammo_${calibre.id}_$type", ItemKind.AMMO, calibre.weight, tier, calibre.carry, calibre)
@@ -31,18 +28,18 @@ private fun worn(wear: Wear, level: Int, weight: Double, tier: Tier) =
 
 /** The authored items, in the order of design2/items.json. */
 val ITEM_ROWS: List<ItemRow> = listOf(
-    gun(Weapon.KHUKRI, Tier.AAM),
-    gun(Weapon.PISTOL, Tier.AAM),
-    gun(Weapon.SMG, Tier.AAM),
-    gun(Weapon.SHOTGUN, Tier.ACHHA),
-    gun(Weapon.INSAS, Tier.AAM),
-    gun(Weapon.AK, Tier.AAM),
-    gun(Weapon.CARBINE, Tier.DURLABH),
-    gun(Weapon.LMG, Tier.DURLABH),
-    gun(Weapon.DMR, Tier.DURLABH),
-    gun(Weapon.SNIPER, Tier.KHAAS),
-    gun(Weapon.UBGL, Tier.DURLABH),
-    gun(Weapon.ROCKET, Tier.KHAAS),
+    gun(Weapon.KHUKRI),
+    gun(Weapon.PISTOL),
+    gun(Weapon.SMG),
+    gun(Weapon.SHOTGUN),
+    gun(Weapon.INSAS),
+    gun(Weapon.AK),
+    gun(Weapon.CARBINE),
+    gun(Weapon.LMG),
+    gun(Weapon.DMR),
+    gun(Weapon.SNIPER),
+    gun(Weapon.UBGL),
+    gun(Weapon.ROCKET),
     rounds(Calibre.MM9, "ball", Tier.AAM),
     rounds(Calibre.MM9, "subsonic", Tier.ACHHA),
     rounds(Calibre.MM556, "ball", Tier.AAM),
@@ -156,23 +153,50 @@ internal fun putDown(world: World, itemId: String, count: Int = 1, gun: Gun? = n
 /** Puts a piece on. Whatever was in its place falls at his feet as worn as it was. */
 private fun wear(world: World, item: Item, row: ItemRow) {
     val soldier = world.soldier
-    val old = when (row.wear) {
-        Wear.VEST -> soldier.vest
-        Wear.HELMET -> soldier.helmet
-        else -> return
-    }
     world.items -= item
-    if (old != null) putDown(world, "${row.wear.id}${old.level.ordinal + 1}", left = old.left)
-    val level = ArmourLevel.entries[row.level - 1]
-    if (row.wear == Wear.VEST) soldier.vest = Armour(level, item.left ?: level.vestDurability)
-    else soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+    when (row.wear) {
+        Wear.VEST -> {
+            soldier.vest?.let { putDown(world, "vest${it.level.number}", left = it.left) }
+            val level = ArmourLevel.entries[row.level - 1]
+            soldier.vest = Armour(level, item.left ?: level.vestDurability)
+        }
+        Wear.HELMET -> {
+            soldier.helmet?.let { putDown(world, "helmet${it.level.number}", left = it.left) }
+            val level = ArmourLevel.entries[row.level - 1]
+            soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+        }
+        else -> {
+            if (soldier.pack > 0) putDown(world, "pack${soldier.pack}")
+            soldier.pack = row.level
+        }
+    }
     world.events += Event.Picked(item.itemId, 1)
+    if (row.wear == Wear.PACK) dropOverflow(world)
 }
+
+private val ArmourLevel.number get() = ordinal + 1
+
+/** How close he must pass to pick rounds up by walking, in metres. */
+private const val WALK_OVER = 1.0
 
 /** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
 private fun Soldier.takesByWalking(row: ItemRow): Boolean {
     val calibre = row.calibre ?: return false
     return Slot.entries.any { this[it]?.weapon?.accepts(calibre) == true } && room(row) > 0
+}
+
+/** Rounds that fit a gun he carries go into the reserve without a press. What does not fit stays where it is. */
+internal fun walkOver(world: World) {
+    val soldier = world.soldier
+    if (soldier.hp <= 0.0) return
+    var index = 0
+    while (index < world.items.size) {
+        val item = world.items[index]
+        val row = if (soldier.near(item, WALK_OVER)) itemRow(item.itemId) else null
+        if (row != null && soldier.takesByWalking(row)) takeIntoPack(world, item)
+        // An empty pile has left the list, and the next one stands in its place.
+        if (world.items.getOrNull(index) === item) index++
+    }
 }
 
 /** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */
