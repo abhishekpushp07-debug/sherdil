@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P078 Uniforms, gun colours and helmets: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.22 [SOL] [T1] Keep story pictures unchanged
 - [x] P078.23 [SOL] [T1] Make sure looks never change the rules
 - [x] P078.24 [SOL] [T5] Write the looks guide note
-- [ ] P078.25 [SOL] [T2] Phase gate: prove phase 78 is done
+- [x] P078.25 [SOL] [T2] Phase gate: prove phase 78 is done
 
 ### P078.01  Define the Look type and default   [SOL] [T1]
 Goal:   A soldier look is one small piece of data, and the default matches today.
@@ -252,3 +254,10 @@ Do:     1. Walk the success list of the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; add new ones after the last.
+
+## Verification
+
+- P078.01–.09, .15–.21 and .24 map the 12 uniforms, 8 rifle finishes and 6 helmets into the tactical previews. All 26 PNGs and the full contact sheet matched the inspected set byte for byte. Each group had distinct renders. The two pale contours measured 5.15 to 1 against snow.
+- P078.10–.12 check the left shoulder position, upright stripe order and all four role bands. The enlarged patch had saffron, white and green centers at y 101, 107 and 113.5. The 3D variant uses three embroidered sleeve tabs. V007.09 and .12 check facing, order, surface exposure and skin budgets.
+- P078.13–.14 select a full look at mission start for both cameras. V007.01–.08 add physical helmet covers and rifle finishes on the player and saathi. V007.10–.11 keep the 3D title and Chowki in the worn kit.
+- P078.22–.23 verify fixed story art and an unchanged mission state. The new field appearance is render-only. The store and purchase controls are in P080.
