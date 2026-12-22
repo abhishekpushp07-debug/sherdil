@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P042.16 [SOL] [T1] Check the medals that count it
 - [x] P042.17 [SOL] [T1] Test where it appears
 - [x] P042.18 [SOL] [T1] Test that the bot avoids it
-- [ ] P042.19 [ASTRA] [T5] Bench two hundred of them
+- [x] P042.19 [ASTRA] [T5] Bench two hundred of them
 - [ ] P042.20 [SOL] [T1] Test its name is short enough
 - [ ] P042.21 [SOL] [T1] Check its health table
 - [ ] P042.22 [SOL] [T1] Run the izzat check

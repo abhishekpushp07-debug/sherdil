@@ -67,3 +67,12 @@ Before P031.27, p99 was 23.647, 14.968 and 29.905 ms. A CPU profile of the same 
 On the same Sniper case a second three-run series on CPUs 0 and 4 had p99 values of 6.432, 5.216 and 6.171 ms. The software renderer was assigned CPUs 1–3. These processes still shared the machine's CPU allowance. A 60-second CPU profile attributed 299 samples to walking, 155 to separation and 149 to other enemy updates.
 
 P033.27 rejects obstacles outside a walker's possible overlap before looking up their type or measuring the exact distance. On CPUs 0 and 4, the three means fell from 0.791, 0.909 and 0.940 ms to 0.458, 0.641 and 0.576 ms. The corresponding p99 values were 2.467, 4.378 and 7.002 ms. The worst tail still missed the budget. Movement traces matched the earlier 1,890-step and 290-step trials exactly. These measurements do not establish a steady phone frame rate.
+
+## Enemy crowd timings on 2026-12-22
+
+Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs with a single enemy kind and a limit of 200. The mean comes from the same run. These are simulation costs on the cloud machine, excluding rendering. Each run used CPUs 0 and 4.
+
+| Enemy | Peak alive | Mean ms | p99 ms | Three p99 readings in ms | Conditions |
+| --- | ---: | ---: | ---: | --- | --- |
+| Aam Sipahi | 200 | 0.610 | 4.528 | 6.646, 4.528, 13.570 | Over budget while rendering the squad shot on CPUs 1–3 |
+| Aam Sipahi | 200 | 0.514 | 3.184 | 3.184, 3.297, 3.432 | After encoding finished, same code |
