@@ -61,6 +61,7 @@ val fighter: Pilot = { world ->
         Input(mx = step.x, my = step.y, swap = if (gun.rounds == 0 && spent) Slot.SIDE else null, reload = gun.rounds == 0)
     }
 }
+
 /** The figure of eight in metres, and how many points mark each of its two circles. */
 private const val LOOP_RADIUS = 8.0
 private const val LOOP_POINTS = 24
