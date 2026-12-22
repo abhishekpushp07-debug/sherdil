@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
 import { bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
-import { planePos, tintAlpha } from '../../src/render/hudmath.ts';
+import { crateBob, planePos, tintAlpha } from '../../src/render/hudmath.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -176,4 +176,15 @@ test('hud: no written words in the HUD file', () => {
 test('hud: flare tint', () => {
   assert.deepEqual([-1, 0, 1, 2, 10].map(tintAlpha), [0, 0, 0.06, 0.12, 0.12]);
   assert.match(readFileSync('src/render/draw.ts', 'utf8'), /tintAlpha\(Math.max\(w.goal.flare, p.reveal\)\)/);
+});
+
+test('hud: crate bob', () => {
+  const low = crateBob(0, 0);
+  const high = crateBob(Math.PI / 4, 0);
+  assert.ok(low.lift < high.lift && low.radius > high.radius);
+  for (let tick = 0; tick < 180; tick++) {
+    const { lift, radius } = crateBob(tick * DT, 51);
+    assert.ok(lift >= 0 && lift <= 4 && radius >= 11 && radius <= 15);
+  }
+  assert.match(readFileSync('src/render/draw.ts', 'utf8'), /crateBob\(t, x\)/);
 });

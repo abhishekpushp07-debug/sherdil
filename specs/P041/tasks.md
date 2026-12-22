@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.27 [SOL] [T1] Track the aircraft shadow from the active strike
 - [x] P041.18 [SOL] [T5] Draw the plane shadow over the strike (repaired) (repaired)
 - [x] P041.19 [SOL] [T1] Add a warm light tint for flares
-- [ ] P041.20 [SOL] [T1] Make crates bob with a moving shadow
+- [x] P041.20 [SOL] [T1] Make crates bob with a moving shadow
 - [ ] P041.21 [SOL] [T1] Compute the edge arrow position
 - [ ] P041.22 [SOL] [T1] Choose which pick-ups get arrows
 - [ ] P041.23 [SOL] [T5] Draw arrows toward crates off screen

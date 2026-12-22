@@ -7,7 +7,7 @@ import { vision } from '../core/combat.ts';
 import type { Blast, EnemyKind, GameEvent, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
 import { drawHud } from './hud.ts';
-import { planePos, PLANE_OUTLINE, PLANE_SECONDS, tintAlpha } from './hudmath.ts';
+import { crateBob, planePos, PLANE_OUTLINE, PLANE_SECONDS, tintAlpha } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
 import { arrowList } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
@@ -112,10 +112,10 @@ export function drawObstacle(c: Ctx, kind: ObstacleKind, x: number, y: number, r
 }
 
 export function drawPickup(c: Ctx, kind: PickupKind, x: number, y: number, t: number): void {
-  const bob = Math.sin(t * 4 + x) * 2;
   if (kind === 'josh') { turned(c, x, y, Math.PI / 4, () => box(c, -4, -4, 8, 8, PAL.josh, '#b9770e')); return; }
-  disc(c, x, y + 6, 14, 'rgba(0,0,0,0.16)');
-  const yy = y + bob;
+  const { lift, radius } = crateBob(t, x);
+  disc(c, x, y + 6, radius, 'rgba(0,0,0,0.16)');
+  const yy = y - lift;
   switch (kind) {
     case 'dawai': box(c, x - 12, yy - 10, 24, 20, PAL.white, PAL.ink, 4); box(c, x - 3, yy - 7, 6, 14, PAL.red); box(c, x - 7, yy - 3, 14, 6, PAL.red); break;
     case 'goli': box(c, x - 13, yy - 9, 26, 18, PAL.olive, PAL.oliveDark, 3); for (let i = -1; i <= 1; i++) box(c, x + i * 7 - 2, yy - 6, 4, 12, '#f1c40f', undefined, 2); break;
