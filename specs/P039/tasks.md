@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.18 [SOL] [T1] Return the equipped uniform colours
 - [x] P039.19 [SOL] [T1] Dress soldier and saathi in the uniform
 - [x] P039.20 [SOL] [T1] Test the saathi unlock chain (repaired)
-- [ ] P039.21 [SOL] [T1] Add pure checks for the toli medals
+- [x] P039.21 [SOL] [T1] Add pure checks for the toli medals
 - [ ] P039.22 [SOL] [T1] Wire toli medals including Akela
 - [ ] P039.23 [ASTRA] [T1] Measure rule time with four saathi
 - [ ] P039.24 [ASTRA] [T1] Measure drawing time with four saathi
