@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.10 [ASTRA] [T1] Add damage per weapon to stats (repaired)
 - [x] P030.11 [ASTRA] [T1] Count rifle and LMG damage (repaired)
 - [x] P030.12 [ASTRA] [T1] Count blast, rail and blade damage (repaired)
-- [ ] P030.13 [ASTRA] [T1] Leave helpers and air strikes out
+- [x] P030.13 [ASTRA] [T1] Leave helpers and air strikes out (repaired)
 - [ ] P030.14 [ASTRA] [T3] Prove the golden file is unchanged
 - [ ] P030.15 [SOL] [T1] List the top weapons for results
 - [ ] P030.16 [SOL] [T5] Show weapon damage on the result
@@ -139,7 +139,7 @@ If stuck: The marksman saathi also uses rail, so it must not be counted as the s
 ### P030.13  Leave helpers and air strikes out   [ASTRA] [T1]
 Goal:   Saathi and air strike damage add to the total but to no weapon.
 Read:   src/core/combat.ts, src/core/goals.ts
-Change: test/core.test.ts
+Change: test/app/weapon-damage.test.ts
 Do:     1. Write the test "stats: saathi and air strike add no weapon damage". 2. Make one saathi hit and one hawai blast hit a dummy enemy. 3. Assert damageDealt rises and every byWeapon value stays 0. 4. Fix a follow-up line if any weapon value moved.
 Check:  npm run test:one -- "stats: saathi and air"
 Expect: 1 pass, 0 fail.
