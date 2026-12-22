@@ -21,3 +21,27 @@ export function systemClock(wall = () => Date.now(), timer = () => performance.n
     },
   };
 }
+
+// One wake-up at the next Indian midnight, even in reduced-motion menus.
+// Recompute after every wake-up so a suspended phone can miss several days.
+export function watchIstDay(changed: () => void, wall = () => Date.now(),
+  schedule = (fn: () => void, ms: number) => {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  }) {
+  const day = 86_400_000;
+  let cancel: (() => void) | undefined;
+  let previous = todayIst(wall());
+  function refresh() {
+    cancel?.();
+    const now = wall();
+    const current = todayIst(now);
+    const sinceMidnight = ((now + IST_OFFSET_MS) % day + day) % day;
+    cancel = schedule(refresh, day - sinceMidnight);
+    if (current === previous) return;
+    previous = current;
+    changed();
+  }
+  refresh();
+  return { refresh, pause: () => cancel?.() };
+}

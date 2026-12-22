@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { watchIstDay } from '../../src/platform/clock.ts';
 import { newSave } from '../../src/app/save.ts';
 import { claim } from '../../src/app/daily.ts';
 import { drawDailyScreen } from '../../src/app/daily-screen.ts';
@@ -20,4 +21,29 @@ test('daily wallet: show the resulting balance in all three languages', () => {
     assert.ok(words.includes(t('reward.coins') + ' 1,050'));
     assert.equal(c.getTransform().isIdentity, true);
   }
+});
+
+test('daily midnight: update once in India and recheck the date on return', () => {
+  let now = Date.parse('2026-12-31T18:29:59.500Z');
+  let due = 0, changes = 0;
+  let wake: () => void = () => assert.fail();
+  const day = watchIstDay(() => changes++, () => now, (fn, ms) => {
+    assert.equal(due, 0);
+    due = ms;
+    wake = fn;
+    return () => { due = 0; };
+  });
+  assert.equal(due, 500);
+  now += 500;
+  wake();
+  assert.equal(changes, 1);
+  assert.equal(due, 86_400_000);
+  day.pause();
+  assert.equal(due, 0);
+  now += 4 * 86_400_000 + 100;
+  day.refresh();
+  day.refresh();
+  assert.equal(changes, 2);
+  assert.equal(due, 86_399_900);
+  day.pause();
 });

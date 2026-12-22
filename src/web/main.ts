@@ -29,7 +29,7 @@ import { type MedalId, MEDAL_IDS, award, awardClaim, factsFromWorld, medalProgre
 import { createShopController } from '../app/shop-controller.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
-import { systemClock } from '../platform/clock.ts';
+import { systemClock, watchIstDay } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import kitArt from '../../art/valley/kit.webp';
 import epilogueArt from '../../art/valley/epilogue.webp';
@@ -1751,16 +1751,25 @@ blockGestures(canvas);
 watchSize(window, layout);
 layout();
 
+const calendar = watchIstDay(() => {
+  if (!route) return;
+  const id = top(route.stack);
+  if (id === 'home') home.enter();
+  if (id === 'home' || id === 'daily') invalidate();
+});
+
 // A trip to the lock screen or another tab must never cost the player a mission.
 watchPage(window, document, () => {
   saver.flush();
   pageAway = true;
+  calendar.pause();
   void setHidden(liveSfx, true);
   if (music) stopMusic(music);
   resetInput(true);
   syncAvailability();
 }, () => {
   pageAway = false;
+  calendar.refresh();
   void setHidden(liveSfx, false).then(syncScore);
   syncAvailability();
 });

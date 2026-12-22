@@ -21,6 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.15 [SOL] [T5] Claim when the button is tapped (repaired)
 - [x] P082.16 [SOL] [T1] Badge the home button when unclaimed
 - [x] P082.28 [SOL] [T1] Show the live wallet over the Kashmir campaign scenery
+- [x] P082.29 [SOL] [T1] Refresh the claimed screen and home badge at Indian midnight
 - [ ] P082.17 [ASTRA] [T1] Give the server claim a typed result
 - [ ] P082.18 [ASTRA] [T1] Claim online with an offline fallback
 - [ ] P082.19 [ASTRA] [T1] Treat a slow server as offline
@@ -280,5 +281,14 @@ Read:   src/app/daily-screen.ts, src/web/main.ts, test/app/daily-wallet.test.ts
 Change: src/app/daily-screen.ts, src/web/main.ts, test/app/daily-wallet.test.ts
 Do:     Use the campaign backdrop and match the home wallet formatting.
 Check:  npm run test:one -- "daily wallet: show"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P082.29  Refresh the claimed screen and home badge at Indian midnight   [SOL] [T1]
+Goal:   Refresh the day boundary while the page is open or after returning to the game.
+Read:   src/platform/clock.ts, src/web/main.ts, test/app/daily-wallet.test.ts
+Change: src/platform/clock.ts, src/web/main.ts, test/app/daily-wallet.test.ts
+Do:     Recalculate the exact next IST midnight when returning, and pause the timer while hidden.
+Check:  npm run test:one -- "daily midnight: update once"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.
