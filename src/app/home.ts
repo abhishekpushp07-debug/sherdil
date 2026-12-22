@@ -1,3 +1,6 @@
+import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
+import { SCREENS } from './screens.ts';
+import type { Controller } from './router.ts';
 import type { Save } from './save.ts';
 
 export type HomeView = {
@@ -49,4 +52,36 @@ export function actionFor(content: string): HomeAction | null {
     case 'menu.settings': return 'settings';
     default: return null;
   }
+}
+
+type HomeOptions = {
+  getSave(): Save;
+  today(): string;
+  t(key: string): string;
+  getPressed(nowMs: number): ScreenDrawOptions['pressed'];
+};
+
+const homeLayout = SCREENS.find(screen => screen.id === 'home')!;
+
+export function createHomeController(options: HomeOptions) {
+  function read() {
+    return homeView(options.getSave(), options.today());
+  }
+  let view = read();
+  return {
+    enter() { view = read(); },
+    leave() {},
+    get view() { return view; },
+    action(_content: string) { return { kind: 'stay' } as const; },
+    draw(c, now) {
+      const pressed = options.getPressed(now);
+      drawScreen(c, homeLayout, options.t, {
+        values: {
+          coins: { caption: String(view.coins), fraction: 0 },
+          stars: { caption: String(view.stars) + ' / ' + view.maxStars, fraction: view.stars / view.maxStars },
+        },
+        ...(pressed && { pressed }),
+      });
+    },
+  } satisfies Controller & { readonly view: HomeView };
 }

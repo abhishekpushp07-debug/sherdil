@@ -1,3 +1,5 @@
+import { createHomeController } from '../app/home.ts';
+import { systemClock } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import epilogueArt from '../../art/valley/epilogue.webp';
 import { startupText } from '../app/startup.ts';
@@ -562,11 +564,15 @@ const storyCards = createStoryController('intro', set => {
   reduced: () => !!reducedMotion?.matches,
   invalidate: () => { if (!pageAway) invalidate(); },
 });
+const home = createHomeController({
+  getSave: () => save, today: systemClock().today, t: L, getPressed,
+});
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
   story: storyCards,
+  home,
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
