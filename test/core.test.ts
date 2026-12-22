@@ -9,7 +9,7 @@ import { applyChoice, rollChoices } from '../src/core/levelup.ts';
 import { rngNew, rnd } from '../src/core/rng.ts';
 import { fingerprint, runMission } from '../src/core/run.ts';
 import { createWorld, revive, stars, step } from '../src/core/sim.ts';
-import { addBlast, hurtEnemy, updateBlasts, updateShots } from '../src/core/combat.ts';
+import { addBlast, hurtEnemy, hurtPlayer, updateBlasts, updateShots } from '../src/core/combat.ts';
 import { spawn } from '../src/core/foes.ts';
 import type { Input, World } from '../src/core/types.ts';
 
@@ -285,4 +285,30 @@ test('revive: no damage for three seconds', () => {
   assert.deepEqual(w.events.map(e => e.type), ['boom']);
   assert.equal(w.p.hp, hp);
   assert.deepEqual(w.stats, stats);
+});
+
+test('revive: damage returns after three seconds', () => {
+  const w = fallen();
+  assert.ok(revive(w));
+  w.status = 'choosing';
+  w.choices = [{ kind: 'weapon', id: 'insas', toLevel: 2 }];
+  step(w, still);
+  step(w, { ...still, pick: 0 });
+  assert.equal(w.safe, 3);
+  assert.equal(w.tick, 0);
+
+  const hp = w.p.hp;
+  for (let tick = 1; tick <= 91; tick++) {
+    addBlast(w, 'them', w.p.pos, 50, 1, DT, 'shell');
+    step(w, still);
+    if (tick <= 90) assert.equal(w.p.hp, hp, 'protected tick ' + tick);
+    assert.equal(w.safe > 0, tick < 90);
+  }
+  assert.equal(w.safe, 0);
+  assert.equal(w.tick, 91);
+  assert.ok(w.stats.hurtBy.shell > 0);
+  const before = w.p.hp;
+  hurtPlayer(w, 1, 'bullet');
+  assert.ok(w.p.hp < before);
+  assert.ok(w.stats.hurtBy.bullet > 0);
 });

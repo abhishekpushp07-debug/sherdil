@@ -117,6 +117,8 @@ export function step(w: World, input: Input): void {
   updateGoal(w, t);
   if (p.hp <= 0 && w.status === 'playing') { p.hp = 0; w.status = 'lost'; w.events.push({ type: 'end', won: false }); }
   checkLevelUp(w);
+  // Spend protection after damage. Counting whole ticks avoids a fractional 91st tick.
+  if (w.safe > 0) w.safe = Math.max(0, Math.round(w.safe / DT) - 1) * DT;
 }
 
 /** One star for the win, one for being quick (or for kills when the clock is fixed), one for staying healthy. */
