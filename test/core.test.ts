@@ -425,3 +425,4 @@ function testCoverFire(prefix: string, kind: ObstacleKind, coverage: 0 | 0.5 | 1
 testCoverFire('cover rock fire', 'rock', 1, true);
 testSolidMove('cover sandbag move', 'sandbag');
 testCoverFire('cover sandbag fire', 'sandbag', 0.5, false);
+testSolidMove('cover post move', 'post');
