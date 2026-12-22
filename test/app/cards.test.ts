@@ -68,6 +68,22 @@ test('cards: passive totals', () => {
   assert.equal(describe({ kind: 'passive', id: 'dawai', toLevel: 5 }, world).numbers[0]?.to, 2);
 });
 
+test('cards: passive now and next', () => {
+  const world = createWorld(missionById(1), 9, loadoutFor([], 0));
+  const cases = [
+    { id: 'jacket', from: 16, to: 24 },
+    { id: 'helmet', from: 140, to: 160 },
+    { id: 'dawai', from: 0.8, to: 1.2 },
+  ] as const;
+  for (const { id, from, to } of cases) {
+    applyChoice(world, { kind: 'passive', id, toLevel: 1 });
+    applyChoice(world, { kind: 'passive', id, toLevel: 2 });
+    const row = describe({ kind: 'passive', id, toLevel: 3 }, world).numbers[0];
+    assert.equal(row?.from, from, id);
+    assert.equal(row?.to, to, id);
+  }
+});
+
 test('cards: three cards are written with names, tags and actual values', () => {
   const w = createWorld(missionById(1), 4, loadoutFor([], 0));
   w.p.hp = 80;
