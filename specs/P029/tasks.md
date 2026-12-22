@@ -29,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.24 [SOL] [T1] Offer nothing on the second death
 - [x] P029.27 [SOL] [T1] Keep simultaneous bridge and health losses final
 - [x] P029.28 [SOL] [T1] Replay a health revival at its exact tick
+- [x] P029.29 [SOL] [T1] Record accepted revivals from live play
 - [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29
 
 ### P029.01  Add the revived flag to the world   [ASTRA] [T1]
@@ -281,4 +282,13 @@ Change: src/core/replay.ts, test/app/replay.test.ts
 Do:     Only accept a valid recorded health defeat at that tick.
 Check:  npm run test:one -- "replay: one health revival"
 Expect: One pass and existing replay data unchanged.
+If stuck: Keep the same indicators in both game views.
+
+### P029.29  Record accepted revivals from live play   [SOL] [T1]
+Goal:   Preserve the actual tick of a successful recovery.
+Read:   src/web/main.ts
+Change: src/web/main.ts
+Do:     Mark the live log once and keep synthetic defeats unrecorded.
+Check:  LOOK: npm run build, accept a genuine defeat and finish the mission.
+Expect: One run is saved with the original time, experience and kills retained on recovery.
 If stuck: Keep the same indicators in both game views.

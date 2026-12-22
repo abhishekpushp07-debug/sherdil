@@ -997,6 +997,7 @@ function tapChance(x: number, y: number): void {
       if (screen !== current || world !== stopped) return;
       current.offer = answer;
       if (offerOutcome(answer) === 'resume') {
+        if (recorder) recorder.log.reviveAt = stopped.tick;
         resetInput();
         loop = loopSpeed(loopNew(), loop.speed);
         pauseState = { kind: 'running' };
