@@ -447,3 +447,20 @@ test('valley: sniper dashes widen during lock without shifting the end of the wa
     assert.ok(Math.abs(tip.z-y/20) < .00001);
   }
 });
+
+test('valley: nearby cases cast and receive light on the snow without a permanent shadow pass', () => {
+  const world = worldFor(1), effects = makeEffects(), fx = fxNew(false);
+  const cases = instanced(effects.root, 'pickup-cases');
+  const { x, y } = world.p.pos;
+  world.pickups = [{ kind: 'dawai', pos: { x: x + 320, y }, value: 1 }];
+  effects.update(world, fx);
+  assert.equal(cases.count, 9);
+  assert.equal(cases.castShadow, false);
+  world.pickups[0]!.pos.x = x + 45;
+  effects.update(world, fx);
+  assert.ok(cases.castShadow && cases.receiveShadow);
+  world.pickups[0]!.value = -1;
+  effects.update(world, fx);
+  assert.equal(cases.castShadow, false);
+  assert.equal(cases.count, 0);
+});

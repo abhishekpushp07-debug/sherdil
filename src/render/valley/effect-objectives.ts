@@ -2,7 +2,7 @@ import { BoxGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMat
 import type { Group } from 'three';
 import { ENEMIES } from '../../core/data/enemies.ts';
 import { bossShielded } from '../../core/foes.ts';
-import { clamp } from '../../core/geom.ts';
+import { clamp, dist2 } from '../../core/geom.ts';
 import { STOP_R } from '../../core/goals.ts';
 import type { World } from '../../core/types.ts';
 import { destination } from '../destination.ts';
@@ -36,6 +36,7 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
   const rings = instances('objective-ring', flatRing(0.97), outline, 1);
   const borders = instances('objective-border', blocks, outline, 4);
   const cases = instances('pickup-cases', blocks, prop, 96);
+  cases.mesh.receiveShadow = true;
   const canisters = instances('pickup-canisters', new CylinderGeometry(0.5, 0.5, 1, 8), prop, 224);
   const progress = new Mesh(flatRing(0.94, PROGRESS_SEGMENTS), new MeshBasicMaterial({
     color: 0xf3d49c, transparent: true, opacity: 0.91, depthWrite: false,
@@ -114,6 +115,7 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
   const pools = [rings, borders, cases, canisters];
   return (world, sight) => {
     for (const pool of pools) pool.reset();
+    cases.mesh.castShadow = false;
     progress.visible = false;
     if (shield) shield.visible = false;
     mark(world, sight);
@@ -157,7 +159,11 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
       if (kind !== 'josh' && kind !== 'dawai' && kind !== 'goli') continue;
       if (value < 0 || !seen(sight, pos.x, pos.y)) continue;
       if (kind === 'josh') canisters.put(pos.x * METRES, .06, pos.y * METRES, .28, .09, .28, AMBER);
-      else fitCase(pos.x * METRES, pos.y * METRES, kind === 'dawai');
+      else {
+        // Submit a single shared shadow batch only near a visible supply.
+        if (dist2(sight.pos, pos) < (14 / METRES) ** 2) cases.mesh.castShadow = true;
+        fitCase(pos.x * METRES, pos.y * METRES, kind === 'dawai');
+      }
     }
     for (const pool of pools) pool.commit();
   };
