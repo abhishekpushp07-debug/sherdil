@@ -14,6 +14,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `validate` | Check game tables, translations, exclusions and eight design files | not measured | After changing data or design files |
 | `which` | Select relevant checks for a set of paths or the working tree | not measured | To identify affected suites before checking |
 | `sim` | Run scripted pilots over missions and seeds | not measured | When changing balance, e.g. `-- all 10` |
+| `bench` | Time playing steps after warm-up and report peak enemies and shots | not measured | When measuring rules performance, e.g. `-- 1 30` |
 | `build` | Bundle the offline game into out/sherdil.html and its legacy alias | 0.50 | To try a browser change or package the game |
 | `test:server` | Test the schema and access rules in memory | 14.50 | After a database change |
 | `gate` | Run the checks selected for the phase and verify its checklist | not measured | At the end of a phase |

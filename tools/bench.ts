@@ -50,13 +50,15 @@ export function refillHealth(player: Pick<Player, 'hp' | 'maxHp'>): void {
 }
 
 /** Time playing steps after warm-up, in milliseconds, excluding bot decisions and card picks. */
-export function benchRun(a: BenchArgs): { times: number[]; runs: number; played: number } {
+export function benchRun(a: BenchArgs): {
+  times: number[]; runs: number; played: number; peakEnemies: number; peakShots: number;
+} {
   const base = missionById(a.mission);
   const m: MissionDef = a.only === null ? base
     : { ...base, placed: [], maxAlive: a.count, waves: [{ from: 0, to: 99999, kind: a.only, every: 0.1, batch: 6, where: 'ring' }] };
   const loadout = expectedLoadout(a.mission);
   const times: number[] = [];
-  let runs = 0, played = 0;
+  let runs = 0, played = 0, peakShots = 0;
   mostAlive = 0;
   const warmup = 90;
   const ticks = Math.round(a.seconds / DT);
@@ -77,16 +79,19 @@ export function benchRun(a: BenchArgs): { times: number[]; runs: number; played:
       }
       if (playing) played++;
       if (w.enemies.length > mostAlive) mostAlive = w.enemies.length;
+      if (w.shots.length > peakShots) peakShots = w.shots.length;
     }
   }
-  return { times, runs, played };
+  return { times, runs, played, peakEnemies: mostAlive, peakShots };
 }
 
 function main(): void {
   const a = parseArgs(process.argv.slice(2));
-  const { times: t } = benchRun(a);
-  const what = [`mission ${a.mission}`, `${a.seconds} s`, a.weapon ? `${a.weapon} level ${a.level}` : '', a.only ? `only ${a.only} x ${a.count}` : ''].filter(Boolean).join(', ');
-  console.log(`${what}: ${t.length} ticks, most alive ${mostAlive}, mean ${mean(t).toFixed(3)} ms, slowest 1 percent ${percentile(t, 99).toFixed(3)} ms`);
+  const { times, peakEnemies, peakShots } = benchRun(a);
+  const max = times.reduce((largest, ms) => Math.max(largest, ms), 0);
+  const what = [`mission ${a.mission}`, `${a.seconds} s`, a.alive ? 'alive' : '',
+    a.weapon ? `${a.weapon} level ${a.level}` : '', a.only ? `only ${a.only} x ${a.count}` : ''].filter(Boolean).join(', ');
+  console.log(`${what}: ${times.length} ticks, mean ${mean(times).toFixed(3)} ms, p99 ${percentile(times, 99).toFixed(3)} ms, max ${max.toFixed(3)} ms, peak enemies ${peakEnemies}, peak shots ${peakShots}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) { try { main(); } catch (e) { console.error(String(e instanceof Error ? e.message : e)); process.exit(2); } }
