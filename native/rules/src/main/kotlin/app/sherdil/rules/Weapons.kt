@@ -20,9 +20,6 @@ enum class Sight(val id: String, val limit: Double) {
     IRON("iron", 80.0), REDDOT("reddot", 80.0), X2("x2", 140.0), X4("x4", 220.0), X8("x8", 320.0)
 }
 
-/** How rare a find is, from the plainest to the best. */
-enum class Tier(val id: String) { AAM("aam"), ACHHA("achha"), DURLABH("durlabh"), KHAAS("khaas") }
-
 /** The places on a gun where something can be fitted. */
 enum class Attachment(val id: String) {
     MUZZLE("muzzle"), SIGHT("sight"), MAG("mag"), GRIP("grip"), UNDER("under"), BIPOD("bipod")
@@ -149,6 +146,10 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
     /** A quarter of the magazine or less is left. A gun that holds one round is never low. */
     val low get() = weapon.magazine > 1 && rounds <= weapon.magazine / 4
 
+    /** The special rounds loaded in it, or null for ball. These two only travel with the gun and change nothing yet. */
+    var ammoType: String? = null
+    var attachments: List<String> = emptyList()
+
     fun copy() = Gun(serial, weapon, rounds).also {
         it.mode = mode
         it.bloom = bloom
@@ -156,6 +157,8 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
         it.cooldown = cooldown
         it.burstShots = burstShots
         it.warned = warned
+        it.ammoType = ammoType
+        it.attachments = attachments
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -168,6 +171,8 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
         add(cooldown)
         add(burstShots)
         add(warned)
+        addOptional(ammoType) { add(it) }
+        addAll(attachments) { add(it) }
     }
 }
 

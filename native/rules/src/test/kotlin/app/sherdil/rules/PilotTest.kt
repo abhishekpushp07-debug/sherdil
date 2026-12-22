@@ -35,6 +35,8 @@ class PilotTest {
         assertEquals(south, at(500))
         assertEquals(east, at(29), "A script has no memory")
         assertEquals(Input(), script()(world))
+        world.tick = 30
+        assertEquals(south, script(30L to south, 5L to east)(world), "The order of writing does not matter")
     }
 
     @Test

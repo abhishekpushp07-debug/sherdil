@@ -245,7 +245,7 @@ class SlotsTest {
     fun `Slots · a drop gives up a reload but never a swap or a locked belt`() {
         val reloading = duel().also { it.soldier.gun!!.rounds = 7 }
         repeat(40) { reloading.play(Input(holdFire = true, reload = true)) }
-        assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), reloading.play(drop))
+        assertEquals(listOf(Event.ReloadCancelled(Weapon.INSAS), Event.Dropped("insas", 1)), reloading.play(drop))
         assertEquals(7 to 90, reloading.items.single().gun!!.rounds to reloading.soldier.ammo[Calibre.MM556])
 
         val swapping = duel()
@@ -305,6 +305,7 @@ class SlotsTest {
         assertNull(soldier[Slot.LONG1])
 
         val near = world.lay(Weapon.AK, 11, away = 2.0)
+        world.play(calm)
         world.play(calm.copy(take = near.id))
         assertSame(near.gun, soldier[Slot.LONG1], "An empty place takes it and he gives nothing up")
         assertEquals(listOf(far), world.items)
