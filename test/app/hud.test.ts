@@ -1,4 +1,4 @@
-import { healthView } from '../../src/render/hud.ts';
+import { healthView, pulseAlpha } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -66,4 +66,15 @@ test('hud: health colour changes under 30 percent', () => {
   assert.equal(healthView(-1, 100).fill, 0);
   assert.equal(healthView(90, 75).fill, 1);
   assert.equal(healthView(29.8, 100).low, true);
+});
+
+test('hud: pulse only when low', () => {
+  for (let tick = 0; tick < 30; tick++) {
+    assert.equal(pulseAlpha(false, tick), 1);
+    const a = pulseAlpha(true, tick);
+    assert.ok(a >= 0.55 && a <= 1);
+    assert.equal(pulseAlpha(true, tick + 15), a);
+  }
+  assert.equal(pulseAlpha(true, 0), 1);
+  assert.ok(pulseAlpha(true, 7) < 0.56);
 });

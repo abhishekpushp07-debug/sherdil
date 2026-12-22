@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P023.01 [SOL] [T5] Move the HUD into its own file
 - [x] P023.02 [SOL] [T1] Draw the health bar with low colour (repaired)
-- [ ] P023.03 [SOL] [T1] Pulse the bar when health is low
+- [x] P023.03 [SOL] [T1] Pulse the bar when health is low (repaired)
 - [ ] P023.04 [SOL] [T1] Draw josh bar and level
 - [ ] P023.05 [SOL] [T1] Show the clock the right way
 - [ ] P023.06 [SOL] [T1] Draw the kill counter
@@ -49,7 +49,7 @@ If stuck: Exactly 30 percent is not low, and the fraction must never go below ze
 ### P023.03  Pulse the bar when health is low   [SOL] [T1]
 Goal:   pulseAlpha is a steady 1 when healthy and swings every 15 ticks when health is low.
 Read:   src/render/hud.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts
 Do:     1. Write the test "hud: pulse only when low": steady when not low, 0.55 to 1 over 15 ticks when low. 2. Add pulseAlpha(low, tick) returning 1 when not low. 3. When low, swing between 0.55 and 1 with a 15 tick period. 4. Draw a light outline around the bar using that value.
 Check:  npm run test:one -- "hud: pulse only"
 Expect: 1 pass, 0 fail

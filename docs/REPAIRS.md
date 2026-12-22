@@ -57,3 +57,5 @@ P021.10 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/render
 P022.05 | missing file | was: src/app/brief.ts, test/app/brief.test.ts | now: src/app/brief.ts, test/app/brief.test.ts, src/app/briefing.ts. Share the existing briefing criteria so there is only one source of star goals.
 
 P023.02 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Clamp health and warn below thirty percent and expose its helper to both cameras.
+
+P023.03 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Pulse the critical health outline on the simulation clock and expose its helper to both cameras.
