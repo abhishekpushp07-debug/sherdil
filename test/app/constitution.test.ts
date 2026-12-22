@@ -284,3 +284,28 @@ test('constitution: core cannot use effects', () => {
   assert.deepEqual(checkSource(path, '// fxStep()\nimport "./sim.ts";\nconst note = "fxNew()";'), []);
   assert.deepEqual(checkSource('src/web/main.ts', text), []);
 });
+
+test('constitution: payment words are flagged', t => {
+  const path = 'src/shop.ts';
+  const words = ['billing', 'PAYMENT', 'purchase', 'Upi', 'paywall', 'Rupee', '₹50'];
+  const source = ['// occupied, purchaser, postpaidBilling, upiCode, rupees, pre_payment',
+    ...words.map(word => '// "' + word + '"')].join('\r\n');
+  assert.deepEqual(checkSource(path, source), words.map((_, i) => ({
+    path, line: i + 2, rule: 'payment-words',
+  })));
+
+  const folder = mkdtempSync(join(tmpdir(), 'sherdil-words-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, 'src'));
+  mkdirSync(join(folder, 'design', 'nested'), { recursive: true });
+  writeFileSync(join(folder, 'src', 'prompt.html'), '<p>\nPaywall</p>');
+  writeFileSync(join(folder, 'design', 'nested', 'offer.json'), '[\n  "ok",\n  "₹10"\n]');
+  const tool = join(process.cwd(), 'tools/constitution-check.ts');
+  const run = (cwd: string) => spawnSync(process.execPath, [tool], { cwd, encoding: 'utf8' });
+  const bad = run(folder);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /src\/prompt\.html:2: payment-words/);
+  assert.match(bad.stderr, /design\/nested\/offer\.json:3: payment-words/);
+  const clean = run(process.cwd());
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+});

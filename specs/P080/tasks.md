@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.20 [SOL] [T1] Play locked and say why (repaired)
 - [x] P080.26 [SOL] [T1] Name the mission settlement earnings in code and checks
 - [x] P080.30 [SOL] [T1] Keep tutorial and mission route checks aligned with the earnings summary
-- [ ] P080.21 [ASTRA] [T1] Fail the build on any payment word
+- [x] P080.21 [ASTRA] [T1] Fail the build on any payment word
 - [ ] P080.22 [SOL] [T1] Check shop spends only coins and stars
 - [ ] P080.23 [SOL] [T5] Fit shop text in three languages
 - [ ] P080.24 [SOL] [T5] Walk through buying and wearing once

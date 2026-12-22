@@ -140,8 +140,22 @@ function appWords(code: Token[], report: (line: number, rule: string) => void): 
   }
 }
 
-export function checkSource(path: string, text: string): Violation[] {
+// Check comments, display strings and data verbatim, before tokenisation.
+// The currency sign can abut a digit. The named terms must stand alone.
+const paymentWord = /₹|(?<!\p{ID_Continue})(?:billing|payment|purchase|upi|paywall|rupee)(?!\p{ID_Continue})/iu;
+
+function paymentIssues(path: string, text: string): Violation[] {
   const issues: Violation[] = [];
+  if (paymentWord.test(text)) {
+    for (const [i, line] of text.split(/\r\n?|[\n\u2028\u2029]/).entries()) {
+      if (paymentWord.test(line)) issues.push({ path, line: i + 1, rule: 'payment-words' });
+    }
+  }
+  return issues;
+}
+
+export function checkSource(path: string, text: string): Violation[] {
+  const issues = paymentIssues(path, text);
   const last = new Map<string, number>();
   function report(line: number, rule: string) {
     if (last.get(rule) === line) return;
@@ -190,14 +204,16 @@ export function checkSource(path: string, text: string): Violation[] {
   return issues;
 }
 
-function main(folder: string): void {
+function main(folders: string[]): void {
   const issues: Violation[] = [];
-  const entries = readdirSync(folder, { recursive: true, withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
-    const file = join(entry.parentPath, entry.name);
-    const path = relative(process.cwd(), file).split(sep).join('/');
-    issues.push(...checkSource(path, readFileSync(file, 'utf8')));
+  for (const folder of folders) {
+    for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const file = join(entry.parentPath, entry.name);
+      const path = relative(process.cwd(), file).split(sep).join('/');
+      const scan = entry.name.endsWith('.ts') ? checkSource : paymentIssues;
+      issues.push(...scan(path, readFileSync(file, 'utf8')));
+    }
   }
   if (!issues.length) {
     console.log('constitution OK');
@@ -209,4 +225,4 @@ function main(folder: string): void {
   process.exitCode = 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv[2] ?? 'src');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv[2] ? process.argv.slice(2) : ['src', 'design']);
