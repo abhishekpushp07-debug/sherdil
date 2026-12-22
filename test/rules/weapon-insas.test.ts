@@ -119,3 +119,38 @@ test('insas: a round stops after piercing', () => {
     assert.equal(world.shots.length, 0);
   }
 });
+
+test('insas: rate changes', () => {
+  function triggers(powers: Partial<Pick<World['p'], 'gussa' | 'goli' | 'carrying'>>): number {
+    const world = makeRange();
+    // Level 2's 0.39 second cooldown keeps the expected ratios within one 30 Hz trigger.
+    world.p.weapons.insas = 2;
+    Object.assign(world.p, powers);
+    let count = 0;
+    for (let tick = 0; tick < 10 / DT; tick++) {
+      tickRange(world);
+      count += insasTriggers(world);
+    }
+    return count;
+  }
+
+  const normal = triggers({});
+  assert.equal(normal, 25);
+  // Keep each modifier active for the entire measurement, independent of its pickup duration.
+  const modifiers = [[triggers({ gussa: 11 }), 2], [triggers({ goli: 11 }), 1.5], [triggers({ carrying: 1 }), 0.5]] as const;
+  for (const [count, multiplier] of modifiers) {
+    assert.ok(Math.abs(count - normal * multiplier) <= 1, `rate ${multiplier}, Count: ${count}`);
+  }
+
+  function damageOfOneHit(gussa: number): number {
+    const world = makeRange();
+    world.p.gussa = gussa;
+    fireWeapons(world);
+    assert.equal(world.shots.length, 1);
+    for (let tick = 0; tick < 10 && world.shots.length > 0; tick++) updateShots(world);
+    return world.stats.damageDealt;
+  }
+  const damage = damageOfOneHit(0);
+  assert.equal(damage, 9);
+  assert.equal(damageOfOneHit(1), damage * 2);
+});
