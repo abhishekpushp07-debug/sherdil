@@ -3,9 +3,10 @@ import test from 'node:test';
 import { describe, numberLine } from '../../src/app/cards.ts';
 import { MAX_SAATHI_LEVEL, MAX_WEAPON_LEVEL, PASSIVES, PASSIVE_IDS, SAATHI, SAATHI_ORDER, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { tr } from '../../src/core/data/strings.ts';
+import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { applyChoice } from '../../src/core/levelup.ts';
 import { createWorld } from '../../src/core/sim.ts';
+import type { Choice } from '../../src/core/types.ts';
 
 function worldForCards() {
   return createWorld(missionById(1), 42, expectedLoadout(1));
@@ -128,4 +129,45 @@ test('cards: number line reads old arrow new', () => {
   assert.equal(numberLine({ key: 'card.num.guard', from: 0, to: 8, unit: '%' }, english), 'Block 0 → 8%');
   assert.equal(numberLine({ key: 'card.num.regen', to: 1.2, unit: '/s' }, english), 'Recovery 1.2/s');
   assert.equal(numberLine({ key: 'card.num.damage', to: 24.00 }, english), 'Damage 24');
+});
+
+test('cards: every possible card is complete', () => {
+  const world = worldForCards();
+  const complete = (choice: Choice) => {
+    const view = describe(choice, world);
+    const message = JSON.stringify(choice);
+    assert.ok(view.icon, message);
+    assert.ok(view.numbers.length > 0, message);
+    const keys = [view.nameKey, view.textKey, ...view.numbers.map((row) => row.key)];
+    if (view.tag.kind === 'new') keys.push('card.new');
+    if (view.tag.kind === 'level') keys.push('hud.level');
+    for (const key of keys) {
+      const values = STRINGS[key];
+      assert.equal(values?.length, 3, key);
+      for (const value of values ?? []) assert.ok(value.trim(), key);
+    }
+    for (const row of view.numbers) {
+      assert.ok(Number.isFinite(row.to), message);
+      if ('from' in row) assert.ok(Number.isFinite(row.from), message);
+    }
+  };
+
+  for (const id of WEAPON_IDS) {
+    for (let toLevel = 1; toLevel <= MAX_WEAPON_LEVEL; toLevel++) {
+      world.p.weapons[id] = toLevel - 1;
+      complete({ kind: 'weapon', id, toLevel });
+    }
+  }
+  for (const id of PASSIVE_IDS) {
+    for (let toLevel = 1; toLevel <= PASSIVES[id].maxLevel; toLevel++) {
+      world.p.passives[id] = toLevel - 1;
+      complete({ kind: 'passive', id, toLevel });
+    }
+  }
+  for (const add of SAATHI_ORDER) complete({ kind: 'saathi', add, toLevel: 1 });
+  for (let toLevel = 2; toLevel <= MAX_SAATHI_LEVEL; toLevel++) {
+    world.saathiLevel = toLevel - 1;
+    complete({ kind: 'saathi', add: null, toLevel });
+  }
+  complete({ kind: 'heal' });
 });

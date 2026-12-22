@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.18 [SOL] [T1] Pick with keys 1 2 3 in dev
 - [x] P024.19 [SOL] [T1] Add the card sound recipe
 - [x] P024.20 [SOL] [T1] Play levelup when cards open
-- [ ] P024.21 [SOL] [T1] Test describe on every possible card
+- [x] P024.21 [SOL] [T1] Test describe on every possible card (repaired)
 - [ ] P024.22 [SOL] [T5] Read the cards in all languages
 - [ ] P024.23 [SOL] [T1] Check many level-ups in a row
 - [ ] P024.24 [SOL] [T2] Run all card tests together
@@ -211,7 +211,7 @@ If stuck: The current loop handles events only when not choosing, so the level-u
 ### P024.21  Test describe on every possible card   [SOL] [T1]
 Goal:   One test builds every card the game can offer and finds no missing name, text or number.
 Read:   src/app/cards.ts
-Change: test/app/cards.test.ts
+Change: test/app/card-values.test.ts
 Do:     1. Write the test "cards: every possible card is complete". 2. Build choices for all weapon levels, passive levels, saathi adds, squad levels and heal. 3. Check all keys exist in three languages. 4. Check no number is undefined or NaN.
 Check:  npm run test:one -- "cards: every possible card"
 Expect: 1 pass, 0 fail

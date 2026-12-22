@@ -116,3 +116,5 @@ P024.15 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: sr
 P024.16 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/card-selection.ts, test/app/card-selection.test.ts. Keep card values and touch selection independently testable.
 
 P024.17 | missing file | was: src/web/main.ts, src/app/cards.ts | now: src/web/main.ts, src/app/card-face.ts. Transform the individual card at its drawing boundary. Keep simulation input separate.
+
+P024.21 | missing file | was: test/app/cards.test.ts | now: test/app/card-values.test.ts. Keep card values and touch selection independently testable.
