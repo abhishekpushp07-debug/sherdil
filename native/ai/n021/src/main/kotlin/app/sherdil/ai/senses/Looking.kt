@@ -28,5 +28,5 @@ fun noticeSeconds(metres: Double, range: Double, stance: Stance, gait: Gait) =
 internal fun noticeTime(world: World, foe: Foe): Double {
     val soldier = world.soldier
     if (!canSee(world, foe, soldier)) return Double.POSITIVE_INFINITY
-    return noticeSeconds(distance(foe.pos, soldier.pos), foe.kind.sight, soldier.stance, Gait.STILL) * Senses.of(world)[foe].noticeFactor
+    return noticeSeconds(distance(foe.pos, soldier.pos), foe.kind.sight, soldier.stance, soldier.gait) * Senses.of(world)[foe].noticeFactor
 }

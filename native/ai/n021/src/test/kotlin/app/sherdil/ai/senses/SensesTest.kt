@@ -97,6 +97,23 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · the soldier gait changes the notice time`() {
+        val times = mapOf(Gait.STILL to 1.2, Gait.WALK to 0.96, Gait.RUN to 0.6, Gait.SPRINT to 0.36)
+        for ((gait, seconds) in times) {
+            val world = duel(30.0).also { it.soldier.gait = gait }
+            assertEquals(seconds, noticeTime(world, world.foes[0]), 1e-12, "$gait")
+        }
+
+        // The gait comes from the player's own stick. One step sideways hardly changes the distance.
+        val world = duel(30.0)
+        val sticks = listOf(Input(mx = 0.4) to 0.96, Input(mx = 0.8) to 0.6, Input(mx = 1.0, sprint = true) to 0.36, Input() to 1.2)
+        for ((input, seconds) in sticks) {
+            Rules.BASE.step(world, input)
+            assertEquals(seconds, noticeTime(world, world.foes[0]), 0.001, "$input")
+        }
+    }
+
+    @Test
     fun `Senses · the newest clue wins unless he sees the soldier now`() {
         val seen = Vec2(1.0, 1.0)
         val sound = Vec2(9.0, 9.0)
