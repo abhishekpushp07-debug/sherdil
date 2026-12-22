@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P068.13 [SOL] [T1] Choose its music
 - [x] P068.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [x] P068.26 [SOL] [T1] Preserve first sightings through urgent warnings and card screens
-- [ ] P068.15 [SOL] [T1] Check first-time lines fire here
+- [x] P068.15 [SOL] [T1] Check first-time lines fire here (repaired)
 - [ ] P068.16 [SOL] [T1] Test the reference run
 - [ ] P068.17 [ASTRA] [T5] Bench the whole mission
 - [ ] P068.18 [SOL] [T5] Look at three pictures of the run
@@ -158,7 +158,7 @@ If stuck: Tips are per damage source; tip.shell is right when the test player wa
 ### P068.15  Check first-time lines fire here   [SOL] [T1]
 Goal:   Enemy kinds first met in this mission introduce themselves once.
 Read:   src/app/tutorial.ts
-Change: test/app/tutorial.test.ts
+Change: test/rules/mission-17-results.test.ts
 Do:     1. Write the test "tutorial: m17 introductions". 2. With a save that has seen nothing, run 60 seconds and collect prompts. 3. Assert each enemy kind on screen was introduced once and never twice.
 Check:  npm run test:one -- "tutorial: m17 introductions"
 Expect: 1 pass, 0 fail
