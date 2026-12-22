@@ -1128,3 +1128,5 @@ P080.11 | missing file | The shop flow handles the transaction independently of 
 P080.13 | missing file | The shop flow handles the transaction independently of the renderer.
 
 P080.19 | missing file | The shop flow handles the transaction independently of the renderer.
+
+P080.20 | missing file | The shop flow handles the transaction independently of the renderer.

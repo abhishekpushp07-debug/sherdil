@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.17 [SOL] [T1] Test buying all twenty-six items
 - [x] P080.18 [SOL] [T1] Test the shop edge cases
 - [x] P080.19 [SOL] [T1] Play the buy sound on success (repaired)
-- [ ] P080.20 [SOL] [T1] Play locked and say why
+- [x] P080.20 [SOL] [T1] Play locked and say why (repaired)
 - [ ] P080.21 [ASTRA] [T1] Fail the build on any payment word
 - [ ] P080.22 [SOL] [T1] Check shop spends only coins and stars
 - [ ] P080.23 [SOL] [T5] Fit shop text in three languages
@@ -202,7 +202,7 @@ If stuck: Do not play tap and buy together for one press.
 ### P080.20  Play locked and say why   [SOL] [T1]
 Goal:   A refused press plays the locked sound and shows the reason.
 Read:   src/app/shop-screen.ts, src/app/shop.ts
-Change: src/app/shop-screen.ts, test/app/shop-screen.test.ts
+Change: src/app/shop-flow.ts, test/app/shop-flow.test.ts
 Do:     1. Write the test "shop screen: locked item plays locked", also checking the reason line for two seconds and an unchanged save. 2. On a locked or short-of-coins press play locked. 3. Show the not enough coins or stars needed line for two seconds. 4. Change nothing in the save.
 Check:  npm run test:one -- "shop screen: locked item"
 Expect: 1 pass, 0 fail

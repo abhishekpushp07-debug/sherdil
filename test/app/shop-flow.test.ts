@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadSave, newSave, writeSave, type Save } from '../../src/app/save.ts';
-import { shopAsk, shopButtonLabel, shopCancel, shopConfirm, shopConfirmItem, shopFlowNew, shopPress } from '../../src/app/shop-flow.ts';
+import { shopAsk, shopButtonLabel, shopCancel, shopConfirm, shopConfirmItem, shopFlowNew, shopNotice, shopPress } from '../../src/app/shop-flow.ts';
 import { buy, ITEMS } from '../../src/app/shop.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 
@@ -107,4 +107,31 @@ test('shop screen: buy plays buy once', () => {
   const worn = shopPress(taken.flow, taken.save, 'uniforms:patch', write);
   assert.equal(worn.sound, 'tap');
   assert.equal(writes, 3);
+});
+
+test('shop screen: locked item plays locked', () => {
+  const save = { ...newSave(), coins: 499 };
+  const before = structuredClone(save);
+  const write = () => assert.fail('A refused action must not write a save');
+  for (const [id, key] of [['uniforms:snow', 'shop.noCoins'], ['uniforms:patch', 'shop.needStars']] as const) {
+    const result = shopPress(shopFlowNew(), save, id, write, 1200);
+    assert.equal(result.kind, 'locked');
+    assert.equal(result.sound, 'locked');
+    assert.equal(result.save, save);
+    assert.equal(result.flow.confirmId, null);
+    assert.equal(shopNotice(result.flow, 1200), key);
+    assert.equal(shopNotice(result.flow, 3199), key);
+    assert.equal(shopNotice(result.flow, 3200), null);
+  }
+
+  const ready = shopPress(shopFlowNew(), { ...save, coins: 500 }, 'uniforms:snow', write, 2000);
+  assert.equal(ready.kind, 'confirm');
+  const stale = shopConfirm(ready.flow, save, write, 2500);
+  assert.equal(stale.kind, 'locked');
+  assert.equal(stale.sound, 'locked');
+  assert.equal(stale.save, save);
+  assert.equal(stale.flow.confirmId, null);
+  assert.equal(shopNotice(stale.flow, 4499), 'shop.noCoins');
+  assert.equal(shopNotice(stale.flow, 4500), null);
+  assert.deepEqual(save, before);
 });
