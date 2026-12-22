@@ -36,13 +36,19 @@ let mixer: Mixer | undefined;
 let unavailable = false;
 let soundOn = true;
 let activation = 0;
+let unlockAttempted = false;
+let gestureResume: Promise<void> | undefined;
 let windMode: WindMode | null = null;
 const lastPlayed = new Map<FieldSound, number>();
 
-function getMixer(): Mixer | undefined {
+function makeAudioContext(): AudioContext {
+  return new AudioContext();
+}
+
+function getMixer(make = makeAudioContext): Mixer | undefined {
   if (mixer || unavailable) return mixer;
   try {
-    const context = new AudioContext();
+    const context = make();
     const input = context.createDynamicsCompressor();
     input.threshold.value = -14;
     input.knee.value = 12;
@@ -50,7 +56,7 @@ function getMixer(): Mixer | undefined {
     input.attack.value = 0.002;
     input.release.value = 0.14;
     const volume = context.createGain();
-    volume.gain.value = VOLUME;
+    volume.gain.value = soundOn ? VOLUME : 0;
     input.connect(volume);
     volume.connect(context.destination);
     mixer = {
@@ -61,6 +67,19 @@ function getMixer(): Mixer | undefined {
     unavailable = true;
   }
   return mixer;
+}
+
+export function unlockAudio(make = makeAudioContext): void {
+  if (unlockAttempted) return;
+  unlockAttempted = true;
+  const current = getMixer(make);
+  if (!current) return;
+  try {
+    gestureResume = current.context.resume();
+    void gestureResume.catch(() => { /* Browser audio may be unavailable. */ });
+    // Same-handler pickup sounds share this resume; later gestures can recover independently.
+    queueMicrotask(() => { gestureResume = undefined; });
+  } catch { /* The game stays silent if audio cannot resume. */ }
 }
 
 function makeWind(context: BaseAudioContext): AudioBuffer {
@@ -241,7 +260,8 @@ function emit(sound: FieldSound | Tone, interactive = false): boolean {
     if (interactive && context.state === 'suspended') {
       const request = ++activation;
       const time = performance.now();
-      void context.resume().then(() => {
+      const ready = gestureResume ?? context.resume();
+      void ready.then(() => {
         if (soundOn && activation === request && performance.now() - time < 180) schedule(current, sound);
       }).catch(() => { /* Audio stays silent without browser permission. */ });
     }
