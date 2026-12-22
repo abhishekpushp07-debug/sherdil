@@ -49,6 +49,12 @@ test('effects: sniper has a fire row', () => {
   assert.equal(fire.life, 0.18);
 });
 
+test('effects: grenade has a fire row', () => {
+  const fire = checkFire('grenade', 'disc');
+  assert.equal(fire.size, WEAPONS.grenade.levels[0]?.area);
+  assert.equal(fire.life, WEAPONS.grenade.fuse);
+});
+
 function checkBulletHit(id: string): void {
   const hit = effects.hit.find(row => row.id === id);
   assert.deepEqual(hit, { id, flash: 'white', flashFrames: 2, push: 2, blast: false });

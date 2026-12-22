@@ -2,7 +2,8 @@
  "fire": [
   { "id": "insas", "kind": "streak", "colour": "josh", "size": 5, "life": 0.034 },
   { "id": "lmg", "kind": "streak", "colour": "josh", "size": 5, "life": 0.034 },
-  { "id": "sniper", "kind": "line", "colour": "rail", "size": 4, "life": 0.18 }
+  { "id": "sniper", "kind": "line", "colour": "rail", "size": 4, "life": 0.18 },
+  { "id": "grenade", "kind": "disc", "colour": "josh", "size": 72, "life": 0.55 }
  ],
  "hit": [
   { "id": "insas", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },
