@@ -77,7 +77,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       if ((player || turnMode === 'ally') && !reducedMotion) {
         // Express a single normal stride increment in the new local frame.
         // A stop, seek or large displacement releases both contact points.
-        const frame = gait.support ??= { x: 0, z: 0, turn: 0, active: false };
+        const frame = gait.support ??= { x: 0, z: 0, turn: 0, active: false, toe: turnMode === 'ally' };
         const stride = player ? PLAYER.speed * DT * 1.25 / METRE : SAATHI_SPEED * DT / METRE + 1e-6;
         frame.active = moving && !brace && elapsed === DT && distance <= stride;
         frame.x = cos*dx - sin*dz;

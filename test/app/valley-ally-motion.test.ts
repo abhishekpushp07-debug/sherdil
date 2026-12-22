@@ -21,6 +21,8 @@ function curve(reduced: boolean) {
   const { w, squad, actor, ally } = patrol(reduced);
   const feet = ['left','right'].map(side => actor.getObjectByName(side+'.foot')!);
   const previous = [new Vector3(), new Vector3()];
+  const toeOff = [new Vector3(), new Vector3()];
+  let push = 0, toeSlip = 0;
   let plants = 0, slip = 0, last = 0, air = 0;
   const steps: number[] = [];
   for (let tick = 1; tick <= 220; tick++) {
@@ -41,6 +43,12 @@ function curve(reduced: boolean) {
         plants++;
         slip += sole.distanceTo(prev);
       }
+      const oldToe = toeOff[i]!;
+      if (tick > 10 && Math.abs(toe.y) < 1e-6 && Math.abs(oldToe.y) < 1e-6) {
+        push++;
+        toeSlip += toe.distanceTo(oldToe);
+      }
+      oldToe.copy(toe);
       if (prev.y > .001 && sole.y <= .001) steps.push(tick);
       prev.copy(sole);
     }
@@ -48,13 +56,15 @@ function curve(reduced: boolean) {
     air = Math.max(air,last);
   }
   release(squad.root);
-  return { plants, slip, air, steps };
+  return { plants, slip, air, steps, push, toeSlip };
 }
 
 test('valley allies: full-speed turns grip the snow without changing the cadence', () => {
   const live = curve(false), reduced = curve(true);
   assert.ok(live.plants >= 10);
   assert.ok(live.slip / live.plants < .005, String(live.slip / live.plants));
+  assert.ok(live.push > 60);
+  assert.ok(live.toeSlip / live.push < .02, String(live.toeSlip / live.push));
   assert.ok(live.air <= 2);
   assert.deepEqual(live.steps, reduced.steps);
 });

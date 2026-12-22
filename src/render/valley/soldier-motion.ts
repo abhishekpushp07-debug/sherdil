@@ -12,7 +12,7 @@ function smooth(value: number) {
 export type TravelPose = {
   phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number;
   reducedMotion?: boolean; watch?: number; brace?: number; twist?: number;
-  support?: { x: number; z: number; turn: number; active: boolean };
+  support?: { x: number; z: number; turn: number; active: boolean; toe?: boolean };
 };
 
 // Glance across the pass, settle, then make a shorter check the other way.
@@ -22,7 +22,7 @@ function glance(t: number) {
 }
 
 function travelLegs({ hips, limbs }: Rig) {
-  const feet = limbs.map((leg) => ({ ...leg, target: new Vector3(), yaw: 0, roll: 0, planted: false }));
+  const feet = limbs.map((leg) => ({ ...leg, target: new Vector3(), yaw: 0, roll: 0, planted: false, back: 0 }));
   const down = new Vector3(0, -1, 0), up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0);
   const axis = new Vector3(), knee = new Vector3(), shinDirection = new Vector3();
   const shinTurn = new Quaternion(), footTurn = new Quaternion(), pitch = new Quaternion();
@@ -65,22 +65,34 @@ function travelLegs({ hips, limbs }: Rig) {
 
       // Hold the previous flat sole in world space during a turn. Release
       // before crossing legs, overextending the hip or wrenching the ankle.
+      const extension = -shin.position.y - foot.position.y - 0.009;
       const frame = travel.support;
-      const plant = frame?.active === true && target.y <= .08 + 1e-6;
+      const plant = frame?.active === true && (frame.toe ? !swing : target.y <= .08 + 1e-6);
       if (plant && leg.planted) {
         const c = Math.cos(frame.turn), s = Math.sin(frame.turn);
-        const x = c*px - s*pz - frame.x, z = s*px + c*pz - frame.z;
+        const yaw = priorYaw - frame.turn;
+        let x = c*px - s*pz - frame.x, z = s*px + c*pz - frame.z;
+        let reach2 = .50**2;
+        // At the saathi's faster pace a flat sole can last just one tick.
+        // Hold the toe through push-off and let the ankle roll around it.
+        if (frame.toe) {
+          const shift = back - leg.back;
+          x -= Math.sin(yaw) * shift;
+          z -= Math.cos(yaw) * shift;
+          // Let a raised heel extend the stride without dragging the hips below 80 cm.
+          reach2 = extension ** 2 - (.80 - target.y) ** 2;
+        }
         const across = x - hips.position.x - thigh.position.x, forward = z - hips.position.z;
-        if (side*x > .02 && across*across + forward*forward < .50**2 && Math.abs(priorYaw-frame.turn) < 1.1) {
+        if (side*x > .02 && across*across + forward*forward < reach2 && Math.abs(yaw) < 1.1) {
           target.x = x;
           target.z = z;
-          leg.yaw = priorYaw - frame.turn;
+          leg.yaw = yaw;
         }
       }
+      if (plant && frame.toe) leg.back = back;
       leg.planted = plant;
 
       // Lower the hips as needed so a long cross-step keeps its boot on the snow.
-      const extension = -shin.position.y - foot.position.y - 0.009;
       const across = target.x - hips.position.x - thigh.position.x;
       const forward = target.z - hips.position.z;
       const height = Math.sqrt(Math.max(0, extension * extension - across * across - forward * forward));
