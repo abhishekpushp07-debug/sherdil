@@ -244,3 +244,16 @@ test('valley: INSAS tracers clear the barrel and retain the live projectile path
     if (tick >= 6) assert.deepEqual(matrixOf(stream), matrixOf(original));
   }
 });
+
+test('valley: the lock warning has gaps and both endpoints match the continuous shot', () => {
+  const effects = makeEffects();
+  for (const [name, expected] of [['aim-warning', 18], ['rail-streaks', 1]] as const) {
+    const mesh = instanced(effects.root, name);
+    const pos = mesh.geometry.getAttribute('position');
+    const ends = new Set<number>();
+    for (let i = 0; i < pos.count; i++) ends.add(pos.getZ(i));
+    assert.equal(ends.size, 2 * expected);
+    assert.ok(Math.abs(Math.min(...ends) + .5) < 1e-6);
+    assert.ok(Math.abs(Math.max(...ends) - .5) < 1e-6);
+  }
+});

@@ -2,6 +2,7 @@ import {
   BoxGeometry, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import type { Group, Object3D } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DT, WEAPONS } from '../../core/data/arsenal.ts';
 import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
@@ -28,6 +29,18 @@ function makePlaneShadow(): Mesh {
   return mesh;
 }
 
+// Centre the broken warning on the same clipped segment as the solid shot.
+// Both end faces stay at +/- 0.5 in the instance's longitudinal axis.
+function sightDashes() {
+  const count = 18, gap = .36;
+  const step = 1 / (count - gap), depth = (1 - gap) * step;
+  const segments = Array.from({ length: count }, (_, index) =>
+    new BoxGeometry(1, 1, depth).translate(0, 0, index * step + depth / 2 - .5));
+  const geometry = mergeGeometries(segments);
+  for (const segment of segments) segment.dispose();
+  return geometry;
+}
+
 export function makeCombatEffects(root: Group, flash?: Object3D): (world: World, fx: Fx, sight: Sight) => void {
   const box = new BoxGeometry();
   const fragments = new IcosahedronGeometry(1, 0);
@@ -40,7 +53,7 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
   const rocks = instances('rockfall', new DodecahedronGeometry(1, 0), solid, 24);
   const hazards = instances('blast-warning', flatRing(0.975), warning, 40);
   const charge = instances('blast-charge', new CircleGeometry(1, 36).rotateX(-Math.PI / 2), wash, 40);
-  const aim = instances('aim-warning', box, warning, 36);
+  const aim = instances('aim-warning', sightDashes(), warning, 36);
   const rails = instances('rail-streaks', box, glow, 32);
   const sparks = instances('impact-sparks', fragments, glow, 192);
   const smoke = instances('blast-plumes', fragments, dust, 64);
@@ -101,7 +114,7 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
       const distance = Math.hypot(dx, dz);
       if (!distance) continue;
       const scale = 560 / distance;
-      visibleLine(aim, sight, x, y, x + dx * scale, y + dz * scale, 0.91, 0.063, HOSTILE);
+      visibleLine(aim, sight, x, y, x + dx * scale, y + dz * scale, 0.91, 0.083, HOSTILE);
     }
   }
 
