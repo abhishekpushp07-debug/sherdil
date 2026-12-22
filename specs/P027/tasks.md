@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.20 [SOL] [T5] Show popups over the win screen
 - [x] P027.21 [SOL] [T1] Replay the campaign at one star (repaired)
 - [x] P027.22 [SOL] [T1] Replay Part 2 at one star (repaired)
-- [ ] P027.23 [SOL] [T1] Replay the campaign at three stars
+- [x] P027.23 [SOL] [T1] Replay the campaign at three stars (repaired)
 - [ ] P027.24 [SOL] [T1] Prove stars never go down
 - [ ] P027.25 [SOL] [T2] Phase gate: converge phase 27
 
@@ -231,7 +231,7 @@ If stuck: If any other item appears, report it instead of editing the mission da
 ### P027.23  Replay the campaign at three stars   [SOL] [T1]
 Goal:   A test proves strong play opens the star items early and only once.
 Read:   test/app/progress.test.ts
-Change: test/app/progress.test.ts
+Change: test/app/progress-sweep.test.ts
 Do:     1. Write the test "progress: campaign at three stars unlocks each item once". 2. Win missions 1 to 20 at three stars. 3. Expect sniper at mission 2, helmet at mission 4 and dawai at mission 5. 4. Assert no item appears twice across all twenty results.
 Check:  npm run test:one -- "progress: campaign at three"
 Expect: 1 pass, 0 fail.

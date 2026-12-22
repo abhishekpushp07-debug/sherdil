@@ -44,3 +44,30 @@ test('progress: campaign part two adds only dawai', () => {
     assert.equal(totalStars(save), mission, `total after mission ${mission}`);
   }
 });
+
+test('progress: campaign at three stars unlocks each item once', () => {
+  const milestones: { mission: number; unlock: Unlock }[] = [];
+  const seen = new Set<string>();
+  let save = newSave();
+
+  for (let mission = 1; mission <= 20; mission++) {
+    const result = applyResult(save, win(mission, 3));
+    save = result.save;
+    assert.equal(totalStars(save), 3 * mission);
+
+    for (const unlock of result.unlocked) {
+      const key = `${unlock.kind}:${unlock.id}`;
+      assert.ok(!seen.has(key), `mission ${mission} repeats ${key}`);
+      seen.add(key);
+      if (unlock.id === 'sniper' || unlock.id === 'helmet' || unlock.id === 'dawai') {
+        milestones.push({ mission, unlock });
+      }
+    }
+  }
+
+  assert.deepEqual(milestones, [
+    { mission: 2, unlock: { kind: 'weapon', id: 'sniper' } },
+    { mission: 4, unlock: { kind: 'passive', id: 'helmet' } },
+    { mission: 5, unlock: { kind: 'passive', id: 'dawai' } },
+  ]);
+});
