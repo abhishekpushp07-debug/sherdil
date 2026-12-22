@@ -183,4 +183,68 @@ class WaitsTest {
         assertEquals(listOf(State.Lost(spot) to Why.LOST_SIGHT, State.Alert(spot) to Why.SLIPPED_AWAY), changes.map { it.to to it.why })
         assertTrue(distance(world.foes[0].pos, spot) < 1.0)
     }
+
+    /** A man who has just been alarmed by a shot at the spot. */
+    private fun alarmed(seed: Long = 7, base: Double = 0.0): World {
+        val world = field(Vec2(20.0, 30.0), seed = seed)
+        world.sense().base = base
+        world.sense().aware = 70.0
+        world.sense().hear(world, spot, loud = 80.0)
+        world.play()
+        assertEquals(State.Alert(spot), world.mind().state)
+        world.sense().aware = base
+        return world
+    }
+
+    @Test
+    fun `States · search ends wary after thirty to forty five seconds`() {
+        val ticks = (1L..200L).map { seed ->
+            val world = alarmed(seed)
+            val (tick, change) = checkNotNull(world.nextChange()) { "He searches for ever" }
+            assertEquals(State.Routine to Why.GAVE_UP, change.to to change.why)
+            assertEquals(20.0 to 20.0, world.sense().base to world.sense().aware)
+            tick
+        }
+        assertTrue(ticks.min() in 900..930 && ticks.max() in 1320..1351, "The searches took from ${ticks.min()} to ${ticks.max()} ticks")
+        assertEquals(ticks[6], alarmed(seed = 7).nextChange()?.first, "The same seed gives the same search")
+    }
+
+    @Test
+    fun `States · every search leaves him warier up to a limit`() {
+        val after = listOf(0.0, 20.0, 25.0, 30.0, 34.0).associateWith { base -> alarmed(base = base).also { it.nextChange() }.sense().base }
+        assertEquals(mapOf(0.0 to 20.0, 20.0 to 30.0, 25.0 to 30.0, 30.0 to 30.0, 34.0 to 34.0), after)
+    }
+
+    @Test
+    fun `States · a new sight or noise moves the search and starts its time again`() {
+        val new = Vec2(30.0, 20.0)
+        for (tell in listOf<(World) -> Unit>({ it.sense().hear(it, new) }, { it.sense().see(it, new) })) {
+            val world = alarmed()
+            world.play(750)
+            tell(world)
+            assertEquals(emptyList(), world.play(1 + 899))
+            assertEquals(State.Alert(new), world.mind().state)
+            assertEquals(State.Routine, world.nextChange()?.second?.to)
+            assertEquals(null, world.nextChange(), "Old news does not start another search")
+        }
+    }
+
+    @Test
+    fun `States · a wary man notices sooner`() {
+        fun ticksToFight(world: World): Int {
+            var ticks = 0
+            while (world.mind().state !is State.Combat && ticks < 300) {
+                world.play(1, Rules.BASE.withMinds())
+                if (world.sense().seesNow) ticks++
+            }
+            return ticks
+        }
+        val wary = alarmed()
+        wary.nextChange()
+        wary.soldier.pos = Vec2(20.0, 1.0)
+        wary.foes[0].pos = Vec2(20.0, 30.0)
+        wary.foes[0].heading = 0.0
+        val calm = field(Vec2(20.0, 30.0), soldier = Vec2(20.0, 1.0))
+        assertTrue(ticksToFight(wary) < ticksToFight(calm) - 5)
+    }
 }

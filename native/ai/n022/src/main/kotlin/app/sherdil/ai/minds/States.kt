@@ -11,6 +11,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** What a foe believes, and so what he is busy with. Every place comes from his own eyes and ears. */
@@ -56,7 +57,7 @@ internal fun State.digest(into: Digest) = with(into) {
 }
 
 /** Why a foe changed his mind, for a log that a person can read. */
-enum class Why { HEARD, SAW, CONFIRMED, NOTHING_THERE, LOST_SIGHT, SLIPPED_AWAY }
+enum class Why { HEARD, SAW, CONFIRMED, NOTHING_THERE, LOST_SIGHT, SLIPPED_AWAY, GAVE_UP }
 
 /** Every change of state is reported exactly once. */
 data class Changed(val who: Long, val from: State, val to: State, val why: Why) : Event
@@ -70,6 +71,12 @@ private const val LOOK_METRES = 1.5
 /** Seconds from docs/v2/SENSES.md. */
 private const val LOOK_LEAST = 8.0
 private const val LOOK_MOST = 12.0
+private const val SEARCH_LEAST = 30.0
+private const val SEARCH_MOST = 45.0
+
+/** What a search adds to the awareness he keeps, and the most that searches can leave him with. */
+private const val WARIER = 20.0
+private const val MOST_WARY = 30.0
 
 /** He fights on for a second without seeing his man, then presses him where he saw him last for six. */
 private const val UNSEEN_TICKS = 1 * TICKS_PER_SECOND
@@ -84,7 +91,8 @@ internal fun reconsider(world: World, foe: Foe, mind: Mind, sense: Sense, news: 
         is State.Suspicious -> suspect(world, foe, mind, state, sense, news)
         is State.Combat -> fight(foe, mind, state, sense)
         is State.Lost -> if (mind.waits { LOST_TICKS }) null else Changed(foe.id, state, State.Alert(state.lastKnown), Why.SLIPPED_AWAY)
-        else -> null
+        is State.Alert -> search(world, foe, mind, state, sense, news)
+        State.Routine -> null
     }
 
 /** The highest level counts, so he skips the lower ones. */
@@ -135,6 +143,19 @@ private fun fight(foe: Foe, mind: Mind, state: State.Combat, sense: Sense): Chan
         return null
     }
     return if (mind.waits { UNSEEN_TICKS }) null else Changed(foe.id, state, State.Lost(state.lastKnown), Why.LOST_SIGHT)
+}
+
+/** His time runs from the last contact. When it is over he goes back to his job, but he stays on his guard. */
+private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense: Sense, news: Boolean): Changed? {
+    val spot = sense.clue
+    if (news && spot != null) {
+        mind.enter(State.Alert(spot))
+        return null
+    }
+    if (mind.waits { world.ticks(SEARCH_LEAST, SEARCH_MOST) }) return null
+    sense.base = max(sense.base, min(MOST_WARY, sense.base + WARIER))
+    sense.aware = max(sense.aware, sense.base)
+    return Changed(foe.id, state, State.Routine, Why.GAVE_UP)
 }
 
 /** A chance wait between so many seconds, in ticks. */
