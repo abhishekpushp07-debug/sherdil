@@ -63,3 +63,31 @@ export function pouches({ panel, tape, tube }: Tailor, chest: Bone, { canvas, we
     tube(chest,0x383630,[x,.135,z-.211],[x,.135,z-.218],.007,6);
   }
 }
+
+// A side-release buckle. The sleeve is wider at the mouth and narrows
+// around the two spring ears. The two straps fold behind the end bars.
+export function sternum({ panel, tape, tube }: Tailor, chest: Bone, { web }: Cloth) {
+  for (const side of [-1,1]) {
+    tape(chest,web,[
+      [side*.145,.348,-.137],[side*.133,.347,-.151],[side*.105,.344,-.157],
+      [side*.061,.339,-.16],[side*.031,.338,-.164],[side*.026,.338,-.155],
+    ],[0,side*.027,0]);
+    tube(chest,0x383934,[side*.028,.321,-.164],[side*.028,.355,-.164],.004,5);
+  }
+  // Longitudinal sections through the tongue and housing.
+  const body = [
+    [-.028,.017,.158,.42],[-.024,.018,.17,1.25],[-.018,.018,.171,.93],
+    [-.015,.014,.168,.56],[-.007,.013,.168,.78],[-.006,.017,.171,1.04],
+    [-.003,.018,.175,1.37],[.014,.017,.174,.98],[.02,.017,.169,.72],[.027,.016,.161,.49],
+  ] as const;
+  panel(chest,5,body.length-1,(i,j) => {
+    const [x,h,depth,light] = body[j]!;
+    const edge = i === 0 || i === 5;
+    const y = edge ? 1 : i === 1 || i === 4 ? .94 : .68;
+    const z = edge ? -.155 : -depth + (y > .9 ? .003 : 0);
+    return [x,.338+(i < 3 ? h : -h)*y,z,0x343631,light*(edge ? .27 : 1)];
+  });
+  for (const s of [-1,1]) {
+    tube(chest,0x666354,[-.018,.338+s*.015,-.166],[-.006,.338+s*.015,-.168],.003,4);
+  }
+}

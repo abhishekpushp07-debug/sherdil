@@ -50,3 +50,17 @@ test('soldier carrier: each of three curved pocket flaps has a web tab and a sna
     }
   }
 });
+
+test('soldier carrier: two woven chest straps meet in a recessed quick release', () => {
+  for (const armour of [false,true]) {
+    const points = front(armour).filter(p => p.y > .308 && p.y < .366 && p.z < -.145);
+    const buckle = points.filter(p => Math.abs(p.x) < .032 && p.u === 0);
+    assert.ok(buckle.some(p => p.z < -.173));
+    assert.ok(buckle.some(p => p.z > -.166));
+    for (const side of [-1,1]) {
+      const strap = points.filter(p => p.u > .875 && p.x*side > 0);
+      assert.ok(strap.some(p => p.x*side < .04 && p.z < -.157));
+      assert.ok(strap.some(p => p.x*side > .104));
+    }
+  }
+});
