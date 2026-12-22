@@ -79,6 +79,10 @@ test('sound map: grenade fire', () => checkSound('grenade', 'fire', 'lob'));
 test('sound map: insas impact', () => checkSound('insas', 'impact', 'none'));
 test('sound map: lmg impact', () => checkSound('lmg', 'impact', 'none'));
 test('sound map: sniper impact', () => checkSound('sniper', 'impact', 'none'));
+test('sound map: grenade impact', () => {
+  checkSound('grenade', 'impact', 'boom');
+  assert.ok((sounds.find(sound => sound.name === 'boom')?.maxPerSecond ?? 0) > 0);
+});
 
 function checkVibration(weapon: string, expected: string): void {
   assert.equal(haptics.find(row => row.weapon === weapon)?.vibration, expected);
