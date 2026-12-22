@@ -173,7 +173,7 @@ export type Enemy = {
   target: boolean; fixed: boolean; summonCd: number; shellCd: number;
 };
 /** A moving shot or rock with position and radius in pixels, velocity in pixels per second, and life counting down in seconds. */
-export type Shot = { side: 'us' | 'them' | 'rock'; pos: Vec; vel: Vec; damage: number; pierce: number; life: number; r: number; hit: number[] };
+export type Shot = { side: 'us' | 'them' | 'rock'; src?: WeaponId; pos: Vec; vel: Vec; damage: number; pierce: number; life: number; r: number; hit: number[] };
 /** A pending blast with radius in pixels, fuse counting down in seconds, and total holding the original fuse duration. */
 export type Blast = { side: 'us' | 'them'; pos: Vec; r: number; damage: number; fuse: number; total: number; tag: BlastTag };
 /** A live Saathi with position in pixels and a shot cooldown that counts down in seconds. */

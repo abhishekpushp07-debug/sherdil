@@ -6,7 +6,7 @@ import {
 import { COVER, ENEMIES } from './data/enemies.ts';
 import { angleDiff, angleTo, dist, dist2, must, norm, segDist } from './geom.ts';
 import { pick, rnd, rndRange } from './rng.ts';
-import type { BlastTag, Enemy, HurtBy, Vec, WeaponDef, WeaponLevel, World } from './types.ts';
+import type { BlastTag, Enemy, HurtBy, Shot, Vec, WeaponDef, WeaponId, WeaponLevel, World } from './types.ts';
 
 /** How far the soldier can see right now. Weapons cannot aim past it. */
 export function vision(w: World): number {
@@ -17,7 +17,7 @@ export function vision(w: World): number {
   return r;
 }
 
-export function hurtEnemy(w: World, e: Enemy, dmg: number): void {
+export function hurtEnemy(w: World, e: Enemy, dmg: number, src?: WeaponId): void {
   if (e.hp <= 0) return;
   if (e.kind === 'boss' && w.enemies.some((b) => b.kind === 'bunker' && b.hp > 0)) return; // shielded, see foes.bossShielded
   const a = ENEMIES[e.kind].attack;
@@ -26,6 +26,7 @@ export function hurtEnemy(w: World, e: Enemy, dmg: number): void {
   if (a.kind === 'mg' && Math.abs(angleDiff(angleTo(e.pos, w.p.pos), e.face)) < a.arc) d *= a.frontArmor;
   e.hp -= d;
   w.stats.damageDealt += d;
+  if (src !== undefined) w.stats.byWeapon[src] += d;
   if (e.hp > 0) return;
   w.stats.kills++;
   w.stats.byKind[e.kind]++;
@@ -79,11 +80,15 @@ export function rail(w: World, a: Vec, target: Vec, range: number, damage: numbe
   w.events.push({ type: 'rail', a: { x: a.x, y: a.y }, b, side: 'us' });
 }
 
-function bullet(w: World, from: Vec, angle: number, speed: number, damage: number, pierce: number, range: number): void {
-  w.shots.push({
+function bullet(
+  w: World, from: Vec, angle: number, speed: number, damage: number, pierce: number, range: number, src?: WeaponId,
+): void {
+  const shot: Shot = {
     side: 'us', pos: { x: from.x, y: from.y }, vel: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
     damage, pierce, life: range / speed, r: 4, hit: [],
-  });
+  };
+  if (src !== undefined) shot.src = src;
+  w.shots.push(shot);
 }
 
 /** Fire one weapon once. Returns false when there was nothing to shoot at. */
@@ -97,12 +102,12 @@ function fire(w: World, def: WeaponDef, L: WeaponLevel, mul: number): boolean {
       if (!t) return false;
       const a = angleTo(p.pos, t.pos);
       p.face = a;
-      for (let i = 0; i < L.count; i++) bullet(w, p.pos, a + (i - (L.count - 1) / 2) * 0.09, def.speed, dmg, L.pierce, def.range);
+      for (let i = 0; i < L.count; i++) bullet(w, p.pos, a + (i - (L.count - 1) / 2) * 0.09, def.speed, dmg, L.pierce, def.range, def.id);
       return true;
     }
     case 'radial': {
       if (!nearest(w, p.pos, see * 1.2)) return false;
-      for (let i = 0; i < L.count; i++) bullet(w, p.pos, p.orbit * 0.5 + (i * 2 * Math.PI) / L.count, def.speed, dmg, L.pierce, def.range);
+      for (let i = 0; i < L.count; i++) bullet(w, p.pos, p.orbit * 0.5 + (i * 2 * Math.PI) / L.count, def.speed, dmg, L.pierce, def.range, def.id);
       return true;
     }
     case 'rail': {
@@ -179,7 +184,7 @@ export function updateShots(w: World): void {
         if (e.hp <= 0 || s.hit.includes(e.id)) continue;
         const rr = s.r + ENEMIES[e.kind].radius;
         if (dist2(s.pos, e.pos) > rr * rr) continue;
-        hurtEnemy(w, e, s.damage);
+        hurtEnemy(w, e, s.damage, s.src);
         s.hit.push(e.id);
         if (s.pierce-- <= 0) { s.life = 0; break; }
       }

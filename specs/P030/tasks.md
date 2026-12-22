@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.08 [SOL] [T1] Test the win table for twenty missions
 - [x] P030.09 [SOL] [T1] Test the loss table for twenty missions
 - [x] P030.10 [ASTRA] [T1] Add damage per weapon to stats (repaired)
-- [ ] P030.11 [ASTRA] [T1] Count rifle and LMG damage
+- [x] P030.11 [ASTRA] [T1] Count rifle and LMG damage (repaired)
 - [ ] P030.12 [ASTRA] [T1] Count blast, rail and blade damage
 - [ ] P030.13 [ASTRA] [T1] Leave helpers and air strikes out
 - [ ] P030.14 [ASTRA] [T3] Prove the golden file is unchanged
@@ -121,7 +121,7 @@ If stuck: The record type makes the compiler demand all seven weapons.
 ### P030.11  Count rifle and LMG damage   [ASTRA] [T1]
 Goal:   Damage from a bullet is added to the weapon that fired it.
 Read:   src/core/combat.ts, src/core/types.ts
-Change: src/core/combat.ts, src/core/types.ts, test/core.test.ts
+Change: src/core/combat.ts, src/core/types.ts, test/app/weapon-damage.test.ts
 Do:     1. Write the test "stats: bullet damage counts for its weapon". 2. Add an optional src weapon to Shot and set it in bullet from fire. 3. Give hurtEnemy an optional src and add the same damage it adds to damageDealt. 4. Enemy shots carry no src.
 Check:  npm run test:one -- "stats: bullet damage"
 Expect: 1 pass, 0 fail.

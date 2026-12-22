@@ -200,3 +200,5 @@ P028.24 | wrong fact | Developer previews are gated by dev=1. Use ?dev=1&fresh=1
 P029.21 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/second-chance.ts. Keep the view and translated offline states outside game simulation. The production button explains the second chance directly because no ad network is installed.
 
 P030.10 | missing file | was: src/core/types.ts, src/core/sim.ts, test/core.test.ts | now: src/core/sim.ts, src/core/types.ts, test/app/weapon-damage.test.ts. Keep weapon damage checks next to the other run-stat tests and use the actual contributing sources.
+
+P030.11 | missing file | was: src/core/combat.ts, src/core/types.ts, test/core.test.ts | now: src/core/combat.ts, src/core/types.ts, test/app/weapon-damage.test.ts. Keep weapon damage checks next to the other run-stat tests and use the actual contributing sources.
