@@ -1,6 +1,10 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.fight.gridOf
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Tell
+import app.sherdil.ai.minds.withMinds
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
@@ -24,6 +28,7 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 internal fun degrees(angle: Double) = angle * PI / 180
@@ -264,5 +269,64 @@ class FlankTest {
         assertEquals(0, duckedTicks(field().also { it.hold(100) }), "There is nothing to duck behind")
         val prone = field().also { it.soldier.stance = Stance.PRONE; it.hold(100, button = false) }
         assertEquals(0, duckedTicks(prone), "Lying in the open is not cover")
+    }
+
+    /**
+     * The soldier stands up for two seconds, so the foes to his north see him, and then stays ducked at 50, 50.
+     * It answers with who began to throw and how many ticks after he ducked.
+     */
+    private fun throwsAt(world: World, ticks: Int, creep: Int = 0, ducked: World.(Long) -> Unit = {}): List<Pair<Long, Long>> {
+        val rules = Rules.BASE.withMinds().withPressure()
+        world.foes.forEach { it.heading = PI }
+        val began = mutableListOf<Pair<Long, Long>>()
+        for (tick in -60L until ticks) {
+            if (tick >= 0) world.ducked(tick)
+            rules.step(world, Input(mx = if (tick in 0 until creep) 1.0 else 0.0, aad = tick >= 0, holdFire = true))
+            world.events.filterIsInstance<Tell>().filter { it.act == Act.THROW }.forEach { began += it.who to tick }
+        }
+        return began
+    }
+
+    private fun grenadiers(vararg at: Vec2) = sandbags().also { for (each in at) it.man(each.x, each.y, FoeKind.GOLABAAZ) }
+
+    @Test
+    fun `Flank · one man throws at six seconds`() {
+        val far = Vec2(45.0, 25.0)
+        val near = Vec2(55.0, 30.0)
+        val world = grenadiers(far, near)
+        val (first, second) = world.foes.map { it.id }
+        assertEquals(listOf(second to 180L), throwsAt(world, 419), "The nearest, in the first tick after six seconds")
+        assertEquals(listOf(180L, 420L), throwsAt(grenadiers(far, near), 659).map { it.second }, "All of them share a pause of eight seconds")
+
+        val twins = grenadiers(Vec2(45.0, 30.0), Vec2(55.0, 30.0)).also { it.foes.reverse() }
+        assertEquals(first, throwsAt(twins, 200).single().first, "The lower id wins a tie, whatever the order of the list")
+        assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 20.0)), 200).size, "Thirty metres is in range")
+        assertEquals(emptyList(), throwsAt(grenadiers(Vec2(50.0, 19.9)), 200), "Farther is not")
+
+        fun none(why: String, world: World = grenadiers(near), creep: Int = 0, ducked: World.(Long) -> Unit = {}) =
+            assertEquals(emptyList(), throwsAt(world, 400, creep, ducked), why)
+        none("Dead", ducked = { foes[0].hp = 0.0 })
+        none("Gave up", ducked = { foes[0].surrendered = true })
+        none("Far from the action", ducked = { Senses.of(this)[foes[0]].far = true })
+        none("Told to hold", ducked = { Pressure.of(this).hold = true })
+        none("Never saw him", sandbags().also { it.man(50.0, 75.0, FoeKind.GOLABAAZ) })
+        none("Remembers a place three metres away", creep = 70)
+        none("Carries none", sandbags().also { it.man(near.x, near.y, FoeKind.DHAAVA) })
+        assertEquals(200L, throwsAt(grenadiers(near), 300) { Pressure.of(this).hold = it < 200 }.single().second, "The hold is over")
+    }
+
+    @Test
+    fun `Flank · some riflemen carry a grenade`() {
+        val world = field()
+        repeat(2000) { world.man(50.0, 20.0) }
+        fun carried(world: World) = world.foes.map { grenadesLeft(world, it) }
+        val counts = carried(world)
+        assertEquals(setOf(0, 1), counts.toSet())
+        assertTrue(counts.sum() in 440..560, "One in four, not ${counts.sum()} of 2000")
+        assertEquals(counts, carried(world.copy().also { it.rng.next() }), "A fight does not change who has one")
+        assertNotEquals(counts, carried(field(seed = 8).also { other -> repeat(2000) { other.man(50.0, 20.0) } }), "Another run has others")
+        assertEquals(3, grenadesLeft(world, world.man(50.0, 20.0, FoeKind.GOLABAAZ)))
+        assertEquals(0, grenadesLeft(world, world.man(50.0, 20.0, FoeKind.PEHREDAR)))
+        assertTrue("Carries 3 frags" in row("enemies", "golabaaz")["does"].asString)
     }
 }

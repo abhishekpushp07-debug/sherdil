@@ -10,7 +10,7 @@ import app.sherdil.rules.guard
 
 /** He may be up this long, and move this many metres, and still count as the man who stays behind his cover. */
 private const val PEEK_TICKS = TICKS_PER_SECOND / 2
-private const val SAME_PLACE = 2.0
+internal const val SAME_PLACE = 2.0
 
 /** One spell of the soldier behind his cover: where he ducked, from which tick, and the last tick he was down. */
 internal data class Spell(val at: Vec2, val since: Long, val lastDown: Long) {
