@@ -86,3 +86,22 @@ test('drawScreen: draws a icon', () => {
     { kind: 'edge', bounds: [110, 20, 80, 60] },
   ]);
 });
+
+test('drawScreen: draws a list', () => {
+  const element: Element = { kind: 'list', content: 'entries', x: 10, y: 20, w: 240, h: 164 };
+  const options = { lists: { entries: { columns: 2, rows: ['First', 'Second', 'Third'] } } };
+  const { ctx, calls } = recordingContext();
+  drawScreen(ctx, screen(element), (key) => key, options);
+  assert.deepEqual(calls, [
+    { kind: 'box', bounds: [10, 20, 110, 72] },
+    { kind: 'text', value: 'First', x: 65, y: 56, bold: false, align: 'center' },
+    { kind: 'box', bounds: [140, 20, 110, 72] },
+    { kind: 'text', value: 'Second', x: 195, y: 56, bold: false, align: 'center' },
+    { kind: 'box', bounds: [10, 112, 110, 72] },
+    { kind: 'text', value: 'Third', x: 65, y: 148, bold: false, align: 'center' },
+  ]);
+
+  const short = recordingContext();
+  drawScreen(short.ctx, screen({ ...element, h: 163 }), (key) => key, options);
+  assert.deepEqual(short.calls, calls.slice(0, 4));
+});
