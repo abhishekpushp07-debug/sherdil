@@ -12,4 +12,15 @@ class AmmoTest {
         assertEquals(7, table.size)
         assertEquals(table, Calibre.entries.associate { it.id to (it.weight to it.carry.toDouble()) })
     }
+
+    @Test
+    fun `Ammo · a weapon takes only its calibre`() {
+        val authored = Design.table("weapons").asJsonArray.associate { row ->
+            val calibre = row.asJsonObject.need("cal")
+            row.asJsonObject.need("id").asString to if (calibre.isJsonNull) emptyList() else listOf(calibre.asString)
+        }
+        assertEquals(12, authored.size)
+        assertEquals(emptyList(), authored["khukri"])
+        assertEquals(authored, Weapon.entries.associate { gun -> gun.id to Calibre.entries.filter(gun::accepts).map { it.id } })
+    }
 }

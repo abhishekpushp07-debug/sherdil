@@ -104,6 +104,9 @@ enum class Weapon(
 
     /** What the soldier can choose, from the slowest to the fastest. */
     val modes: List<FireMode> = FireMode.entries.filter { it == firstMode || it in selector }
+
+    /** Whether these rounds fit this gun. A blade takes none. */
+    fun accepts(rounds: Calibre) = rounds == calibre
 }
 
 /** One real gun. The serial tells it from every other gun of the same model. */
