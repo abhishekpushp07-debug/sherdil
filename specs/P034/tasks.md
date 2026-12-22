@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.06 [SOL] [T1] Test that the blast stays where it was thrown
 - [x] P034.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [x] P034.26 [SOL] [T1] Distinguish one blast from all impacts on one mark
-- [ ] P034.08 [SOL] [T5] Measure real damage per second
+- [x] P034.08 [SOL] [T5] Measure real damage per second (repaired)
 - [ ] P034.09 [SOL] [T5] Draw the card icon
 - [ ] P034.10 [SOL] [T5] Draw the small slot icon
 - [ ] P034.11 [SOL] [T1] Check its cards level by level
@@ -96,9 +96,9 @@ If stuck: Gussa also doubles damage; assert that separately on one hit.
 Goal:   The measured output of the Grenade on one dummy is written down for levels 1 and 8.
 Read:   tools/range.ts
 Change: docs/asbuilt/weapon-grenade.md
-Do:     1. Run node tools/range.ts grenade 1 and node tools/range.ts grenade 8. 2. Write both numbers in docs/asbuilt/weapon-grenade.md beside the table values 10 and 56. 3. If either is more than 15 percent off, stop and report; do not tune.
-Check:  LOOK: run node tools/range.ts grenade 8 and open docs/asbuilt/weapon-grenade.md; the number printed equals the level 8 row in the file, within 15 percent of 56.
-Expect: The printed number matches the file and is within 15 percent of the table.
+Do:     Run node tools/range.ts grenade 1 and node tools/range.ts grenade 8. Retain the total from all blasts on a single target and the first blast of every sequence. Record any full-sequence deviation from 10 and 56 for the balance review. Keep all weapon values untouched.
+Check:  LOOK: verify both columns and the counts against the live measurements. For the single-blast reference, check the first blast per firing cycle against the table within 15 percent. Do not treat it as the entire sequence.
+Expect: The actual combined result and first-blast result are recorded separately. The single-blast figure matches the reference within tolerance.
 If stuck: Area weapons hit several dummies; the tool must report damage on ONE dummy.
 
 ### P034.09  Draw the card icon   [SOL] [T5]

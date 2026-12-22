@@ -226,3 +226,5 @@ P032.08 | wrong fact | was: the stationary target should always take the single-
 P032.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep the three-language hint in the design snapshot as well as the runtime.
 
 P033.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep the translated text and the checked design snapshot together.
+
+P034.08 | wrong fact | was: the whole grenade sequence against one dummy always equals damage divided by cooldown | now: the weapon record permits overlapping hits. Compare the first impact against that single-hit reference and retain the full single-target measurement and any original deviation for balance review.
