@@ -17,5 +17,6 @@
  { "mission": 16, "track": "sarhad" },
  { "mission": 17, "track": "sarhad" },
  { "mission": 18, "track": "raat" },
- { "mission": 19, "track": "sarhad" }
+ { "mission": 19, "track": "sarhad" },
+ { "mission": 20, "track": "commander" }
 ]
