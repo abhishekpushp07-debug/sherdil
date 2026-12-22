@@ -70,6 +70,11 @@ class FlankTest {
             if (now == 17L) throwGrenade(this, by = 6, hand, Vec2(20.0, 30.0))
             if (now == 10L + 26) assertTrue(distance(Pressure.of(this).grenades[0].at(now), target) > 0.7, "Still in the air")
         }
+        val first = field(Vec2(50.0, 90.0))
+        first.play(20) { now -> if (now == 10L) throwGrenade(this, by = 5, hand, target) }
+        val twin = first.copy()
+        assertEquals(first.play(100), twin.play(100), "A copy made in mid-flight brings the same beeps and the same burst")
+
         val danger = events.map { it.second }.filterIsInstance<Danger>()
         assertEquals(listOf(10L, 17L), events.ticks<Danger>(), "The circle shows as soon as he throws")
         assertTrue(distance(danger[0].at, target) in 0.01..1.5)
@@ -135,6 +140,7 @@ class FlankTest {
         for (kind in listOf(CoverKind.TIN_SHEET, CoverKind.CRATE, CoverKind.HUT_WALL)) {
             assertEquals(37.5, harm(beyond, Stance.CROUCH, wall(kind)), 1e-9, "Half gets through a ${kind.id}")
         }
+        assertEquals(0.0, harm(Vec2(50.0, 28.0), cover = wall(CoverKind.SANDBAG_WALL)), "Low sandbags stop a blast that lies against them")
         assertEquals(37.5, harm(Vec2(50.0, 25.5), cover = wall(CoverKind.SANDBAG_WALL)), 1e-9, "A standing man shows above low sandbags")
         assertEquals(0.0, harm(Vec2(50.0, 25.5), Stance.CROUCH, wall(CoverKind.SANDBAG_WALL)), "Until he ducks")
     }
