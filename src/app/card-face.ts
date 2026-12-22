@@ -39,14 +39,20 @@ function stats(c: Ctx, values: string[], y: number): void {
   });
 }
 
-export function drawCards(c: Ctx, views: readonly CardView[], t: Translate): void {
+export function drawCards(c: Ctx, views: readonly CardView[], t: Translate, selected = -1, scale = 1): void {
   box(c, 0, 0, 720, 1280, 'rgba(4,15,25,.75)');
   text(c, t('card.title'), 360, 316, 44, PAPER, 'center', true);
   for (const [i, rect] of cardBoxes().entries()) {
     const v = views[i];
     if (!v) continue;
     const { x, y, w, h } = rect;
-    box(c, x, y, w, h, NIGHT, '#b49a6c', 14);
+    c.save();
+    if (selected === i) {
+      c.translate(x + w / 2, y + h / 2);
+      c.scale(scale, scale);
+      c.translate(-x - w / 2, -y - h / 2);
+    }
+    box(c, x, y, w, h, NIGHT, selected === i ? GOLD : '#b49a6c', 14);
     drawIcon(c, v.icon, x + 16, y + 13, 94);
     const n = t(v.nameKey);
     const font = Math.min(32, Math.floor(32 * 306 / Math.max(1, width(c, n, 32))));
@@ -58,5 +64,6 @@ export function drawCards(c: Ctx, views: readonly CardView[], t: Translate): voi
     body.lines.forEach((s, j) => text(c, s, 188, y + (body.lines.length === 1 ? 80 : 69 + j * 26), body.size, '#c1d6df'));
     line(c, 80, y + 116, 640, y + 116, '#355161', 1.5);
     stats(c, v.numbers.map(row => numberLine(row, t)), y);
+    c.restore();
   }
 }

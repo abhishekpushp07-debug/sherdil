@@ -1,6 +1,6 @@
 import { describe, type CardView } from '../app/cards.ts';
 import { drawCards } from '../app/card-face.ts';
-import { cardBoxes } from '../app/card-selection.ts';
+import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
@@ -152,6 +152,17 @@ let stick: Stick = releaseAll();
 
 let pick = -1;
 let cardViews: CardView[] = [];
+let selection: CardSelection = { kind: 'idle' };
+let choiceAt = 0;
+let cardScale = 1;
+
+function selectUpgrade(index: CardIndex | null): void {
+  if (index === null || !cardViews[index] || selection.kind !== 'idle' || pick >= 0) return;
+  selection = chooseCard(selection, index);
+  choiceAt = performance.now();
+  focus = -1;
+  invalidate();
+}
 let guidePending = false;
 
 function resetInput(): void {
@@ -160,6 +171,8 @@ function resetInput(): void {
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   held.clear();
   pick = -1;
+  selection = { kind: 'idle' };
+  cardScale = 1;
   focus = -1;
 }
 
@@ -268,7 +281,7 @@ function activate(btn: Btn): void {
   if (screen.at === 'title' && profile.status === 'reset') resetAcknowledged = true;
   focus = -1;
   buttons = [];
-  play('pickup');
+  if (screen.at !== 'play') play('pickup');
   const destination = btn.go === toHome ? RESULT_EXIT : btn.go;
   const step = screen.at === 'result' ? afterResult(screen.summary, save, destination) : btn.go;
   if (typeof step === 'function') step();
@@ -385,10 +398,12 @@ function draw(now: number): void {
       return;
     }
     if (world.status === 'choosing') {
-      drawCards(c, cardViews, L);
-      cardViews.forEach((_, i) => {
-        buttons.push({ ...cardBoxes()[i]!, go: () => { pick = i; } });
-      });
+      drawCards(c, cardViews, L, selection.kind === 'chosen' ? selection.index : -1, cardScale);
+      if (selection.kind === 'idle' && pick < 0) {
+        for (const i of [0, 1, 2] as const) {
+          if (cardViews[i]) buttons.push({ ...cardBoxes()[i], go: () => selectUpgrade(i) });
+        }
+      }
     }
     return;
   }
@@ -715,9 +730,17 @@ function frame(now: number): void {
     return;
   }
   if (screen.at === 'play' && world) {
+    if (world.status === 'choosing' && selection.kind === 'chosen') {
+      const update = tickCards(selection, now - choiceAt);
+      choiceAt = now;
+      selection = update.state;
+      cardScale = reducedMotion?.matches ? 1 : update.scale;
+      if (update.pick !== null) pick = update.pick;
+    }
     const frameTime = loopFrame(loop, now);
     loop = frameTime.loop;
     for (let tick = 0; tick < frameTime.ticks; tick++) {
+      if (world.status === 'choosing' && pick < 0) break;
       if (playTick(now) === 'stop') break;
     }
   } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
@@ -735,7 +758,7 @@ function frame(now: number): void {
       if (screen.at === 'title' && !route && !pageAway) invalidate();
     }, 50);
   }
-  if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0)) invalidate();
+  if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0 || selection.kind === 'chosen')) invalidate();
 }
 
 function playTick(now: number): 'go' | 'stop' {
@@ -871,6 +894,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       homeFocus = -1;
       return tapRoute(x, y);
     }
+    if (screen.at === 'play' && world?.status === 'choosing') return selectUpgrade(cardHit(x, y));
     if (screen.at === 'play' && world?.status === 'playing' && hudHit(x, y) === 'pause') {
       play('pickup');
       return pause();
@@ -1014,9 +1038,7 @@ addEventListener('keydown', (e) => {
   if (screen.at !== 'play') return;
   if (world?.status === 'playing') held.add(e.key.toLowerCase());
   if (world?.status === 'choosing' && pick < 0 && ['1', '2', '3'].includes(e.key)) {
-    pick = Number(e.key) - 1;
-    buttons = [];
-    invalidate();
+    selectUpgrade(e.key === '1' ? 0 : e.key === '2' ? 1 : 2);
   }
 });
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); });

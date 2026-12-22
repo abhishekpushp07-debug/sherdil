@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.14 [SOL] [T5] Replace the old card drawing
 - [x] P024.15 [SOL] [T1] Find which card was tapped (repaired)
 - [x] P024.16 [SOL] [T1] Animate the chosen card for 120 ms (repaired)
-- [ ] P024.17 [SOL] [T5] Wire tap, growth and pick
+- [x] P024.17 [SOL] [T5] Wire tap, growth and pick (repaired)
 - [ ] P024.18 [SOL] [T1] Pick with keys 1 2 3 in dev
 - [ ] P024.19 [SOL] [T1] Add the card sound recipe
 - [ ] P024.20 [SOL] [T1] Play levelup when cards open
@@ -175,7 +175,7 @@ If stuck: Send the pick exactly once, or the next level-up would be picked by it
 ### P024.17  Wire tap, growth and pick   [SOL] [T5]
 Goal:   Tapping a card grows it and the fight continues with that power.
 Read:   src/web/main.ts, src/app/cards.ts
-Change: src/web/main.ts, src/app/cards.ts
+Change: src/web/main.ts, src/app/card-face.ts
 Do:     1. Send taps to cardHit while choosing, before the stick. 2. Scale the chosen card around its centre using tickCards. 3. Put the returned index into the next rules input. 4. Build and pick several cards.
 Check:  LOOK: out/sher-choti.html, tap a card; it swells briefly, then the fight resumes with the new weapon level.
 Expect: The pick applies once and the stick is not left stuck.
