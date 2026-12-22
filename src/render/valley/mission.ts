@@ -32,7 +32,7 @@ export function missionScene(
   if (brass) scene.add(brass.mesh);
   const health = enemyHealth(world.m.maxAlive);
   const cover = missionCover(world.m);
-  const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles, world.m.modifiers);
+  const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles, world.m.modifiers, { reducedMotion });
   const bridge = missionBridge(world.m, landscape);
   const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh, health.mesh);
@@ -50,7 +50,9 @@ export function missionScene(
     const sight = vision(world);
     const illumination = Math.max(flareLight(world), Math.min(1, p.reveal * 2));
     sky.light(p.pos, sight, !!m.modifiers.night, illumination, !!m.modifiers.blizzard, nightRadius(world));
-    landscape.breeze(world.tick * DT, !!m.modifiers.blizzard);
+    const seconds = world.tick * DT;
+    landscape.breeze(seconds, !!m.modifiers.blizzard);
+    landscape.updateMist?.(seconds);
     bridge?.updateWater(world.tick);
     player.update(world, closeView);
     brass?.update(world.tick);

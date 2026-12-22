@@ -5,6 +5,7 @@ import { bakeCoverContact } from './land-contact.ts';
 import { floor, scatter } from './land-floor.ts';
 import { pines } from './land-pines.ts';
 import { ridges } from './land-relief.ts';
+import { makeValleyMist } from './mist.ts';
 
 // The distant walls and tree line are decorative. Only these two surfaces
 // see the thinner haze above the playable ground. Keep the wind hook.
@@ -22,7 +23,8 @@ vFogDepth *= mix(1., .29, smoothstep(.05, 5.5, altitude));
 }
 
 /** Static scenery in metres. The mission occupies 0..width on X and 0..depth on Z. */
-export function makeLandscape(width: number, depth: number, obstacles: readonly Obstacle[] = [], weather?: MissionDef['modifiers']) {
+export function makeLandscape(width: number, depth: number, obstacles: readonly Obstacle[] = [],
+  weather?: MissionDef['modifiers'], saddleMist?: { reducedMotion: boolean }) {
   const land = new Group();
   land.name = 'Valley';
   const snow = floor(width, depth);
@@ -31,6 +33,9 @@ export function makeLandscape(width: number, depth: number, obstacles: readonly 
   const ground = [walls, snow];
   const trees = pines(width, depth, ground);
   land.add(...ground, scatter(width, depth), trees);
+  const mist = saddleMist && !weather?.night && !weather?.blizzard
+    ? makeValleyMist(width, depth, saddleMist.reducedMotion) : undefined;
+  if (mist) land.add(mist.mesh);
   const breeze = canopy(trees.material);
   if (weather?.night) {
     // Partial alpha coverage leaves bright pinholes against the dark sky.
@@ -40,5 +45,5 @@ export function makeLandscape(width: number, depth: number, obstacles: readonly 
       highPass(trees.material);
     }
   }
-  return Object.assign(land, { breeze });
+  return Object.assign(land, { breeze, updateMist: mist?.update });
 }

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Matrix4 } from 'three';
+import { missionById } from '../../src/core/data/missions.ts';
 import { relief } from '../../src/render/valley/land-relief.ts';
+import { makeLandscape } from '../../src/render/valley/landscape.ts';
 import { makeValleyMist, saddleBanks } from '../../src/render/valley/mist.ts';
+import { release } from '../../src/render/valley/release.ts';
 
 test('valley mist: three low banks follow the saddle outside the field', () => {
   for (const [width, depth] of [[70, 90], [75, 115], [23, 85], [45, 700]] as const) {
@@ -55,4 +58,21 @@ test('valley mist: wind follows simulation time and reduced motion keeps the sam
   still.update(10);
   assert.deepEqual(still.mesh.material.uniforms.wind!.value.toArray(), [0, 0]);
   assert.deepEqual(still.mesh.instanceMatrix.array, moving.mesh.instanceMatrix.array);
+});
+
+test('valley mist: only daylight missions opt in to the mist mesh', () => {
+  const name = 'Distant saddle mist';
+  const day = makeLandscape(28, 36, [], missionById(1).modifiers, { reducedMotion: true });
+  assert.ok(day.getObjectByName(name));
+  assert.equal(typeof day.updateMist, 'function');
+  release(day);
+  for (const id of [5, 8]) {
+    const restricted = makeLandscape(28, 36, [], missionById(id).modifiers, { reducedMotion: false });
+    assert.equal(restricted.getObjectByName(name), undefined);
+    assert.equal(restricted.updateMist, undefined);
+    release(restricted);
+  }
+  const portrait = makeLandscape(28, 36);
+  assert.equal(portrait.getObjectByName(name), undefined);
+  release(portrait);
 });
