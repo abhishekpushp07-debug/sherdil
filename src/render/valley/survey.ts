@@ -1,3 +1,4 @@
+import { soaringBird } from './soaring.ts';
 import { bootContact } from './boot-contact.ts';
 import { briefingSnow } from './spindrift.ts';
 import { coldBreath } from './breath.ts';
@@ -47,6 +48,8 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
   const bridge = missionBridge(mission,ground);
   const cover = missionCover(mission);
   const snow = briefingSnow(sky.scene,mission,reduced);
+  const bird = soaringBird(mission);
+  if (bird) sky.scene.add(bird.mesh);
   sky.scene.add(ground,cover.root);
   if (bridge) sky.scene.add(bridge);
   const sight = Math.min(modifiers.blizzard?.vision ?? Infinity,modifiers.night?.vision ?? Infinity);
@@ -69,6 +72,7 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
     ground.breeze(t,!!modifiers.blizzard);
     ground.updateMist?.(t);
     snow?.(t);
+    bird?.update(t);
     bridge?.updateWater(t*30);
     return t;
   }

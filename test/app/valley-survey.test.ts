@@ -240,3 +240,23 @@ test('brief stance: the profile separates hands and prop from the pack through t
   shot.dispose();
   release(shot.scene);
 });
+
+test('brief sky life: the bird glides only on clear days and stays fixed in reduced motion', () => {
+  for (const [id,reduced] of [[1,false],[6,true],[5,false],[8,true]] as const) {
+    const shot = surveyLocation({} as HTMLImageElement,MISSIONS[id-1]!,reduced);
+    const bird = shot.scene.getObjectByName('Bearded vulture');
+    assert.equal(!!bird,id===1 || id===6);
+    if (bird) {
+      shot.at(0);
+      const start = bird.position.clone();
+      shot.at(3.2);
+      assert.equal(start.equals(bird.position),reduced);
+      shot.at(4.2);
+      const end = bird.position.clone();
+      shot.at(42);
+      assert.ok(end.equals(bird.position));
+    }
+    shot.dispose();
+    release(shot.scene);
+  }
+});
