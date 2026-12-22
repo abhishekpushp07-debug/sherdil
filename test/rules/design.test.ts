@@ -80,18 +80,19 @@ test('effects: mortar has a hit row', () => checkHit('mortar', true));
 test('effects: bofors has a hit row', () => checkHit('bofors', true));
 test('effects: bayonet has a hit row', () => checkHit('bayonet', false));
 
-function checkEnemyEffects(enemy: EnemyKind): void {
+function checkEnemyEffects(enemy: EnemyKind, blood = true): void {
   assert.deepEqual(effects.hit.find(row => 'enemy' in row && row.enemy === enemy), {
     enemy, flash: 'white', flashFrames: 2,
   });
   assert.deepEqual(effects.fall.find(row => row.enemy === enemy), {
-    enemy, kind: 'shrink-fade', life: 0.25, blood: true,
+    enemy, kind: 'shrink-fade', life: 0.25, blood,
   });
 }
 
 test('effects: sipahi rows', () => checkEnemyEffects('sipahi'));
 test('effects: tez rows', () => checkEnemyEffects('tez'));
 test('effects: bhaari rows', () => checkEnemyEffects('bhaari'));
+test('effects: bunker rows', () => checkEnemyEffects('bunker', false));
 
 function checkSound(id: string, event: string, expected: string, source: 'weapon' | 'enemy' = 'weapon'): void {
   const row = soundMap.find(item => item[source] === id && item.event === event);
