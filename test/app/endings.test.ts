@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/sfx.json' with { type: 'json' };
-import { afterWin, canSkip, creditsRoll, endingNext, flagBands, flagPose, GROUND_Y, markPart2, part2Due, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { afterWin, canSkip, creditsRoll, endingNext, flagBands, flagPose, GROUND_Y, markPart2, part2Due, poleTop, replayPlan, soldierPoint, toneDue } from '../../src/app/endings.ts';
 import { newSave } from '../../src/app/save.ts';
 import { pop, push, replace, top } from '../../src/app/stack.ts';
 import { setFor } from '../../src/app/story.ts';
@@ -169,4 +169,16 @@ test('endings: homecoming leads to credits then result', () => {
   assert.deepEqual(onCredits, ['result', 'credits']);
   assert.equal(top(pop(onCredits)), endingNext('credits'));
   assert.equal(endingNext('credits'), 'result');
+});
+
+test('endings: replay returns to credits', () => {
+  assert.ok(readFileSync('src/web/main.ts', 'utf8').includes('replayPlan('));
+  const flag = replayPlan('flag');
+  const homecoming = replayPlan('homecoming');
+  assert.deepEqual(flag, { show: 'flag', returnTo: 'credits' });
+  assert.deepEqual(homecoming, { show: 'story', set: 'end20', returnTo: 'credits' });
+  for (const plan of [flag, homecoming]) {
+    const replay = push(['credits'], plan.show);
+    assert.equal(top(pop(replay)), plan.returnTo);
+  }
 });

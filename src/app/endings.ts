@@ -90,3 +90,11 @@ export function creditsRoll(seconds: number, contentHeight: number): { y: number
 export function endingNext(step: 'homecoming' | 'credits'): 'credits' | 'result' {
   return step === 'homecoming' ? 'credits' : 'result';
 }
+
+type ReplayPlan =
+  | { show: 'flag'; returnTo: 'credits' }
+  | { show: 'story'; set: 'end20'; returnTo: 'credits' };
+
+export function replayPlan(button: 'flag' | 'homecoming'): ReplayPlan {
+  return button === 'flag' ? { show: 'flag', returnTo: 'credits' } : { show: 'story', set: 'end20', returnTo: 'credits' };
+}

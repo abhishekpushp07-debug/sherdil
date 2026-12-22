@@ -1,4 +1,4 @@
-import { afterWin, endingNext, markPart2, part2Due } from '../app/endings.ts';
+import { replayPlan, afterWin, endingNext, markPart2, part2Due } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
 import climbSource from '../../art/valley/climb.webp';
 import { createFlag } from '../app/flag.ts';
@@ -1161,6 +1161,7 @@ function finishCredits(): void {
 function leaveFlag(): void {
   if (!route || !flag.tap()) return;
   flag.leave();
+  if (route.stack.at(-2) === 'credits') return leaveReplay();
   if (part2Due(save)) {
     openStory('part2', invalidate);
     return;
@@ -1206,9 +1207,14 @@ function tapRoute(x: number, y: number): void {
     return;
   }
   missionFocus = -1;
-  if (top(route.stack) === 'credits' && top(next.stack) === 'story') {
+  if (top(route.stack) === 'credits' && top(next.stack) !== 'credits') {
     storyPointer = undefined;
-    storyCards.replay(save, leaveReplay);
+    const button = credits.takeReplay();
+    if (button === 'story') storyCards.replay(save, leaveReplay);
+    else if (button) {
+      const plan = replayPlan(button);
+      if (plan.show === 'story') storyCards.replay({ ...save, seen: ['story.' + plan.set] }, leaveReplay);
+    }
   }
   if (top(route.stack) === 'endless' && top(next.stack) === 'hud') {
     route = undefined;
