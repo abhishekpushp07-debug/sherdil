@@ -26,7 +26,8 @@ function net({ tape, detail }: Tailor, head: Bone) {
 // squad silhouette the identification band already hides the lower third.
 export function crown(cut: Tailor, head: Bone, tint: number, style: HelmetId = 'standard') {
   const { detail, loft } = cut;
-  const fitted = style === 'net';
+  const snow = style === 'snowcover', fitted = style === 'net' || snow;
+  const colour = snow ? 0xf5f8f8 : tint;
   if (detail) {
     const steps = fitted ? 7 : 9;
     const dome: Point[] = [[.146,.109,.131],[.161,.121,.15],[.192,.121,.147]];
@@ -34,13 +35,20 @@ export function crown(cut: Tailor, head: Bone, tint: number, style: HelmetId = '
       const a = k*Math.PI/(2*steps);
       dome.push([.192+.107*Math.sin(a),.121*Math.cos(a),.147*Math.cos(a)]);
     }
-    loft(head,tint,dome,1,'cover',fitted ? 24 : 32);
+    loft(head,colour,dome,1,snow ? false : 'cover',fitted ? 24 : 32,snow);
   } else if (fitted) {
-    loft(head,tint,[[.15,.118,.144],[.21,.121,.147],[.26,.096,.118],
-      [.288,.057,.069],[.299,0,0]],.93,true,10);
+    loft(head,colour,[[.15,.118,.144],[.21,.121,.147],[.26,.096,.118],
+      [.288,.057,.069],[.299,0,0]],.93,!snow,10,snow);
   } else {
     loft(head,tint,[[.147,.109,.131,.008],[.164,.119,.15,-.004],[.203,.12,.146],
       [.235,.111,.136],[.26,.095,.118],[.281,.071,.087],[.296,.037,.045],[.299,0,0]],.93,true,12);
   }
   if (style === 'net') net(cut,head);
+  if (snow) {
+    // A folded lip peeks out just above the elastic. Use undyed canvas
+    // from the pack atlas, independent of the selected uniform camouflage.
+    const y = detail ? .211 : .226;
+    loft(head,0xc4cbd0,[[y-.008,.119,.146],[y,.125,.154],
+      [y+.005,.124,.152],[y+.011,.111,.137]],1,false,detail ? 24 : 10,true);
+  }
 }

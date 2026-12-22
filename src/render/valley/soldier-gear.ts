@@ -103,7 +103,7 @@ function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: num
         const a = (k/12-.5)*Math.PI;
         binding.push([s*.057,.192+.094*Math.cos(a),-.13*Math.sin(a)]);
       }
-      tape(head,web,binding,[-.009,0,0]);
+      tape(head,cloth.helmet === 'snowcover' ? 0xe4e6e0 : web,binding,[-.009,0,0]);
     }
     tape(head,canvas,[[s*.079,.078,.048],[s*.088,.111,.041],[s*.096,.152,.046],[s*.108,.206,.066]],[0,0,s*.025]);
     tape(head,dark,[[s*.11,.159,.067],[s*.124,.155,.028],[s*.126,.155,-.022],[s*.116,.158,-.059]],[0,s*.012,0]);

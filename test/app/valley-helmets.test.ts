@@ -95,3 +95,13 @@ test('valley helmets: diagonal olive cords follow both slopes of the net', () =>
     }
   }
 });
+
+test('valley helmets: snow cover uses pale canvas and a gathered hem above the rim', () => {
+  for (const detail of [true, false]) {
+    const points = crown('snowcover', detail);
+    const canvas = points.filter(p => p.u > .5 && p.u < .875);
+    assert.ok(canvas.some(p => p.tint === 0xf5f8f8 && p.y > .29));
+    assert.ok(canvas.some(p => p.tint === 0xc4cbd0 && p.y < .25));
+    assert.ok(points.some(p => p.tint === 0x282923 && p.y < .17));
+  }
+});
