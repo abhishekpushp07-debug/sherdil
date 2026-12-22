@@ -11,6 +11,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import com.google.gson.JsonParser
 import java.io.File
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -94,6 +95,19 @@ class StatesTest {
             world.sense().hear(world, Vec2(5.0, 5.0))
         })
         assertEquals(State.Alert(Vec2(5.0, 5.0)), world.mind().state)
+    }
+
+    @Test
+    fun `States · with real eyes he grows sure step by step and then fights`() {
+        val there = Vec2(20.0, 10.0)
+        val world = field(Vec2(20.0, 30.0), Vec2(22.0, 30.0), soldier = there)
+        world.foes[1].heading = PI
+        val changes = world.play(60, Rules.BASE.withMinds()).filterIsInstance<Changed>()
+        assertEquals(
+            listOf(State.Suspicious(there) to Why.SAW, State.Alert(there) to Why.SAW, State.Combat(there) to Why.CONFIRMED),
+            changes.filter { it.who == world.foes[0].id }.map { it.to to it.why },
+        )
+        assertEquals(State.Routine, world.mind(world.foes[1]).state, "The man who looks the other way knows nothing")
     }
 
     @Test
