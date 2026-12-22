@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.10 [STD] [T1] Keep the soldier inside the map (repaired)
 - [x] S002.11 [STD] [T1] Give new things stable ids (repaired)
 - [x] S002.12 [MAX] [T1] Fingerprint a world
-- [ ] S002.13 [STD] [T1] Record and replay a run
+- [x] S002.13 [STD] [T1] Record and replay a run
 - [ ] S002.14 [STD] [T1] Add the do-nothing test player
 - [ ] S002.15 [STD] [T1] Add a scripted test player
 - [ ] S002.16 [STD] [T1] Run a scenario to an end
