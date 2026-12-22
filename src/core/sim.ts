@@ -37,6 +37,7 @@ export function revive(w: World): boolean {
   w.p.hp = w.p.maxHp * 0.6;
   w.status = 'playing';
   w.revived = true;
+  w.safe = 3;
   for (const e of w.enemies) {
     const { speed, attack } = ENEMIES[e.kind];
     if (speed <= 0 || (e.fixed && (attack.kind === 'shell' || attack.kind === 'snipe'))) continue;

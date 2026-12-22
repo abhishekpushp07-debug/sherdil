@@ -38,6 +38,7 @@ export function hurtEnemy(w: World, e: Enemy, dmg: number): void {
 }
 
 export function hurtPlayer(w: World, dmg: number, by: HurtBy): void {
+  if (w.safe > 0) return;
   const p = w.p;
   const d = dmg * w.m.scale.dmg * (1 - PASSIVES.jacket.perLevel * p.passives.jacket);
   p.hp -= d;

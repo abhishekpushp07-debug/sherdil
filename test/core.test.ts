@@ -9,7 +9,7 @@ import { applyChoice, rollChoices } from '../src/core/levelup.ts';
 import { rngNew, rnd } from '../src/core/rng.ts';
 import { fingerprint, runMission } from '../src/core/run.ts';
 import { createWorld, revive, stars, step } from '../src/core/sim.ts';
-import { hurtEnemy } from '../src/core/combat.ts';
+import { addBlast, hurtEnemy, updateBlasts, updateShots } from '../src/core/combat.ts';
 import { spawn } from '../src/core/foes.ts';
 import type { Input, World } from '../src/core/types.ts';
 
@@ -266,4 +266,23 @@ test('revive: bunkers and far enemies do not move', () => {
   assert.ok(revive(corner));
   assert.ok(walker.pos.x >= 0 && walker.pos.x <= width);
   assert.ok(walker.pos.y >= 0 && walker.pos.y <= height);
+});
+
+test('revive: no damage for three seconds', () => {
+  const w = fallen();
+  assert.ok(revive(w));
+  assert.equal(w.safe, 3);
+  const hp = w.p.hp, stats = structuredClone(w.stats);
+  w.shots.push({
+    side: 'them', pos: { ...w.p.pos }, vel: { x: 0, y: 0 },
+    damage: 20, pierce: 0, life: 1, r: 4, hit: [],
+  });
+  addBlast(w, 'them', w.p.pos, 50, 40, DT, 'shell');
+  updateShots(w);
+  updateBlasts(w);
+  assert.equal(w.shots.length, 0);
+  assert.equal(w.blasts.length, 0);
+  assert.deepEqual(w.events.map(e => e.type), ['boom']);
+  assert.equal(w.p.hp, hp);
+  assert.deepEqual(w.stats, stats);
 });
