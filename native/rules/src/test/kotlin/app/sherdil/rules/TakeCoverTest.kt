@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -607,6 +608,51 @@ class TakeCoverTest {
         val held = world(Vec2(29.0, 29.0), left, apart, foe = foe).play(duck)
         assertTrue(held.eventsOf(duck.copy(mx = 1.0), ticks = 50).none { it == Event.LeftCover || it == Event.Ducked })
         assertEquals(2, held.soldier.shelter?.cover, "The held button takes the next piece")
+    }
+
+    @Test
+    fun `Cover · a peek starts and ends at his place`() {
+        val duck = Input(aad = true, holdFire = true)
+        val peek = Input(holdFire = true)
+        val at = Vec2(29.7, 29.0)
+        val ahead = Vec2(29.7, 10.0)
+        val post = CoverKind.BRICK_WALL to Shape.Box(28.0, 28.0, 2.0, 0.4)
+        fun World.out() = soldier.pos.x - at.x
+
+        val half = world(at, post, CoverKind.CRATE to Shape.Box(30.5, 28.5, 1.0, 1.0), foe = ahead).play(duck)
+        repeat(3) {
+            assertEquals(0.45, half.play(peek, ticks = 10).out(), 1e-9, "The crate stops him")
+            assertEquals(0.0, half.play(duck, ticks = 6).out(), 1e-9, "He still comes all the way back")
+        }
+        val tapped = world(at, post, foe = ahead).play(duck).play(peek, ticks = 10).play(duck)
+        assertEquals(0.6, tapped.play(peek, ticks = 2).out(), 1e-9, "He steps out from his place, not from where the tap caught him")
+
+        // A round rock beside him turns his step, so he may touch it on the way back too.
+        var turned = 0
+        for (x in 0..8) for (y in 0..8) {
+            val rock = Shape.Circle(29.9 + x * 0.1, 28.6 + y * 0.1, 0.1)
+            if (distance(at, Vec2(rock.x, rock.y)) < rock.r + BODY_RADIUS) continue
+            val rocky = world(at, post, CoverKind.ROCK to rock, foe = ahead).play(duck)
+            repeat(5) {
+                rocky.play(peek, ticks = 10)
+                if (abs(rocky.soldier.pos.y - at.y) > 0.01) turned++
+                rocky.play(duck, ticks = 10)
+            }
+            assertEquals(0.0, distance(at, rocky.soldier.pos), 1e-9, "He drifts past $rock")
+        }
+        assertTrue(turned > 20, "Only $turned steps were turned aside")
+    }
+
+    @Test
+    fun `Cover · tapping aad does not keep him safe out in the open`() {
+        val world = world(Vec2(29.7, 29.0), CoverKind.BRICK_WALL to Shape.Box(28.0, 28.0, 2.0, 0.4), foe = Vec2(29.7, 10.0))
+        world.play(Input(aad = true, holdFire = true))
+        fun safeAndWatching(input: Input) = if (world.play(input).visible.isNotEmpty() && world.chanceOnSoldier() == 0.0) 1 else 0
+        // One honest rise shows him the foe for its last two ticks. A tap may add the tick in which he goes back, and no more.
+        repeat(20) {
+            val watched = (1..5).sumOf { safeAndWatching(Input(holdFire = true)) } + safeAndWatching(Input(aad = true, holdFire = true))
+            assertTrue(watched <= 3, "Safe and watching for $watched of 6 ticks")
+        }
     }
 
     private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT).toInt()

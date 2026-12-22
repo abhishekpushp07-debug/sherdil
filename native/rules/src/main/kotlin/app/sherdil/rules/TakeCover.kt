@@ -164,27 +164,29 @@ private fun Shelter.after(held: Boolean): Shelter {
     val wish = if (held) Guard.DUCKED else Guard.PEEKING
     return when {
         wish == guard -> copy(ticks = 0)
-        ticks + 1 < changeTicks(wish) -> copy(ticks = ticks + 1)
+        ticks + 1 < (if (wish == Guard.PEEKING) PEEK_TICKS else DUCK_TICKS) -> copy(ticks = ticks + 1)
         else -> copy(guard = wish, ticks = 0)
     }
 }
-
-private fun changeTicks(to: Guard) = if (to == Guard.PEEKING) PEEK_TICKS else DUCK_TICKS
 
 /** Takes him out past the edge of high cover while he is up, and back again while he ducks. */
 private fun stepAside(world: World, shelter: Shelter) {
     val soldier = world.soldier
     val up = !world.controls.aad
     val side = if (up) bestSide(world, shelter) else 0
-    val left = shelter.aside(side) - shelter.lean
+    // How far out he may be follows how far up he is, so tapping the button never keeps him out there under protection.
+    val risen = if (shelter.guard == Guard.PEEKING) 1.0 else shelter.ticks.toDouble() / PEEK_TICKS
+    val wanted = shelter.aside(side) * risen
+    val left = wanted - shelter.lean
     if (left.length < ROUNDING) return
-    val pace = STEP_ASIDE / changeTicks(if (up) Guard.PEEKING else Guard.DUCKED)
+    val goingBack = wanted.length < shelter.lean.length
+    val pace = STEP_ASIDE / if (goingBack) DUCK_TICKS else PEEK_TICKS
     val step = if (left.length > pace) left * (pace / left.length) else left
     val moved = slide(world, soldier.pos, step).end - soldier.pos
     soldier.pos += moved
     soldier.velocity += moved * TICKS_PER_SECOND.toDouble()
     // When something blocks the way back, his place is where he stands now.
-    if (!up && distance(moved, step) > ROUNDING) settleAt(world, shelter)
+    if (!up && moved.length < ROUNDING) settleAt(world, shelter)
     else soldier.shelter = shelter.copy(side = side, lean = shelter.lean + moved)
 }
 
