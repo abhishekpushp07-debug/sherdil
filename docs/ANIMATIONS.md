@@ -10,22 +10,22 @@ On 22 December 2026 the median mean was **101.686 ms** and the median p99 was **
 
 | Verified | Animation | Evidence |
 | --- | --- | --- |
-| [ ] | Walk | Pending |
-| [ ] | Fire | Pending |
-| [ ] | Enemy hit | Pending |
-| [ ] | Enemy falls | Pending |
+| [x] | Walk | Mission 1 body height relative to the shadow changed by 0.975 px in motion and returned to zero when stopped. |
+| [x] | Fire | The Mission 1 rifle tip moved from 24 to 21 px for two ticks, then back to 24. |
+| [x] | Enemy hit | A heavy enemy flashed white and moved 2 px for two visible ticks. Its position in the world stayed fixed. |
+| [x] | Enemy falls | At 0.2 s the model had 68% scale and 20% opacity. Tick eight left only the fading stain. |
 | [x] | Blast | The Mission 2 grenade disc and core began at 36 and 28.8 px, measured 54 and 14.4 px at 0.2 s and cleared at 0.4 s. |
 | [x] | Screen shake | A Mission 7 shell shifted the view by (−0.97, 1.56) px at impact and returned to (0, 0). |
 | [x] | Hurt flash | A Mission 1 hit with shake and blood off changed only the edge glow. No pixels in the center changed. |
 | [x] | Level-up | In a Mission 1 test with a staged Josh pickup, all 16 sparks moved while the simulation stayed at tick four. Touch and keyboard input were ignored before the three cards opened. |
-| [ ] | Card pick | Pending |
+| [x] | Card pick | The selected card grows by 6% while the other two slide and fade over 120 ms. See the card pose test and Mission 1 review. |
 | [x] | Josh | A nearby diamond moved 42 px in three ticks in Mission 1, matching 420 px per second. |
-| [ ] | Crate | Pending |
+| [x] | Crate | A supply crate moved 2.46 px between samples while its 13 px shadow stayed in place. |
 | [x] | Warning circle | A Mission 7 fuse grew from zero to 38.13 to 74.53 px inside a fixed 78 px rim. |
 | [x] | Sniper line | Mission 5 showed a 2.5 px sight line at 75% opacity followed by a 4 px flash for 0.18 s. |
-| [ ] | Flare | Pending |
-| [ ] | Blizzard | Pending |
+| [x] | Flare | The Mission 5 shade fell from 1 to 0.556 to 0 and returned through 0.5. The 3D camera also faded the light and fog. |
+| [x] | Blizzard | All 70 streaks in Mission 8 moved down and right with individual speeds. |
 | [x] | Boss shield | The 42 px grey dashed ring around the Mission 10 Commander cleared into 24 sparks on shield loss. |
-| [ ] | Stars | Pending |
-| [ ] | Buttons | Pending |
-| [ ] | Coin count | Pending |
+| [x] | Stars | The victory report showed 50.4 px stars peaking at 60.48 px in sequence. |
+| [x] | Buttons | The screens test verifies 96% size at 20 ms and full size at 80 ms. |
+| [x] | Coin count | The results test reaches the full amount after 0.8 s. A tap in Chromium took the win report from 0 to 1,250 coins in one frame. |
