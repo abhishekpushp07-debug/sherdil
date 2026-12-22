@@ -4,6 +4,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 
 - [x] S004.01 [STD] [T1] Put the cover kinds in data
 - [x] S004.02 [STD] [T1] Say which round passes what
+- [x] S004.26 [STD] [T1] Preserve cover fixture contracts before the scenario migration
 - [ ] S004.03 [STD] [T1] Build scenarios from cover kinds
 - [ ] S004.04 [STD] [T1] Break breakable cover
 - [ ] S004.05 [STD] [T1] Name the eye and cover heights
@@ -258,3 +259,16 @@ Do:     1. For each success line in spec.md, name the test, capture or file that
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.
+
+## Additional integration checks
+
+The following checks add no guide credit.
+
+### S004.26  Preserve cover fixture contracts before the scenario migration   [STD] [T1]
+Goal:   Existing tests verify materialized cover independently of the authored metadata format.
+Read:   test/core2/world.test.ts, test/core2/move.test.ts, test/core2/bench.test.ts
+Change: test/core2/world.test.ts, test/core2/move.test.ts, test/core2/bench.test.ts
+Do:     1. Check expanded range and crowd cover against placements and the cover table, including unique instantiated IDs and rejected malformed IDs. 2. Keep the world and crowd assertions while checking the materialized records. 3. Use makeCover for the inline wall in the movement fixture.
+Check:  npm run test:one -- "world: cover fixtures expand and keep their ids"
+Expect: 1 pass, 0 fail
+If stuck: This check prepares the fixture contracts without changing scenario or world behavior.

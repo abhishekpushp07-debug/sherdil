@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { rngNew } from '../../src/core/rng.ts';
+import { COVER_KINDS } from '../../src/core2/data/index.ts';
+import type { Scenario2 } from '../../src/core2/scenario.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
+
+function expectedCover(scenario: Scenario2) {
+  return scenario.cover.map(({ id, kind, shape }) => ({ id, kind, shape, ...COVER_KINDS[kind] }));
+}
 
 test('world: createWorld2 places the scenario', async () => {
   const { createWorld2 } = await import('../../src/core2/world.ts');
@@ -31,7 +37,7 @@ test('world: createWorld2 places the scenario', async () => {
   assert.deepEqual(world.foes, scenario.foes.map((foe) => ({
     ...foe, hp: 100, facing: 0, stance: 'stand', posture: 'open', aiming: false, surrendered: false,
   })));
-  assert.deepEqual(world.cover, scenario.cover);
+  assert.deepEqual(world.cover, expectedCover(scenario));
   assert.deepEqual(world.items, scenario.items);
   assert.deepEqual(world.objectives, scenario.objectives);
   assert.deepEqual([world.civilians, world.zones, world.events], [[], [], []]);
@@ -130,4 +136,27 @@ test('world: new ids are unique and repeatable', async () => {
   assert.throws(() => addFoe(world, foe), /entity ids/);
   assert.throws(() => addItem(world, item), /entity ids/);
   assert.equal(world.items.at(-1)?.id, Number.MAX_SAFE_INTEGER);
+});
+
+test('world: cover fixtures expand and keep their ids', async () => {
+  const { createWorld2 } = await import('../../src/core2/world.ts');
+  const { crowdScenario } = await import('../../tools/bench2.ts');
+  const range = SCENARIOS.range();
+  for (const scenario of [range, crowdScenario()]) {
+    const world = createWorld2(scenario, 7);
+    assert.ok(world.cover.length > 0);
+    assert.deepEqual(world.cover, expectedCover(scenario));
+    const ids = [...world.cover, ...world.items, ...world.foes].map(({ id }) => id);
+    assert.ok(ids.every((id) => Number.isSafeInteger(id) && id > 0));
+    assert.equal(new Set(ids).size, ids.length);
+  }
+
+  const [cover] = range.cover;
+  const [item] = range.items;
+  assert.ok(cover && item);
+  for (const [id, error] of [
+    [item.id, /Duplicate id/], [0, /reserved soldier id 0/], [NaN, /invalid entity id NaN/],
+  ] as const) {
+    assert.throws(() => createWorld2({ ...range, cover: [{ ...cover, id }] }, 7), error);
+  }
 });

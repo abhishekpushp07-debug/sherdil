@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
+import { makeCover } from '../../src/core2/cover.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import { step2 } from '../../src/core2/step.ts';
 import type { Cover, Event2, Stance, Zone } from '../../src/core2/types.ts';
@@ -542,8 +543,7 @@ test('move: steps carry surface and loudness', () => {
 
   const blocked = createWorld2({
     ...empty,
-    cover: [{ id: 1, kind: 'hut_wall', height: 'wall', material: 'thinwall', hp: 250,
-      shape: { kind: 'box', x: 31, y: 109, w: 0.1, h: 2 } }],
+    cover: [makeCover('hut_wall', { kind: 'box', x: 31, y: 109, w: 0.1, h: 2 }, 1)],
   }, 7);
   for (let tick = 0; tick < 60; tick++) {
     step2(blocked, { ...NEUTRAL, mx: 1, sprint: true });
