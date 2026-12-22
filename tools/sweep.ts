@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { botWith } from '../src/core/bot.ts';
 import { MISSIONS } from '../src/core/data/missions.ts';
 import { diffRows, failures, formatTable, fromJson, parseArgs, runRow, toJson, type Row, type RowDiff } from './sweep-lib.ts';
 
@@ -50,12 +51,18 @@ function saveTable(rows: readonly Row[], seeds: number): void {
 }
 
 function main(): void {
-  const { seeds, save, force } = parseArgs(process.argv.slice(2));
+  const { seeds, second, save, force } = parseArgs(process.argv.slice(2));
   const oldRows = readTable();
   const start = performance.now();
   const rows = MISSIONS.map(mission => runRow(mission.id, seeds));
+  const weapons = botWith('weapons');
+  const secondRows = second > 0 ? MISSIONS.map(mission => runRow(mission.id, second, weapons, 'weapons')) : [];
   const diffs = oldRows ? diffRows(oldRows, rows) : undefined;
   printTable(rows, diffs);
+  if (secondRows.length > 0) {
+    console.log('Weapons-first pilot');
+    console.log(formatTable(secondRows));
+  }
   const failed = failures(rows, diffs ?? []);
   for (const { id, kind, before, after, limit } of failed) {
     console.error(`Mission ${id} ${kind} failure: old=${before ?? 'n/a'} new=${after} limit=${limit}`);

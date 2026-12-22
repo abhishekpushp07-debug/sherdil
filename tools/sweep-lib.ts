@@ -1,9 +1,11 @@
+import type { Taste } from '../src/core/bot.ts';
 import { MISSIONS } from '../src/core/data/missions.ts';
 import { runMission } from '../src/core/run.ts';
 import type { RunResult } from '../src/core/types.ts';
 
 export type Row = {
   id: number;
+  taste: Taste;
   wins: number;
   seeds: number;
   seconds: number;
@@ -18,9 +20,10 @@ function median(values: number[]): number {
   return values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 }
 
-export function summarise(id: number, results: readonly Run[]): Row {
+export function summarise(id: number, results: readonly Run[], taste: Taste = 'saathi'): Row {
   return {
     id,
+    taste,
     wins: results.filter(run => run.won).length,
     seeds: results.length,
     seconds: median(results.map(run => run.seconds)),
@@ -32,9 +35,9 @@ export function summarise(id: number, results: readonly Run[]): Row {
 
 export type Pilot = NonNullable<Parameters<typeof runMission>[3]>;
 
-export function runRow(id: number, seeds: number, pilot?: Pilot): Row {
+export function runRow(id: number, seeds: number, pilot?: Pilot, taste: Taste = 'saathi'): Row {
   const results = Array.from({ length: seeds }, (_, index) => runMission(id, 1999 + index, 0, pilot).result);
-  return summarise(id, results);
+  return summarise(id, results, taste);
 }
 
 export function formatTable(rows: readonly Row[]): string {
@@ -59,16 +62,16 @@ export function formatTable(rows: readonly Row[]): string {
 type SavedTable = { kind: 'ok'; rows: Row[]; seeds: number } | { kind: 'bad'; reason: string };
 
 export function toJson(rows: readonly Row[], seeds: number): string {
-  return JSON.stringify({ version: 1, seeds, rows }, null, 2) + '\n';
+  return JSON.stringify({ version: 1, seeds, rows: rows.filter(row => row.taste === 'saathi') }, null, 2) + '\n';
 }
 
-function isTableRow(value: unknown, seeds: number): value is Row {
+function isTableRow(value: unknown, seeds: number): value is Omit<Row, 'taste'> {
   if (typeof value !== 'object' || value === null) return false;
   const row = value as Record<string, unknown>;
   const { id, wins, seconds, kills, level, pace } = row;
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0
     && typeof wins === 'number' && Number.isSafeInteger(wins) && wins >= 0 && wins <= seeds
-    && row.seeds === seeds
+    && row.seeds === seeds && (row.taste === undefined || row.taste === 'saathi')
     && typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0
     && typeof kills === 'number' && Number.isSafeInteger(kills) && kills >= 0
     && typeof level === 'number' && Number.isSafeInteger(level) && level >= 0
@@ -94,7 +97,7 @@ export function fromJson(text: string): SavedTable {
   if (new Set(rows.map(row => row.id)).size !== rows.length) {
     return { kind: 'bad', reason: 'Duplicate mission IDs' };
   }
-  return { kind: 'ok', rows, seeds };
+  return { kind: 'ok', rows: rows.map(row => ({ ...row, taste: 'saathi' })), seeds };
 }
 
 export type RowDiff = { kind: 'new'; id: number } | {
@@ -112,9 +115,10 @@ function percentChange(before: number, after: number) {
 }
 
 export function diffRows(oldRows: readonly Row[], newRows: readonly Row[]): RowDiff[] {
-  const byId = new Map(oldRows.map(row => [row.id, row]));
+  const key = (row: Row) => `${row.id}:${row.taste}`;
+  const byId = new Map(oldRows.map(row => [key(row), row]));
   return newRows.map(after => {
-    const before = byId.get(after.id);
+    const before = byId.get(key(after));
     if (!before) return { kind: 'new', id: after.id };
     return {
       kind: 'diff', id: after.id, before, after, wins: after.wins - before.wins,
@@ -125,7 +129,7 @@ export function diffRows(oldRows: readonly Row[], newRows: readonly Row[]): RowD
 }
 
 export function parseArgs(argv: readonly string[]) {
-  const options = { seeds: 10, save: false, force: false };
+  const options = { seeds: 10, second: 4, save: false, force: false };
   for (let index = 0; index < argv.length; index++) {
     switch (argv[index]) {
       case '--seeds':
@@ -134,6 +138,14 @@ export function parseArgs(argv: readonly string[]) {
           throw new Error('--seeds requires a positive integer');
         }
         break;
+      case '--second': {
+        const count = argv[++index];
+        options.second = count?.trim() ? Number(count) : NaN;
+        if (!Number.isSafeInteger(options.second) || options.second < 0) {
+          throw new Error('--second requires a nonnegative integer');
+        }
+        break;
+      }
       case '--save': options.save = true; break;
       case '--force-save': options.force = true; break;
       default: throw new Error(`Unknown option: ${argv[index]}`);

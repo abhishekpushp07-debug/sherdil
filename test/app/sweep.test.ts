@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { botWith } from '../../src/core/bot.ts';
 import { failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
@@ -9,7 +10,7 @@ test('sweep summary: three known runs give the right medians', () => {
     { won: true, seconds: 30, kills: 25, level: 6 },
   ];
   assert.deepEqual(summarise(7, results), {
-    id: 7, wins: 2, seeds: 3, seconds: 30, kills: 25, level: 6, pace: 60 / 9,
+    id: 7, taste: 'saathi', wins: 2, seeds: 3, seconds: 30, kills: 25, level: 6, pace: 60 / 9,
   });
   assert.equal(summarise(7, results.slice(0, 2)).seconds, 120);
 });
@@ -59,9 +60,9 @@ test('sweep diff: time from 100 to 130 shows plus 30 percent', () => {
 });
 
 test('sweep args: save is off unless --save is given', () => {
-  assert.deepEqual(parseArgs([]), { seeds: 10, save: false, force: false });
-  assert.deepEqual(parseArgs(['--seeds', '1', '--save']), { seeds: 1, save: true, force: false });
-  assert.deepEqual(parseArgs(['--force-save']), { seeds: 10, save: false, force: true });
+  assert.deepEqual(parseArgs([]), { seeds: 10, second: 4, save: false, force: false });
+  assert.deepEqual(parseArgs(['--seeds', '1', '--save']), { seeds: 1, second: 4, save: true, force: false });
+  assert.deepEqual(parseArgs(['--force-save']), { seeds: 10, second: 4, save: false, force: true });
   assert.throws(() => parseArgs(['--seeds', '0']), /positive integer/);
   assert.throws(() => parseArgs(['--seeds']), /positive integer/);
   assert.throws(() => parseArgs(['--saev']), /Unknown option/);
@@ -108,4 +109,19 @@ test('sweep rule pace: 20 percent passes and 21 percent fails', () => {
   }
   const roundedToBoundary = { ...row, pace: .96001 };
   assert.equal(failures([roundedToBoundary], diffRows([row], [roundedToBoundary])).length, 1);
+});
+
+test('sweep second: rows are tagged with their taste', () => {
+  const normal = { ...summarise(1, [{ won: true, seconds: 100, kills: 2, level: 1 }]), wins: 1 };
+  const alternate = runRow(1, 1, botWith('weapons'), 'weapons');
+  assert.equal(normal.taste, 'saathi');
+  assert.equal(alternate.taste, 'weapons');
+  assert.equal(alternate.seeds, 1);
+  assert.equal(parseArgs([]).second, 4);
+  assert.equal(parseArgs(['--second', '0']).second, 0);
+  assert.throws(() => parseArgs(['--second', '-1']), /nonnegative integer/);
+  assert.deepEqual(fromJson(toJson([normal, alternate], 1)), { kind: 'ok', rows: [normal], seeds: 1 });
+  const legacy = toJson([normal], 1).replace(/,\n\s+"taste": "saathi"/, '').replace(/"taste": "saathi",\n\s+/, '');
+  assert.deepEqual(fromJson(legacy), { kind: 'ok', rows: [normal], seeds: 1 });
+  assert.deepEqual(diffRows([normal], [alternate]), [{ kind: 'new', id: 1 }]);
 });
