@@ -150,3 +150,24 @@ test('drone: obstacles', () => {
   }
   assert.ok(Math.abs(dist(start, drone.pos) - ENEMIES.drone.speed) < 1e-8);
 });
+
+test('drone: crowd', () => {
+  const w = fresh();
+  w.tick = 1;
+  const { x, y } = w.p.pos;
+  const crowd = Array.from({ length: 20 }, (_, i) => {
+    const angle = i * 2 * Math.PI / 20;
+    return spawn(w, 'drone', { x: x + 450 + 6 * Math.cos(angle), y: y + 6 * Math.sin(angle) }, 0, false);
+  });
+
+  for (let i = 0; i < 2 / DT; i++) {
+    updateEnemies(w);
+    for (const e of crowd) assertInMap(w, e.pos);
+  }
+  assert.equal(w.enemies.length, crowd.length);
+  for (const [i, e] of crowd.entries()) {
+    for (const other of crowd.slice(i + 1)) {
+      assert.ok(dist(e.pos, other.pos) >= ENEMIES.drone.radius, `overlap between ${e.id} and ${other.id}`);
+    }
+  }
+});
