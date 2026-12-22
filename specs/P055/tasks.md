@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P055.15 [SOL] [T1] Check first-time lines fire here (repaired)
 - [x] P055.16 [SOL] [T1] Test the reference run (repaired)
 - [x] P055.17 [ASTRA] [T5] Bench the whole mission (repaired)
-- [ ] P055.18 [SOL] [T5] Look at three pictures of the run
+- [x] P055.18 [SOL] [T5] Look at three pictures of the run
 - [ ] P055.19 [YOU] [T5] Ask the owner to play it
 - [ ] P055.20 [ASTRA] [T5] Turn his answers into changes
 - [ ] P055.21 [SOL] [T1] Re-set the star targets
