@@ -89,3 +89,24 @@ test('slots: two long, one sidearm, one khukri', async () => {
   assert.equal(mmg.stowed?.long1?.mag, 92);
   assert.equal(mmg.heavy, true);
 });
+
+test('slots: swap time follows weight', async () => {
+  const { swapSeconds, swapTicks } = await import('../../src/core2/slots.ts');
+  assert.equal(WEAPONS2.pistol.weight, 8);
+  assert.equal(WEAPONS2.rocket.weight, 60);
+  assert.equal(swapSeconds(8), 0.4);
+  assert.equal(swapSeconds(60), 0.9);
+  assert.equal(swapSeconds(7.99), 0.4);
+  assert.equal(swapSeconds(60.01), 0.9);
+  assert.equal(swapSeconds(34), 0.65);
+  assert.equal(swapSeconds(WEAPONS2.khukri.weight), 0.4);
+  assert.ok(Math.abs(swapSeconds(WEAPONS2.lmg.weight) - 0.8519230769230769) < 1e-12);
+
+  const expectedTicks = {
+    khukri: 12, pistol: 12, smg: 15, shotgun: 16, insas: 18, ak: 18,
+    carbine: 17, lmg: 26, dmr: 20, sniper: 22, ubgl: 14, rocket: 27,
+  } satisfies Record<WeaponId2, number>;
+  for (const id of Object.keys(expectedTicks) as WeaponId2[]) {
+    assert.equal(swapTicks(id), expectedTicks[id], id);
+  }
+});

@@ -1,4 +1,5 @@
-import { HEAVY_WEAPON_WEIGHT2 } from './data/index.ts';
+import { clamp, lerp } from '../core/geom.ts';
+import { DT2, HEAVY_WEAPON_WEIGHT2, PLAYER2 } from './data/index.ts';
 import { defaultFireMode2, WEAPONS2, type WeaponId2 } from './data/weapons.ts';
 import type { Gun2, Slot2, Soldier } from './types.ts';
 
@@ -51,4 +52,16 @@ export function selectSlot(soldier: Soldier, slot: Slot2): boolean {
   soldier.hand = slot;
   soldier.gun = next;
   return true;
+}
+
+export function swapSeconds(weight: number): number {
+  const light = WEAPONS2.pistol.weight;
+  const heavy = WEAPONS2.rocket.weight;
+  const fraction = clamp((weight - light) / (heavy - light), 0, 1);
+  const [quickest, slowest] = PLAYER2.swap;
+  return lerp(quickest, slowest, fraction);
+}
+
+export function swapTicks(drawn: WeaponId2): number {
+  return Math.ceil(swapSeconds(WEAPONS2[drawn].weight) / DT2);
 }
