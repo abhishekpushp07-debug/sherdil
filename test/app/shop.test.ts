@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
-import { newSave } from '../../src/app/save.ts';
+import { memoryStorage } from '../../src/platform/storage.ts';
+import { loadSave, newSave, SAVE_KEY, writeSave } from '../../src/app/save.ts';
 import { buy, ITEMS, itemState, totalStars, wear } from '../../src/app/shop.ts';
 
 test('shop: 26 items with unique ids', () => {
@@ -68,4 +69,30 @@ test('shop: wear refuses an item not owned', () => {
   assert.deepEqual(worn.save.wearing, { uniform: 'snow', helmet: 'standard', gun: 'steel' });
   assert.equal(paid.save.wearing.uniform, 'jungle');
   assert.deepEqual(wear(paid.save, 'guns:snow'), { kind: 'not-owned' });
+});
+
+test('shop: owned and worn survive a reload', () => {
+  const now = '2026-05-12T00:00:00.000Z';
+  const storage = memoryStorage();
+  let save = newSave();
+  save.coins = 1500;
+  for (const id of ['uniforms:snow', 'guns:snow', 'helmets:net']) {
+    const paid = buy(save, id);
+    assert.equal(paid.kind, 'ok');
+    const worn = wear(paid.save, id);
+    assert.equal(worn.kind, 'ok');
+    save = worn.save;
+  }
+  assert.equal(writeSave(storage, save, now).kind, 'ok');
+  assert.deepEqual(loadSave(storage, now), { kind: 'ok', save });
+
+  const wearing = { uniform: 'desert', gun: 'olive', helmet: 'gold' };
+  storage.set(SAVE_KEY, JSON.stringify({ ...save, wearing }));
+  const repaired = loadSave(storage, now);
+  assert.equal(repaired.kind, 'ok');
+  assert.deepEqual(repaired.save.wearing, newSave().wearing);
+  assert.deepEqual(repaired.save.owned, {
+    uniforms: ['jungle', 'snow'], guns: ['steel', 'snow'], helmets: ['standard', 'net'],
+  });
+  assert.equal(repaired.save.coins, 100);
 });
