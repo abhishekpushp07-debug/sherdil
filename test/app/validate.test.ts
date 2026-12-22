@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
@@ -6,7 +7,7 @@ import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../../src/core/data/missions.ts
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { MissionDef, WeaponDef, WeaponLevel } from '../../src/core/types.ts';
 import {
-  checkEnemies, checkMissions, checkRewards, checkStrings, checkUnlocks, checkWeapons,
+  checkDesign, checkEnemies, checkMissions, checkRewards, checkStrings, checkUnlocks, checkWeapons,
   formatProblem, loadDenyWords, validateAll, type Problem,
 } from '../../tools/validate-data.ts';
 
@@ -104,6 +105,39 @@ test('validate: denied words are reported', () => {
     { table: 'strings', id: 'test.denied', message: 'language 1 contains denied word "Vorkali"' },
     { table: 'strings', id: 'test.denied', message: 'language 2 contains denied word "भूंजिका"' },
   ]);
+});
+
+function readDesign(file: string): unknown {
+  return JSON.parse(readFileSync(new URL(`../../design/${file}`, import.meta.url), 'utf8'));
+}
+
+function designList(file: string): readonly unknown[] {
+  const rows = readDesign(file);
+  assert.ok(Array.isArray(rows));
+  return rows;
+}
+
+function patchDesignRow(rows: readonly unknown[], index: number, changes: Readonly<Record<string, unknown>>): unknown[] {
+  const row = rows[index];
+  assert.ok(row && typeof row === 'object' && !Array.isArray(row));
+  return rows.map((entry, i) => i === index ? { ...row, ...changes } : entry);
+}
+
+test('validate: design lists have their fields', () => {
+  const cases = [
+    ['animations.json', { exactly: '' }, ['exactly']],
+    ['boards.json', { value: null }, ['value']],
+    ['music.json', { bpm: 0, notes: 'A', layers: '' }, ['layers', 'bpm', 'notes']],
+  ] as const;
+  for (const [file, changes, fields] of cases) {
+    const rows = designList(file);
+    assert.deepEqual(checkDesign(file, rows), []);
+    const problems = checkDesign(file, patchDesignRow(rows, 0, changes));
+    assert.deepEqual(problems.map((problem) => [problem.table, problem.id, problem.message.split(' ')[0]]),
+      fields.map((field) => [file, 1, field]));
+  }
+  assert.equal(checkDesign('music.json', {})[0]?.id, 'file');
+  assert.equal(checkDesign('animations.json', [null])[0]?.id, 1);
 });
 
 test('validate: clean data has no problems', () => {

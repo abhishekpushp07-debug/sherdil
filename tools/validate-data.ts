@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
 import { ENEMIES } from '../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../src/core/data/missions.ts';
@@ -225,6 +226,57 @@ export function checkStrings(strings: Readonly<Record<string, unknown>>, denyWor
       }
     }
   });
+}
+
+type DesignRow = Readonly<Record<string, unknown>>;
+
+function isDesignRow(value: unknown): value is DesignRow {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function hasText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function finiteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function checkDesignRows(file: string, data: unknown, check: (row: DesignRow, report: Report, index: number) => void): Problem[] {
+  if (!Array.isArray(data)) return [{ table: file, id: 'file', message: 'expected a list' }];
+  const rows: readonly unknown[] = data;
+  const problems: Problem[] = [];
+  for (const [index, row] of rows.entries()) {
+    const report = (message: string): void => { problems.push({ table: file, id: index + 1, message }); };
+    if (isDesignRow(row)) check(row, report, index);
+    else report('expected an object');
+  }
+  return problems;
+}
+
+function requireText(row: DesignRow, fields: readonly string[], report: Report): void {
+  for (const field of fields) {
+    if (!hasText(row[field])) report(`${field} must contain non-empty text`);
+  }
+}
+
+export function checkDesign(file: string, data: unknown): Problem[] {
+  switch (basename(file)) {
+    case 'animations.json':
+      return checkDesignRows(file, data, (row, report) => requireText(row, ['name', 'exactly'], report));
+    case 'boards.json':
+      return checkDesignRows(file, data, (row, report) => requireText(row, ['board', 'rule', 'value'], report));
+    case 'music.json':
+      return checkDesignRows(file, data, (row, report) => {
+        requireText(row, ['name', 'where', 'layers'], report);
+        if (!finiteNumber(row.bpm) || row.bpm <= 0) report('bpm must be positive and finite');
+        if (!Array.isArray(row.notes) || row.notes.length === 0 || !row.notes.every(finiteNumber)) {
+          report('notes must be a non-empty list of finite numbers');
+        }
+      });
+    default:
+      return [{ table: file, id: 'file', message: 'no validation rules for this design file' }];
+  }
 }
 
 export function validateAll(): Problem[] {
