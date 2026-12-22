@@ -27,9 +27,9 @@ function main(args: string[]): number {
       allowPositionals: true,
       options: { ticks: { type: 'string' }, bot: { type: 'string' } },
     });
-    const [scenarioName, seedText] = positionals;
-    if (positionals.length !== 2 || !scenarioName || !seedText) {
-      throw new Error('Usage: play2 <scenario> <seed or range> [--ticks <count>] [--bot <name>]');
+    const [scenarioName, seedText = '1'] = positionals;
+    if (positionals.length > 2 || !scenarioName) {
+      throw new Error('Usage: play2 <scenario> [seed or range] [--ticks <count>] [--bot <name>]');
     }
 
     const scenario = names.find((name) => name === scenarioName);

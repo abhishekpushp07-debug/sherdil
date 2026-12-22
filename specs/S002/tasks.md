@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.22 [STD] [T4] Hold the step budget
 - [x] S002.23 [STD] [T1] Add a seeded random test player
 - [x] S002.24 [STD] [T1] Soak the core for an hour
+- [x] S002.26 [STD] [T1] Support the single-run command in the phase success criteria
 - [ ] S002.25 [STD] [T2] Phase gate: Naye niyam ka dhaancha
 
 ### S002.01  Define the core2 types   [MAX] [T2]
@@ -254,3 +255,16 @@ Do:     1. For each success line in spec.md, name the test, capture or file that
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.
+
+## Convergence check for the phase success criteria
+
+This check precedes the gate in the checklist and adds no guide credit.
+
+### S002.26  Support the single-run command in the phase success criteria   [STD] [T1]
+Goal:   The documented shorthand npm run play2 -- range runs one reproducible scenario. Explicit seeds and ranges keep their meaning.
+Read:   tools/play2.ts, test/core2/play2.test.ts, docs/COMMANDS.md, specs/S002/spec.md
+Change: tools/play2.ts, test/core2/play2.test.ts, docs/COMMANDS.md
+Do:     1. Write the test "play2: no seed runs one reproducible scenario" invoking the real entry point on range without a seed. 2. Default only an absent seed to 1. Retain the tick limit and main bot defaults. 3. Require one scenario result, including a fingerprint, identical to explicit seed 1. Verify malformed supplied seeds still fail. 4. Document the shorthand and seed default.
+Check:  npm run test:one -- "play2: no seed runs one reproducible scenario"
+Expect: 1 pass, 0 fail. The final audit must also run npm run play2 -- range.
+If stuck: Pass an argument array directly to the Node entry point to inspect its output without the npm banner.

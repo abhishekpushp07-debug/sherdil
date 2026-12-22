@@ -20,7 +20,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `hear` | Render a cue in local Chrome as a 48 kHz mono WAV in `out/hear/` and report its duration and peak. Music previews last eight seconds. | not measured | After an audio change, e.g. `-- music:chowki` |
 | `which` | Select relevant checks for a set of paths or the working tree | not measured | To identify affected suites before checking |
 | `sim` | Run scripted pilots over missions and seeds | not measured | When changing balance, e.g. `-- all 10` |
-| `play2` | Run a registered core2 scenario over one seed or an inclusive range of up to 10,000 seeds | not measured | `-- range 1-3 --ticks 300` (defaults to 36,000 ticks and the `main` bot) |
+| `play2` | Run a registered core2 scenario over one seed or an inclusive range of up to 10,000 seeds | not measured | `-- range` uses seed 1, up to 36,000 ticks and the `main` bot. Use `-- range 1-3 --ticks 300` for an explicit range and tick limit. |
 | `golden2` | Compare three 900-tick range replays against `test/golden2.json` | 0.34 | After an intentional rule change, run `UPDATE_GOLDEN=1 npm run golden2` once in its last pocket, then verify with `npm run golden2` |
 | `sweep` | Compare all 20 missions with the saved [balance table](BALANCE.md) using two pilots | 148.5–307.9 | Manually at a balance gate or before release |
 | `bench:all` | Run five timing cases and a fixed crowd in sequence | not measured | Before deciding on crowd optimizations |
