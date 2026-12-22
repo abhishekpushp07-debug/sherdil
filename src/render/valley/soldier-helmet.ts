@@ -14,7 +14,9 @@ function net({ tape, detail }: Tailor, head: Bone) {
       for (let k = 0; k <= steps; k++) {
         const a = (k/steps-.5)*Math.PI, t = r*Math.sin(a);
         const lift = (detail ? 1.027 : 1.056) + side*.006*Math.cos(i*Math.PI + t*strands*Math.PI/2);
-        const s = lift*Math.SQRT1_2;
+        // Bury the loose ends beneath the eight-sided squad band.
+        const end = !detail && (k === 0 || k === steps);
+        const s = (end ? .88 : lift)*Math.SQRT1_2;
         line.push([.121*s*(t + side*offset), .192+.107*lift*r*Math.cos(a), .147*s*(side*t-offset)]);
       }
       tape(head,side < 0 ? 0x5a5338 : 0x776b46,line,[side*.085*width,0,-.104*width],true);
@@ -60,8 +62,10 @@ function stripe({ detail, tape }: Tailor, head: Bone) {
 // squad silhouette the identification band already hides the lower third.
 export function crown(cut: Tailor, head: Bone, tint: number, style: HelmetId = 'standard') {
   const { detail, loft } = cut;
-  const snow = style === 'snowcover', fitted = style !== 'standard';
-  const colour = snow ? 0xf5f8f8 : tint;
+  const snow = style === 'snowcover', gold = style === 'gold';
+  const fitted = style !== 'standard', camouflage = !snow && !gold;
+  const colour = snow ? 0xf5f8f8 : gold ? 0xd9b765 : tint;
+  const surface = gold ? 'brushed' : snow;
   if (detail) {
     const steps = fitted ? 7 : 9;
     const dome: Point[] = [[.146,.109,.131],[.161,.121,.15],[.192,.121,.147]];
@@ -69,22 +73,31 @@ export function crown(cut: Tailor, head: Bone, tint: number, style: HelmetId = '
       const a = k*Math.PI/(2*steps);
       dome.push([.192+.107*Math.sin(a),.121*Math.cos(a),.147*Math.cos(a)]);
     }
-    loft(head,colour,dome,1,snow ? false : 'cover',fitted ? 24 : 32,snow);
+    loft(head,colour,dome,1,camouflage ? 'cover' : false,fitted ? 24 : 32,surface);
   } else if (fitted) {
-    loft(head,colour,[[.15,.118,.144],[.21,.121,.147],[.26,.096,.118],
-      [.288,.057,.069],[.299,0,0]],.93,!snow,10,snow);
+    loft(head,colour,[[.164,.103,.127],[.219,.115,.142],[.26,.096,.118],
+      [.288,.057,.069],[.299,0,0]],.93,camouflage,10,surface);
   } else {
     loft(head,tint,[[.147,.109,.131,.008],[.164,.119,.15,-.004],[.203,.12,.146],
       [.235,.111,.136],[.26,.095,.118],[.281,.071,.087],[.296,.037,.045],[.299,0,0]],.93,true,12);
   }
-  if (style === 'net') net(cut,head);
-  if (style === 'stripe') stripe(cut,head);
-  if (style === 'goggles') goggles(cut,head);
-  if (snow) {
-    // A folded lip peeks out just above the elastic. Use undyed canvas
-    // from the pack atlas, independent of the selected uniform camouflage.
-    const y = detail ? .211 : .226;
-    loft(head,0xc4cbd0,[[y-.008,.119,.146],[y,.125,.154],
-      [y+.005,.124,.152],[y+.011,.111,.137]],1,false,detail ? 24 : 10,true);
+  switch (style) {
+    case 'standard': return;
+    case 'net': return net(cut,head);
+    case 'stripe': return stripe(cut,head);
+    case 'goggles': return goggles(cut,head);
+    case 'snowcover':
+    case 'gold': {
+      // Above the elastic, fold the canvas hem or roll a narrow brass lip.
+      // Undyed canvas uses the pack atlas, independent of camouflage.
+      const y = detail ? .211 : .226;
+      loft(head,snow ? 0xc4cbd0 : 0xc3a866,[[y-.008,.119,.146],[y,.125,.154],
+        [y+(snow ? .005 : .002),.124,.152],[y+.009,.111,.137]],1,false,detail ? 24 : 10,snow);
+      if (gold && detail) {
+        for (const x of [-.017,.017]) {
+          cut.tube(head,0xe9ce8b,[x,.194,-.157],[x,.194,-.162],.004);
+        }
+      }
+    }
   }
 }

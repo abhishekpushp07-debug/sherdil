@@ -78,7 +78,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
   }
 
   // Elliptical horizontal sections, bottom to top. Values are half-widths in metres.
-  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth: boolean | 'cover' = false, count = detail ? 16 : 8, weave: boolean | 'band' = false) {
+  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth: boolean | 'cover' = false, count = detail ? 16 : 8, weave: boolean | 'band' | 'brushed' = false) {
     bind(bone, tint);
     // Preserve every tailoring ring in profile. Trim radial segments on the
     // distant crowd, retaining the same front and back extents at the poles.
@@ -97,9 +97,13 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
         const crease = folds && w > .04 ? Math.sin(phase) + .45*Math.cos(3*a - y*24) : 0;
         const r = 1 + .07*crease;
         const light = edge + .208*crease + (shell ? .29 + .32*Math.sin(6*a + .85*j) : 0);
-        const u = weave === 'band' ? webbingU(j/(rings.length-1)) :
+        // Project the seam-free centre of a canvas panel onto brushed
+        // metal. The grain can cross the crown without pinching at the pole.
+        const u = weave === 'brushed' ? (328 + w*Math.cos(a)*151)/512 :
+          weave === 'band' ? webbingU(j/(rings.length-1)) :
           cloth ? i/count*.49+.005 : weave ? canvasU(i/count) : 0;
-        const v = weave === 'band' ? i/count*1.55 : shell ? .18 + (y-.146)*2.7 : cloth ? y*2.1 : weave ? y*3 : 0;
+        const v = weave === 'brushed' ? .5 + d*Math.sin(a)*1.8 :
+          weave === 'band' ? i/count*1.55 : shell ? .18 + (y-.146)*2.7 : cloth ? y*2.1 : weave ? y*3 : 0;
         vertex(x + w * curve(Math.cos(a), power) * r, y + .0045 * crease,
           z + d * curve(depth * Math.sin(a), power) * r, light, u, v);
       }

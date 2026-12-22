@@ -90,7 +90,7 @@ test('valley helmets: diagonal olive cords follow both slopes of the net', () =>
       assert.ok(cord.some(p => p.z > .12) && cord.some(p => p.z < -.12));
       for (const p of cord) {
         const radius = Math.hypot(p.x/.121, (p.y-.192)/.107, p.z/.147);
-        assert.ok(radius >= .98 && radius <= 1.1);
+        assert.ok(radius >= (p.y < .2 ? .84 : .98) && radius <= 1.1);
       }
     }
   }
@@ -125,5 +125,13 @@ test('valley helmets: one ochre tape runs from brow to nape', () => {
     assert.ok(tape.some(p => p.z > .14) && tape.some(p => p.z < -.14));
     assert.ok(tape.some(p => p.y > .298));
     assert.ok(tape.every(p => Math.abs(p.x) < .025));
+  }
+});
+
+test('valley helmets: burnished gold shell has a lighter rolled edge', () => {
+  for (const detail of [true, false]) {
+    const points = crown('gold', detail);
+    assert.ok(points.some(p => p.y > .29 && p.tint === 0xd9b765 && p.u > .5));
+    assert.ok(points.some(p => p.y < .24 && p.tint === 0xc3a866 && p.u === 0));
   }
 });
