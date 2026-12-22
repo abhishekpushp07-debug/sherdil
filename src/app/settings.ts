@@ -145,3 +145,26 @@ export function createSettingsController({
     },
   };
 }
+
+export type ResetHold = Readonly<{ startedMs: number; fired: boolean }> | null;
+type HoldResult = { hold: ResetHold; fraction: number; fired: boolean };
+
+export function start(nowMs: number, current: ResetHold = null): ResetHold {
+  if (current || !Number.isFinite(nowMs) || nowMs < 0) return current;
+  return { startedMs: nowMs, fired: false };
+}
+
+export function tick(hold: ResetHold, nowMs: number, inside = true): HoldResult {
+  if (!hold || !inside || !Number.isFinite(nowMs) || nowMs < hold.startedMs) {
+    return { hold: null, fraction: 0, fired: false };
+  }
+  if (hold.fired) return { hold, fraction: 1, fired: false };
+  const fraction = Math.min(1, (nowMs - hold.startedMs) / 3000);
+  const fired = fraction === 1;
+  return { hold: fired ? { ...hold, fired } : hold, fraction, fired };
+}
+
+// The release can be the first sample at the threshold, between animation frames.
+export function release(hold: ResetHold, nowMs: number, inside = true): HoldResult {
+  return { hold: null, fraction: 0, fired: tick(hold, nowMs, inside).fired };
+}

@@ -6,7 +6,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
 import { newSave, type Save } from '../../src/app/save.ts';
 import { hitTest, SCREENS } from '../../src/app/screens.ts';
-import { actionFor, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, start, tick, release, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { fxNew, fxStep, PAL, type Ctx } from '../../src/render/draw.ts';
 
@@ -190,4 +190,30 @@ test('settings reset button: tap', () => {
   });
   assert.deepEqual(controller.action(target), { kind: 'stay' });
   assert.deepEqual(save, before);
+});
+
+test('settings hold: 3 s', () => {
+  const held = start(0);
+  assert.ok(held);
+  assert.deepEqual(tick(held, 0), { hold: held, fraction: 0, fired: false });
+  assert.equal(start(1000, held), held, 'another press cannot move the start time');
+  const almost = tick(held, 2999);
+  assert.equal(almost.fraction, 2999 / 3000);
+  assert.equal(almost.fired, false);
+  const ready = tick(almost.hold, 3000);
+  assert.equal(ready.fraction, 1);
+  assert.equal(ready.fired, true);
+  assert.equal(held.fired, false, 'tick leaves its input untouched');
+  const late = tick(ready.hold, 5000);
+  assert.deepEqual(late, { hold: ready.hold, fraction: 1, fired: false });
+  const cancelled = { hold: null, fraction: 0, fired: false };
+  assert.deepEqual(release(late.hold, 5100), cancelled);
+  assert.deepEqual(release(held, 2999), cancelled);
+  assert.deepEqual(release(held, 3001, false), cancelled);
+  const outside = tick(held, 1000, false);
+  assert.deepEqual(outside, cancelled);
+  assert.deepEqual(tick(outside.hold, 3100, true), cancelled, 'coming back cannot resume a cancelled hold');
+  assert.deepEqual(release(start(500), 3500), { ...cancelled, fired: true }, 'threshold between frames');
+  assert.deepEqual(tick(start(500), 499), cancelled);
+  assert.deepEqual(tick(held, Infinity), cancelled);
 });

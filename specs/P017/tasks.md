@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.16 [SOL] [T5] Build the credits screen
 - [x] P017.17 [SOL] [T1] Link settings to the credits screen
 - [x] P017.18 [SOL] [T1] Add the hidden reset button to the design
-- [ ] P017.19 [SOL] [T1] Time the three second hold
+- [x] P017.19 [SOL] [T1] Time the three second hold
 - [ ] P017.20 [ASTRA] [T1] Reset progress but keep preferences
 - [ ] P017.21 [ASTRA] [T5] Confirm before erasing
 - [ ] P017.22 [SOL] [T1] Handle the back key in settings
