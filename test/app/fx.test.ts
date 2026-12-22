@@ -294,3 +294,25 @@ test('fx: all effect lists stay capped', () => {
   assert.deepEqual(fx.booms.map(({ x }) => x), Array.from({ length: 60 }, (_, i) => 940 + i));
   assert.deepEqual(fx.rails.map(({ a }) => a.x), Array.from({ length: 40 }, (_, i) => 960 + i));
 });
+
+test('fx: a quiet field has no effects', () => {
+  const fx = fxNew();
+  const pos = { x: 60, y: 90 };
+  fxStep(fx, [
+    kill(), { type: 'boom', tag: 'shell', pos, r: 80 },
+    { type: 'rail', side: 'us', a: pos, b: { x: 100, y: 90 } }, { type: 'hurt', amount: 9 },
+  ]);
+  assert.equal(fx.decals.length, 1);
+  assert.ok(fx.sparks.some(({ life }) => life > 0));
+  assert.equal(fx.booms.length, 1);
+  assert.equal(fx.rails.length, 1);
+  assert.ok(fx.hurt > 0 && fx.shake > 0.5);
+
+  for (let tick = 0; tick < Math.round(26 / DT); tick++) fxStep(fx, []);
+  assert.equal(fx.decals.length, 0);
+  assert.ok(fx.sparks.every(({ life }) => life <= 0));
+  assert.equal(fx.booms.length, 0);
+  assert.equal(fx.rails.length, 0);
+  assert.equal(fx.hurt, 0);
+  assert.ok(fx.shake < 0.5);
+});
