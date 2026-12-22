@@ -103,4 +103,24 @@ class VisionTest {
             }
         }
     }
+
+    @Test
+    fun `Vision · lamplight beats the night`() {
+        assertTrue("within 10 m of a lamp or fire: full" in Design.table("senses").asJsonObject.need("light").asString)
+        // One lamp stands beside the watcher, which helps nobody he looks at.
+        val lamps = listOf(watcher.pos, Vec2(300.0, 300.0), Vec2(6.1, 20.0))
+        fun range(weather: Weather, at: Vec2): Double {
+            val world = open.copy(weather = weather, lamps = lamps).world(seed = 7)
+            return visionRange(world, world.foes[0], at)
+        }
+        for ((weather, dark) in listOf(Weather.NIGHT to 22.5, Weather.DUSK to 36.0)) {
+            // Ten metres is the edge: along a diagonal, and where 16.1 less 6.1 rounds to a hair more.
+            for (at in listOf(Vec2(300.0, 300.0), Vec2(306.0, 308.0), Vec2(16.1, 20.0))) assertEquals(45.0, range(weather, at), "$weather at $at")
+            for (at in listOf(Vec2(306.0, 308.01), Vec2(16.11, 20.0), east(20.0))) assertEquals(dark, range(weather, at), "$weather at $at")
+        }
+        // Light does not cut through fog or snow, and a clear day needs none.
+        for ((weather, range) in listOf(Weather.FOG to 27.0, Weather.STORM to 18.0, Weather.BLIZZARD to 18.0, Weather.CLEAR to 45.0)) {
+            assertEquals(range, range(weather, Vec2(300.0, 300.0)), "$weather")
+        }
+    }
 }
