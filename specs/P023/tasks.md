@@ -29,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.23 [SOL] [T5] Check nothing sits under the thumb
 - [x] P023.28 [SOL] [T1] Separate rescue progress from casualty order
 - [x] P023.29 [SOL] [T1] Guide the player toward the remaining shield bunkers
+- [x] P023.30 [SOL] [T1] Mirror the new HUD translations
 - [ ] P023.24 [SOL] [T1] Run all HUD tests together
 - [ ] P023.25 [SOL] [T2] Phase gate: HUD
 
@@ -291,4 +292,13 @@ Change: src/render/hud-edge.ts, test/app/hud-edge.test.ts
 Do:     Check the unmarked shield bunkers on each mountain, leaving sight limits intact.
 Check:  npm run test:one -- "hud: shield directs"
 Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P023.30  Mirror the new HUD translations   [SOL] [T1]
+Goal:   The design and application text tables agree.
+Read:   design/data.json
+Change: design/data.json
+Do:     Export labels for the Commander, return warning and seven weapon slots.
+Check:  node --test test/app/strings.test.ts
+Expect: All HUD strings are present in the design export.
 If stuck: Keep the same indicators in both game views.
