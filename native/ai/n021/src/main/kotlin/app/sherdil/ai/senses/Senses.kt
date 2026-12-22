@@ -8,6 +8,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.hostile
 import kotlin.math.max
 
 /**
@@ -137,8 +138,13 @@ class Senses : Part {
     }
 }
 
-/** Makes a foe at least this sure of a place he saw, heard or was told about. It never makes him less sure. */
-fun raise(world: World, foe: Foe, level: Notice, at: Vec2) = learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+/**
+ * Makes a foe at least this sure of a place he saw, heard or was told about. It never makes him less sure, and it does
+ * nothing to a foe who is dead or gave up.
+ */
+fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
+    if (foe.hostile) learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+}
 
 /** Something new about this place makes a foe this aware, and he tells each level he passes on the way up. */
 internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {

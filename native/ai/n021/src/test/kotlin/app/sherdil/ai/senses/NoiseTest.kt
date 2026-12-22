@@ -1,0 +1,52 @@
+package app.sherdil.ai.senses
+
+import app.sherdil.rules.Event
+import app.sherdil.rules.Gait
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Surface
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class NoiseTest {
+    /** The noise line of the design page. */
+    private val design = repoText("docs/v2/SENSES.md").lines().single { it.startsWith("- **noise:**") }
+
+    private fun numbers(pattern: String) =
+        checkNotNull(Regex(pattern).find(design)) { "The design no longer says: $pattern" }.groupValues.drop(1).map { it.toDouble() }
+
+    @Test
+    fun `Noise · footsteps scale with stance and surface`() {
+        val (crouch, walk, run, sprint, prone) = numbers("""crouch-walk ([\d.]+) m, walk (\d+), run (\d+), sprint (\d+), prone (\d+)""")
+        val (snow, wood, grass) = numbers("""snow x([\d.]+), wood floor x([\d.]+), grass x([\d.]+)""")
+        val upright = mapOf(Gait.STILL to 0.0, Gait.WALK to walk, Gait.RUN to run, Gait.SPRINT to sprint)
+        val louder = mapOf(Surface.GROUND to 1.0, Surface.SNOW to snow, Surface.WOOD to wood, Surface.GRASS to grass)
+        for (stance in Stance.entries) for (gait in Gait.entries) for (surface in Surface.entries) {
+            val metres = when {
+                gait == Gait.STILL -> 0.0
+                stance == Stance.CROUCH -> crouch
+                stance == Stance.PRONE -> prone
+                else -> upright.getValue(gait)
+            }
+            assertEquals(metres * louder.getValue(surface), stepRadius(stance, gait, surface), 1e-12, "$stance $gait $surface")
+        }
+        assertEquals(3.75, stepRadius(Stance.CROUCH, Gait.WALK, Surface.WOOD), 1e-12)
+    }
+
+    @Test
+    fun `Noise · real footsteps carry exactly that far`() {
+        val sticks = mapOf(Gait.WALK to Input(mx = 0.4), Gait.RUN to Input(mx = 0.8), Gait.SPRINT to Input(mx = 1.0, sprint = true))
+        for (stance in Stance.entries) for ((gait, stick) in sticks) for (surface in Surface.entries) {
+            val world = duel(30.0, surface = surface).also { it.soldier.stance = stance }
+            while (world.events.none { it is Event.Step }) Rules.BASE.step(world, stick)
+            // Nobody can run while he is low, whatever the stick asks.
+            val real = if (stance == Stance.STAND) gait else Gait.WALK
+            val step = world.events.filterIsInstance<Event.Step>().single()
+            assertEquals(Event.Step(world.soldier.id, world.soldier.pos, surface, stepRadius(stance, real, surface)), step)
+        }
+        val still = duel(30.0)
+        Rules.BASE.play(still, 60)
+        assertEquals(emptyList(), still.events.filterIsInstance<Event.Step>())
+    }
+}
