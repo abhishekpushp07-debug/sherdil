@@ -341,6 +341,38 @@ class StatesTest {
     }
 
     @Test
+    fun `States · a noise at the end of his last near tick is not lost`() {
+        val world = field(Vec2(20.0, 20.0))
+        val spot = Vec2(5.0, 5.0)
+        world.play(5)
+        world.play(1, RULES.with(Stage.END) { world.sense().hear(world, spot) })
+        world.sense().far = true
+        world.play(300)
+        world.sense().far = false
+        assertEquals(listOf<Event>(Changed(1, State.Routine, State.Suspicious(spot), Why.HEARD)), world.play())
+    }
+
+    @Test
+    fun `States · going far and coming back again and again only makes him slower`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.play(1, warnedBy(world))
+        val acted = List(60) { tick ->
+            world.sense().far = tick / 3 % 2 == 0
+            tick to world.play()
+        }.filter { it.second.isNotEmpty() }
+        assertEquals(listOf(29 to listOf<Event>(Acted(1, Act.THROW))), acted, "Fifteen near ticks and one act")
+    }
+
+    @Test
+    fun `States · a far man announces nothing`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.sense().far = true
+        var started: Boolean? = null
+        assertEquals(emptyList(), world.play(1, RULES.with(Stage.AI) { started = startTell(world, world.foes[0], Act.DIVE, 0.1) }))
+        assertEquals(false, started)
+    }
+
+    @Test
     fun `States · a man who arrives far away gets his mind only when he comes near`() {
         val world = field(Vec2(20.0, 20.0))
         world.play(10)
