@@ -21,7 +21,8 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.16 [SOL] [T1] Keep pause taps from moving the soldier
 - [x] P023.17 [SOL] [T1] Point to off-screen goals (repaired)
 - [x] P023.18 [SOL] [T1] Place arrows on the screen edge (repaired)
-- [ ] P023.19 [SOL] [T1] Draw arrows for goal and boxes
+- [x] P023.19 [SOL] [T1] Draw arrows for goal and boxes (repaired)
+- [ ] P023.27 [SOL] [T1] Paint common supply and target markers in both views
 - [ ] P023.20 [SOL] [T1] Show the boss health bar
 - [ ] P023.21 [SOL] [T1] Beat a heart at low health
 - [ ] P023.22 [SOL] [T1] Send every HUD word through i18n
@@ -194,7 +195,7 @@ If stuck: The y limits keep arrows clear of the top strip, the radio panel and t
 ### P023.19  Draw arrows for goal and boxes   [SOL] [T1]
 Goal:   arrowList gives off-screen goals, crates and medical boxes each their own arrow kind, never josh.
 Read:   src/render/hud.ts, src/render/draw.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/hud-edge.ts, src/render/navigation.ts, test/app/hud-edge.test.ts
 Do:     1. Write the test "hud: arrows by target kind": goal, crate and medical entries off screen, none for josh or visible points. 2. Add arrowList(world) using goalTargets, edgeArrow and camera; dawai is medical, other powers are crates. 3. Draw goal arrows green, crate arrows gold, medical arrows with a small plus mark.
 Check:  npm run test:one -- "hud: arrows by target"
 Expect: 1 pass, 0 fail
@@ -261,4 +262,13 @@ Change: src/render/status.ts, test/app/hud.test.ts
 Do:     Check the shared rounding logic extracted during P023.05 against the pause clock.
 Check:  npm run test:one -- "hud: pause and gameplay"
 Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P023.27  Paint common supply and target markers in both views   [SOL] [T1]
+Goal:   Use shared geometry for medical, supply and objective markers.
+Read:   src/render/field-cue.ts, src/render/draw.ts, src/render/valley/overlay.ts
+Change: src/render/field-cue.ts, src/render/draw.ts, src/render/valley/overlay.ts
+Do:     Use the camera projection in the valley and the shared overhead camera elsewhere.
+Check:  node --test test/app/hud-edge.test.ts test/app/navigation.test.ts test/app/valley-camera.test.ts test/app/hud.test.ts
+Expect: No rendering or navigation regressions.
 If stuck: Keep the same indicators in both game views.

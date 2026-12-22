@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { edgeArrow, goalTargets } from '../../src/render/hud-edge.ts';
+import { arrowList, edgeArrow, goalTargets } from '../../src/render/hud-edge.ts';
 
 const world = (id: number) => createWorld(missionById(id), 42, expectedLoadout(id));
 
@@ -57,4 +57,37 @@ test('hud: arrow only for off-screen points', () => {
   assert.deepEqual(edgeArrow({ x: 360, y: -1 }), { x: 360, y: 180, angle: -Math.PI / 2 });
   assert.deepEqual(edgeArrow({ x: 360, y: 1281 }), { x: 360, y: 1070, angle: Math.PI / 2 });
   assert.deepEqual(edgeArrow({ x: 1020, y: -280 }), { x: 690, y: 180, angle: Math.atan2(-460, 330) });
+});
+
+test('hud: arrows by target kind', () => {
+  const w = world(2);
+  w.m = { ...w.m, size: { w: 3000, h: 3000 }, objective: {
+    kind: 'deliver', holdSeconds: 3, stops: [{ x: 1400, y: 100 }],
+  } };
+  w.p.pos = { x: 1400, y: 1400 };
+  w.pickups = [
+    { kind: 'josh', pos: { x: 1400, y: 2500 }, value: 1 },
+    { kind: 'goli', pos: { x: 1890, y: 1500 }, value: 0 },
+    { kind: 'gussa', pos: { x: 1920, y: 1500 }, value: 0 },
+    { kind: 'dawai', pos: { x: 920, y: 1300 }, value: 0 },
+    { kind: 'dawai', pos: { x: 1420, y: 1390 }, value: 0 },
+    { kind: 'roshni', pos: { x: 1430, y: 2500 }, value: -1 },
+  ];
+  const before = structuredClone(w);
+  const arrows = arrowList(w);
+  assert.deepEqual(arrows.map(({ kind }) => kind), ['goal', 'medical', 'crate']);
+  assert.equal(arrows[0]?.y, 202);
+  assert.equal(arrows[1]?.x, 38);
+  assert.equal(arrows[2]?.x, 682);
+  assert.deepEqual(w, before);
+
+  const projected = arrowList(w, 800, { player: { x: 360, y: 900 }, point: pos =>
+    pos.y === 100 ? { x: 360, y: 1450 } : { x: 360, y: 690 },
+  });
+  assert.equal(projected.length, 1);
+  assert.equal(projected[0]?.kind, 'goal');
+  assert.equal(projected[0]?.y, 762);
+  assert.equal(projected[0]?.angle, Math.PI / 2);
+  w.status = 'choosing';
+  assert.deepEqual(arrowList(w), []);
 });

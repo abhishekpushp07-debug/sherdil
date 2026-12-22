@@ -88,3 +88,5 @@ P023.15 | missing file | was: src/render/hud.ts | now: src/render/hud.ts, design
 P023.17 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/hud-edge.ts, test/app/hud-edge.test.ts, src/render/hud.ts. Follow the live split HUD and keep focused checks with their renderer.
 
 P023.18 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/hud-edge.ts, src/render/navigation.ts, test/app/hud-edge.test.ts. Follow the live split HUD and keep focused checks with their renderer.
+
+P023.19 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/hud-edge.ts, src/render/navigation.ts, test/app/hud-edge.test.ts. Split the pure cue calculation and two renderer consumers so both cameras can use the same field bounds.

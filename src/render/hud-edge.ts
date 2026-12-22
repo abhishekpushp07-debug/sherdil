@@ -1,15 +1,55 @@
+import { vision } from '../core/combat.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { dist2 } from '../core/geom.ts';
 import type { Vec, World } from '../core/types.ts';
-import { destination } from './destination.ts';
-import { edgeCue, type Cue } from './navigation.ts';
+import { destination, type Destination } from './destination.ts';
+import { camera, edgeCue, screenCue, type Cue } from './navigation.ts';
+
+type ArrowProjection = { player: Vec; point(pos: Vec): Vec };
+type FieldPlacement = { world: World; player: Vec; radioTop: number | null };
+type GoalSymbol = Destination['kind'] | 'target';
+type ArrowKind = { kind: 'goal'; symbol: GoalSymbol } | { kind: 'crate' | 'medical' };
+export type HudArrow = Cue & ArrowKind;
 
 const origin = { x: 0, y: 0 };
 const centre = { x: VIEW.w / 2, y: VIEW.h / 2 };
 const edgeBounds = { x: 30, y: 180, w: 660, h: 890 };
 
-export function edgeArrow(screenPoint: Vec): Cue | null {
-  return edgeCue(centre, screenPoint, origin, edgeBounds, 0);
+export function edgeArrow(screenPoint: Vec, field?: FieldPlacement): Cue | null {
+  return field ? screenCue(field.world, origin, field.player, screenPoint, field.radioTop, edgeBounds.y + edgeBounds.h)
+    : edgeCue(centre, screenPoint, origin, edgeBounds, 0);
+}
+
+export function arrowList(w: World, radioTop: number | null = null, projection?: ArrowProjection): HudArrow[] {
+  if (w.status !== 'playing') return [];
+  const { pos: player } = w.p;
+  const cam = projection ? origin : camera(w);
+  const toScreen = projection?.point ?? (({ x, y }: Vec) => ({ x: x - cam.x, y: y - cam.y }));
+  const field = { world: w, player: projection?.player ?? toScreen(player), radioTop };
+  const sightSq = vision(w) ** 2;
+  const arrows: HudArrow[] = [];
+  const add = (pos: Vec, kind: ArrowKind) => {
+    const cue = edgeArrow(toScreen(pos), field);
+    // Keep complete badges apart so items in the same direction share one marker.
+    if (cue && arrows.every(arrow => dist2(arrow, cue) >= 78 ** 2)) arrows.push({ ...cue, ...kind });
+  };
+
+  const next = destination(w);
+  const objective = w.m.objective.kind;
+  if (next || objective === 'destroy' || objective === 'boss') {
+    const symbol = objective === 'rescue' ? (w.goal.step % 2 ? 'return' : 'rescue') : next?.kind ?? 'target';
+    for (const pos of goalTargets(w)) {
+      if (symbol !== 'target' || dist2(pos, player) <= sightSq) add(pos, { kind: 'goal', symbol });
+    }
+  }
+
+  const items = w.pickups.filter(({ kind, pos, value }) => kind !== 'josh' && value >= 0 && dist2(pos, player) <= sightSq)
+    .sort((a, b) => Number(b.kind === 'dawai') - Number(a.kind === 'dawai') || dist2(a.pos, player) - dist2(b.pos, player));
+  for (const { kind, pos } of items) {
+    if (arrows.length >= 4) break;
+    add(pos, { kind: kind === 'dawai' ? 'medical' : 'crate' });
+  }
+  return arrows;
 }
 
 export function goalTargets(w: World): Vec[] {

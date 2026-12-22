@@ -5,6 +5,13 @@ import type { Rect, Vec, World } from '../core/types.ts';
 export type Cue = Vec & { angle: number };
 const radius = 38;
 
+export function camera(w: World): Vec {
+  const { w: W, h: H } = w.m.size;
+  const cx = W <= VIEW.w ? (W - VIEW.w) / 2 : Math.min(Math.max(w.p.pos.x - VIEW.w / 2, 0), W - VIEW.w);
+  const cy = H <= VIEW.h ? (H - VIEW.h) / 2 : Math.min(Math.max(w.p.pos.y - VIEW.h * 0.55, 0), H - VIEW.h);
+  return { x: cx, y: cy };
+}
+
 /** World-space bearing, clipped to the safe screen rectangle for the entire cue. */
 export function edgeCue(player: Vec, goal: Vec, cam: Vec, safe: Rect, inset = radius): Cue | null {
   const gx = goal.x - cam.x, gy = goal.y - cam.y;
@@ -67,10 +74,12 @@ export function fieldCue(w: World, cam: Vec, goal: Vec, radio: number | boolean 
   return screenCue(w, cam, w.p.pos, goal, radio);
 }
 
-export function screenCue(w: World, cam: Vec, origin: Vec, goal: Vec, radio: number | boolean | null): Cue | null {
+export function screenCue(w: World, cam: Vec, origin: Vec, goal: Vec, radio: number | boolean | null,
+  maxY = Infinity): Cue | null {
   if (w.status !== 'playing') return null;
   const radioTop = radio === true ? RADIO_TOP : typeof radio === 'number' ? radio : null;
-  const safe = radioTop === null ? field : { ...field, h: radioTop - field.y };
+  const bottom = Math.min(radioTop ?? field.y + field.h, maxY + radius);
+  const safe = { ...field, h: bottom - field.y };
   const p = w.p;
   const cue = edgeCue(origin, goal, cam, safe);
   if (!cue) return null;
