@@ -3,6 +3,8 @@ import { clamp } from '../core/geom.ts';
 import type { MissionDef } from '../core/types.ts';
 import { addCoins, type Save } from './save.ts';
 
+const coinFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
 function nonnegativeCoins(coins: number): number {
   return Number.isFinite(coins) ? Math.max(0, coins) : 0;
 }
@@ -60,4 +62,8 @@ export function doubleCoins(save: Save, earned: number, alreadyDoubled: boolean)
   if (alreadyDoubled) return { save, doubled: true };
   const next = addCoins(save, earned);
   return { save: next, doubled: next !== save };
+}
+
+export function formatCoins(coins: number): string {
+  return coinFormatter.format(Math.floor(nonnegativeCoins(coins)));
 }

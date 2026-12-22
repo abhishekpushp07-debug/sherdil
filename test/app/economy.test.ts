@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { coinsForRun, doubleCoins, endlessCoins, firstStarBonus, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
+import { coinsForRun, doubleCoins, endlessCoins, firstStarBonus, formatCoins, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
 import { endMission } from '../../src/app/progress.ts';
 import { newSave, recordStars } from '../../src/app/save.ts';
 import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts';
@@ -168,4 +168,9 @@ test('economy: doubling works once per run', () => {
   assert.equal(second.doubled, true);
   assert.deepEqual(doubleCoins(save, -1, false), { save, doubled: false });
   assert.deepEqual(doubleCoins(save, NaN, false), { save, doubled: false });
+});
+
+test('economy: large numbers get commas', () => {
+  assert.deepEqual([0, 999, 1000, 1234567].map(formatCoins), ['0', '999', '1,000', '1,234,567']);
+  assert.deepEqual([-1234, NaN, Infinity, 1234.9].map(formatCoins), ['0', '0', '0', '1,234']);
 });
