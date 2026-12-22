@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.21 [ASTRA] [T1] Report a lost drawing surface (repaired)
 - [x] P012.22 [ASTRA] [T5] Recover after the surface returns
 - [x] P012.23 [SOL] [T5] Match the bar colour to the void
-- [ ] P012.24 [SOL] [T5] Check all five sizes by eye
+- [x] P012.24 [SOL] [T5] Check all five sizes by eye
 - [ ] P012.25 [SOL] [T2] Phase gate: check the success list
 
 ### P012.01  Fit the picture to a screen   [SOL] [T1]
