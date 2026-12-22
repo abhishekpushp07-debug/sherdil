@@ -10,7 +10,7 @@ test('fresh v2 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
   assert.deepEqual(save, {
     v: 2, comfort: { lessShake: false, bigText: false, leftPause: false, holdSkip: 'normal', numbers: 'latin' },
-    playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
+    playerId: null, name: 'Fauji', lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
     birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,

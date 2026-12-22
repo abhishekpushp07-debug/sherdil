@@ -24,6 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.19 [SOL] [T5] Make tabs and arrows respond (repaired)
 - [x] P083.20 [SOL] [T5] Wire home, Back and reopen (repaired)
 - [x] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
+- [x] P083.27 [SOL] [T1] Include the nonpersonal name in the fresh profile check
 - [ ] P083.22 [SOL] [T1] Refuse names on the bad-word list
 - [ ] P083.23 [SOL] [T5] Edit the name from your row
 - [ ] P083.24 [ASTRA] [T1] Save the new name and send it
@@ -260,5 +261,14 @@ Read:   src/app/endless.ts, src/platform/net.ts, test/app/endless.test.ts
 Change: src/app/endless.ts, src/platform/net.ts, test/app/endless.test.ts
 Do:     Move anonymous Endless lookup to the weekly board.
 Check:  npm run test:one -- "endless: offline boards"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.27  Include the nonpersonal name in the fresh profile check   [SOL] [T1]
+Goal:   New profiles should open with a pseudonym and no personal details.
+Read:   test/app/save.test.ts
+Change: test/app/save.test.ts
+Do:     Include the nonpersonal name in the fresh profile check.
+Check:  npm run test:one -- "fresh v2 profiles"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.
