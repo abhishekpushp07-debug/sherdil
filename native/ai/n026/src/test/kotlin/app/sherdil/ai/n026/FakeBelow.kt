@@ -24,16 +24,23 @@ class FakeBelow : Below {
     val stopped = mutableSetOf<Long>()
     val guns = mutableMapOf<Long, Gun>()
 
+    /** Places no path leads to, and every wish to run anywhere. */
+    val blocked = mutableSetOf<Vec2>()
+    val runs = mutableListOf<Pair<Long, Vec2>>()
+
     override fun squads(world: World) = squads
     override fun exits(world: World) = exits
     override fun engaged(world: World, foe: Foe) = foe.id !in calm
     override fun blasts(world: World) = blasts
 
-    override fun run(world: World, foe: Foe, to: Vec2) {
+    override fun run(world: World, foe: Foe, to: Vec2): Boolean {
+        runs += foe.id to to
+        if (to in blocked) return false
         val before = foe.pos
         foe.heading = headingOf(to - before)
         foe.pos = before + forward(foe.heading) * min(5.0 * DT, distance(before, to))
         foe.velocity = (foe.pos - before) * (1 / DT)
+        return true
     }
 
     override fun stopFighting(world: World, foe: Foe) {

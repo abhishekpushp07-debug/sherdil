@@ -7,6 +7,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
 import app.sherdil.rules.plus
@@ -365,5 +366,90 @@ class MoraleTest {
         tick { below.blasts = listOf(blast(Vec2(41.0, 30.0))) }
         assertEquals(listOf(shaken), nerve())
         assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
+    }
+
+    /** The soldier's blast at the first man brings his squad to exactly this. */
+    private fun shakeTo(left: Double, squad: Long, men: List<Long>) {
+        Morale.of(world)[squad]!!.morale = left + 10.0
+        tick { below.blasts = listOf(blast(world.foe(men[0])!!.pos)) }
+    }
+
+    /** One man of a fresh pair runs. Answers where he wants to go. */
+    private fun wayOut(from: Vec2, vararg exits: Vec2): Vec2 {
+        world.foes.clear()
+        world.parts.clear()
+        below.exits = exits.toList()
+        below.runs.clear()
+        val men = squad(1, size = 2)
+        for (man in men) world.foe(man)!!.pos = from
+        tick()
+        shakeTo(30.0, 1, men)
+        tick()
+        return below.runs.single().second
+    }
+
+    @Test
+    fun `Morale · shaken weak men flee`() {
+        val men = squad(1, size = 5)
+        men.zip(listOf(50.0, 80.0, 50.0, 100.0, 20.0)) { man, hp ->
+            world.foe(man)!!.hp = hp
+            world.foe(man)!!.aiming = true
+        }
+        // The soldier stands south-east of them, and so do the two nearest ways out.
+        val north = Vec2(42.0, 2.0)
+        below.exits = listOf(Vec2(45.0, 40.0), Vec2(50.0, 45.0), Vec2(0.0, 30.0), north)
+        tick()
+        shakeTo(31.0, 1, men)
+        tick()
+        assertEquals(emptySet(), below.stopped)
+
+        shakeTo(30.0, 1, men)
+        val weak = setOf(men[4], men[0])
+        assertEquals(weak, below.stopped, "The two weakest of five, and of equals the lower number")
+        assertEquals(weak, men.filter { !world.foe(it)!!.aiming }.toSet())
+        val before = men.associateWith { world.foe(it)!!.pos }
+        repeat(30) { tick() }
+        for (man in men) {
+            val foe = world.foe(man)!!
+            if (man in weak) assertEquals(distance(before[man]!!, north) - 5.0, distance(foe.pos, north), 1e-6)
+            else assertEquals(before[man], foe.pos, "The others fight on")
+        }
+        assertEquals(weak, below.runs.map { it.first }.toSet())
+        assertEquals(setOf(north), below.runs.map { it.second }.toSet())
+
+        world.foe(men[4])!!.hp = 0.0
+        below.runs.clear()
+        tick()
+        assertEquals(listOf(men[0]), below.runs.map { it.first }, "The dead do not run")
+    }
+
+    @Test
+    fun `Morale · a runner picks the best way out`() {
+        // The soldier is twenty metres south of him.
+        world.soldier.pos = Vec2(50.0, 60.0)
+        val man = Vec2(50.0, 40.0)
+        assertEquals(Vec2(70.0, 40.0), wayOut(man, Vec2(50.0, 0.0), Vec2(70.0, 40.0), Vec2(60.0, 41.0)), "A right angle is away enough")
+        assertEquals(Vec2(90.0, 45.0), wayOut(man, Vec2(50.0, 70.0), Vec2(90.0, 45.0), Vec2(60.0, 60.0)), "All lie his way, so the widest")
+        assertEquals(Vec2(50.0, 0.35), wayOut(man), "No way out is marked, so the edge")
+        assertEquals(Vec2(99.65, 40.0), wayOut(Vec2(80.0, 40.0)))
+    }
+
+    @Test
+    fun `Morale · a runner without a path tries the next way out`() {
+        world.soldier.pos = Vec2(50.0, 90.0)
+        val (near, far, back) = listOf(Vec2(50.0, 10.0), Vec2(90.0, 10.0), Vec2(50.0, 99.0))
+        below.blocked += listOf(near, back)
+        assertEquals(near, wayOut(Vec2(50.0, 40.0), back, far, near))
+        repeat(29) { tick() }
+        assertEquals(1, below.runs.size, "One try a second")
+        tick()
+        assertEquals(listOf(near, far), below.runs.map { it.second })
+        tick()
+        assertEquals(far, below.runs.last().second)
+
+        below.blocked += far
+        below.runs.clear()
+        repeat(91) { tick() }
+        assertEquals(listOf(far, back, near, far), below.runs.map { it.second }, "He never stops trying")
     }
 }

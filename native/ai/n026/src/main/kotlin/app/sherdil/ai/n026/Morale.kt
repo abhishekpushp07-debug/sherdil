@@ -46,7 +46,7 @@ object Nerve {
 }
 
 /** Far smaller than anything a player notices, so a limit that is met exactly still counts after rounding. */
-private const val ROUNDING = 1e-9
+internal const val ROUNDING = 1e-9
 
 enum class NerveLevel(internal val at: Double) { SHAKEN(Nerve.SHAKEN), BROKEN(Nerve.BROKEN) }
 
@@ -130,6 +130,8 @@ class Morale : Part {
     /** The squad of every man ever seen, because a man who is gone still belonged somewhere. */
     private val squadOf = sortedMapOf<Long, Long>()
 
+    internal val fleeing = sortedMapOf<Long, Flight>()
+
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
@@ -154,25 +156,29 @@ class Morale : Part {
         val arrivals = world.events.filterIsInstance<Arrived>()
         for ((id, squad) in squads) {
             val men = menOf[id].orEmpty()
+            val fighters = men.filter { it.id !in fleeing }
             val fallen = fallenOf[id].orEmpty()
             var cost = fallen.sumOf { if (world.foe(it.target)?.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size }
             val hit = hitsOn[id]?.first()
-            if (hit != null && squad.crossfire(world.tick, world.soldier.pos, centreOf(men) ?: hit.at)) cost += Nerve.CROSSFIRE
+            if (hit != null && squad.crossfire(world.tick, world.soldier.pos, centreOf(fighters) ?: hit.at)) cost += Nerve.CROSSFIRE
             // The men a blast has just killed were in it too.
             cost += Nerve.GRENADE * blasts.count { blast ->
-                men.any { distance(it.pos, blast.at) <= blast.radius } || fallen.any { distance(it.at, blast.at) <= blast.radius }
+                fighters.any { distance(it.pos, blast.at) <= blast.radius } || fallen.any { distance(it.at, blast.at) <= blast.radius }
             }
             // A living Sardar stops the fall at his floor. He never lifts a squad that is already lower.
             val floor = if (men.any { it.kind == FoeKind.SARDAR }) min(squad.morale, Nerve.SARDAR_FLOOR) else 0.0
             squad.morale = max(floor, squad.morale - cost)
             // Help and calm come after the check, so they never hide a break.
-            for (level in squad.lost()) world.events += NerveLost(id, level)
+            val lost = squad.lost()
+            for (level in lost) world.events += NerveLost(id, level)
 
             var gain = 0.0
-            if (arrivals.any { (_, at) -> men.any { distance(it.pos, at) <= Nerve.HELP_RANGE } }) gain += Nerve.HELP
-            if (men.isNotEmpty() && men.none { below.engaged(world, it) }) gain += Nerve.RECOVER * DT
+            if (arrivals.any { (_, at) -> fighters.any { distance(it.pos, at) <= Nerve.HELP_RANGE } }) gain += Nerve.HELP
+            if (fighters.isNotEmpty() && fighters.none { below.engaged(world, it) }) gain += Nerve.RECOVER * DT
             squad.morale = min(Nerve.START, squad.morale + gain)
             squad.remember()
+
+            if (NerveLevel.SHAKEN in lost) shake(world, below, fighters)
         }
     }
 
@@ -181,6 +187,7 @@ class Morale : Part {
     override fun copy() = Morale().also {
         for ((id, squad) in squads) it.squads[id] = squad.copy()
         it.squadOf += squadOf
+        for ((man, flight) in fleeing) it.fleeing[man] = flight.copy()
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -191,6 +198,10 @@ class Morale : Part {
         addAll(squadOf.entries) { (man, squad) ->
             add(man)
             add(squad)
+        }
+        addAll(fleeing.entries) { (man, flight) ->
+            add(man)
+            flight.digest(this)
         }
     }
 
@@ -204,5 +215,6 @@ class Morale : Part {
 /** The whole game up to here, with squads that can lose their nerve. */
 fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
+    .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
