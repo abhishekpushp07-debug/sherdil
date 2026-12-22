@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import table from '../../design/medals.json' with { type: 'json' };
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, seconds } from '../../src/core/sim.ts';
-import { countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
+import { check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
 import { decodeSave, newSave, validate } from '../../src/app/save.ts';
 
 test('medals table: 46 unique ids and positive coins', () => {
@@ -93,3 +93,22 @@ test('medals facts: copies kills, hurt sources and weapon levels', () => {
   assert.equal(facts.weapons.insas, 8);
   assert.deepEqual(facts.saathi, ['rifle']);
 });
+
+for (const [id, mission] of [
+  ['pehli_jeet', 1], ['sher_choti', 10], ['tilak', 20], ['do_kandhe', 14],
+] as const) {
+  test(`medals wins: ${id} earned`, () => {
+    const save = newSave(), facts = runFacts({ won: true, mission });
+    assert.ok(check(save, facts).includes(id));
+    assert.deepEqual(save.medals, {});
+    save.medals[id] = '2026-01-01';
+    assert.ok(!check(save, facts).includes(id));
+    assert.equal(save.medals[id], '2026-01-01');
+  });
+  test(`medals wins: ${id} not yet`, () => {
+    const save = newSave();
+    assert.ok(!check(save, runFacts({ mission })).includes(id));
+    assert.ok(!check(save, { kind: 'tribute' }).includes(id));
+    if (mission !== 1) assert.ok(!check(save, runFacts({ mission: 1, won: true })).includes(id));
+  });
+}

@@ -97,3 +97,20 @@ export function factsFromWorld(world: World, tracker: MedalTracker, today: strin
     carryHits: tracker.carryHits, roshniPickups: tracker.roshniPickups,
   };
 }
+
+type Rule = (save: Save, facts: MedalFacts) => boolean;
+
+function onRun(test: (facts: RunFacts, save: Save) => boolean): Rule {
+  return (save, facts) => facts.kind === 'run' && test(facts, save);
+}
+
+const rules: Partial<Record<MedalId, Rule>> = {
+  pehli_jeet: onRun(f => f.won),
+  sher_choti: onRun(f => f.won && f.mission === 10),
+  tilak: onRun(f => f.won && f.mission === 20),
+  do_kandhe: onRun(f => f.won && f.mission === 14),
+};
+
+export function check(save: Save, facts: MedalFacts): MedalId[] {
+  return MEDAL_IDS.filter(id => !Object.hasOwn(save.medals, id) && rules[id]?.(save, facts));
+}
