@@ -28,6 +28,8 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.22 [SOL] [T1] Leave the app on yes
 - [x] P020.23 [SOL] [T1] Refresh home on every return
 - [x] P020.24 [SOL] [T0] Fit home labels in three languages
+- [x] P020.28 [SOL] [T1] Synchronize the locked message and leave question
+- [ ] P020.29 [SOL] [T5] Keep keyboard navigation through the new home route
 - [ ] P020.25 [SOL] [T2] Phase gate: chowki home
 
 ### P020.01  Summarise coins and stars for home   [SOL] [T1]
@@ -272,3 +274,21 @@ Do:     Add a short falling tone and prove it schedules a voice through the unlo
 Check:  node --test test/app/audio-unlock.test.ts
 Expect: no failures, exactly one additional scheduled voice
 If stuck: The locked feedback is a tone rather than a sampled field sound.
+
+### P020.28  Synchronize the locked message and leave question   [SOL] [T1]
+Goal:   The exported game table contains the same home labels as the live game.
+Read:   design/data.json, src/core/data/strings.ts
+Change: design/data.json
+Do:     Mirror both new home rows.
+Check:  node --input-type=module -e "import {STRINGS} from './src/core/data/strings.ts';import assert from 'node:assert/strict';import data from './design/data.json' with {type:'json'};assert.deepEqual(STRINGS,data.strings);"
+Expect: exact match
+If stuck: Only add the two missing prompt rows.
+
+### P020.29  Keep keyboard navigation through the new home route   [SOL] [T5]
+Goal:   Keyboard players can pass from title to story, home, mission list and briefing.
+Read:   src/web/main.ts, src/app/screens.ts
+Change: src/web/main.ts
+Do:     Use the same button bounds and navigation path as a tap. Give Tab and arrows visible focus. Pause the portrait when motion is reduced or when a still is being used.
+Check:  LOOK: press Enter through the story to the home controls, move focus and return to Missions. Open a briefing with Enter.
+Expect: visible focus, no second input, mission 1 reachable with the keyboard
+If stuck: Keep story and tribute ahead of generic menu handling.
