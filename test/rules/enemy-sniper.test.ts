@@ -85,3 +85,13 @@ test('sniper: brain two', () => {
   assert.equal(rail.b.y, shooter.pos.y);
   assert.equal(w.p.hp, hp);
 });
+
+test('sniper: brain three', () => {
+  const w = fresh();
+  w.m = { ...w.m, obstacles: [{ kind: 'rock', pos: { x: w.p.pos.x + 150, y: w.p.pos.y }, r: 30 }] };
+  lockAim(w);
+  const hp = w.p.hp;
+  for (let i = 0; i < Math.round(1.4 / DT); i++) updateEnemies(w);
+  assert.equal(w.events.filter(({ type }) => type === 'rail').length, 1);
+  assert.equal(w.p.hp, hp);
+});
