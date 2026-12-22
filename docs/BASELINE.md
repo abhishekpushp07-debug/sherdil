@@ -91,3 +91,4 @@ Three 1,200-second runs per mission on the cloud CPU. The clock covers 36,000 ru
 | Mission | Peak enemies | Peak shots | Mean ms | Best p99 ms | All p99 samples, ms |
 | --- | ---: | ---: | ---: | ---: | --- |
 | 1 | 40 | 15 | 0.127 | 1.440 | 1.440, 3.171, 4.306 |
+| 2 | 69 | 23 | 0.179 | 2.506 | 2.925, 2.506, 2.960 |
