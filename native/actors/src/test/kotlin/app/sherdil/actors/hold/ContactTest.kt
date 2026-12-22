@@ -10,6 +10,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.plus
+import app.sherdil.rules.reloadTicks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,7 +28,7 @@ class ContactTest {
         return List(ticks) {
             rules.step(this, input(tick))
             val draws = List(3) {
-                recent.observe(this)
+                recent.observe(this, POUCH)
                 recent.contact { feet() }
             }
             assertEquals(1, draws.toSet().size, "A paused redraw at tick $tick")
@@ -63,16 +64,22 @@ class ContactTest {
     }
 
     @Test
+    fun `Contact · a launcher takes its one round like a shell`() {
+        val world = loadedWith(Weapon.UBGL, 0)
+        assertEquals(listOf(SHELL_FEED to reloadTicks(Weapon.UBGL) - 1L), world.contacts(120) { RELOAD }.map { it.name to it.tick })
+    }
+
+    @Test
     fun `Contact · it sits where the hand is on that tick, and the hand is asked for the right thing`() {
         val world = loadedWith(Weapon.SHOTGUN, 0)
         val recent = Recent(world.soldier.id)
         world.stepUntil(Input(mx = 0.5, reload = true)) {
-            recent.observe(this)
+            recent.observe(this, POUCH)
             soldier.gun!!.rounds == 2
         }
         val contact = recent.contact { name -> if (name == SHELL_FEED) world.feet() else error("Asked for $name") }
         assertEquals(Contact(SHELL_FEED, 33, world.feet()), contact)
-        assertNull(Recent(who = 99).also { it.observe(world) }.contact { world.feet() }, "Somebody else")
+        assertNull(Recent(who = 99).also { it.observe(world, POUCH) }.contact { world.feet() }, "Somebody else")
     }
 
     @Test
