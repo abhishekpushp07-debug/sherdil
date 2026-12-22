@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P045.03 [SOL] [T1] Test: it fires only inside its arc and range
 - [x] P045.04 [SOL] [T1] Test: it takes one tenth damage while the soldier
 - [x] P045.05 [SOL] [T1] Test its third rule
-- [ ] P045.06 [SOL] [T1] Test what it leaves behind
+- [x] P045.06 [SOL] [T1] Test what it leaves behind
 - [ ] P045.07 [SOL] [T1] Test it against rocks and wire
 - [ ] P045.08 [SOL] [T1] Test the crowd rule
 - [ ] P045.09 [SOL] [T5] Make it readable without colour

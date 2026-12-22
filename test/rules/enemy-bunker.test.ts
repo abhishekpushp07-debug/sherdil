@@ -97,3 +97,18 @@ test('bunker: brain three', () => {
   assert.ok(w.p.pos.x > start.x);
   assert.ok(Math.abs(w.p.pos.x - (pos.x - clearance)) < 1e-8);
 });
+
+test('bunker: falls and is counted', () => {
+  const w = fresh();
+  const pos = { x: w.p.pos.x + 60, y: w.p.pos.y };
+  const bunker = spawn(w, 'bunker', pos, 0, false);
+  const damage = bunker.hp;
+  hurtEnemy(w, bunker, damage);
+  hurtEnemy(w, bunker, damage);
+
+  assert.equal(bunker.hp, 0);
+  assert.equal(w.stats.kills, 1);
+  assert.equal(w.stats.byKind.bunker, 1);
+  assert.deepEqual(w.pickups, [{ kind: 'josh', pos, value: 20 }]);
+  assert.deepEqual(w.events, [{ type: 'kill', kind: 'bunker', pos }]);
+});
