@@ -510,6 +510,7 @@ const haptics = webHaptics(navigator.vibrate?.bind(navigator));
 const settingsHooks: SettingsHooks = {
   setSound,
   setBlood: on => applyBlood(fx, on),
+  setLang: lang => i18n.setLang(lang),
   setVibrate: enabled => haptics.setEnabled(enabled),
   buzz: () => haptics.buzz('tap'),
 };

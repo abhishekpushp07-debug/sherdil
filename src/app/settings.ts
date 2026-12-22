@@ -48,6 +48,7 @@ export type SettingsHooks = {
   setSound?(on: boolean): void;
   setVibrate?(on: boolean): void;
   setBlood?(on: boolean): void;
+  setLang?(lang: Lang): void;
   buzz?(): void;
 };
 
@@ -55,6 +56,7 @@ export function applySettings(before: Save | null, save: Save, hooks: SettingsHo
   if (before?.sound !== save.sound) hooks.setSound?.(save.sound);
   if (before?.vibrate !== save.vibrate) hooks.setVibrate?.(save.vibrate);
   if (before?.blood !== save.blood) hooks.setBlood?.(save.blood);
+  if (before?.lang !== save.lang) hooks.setLang?.(save.lang);
   if (before?.vibrate === false && save.vibrate) hooks.buzz?.();
 }
 

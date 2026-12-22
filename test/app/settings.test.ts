@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
 import { newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { actionFor, applyBlood, applySettings, createSettingsController, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
-import { fxNew, fxStep, PAL } from '../../src/render/draw.ts';
+import { fxNew, fxStep, PAL, type Ctx } from '../../src/render/draw.ts';
 
 test('settings strings: three languages', () => {
   const keys = [
@@ -120,4 +121,31 @@ test('settings saves: language', () => {
   for (let i = 0; i < 3; i++) controller.action('settings.lang');
   assert.deepEqual(writes, [1, 2, 0]);
   assert.equal(save.lang, 0);
+});
+
+test('settings live: language', () => {
+  let save = newSave();
+  const i18n = createI18n(STRINGS, 2);
+  const hooks = { setLang: i18n.setLang };
+  const controller = createSettingsController({
+    getSave: () => save,
+    t: i18n.t,
+    changeSave(next: Save) { save = next; },
+    hooks,
+  });
+  const ctx = createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
+  const labels: string[] = [];
+  ctx.fillText = (label) => { labels.push(label); };
+  assert.ok(controller.draw);
+
+  applySettings(null, save, hooks);
+  controller.draw(ctx, 0);
+  assert.ok(labels.includes('Bhasha: Hinglish'));
+
+  labels.length = 0;
+  controller.action('settings.lang');
+  controller.draw(ctx, 1);
+  assert.ok(labels.includes('भाषा: हिन्दी'));
+  assert.ok(labels.includes('आवाज़: चालू'));
+  assert.ok(labels.includes('वापस'));
 });

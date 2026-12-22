@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.10 [SOL] [T1] Apply sound and vibration switches at once
 - [x] P017.11 [SOL] [T1] Make the blood switch change effects live
 - [x] P017.12 [SOL] [T1] Cycle the three languages
-- [ ] P017.13 [SOL] [T1] Redraw in the new language at once
+- [x] P017.13 [SOL] [T1] Redraw in the new language at once
 - [ ] P017.14 [SOL] [T5] Show version and player id
 - [ ] P017.15 [SOL] [T5] Open the privacy link safely
 - [ ] P017.16 [SOL] [T5] Build the credits screen
