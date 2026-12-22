@@ -94,6 +94,7 @@ test('effects: tez rows', () => checkEnemyEffects('tez'));
 test('effects: bhaari rows', () => checkEnemyEffects('bhaari'));
 test('effects: bunker rows', () => checkEnemyEffects('bunker', false));
 test('effects: sniper rows', () => checkEnemyEffects('sniper'));
+test('effects: top rows', () => checkEnemyEffects('top'));
 
 function checkSound(id: string, event: string, expected: string, source: 'weapon' | 'enemy' = 'weapon'): void {
   const row = soundMap.find(item => item[source] === id && item.event === event);
