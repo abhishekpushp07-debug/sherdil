@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.01 [SOL] [T1] Prove the world freezes during cards
 - [x] P024.02 [SOL] [T1] Add card name strings
 - [x] P024.03 [SOL] [T1] Add labels for the changing numbers
-- [ ] P024.04 [SOL] [T1] Describe the frame of a card
+- [x] P024.04 [SOL] [T1] Describe the frame of a card (repaired)
 - [ ] P024.05 [SOL] [T1] Add weapon numbers to the card
 - [ ] P024.06 [SOL] [T1] Add passive numbers to the card
 - [ ] P024.07 [SOL] [T1] Add saathi card numbers
@@ -58,7 +58,7 @@ If stuck: Short words only; several labels share one line on the card.
 ### P024.04  Describe the frame of a card   [SOL] [T1]
 Goal:   describe returns icon id, name key, NEW or level tag and the one-line text key for any choice.
 Read:   src/core/types.ts, src/web/main.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/cards.ts, test/app/card-values.test.ts
 Do:     1. Write the test "cards: describe gives name, tag and text". 2. Add type CardView with icon, nameKey, tag, textKey and numbers. 3. Add describe(choice, world) with a switch on the choice kind. 4. Tag is kind new for a first pick, else kind level with the number.
 Check:  npm run test:one -- "cards: describe gives"
 Expect: 1 pass, 0 fail
