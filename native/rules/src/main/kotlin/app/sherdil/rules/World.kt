@@ -43,6 +43,10 @@ class World(
 
     /** The foes the soldier sees this tick, by id, lowest first. */
     val visible = mutableListOf<Long>()
+
+    /** How the soldier died. Events are gone after a tick, and the last screen still has to tell him. */
+    var death: Event.Kill? = null
+        internal set
     var rng = Rng(seed)
         private set
 
@@ -95,6 +99,7 @@ class World(
     ).also {
         it.tick = tick
         it.status = status
+        it.death = death
         it.rng = rng.copy()
         it.controls = controls
         it.lastControls = lastControls

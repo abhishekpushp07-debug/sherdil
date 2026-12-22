@@ -539,4 +539,39 @@ class DamageTest {
         assertEquals(Event.Kill(who = 77, target = 5, at = Vec2(10.0, 5.0), Cause.BLAST, from = Vec2(10.0, 8.0), weapon = null, gun = null, head = false), blast)
         assertEquals(3.0, blast.distance, "From the blast, not from the thrower")
     }
+
+    @Test
+    fun `Damage · the soldier death ends the run with a cause`() {
+        val world = duel()
+        world.soldier.hp = 1.0
+        val lethal = Hit(target = 0, damage = 34.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK, gun = 40)
+        val rules = Rules.BASE.with(Stage.DAMAGE) {
+            applyHit(it, lethal)
+            applyHit(it, lethal.copy(by = 6, cause = Cause.BLAST))
+        }
+        rules.step(world, Input())
+
+        val death = Event.Kill(who = 5, target = 0, at = Vec2(10.0, 15.0), Cause.BULLET, from = Vec2(10.0, 5.0), Weapon.AK, gun = 40, head = false)
+        assertEquals(Status.LOST, world.status)
+        assertEquals(Event.Lost(death), world.events.last())
+        world.events.clear()
+        assertEquals(death, world.death, "It outlives the events, and the first cause stays")
+        assertEquals(death, world.copy().death)
+    }
+
+    @Test
+    fun `Damage · every fact of a death is in the fingerprint`() {
+        val lethal = Hit(target = 0, damage = 900.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK, gun = 40)
+        val deaths = listOf(
+            lethal, lethal.copy(cause = Cause.BLADE), lethal.copy(from = Vec2(10.0, 6.0)), lethal.copy(by = 6),
+            lethal.copy(weapon = Weapon.INSAS), lethal.copy(weapon = null), lethal.copy(gun = 41), lethal.copy(gun = null), lethal.copy(head = true),
+        )
+        val prints = deaths.map { hit -> duel().also { applyHit(it, hit) }.fingerprint() }
+        assertEquals(deaths.size, prints.toSet().size)
+
+        val byHand = duel().also { it.soldier.hp = 0.0 }
+        assertEquals(deaths.size + 1, (prints + byHand.fingerprint()).toSet().size)
+        Rules.BASE.step(byHand, Input())
+        assertEquals(listOf<Event>(Event.Lost(death = null)), byHand.events, "Nobody is blamed when no hit did it")
+    }
 }

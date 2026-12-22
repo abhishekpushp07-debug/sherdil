@@ -331,8 +331,8 @@ data class Input(
 
 /** Something that happened during one tick. Other modules add their own kinds. */
 interface Event {
-    /** The soldier died. */
-    data object Lost : Event
+    /** The soldier died. The record says how, unless something other than a hit ended his health. */
+    data class Lost(val death: Kill? = null) : Event
 
     data class StanceChanged(val from: Stance, val to: Stance) : Event
     data object Tired : Event
@@ -358,6 +358,17 @@ interface Event {
         val cause: Cause, val from: Vec2, val weapon: Weapon?, val gun: Long?, val head: Boolean,
     ) : Event {
         val distance get() = distance(from, at)
+
+        internal fun digest(into: Digest) = with(into) {
+            addOptional(who) { add(it) }
+            add(target)
+            add(at)
+            add(cause)
+            add(from)
+            add(weapon)
+            addOptional(gun) { add(it) }
+            add(head)
+        }
     }
 
     /** Where a round struck. No material means open ground. */
