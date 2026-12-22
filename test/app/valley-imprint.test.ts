@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Matrix4, Vector3 } from 'three';
+import { bootContact } from '../../src/render/valley/boot-contact.ts';
+import { release } from '../../src/render/valley/release.ts';
+
+test('boot imprint: contact follows the snowy side of a sloping seam', () => {
+  const sample = (x: number, z: number) => x > 0 ? undefined : -.25 * x + .018 * z;
+  const layer = bootContact(sample);
+  layer.place(0, new Matrix4().makeTranslation(0, .08, 0));
+  layer.finish();
+  const positions = layer.mesh.geometry.getAttribute('position');
+  const colours = layer.mesh.geometry.getAttribute('color');
+  let visible = 0;
+  for (let i = 0; i < colours.count; i++) {
+    if (!colours.getW(i)) continue;
+    const height = sample(positions.getX(i), positions.getZ(i));
+    assert.notEqual(height, undefined);
+    assert.ok(Math.abs(positions.getY(i) - height! - .005) < 1e-6);
+    visible++;
+  }
+  assert.ok(visible > 0);
+  release(layer.mesh);
+});
+
+test('boot imprint: the low edge shades more strongly on a banked sole', () => {
+  const layer = bootContact(() => 0);
+  const tilt = .52;
+  const boot = new Matrix4().makeRotationZ(tilt).setPosition(0, .08 * Math.cos(tilt) + .065 * Math.sin(tilt), 0);
+  const centre = new Vector3(0, -.08, 0).applyMatrix4(boot);
+  layer.place(0, boot);
+  layer.finish();
+  const positions = layer.mesh.geometry.getAttribute('position');
+  const colours = layer.mesh.geometry.getAttribute('color');
+  let near = 0, lifted = 0;
+  for (let i = 0; i < colours.count / 2; i++) {
+    if (positions.getX(i) < centre.x) near = Math.max(near, colours.getW(i));
+    else lifted = Math.max(lifted, colours.getW(i));
+  }
+  assert.ok(lifted > 0 && near > 2 * lifted);
+  release(layer.mesh);
+});

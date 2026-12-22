@@ -6,6 +6,7 @@ import {
 const lengthwise = [[-0.33, 0], [-0.25, 0.36], [-0.18, 1], [0.043, 1], [0.12, 0.36], [0.20, 0]] as const;
 const across = [[-0.175, 0], [-0.10, 0.32], [-0.04, 1], [0.04, 1], [0.10, 0.32], [0.175, 0]] as const;
 const size = lengthwise.length * across.length;
+const halfSole = 0.065;
 
 export function bootContact(heightAt: (x: number, z: number) => number | undefined) {
   const geometry = new BufferGeometry();
@@ -35,17 +36,20 @@ export function bootContact(heightAt: (x: number, z: number) => number | undefin
     for (let row = 0; row < lengthwise.length; row++) {
       const band = lengthwise[row]!, z = band[0];
       point.set(0, -0.08, z).applyMatrix4(world);
-      const ground = heightAt(point.x, point.z);
-      // Fade each band by clearance at the actual sole, even beyond the toe and heel.
+      // Beyond the sole, fade by the clearance of the nearest sole edge.
       const edge = Math.max(-0.216, Math.min(0.086, z));
-      const soleY = point.y + (edge - z) * basis[9]!;
-      const gap = ground === undefined ? 1 : Math.max(0, soleY - ground - 0.008);
-      const shade = 0.55 * band[1] * Math.max(0, 1 - gap / 0.105) ** 2;
-      if (shade > 0) visible = true;
+      const rowY = point.y + (edge - z) * basis[9]!;
       for (let col = 0; col < across.length; col++) {
-        const sample = across[col]!, x = sample[0];
-        position.setXYZ(i, point.x + basis[0]! * x, (ground ?? 0) + 0.005, point.z + basis[2]! * x);
-        color.setW(i++, sample[1] * shade);
+        const sample = across[col]!, offset = sample[0];
+        const x = point.x + basis[0]! * offset, z = point.z + basis[2]! * offset;
+        const ground = heightAt(x, z);
+        const soleY = rowY + Math.max(-halfSole, Math.min(halfSole, offset)) * basis[1]!;
+        const gap = ground === undefined ? 1 : Math.max(0, soleY - ground - 0.008);
+        const weight = Math.max(0, 1 - gap / 0.105);
+        const shade = 0.55 * band[1] * sample[1] * weight * weight;
+        position.setXYZ(i, x, (ground ?? soleY) + 0.005, z);
+        color.setW(i++, shade);
+        if (shade > 0) visible = true;
       }
     }
   }
