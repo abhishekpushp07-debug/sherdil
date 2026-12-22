@@ -16,6 +16,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Gun
+import app.sherdil.rules.Holding
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Moment
@@ -191,6 +192,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     flag(soldier.bumped)
     optional(soldier.action) { action(it) }
     optional(soldier.shelter) { shelter(it) }
+    optional(soldier.holding) { choice(it) }
     choice(soldier.hand)
     for (slot in GUN_SLOTS) optional(soldier[slot]) { gun(it) }
     reserve(soldier.ammo)
@@ -214,6 +216,7 @@ private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), p
     it.bumped = flag()
     it.action = optional { action() }
     it.shelter = optional { shelter() }
+    it.holding = optional { choice(Holding.entries) }
     it.hand = choice(Slot.entries)
     for (slot in GUN_SLOTS) it[slot] = optional { gun() }
     reserve(it.ammo, fromOlderRules)

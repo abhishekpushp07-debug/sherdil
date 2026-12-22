@@ -14,6 +14,7 @@ import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Guard
+import app.sherdil.rules.Holding
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
@@ -66,6 +67,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.bumped = true
         it.action = Action.Reload(gun = 21, ReloadStage.END, 2)
         it.shelter = Shelter(14, heading = 0.5, Guard.PEEKING, ticks = 3, before = Stance.PRONE, mark = 5, side = -1, lean = Vec2(0.25, -0.125))
+        it.holding = Holding.CIVILIAN
         it.hand = Slot.LONG1
         it[Slot.LONG0] = gun(20, Weapon.INSAS, rounds = 21, FireMode.SINGLE)
         it[Slot.LONG1] = gun(21, Weapon.LMG, rounds = 37, FireMode.AUTO)
