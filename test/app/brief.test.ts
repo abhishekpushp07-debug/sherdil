@@ -1,3 +1,5 @@
+import type { Ctx } from '../../src/render/primitives.ts';
+import { createBriefController } from '../../src/app/brief.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -182,4 +184,23 @@ test('brief: best time or kills by kind', () => {
   const loss = { ...empty, best: { 1: { seconds: 0, kills: 30 }, 2: { seconds: 0, kills: 10 } } };
   assert.equal(bestLine(missionById(1), loss, t), null);
   assert.equal(bestLine(missionById(2), { ...loss, stars: { 2: 1 } }, t), null);
+});
+
+function briefCanvas() {
+  return createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
+}
+
+test('brief: controller fills name and text', () => {
+  let reads = 0;
+  const controller = createBriefController({
+    selected: () => 2, getSave: () => { reads++; return newSave(); }, t: k => k,
+  });
+  controller.enter();
+  const c = briefCanvas();
+  const lines: string[] = [];
+  c.fillText = key => { lines.push(key); };
+  controller.draw(c);
+  assert.ok(lines.includes('m2.name') && lines.includes('m2.brief'));
+  assert.equal(controller.id, 2);
+  assert.equal(reads, 1);
 });
