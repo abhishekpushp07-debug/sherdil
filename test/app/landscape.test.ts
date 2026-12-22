@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Raycaster, Vector3, type Intersection } from 'three';
+import {
+  DataTexture, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster,
+  RepeatWrapping, Vector3, type Intersection,
+} from 'three';
+import { floor } from '../../src/render/valley/land-floor.ts';
 import { makeLandscape } from '../../src/render/valley/landscape.ts';
 
 test('snow and exposed rock flank the low title camera without closing its skyline', () => {
@@ -107,4 +111,37 @@ test('distant spurs overlap from opposite banks while keeping the high pass visi
     if (base.z < -85 && Math.abs(base.x - 35) < 10 && base.y > 5) highPines++;
   }
   assert.ok(highPines > 3);
+});
+
+test('wind-carved snow packs continuous slopes and sparse grit in one floor texture', () => {
+  const ground = floor(28, 36), { material } = ground;
+  assert.ok(material instanceof MeshStandardMaterial);
+  const map = material.normalMap;
+  assert.ok(map instanceof DataTexture && !material.map && !material.bumpMap);
+  const { width, height, data } = map.image;
+  assert.ok(data instanceof Uint8Array && data.byteLength < 512 * 512 * 4);
+  assert.deepEqual([map.wrapS, map.wrapT], [RepeatWrapping, RepeatWrapping]);
+  let along = 0, across = 0, grit = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    along += Math.abs(data[i]! - 127.5);
+    across += Math.abs(data[i + 1]! - 127.5);
+    if (data[i + 3]! > 0) grit++;
+  }
+  assert.ok(along > 0 && across > 1.2 * along);
+  assert.ok(grit > 0 && grit < width * height / 10);
+
+  // The first texel's slope uses its neighbour on the far side of each seam.
+  for (let y = 0; y < height; y++) {
+    const i = y * width * 4;
+    const fall: number = data[i + (width - 1) * 4 + 2]! - data[i + 6]!;
+    assert.ok((data[i]! - 127.5) * fall >= 0);
+  }
+  for (let x = 0; x < width; x++) {
+    const i = x * 4;
+    const fall: number = data[i + (height - 1) * width * 4 + 2]! - data[i + width * 4 + 2]!;
+    assert.ok((data[i + 1]! - 127.5) * fall >= 0);
+  }
+  map.dispose();
+  material.dispose();
+  ground.geometry.dispose();
 });

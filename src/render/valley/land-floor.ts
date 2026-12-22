@@ -10,6 +10,46 @@ function thaw(x: number, z: number): number {
   return smooth((banks * .64 + trace * .3 - .57) * 6);
 }
 
+function snowCrust(): MeshStandardMaterial {
+  // Domain-warp the wind-carved ridges at two scales so they split into ripples.
+  const size = 448;
+  const map = grain(size, (u, v) => {
+    const bow = .053 * tile(u, v, 4) + .015 * tile(u, v, 16);
+    const drift = tile(u, v + bow, 8);
+    const ridge = tile(u, (v + bow) * 4, 16);
+    const ripple = tile(u, (v + bow * .8) * 3, 64);
+    const frost = hash(Math.round(u * size), Math.round(v * size));
+    return .15 + drift * .15 + .375 * smooth((ridge + .48 * drift - .38) * 1.45)
+      + .18 * ripple + .145 * frost;
+  });
+
+  // Differentiate the periodic height in blue. Slopes and flecks share the
+  // same texture so a fragment only has to sample the snow once.
+  const pixels = map.image.data!;
+  const wrap = (n: number) => (n + size) % size;
+  const sample = (x: number, y: number) => pixels[(wrap(x) + wrap(y) * size) * 4 + 2]!;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = 4 * (x + size * y), u = x / size, v = y / size;
+    pixels[i] = 128 + (sample(x - 1, y) - sample(x + 1, y)) * .47;
+    pixels[i + 1] = 128 + (sample(x, y - 1) - sample(x, y + 1)) * .47;
+    const grit = tile(u, v, 128) + .55 * hash(y, x) + 1.7 * tile(u, v, 16);
+    pixels[i + 3] = 255 * smooth((grit - 1.05 * sample(x, y) / 255 - 1.86) * 3);
+  }
+  map.anisotropy = 4;
+  const material = new MeshStandardMaterial({ normalMap: map, vertexColors: true, roughness: .86 });
+  // Where the ground vertices are warm, expose more grit through the thaw.
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+      vec4 crust = texture2D(normalMap, vNormalMapUv);
+      normal = normalize(tbn * vec3(2. * crust.rg - 1., .38));
+      float melt = 1. - smoothstep(-.02, .19, vColor.b - vColor.r);
+      diffuseColor.rgb *= vec3(.49, .54, .61) + vec3(.77, .67, .55) * crust.b;
+      diffuseColor.rgb *= 1. - vec3(.46, .51, .57) * min(1., crust.a * (.86 + melt));
+    `);
+  };
+  return material;
+}
+
 export function floor(width: number, depth: number): Mesh {
   const span = width + 20, length = depth + 56;
   const spacing = Math.max(.32, Math.sqrt(span * length / 24000));
@@ -32,17 +72,7 @@ export function floor(width: number, depth: number): Mesh {
   }
   geometry.setAttribute('color', new BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
-  const map = grain(512, (u, v) => {
-    const crystal = tile(u, v, 512);
-    const drift = tile(u, v, 8) + tile(u, v, 16) * .45;
-    const ripples = tile(u + drift * .013, v * 2 + drift * .06, 32);
-    const grit = tile(u, v, 128) + tile(u, v, 256) * .65 + crystal * .4;
-    const dirt = smooth((grit * .43 + drift * .45 + .36 * ripples - 1.16) * 7);
-    const wind = smooth((.3 - ripples) * 3);
-    return .7 + .16 * drift + .14 * ripples + .28 * (crystal - .5) - .64 * dirt - .13 * wind;
-  });
-  map.anisotropy = 4;
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({ map, bumpMap: map, bumpScale: .17, vertexColors: true }));
+  const mesh = new Mesh(geometry, snowCrust());
   mesh.receiveShadow = true;
   mesh.name = 'Valley floor';
   return mesh;
