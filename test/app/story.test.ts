@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { cancel, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
-  type StoryCard, type StoryState } from '../../src/app/story.ts';
+import { cancel, createStoryController, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
+  type StoryCard, type StorySet, type StoryState } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
 test('story sets: sizes', () => {
@@ -96,4 +96,37 @@ test('story hold: tap or skip', () => {
   const canceled = cancel(press(twice, 300));
   assert.equal(tick(canceled, 1500), null);
   assert.deepEqual(release(canceled, 1500), twice);
+});
+
+test('story input: events', () => {
+  const completed: { set: StorySet; at: number }[] = [];
+  const story = createStoryController('intro', (set: StorySet, at: number) => { completed.push({ set, at }); });
+  const cardKey = () => {
+    const state = story.state;
+    return state.kind === 'card' ? state.key : null;
+  };
+  story.enter();
+  assert.equal(cardKey(), 'story.1');
+  story.down(0);
+  story.up(100);
+  assert.equal(cardKey(), 'story.2');
+
+  story.down(200);
+  story.cancel(400);
+  story.tick(1500);
+  story.up(1600);
+  assert.equal(cardKey(), 'story.2');
+
+  story.down(1700);
+  story.tick(2699);
+  assert.equal(cardKey(), 'story.2');
+  story.tick(2700);
+  assert.equal(story.state.kind, 'done');
+  story.tick(2800);
+  story.up(2910);
+  assert.deepEqual(completed, [{ set: 'intro', at: 2700 }]);
+
+  story.start('part2');
+  story.up(3000);
+  assert.equal(cardKey(), 'story.p2.1');
 });

@@ -1,4 +1,5 @@
 import type { StillKey } from '../render/stills.ts';
+import type { Controller } from './router.ts';
 import type { Save } from './save.ts';
 
 export type StorySet = 'intro' | 'part2' | 'end10' | 'end20';
@@ -72,4 +73,37 @@ export function release(state: StoryState, nowMs: number): StoryState {
 export function cancel(state: StoryState): StoryState {
   if (state.kind === 'done' || state.pressedAt === null) return state;
   return { ...state, pressedAt: null };
+}
+
+export type StoryController = Controller & {
+  readonly state: StoryState;
+  start(set: StorySet): void;
+  down(nowMs: number): void;
+  up(nowMs: number): void;
+  cancel(nowMs: number): void;
+  tick(nowMs: number): void;
+};
+
+export function createStoryController(set: StorySet, onDone?: (set: StorySet, nowMs: number) => void): StoryController {
+  let state: StoryState = startStory(set);
+  function update(nextState: StoryState, nowMs: number): void {
+    if (nextState === state) return;
+    state = nextState;
+    if (state.kind === 'done') onDone?.(state.set, nowMs);
+  }
+
+  return {
+    get state() { return state; },
+    start(nextSet) { state = startStory(nextSet); },
+    enter() {},
+    leave() { state = cancel(state); },
+    action() { return { kind: 'stay' }; },
+    down(nowMs) { state = press(state, nowMs); },
+    up(nowMs) { update(release(state, nowMs), nowMs); },
+    cancel() { state = cancel(state); },
+    tick(nowMs) {
+      const done = tick(state, nowMs);
+      if (done) update(done, nowMs);
+    },
+  };
 }
