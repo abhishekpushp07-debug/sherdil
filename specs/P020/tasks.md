@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.20 [SOL] [T5] Open endless and settings
 - [x] P020.21 [SOL] [T1] Ask before leaving on back
 - [x] P020.22 [SOL] [T1] Leave the app on yes
-- [ ] P020.23 [SOL] [T1] Refresh home on every return
+- [x] P020.23 [SOL] [T1] Refresh home on every return
 - [ ] P020.24 [SOL] [T0] Fit home labels in three languages
 - [ ] P020.25 [SOL] [T2] Phase gate: chowki home
 

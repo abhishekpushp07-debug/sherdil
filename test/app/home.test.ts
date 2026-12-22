@@ -196,3 +196,20 @@ test('home leave: yes', () => {
   assert.equal(homeLeave(homeBack(false), true, hooks), false);
   assert.deepEqual(calls, ['flush', 'exit']);
 });
+
+test('home refresh: return', () => {
+  const { controller, save } = homeFixture();
+  controller.enter();
+  assert.equal(controller.view.dailyBadge, true);
+  assert.equal(controller.view.medalBadge, 1);
+  controller.leave();
+  save.coins += 45;
+  save.stars[1] = 2;
+  save.daily.lastDay = TODAY;
+  save.seen.push('medal:found');
+  controller.enter();
+  assert.equal(controller.view.coins, save.coins);
+  assert.equal(controller.view.stars, 2);
+  assert.equal(controller.view.dailyBadge, false);
+  assert.equal(controller.view.medalBadge, 0);
+});
