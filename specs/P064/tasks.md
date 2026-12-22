@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P064.11 [SOL] [T1] Test the coins paid (repaired)
 - [x] P064.12 [SOL] [T1] Test which record board it posts to (repaired)
 - [x] P064.13 [SOL] [T1] Choose its music
-- [ ] P064.14 [SOL] [T1] Test the lose-screen tip here
+- [x] P064.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [ ] P064.15 [SOL] [T1] Check first-time lines fire here
 - [ ] P064.16 [SOL] [T1] Test the reference run
 - [ ] P064.17 [ASTRA] [T5] Bench the whole mission
@@ -146,13 +146,13 @@ Expect: 1 pass, 0 fail
 If stuck: Boss missions start on the battle track and switch when the shield drops.
 
 ### P064.14  Test the lose-screen tip here   [SOL] [T1]
-Goal:   A test proves the lose screen would show "tip.bullet" after the reference run of mission 13, because that is what hurt the test player most.
-Read:   src/app/results.ts, src/core/run.ts
-Change: test/app/results.test.ts
-Do:     1. Write the test "results: m13 tip". 2. Call runMission(13, 1999) and read world.stats.hurtBy. 3. Assert tipKey of that record from src/app/results.ts is "tip.bullet". 4. Assert that key has three non-empty languages in STRINGS.
+Goal:   A test proves the lose screen would show "tip.touch" after the reference run of mission 13, because that is what hurt the test player most.
+Read:   src/app/result-loss.ts, src/core/run.ts
+Change: test/rules/mission-13-results.test.ts
+Do:     1. Write the test "results: m13 tip". 2. Call runMission(13, 1999) and read world.stats.hurtBy. 3. Assert tipKey of that record from src/app/result-loss.ts is "tip.touch". 4. Assert that key has three non-empty languages in STRINGS.
 Check:  npm run test:one -- "results: m13 tip"
 Expect: 1 pass, 0 fail
-If stuck: Tips are per damage source; tip.none is right when the test player was never hurt.
+If stuck: Tips are per damage source; tip.touch is right when the test player was never hurt.
 
 ### P064.15  Check first-time lines fire here   [SOL] [T1]
 Goal:   Enemy kinds first met in this mission introduce themselves once.
