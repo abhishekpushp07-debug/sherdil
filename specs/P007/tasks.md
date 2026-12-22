@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.18 [SOL] [T1] Print damage per second from the command line
 - [x] P007.19 [SOL] [T5] Record the weapon range table
 - [x] P007.20 [ASTRA] [T1] Capture one CPU profile
-- [ ] P007.21 [ASTRA] [T5] List the five hottest functions
+- [x] P007.21 [ASTRA] [T5] List the five hottest functions
 - [ ] P007.22 [ASTRA] [T1] Count new objects made each tick
 - [ ] P007.23 [SOL] [T5] Record allocations for the busy cases
 - [ ] P007.24 [ASTRA] [T5] Decide whether crowd speed work is needed
