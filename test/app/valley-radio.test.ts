@@ -18,7 +18,11 @@ function connected(root: Object3D) {
   }
 }
 function atEar(root: Object3D) {
-  const ear = point(root,'head',.169,.111,.008);
+  const chest = root.getObjectByName('chest')!;
+  const elbow = chest.worldToLocal(point(root,'right.forearm'));
+  const shoulder = chest.worldToLocal(point(root,'right.upperArm'));
+  assert.ok(elbow.y < shoulder.y - .055, 'keep the elbow below shoulder level');
+  const ear = point(root,'head',.17,.09,-.01);
   assert.ok(ear.distanceTo(point(root,'right.grip')) < 1e-6);
 }
 

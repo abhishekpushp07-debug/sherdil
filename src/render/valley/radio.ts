@@ -18,7 +18,10 @@ export function radioHand(root: Object3D) {
   }
   function reach(t: number) {
     if (t === 0) return;
-    cup.set(.169,.111,.008).applyQuaternion(head.quaternion).add(head.position);
+    // Turn into the receiver so the earpiece comes forward of the shoulder.
+    // Leave a little of the watch movement visible while listening.
+    head.rotation.y += t * (.68 - .95 * head.rotation.y);
+    cup.set(.17,.09,-.01).applyQuaternion(head.quaternion).add(head.position);
     endpoint.copy(stock).applyQuaternion(rifle.quaternion).add(rifle.position).lerp(cup,t);
     const arc = 4 * t * (1 - t);
     endpoint.x += .166 * arc;
@@ -33,7 +36,7 @@ export function radioHand(root: Object3D) {
     axis.normalize();
     const along = (d*d + humerus*humerus - .308*.308)/(2*d);
     elbow.copy(lower.position).applyQuaternion(upper.quaternion);
-    elbow.lerp(cup.set(.17,-.16,-.22),t);
+    elbow.lerp(cup.set(.103,-.238,-.295),t);
     elbow.addScaledVector(axis,-elbow.dot(axis)).setLength(Math.sqrt(Math.max(0,humerus*humerus-along*along)));
     elbow.addScaledVector(axis,along);
     q.setFromUnitVectors(down,axis.multiplyScalar(d).sub(elbow).normalize());
