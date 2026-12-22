@@ -1,6 +1,6 @@
-import { soldierPoint } from '../app/endings.ts';
+import { FLAG_POLE_X, flagBands, GROUND_Y, poleTop, soldierPoint } from '../app/endings.ts';
 import { NIGHT } from './cover.ts';
-import { box, type Ctx } from './primitives.ts';
+import { box, disc, line, PAL, type Ctx } from './primitives.ts';
 
 export type RidgeArt = { ridge: HTMLImageElement; climb: HTMLImageElement };
 export type PeakView = (c: Ctx, t: number) => boolean;
@@ -25,12 +25,39 @@ function climb(c: Ctx, t: number, art: RidgeArt): void {
   c.drawImage(art.climb, i % 7 * 152, Math.floor(i / 7) * 344, 152, 344, x - 76, y - 312, 152, 344);
 }
 
+function raise(c: Ctx, t: number): void {
+  const y = poleTop(t);
+  if (y >= GROUND_Y) return;
+  const x = FLAG_POLE_X;
+  line(c, x, GROUND_Y, x, y, '#717880', 5);
+  line(c, x - 1, GROUND_Y, x - 1, y, '#dcded7', 1.5);
+  disc(c, x, y, 3.5, '#d2ad64');
+  const bands = flagBands(t);
+  if (!bands.length) return;
+  const ink = { saffron: PAL.saffron, white: PAL.white, green: PAL.flagGreen };
+  for (const band of bands) {
+    c.fillStyle = ink[band.colour];
+    c.fillRect(band.x, band.y, band.w, band.h);
+  }
+  const centre = bands[1]!;
+  const cx = centre.x + centre.w / 2, cy = centre.y + centre.h / 2, r = centre.h * .43;
+  disc(c, cx, cy, r, PAL.white, PAL.navy, r * .09);
+  disc(c, cx, cy, r * .17, PAL.navy);
+  for (let i = 0; i < 24; i++) {
+    const a = Math.PI * i / 12;
+    line(c, cx, cy, cx + r * Math.cos(a), cy + r * Math.sin(a), PAL.navy, r * .052);
+  }
+}
+
 export function drawFlagScene(c: Ctx, t: number, art?: RidgeArt, live?: PeakView): void {
   c.save();
   box(c, 0, 0, 720, 1280, NIGHT);
   c.beginPath();
   c.rect(40, 160, 640, 760);
   c.clip();
-  if (!live?.(c, t) && art) climb(c, t, art);
+  if (!live?.(c, t) && art) {
+    climb(c, t, art);
+    raise(c, t);
+  }
   c.restore();
 }
