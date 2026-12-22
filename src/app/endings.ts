@@ -1,10 +1,11 @@
 import { clamp } from '../core/geom.ts';
-import type { Vec } from '../core/types.ts';
+import type { Rect, Vec } from '../core/types.ts';
 
 const WALK_END = 3;
 const UNFOLD_START = 4.5;
 const UNFOLD_END = 6.5;
 const SCENE_END = 8;
+export const GROUND_Y = 560;
 
 function progress(time: number, start: number, end: number): number {
   return clamp((time - start) / (end - start), 0, 1);
@@ -25,5 +26,29 @@ export function canSkip(seconds: number): boolean {
 }
 
 export function soldierPoint(seconds: number): Vec {
-  return { x: 320, y: 860 - 300 * flagPose(seconds).walk };
+  return { x: 320, y: 860 - (860 - GROUND_Y) * flagPose(seconds).walk };
+}
+
+export function toneDue(previous: number, seconds: number): boolean {
+  return Number.isFinite(previous) && Number.isFinite(seconds) && previous < UNFOLD_START && seconds >= UNFOLD_START;
+}
+
+export const FLAG_POLE_X = 360;
+export const FLAG_TOP_Y = 238;
+
+const FLAG_WIDTH = 234;
+const FLAG_HEIGHT = 156;
+const BAND_COLOURS = ['saffron', 'white', 'green'] as const;
+type FlagBand = Rect & { colour: typeof BAND_COLOURS[number] };
+
+export function flagBands(seconds: number): FlagBand[] {
+  const { cloth } = flagPose(seconds);
+  if (cloth === 0) return [];
+  const w = FLAG_WIDTH * cloth;
+  const h = (FLAG_HEIGHT / BAND_COLOURS.length) * cloth;
+  return BAND_COLOURS.map((colour, index) => ({ colour, x: FLAG_POLE_X, y: FLAG_TOP_Y + index * h, w, h }));
+}
+
+export function poleTop(seconds: number): number {
+  return GROUND_Y - (GROUND_Y - FLAG_TOP_Y) * flagPose(seconds).pole;
 }
