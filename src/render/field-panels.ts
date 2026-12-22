@@ -96,7 +96,7 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
 
 function wrap(c: Ctx, label: string, width: number, size: number, bold = false): string[] {
   if (!label.includes(' ')) return [label];
-  c.font = `${bold ? 700 : 500} ${size}px system-ui, "Noto Sans", "Inter", sans-serif`;
+  c.font = `${bold ? 700 : 500} ${size}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
   const rows: string[] = [];
   let row = '';
   for (const word of label.split(/\s+/)) {
@@ -140,25 +140,23 @@ export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
 export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | null): void {
   if (!fx.radio || radioTop === null) return;
   c.save();
-  const rows = wrap(c, lang(fx.radio.key), 562, 28);
-  const step = Math.min(29, 88 / Math.max(1, rows.length));
-  const height = 45 + step * rows.length;
-  const bottom = radioTop + 135;
-  const top = bottom - height;
-  box(c, 29, top, 662, height, PANEL, EDGE, 8);
+  const rows = wrap(c, lang(fx.radio.key), 518, 22).slice(0, 2);
+  const top = radioTop + 66;
+  box(c, 60, top, 600, 76, PANEL, EDGE, 8);
 
-  const signalY = top + 37;
-  disc(c, 58, signalY, 3, AMBER);
+  const signalY = top + 44;
+  disc(c, 84, signalY, 3, AMBER);
   c.strokeStyle = AMBER;
   c.lineWidth = 2.5;
   c.lineCap = 'round';
   for (const r of [8, 15]) {
     c.beginPath();
-    c.arc(58, signalY, r, -Math.PI * 0.8, -Math.PI * 0.2);
+    c.arc(84, signalY, r, -Math.PI * 0.8, -Math.PI * 0.2);
     c.stroke();
   }
-  line(c, 85, top + 15, 85, bottom - 15, EDGE, 2);
-  text(c, lang('radio.tag'), 106, top + 22, 21, AMBER, 'left', true);
-  rows.forEach((row, i) => text(c, row, 106, top + 45 + step * (i + 0.25), step - 1, PAPER));
+  line(c, 108, top + 12, 108, top + 64, EDGE, 2);
+  text(c, lang('radio.tag'), 124, top + 15, 18, AMBER, 'left', true);
+  const firstLine = rows.length === 1 ? 47 : 38;
+  rows.forEach((row, i) => text(c, row, 124, top + firstLine + 24 * i, 22, PAPER));
   c.restore();
 }

@@ -78,3 +78,5 @@ P023.10 | missing file | was: src/render/hud.ts | now: src/render/field-objectiv
 P023.11 | missing file | was: test/app/hud.test.ts | now: test/app/hud-goals.test.ts. Follow the live split HUD and keep focused checks with their renderer.
 
 P023.12 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-panels.ts, test/app/hud-panels.test.ts, src/render/hud.ts. Follow the live split HUD and keep focused checks with their renderer.
+
+P023.13 | missing file | was: src/render/hud.ts, src/render/draw.ts, test/app/hud.test.ts | now: src/render/draw.ts, src/render/field-panels.ts, test/app/hud-panels.test.ts. Follow the live split HUD and keep focused checks with their renderer.

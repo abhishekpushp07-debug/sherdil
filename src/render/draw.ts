@@ -109,8 +109,15 @@ export type Fx = {
 };
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, n: 0 });
 
+const RADIO_TICKS = 4 / DT;
+
 /** Feed one tick of game events into the effects. Enemy blood only: a spray and a stain where each one falls. */
 export function fxStep(fx: Fx, events: readonly GameEvent[]): void {
+  if (fx.radio) {
+    const ticks = Math.round(fx.radio.age / DT) + 1;
+    if (ticks >= RADIO_TICKS) fx.radio = null;
+    else fx.radio.age = ticks * DT;
+  }
   for (const e of events) {
     switch (e.type) {
       case 'kill':
@@ -136,7 +143,6 @@ export function fxStep(fx: Fx, events: readonly GameEvent[]): void {
   fx.booms = fx.booms.filter((b) => b.age < 0.4);
   fx.rails = fx.rails.filter((r) => r.age < 0.18);
   fx.shake *= 0.85; fx.hurt = Math.max(0, fx.hurt - DT);
-  if (fx.radio && (fx.radio.age += DT) > 4) fx.radio = null;
 }
 
 export function camera(w: World): Vec {

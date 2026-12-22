@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { powerRows } from '../../src/render/field-panels.ts';
+import { createCanvas } from '@napi-rs/canvas';
+import { DT } from '../../src/core/data/arsenal.ts';
+import { STRINGS, tr } from '../../src/core/data/strings.ts';
+import { fxNew, fxStep, type Ctx } from '../../src/render/draw.ts';
+import { drawRadio, powerRows } from '../../src/render/field-panels.ts';
 
 test('hud: power timers list active ones', () => {
   const active = powerRows({ gussa: 0.01, goli: 0, reveal: 2.3, tiranga: 6 });
@@ -8,4 +12,30 @@ test('hud: power timers list active ones', () => {
   for (const row of active) assert.match(row.colour, /^#[a-f\d]{6}$/i);
   assert.equal(powerRows({ gussa: 0, goli: 1, reveal: -0.01, tiranga: 0 })[0]?.key, 'goli');
   assert.deepEqual(powerRows({ gussa: 0, goli: 0, reveal: 0, tiranga: 0 }), []);
+});
+
+test('hud: radio lasts four seconds', () => {
+  const fx = fxNew();
+  fxStep(fx, [{ type: 'radio', key: 'm9.start' }]);
+  assert.deepEqual(fx.radio, { key: 'm9.start', age: 0 });
+  for (let tick = 1; tick < 4 / DT; tick++) fxStep(fx, []);
+  assert.equal(fx.radio?.age, 119 * DT);
+
+  const c = createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
+  const draws: string[] = [];
+  c.fillText = (line) => { draws.push(line); };
+  const keys = Object.keys(STRINGS).filter((key) => /^m\d+\.(start|mid)$/.test(key));
+  assert.ok(keys.length > 0);
+  for (const key of keys) {
+    for (const lang of [tr(0), tr(1), tr(2)]) {
+      draws.length = 0;
+      drawRadio(c, { ...fx, radio: { key, age: 0 } }, lang, 1024);
+      assert.equal(draws[0], lang('radio.tag'));
+      assert.ok(draws.length >= 2 && draws.length <= 3, key);
+      assert.equal(draws.slice(1).join(' '), lang(key), key);
+    }
+  }
+
+  fxStep(fx, []);
+  assert.equal(fx.radio, null);
 });

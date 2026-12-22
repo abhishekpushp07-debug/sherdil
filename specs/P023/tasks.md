@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.10 [SOL] [T5] Draw the goal line (repaired)
 - [x] P023.11 [SOL] [T1] Test clock and goal text on every mission (repaired)
 - [x] P023.12 [SOL] [T1] Show power timers (repaired)
-- [ ] P023.13 [SOL] [T1] Show the radio panel for four seconds
+- [x] P023.13 [SOL] [T1] Show the radio panel for four seconds (repaired)
 - [ ] P023.14 [SOL] [T1] Draw weapon slots with levels
 - [ ] P023.15 [SOL] [T5] Draw the pause button
 - [ ] P023.16 [SOL] [T1] Keep pause taps from moving the soldier
@@ -140,7 +140,7 @@ If stuck: The player field for the flare power is called reveal, while its strin
 ### P023.13  Show the radio panel for four seconds   [SOL] [T1]
 Goal:   A radio line stays for four seconds and then clears.
 Read:   src/render/hud.ts, src/render/draw.ts
-Change: src/render/hud.ts, src/render/draw.ts, test/app/hud.test.ts
+Change: src/render/draw.ts, src/render/field-panels.ts, test/app/hud-panels.test.ts
 Do:     1. Write the test "hud: radio lasts four seconds". 2. Feed a radio event into fxStep, then step empty events and watch the age. 3. Make the radio clear at 4 seconds in fxStep. 4. Wrap long lines to two inside the 600 by 76 panel.
 Check:  npm run test:one -- "hud: radio lasts"
 Expect: 1 pass, 0 fail
