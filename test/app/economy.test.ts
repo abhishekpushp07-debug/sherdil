@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coinsForRun, endlessCoins, firstStarBonus, killCoins, lossCoins, winCoins } from '../../src/app/economy.ts';
-import { ENDLESS, missionById } from '../../src/core/data/missions.ts';
+import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts';
 
 test('economy: a win pays by stars', () => {
   const mission = missionById(1);
@@ -83,4 +83,14 @@ test('economy: coin table wins for all twenty missions', () => {
     const actual = [0, 1, 2, 3].map(stars => coinsForRun(mission, true, stars, 0));
     assert.deepEqual(actual, row, `mission ${index + 1} win coins`);
   }
+});
+
+test('economy: coin table losses for all twenty missions', () => {
+  const expected = [24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100];
+  assert.equal(MISSIONS.length, expected.length);
+  const actual = MISSIONS.map((mission, index) => {
+    assert.equal(mission.id, index + 1);
+    return coinsForRun(mission, false, 0, 0);
+  });
+  assert.deepEqual(actual, expected);
 });
