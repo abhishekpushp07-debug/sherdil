@@ -34,3 +34,16 @@ node tools/replay.ts play out/m1.replay
 Compare the fingerprints printed by the two commands to check that the replay reproduced the recorded result.
 
 Use the same rules version for recording and playback. Changing the rules can change the result even when both builds use packed format `1`.
+
+## Measured file sizes
+
+Each row uses seed 1999, the mission's expected loadout and the complete run. We recorded each file with the command above, counted its bytes on disk, and compared the recorded and played fingerprints.
+
+| Mission | Seconds | Bytes | Fingerprints match |
+| --- | ---: | ---: | --- |
+| 1 | 180 | 8,363 | Yes |
+| 6 | 210 | 12,568 | Yes |
+| 8 | 300 | 10,750 | Yes |
+| 10 | 450 | 19,861 | Yes |
+
+Mission 8 has 9,730 bytes to spare at five minutes. Mission 10 is the largest, 619 bytes below 20 KiB (20,480 bytes). It originally used 25,864 bytes. The short-gap extension preserves every input and can read earlier explicit gaps. Earlier readers cannot decode the extension. A single gap longer than 262,143 ticks is outside this format. The size measurements apply to these four runs.

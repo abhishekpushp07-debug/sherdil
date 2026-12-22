@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.22 [SOL] [T1] Record real play in the prototype
 - [x] P009.23 [SOL] [T5] Write the replay document
 - [x] P009.27 [ASTRA] [T1] Shorten frequent gaps in long replays
-- [ ] P009.24 [SOL] [T5] Write measured log sizes
+- [x] P009.24 [SOL] [T5] Write measured log sizes
 - [ ] P009.25 [SOL] [T2] Phase gate: converge phase 9
 
 ### P009.01  Define the input log type   [SOL] [T1]
