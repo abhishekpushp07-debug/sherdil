@@ -50,3 +50,24 @@ test('mortar: level 8 pattern', () => {
     assert.ok(targets.some(({ x, y }) => x === pos.x && y === pos.y));
   }
 });
+
+test('mortar: waits with no target', () => {
+  const world = mortarRange();
+  const [dummy] = world.enemies.splice(0);
+  assert.ok(dummy);
+  for (let tick = 0; tick < 2 / DT; tick++) {
+    tickRange(world);
+    assert.equal(world.shots.length, 0);
+    assert.equal(world.blasts.length, 0);
+    assert.ok(!world.events.some((event) => event.type === 'fire' || event.type === 'rail'));
+  }
+
+  world.enemies.push(dummy);
+  let triggers = 0;
+  for (let tick = 0; tick < 0.2 / DT; tick++) {
+    tickRange(world);
+    triggers += mortarTriggers(world);
+  }
+  assert.equal(triggers, 1);
+  assert.equal(world.blasts.length, 1);
+});
