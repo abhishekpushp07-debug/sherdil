@@ -1,3 +1,4 @@
+import banned from '../../design/bad_words.json' with { type: 'json' };
 import { DEFAULT_COMFORT, type Comfort } from '../render/comfort.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import type { EnemyKind, RunResult, Stats } from '../core/types.ts';
@@ -40,9 +41,17 @@ export function checkName(text: string): { kind: 'ok'; name: string } | { kind: 
   return length >= 3 && length <= 16 ? { kind: 'ok', name } : { kind: 'length' };
 }
 
+export function checkPlayerName(text: string) {
+  const result = checkName(text);
+  if (result.kind !== 'ok') return result;
+  if (/[\p{Cc}\p{Cs}\p{Bidi_Control}]/u.test(result.name)) return { kind: 'notAllowed' } as const;
+  const key = result.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+  return banned.some(word => key.includes(word)) ? { kind: 'notAllowed' } as const : result;
+}
+
 function readName(value: unknown): string {
   if (typeof value !== 'string') return defaultName;
-  const checked = checkName(value);
+  const checked = checkPlayerName(value);
   return checked.kind === 'ok' ? checked.name : defaultName;
 }
 

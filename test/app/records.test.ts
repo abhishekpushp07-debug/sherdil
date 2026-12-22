@@ -329,3 +329,16 @@ test('records words: a listed word with spaces is refused', () => {
   assert.deepEqual(checkPlayerName('  Snow   Fox  '), { kind: 'ok', name: 'Snow Fox' });
   assert.deepEqual(checkPlayerName('पहाड़ी'), { kind: 'ok', name: 'पहाड़ी' });
 });
+
+test('records import: refused names fall back without changing progress', () => {
+  const save = newSave();
+  save.stars[17] = 3;
+  save.coins = 817;
+  save.owned.uniforms.push('snow');
+  for (const name of ['aD-min', 'A\u202eBC', 'X\u0000Y']) {
+    const old = { ...save, name };
+    assert.deepEqual(validate(old, save.updatedAt), save);
+    assert.deepEqual(importText(JSON.stringify(old), save.updatedAt), { kind: 'ok', save });
+    assert.deepEqual(decodeSave(JSON.stringify(old)), { kind: 'ok', save });
+  }
+});

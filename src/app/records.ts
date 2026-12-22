@@ -1,11 +1,10 @@
-import banned from '../../design/bad_words.json' with { type: 'json' };
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import type { Storage } from '../platform/storage.ts';
 import type { Board, BoardQuery, BoardRow, Net } from '../platform/net.ts';
 import { boardFor } from './boards.ts';
 import { totalStars, unlocked, wonIds } from './progress.ts';
-import { checkName, type Save } from './save.ts';
+import type { Save } from './save.ts';
 
 export function campaignRecords(save: Pick<Save, 'stars' | 'best'>) {
   const won = new Set(wonIds(save));
@@ -232,9 +231,4 @@ export function boardLoader(net: Pick<Net, 'board'>, storage: BoardStorage) {
   };
 }
 
-export function checkPlayerName(text: string) {
-  const result = checkName(text);
-  if (result.kind !== 'ok') return result;
-  const key = result.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
-  return banned.some(word => key.includes(word)) ? { kind: 'notAllowed' } as const : result;
-}
+export { checkPlayerName } from './save.ts';

@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
 - [x] P083.27 [SOL] [T1] Include the nonpersonal name in the fresh profile check
 - [x] P083.22 [SOL] [T1] Refuse names on the bad-word list
+- [x] P083.28 [SOL] [T1] Apply the same display-name rules to saved imports
 - [ ] P083.23 [SOL] [T5] Edit the name from your row
 - [ ] P083.24 [ASTRA] [T1] Save the new name and send it
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
@@ -270,5 +271,14 @@ Read:   test/app/save.test.ts
 Change: test/app/save.test.ts
 Do:     Include the nonpersonal name in the fresh profile check.
 Check:  npm run test:one -- "fresh v2 profiles"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.28  Apply the same display-name rules to saved imports   [SOL] [T1]
+Goal:   Importing an older profile cannot bypass the name checks.
+Read:   src/app/records.ts, src/app/save.ts, test/app/records.test.ts
+Change: src/app/records.ts, src/app/save.ts, test/app/records.test.ts
+Do:     Apply the same display-name rules to saved imports.
+Check:  npm run test:one -- "records import: refused names"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.
