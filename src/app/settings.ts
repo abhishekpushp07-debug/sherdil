@@ -1,13 +1,14 @@
+import type { PagePointer } from '../platform/page.ts';
 import links from '../../design/links.json' with { type: 'json' };
 import { VIEW } from '../core/data/arsenal.ts';
 import { LANG_NAMES, type Lang } from '../core/data/strings.ts';
 import { openLink } from '../platform/link.ts';
 import type { Fx } from '../render/draw.ts';
-import { PAL } from '../render/primitives.ts';
+import { box, PAL, type Ctx } from '../render/primitives.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import type { Command, Controller } from './router.ts';
 import { newSave, type Save } from './save.ts';
-import { SCREENS, type ScreenDef } from './screens.ts';
+import { hitTest, SCREENS, type ScreenDef } from './screens.ts';
 
 export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back' | 'reset';
 
@@ -172,4 +173,76 @@ export function release(hold: ResetHold, nowMs: number, inside = true): HoldResu
 export function resetProgress(save: Save, nowIso: string): Save {
   const { lang, blood, sound, music, vibrate, playerId, birthYear, adsPersonal, cloudVersion } = save;
   return { ...newSave(nowIso), lang, blood, sound, music, vibrate, playerId, birthYear, adsPersonal, cloudVersion };
+}
+
+const confirmation: ScreenDef = {
+  id: 'confirm', title: 'settings.reset.ask', how: '',
+  elements: [
+    { kind: 'text', content: 'settings.reset.ask', x: 82, y: 495, w: 556, h: 135 },
+    { kind: 'button', content: 'menu.no', x: 90, y: 670, w: 252, h: 100 },
+    { kind: 'button', content: 'menu.yes', x: 378, y: 670, w: 252, h: 100 },
+  ],
+};
+
+export function createResetGuard(confirm: () => void) {
+  const settings = SCREENS.find(s => s.id === 'settings')!;
+  const button = settings.elements.find(e => e.content === 'settings.reset')!;
+  let owner: number | null = null;
+  let hold: ResetHold = null;
+  let fraction = 0;
+  let asking = false;
+
+  function cancel(): void {
+    owner = null;
+    hold = null;
+    fraction = 0;
+    asking = false;
+  }
+
+  function advance(result: HoldResult): void {
+    hold = result.hold;
+    fraction = result.fraction;
+    if (result.fired) asking = true;
+    if (!hold) owner = null;
+  }
+
+  return {
+    get asking() { return asking; },
+    get active() { return !!hold && !asking; },
+    cancel,
+    step(now: number) {
+      if (hold && !asking) advance(tick(hold, now));
+    },
+    input(event: PagePointer, now: number): boolean {
+      const { kind, id, x, y } = event;
+      if (owner !== null) {
+        if (id !== owner) return true;
+        if (kind === 'cancel') cancel();
+        else if (kind === 'up') advance(release(hold, now, hitTest(settings, x, y) === 'settings.reset'));
+        else if (!asking) advance(tick(hold, now, hitTest(settings, x, y) === 'settings.reset'));
+        return true;
+      }
+      if (asking) {
+        const answer = kind === 'down' && hitTest(confirmation, x, y);
+        if (answer === 'menu.no' || answer === 'menu.yes') {
+          cancel();
+          if (answer === 'menu.yes') confirm();
+        }
+        return true;
+      }
+      if (kind !== 'down' || hitTest(settings, x, y) !== 'settings.reset') return false;
+      hold = start(now);
+      if (hold) owner = id;
+      return true;
+    },
+    draw(c: Ctx, t: (key: string) => string) {
+      if (asking) {
+        box(c, 0, 0, VIEW.w, VIEW.h, '#060e0ce0');
+        box(c, 48, 458, 624, 358, '#182720', '#b29869', 22);
+        drawScreen(c, confirmation, t, { palette });
+      } else if (hold && fraction > 0) {
+        box(c, button.x + 6, button.y + button.h - 8, (button.w - 12) * fraction, 5, '#f3c36e');
+      }
+    },
+  };
 }

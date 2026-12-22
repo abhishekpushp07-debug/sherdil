@@ -6,7 +6,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
 import { decodeSave, newSave, type Save } from '../../src/app/save.ts';
 import { hitTest, SCREENS } from '../../src/app/screens.ts';
-import { actionFor, resetProgress, start, tick, release, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, createResetGuard, resetProgress, start, tick, release, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { fxNew, fxStep, PAL, type Ctx } from '../../src/render/draw.ts';
 
@@ -242,4 +242,28 @@ test('settings reset: keeps prefs', () => {
   assert.deepEqual(full, before);
   assert.notEqual(reset.owned.uniforms, full.owned.uniforms);
   assert.notEqual(reset.totals.byKind, full.totals.byKind);
+});
+
+test('settings confirm: no keeps save', () => {
+  let save = { ...newSave(), coins: 77 };
+  const guard = createResetGuard(() => { save = resetProgress(save, '2026-01-01T00:00:00Z'); });
+  const down = { kind: 'down', x: 580, y: 1230, id: 5 } as const;
+  const yes = { ...down, x: 500, y: 722 };
+  const no = { ...yes, x: 200 };
+  assert.equal(guard.input(down, 0), true);
+  guard.step(3000);
+  assert.equal(guard.asking, true);
+  guard.input({ ...yes, id: 6 }, 3040);
+  guard.input({ ...yes, kind: 'up' }, 3100);
+  assert.equal(save.coins, 77);
+  assert.equal(guard.asking, true);
+  guard.input(no, 3200);
+  assert.equal(guard.asking, false);
+  assert.equal(save.coins, 77);
+  guard.input(down, 4000);
+  guard.input({ ...down, kind: 'up' }, 7001);
+  assert.equal(guard.asking, true);
+  guard.input(yes, 7100);
+  assert.equal(save.coins, 0);
+  assert.equal(guard.asking, false);
 });

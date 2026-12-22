@@ -4,7 +4,7 @@ import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSav
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { webHaptics } from '../platform/haptics.ts';
-import { applyBlood, applySettings, createSettingsController, type SettingsHooks } from '../app/settings.ts';
+import { applyBlood, applySettings, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
 import { tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS, push, top } from '../app/stack.ts';
@@ -65,9 +65,11 @@ const sessionSalt = installSalt();
 let attempts: Record<number, number> = {};
 const { save } = profile;
 let resetAcknowledged = false;
+let resetPending = false;
 const saver = createSaver(() => {
   const status = profile.status;
-  const saved = profile.persist();
+  const saved = profile.persist(resetPending ? 'confirmed-reset' : undefined);
+  if (saved) resetPending = false;
   if (profile.status !== status) invalidate();
   return { kind: saved ? 'ok' : 'failed' };
 }, (run, ms) => {
@@ -156,6 +158,7 @@ function finishIntro(): void {
 let autoPaused = false;
 function syncAvailability(): void {
   if (pageAway || landscape || surfaceLost) {
+    resetGuard.cancel();
     if (screen.at === 'play') {
       autoPaused = true;
       pause();
@@ -516,7 +519,14 @@ const settingsHooks: SettingsHooks = {
   setVibrate: enabled => haptics.setEnabled(enabled),
   buzz: () => haptics.buzz('tap'),
 };
-const preferences = inspected ? { ...save } : save;
+const preferences = inspected && inspected.id !== 'settings' ? { ...save } : save;
+const resetGuard = createResetGuard(() => {
+  if (profile.status === 'future') return;
+  Object.assign(save, resetProgress(save, new Date().toISOString()));
+  resetPending = true;
+  persist();
+  invalidate();
+});
 applySettings(null, preferences, settingsHooks);
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
@@ -527,7 +537,7 @@ const controllers: RouterState['controllers'] = {
     getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
     changeSave(next) {
       Object.assign(preferences, next);
-      if (!inspected) saver.change(save);
+      if (preferences === save) saver.change(save);
       invalidate();
     },
   }),
@@ -603,6 +613,11 @@ function frame(now: number): void {
         ...(press && { pressed: { content: press.content, elapsedMs: now - press.at } }),
       });
     }
+    if (id === 'settings') {
+      resetGuard.step(performance.now());
+      resetGuard.draw(c, L);
+      if (resetGuard.active) invalidate();
+    }
     if (showNumbers) drawNumbers(c, layout);
     c.restore();
     if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();
@@ -663,6 +678,14 @@ function playTick(now: number): 'go' | 'stop' {
 
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (landscape || pageAway || surfaceLost) return;
+  if (route && top(route.stack) === 'settings') {
+    const now = performance.now();
+    if (route.changedAt === undefined || now - route.changedAt < FADE_MS) return;
+    if (resetGuard.input(event, now)) {
+      invalidate();
+      return;
+    }
+  }
   if (event.kind === 'down') {
     const { x, y } = event;
     if (x < 0 || y < 0 || x > VIEW.w || y > VIEW.h) return;
@@ -679,8 +702,9 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 addEventListener('keydown', (e) => {
-  if (route) {
+  if (route && !(dev && !resetGuard.asking && !resetGuard.active && ['e', 'i'].includes(e.key.toLowerCase()))) {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!dev || resetGuard.asking || resetGuard.active) return;
     if (e.key.toLowerCase() === 'l') i18n.setLang(((i18n.lang + 1) % 3) as Lang);
     if (e.key.toLowerCase() === 'n') {
       showNumbers = !showNumbers;
