@@ -1,4 +1,4 @@
-import { ENDLESS, loadoutFor, MISSIONS } from '../core/data/missions.ts';
+import { ENDLESS, loadoutFor, missionById, MISSIONS } from '../core/data/missions.ts';
 import type { EnemyKind, Loadout, Reward, RunResult, SaathiKind, Stats } from '../core/types.ts';
 import { recordBest, type Save } from './save.ts';
 
@@ -22,6 +22,16 @@ const missionIds = MISSIONS.map(({ id }) => id);
 
 export type Unlock = Exclude<Reward, { kind: 'coins' | 'saathi' }> | { readonly kind: 'saathi'; readonly id: SaathiKind };
 
+function rewardUnlocks(reward: Reward): Unlock[] {
+  switch (reward.kind) {
+    case 'coins': return [];
+    case 'saathi': return reward.kinds.map((id) => ({ kind: 'saathi', id }));
+    case 'weapon':
+    case 'passive':
+    case 'mode': return [{ ...reward }];
+  }
+}
+
 export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
   if (run.mission === ENDLESS.id && Number.isFinite(run.seconds)) {
     const endlessBest = Math.max(save.endlessBest, run.seconds);
@@ -29,7 +39,8 @@ export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save;
   }
   if (!run.won || !missionIds.includes(run.mission)) return { save: { ...save }, unlocked: [] };
   const stars = { ...save.stars, [run.mission]: Math.max(save.stars[run.mission] ?? 0, run.stars) };
-  return { save: recordBest({ ...save, stars }, run.mission, run.seconds, run.kills, true), unlocked: [] };
+  const unlocked = rewardUnlocks(missionById(run.mission).reward);
+  return { save: recordBest({ ...save, stars }, run.mission, run.seconds, run.kills, true), unlocked };
 }
 
 export function unlocked(save: StarProgress, id: number): boolean {

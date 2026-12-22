@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.07 [SOL] [T1] List won missions and total stars
 - [x] P027.08 [SOL] [T1] Build the loadout from the save
 - [x] P027.09 [SOL] [T1] Start missions with the saved loadout (repaired)
-- [ ] P027.10 [SOL] [T1] Report mission unlocks on first win
+- [x] P027.10 [SOL] [T1] Report mission unlocks on first win
 - [ ] P027.11 [SOL] [T1] Unlock nothing on a replay
 - [ ] P027.12 [SOL] [T1] Report star unlocks
 - [ ] P027.13 [SOL] [T1] Add the mission and part two gates

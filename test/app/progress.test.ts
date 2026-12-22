@@ -182,3 +182,15 @@ test('progress: a new save offers INSAS only', () => {
   save.stars[1] = 1;
   assert.deepEqual(loadoutForSave(save), { weapons: ['insas', 'lmg'], passives: [], saathi: [] });
 });
+
+test('progress: first win of mission 1 unlocks lmg', () => {
+  const save = newSave();
+  const finish = (mission: number) => applyResult(save, runResult({ mission, won: true, stars: 1 }));
+  assert.deepEqual(finish(1).unlocked, [{ kind: 'weapon', id: 'lmg' }]);
+  assert.deepEqual(finish(8).unlocked, [{ kind: 'passive', id: 'jacket' }]);
+  assert.deepEqual(finish(9).unlocked, [{ kind: 'saathi', id: 'gunner' }, { kind: 'saathi', id: 'medic' }]);
+  assert.deepEqual(finish(10).unlocked, [{ kind: 'mode', id: 'endless' }]);
+  assert.deepEqual(finish(11).unlocked, []);
+  assert.equal(finish(11).save.coins, save.coins);
+  assert.deepEqual(finish(99), { save, unlocked: [] });
+});
