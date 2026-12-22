@@ -133,10 +133,11 @@ test('brief pass: the far peaks follow the pan without exposing a repeated edge'
   const shot = surveyLocation({} as HTMLImageElement,MISSIONS[0]!,false);
   const sky = shot.scene.background;
   assert.ok(sky instanceof Texture);
-  let left = 0, top = 0;
+  let left: number = 0, top: number = 0;
   for (let i=0;i<=84;i++) {
     shot.at(i/20);
-    const {x,y}: {x:number; y:number} = sky.offset;
+    const x: number = sky.offset.x;
+    const y: number = sky.offset.y;
     assert.ok(x>=left && x+sky.repeat.x<=1);
     assert.ok(y>=top && y+sky.repeat.y<=1);
     left = x;
