@@ -61,4 +61,84 @@ class StaminaTest {
         assertTrue(payForRoll(world))
         assertEquals(0.0, soldier.stamina)
     }
+
+    /** Plays one tick and answers with the gait. */
+    private fun World.gait(input: Input): Gait {
+        rules.step(this, input)
+        return soldier.gait
+    }
+
+    private fun World.sprintUntilEmpty() {
+        while (gait(sprint) == Gait.SPRINT && soldier.stamina > 0.0) check(tick < 300)
+        assertEquals(0.0, soldier.stamina)
+    }
+
+    private val lockThenSprint = List(45) { Gait.RUN } + Gait.SPRINT
+
+    @Test
+    fun `Stamina · empty means no sprint for 1,5 s`() {
+        val held = open.world(seed = 7)
+        held.sprintUntilEmpty()
+        assertEquals(250, held.tick)
+        assertEquals(lockThenSprint, List(46) { held.gait(sprint) }, "Button held")
+
+        // A roll needs the same wait, and then enough stamina to pay for it.
+        val roller = open.world(seed = 7)
+        roller.sprintUntilEmpty()
+        repeat(45) {
+            assertFalse(roller.soldier.copy().also { rested -> rested.stamina = 100.0 }.canRoll, "Refused tick ${it + 1}")
+            rules.step(roller, Input())
+        }
+        assertEquals(21.0, roller.soldier.stamina, 1e-9)
+        assertFalse(roller.soldier.canRoll)
+        roller.soldier.stamina = 35.0
+        assertTrue(roller.soldier.canRoll)
+
+        // The last roll in him locks him just as long, counting the tick on which he pays.
+        val last = open.world(seed = 7)
+        last.soldier.stamina = 35.0
+        assertTrue(payForRoll(last))
+        assertEquals(lockThenSprint, List(46) { last.gait(sprint) }, "After a roll")
+    }
+
+    @Test
+    fun `Stamina · a double push counts only after the wait`() {
+        val full = Input(my = -1.0)
+        /** Rests until this many ticks after he ran out, then pushes full, lets go and pushes full again. */
+        fun doublePush(rest: Int): World {
+            val world = open.world(seed = 7)
+            world.sprintUntilEmpty()
+            world.play(Input(), rest)
+            assertEquals(Gait.RUN, world.gait(full))
+            world.play(Input(), 1)
+            return world
+        }
+        val early = doublePush(rest = 44)
+        assertEquals(List(30) { Gait.RUN }, List(30) { early.gait(full) }, "The first push came on the last locked tick")
+        val during = doublePush(rest = 20)
+        assertEquals(List(60) { Gait.RUN }, List(60) { during.gait(full) }, "Holding on past the end does not start a sprint")
+        assertEquals(Gait.SPRINT, doublePush(rest = 45).gait(full))
+
+        // His last sprint ends for good, whether he keeps the stick full or lets go for a moment.
+        for (released in listOf(0, 1, 9)) {
+            val world = open.world(seed = 7)
+            world.play(full, 1)
+            world.play(Input(), 1)
+            while (world.soldier.stamina > 0.0) assertEquals(Gait.SPRINT, world.gait(full))
+            world.play(Input(), released)
+            assertEquals(List(60) { Gait.RUN }, List(60) { world.gait(full) }, "Released for $released ticks")
+        }
+    }
+
+    @Test
+    fun `Stamina · running out again starts the wait again`() {
+        val world = open.world(seed = 7)
+        world.sprintUntilEmpty()
+        world.play(Input(), 10)
+        world.soldier.action = Action.Climb(ticksLeft = 60)
+        while (world.soldier.stamina > 0.0) rules.step(world, Input())
+        assertTrue(Event.Tired in world.events)
+        world.soldier.action = null
+        assertEquals(lockThenSprint, List(46) { world.gait(sprint) })
+    }
 }
