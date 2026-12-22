@@ -31,3 +31,7 @@ export function fallPose(age: number): { scale: number; alpha: number } {
   const fraction = progress(age, FALL_SECONDS);
   return { scale: 1 - 0.4 * fraction, alpha: 1 - fraction };
 }
+
+export function crateBob(t: number, x: number): number {
+  return -2 * Math.cos(t * 4 + x * 0.01);
+}

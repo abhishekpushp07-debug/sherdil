@@ -6,10 +6,10 @@ import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { EnemyKind, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
-import { fallPose, hitPush, recoil, walkBob } from './anim.ts';
+import { crateBob, fallPose, hitPush, recoil, walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
-import { crateBob, planePos, PLANE_OUTLINE, tintAlpha } from './hudmath.ts';
+import { planePos, PLANE_OUTLINE, tintAlpha } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
 import { arrowList, summitClearance } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
@@ -202,9 +202,8 @@ export function drawObstacle(c: Ctx, kind: ObstacleKind, x: number, y: number, r
 
 export function drawPickup(c: Ctx, kind: PickupKind, x: number, y: number, t: number): void {
   if (kind === 'josh') { turned(c, x, y, Math.PI / 4, () => box(c, -4, -4, 8, 8, PAL.josh, '#b9770e')); return; }
-  const { lift, radius } = crateBob(t, x);
-  disc(c, x, y + 6, radius, 'rgba(0,0,0,0.16)');
-  drawPickupIcon(c, kind, x, y - lift);
+  disc(c, x, y + 6, 13, 'rgba(0,0,0,0.16)');
+  drawPickupIcon(c, kind, x, y - 2 - crateBob(t, x));
 }
 
 function drawPlaneShadow(c: Ctx, plane: Plane, cam: Vec): void {
