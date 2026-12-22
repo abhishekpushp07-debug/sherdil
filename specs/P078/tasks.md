@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P078.01 [SOL] [T1] Define the Look type and default
 - [x] P078.02 [SOL] [T1] Read the twelve uniforms from the table
-- [ ] P078.03 [SOL] [T1] Read the eight gun colours
+- [x] P078.03 [SOL] [T1] Read the eight gun colours
 - [ ] P078.04 [SOL] [T1] Build a look from what is worn
 - [ ] P078.05 [SOL] [T1] Let drawSoldier take the uniform colours
 - [ ] P078.06 [SOL] [T1] Draw the rifle in the gun colour

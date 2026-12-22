@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
-import { DEFAULT_LOOK, uniformColours } from '../../src/render/look.ts';
+import { DEFAULT_LOOK, gunColour, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 
 test('look: default is jungle, steel and standard', () => {
@@ -21,4 +21,13 @@ test('look: twelve uniforms with valid colours', () => {
     assert.match(actual.dark, /^#[0-9a-f]{6}$/i);
     assert.deepEqual(actual, { body: `#${row.body}`, dark: `#${row.dark}`, patch: row.id === 'patch' });
   }
+});
+
+test('look: eight gun colours', () => {
+  assert.equal(shop.guns.length, 8);
+  for (const row of shop.guns) {
+    assert.match(gunColour(row.id), /^#[0-9a-f]{6}$/i);
+    assert.equal(gunColour(row.id), `#${row.colour}`);
+  }
+  assert.equal(gunColour('missing'), DEFAULT_LOOK.gun);
 });

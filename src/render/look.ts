@@ -24,3 +24,8 @@ export function uniformColours(id: string): Pick<Look, 'body' | 'dark' | 'patch'
   return row ? { body: `#${row.body}`, dark: `#${row.dark}`, patch: row.id === 'patch' }
     : { body: DEFAULT_LOOK.body, dark: DEFAULT_LOOK.dark, patch: false };
 }
+
+export function gunColour(id: string): string {
+  const row = shop.guns.find(gun => gun.id === id);
+  return row ? `#${row.colour}` : DEFAULT_LOOK.gun;
+}
