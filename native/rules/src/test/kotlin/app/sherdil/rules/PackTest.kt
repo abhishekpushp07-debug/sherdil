@@ -58,4 +58,43 @@ class PackTest {
         soldier.ammo.add(Calibre.MM762, 1)
         assertEquals(75.0, soldier.carriedWeight)
     }
+
+    private fun Soldier.stacks() = bag.map { it.itemId to it.count }
+
+    @Test
+    fun `Pack · stacks and carry limits hold`() {
+        val soldier = soldier()
+        assertEquals(0, addToBag(soldier, "bandage", 7))
+        assertEquals(listOf("bandage" to 5, "bandage" to 2), soldier.stacks())
+        assertEquals(50, addToBag(soldier, "ammo_5.56_ball", 200))
+        assertEquals(150, soldier.ammo[Calibre.MM556])
+        assertEquals(2, soldier.bag.size, "Rounds never enter the bag")
+    }
+
+    @Test
+    fun `Pack · a new find tops up an open stack first`() {
+        val soldier = soldier()
+        for (count in listOf(3, 1, 4)) assertEquals(0, addToBag(soldier, "bandage", count))
+        addToBag(soldier, "frag", 1)
+        addToBag(soldier, "bandage", 3)
+        assertEquals(listOf("bandage" to 5, "bandage" to 5, "frag" to 1, "bandage" to 1), soldier.stacks())
+    }
+
+    @Test
+    fun `Pack · every kind of round of one calibre shares one limit`() {
+        val soldier = soldier()
+        assertEquals(0, addToBag(soldier, "ammo_7.62_ball", 100))
+        assertEquals(30, addToBag(soldier, "ammo_7.62_ap", 80))
+        assertEquals(1, addToBag(soldier, "ammo_7.62_tracer", 1))
+        assertEquals(150, soldier.ammo[Calibre.MM762])
+    }
+
+    @Test
+    fun `Pack · weapons and unknown things stay out of the bag`() {
+        val soldier = soldier()
+        for (id in Weapon.entries.map { it.id } + "banana") assertEquals(1, addToBag(soldier, id, 1), id)
+        assertEquals(0, addToBag(soldier, "frag", 0))
+        assertFailsWith<IllegalArgumentException> { addToBag(soldier, "frag", -1) }
+        assertEquals(emptyList(), soldier.stacks())
+    }
 }

@@ -24,5 +24,25 @@ private val Soldier.carriedTenths
 /** Points of weight in the pack. What he holds, slings and wears never counts. */
 val Soldier.carriedWeight get() = carriedTenths / 10.0
 
-/** Fills the stacks in the bag, or the reserve when the item is rounds, and answers with what is left over. */
-fun addToBag(soldier: Soldier, itemId: String, count: Int): Int = TODO("N011.05")
+/**
+ * Fills the stacks in the bag, or the reserve when the item is rounds, and answers with what is left over.
+ * Weight is the caller's question. A weapon never goes in, because a stack cannot hold its rounds.
+ */
+fun addToBag(soldier: Soldier, itemId: String, count: Int): Int {
+    require(count >= 0) { "Cannot add $count of $itemId" }
+    val row = itemRow(itemId)
+    if (row == null || row.kind == ItemKind.WEAPON) return count
+    if (row.calibre != null) return soldier.ammo.add(row.calibre, count)
+    var left = count
+    for (stack in soldier.bag) if (stack.itemId == itemId) {
+        val added = minOf(left, row.stack - stack.count)
+        stack.count += added
+        left -= added
+    }
+    while (left > 0) {
+        val added = minOf(left, row.stack)
+        soldier.bag += Stack(itemId, added)
+        left -= added
+    }
+    return 0
+}
