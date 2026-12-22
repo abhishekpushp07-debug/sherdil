@@ -1,59 +1,10 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import type { Point, Tailor } from './soldier-mesh.ts';
 import type { Rig, Role } from './soldier.ts';
 
-// Soft-edged, staggered patches and a fine twill. Non-cloth vertices sample the white corner.
-export function fabric() {
-  const n = 256, data = new Uint8Array(n*n*8);
-  let seed = 1924;
-  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
-  const noise = Float32Array.from({ length: n*n }, rand);
-  function grain(x: number, y: number, k: number) {
-    const i = Math.floor(x*k), j = Math.floor(y*k);
-    const u = x*k-i, v = y*k-j;
-    const a = j*k + i, b = ((j+1)%k)*k + i;
-    const r = (i+1)%k-i;
-    return (1-v)*((1-u)*noise[a]! + u*noise[a+r]!) + v*((1-u)*noise[b]! + u*noise[b+r]!);
-  }
-  for (let i = 0; i < n*n; i++) {
-    const ix = i%n, iy = Math.floor(i/n), x = ix/n, y = iy/n;
-    const field = 0.47*grain(x,y,6) + 0.32*grain(x,y,13) + 0.15*grain(x,y,31) + 0.06*noise[i]!;
-    const level = field < 0.36 ? 0.28 : field < 0.48 ? 0.53 : field < 0.59 ? 0.79 : 1;
-    const value = level * (0.86 + (rand()-0.5)*0.29 + ((ix+iy)%3 === 0 ? 0.12 : 0));
-    const blank = ix < 4 && (iy < 4 || iy >= n-4);
-    const j = (iy*2*n + ix)*4;
-    // The right half is the woven carrier. Accumulate dust along the nap and darken
-    // recessed double seams. The UV runs around each pouch from bottom hem to flap.
-    const fleck = grain(x,y,73);
-    const fold = Math.sin(38*x + 4*grain(x,y,7) + 3*y);
-    const rub = Math.max(0,grain(x,y,14) + .62*fleck - .96);
-    const edge = Math.min(iy,n-1-iy);
-    const stitch = edge === 19 || edge === 24;
-    const seam = edge === 18 || edge === 23 || edge === 17;
-    const thread = (ix+iy)%3 === 0 ? 26 : -9;
-    const weave = 148 + (field-.5)*138 + 28*fold + 110*rub + thread + 75*(noise[i]!-.5)
-      + (seam ? -77 : stitch && ix%6 < 4 ? 86 : edge < 13 ? -46 : 0);
-    data[j+4*n] = Math.max(0,Math.min(255,weave + rub*41));
-    data[j+4*n+1] = Math.max(0,Math.min(255,weave));
-    data[j+4*n+2] = Math.max(0,Math.min(255,weave - rub*21));
-    data[j+4*n+3] = 255;
-    data[j] = blank ? 255 : Math.min(255,value*(level === 0.53 ? 195 : 253));
-    data[j+1] = blank ? 255 : Math.min(255,value*(level === 0.79 ? 219 : 251));
-    data[j+2] = blank ? 255 : Math.min(255,value*223);
-    data[j+3] = 255;
-  }
-  const map = new DataTexture(data,2*n,n);
-  map.wrapT = RepeatWrapping;
-  map.magFilter = LinearFilter;
-  map.minFilter = LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.anisotropy = 4;
-  map.needsUpdate = true;
-  return map;
-}
+export { fabric } from './soldier-fabric.ts';
 
 const edge = 0xafa079, seam = 0x3e3c30, dark = 0x282923, rubber = 0x272622;
-const weathered = { olive: 0x64694e, canvas: 0x817a58, web: 0x857b58 };
+const weathered = { olive: 0x797b59, canvas: 0x97875e, web: 0x9d9068 };
 const plain = { olive: 0x545840, canvas: 0x68674e, web: 0x726b4f };
 
 function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role) {
@@ -93,12 +44,12 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
       const a = k*Math.PI/18;
       dome.push([.192+.107*Math.sin(a),.121*Math.cos(a),.147*Math.cos(a)]);
     }
-    loft(head,0x808463,dome,1,true,32);
+    loft(head,0x929368,dome,1,'cover',32);
   } else loft(head, role === 'heavy' ? 0x464953 : 0x77785a, [[0.147,0.109,0.131,0.008],[0.164,0.119,0.15,-0.004],
     [0.203,0.12,0.146],[0.235,0.111,0.136],[0.26,0.095,0.118],[0.281,0.071,0.087],
     [0.296,0.037,0.045],[0.299,0,0]],0.93,true,12);
   loft(head,dark,[[0.149,0.119,0.145,-0.002],[0.157,0.124,0.151,-0.004],[0.166,0.121,0.152,-0.004]],1,false,detail ? 32 : 8);
-  loft(head,role === 'ally' ? 0xbcad7d : web,[[0.18,0.129,0.158],[0.207,0.128,0.156]],1,false,detail ? 32 : 8,detail);
+  loft(head,role === 'ally' ? 0xbcad7d : web,[[0.18,0.129,0.158],[0.207,0.128,0.156]],1,false,detail ? 32 : 8,detail ? 'band' : false);
   if (!detail) return;
   pad(head,seam,[0,0.195,-0.15],[0.054,0.049,0.019]);
   pad(head,dark,[0,0.192,0.148],[0.092,0.039,0.034]);

@@ -1,4 +1,5 @@
 import { Bone, BufferGeometry, Color, Float32BufferAttribute, Uint16BufferAttribute, Vector3 } from 'three';
+import { canvasU, webbingU } from './soldier-fabric.ts';
 
 export type Point = [number, number, number];
 type Ring = [y: number, width: number, depth: number, z?: number, x?: number];
@@ -51,22 +52,26 @@ export function tailor(bones: Bone[], detail: boolean) {
   }
 
   // Elliptical horizontal sections, bottom to top. Values are half-widths in metres.
-  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth = false, count = detail ? 16 : 8, weave = false) {
+  function loft(bone: Bone, tint: number, rings: Ring[], power = 1, cloth: boolean | 'cover' = false, count = detail ? 16 : 8, weave: boolean | 'band' = false) {
     bind(bone, tint);
-    const folds = detail && cloth && bone.name.includes('.');
+    const shell = cloth === 'cover';
+    const folds = detail && cloth === true && bone.name.includes('.');
     if (folds) rings = gathered(rings);
     for (let j = 0; j < rings.length; j++) {
       const [y, w, d, z = 0, x = 0] = rings[j]!;
       const base = positions.length / 3;
+      const edge = j === 0 ? .64 : j === 1 ? .84 : 1;
       for (let i = 0; i <= count; i++) {
         const a = (i / count) * 2 * Math.PI;
         const phase = folds ? 92*y + joint*1.89 + 2.4*Math.sin(2*a + 12*y) + 1.6*Math.cos(a + joint) : 0;
         const crease = folds && w > .04 ? Math.sin(phase) + .45*Math.cos(3*a - y*24) : 0;
         const r = 1 + .07*crease;
-        const light = (j === 0 ? .64 : j === 1 ? .84 : 1) + .208*crease;
+        const light = edge + .208*crease + (shell ? .29 + .32*Math.sin(6*a + .85*j) : 0);
+        const u = weave === 'band' ? webbingU(j/(rings.length-1)) :
+          cloth ? i/count*.49+.005 : weave ? canvasU(i/count) : 0;
+        const v = weave === 'band' ? i/count*1.55 : shell ? .18 + (y-.146)*2.7 : cloth ? y*2.1 : weave ? y*3 : 0;
         vertex(x + w * curve(Math.cos(a), power) * r, y + .0045 * crease,
-          z + d * curve(Math.sin(a), power) * r, light, cloth ? i / count * .49 + .005 : weave ? .51 + i / count * .48 : 0,
-          cloth ? y * 2.1 : weave ? y * 3 : 0);
+          z + d * curve(Math.sin(a), power) * r, light, u, v);
       }
       if (detail) joins.push(base,base+count);
       if (j > 0) stitch(base - count - 1, count);
@@ -86,19 +91,32 @@ export function tailor(bones: Bone[], detail: boolean) {
     const rim = edge / h;
     const profile = soft ? [-1, -1 + rim*.42, -.73 + rim*.62, .73 - rim*.62, 1 - rim*.42, 1]
       : [-1, -1 + rim, 1 - rim, 1];
+    // Follow the actual perimeter of a rounded pouch. Equal angular UV steps
+    // narrow the weave at the corners and smear it across the exposed flat sides.
+    const outline: { a: number; dx: number; dz: number; distance: number }[] = [];
+    let distance = 0;
+    const seam = soft ? Math.floor(count*.625) : 0; // Hide the UV join against the carrier.
+    for (let i = 0; i <= count; i++) {
+      const a = 2*Math.PI*(i + .5 + seam) / count;
+      const dx = curve(Math.cos(a),soft ? .46 : .18), dz = curve(Math.sin(a),soft ? .46 : .18);
+      const prev = outline.at(-1);
+      if (prev) distance += Math.hypot(w*(dx-prev.dx),d*(dz-prev.dz));
+      outline.push({a,dx,dz,distance});
+    }
     const start = positions.length / 3;
     for (let k = 0; k < profile.length; k++) {
       const t = profile[k]!, base = positions.length / 3;
       const end = k === 0 || k === profile.length-1;
       const indent = end ? edge : soft && Math.abs(t) > .74 ? edge*.22 : 0;
-      for (let i = 0; i <= count; i++) {
-        const a = 2*Math.PI*(i + .5) / count;
+      for (const { a, dx, dz, distance: along } of outline) {
         const wrinkle = soft && !end ? Math.sin(3*a + 5*t + 91*z) + .45*Math.sin(a*6 - t*9 + x) : 0;
         const bulge = soft ? .044*(1-t*t) + .022*wrinkle : 0;
-        const light = (end ? .48 : 1.08) + .15*t + .18*wrinkle;
-        vertex(x + (w-indent)*curve(Math.cos(a),soft ? .46 : .18)*(1+bulge),
-          y + h*t + .07*edge*wrinkle, z + (d-indent)*curve(Math.sin(a),soft ? .46 : .18)*(1+bulge),
-          light,soft ? .51 + .48*i/count : 0,soft ? .5 + .49*t : 0);
+        const corner = Math.abs(dx*dz);
+        const light = (end ? .52 : 1.01) + .16*t + .19*wrinkle + (soft ? .49*corner : 0);
+        const texV = .873 - height*(1-t)*.72 + (end ? .013*dz : 0);
+        vertex(x + (w-indent)*dx*(1+bulge),
+          y + h*t + .07*edge*wrinkle, z + (d-indent)*dz*(1+bulge),
+          light,soft ? canvasU(along/distance) : 0,soft ? texV : 0);
       }
       joins.push(base, base+count);
       if (k > 0) stitch(base-count-1,count);
@@ -149,7 +167,7 @@ export function tailor(bones: Bone[], detail: boolean) {
         const edge = Math.abs(t) === .5, welt = Math.abs(t) === .41;
         const rise = edge ? -.65 : welt ? 1 : 0;
         vertex(p[0] + u.x*t + v.x*rise, p[1] + u.y*t + v.y*rise, p[2] + u.z*t + v.z*rise,
-          edge ? .22 : welt ? 1.48 : .85, .75 + t*.19, .14 + distance*5);
+          edge ? .16 : welt ? 1.88 : 1.02, webbingU(t+.5), .14 + distance*2.8);
       }
       if (i > 0) stitch(base-6,5);
     }
