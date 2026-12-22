@@ -1,5 +1,6 @@
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
-import type { EnemyKind, Stats } from '../core/types.ts';
+import type { EnemyKind, Reward, RunResult, SaathiKind, Stats } from '../core/types.ts';
+import type { Save } from './save.ts';
 
 type StarProgress = { stars: Readonly<Record<number, number>> };
 
@@ -18,6 +19,12 @@ type FinishedResult = Pick<Stats, 'kills' | 'byKind'> & {
 };
 
 const missionIds = MISSIONS.map(({ id }) => id);
+
+export type Unlock = Exclude<Reward, { kind: 'coins' | 'saathi' }> | { readonly kind: 'saathi'; readonly id: SaathiKind };
+
+export function applyResult(save: Save, _run: Readonly<RunResult>): { save: Save; unlocked: Unlock[] } {
+  return { save: { ...save }, unlocked: [] };
+}
 
 export function unlocked(save: StarProgress, id: number): boolean {
   if (id === ENDLESS.id) return (save.stars[10] ?? 0) > 0;

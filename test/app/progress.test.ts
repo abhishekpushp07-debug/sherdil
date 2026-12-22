@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { applyResult, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { newSave } from '../../src/app/save.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
+import type { RunResult } from '../../src/core/types.ts';
 
 const byKind = { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 };
 
@@ -83,4 +85,20 @@ test('totals include both outcomes and Endless runs', () => {
     byKind: { sipahi: 11, tez: 4, bhaari: 1, bunker: 2, sniper: 3, top: 4, drone: 5, boss: 1 },
   });
   assert.deepEqual(won, { ...byKind, sipahi: 9, tez: 3, boss: 1 });
+});
+
+function runResult(overrides: Partial<RunResult> = {}): RunResult {
+  return { mission: 1, seed: 42, won: false, seconds: 120, kills: 5, damageTaken: 100, hpLeft: 0, level: 1, leaks: 0, stars: 0, ...overrides };
+}
+
+test('progress: apply returns a new save and leaves the old one', () => {
+  const save = newSave();
+  Object.freeze(save.stars);
+  Object.freeze(save.best);
+  Object.freeze(save);
+  const result = applyResult(save, runResult());
+  assert.notEqual(result.save, save);
+  assert.deepEqual(result.save, save);
+  assert.deepEqual(result.unlocked, []);
+  assert.deepEqual(save, newSave());
 });

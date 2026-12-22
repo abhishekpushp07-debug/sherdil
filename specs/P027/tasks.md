@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P027.01 [SOL] [T1] Start applyResult as a pure function
+- [x] P027.01 [SOL] [T1] Start applyResult as a pure function
 - [ ] P027.02 [SOL] [T1] Store stars on a win
 - [ ] P027.03 [SOL] [T1] Keep the highest stars
 - [ ] P027.04 [SOL] [T1] Ignore stars on a loss
