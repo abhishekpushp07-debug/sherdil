@@ -1,11 +1,13 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
 import app.sherdil.rules.contains
 
 enum class StepKind(val id: String) {
@@ -101,5 +103,16 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
             else -> {}
         }
+    }
+
+    /** The world on the first tick. Everything that comes later keeps its id. */
+    fun start(seed: Long, options: Options = Options()): World {
+        val problems = problems()
+        require(problems.isEmpty()) { "Invalid mission ${scenario.id}: ${problems.joinToString()}" }
+        val world = whole.world(seed, options)
+        world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
+        world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
+        world.parts[Night.NAME] = Night(this)
+        return world
     }
 }
