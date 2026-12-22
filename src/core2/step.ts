@@ -1,12 +1,26 @@
 import { DT2, PLAYER2 } from './data/index.ts';
 import type { Input2, World2 } from './types.ts';
 
-type System = { name: string; run: (world: World2, input: Input2) => void };
+type System = { name: string; run: (world: World2, input: Input2) => Input2 | void };
 
 const pending: System['run'] = () => {};
 
 export const SYSTEMS: readonly System[] = [
-  { name: 'input', run: pending },
+  {
+    name: 'input',
+    run(_world, input) {
+      const x = Number.isFinite(input.mx) ? input.mx : 0;
+      const y = Number.isFinite(input.my) ? input.my : 0;
+      // Scale before squaring so even the largest finite components are safe.
+      const scale = Math.max(1, Math.abs(x), Math.abs(y));
+      const sx = x / scale;
+      const sy = y / scale;
+      const length = Math.max(1, Math.sqrt(sx * sx + sy * sy));
+      const mx = sx / length;
+      const my = sy / length;
+      return mx === input.mx && my === input.my ? input : { ...input, mx, my };
+    },
+  },
   { name: 'stance', run: pending },
   {
     name: 'move',
@@ -41,6 +55,7 @@ export const SYSTEMS: readonly System[] = [
 export function step2(world: World2, input: Input2): void {
   if (world.status !== 'playing') return;
   world.events.length = 0;
-  for (const system of SYSTEMS) system.run(world, input);
+  let controls = input;
+  for (const system of SYSTEMS) controls = system.run(world, controls) ?? controls;
   world.tick += 1;
 }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
-import { step2 } from '../../src/core2/step.ts';
-import type { Input2 } from '../../src/core2/types.ts';
+import { step2, SYSTEMS } from '../../src/core2/step.ts';
+import type { Input2, World2 } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
 test('step: events last one tick and death ends the run', () => {
@@ -55,4 +55,41 @@ test('step: full stick walks 2.2 m in a second', () => {
   step2(world, idle);
   assert.deepEqual(world.soldier.pos, moving);
   assert.equal(world.soldier.facing, -Math.PI / 2);
+});
+
+test('input: a bad stick value is harmless', (t) => {
+  const move = SYSTEMS.find(({ name }) => name === 'move');
+  assert.ok(move);
+  const { run } = move;
+  const controls: Input2[] = [];
+  t.mock.method(move, 'run', (world: World2, input: Input2) => {
+    controls.push(input);
+    return run(world, input);
+  });
+
+  const cases = [
+    { mx: NaN, my: 0, expectedX: 0, expectedY: 0 },
+    { mx: Infinity, my: -Infinity, expectedX: 0, expectedY: 0 },
+    { mx: 0.5, my: NaN, expectedX: 0.5, expectedY: 0 },
+    { mx: 5, my: 5, expectedX: Math.SQRT1_2, expectedY: Math.SQRT1_2 },
+    { mx: Number.MAX_VALUE, my: -Number.MAX_VALUE / 2, expectedX: 2 / Math.sqrt(5), expectedY: -1 / Math.sqrt(5) },
+    { mx: 0.25, my: -0.5, expectedX: 0.25, expectedY: -0.5 },
+    { mx: 1, my: 0, expectedX: 1, expectedY: 0 },
+  ];
+  for (const { mx, my, expectedX, expectedY } of cases) {
+    const world = createWorld2(SCENARIOS.range(), 7);
+    const { x, y } = world.soldier.pos;
+    const input: Input2 = Object.freeze({ mx, my, sprint: false, stance: null, holdFire: true, tap: 5 });
+    step2(world, input);
+
+    const next = controls.pop();
+    assert.ok(next);
+    if (mx === expectedX && my === expectedY) assert.equal(next, input);
+    else assert.notEqual(next, input);
+    assert.ok(Math.abs(next.mx - expectedX) < 1e-12);
+    assert.ok(Math.abs(next.my - expectedY) < 1e-12);
+    assert.deepEqual({ ...next, mx, my }, input);
+    assert.ok(Math.abs(world.soldier.pos.x - x - expectedX * 2.2 / 30) < 1e-12);
+    assert.ok(Math.abs(world.soldier.pos.y - y - expectedY * 2.2 / 30) < 1e-12);
+  }
 });
