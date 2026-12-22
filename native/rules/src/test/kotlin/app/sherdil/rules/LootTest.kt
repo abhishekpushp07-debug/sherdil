@@ -207,4 +207,46 @@ class LootTest {
         }
         assertEquals(1, world(lying(3, "khukri", 1.0)).items.count { it.gun == null }, "A blade is no gun")
     }
+
+    private fun World.trades() = events.filter { it is Event.Dropped || it is Event.Picked }
+
+    @Test
+    fun `Loot · a swap keeps the dropped gun whole`() {
+        val world = world(lying(3, "ak", 1.5), lying(4, "smg", 9.0))
+        val insas = world.soldier.gun!!.apply { rounds = 12; ammoType = "ap"; attachments = listOf("att_reddot"); mode = FireMode.SINGLE }
+        world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+        rules.step(world, Input(take = 3))
+        assertEquals(Weapon.AK, world.soldier.gun?.weapon)
+        val dropped = world.items.single { it.itemId == "insas" }
+        assertEquals(world.soldier.pos to 1, dropped.pos to dropped.count, "At his feet, not where the other gun lay")
+        fun whole(gun: Gun?) = listOf(gun?.serial, gun?.rounds, gun?.ammoType, gun?.attachments, gun?.mode)
+        val before = listOf(insas.serial, 12, "ap", listOf("att_reddot"), FireMode.SINGLE)
+        assertEquals(before, whole(dropped.gun))
+        assertEquals(listOf(Event.Dropped("insas", 1), Event.Picked("ak", 1)), world.trades())
+
+        rules.step(world, Input())
+        rules.step(world, Input(take = dropped.id))
+        assertEquals(before, whole(world.soldier.gun), "A second tap takes it back unchanged")
+        assertEquals(listOf(Event.Dropped("ak", 1), Event.Picked("insas", 1)), world.trades())
+    }
+
+    @Test
+    fun `Loot · an empty place takes a gun and nothing is dropped`() {
+        val world = world(lying(3, "ak", 1.5))
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf<Event>(Event.Picked("ak", 1)), world.trades())
+        rules.step(world, Input(drop = true))
+        assertEquals(listOf<Event>(Event.Dropped("insas", 1)), world.trades())
+        assertEquals(world.soldier.pos, world.items.single().pos)
+    }
+
+    @Test
+    fun `Loot · with the pistol in hand the first long gun makes room`() {
+        val world = world(lying(3, "ak", 1.5))
+        world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+        world.soldier.hand = Slot.SIDE
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf(Weapon.AK, Weapon.DMR, Weapon.PISTOL), listOf(Slot.LONG0, Slot.LONG1, Slot.SIDE).map { world.soldier[it]?.weapon })
+        assertEquals("insas", world.items.single().itemId)
+    }
 }

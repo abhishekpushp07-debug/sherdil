@@ -130,12 +130,18 @@ internal fun drawOnDry(world: World) {
 /** He can let go of a gun only with idle hands or in the middle of a reload he can give up. */
 private fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
+/** A gun keeps everything on it and lands at his feet. */
+private fun layDown(world: World, gun: Gun) {
+    world.addItem(gun.weapon.id, world.soldier.pos, gun = gun)
+    world.events += Event.Dropped(gun.weapon.id, 1)
+}
+
 /** Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now. */
 fun dropGun(world: World): Boolean {
     val soldier = world.soldier
     val gun = soldier.gun ?: return false
     if (soldier.hp <= 0.0 || !freeHands(world)) return false
-    world.addItem(gun.weapon.id, soldier.pos, gun = gun)
+    layDown(world, gun)
     soldier[soldier.hand] = null
     soldier.hand = Slot.entries.first { it == Slot.KHUKRI || soldier[it] != null }
     soldier.aim.unsettle()
@@ -157,8 +163,9 @@ fun takeGun(world: World, item: Item): Boolean {
     if (slot == soldier.hand && !freeHands(world)) return false
 
     world.items -= item
-    soldier[slot]?.let { world.addItem(it.weapon.id, item.pos, gun = it) }
+    soldier[slot]?.let { layDown(world, it) }
     soldier[slot] = gun
+    world.events += Event.Picked(item.itemId, 1)
     if (slot == soldier.hand) soldier.aim.unsettle()
     return true
 }

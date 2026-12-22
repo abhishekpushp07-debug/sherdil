@@ -18,6 +18,8 @@ class StateGuardTest {
         Action::class.java to Action.Reload(ReloadStage.MID, 9),
         Reserve::class.java to Reserve(Calibre.MM762 to 5),
         Aim::class.java to Aim().also { it.settle = 4 },
+        String::class.java to "ap",
+        List::class.java to listOf("att_reddot"),
         Armour::class.java to Armour(ArmourLevel.TWO, 5.0),
     )
 
@@ -54,7 +56,7 @@ class StateGuardTest {
                 checked++
             }
         }
-        assertTrue(checked >= 47, "Only $checked fields were checked")
+        assertTrue(checked >= 49, "Only $checked fields were checked")
     }
 
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also {

@@ -121,12 +121,18 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
     var cooldown = 0.0
     var burstShots = 0
 
+    /** The special rounds loaded in it, or null for ball. These two only travel with the gun and change nothing yet. */
+    var ammoType: String? = null
+    var attachments: List<String> = emptyList()
+
     fun copy() = Gun(serial, weapon, rounds).also {
         it.mode = mode
         it.bloom = bloom
         it.bloomIdleTicks = bloomIdleTicks
         it.cooldown = cooldown
         it.burstShots = burstShots
+        it.ammoType = ammoType
+        it.attachments = attachments
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -138,6 +144,8 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
         add(bloomIdleTicks)
         add(cooldown)
         add(burstShots)
+        addOptional(ammoType) { add(it) }
+        addAll(attachments) { add(it) }
     }
 }
 
