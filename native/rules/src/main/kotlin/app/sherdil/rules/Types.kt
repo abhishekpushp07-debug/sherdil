@@ -330,6 +330,8 @@ data class Input(
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
+    /** Held to tie a man who has given up. */
+    val tie: Boolean = false,
     /** Held to stay behind cover. Letting go rises to look and shoot. */
     val aad: Boolean = false,
     val blind: Boolean = false,
@@ -349,6 +351,7 @@ data class Input(
         add(reload)
         add(drop)
         addOptional(take) { add(it) }
+        add(tie)
         add(aad)
         add(blind)
         add(roll)
@@ -362,8 +365,8 @@ data class Input(
 
 /** Something that happened during one tick. Other modules add their own kinds. */
 interface Event {
-    /** The soldier died. */
-    data object Lost : Event
+    /** The soldier died. The record says how, unless something other than a hit ended his health. */
+    data class Lost(val death: Kill? = null) : Event
 
     data class StanceChanged(val from: Stance, val to: Stance) : Event
     data object Tired : Event
@@ -384,7 +387,25 @@ interface Event {
 
     data class ArmourBroken(val who: Long, val piece: ArmourPiece) : Event
     data class Miss(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2) : Event
-    data class Kill(val who: Long?, val weapon: Weapon?, val target: Long, val at: Vec2) : Event
+
+    /** Someone died, and this is why. It holds copies, so it stays true whatever the killer does next. */
+    data class Kill(
+        val who: Long?, val target: Long, val at: Vec2,
+        val cause: Cause, val from: Vec2, val weapon: Weapon?, val gun: Long?, val head: Boolean,
+    ) : Event {
+        val distance get() = distance(from, at)
+
+        internal fun digest(into: Digest) = with(into) {
+            addOptional(who) { add(it) }
+            add(target)
+            add(at)
+            add(cause)
+            add(from)
+            add(weapon)
+            addOptional(gun) { add(it) }
+            add(head)
+        }
+    }
 
     /** Where a round struck. No material means open ground. */
     data class Impact(val at: Vec2, val material: CoverMaterial?) : Event
@@ -407,7 +428,8 @@ enum class Weather(val sight: Double) {
     CLEAR(1.0), DUSK(0.8), NIGHT(0.5), FOG(0.6), BLIZZARD(0.4), STORM(0.4)
 }
 
-enum class Difficulty { RANGROOT, JAWAN, COMMANDO, SHERDIL }
+/** How hard the enemy is. Damage scales whatever a foe does to the soldier. From design2/difficulty.json. */
+enum class Difficulty(val damage: Double) { RANGROOT(0.35), JAWAN(0.5), COMMANDO(0.7), SHERDIL(0.9) }
 
 /** What the player chose before the run. The two easier levels reload an empty gun by themselves. */
 data class Options(

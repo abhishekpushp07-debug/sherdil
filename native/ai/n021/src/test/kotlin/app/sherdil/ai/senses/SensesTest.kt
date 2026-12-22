@@ -322,6 +322,17 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · a warning never reaches the dead or those who gave up`() {
+        for (change in listOf<Foe.() -> Unit>({ hp = 0.0 }, { surrendered = true })) {
+            val world = duel(30.0)
+            world.foes[0].change()
+            raise(world, world.foes[0], Notice.ALERT, SOLDIER_AT)
+            assertEquals(0.0, world.sense.aware)
+            assertEquals(emptyList(), world.events)
+        }
+    }
+
+    @Test
     fun `Senses · the newest clue wins unless he sees the soldier now`() {
         val seen = Vec2(1.0, 1.0)
         val sound = Vec2(9.0, 9.0)

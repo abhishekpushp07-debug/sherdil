@@ -121,6 +121,11 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
     var cooldown = 0.0
     var burstShots = 0
 
+    /** The low warning has sounded since the last finished reload. */
+    var warned = false
+
+    /** A quarter of the magazine or less is left. A gun that holds one round is never low. */
+    val low get() = weapon.magazine > 1 && rounds <= weapon.magazine / 4
     /** The special rounds loaded in it, or null for ball. These two only travel with the gun and change nothing yet. */
     var ammoType: String? = null
     var attachments: List<String> = emptyList()
@@ -131,6 +136,7 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
         it.bloomIdleTicks = bloomIdleTicks
         it.cooldown = cooldown
         it.burstShots = burstShots
+        it.warned = warned
         it.ammoType = ammoType
         it.attachments = attachments
     }
@@ -144,6 +150,7 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
         add(bloomIdleTicks)
         add(cooldown)
         add(burstShots)
+        add(warned)
         addOptional(ammoType) { add(it) }
         addAll(attachments) { add(it) }
     }

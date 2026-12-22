@@ -118,6 +118,35 @@ class PictureTest {
     }
 
     @Test
+    fun `Picture · a bullet is solid only up to where it stops`() {
+        // The round flies west beside the sight line and stops at the boulder's near face, 24 m east.
+        val picture = Picture(scene).bullet(scene.soldier, scene.foe(1)!!, penetration = 3)
+        val y = 20.0 - 5 / (1400.0 / 60)
+        fun inked(from: Double, to: Double) = (0..200).count { picture.at(from + (to - from) * it / 200, y) == Ink.BULLET } / 201.0
+        assertTrue(inked(25.0, 29.0) > 0.95)
+        assertTrue(inked(18.5, 23.0) in 0.05..0.6)
+    }
+
+    @Test
+    fun `Picture · the arrow points from the viewer to the target`() {
+        scene.removeCover(scene.cover.first { it.kind == CoverKind.BOULDER }.id)
+        val picture = Picture(scene).sightLine(scene.soldier, scene.foe(1)!!)
+        // The tip is 60 hundredths of the way west, so its barbs lie to the east of it.
+        fun barb(side: Double) = (0..40).any { picture.at(19.2 + side * (0.15 + it * 0.01), 19.82) == Ink.CLEAR }
+        assertTrue(barb(1.0))
+        assertTrue(!barb(-1.0))
+    }
+
+    @Test
+    fun `Picture · the first of two overlapping zones shows, as it does in the rules`() {
+        val snow = Zone(Shape.Box(5.0, 5.0, 4.0, 4.0), Surface.SNOW, 1.0)
+        val grass = Zone(Shape.Box(3.0, 3.0, 10.0, 10.0), Surface.GRASS, 2.0)
+        fun colour(vararg zones: Zone) = Picture(Scenario("zones", Size(60.0, 40.0), Vec2(30.0, 20.0), zones = zones.toList()).world(1)).at(8.0, 6.0)
+        assertEquals(colour(snow), colour(snow, grass))
+        assertEquals(colour(grass), colour(grass, snow))
+    }
+
+    @Test
     fun `Picture · drawing changes nothing and the file opens again`() {
         val before = scene.fingerprint()
         val soldier = scene.soldier

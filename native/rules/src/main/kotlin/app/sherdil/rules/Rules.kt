@@ -53,5 +53,5 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
 private fun endRun(world: World) {
     if (world.soldier.hp > 0.0) return
     world.status = Status.LOST
-    world.events += Event.Lost
+    world.events += Event.Lost(world.death)
 }
