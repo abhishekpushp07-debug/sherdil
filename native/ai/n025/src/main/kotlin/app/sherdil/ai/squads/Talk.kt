@@ -25,14 +25,20 @@ private fun active(world: World): Map<Long, Foe> {
 internal fun Squads.talk(world: World, minds: FoeMinds) {
     val active = active(world)
     val noticed = world.events.filterIsInstance<Noticed>().associateBy { it.foe }
-    for (squad in all) for (member in squad.members) {
-        val foe = active[member.id] ?: continue
-        if (minds.alarm(world, foe) < Alarm.ALERT) member.voice = Voice.QUIET
-        val notice = noticed[foe.id] ?: continue
-        if (notice.level >= Notice.ALERT && member.voice == Voice.QUIET) {
-            member.voice = Voice.SHOUTED
-            shout(world, foe, squad, Contact(notice.at, seen = world.tick, message = nextMessage++))
+    for (squad in all) {
+        var highest = Alarm.ROUTINE
+        for (member in squad.members) {
+            val foe = active[member.id] ?: continue
+            val alarm = minds.alarm(world, foe)
+            highest = maxOf(highest, alarm)
+            if (alarm < Alarm.ALERT) member.voice = Voice.QUIET
+            val notice = noticed[foe.id] ?: continue
+            if (notice.level >= Notice.ALERT && member.voice == Voice.QUIET) {
+                member.voice = Voice.SHOUTED
+                shout(world, foe, squad, Contact(notice.at, seen = world.tick, message = nextMessage++))
+            }
         }
+        squad.settleMood(highest)
     }
 }
 

@@ -41,9 +41,30 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
     var lastKnown: Contact? = null
         internal set
 
+    /** How long the squad has fought since it was last calm. A search between two fights does not count. */
+    var combatTicks = 0
+        internal set
+
+    /** The most alarmed man sets the mood. A squad with nobody left to fight is calm. */
+    internal fun settleMood(highest: Alarm) {
+        val now = when {
+            highest >= Alarm.COMBAT -> Mood.ENGAGED
+            highest == Alarm.ALERT -> Mood.SEARCHING
+            else -> Mood.CALM
+        }
+        if (now == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
+        state = now
+        // While one man is still suspicious the squad remembers.
+        if (highest == Alarm.ROUTINE) {
+            lastKnown = null
+            combatTicks = 0
+        }
+    }
+
     internal fun copy() = Squad(id, members.map { it.copy() }).also {
         it.state = state
         it.lastKnown = lastKnown
+        it.combatTicks = combatTicks
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -51,6 +72,7 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         addAll(members) { it.digest(this) }
         add(state)
         addOptional(lastKnown) { it.digest(this) }
+        add(combatTicks)
     }
 }
 
