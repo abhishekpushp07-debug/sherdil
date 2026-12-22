@@ -42,3 +42,24 @@ test('rifle detail: front and rear optical glass sit inside round raised rims on
     assert.ok(points.some(p => Math.hypot(p.x, p.y-.083, p.z + glass) < 1e-5));
   }
 });
+
+test('rifle glass: the near and far optical faces have independent radial coordinates', () => {
+  const figure = makeSoldier('hero');
+  const mesh = figure.root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh);
+  const bone = mesh.skeleton.bones.findIndex(b=>b.name==='rifle');
+  const uv = mesh.geometry.getAttribute('uv'), skin = mesh.geometry.getAttribute('skinIndex');
+  const positions = mesh.geometry.getAttribute('position');
+  const radii = new Set<number>(), poles = new Set<number>();
+  for (let i=0;i<uv.count;i++) {
+    const v=uv.getY(i);
+    if (v> -4 || v< -5) continue;
+    assert.equal(skin.getX(i),bone);
+    assert.equal(uv.getX(i),0);
+    const p = new Vector3().fromBufferAttribute(positions,i).applyMatrix4(mesh.skeleton.boneInverses[bone]!);
+    if (v === -4) poles.add(Math.round(-1000*p.z));
+    if (v> -5 && v< -4) radii.add(Math.round(1000*Math.hypot(p.x,p.y-.083)));
+  }
+  assert.deepEqual([...poles],[158,355]);
+  assert.deepEqual([...radii],[24,26]);
+});

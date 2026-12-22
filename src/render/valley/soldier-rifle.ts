@@ -71,7 +71,7 @@ export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }
       [.269,.025,0x333735], [.299,.025,black], [.307,.034,steel], [.313,.035,0x55554d],
       [.347,.035,black], [.356,.034,rim], [.356,.028,black], [.352,.026,glass],
       [.355,0,0x162c34],
-    ]);
+    ],0,true);
     tube(b,black,[0,0.031,-0.45],[0,0.031,-0.664],0.01);
     // Rounded flutes replace the nine square blocks. Spend the saved faces
     // where the silhouette is visible above the player's glove.

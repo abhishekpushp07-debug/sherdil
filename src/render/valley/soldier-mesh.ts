@@ -208,16 +208,20 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
 
   // Lathe a continuous shell around the local -Z axis. Rings can double
   // back over the lip of a lens. Only the two end poles have zero radius.
-  function lathe(bone: Bone, y: number, profile: readonly [number, number, number][], x = 0) {
+  function lathe(bone: Bone, y: number, profile: readonly [number, number, number][], x = 0, optic = false) {
     const count = detail ? 12 : 8;
     let pole = true;
     for (let row = 0; row < profile.length; row++) {
       const [depth, radius, tint] = profile[row]!;
+      // Keep U at the neutral edge of the fabric map. Both glass faces
+      // have a radial interval, separated by the opaque barrel and rims.
+      const fromEnd = Math.min(row,profile.length-1-row);
+      const surface = optic ? (fromEnd === 0 ? -4 : fromEnd === 1 ? -4.86 : -5) : 0;
       bind(bone, tint);
       const start = positions.length / 3;
       for (let i = 0; i <= count; i++) {
         const a = 2 * Math.PI * i / count;
-        vertex(x + radius * Math.cos(a), y + radius * Math.sin(a), -depth, 1, 0, 0);
+        vertex(x + radius * Math.cos(a), y + radius * Math.sin(a), -depth, 1, 0, surface);
       }
       if (radius) joins.push(start, start + count);
       if (row) stitch(start - count - 1, count, pole, !radius);
