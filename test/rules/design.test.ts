@@ -160,19 +160,30 @@ test('strings: tut.weapon.bofors has three languages', () => checkHint('tut.weap
 test('strings: tut.weapon.bayonet has three languages', () => checkHint('tut.weapon.bayonet'));
 test('strings: tut.enemy.sipahi has three languages', () => checkHint('foe.sipahi', 70));
 
-function checkWeaponStrings(id: string): void {
+function checkNamedStrings(id: string): void {
   const rows = Object.fromEntries(Object.entries(STRINGS).filter(([key]) => key.toLowerCase().includes(id)));
   assert.ok(Object.keys(rows).length > 0, `no strings found for ${id}`);
   assert.deepEqual(checkStrings(rows, loadDenyWords()), []);
 }
 
-test('izzat: insas strings are clean', () => checkWeaponStrings('insas'));
-test('izzat: lmg strings are clean', () => checkWeaponStrings('lmg'));
-test('izzat: sniper strings are clean', () => checkWeaponStrings('sniper'));
-test('izzat: grenade strings are clean', () => checkWeaponStrings('grenade'));
-test('izzat: mortar strings are clean', () => checkWeaponStrings('mortar'));
-test('izzat: bofors strings are clean', () => checkWeaponStrings('bofors'));
-test('izzat: bayonet strings are clean', () => checkWeaponStrings('bayonet'));
+function enemyPalette(id: string, allowed: readonly (keyof typeof PAL)[]) {
+  checkNamedStrings(id);
+  const source = readFileSync('src/render/draw.ts', 'utf8').split('export function drawEnemy(')[1]!;
+  const body = source.split("case '" + id + "':")[1]!.split('break;')[0]!;
+  const names = [...body.matchAll(/PAL\.(\w+)/g)].map(match => match[1]);
+  assert.deepEqual(new Set(names), new Set(allowed));
+  assert.doesNotMatch(body, /#(?:[a-f\d]{3}){1,2}\b|rgba?\(/i);
+}
+
+test('izzat: sipahi is clean', () => enemyPalette('sipahi', ['foe', 'foeDark', 'gun']));
+
+test('izzat: insas strings are clean', () => checkNamedStrings('insas'));
+test('izzat: lmg strings are clean', () => checkNamedStrings('lmg'));
+test('izzat: sniper strings are clean', () => checkNamedStrings('sniper'));
+test('izzat: grenade strings are clean', () => checkNamedStrings('grenade'));
+test('izzat: mortar strings are clean', () => checkNamedStrings('mortar'));
+test('izzat: bofors strings are clean', () => checkNamedStrings('bofors'));
+test('izzat: bayonet strings are clean', () => checkNamedStrings('bayonet'));
 
 test('medals: sipahi medals', () => {
   const normalize = (text: string) => text.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}]+/gu, ' ');
