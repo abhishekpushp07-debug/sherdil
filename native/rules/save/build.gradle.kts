@@ -13,6 +13,7 @@ version = "0.1.0"
 dependencies {
     api("app.sherdil:rules:0.1.0")
     testFixturesApi(kotlin("test"))
+    testFixturesImplementation(kotlin("reflect"))
     testImplementation(kotlin("test"))
 }
 
