@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.18 [SOL] [T1] Draw the turn-your-phone card
 - [x] P012.19 [SOL] [T5] Show the card and pause in landscape
 - [x] P012.20 [SOL] [T5] Keep text sharp on dense screens (repaired)
-- [ ] P012.21 [ASTRA] [T1] Report a lost drawing surface
+- [x] P012.21 [ASTRA] [T1] Report a lost drawing surface (repaired)
 - [ ] P012.22 [ASTRA] [T5] Recover after the surface returns
 - [ ] P012.23 [SOL] [T5] Match the bar colour to the void
 - [ ] P012.24 [SOL] [T5] Check all five sizes by eye
@@ -212,10 +212,10 @@ If stuck: Do not change the logical font sizes to fix blur; fix the backing size
 Goal:   The game learns when the phone takes its drawing surface away and gives it back.
 Read:   src/platform/page.ts, test/app/page.test.ts
 Change: src/platform/page.ts, test/app/page.test.ts
-Do:     1. Write the test "page: context lost and restored are reported": both callbacks run, and lost calls preventDefault. 2. Add watchContext(canvas, onLost, onRestored). 3. Call preventDefault on contextlost so the browser may restore it.
+Do:     1. Write the test "page: context lost and restored are reported": both callbacks run in order, and the 2D contextlost event remains uncanceled. 2. Add watchContext(canvas, onLost, onRestored). 3. Leave the default 2D restoration behavior enabled.
 Check:  npm run test:one -- "page: context lost and restored are reported"
 Expect: 1 pass, 0 fail
-If stuck: Without preventDefault the restored event never arrives.
+If stuck: The 2D contextlost event allows automatic restoration by default. The separate WebGL layer uses its own webglcontextlost handler.
 
 ### P012.22  Recover after the surface returns   [ASTRA] [T5]
 Goal:   After the surface returns the same battle continues and is drawn correctly.

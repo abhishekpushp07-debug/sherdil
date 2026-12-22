@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isDev, readScreen, watchPage, watchSize } from '../../src/platform/page.ts';
+import { isDev, readScreen, watchContext, watchPage, watchSize } from '../../src/platform/page.ts';
 
 test('page: blur and hidden call onAway', () => {
   const win = new EventTarget();
@@ -77,5 +77,21 @@ test('page: resize and rotate call back', () => {
     headless.dispatchEvent(new Event('resize'));
     headless.dispatchEvent(new Event('orientationchange'));
     assert.equal(resizeCount, 2);
+  }
+});
+
+test('page: context lost and restored are reported', () => {
+  const canvas = new EventTarget();
+  const calls: string[] = [];
+  watchContext(canvas, () => calls.push('lost'), () => calls.push('restored'));
+
+  for (let i = 0; i < 2; i++) {
+    calls.length = 0;
+    const lost = new Event('contextlost', { cancelable: true });
+    canvas.dispatchEvent(lost);
+    assert.equal(lost.defaultPrevented, false);
+    assert.deepEqual(calls, ['lost']);
+    canvas.dispatchEvent(new Event('contextrestored'));
+    assert.deepEqual(calls, ['lost', 'restored']);
   }
 });

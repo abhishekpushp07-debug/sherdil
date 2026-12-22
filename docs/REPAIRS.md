@@ -17,3 +17,5 @@ P012.12 | missing file | was: src/web/main.ts | now: include src/web/valley.ts t
 P012.17 | missing file | was: src/core/data/strings.ts, test/app/strings.test.ts | now: include design/data.json to keep the exported translation table in sync with the new key.
 
 P012.20 | missing file | was: src/web/main.ts, src/render/draw.ts | now: include src/render/primitives.ts to round text at the shared implementation that draw.ts re-exports.
+
+P012.21 | wrong fact | was: cancel the 2D contextlost event to request restoration | now: test that the event is uncanceled. Canceling a Canvas 2D loss opts out of automatic restoration. See [the HTML Canvas specification](https://html.spec.whatwg.org/multipage/canvas.html#context-lost). The WebGL layer still cancels webglcontextlost.

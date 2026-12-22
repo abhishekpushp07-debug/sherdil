@@ -47,6 +47,12 @@ export function watchSize(win: Target & { readonly visualViewport?: Target | nul
   win.visualViewport?.addEventListener('resize', onChange);
 }
 
+export function watchContext(canvas: Target, onLost: () => void, onRestored: () => void): void {
+  // Cancelling contextlost on a 2D canvas disables automatic restoration.
+  canvas.addEventListener('contextlost', onLost);
+  canvas.addEventListener('contextrestored', onRestored);
+}
+
 export function blockGestures(target: Target): void {
   const prevent = (event: Event): void => event.preventDefault();
   for (const type of ['contextmenu', 'gesturestart', 'dblclick']) {
