@@ -1,7 +1,7 @@
 // node tools/bench.ts [mission] [seconds] [--weapon <id> --level <n>] [--only <enemy kind> --count <n>]
 // Times the rules (step only) while the test player plays, and prints the mean and the slowest-1-percent tick in ms.
 // --weapon: the soldier holds only that weapon at that level.  --only: the map sends only that enemy, up to <count> alive.
-// seconds is an upper limit: the run also stops when the mission ends, so 1200 means "the whole mission".
+// Seconds sets the total sample duration, restarting the mission whenever a run ends.
 import { fileURLToPath } from 'node:url';
 import { botInput } from '../src/core/bot.ts';
 import { DT, WEAPON_IDS } from '../src/core/data/arsenal.ts';
@@ -45,33 +45,37 @@ export function percentile(xs: readonly number[], p: number): number {
 export let mostAlive = 0;
 
 /** Time each playing step in milliseconds, excluding bot decisions and card picks. */
-export function benchRun(a: BenchArgs): number[] {
+export function benchRun(a: BenchArgs): { times: number[]; runs: number } {
   const base = missionById(a.mission);
   const m: MissionDef = a.only === null ? base
     : { ...base, placed: [], maxAlive: a.count, waves: [{ from: 0, to: 99999, kind: a.only, every: 0.1, batch: 6, where: 'ring' }] };
-  const w = createWorld(m, 1999, expectedLoadout(a.mission));
-  if (a.weapon !== null) { for (const id of WEAPON_IDS) w.p.weapons[id] = 0; w.p.weapons[a.weapon] = a.level; }
-  if (a.only !== null) { w.p.hp = 1e9; w.p.maxHp = 1e9; }   // the crowd must build up: nobody may win or lose
+  const loadout = expectedLoadout(a.mission);
   const times: number[] = [];
+  let runs = 0;
   mostAlive = 0;
-  const last = Math.round(a.seconds / DT);
-  while ((w.status === 'playing' || w.status === 'choosing') && w.tick < last) {
-    const input = botInput(w);
-    if (w.status === 'playing') {
-      const t0 = performance.now();
-      step(w, input);
-      times.push(performance.now() - t0);
-    } else {
-      step(w, input);
+  const ticks = Math.round(a.seconds / DT);
+  while (times.length < ticks) {
+    const w = createWorld(m, 1999 + runs++, loadout);
+    if (a.weapon !== null) { for (const id of WEAPON_IDS) w.p.weapons[id] = 0; w.p.weapons[a.weapon] = a.level; }
+    if (a.only !== null) { w.p.hp = 1e9; w.p.maxHp = 1e9; }   // the crowd must build up: nobody may win or lose
+    while ((w.status === 'playing' || w.status === 'choosing') && times.length < ticks) {
+      const input = botInput(w);
+      if (w.status === 'playing') {
+        const t0 = performance.now();
+        step(w, input);
+        times.push(performance.now() - t0);
+      } else {
+        step(w, input);
+      }
+      if (w.enemies.length > mostAlive) mostAlive = w.enemies.length;
     }
-    if (w.enemies.length > mostAlive) mostAlive = w.enemies.length;
   }
-  return times;
+  return { times, runs };
 }
 
 function main(): void {
   const a = parseArgs(process.argv.slice(2));
-  const t = benchRun(a);
+  const { times: t } = benchRun(a);
   const what = [`mission ${a.mission}`, `${a.seconds} s`, a.weapon ? `${a.weapon} level ${a.level}` : '', a.only ? `only ${a.only} x ${a.count}` : ''].filter(Boolean).join(', ');
   console.log(`${what}: ${t.length} ticks, most alive ${mostAlive}, mean ${mean(t).toFixed(3)} ms, slowest 1 percent ${percentile(t, 99).toFixed(3)} ms`);
 }

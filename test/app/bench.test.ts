@@ -28,8 +28,15 @@ test('bench: one time per tick', t => {
   const args = parseArgs(['1', '60']);
   let reads = 0;
   t.mock.method(performance, 'now', () => ++reads / 4);
-  const times = benchRun(args);
+  const { times } = benchRun(args);
   assert.equal(times.length, Math.round(args.seconds / DT));
   assert.ok(times.every(ms => ms === 0.25));
   assert.equal(reads, 2 * times.length, 'card picks must not read the timer');
+});
+
+test('bench: restarts after a run ends', () => {
+  const args = parseArgs(['1', '181']);
+  const { times, runs } = benchRun(args);
+  assert.equal(times.length, Math.round(args.seconds / DT));
+  assert.ok(runs >= 2);
 });
