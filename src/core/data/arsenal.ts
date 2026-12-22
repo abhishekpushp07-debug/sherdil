@@ -58,6 +58,7 @@ export const SAATHI: Record<SaathiKind, SaathiDef> = {
   medic: { kind: 'medic', name: 'Medic Saathi', damage: 6, cooldown: 0.9, range: 300, shots: 1, heal: 1.2 },
 };
 /** Where each saathi walks, relative to the soldier. */
+export const SAATHI_SPEED = 220;
 export const SAATHI_SLOTS = [{ x: -36, y: 30 }, { x: 36, y: 30 }, { x: -62, y: -8 }, { x: 62, y: -8 }] as const;
 
 /** Josh (XP) needed to go from `level` to `level + 1`. */

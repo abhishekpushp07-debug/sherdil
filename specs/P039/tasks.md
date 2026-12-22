@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.02 [SOL] [T1] Test that locked saathi are never offered (repaired)
 - [x] P039.03 [SOL] [T1] Test the four saathi slot positions (repaired)
 - [x] P039.04 [SOL] [T1] Test saathi catch up when far behind (repaired)
-- [ ] P039.05 [ASTRA] [T1] Name the saathi walking speed and test it
+- [x] P039.05 [ASTRA] [T1] Name the saathi walking speed and test it (repaired)
 - [ ] P039.06 [SOL] [T1] Test that blasts cannot harm saathi
 - [ ] P039.07 [SOL] [T1] Test that bullets and rocks pass through saathi
 - [ ] P039.08 [SOL] [T1] Test squad level adds a quarter each
@@ -67,7 +67,7 @@ If stuck: Saathi walk through obstacles, so no obstacle handling is expected or 
 ### P039.05  Name the saathi walking speed and test it   [ASTRA] [T1]
 Goal:   The walking speed of 220 pixels per second lives in one named table value with a test.
 Read:   src/core/combat.ts, src/core/data/arsenal.ts, test/core.test.ts
-Change: src/core/data/arsenal.ts, src/core/combat.ts, test/core.test.ts
+Change: src/core/data/arsenal.ts, src/core/combat.ts, test/rules/squad-speed.test.ts
 Do:     1. Write the test "squad walking speed" moving the soldier 500 pixels away and calling updateSaathi once. 2. Assert the saathi moved exactly 220 divided by 30 pixels toward its slot. 3. Add SAATHI_SPEED = 220 to arsenal.ts and use it in updateSaathi. 4. Change no number, so the golden file stays as it is.
 Check:  npm run test:one -- "squad walking speed"
 Expect: 1 pass, 0 fail

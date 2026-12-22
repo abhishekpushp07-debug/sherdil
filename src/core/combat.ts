@@ -1,7 +1,7 @@
 // Damage, the soldier's weapons, bullets, blasts and the saathi.
 import { assertNever } from './assert.ts';
 import {
-  BLADE_R, DT, PASSIVES, PLAYER, POWERS, SAATHI, SAATHI_SLOTS, VIEW, WEAPONS, WEAPON_IDS,
+  BLADE_R, DT, PASSIVES, PLAYER, POWERS, SAATHI, SAATHI_SLOTS, SAATHI_SPEED, VIEW, WEAPONS, WEAPON_IDS,
 } from './data/arsenal.ts';
 import { COVER, ENEMIES } from './data/enemies.ts';
 import { angleDiff, angleTo, dist, dist2, must, norm, segDist } from './geom.ts';
@@ -242,7 +242,7 @@ export function updateSaathi(w: World): void {
     const want = { x: p.pos.x + slot.x, y: p.pos.y + slot.y };
     const d = dist(s.pos, want);
     if (d > 2) {
-      const step = Math.min(d, 220 * DT);
+      const step = Math.min(d, SAATHI_SPEED * DT);
       s.pos.x += ((want.x - s.pos.x) / d) * step;
       s.pos.y += ((want.y - s.pos.y) / d) * step;
     }
