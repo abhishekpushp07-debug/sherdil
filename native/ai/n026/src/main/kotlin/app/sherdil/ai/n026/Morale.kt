@@ -2,11 +2,21 @@ package app.sherdil.ai.n026
 
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+import app.sherdil.rules.turn
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.max
 
 /** Every amount that moves morale. The Sardar's 40 and the two break points are authored, the rest are our choices. */
@@ -22,7 +32,14 @@ object Nerve {
     const val RECOVER = 1.0
     const val SHAKEN = 30.0
     const val BROKEN = 15.0
+
+    /** Hits from this far apart, within this time, come from two sides. */
+    const val CROSSFIRE_ANGLE = PI / 3
+    const val CROSSFIRE_TICKS = 3 * TICKS_PER_SECOND
 }
+
+/** Far smaller than anything a player notices, so a limit that is met exactly still counts after rounding. */
+private const val ROUNDING = 1e-9
 
 enum class NerveLevel { SHAKEN, BROKEN }
 
@@ -43,16 +60,44 @@ data class TookUpArms(val who: Long) : Event
 /** The soldier's blast reached a man who had given himself up. */
 data class Harmed(val who: Long) : Event
 
+/** Where the soldier stood when he hit someone. */
+private data class Stand(val tick: Long, val at: Vec2)
+
 /** How a squad holds up. Its size is the number of men it started with. */
 class SquadNerve(val size: Int) {
     var morale = Nerve.START
         internal set
 
-    internal fun copy() = SquadNerve(size).also { it.morale = morale }
+    /** Where the soldier's hits of the last three seconds came from, oldest first. */
+    private val stands = mutableListOf<Stand>()
+    private var lastCrossfire: Long? = null
+
+    /** The soldier hit one of them. True when he has now hit them from two sides, at most once in three seconds. */
+    internal fun crossfire(tick: Long, from: Vec2, centre: Vec2): Boolean {
+        stands.removeAll { tick - it.tick > Nerve.CROSSFIRE_TICKS }
+        val heading = headingOf(from - centre)
+        val twoSides = stands.any { abs(turn(headingOf(it.at - centre), heading)) >= Nerve.CROSSFIRE_ANGLE - ROUNDING }
+        stands += Stand(tick, from)
+        val last = lastCrossfire
+        if (!twoSides || last != null && tick - last <= Nerve.CROSSFIRE_TICKS) return false
+        lastCrossfire = tick
+        return true
+    }
+
+    internal fun copy() = SquadNerve(size).also {
+        it.morale = morale
+        it.stands += stands
+        it.lastCrossfire = lastCrossfire
+    }
 
     internal fun digest(into: Digest) = with(into) {
         add(size)
         add(morale)
+        addAll(stands) {
+            add(it.tick)
+            add(it.at)
+        }
+        addOptional(lastCrossfire) { add(it) }
     }
 }
 
@@ -80,10 +125,15 @@ class Morale : Part {
     /** What this tick did to every squad. */
     internal fun weigh(world: World) {
         for ((id, squad) in squads) {
-            val deaths = world.events.count { it is Event.Kill && squadOf[it.target] == id }
-            squad.morale = max(0.0, squad.morale - deaths * Nerve.DEATH / squad.size)
+            val men = world.foes.filter { it.hostile && squadOf[it.id] == id }
+            var cost = world.events.count { it is Event.Kill && squadOf[it.target] == id } * Nerve.DEATH / squad.size
+            val hit = world.events.any { it is Event.Hit && it.who == world.soldier.id && squadOf[it.target] == id }
+            if (hit && men.isNotEmpty() && squad.crossfire(world.tick, world.soldier.pos, centreOf(men))) cost += Nerve.CROSSFIRE
+            squad.morale = max(0.0, squad.morale - cost)
         }
     }
+
+    private fun centreOf(men: List<Foe>) = men.fold(Vec2(0.0, 0.0)) { sum, man -> sum + man.pos } * (1.0 / men.size)
 
     override fun copy() = Morale().also {
         for ((id, squad) in squads) it.squads[id] = squad.copy()

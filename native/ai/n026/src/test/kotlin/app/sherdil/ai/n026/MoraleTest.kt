@@ -8,7 +8,11 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.forward
+import app.sherdil.rules.plus
 import app.sherdil.rules.shootAt
+import app.sherdil.rules.times
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -103,5 +107,57 @@ class MoraleTest {
         below.squads = listOf(Roster(1, pair + last))
         tick { kill(last) }
         assertEquals(listOf<Double?>(100.0, 60.0), listOf(morale(-last - 1), morale(1)))
+    }
+
+    /**
+     * Two men side by side are hit at these ticks. The number is where the soldier stands then, in degrees clockwise
+     * from north around the middle of the two. Answers what is left of their morale.
+     */
+    private fun moraleAfter(vararg hits: Pair<Int, Double>): Double? {
+        world.foes.clear()
+        world.parts.clear()
+        below.squads = emptyList()
+        val men = squad(1, size = 2)
+        for (man in men) world.foe(man)!!.hp = 10_000.0
+        for (now in 0..hits.last().first) tick {
+            for ((_, degrees) in hits.filter { it.first == now }) {
+                world.soldier.pos = Vec2(40.5, 30.0) + forward(degrees * PI / 180) * 15.0
+                shoot(men[now % 2])
+            }
+        }
+        return morale(1)
+    }
+
+    @Test
+    fun `Morale · crossfire costs ten`() {
+        assertEquals(90.0, moraleAfter(0 to 0.0, 60 to 90.0), "North, then east two seconds later")
+        assertEquals(100.0, moraleAfter(0 to 0.0, 60 to 30.0), "Nearly the same side")
+        assertEquals(100.0, moraleAfter(0 to 0.0, 120 to 90.0), "Four seconds apart")
+
+        assertEquals(90.0, moraleAfter(0 to 0.0, 1 to 60.0), "Sixty degrees is enough")
+        assertEquals(100.0, moraleAfter(0 to 0.0, 1 to 59.0))
+        assertEquals(90.0, moraleAfter(0 to 330.0, 1 to 30.0), "Across north")
+        assertEquals(100.0, moraleAfter(0 to 350.0, 1 to 10.0), "Twenty degrees across north")
+        assertEquals(90.0, moraleAfter(0 to 0.0, 90 to 90.0), "Three seconds is still in time")
+        assertEquals(100.0, moraleAfter(0 to 0.0, 91 to 90.0))
+
+        assertEquals(90.0, moraleAfter(0 to 0.0, 30 to 40.0, 60 to 80.0), "Any two hits count, not only neighbours")
+        assertEquals(90.0, moraleAfter(0 to 0.0, 1 to 90.0, 2 to 0.0, 91 to 90.0), "Once in three seconds")
+        assertEquals(80.0, moraleAfter(0 to 0.0, 1 to 90.0, 2 to 0.0, 92 to 90.0), "And again after them")
+    }
+
+    @Test
+    fun `Morale · one gun in one place is no crossfire`() {
+        // Seen from the soldier, one man is due north and the other due east.
+        val spread = listOf(Vec2(50.0, 40.0), Vec2(60.0, 50.0)).map { world.addFoe(FoeKind.BHAARI, it) }
+        below.squads = listOf(Roster(1, spread))
+        tick { shoot(spread[0]) }
+        tick { shoot(spread[1]) }
+        assertEquals(100.0, morale(1))
+
+        val other = world.addFoe(FoeKind.BHAARI, Vec2(80.0, 20.0))
+        world.soldier.pos = Vec2(80.0, 40.0)
+        tick { shoot(spread[0], by = world.foe(other)!!) }
+        assertEquals(100.0, morale(1), "Only the soldier's own hits count")
     }
 }
