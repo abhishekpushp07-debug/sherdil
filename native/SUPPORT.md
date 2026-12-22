@@ -26,10 +26,11 @@ The checks read the APK's merged manifest, validate each shared object's archite
 
 ## Repeat an offline build on Linux
 
-Select an installed JDK 17, set `ANDROID_HOME` and keep the same Gradle user home for both commands. The first run downloads the wrapper, plugins, compiler, runtime dependencies and release lint tools. The second requires util-linux, iproute2 and permission to create unprivileged user and network namespaces.
+Select an installed JDK 17, set `ANDROID_HOME` and use the same dedicated Gradle user home for both commands. Do not share it with a running Gradle daemon. Its cache lock cannot be negotiated across the network boundary. The first run downloads the wrapper, plugins, compiler, runtime dependencies and release lint tools. The second requires util-linux, iproute2 and permission to create unprivileged user and network namespaces.
 
 ```sh
-./gradlew :app:assembleDebug :app:assembleRelease
+export GRADLE_USER_HOME="$HOME/.gradle-sherdil-check"
+./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
 ./check-offline.sh
 ```
 

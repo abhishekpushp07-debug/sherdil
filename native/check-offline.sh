@@ -2,7 +2,7 @@
 # Run only in this script's private Linux network namespace. Gradle needs loopback.
 set -eu
 cd "$(dirname "$0")"
-exec unshare --user --map-root-user --net sh -eu -c '
+exec unshare --user --map-current-user --keep-caps --net sh -eu -c '
     ip link set lo up
     test "$(ip -o link show | wc -l)" -eq 1
     test -z "$(ip route show)"
