@@ -147,4 +147,22 @@ class RadioTest {
         assertEquals(listOf(2L, 5L), crossed.all<Radio>().filter { it.second.stage == RadioStage.DONE }.map { it.second.sender })
         assertEquals(2, crossed.all<Shout>().size)
     }
+
+    @Test
+    fun `Squad · every radio man who hears a report passes it on`() {
+        // Two radios stand 20 m apart. Each has a rifleman whom only he can reach. Their ids must not matter.
+        for ((radiowala, sardar) in listOf(5L to 6L, 6L to 5L)) {
+            val trial = Trial(
+                field(
+                    man(1, 100.0, 100.0, FoeKind.RADIOWALA),
+                    man(radiowala, 100.0, 200.0, FoeKind.RADIOWALA), man(sardar, 120.0, 200.0, FoeKind.SARDAR), man(7, 140.0, 200.0), man(8, 80.0, 200.0),
+                ),
+                listOf(1), listOf(5, 6, 7, 8),
+            )
+            trial.notices(1, 150.0, 90.0)
+            trial.step(100)
+            assertEquals(listOf(60L to 5L, 60L to 6L, 60L to 7L, 60L to 8L), learned(trial).sortedBy { it.second })
+            assertEquals(listOf(1L, 5L, 6L), trial.all<Shout>().map { it.second.who })
+        }
+    }
 }
