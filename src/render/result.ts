@@ -1,6 +1,12 @@
-import { PAL, type Ctx } from './primitives.ts';
+import { GOLD, PAPER } from './cover.ts';
+import { disc, line, PAL, text, type Ctx } from './primitives.ts';
 
 type Area = { x: number; y: number; w: number; h: number };
+type Row = { label: string; value: string };
+
+const divider = '#a4b6b947';
+const end = '#0b1c28f5';
+const fontFamily = 'system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif';
 
 function star(c: Ctx, x: number, y: number, r: number, filled: boolean): void {
   const points = Array.from({ length: 10 }, (_, i) => {
@@ -37,5 +43,57 @@ export function drawStars(c: Ctx, { x, y, w, h }: Area, filled: number): void {
   const radius = Math.min(column * .39, h * .42);
   c.save();
   for (let i = 0; i < 3; i++) star(c, x + (i + .5) * column, y + h * .52, radius, i < filled);
+  c.restore();
+}
+
+function panel(c: Ctx, { x, y, w, h }: Area, top: string, edge: string): void {
+  const shade = c.createLinearGradient(0, y, 0, y + h);
+  shade.addColorStop(0, top); shade.addColorStop(1, end);
+  c.beginPath(); c.roundRect(x + 1, y + 1, w - 2, h - 2, 12);
+  c.fillStyle = shade; c.fill();
+  c.strokeStyle = edge; c.lineWidth = 2; c.stroke();
+}
+
+function measure(c: Ctx, str: string, size: number, bold: boolean): number {
+  c.font = `${bold ? '700' : '500'} ${size}px ${fontFamily}`;
+  return c.measureText(str).width;
+}
+
+function fit(c: Ctx, value: string, x: number, y: number, width: number, size: number, color: string,
+  align: CanvasTextAlign = 'left', bold = false): void {
+  const scale = Math.min(1, width / (measure(c, value, size, bold) || 1));
+  text(c, value, x, y, size * scale, color, align, bold);
+}
+
+export function drawStatRows(c: Ctx, area: Area, rows: readonly Row[]): void {
+  if (!rows.length) return;
+  const { x, y, w, h } = area;
+  const left = x + 24, right = x + w - 24;
+  const step = Math.min(50, h / rows.length);
+  const top = y + (h - step * rows.length) / 2;
+  c.save();
+  panel(c, area, '#253946f0', '#6a7c83');
+  rows.forEach(({ label, value }, i) => {
+    const at = top + step * (i + .5);
+    if (i > 0) line(c, left, at - step / 2, right, at - step / 2, divider, 1.2);
+    fit(c, label, left, at, (right - left) * .57, Math.min(27, step * .6), '#e0e7e4');
+    fit(c, value, right, at, (right - left) * .39, Math.min(31, step * .7), PAPER, 'right', true);
+  });
+  c.restore();
+}
+
+export function drawCoins(c: Ctx, area: Area, label: string, amount: number): void {
+  const { x, y, w, h } = area;
+  const at = y + h * .43, coinX = x + 46;
+  c.save();
+  panel(c, area, '#49443be8', '#a8844d');
+  disc(c, coinX, at + 2, 21, '#856033', '#5a442f', 2);
+  disc(c, coinX, at, 20, '#e0ab54', '#f6d589', 2);
+  disc(c, coinX, at, 14.5, '#dfad61', '#9e7131', 1.8);
+  c.beginPath();
+  c.moveTo(coinX, at - 9); c.lineTo(coinX + 6, at); c.lineTo(coinX, at + 9); c.lineTo(coinX - 6, at);
+  c.closePath(); c.fillStyle = '#fff1bd'; c.fill();
+  fit(c, label, x + 80, at, w * .44, 29, PAPER);
+  fit(c, String(amount), x + w - 24, at, w * .34, 48, GOLD, 'right', true);
   c.restore();
 }

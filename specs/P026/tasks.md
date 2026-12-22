@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.05 [SOL] [T1] List the stats on a win
 - [x] P026.06 [SOL] [T1] Add the stat label words (repaired)
 - [x] P026.07 [SOL] [T1] Count the coins up
-- [ ] P026.08 [SOL] [T1] Draw the stats and coins
+- [x] P026.08 [SOL] [T1] Draw the stats and coins (repaired)
 - [ ] P026.09 [SOL] [T1] Name the reward on the win screen
 - [ ] P026.10 [SOL] [T1] Choose the buttons on a win
 - [ ] P026.11 [SOL] [T1] Name the win buttons in the screen list
@@ -94,7 +94,7 @@ If stuck: With zero stars the count must still start, so do not wait for a star 
 ### P026.08  Draw the stats and coins   [SOL] [T1]
 Goal:   The stats list and coin number are drawn in their design boxes.
 Read:   design/screens.json, src/render/result.ts
-Change: src/render/result.ts, test/app/results.test.ts
+Change: src/render/result.ts, test/app/result-paint.test.ts
 Do:     1. Write the test "results: rows and coins are written": a fake context gets labels, values and the coin number. 2. Add drawStatRows(ctx, box, rows) for translated pairs, labels left, values right, 50 px apart. 3. Add drawCoins(ctx, box, label, amount) for the coin panel. 4. Use the text helper from draw.ts and positions relative to the box.
 Check:  npm run test:one -- "results: rows and coins"
 Expect: 1 pass, 0 fail
