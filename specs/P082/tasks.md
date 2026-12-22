@@ -13,6 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.09 [SOL] [T1] Write the claim to storage and award medals
 - [x] P082.10 [SOL] [T1] Add the daily screen words
 - [x] P082.11 [SOL] [T1] Lay out the seven boxes
+- [x] P082.27 [SOL] [T1] Verify all daily status translations against the offline data export
 - [ ] P082.12 [SOL] [T5] Draw the screen from the design list
 - [ ] P082.13 [SOL] [T5] Make today's box pulse
 - [ ] P082.14 [SOL] [T1] Choose the button's state from status
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P082.27  Verify all daily status translations against the offline data export   [SOL] [T1]
+Goal:   Ship all daily translations in the exported design.
+Read:   design/data.json
+Change: design/data.json
+Do:     Verify the daily day, collect and error rows in all languages against the data export.
+Check:  npm run validate
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
