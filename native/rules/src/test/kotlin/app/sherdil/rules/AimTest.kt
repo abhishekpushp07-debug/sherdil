@@ -118,6 +118,24 @@ class AimTest {
     }
 
     @Test
+    fun `Aim · across and in front are measured from the line of the shot`() {
+        val world = duel()
+        val foe = world.foes[0]
+        foe.pos = Vec2(30.0, 20.0)
+        foe.velocity = Vec2(0.0, 2.0)
+        assertEquals(0.8, world.exposure(), "Crossing a shot that goes east")
+        foe.velocity = Vec2(2.0, 0.0)
+        assertEquals(1.0, world.exposure(), "Running straight away to the east")
+
+        foe.velocity = Vec2(0.0, 0.0)
+        foe.posture = Posture.SHIELD
+        foe.heading = -PI / 2
+        assertEquals(0.0, world.exposure(), "Shield towards the soldier in the west")
+        foe.heading = PI
+        assertEquals(1.0, world.exposure(), "Shield towards the empty south")
+    }
+
+    @Test
     fun `Aim · the lowest matching factor wins`() {
         val world = duel()
         val foe = world.foes[0]
