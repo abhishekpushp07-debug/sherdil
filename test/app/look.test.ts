@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { PLAYER } from '../../src/core/data/arsenal.ts';
-import { BAND, drawEnemy, drawSoldier } from '../../src/render/draw.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld } from '../../src/core/sim.ts';
+import { BAND, drawEnemy, drawSoldier, drawWorld, fxNew } from '../../src/render/draw.ts';
 import { DEFAULT_LOOK, gunColour, lookFor, patchRect, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -181,4 +183,19 @@ test('look: saathi keep the band on any uniform', () => {
       }
     }
   }
+});
+
+test('look: drawWorld dresses soldier and saathi', () => {
+  const world = createWorld(missionById(4), 71, expectedLoadout(4));
+  const { c, marks } = fakeCanvas();
+  world.saathi.push(
+    { kind: 'medic', pos: { x: world.p.pos.x - 40, y: world.p.pos.y + 50 }, cd: 0 },
+    { kind: 'gunner', pos: { x: world.p.pos.x + 40, y: world.p.pos.y + 50 }, cd: 0 },
+  );
+  drawWorld(c, world, fxNew(false), key => key, null, false, { body: '#5B306A' });
+  const bodies = marks.filter(mark => mark.mode === 'fill'
+    && mark.path.some(shape => shape.kind === 'arc' && shape.x === 0 && shape.y === 0 && shape.r === PLAYER.r));
+  assert.equal(bodies.filter(mark => mark.colour === '#5b306a').length, world.saathi.length + 1);
+  assert.equal(world.m.objective.kind, 'rescue');
+  assert.equal(bodies.filter(mark => mark.colour === PAL.olive).length, world.m.objective.casualties.length);
 });
