@@ -1,5 +1,6 @@
 export const DT2 = 1 / 30;
 export const SOLDIER_RADIUS = 0.35;
+export const STICK2 = { walk: 0.15, run: 0.65 } as const;
 
 export const PLAYER2 = {
   hp: 100,

@@ -1,14 +1,9 @@
-import { DT2, PLAYER2, SOLDIER_RADIUS } from './data/index.ts';
+import { move } from './move.ts';
 import type { Input2, World2 } from './types.ts';
 
 type System = { name: string; run: (world: World2, input: Input2) => Input2 | void };
 
 const pending: System['run'] = () => {};
-
-function clampSoldierAxis(position: number, size: number): number {
-  if (size < 2 * SOLDIER_RADIUS) return size / 2;
-  return Math.max(SOLDIER_RADIUS, Math.min(position, size - SOLDIER_RADIUS));
-}
 
 export const SYSTEMS: readonly System[] = [
   {
@@ -27,15 +22,7 @@ export const SYSTEMS: readonly System[] = [
     },
   },
   { name: 'stance', run: pending },
-  {
-    name: 'move',
-    run({ soldier, size }, { mx, my }) {
-      const distance = PLAYER2.walk * DT2;
-      soldier.pos.x = clampSoldierAxis(soldier.pos.x + mx * distance, size.w);
-      soldier.pos.y = clampSoldierAxis(soldier.pos.y + my * distance, size.h);
-      if (mx !== 0 || my !== 0) soldier.facing = Math.atan2(my, mx);
-    },
-  },
+  { name: 'move', run: move },
   { name: 'stamina', run: pending },
   { name: 'noise', run: pending },
   { name: 'senses', run: pending },

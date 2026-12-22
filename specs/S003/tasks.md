@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
 - [x] S003.01 [STD] [T1] Give each stance its numbers
-- [ ] S003.02 [MAX] [T1] Pick walk or run from the stick
+- [x] S003.02 [MAX] [T1] Pick walk or run from the stick (repaired)
 - [ ] S003.03 [STD] [T1] Move slowly crouched and prone
 - [ ] S003.04 [STD] [T1] Sprint at six metres a second
 - [ ] S003.05 [MAX] [T1] Sprint by pushing full twice
@@ -41,7 +41,7 @@ Criteria: C3.1
 ### S003.02  Pick walk or run from the stick   [MAX] [T1]
 Goal:   Standing, a light push walks at 2.2 m/s and a strong push runs at 4.2 m/s.
 Read:   src/core2/step.ts, src/core2/data/index.ts, src/core2/types.ts
-Change: src/core2/move.ts, src/core2/step.ts, src/core2/types.ts, test/core2/step.test.ts
+Change: src/core2/move.ts, src/core2/step.ts, src/core2/data/index.ts, test/core2/step.test.ts
 Do:     1. Write the test "move: push picks walk or run": 30 steps: mx 0.4 covers 2.2 m, mx 1 covers 4.2 m, mx 0.1 covers 0. 2. Create src/core2/move.ts with the move system: push under 0.15 still, under 0.65 walk, else run. 3. Replace the phase 2 placeholder in step.ts; store soldier.gait still|walk|run|sprint. 4. Put the new test in test/core2/step.test.ts. In its older tests use push 0.4 wherever they expect walk speed 2.2.
 Check:  npm run test:one -- "move: push picks walk or run"
 Expect: 1 pass, 0 fail

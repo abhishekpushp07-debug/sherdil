@@ -8,7 +8,7 @@ export type Shape =
 
 export type Stance = 'stand' | 'crouch' | 'prone';
 type Actor = { id: number; pos: Vec2; facing: number; stance: Stance; hp: number };
-export type Soldier = Actor;
+export type Soldier = Actor & { gait?: 'still' | 'walk' | 'run' | 'sprint' };
 export type Foe = Actor & {
   kind: string;
   posture: 'open' | 'peek' | 'shield';

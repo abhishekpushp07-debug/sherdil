@@ -1178,3 +1178,5 @@ S001.18 | missing file | was: tools/chrome.ts was read-only and a 30 s screensho
 S002.10 | missing file | was: src/core2/data/index.ts was read-only despite the card's radius export | now: allow src/core2/data/index.ts to hold the specified 0.35 m radius under rule 10, preserving the original check.
 
 S002.11 | missing file | was: the typed World2 fixture in test/core2/types.test.ts could not initialize the new required nextId | now: allow that fixture to initialize nextId above its highest entity ID, preserving the original check.
+
+S003.02 | missing file | was: src/core2/data/index.ts was read-only despite the new stick thresholds | now: allow the data table to hold the specified 0.15 and 0.65 thresholds under rule 10 and add optional Soldier.gait through the types register, preserving the original check.
