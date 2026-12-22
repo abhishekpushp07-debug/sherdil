@@ -1,5 +1,8 @@
 const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
 
+// Calendar timestamps are distinct from the monotonic animation clock.
+export function wallTimeMs(): number { return Date.now(); }
+
 export type Clock = { today(): string; now(): number };
 
 export function todayIst(ms: number): string {
@@ -10,7 +13,7 @@ export function todayIst(ms: number): string {
   return `${year}-${month}-${day}`;
 }
 
-export function systemClock(wall = () => Date.now(), timer = () => performance.now()): Clock {
+export function systemClock(wall = wallTimeMs, timer = () => performance.now()): Clock {
   let latest = -Infinity;
   return {
     today: () => todayIst(wall()),
@@ -24,7 +27,7 @@ export function systemClock(wall = () => Date.now(), timer = () => performance.n
 
 // One wake-up at the next Indian midnight, even in reduced-motion menus.
 // Recompute after every wake-up so a suspended phone can miss several days.
-export function watchIstDay(changed: () => void, wall = () => Date.now(),
+export function watchIstDay(changed: () => void, wall = wallTimeMs,
   schedule = (fn: () => void, ms: number) => {
     const timer = setTimeout(fn, ms);
     return () => clearTimeout(timer);

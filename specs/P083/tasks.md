@@ -36,6 +36,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.34 [SOL] [T1] Carry all board labels and name feedback into the offline export
 - [x] P083.35 [SOL] [T1] Retire the last placeholder after the three live controllers take over
 - [x] P083.33 [SOL] [T1] Add visible keyboard focus to the records board
+- [x] P083.37 [SOL] [T1] Use the platform calendar for record dates and cached fetch times
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -350,5 +351,14 @@ Read:   src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.t
 Change: src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.ts
 Do:     Add visible keyboard focus to the records board.
 Check:  LOOK: Check the built leaderboard with a cached list and an empty tab.
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.37  Use the platform calendar for record dates and cached fetch times   [SOL] [T1]
+Goal:   Persist actual fetch times independently of the animation clock.
+Read:   src/platform/clock.ts, src/web/main.ts
+Change: src/platform/clock.ts, src/web/main.ts
+Do:     Use the platform calendar for record dates and cached fetch times.
+Check:  node tools/constitution-check.ts
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.

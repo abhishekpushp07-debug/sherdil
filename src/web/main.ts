@@ -30,7 +30,7 @@ import { type MedalId, MEDAL_IDS, award, awardClaim, factsFromWorld, medalProgre
 import { createRecordsController } from '../app/records-controller.ts';
 import { createShopController } from '../app/shop-controller.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
-import { systemClock, watchIstDay } from '../platform/clock.ts';
+import { systemClock, wallTimeMs, watchIstDay } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import kitArt from '../../art/valley/kit.webp';
 import epilogueArt from '../../art/valley/epilogue.webp';
@@ -864,7 +864,7 @@ function changePreferences(next: Save): void {
 let pending = false;
 let kitSheet: HTMLImageElement | undefined;
 const recordsBoard = createRecordsController({
-  getSave: () => save, t: L, net: offlineNet, storage, now: Date.now, invalidate, routeSound, backdrop: mountain,
+  getSave: () => save, t: L, net: offlineNet, storage, now: wallTimeMs, invalidate, routeSound, backdrop: mountain,
   writeName: profile.persistName,
 });
 const controllers: RouterState['controllers'] = {
