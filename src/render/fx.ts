@@ -2,11 +2,12 @@ import { clamp } from '../core/geom.ts';
 import { DT, POWERS, VIEW } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
-import type { Blast, EnemyKind, GameEvent, PickupKind, Vec, World } from '../core/types.ts';
+import type { Blast, Enemy, EnemyKind, GameEvent, PickupKind, Vec, World } from '../core/types.ts';
 import { PLANE_SECONDS } from './hudmath.ts';
 import { disc, hash, line, PAL, type Ctx } from './paint.ts';
 
 // ---- effects that only the screen cares about (the rules never read these) ----
+type EnemyHit = { hp: number; tick: number; dx: number; dy: number };
 type Decal = { x: number; y: number; r: number; age: number; seed: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
 type PowerPickup = Exclude<PickupKind, 'josh'>;
@@ -17,10 +18,11 @@ export type Fx = {
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number; wasShielded: boolean;
   walk: { x: number; y: number; moving: boolean } | null; fireAge: number;
+  enemyHits: WeakMap<Enemy, EnemyHit>;
 };
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], nextSpark: 0,
   sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
-  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null, fireAge: Infinity });
+  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null, fireAge: Infinity, enemyHits: new WeakMap() });
 
 function writeSpark(fx: Fx, x: number, y: number, vx: number, vy: number, life: number, r: number, color: string): void {
   const s = fx.sparks[fx.nextSpark]!;
@@ -165,7 +167,24 @@ export function fxWatch(fx: Fx, w: World): void {
     fx.walk = { x, y, moving: false };
   }
 
-  const boss = w.enemies.find(({ kind, hp }) => kind === 'boss' && hp > 0);
+  let boss: Enemy | undefined;
+  for (const enemy of w.enemies) {
+    if (enemy.hp <= 0) continue;
+    if (enemy.kind === 'boss') boss ??= enemy;
+    let hit = fx.enemyHits.get(enemy);
+    if (!hit) {
+      hit = { hp: enemy.maxHp, tick: -Infinity, dx: 0, dy: 0 };
+      fx.enemyHits.set(enemy, hit);
+    }
+    if (enemy.hp < hit.hp) {
+      const dx = enemy.pos.x - x, dy = enemy.pos.y - y;
+      const length = Math.hypot(dx, dy) || 1;
+      hit.tick = w.tick;
+      hit.dx = dx / length;
+      hit.dy = dy / length;
+    }
+    hit.hp = enemy.hp;
+  }
   const shielded = boss !== undefined && bossShielded(w);
   if (boss && fx.wasShielded && !shielded) burstRing(fx, boss.pos, 24, METAL_SPARK);
   fx.wasShielded = shielded;

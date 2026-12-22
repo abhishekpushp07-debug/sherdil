@@ -6,7 +6,7 @@ import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { EnemyKind, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
-import { recoil, walkBob } from './anim.ts';
+import { hitPush, recoil, walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
 import { crateBob, planePos, PLANE_OUTLINE, tintAlpha } from './hudmath.ts';
@@ -74,10 +74,11 @@ export function squadOrder(squad: readonly Saathi[]): Saathi[] {
 
 export const BAND: Record<SaathiKind, string> = { rifle: '#ffffff', marksman: '#f1c40f', gunner: '#e67e22', medic: '#e74c3c' };
 
-export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: number, hpFrac: number, aiming: boolean, shielded: boolean): void {
+export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: number, hpFrac: number, aiming: boolean, shielded: boolean, flash = false): void {
   const r = ENEMIES[kind].radius;
   if (kind !== 'bunker') disc(c, x + 2, y + (kind === 'drone' ? 16 : 4), r * (kind === 'drone' ? 0.8 : 1), 'rgba(0,0,0,0.18)');
   turned(c, x, y, face, () => {
+    if (flash) c.filter = 'brightness(0) invert(1)';
     switch (kind) {
       case 'sipahi':
         line(c, 3, 5, 20, 5, PAL.gun, 3);
@@ -307,7 +308,10 @@ export function drawWorld(
       line(c, x, y, x + Math.cos(a) * 560, y + Math.sin(a) * 560, PAL.warn, 3);
       c.setLineDash([]);
     }
-    drawEnemy(c, e.kind, e.pos.x - cam.x, e.pos.y - cam.y, e.face, e.hp / e.maxHp, e.aimT > 0, e.kind === 'boss' && shielded);
+    const hit = fx.enemyHits.get(e);
+    const push = hit ? hitPush((w.tick - hit.tick) * DT) : 0;
+    drawEnemy(c, e.kind, e.pos.x - cam.x + push * (hit?.dx ?? 0), e.pos.y - cam.y + push * (hit?.dy ?? 0),
+      e.face, e.hp / e.maxHp, e.aimT > 0, e.kind === 'boss' && shielded, push > 0);
   }
   for (const s of squadOrder(w.saathi)) {
     drawSoldier(c, s.pos.x - cam.x, s.pos.y - cam.y, w.p.face, BAND[s.kind], false, uniform);
