@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.06 [MAX] [T1] Cross rays with cover shapes
 - [x] S004.07 [MAX] [T1] Trace sight over cover by height
 - [x] S004.08 [MAX] [T1] Hide a crouched man behind low cover (repaired)
-- [ ] S004.09 [MAX] [T1] See over cover from high ground
+- [x] S004.09 [MAX] [T1] See over cover from high ground (repaired)
 - [ ] S004.10 [STD] [T1] Reward shooting from above
 - [ ] S004.11 [MAX] [T1] Stop bullets at stone and sandbags
 - [ ] S004.12 [STD] [T1] Let rounds through thin cover
@@ -108,7 +108,7 @@ Criteria: C3.4
 ### S004.09  See over cover from high ground   [MAX] [T1]
 Goal:   Ground height from zones raises eyes, targets and cover, so height changes who sees over a low wall.
 Read:   src/core2/los.ts, src/core2/types.ts
-Change: src/core2/los.ts, src/core2/types.ts, test/core2/los.test.ts
+Change: src/core2/los.ts, src/core2/types.ts, src/core2/data/index.ts, test/core2/los.test.ts
 Do:     1. Write the test "los: height lets the viewer see over": viewer and prone target 20 m apart, low wall midway: hidden on flat; seen with the viewer on ground 6. 2. Same wall: target alone on ground 6 is seen; both standing on 0 with the wall on a ground 6 zone are hidden. 3. Export groundAt(world, pos) from zone.ground, else 0; add ground to cover crossings at their place. 4. The close-behind rule applies only if viewer ground minus target ground is under 3.
 Check:  npm run test:one -- "los: height lets the viewer see over"
 Expect: 1 pass, 0 fail

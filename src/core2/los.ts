@@ -1,5 +1,6 @@
 import { dist } from '../core/geom.ts';
-import { COVER_HEIGHT, TARGET_COVER_DISTANCE } from './data/index.ts';
+import { COVER_HEIGHT, TARGET_COVER_DISTANCE, TARGET_COVER_RISE } from './data/index.ts';
+import { shapeContains } from './scenario.ts';
 import type { Shape, Vec2, World2 } from './types.ts';
 
 /** First contact along the closed segment, including tangency and starting inside. */
@@ -40,21 +41,33 @@ export function crossing(from: Vec2, to: Vec2, shape: Shape): number | null {
   return enter <= exit ? enter : null;
 }
 
+export function groundAt(world: World2, pos: Vec2): number {
+  for (const zone of world.zones) if (shapeContains(zone.shape, pos)) return zone.ground;
+  return 0;
+}
+
+function contactGround(world: World2, a: Vec2, b: Vec2, t: number): number {
+  if (!world.zones.length) return 0;
+  return groundAt(world, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+}
+
 export function lineOfSight(world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number): boolean {
-  // Enter from the lower end so first contact is the lowest ray point inside the cover.
-  const descending = eyeHeight > targetHeight;
-  const lower = Math.min(eyeHeight, targetHeight);
-  const rise = Math.abs(targetHeight - eyeHeight);
+  const viewerGround = groundAt(world, from), targetGround = groundAt(world, to);
+  const eye = viewerGround + eyeHeight, target = targetGround + targetHeight;
   for (const { shape, height } of world.cover) {
-    const top = COVER_HEIGHT[height];
-    if (lower > top) continue;
-    const t = descending ? crossing(to, from, shape) : crossing(from, to, shape);
-    if (t === null) continue;
-    // A descending ray may clear the top but still end just behind eye-high cover.
-    if (lower + rise * t > top && (!descending || t * dist(from, to) > TARGET_COVER_DISTANCE)) continue;
-    // Only the viewer can look out from inside a piece of cover.
-    if (descending ? crossing(from, from, shape) === 0 : t === 0) continue;
-    return false;
+    const h = COVER_HEIGHT[height];
+    if (!world.zones.length && Math.min(eye, target) > h) continue;
+    const near = crossing(from, to, shape);
+    if (near === null || near === 0) continue; // The viewer can look out of their own cover.
+    if (eye + (target - eye) * near <= h + contactGround(world, from, to, near)) return false;
+
+    // The opposite face can sit on higher ground or meet a descending ray.
+    const far = crossing(to, from, shape);
+    if (far === null) continue;
+    const top = h + contactGround(world, to, from, far);
+    if (target + (eye - target) * far <= top) return false;
+    if (target <= top && viewerGround - targetGround < TARGET_COVER_RISE
+        && far * dist(from, to) <= TARGET_COVER_DISTANCE) return false;
   }
   return true;
 }

@@ -142,3 +142,38 @@ test('los: crouched behind low cover is unseen', async () => {
   assert.equal(lineOfSight(world, { x: 14, y: 6 }, stand, target, crouch), true);
   assert.equal(lineOfSight(world, { x: 18, y: 14 }, stand, target, crouch), true);
 });
+
+test('los: height lets the viewer see over', async () => {
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const { groundAt, lineOfSight } = await import('../../src/core2/los.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const from = { x: 10, y: 10 }, to = { x: 30, y: 10 };
+  const wall = { kind: 'box', x: 19, y: 8, w: 2, h: 4 } as const;
+  const hill = (x: number, ground: number) => ({
+    shape: { kind: 'circle', x, y: 10, r: 0.5 }, surface: 'grass', ground,
+  } as const);
+  world.cover = [makeCover('stone_wall_low', wall, 1)];
+  assert.equal(groundAt(world, from), 0);
+  assert.equal(lineOfSight(world, from, 1.6, to, 0.3), false);
+  world.zones = [hill(from.x, 6)];
+  assert.equal(groundAt(world, from), 6);
+  assert.equal(lineOfSight(world, from, 1.6, to, 0.3), true);
+  world.zones = [hill(to.x, 6)];
+  assert.equal(lineOfSight(world, from, 1.6, to, 0.3), true);
+  world.zones = [{ shape: wall, surface: 'ground', ground: 6 }];
+  assert.equal(lineOfSight(world, from, 1.6, to, 1.6), false);
+
+  // Only one face of the wall is raised. Its centre remains at ground level.
+  for (const edge of [19, 21]) {
+    world.zones = [hill(edge, 6)];
+    assert.equal(groundAt(world, { x: 20, y: 10 }), 0);
+    assert.equal(lineOfSight(world, from, 1.6, to, 1.6), false);
+    assert.equal(lineOfSight(world, to, 1.6, from, 1.6), false);
+  }
+
+  world.cover = [makeCover('stone_wall_low', { ...wall, x: 27 }, 1)];
+  for (const difference of [2.9999, 3, 3.0001]) {
+    world.zones = [hill(from.x, 4 + difference), hill(to.x, 4), hill(29, 4)];
+    assert.equal(lineOfSight(world, from, 1.6, to, 1), difference >= 3);
+  }
+});

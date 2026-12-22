@@ -1202,3 +1202,5 @@ S003.16 | missing file | was: the movement threshold data file was omitted from 
 S003.17 | missing file | was: stride data and the shared shape containment helper were omitted from Change | now: allow src/core2/data/index.ts to hold stride lengths, export containment from src/core2/scenario.ts for zone checks, and add the optional stride field and step event through the types register.
 
 S004.08 | missing file | was: the data table was read-only despite the new 1.5 m threshold | now: allow src/core2/data/index.ts to hold the specified target-side cover distance under rule 10, preserving the original check.
+
+S004.09 | missing file | was: the 3 m ground difference threshold had no data file in Change | now: allow src/core2/data/index.ts to hold that limit under rule 10, preserving the original check.
