@@ -11,7 +11,7 @@ import unlocks from '../../design/unlocks.json' with { type: 'json' };
 import { BLADE_R, DT, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
-import type { WeaponId } from '../../src/core/types.ts';
+import type { EnemyKind, WeaponId } from '../../src/core/types.ts';
 import { PAL } from '../../src/render/primitives.ts';
 import { checkStrings, loadDenyWords } from '../../tools/validate-data.ts';
 
@@ -80,14 +80,17 @@ test('effects: mortar has a hit row', () => checkHit('mortar', true));
 test('effects: bofors has a hit row', () => checkHit('bofors', true));
 test('effects: bayonet has a hit row', () => checkHit('bayonet', false));
 
-test('effects: sipahi rows', () => {
-  assert.deepEqual(effects.hit.find(row => 'enemy' in row && row.enemy === 'sipahi'), {
-    enemy: 'sipahi', flash: 'white', flashFrames: 2,
+function checkEnemyEffects(enemy: EnemyKind): void {
+  assert.deepEqual(effects.hit.find(row => 'enemy' in row && row.enemy === enemy), {
+    enemy, flash: 'white', flashFrames: 2,
   });
-  assert.deepEqual(effects.fall.find(row => row.enemy === 'sipahi'), {
-    enemy: 'sipahi', kind: 'shrink-fade', life: 0.25, blood: true,
+  assert.deepEqual(effects.fall.find(row => row.enemy === enemy), {
+    enemy, kind: 'shrink-fade', life: 0.25, blood: true,
   });
-});
+}
+
+test('effects: sipahi rows', () => checkEnemyEffects('sipahi'));
+test('effects: tez rows', () => checkEnemyEffects('tez'));
 
 function checkSound(id: string, event: string, expected: string, source: 'weapon' | 'enemy' = 'weapon'): void {
   const row = soundMap.find(item => item[source] === id && item.event === event);

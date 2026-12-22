@@ -16,9 +16,11 @@
   { "id": "mortar", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
   { "id": "bofors", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
   { "id": "bayonet", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },
-  { "enemy": "sipahi", "flash": "white", "flashFrames": 2 }
+  { "enemy": "sipahi", "flash": "white", "flashFrames": 2 },
+  { "enemy": "tez", "flash": "white", "flashFrames": 2 }
  ],
  "fall": [
-  { "enemy": "sipahi", "kind": "shrink-fade", "life": 0.25, "blood": true }
+  { "enemy": "sipahi", "kind": "shrink-fade", "life": 0.25, "blood": true },
+  { "enemy": "tez", "kind": "shrink-fade", "life": 0.25, "blood": true }
  ]
 }
