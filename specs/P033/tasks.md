@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.13 [SOL] [T1] Describe the hit effect as data
 - [x] P033.14 [SOL] [T1] Map the firing sound
 - [x] P033.15 [SOL] [T1] Map the impact sound
-- [ ] P033.16 [SOL] [T1] Decide the vibration
+- [x] P033.16 [SOL] [T1] Decide the vibration
 - [ ] P033.17 [SOL] [T1] Write the unlock popup row
 - [ ] P033.18 [SOL] [T1] Write the first-time hint
 - [ ] P033.19 [SOL] [T1] Check damage is counted by weapon

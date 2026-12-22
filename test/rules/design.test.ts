@@ -72,13 +72,13 @@ test('sound map: insas impact', () => checkSound('insas', 'impact', 'none'));
 test('sound map: lmg impact', () => checkSound('lmg', 'impact', 'none'));
 test('sound map: sniper impact', () => checkSound('sniper', 'impact', 'none'));
 
-test('haptics: insas row', () => {
-  assert.equal(haptics.find(row => row.weapon === 'insas')?.vibration, 'none');
-});
+function checkVibration(weapon: string, expected: string): void {
+  assert.equal(haptics.find(row => row.weapon === weapon)?.vibration, expected);
+}
 
-test('haptics: lmg row', () => {
-  assert.equal(haptics.find(row => row.weapon === 'lmg')?.vibration, 'none');
-});
+test('haptics: insas row', () => checkVibration('insas', 'none'));
+test('haptics: lmg row', () => checkVibration('lmg', 'none'));
+test('haptics: sniper row', () => checkVibration('sniper', 'none'));
 
 function checkUnlock(id: WeaponId): void {
   const unlock = unlocks.find(row => row.id === id);
