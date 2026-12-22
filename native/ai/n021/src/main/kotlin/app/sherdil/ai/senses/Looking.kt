@@ -38,12 +38,12 @@ private fun Soldier.concealed(world: World) =
     stance == Stance.PRONE && gait == Gait.STILL && world.terrain.surface(pos) == Surface.GRASS
 
 /** Seconds this foe needs to notice the soldier as things are now. It is infinite while he cannot see him. */
-internal fun noticeTime(world: World, foe: Foe): Double {
+internal fun noticeTime(world: World, foe: Foe, sense: Sense = Senses.of(world)[foe]): Double {
     val soldier = world.soldier
     val metres = distance(foe.pos, soldier.pos)
     val hidden = metres > Detect.CONCEALED_METRES && soldier.concealed(world)
     if (hidden || !canSee(world, foe, soldier)) return Double.POSITIVE_INFINITY
-    val seconds = noticeSeconds(metres, foe.kind.sight, soldier.stance, soldier.gait) * Senses.of(world)[foe].noticeFactor
+    val seconds = noticeSeconds(metres, foe.kind.sight, soldier.stance, soldier.gait) * sense.noticeFactor
     return if (metres > Detect.CLOSE_METRES) max(seconds, Detect.FASTEST_SECONDS) else seconds
 }
 
@@ -57,7 +57,7 @@ private fun look(world: World, foe: Foe, sense: Sense) {
     // A foe who sees him keeps looking. The others take turns, which saves most of the work.
     val turn = sense.seesNow || (world.tick + foe.id) % LOOK_EVERY == 0L
     val looks = turn && foe.hostile && !sense.far && !sense.asleep
-    val seconds = if (looks) noticeTime(world, foe) else Double.POSITIVE_INFINITY
+    val seconds = if (looks) noticeTime(world, foe, sense) else Double.POSITIVE_INFINITY
     sense.seesNow = seconds.isFinite()
     if (!sense.seesNow) return fade(sense)
     sense.lastSeen = world.soldier.pos
@@ -65,7 +65,7 @@ private fun look(world: World, foe: Foe, sense: Sense) {
     sense.lastSeenTick = world.tick
     val aware = sense.aware + FULL * DT / seconds
     // Adding up many small shares leaves dust, and dust must not cost him a tick.
-    learn(world, foe, if (aware > FULL - 1e-9) FULL else aware, world.soldier.pos)
+    learn(world, foe, sense, if (aware > FULL - 1e-9) FULL else aware, world.soldier.pos)
 }
 
 private fun fade(sense: Sense) {
