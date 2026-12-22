@@ -30,10 +30,16 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     /** Metres per second over the last tick, set by whatever moved this body. */
     var velocity = Vec2(0.0, 0.0)
 
+    /** Null when he wears none, or when it is broken. */
+    var vest: Armour? = null
+    var helmet: Armour? = null
+
     protected fun copyBody(from: Body) {
         heading = from.heading
         stance = from.stance
         velocity = from.velocity
+        vest = from.vest
+        helmet = from.helmet
     }
 
     protected fun digestBody(into: Digest) = with(into) {
@@ -43,6 +49,8 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
         add(heading)
         add(stance)
         add(velocity)
+        addOptional(vest) { it.digest(this) }
+        addOptional(helmet) { it.digest(this) }
     }
 }
 
@@ -194,6 +202,11 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
     var posture = Posture.OPEN
     var aiming = false
     var surrendered = false
+
+    init {
+        vest = kind.vest?.newVest()
+        helmet = kind.helmet?.newHelmet()
+    }
 
     fun copy() = Foe(id, kind, pos, hp, routine).also {
         it.copyBody(this)
