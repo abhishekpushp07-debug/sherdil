@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
-import { bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText } from '../../src/render/hud.ts';
+import { bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText, powerRows } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -16,6 +16,15 @@ function input(controls: Controls) {
   const { x, y } = movement(controls);
   return { mx: x, my: y, pick: -1 };
 }
+
+test('hud: buff list', () => {
+  const rows = powerRows({ gussa: 5, goli: 0, reveal: 0, tiranga: 12 });
+  assert.deepEqual(rows.map(({ key, seconds, share }) => [key, seconds, share]), [['gussa', 5, 0.5], ['tiranga', 12, 1]]);
+  const roshni = powerRows({ gussa: 0, goli: -0.1, reveal: 6.2, tiranga: 0 })[0];
+  assert.equal(roshni?.key, 'roshni');
+  assert.equal(roshni?.seconds, 7);
+  assert.equal(roshni?.share, 6.2 / 12);
+});
 
 test('HUD keeps its labels shaded over snow and fades back into the field', () => {
   const c = createCanvas(VIEW.w, VIEW.h).getContext('2d') as unknown as Ctx;

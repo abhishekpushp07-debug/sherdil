@@ -19,11 +19,11 @@ function remainingPower(player: PowerTimers, key: TimedPower): number {
   return player[key === 'roshni' ? 'reveal' : key];
 }
 
-export function powerRows(player: PowerTimers): { key: TimedPower; seconds: number; colour: string }[] {
+export function powerRows(player: PowerTimers): { key: TimedPower; seconds: number; colour: string; share: number }[] {
   const rows = [];
   for (const [key, colour] of TIMED_POWERS) {
     const seconds = remainingPower(player, key);
-    if (seconds > 0) rows.push({ key, seconds: Math.ceil(seconds), colour });
+    if (seconds > 0) rows.push({ key, seconds: Math.ceil(seconds), colour, share: Math.min(1, seconds / POWERS[key].seconds) });
   }
   return rows;
 }
@@ -71,7 +71,7 @@ function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
 export function drawPowers(c: Ctx, w: World, lang: Localize): void {
   c.save();
   let y = 179;
-  for (const { key, seconds, colour } of powerRows(w.p)) {
+  for (const { key, seconds, colour, share } of powerRows(w.p)) {
     const mid = y + 25;
     box(c, 491, y, 218, 50, PANEL, EDGE, 8);
     disc(c, 517, mid, 17, SHADE);
@@ -81,9 +81,8 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
     const timerX = 681;
     disc(c, timerX, mid, 18, SHADE, EDGE, 2);
     const start = -Math.PI / 2;
-    const progress = Math.min(1, remainingPower(w.p, key) / POWERS[key].seconds);
     c.beginPath();
-    c.arc(timerX, mid, 18, start, start + Math.PI * 2 * progress);
+    c.arc(timerX, mid, 18, start, start + Math.PI * 2 * share);
     c.strokeStyle = colour;
     c.lineWidth = 2.5;
     c.lineCap = 'round';

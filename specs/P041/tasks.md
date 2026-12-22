@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover (repaired)
 - [x] P041.26 [SOL] [T1] Refresh the paired ten-seed design runs after the two rule corrections
 - [x] P041.10 [SOL] [T1] Test the pickup radius (repaired)
-- [ ] P041.11 [SOL] [T1] Move HUD timers into a pure function
+- [x] P041.11 [SOL] [T1] Move HUD timers into a pure function (repaired)
 - [ ] P041.12 [SOL] [T5] Show a shrinking bar on each timer
 - [ ] P041.13 [SOL] [T5] Add a burst effect when a crate is taken
 - [ ] P041.14 [SOL] [T5] Show the power name when picked up
@@ -122,7 +122,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. The radius is
 ### P041.11  Move HUD timers into a pure function   [SOL] [T1]
 Goal:   powerRows gives every running power its seconds left and share of full time.
 Read:   src/render/hud.ts, src/core/data/arsenal.ts, test/app/hud.test.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-panels.ts, test/app/hud.test.ts
 Do:     1. Write the test "hud: buff list" with gussa at 5 and tiranga at 12. 2. Assert powerRows from hud.ts gives shares of 0.5 and 1 and skips the others. 3. Add share to each row, using POWERS for the full durations.
 Check:  npm run test:one -- "hud: buff list"
 Expect: 1 pass, 0 fail
