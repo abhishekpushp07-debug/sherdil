@@ -330,6 +330,24 @@ export function validate(raw: unknown, nowIso: string): Save {
   return save;
 }
 
+export function exportText(save: Save): string {
+  return JSON.stringify(save);
+}
+
+export function importText(text: string, nowIso: string): { kind: 'ok'; save: Save } | { kind: 'bad' } {
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { return { kind: 'bad' }; }
+  if (!record(value)) return { kind: 'bad' };
+  const save = migrate(value);
+  if (!save) return { kind: 'bad' };
+
+  // Complete profiles already passed strict validation in migrate.
+  if ('updatedAt' in value) return { kind: 'ok', save };
+
+  // Keep validated prototype stars when filling the rest of the profile.
+  return { kind: 'ok', save: { ...validate(save, nowIso), stars: save.stars } };
+}
+
 type Slot = { kind: 'valid'; save: Save } | { kind: 'partial'; value: Record<string, unknown> } | { kind: 'newer' };
 
 function readSlot(raw: string | null): Slot | undefined {

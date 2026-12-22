@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal, applyTotals } from '../../src/app/save.ts';
+import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal, applyTotals, exportText, importText } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
@@ -391,6 +391,33 @@ test('save saver: debounce', () => {
   change(6);
   advance(1000);
   assert.deepEqual(writes, [3, 4, 5, 6]);
+});
+
+test('save export: round trip', () => {
+  const save = newSave(repairTime);
+  save.lang = 1;
+  save.coins = 42;
+  save.best[1] = { seconds: 84.5, kills: 6 };
+  save.owned.uniforms = ['legacy-uniform'];
+  save.wearing.uniform = 'legacy-uniform';
+  save.seen = ['intro\nline', 'intro\nline'];
+  const text = exportText(save);
+  assert.doesNotMatch(text, /[\r\n]/);
+  assert.deepEqual(importText(text, repairTime), { kind: 'ok', save });
+
+  const { v: _version, ...unversioned } = save;
+  assert.deepEqual(importText(JSON.stringify(unversioned), repairTime), { kind: 'ok', save });
+
+  const old = { stars: { 1: 3, 22: 2 }, lang: 2, blood: false };
+  for (const profile of [old, { ...old, v: 0 }]) {
+    assert.deepEqual(importText(JSON.stringify(profile), repairTime), { kind: 'ok', save: migrate(profile) });
+  }
+
+  for (const bad of [
+    'junk', 'null', '[]', '{}', '{"v":1,"coins":42}', '{"v":0,"stars":{}}',
+    JSON.stringify({ ...save, v: 2 }), JSON.stringify({ ...save, lang: 7 }),
+    JSON.stringify({ ...unversioned, wearing: undefined }),
+  ]) assert.deepEqual(importText(bad, repairTime), { kind: 'bad' });
 });
 
 test('decode separates absent, corrupt, legacy and newer records', () => {

@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.16 [SOL] [T1] Keep coins from ever going negative
 - [x] P016.17 [SOL] [T1] Never overwrite a medal date
 - [x] P016.18 [SOL] [T1] Update totals when a mission ends
-- [ ] P016.19 [SOL] [T1] Export the save as text in dev
+- [x] P016.19 [SOL] [T1] Export the save as text in dev
 - [ ] P016.20 [SOL] [T5] Add dev keys for export and import
 - [ ] P016.21 [ASTRA] [T1] Survive a full or blocked storage
 - [ ] P016.22 [SOL] [T1] Add the two save notice strings
