@@ -230,3 +230,5 @@ P033.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P034.08 | wrong fact | was: the whole grenade sequence against one dummy always equals damage divided by cooldown | now: the weapon record permits overlapping hits. Compare the first impact against that single-hit reference and retain the full single-target measurement and any original deviation for balance review.
 
 P034.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Mirror the three translations in the design snapshot.
+
+P035.08 | wrong fact | was: the whole mortar sequence against one dummy always equals damage divided by cooldown | now: the weapon record permits overlapping hits. Compare the first impact against that single-hit reference and retain the full single-target measurement and any original deviation for balance review.
