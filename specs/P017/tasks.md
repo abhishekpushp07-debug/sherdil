@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.13 [SOL] [T1] Redraw in the new language at once
 - [x] P017.14 [SOL] [T5] Show version and player id
 - [x] P017.15 [SOL] [T5] Open the privacy link safely
-- [ ] P017.16 [SOL] [T5] Build the credits screen
+- [x] P017.16 [SOL] [T5] Build the credits screen
 - [ ] P017.17 [SOL] [T1] Link settings to the credits screen
 - [ ] P017.18 [SOL] [T1] Add the hidden reset button to the design
 - [ ] P017.19 [SOL] [T1] Time the three second hold

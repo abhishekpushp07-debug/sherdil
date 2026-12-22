@@ -1,3 +1,4 @@
+import { createCreditsController } from '../app/credits.ts';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
@@ -520,6 +521,7 @@ applySettings(null, preferences, settingsHooks);
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
+  credits: createCreditsController({ t: L, getPressed }),
   settings: createSettingsController({
     version: packageMetadata.version,
     getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
