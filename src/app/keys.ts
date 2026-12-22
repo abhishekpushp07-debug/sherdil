@@ -13,3 +13,7 @@ export function keyVector(held: ReadonlySet<string>): { x: number; y: number } {
   const scale = x !== 0 && y !== 0 ? Math.SQRT1_2 : 1;
   return { x: x * scale, y: y * scale };
 }
+
+export function clearKeys(): Set<string> {
+  return new Set();
+}
