@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { press, release, startStory, tick as tickStory } from '../../src/app/story.ts';
 import { heartbeat } from '../../src/audio/sfx.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { fxNew, fxStep, hurtAlpha } from '../../src/render/fx.ts';
@@ -36,4 +37,17 @@ test('comfort: skip times are 0.5, 1 and 2 seconds', () => {
   }
   assert.equal(skipProgress(-0.5, 'short'), 0);
   assert.equal(skipProgress(NaN, 'normal'), 0);
+});
+
+test('comfort: a long choice needs two seconds to skip', () => {
+  const heldAt = 500;
+  const held = press(startStory('intro'), heldAt);
+  const holdMs = skipSeconds('long') * 1000;
+  assert.equal(tickStory(held, heldAt + 1999, holdMs), null);
+  const early = release(held, heldAt + 1999, holdMs);
+  assert.equal(early.kind, 'card');
+  if (early.kind === 'card') assert.equal(early.index, 1);
+  assert.equal(tickStory(held, heldAt + 2000, holdMs)?.kind, 'done');
+  assert.equal(release(held, heldAt + 2000, holdMs).kind, 'done');
+  assert.equal(tickStory(held, heldAt + 1000)?.kind, 'done');
 });

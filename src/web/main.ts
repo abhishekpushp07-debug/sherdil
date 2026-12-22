@@ -803,6 +803,7 @@ const storyCards = createStoryController('intro', set => {
   invalidate();
 }, {
   t: L, art: { intro: stills, campaign: epilogue },
+  holdChoice: () => preferences.comfort.holdSkip,
   reduced: () => !!reducedMotion?.matches,
   invalidate: () => { if (!pageAway) invalidate(); },
 });

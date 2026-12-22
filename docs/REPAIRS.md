@@ -1102,3 +1102,5 @@ P079.14 | missing file | The scrim is owned by the field header.
 P079.16 | missing file | Separate preference checks into comfort-options.test.ts. Old same-tick resets in two tests contradicted the flash limit. Preserve the original lifetime and check the new repeat guard.
 
 P079.17 | missing file | Keep skip, radio, vibration and persistence cases together in comfort-options.test.ts.
+
+P079.18 | missing file | The browser starts the story controller. Use its existing clock and pass the saved choice from the browser.

@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.15 [SOL] [T1] Keep blinking under three per second
 - [x] P079.16 [SOL] [T1] Check every other pulse and flash (repaired)
 - [x] P079.17 [SOL] [T1] Choose how long hold-to-skip takes (repaired)
-- [ ] P079.18 [SOL] [T1] Use the chosen hold time in the story
+- [x] P079.18 [SOL] [T1] Use the chosen hold time in the story (repaired)
 - [ ] P079.19 [SOL] [T1] Make vibration fully optional
 - [ ] P079.20 [SOL] [T1] Format numbers in the chosen style
 - [ ] P079.21 [SOL] [T1] Show numbers in that style everywhere
@@ -184,7 +184,7 @@ If stuck: Normal must stay one second, the time the story cards use today.
 ### P079.18  Use the chosen hold time in the story   [SOL] [T1]
 Goal:   Story cards skip only after the hold time chosen in the save.
 Read:   src/app/story.ts, src/web/main.ts, src/render/comfort.ts
-Change: src/app/story.ts, src/web/main.ts, test/app/comfort.test.ts
+Change: src/app/story.ts, src/web/main.ts, test/app/comfort-options.test.ts
 Do:     1. Write the test "comfort: a long choice needs two seconds to skip". 2. Let tick and release in story.ts take the hold milliseconds instead of the fixed 1000. 3. In main.ts pass skipSeconds of the saved choice and draw a bar from skipProgress while held. 4. A release before the hold time still goes to the next card.
 Check:  npm run test:one -- "comfort: a long choice"
 Expect: 1 pass, 0 fail

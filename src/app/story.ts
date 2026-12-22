@@ -1,3 +1,4 @@
+import { skipProgress, skipSeconds, type Comfort } from '../render/comfort.ts';
 import { drawTiranga } from '../render/tiranga.ts';
 import { drawScreen } from './drawScreen.ts';
 import { SCREENS } from './screens.ts';
@@ -67,14 +68,14 @@ export function press(state: StoryState, nowMs: number): StoryState {
   return { ...state, pressedAt: nowMs };
 }
 
-export function tick(state: StoryState, nowMs: number): StoryDone | null {
-  if (state.kind === 'done' || state.pressedAt === null || nowMs - state.pressedAt < STORY_HOLD_MS) return null;
+export function tick(state: StoryState, nowMs: number, holdMs = STORY_HOLD_MS): StoryDone | null {
+  if (state.kind === 'done' || state.pressedAt === null || nowMs - state.pressedAt < holdMs) return null;
   return { kind: 'done', set: state.set };
 }
 
-export function release(state: StoryState, nowMs: number): StoryState {
+export function release(state: StoryState, nowMs: number, holdMs = STORY_HOLD_MS): StoryState {
   if (state.kind === 'done' || state.pressedAt === null || nowMs < state.pressedAt) return state;
-  return tick(state, nowMs) ?? next(state);
+  return tick(state, nowMs, holdMs) ?? next(state);
 }
 
 export function cancel(state: StoryState): StoryState {
@@ -99,13 +100,18 @@ export type StoryController = Controller & {
 };
 
 export function createStoryController(set: StorySet, onDone?: (set: StorySet, nowMs: number) => void,
-  view?: { t: (key: string) => string; art: StoryArt; reduced: () => boolean; invalidate(): void },
+  view?: {
+    t: (key: string) => string; art: StoryArt; reduced: () => boolean; invalidate(): void;
+    holdChoice?: () => Comfort['holdSkip'];
+  },
 ): StoryController {
   let state: StoryState = startStory(set);
   let previous: StoryCard | undefined;
   let changedAt = 0;
   let waitMs = 0;
   let destination: (() => void) | undefined;
+  const holdChoice = () => view?.holdChoice?.() ?? 'normal';
+  const holdMs = () => skipSeconds(holdChoice()) * 1000;
   function update(nextState: StoryState, nowMs: number): void {
     if (nextState === state) return;
     previous = state.kind === 'card' && nextState.kind === 'card' ? state : undefined;
@@ -134,13 +140,13 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       if (previous && alpha < 1) paint(c, previous, view.art, view.t, seconds, 1);
       else previous = undefined;
       paint(c, state, view.art, view.t, seconds, alpha);
-      if (previous || (flag && !still)) view.invalidate();
+      if (previous || (flag && !still) || state.pressedAt !== null) view.invalidate();
       line(c, 40, 681, 680, 681, GOLD, 2);
       box(c, advance.x, advance.y, advance.w, advance.h, GOLD, undefined, 12);
       text(c, view.t(advance.content), 360, 1115, 32, NIGHT, 'center', true);
       drawScreen(c, hint, view.t);
       if (state.pressedAt !== null) {
-        const progress = Math.max(0, Math.min(1, (now - state.pressedAt) / STORY_HOLD_MS));
+        const progress = skipProgress((now - state.pressedAt) / 1000, holdChoice());
         line(c, 221, 1153, 221 + 278 * progress, 1153, '#844918', 4);
       }
     },
@@ -169,10 +175,10 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
       if (waitMs > 0 && nowMs - changedAt < waitMs) return;
       state = press(state, nowMs);
     },
-    up(nowMs) { update(release(state, nowMs), nowMs); },
+    up(nowMs) { update(release(state, nowMs, holdMs()), nowMs); },
     cancel() { state = cancel(state); },
     tick(nowMs) {
-      const done = tick(state, nowMs);
+      const done = tick(state, nowMs, holdMs());
       if (done) update(done, nowMs);
     },
   };
