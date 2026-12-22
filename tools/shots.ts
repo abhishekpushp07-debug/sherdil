@@ -14,6 +14,7 @@ import { ICON_IDS, drawIcon } from '../src/render/icons.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { MissionDef, ObstacleKind, PickupKind, WeaponId } from '../src/core/types.ts';
 import { PAL, box, drawEnemy, drawObstacle, drawPickup, drawSoldier, drawWorld, fxNew, fxStep, type Ctx } from '../src/render/draw.ts';
+import { camera } from '../src/render/navigation.ts';
 import { drawPlan } from '../src/render/plan.ts';
 
 const OUT = 'out/fig';
@@ -106,6 +107,33 @@ function weaponShot(id: WeaponId, level: number): void {
     w.enemies.forEach((e, k) => { const h = home[k]; if (h) e.pos = { x: h.x, y: h.y }; e.touchCd = 9; }); // dummies stand still and never hit back
     if (left < 0 && (WEAPONS[id].pattern === 'orbit' || w.events.some((e) => e.type === 'fire' || e.type === 'rail'))) left = after;
     else if (left > 0) left--;
+  }
+  if (id === 'bofors') {
+    // The barrage can scatter outside the phone. Frame all the actual marks and
+    // outline the live viewport, without moving a dummy or changing the seed.
+    const cam = camera(w);
+    const pad = 220; // 160 px maximum radius + 50 px scatter + a small margin
+    const width = VIEW.w + pad * 2, height = VIEW.h + 2 * (pad + 64);
+    const full = createCanvas(width, height);
+    const c = ctxOf(full);
+    c.fillStyle = PAL.snowDeep;
+    c.fillRect(0, 0, width, height);
+    c.translate(pad, pad + 64);
+    drawWorld(c, w, fx, L, null, false);
+    c.strokeStyle = PAL.voidBlue;
+    c.lineWidth = 3;
+    c.strokeRect(0, 0, VIEW.w, VIEW.h);
+    const spec = WEAPONS.bofors.levels[level - 1]!;
+    if (w.blasts.length !== spec.count) throw new Error('Incomplete barrage');
+    for (const b of w.blasts) {
+      const x = b.pos.x - cam.x + pad, y = b.pos.y - cam.y + pad + 64;
+      if (b.r !== spec.area || Math.min(x, width - x, y, height - y) < b.r)
+        throw new Error('Bofors warning cropped or wrong radius');
+    }
+    const crop = createCanvas(520, Math.round(520 * height / width));
+    crop.getContext('2d').drawImage(full, 0, 0, 520, crop.height);
+    saveJpg(crop, `wpn_${id}_${level}`);
+    return;
   }
   drawWorld(ctxOf(cv), w, fx, L);
   const crop = createCanvas(520, 520);

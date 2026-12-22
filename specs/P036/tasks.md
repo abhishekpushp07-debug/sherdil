@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P036.19 [SOL] [T1] Check damage is counted by weapon
 - [x] P036.20 [SOL] [T1] Check seconds-to-kill
 - [x] P036.21 [ASTRA] [T5] Bench it in a crowd
+- [x] P036.26 [SOL] [T1] Keep the full Bofors barrage in a single range image
 - [ ] P036.22 [SOL] [T5] Look at the range pictures
 - [ ] P036.23 [SOL] [T5] Write the as-built note
 - [ ] P036.24 [SOL] [T1] Run the izzat check on new text
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P036.26  Keep the full Bofors barrage in a single range image   [SOL] [T1]
+Goal:   Show warnings scattered beyond the phone viewport.
+Read:   tools/shots.ts
+Change: tools/shots.ts
+Do:     Measure all active shell bounds and show the playable viewport inside a larger inspection image.
+Check:  LOOK: node tools/shots.ts weapons and open Bofors levels 1, 4 and 8.
+Expect: Complete circles including scattered warnings, with the player viewport identified.
+If stuck: Keep the same indicators in both game views.
