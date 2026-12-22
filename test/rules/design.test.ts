@@ -37,6 +37,7 @@ function checkMissionMusic(mission: number, track: string): void {
 
 test('music map: m1', () => checkMissionMusic(1, 'ladai'));
 test('music map: m2', () => checkMissionMusic(2, 'ladai'));
+test('music map: m3', () => checkMissionMusic(3, 'ladai'));
 
 function checkFire(id: string, kind: string) {
   const fire = effects.fire.find(row => row.id === id);
