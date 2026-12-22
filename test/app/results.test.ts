@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsShown, resultView, starCues, starsShown, statRows } from '../../src/app/results.ts';
+import { coinsShown, resultView, rewardLine, starCues, starsShown, statRows } from '../../src/app/results.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
 const won: Readonly<RunResult> = {
@@ -48,4 +50,23 @@ test('results: coins count up and stop at the total', () => {
   assert.equal(coinsShown(55, 0, 0.5), 27);
   assert.equal(coinsShown(55.9, 0, 10), 55);
   assert.equal(coinsShown(-1, 0, 10), 0);
+});
+
+test('results: reward line shows only on a first win', () => {
+  const examples = [
+    [1, ['card.name.lmg']], [8, ['card.name.jacket']], [9, ['card.name.saathi.gunner', 'card.name.saathi.medic']],
+    [10, ['menu.endless']],
+  ] as const;
+  for (const [id, expected] of examples) {
+    const line = rewardLine(missionById(id).reward, false);
+    assert.deepEqual(line, expected);
+    assert.ok(line);
+    for (const key of line) {
+      const row = STRINGS[key];
+      assert.equal(row?.length, 3, key);
+      assert.ok(row?.every(word => word.trim().length > 0), key);
+    }
+  }
+  assert.equal(rewardLine(missionById(11).reward, false), null);
+  assert.equal(rewardLine(missionById(1).reward, true), null);
 });

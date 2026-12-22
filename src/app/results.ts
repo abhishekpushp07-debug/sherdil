@@ -1,5 +1,5 @@
 import { clamp } from '../core/geom.ts';
-import type { RunResult } from '../core/types.ts';
+import type { Reward, RunResult } from '../core/types.ts';
 import { clockText, numberText } from './format.ts';
 
 type ResultFacts = Readonly<Pick<RunResult, 'mission' | 'seconds' | 'kills' | 'damageTaken'>>;
@@ -52,4 +52,15 @@ export function coinsShown(total: number, stars: number, elapsedSeconds: number)
   const coins = Math.floor(total);
   if (countSeconds >= 1 - TIME_EPSILON) return coins;
   return Math.floor(coins * countSeconds + TIME_EPSILON);
+}
+
+export function rewardLine(reward: Reward, alreadyWon: boolean): readonly string[] | null {
+  if (alreadyWon) return null;
+  switch (reward.kind) {
+    case 'weapon':
+    case 'passive': return [`card.name.${reward.id}`];
+    case 'saathi': return reward.kinds.map(kind => `card.name.saathi.${kind}`);
+    case 'mode': return ['menu.endless'];
+    case 'coins': return null;
+  }
 }
