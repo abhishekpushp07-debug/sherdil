@@ -155,3 +155,18 @@ test('saathi tiranga rate', () => {
   const ratio = counts[1]! / counts[0]!;
   assert.ok(ratio >= 1.4 && ratio <= 1.6, `volley ratio: ${ratio}`);
 });
+
+test('saathi night sight limit', () => {
+  const { world, enemy } = scenario('marksman', 400);
+  const night = missionById(5).modifiers.night;
+  assert.ok(night);
+  world.m = { ...world.m, modifiers: { ...world.m.modifiers, night: { ...night, vision: 200 } } };
+  updateSaathi(world);
+  assert.equal(firedRounds(world), 0);
+  assert.equal(enemy.hp, enemy.maxHp);
+
+  world.goal.flare = 5;
+  for (let tick = 0; tick < 7 && enemy.hp === enemy.maxHp; tick++) updateSaathi(world);
+  assert.equal(firedRounds(world), 1);
+  assert.equal(enemy.maxHp - enemy.hp, 60);
+});

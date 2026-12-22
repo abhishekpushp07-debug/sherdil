@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.12 [SOL] [T1] Test gussa doubles saathi damage (repaired)
 - [x] P040.26 [SOL] [T1] Expire boosted squad cooldowns on their intended tick
 - [x] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again (repaired)
-- [ ] P040.14 [SOL] [T1] Test saathi obey the night sight limit
+- [x] P040.14 [SOL] [T1] Test saathi obey the night sight limit (repaired)
 - [ ] P040.15 [SOL] [T5] Draw four saathi icons by code
 - [ ] P040.16 [SOL] [T5] Place saathi icons on their cards
 - [ ] P040.17 [SOL] [T1] Return saathi card numbers from the table
@@ -149,7 +149,7 @@ If stuck: Delays round up to whole ticks, so compare counts over many shots rath
 ### P040.14  Test saathi obey the night sight limit   [SOL] [T1]
 Goal:   A test proves saathi cannot shoot into the dark and can again while a flare is up.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi night sight limit" on a copy of mission 1 with night added. 2. Use vision 200, a sniper saathi and an enemy 400 pixels away. 3. Assert no hit in the dark, then set goal.flare to 5 and assert a hit.
 Check:  npm run test:one -- "saathi night sight"
 Expect: 1 pass, 0 fail
