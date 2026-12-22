@@ -77,3 +77,17 @@ test('top: brain two', () => {
     assert.equal(w.p.hp, hp - damage * w.m.scale.dmg);
   }
 });
+
+test('top: brain three', () => {
+  for (const tick of [0, 1]) {
+    const w = fresh();
+    w.tick = tick;
+    const pos = { x: w.p.pos.x + 200, y: w.p.pos.y };
+    const gun = spawn(w, 'top', pos, 0, false);
+    for (let i = 0; i < 1 / DT; i++) updateEnemies(w);
+
+    assert.equal(gun.pos.y, pos.y);
+    const expected = tick === 0 ? pos.x : pos.x + ENEMIES.top.speed;
+    assert.ok(Math.abs(gun.pos.x - expected) < 1e-8);
+  }
+});
