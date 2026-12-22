@@ -1,6 +1,6 @@
 import { FLAG_POLE_X, flagBands, flagPose, GROUND_Y, poleTop, soldierPoint } from '../app/endings.ts';
 import { NIGHT } from './cover.ts';
-import { box, disc, line, PAL, type Ctx } from './primitives.ts';
+import { box, disc, hash, line, PAL, type Ctx } from './primitives.ts';
 
 export type RidgeArt = { ridge: HTMLImageElement; climb: HTMLImageElement };
 export type PeakView = (c: Ctx, t: number) => boolean;
@@ -53,14 +53,20 @@ function snow(c: Ctx, t: number): void {
   const opacity = 1 - flagPose(t).cloth;
   if (!opacity) return;
   c.save();
-  c.globalAlpha *= opacity;
+  const alpha = c.globalAlpha * opacity;
   for (let i = 0; i < 115; i++) {
-    const speed = 52 + i % 13 * 5.8;
-    const x = 36 + (i * 211 + speed * .37 * t + 7 * Math.sin(t * 1.7 + i)) % 654;
-    const y = 150 + (i * 499 + speed * t) % 780;
-    // Keep the entire hoist, fly, and finial free of snow during the reveal.
-    if (t >= 3 && x >= 349 && x <= 603 && y >= 225 && y <= 571) continue;
-    line(c, x, y, x + 1.1, y + speed * .038, '#f5faffbd', .85 + i % 4 * .24);
+    // Independent start positions avoid the marching rows produced by a common stride.
+    const depth = hash(i, 1), speed = 37 + depth * 78;
+    const phase = t * (1.1 + hash(i, 2)) + hash(i, 3) * 6.28;
+    const drift = speed * .31 * t + 6 * Math.sin(phase);
+    const x = 28 + (hash(i, 4) * 664 + drift + 664) % 664;
+    const y = 150 + (hash(i, 5) * 780 + speed * t) % 780;
+    // Start clearing the flag area a little before the hoist to avoid a sudden cut.
+    const gap = Math.max(349 - x, x - 603, 225 - y, y - 571);
+    const clear = Math.max(0, Math.min(1, Math.max((3 - t) * 2, gap / 30)));
+    if (!clear) continue;
+    c.globalAlpha = alpha * (.34 + depth * .5) * clear;
+    line(c, x, y, x + depth * .85 + .27 * Math.cos(phase), y + speed * .027, '#f5faff', .64 + depth * .99);
   }
   c.restore();
 }
