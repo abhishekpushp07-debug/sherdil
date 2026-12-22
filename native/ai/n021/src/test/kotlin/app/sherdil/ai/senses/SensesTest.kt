@@ -9,6 +9,7 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
@@ -247,6 +248,30 @@ class SensesTest {
         // Close up there is no such limit.
         val close = duel(6.0).also { it.soldier.gait = Gait.SPRINT }
         assertEquals(0.32 * 0.3, noticeTime(close, close.foes[0]), 1e-12)
+    }
+
+    @Test
+    fun `Senses · prone and concealed is unseen past eight metres`() {
+        fun lying(metres: Double, kind: FoeKind = FoeKind.BANDOOKCHI, surface: Surface = Surface.GRASS, stance: Stance = Stance.PRONE, weather: Weather = Weather.CLEAR) =
+            duel(metres, kind, surface = surface, weather = weather).also { it.soldier.stance = stance }
+        fun aware(world: World, input: Input = Input()): Double {
+            GAME.play(world, 90, input)
+            return world.sense.aware
+        }
+
+        for (kind in FoeKind.entries) {
+            assertEquals(0.0, aware(lying(8.1, kind)), "$kind found him in the grass at 8.1 m")
+            assertEquals(100.0, aware(lying(8.0, kind)), "$kind missed him at 8 m")
+        }
+        assertEquals(0.0, aware(lying(100.0, FoeKind.NISHANCHI)))
+        assertEquals(0.0, aware(lying(9.0, weather = Weather.DUSK)))
+
+        // Without grass, or as soon as he crawls or rises, he can be noticed as usual.
+        assertEquals(100.0, aware(lying(9.0, surface = Surface.GROUND)))
+        assertEquals(100.0, aware(lying(9.0, surface = Surface.SNOW)))
+        assertEquals(100.0, aware(lying(9.0), Input(mx = 1.0)))
+        assertEquals(100.0, aware(lying(9.0, stance = Stance.CROUCH)))
+        assertEquals(100.0, aware(lying(9.0, stance = Stance.STAND)))
     }
 
     @Test

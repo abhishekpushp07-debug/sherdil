@@ -3,7 +3,9 @@ package app.sherdil.ai.senses
 import app.sherdil.rules.DT
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Surface
 import app.sherdil.rules.World
 import app.sherdil.rules.canSee
 import app.sherdil.rules.distance
@@ -28,11 +30,16 @@ fun detectSeconds(metres: Double, range: Double): Double = with(Detect) {
 fun noticeSeconds(metres: Double, range: Double, stance: Stance, gait: Gait) =
     detectSeconds(metres, range) * stance.row.notice * gait.notice
 
+/** Grass hides a man who lies still in it. */
+private fun Soldier.concealed(world: World) =
+    stance == Stance.PRONE && gait == Gait.STILL && world.terrain.surface(pos) == Surface.GRASS
+
 /** Seconds this foe needs to notice the soldier as things are now. It is infinite while he cannot see him. */
 internal fun noticeTime(world: World, foe: Foe): Double {
     val soldier = world.soldier
-    if (!canSee(world, foe, soldier)) return Double.POSITIVE_INFINITY
     val metres = distance(foe.pos, soldier.pos)
+    val hidden = metres > Detect.CONCEALED_METRES && soldier.concealed(world)
+    if (hidden || !canSee(world, foe, soldier)) return Double.POSITIVE_INFINITY
     val seconds = noticeSeconds(metres, foe.kind.sight, soldier.stance, soldier.gait) * Senses.of(world)[foe].noticeFactor
     return if (metres > Detect.CLOSE_METRES) max(seconds, Detect.FASTEST_SECONDS) else seconds
 }

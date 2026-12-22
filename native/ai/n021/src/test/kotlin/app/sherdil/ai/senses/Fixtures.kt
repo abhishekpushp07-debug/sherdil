@@ -6,11 +6,14 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
+import app.sherdil.rules.Zone
 import java.nio.file.Path
 import kotlin.io.path.readText
 import kotlin.math.PI
@@ -28,12 +31,15 @@ fun duel(
     cover: List<Cover> = emptyList(),
     weather: Weather = Weather.CLEAR,
     lamps: List<Vec2> = emptyList(),
+    /** What the soldier stands or lies on. */
+    surface: Surface = Surface.GROUND,
 ): World {
     val foe = Foe(3, kind, SOLDIER_AT.copy(y = SOLDIER_AT.y - metres), kind.hp, Routine.Stand)
     foe.heading = PI
     return World(
         seed = 1, size = Size(100.0, 300.0), soldier = Soldier(0, SOLDIER_AT, 100.0), nextId = 100,
         foes = listOf(foe), cover = cover, weather = weather, lamps = lamps,
+        zones = listOf(Zone(Shape.Circle(SOLDIER_AT.x, SOLDIER_AT.y, 3.0), surface, ground = 0.0)),
     )
 }
 
