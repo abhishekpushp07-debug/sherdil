@@ -168,3 +168,12 @@ After Mission 10, the soldier climbs to the other three members of the patrol. T
 
 - V006.17 keeps the 16 Josh flecks in the existing 3D impact batch. The arc rises behind the soldier, and small gold centers fall off across the view ray. The camera test covers ten clock samples in three views. A Mission 1 WebGL check showed a clear ring before the cards, including when the camera was close to the arriving soldier.
 - V006.18 synchronizes light and fog with the flare. Mission 5 WebGL samples of the same region measured brightness 60.02 at night, 89.2 during ignition, 118.03 at full illumination and 92.26 as the light faded. The simulation's sight change remains immediate.
+
+## V007 · Worn equipment
+
+| Pockets | How to inspect | Checks |
+| --- | --- | --- |
+| V007.01–07 | Turn the Chowki sentry from brow to nape. The standard shell has stitched seams. Net cords follow the dome. The snow cover has a gathered hem. Stowed glacier goggles, ochre binding and weathered brass change the silhouette or surface. | The helmet suite checks the cache, triangle limits, non-degenerate surfaces, sleeve and headband colours. All share the existing cloth atlas. |
+| V007.08 | Look along the optic and handguard in Close 3D. | All eight finishes have different vertex colours. Gloves, sights, joint weights, normals and the barrel profile stay in place. |
+| V007.09 and .12 | View the left sleeve from the side with the rifle raised and lowered. | The first design sat inside the pouch. Three inward rays now reach each exposed stripe before the pouch. The cloth panel exchanges two radial sections for the embroidery. |
+| V007.10–11 | Change the outfit and return to Chowki. Reopen the game. | Both animated portraits share the mission skin. The opening camera still comes to rest and the Chowki gaze remains independent of the hands. Static fallback images and campaign story art retain their original costume. |
