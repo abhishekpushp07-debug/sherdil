@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.02 [SOL] [T1] Add card name strings
 - [x] P024.03 [SOL] [T1] Add labels for the changing numbers
 - [x] P024.04 [SOL] [T1] Describe the frame of a card (repaired)
-- [ ] P024.05 [SOL] [T1] Add weapon numbers to the card
+- [x] P024.05 [SOL] [T1] Add weapon numbers to the card (repaired)
 - [ ] P024.06 [SOL] [T1] Add passive numbers to the card
 - [ ] P024.07 [SOL] [T1] Add saathi card numbers
 - [ ] P024.08 [SOL] [T1] Add the heal card numbers
@@ -67,7 +67,7 @@ If stuck: A saathi choice with add equal to null is the squad upgrade, not a new
 ### P024.05  Add weapon numbers to the card   [SOL] [T1]
 Goal:   A weapon card lists only the values that differ from the current level, read from the table.
 Read:   src/app/cards.ts, src/core/data/arsenal.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/cards.ts, test/app/card-values.test.ts
 Do:     1. Write the test "cards: weapon numbers for every level". 2. For level 1 list damage, wait and count; later list only changed values as from and to. 3. Loop over all seven weapons and levels 1 to 8. 4. Assert each value equals the table row.
 Check:  npm run test:one -- "cards: weapon numbers"
 Expect: 1 pass, 0 fail

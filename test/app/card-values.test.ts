@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describe } from '../../src/app/cards.ts';
+import { MAX_WEAPON_LEVEL, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
@@ -31,4 +32,35 @@ test('cards: describe gives name, tag and text', () => {
     icon: 'heal', nameKey: 'card.name.heal', tag: { kind: 'heal' }, textKey: 'card.heal',
   });
   assert.deepEqual(world, before);
+});
+
+test('cards: weapon numbers for every level', () => {
+  const world = worldForCards();
+  for (const id of WEAPON_IDS) {
+    for (let level = 1; level <= MAX_WEAPON_LEVEL; level++) {
+      world.p.weapons[id] = level - 1;
+      const rows = describe({ kind: 'weapon', id, toLevel: level }, world).numbers;
+      const stats = WEAPONS[id].levels[level - 1]!;
+      const before = WEAPONS[id].levels[level - 2];
+      const expected = new Map([
+        ['card.num.damage', [before?.damage, stats.damage]],
+        ['card.num.wait', [before?.cooldown, stats.cooldown]],
+        ['card.num.count', [before?.count, stats.count]],
+      ]);
+      if (before) {
+        expected.set('card.num.area', [before.area, stats.area]);
+        expected.set('card.num.pierce', [before.pierce, stats.pierce]);
+        for (const [key, [from, to]] of expected) {
+          if (from === to) expected.delete(key);
+        }
+      }
+      const message = `${id} level ${level}`;
+      assert.ok(rows.length > 0, message);
+      assert.equal(rows.length, expected.size, message);
+      for (const row of rows) {
+        assert.deepEqual([row.from, row.to], expected.get(row.key), message);
+        expected.delete(row.key);
+      }
+    }
+  }
 });

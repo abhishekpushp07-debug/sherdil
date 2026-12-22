@@ -96,3 +96,5 @@ P023.20 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src
 P023.21 | missing file | was: src/web/audio.ts, src/web/main.ts, test/app/hud.test.ts | now: src/web/audio.ts, src/web/main.ts, test/app/hud-heart.test.ts. Follow the live split HUD and keep focused checks with their renderer.
 
 P024.04 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/cards.ts, test/app/card-values.test.ts. Keep card values and touch selection independently testable.
+
+P024.05 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/cards.ts, test/app/card-values.test.ts. Keep card values and touch selection independently testable.
