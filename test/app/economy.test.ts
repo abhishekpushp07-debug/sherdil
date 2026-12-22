@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { killCoins, winCoins } from '../../src/app/economy.ts';
+import { killCoins, lossCoins, winCoins } from '../../src/app/economy.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 
 test('economy: a win pays by stars', () => {
@@ -10,4 +10,9 @@ test('economy: a win pays by stars', () => {
 
 test('economy: every ten kills pay one coin', () => {
   assert.deepEqual([-10, 0, 9, 10, 19, 650].map(killCoins), [0, 0, 0, 1, 1, 65]);
+});
+
+test('economy: a loss pays a fifth of the mission coins', () => {
+  assert.equal(lossCoins(missionById(1)), 24);
+  assert.equal(lossCoins(missionById(20)), 100);
 });

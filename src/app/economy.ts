@@ -7,3 +7,7 @@ export function winCoins(mission: Pick<MissionDef, 'coins'>, stars: number): num
 export function killCoins(kills: number): number {
   return Math.floor(Math.max(0, kills) / 10);
 }
+
+export function lossCoins(mission: Pick<MissionDef, 'coins'>): number {
+  return Math.round(mission.coins * 0.2);
+}
