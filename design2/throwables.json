@@ -1,0 +1,65 @@
+[
+ {
+  "id": "frag",
+  "name": "Hath-gola",
+  "effect": "150 damage at the centre falling to 0 at 6 m. Fuse 3.5 s; can be cooked up to 3 s. Noise 150 m.",
+  "carry": 4,
+  "weight": 5
+ },
+ {
+  "id": "smoke",
+  "name": "Dhuaan",
+  "effect": "A 6 m cloud for 15 s that blocks sight both ways. Enemies fire blind at 15% accuracy.",
+  "carry": 3,
+  "weight": 4
+ },
+ {
+  "id": "stun",
+  "name": "Chakachaundh",
+  "effect": "Blinds and deafens everyone within 7 m who faces it for 4 s, the soldier included.",
+  "carry": 3,
+  "weight": 4
+ },
+ {
+  "id": "firebottle",
+  "name": "Aag ki botal",
+  "effect": "A 4 m fire for 8 s doing 15 a second; flushes cover; spreads to wood and dry grass.",
+  "carry": 2,
+  "weight": 5
+ },
+ {
+  "id": "c4",
+  "name": "C4",
+  "effect": "Placed by hand in 2 s, set off by remote. 300 damage, 7 m. Needed for marked targets.",
+  "carry": 3,
+  "weight": 8
+ },
+ {
+  "id": "claymore",
+  "name": "Claymore",
+  "effect": "Faces one way. A 60 degree, 12 m cone, 200 damage, triggered by enemies only.",
+  "carry": 2,
+  "weight": 10
+ },
+ {
+  "id": "decoy",
+  "name": "Patakha",
+  "effect": "Crackles like rifle fire for 6 s; enemies within 40 m investigate it.",
+  "carry": 3,
+  "weight": 2
+ },
+ {
+  "id": "flare",
+  "name": "Mashaal",
+  "effect": "Lights 30 m for 20 s for both sides; warms like a fire for cold; white-outs night vision.",
+  "carry": 2,
+  "weight": 3
+ },
+ {
+  "id": "stone",
+  "name": "Patthar",
+  "effect": "Always available. A 12 m noise where it lands.",
+  "carry": 99,
+  "weight": 0
+ }
+]

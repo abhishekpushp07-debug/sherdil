@@ -1,0 +1,541 @@
+[
+ {
+  "id": "khukri",
+  "kind": "weapon",
+  "weight": 4,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "pistol",
+  "kind": "weapon",
+  "weight": 8,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "smg",
+  "kind": "weapon",
+  "weight": 16,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "shotgun",
+  "kind": "weapon",
+  "weight": 20,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "insas",
+  "kind": "weapon",
+  "weight": 26,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "ak",
+  "kind": "weapon",
+  "weight": 28,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "carbine",
+  "kind": "weapon",
+  "weight": 22,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "lmg",
+  "kind": "weapon",
+  "weight": 55,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "dmr",
+  "kind": "weapon",
+  "weight": 34,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "sniper",
+  "kind": "weapon",
+  "weight": 42,
+  "tier": "khaas",
+  "stack": 1
+ },
+ {
+  "id": "ubgl",
+  "kind": "weapon",
+  "weight": 14,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "rocket",
+  "kind": "weapon",
+  "weight": 60,
+  "tier": "khaas",
+  "stack": 1
+ },
+ {
+  "id": "ammo_9mm_ball",
+  "kind": "ammo",
+  "weight": 0.3,
+  "tier": "aam",
+  "stack": 120
+ },
+ {
+  "id": "ammo_9mm_subsonic",
+  "kind": "ammo",
+  "weight": 0.3,
+  "tier": "achha",
+  "stack": 120
+ },
+ {
+  "id": "ammo_5.56_ball",
+  "kind": "ammo",
+  "weight": 0.5,
+  "tier": "aam",
+  "stack": 150
+ },
+ {
+  "id": "ammo_5.56_ap",
+  "kind": "ammo",
+  "weight": 0.5,
+  "tier": "durlabh",
+  "stack": 150
+ },
+ {
+  "id": "ammo_5.56_tracer",
+  "kind": "ammo",
+  "weight": 0.5,
+  "tier": "aam",
+  "stack": 150
+ },
+ {
+  "id": "ammo_7.62_ball",
+  "kind": "ammo",
+  "weight": 0.6,
+  "tier": "aam",
+  "stack": 150
+ },
+ {
+  "id": "ammo_7.62_ap",
+  "kind": "ammo",
+  "weight": 0.6,
+  "tier": "durlabh",
+  "stack": 150
+ },
+ {
+  "id": "ammo_7.62_subsonic",
+  "kind": "ammo",
+  "weight": 0.6,
+  "tier": "achha",
+  "stack": 150
+ },
+ {
+  "id": "ammo_7.62_tracer",
+  "kind": "ammo",
+  "weight": 0.6,
+  "tier": "aam",
+  "stack": 150
+ },
+ {
+  "id": "ammo_12b_ball",
+  "kind": "ammo",
+  "weight": 1.2,
+  "tier": "aam",
+  "stack": 30
+ },
+ {
+  "id": "ammo_12b_incendiary",
+  "kind": "ammo",
+  "weight": 1.2,
+  "tier": "durlabh",
+  "stack": 30
+ },
+ {
+  "id": "ammo_12b_slug",
+  "kind": "ammo",
+  "weight": 1.2,
+  "tier": "achha",
+  "stack": 30
+ },
+ {
+  "id": "ammo_.338_ball",
+  "kind": "ammo",
+  "weight": 1.5,
+  "tier": "aam",
+  "stack": 20
+ },
+ {
+  "id": "ammo_.338_ap",
+  "kind": "ammo",
+  "weight": 1.5,
+  "tier": "durlabh",
+  "stack": 20
+ },
+ {
+  "id": "ammo_40mm_ball",
+  "kind": "ammo",
+  "weight": 8,
+  "tier": "aam",
+  "stack": 4
+ },
+ {
+  "id": "ammo_84mm_ball",
+  "kind": "ammo",
+  "weight": 20,
+  "tier": "aam",
+  "stack": 2
+ },
+ {
+  "id": "att_reddot",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "att_scope2",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "att_scope4",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "att_scope8",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "att_suppressor",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "att_compensator",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "att_choke",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "att_extmag",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "att_quickmag",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "att_foregrip",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "att_bipod",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "att_bayonet",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "att_ubgl",
+  "kind": "attachment",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "frag",
+  "kind": "throwable",
+  "weight": 5,
+  "tier": "achha",
+  "stack": 4
+ },
+ {
+  "id": "smoke",
+  "kind": "throwable",
+  "weight": 4,
+  "tier": "aam",
+  "stack": 3
+ },
+ {
+  "id": "stun",
+  "kind": "throwable",
+  "weight": 4,
+  "tier": "achha",
+  "stack": 3
+ },
+ {
+  "id": "firebottle",
+  "kind": "throwable",
+  "weight": 5,
+  "tier": "achha",
+  "stack": 2
+ },
+ {
+  "id": "c4",
+  "kind": "throwable",
+  "weight": 8,
+  "tier": "achha",
+  "stack": 3
+ },
+ {
+  "id": "claymore",
+  "kind": "throwable",
+  "weight": 10,
+  "tier": "achha",
+  "stack": 2
+ },
+ {
+  "id": "decoy",
+  "kind": "throwable",
+  "weight": 2,
+  "tier": "aam",
+  "stack": 3
+ },
+ {
+  "id": "flare",
+  "kind": "throwable",
+  "weight": 3,
+  "tier": "aam",
+  "stack": 2
+ },
+ {
+  "id": "stone",
+  "kind": "throwable",
+  "weight": 0,
+  "tier": "aam",
+  "stack": 99
+ },
+ {
+  "id": "vest1",
+  "kind": "gear",
+  "weight": 12,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "vest2",
+  "kind": "gear",
+  "weight": 16,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "vest3",
+  "kind": "gear",
+  "weight": 22,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "helmet1",
+  "kind": "gear",
+  "weight": 6,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "helmet2",
+  "kind": "gear",
+  "weight": 8,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "helmet3",
+  "kind": "gear",
+  "weight": 10,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "pack1",
+  "kind": "gear",
+  "weight": 0,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "pack2",
+  "kind": "gear",
+  "weight": 0,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "pack3",
+  "kind": "gear",
+  "weight": 0,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "dhaal",
+  "kind": "gear",
+  "weight": 30,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "cloak",
+  "kind": "gear",
+  "weight": 4,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "nvg",
+  "kind": "gear",
+  "weight": 5,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "binoculars",
+  "kind": "gear",
+  "weight": 4,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "rope",
+  "kind": "gear",
+  "weight": 8,
+  "tier": "achha",
+  "stack": 1
+ },
+ {
+  "id": "jammer",
+  "kind": "gear",
+  "weight": 6,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "cutter",
+  "kind": "gear",
+  "weight": 3,
+  "tier": "aam",
+  "stack": 1
+ },
+ {
+  "id": "designator",
+  "kind": "gear",
+  "weight": 7,
+  "tier": "khaas",
+  "stack": 1
+ },
+ {
+  "id": "flaregun",
+  "kind": "gear",
+  "weight": 6,
+  "tier": "khaas",
+  "stack": 1
+ },
+ {
+  "id": "mine",
+  "kind": "gear",
+  "weight": 6,
+  "tier": "achha",
+  "stack": 4
+ },
+ {
+  "id": "radio",
+  "kind": "intel",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 1
+ },
+ {
+  "id": "bandage",
+  "kind": "health",
+  "weight": 2,
+  "tier": "aam",
+  "stack": 5
+ },
+ {
+  "id": "firstaid",
+  "kind": "health",
+  "weight": 6,
+  "tier": "achha",
+  "stack": 2
+ },
+ {
+  "id": "medkit",
+  "kind": "health",
+  "weight": 12,
+  "tier": "durlabh",
+  "stack": 2
+ },
+ {
+  "id": "chai",
+  "kind": "health",
+  "weight": 5,
+  "tier": "aam",
+  "stack": 2
+ },
+ {
+  "id": "painkiller",
+  "kind": "health",
+  "weight": 1,
+  "tier": "achha",
+  "stack": 5
+ },
+ {
+  "id": "adrenaline",
+  "kind": "health",
+  "weight": 2,
+  "tier": "durlabh",
+  "stack": 2
+ },
+ {
+  "id": "heatpack",
+  "kind": "health",
+  "weight": 1,
+  "tier": "aam",
+  "stack": 5
+ }
+]

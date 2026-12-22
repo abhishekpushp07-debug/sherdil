@@ -1,0 +1,17 @@
+[
+ {
+  "id": "landscape",
+  "when": "aspect over 1.35: every ordinary phone, held sideways. The main layout.",
+  "layout": "move stick bottom-left, action buttons in an arc bottom-right, map top-left, objective top-centre, weapons bottom-centre"
+ },
+ {
+  "id": "square",
+  "when": "aspect 0.75 to 1.35: an open Fold or a tablet, as it is",
+  "layout": "stick on the left edge at thumb height, buttons on the right edge, nothing within 24 px of the vertical centre line (the crease), taller view of the ground ahead"
+ },
+ {
+  "id": "upright",
+  "when": "aspect under 0.75: a phone held upright, or a closed Fold",
+  "layout": "a full-screen \"phone teda karo\" card with the game paused behind it; menus still work upright"
+ }
+]

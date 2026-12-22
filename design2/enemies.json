@@ -1,0 +1,351 @@
+[
+ {
+  "id": "pehredar",
+  "name": "Pehredar",
+  "hp": 80,
+  "vest": 0,
+  "weapon": "pistol",
+  "skill": 0.45,
+  "react": 1.2,
+  "vision": 35,
+  "cone": 100,
+  "speed": 3.6,
+  "squad": "sentry",
+  "does": "Walks a beat, stands at a post, warms his hands, dozes. Slow to believe what he hears.",
+  "tell": "A lantern or a cigarette glow at night; a whistle on patrol.",
+  "weak": "Khukri from behind; a stone thrown past him.",
+  "drops": "pistol or AK, 9 mm, a bandage",
+  "look": "wool cap, long coat, lantern",
+  "unaware": {
+   "routine": "patrol",
+   "does": "walks a beat between the places the scenario names, pausing 4 s at each; with no places named he stands post",
+   "look_every": [
+    10,
+    20
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "turn"
+ },
+ {
+  "id": "bandookchi",
+  "name": "Bandookchi",
+  "hp": 100,
+  "vest": 1,
+  "weapon": "ak",
+  "skill": 0.6,
+  "react": 0.9,
+  "vision": 45,
+  "cone": 110,
+  "speed": 4.0,
+  "squad": "line",
+  "does": "The backbone. Moves cover to cover, peeks, fires three-round bursts, falls back when hurt.",
+  "tell": "Shouts before he moves; his head shows half a second before he fires.",
+  "weak": "Catch him between covers; flank his cover.",
+  "drops": "AK with rounds left, 7.62, sometimes a grenade",
+  "look": "field jacket, chest rig, AK",
+  "unaware": {
+   "routine": "fire",
+   "does": "sits at the nearest fire, or stands at his post, rifle across the knees",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "burst"
+ },
+ {
+  "id": "dhaava",
+  "name": "Dhaava",
+  "hp": 90,
+  "vest": 0,
+  "weapon": "smg",
+  "skill": 0.5,
+  "react": 0.7,
+  "vision": 40,
+  "cone": 120,
+  "speed": 5.2,
+  "squad": "flank",
+  "does": "Runs wide around your side or back and closes to 10 m. Some carry the shotgun.",
+  "tell": "Fast footsteps going round you; a yell as he breaks cover.",
+  "weak": "Hold an angle with the shotgun or SMG; he has little health and no armour.",
+  "drops": "SMG or shotgun, 9 mm or shells",
+  "look": "light jacket, running, SMG held low",
+  "unaware": {
+   "routine": "patrol",
+   "does": "paces a short beat near his squad, pausing 2 s at each end",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "rush"
+ },
+ {
+  "id": "golabaaz",
+  "name": "Gola-baaz",
+  "hp": 100,
+  "vest": 1,
+  "weapon": "ak",
+  "skill": 0.55,
+  "react": 0.9,
+  "vision": 45,
+  "cone": 110,
+  "speed": 3.8,
+  "squad": "support",
+  "does": "Throws a grenade at anyone ducked for over 6 s; throws smoke to cover a push. Carries 3 frags, 1 smoke.",
+  "tell": "Arm goes back for 1.2 s; the grenade beeps and shows its circle.",
+  "weak": "Shoot him during the wind-up and he drops it among his own.",
+  "drops": "AK, 1 to 2 frags, smoke",
+  "look": "satchel of grenades across the chest",
+  "unaware": {
+   "routine": "work",
+   "does": "sorts grenades on a crate, head down",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "throw"
+ },
+ {
+  "id": "machinegun",
+  "name": "Machine-gun wala",
+  "hp": 130,
+  "vest": 2,
+  "weapon": "lmg",
+  "skill": 0.55,
+  "react": 1.0,
+  "vision": 60,
+  "cone": 70,
+  "speed": 2.6,
+  "squad": "support",
+  "does": "Takes 2 s to set up, then pours fire that suppresses you. Turns slowly: 60 degrees a second.",
+  "tell": "The belt rattle and bipod clack as he sets up; tracers.",
+  "weak": "From the side or behind; a grenade; smoke to move past.",
+  "drops": "MMG with belt, 7.62",
+  "look": "big man, belt over shoulder, gun on bipod",
+  "unaware": {
+   "routine": "post",
+   "does": "sits behind the gun facing its arc",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "open"
+ },
+ {
+  "id": "nishanchi",
+  "name": "Nishanchi",
+  "hp": 80,
+  "vest": 0,
+  "weapon": "sniper",
+  "skill": 0.85,
+  "react": 1.5,
+  "vision": 220,
+  "cone": 40,
+  "speed": 3.4,
+  "squad": "overwatch",
+  "does": "Sits high and far. Locks on for 1.5 s, fires once, works the bolt for 1.8 s, moves after two shots.",
+  "tell": "Scope glint, then a thin line on you for the lock; a pause after each shot.",
+  "weak": "Roll or reach cover during the lock; smoke; close in while he moves; counter-snipe.",
+  "drops": "DMR, 7.62, a 4x scope (his .338 is khaas and does not drop)",
+  "look": "hooded cloak, long rifle, on towers and rocks",
+  "drop_weapon": "dmr",
+  "unaware": {
+   "routine": "post",
+   "does": "sits on his perch watching his arc through the scope",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "shot"
+ },
+ {
+  "id": "dhaalwala",
+  "name": "Dhaal wala",
+  "hp": 120,
+  "vest": 2,
+  "weapon": "pistol",
+  "skill": 0.5,
+  "react": 0.9,
+  "vision": 40,
+  "cone": 100,
+  "speed": 2.8,
+  "squad": "push",
+  "does": "Walks straight at you behind a shield (500 durability) with two riflemen in his shadow.",
+  "tell": "A shouted order and the shield lifting, 0.6 s before he starts to advance; then the clank of each step.",
+  "weak": "Flank, AP rounds, fire bottle, a grenade at his feet; his feet show under the shield when you are prone.",
+  "drops": "dhaal (worn), pistol, 9 mm",
+  "look": "tall shield with a slit, pistol round the edge",
+  "unaware": {
+   "routine": "post",
+   "does": "stands guard at a door with the shield grounded",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "advance"
+ },
+ {
+  "id": "radiowala",
+  "name": "Radio wala",
+  "hp": 90,
+  "vest": 1,
+  "weapon": "smg",
+  "skill": 0.45,
+  "react": 1.0,
+  "vision": 45,
+  "cone": 110,
+  "speed": 4.0,
+  "squad": "command",
+  "does": "Hangs back. After 8 s of fighting he calls a squad that arrives in 40 to 60 s.",
+  "tell": "An aerial on his back; he kneels and you hear the handset crackle.",
+  "weak": "Kill him first, from far or quietly; a jammer.",
+  "drops": "SMG, the radio (intel), 9 mm",
+  "look": "backpack radio with a whip aerial",
+  "unaware": {
+   "routine": "work",
+   "does": "sits at the radio with the headphones on",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "call"
+ },
+ {
+  "id": "topwala",
+  "name": "Top wale",
+  "hp": 90,
+  "vest": 0,
+  "weapon": "pistol",
+  "skill": 0.4,
+  "react": 1.2,
+  "vision": 50,
+  "cone": 120,
+  "speed": 3.4,
+  "squad": "crew",
+  "does": "A crew of two with a mortar. Fires three shells at your last-known position; 2.2 s warning circles of 5 m.",
+  "tell": "A hollow thump, a whistle, circles on the ground.",
+  "weak": "Keep moving; rush them or snipe them: they stop firing when you are within 20 m.",
+  "drops": "pistols, a frag, mortar sight (intel)",
+  "look": "two men kneeling at a tube, shell crates",
+  "unaware": {
+   "routine": "work",
+   "does": "the two stack shells beside the tube",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "shell"
+ },
+ {
+  "id": "dronewala",
+  "name": "Drone wala",
+  "hp": 80,
+  "vest": 0,
+  "weapon": "pistol",
+  "skill": 0.4,
+  "react": 1.2,
+  "vision": 45,
+  "cone": 110,
+  "speed": 3.6,
+  "squad": "crew",
+  "does": "Flies a scout drone that marks you for everyone, and a diving drone that explodes (2 s buzz, 4 m).",
+  "tell": "A rising whine overhead; a red blink on the diver.",
+  "weak": "Drones have 30 health; kill the operator and they drop; trees and roofs hide you.",
+  "drops": "pistol, drone battery (sells), tablet (intel)",
+  "look": "tablet in hand, case on the ground, drones overhead",
+  "unaware": {
+   "routine": "work",
+   "does": "watches the tablet while the scout flies its loop",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "dive"
+ },
+ {
+  "id": "sardar",
+  "name": "Sardar",
+  "hp": 110,
+  "vest": 2,
+  "weapon": "carbine",
+  "skill": 0.7,
+  "react": 0.7,
+  "vision": 50,
+  "cone": 120,
+  "speed": 4.0,
+  "squad": "command",
+  "does": "Leads a squad: +15% accuracy to those within 20 m and nobody breaks while he lives.",
+  "tell": "Hand signals, a different cap, shouted orders before every push.",
+  "weak": "Kill or capture him and the squad's morale drops 40 at once.",
+  "drops": "carbine, 5.56, map case (intel)",
+  "look": "beret, binoculars, pointing",
+  "unaware": {
+   "routine": "chat",
+   "does": "speaks with the Radio wala or studies the map",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "push"
+ },
+ {
+  "id": "bhaari",
+  "name": "Bhaari",
+  "hp": 420,
+  "vest": 3,
+  "weapon": "lmg",
+  "skill": 0.5,
+  "react": 1.0,
+  "vision": 45,
+  "cone": 100,
+  "speed": 1.6,
+  "squad": "push",
+  "does": "Plates front and back. Walks and fires the MMG from the hip in long bursts. Does not take cover.",
+  "tell": "Heavy steps you can hear at 30 m; a shout as he starts a burst.",
+  "weak": "His back absorbs 30% instead of 70%; AP, explosives, fire; he reloads for 6 s.",
+  "drops": "MMG, 7.62, jacket 2 (his heavy plates are ruined)",
+  "look": "plate armour, helmet with visor, belt-fed gun at the hip",
+  "unaware": {
+   "routine": "post",
+   "does": "stands in the open by a door",
+   "look_every": [
+    20,
+    40
+   ],
+   "look_for": 2,
+   "look_warn": 1
+  },
+  "act": "longburst"
+ }
+]

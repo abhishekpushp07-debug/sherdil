@@ -1,0 +1,66 @@
+{
+ "ranks": [
+  "Sipahi",
+  "Lance Naik",
+  "Naik",
+  "Havildar",
+  "Company Havildar Major",
+  "Naib Subedar",
+  "Subedar",
+  "Subedar Major",
+  "Shaurya Subedar",
+  "Veer Subedar",
+  "Param Subedar",
+  "Sherdil"
+ ],
+ "skills": {
+  "bachav": [
+   "Mazboot dil: +10 health",
+   "Tez patti: bandage in 3 s",
+   "Lambi saans: stamina refill +20%",
+   "Bojh-uthau: capacity +20",
+   "Garam khoon: cold damage -30%",
+   "Dhaal-daar: shield durability +25%",
+   "Jaldi uthna: self-revive in 4 s",
+   "Pakki jacket: armour loses 15% less durability"
+  ],
+  "vaar": [
+   "Thanda haath: settle -10%",
+   "Tez reload: -10%",
+   "Burst ka ustaad: bloom per shot -10%",
+   "Door ki nazar: r_opt +8%",
+   "Gole ka haath: throw range +20%",
+   "Khukri-baaz: melee recovery -30%",
+   "Sir par nishana: head chance +3 points",
+   "Dabang: your fire suppresses 25% more"
+  ],
+  "chhaya": [
+   "Billi ke pair: step noise -25%",
+   "Parchhai: detection time +20%",
+   "Tez vaar: takedown in 0.9 s",
+   "Laash-chhupau: drag speed +50%",
+   "Taar ki samajh: traps seen from 6 m",
+   "Dheemi saans: prone unseen beyond 6 m",
+   "Jaadugar: decoys last 10 s",
+   "Raat ka sher: night vision range +15 m without goggles"
+  ]
+ },
+ "modes": [
+  [
+   "Kahani",
+   "20 operations in 5 acts, with films."
+  ],
+  [
+   "Akela Sher",
+   "A seeded single-player royale on the big map."
+  ],
+  [
+   "Morcha",
+   "Prepare a position, then hold it against waves."
+  ],
+  [
+   "Abhyas",
+   "Boot camp and firing range."
+  ]
+ ]
+}

@@ -1,0 +1,129 @@
+{
+ "map_m": [
+  1600,
+  2400
+ ],
+ "enemies": 60,
+ "squads": "16 squads of 3 to 5, by seed",
+ "minutes": "9 to 15",
+ "pois": [
+  [
+   "Phoolghati Gaon",
+   2,
+   "houses, the school, the fair ground"
+  ],
+  [
+   "Aaina Jheel",
+   1,
+   "boat sheds, reeds to hide in"
+  ],
+  [
+   "Purana Pul",
+   2,
+   "the gorge bridge, toll hut"
+  ],
+  [
+   "Aara Mill",
+   3,
+   "sawmill, log piles, crane"
+  ],
+  [
+   "Devdar Jungle",
+   1,
+   "hunters' huts, thick cover"
+  ],
+  [
+   "Chowki 7",
+   2,
+   "our old post: armoury, trench"
+  ],
+  [
+   "Garam Chashma",
+   1,
+   "hot spring: stops cold, slow healing"
+  ],
+  [
+   "Radio Tower",
+   3,
+   "mast, generator, dish"
+  ],
+  [
+   "Helipad",
+   3,
+   "hangar, fuel, a guarded crate"
+  ],
+  [
+   "Top Morcha",
+   3,
+   "mortar pits, shell store"
+  ],
+  [
+   "Barf Ki Gufa",
+   2,
+   "ice caves, hidden cache"
+  ],
+  [
+   "Khandhar",
+   1,
+   "ruined fort walls, towers"
+  ],
+  [
+   "Base Camp",
+   2,
+   "tents, mess, motor pool"
+  ],
+  [
+   "Sher Choti",
+   4,
+   "summit bunkers, the best loot, the most guns"
+  ]
+ ],
+ "zone": [
+  [
+   120,
+   90,
+   1,
+   0.65
+  ],
+  [
+   90,
+   80,
+   2,
+   0.6
+  ],
+  [
+   70,
+   70,
+   3,
+   0.55
+  ],
+  [
+   60,
+   60,
+   5,
+   0.5
+  ],
+  [
+   45,
+   45,
+   8,
+   0.45
+  ],
+  [
+   30,
+   40,
+   10,
+   0
+  ]
+ ],
+ "airdrops": "3 a match at 3, 6 and 9 minutes; each holds one khaas weapon or gear, jacket 3 or helmet 3, and 2 medkits",
+ "landing": "the helicopter crosses the map on a line from the seed; tap to rope down; you start with the khukri, 1 patti and nothing else",
+ "rank": "you are number (enemies still alive + 1) of 61 when you fall; number 1 when the last squad is gone",
+ "tiers": [
+  "Kansya",
+  "Rajat",
+  "Swarna",
+  "Heera",
+  "Sherdil"
+ ]
+}

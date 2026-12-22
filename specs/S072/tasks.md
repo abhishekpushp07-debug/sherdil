@@ -1,0 +1,263 @@
+# S072 Operation 8: Lohaa: tasks
+
+Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
+
+- [ ] S072.01 [STD] [T1] Write the chain of steps
+- [ ] S072.02 [MAX] [T2] Build the map as data
+- [ ] S072.03 [MAX] [T1] Place the enemies and their lives
+- [ ] S072.04 [STD] [T1] Set the start kit and the loot
+- [ ] S072.05 [MAX] [T1] Build the boss: Lohaa
+- [ ] S072.06 [MAX] [T1] Step 1: reach
+- [ ] S072.07 [MAX] [T1] Step 2: destroy
+- [ ] S072.08 [MAX] [T1] Step 3: kill
+- [ ] S072.09 [MAX] [T1] Step 4: collect
+- [ ] S072.10 [MAX] [T1] Step 5: extract
+- [ ] S072.11 [STD] [T1] Make it possible to fail
+- [ ] S072.12 [STD] [T1] Track the three optional goals
+- [ ] S072.13 [MAX] [T1] Stage the big moment
+- [ ] S072.14 [MAX] [T5] Watch the big moment
+- [ ] S072.15 [STD] [T1] Plant what is learned
+- [ ] S072.16 [STD] [T1] Introduce what is new
+- [ ] S072.17 [MAX] [T1] Write its radio
+- [ ] S072.18 [MAX] [T1] Prove two ways to beat him
+- [ ] S072.19 [MAX] [T5] Dress the place
+- [ ] S072.20 [STD] [T1] Fill the briefing and list the operation
+- [ ] S072.21 [MAX] [T4] Let the test player finish it
+- [ ] S072.22 [STD] [T2] Check the ammunition
+- [ ] S072.23 [YOU] [T5] Ask the owner to play it
+- [ ] S072.24 [MAX] [T1] Tune it from his answers
+- [ ] S072.25 [STD] [T2] Phase gate: Operation 8: Lohaa
+
+### S072.01  Write the chain of steps   [STD] [T1]
+Goal:   A test proves Operation 8's chain is reach, destroy, kill, collect, extract, in that order, each step naming a place, and differs from the chain of every earlier operation.
+Read:   docs/v2/mission-08.md, src/core2/objectives.ts, src/core2/scenario.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: its steps". 2. Create src/core2/scenarios/op08.ts: a scenario whose objectives list holds the chain: for each step its kind, a place id and a text key (op.8.step.1 and so on). Register it as "op08" in src/core2/scenarios/index.ts. 3. Add the step texts in three languages to the strings register, from the mission file, each under 70 characters. 4. Assert the kinds in order are reach, destroy, kill, collect, extract, every step names a place id, and every text key exists in three languages. 5. Assert no earlier operation in the register has the same kinds in the same order.
+Check:  npm run test:one -- "op08: its steps"
+Expect: 1 pass, 0 fail
+If stuck: The places themselves are laid out in the next pocket; here they are only named. Step types are in src/core2/objectives.ts.
+Criteria: G4.1
+
+### S072.02  Build the map as data   [MAX] [T2]
+Goal:   Operation 8 has a map built from the kit that holds every place its steps name, with no open stretch over 25 m between step places, two routes between them, and at least three ways in.
+Read:   docs/v2/mission-08.md, src/core2/build.ts, src/core2/prefabs.ts, src/core2/scenarios/op08.ts
+Change: src/core2/scenarios/op08.ts
+Do:     1. Lay out The sawmill at the forest edge in src/core2/scenarios/op08.ts from prefabs and zones, about 192 by 268 m, with a place for every place id of the chain. 2. Add cover so no stretch on the shortest path between two consecutive step places is open for more than 25 m, lamps and fires that matter in the dark, and give scenario.entries at least 3 entry points on the edges. 3. Give two routes between each pair of consecutive step places: one short and exposed, one long and covered. 4. Run node tools/map-check.ts op08 and fix every problem it prints.
+Check:  node tools/map-check.ts op08
+Expect: Last line: map-check op08: 0 problems
+If stuck: Draw the map for the story first, then for the fight: the player should be able to guess where things are.
+
+### S072.03  Place the enemies and their lives   [MAX] [T1]
+Goal:   A test proves Operation 8 holds its roster (8 bandookchi, 1 machinegun, 3 dhaava) in squads of 2 to 5, each enemy with a routine at a real place or an entry step.
+Read:   docs/v2/mission-08.md, src/core2/scenario.ts, src/core2/ai/routine.ts, src/core2/scenarios/op08.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: roster matches design". 2. Place 12 enemies by kind as listed. At least half are on the map at the start, grouped in squads of 2 to 5 with roles; the rest are attached to the step of the chain that brings them, with an entry point. 3. Give each placed enemy a routine from the routine union at a place that makes sense for the story. 4. Assert the counts by kind (3 kinds, at least 3), that every squad has 2 to 5 members (sentries may stand alone), and that everyone has a routine at an existing place or an entry step. 5. Assert no one starts within 40 m of the soldier or in his line of sight at the start.
+Check:  npm run test:one -- "op08: roster matches design"
+Expect: 1 pass, 0 fail
+If stuck: Reinforcement waves count toward the roster; say in data which step releases them.
+Criteria: F1.4
+
+### S072.04  Set the start kit and the loot   [STD] [T1]
+Goal:   A test proves the soldier starts with: your rifle, pistol, 2 aag ki botal; and that the loot worth finding is on the map and reachable: AP 7.62, jacket 3 from Lohaa, shotgun with slugs.
+Read:   docs/v2/mission-08.md, src/core2/loot.ts, design2/items.json, src/core2/scenarios/op08.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: start kit and key loot". 2. Set the start kit in the scenario with item ids from design2/items.json; a starting gun has a full magazine and three more in reserve. Where the design lets the player choose, list the allowed choices. 3. Place the key loot at fixed spots that reward exploring or risk, and containers for side loot rolled from the attempt seed. 4. Assert the kit ids and rounds, that each key item exists at a reachable spot, and that two attempt seeds give different side loot.
+Check:  npm run test:one -- "op08: start kit and key loot"
+Expect: 1 pass, 0 fail
+If stuck: Key loot is fixed; only side loot is rolled. Hinglish names map to ids in design2/items.json.
+
+### S072.05  Build the boss: Lohaa   [MAX] [T1]
+Goal:   A test proves Lohaa has 3 phases, each starting on its condition with a visible change, and health 900.
+Read:   docs/v2/BOSSES.md, src/core2/boss.ts, src/core2/scenarios/op08.ts
+Change: src/core2/bosses/lohaa.ts, test/core2/ops/op08.test.ts, src/core2/scenarios/op08.ts
+Do:     1. Write the test "lohaa: phases". 2. Create src/core2/bosses/lohaa.ts on the boss framework: A giant in plates at a sawmill, covered by an MMG nest. Four armour plates must come off. 3. Phases in short: Nest / Plates / Rage. Their full text is in BOSSES.md. 4. Assert his health is 900, each phase starts on its condition and not before, and emits a phase event the renderer can show. 5. Run one scripted fight through every phase: assert each behaviour BOSSES.md names for a phase happens at least once in that phase, as an event. 6. Place him in the scenario at the step that brings him.
+Check:  npm run test:one -- "lohaa: phases"
+Expect: 1 pass, 0 fail
+If stuck: Read BOSSES.md for the complete phase text before writing code.
+Criteria: F6.1
+
+### S072.06  Step 1: reach   [MAX] [T1]
+Goal:   The soldier crosses the log yard under the machine-gun from log pile to log pile; step 1 ends at the far marker.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/core2/objectives.ts, src/core2/hazards.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: step 1 reach". 2. Place log_pile cover every 8 to 15 m across the yard and the machinegun in nest.gun with sandbags, its arc covering the yard; marker yard.far. 3. Script a straight run: assert the gun hits the soldier at least once on seeds 1 to 5. 4. Script dashes between piles while the gunner sets up or changes belt: assert he arrives alive on the same seeds. 5. Assert the step is done at 3.0 m and open at 3.1 m, and at least 3 bursts were fired. 6. On the tick the step ends, assert restoreCheckpoint(takeCheckpoint(world)) has the same fingerprint2 as the world.
+Check:  npm run test:one -- "op08: step 1 reach"
+Expect: 1 pass, 0 fail
+If stuck: Move piles, not the gunner's numbers, if the crossing fails.
+
+### S072.07  Step 2: destroy   [MAX] [T1]
+Goal:   The gun nest is silenced from the roof or the log pile; step 2 ends when its gunner is dead and the gun cannot fire again.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/core2/objectives.ts, src/core2/hazards.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts, src/core2/objectives.ts
+Do:     1. Write the test "op08: step 2 destroy". 2. Lay nest sandbags so the front has no clear line to the gunner, and mark two firing spots that have one: spot.roof and spot.logs. 3. Make nest.gun the destroy target in src/core2/objectives.ts: when its gunner dies it breaks, no foe can man it, and nestSilenced is emitted once. 4. Script a shot from each spot: each ends the step. From the front assert no line to the gunner. 5. Send a second foe to the gun after the kill: assert he cannot mount it or fire. 6. On the tick the step ends, assert restoreCheckpoint(takeCheckpoint(world)) has the same fingerprint2 as the world.
+Check:  npm run test:one -- "op08: step 2 destroy"
+Expect: 1 pass, 0 fail
+If stuck: Rounds cannot break the gun itself; only the gunner's death silences it.
+
+### S072.08  Step 3: kill   [MAX] [T1]
+Goal:   Lohaa loses his four plates to armour-piercing rounds, fire or blasts, then charges; step 3 ends only when he dies.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/core2/boss.ts, src/core2/damage.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts, src/core2/boss.ts, src/core2/damage.ts
+Do:     1. Write the test "op08: step 3 kill". 2. Lohaa himself (health 900, four plates of 150, phases, charge) is built by the pocket titled "Build the boss: Lohaa". Make him, id lohaa, the step's named target. 3. Script 30 ball rounds from the soldier's gun: health and plates stay unchanged. Strip 600 with AP, fire or blasts: assert the charge begins, then ball rounds hurt him. 4. Assert the step is open while he lives and ends on the tick he dies, after the charge has begun. 5. Put AP rounds for the soldier's rifle and 2 fuel drums in the yard: assert the plate damage available is 600 or more. 6. On the tick the step ends, assert restoreCheckpoint(takeCheckpoint(world)) has the same fingerprint2 as the world.
+Check:  npm run test:one -- "op08: step 3 kill"
+Expect: 1 pass, 0 fail
+If stuck: Do not build a second Lohaa here; if real gunfire skips the plates, fix damage.ts.
+
+### S072.09  Step 4: collect   [MAX] [T1]
+Goal:   The soldier takes the contractor's pay book from the office; step 4 ends only when it is in his pack.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/core2/objectives.ts, src/core2/data/items.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts, design2/items.json, src/core2/data/items.ts
+Do:     1. Write the test "op08: step 4 collect". 2. Add item paybook (intel, weight 1, tier durlabh, stack 1) to design2/items.json and src/core2/data/items.ts, with its name in three languages. 3. Lay it on the office table, inside mill.area, reached by the front door and a back window. 4. Script taking another item in the office: the step stays open. Take the pay book: it ends. 5. Assert it is in no loot roll or body on two seeds, and a path to it stays open after the logs have rolled. 6. On the tick the step ends, assert restoreCheckpoint(takeCheckpoint(world)) has the same fingerprint2 as the world.
+Check:  npm run test:one -- "op08: step 4 collect"
+Expect: 1 pass, 0 fail
+If stuck: The fire clock is built with the fail conditions; do not add another here.
+
+### S072.10  Step 5: extract   [MAX] [T1]
+Goal:   The soldier gets out before the mill falls in, 60 seconds after he takes the pay book; step 5 ends at the exit.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/core2/objectives.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts, src/core2/objectives.ts
+Do:     1. Write the test "op08: step 5 extract". 2. Set exit.road outside mill.area. In src/core2/objectives.ts give extract a collapse: knob op08.collapse 60 s (48 to 72) from the step's start. 3. At zero emit millFell (register it); a soldier inside mill.area dies, one outside lives. 4. Script leaving at 40 s: step done, run won. Stay inside: lost at tick 1800 of the step, not 1799. 5. Wait outside the area but short of the exit past zero: assert he lives and can still finish. 6. Before the win, assert restoreCheckpoint(takeCheckpoint(world)) returns to the start of step 5 with the fingerprint2 recorded on that tick.
+Check:  npm run test:one -- "op08: step 5 extract"
+Expect: 1 pass, 0 fail
+If stuck: Show the countdown; a collapse the player cannot see is unfair.
+
+### S072.11  Make it possible to fail   [STD] [T1]
+Goal:   Operation 8 is lost when the soldier falls or the pay book burns, 90 seconds after the mill catches fire, each warned first.
+Read:   docs/v2/mission-08.md, src/core2/objectives.ts, src/core2/scenarios/op08.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts, src/core2/objectives.ts
+Do:     1. Write the test "op08: fail conditions". 2. In src/core2/objectives.ts start a timeOut clock at the moment event, which opens step 4: knob op08.burn 90 s (60 to 120), stopped once the pay book is in the pack. 3. Declare it and soldierDown with text keys in three languages. It counts as the pay book burning. 4. Leave the pay book: assert a warning with 30 s left and lost at 90 s. Take it at 89 s: the clock stops for good. 5. Drop the soldier under 40 health, then to 0. Script a full win: no fail fires.
+Check:  npm run test:one -- "op08: fail conditions"
+Expect: 1 pass, 0 fail
+If stuck: The office must be reachable well inside the clock from anywhere Lohaa can die.
+
+### S072.12  Track the three optional goals   [STD] [T1]
+Goal:   A test proves the three optional goals are tracked live and paid separately: (1) Break all four plates. (2) Finish him with the mill itself. (3) Use no medkit.
+Read:   docs/v2/mission-08.md, src/core2/objectives.ts, src/core2/data/goals.ts, src/core2/scenarios/op08.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: optional goals". 2. Attach the three goals of OPTIONAL[8] in src/core2/data/goals.ts to scenario.optional, with their numbers. 3. For each goal script one run that earns it and one that misses it: assert the tracker during play and the reward at the end, six cases in all. 4. Assert the three rewards are paid separately: a run that earns exactly one goal is paid for exactly one.
+Check:  npm run test:one -- "op08: optional goals"
+Expect: 1 pass, 0 fail
+If stuck: The goals are design: never change one to make a test easier. If one cannot be earned on this map, change the map.
+Criteria: G2.4
+
+### S072.13  Stage the big moment   [MAX] [T1]
+Goal:   When Lohaa is down and step 4 begins, the crane lets a log stack go across the yard and the mill catches fire; the scene lasts at most 8 s.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/core2/moment.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts, src/render/field2/fx2.ts
+Do:     1. Write the test "op08: the big moment changes the ground": the moment event fires on the tick step 4 begins and not before. 2. Declare moment {atStep 4, place yard.crane}: remove stack.high (a second stack, not the one the player can drop on Lohaa), add 5 log_pile pieces across the yard, add fire light mill.fire. 3. In the test assert on that tick stack.high is gone, the 5 new pieces stand and mill.fire is lit; a tick earlier, with Lohaa alive, none is so. 4. Assert the office and exit.road can still be walked to, and anyone under a new log is moved clear, unhurt. 5. Draw the rolling logs and the roof fire in src/render/field2/fx2.ts. 6. Register the watch-scenario "op08:moment" in src/web/scenes.ts, starting 3 s before the trigger; look turns by the phase 65 rule.
+Check:  npm run test:one -- "op08: the big moment changes the ground"
+Expect: 1 pass, 0 fail
+If stuck: Leave a gap of at least 2 m in the log line.
+Criteria: G3.1, G3.4
+
+### S072.14  Watch the big moment   [MAX] [T5]
+Goal:   The clip of Operation 8's big moment (The crane lets go and a stack of logs rolls across the yard; the mill catches fire.) shows it clearly and shows what changed afterwards.
+Read:   src/core2/scenarios/op08.ts, src/render/field2/fx2.ts, docs/v2/mission-08.md, src/app2/look.ts
+Change: src/render/field2/fx2.ts, src/core2/scenarios/op08.ts, src/app2/look.ts
+Do:     1. Run the watch-scenario "op08:moment" for 14 s; it starts 3 s before the moment (when step 4 begins). 2. On the contact sheet find the first frame where the moment is visible and the last frame of the clip. 3. If the moment is not on screen within 8 s of the trigger, or the last frame looks like the first, strengthen the camera cue or the effect and record again.
+Check:  WATCH: npm run watch -- op08:moment 14; this is seen: The crane lets go and a stack of logs rolls across the yard; the mill catches fire. It is on screen in a frame no later than second 11 and fills at least a quarter of that frame, and the last frame differs from the first in a thing broken, moved, lit, darkened, blocked, cleared or newly seen
+Expect: Seen in time, large enough, and the last frame differs.
+If stuck: Judge the last frame against the first frame side by side.
+Criteria: G3.2
+
+### S072.15  Plant what is learned   [STD] [T1]
+Goal:   A test proves the player can find what this operation reveals and that finding it is saved for later missions: The pay book has one name paid ten times more than the others: the informant "Mukhbir".
+Read:   docs/v2/mission-08.md, src/core2/items.ts, src/core2/scenarios/op08.ts, src/core2/facts.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: what is learned". 2. World facts were built in phase 65 (src/core2/facts.ts). 3. Place what is learned as an intel item or a line from a person at the point the story names, with its text in three languages (strings register). 4. Assert picking it up or hearing it sets the fact "intel.op08", that the result of the run lists it, and that a save merged with that result gives it to the next world. 5. Step 4 requires the pay book: assert the fact "intel.op08" is set on the tick step 4 ends, and not before.
+Check:  npm run test:one -- "op08: what is learned"
+Expect: 1 pass, 0 fail
+If stuck: Later phases read these facts to change films, radio lines and one boss fight.
+
+### S072.16  Introduce what is new   [STD] [T1]
+Goal:   A test proves each new thing in Operation 8 (armour-piercing rounds, the fire bottle, things in the world that kill; bhaari) gets one short hint on the HUD the first time it matters, in three languages, and that the mission really contains it.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/app2/hints2.ts, src/app2/hud2.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: first-time hints". 2. Hints are shown by src/app2/hints2.ts (phase 65): add this operation's hints to the scenario's hints list. 3. For each new thing write one hint (hint.<thing>, 70 characters or fewer, three languages, strings register) tied to the first moment it can be used here. 4. Play the scripted win through the HUD view: assert each hint's line appears at its moment with no facts set, does not appear again once its fact is set, and never appears while the soldier is under fire. 5. Assert the scenario holds the item, enemy or object each hint speaks of.
+Check:  npm run test:one -- "op08: first-time hints"
+Expect: 1 pass, 0 fail
+If stuck: A hint says what to do with a thumb, not what a thing is.
+Criteria: G4.2
+
+### S072.17  Write its radio   [MAX] [T1]
+Goal:   A test proves Operation 8 has at least 8 radio lines from guru, one for each step start and the rest tied to what the player does, in three languages.
+Read:   docs/v2/mission-08.md, docs/v2/PEOPLE.md, docs/DENY_WORDS.txt, src/app2/radio2.ts
+Change: src/core2/scenarios/op08.ts, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: radio lines". 2. Radio lines are played by src/app2/radio2.ts (phase 65). 3. Write the lines as radio.op08.<n> in the strings register, with speaker and trigger in the scenario: one per step start (5 of them), plus reactions (first silent kill, alarm, health under 30, the big moment). 4. Keep each under 80 characters and in the speaker's voice as PEOPLE.md describes it. 5. Assert 8 or more lines, a line triggered by each of the 5 step starts, only the speakers named above, three languages each, and no word from docs/DENY_WORDS.txt. 6. Play the scripted win through radioStep: assert each step-start line was the current line once and no two lines overlapped.
+Check:  npm run test:one -- "op08: radio lines"
+Expect: 1 pass, 0 fail
+If stuck: One line at a time, never over a tell; humour only from Bhola and Tashi.
+
+### S072.18  Prove two ways to beat him   [MAX] [T1]
+Goal:   A test proves Lohaa can be beaten in two different ways, and not by standing in the open with a rifle.
+Read:   docs/v2/BOSSES.md, src/core2/bosses/lohaa.ts, src/core2/bot2.ts, src/core2/scenarios/op08.ts
+Change: src/core2/bosses/lohaa.ts, test/core2/ops/op08.test.ts, src/core2/scenarios/op08.ts
+Do:     1. Write the test "lohaa: two ways to win". 2. Place in the scenario whatever the two ways need, as things the player himself triggers (never something that happens by itself). 3. Script the test player for the first way: Drop the crane's logs on him. 4. Script it for the second: Lure him over fuel drums and light them. 5. Assert both scripts win on at least 6 of 10 seeds, each using the thing its way names, and that plain rifle fire from the open loses on at least 8 of 10.
+Check:  npm run test:one -- "lohaa: two ways to win"
+Expect: 1 pass, 0 fail
+If stuck: If standing and shooting works, he is a bag of health, not a boss.
+Criteria: F6.3
+
+### S072.19  Dress the place   [MAX] [T5]
+Goal:   Operation 8 looks like its place and hour (The sawmill at the forest edge; night rain) and its step places can be told apart, and the things its steps place are recognisable.
+Read:   docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/render/field2/world.ts
+Change: src/core2/scenarios/op08.ts, src/render/field2/world.ts
+Do:     1. Set light, sky, weather and fog for the hour in the scenario; place story objects from the mission file where the player will pass them. 2. Give each step's place one landmark that no other place has. 3. Draw the crane with its two log stacks, the machine-gun nest and the pay book with simple models in src/render/field2/world.ts; the things view lines up one of each. 4. Register the see-scene "op08:views" in src/web/scenes.ts: four views side by side, labelled: the start, the place of the big moment, the last step's place, and things.
+Check:  SEE: npm run see -- op08:views; four labelled views are present, in each place view the sky is dark or absent and at least one lamp or fire lights the ground, rain is visible, each place view holds a landmark the other two do not, and the things view shows the crane with logs, the gun nest and the pay book, each its own recognisable shape, not a box
+Expect: Four views; the hour is right; three different landmarks.
+If stuck: Night is dark blue with pools of lamp light, never black: the player must still read cover.
+
+### S072.20  Fill the briefing and list the operation   [STD] [T1]
+Goal:   A test proves Operation 8 can be chosen from the Kahani list, and that its brief shows its story line, steps, optional goals, fail conditions and start kit in three languages.
+Read:   docs/v2/mission-08.md, src/app2/brief2.ts, src/core2/scenarios/op08.ts, src/app2/campaign.ts
+Change: src/app2/campaign.ts, test/app2/brief2.test.ts
+Do:     1. Write the test "brief2: op08". 2. Make sure Operation 8 appears in the Kahani list of src/app2/campaign.ts. 3. Add op.8.name, op.8.story (two sentences from the mission file) and the goal and fail texts in three languages to the strings register. 4. Assert the list holds "op08", choosing it gives a brief view that lists every step, the three optional goals, each fail condition and the start kit, and Start creates a world from the "op08" scenario. 5. Assert every text fits its box in the landscape and square layouts.
+Check:  npm run test:one -- "brief2: op08"
+Expect: 1 pass, 0 fail
+If stuck: The brief tells what must be done, never how.
+
+### S072.21  Let the test player finish it   [MAX] [T4]
+Goal:   The test player finishes Operation 8 on Jawan on at least 7 of the seeds 1 to 10, with a median time of 8 to 15 minutes.
+Read:   src/core2/bot2.ts, src/core2/scenarios/op08.ts, tools/play2.ts
+Change: src/core2/bot2.ts, src/core2/scenarios/op08.ts
+Do:     1. Run npm run play2 -- op08 1-10. 2. Where the bot fails, decide whether the bot or the mission is wrong; fix the bot's general skill, or a number in scenario.knobs inside its min and max. 3. Never give the bot knowledge a player would not have. 4. Paste the summary line into the phase's evidence.md.
+Check:  npm run play2 -- op08 1-10
+Expect: wins 7/10 or more; median time 8 to 15 minutes.
+If stuck: Three losses in the same place point at the map, not at the bot.
+Criteria: G4.3
+
+### S072.22  Check the ammunition   [STD] [T2]
+Goal:   The loot simulation shows Operation 8 gives 1.6 to 3.0 times the rounds its enemies cost (design model: 2.53), and under 1.3 times in the starting calibre alone (model: 0.81).
+Read:   tools/loot-sim.ts, src/core2/scenarios/op08.ts, design2/loot.json
+Change: src/core2/scenarios/op08.ts
+Do:     1. Run node tools/loot-sim.ts op08. 2. If it exits 1, change the start kit, the side-loot containers or their tier in the scenario, never the weapons table. 3. Run it again and paste its line into the phase's evidence.md.
+Check:  node tools/loot-sim.ts op08
+Expect: Exit code 0; a line "loot-sim op08: ratio X own Y" with X from 1.6 to 3.0 and Y under 1.3.
+If stuck: Too much ammunition makes the enemy's rifle and the khukri pointless.
+
+### S072.23  Ask the owner to play it   [YOU] [T5]
+Goal:   The owner has played Operation 8 three times on his phone and answered the six questions.
+Read:   docs/v2/mission-08.md
+Change: docs/v2/playtest/op08.md
+Do:     1. Run npm run build and send him out/sherdil-2.html. 2. Tell him: "Game kholo, Mission dabao, Kahani ki list me Operation 8 (Lohaa) chuno. Teen baar khelo, phone teda karke. Phir in sawaalon ke jawab likh do." 3. Paste the six questions from the Playtest form in docs/v2/mission-08.md and ask him to copy the line the result screen shows after each try. 4. Save his answers word for word in docs/v2/playtest/op08.md under the headings Jawab and Nateeja.
+Check:  YOU: the owner has pasted his answers for Operation 8; docs/v2/playtest/op08.md holds six answers and three result lines
+Expect: Six answers and three result lines saved.
+If stuck: Do not tune before he has played.
+
+### S072.24  Tune it from his answers   [MAX] [T1]
+Goal:   Each problem the owner named in Operation 8 is answered in writing by one knob change inside its safe range, a note for phase 99, or a reason for no change; and the test player still finishes it.
+Read:   docs/v2/playtest/op08.md, docs/v2/mission-08.md, src/core2/scenarios/op08.ts, src/core2/bot2.ts
+Change: src/core2/scenarios/op08.ts, docs/v2/playtest/op08.md, test/core2/ops/op08.test.ts
+Do:     1. Write the test "op08: the owner's answers are applied": docs/v2/playtest/op08.md has six answers and three result lines, and a section "Kya badla" with one line per problem he named (or the single line "koi shikayat nahi"). 2. Each line reads: his words -> knob id old to new, or -> note for S099, or -> no change: reason. 3. Assert every knob id named exists in scenario.knobs, that its value in the scenario equals the "new" number written, and that it is inside its min and max. 4. Write the "Kya badla" lines and make the knob changes; a complaint about a weapon or an enemy kind becomes a note, not a change. 5. Run npm run play2 -- op08 1-10 again: it must still show wins 7/10 or more. If you changed a knob, run npm run golden2 and re-record on purpose, saying so in the commit.
+Check:  npm run test:one -- "op08: the owner's answers are applied"
+Expect: 1 pass, 0 fail
+If stuck: One knob per complaint; two knobs hide which one worked.
+
+### S072.25  Phase gate: Operation 8: Lohaa   [STD] [T2]
+Goal:   Every check the changed files call for passes, each success line of the spec is met by something that can be pointed at, the scorecard evidence is written, and the phase is marked Converged.
+Read:   specs/S072/spec.md, specs/S072/tasks.md, docs/v2/SCORE.md, docs/v2/SCORECARD.md
+Change: specs/S072/tasks.md, docs/v2/SCORE.md, specs/S072/evidence.md
+Do:     1. For each success line in spec.md, name the test, capture or file that meets it; add any missing work as new lines at the end of tasks.md and do it. 2. For each scorecard criterion this phase's pockets carry, add or update its line in docs/v2/SCORE.md with its evidence; mark it partial when only part of its sentence is true. 3. Run npm run score and write the new total in this phase's evidence.md. 4. Write Converged and the date on the first line of tasks.md. 5. Run npm run gate last.
+Check:  npm run gate
+Expect: The last line reads GATE PASSED.
+If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.

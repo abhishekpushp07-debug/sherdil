@@ -1,0 +1,181 @@
+{
+ "gear": [
+  {
+   "id": "vest1",
+   "name": "Jacket 1",
+   "effect": "absorbs 30% of body damage; durability 120",
+   "weight": 12,
+   "tier": "aam"
+  },
+  {
+   "id": "vest2",
+   "name": "Jacket 2",
+   "effect": "absorbs 40%; durability 170",
+   "weight": 16,
+   "tier": "achha"
+  },
+  {
+   "id": "vest3",
+   "name": "Jacket 3",
+   "effect": "absorbs 55%; durability 240",
+   "weight": 22,
+   "tier": "durlabh"
+  },
+  {
+   "id": "helmet1",
+   "name": "Helmet 1",
+   "effect": "absorbs 30% of head damage; durability 80",
+   "weight": 6,
+   "tier": "aam"
+  },
+  {
+   "id": "helmet2",
+   "name": "Helmet 2",
+   "effect": "absorbs 40%; durability 150",
+   "weight": 8,
+   "tier": "achha"
+  },
+  {
+   "id": "helmet3",
+   "name": "Helmet 3",
+   "effect": "absorbs 55%; durability 230; survives one .338 head hit",
+   "weight": 10,
+   "tier": "durlabh"
+  },
+  {
+   "id": "pack1",
+   "name": "Jhola 1",
+   "effect": "capacity 150 (75 without a pack)",
+   "weight": 0,
+   "tier": "aam"
+  },
+  {
+   "id": "pack2",
+   "name": "Jhola 2",
+   "effect": "capacity 200",
+   "weight": 0,
+   "tier": "achha"
+  },
+  {
+   "id": "pack3",
+   "name": "Jhola 3",
+   "effect": "capacity 270",
+   "weight": 0,
+   "tier": "durlabh"
+  },
+  {
+   "id": "dhaal",
+   "name": "Dhaal",
+   "effect": "raised: blocks bullets in a 120 degree front arc, durability 400, speed x0.6, pistol or SMG only",
+   "weight": 30,
+   "tier": "durlabh"
+  },
+  {
+   "id": "cloak",
+   "name": "Barf ka kapda",
+   "effect": "on snow, detection range x0.6",
+   "weight": 4,
+   "tier": "achha"
+  },
+  {
+   "id": "nvg",
+   "name": "Raat ka chashma",
+   "effect": "sees in the dark to 60 m; whites out for 2 s near fire, flares and blasts",
+   "weight": 5,
+   "tier": "durlabh"
+  },
+  {
+   "id": "binoculars",
+   "name": "Doorbeen",
+   "effect": "a 10 times view out to 300 m; tags up to 5 enemies in it for 30 s; cannot fire while they are up; tagged enemies show through fog and on the map",
+   "weight": 4,
+   "tier": "achha"
+  },
+  {
+   "id": "rope",
+   "name": "Rassi",
+   "effect": "climbs marked cliffs and bridge trusses; 6 stamina a second while climbing",
+   "weight": 8,
+   "tier": "achha"
+  },
+  {
+   "id": "jammer",
+   "name": "Jammer",
+   "effect": "for 60 s no enemy radio call gets through; one use",
+   "weight": 6,
+   "tier": "durlabh"
+  },
+  {
+   "id": "cutter",
+   "name": "Taar-kaat",
+   "effect": "cuts fences in 2 s without noise; disarms tripwires in 0.5 s",
+   "weight": 3,
+   "tier": "aam"
+  },
+  {
+   "id": "designator",
+   "name": "Nishan-batti",
+   "effect": "marks a target for our guns: a 12 m barrage lands after 8 s; danger-close hurts you too",
+   "weight": 7,
+   "tier": "khaas"
+  },
+  {
+   "id": "flaregun",
+   "name": "Flare gun",
+   "effect": "one shot calls a supply drop to where it lands in 25 s; everyone sees it",
+   "weight": 6,
+   "tier": "khaas"
+  }
+ ],
+ "health": [
+  {
+   "id": "bandage",
+   "name": "Patti",
+   "effect": "+15 over 4 s, never above 75; carry 5",
+   "weight": 2,
+   "tier": "aam"
+  },
+  {
+   "id": "firstaid",
+   "name": "First-aid",
+   "effect": "to 75 in 6 s",
+   "weight": 6,
+   "tier": "achha"
+  },
+  {
+   "id": "medkit",
+   "name": "Medkit",
+   "effect": "to 100 in 8 s",
+   "weight": 12,
+   "tier": "durlabh"
+  },
+  {
+   "id": "chai",
+   "name": "Chai ka thermos",
+   "effect": "for 60 s: +1 health a second, +6% speed, cold damage paused",
+   "weight": 5,
+   "tier": "aam"
+  },
+  {
+   "id": "painkiller",
+   "name": "Dard ki goli",
+   "effect": "for 90 s: +0.7 health a second, bloom -15%",
+   "weight": 1,
+   "tier": "achha"
+  },
+  {
+   "id": "adrenaline",
+   "name": "Adrenaline",
+   "effect": "at 0 health you are downed, not dead; self-revive in 6 s to 30 health; one per mission",
+   "weight": 2,
+   "tier": "durlabh"
+  },
+  {
+   "id": "heatpack",
+   "name": "Garmi ka packet",
+   "effect": "pauses cold damage for 90 s",
+   "weight": 1,
+   "tier": "aam"
+  }
+ ]
+}

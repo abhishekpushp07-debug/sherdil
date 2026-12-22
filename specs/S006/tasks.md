@@ -1,0 +1,271 @@
+# S006 Goli aur reload: tasks
+
+Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
+
+- [ ] S006.01 [STD] [T1] Put seven calibres in data
+- [ ] S006.02 [STD] [T1] Give each weapon only its calibre
+- [ ] S006.03 [STD] [T1] Carry a counted reserve
+- [ ] S006.04 [STD] [T1] Weigh the carried rounds
+- [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
+- [ ] S006.06 [STD] [T1] Spend rounds from the magazine
+- [ ] S006.07 [STD] [T1] Swap by weapon weight
+- [ ] S006.08 [STD] [T1] Swap weapons with one input
+- [ ] S006.09 [STD] [T1] Keep the sidearm the fastest answer
+- [ ] S006.10 [MAX] [T1] Reload in three stages
+- [ ] S006.11 [STD] [T1] Cancel a reload cleanly
+- [ ] S006.12 [STD] [T1] Keep one in the chamber
+- [ ] S006.13 [MAX] [T1] Load shell by shell
+- [ ] S006.14 [STD] [T1] Commit a belt past half
+- [ ] S006.15 [STD] [T1] Reload by himself on empty
+- [ ] S006.16 [STD] [T1] Warn at a quarter magazine
+- [ ] S006.17 [MAX] [T1] Draw the sidearm when dry
+- [ ] S006.18 [STD] [T1] Drop a weapon on the ground
+- [ ] S006.19 [STD] [T1] Take a gun with one input
+- [ ] S006.20 [STD] [T1] Keep replays true to ammunition
+- [ ] S006.21 [STD] [T1] Keep the test player supplied
+- [ ] S006.22 [MAX] [T5] Show ammunition and its warning
+- [ ] S006.23 [STD] [T2] Keep the range check passing
+- [ ] S006.24 [STD] [T3] Re-record golden runs on purpose
+- [ ] S006.25 [STD] [T2] Phase gate: Goli aur reload
+
+### S006.01  Put seven calibres in data   [STD] [T1]
+Goal:   Core2 has exactly seven calibres with weight a round and carry limit from design2/ammo.json.
+Read:   design2/ammo.json, src/core2/data/weapons.ts
+Change: src/core2/data/index.ts, src/core2/ammo.ts, src/core2/data/weapons.ts, test/core2/ammo.test.ts
+Do:     1. Write the test "ammo: seven calibres match the table": 9mm, 5.56, 7.62, 12b, .338, 40mm, 84mm with weights and limits equal to the file. 2. Type the Cal union and CALIBRES in data/index.ts; src/core2/ammo.ts re-exports them. 3. Make the cal field of WEAPONS2 use Cal.
+Check:  npm run test:one -- "ammo: seven calibres match the table"
+Expect: 1 pass, 0 fail
+If stuck: 12b carry is 30 at 1.2 each; 84mm 2 at 20 each.
+Criteria: D3.1
+
+### S006.02  Give each weapon only its calibre   [STD] [T1]
+Goal:   accepts is true only for a weapon's own calibre, for every gun and calibre.
+Read:   src/core2/ammo.ts, src/core2/data/weapons.ts
+Change: src/core2/ammo.ts, test/core2/ammo.test.ts
+Do:     1. Write the test "ammo: a weapon takes only its calibre": for every gun and every calibre, accepts() is true only for its own. 2. Export accepts(weaponId, cal) and calOf(weaponId). 3. Add one // @ts-expect-error line passing a string that is not a Cal.
+Check:  npm run test:one -- "ammo: a weapon takes only its calibre"
+Expect: 1 pass, 0 fail
+If stuck: Khukri has no calibre and accepts nothing.
+Criteria: D3.2
+
+### S006.03  Carry a counted reserve   [STD] [T1]
+Goal:   The soldier holds rounds by calibre, never above the carry limit.
+Read:   src/core2/ammo.ts, src/core2/types.ts, src/core2/world.ts
+Change: src/core2/ammo.ts, src/core2/types.ts, src/core2/world.ts, test/core2/ammo.test.ts
+Do:     1. Write the test "ammo: reserve stops at the carry limit": a new world holds 90 of 5.56 and 26 of 9mm; adding 200 to 100 keeps 150 and returns 150 left over. 2. Add soldier.ammo as a record over Cal; createWorld2 starts him with 90 of 5.56 and 26 of 9mm. 3. Export addAmmo(soldier, cal, n) returning the leftover.
+Check:  npm run test:one -- "ammo: reserve stops at the carry limit"
+Expect: 1 pass, 0 fail
+If stuck: All seven keys exist, zero by default.
+Criteria: D3.3
+
+### S006.04  Weigh the carried rounds   [STD] [T1]
+Goal:   Reserve ammunition weight raises soldier.load as a share of capacity 75.
+Read:   src/core2/ammo.ts, src/core2/stamina.ts, design2/gear.json
+Change: src/core2/ammo.ts, src/core2/step.ts, test/core2/ammo.test.ts, test/core2/stamina.test.ts
+Do:     1. Write the test "ammo: rounds weigh on the load": reserve only 100 of 5.56 is load 0.67 after a step; 130 is 0.87 and a sprint costs 15. 2. Export ammoWeight(soldier) and set soldier.load each tick to weight / 75. 3. Count reserve rounds only, as phase 8 does; magazines and guns do not weigh. 4. In test/core2/stamina.test.ts the "heavy weapon and overload" test now sets 5.56 reserve, others zero, not load: 122 rounds give 0.81, 120 give 0.8.
+Check:  npm run test:one -- "ammo: rounds weigh on the load"
+Expect: 1 pass, 0 fail
+If stuck: Set the other calibres to zero in the test.
+Criteria: D3.3
+
+### S006.05  Carry two long guns, sidearm, khukri   [STD] [T1]
+Goal:   The soldier has two long slots, one sidearm and the khukri, and refuses the wrong kind.
+Read:   design2/player.json, src/core2/data/weapons.ts, src/core2/types.ts, src/core2/world.ts
+Change: src/core2/slots.ts, src/core2/types.ts, src/core2/world.ts, test/core2/slots.test.ts
+Do:     1. Write the test "slots: two long, one sidearm, one khukri": starts with INSAS in hand, pistol sidearm; third long gun refused; pistol only in sidearm; khukri selectable; MMG sets heavy. 2. soldier.gun stays the gun in hand. Add soldier.hand (long0, long1, side, khukri) and soldier.stowed for the other slots. 3. Guns gain mag; createWorld2 starts with INSAS in hand and a pistol in the sidearm slot. 4. Export putGun(soldier, gun) and set soldier.heavy when any carried gun weighs 34 or more.
+Check:  npm run test:one -- "slots: two long, one sidearm, one khukri"
+Expect: 1 pass, 0 fail
+If stuck: Sidearm is pistol only. The held slot is empty in stowed, so a gun exists once.
+Criteria: D1.3
+
+### S006.06  Spend rounds from the magazine   [STD] [T1]
+Goal:   Each shot takes one round from the magazine, and an empty gun emits one dry event.
+Read:   src/core2/fire.ts, src/core2/slots.ts
+Change: src/core2/fire.ts, src/core2/types.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: firing empties the magazine": INSAS with empty reserve fires 20 rounds, then none, with one dry event. 2. Fire takes a round per shot and stops at 0. 3. Emit {type:"dry", weapon} once when it runs out.
+Check:  npm run test:one -- "reload: firing empties the magazine"
+Expect: 1 pass, 0 fail
+If stuck: Starting guns have a full magazine.
+
+### S006.07  Swap by weapon weight   [STD] [T1]
+Goal:   Swapping takes 0.4 s for the lightest and 0.9 s for the heaviest weapon.
+Read:   src/core2/slots.ts, design2/player.json, src/core2/data/weapons.ts
+Change: src/core2/slots.ts, test/core2/slots.test.ts
+Do:     1. Write the test "slots: swap time follows weight": weight 8 gives 0.4 s, 60 gives 0.9 s, khukri 0.4, MMG about 0.85. 2. swapSeconds(w) = 0.4 + clamp((weight - 8) / 52, 0, 1) x 0.5. 3. Use the weight of the weapon being drawn.
+Check:  npm run test:one -- "slots: swap time follows weight"
+Expect: 1 pass, 0 fail
+If stuck: Convert to ticks by rounding up.
+Criteria: D9.1
+
+### S006.08  Swap weapons with one input   [STD] [T1]
+Goal:   An Input2 swap changes the hand after the swap time, with no firing meanwhile.
+Read:   src/core2/slots.ts, src/core2/step.ts, src/core2/move.ts
+Change: src/core2/slots.ts, src/core2/types.ts, src/core2/step.ts, test/core2/slots.test.ts
+Do:     1. Write the test "slots: swapping blocks fire until done": swap to the sidearm: 12 ticks without a shot, then pistol shots. 2. Add Input2.swap (slot or null) and soldier.action swap {to, ticksLeft}. 3. canFire is already false while soldier.action is not "none". A swap to an empty slot is ignored. 4. At the end move soldier.gun into stowed, the chosen gun into his hand, and reset aim settle.
+Check:  npm run test:one -- "slots: swapping blocks fire until done"
+Expect: 1 pass, 0 fail
+If stuck: Settle of the new weapon runs after the swap, not during it.
+Criteria: D9.1
+
+### S006.09  Keep the sidearm the fastest answer   [STD] [T1]
+Goal:   Drawing the sidearm is shorter than one reload step of every long gun.
+Read:   src/core2/slots.ts, src/core2/data/weapons.ts
+Change: src/core2/slots.ts, test/core2/slots.test.ts
+Do:     1. Write the test "slots: sidearm draw beats every long reload": for all long guns swapSeconds(pistol) 0.4 is less than the reload time. 2. Loop over WEAPONS2 long guns, including launchers. 3. Fix swapSeconds only if the test fails; never edit reload numbers.
+Check:  npm run test:one -- "slots: sidearm draw beats every long reload"
+Expect: 1 pass, 0 fail
+If stuck: The shortest reload is the shotgun shell at 0.55 s.
+Criteria: D9.2
+
+### S006.10  Reload in three stages   [MAX] [T1]
+Goal:   Reload takes the weapon time through start, mid and end, then fills the magazine from reserve.
+Read:   src/core2/fire.ts, src/core2/ammo.ts, src/core2/types.ts
+Change: src/core2/reload.ts, src/core2/types.ts, src/core2/step.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: stages and time": INSAS reload 2.4 s is 72 ticks: events reload_start, reload_mid, reload_done; mag full only at done. 2. src/core2/reload.ts: Input2.reload starts soldier.action reload {stage, ticksLeft}; call it from the fire entry of SYSTEMS, adding no new system. 3. start to 30%, mid to 80%, then end. Take only what reserve and capacity allow. 4. Refuse with a full mag, empty reserve or busy action.
+Check:  npm run test:one -- "reload: stages and time"
+Expect: 1 pass, 0 fail
+If stuck: Events are for sound and HUD later. Replay support comes later in this phase.
+Criteria: D5.1
+
+### S006.11  Cancel a reload cleanly   [STD] [T1]
+Goal:   A roll or swap cancels reload and leaves magazine and reserve unchanged.
+Read:   src/core2/reload.ts, src/core2/slots.ts
+Change: src/core2/reload.ts, src/core2/slots.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: roll or swap cancels unchanged": at each stage a swap gives reload_cancel and equal counts; setting action roll, then 90 ticks, also moves no rounds. 2. Export cancelReload(world): boolean with a reload_cancel event; a swap goes ahead only when it returns true. 3. A roll replaces soldier.action, so nothing is moved. Comment that phase 9 roll calls cancelReload first.
+Check:  npm run test:one -- "reload: roll or swap cancels unchanged"
+Expect: 1 pass, 0 fail
+If stuck: Rounds move only at the done moment, so cancel moves nothing.
+Criteria: D5.1
+
+### S006.12  Keep one in the chamber   [STD] [T1]
+Goal:   Reloading a closed-bolt magazine gun with a round left ends with capacity plus one.
+Read:   src/core2/reload.ts, src/core2/data/weapons.ts
+Change: src/core2/reload.ts, src/core2/data/weapons.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: one stays in the chamber": INSAS with 1 round reloads to 21, from 0 to 20; MMG from 1 ends at 100. 2. Add chamber true for pistol, smg, insas, ak, carbine, dmr. 3. Fill to mag + 1 only when mag was above 0.
+Check:  npm run test:one -- "reload: one stays in the chamber"
+Expect: 1 pass, 0 fail
+If stuck: The extra round comes from reserve too.
+Criteria: D5.2
+
+### S006.13  Load shell by shell   [MAX] [T1]
+Goal:   Shotgun and sniper load one round at a time and can fire between rounds.
+Read:   src/core2/reload.ts, src/core2/fire.ts
+Change: src/core2/reload.ts, src/core2/fire.ts, src/core2/data/weapons.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: single rounds allow firing mid-reload": shotgun from 0: one round each 0.55 s; a ready target mid-reload gets a shot and reload stops. 2. Flag perRound on shotgun and sniper; reload time is per round (0.55, 0.9). 3. With mag above 0 and fire conditions met, cancel the reload and fire. 4. Otherwise continue until full or reserve is empty.
+Check:  npm run test:one -- "reload: single rounds allow firing mid-reload"
+Expect: 1 pass, 0 fail
+If stuck: No chamber bonus for these two.
+Criteria: D5.3
+
+### S006.14  Commit a belt past half   [STD] [T1]
+Goal:   The belt gun reload takes 6 s and ignores cancels after 3 s.
+Read:   src/core2/reload.ts
+Change: src/core2/reload.ts, src/core2/data/weapons.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: belt cannot be cancelled after half": cancel at 2.9 s works; at 3.1 s it continues to 100 rounds. 2. Add belt true for lmg. 3. cancelReload returns false for a belt past half, so the swap is refused.
+Check:  npm run test:one -- "reload: belt cannot be cancelled after half"
+Expect: 1 pass, 0 fail
+If stuck: A refused swap must not queue itself.
+
+### S006.15  Reload by himself on empty   [STD] [T1]
+Goal:   With autoReload on, an empty gun reloads at once; off, it waits for the button.
+Read:   src/core2/reload.ts, src/core2/types.ts, src/core2/world.ts
+Change: src/core2/reload.ts, src/core2/types.ts, src/core2/world.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: auto reload follows the setting": on: reload starts the tick after dry; off: nothing until Input2.reload. 2. Add world.settings {autoReload, autoSidearm} and world.difficulty (default jawan). 3. autoReload default true for rangroot and jawan, false for commando and sherdil. 4. createWorld2 takes optional {difficulty, settings}; the test builds rangroot and commando worlds.
+Check:  npm run test:one -- "reload: auto reload follows the setting"
+Expect: 1 pass, 0 fail
+If stuck: Keep createWorld2(scenario, seed) working without options.
+Criteria: D5.4
+
+### S006.16  Warn at a quarter magazine   [STD] [T1]
+Goal:   Crossing 25 percent of the magazine emits one low_mag event per magazine.
+Read:   src/core2/fire.ts, src/core2/types.ts
+Change: src/core2/fire.ts, src/core2/types.ts, test/core2/reload.test.ts
+Do:     1. Write the test "reload: low magazine warns once": INSAS warns when 5 rounds remain, once; again after a reload. 2. Emit {type:"low_mag", weapon, left} when mag first drops to floor(capacity / 4) or less. 3. Capacity 1 weapons never warn.
+Check:  npm run test:one -- "reload: low magazine warns once"
+Expect: 1 pass, 0 fail
+If stuck: Shotgun capacity 5 warns at 1.
+Criteria: D5.4
+
+### S006.17  Draw the sidearm when dry   [MAX] [T1]
+Goal:   With autoSidearm on, a dry long gun with a target gives way to a loaded sidearm.
+Read:   src/core2/reload.ts, src/core2/slots.ts
+Change: src/core2/slots.ts, src/core2/step.ts, test/core2/slots.test.ts
+Do:     1. Write the test "slots: dry gun draws the sidearm only by rule": draws with a visible target; not with the setting off, with no target, or with an empty sidearm. 2. On dry: if autoSidearm, a target exists and the sidearm has rounds, start the swap. 3. It beats auto reload. 4. Never swap back by itself.
+Check:  npm run test:one -- "slots: dry gun draws the sidearm only by rule"
+Expect: 1 pass, 0 fail
+If stuck: One assert per branch; four branches.
+
+### S006.18  Drop a weapon on the ground   [STD] [T1]
+Goal:   One input drops the held gun as an item that keeps its rounds.
+Read:   src/core2/slots.ts, src/core2/world.ts, src/core2/types.ts
+Change: src/core2/slots.ts, src/core2/types.ts, src/core2/step.ts, test/core2/slots.test.ts
+Do:     1. Write the test "slots: a dropped gun keeps its rounds": drop INSAS with 7 rounds: ground item with mag 7, pistol next in hand; the khukri cannot be dropped. 2. Add Input2.drop (boolean); create the item with addItem at the soldier, with the gun state attached. 3. The khukri cannot be dropped; dropping leaves the khukri or next gun in hand.
+Check:  npm run test:one -- "slots: a dropped gun keeps its rounds"
+Expect: 1 pass, 0 fail
+If stuck: Cancel any reload first.
+Criteria: D9.3
+
+### S006.19  Take a gun with one input   [STD] [T1]
+Goal:   One input picks up a gun within 2 metres, swapping with the held one if full.
+Read:   src/core2/slots.ts, src/core2/step.ts
+Change: src/core2/slots.ts, src/core2/types.ts, src/core2/step.ts, test/core2/slots.test.ts
+Do:     1. Write the test "slots: take a gun mid-fight": both long slots full: take swaps the held gun for the ground one in one tick, rounds kept; 3 m away nothing happens. 2. Add Input2.take (item id or null); range 2 m. 3. A free matching slot takes it; else the held or first matching gun drops in its place. 4. Nothing pauses and no menu state exists.
+Check:  npm run test:one -- "slots: take a gun mid-fight"
+Expect: 1 pass, 0 fail
+If stuck: Phase 8 extends take to other items; keep it a union-friendly function.
+Criteria: D9.3
+
+### S006.20  Keep replays true to ammunition   [STD] [T1]
+Goal:   Fingerprint and replay cover slots, magazines, reserve and the new inputs.
+Read:   src/core2/fingerprint.ts, src/core2/replay.ts, src/core2/types.ts
+Change: src/core2/fingerprint.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Do:     1. Write the test "replay: swaps and reloads replay the same": a log with reload, swap, drop and take matches; one round less changes the fingerprint. 2. Hash slots, ammo and action. 3. Compare reload, swap, drop, take and mode in the input log.
+Check:  npm run test:one -- "replay: swaps and reloads replay the same"
+Expect: 1 pass, 0 fail
+If stuck: Item ids must match between runs for take to replay.
+
+### S006.21  Keep the test player supplied   [STD] [T1]
+Goal:   With auto reload off, the fight bot reloads and keeps firing past its first magazine.
+Read:   src/core2/bot2.ts, src/core2/reload.ts
+Change: src/core2/bot2.ts, test/core2/bot.test.ts
+Do:     1. Write the test "bot: keeps firing past one magazine": autoReload off, mag 3: it emits reload_done and clears all range foes. 2. Press reload when the mag is empty and reserve remains. 3. Swap to the sidearm when both are empty on the long gun.
+Check:  npm run test:one -- "bot: keeps firing past one magazine"
+Expect: 1 pass, 0 fail
+If stuck: Work with autoReload off.
+
+### S006.22  Show ammunition and its warning   [MAX] [T5]
+Goal:   The debug picture shows rounds, reserve and a warning at a quarter magazine.
+Read:   src/render/debug2.ts, src/web/scenes.ts, src/core/data/strings.ts
+Change: src/render/debug2.ts, src/web/scenes.ts, src/core/data/strings.ts
+Do:     1. Add strings hud2.lowAmmo ("Goli kam", "गोली कम", "Low ammo") and hud2.reload in three languages. 2. debug2 draws weapon name, mag / reserve, and the warning when mag is at or below a quarter. 3. Register see-scene "lowammo" in src/web/scenes.ts: range with INSAS mag 4.
+Check:  SEE: npm run see -- lowammo --tick 1; in the lower third the text INSAS, the count 4 / 90, and the words "Goli kam" in red
+Expect: picture meets every criterion
+If stuck: The real HUD comes in phase 19; keep this small.
+Criteria: D5.4
+
+### S006.23  Keep the range check passing   [STD] [T2]
+Goal:   range2 --check still passes for all nine guns now that guns have magazines.
+Read:   tools/range2.ts, src/core2/reload.ts
+Change: tools/range2.ts, test/core2/range2.test.ts
+Do:     1. Write the test "range2: trials never run dry": an lmg and a pistol trial at long range end in a kill, not a timeout. 2. Inside the tool give the gun 10000 rounds before each trial and turn autoReload off. 3. Run node tools/range2.ts all --check.
+Check:  node tools/range2.ts all --check
+Expect: 27 rows, 9 weapons, all OK, exit 0
+If stuck: Reload time is not part of the expected numbers; the tool never reloads.
+
+### S006.24  Re-record golden runs on purpose   [STD] [T3]
+Goal:   test/golden2.json holds the new core2 fingerprints after ammunition and slots, and golden2 passes.
+Read:   test/golden2.test.ts, test/golden2.json
+Change: test/golden2.json
+Do:     1. Run npm run golden2 first and note which runs moved; each must be explained by this phase. 2. Run it once with UPDATE_GOLDEN=1 to rewrite test/golden2.json. 3. Run npm run golden2 again without the variable, twice.
+Check:  npm run golden2
+Expect: pass 2, fail 0
+If stuck: If a run moves for an unexplained reason, stop and report it instead of recording.
+
+### S006.25  Phase gate: Goli aur reload   [STD] [T2]
+Goal:   Every check the changed files call for passes, each success line of the spec is met by something that can be pointed at, the scorecard evidence is written, and the phase is marked Converged.
+Read:   specs/S006/spec.md, specs/S006/tasks.md, docs/v2/SCORE.md, docs/v2/SCORECARD.md
+Change: specs/S006/tasks.md, docs/v2/SCORE.md, specs/S006/evidence.md
+Do:     1. For each success line in spec.md, name the test, capture or file that meets it; add any missing work as new lines at the end of tasks.md and do it. 2. For each scorecard criterion this phase's pockets carry, add or update its line in docs/v2/SCORE.md with its evidence; mark it partial when only part of its sentence is true. 3. Run npm run score and write the new total in this phase's evidence.md. 4. Write Converged and the date on the first line of tasks.md. 5. Run npm run gate last.
+Check:  npm run gate
+Expect: The last line reads GATE PASSED.
+If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.

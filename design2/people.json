@@ -1,0 +1,44 @@
+[
+ {
+  "id": "arjun",
+  "name": "Havildar Arjun \"Sherdil\" Negi",
+  "who": "You. A hill boy from Phoolghati. His brother Kishan kept ponies at the fair.",
+  "voice": "Few words, dry humour, never boasts."
+ },
+ {
+  "id": "guru",
+  "name": "Subedar Major Balwant \"Guru\"",
+  "who": "Your old instructor, now on the radio. Has seen every mistake before.",
+  "voice": "Calm, proverbs, calls you \"puttar\"."
+ },
+ {
+  "id": "meera",
+  "name": "Captain Meera",
+  "who": "Signals and drone officer. Reads the enemy's radio; gives you the map.",
+  "voice": "Fast, exact, counts things."
+ },
+ {
+  "id": "tashi",
+  "name": "Naik Tashi",
+  "who": "Mountain scout and marksman. Covers your climbs from far.",
+  "voice": "Quiet, teases you about the plains."
+ },
+ {
+  "id": "bhola",
+  "name": "Sepoy Bhola",
+  "who": "Nineteen, first posting, carries the radio and too many snacks.",
+  "voice": "Eager, funny, writes letters home."
+ },
+ {
+  "id": "chhotu",
+  "name": "Chhotu",
+  "who": "A boy from the valley. The red kite was his.",
+  "voice": "Asks hard questions simply."
+ },
+ {
+  "id": "sargana",
+  "name": "Sargana",
+  "who": "The masked leader on the peak. Speaks on captured radios.",
+  "voice": "Soft, certain, never shouts."
+ }
+]

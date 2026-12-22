@@ -1,0 +1,104 @@
+{
+ "kinds": [
+  {
+   "id": "sandbag_wall",
+   "height": "low",
+   "material": "sandbag",
+   "hp": 0
+  },
+  {
+   "id": "stone_wall_low",
+   "height": "low",
+   "material": "stone",
+   "hp": 0
+  },
+  {
+   "id": "stone_wall_high",
+   "height": "high",
+   "material": "stone",
+   "hp": 0
+  },
+  {
+   "id": "boulder",
+   "height": "high",
+   "material": "stone",
+   "hp": 0
+  },
+  {
+   "id": "rock",
+   "height": "low",
+   "material": "stone",
+   "hp": 0
+  },
+  {
+   "id": "log_pile",
+   "height": "low",
+   "material": "wood",
+   "hp": 200
+  },
+  {
+   "id": "crate",
+   "height": "low",
+   "material": "wood",
+   "hp": 120
+  },
+  {
+   "id": "fence",
+   "height": "low",
+   "material": "wood",
+   "hp": 80
+  },
+  {
+   "id": "tin_sheet",
+   "height": "high",
+   "material": "tin",
+   "hp": 100
+  },
+  {
+   "id": "hut_wall",
+   "height": "wall",
+   "material": "thinwall",
+   "hp": 250
+  },
+  {
+   "id": "brick_wall",
+   "height": "wall",
+   "material": "stone",
+   "hp": 0
+  },
+  {
+   "id": "tree",
+   "height": "high",
+   "material": "wood",
+   "hp": 0
+  },
+  {
+   "id": "wreck",
+   "height": "high",
+   "material": "steel",
+   "hp": 0
+  },
+  {
+   "id": "ice_block",
+   "height": "low",
+   "material": "ice",
+   "hp": 150
+  },
+  {
+   "id": "berm",
+   "height": "low",
+   "material": "earth",
+   "hp": 0
+  }
+ ],
+ "materials": {
+  "wood": 1,
+  "tin": 1,
+  "ice": 1,
+  "thinwall": 2,
+  "steel": 3,
+  "sandbag": 9,
+  "stone": 9,
+  "earth": 9
+ }
+}

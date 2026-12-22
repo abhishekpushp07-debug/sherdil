@@ -1,0 +1,44 @@
+[
+ {
+  "id": "clear",
+  "vision": 1.0,
+  "sound": 1.0,
+  "stamina": 1.0,
+  "cold": 0
+ },
+ {
+  "id": "dusk",
+  "vision": 0.8,
+  "sound": 1.0,
+  "stamina": 1.0,
+  "cold": 0
+ },
+ {
+  "id": "night",
+  "vision": 0.5,
+  "sound": 1.0,
+  "stamina": 1.0,
+  "cold": 0
+ },
+ {
+  "id": "fog",
+  "vision": 0.6,
+  "sound": 0.9,
+  "stamina": 1.0,
+  "cold": 0
+ },
+ {
+  "id": "blizzard",
+  "vision": 0.4,
+  "sound": 0.6,
+  "stamina": 0.8,
+  "cold": 1.0
+ },
+ {
+  "id": "storm",
+  "vision": 0.4,
+  "sound": 0.5,
+  "stamina": 0.8,
+  "cold": 1.0
+ }
+]

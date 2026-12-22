@@ -1,0 +1,91 @@
+{
+ "tiers": [
+  {
+   "id": "aam",
+   "colour": "grey",
+   "shape": "round"
+  },
+  {
+   "id": "achha",
+   "colour": "green",
+   "shape": "square"
+  },
+  {
+   "id": "durlabh",
+   "colour": "blue",
+   "shape": "diamond"
+  },
+  {
+   "id": "khaas",
+   "colour": "gold",
+   "shape": "star"
+  }
+ ],
+ "containers": [
+  {
+   "id": "crate",
+   "hold": 1.0,
+   "noise": 10,
+   "rolls": 3
+  },
+  {
+   "id": "locker",
+   "hold": 1.5,
+   "noise": 15,
+   "rolls": 3
+  },
+  {
+   "id": "ammo_box",
+   "hold": 0.6,
+   "noise": 8,
+   "rolls": 2
+  },
+  {
+   "id": "medical_bag",
+   "hold": 0.8,
+   "noise": 8,
+   "rolls": 2
+  },
+  {
+   "id": "weapon_rack",
+   "hold": 0.6,
+   "noise": 8,
+   "rolls": 1
+  }
+ ],
+ "rarity_by_place": {
+  "1": {
+   "aam": 70,
+   "achha": 25,
+   "durlabh": 5
+  },
+  "2": {
+   "aam": 55,
+   "achha": 32,
+   "durlabh": 13
+  },
+  "3": {
+   "aam": 40,
+   "achha": 38,
+   "durlabh": 22
+  },
+  "4": {
+   "aam": 28,
+   "achha": 40,
+   "durlabh": 32
+  }
+ },
+ "airdrop": [
+  "sniper",
+  "rocket",
+  "vest3",
+  "helmet3",
+  "medkit",
+  "designator",
+  "flaregun",
+  "ammo_.338_ball",
+  "ammo_.338_ap",
+  "att_scope8",
+  "adrenaline"
+ ]
+}

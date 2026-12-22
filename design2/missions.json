@@ -1,0 +1,1117 @@
+[
+ {
+  "id": 1,
+  "act": 1,
+  "name": "Pehli Raat",
+  "place": "Chowki 7, a small post below the ridge",
+  "when": "dusk into night, clear",
+  "minutes": 9,
+  "story": "The night after the attack. The post is half abandoned and you are what is left of its guard. Probes come up the slope to see who is home.",
+  "steps": [
+   [
+    "reach",
+    "Search the armoury hut: take a jacket, bandages and rounds."
+   ],
+   [
+    "plant",
+    "Sixty seconds to prepare: place two claymores and pick your trench."
+   ],
+   [
+    "defend",
+    "Hold the post against three probes; the third comes round the flank."
+   ],
+   [
+    "collect",
+    "Take the radio from the dead scout: it is still talking."
+   ],
+   [
+    "mark",
+    "Light the signal fire on the roof."
+   ]
+  ],
+  "optional": [
+   "Never drop below 40 health.",
+   "Find the hidden crate under the water tank.",
+   "Make 5 kills from behind cover."
+  ],
+  "new": [
+   "moving, looting, cover, firing by itself, healing",
+   "pehredar, bandookchi, dhaava"
+  ],
+  "setpiece": "A parachute flare pops over the ridge and shows a second line of men nobody had seen.",
+  "twist": "The captured radio carries Sargana's voice reading out your post's own duty roster. Someone gave it to him.",
+  "enemies": {
+   "pehredar": 4,
+   "bandookchi": 8,
+   "dhaava": 3
+  },
+  "boss": null,
+  "start": "INSAS with 60 rounds, khukri, 2 patti",
+  "loot": "jacket 1, helmet 1, 2 claymores, pistol, a suppressor in the hidden crate",
+  "fail": "You fall; the signal hut burns down.",
+  "radio": [
+   "guru",
+   "bhola"
+  ]
+ },
+ {
+  "id": 2,
+  "act": 1,
+  "name": "Gaon Ki Talaash",
+  "place": "Phoolghati village and the fair ground",
+  "when": "morning fog",
+  "minutes": 11,
+  "story": "People are hiding in the village and men with rifles are going house to house. Go quietly: a shot in the wrong place gets someone killed.",
+  "steps": [
+   [
+    "reach",
+    "Cross the fair ground to the first house without being seen."
+   ],
+   [
+    "rescue",
+    "Free the families held in three houses; each has a guard inside and one outside."
+   ],
+   [
+    "escort",
+    "Bring them to the school by the back lanes."
+   ],
+   [
+    "defend",
+    "Hold the school gate until the truck arrives."
+   ],
+   [
+    "extract",
+    "Get everyone on the truck."
+   ]
+  ],
+  "optional": [
+   "Raise no alarm.",
+   "All three families unhurt.",
+   "Find Chhotu's kite spool at the fair."
+  ],
+  "new": [
+   "awareness, crouching, the khukri from behind, doors, people to protect",
+   "radio wala"
+  ],
+  "setpiece": "The school bell is rung as an alarm; the fog lifts and you see how many are coming.",
+  "twist": "An old woman tells you the gunmen knew which houses had phones. The list came from outside.",
+  "enemies": {
+   "pehredar": 8,
+   "bandookchi": 5,
+   "radiowala": 1
+  },
+  "boss": null,
+  "start": "INSAS, pistol, khukri",
+  "loot": "doorbeen, patakha, bandages, pack 1",
+  "fail": "A family is lost; you fall.",
+  "radio": [
+   "guru",
+   "meera"
+  ]
+ },
+ {
+  "id": 3,
+  "act": 1,
+  "name": "Rasad Ka Raasta",
+  "place": "The river road to the upper posts",
+  "when": "bright day",
+  "minutes": 12,
+  "story": "Twelve mules carry what the upper posts need to last the week. The road runs under cliffs the whole way.",
+  "steps": [
+   [
+    "escort",
+    "Walk the mule column to the first bend."
+   ],
+   [
+    "destroy",
+    "A rockslide blocks the road: clear it with C4 while holding off the men above."
+   ],
+   [
+    "defend",
+    "At the ford, take the mounted gun and stop the rush across the water."
+   ],
+   [
+    "kill",
+    "Find and stop the man directing the ambush from the ledge."
+   ],
+   [
+    "reach",
+    "Bring the column into the depot."
+   ]
+  ],
+  "optional": [
+   "Lose no mule.",
+   "Destroy 2 enemy caches along the road.",
+   "Finish in under 12 minutes."
+  ],
+  "new": [
+   "C4, the mounted machine-gun, fuel drums that explode",
+   "gola-baaz, machine-gun wala"
+  ],
+  "setpiece": "The cliff comes down in front of the lead mule and the ambush opens from above.",
+  "twist": "The ambush leader carries a route card in an army clerk's handwriting.",
+  "enemies": {
+   "bandookchi": 10,
+   "golabaaz": 3,
+   "dhaava": 4,
+   "machinegun": 1
+  },
+  "boss": null,
+  "start": "INSAS, pistol, 2 hath-gole",
+  "loot": "C4 x3, AK, jacket 2 on the leader",
+  "fail": "Fewer than 6 mules arrive; you fall.",
+  "radio": [
+   "guru",
+   "bhola"
+  ]
+ },
+ {
+  "id": 4,
+  "act": 1,
+  "name": "Baaz Ki Nazar",
+  "place": "The first ridge above the valley",
+  "when": "evening, long shadows",
+  "minutes": 12,
+  "story": "One man with a rifle has closed the road. Nobody has seen him. They call him Baaz.",
+  "steps": [
+   [
+    "reach",
+    "Get to the observation rock: 200 m of open slope under his scope."
+   ],
+   [
+    "collect",
+    "Take the Nishanchi rifle from our fallen spotter's hide."
+   ],
+   [
+    "mark",
+    "Find his three nests with the doorbeen."
+   ],
+   [
+    "kill",
+    "Beat Baaz: he moves after two shots and leaves false glints."
+   ],
+   [
+    "extract",
+    "Climb to his nest and take his logbook."
+   ]
+  ],
+  "optional": [
+   "Never be hit by Baaz.",
+   "Finish him with a shot from over 100 m.",
+   "Find the second hide."
+  ],
+  "new": [
+   "smoke, the roll, doorbeen, the DMR, scopes",
+   "nishanchi"
+  ],
+  "setpiece": "He shoots out the lamp above you, then the rope of the footbridge you meant to use.",
+  "twist": "His logbook lists our patrol times for a month. The last pages are in a different hand.",
+  "enemies": {
+   "nishanchi": 1,
+   "bandookchi": 6,
+   "pehredar": 3
+  },
+  "boss": "baaz",
+  "start": "INSAS, pistol, 2 dhuaan",
+  "loot": "Nishanchi rifle, scope 4x, helmet 2",
+  "fail": "You fall.",
+  "radio": [
+   "tashi",
+   "guru"
+  ]
+ },
+ {
+  "id": 5,
+  "act": 2,
+  "name": "Raat Ka Shikar",
+  "place": "A camp in the devdar forest",
+  "when": "night, no moon",
+  "minutes": 11,
+  "story": "Their forward camp talks to the peak through one aerial. Tonight it goes quiet, and so do you.",
+  "steps": [
+   [
+    "reach",
+    "Reach the camp fence unseen; cut through."
+   ],
+   [
+    "destroy",
+    "Stop the generator: the camp goes dark."
+   ],
+   [
+    "kill",
+    "Silence both radio men before either can call."
+   ],
+   [
+    "collect",
+    "Take the map from the command tent."
+   ],
+   [
+    "extract",
+    "Leave by the stream."
+   ]
+  ],
+  "optional": [
+   "Zero alarms.",
+   "Six or more kills with the khukri.",
+   "Take the map without harming the officer."
+  ],
+  "new": [
+   "night, lamps you can put out, night goggles, suppressor and subsonic rounds, alarms and reinforcements, hiding bodies, the wire cutter"
+  ],
+  "setpiece": "The generator dies, every lamp goes out, and a dozen torches switch on.",
+  "twist": "The map shows a second camp nobody knew of, across the ridge.",
+  "enemies": {
+   "pehredar": 9,
+   "bandookchi": 6,
+   "radiowala": 2,
+   "sardar": 1
+  },
+  "boss": null,
+  "start": "pistol with suppressor, khukri, taar-kaat; your rifle is slung",
+  "loot": "raat ka chashma, subsonic 9 mm, SMG",
+  "fail": "Three alarms; you fall.",
+  "radio": [
+   "meera"
+  ]
+ },
+ {
+  "id": 6,
+  "act": 2,
+  "name": "Pul Par Kabza",
+  "place": "The old iron bridge over the gorge",
+  "when": "dawn fog",
+  "minutes": 12,
+  "story": "They will blow the bridge when our convoy is on it. Four charges, one officer with the plunger, five minutes.",
+  "steps": [
+   [
+    "reach",
+    "Get under the bridge by the goat path."
+   ],
+   [
+    "defuse",
+    "Climb the trusses with the rope and defuse four charges before the timer ends."
+   ],
+   [
+    "kill",
+    "Stop the demolition officer, or take him alive."
+   ],
+   [
+    "defend",
+    "Hold the bridge for three minutes against the counter-attack."
+   ],
+   [
+    "mark",
+    "Fire the green flare for the convoy."
+   ]
+  ],
+  "optional": [
+   "All four charges safe with 90 s to spare.",
+   "Take the officer alive.",
+   "Never fall from the trusses."
+  ],
+  "new": [
+   "the rope, defusing, the Sardar and morale, surrender, building a barricade"
+  ],
+  "setpiece": "One charge goes: a side span drops into the fog and the bridge groans.",
+  "twist": "The officer, tied, says one thing: \"You are late. He is already above the snow.\"",
+  "enemies": {
+   "bandookchi": 10,
+   "dhaava": 4,
+   "golabaaz": 2,
+   "sardar": 1,
+   "pehredar": 4
+  },
+  "boss": null,
+  "start": "INSAS, pistol, rassi",
+  "loot": "carbine on the officer, compensator, jacket 2",
+  "fail": "The timer ends; the bridge is lost; you fall.",
+  "radio": [
+   "guru",
+   "meera"
+  ]
+ },
+ {
+  "id": 7,
+  "act": 2,
+  "name": "Bandhak Bachao",
+  "place": "A forest road in the rain",
+  "when": "rainy dusk",
+  "minutes": 12,
+  "story": "Five of our jawans, taken on the first night, are being driven to the peak. The road has one place where trucks must slow.",
+  "steps": [
+   [
+    "plant",
+    "Lay your mines and claymores on the bend."
+   ],
+   [
+    "destroy",
+    "Stop the lead truck."
+   ],
+   [
+    "rescue",
+    "Reach the middle truck before the guard carries out his order."
+   ],
+   [
+    "defend",
+    "Fight beside the freed jawans until the road is clear."
+   ],
+   [
+    "extract",
+    "Drive the last truck out."
+   ]
+  ],
+  "optional": [
+   "All five alive.",
+   "Six or more kills with traps.",
+   "No freed jawan goes down."
+  ],
+  "new": [
+   "mines and claymores, allies who fight, driving",
+   "dhaal wala"
+  ],
+  "setpiece": "The lead truck slides off the bend and burns in the trees below.",
+  "twist": "One of the five whispers: the roster was sold by the canteen contractor.",
+  "enemies": {
+   "bandookchi": 9,
+   "dhaalwala": 2,
+   "dhaava": 4,
+   "golabaaz": 2,
+   "radiowala": 1
+  },
+  "boss": null,
+  "start": "AK or INSAS, 3 claymores, 4 mines",
+  "loot": "MMG in the rear truck, medkit, AP 7.62",
+  "fail": "Fewer than three jawans live; you fall.",
+  "radio": [
+   "bhola",
+   "guru"
+  ]
+ },
+ {
+  "id": 8,
+  "act": 2,
+  "name": "Lohaa",
+  "place": "The sawmill at the forest edge",
+  "when": "night rain",
+  "minutes": 12,
+  "story": "The man they call Lohaa wears plates no rifle has cracked. He is waiting at the mill with a machine-gun covering the yard.",
+  "steps": [
+   [
+    "reach",
+    "Cross the log yard under the machine-gun."
+   ],
+   [
+    "destroy",
+    "Silence the gun nest from the roof or the log pile."
+   ],
+   [
+    "kill",
+    "Bring down Lohaa: strip his four plates, then survive his charge."
+   ],
+   [
+    "collect",
+    "Take the contractor's pay book from the office."
+   ],
+   [
+    "extract",
+    "Leave before the mill falls in."
+   ]
+  ],
+  "optional": [
+   "Break all four plates.",
+   "Finish him with the mill itself.",
+   "Use no medkit."
+  ],
+  "new": [
+   "armour-piercing rounds, the fire bottle, things in the world that kill",
+   "bhaari"
+  ],
+  "setpiece": "The crane lets go and a stack of logs rolls across the yard; the mill catches fire.",
+  "twist": "The pay book has one name paid ten times more than the others: the informant \"Mukhbir\".",
+  "enemies": {
+   "bandookchi": 8,
+   "machinegun": 1,
+   "dhaava": 3,
+   "bhaari": 0
+  },
+  "boss": "lohaa",
+  "start": "your rifle, pistol, 2 aag ki botal",
+  "loot": "AP 7.62, jacket 3 from Lohaa, shotgun with slugs",
+  "fail": "You fall; the pay book burns.",
+  "radio": [
+   "guru"
+  ]
+ },
+ {
+  "id": 9,
+  "act": 3,
+  "name": "Chadhai",
+  "place": "The rock wall below the snowline",
+  "when": "cold clear morning",
+  "minutes": 11,
+  "story": "The only way to the guns is straight up. Tashi watches from the far spur with one rifle and a lot of patience.",
+  "steps": [
+   [
+    "reach",
+    "Climb the first two pitches with the rope; rest on ledges."
+   ],
+   [
+    "mark",
+    "Point out six targets for Tashi."
+   ],
+   [
+    "destroy",
+    "Break the ice bunker with the UBGL."
+   ],
+   [
+    "survive",
+    "The mountain lets go: reach the rock shelter before the avalanche does."
+   ],
+   [
+    "reach",
+    "Top out at the upper camp."
+   ]
+  ],
+  "optional": [
+   "Tashi is never pinned.",
+   "No fall.",
+   "Top out in under 10 minutes."
+  ],
+  "new": [
+   "marking targets for an ally, the UBGL, thin air (slower stamina), avalanche"
+  ],
+  "setpiece": "A mortar bomb lands high above; the whole slope starts to move.",
+  "twist": "From the top you see the road, the valley and, for the first time, the peak with its flag missing.",
+  "enemies": {
+   "bandookchi": 9,
+   "machinegun": 1,
+   "nishanchi": 1,
+   "golabaaz": 2
+  },
+  "boss": null,
+  "start": "INSAS with UBGL and 4 rounds, rassi",
+  "loot": "scope 2x, garmi ka packet, carbine",
+  "fail": "You fall; Tashi is hit twice.",
+  "radio": [
+   "tashi",
+   "guru"
+  ]
+ },
+ {
+  "id": 10,
+  "act": 3,
+  "name": "Top Wala Morcha",
+  "place": "Three mortar pits on a windy shoulder",
+  "when": "day, wind and snow dust",
+  "minutes": 12,
+  "story": "Three tubes are walking shells down our road. Each pit can see the others. A supply drop is coming in for you.",
+  "steps": [
+   [
+    "collect",
+    "Reach the supply drop before they do: it holds the C4."
+   ],
+   [
+    "destroy",
+    "Destroy the three pits in any order; each one you hit warns the rest."
+   ],
+   [
+    "kill",
+    "Stop the officer who directs their fire."
+   ],
+   [
+    "survive",
+    "They shell their own position: get into the trench."
+   ],
+   [
+    "extract",
+    "Walk out along the wire."
+   ]
+  ],
+  "optional": [
+   "All three pits within 4 minutes of the first.",
+   "Take no shell damage.",
+   "Shoot down 2 drones."
+  ],
+  "new": [
+   "the supply drop, the red zone, drones",
+   "top wale, drone wala"
+  ],
+  "setpiece": "The shell store goes up and the blast runs along the trench line pit by pit.",
+  "twist": "Their firing table is printed on our own stationery.",
+  "enemies": {
+   "topwala": 6,
+   "dronewala": 1,
+   "bandookchi": 8,
+   "sardar": 1,
+   "pehredar": 3
+  },
+  "boss": null,
+  "start": "your rifle, pistol, 1 dhuaan",
+  "loot": "C4 x4, helmet 3, extended magazine",
+  "fail": "You fall; the drop is lost before you take the C4.",
+  "radio": [
+   "meera",
+   "bhola"
+  ]
+ },
+ {
+  "id": 11,
+  "act": 3,
+  "name": "Safed Andhera",
+  "place": "The snowfield in a whiteout",
+  "when": "afternoon blizzard",
+  "minutes": 12,
+  "story": "A patrol went out before the storm and has not come back. Bhola's radio is still sending one click every ten seconds.",
+  "steps": [
+   [
+    "reach",
+    "Follow the clicks and the flares to the patrol."
+   ],
+   [
+    "rescue",
+    "Find Bhola and two jawans in the ice cave."
+   ],
+   [
+    "defend",
+    "Keep the fire alive and the cave mouth shut."
+   ],
+   [
+    "escort",
+    "Lead them down the rope line while men come at you by sound."
+   ],
+   [
+    "extract",
+    "Reach the yak hut."
+   ]
+  ],
+  "optional": [
+   "The fire never dies.",
+   "Nobody goes down.",
+   "Find Bhola's unsent letter."
+  ],
+  "new": [
+   "cold, heat packs and fires, 12 m sight, footprints, fighting by sound"
+  ],
+  "setpiece": "For ten seconds the wind drops and you see the whole line of them, thirty metres off, walking straight at you.",
+  "twist": "Bhola stays to hold the rope so the others can go down. His radio keeps clicking. Then it stops.",
+  "enemies": {
+   "dhaava": 10,
+   "bandookchi": 6,
+   "pehredar": 2
+  },
+  "boss": null,
+  "start": "SMG or shotgun, 3 garmi ke packet, 2 mashaal",
+  "loot": "barf ka kapda, chai, shotgun slugs",
+  "fail": "The fire dies for 30 s; both jawans are lost; you fall.",
+  "radio": [
+   "bhola",
+   "guru"
+  ]
+ },
+ {
+  "id": 12,
+  "act": 3,
+  "name": "Saaya",
+  "place": "A frozen lake with a crashed helicopter",
+  "when": "night, ice fog",
+  "minutes": 11,
+  "story": "Our helicopter went down on the ice. Its recorder holds what Meera needs. Something on that lake has already killed four men without a shot.",
+  "steps": [
+   [
+    "reach",
+    "Walk out to the wreck; watch the ice."
+   ],
+   [
+    "collect",
+    "Find the three parts of the recorder."
+   ],
+   [
+    "survive",
+    "Saaya hunts you: read footprints, breath and sound."
+   ],
+   [
+    "kill",
+    "Trap him: a claymore on your own trail, a flare, or thin ice."
+   ],
+   [
+    "extract",
+    "Carry the recorder to the shore."
+   ]
+  ],
+  "optional": [
+   "Never be struck from behind.",
+   "Finish him with a trap.",
+   "Find Bhola's tag."
+  ],
+  "new": [
+   "a hunter boss, thin ice, flares, laying traps for someone who is tracking you"
+  ],
+  "setpiece": "The ice under the wreck cracks in a long line and the tail section slides under.",
+  "twist": "Saaya's last words: \"He knew you would come this way. He was told.\"",
+  "enemies": {
+   "pehredar": 4,
+   "dhaava": 4,
+   "radiowala": 1
+  },
+  "boss": "saaya",
+  "start": "shotgun or SMG, pistol, 2 claymores, 2 mashaal",
+  "loot": "suppressor, raat ka chashma, khaas khukri wrap",
+  "fail": "You fall; the recorder sinks.",
+  "radio": [
+   "meera"
+  ]
+ },
+ {
+  "id": 13,
+  "act": 4,
+  "name": "Us Paar",
+  "place": "Four camps in a high valley across the ridge",
+  "when": "before dawn, a storm front coming from the east",
+  "minutes": 14,
+  "story": "The map from the forest was right. Four places made the attack possible. You choose where to land and in what order they burn, and the storm chooses how long you have.",
+  "steps": [
+   [
+    "reach",
+    "Rope down where you choose."
+   ],
+   [
+    "destroy",
+    "Destroy all four: the launch site, the fuel dump, the radio mast, the armoury. Any order."
+   ],
+   [
+    "collect",
+    "Take the roll book from the armoury office."
+   ],
+   [
+    "extract",
+    "Reach the pick-up point before the storm covers it."
+   ]
+  ],
+  "optional": [
+   "All four destroyed.",
+   "One camp taken without a shot heard.",
+   "Out in under 14 minutes."
+  ],
+  "new": [
+   "choosing where to land, the storm circle, a large open map, vehicles to take"
+  ],
+  "setpiece": "The fuel dump goes up and for a moment the whole valley is daylight.",
+  "twist": "The roll book lists the men who came to Phoolghati. One name is crossed out by hand: a man who refused to go.",
+  "enemies": {
+   "bandookchi": 14,
+   "pehredar": 10,
+   "machinegun": 2,
+   "radiowala": 2,
+   "sardar": 2,
+   "dronewala": 1,
+   "dhaava": 5
+  },
+  "boss": null,
+  "start": "two weapons of your choice, 3 C4",
+  "loot": "84 mm launcher at the launch site, jacket 3, scope 8x",
+  "fail": "The storm takes the pick-up point; you fall.",
+  "radio": [
+   "meera",
+   "guru"
+  ]
+ },
+ {
+  "id": 14,
+  "act": 4,
+  "name": "Barood Ki Gufa",
+  "place": "A cave workshop under the camps",
+  "when": "underground; lamps",
+  "minutes": 12,
+  "story": "Every charge on the bridge and every mine on the road came from one pair of hands. He works in a cave with people who did not choose to be there.",
+  "steps": [
+   [
+    "reach",
+    "Cross the mined approach."
+   ],
+   [
+    "defuse",
+    "Defuse three charges set to bring the roof down."
+   ],
+   [
+    "rescue",
+    "Free the workers."
+   ],
+   [
+    "kill",
+    "Stop Barood, or take him alive."
+   ],
+   [
+    "plant",
+    "Set C4 on the stockpile."
+   ],
+   [
+    "extract",
+    "Run: ninety seconds to daylight."
+   ]
+  ],
+  "optional": [
+   "Set off no trap.",
+   "Every worker out.",
+   "Barood taken alive."
+  ],
+  "new": [
+   "mines and tripwires you must spot, a wire puzzle, a timed run"
+  ],
+  "setpiece": "The stockpile goes and the cave collapses behind you tunnel by tunnel.",
+  "twist": "Barood, alive, gives a name: the crossed-out man is Sargana's own brother, and he wants out.",
+  "enemies": {
+   "bandookchi": 8,
+   "dhaava": 4,
+   "pehredar": 6,
+   "golabaaz": 2
+  },
+  "boss": "barood",
+  "start": "SMG, pistol, taar-kaat, 2 chakachaundh",
+  "loot": "claymores, AP 5.56, jammer",
+  "fail": "A charge goes off; the workers are lost; you fall.",
+  "radio": [
+   "meera"
+  ]
+ },
+ {
+  "id": 15,
+  "act": 4,
+  "name": "Andheri Ghaati",
+  "place": "A night valley of terraces and watch lamps",
+  "when": "night; the moon comes and goes",
+  "minutes": 13,
+  "story": "The brother is hiding in a shepherd's house with a ledger that names everyone. He is not a soldier. He will be slow and he will be afraid.",
+  "steps": [
+   [
+    "reach",
+    "Reach the shepherd's house."
+   ],
+   [
+    "rescue",
+    "Meet the man they call Mukhbir."
+   ],
+   [
+    "escort",
+    "Take him through the patrols and the searchlights; he hides when you signal."
+   ],
+   [
+    "collect",
+    "Dig up the ledger at the split tree."
+   ],
+   [
+    "extract",
+    "Cross the rope bridge."
+   ]
+  ],
+  "optional": [
+   "Never seen.",
+   "The ledger found.",
+   "No kills at all."
+  ],
+  "new": [
+   "leading someone quietly, searchlights, moonlight that changes what can be seen"
+  ],
+  "setpiece": "You cut the searchlight tower's cable and the whole valley drops into black.",
+  "twist": "He asks one thing in return: that his brother be taken alive.",
+  "enemies": {
+   "pehredar": 14,
+   "bandookchi": 6,
+   "nishanchi": 1,
+   "radiowala": 1
+  },
+  "boss": null,
+  "start": "suppressed pistol, khukri, 3 patakha",
+  "loot": "subsonic 7.62, suppressor, barf ka kapda",
+  "fail": "Mukhbir is taken or hurt; you fall.",
+  "radio": [
+   "meera",
+   "guru"
+  ]
+ },
+ {
+  "id": 16,
+  "act": 4,
+  "name": "Aakhri Pul",
+  "place": "The rope bridge and the gorge road",
+  "when": "stormy dusk",
+  "minutes": 10,
+  "story": "They know now. Everything they have is coming down the valley after one frightened man and the book in his coat.",
+  "steps": [
+   [
+    "reach",
+    "Get Mukhbir to the bridge."
+   ],
+   [
+    "plant",
+    "Set three charges while the first of them arrive."
+   ],
+   [
+    "defend",
+    "Hold the bridgehead until he is across."
+   ],
+   [
+    "destroy",
+    "Blow the bridge."
+   ],
+   [
+    "survive",
+    "Drive out along the gorge with their gun-jeep behind you."
+   ]
+  ],
+  "optional": [
+   "Six or more enemies on the bridge when it goes.",
+   "The jeep takes less than half damage.",
+   "Mukhbir unhurt."
+  ],
+  "new": [
+   "a chase by jeep",
+   "the gun-jeep"
+  ],
+  "setpiece": "The bridge twists, hangs for a second, and falls with them on it.",
+  "twist": "From the far side Sargana's voice, on your own radio: \"Bring my brother to the top, Sherdil. Come and tell me yourself.\"",
+  "enemies": {
+   "bandookchi": 12,
+   "dhaava": 6,
+   "machinegun": 1,
+   "dhaalwala": 2,
+   "golabaaz": 2
+  },
+  "boss": null,
+  "start": "your rifle, 3 C4, 2 dhuaan",
+  "loot": "MMG, jacket 2, medkit",
+  "fail": "Mukhbir is lost; the jeep is destroyed; you fall.",
+  "radio": [
+   "guru",
+   "meera"
+  ]
+ },
+ {
+  "id": 17,
+  "act": 5,
+  "name": "Top Ka Jawab",
+  "place": "An observation post on a spur facing the peak",
+  "when": "before dawn",
+  "minutes": 11,
+  "story": "Our guns are finally in range and they are blind. You are their eyes. The moment the first shell lands, everyone on the mountain will know where you are.",
+  "steps": [
+   [
+    "reach",
+    "Crawl to the observation post."
+   ],
+   [
+    "mark",
+    "Mark five targets on the peak for the guns without being seen."
+   ],
+   [
+    "defend",
+    "They have found you: hold, and bring the guns in close."
+   ],
+   [
+    "destroy",
+    "Finish the last bunker with the 84 mm."
+   ],
+   [
+    "reach",
+    "Go down to the start line."
+   ]
+  ],
+  "optional": [
+   "All five marked before you are seen.",
+   "No damage from our own shells.",
+   "A rocket hit on a moving target."
+  ],
+  "new": [
+   "the nishan-batti (calling our guns), the 84 mm launcher, danger close"
+  ],
+  "setpiece": "The barrage walks up the slope, one line of fire after another, towards the peak.",
+  "twist": "In the last bunker: the missing flag from the post, folded, kept.",
+  "enemies": {
+   "bandookchi": 10,
+   "nishanchi": 2,
+   "machinegun": 1,
+   "dhaava": 4,
+   "topwala": 2
+  },
+  "boss": null,
+  "start": "Nishanchi rifle, pistol, nishan-batti, barf ka kapda",
+  "loot": "84 mm with 2 rounds, scope 8x",
+  "fail": "You fall; the post is overrun.",
+  "radio": [
+   "meera",
+   "tashi"
+  ]
+ },
+ {
+  "id": 18,
+  "act": 5,
+  "name": "Bunker Dar Bunker",
+  "place": "The last slope",
+  "when": "day; the storm climbing behind you",
+  "minutes": 13,
+  "story": "Five bunkers between you and the top. The storm is coming up the mountain faster than a man can rest.",
+  "steps": [
+   [
+    "destroy",
+    "Take the five bunkers in turn; no two are held the same way."
+   ],
+   [
+    "collect",
+    "Reach the supply drop on the third terrace before they do."
+   ],
+   [
+    "kill",
+    "Stop the man commanding the slope."
+   ],
+   [
+    "reach",
+    "Reach the last ledge ahead of the storm."
+   ]
+  ],
+  "optional": [
+   "Never more than 10 s in the storm.",
+   "Each bunker taken a different way.",
+   "Up in under 13 minutes."
+  ],
+  "new": [
+   "the storm as a wall pushing you upward; every enemy kind together"
+  ],
+  "setpiece": "The supply drop lands exactly between you and them and both sides go for it.",
+  "twist": "On the commander's radio: orders to hold \"until the helicopter comes for him\".",
+  "enemies": {
+   "bandookchi": 14,
+   "machinegun": 2,
+   "dhaalwala": 2,
+   "nishanchi": 1,
+   "topwala": 2,
+   "golabaaz": 3,
+   "sardar": 1,
+   "bhaari": 1
+  },
+  "boss": null,
+  "start": "two weapons of your choice, what you carried from Act 4",
+  "loot": "supply drop: Sher Nazar .338 or jacket 3; 84 mm round",
+  "fail": "The storm takes you; you fall.",
+  "radio": [
+   "guru",
+   "tashi"
+  ]
+ },
+ {
+  "id": 19,
+  "act": 5,
+  "name": "Aakhri Raat",
+  "place": "A captured ledge under the summit",
+  "when": "night",
+  "minutes": 13,
+  "story": "Dawn is when the helicopter can fly, for them and for us. Until then this ledge is the only ground we hold, and there are four wounded men on it.",
+  "steps": [
+   [
+    "plant",
+    "Ninety seconds: loot the dug-outs, lay mines and claymores, site the gun, put out or leave the lamps."
+   ],
+   [
+    "defend",
+    "Four attacks from three paths; move to where each one comes."
+   ],
+   [
+    "rescue",
+    "Carry medical kits to the wounded between attacks."
+   ],
+   [
+    "survive",
+    "The last attack: the Bhaari and the drones."
+   ],
+   [
+    "mark",
+    "Fire the flare at first light."
+   ]
+  ],
+  "optional": [
+   "No wounded man lost.",
+   "Ten or more kills with traps.",
+   "The gun never overheats."
+  ],
+  "new": [
+   "a planning minute that decides the fight"
+  ],
+  "setpiece": "First light: the storm tears open and helicopters rise out of the valley.",
+  "twist": "Chhotu's voice on the relay, from the valley: he can see your flare.",
+  "enemies": {
+   "bandookchi": 16,
+   "dhaava": 8,
+   "golabaaz": 3,
+   "dhaalwala": 2,
+   "dronewala": 1,
+   "bhaari": 1,
+   "machinegun": 1
+  },
+  "boss": null,
+  "start": "everything on the ledge: MMG, 6 mines, 4 claymores, 2 medkits",
+  "loot": "whatever the dug-outs hold, by seed",
+  "fail": "Two wounded lost; you fall.",
+  "radio": [
+   "guru",
+   "meera",
+   "chhotu"
+  ]
+ },
+ {
+  "id": 20,
+  "act": 5,
+  "name": "Sargana",
+  "place": "The summit of Sher Choti",
+  "when": "dawn, the storm closing to a last circle",
+  "minutes": 14,
+  "story": "The top. One man, his guard, a helicopter warming up, and a storm that will leave room for only one of you.",
+  "steps": [
+   [
+    "reach",
+    "Go up the summit trench under mortar fire."
+   ],
+   [
+    "destroy",
+    "Break the two bunkers that shield his post."
+   ],
+   [
+    "kill",
+    "Stop the helicopter before it lifts."
+   ],
+   [
+    "kill",
+    "Face Sargana in the last circle. Kill him, or take him alive."
+   ],
+   [
+    "plant",
+    "Raise the Tiranga."
+   ]
+  ],
+  "optional": [
+   "Sargana taken alive.",
+   "No medkit in the last circle.",
+   "In under 15 minutes."
+  ],
+  "new": [
+   "a last circle that shrinks to 15 m; the choice"
+  ],
+  "setpiece": "The helicopter lifts, turns, and comes down across the summit in fire.",
+  "twist": "Alive: he is led down past Phoolghati to a courtroom. Dead: the mask comes off and he is nobody anyone knew. Either way a red kite goes up from the peak.",
+  "enemies": {
+   "bandookchi": 12,
+   "dhaalwala": 3,
+   "machinegun": 2,
+   "topwala": 2,
+   "golabaaz": 2,
+   "sardar": 1
+  },
+  "boss": "sargana",
+  "start": "everything you kept",
+  "loot": "none that matters now",
+  "fail": "The helicopter escapes; you fall.",
+  "radio": [
+   "guru",
+   "meera",
+   "tashi",
+   "sargana"
+  ]
+ }
+]

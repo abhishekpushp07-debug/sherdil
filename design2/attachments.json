@@ -1,0 +1,142 @@
+[
+ {
+  "id": "reddot",
+  "slot": "sight",
+  "fits": [
+   "smg",
+   "insas",
+   "ak",
+   "carbine",
+   "lmg"
+  ],
+  "effect": "settle -25%"
+ },
+ {
+  "id": "scope2",
+  "slot": "sight",
+  "fits": [
+   "smg",
+   "insas",
+   "ak",
+   "carbine",
+   "lmg",
+   "dmr"
+  ],
+  "effect": "r_opt +25%, r_max +15%"
+ },
+ {
+  "id": "scope4",
+  "slot": "sight",
+  "fits": [
+   "insas",
+   "ak",
+   "carbine",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "effect": "r_opt +50%, r_max +30%, settle +10%, head chance x1.5 when still"
+ },
+ {
+  "id": "scope8",
+  "slot": "sight",
+  "fits": [
+   "dmr",
+   "sniper"
+  ],
+  "effect": "r_opt +80%, r_max +40%, settle +20%, head chance x2 when still; a glint enemies can see"
+ },
+ {
+  "id": "suppressor",
+  "slot": "muzzle",
+  "fits": [
+   "pistol",
+   "smg",
+   "dmr",
+   "sniper"
+  ],
+  "effect": "noise x0.25, no muzzle flash, range -10%"
+ },
+ {
+  "id": "compensator",
+  "slot": "muzzle",
+  "fits": [
+   "smg",
+   "insas",
+   "ak",
+   "carbine"
+  ],
+  "effect": "bloom per shot -25%"
+ },
+ {
+  "id": "choke",
+  "slot": "muzzle",
+  "fits": [
+   "shotgun"
+  ],
+  "effect": "r_opt +3 m, r_max +4 m"
+ },
+ {
+  "id": "extmag",
+  "slot": "mag",
+  "fits": [
+   "pistol",
+   "smg",
+   "insas",
+   "ak",
+   "carbine",
+   "dmr",
+   "shotgun"
+  ],
+  "effect": "magazine +50% (rounded up), weight +2"
+ },
+ {
+  "id": "quickmag",
+  "slot": "mag",
+  "fits": [
+   "pistol",
+   "smg",
+   "insas",
+   "ak",
+   "carbine",
+   "dmr"
+  ],
+  "effect": "reload -30%"
+ },
+ {
+  "id": "foregrip",
+  "slot": "grip",
+  "fits": [
+   "insas",
+   "carbine"
+  ],
+  "effect": "bloom recover +30%"
+ },
+ {
+  "id": "bipod",
+  "slot": "bipod",
+  "fits": [
+   "lmg",
+   "sniper"
+  ],
+  "effect": "prone: stance bonus 1.5 instead of 1.3 and bloom -40%"
+ },
+ {
+  "id": "bayonet",
+  "slot": "under",
+  "fits": [
+   "insas",
+   "ak"
+  ],
+  "effect": "rifle melee does 75"
+ },
+ {
+  "id": "ubgl",
+  "slot": "under",
+  "fits": [
+   "insas",
+   "ak"
+  ],
+  "effect": "adds the 40 mm launcher as a hand-fired second trigger"
+ }
+]

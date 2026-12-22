@@ -1,0 +1,224 @@
+{
+ "intro": [
+  {
+   "t0": 0,
+   "t1": 5,
+   "see": "Dawn over a green valley ringed by snow peaks. Mist in the pines.",
+   "move": "Slow glide forward and down; three layers slide at different speeds; birds cross.",
+   "text": "Phoolghati. Mele ka din.",
+   "sound": "Wind, one flute note, birds."
+  },
+  {
+   "t0": 5,
+   "t1": 10,
+   "see": "The meadow fair: stalls, ponies, bunting, children running.",
+   "move": "Pan right along the stalls; bunting flaps; a boy runs through with a red kite.",
+   "text": "",
+   "sound": "Laughter, a pony bell, the flute becomes a tune."
+  },
+  {
+   "t0": 10,
+   "t1": 15,
+   "see": "A pony-man in a wool cap waves at us. Freeze: it becomes a photo with a soldier beside him.",
+   "move": "Push in; white flash; the frame turns into a creased photograph.",
+   "text": "Kishan. Mera bhai.",
+   "sound": "Camera click; the tune holds one note."
+  },
+  {
+   "t0": 15,
+   "t1": 20,
+   "see": "Aaina Jheel: boats, reeds, the kite's reflection crossing the water.",
+   "move": "Tilt down from sky to water; ripples; the reflection drifts.",
+   "text": "",
+   "sound": "Water lapping, oars."
+  },
+  {
+   "t0": 20,
+   "t1": 25,
+   "see": "The tree line. Birds burst out all at once. Between the trunks: shapes of men with rifles. No faces.",
+   "move": "Slow push toward the trees; birds scatter upward; shapes step forward one by one.",
+   "text": "",
+   "sound": "The tune stops mid-note. Wings. Then nothing."
+  },
+  {
+   "t0": 25,
+   "t1": 30,
+   "see": "Low through the grass: boots walking. A kite string lying slack. A stall bell swings in the wind.",
+   "move": "Camera at ankle height moving backward; grass bends; the string goes loose.",
+   "text": "",
+   "sound": "Boots in grass. The bell, once."
+  },
+  {
+   "t0": 30,
+   "t1": 35,
+   "see": "A white tent wall from inside. On it, as shadows only: people running, arms raised; flashes behind the cloth.",
+   "move": "Locked camera; shadows cross the cloth; each flash freezes them for an instant.",
+   "text": "",
+   "sound": "Shots, far and flat, as if through a wall. A cry cut short. Then silence."
+  },
+  {
+   "t0": 35,
+   "t1": 40,
+   "see": "The red kite falls slowly into the lake. The sunset on the water is red from shore to shore.",
+   "move": "Follow the kite down; it touches; one ring spreads through the red.",
+   "text": "Us shaam Aaina Jheel laal thi.",
+   "sound": "One low drum. Water."
+  },
+  {
+   "t0": 40,
+   "t1": 45,
+   "see": "Dusk. Rows of shoes on the grass. A pony bell on its side. Hands lighting diyas one by one. A hand lays the wet kite beside a diya.",
+   "move": "Slow track along the rows; flames appear left to right.",
+   "text": "Jo mele me aaye the, ghar nahi laute.",
+   "sound": "A single voice humming the flute tune."
+  },
+  {
+   "t0": 45,
+   "t1": 50,
+   "see": "Night. A line of footprints going up a snow ridge under the moon. Far up, small shapes climbing.",
+   "move": "Tilt up from the footprints to the ridge; snow blows across.",
+   "text": "Usi raat wo barf ke raaste upar chadh gaye.",
+   "sound": "Wind rising."
+  },
+  {
+   "t0": 50,
+   "t1": 55,
+   "see": "The post on Sher Choti. Its lamp goes out. Through a rifle scope: our supply road, far below.",
+   "move": "Cut to scope view; the crosshair settles on a truck's headlights.",
+   "text": "Sher Choti unke haath me. Hamari sadak unke nishane par.",
+   "sound": "A bolt closing."
+  },
+  {
+   "t0": 55,
+   "t1": 60,
+   "see": "A map table under a lantern. Red arrows. A weathered hand comes down flat on the peak.",
+   "move": "Push in on the hand; the lantern swings.",
+   "text": "Guru: \"Choti wapas chahiye.\"",
+   "sound": "The slap on the table. A radio hiss."
+  },
+  {
+   "t0": 60,
+   "t1": 65,
+   "see": "The soldier, alone on a cot, takes the creased photo from his pocket.",
+   "move": "Close on his eyes; for one second the pony-man's wave returns, bright.",
+   "text": "",
+   "sound": "The humming voice, very quiet."
+  },
+  {
+   "t0": 65,
+   "t1": 70,
+   "see": "He tears a strip from the red kite and ties it on his wrist. He lifts his rifle.",
+   "move": "Hands in close-up; the knot pulls tight; the rifle rises through frame.",
+   "text": "Meera: \"Operation Tilak. Akele jaoge?\"  Arjun: \"Akela nahi. Phoolghati saath hai.\"",
+   "sound": "Cloth tearing. A sling buckle."
+  },
+  {
+   "t0": 70,
+   "t1": 75,
+   "see": "A helicopter spins up in blowing snow. He climbs in. Below, the valley is dotted with diyas.",
+   "move": "Rotor blur; snow streams past camera; lift off, the lights fall away.",
+   "text": "",
+   "sound": "Rotors swallow everything."
+  },
+  {
+   "t0": 75,
+   "t1": 80,
+   "see": "Over the mountains at first light. Ahead, the peak with storm cloud wrapping it.",
+   "move": "Fly toward the peak; cloud layers part; the rope drops out of the door.",
+   "text": "Sher Choti. 5,300 metre.",
+   "sound": "Rotors, then wind."
+  },
+  {
+   "t0": 80,
+   "t1": 86,
+   "see": "He lands in snow on one knee and looks up at the peak. The red strip on his wrist snaps in the wind.",
+   "move": "Camera rises from the wrist to his face to the mountain.",
+   "text": "",
+   "sound": "Wind. One drum, then the full theme begins."
+  },
+  {
+   "t0": 86,
+   "t1": 90,
+   "see": "Title on the mountain.",
+   "move": "Letters settle like snow, then hold.",
+   "text": "SHERDIL: AKELA SHER",
+   "sound": "The theme's first full bar; cut on the beat."
+  }
+ ],
+ "acts": [
+  {
+   "act": 1,
+   "seconds": 22,
+   "beats": [
+    "The helicopter leaves; silence.",
+    "Chowki 7 from above: one lamp.",
+    "Guru on the radio: the post is yours tonight.",
+    "The red strip; the rifle checked."
+   ]
+  },
+  {
+   "act": 2,
+   "seconds": 24,
+   "beats": [
+    "Baaz's logbook opens: our own patrol times.",
+    "Meera pins the forest camp on the map.",
+    "Rain begins on the pines.",
+    "A truck with five tied men passes a lamp."
+   ]
+  },
+  {
+   "act": 3,
+   "seconds": 24,
+   "beats": [
+    "The pay book: one name paid ten times.",
+    "The rock wall, impossibly high.",
+    "Bhola packs snacks and a letter.",
+    "Tashi: \"Upar dekhna mat. Bas agla haath.\""
+   ]
+  },
+  {
+   "act": 4,
+   "seconds": 26,
+   "beats": [
+    "Bhola's radio: click, click, silence.",
+    "The recorder plays: the route was sold.",
+    "The ridge line at night; lights on the far side.",
+    "Guru: \"Ab hum unke ghar chalte hain.\""
+   ]
+  },
+  {
+   "act": 5,
+   "seconds": 28,
+   "beats": [
+    "The gorge bridge gone behind you.",
+    "Mukhbir hands over the ledger and looks at the peak.",
+    "Sargana's voice on your radio.",
+    "The storm starts up the mountain; you start faster."
+   ]
+  }
+ ],
+ "endings": [
+  {
+   "id": "nyay",
+   "when": "Sargana taken alive",
+   "beats": [
+    "He is walked down the mountain, hands tied, past every post.",
+    "At Phoolghati the valley stands along the road in silence.",
+    "A courtroom door closes.",
+    "Chhotu hands you a new red kite.",
+    "It goes up from the peak beside the Tiranga."
+   ]
+  },
+  {
+   "id": "ant",
+   "when": "Sargana killed",
+   "beats": [
+    "The mask comes off: a face nobody knows.",
+    "Guru: \"Naam mit gaya. Kaam yaad rahega, tumhara.\"",
+    "You sit down in the snow, finally.",
+    "The red strip is tied to the flagpole.",
+    "From the valley, one kite rises to meet it."
+   ]
+  }
+ ]
+}

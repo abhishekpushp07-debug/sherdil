@@ -1,0 +1,96 @@
+{
+ "calibres": {
+  "9mm": {
+   "weight": 0.3,
+   "carry": 120
+  },
+  "5.56": {
+   "weight": 0.5,
+   "carry": 150
+  },
+  "7.62": {
+   "weight": 0.6,
+   "carry": 150
+  },
+  "12b": {
+   "weight": 1.2,
+   "carry": 30
+  },
+  ".338": {
+   "weight": 1.5,
+   "carry": 20
+  },
+  "40mm": {
+   "weight": 8,
+   "carry": 4
+  },
+  "84mm": {
+   "weight": 20,
+   "carry": 2
+  }
+ },
+ "types": [
+  {
+   "id": "ball",
+   "name": "Saadi goli",
+   "cals": [
+    "9mm",
+    "5.56",
+    "7.62",
+    "12b",
+    ".338"
+   ],
+   "tier": "aam",
+   "effect": "The plain round. Every number in the weapon table is for this."
+  },
+  {
+   "id": "ap",
+   "name": "Kavach-bhedi (AP)",
+   "cals": [
+    "5.56",
+    "7.62",
+    ".338"
+   ],
+   "tier": "durlabh",
+   "effect": "Armour absorbs half as much; penetration +1; damage -5%. Goes through a raised shield at 40% damage."
+  },
+  {
+   "id": "subsonic",
+   "name": "Dheemi goli (subsonic)",
+   "cals": [
+    "9mm",
+    "7.62"
+   ],
+   "tier": "achha",
+   "effect": "Noise x0.5, and with a suppressor unheard beyond 8 m; range -15%; damage -10%."
+  },
+  {
+   "id": "tracer",
+   "name": "Roshni goli (tracer)",
+   "cals": [
+    "5.56",
+    "7.62"
+   ],
+   "tier": "aam",
+   "effect": "After the first shot at a target, settle time -30% and suppression +50%; every enemy who sees the streak learns where you are."
+  },
+  {
+   "id": "incendiary",
+   "name": "Aag ka kartoos",
+   "cals": [
+    "12b"
+   ],
+   "tier": "durlabh",
+   "effect": "Burns for 8 a second for 4 s; sets wood, tents and grass alight; light gives you away at night."
+  },
+  {
+   "id": "slug",
+   "name": "Slug",
+   "cals": [
+    "12b"
+   ],
+   "tier": "achha",
+   "effect": "One 95-damage ball instead of pellets; r_opt 25 m, r_max 50 m; penetration 1."
+  }
+ ]
+}

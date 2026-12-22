@@ -1,0 +1,38 @@
+[
+ {
+  "id": "rangroot",
+  "name": "Rangroot",
+  "enemy_damage": 0.35,
+  "reaction": 1.4,
+  "skill": 0.8,
+  "numbers": 0.8,
+  "note": "The director eases off when you are under 30 health."
+ },
+ {
+  "id": "jawan",
+  "name": "Jawan",
+  "enemy_damage": 0.5,
+  "reaction": 1.0,
+  "skill": 1.0,
+  "numbers": 1.0,
+  "note": "The standard. The director eases off a little."
+ },
+ {
+  "id": "commando",
+  "name": "Commando",
+  "enemy_damage": 0.7,
+  "reaction": 0.8,
+  "skill": 1.15,
+  "numbers": 1.15,
+  "note": "No easing. Fewer medical items."
+ },
+ {
+  "id": "sherdil",
+  "name": "Sherdil",
+  "enemy_damage": 0.9,
+  "reaction": 0.65,
+  "skill": 1.25,
+  "numbers": 1.25,
+  "note": "One life in Akela Sher. No checkpoints in Kahani."
+ }
+]
