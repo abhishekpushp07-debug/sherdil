@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P021.07 [SOL] [T1] Draw an open tile
 - [x] P021.08 [SOL] [T1] Draw a locked tile
 - [x] P021.09 [SOL] [T1] Create the mission list screen controller
-- [ ] P021.10 [SOL] [T5] Wire the screen into the app
+- [x] P021.10 [SOL] [T5] Wire the screen into the app (repaired)
 - [ ] P021.11 [SOL] [T1] Check the list fits without scrolling
 - [ ] P021.12 [SOL] [T5] Look at the list in all languages
 - [ ] P021.13 [SOL] [T1] Add the hit test for tiles
@@ -112,7 +112,7 @@ If stuck: Do not build the views every frame; rebuild them only on enter and aft
 ### P021.10  Wire the screen into the app   [SOL] [T5]
 Goal:   The Missions button on home opens the new list and the old prototype list is gone.
 Read:   src/web/main.ts, src/app/missions.ts, src/app/router.ts
-Change: src/web/main.ts
+Change: src/web/main.ts, src/render/missions.ts
 Do:     1. Register the missions controller with the screen stack in src/web/main.ts. 2. Delete the old mission-list drawing block and its tap areas from the prototype draw function. 3. Until tile taps are built, start an open mission when a tap lands in its tileBox.
 Check:  LOOK: after npm run build tap through to Missions; two headings with ten tiles each show, and tapping tile 1 starts it.
 Expect: twenty tiles in two blocks

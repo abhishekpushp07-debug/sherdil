@@ -33,9 +33,9 @@ import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
 import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
-import { unlocked } from '../app/progress.ts';
+import { createMissionsController } from '../app/missions.ts';
 import { VIEW } from '../core/data/arsenal.ts';
-import { ENDLESS, MISSIONS, missionById } from '../core/data/missions.ts';
+import { ENDLESS, missionById } from '../core/data/missions.ts';
 import { createI18n, readLang } from '../app/i18n.ts';
 import { LANG_NAMES, STRINGS, type Lang } from '../core/data/strings.ts';
 import { createWorld, step } from '../core/sim.ts';
@@ -48,7 +48,7 @@ import { drawLesson } from '../render/training.ts';
 import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
 import campaignArt from '../../art/valley/missions.webp';
-import { briefingView, chapter, missionTile } from '../render/missions.ts';
+import { briefingView } from '../render/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import prologueArt from '../../art/valley/prologue.webp';
 import { drawReport, goalLabel } from './report.ts';
@@ -137,7 +137,7 @@ stills.onload = stills.onerror = epilogue.onload = epilogue.onerror = invalidate
 epilogue.src = epilogueArt;
 stills.src = prologueArt;
 const campaign = new Image();
-campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief' || (route && top(route.stack) === 'settings')) invalidate(); };
+campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief' || (route && ['settings', 'missions'].includes(top(route.stack)))) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
@@ -447,24 +447,6 @@ function draw(now: number): void {
       page => { screen = { ...journal, page }; },
       () => { screen = leaveJournal(journal); },
       (id, rect) => buttons.push({ ...rect, go: () => preview(id, journal) }));
-  } else if (screen.at === 'missions') {
-    box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
-    const chapterStars = (part: number): number => MISSIONS.reduce((sum, m) =>
-      sum + (m.part === part ? save.stars[m.id] ?? 0 : 0), 0);
-    chapter(c, L('menu.part1'), 42, chapterStars(1));
-    chapter(c, L('menu.part2'), 611, chapterStars(2));
-    for (const m of MISSIONS) {
-      const open = unlocked(save, m.id);
-      const tile = missionTile(c, m.id, L(`m${m.id}.name`), L('menu.locked'), open ? save.stars[m.id] ?? 0 : null, campaign);
-      if (open) buttons.push({ ...tile, go: () => preview(m.id) });
-    }
-    button(L('menu.back'), 28, 1164, 240, 90, toHome, '#294558');
-    if (unlocked(save, ENDLESS.id)) {
-      button(L('menu.endless'), 286, 1164, 406, 90, () => preview(ENDLESS.id), '#935020');
-    } else {
-      text(c, L('menu.endless'), 490, 1186, 25, '#adc3ce', 'center', true);
-      text(c, L('menu.endlessLock'), 490, 1226, 20, '#a1bac8', 'center');
-    }
   } else if (screen.at === 'guide') {
     drawGuide(screen);
   } else if (screen.at === 'brief') {
@@ -599,13 +581,15 @@ function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
   };
 }
 
+const missionList = createMissionsController(() => save, L, campaign);
+let missionFocus = -1;
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
   story: storyCards,
   home,
-  missions: idleController,
+  missions: missionList,
   endless: idleController,
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
@@ -668,6 +652,13 @@ function frame(now: number): void {
     return;
   }
   if (route && top(route.stack) === 'story') storyCards.tick(now);
+  if (!route && screen.at === 'missions') {
+    route = { controllers, stack: ['home', 'missions'], changedAt: now };
+    screen = { at: 'title' };
+    buttons = [];
+    missionFocus = -1;
+    missionList.enter();
+  }
   if (route) {
     const id = top(route.stack);
     const layout = SCREENS.find(item => item.id === id)!;
@@ -705,6 +696,10 @@ function frame(now: number): void {
         inspect: true,
         ...(press && { pressed: { content: press.content, elapsedMs: now - press.at } }),
       });
+    }
+    if (id === 'missions') {
+      const tile = missionList.views[missionFocus]?.box;
+      if (tile) box(c, tile.x - 4, tile.y - 4, tile.w + 8, tile.h + 8, 'transparent', GOLD, 12);
     }
     if (id === 'settings') {
       resetGuard.step(performance.now());
@@ -804,7 +799,20 @@ const homeItems = SCREENS.find(item => item.id === 'home')!.elements.filter(item
 let homeFocus = -1;
 function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
-  const next = tap(route, x, y, performance.now());
+  const now = performance.now();
+  if (top(route.stack) === 'missions' && now - route.changedAt >= FADE_MS) {
+    const tile = missionList.views.find(({ box: b }) =>
+      x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    if (tile?.kind === 'open') {
+      missionList.leave();
+      route = undefined;
+      preview(tile.id);
+      invalidate();
+      return;
+    }
+  }
+  const next = tap(route, x, y, now);
+  missionFocus = -1;
   if (top(route.stack) === 'credits' && top(next.stack) === 'story') {
     storyPointer = undefined;
     storyCards.replay(save, leaveReplay);
@@ -812,13 +820,6 @@ function tapRoute(x: number, y: number): void {
   if (top(next.stack) === 'endless') {
     route = undefined;
     start(ENDLESS.id);
-    return;
-  }
-  if (top(next.stack) === 'missions') {
-    route = undefined;
-    screen = { at: 'missions' };
-    buttons = [];
-    invalidate();
     return;
   }
   if (next !== route) invalidate();
@@ -900,6 +901,23 @@ addEventListener('keydown', (e) => {
       const back = e.shiftKey || e.key === 'ArrowLeft' || e.key === 'ArrowUp';
       const count = homeItems.length;
       homeFocus = homeFocus < 0 ? (back ? count - 1 : 0) : (homeFocus + (back ? -1 : 1) + count) % count;
+      e.preventDefault();
+      invalidate();
+      return;
+    }
+  }
+  if (route && top(route.stack) === 'missions' && !landscape && !pageAway && !surfaceLost &&
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const tile = missionList.views[Math.max(0, missionFocus)]?.box;
+      if (tile) tapRoute(tile.x + tile.w / 2, tile.y + tile.h / 2);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Tab' || e.key.startsWith('Arrow')) {
+      const step = e.key === 'ArrowDown' ? 2 : e.key === 'ArrowUp' ? -2 : e.key === 'ArrowLeft' || e.shiftKey ? -1 : 1;
+      const count = missionList.views.length;
+      missionFocus = missionFocus < 0 ? 0 : (missionFocus + step + count) % count;
       e.preventDefault();
       invalidate();
       return;

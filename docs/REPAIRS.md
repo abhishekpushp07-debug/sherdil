@@ -51,3 +51,5 @@ P019.14 | missing file | was: src/app/story.ts | now: src/app/story.ts, src/web/
 P019.17 | missing file | was: src/web/main.ts, test/app/story.test.ts | now: src/web/main.ts, test/app/story.test.ts, src/app/story.ts. The step defining afterResult needs the module named in the instructions.
 
 P020.13 | missing file | was: src/app/home.ts | now: src/app/home.ts, src/web/main.ts, src/web/valley.ts. Render the live scene using the shared WebGL surface. Retain the design-sized tactical figure as fallback.
+
+P021.10 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/render/missions.ts. Remove the obsolete hard-coded tile rectangles while keeping the briefing art and atlas helpers.
