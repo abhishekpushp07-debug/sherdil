@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.15 [SOL] [T1] Test the jacket against shell damage (repaired)
 - [x] P038.16 [SOL] [T1] Test the jacket against falling rock damage (repaired)
 - [x] P038.17 [SOL] [T1] Test that Dawai healing stops at maximum (repaired)
-- [ ] P038.18 [SOL] [T1] Test Jacket unlocks at mission 8
+- [x] P038.18 [SOL] [T1] Test Jacket unlocks at mission 8 (repaired)
 - [ ] P038.19 [SOL] [T1] Test Helmet and Dawai unlock by stars
 - [ ] P038.20 [SOL] [T1] Give the soldier sprite a gear setting
 - [ ] P038.21 [SOL] [T5] Draw the jacket on the soldier
@@ -184,7 +184,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Check after e
 ### P038.18  Test Jacket unlocks at mission 8   [SOL] [T1]
 Goal:   A test proves that the jacket is offered only after mission 8 has been won.
 Read:   test/core.test.ts, src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "unlock: jacket after mission 8" using loadoutFor. 2. With missions 1 to 7 won and 0 stars, assert passives has no jacket. 3. With missions 1 to 8 won, assert passives contains jacket. 4. Do not edit missions.ts if the test already passes.
 Check:  npm run test:one -- "unlock: jacket"
 Expect: 1 pass, 0 fail

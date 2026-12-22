@@ -144,3 +144,9 @@ test('dawai regen is capped', () => {
   assert.equal(world.p.hp, 120);
   assert.equal(world.p.hp, world.p.maxHp);
 });
+
+test('unlock: jacket after mission 8', () => {
+  const firstSeven = [1, 2, 3, 4, 5, 6, 7];
+  assert.deepEqual(loadoutFor(firstSeven, 0).passives, []);
+  assert.deepEqual(loadoutFor([...firstSeven, 8], 0).passives, ['jacket']);
+});
