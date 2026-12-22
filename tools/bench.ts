@@ -86,6 +86,9 @@ export function benchRun(a: BenchArgs): {
   return { times, runs, played, peakEnemies: mostAlive, peakShots };
 }
 
+export const BUDGET_MS = 4;
+export const verdict = (p99: number): 'OK' | 'OVER' => p99 < BUDGET_MS ? 'OK' : 'OVER';
+
 function main(): void {
   if (process.argv.length === 3 && process.argv[2] === '--machine') {
     const processors = cpus();
@@ -94,11 +97,12 @@ function main(): void {
   }
   const a = parseArgs(process.argv.slice(2));
   const { times, peakEnemies, peakShots } = benchRun(a);
+  const p99 = percentile(times, 99);
   const tail = percentile(times.slice(-Math.round(60 / DT)), 99);
   const max = times.reduce((largest, ms) => Math.max(largest, ms), 0);
   const what = [`mission ${a.mission}`, `${a.seconds} s`, a.alive ? 'alive' : '',
     a.weapon ? `${a.weapon} level ${a.level}` : '', a.only ? `only ${a.only} x ${a.count}` : ''].filter(Boolean).join(', ');
-  console.log(`${what}: ${times.length} ticks, mean ${mean(times).toFixed(3)} ms, p99 ${percentile(times, 99).toFixed(3)} ms, max ${max.toFixed(3)} ms, peak enemies ${peakEnemies}, peak shots ${peakShots}, last ${Math.min(60, a.seconds)} s p99 ${tail.toFixed(3)} ms`);
+  console.log(`${what}: ${times.length} ticks, mean ${mean(times).toFixed(3)} ms, p99 ${p99.toFixed(3)} ms, max ${max.toFixed(3)} ms, peak enemies ${peakEnemies}, peak shots ${peakShots}, last ${Math.min(60, a.seconds)} s p99 ${tail.toFixed(3)} ms ${verdict(p99)}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) { try { main(); } catch (e) { console.error(String(e instanceof Error ? e.message : e)); process.exit(2); } }

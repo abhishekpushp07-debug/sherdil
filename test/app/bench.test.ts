@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
-import { benchRun, mean, parseArgs, percentile, refillHealth } from '../../tools/bench.ts';
+import { benchRun, BUDGET_MS, verdict, mean, parseArgs, percentile, refillHealth } from '../../tools/bench.ts';
 
 test('bench: args are parsed', () => {
   const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200, alive: false };
@@ -60,4 +61,22 @@ test('bench: warm-up is skipped', t => {
   assert.equal(times.length, 30);
   assert.equal(played, times.length + 90);
   assert.equal(reads, 2 * times.length);
+});
+
+function fixedStep(ms: number, ...flags: string[]) {
+  const clock = `let t=0;performance.now=()=>t+=${ms};`;
+  return spawnSync(process.execPath,
+    ['--import', 'data:text/javascript,' + encodeURIComponent(clock), 'tools/bench.ts', '1', '1', ...flags],
+    { encoding: 'utf8' });
+}
+
+test('bench: budget verdict', () => {
+  assert.equal(BUDGET_MS, 4);
+  assert.equal(verdict(3.9), 'OK');
+  assert.equal(verdict(4), 'OVER');
+  for (const ms of [1, 4]) {
+    const result = fixedStep(ms);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.trim().endsWith(' ' + verdict(ms)), result.stdout);
+  }
 });
