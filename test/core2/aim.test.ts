@@ -63,3 +63,52 @@ test('aim: stance and movement factors', async () => {
   assert.equal(moveFactor(insas, soldier.gait), 0.7);
   assert.equal(moveFactor(pistol, soldier.gait), 0.85);
 });
+
+test('aim: target state sets the factor', async () => {
+  const { targetFactor } = await import('../../src/core2/aim.ts');
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const world = createWorld2(range(), 7);
+  const { soldier } = world;
+  const [foe] = world.foes;
+  assert.ok(foe);
+  world.cover = [];
+  soldier.pos = { x: 20, y: 10 };
+  foe.pos = { x: 10, y: 10 };
+  const factor = () => targetFactor(world, soldier, foe);
+
+  assert.equal(factor(), 1);
+  for (const [x, y, expected] of [
+    [0, 0.99, 1], [0, 1, 1], [0, 1.01, 0.8], [0, -2, 0.8],
+    [-2, 0, 1], [2, 0, 1], [-2, 2, 1], [2, 2, 1],
+    [-2, 2.01, 0.8], [2, -2.01, 0.8], [2, 1.99, 1],
+  ] as const) {
+    foe.vel = { x, y };
+    assert.equal(factor(), expected, `velocity ${x}, ${y}`);
+  }
+
+  foe.vel = { x: 0, y: 2 };
+  foe.stance = 'prone';
+  assert.equal(factor(), 0.7);
+  foe.posture = 'peek';
+  assert.equal(factor(), 0.5);
+
+  foe.posture = 'shield';
+  for (const [angle, expected] of [
+    [0, 0], [Math.PI / 3, 0], [-Math.PI / 3, 0], [Math.PI / 3 + 1e-6, 0.7], [Math.PI, 0.7],
+  ] as const) {
+    foe.facing = angle;
+    assert.equal(factor(), expected, `shield facing ${angle}`);
+  }
+
+  const wall = { kind: 'box', x: 14, y: 9, w: 1, h: 2 } as const;
+  foe.stance = 'stand';
+  foe.posture = 'peek';
+  world.cover = [makeCover('rock', wall, 20), makeCover('brick_wall', { ...wall, y: 12 }, 21)];
+  assert.equal(factor(), 0.5);
+  world.cover = [makeCover('brick_wall', wall, 20)];
+  assert.equal(factor(), 0);
+
+  world.cover = [];
+  soldier.vel = { x: 0, y: -2 };
+  assert.equal(targetFactor(world, foe, soldier), 0.8);
+});

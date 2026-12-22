@@ -1,5 +1,7 @@
-import { AIM_RANGE2, AIM_RUN_FACTOR2, STANCE2 } from './data/index.ts';
-import type { Soldier, Stance } from './types.ts';
+import { angleDiff } from '../core/geom.ts';
+import { AIM_RANGE2, AIM_RUN_FACTOR2, AIM_TARGET2, eyeOf, STANCE2 } from './data/index.ts';
+import { lineOfSight } from './los.ts';
+import type { Foe, Soldier, Stance, World2 } from './types.ts';
 
 export function rangeFactor(weapon: { r_opt: number; r_max: number }, metres: number, boost = 1): number {
   const { tail, cutoffExtension } = AIM_RANGE2;
@@ -24,4 +26,24 @@ export function moveFactor(weapon: { move: number }, gait: Soldier['gait']): num
   if (gait === 'run') return weapon.move * AIM_RUN_FACTOR2;
   if (gait === 'walk') return weapon.move;
   return 1;
+}
+
+export function targetFactor(world: World2, shooter: Soldier | Foe, target: Soldier | Foe): number {
+  const { exposed, crossing, prone, peeking, crossSpeed, crossSlope, shieldHalfAngle } = AIM_TARGET2;
+  if (!lineOfSight(world, shooter.pos, eyeOf(shooter), target.pos, eyeOf(target))) return 0;
+
+  const dx = shooter.pos.x - target.pos.x;
+  const dy = shooter.pos.y - target.pos.y;
+  if ('posture' in target) {
+    if (target.posture === 'shield' && (dx !== 0 || dy !== 0)
+      && Math.abs(angleDiff(target.facing, Math.atan2(dy, dx))) <= shieldHalfAngle) return 0;
+    if (target.posture === 'peek') return peeking;
+  }
+  if (target.stance === 'prone') return prone;
+
+  const { vel } = target;
+  if (!vel || vel.x * vel.x + vel.y * vel.y <= crossSpeed * crossSpeed) return exposed;
+  const across = Math.abs(dx * vel.y - dy * vel.x);
+  const along = Math.abs(dx * vel.x + dy * vel.y);
+  return across > along * crossSlope ? crossing : exposed;
 }

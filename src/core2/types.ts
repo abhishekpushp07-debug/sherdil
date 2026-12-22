@@ -8,7 +8,15 @@ export type Shape =
   | { kind: 'box'; x: number; y: number; w: number; h: number };
 
 export type Stance = 'stand' | 'crouch' | 'prone';
-type Actor = { id: number; pos: Vec2; facing: number; stance: Stance; hp: number };
+type Actor = {
+  id: number;
+  pos: Vec2;
+  facing: number;
+  stance: Stance;
+  hp: number;
+  /** Movement in metres per second, when supplied by the actor's movement system. */
+  vel?: Vec2;
+};
 export type Soldier = Actor & {
   gait?: 'still' | 'walk' | 'run' | 'sprint';
   stamina?: number;

@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.02 [STD] [T1] List each weapon's fire modes (repaired)
 - [x] S005.03 [STD] [T1] Cut hit chance with range (repaired)
 - [x] S005.04 [STD] [T1] Raise chance by lying low (repaired)
-- [ ] S005.05 [STD] [T1] Cut chance on hidden targets
+- [x] S005.05 [STD] [T1] Cut chance on hidden targets (repaired)
 - [ ] S005.06 [MAX] [T1] Join the terms into one chance
 - [ ] S005.07 [STD] [T1] Give the soldier a gun in hand
 - [ ] S005.08 [MAX] [T1] Grow and recover bloom
@@ -70,7 +70,7 @@ Criteria: D7.2
 ### S005.05  Cut chance on hidden targets   [STD] [T1]
 Goal:   The target factor is 1, 0.8, 0.7, 0.5 or 0 by what the target is doing.
 Read:   src/core2/aim.ts, src/core2/types.ts, src/core2/los.ts, docs/v2/ACCURACY.md
-Change: src/core2/aim.ts, test/core2/aim.test.ts
+Change: src/core2/aim.ts, test/core2/aim.test.ts, src/core2/data/index.ts
 Do:     1. Write the test "aim: target state sets the factor": exposed 1, moving across 0.8, prone 0.7, peeking 0.5, behind hard cover or a front shield 0. 2. Export targetFactor(world, shooter, target); the lowest matching value applies. 3. Moving across: target speed over 1 m/s with more than 45 degrees to the shot line. Shield front: within 60 degrees.
 Check:  npm run test:one -- "aim: target state sets the factor"
 Expect: 1 pass, 0 fail

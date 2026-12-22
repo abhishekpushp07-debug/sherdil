@@ -128,3 +128,12 @@ export const MATERIAL_CLASS = {
 
 export const AIM_RANGE2 = { tail: 0.35, cutoffExtension: 0.15 } as const;
 export const AIM_RUN_FACTOR2 = 0.5;
+export const AIM_TARGET2 = {
+  exposed: 1,
+  crossing: 0.8,
+  prone: 0.7,
+  peeking: 0.5,
+  crossSpeed: 1,
+  crossSlope: 1, // tan(45 degrees), exactly at the crossing boundary.
+  shieldHalfAngle: Math.PI / 3,
+} as const;

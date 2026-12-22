@@ -1216,3 +1216,5 @@ S005.02 | wrong fact | was: the card treated its playable rhythm list as the aut
 S005.03 | missing file | was: no data file was listed for the range tail and cutoff | now: allow src/core2/data/index.ts to hold the documented 0.35 factor and 15% extension under rule 10.
 
 S005.04 | missing file | was: no data file was listed for the running accuracy multiplier | now: allow src/core2/data/index.ts to hold the documented 0.5 multiplier under rule 10.
+
+S005.05 | missing file | was: no data file was listed for the target factors and angle and speed thresholds | now: allow src/core2/data/index.ts to hold the specified factors and thresholds under rule 10, and add optional actor velocity through the types register.
