@@ -1,5 +1,5 @@
 import { DT2, RELOAD_STAGE2 } from './data/index.ts';
-import { WEAPONS2, type WeaponId2 } from './data/weapons.ts';
+import { WEAPON_CHAMBER2, WEAPONS2, type WeaponId2 } from './data/weapons.ts';
 import type { World2 } from './types.ts';
 
 export type ReloadStage = 'start' | 'mid' | 'end';
@@ -54,7 +54,8 @@ export function advanceReload({ soldier, events }: World2): void {
   soldier.action = 'none';
   const { cal, mag } = WEAPONS2[gun.id];
   if (!cal || gun.mag === undefined) return;
-  const rounds = Math.max(0, Math.min(mag - gun.mag, ammo[cal]));
+  const capacity = mag + (WEAPON_CHAMBER2[gun.id] && gun.mag > 0 ? 1 : 0);
+  const rounds = Math.max(0, Math.min(capacity - gun.mag, ammo[cal]));
   gun.mag += rounds;
   ammo[cal] -= rounds;
   events.push({ type: 'reload_done', weapon: gun.id });

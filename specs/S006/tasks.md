@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.10 [MAX] [T1] Reload in three stages
 - [x] S006.34 [STD] [T1] Keep movement stamina active during a reload
 - [x] S006.11 [STD] [T1] Cancel a reload cleanly (repaired)
-- [ ] S006.12 [STD] [T1] Keep one in the chamber
+- [x] S006.12 [STD] [T1] Keep one in the chamber
 - [ ] S006.13 [MAX] [T1] Load shell by shell
 - [ ] S006.14 [STD] [T1] Commit a belt past half
 - [ ] S006.15 [STD] [T1] Reload by himself on empty

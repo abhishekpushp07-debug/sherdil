@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
+import type { WeaponId2 } from '../../src/core2/data/weapons.ts';
 import { range } from '../../src/core2/scenarios/range.ts';
 import { step2 } from '../../src/core2/step.ts';
 import type { Slot2 } from '../../src/core2/types.ts';
@@ -147,12 +148,12 @@ test('reload: stages and time', () => {
     }
   }
   assert.equal(soldier.action, 'none');
-  assert.equal(gun.mag, 20);
-  assert.deepEqual(ammo, { ...reserve, '5.56': reserve['5.56'] - 17 });
+  assert.equal(gun.mag, 21);
+  assert.deepEqual(ammo, { ...reserve, '5.56': reserve['5.56'] - 18 });
   assert.deepEqual(soldier.stowed, stowed);
   for (let tick = 0; tick < 11; tick++) step2(world, NEUTRAL);
   assert.equal(gun.shotsFired, 1);
-  assert.equal(gun.mag, 19);
+  assert.equal(gun.mag, 20);
 
   const partial = lane();
   partial.ammo['5.56'] = 5;
@@ -221,9 +222,9 @@ test('reload: roll or swap cancels unchanged', async () => {
     assert.deepEqual(world.events, [{ type: 'reload_done', weapon: 'insas' }], swap);
     assert.equal(soldier.gun, gun);
     assert.equal(soldier.stowed?.side, pistol);
-    assert.equal(gun.mag, 20);
+    assert.equal(gun.mag, 21);
     assert.equal(pistol.mag, 8);
-    assert.deepEqual(ammo, { ...reserve, '5.56': reserve['5.56'] - 17 });
+    assert.deepEqual(ammo, { ...reserve, '5.56': reserve['5.56'] - 18 });
   }
 
   const canceled = lane(22);
@@ -246,4 +247,65 @@ test('reload: roll or swap cancels unchanged', async () => {
   assert.equal(rolled.soldier.action, 'roll');
   assert.equal(rolled.gun.mag, 3);
   assert.deepEqual(rolled.ammo, rolled.reserve);
+});
+
+test('reload: one stays in the chamber', async () => {
+  const { defaultFireMode2, WEAPONS2, WEAPON_CHAMBER2 } = await import('../../src/core2/data/weapons.ts');
+  const { reloadTicks } = await import('../../src/core2/reload.ts');
+  const scenario = { ...range(), cover: [], foes: [] };
+  const hold = { ...NEUTRAL, holdFire: true };
+
+  const lane = (id: Exclude<WeaponId2, 'khukri'>, loaded: number, stock: number) => {
+    const world = createWorld2(scenario, 7);
+    const { soldier } = world;
+    const cal = WEAPONS2[id].cal;
+    const mode = defaultFireMode2(id);
+    const { ammo } = soldier;
+    assert.ok(cal && mode && ammo);
+    ammo[cal] = stock;
+    const gun = { id, mode, mag: loaded, bloom: 0, cooldown: 0 };
+    soldier.gun = gun;
+    return { world, soldier, gun, ammo, cal };
+  };
+
+  const check = (id: Exclude<WeaponId2, 'khukri'>, loaded: number, stock: number, after: number) => {
+    const { world, soldier, gun, ammo, cal } = lane(id, loaded, stock);
+    const before = { ...ammo };
+    step2(world, { ...hold, reload: true });
+    assert.ok(world.events.some(({ type }) => type === 'reload_start'), id);
+    for (let tick = 1; tick < reloadTicks(id); tick++) step2(world, hold);
+    assert.ok(world.events.some(({ type }) => type === 'reload_done'), id);
+    assert.equal(soldier.action, 'none');
+    assert.equal(gun.mag, after, id);
+    assert.deepEqual(ammo, { ...before, [cal]: stock - (after - loaded) }, id);
+    assert.equal(gun.mag + ammo[cal], loaded + stock, id);
+  };
+
+  check('insas', 1, 25, 21);
+  check('insas', 0, 25, 20);
+  check('insas', 1, 19, 20);
+  check('insas', 1, 2, 3);
+  check('lmg', 1, 100, 100);
+
+  const chambered = new Set<WeaponId2>(['pistol', 'smg', 'insas', 'ak', 'carbine', 'dmr']);
+  const ids = Object.keys(WEAPONS2) as WeaponId2[];
+  assert.deepEqual(Object.keys(WEAPON_CHAMBER2).sort(), [...ids].sort());
+  for (const id of ids) {
+    const keepsRound = chambered.has(id);
+    assert.equal(WEAPON_CHAMBER2[id], keepsRound, id);
+    if (id === 'khukri') continue;
+
+    const { mag } = WEAPONS2[id];
+    check(id, mag - 1, 2, mag + (keepsRound ? 1 : 0));
+  }
+
+  for (const loaded of [20, 21]) {
+    const { world, soldier, gun, ammo } = lane('insas', loaded, 25);
+    const before = { ...ammo };
+    step2(world, { ...hold, reload: true });
+    assert.deepEqual(world.events, []);
+    assert.equal(soldier.action ?? 'none', 'none');
+    assert.equal(gun.mag, loaded);
+    assert.deepEqual(ammo, before);
+  }
 });

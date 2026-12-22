@@ -107,6 +107,21 @@ export const WEAPONS2: Readonly<Record<WeaponId2, WeaponBalance2>> = {
   },
 };
 
+export const WEAPON_CHAMBER2 = {
+  khukri: false,
+  pistol: true,
+  smg: true,
+  shotgun: false,
+  insas: true,
+  ak: true,
+  carbine: true,
+  lmg: false,
+  dmr: true,
+  sniper: false,
+  ubgl: false,
+  rocket: false,
+} as const satisfies Record<WeaponId2, boolean>;
+
 export function defaultFireMode2(id: WeaponId2): FireMode2 | null {
   const weapon = WEAPONS2[id];
   if (weapon.cls === 'melee') return null;
