@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { coinsForRun } from '../../src/app/economy.ts';
 import { applyResult, type Unlock } from '../../src/app/progress.ts';
+import { tipKey } from '../../src/app/result-loss.ts';
 import { newSave } from '../../src/app/save.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
+import { runMission } from '../../src/core/run.ts';
 import { createWorld, stars } from '../../src/core/sim.ts';
+import { checkStrings } from '../../tools/validate-data.ts';
 
 const REFERENCE_SEED = 1999;
 
@@ -51,4 +55,10 @@ export function checkMissionCoins(id: number, wins: readonly [number, number, nu
   }
   assert.equal(coinsForRun(mission, false, 0, 0), loss);
   assert.equal(coinsForRun(mission, false, 0, 120), loss + 12);
+}
+
+export function checkMissionTip(id: number, expected: ReturnType<typeof tipKey>): void {
+  const { world } = runMission(id, REFERENCE_SEED);
+  assert.equal(tipKey(world.stats.hurtBy), expected);
+  assert.deepEqual(checkStrings({ [expected]: STRINGS[expected] }), []);
 }
