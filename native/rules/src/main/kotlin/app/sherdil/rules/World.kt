@@ -16,13 +16,16 @@ class World(
     civilians: List<Civilian> = emptyList(),
     items: List<Item> = emptyList(),
     cover: List<Cover> = emptyList(),
-    val zones: List<Zone> = emptyList(),
+    zones: List<Zone> = emptyList(),
     val scenarioId: String? = null,
     val options: Options = Options(),
     val weather: Weather = Weather.CLEAR,
-    val lamps: List<Vec2> = emptyList(),
+    lamps: List<Vec2> = emptyList(),
     val terrain: Terrain = ZoneTerrain(zones),
 ) {
+    val zones = zones.toList()
+    val lamps = lamps.toList()
+
     /** Completed ticks. */
     var tick = 0L
         internal set
