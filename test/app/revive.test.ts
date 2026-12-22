@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { offerOutcome, offerStart, offerTap, offerTick, runRevive, shouldOffer, type Offer } from '../../src/app/revive.ts';
+import { readFileSync } from 'node:fs';
+import { offerOutcome, offerStart, offerTap, offerTick, recordNow, runRevive, shouldOffer, type Offer } from '../../src/app/revive.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -120,4 +121,15 @@ test('revive offer: a second tap is ignored', () => {
   for (const terminal of [{ kind: 'accepted' }, { kind: 'refused' }] as const) {
     assert.equal(offerTap(terminal, accept), terminal);
   }
+});
+
+test('revive offer: the run is recorded once', () => {
+  const world = fallen();
+  assert.equal(recordNow(world, 'wait', false), false);
+  assert.equal(recordNow(world, 'resume', false), false);
+  assert.equal(recordNow(world, 'lose', false), true);
+  assert.equal(recordNow(world, 'lose', true), false);
+  assert.equal(recordNow({ ...world, status: 'playing' }, 'lose', false), false);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /!recordNow\(world, decision, runRecorded\)\) return;\s+runRecorded = true;/);
 });

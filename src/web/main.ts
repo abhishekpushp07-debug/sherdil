@@ -1,4 +1,4 @@
-import { offerOutcome, offerStart, offerTap, offerTick, runRevive, shouldOffer } from '../app/revive.ts';
+import { offerOutcome, offerStart, offerTap, offerTick, recordNow, runRevive, shouldOffer } from '../app/revive.ts';
 import { fakeAds } from '../platform/ads.ts';
 import { drawChance, reviveLayout, type ReviveScreen } from './second-chance.ts';
 import { timeScale, tutSeen, tutStart, tutStep } from '../app/tutorial.ts';
@@ -309,6 +309,7 @@ function storyBeforePlay(mission: number): StorySet | null {
   return setFor({ kind: 'play', mission }, save);
 }
 
+let runRecorded = false;
 function start(id: number): void {
   const set = storyBeforePlay(id);
   if (set) return openStory(set, () => start(id));
@@ -323,6 +324,7 @@ function start(id: number): void {
   const loadout = loadoutForSave(save);
   world = createWorld(missionById(id), next.seed, loadout);
   recorder = createRecorder(id, next.seed, loadout);
+  runRecorded = false;
   attempts = next.counts;
   fx = fxNew(save.blood);
   screen = { at: 'play' };
@@ -1009,7 +1011,10 @@ function tapChance(x: number, y: number): void {
 }
 
 function finishRun(): void {
-  if (!world) return;
+  if (!world || runRecorded) return;
+  const decision = screen.at === 'revive' ? offerOutcome(screen.offer) : 'lose';
+  if (world.status !== 'won' && !recordNow(world, decision, runRecorded)) return;
+  runRecorded = true;
   if (recorder) {
     recorder.log.end = world.tick;
     try {

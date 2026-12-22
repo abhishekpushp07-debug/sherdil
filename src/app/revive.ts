@@ -54,3 +54,7 @@ export function offerOutcome(offer: Offer): 'wait' | 'resume' | 'lose' {
     case 'playing': return 'wait';
   }
 }
+
+export function recordNow(world: Readonly<World>, decision: ReturnType<typeof offerOutcome>, done: boolean): boolean {
+  return !done && world.status === 'lost' && decision === 'lose';
+}
