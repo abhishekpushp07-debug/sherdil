@@ -22,14 +22,21 @@ fun recover(gun: Gun) {
     gun.bloom = max(0.0, gun.bloom - gun.weapon.bloomRecovery * DT)
 }
 
+/** A burst cut short still owes its whole pause, counted from its last round. Otherwise tapping would beat the authored rate. */
+private fun cutBurst(gun: Gun) {
+    if (gun.burstShots == 0) return
+    gun.burstShots = 0
+    gun.cooldown += gun.weapon.burstPause - 60 / gun.weapon.rpm
+}
+
 /** One tick of the trigger, which also steadies the gun. It calls shot for each round that leaves, and stops when shot answers false. */
 fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
     val weapon = gun.weapon
     recover(gun)
     gun.cooldown -= DT
     if (!held || weapon.rpm == 0.0) {
+        cutBurst(gun)
         gun.cooldown = max(0.0, gun.cooldown)
-        gun.burstShots = 0
         return 0
     }
     var fired = 0
@@ -55,8 +62,7 @@ private fun chooseMode(world: World, gun: Gun) {
     val mode = world.controls.mode ?: return
     if (mode == gun.mode || mode !in gun.weapon.modes) return
     gun.mode = mode
-    gun.burstShots = 0
-    gun.cooldown = 0.0
+    cutBurst(gun)
 }
 
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
@@ -64,6 +70,7 @@ internal fun fire(world: World) {
     val soldier = world.soldier
     soldier.gun?.let { chooseMode(world, it) }
     settle(world)
+    for (slot in Slot.entries) if (slot != soldier.hand) soldier[slot]?.let(::recover)
     val gun = soldier.gun ?: return
     if (blindFire(world, gun)) return
     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null

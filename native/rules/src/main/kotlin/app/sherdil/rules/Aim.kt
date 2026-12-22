@@ -147,6 +147,14 @@ internal fun chooseTarget(world: World) {
     aim.target = bestTarget(world)
 }
 
+/** He faces the man he aims at, so he can walk sideways or backwards. A roll, a climb, a sprint and a duck each have their own front. */
+internal fun faceTarget(world: World) {
+    val soldier = world.soldier
+    val target = soldier.aim.target?.let(world::foe) ?: return
+    if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    if (target.pos != soldier.pos) soldier.heading = headingOf(target.pos - soldier.pos)
+}
+
 private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && guard != Guard.DUCKED
 
 /** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
