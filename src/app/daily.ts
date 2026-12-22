@@ -1,5 +1,5 @@
 import rewards from '../../design/daily.json' with { type: 'json' };
-import type { Net } from '../platform/net.ts';
+import type { DailyNetResult, Net } from '../platform/net.ts';
 import { awardClaim, type MedalId } from './medals.ts';
 import { addCoins, writeSave, type Save } from './save.ts';
 
@@ -55,12 +55,31 @@ export function claim(save: Save, today: string): DailyClaim {
 }
 
 type ClaimNet = Pick<Net, 'claimDaily'>;
+export type DailySleep = (milliseconds: number) => Promise<void>;
 
-export async function claimToday(save: Save, today: string, net: ClaimNet): Promise<DailyClaim> {
+const CLAIM_TIMEOUT_MS = 3000;
+const offline = { kind: 'offline' } as const;
+
+async function askDaily(net: ClaimNet, sleep?: DailySleep): Promise<DailyNetResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const request = net.claimDaily().catch(() => offline);
+    const waiting = sleep ? sleep(CLAIM_TIMEOUT_MS) : new Promise<void>(resolve => {
+      timer = setTimeout(resolve, CLAIM_TIMEOUT_MS);
+    });
+    return await Promise.race([request, waiting.then(() => offline)]);
+  } catch {
+    return offline;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+export async function claimToday(save: Save, today: string, net: ClaimNet, sleep?: DailySleep): Promise<DailyClaim> {
   const status = statusFor(save.daily, today);
   if (status.kind !== 'ready') return { kind: 'refused', save, status };
 
-  const answer = await net.claimDaily();
+  const answer = await askDaily(net, sleep);
   if (answer.kind === 'offline') return claim(save, today);
   if (answer.kind === 'paid') {
     const day = DAILY_COINS.indexOf(answer.coins) + 1;

@@ -7,7 +7,7 @@ import { loadSave, newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { todayIst } from '../../src/platform/clock.ts';
-import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
+import { offlineNet, scriptedNet, type DailyNetResult } from '../../src/platform/net.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
@@ -271,4 +271,33 @@ test('daily online: the server amount wins', async () => {
   const refused = await claimToday(save, today, unexpected);
   assert.equal(refused.kind, 'refused');
   assert.equal(refused.save, save);
+});
+
+test('daily slow: falls back after the timeout', async () => {
+  let reply: (answer: DailyNetResult) => void = () => assert.fail('Claim was not requested');
+  let expire: () => void = () => assert.fail('Timeout was not scheduled');
+  const net = {
+    claimDaily: () => new Promise<DailyNetResult>(resolve => { reply = resolve; }),
+  };
+  const sleep = (ms: number) => new Promise<void>(resolve => {
+    assert.equal(ms, 3000);
+    expire = resolve;
+  });
+
+  const save = newSave();
+  const today = '2026-12-22';
+  const waiting = claimToday(save, today, net, sleep);
+  expire();
+  const paid = await waiting;
+  assert.equal(paid.kind, 'paid');
+  assert.equal(paid.save.coins, 100);
+  reply({ kind: 'paid', coins: 700 });
+  await Promise.resolve();
+  assert.equal(paid.save.coins, 100);
+  assert.equal(save.coins, 0);
+
+  const unavailable = { claimDaily: async () => { throw new Error('Network unavailable'); } };
+  const refusedRequest = await claimToday(save, today, unavailable, () => new Promise(() => {}));
+  assert.equal(refusedRequest.kind, 'paid');
+  assert.equal(refusedRequest.save.coins, 100);
 });
