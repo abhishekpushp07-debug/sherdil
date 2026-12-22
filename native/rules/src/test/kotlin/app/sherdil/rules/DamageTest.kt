@@ -215,6 +215,11 @@ class DamageTest {
         val weak = after(sniped, whole, hp = 0.5)
         assertEquals(0.5 to listOf("Hit", "ArmourBroken"), weak.foes[0].hp to weak.told(), "The helmet never heals")
 
+        // 132 would kill a bare head, but only 59.4 gets through, so the helmet is worn and not spent.
+        val shielded = after(sniped.copy(damage = 60.0), whole).foes[0]
+        assertEquals(40.6, shielded.hp, 1e-9)
+        assertEquals(157.4, shielded.helmet?.left ?: 0.0, 1e-9)
+
         // Half the force costs the helmet 133.1 and leaves 108.9, which this man survives without the rule.
         val strong = after(sniped.copy(scale = 0.5), whole, hp = 420.0)
         assertEquals(311.1, strong.foes[0].hp, 1e-9)
