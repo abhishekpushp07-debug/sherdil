@@ -43,8 +43,8 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function field(root: Group) {
-  const count = 2304;
+function field(root: Group, reducedMotion: boolean) {
+  const count = reducedMotion ? 768 : 2304;
   const quad = new PlaneGeometry(2, 2);
   const geometry = new InstancedBufferGeometry();
   geometry.setAttribute('position', quad.getAttribute('position'));
@@ -61,16 +61,16 @@ function field(root: Group) {
   return { mesh, uniforms };
 }
 
-export function snowfall(root: Group) {
+export function snowfall(root: Group, reducedMotion = false) {
   let storm: ReturnType<typeof field> | undefined;
   return ({ m, p, goal, tick }: World): void => {
     if (!m.modifiers.blizzard) {
       if (storm) storm.mesh.visible = false;
       return;
     }
-    storm ??= field(root);
+    storm ??= field(root, reducedMotion);
     storm.mesh.visible = true;
-    storm.uniforms.elapsed.value = tick * DT;
+    if (!reducedMotion) storm.uniforms.elapsed.value = tick * DT;
     storm.uniforms.center.value.set(p.pos.x / METRE, p.pos.y / METRE);
     storm.uniforms.glow.value = m.modifiers.night && goal.flare <= 0 && p.reveal <= 0 ? .5 : 1;
   };

@@ -28,7 +28,7 @@ export function missionScene(
   const { size, objective } = world.m;
   const player = playerView(reducedMotion, look);
   const actors = cast(look, reducedMotion);
-  const effects = makeEffects(player.flash);
+  const effects = makeEffects(player.flash, reducedMotion);
   const brass = player.flash && spentCases(player.root, player.flash);
   if (brass) scene.add(brass.mesh);
   const health = enemyHealth(world.m.maxAlive);

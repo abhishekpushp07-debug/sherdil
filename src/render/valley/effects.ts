@@ -6,12 +6,12 @@ import { makeObjectives } from './effect-objectives.ts';
 import { effectSight } from './effect-pool.ts';
 import { snowfall } from './spindrift.ts';
 
-export function makeEffects(flash?: Object3D): { root: Group; update(w: World, fx: Fx): void } {
+export function makeEffects(flash?: Object3D, reducedMotion = false): { root: Group; update(w: World, fx: Fx): void } {
   const root = new Group();
   root.name = 'mission-effects';
   const objectives = makeObjectives(root);
   const combat = makeCombatEffects(root, flash);
-  const snow = snowfall(root);
+  const snow = snowfall(root, reducedMotion);
   return { root, update(world, fx) {
     const sight = effectSight(world);
     objectives(world, sight);

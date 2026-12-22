@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DirectionalLight, Mesh, ShaderMaterial } from 'three';
+import { DirectionalLight, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { createWorld } from '../../src/core/sim.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { fxNew } from '../../src/render/draw.ts';
@@ -43,6 +43,29 @@ test('valley: snow follows storm, world position and simulation time, then relea
   for (const item of [sheet.geometry, sheet.material]) item.addEventListener('dispose', () => disposals++);
   release(effects.root);
   assert.equal(disposals, 2);
+});
+
+test('valley: reduced motion holds a lighter snow field on the simulation clock', () => {
+  const world = start(8);
+  const fx = fxNew(false);
+  const view = missionScene({ width: 1536, height: 1024 } as HTMLImageElement, world, undefined, true);
+  world.tick = 90;
+  view.update(fx);
+  const flakes = view.scene.getObjectByName('spindrift');
+  assert.ok(flakes instanceof Mesh && flakes.material instanceof ShaderMaterial && flakes.geometry instanceof InstancedBufferGeometry);
+  const { elapsed, center } = flakes.material.uniforms;
+  assert.ok(elapsed && center);
+  assert.equal(flakes.geometry.instanceCount, 768);
+  assert.equal(elapsed.value, 0);
+  const x = center.value.x;
+  world.tick += 60;
+  world.p.pos.x += 40;
+  view.update(fx);
+  assert.equal(elapsed.value, 0);
+  assert.equal(center.value.x - x, 2);
+  assert.equal(view.scene.getObjectByName('spindrift'), flakes);
+  view.dispose();
+  release(view.scene);
 });
 
 test('valley: flares light a night mission without replacing the sky with sunrise', () => {
