@@ -165,6 +165,37 @@ test('valley: hostile and friendly effects use world positions and respect night
   }
 });
 
+test('valley: blast warnings keep a contrasted rim and grow with the fuse', () => {
+  const world = worldFor(1);
+  world.blasts.push({ side: 'them', pos: { ...world.p.pos }, r: 80, fuse: 1, total: 1, damage: 4, tag: 'shell' });
+  const effects = makeEffects(), fx = fxNew(false);
+  const rim = instanced(effects.root, 'blast-warning');
+  const charge = instanced(effects.root, 'blast-charge');
+  effects.update(world, fx);
+  assert.equal(rim.count, 1);
+  assert.equal(charge.count, 0);
+  rim.geometry.computeBoundingBox();
+  assert.equal(rim.geometry.boundingBox?.max.x, 1);
+  const hues = rim.geometry.getAttribute('color').array;
+  assert.ok(hues.some(shade => shade <= 0.1) && hues.some(shade => shade >= 0.95));
+  const radius = (mesh: InstancedMesh) => new Vector3().setFromMatrixScale(matrixOf(mesh)).x;
+  assert.equal(radius(rim), 4);
+
+  const blast = world.blasts[0]!;
+  for (const fuse of [0.75, 0.25]) {
+    blast.fuse = fuse;
+    effects.update(world, fx);
+    assert.equal(rim.count, 1);
+    assert.equal(radius(rim), 4);
+    assert.equal(charge.count, 1);
+    assert.equal(radius(charge), 4 * (1 - fuse));
+  }
+  blast.fuse = 0;
+  effects.update(world, fx);
+  assert.equal(rim.count, 0);
+  assert.equal(charge.count, 0);
+});
+
 test('valley: pooled combat effects age out without rewriting snapshots', () => {
   const world = worldFor(1);
   const { x, y } = world.p.pos;

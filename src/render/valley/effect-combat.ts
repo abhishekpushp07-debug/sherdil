@@ -1,5 +1,6 @@
 import {
-  BoxGeometry, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3,
+  BoxGeometry, BufferAttribute, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  RingGeometry, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import type { Group, Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -8,13 +9,30 @@ import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx } from '../draw.ts';
 import { planePos, PLANE_OUTLINE } from '../hudmath.ts';
-import { flatRing, instances, METRES, seen, visibleLine } from './effect-pool.ts';
+import { instances, METRES, seen, visibleLine } from './effect-pool.ts';
 import type { Sight } from './effect-pool.ts';
 
 const FRIENDLY = 0xf4d591;
 const HOSTILE = 0xe48471;
 const RAIL_LIFE = 0.18;
 const BOOM_LIFE = 0.4;
+
+function blastRim() {
+  // Keep the contrasting bands in the warning batch and inside the damage radius.
+  const bands = ([
+    [0.90, 0.925, 0.05],
+    [0.925, 0.97, 1],
+    [0.97, 1, 0.05],
+  ] as const).map(([inner, outer, shade]) => {
+    const band = new RingGeometry(inner, outer, 48);
+    const colour = new Float32Array(band.getAttribute('position').count * 3).fill(shade);
+    band.setAttribute('color', new BufferAttribute(colour, 3));
+    return band;
+  });
+  const rim = mergeGeometries(bands).rotateX(-Math.PI / 2);
+  for (const band of bands) band.dispose();
+  return rim;
+}
 
 function makePlaneShadow(): Mesh {
   const outline = new Shape();
@@ -51,7 +69,8 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
   const solid = new MeshStandardMaterial({ roughness: 0.63, metalness: 0.12 });
   const tracers = instances('shot-tracers', box, glow, 192);
   const rocks = instances('rockfall', new DodecahedronGeometry(1, 0), solid, 24);
-  const hazards = instances('blast-warning', flatRing(0.975), warning, 40);
+  const rim = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.94, depthWrite: false });
+  const hazards = instances('blast-warning', blastRim(), rim, 40);
   const charge = instances('blast-charge', new CircleGeometry(1, 36).rotateX(-Math.PI / 2), wash, 40);
   const aim = instances('aim-warning', sightDashes(), warning, 36);
   const rails = instances('rail-streaks', box, glow, 32);
