@@ -88,8 +88,8 @@ test('effects: sipahi rows', () => {
   });
 });
 
-function checkSound(weapon: string, event: string, expected: string): void {
-  const row = soundMap.find(item => item.weapon === weapon && item.event === event);
+function checkSound(id: string, event: string, expected: string, source: 'weapon' | 'enemy' = 'weapon'): void {
+  const row = soundMap.find(item => item[source] === id && item.event === event);
   assert.equal(row?.sound, expected);
   if (expected === 'none') return;
   const recipe = sounds.find(sound => sound.name === expected);
@@ -112,6 +112,7 @@ test('sound map: grenade impact', () => checkSound('grenade', 'impact', 'boom'))
 test('sound map: mortar impact', () => checkSound('mortar', 'impact', 'boom'));
 test('sound map: bofors impact', () => checkSound('bofors', 'impact', 'boom_big'));
 test('sound map: bayonet impact', () => checkSound('bayonet', 'impact', 'blade'));
+test('sound map: sipahi', () => checkSound('sipahi', 'fall', 'kill', 'enemy'));
 
 function checkVibration(weapon: string, expected: string): void {
   assert.equal(haptics.find(row => row.weapon === weapon)?.vibration, expected);
