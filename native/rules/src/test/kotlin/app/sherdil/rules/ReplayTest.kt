@@ -93,7 +93,7 @@ class ReplayTest {
             range.copy(zones = listOf(zone.copy(ground = 13.0))),
             range.copy(weather = Weather.FOG),
             range.copy(cover = range.cover.map { it.copy(shape = Shape.Circle(5.0, 5.0, 1.0)) }),
-            range.copy(cover = range.cover.map { it.copy(kind = CoverKind.SANDBAG_WALL) }),
+            range.copy(cover = range.cover.map { it.copy(kindId = CoverKind.SANDBAG_WALL.id) }),
             range.copy(lamps = listOf(Vec2(1.0, 1.0))),
             range.copy(foes = range.foes.map { it.copy(kind = FoeKind.SARDAR) }),
             range.copy(items = range.items.map { it.copy(itemId = "medkit") }),

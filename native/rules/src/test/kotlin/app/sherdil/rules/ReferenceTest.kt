@@ -1,23 +1,12 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Plays the archived browser rules' recorded controls and stops at the first tick that parts from them. */
 class ReferenceTest {
-    private val sight = Scenario(
-        id = "sight", size = Size(52.0, 44.0), soldier = Vec2(26.0, 22.0),
-        cover = listOf(
-            ScenarioCover(CoverKind.BOULDER, Shape.Circle(19.0, 15.5, 2.2), id = 1),
-            ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(31.0, 14.0, 6.0, 1.5), id = 2),
-            ScenarioCover(CoverKind.ROCK, Shape.Circle(26.0, 31.0, 1.5), id = 3),
-        ),
-        foes = listOf(4L to Vec2(12.0, 9.0), 5L to Vec2(40.0, 9.0), 6L to Vec2(12.0, 35.0), 7L to Vec2(40.0, 35.0))
-            .map { (id, at) -> ScenarioFoe(id, FoeKind.BANDOOKCHI, at) },
-    )
-    private val scenarios = mapOf("range" to app.sherdil.rules.scenarios.range(), "sight" to sight)
-
     private inline fun <reified T : Enum<T>> named(word: String): T? =
         if (word == "-") null else enumValues<T>().first { it.name.equals(word, ignoreCase = true) }
 
@@ -42,7 +31,7 @@ class ReferenceTest {
                 "run" -> {
                     name = line
                     input = Input()
-                    world = scenarios.getValue(words[1]).world(words[2].toLong(), Options(autoSidearm = words[3].toBoolean()))
+                    world = SCENARIOS.getValue(words[1])().world(words[2].toLong(), Options(autoSidearm = words[3].toBoolean()))
                 }
                 "in" -> {
                     // Each entry was held for twenty ticks.

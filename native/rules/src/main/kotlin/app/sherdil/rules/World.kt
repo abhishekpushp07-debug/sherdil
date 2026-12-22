@@ -21,7 +21,7 @@ class World(
     val options: Options = Options(),
     val weather: Weather = Weather.CLEAR,
     lamps: List<Vec2> = emptyList(),
-    val terrain: Terrain = ZoneTerrain(zones.toList()),
+    val terrain: Terrain = ZoneTerrain(zones),
 ) {
     /** Completed ticks. */
     var tick = 0L
