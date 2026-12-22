@@ -114,6 +114,7 @@ class EntryTest {
 
         val spots = assertNotNull(fairEntry(world, first))
         assertFailsWith<IllegalArgumentException> { arrive(world, first, spots.take(2)) }
+        assertFailsWith<IllegalArgumentException>("The list counts, not the caller's copy") { arrive(world, first.copy(men = 1), spots.take(1)) }
         assertEquals(listOf(first, second), Squads.of(world).due)
         arrive(world, first, spots)
         arrive(world, first, spots)
