@@ -54,7 +54,7 @@ import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import prologueArt from '../../art/valley/prologue.webp';
 import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
-import { play, playEvents, setSound, setWind, unlockAudio } from './audio.ts';
+import { heartbeat, play, playEvents, setSound, setWind, unlockAudio } from './audio.ts';
 
 import { installSalt } from '../platform/entropy.ts';
 import { openProfile, safeStorage } from '../platform/storage.ts';
@@ -762,6 +762,7 @@ function playTick(now: number): 'go' | 'stop' {
   step(world, input);
   if (world.status !== was) resetInput();
   if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
+  if (was === 'playing' && world.status === 'playing' && heartbeat(world.p.hp < world.p.maxHp * 0.3, world.tick)) play('low');
   if (world.status === 'won' || world.status === 'lost') {
     if (recorder) {
       recorder.log.end = world.tick;

@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.19 [SOL] [T1] Draw arrows for goal and boxes (repaired)
 - [x] P023.27 [SOL] [T1] Paint common supply and target markers in both views
 - [x] P023.20 [SOL] [T1] Show the boss health bar (repaired)
-- [ ] P023.21 [SOL] [T1] Beat a heart at low health
+- [x] P023.21 [SOL] [T1] Beat a heart at low health (repaired)
 - [ ] P023.22 [SOL] [T1] Send every HUD word through i18n
 - [ ] P023.23 [SOL] [T5] Check nothing sits under the thumb
 - [ ] P023.24 [SOL] [T1] Run all HUD tests together
@@ -213,7 +213,7 @@ If stuck: Keep it clear of the power rows on the left and the pause button on th
 ### P023.21  Beat a heart at low health   [SOL] [T1]
 Goal:   A heartbeat rule is true once a second under low health, and main.ts plays the low sound with it.
 Read:   src/web/audio.ts, src/web/main.ts, design/sfx.json
-Change: src/web/audio.ts, src/web/main.ts, test/app/hud.test.ts
+Change: src/web/audio.ts, src/web/main.ts, test/app/hud-heart.test.ts
 Do:     1. Write the test "hud: heartbeat only when low": true every 30th tick when low; SFX.low exists; main.ts contains "heartbeat(". 2. Add the low row from design/sfx.json into the sound table. 3. Add heartbeat(low, tick) in audio.ts. 4. In the main loop, call play low when it is true after a rules step.
 Check:  npm run test:one -- "hud: heartbeat only when"
 Expect: 1 pass, 0 fail

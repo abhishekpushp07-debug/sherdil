@@ -8,6 +8,7 @@ export const SFX: Readonly<Record<string, Tone>> = {
   pickup: { wave: 'sine', from: 660, to: 990, secs: 0.12, gain: 0.12 },
   locked: { wave: 'square', from: 160, to: 120, secs: 0.12, gain: 0.08 },
   tap: { wave: 'sine', from: 500, to: 700, secs: 0.05, gain: 0.08 },
+  low: { wave: 'sine', from: 90, to: 80, secs: 0.25, gain: 0.15 },
   levelup: { wave: 'triangle', from: 440, to: 1320, secs: 0.4, gain: 0.18 },
   end: { wave: 'triangle', from: 330, to: 660, secs: 0.9, gain: 0.2 },
 };
@@ -271,9 +272,13 @@ function emit(sound: FieldSound | Tone, interactive = false): boolean {
   return false;
 }
 
+export function heartbeat(low: boolean, tick: number): boolean {
+  return low && tick > 0 && tick % 30 === 0;
+}
+
 export function play(name: string): void {
   const sound = isFieldSound(name) ? name : Object.hasOwn(SFX, name) ? SFX[name] : undefined;
-  if (sound) emit(sound, true);
+  if (sound) emit(sound, name !== 'low');
 }
 
 export function playFootstep(surface: FootSurface): void {
