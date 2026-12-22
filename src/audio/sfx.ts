@@ -233,3 +233,19 @@ export function loudness(distance: number): number {
 export function heartbeat(low: boolean, tick: number): boolean {
   return low && tick > 0 && tick % 30 === 0;
 }
+
+export type UiSound = 'tap' | 'locked' | 'star' | 'coin' | 'buy' | 'medal';
+
+export function uiSound(state: SfxState, kind: UiSound, step?: 0 | 1 | 2): boolean {
+  const now = performance.now();
+  // A first tap may precede completion of the browser's resume promise.
+  if (state.transition?.target === 'running' && state.context?.state !== 'running') {
+    if (state.hidden || !state.sfx || !state.master) return false;
+    void state.transition.done.then(() => {
+      const ready = performance.now();
+      if (ready - now < 180) play(state, kind, ready, undefined, undefined, step);
+    });
+    return false;
+  }
+  return play(state, kind, now, undefined, undefined, step);
+}
