@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Scenario2 } from '../../src/core2/scenario.ts';
 import type { Cover } from '../../src/core2/types.ts';
@@ -64,4 +65,65 @@ test('scenario: cover outside the map is refused', async () => {
     ['Soldier starts inside cover 1']);
   assert.deepEqual(checkScenario({ ...scenario, soldier: { x: 18, y: 19 } }),
     ['Soldier starts inside cover 2']);
+});
+
+test('scenario: range is valid', async () => {
+  const { checkScenario } = await import('../../src/core2/scenario.ts');
+  const { SCENARIOS } = await import('../../src/core2/scenarios/index.ts');
+  const range = SCENARIOS.range();
+
+  assert.equal(range.id, 'range');
+  assert.deepEqual(range.size, { w: 60, h: 120 });
+  assert.deepEqual(range.soldier, { x: 30, y: 110 });
+  assert.deepEqual(range.foes.map(({ kind, pos, routine }) => ({ kind, pos, routine })),
+    [95, 65, 20].map((y) => ({ kind: 'bandookchi', pos: { x: 30, y }, routine: { k: 'stand' } })));
+  assert.deepEqual(range.items.map(({ itemId, pos, count }) => ({ itemId, pos, count })), [
+    { itemId: 'bandage', pos: { x: 31, y: 110 }, count: 1 },
+    { itemId: 'bandage', pos: { x: 29, y: 111 }, count: 1 },
+  ]);
+  assert.deepEqual(range.cover.map(({ kind, shape }) => ({ kind, shape })), [
+    { kind: 'sandbag_wall', shape: { kind: 'box', x: 27, y: 107, w: 2, h: 0.6 } },
+    { kind: 'hut_wall', shape: { kind: 'box', x: 40, y: 60, w: 4, h: 0.3 } },
+  ]);
+  assert.deepEqual(range.objectives, []);
+  assert.deepEqual(checkScenario(range), []);
+  assert.ok([...range.cover, ...range.items, ...range.foes].every(({ id }) => Number.isInteger(id) && id > 0));
+
+  const { kinds }: { kinds: (Pick<Cover, 'height' | 'material' | 'hp'> & { id: string })[] } = JSON.parse(
+    readFileSync(new URL('../../design2/cover.json', import.meta.url), 'utf8'),
+  );
+  for (const { kind, height, material, hp, shape } of range.cover) {
+    assert.deepEqual({ id: kind, height, material, hp }, kinds.find(({ id }) => id === kind));
+    assert.equal(shape.kind, 'box');
+    for (const { pos } of range.foes) {
+      const crossesX: boolean = shape.x <= range.soldier.x && range.soldier.x <= shape.x + shape.w;
+      const overlapsY: boolean = shape.y <= range.soldier.y && pos.y <= shape.y + shape.h;
+      assert.ok(!(crossesX && overlapsY), `${kind} blocks the sightline to y=${pos.y}`);
+    }
+  }
+  assert.deepEqual(range.foes.map(({ pos }) => Math.hypot(pos.x - range.soldier.x, pos.y - range.soldier.y)),
+    [15, 45, 90]);
+
+  const anotherRange = SCENARIOS.range();
+  assert.deepEqual(anotherRange, range);
+  assert.notEqual(anotherRange, range);
+  assert.notEqual(anotherRange.size, range.size);
+  assert.notEqual(anotherRange.soldier, range.soldier);
+  assert.notEqual(anotherRange.objectives, range.objectives);
+  assert.notEqual(anotherRange.cover, range.cover);
+  assert.notEqual(anotherRange.items, range.items);
+  assert.notEqual(anotherRange.foes, range.foes);
+  for (const [index, cover] of range.cover.entries()) {
+    assert.notEqual(anotherRange.cover[index], cover);
+    assert.notEqual(anotherRange.cover[index]?.shape, cover.shape);
+  }
+  for (const [index, item] of range.items.entries()) {
+    assert.notEqual(anotherRange.items[index], item);
+    assert.notEqual(anotherRange.items[index]?.pos, item.pos);
+  }
+  for (const [index, foe] of range.foes.entries()) {
+    assert.notEqual(anotherRange.foes[index], foe);
+    assert.notEqual(anotherRange.foes[index]?.pos, foe.pos);
+    assert.notEqual(anotherRange.foes[index]?.routine, foe.routine);
+  }
 });
