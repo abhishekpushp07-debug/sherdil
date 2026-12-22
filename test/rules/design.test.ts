@@ -50,11 +50,14 @@ function checkBulletHit(id: string): void {
 test('effects: insas has a hit row', () => checkBulletHit('insas'));
 test('effects: lmg has a hit row', () => checkBulletHit('lmg'));
 
-test('sound map: insas fire', () => {
-  const row = soundMap.find(item => item.weapon === 'insas' && item.event === 'fire');
-  assert.equal(row?.sound, 'fire');
-  assert.ok(sounds.some(sound => sound.name === row?.sound));
-});
+function checkSound(weapon: string, event: string, expected: string): void {
+  const row = soundMap.find(item => item.weapon === weapon && item.event === event);
+  assert.equal(row?.sound, expected);
+  if (expected !== 'none') assert.ok(sounds.some(sound => sound.name === expected));
+}
+
+test('sound map: insas fire', () => checkSound('insas', 'fire', 'fire'));
+test('sound map: lmg fire', () => checkSound('lmg', 'fire', 'fire_lmg'));
 
 test('sound map: insas impact', () => {
   const row = soundMap.find(item => item.weapon === 'insas' && item.event === 'impact');

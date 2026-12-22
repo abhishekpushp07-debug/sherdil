@@ -1,4 +1,5 @@
 [
  { "weapon": "insas", "event": "fire", "sound": "fire" },
- { "weapon": "insas", "event": "impact", "sound": "none" }
+ { "weapon": "insas", "event": "impact", "sound": "none" },
+ { "weapon": "lmg", "event": "fire", "sound": "fire_lmg" }
 ]
