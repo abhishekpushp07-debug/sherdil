@@ -32,7 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.32 [SOL] [T1] Connect shop input, durable gear, shared WebGL preview and one-shot sound cues
 - [x] P080.28 [SOL] [T1] Persist confirmed shop actions
 - [x] P080.29 [SOL] [T1] Announce shop actions and expire notices
-- [ ] P080.24 [SOL] [T5] Walk through buying and wearing once
+- [x] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
 ### P080.01  Turn the shop table into one item list   [SOL] [T1]
