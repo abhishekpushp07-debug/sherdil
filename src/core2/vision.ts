@@ -35,3 +35,12 @@ export function canSee(world: World2, viewer: Soldier | Foe, target: Soldier | F
       && Math.abs(angleDiff(angleTo(viewer.pos, target.pos), viewer.facing)) > halfCone) return false;
   return lineOfSight(world, viewer.pos, eyeOf(viewer), target.pos, eyeOf(target));
 }
+
+export function updateVisible(world: World2): void {
+  const { visible, soldier, foes } = world;
+  visible.length = 0;
+  for (const foe of foes) {
+    if (canSee(world, soldier, foe)) visible.push(foe.id);
+  }
+  visible.sort((a, b) => a - b);
+}

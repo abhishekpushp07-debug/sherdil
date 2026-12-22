@@ -1,6 +1,7 @@
 import { changeStance, move } from './move.ts';
 import { stamina } from './stamina.ts';
 import type { Input2, World2 } from './types.ts';
+import { updateVisible } from './vision.ts';
 
 type System = { name: string; run: (world: World2, input: Input2) => Input2 | void };
 
@@ -26,7 +27,7 @@ export const SYSTEMS: readonly System[] = [
   { name: 'move', run: move },
   { name: 'stamina', run: stamina },
   { name: 'noise', run: pending },
-  { name: 'senses', run: pending },
+  { name: 'senses', run: updateVisible },
   { name: 'ai', run: pending },
   { name: 'aim', run: pending },
   { name: 'fire', run: pending },

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { NEUTRAL } from '../../src/core2/bot2.ts';
 import type { Scenario2 } from '../../src/core2/scenario.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
+import { step2 } from '../../src/core2/step.ts';
 import type { Weather2, Zone } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
@@ -281,4 +283,43 @@ test('vision: new worlds have independent sight lists', () => {
   assert.deepEqual(first.visible, [foe.id]);
   assert.deepEqual(second.visible, []);
   assert.deepEqual(createWorld2(scenario, 7).visible, []);
+});
+
+test('vision: the visible list follows cover', () => {
+  const scenario = SCENARIOS.range();
+  const [foe] = scenario.foes;
+  assert.ok(foe);
+  const world = createWorld2({
+    ...scenario,
+    size: { w: 400, h: 120 },
+    soldier: { x: 10, y: 20 },
+    cover: [{ id: 50, kind: 'brick_wall', shape: { kind: 'box', x: 20, y: 18, w: 1, h: 4 } }],
+    items: [],
+    foes: [
+      { ...foe, id: 40, pos: { x: 30, y: 30 } },
+      { ...foe, id: 7, pos: { x: 15, y: 20 } },
+      { ...foe, id: 12, pos: { x: 20, y: 30 } },
+      { ...foe, id: 3, pos: { x: 380, y: 20 } },
+    ],
+  }, 7);
+  const list = world.visible;
+  const [moving] = world.foes;
+  assert.ok(moving);
+  step2(world, NEUTRAL);
+  assert.deepEqual(list, [7, 12, 40]);
+
+  moving.pos.y = 20;
+  list.push(999);
+  step2(world, NEUTRAL);
+  assert.deepEqual(list, [7, 12]);
+  moving.pos.y = 30;
+  step2(world, NEUTRAL);
+  assert.deepEqual(list, [7, 12, 40]);
+  assert.deepEqual(world.foes.map(({ id }) => id), [40, 7, 12, 3]);
+
+  world.foes.length = 0;
+  step2(world, NEUTRAL);
+  assert.equal(world.visible, list);
+  assert.deepEqual(list, []);
+  assert.equal(world.tick, 4);
 });

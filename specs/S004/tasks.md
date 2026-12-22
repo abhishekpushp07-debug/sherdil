@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.18 [STD] [T1] See fully beside a lamp (repaired)
 - [x] S004.19 [MAX] [T1] Answer who can see whom
 - [x] S004.30 [STD] [T1] Initialize an independent sight list per world
-- [ ] S004.20 [STD] [T1] Keep the soldier sight list
+- [x] S004.20 [STD] [T1] Keep the soldier sight list
 - [ ] S004.21 [STD] [T1] Make a sight test ground
 - [ ] S004.22 [MAX] [T5] Draw cones and blocked rays
 - [ ] S004.23 [STD] [T1] Let the test player hide
