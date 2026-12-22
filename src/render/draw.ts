@@ -13,7 +13,7 @@ export { drawHud as hud } from './hud.ts';
 import { arrowList } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
-import { isHidden } from './weather.ts';
+import { darkness, isHidden } from './weather.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
@@ -425,12 +425,14 @@ export function drawWorld(
   for (const b of fx.booms) { const f = b.age / 0.4; c.globalAlpha = 1 - f; disc(c, b.x - cam.x, b.y - cam.y, b.r * (0.5 + 0.5 * f), '#f6b93b'); disc(c, b.x - cam.x, b.y - cam.y, b.r * 0.4 * (1 - f), PAL.white); c.globalAlpha = 1; }
   if (fx.pickup) drawPickupLabel(c, fx.pickup, p.pos.x - cam.x, p.pos.y - cam.y - 58, lang);
 
-  if (see < 9000) { // night and storm: dark outside what the soldier can see
-    const g = c.createRadialGradient(p.pos.x - cam.x, p.pos.y - cam.y, see * 0.55, p.pos.x - cam.x, p.pos.y - cam.y, see * 1.15);
-    const dark = w.m.modifiers.night && w.goal.flare <= 0 && p.reveal <= 0;
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, dark ? PAL.night : 'rgba(235,242,247,0.93)');
+  const shade = darkness(w, see);
+  if (shade.radius !== null) {
+    const x = p.pos.x - cam.x, y = p.pos.y - cam.y;
+    const g = c.createRadialGradient(x, y, shade.radius * 0.55, x, y, shade.radius * 1.15);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, shade.kind === 'night' ? PAL.night : 'rgba(235,242,247,0.93)');
     c.fillStyle = g; c.fillRect(-20, -20, VIEW.w + 40, VIEW.h + 40);
-  } else if (w.m.modifiers.night) {
+  } else if (shade.kind === 'flare') {
     const warmth = tintAlpha(Math.max(w.goal.flare, p.reveal));
     box(c, -20, -20, VIEW.w + 40, VIEW.h + 40, `rgba(255,240,200,${warmth})`);
   }

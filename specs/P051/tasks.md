@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P051.13 [SOL] [T1] Test that boulders break on cover (repaired)
 - [x] P051.14 [SOL] [T1] Test the march rule and aggro distance (repaired)
 - [x] P051.15 [SOL] [T1] Test march spawn side (repaired)
-- [ ] P051.16 [SOL] [T1] Name the darkness states for drawing
+- [x] P051.16 [SOL] [T1] Name the darkness states for drawing
 - [ ] P051.17 [SOL] [T5] Check the night and storm gradient
 - [ ] P051.18 [SOL] [T1] Make snow streaks a tested function
 - [ ] P051.19 [SOL] [T5] Check the snow streaks on screen
