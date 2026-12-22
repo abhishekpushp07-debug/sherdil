@@ -170,9 +170,15 @@ export function checkSource(path: string, text: string): Violation[] {
     if (forbidClock && value === 'Date' && memberName(code, i) === 'now') report(line, 'Date.now');
     if (forbidPhone && phoneGlobals.has(value)) report(line, value);
     if (!core) continue;
+    if ((value === 'fxStep' || value === 'fxNew' || value === 'fxWatch') &&
+        (code[i + 1]?.value === '(' || (code[i + 1]?.value === '?' && code[i + 2]?.value === '.' &&
+          code[i + 3]?.value === '('))) report(line, 'core-effects');
     if (value === 'import' || value === 'export') {
       const spec = specifier(code, i);
-      if (spec !== undefined && !insideCore(file, spec)) report(line, 'core-import');
+      if (spec !== undefined && !insideCore(file, spec)) {
+        const path = posix.join(posix.dirname(file), spec.replace(/%2e/gi, '.'));
+        report(line, path.startsWith('src/render/') ? 'core-render' : 'core-import');
+      }
     }
     // Use simulation ticks in place of new Date(), Date.now() or performance.now().
     if (value === 'Date' || value === 'performance') report(line, value);

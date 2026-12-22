@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.20 [SOL] [T5] Check the shield burst on screen
 - [x] P074.21 [SOL] [T1] Count effects in a heavy fight
 - [x] P074.22 [SOL] [T1] Check effect counts fade to zero
-- [ ] P074.23 [ASTRA] [T1] Forbid rules from reading effects
+- [x] P074.23 [ASTRA] [T1] Forbid rules from reading effects
 - [ ] P074.24 [SOL] [T1] Prove effects leave the run unchanged
 - [ ] P074.25 [SOL] [T2] Phase gate: blood, sparks and blasts
 

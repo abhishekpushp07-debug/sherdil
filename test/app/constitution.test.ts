@@ -264,3 +264,23 @@ test('constitution: allow-list permits technical words', () => {
   ].join('\n');
   assert.deepEqual(checkSource(app, text), [5, 6, 7, 8, 9, 10, 11].map(line => ({ path: app, line, rule: 'app-words' })));
 });
+
+test('constitution: core cannot use effects', () => {
+  const path = 'src/core/rules.ts';
+  const text = [
+    'import type { Fx } from "../render/fx.ts";',
+    'fxStep(fx, events);',
+    'const state = fxNew();',
+    'fxWatch?.(fx, w);',
+    'export { drawWorld } from "../render/draw.ts";',
+  ].join('\n');
+  assert.deepEqual(checkSource(path, text), [
+    { path, line: 1, rule: 'core-render' },
+    { path, line: 2, rule: 'core-effects' },
+    { path, line: 3, rule: 'core-effects' },
+    { path, line: 4, rule: 'core-effects' },
+    { path, line: 5, rule: 'core-render' },
+  ]);
+  assert.deepEqual(checkSource(path, '// fxStep()\nimport "./sim.ts";\nconst note = "fxNew()";'), []);
+  assert.deepEqual(checkSource('src/web/main.ts', text), []);
+});
