@@ -1,7 +1,8 @@
 import { dist } from '../core/geom.ts';
+import { penetrates } from './cover.ts';
 import { COVER_HEIGHT, TARGET_COVER_DISTANCE, TARGET_COVER_RISE } from './data/index.ts';
 import { shapeContains } from './scenario.ts';
-import type { Shape, Vec2, World2 } from './types.ts';
+import type { Cover, Shape, Vec2, World2 } from './types.ts';
 
 /** First contact along the closed segment, including tangency and starting inside. */
 export function crossing(from: Vec2, to: Vec2, shape: Shape): number | null {
@@ -51,23 +52,48 @@ function contactGround(world: World2, a: Vec2, b: Vec2, t: number): number {
   return groundAt(world, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 }
 
-export function lineOfSight(world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number): boolean {
+type Contact = { t: number; piece: Cover };
+
+// Sight can stop immediately. Shots need all intersections in order of travel.
+function obstructed(
+  world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number, hits?: Contact[],
+): boolean {
   const viewerGround = groundAt(world, from), targetGround = groundAt(world, to);
   const eye = viewerGround + eyeHeight, target = targetGround + targetHeight;
-  for (const { shape, height } of world.cover) {
-    const h = COVER_HEIGHT[height];
+  for (const piece of world.cover) {
+    const { shape } = piece;
+    const h = COVER_HEIGHT[piece.height];
     if (!world.zones.length && Math.min(eye, target) > h) continue;
     const near = crossing(from, to, shape);
     if (near === null || near === 0) continue; // The viewer can look out of their own cover.
-    if (eye + (target - eye) * near <= h + contactGround(world, from, to, near)) return false;
-
-    // The opposite face can sit on higher ground or meet a descending ray.
-    const far = crossing(to, from, shape);
-    if (far === null) continue;
-    const top = h + contactGround(world, to, from, far);
-    if (target + (eye - target) * far <= top) return false;
-    if (target <= top && viewerGround - targetGround < TARGET_COVER_RISE
-        && far * dist(from, to) <= TARGET_COVER_DISTANCE) return false;
+    if (eye + (target - eye) * near > h + contactGround(world, from, to, near)) {
+      // The opposite face can sit on higher ground or meet a descending ray.
+      const far = crossing(to, from, shape);
+      if (far === null) continue;
+      const top = h + contactGround(world, to, from, far);
+      const sheltered = target <= top && viewerGround - targetGround < TARGET_COVER_RISE
+        && far * dist(from, to) <= TARGET_COVER_DISTANCE;
+      if (!sheltered && target + (eye - target) * far > top) continue;
+    }
+    if (!hits) return true;
+    hits.push({ t: near, piece });
   }
-  return true;
+  return Boolean(hits?.length);
+}
+
+export function lineOfSight(world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number): boolean {
+  return !obstructed(world, from, eyeHeight, to, targetHeight);
+}
+
+/** Crossed IDs include the first blocking piece, if any, and nothing beyond it. */
+export function bulletPath(world: World2, from: Vec2, fromHeight: number, to: Vec2, toHeight: number, pen: number) {
+  const hits: Contact[] = [];
+  obstructed(world, from, fromHeight, to, toHeight, hits);
+  hits.sort((a, b) => a.t - b.t || a.piece.id - b.piece.id);
+  const crossed: number[] = [];
+  for (const { piece } of hits) {
+    crossed.push(piece.id);
+    if (!penetrates(piece.material, pen)) return { blocked: true, scale: 0, crossed };
+  }
+  return { blocked: false, scale: 1, crossed };
 }

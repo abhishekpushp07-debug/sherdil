@@ -177,3 +177,41 @@ test('los: height lets the viewer see over', async () => {
     assert.equal(lineOfSight(world, from, 1.6, to, 1), difference >= 3);
   }
 });
+
+test('los: stone and sandbags stop every round', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const { bulletPath, lineOfSight } = await import('../../src/core2/los.ts');
+  const weapons = JSON.parse(readFileSync(new URL('../../design2/weapons.json', import.meta.url), 'utf8')) as
+    { id: string; pen: number }[];
+  assert.equal(weapons.length, 12);
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const from = { x: 10, y: 10 }, to = { x: 20, y: 10 };
+  const wall = (x: number) => ({ kind: 'box', x, y: 9, w: 1, h: 2 } as const);
+  const clear = { blocked: false, scale: 1, crossed: [] };
+  for (const [kind, top] of [['sandbag_wall', 1], ['brick_wall', 3]] as const) {
+    world.cover = [makeCover(kind, wall(15), 8)];
+    for (const { id, pen } of [...weapons, { id: 'class 4', pen: 4 }]) {
+      assert.ok(Number.isInteger(pen));
+      assert.deepEqual(bulletPath(world, from, top, to, top, pen),
+        { blocked: true, scale: 0, crossed: [8] }, `${id} against ${kind}`);
+      assert.deepEqual(bulletPath(world, from, top + 0.1, to, top + 0.1, pen), clear);
+    }
+  }
+
+  // Array order is unrelated to travel order. Equal distances use the lower ID.
+  world.cover = [
+    makeCover('brick_wall', wall(18), 5), makeCover('sandbag_wall', wall(15), 9),
+    makeCover('crate', wall(12), 7), makeCover('brick_wall', wall(15), 4),
+  ];
+  assert.deepEqual(bulletPath(world, from, 1, to, 1, 4), { blocked: true, scale: 0, crossed: [7, 4] });
+  assert.deepEqual(bulletPath(world, to, 1, from, 1, 4), { blocked: true, scale: 0, crossed: [5] });
+
+  world.cover = [makeCover('sandbag_wall', wall(18), 1)];
+  for (const ground of [0, 3]) {
+    world.zones = [{ shape: wall(10), surface: 'ground', ground }];
+    const path = bulletPath(world, from, 1.6, to, 1, 4);
+    assert.equal(path.blocked, ground === 0);
+    assert.equal(path.blocked, !lineOfSight(world, from, 1.6, to, 1));
+  }
+});
