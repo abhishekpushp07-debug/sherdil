@@ -34,6 +34,7 @@ private val ARENAS = mapOf(
     "noise" to Arena(least = 6, Report::noise),
     "picture" to Arena(least = 3, Report::picture),
     "sneak" to Arena(least = 2, Report::sneak),
+    "load" to Arena(least = 20, Report::load),
 )
 
 fun main(args: Array<String>) {
