@@ -51,6 +51,25 @@ export const FOE_HP = {
   bhaari: 420,
 } as const;
 
+type Eyes = { sight: number; cone: number };
+
+export const FOE_EYES = {
+  pehredar: { sight: 35, cone: 100 },
+  bandookchi: { sight: 45, cone: 110 },
+  dhaava: { sight: 40, cone: 120 },
+  golabaaz: { sight: 45, cone: 110 },
+  machinegun: { sight: 60, cone: 70 },
+  nishanchi: { sight: 220, cone: 40 },
+  dhaalwala: { sight: 40, cone: 100 },
+  radiowala: { sight: 45, cone: 110 },
+  topwala: { sight: 50, cone: 120 },
+  dronewala: { sight: 45, cone: 110 },
+  sardar: { sight: 50, cone: 120 },
+  bhaari: { sight: 45, cone: 100 },
+} as const satisfies Record<keyof typeof FOE_HP, Eyes>;
+
+export const SOLDIER_EYES = { sight: 340, cone: 360 } as const satisfies Eyes;
+
 export type CoverHeight = 'low' | 'high' | 'wall';
 export type CoverMaterial = 'wood' | 'tin' | 'sandbag' | 'stone' | 'ice' | 'earth' | 'thinwall' | 'steel';
 

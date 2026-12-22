@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Scenario2 } from '../../src/core2/scenario.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
@@ -106,4 +107,17 @@ test('vision: a world carries weather and lamps', () => {
   assert.deepEqual(defaults.lights, []);
   assert.equal(createWorld2({ ...base, lights }, 7).weather, 'clear');
   assert.deepEqual(createWorld2({ ...base, weather: 'dusk' }, 7).lights, []);
+});
+
+test('vision: every foe kind has its eyes', async () => {
+  const { FOE_EYES, SOLDIER_EYES } = await import('../../src/core2/data/index.ts');
+  const enemies: { id: string; vision: number; cone: number }[] = JSON.parse(
+    readFileSync(new URL('../../design2/enemies.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(enemies.length, 12);
+  assert.equal(new Set(enemies.map(({ id }) => id)).size, 12);
+  assert.equal(Object.keys(FOE_EYES).length, 12);
+  assert.ok(Object.values(FOE_EYES).every((eyes) => Object.keys(eyes).length === 2));
+  assert.deepEqual(FOE_EYES, Object.fromEntries(enemies.map(({ id, vision, cone }) => [id, { sight: vision, cone }])));
+  assert.deepEqual(SOLDIER_EYES, { sight: 340, cone: 360 });
 });

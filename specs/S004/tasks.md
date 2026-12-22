@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.14 [STD] [T4] Time sight for sixty foes
 - [x] S004.29 [STD] [T1] Initialize clear weather and independent lamps
 - [x] S004.15 [STD] [T1] Carry weather and lamps in the world
-- [ ] S004.16 [STD] [T1] Give every foe kind its eyes
+- [x] S004.16 [STD] [T1] Give every foe kind its eyes
 - [ ] S004.17 [STD] [T1] Set sight range by weather
 - [ ] S004.18 [STD] [T1] See fully beside a lamp
 - [ ] S004.19 [MAX] [T1] Answer who can see whom
