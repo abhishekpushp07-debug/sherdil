@@ -103,6 +103,14 @@ function memberName(code: Token[], i: number): string | undefined {
 }
 
 const phoneGlobals = new Set(['window', 'document', 'localStorage', 'navigator']);
+const technicalNames = new Set(['WebGL', 'WebAudio']);
+const dottedKey = /^[A-Za-z][\w-]*(?:\.[\w-]+)+$/;
+const valueName = /^value:[A-Za-z][\w-]*(?:\.[\w-]+)*$/;
+
+function technicalLabel(literal: string): boolean {
+  const name = literal.trim();
+  return technicalNames.has(name) || dottedKey.test(name) || valueName.test(name);
+}
 
 // Only the second argument to text and the first to fillText are displayed.
 // Separate nested calls to avoid reporting translation keys or style arguments.
@@ -123,8 +131,9 @@ function appWords(code: Token[], report: (line: number, rule: string) => void): 
     if (group?.call === 'import' || group?.call === 'require') continue;
     const label = (group?.call === 'text' && group.arg === 1) || (group?.call === 'fillText' && group.arg === 0);
     const comparison = previous === '=' || code[i + 1]?.value === '=' || code[i + 1]?.value === '!';
+    const checkLabel = label && !comparison && !technicalLabel(literal);
     for (const [offset, part] of literal.split('\n').entries()) {
-      if (/\p{Script=Devanagari}/u.test(part) || (label && !comparison && /\p{L}{4}/u.test(part))) {
+      if (/\p{Script=Devanagari}/u.test(part) || (checkLabel && /\p{L}{4}/u.test(part))) {
         report(line + offset, 'app-words');
       }
     }

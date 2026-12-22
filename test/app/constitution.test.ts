@@ -247,3 +247,20 @@ test('constitution: flags words in app code', () => {
   assert.deepEqual(checkSource(app, text), lines.map(line => ({ path: app, line, rule: 'app-words' })));
   assert.deepEqual(checkSource('src/app-extra/help.ts', text), []);
 });
+
+test('constitution: allow-list permits technical words', () => {
+  const text = [
+    'text(c, "menu.play");',
+    'ctx.fillText("value:clock", x, y);',
+    'text(c, `value:mission.time`);',
+    'text(c, "WebGL"); ctx.fillText("WebAudio", x, y);',
+    'text(c, "Khelo");',
+    'ctx.fillText("Khelo.", x, y);',
+    'text(c, "shopkeeper");',
+    'text(c, "value:open now");',
+    'text(c, "WebGL mode");',
+    'text(c, `Khelo ${name}`);',
+    'text(c, "menu.खेल");',
+  ].join('\n');
+  assert.deepEqual(checkSource(app, text), [5, 6, 7, 8, 9, 10, 11].map(line => ({ path: app, line, rule: 'app-words' })));
+});
