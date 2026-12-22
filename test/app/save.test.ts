@@ -84,6 +84,16 @@ test('save validate: totals', () => {
   });
 });
 
+test('save validate: items', () => {
+  const owned = { uniforms: ['future', 99, 'future', 'jungle', ''], guns: ['default', 'default'], helmets: [0, 'standard'] };
+  const wearing = { uniform: 'unowned', gun: 'default', helmet: 42 };
+  const save = validate({ owned, wearing }, repairTime);
+  assert.deepEqual(save.owned, { uniforms: ['jungle', 'future'], guns: ['steel', 'default'], helmets: ['standard'] });
+  assert.deepEqual(save.wearing, { uniform: 'jungle', gun: 'default', helmet: 'standard' });
+  assert.equal(validate({ owned, wearing: { uniform: 'future' } }, repairTime).wearing.uniform, 'future');
+  assert.deepEqual(owned.guns, ['default', 'default']);
+});
+
 test('new profiles never share mutable progress, inventory or settings', () => {
   const a = newSave(), b = newSave();
   const untouched = structuredClone(b);

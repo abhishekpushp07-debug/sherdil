@@ -192,5 +192,13 @@ export function validate(raw: unknown, nowIso: string): Save {
       if (nonNegative(value)) save.totals.byKind[kind] = value;
     }
   }
+  const owned = record(raw.owned) ? raw.owned : undefined;
+  const wearing = record(raw.wearing) ? raw.wearing : undefined;
+  for (const [list, slot] of [['uniforms', 'uniform'], ['guns', 'gun'], ['helmets', 'helmet']] as const) {
+    const ids = owned?.[list];
+    if (Array.isArray(ids)) save.owned[list] = [...new Set([freeEquipment[slot], ...ids.filter(nonempty)])];
+    const worn = wearing?.[slot];
+    if (typeof worn === 'string' && save.owned[list].includes(worn)) save.wearing[slot] = worn;
+  }
   return save;
 }
