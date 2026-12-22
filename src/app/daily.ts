@@ -1,5 +1,6 @@
 import rewards from '../../design/daily.json' with { type: 'json' };
-import { addCoins, type Save } from './save.ts';
+import { awardClaim, type MedalId } from './medals.ts';
+import { addCoins, writeSave, type Save } from './save.ts';
 
 export const DAILY_COINS: readonly number[] = Object.freeze(
   [...rewards].sort((a, b) => a.day - b.day).map(({ coins }) => coins),
@@ -48,4 +49,20 @@ export function claim(save: Save, today: string): DailyClaim {
     kind: 'paid', day, coins,
     save: { ...credited, daily: { ...save.daily, lastDay: today, streakDay: day, claims } },
   };
+}
+
+export type SavedDailyClaim =
+  | (PaidClaim & { earned: readonly MedalId[] })
+  | RefusedClaim
+  | { kind: 'write-failed'; save: Save };
+
+export function claimAndSave(storage: Parameters<typeof writeSave>[0], save: Save, today: string,
+  nowIso = save.updatedAt,
+): SavedDailyClaim {
+  const result = claim(save, today);
+  if (result.kind === 'refused') return result;
+
+  const { save: awarded, earned } = awardClaim(result.save, today);
+  if (writeSave(storage, awarded, nowIso).kind !== 'ok') return { kind: 'write-failed', save };
+  return { ...result, save: awarded, earned };
 }

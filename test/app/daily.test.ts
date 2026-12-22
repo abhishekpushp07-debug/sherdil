@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { claim, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
-import { newSave } from '../../src/app/save.ts';
+import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
+import { loadSave, newSave } from '../../src/app/save.ts';
 import { todayIst } from '../../src/platform/clock.ts';
+import { memoryStorage } from '../../src/platform/storage.ts';
 
 test('daily table: seven days, 100 up to 700', () => {
   const amounts = [100, 150, 200, 250, 300, 400, 700];
@@ -93,4 +94,38 @@ test('daily double: the second claim pays nothing', () => {
   assert.equal(next.coins, 150);
   assert.equal(next.save.coins, 250);
   assert.equal(next.save.daily.claims, 2);
+});
+
+test('daily persist: a reload shows the claim', () => {
+  const today = '2026-12-22';
+  const now = '2026-12-22T12:00:00.000Z';
+  const storage = memoryStorage();
+  let writes = 0;
+  const tracked = {
+    get: storage.get,
+    set(key: string, value: string) { writes++; storage.set(key, value); },
+  };
+  const save = { ...newSave(), coins: 10, daily: { lastDay: '2026-12-21', streakDay: 6, claims: 6 } };
+  const seventh = claimAndSave(tracked, save, today, now);
+  assert.equal(seventh.kind, 'paid');
+  if (seventh.kind !== 'paid') assert.fail('Seventh claim was not saved');
+  assert.equal(seventh.coins, 700);
+  assert.deepEqual(seventh.earned, ['roz_7']);
+  assert.equal(seventh.save.coins, 910);
+  assert.deepEqual(seventh.save.medals, { roz_7: today });
+  assert.deepEqual(loadSave(tracked, now), { kind: 'ok', save: seventh.save });
+  const beforeRefusal = writes;
+  assert.equal(claimAndSave(tracked, seventh.save, today, now).kind, 'refused');
+  assert.equal(writes, beforeRefusal);
+  assert.equal(save.coins, 10);
+
+  const nearingThirty = { ...seventh.save, daily: { lastDay: '2026-12-21', streakDay: 1, claims: 29 } };
+  const thirtieth = claimAndSave(memoryStorage(), nearingThirty, today, now);
+  assert.equal(thirtieth.kind, 'paid');
+  if (thirtieth.kind !== 'paid') assert.fail('Thirtieth claim was not saved');
+  assert.deepEqual(thirtieth.earned, ['roz_30']);
+  assert.equal(thirtieth.save.coins, 910 + 150 + 800);
+
+  const broken = { get: () => null, set() { throw new Error('Storage unavailable'); } };
+  assert.deepEqual(claimAndSave(broken, save, today, now), { kind: 'write-failed', save });
 });
