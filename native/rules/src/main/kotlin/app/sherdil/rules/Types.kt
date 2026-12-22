@@ -136,6 +136,9 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var bumped = false
 
     var action: Action? = null
+
+    /** The cover he is using, if any. */
+    var shelter: Shelter? = null
     var hand = Slot.LONG0
     private val guns = arrayOfNulls<Gun>(3)
     var ammo = Reserve()
@@ -150,6 +153,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
 
     operator fun set(slot: Slot, gun: Gun?) {
         require(slot != Slot.KHUKRI) { "The khukri's place never holds a gun" }
+        require(gun == null || slot.fits(gun.weapon)) { "A ${gun?.weapon?.id} does not fit $slot" }
         guns[slot.ordinal] = gun
     }
 
@@ -164,6 +168,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         it.stride = stride
         it.bumped = bumped
         it.action = action
+        it.shelter = shelter
         it.hand = hand
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
@@ -192,6 +197,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
             }
             add(it.ticksLeft)
         }
+        addOptional(shelter) { it.digest(this) }
         add(hand)
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
@@ -298,6 +304,11 @@ data class Input(
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
+    /** Held to stay behind cover. Letting go rises to look and shoot. */
+    val aad: Boolean = false,
+    val blind: Boolean = false,
+    val roll: Boolean = false,
+    val climb: Boolean = false,
 ) {
     internal fun digest(into: Digest) = with(into) {
         add(mx)
@@ -311,6 +322,10 @@ data class Input(
         add(reload)
         add(drop)
         addOptional(take) { add(it) }
+        add(aad)
+        add(blind)
+        add(roll)
+        add(climb)
     }
 }
 
