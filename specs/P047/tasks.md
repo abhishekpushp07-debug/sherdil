@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P047 Enemy: Top Wala: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P047.22 [SOL] [T1] Run the izzat check
 - [x] P047.23 [SOL] [T5] Regenerate its picture
 - [x] P047.24 [SOL] [T5] Write the as-built note
-- [ ] P047.25 [SOL] [T2] Phase gate: Enemy: Top Wala
+- [x] P047.25 [SOL] [T2] Phase gate: Enemy: Top Wala
 
 ### P047.01  Check Top Wala numbers against the design   [SOL] [T1]
 Goal:   A test proves the Top Wala's numbers in the code equal the design table.
@@ -252,3 +254,7 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+## Phase evidence
+
+The numbers, three firing and movement tests and appearance list in test/rules/enemy-top.test.ts cover missions 7, 10, 11, 13, 17, 18 and 20. The overhead frames 19 and 24 and the 3D fuse growth test verify the outline and changing area. See docs/BASELINE.md for the timing spread.
