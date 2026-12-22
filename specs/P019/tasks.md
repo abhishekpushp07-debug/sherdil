@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.08 [SOL] [T1] Keep a hold from also counting as tap
 - [x] P019.09 [SOL] [T1] Send finger events to the story
 - [x] P019.10 [SOL] [T5] Draw the still picture in its panel (repaired)
-- [ ] P019.11 [SOL] [T5] Show the line and card counter
+- [x] P019.11 [SOL] [T5] Show the line and card counter
 - [ ] P019.12 [SOL] [T5] Add next button and skip hint
 - [ ] P019.13 [SOL] [T1] Work out the cross fade amount
 - [ ] P019.14 [SOL] [T5] Cross fade between cards
