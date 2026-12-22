@@ -32,4 +32,43 @@ class AimTest {
             if (best < most) assertEquals(0.675, factor((best + most) / 2), 1e-12, weapon.id)
         }
     }
+
+    private val field = Scenario("field", Size(200.0, 120.0), soldier = Vec2(10.0, 20.0))
+
+    @Test
+    fun `Aim · stance and movement factors`() {
+        assertEquals(listOf(1.0, 1.15, 1.3), Stance.entries.map { it.row.accuracy })
+
+        val world = field.world(seed = 7)
+        val soldier = world.soldier
+        fun play(input: Input, gait: Gait, rifle: Double, pistol: Double) {
+            Rules.BASE.step(world, input)
+            assertEquals(gait, soldier.gait, "$input")
+            assertEquals(rifle, moveFactor(Weapon.INSAS, soldier.gait), "Rifle with $input")
+            assertEquals(pistol, moveFactor(Weapon.PISTOL, soldier.gait), "Pistol with $input")
+        }
+        play(Input(), Gait.STILL, 1.0, 1.0)
+        play(Input(mx = 0.4), Gait.WALK, 0.7, 0.85)
+        play(Input(mx = 1.0), Gait.RUN, 0.35, 0.425)
+        play(Input(mx = 1.0, sprint = true), Gait.SPRINT, 0.0, 0.0)
+        for ((stance, ticks) in listOf(Stance.CROUCH to CROUCH_TICKS, Stance.PRONE to PRONE_TICKS)) {
+            repeat(ticks) { Rules.BASE.step(world, Input(stance = stance)) }
+            assertEquals(stance, soldier.stance)
+            val from = soldier.pos.x
+            play(Input(mx = 1.0, sprint = true), Gait.WALK, 0.7, 0.85)
+            assertTrue(soldier.pos.x > from, "He moves while $stance")
+        }
+    }
+
+    @Test
+    fun `Aim · a man held back by a wall aims as if he stood still`() {
+        val wall = ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(10.35, 18.0, 1.0, 4.0))
+        val foe = ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0, 50.0))
+        val world = field.copy(cover = listOf(wall), foes = listOf(foe)).world(seed = 7)
+        fun chance() = hitChance(world, world.soldier, world.foes[0], Weapon.INSAS)
+        Rules.BASE.step(world, Input(mx = 1.0))
+        assertEquals(0.74, chance(), 1e-12)
+        Rules.BASE.step(world, Input(mx = -1.0))
+        assertEquals(0.74 * 0.35, chance(), 1e-12)
+    }
 }
