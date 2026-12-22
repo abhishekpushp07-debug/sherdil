@@ -576,4 +576,28 @@ class MoveTest {
             }
         }
     }
+
+    @Test
+    fun `Move · a glancing push slides along every side of a wall`() {
+        val block = Shape.Box(5.0, 5.0, 10.0, 10.0)
+        // Each side of the block: where he starts, the way along it and the way into it.
+        val sides = listOf(
+            Triple(Vec2(7.0, 4.65), Vec2(1.0, 0.0), Vec2(0.0, 1.0)), Triple(Vec2(15.35, 7.0), Vec2(0.0, 1.0), Vec2(-1.0, 0.0)),
+            Triple(Vec2(13.0, 15.35), Vec2(-1.0, 0.0), Vec2(0.0, -1.0)), Triple(Vec2(4.65, 13.0), Vec2(0.0, -1.0), Vec2(1.0, 0.0)),
+        )
+        for ((start, along, into) in sides) for (way in listOf(1, -1)) for (degrees in listOf(1, 2, 5, 10, 20, 45, 70, 85)) for (sprint in listOf(false, true)) {
+            val world = field(start + along * (if (way > 0) 0.0 else 6.0), block)
+            val turn = degrees * PI / 180
+            val stick = along * (way * StrictMath.cos(turn)) + into * StrictMath.sin(turn)
+            val step = StrictMath.cos(turn) * (if (sprint) 6.0 else 4.2) / 30
+            var before = world.soldier.pos
+            world.push(Input(mx = stick.x, my = stick.y, sprint = sprint), 30) {
+                val moved = it - before
+                val what = "$degrees degrees, sprint $sprint, from $before to $it"
+                assertEquals(step, (moved.x * along.x + moved.y * along.y) * way, 1e-9, "Along the wall. $what")
+                assertEquals(0.0, moved.x * into.x + moved.y * into.y, 1e-9, "Into the wall. $what")
+                before = it
+            }
+        }
+    }
 }
