@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # S004 Nazar ki rekha aur aad: tasks
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
@@ -31,7 +33,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.23 [STD] [T1] Let the test player hide
 - [x] S004.24 [STD] [T3] Re-record golden runs on purpose
 - [x] S004.28 [STD] [T4] Measure blocked and clear sight in the crowd
-- [ ] S004.25 [STD] [T2] Phase gate: Nazar ki rekha aur aad
+- [x] S004.25 [STD] [T2] Phase gate: Nazar ki rekha aur aad
 
 ### S004.01  Put the cover kinds in data   [STD] [T1]
 Goal:   All 15 cover kinds exist in core2 with the height, material and health of design2/cover.json.
