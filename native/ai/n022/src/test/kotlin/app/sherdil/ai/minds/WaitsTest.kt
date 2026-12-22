@@ -51,6 +51,7 @@ class WaitsTest {
     @Test
     fun `States · the look begins only at the spot, or where the sound may have been`() {
         assertTrue(suspicious(Vec2(21.49, 20.0)).nextChange() != null)
+        assertEquals(null, suspicious(Vec2(21.51, 20.0)).nextChange())
         assertEquals(null, suspicious(Vec2(27.5, 20.0), blur = 7.0).nextChange())
         assertTrue(suspicious(Vec2(26.9, 20.0), blur = 7.0).nextChange() != null)
     }
