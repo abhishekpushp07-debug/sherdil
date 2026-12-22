@@ -51,12 +51,12 @@ class LossTextTest {
     }
 
     @Test
-    fun `Loss text · a fall gives the facts and one thing to do next time`() {
+    fun `Loss text · a fall gives the facts and one line with the cause and what to do`() {
         val advice = mapOf(
-            Reason.BLAST to "Keep clear of the blast.",
-            Reason.EXPOSED_SIDE to "Keep cover in between.",
-            Reason.RELOADING_IN_THE_OPEN to "Reload behind cover.",
-            Reason.OPEN_GROUND to "Move from cover to cover.",
+            Reason.BLAST to "Blast too close: keep away.",
+            Reason.EXPOSED_SIDE to "Side exposed: shift cover.",
+            Reason.RELOADING_IN_THE_OPEN to "Reload in the open: use cover.",
+            Reason.OPEN_GROUND to "In the open: get to cover.",
         )
         for (reason in Reason.entries) {
             val text = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.4, reason).text(Language.ENGLISH)
