@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Shape } from 'three';
+import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, ExtrudeGeometry, Shape } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bag } from './object-cover.ts';
 import { addArtilleryCrew } from './artillery-crew.ts';
@@ -77,11 +77,34 @@ export function makeArtillery() {
     link(parts, [x, 0.50, -0.357], [x, 0.504, -0.37], 0.019, '#828571');
   }
   link(parts, [0, 0.735, 0.16], [0, 0.81, -0.52], 0.111, steel, 12);
+  // The sleeve and both crew stay fixed. Only the tube and muzzle travel
+  // along the bore, occupying a single span in the merged position buffer.
+  const components = () => parts.reduce((n, part) => n + part.getAttribute('position').count * 3, 0);
+  const start = components();
   link(parts, [0, 0.80, -0.51], [0, 0.90, -1.18], 0.073, steel, 12);
   link(parts, [0, 0.885, -1.10], [0, 0.90, -1.20], 0.094, '#4f5650', 12);
   link(parts, [0, 0.90, -1.20], [0, 0.899, -1.204], 0.057, '#222929', 12);
+  const end = components();
   addArtilleryCrew(parts);
-  return object(parts, 'Low field artillery carriage', 0.70, 0.24);
+  const gun = object(parts, 'Low field artillery carriage', 0.70, 0.24);
+  const position = gun.geometry.getAttribute('position');
+  let rest: Float32Array | undefined;
+  let prior = 0;
+  function recoil(amount: number) {
+    if (amount === prior || !(position instanceof BufferAttribute)) return;
+    prior = amount;
+    const data = position.array;
+    rest ??= new Float32Array(data.subarray(start, end));
+    const travel = .18 * amount;
+    for (let i = 0; i < rest.length; i += 3) {
+      data[start+i+1] = rest[i+1]! - travel * .10 / .67;
+      data[start+i+2] = rest[i+2]! + travel;
+    }
+    position.clearUpdateRanges();
+    position.addUpdateRange(start, end - start);
+    position.needsUpdate = true;
+  }
+  return Object.assign(gun, { recoil });
 }
 
 export function makeDrone() {
