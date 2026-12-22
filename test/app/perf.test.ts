@@ -8,7 +8,7 @@ import { step } from '../../src/core/sim.ts';
 import { fxNew, fxStep, fxWatch, setFxLimits, stainAlpha } from '../../src/render/fx.ts';
 import { planCache } from '../../src/render/plan.ts';
 import { fakeCanvas } from './fake-canvas.ts';
-import { chooseTier, QUALITY } from '../../src/app/quality.ts';
+import { chooseTier, fieldRenderUnits, QUALITY } from '../../src/app/quality.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -167,4 +167,18 @@ test('memory lists: 18000 ticks of effects stay within limits', () => {
   const last = plans.get(latest);
   assert.notEqual(plans.get(plan), first);
   assert.equal(plans.get(latest), last);
+});
+
+test('quality backing: preserve native pixels and keep the field inside the budget', () => {
+  assert.equal(fieldRenderUnits(720, 1, 1), 80);
+  assert.equal(fieldRenderUnits(540, 1, .82), 50);
+  assert.equal(fieldRenderUnits(391, 1, .82), 43);
+  assert.equal(fieldRenderUnits(360, 2, .90), 72);
+  assert.equal(fieldRenderUnits(0, 1, .82), 0);
+  for (let width=240;width<=1080;width+=7) {
+    const scales = [1,.9,.82].map(s=>fieldRenderUnits(width,1,s));
+    const [high,middle,low] = scales;
+    assert.ok(high!*9<=width && high!<=80 && high!>=middle! && middle!>=low!);
+    assert.ok(low!>=Math.min(high!,50));
+  }
 });

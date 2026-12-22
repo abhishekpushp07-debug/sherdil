@@ -11,6 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.20 [SOL] [T5] Write the battery and heat test steps
 - [x] P094.22 [SOL] [T1] Keep effect lists from growing forever (repaired)
 - [x] P094.15 [SOL] [T1] Define three quality tiers
+- [x] P094.27 [ASTRA] [T1] Keep the field resolution inside its native pixel budget
 - [ ] P094.16 [ASTRA] [T1] Pick the tier from the first five seconds
 - [ ] P094.17 [SOL] [T1] Show and force the tier in debug
 - [ ] P094.08 [SOL] [T1] Decide when the ground cache is stale
@@ -257,3 +258,12 @@ Do:     1. Walk each success line in specs/P094/spec.md and name the test, file 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no test, file or owner answer behind it is missing work, not a pass.
+
+### P094.27  Keep the field resolution inside its native pixel budget   [ASTRA] [T1]
+Goal:   Scale only the active 3D field and leave text and touch targets in their own view.
+Read:   src/web/valley.ts, src/app/quality.ts
+Change: src/app/quality.ts, src/web/valley.ts, test/app/perf.test.ts
+Do:     Quantize the backing size into 9 by 16 blocks, respect the physical limit and report the field width.
+Check:  npm run test:one -- "quality backing"
+Expect: 1 pass, 0 fail
+If stuck: Check the narrowest native width and an empty surface before testing the full view.

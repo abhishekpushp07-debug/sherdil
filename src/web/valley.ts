@@ -3,6 +3,7 @@ import sunrise from '../../art/valley/summit.webp';
 import { summit } from '../render/valley/summit.ts';
 import sentry from '../../art/valley/chowki.webp';
 import type { Box } from '../app/screens.ts';
+import { fieldRenderUnits } from '../app/quality.ts';
 import type { Look } from '../render/look.ts';
 import { fitting } from '../render/valley/fitting.ts';
 import { chowki } from '../render/valley/chowki.ts';
@@ -57,6 +58,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
   let drawnDown = false, drawnBlood = false;
   let drawnHelmet = false, drawnJacket = false;
   let sizeDirty = true;
+  let fittedFieldScale: number | undefined;
   let footstepsActive = false;
 
   function layout(x: number, y: number, width: number, height: number): void {
@@ -68,12 +70,18 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     sizeDirty = true;
   }
 
-  function fit(r: WebGLRenderer): void {
-    if (!sizeDirty) return;
-    const units = Math.max(50, Math.min(80, Math.ceil(surface.clientWidth * display.density() / 9)));
+  function fit(r: WebGLRenderer, fieldScale?: number): boolean {
+    if (!sizeDirty && fieldScale === fittedFieldScale) return true;
+    const width = surface.clientWidth, density = display.density();
+    const units = fieldScale === undefined
+      ? Math.max(50, Math.min(80, Math.ceil(width * density / 9)))
+      : fieldRenderUnits(width, density, fieldScale);
+    if (units < 1) return false;
     r.setSize(units * 9, units * 16, false);
+    fittedFieldScale = fieldScale;
     sizeDirty = false;
     drawnTick = -1;
+    return true;
   }
   function muteFootsteps(): void {
     if (!footstepsActive) return;
@@ -219,7 +227,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     }
   }
   function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean, ringStep = 0,
-    comfort: Readonly<Comfort> = DEFAULT_COMFORT): boolean {
+    comfort: Readonly<Comfort> = DEFAULT_COMFORT, fieldScale = 1): boolean {
     if (!playing) muteFootsteps();
     if (!image.naturalWidth) return false;
     try {
@@ -234,8 +242,11 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
           if (footstepsActive) playFootstep(material);
         }, display.reducedMotion(), uniform());
       }
+      if (!fit(renderer, fieldScale)) {
+        muteFootsteps();
+        return false;
+      }
       footstepsActive = playing;
-      fit(renderer);
       const down = w.status === 'lost' && w.p.hp <= 0;
       // Choosing a card can unlock visible gear on the same tick as the last draw.
       const helmet = w.p.passives.helmet > 0, jacket = w.p.passives.jacket > 0;
@@ -280,5 +291,6 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
       return false;
     }
   }
-  return { layout, title, home, preview, onPeak, play, switchView, available, dismiss, muteFootsteps, mode: () => viewMode };
+  return { layout, title, home, preview, onPeak, play, switchView, available, dismiss, muteFootsteps,
+    mode: () => viewMode, fieldPixelWidth: () => surface.width };
 }
