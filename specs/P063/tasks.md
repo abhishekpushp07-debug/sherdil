@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P063.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [x] P063.15 [SOL] [T1] Check first-time lines fire here (repaired)
 - [x] P063.16 [SOL] [T1] Test the reference run (repaired)
-- [ ] P063.17 [ASTRA] [T5] Bench the whole mission
+- [x] P063.17 [ASTRA] [T5] Bench the whole mission (repaired)
 - [ ] P063.18 [SOL] [T5] Look at three pictures of the run
 - [ ] P063.19 [YOU] [T5] Ask the owner to play it
 - [ ] P063.20 [ASTRA] [T5] Turn his answers into changes
@@ -177,7 +177,7 @@ If stuck: If this fails, a rule changed: stop and find which pocket did it befor
 Goal:   Mission 12 keeps the rules under the time budget from its first second to its last.
 Read:   tools/bench.ts, docs/BASELINE.md
 Change: docs/BASELINE.md
-Do:     1. Run node tools/bench.ts 12 1200 three times: 1200 is only an upper limit, the run stops when the mission ends. 2. Write the best run into docs/BASELINE.md: most alive, mean and slowest 1 percent tick time. 3. If the slowest 1 percent is over 4 ms with up to 160 alive, stop and report.
+Do:     1. Run node tools/bench.ts 12 1200 three times: the benchmark restarts the mission until 36,000 measured steps are complete. 2. Write the best run into docs/BASELINE.md: most alive, mean and slowest 1 percent tick time. 3. If the slowest 1 percent is over 4 ms with up to 160 alive, stop and report.
 Check:  LOOK: open docs/BASELINE.md; the mission 12 row shows a slowest-1-percent tick under 4 ms.
 Expect: A new row under 4 ms.
 If stuck: Best of three runs.

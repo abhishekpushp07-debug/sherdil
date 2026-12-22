@@ -84,6 +84,18 @@ Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs wi
 | Drone | 200 | 0.423 | 2.484 | 8.279, 13.610, 16.066 then 3.449, 2.484, 3.983 | Peak shots 9. Second set after concurrent browser rendering eased. |
 | Boss Commander | 12 | 0.102 | 0.743 | 0.969, 0.743, 0.937 | The uncapped wave probe was interrupted. Direct fill restored 12 bosses, with 39 shots at peak. |
 
+## Campaign timing follow-up
+
+After the full game tests ended, each mission with an earlier overrun through Mission 15 received one more 36,000-step sample. These values are independent of the original three-sample table. No changes to the simulation intervened. Mission 9 still missed 4 ms in its last minute. These wall-clock measurements include host scheduling delays and cannot certify handset performance.
+
+| Mission | p99 ms | Last minute p99 ms | Maximum ms |
+| --- | ---: | ---: | ---: |
+| 1 | 1.381 | 0.389 | 75.268 |
+| 4 | 1.853 | 0.211 | 66.659 |
+| 9 | 2.689 | 5.238 | 149.491 |
+| 10 | 3.043 | 1.245 | 215.448 |
+| 15 | 3.018 | 0.655 | 101.907 |
+
 ## Campaign mission timings
 
 Three 1,200-second runs per mission on the cloud CPU. The clock covers 36,000 rules steps after warm-up, restarting each time a mission ends. The mean and peaks belong to the sample with the lowest p99. These figures exclude the bot, rendering and real phone timing.
@@ -101,3 +113,4 @@ Three 1,200-second runs per mission on the cloud CPU. The clock covers 36,000 ru
 | 9 | 111 | 16 | 0.178 | 2.015 | 2.015, 4.206, 5.975 |
 | 10 | 77 | 29 | 0.202 | 2.650 | 2.650, 4.282, 7.634 |
 | 11 | 57 | 20 | 0.066 | 0.392 | 0.526, 0.392, 0.406 |
+| 12 | 78 | 20 | 0.103 | 0.969 | 0.969, 1.537, 1.077 |
