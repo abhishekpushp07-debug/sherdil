@@ -139,3 +139,42 @@ test('bofors: even shells land on enemies', () => {
   }
   assert.ok(distantUntargeted > 0, 'at least one odd-index shell lands away from the only enemy');
 });
+
+test('bofors: rate changes', () => {
+  const cases = [
+    [{}, 1, 1], [{ gussa: 30 }, 2, 2], [{ goli: 30 }, 1.5, 2], [{ carrying: 1 }, 0.5, 1],
+  ] as const;
+  for (const [powers, rate, tenSecondCount] of cases) {
+    const world = boforsRange(8);
+    Object.assign(world.p, powers);
+    const fired: number[] = [];
+    // Count the first ten seconds and keep sampling until the cooldown has run once.
+    while (world.tick < 26 / DT && (world.tick < 10 / DT || fired.length < 2)) {
+      tickRange(world);
+      if (boforsTriggers(world) > 0) fired.push(world.tick);
+    }
+    const count = fired.filter((tick) => tick <= 10 / DT).length;
+    assert.equal(count, tenSecondCount, `rate ${rate}`);
+    const [first, second] = fired;
+    assert.ok(first !== undefined && second !== undefined, `second trigger at rate ${rate}`);
+    const interval = (second - first) * DT;
+    const expected = 12.5 / rate;
+    assert.ok(interval >= expected - 1e-9 && interval <= expected + DT + 1e-9, `cooldown at rate ${rate}: ${interval}s`);
+  }
+
+  function damageOfOneHit(gussa: number): number {
+    const world = boforsRange();
+    world.enemies.length = 1;
+    world.p.gussa = gussa;
+    fireWeapons(world);
+    assert.equal(world.blasts.length, 6);
+    world.blasts.length = 1;
+    world.p.gussa = 0;
+    for (let tick = 0; tick < 60 && world.blasts.length > 0; tick++) updateBlasts(world);
+    const dummy = world.enemies[0]!;
+    return dummy.maxHp - dummy.hp;
+  }
+  const damage = damageOfOneHit(0);
+  assert.equal(damage, 95);
+  assert.equal(damageOfOneHit(1), damage * 2);
+});
