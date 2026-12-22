@@ -1,3 +1,4 @@
+import { formatCoins } from '../app/economy.ts';
 import { GOLD, PAPER } from './cover.ts';
 import { disc, line, PAL, text, type Ctx } from './primitives.ts';
 
@@ -118,7 +119,7 @@ export function drawCoins(c: Ctx, area: Area, label: string, amount: number): vo
   c.moveTo(coinX, at - 9); c.lineTo(coinX + 6, at); c.lineTo(coinX, at + 9); c.lineTo(coinX - 6, at);
   c.closePath(); c.fillStyle = '#fff1bd'; c.fill();
   fit(c, label, x + 80, at, w * .44, 29, PAPER);
-  fit(c, String(amount), x + w - 24, at, w * .34, 48, GOLD, 'right', true);
+  fit(c, formatCoins(amount), x + w - 24, at, w * .34, 48, GOLD, 'right', true);
   c.restore();
 }
 

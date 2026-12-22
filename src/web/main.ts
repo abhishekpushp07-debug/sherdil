@@ -784,7 +784,7 @@ if (inspected) {
   const summary = summarize(save, sample);
   const queue: Unlock[] = won && new URLSearchParams(location.search).get('unlock') === '1'
     ? [{ kind: 'weapon', id: 'lmg' }, { kind: 'weapon', id: 'grenade' }] : [];
-  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), queue, outcome: outcome(sample, 42, summary) };
+  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), queue, outcome: outcome(sample, 42, summary, won ? 1250 : 0, true) };
 } else if (!fontSample) {
   route = { stack: [START_SCREEN], controllers };
   controllers[START_SCREEN]?.enter();

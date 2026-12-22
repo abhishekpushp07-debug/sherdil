@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.22 [SOL] [T5] Connect the double coins button (repaired)
 - [x] P030.23 [SOL] [T1] Format large numbers with commas
 - [x] P030.27 [SOL] [T1] Use the same coin grouping in the home bar
-- [ ] P030.24 [SOL] [T5] Use the number format on screens
+- [x] P030.24 [SOL] [T5] Use the number format on screens (repaired)
 - [ ] P030.25 [SOL] [T2] Phase gate: converge phase 30
 
 ### P030.01  Pay coins for a win by stars   [SOL] [T1]
@@ -240,7 +240,7 @@ If stuck: Do not rely on the phone locale, because it differs between devices.
 ### P030.24  Use the number format on screens   [SOL] [T5]
 Goal:   Result and home screens show coins with commas.
 Read:   src/web/main.ts, src/render/result.ts, src/app/economy.ts
-Change: src/web/main.ts, src/render/result.ts
+Change: src/web/main.ts, src/render/result.ts, src/web/outcome.ts
 Do:     1. Pass formatCoins output to drawCoins and the home coin bar. 2. Format the bonus lines the same way, keeping the count-up in plain numbers until drawing. 3. Set the coins of the ?result=won sample view to 1250. 4. Build and import, with dev key i, a save holding 1250 coins.
 Check:  LOOK: npm run build; ?result=won shows 1,250, and the home bar shows 1,250 after importing that save with key i.
 Expect: Both screens show 1,250 with a comma.

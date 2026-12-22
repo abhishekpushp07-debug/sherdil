@@ -214,3 +214,5 @@ P030.16 | missing file | was: src/app/results.ts, src/render/result.ts, src/web/
 P030.20 | missing file | was: src/web/main.ts, test/app/economy.test.ts | now: src/web/main.ts, src/web/outcome.ts, test/app/economy.test.ts. The presentation of the paid amount lives in the outcome presenter, including defeat.
 
 P030.22 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/outcome.ts. The outcome presenter filters optional buttons and labels. Keep the reward and save guard in the shell.
+
+P030.24 | missing file | was: src/web/main.ts, src/render/result.ts | now: src/web/main.ts, src/render/result.ts, src/web/outcome.ts. The outcome presenter owns bonus amounts. The home bar has its own format check in P030.27.

@@ -1,3 +1,4 @@
+import { formatCoins } from '../app/economy.ts';
 import { numberText } from '../app/format.ts';
 import { howFar, tipKey } from '../app/result-loss.ts';
 import { coinsShown, newBest, newStarBonus, resultView, rewardLine, shortName, topWeapons, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
@@ -27,11 +28,11 @@ export type Outcome = {
   bonus: ReturnType<typeof newStarBonus>;
 };
 
-export function outcome(world: World, seed: number, summary: ResultSummary, earned = 0): Outcome | null {
+export function outcome(world: World, seed: number, summary: ResultSummary, earned = 0, sample = false): Outcome | null {
   if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
-    double: run.won && earned > 0 ? 'ready' : 'off',
+    double: !sample && run.won && earned > 0 ? 'ready' : 'off',
     earned, weapons: topWeapons(world.stats.byWeapon),
     view: resultView(run, earned), best: newBest(summary.before, run),
     bonus: newStarBonus(summary.before.stars, run.stars),
@@ -88,9 +89,9 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     drawStatRows(c, area('kills, time, health lost'), rows, damage);
     const coins = area('coins earned; reward.unlocked');
     const amount = coinsShown(view.coins, view.stars, elapsed);
-    drawCoins(c, coins, L('reward.coins'), amount);
+    drawCoins(c, coins, (state.double === 'paid' ? '2× ' : '') + L('reward.coins'), amount);
     const { count, coins: bonus } = state.bonus;
-    if (count) text(c, L('result.newstars') + '   ' + count + '   ·   +' + bonus,
+    if (count) text(c, L('result.newstars') + '   ' + count + '   ·   +' + formatCoins(bonus),
       360, coins.y + coins.h - 21, 24, GOLD, 'center', true);
     if (reward?.length) text(c, L('reward.unlocked') + ' ' + reward.map(L).join('  ·  '),
       360, coins.y + coins.h + (count ? 28 : -22), 24, PAPER, 'center', true);
