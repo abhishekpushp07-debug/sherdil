@@ -81,4 +81,26 @@ class MoveTest {
             assertPace(0.0, Gait.STILL, Input(mx = 0.149), soldierIn(stance))
         }
     }
+
+    @Test
+    fun `Move · sprint needs standing and a strong push`() {
+        assertPace(6.0, Gait.SPRINT, Input(mx = 1.0, sprint = true))
+        assertPace(6.0, Gait.SPRINT, Input(mx = 0.65, sprint = true))
+        assertPace(4.2, Gait.RUN, Input(mx = 1.0))
+        assertPace(2.2, Gait.WALK, Input(mx = 0.649, sprint = true))
+        assertPace(2.2, Gait.WALK, Input(mx = 0.4, sprint = true))
+        assertPace(0.0, Gait.STILL, Input(sprint = true))
+        assertPace(1.3, Gait.WALK, Input(mx = 1.0, sprint = true), soldierIn(Stance.CROUCH))
+        assertPace(0.6, Gait.WALK, Input(mx = 1.0, sprint = true), soldierIn(Stance.PRONE))
+
+        // The button is held throughout. He slows as soon as he starts to crouch and sprints on the tick he is up again.
+        val world = open.world(seed = 7)
+        fun gaits(ticks: Int, stance: Stance) = List(ticks) {
+            rules.step(world, Input(mx = 1.0, sprint = true, stance = stance))
+            world.soldier.gait
+        }
+        assertEquals(List(3) { Gait.SPRINT }, gaits(3, Stance.STAND))
+        assertEquals(List(8) { Gait.WALK }, gaits(8, Stance.CROUCH))
+        assertEquals(List(7) { Gait.WALK } + Gait.SPRINT, gaits(8, Stance.STAND))
+    }
 }
