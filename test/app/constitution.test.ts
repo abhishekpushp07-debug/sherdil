@@ -219,3 +219,31 @@ test('constitution: comments are ignored', () => {
     { path: app, line: 13, rule: 'document' },
   ]);
 });
+
+test('constitution: flags words in app code', () => {
+  const text = [
+    'text(c, "Dukaan");',
+    'text(c, "fps"); const status = { kind: "locked" };',
+    'ctx.fillText( /* label */ \'Open now\', x, y);',
+    'const heading = "दुकान";',
+    'text(c, `Score: ${score}`);',
+    'ctx.fillText(`${n} lives`, x, y);',
+    'const hint = `${n} अंक`;',
+    'text(canvasFor(id, 1),',
+    '  "Play!", x, y, "white", "center");',
+    'text(c, translate("shop.locked"), x, y, "black");',
+    'text(c, state.kind === "locked" ? title : name);',
+    'import { labels } from "./भाषा.ts";',
+    'const data = import("./खेल.ts");',
+    '// text(c, "Hello"); /* अंक */',
+    '/* ctx.fillText("दुकान", x, y) */',
+    'const label = `text(c, "Hello")`;',
+    'ctx.fillText?.((`',
+    '  Victory`), x, y);',
+    'text(c, `${translate("shop.title")}`);',
+    'const view = import(`./भाषा/${id}.ts`);',
+  ].join('\r\n');
+  const lines = [1, 3, 4, 5, 6, 7, 9, 18];
+  assert.deepEqual(checkSource(app, text), lines.map(line => ({ path: app, line, rule: 'app-words' })));
+  assert.deepEqual(checkSource('src/app-extra/help.ts', text), []);
+});

@@ -8,7 +8,7 @@ type Token = { value: string; line: number };
 
 // Keep each quoted literal as one opaque token so that import checks can read its path.
 // Template bodies are opaque too, but nested placeholders switch back to code.
-function tokens(text: string): Token[] {
+function tokens(text: string, keepTemplateText: boolean): Token[] {
   const source = text.replace(/\r\n?|[\u2028\u2029]/g, '\n');
   const code = /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|`(?:\\[\s\S]|[^`\\$]|\$(?!\{))*`|[$_\p{ID_Start}][$\p{ID_Continue}]*|\s+|./uy;
   const raw = /(?:\\[\s\S]|[^`\\$]|\$(?!\{))+|\$\{|./uy;
@@ -28,7 +28,11 @@ function tokens(text: string): Token[] {
         placeholders.push(depth++);
         template = false;
       } else if (value === '`') template = false;
-      else continue;
+      else {
+        // Preserve each interpolated template's visible text as an opaque literal.
+        if (keepTemplateText) result.push({ value: '`' + value + '`', line: start });
+        continue;
+      }
     } else if (value === '`') template = true;
     else if (value === '{') depth++;
     else if (value === '}') {
@@ -100,6 +104,33 @@ function memberName(code: Token[], i: number): string | undefined {
 
 const phoneGlobals = new Set(['window', 'document', 'localStorage', 'navigator']);
 
+// Only the second argument to text and the first to fillText are displayed.
+// Separate nested calls to avoid reporting translation keys or style arguments.
+function appWords(code: Token[], report: (line: number, rule: string) => void): void {
+  const groups: { call: string | undefined; arg: number }[] = [];
+  for (const [i, { value, line }] of code.entries()) {
+    const previous = code[i - 1]?.value;
+    const group = groups.at(-1);
+    if (value === '(' || value === '[' || value === '{' || value === '${') {
+      const name = previous === '.' && code[i - 2]?.value === '?' ? code[i - 3]?.value : previous;
+      if (value === '(' && group && name && /^[(:,?]$/.test(name)) groups.push({ ...group });
+      else groups.push({ call: value === '(' ? name : undefined, arg: 0 });
+    } else if (value === ')' || value === ']' || value === '}') groups.pop();
+    else if (value === ',' && group) group.arg++;
+
+    const literal = quoted(value);
+    if (!literal || previous === 'from' || previous === 'import') continue;
+    if (group?.call === 'import' || group?.call === 'require') continue;
+    const label = (group?.call === 'text' && group.arg === 1) || (group?.call === 'fillText' && group.arg === 0);
+    const comparison = previous === '=' || code[i + 1]?.value === '=' || code[i + 1]?.value === '!';
+    for (const [offset, part] of literal.split('\n').entries()) {
+      if (/\p{Script=Devanagari}/u.test(part) || (label && !comparison && /\p{L}{4}/u.test(part))) {
+        report(line + offset, 'app-words');
+      }
+    }
+  }
+}
+
 export function checkSource(path: string, text: string): Violation[] {
   const issues: Violation[] = [];
   const last = new Map<string, number>();
@@ -115,7 +146,9 @@ export function checkSource(path: string, text: string): Violation[] {
   // The prototype still uses document until phases 11–30 replace its entry point.
   const forbidPhone = file.startsWith('src/') && !file.startsWith('src/platform/')
     && !file.startsWith('src/render/') && file !== 'src/web/main.ts';
-  const code = tokens(text);
+  const app = file.startsWith('src/app/');
+  const code = tokens(text, app);
+  if (app) appWords(code, report);
   let angles = 0;
   for (const [i, { value, line }] of code.entries()) {
     const previous = code[i - 1]?.value;

@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.18 [SOL] [T1] Decide whether a string overflows
 - [x] P015.19 [SOL] [T1] Measure every screen in three languages
 - [x] P015.20 [SOL] [T1] Fix every reported overflow
-- [ ] P015.21 [ASTRA] [T1] Flag words written in app code
+- [x] P015.21 [ASTRA] [T1] Flag words written in app code
 - [ ] P015.22 [SOL] [T1] Allow technical names
 - [ ] P015.23 [SOL] [T0] Clear the violations in app code
 - [ ] P015.24 [SOL] [T5] See all three languages on screen
