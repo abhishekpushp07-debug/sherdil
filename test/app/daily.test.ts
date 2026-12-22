@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsForDay, DAILY_COINS, statusFor } from '../../src/app/daily.ts';
+import { coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
 import { todayIst } from '../../src/platform/clock.ts';
 
 test('daily table: seven days, 100 up to 700', () => {
@@ -25,4 +25,15 @@ test('daily status: never claimed is ready', () => {
   const today = '2026-12-22';
   assert.deepEqual(statusFor({ lastDay: null, streakDay: 0 }, today), { kind: 'ready', day: 1, coins: 100 });
   assert.deepEqual(statusFor({ lastDay: today, streakDay: 5 }, today), { kind: 'claimed', day: 5 });
+});
+
+test('daily wrap: after day 7 comes day 1', () => {
+  const completed = { lastDay: '2026-12-20', streakDay: 7 };
+  assert.equal(nextDay(completed), 1);
+  assert.deepEqual(statusFor(completed, '2026-12-20'), { kind: 'claimed', day: 7 });
+  assert.deepEqual(statusFor(completed, '2026-12-21'), { kind: 'ready', day: 1, coins: 100 });
+  assert.equal(nextDay({ lastDay: null, streakDay: 5 }), 1);
+  assert.equal(nextDay({ lastDay: '2026-12-20', streakDay: 0 }), 1);
+  assert.equal(nextDay({ lastDay: '2026-12-20', streakDay: 2 }), 3);
+  assert.deepEqual(statusFor({ ...completed, streakDay: 2 }, '2026-12-21'), { kind: 'ready', day: 3, coins: 200 });
 });

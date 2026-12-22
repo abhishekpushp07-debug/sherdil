@@ -16,10 +16,16 @@ export type DailyStatus =
   | { kind: 'claimed'; day: number }
   | { kind: 'clockBack'; lastDay: string };
 
+export function nextDay({ lastDay, streakDay }: DailyProgress): number {
+  return lastDay !== null && Number.isInteger(streakDay) && streakDay > 0 && streakDay < DAILY_COINS.length
+    ? streakDay + 1 : 1;
+}
+
 export function statusFor(daily: DailyProgress, today: string): DailyStatus {
   if (daily.lastDay === today) {
     const day = DAILY_COINS[daily.streakDay - 1] === undefined ? 1 : daily.streakDay;
     return { kind: 'claimed', day };
   }
-  return { kind: 'ready', day: 1, coins: coinsForDay(1) };
+  const day = nextDay(daily);
+  return { kind: 'ready', day, coins: coinsForDay(day) };
 }
