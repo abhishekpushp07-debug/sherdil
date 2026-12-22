@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P036.01 [SOL] [T1] Check Bofors Top numbers against the design
 - [x] P036.02 [SOL] [T1] Test the level 1 firing pattern
-- [ ] P036.03 [SOL] [T1] Test the level 8 firing pattern
+- [x] P036.03 [SOL] [T1] Test the level 8 firing pattern
 - [ ] P036.04 [SOL] [T1] Test that it waits when nothing is near
 - [ ] P036.05 [SOL] [T1] Test range and the night limit
 - [ ] P036.06 [SOL] [T1] Test that half the shells seek enemies

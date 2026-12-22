@@ -40,3 +40,15 @@ test('bofors: level 1 pattern', () => {
     assert.equal(blast.fuse, blast.total - DT);
   }
 });
+
+test('bofors: level 8 pattern', () => {
+  const world = boforsRange(8);
+  tickRange(world);
+  assert.equal(boforsTriggers(world), 1);
+  assert.equal(world.blasts.length, 14);
+  for (const { r, damage, tag } of world.blasts) {
+    assert.equal(r, 160);
+    assert.equal(damage, 250);
+    assert.equal(tag, 'bofors');
+  }
+});
