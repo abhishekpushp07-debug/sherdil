@@ -59,6 +59,13 @@ class TakeCoverTest {
         val west = CoverKind.CRATE to Shape.Box(at.x - 1.7, at.y - 0.5, 1.0, 1.0)
         val east = CoverKind.CRATE to Shape.Box(at.x + 0.7, at.y - 0.5, 1.0, 1.0)
         assertEquals(listOf(1L, 1L), listOf(reach(west, east)?.piece?.id, reach(east, west)?.piece?.id))
+        val swapped = Scenario(
+            id = "tie", size = Size(60.0, 60.0), soldier = Vec2(9.5, 9.5),
+            cover = listOf(2L to 8.0, 1L to 10.0).map { (id, x) -> ScenarioCover(CoverKind.CRATE, Shape.Box(x, 9.0, 1.0, 1.0), id) },
+        ).world(seed = 7)
+        assertEquals(1, coverInReach(swapped, swapped.soldier.pos)?.piece?.id, "The lowest id wins a tie, wherever it is in the list")
+        val middle = assertNotNull(reach(CoverKind.CRATE to Shape.Box(at.x - 0.5, at.y - 0.5, 1.0, 1.0)))
+        assertEquals(1.0, middle.front.length, 1e-9, "Even the exact middle has a front")
         val inside = assertNotNull(reach(CoverKind.CRATE to Shape.Box(at.x - 0.1, at.y - 0.5, 1.0, 1.0)))
         assertEquals(1.0, inside.front.x, 1e-9, "From inside, the front is towards the middle")
     }
@@ -75,9 +82,12 @@ class TakeCoverTest {
             assertEquals(0.0, heading, "He faces the wall")
         }
         assertEquals(1, beside.events.count { it == Event.Ducked })
-        beside.play(Input(aad = true, stance = Stance.PRONE), ticks = 30)
-        assertEquals(Guard.DUCKED to Stance.CROUCH, beside.soldier.guard to beside.soldier.stance, "Cover decides his stance")
-        assertEquals(emptyList(), beside.events)
+        repeat(30) {
+            beside.play(Input(aad = true, stance = Stance.PRONE))
+            assertEquals(Guard.DUCKED to Stance.CROUCH, beside.soldier.guard to beside.soldier.stance, "Cover decides his stance")
+            assertNull(beside.soldier.change)
+            assertEquals(emptyList(), beside.events)
+        }
 
         val far = world(sandbags(10.0), Vec2(29.0, 31.0)).play(Input(aad = true), ticks = 5)
         assertEquals(Guard.OPEN to Stance.STAND, far.soldier.guard to far.soldier.stance)
