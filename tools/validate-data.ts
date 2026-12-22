@@ -1,6 +1,6 @@
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
 import { ENEMIES } from '../src/core/data/enemies.ts';
-import { ENDLESS, MISSIONS } from '../src/core/data/missions.ts';
+import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../src/core/data/missions.ts';
 import { STRINGS } from '../src/core/data/strings.ts';
 import type { EnemyDef, EnemyKind, MissionDef, WeaponDef, WeaponId } from '../src/core/types.ts';
 
@@ -129,8 +129,24 @@ export function checkMissions(missions: readonly MissionDef[], strings: Readonly
   });
 }
 
+export function checkUnlocks(unlocks: typeof STAR_UNLOCKS, missions: readonly MissionDef[]): Problem[] {
+  const maximum = missions.filter((mission) => mission.id !== ENDLESS.id).length * 3;
+  const problems: Problem[] = [];
+  for (const [index, { stars }] of unlocks.entries()) {
+    const report = (message: string): void => { problems.push({ table: 'star unlocks', id: stars, message }); };
+    if (!Number.isInteger(stars) || stars <= 0) {
+      report(`threshold must be a positive whole number, found ${stars}`);
+      continue;
+    }
+    if (stars > maximum) report(`threshold ${stars} exceeds the maximum of ${maximum} stars`);
+    const previous = unlocks[index - 1];
+    if (previous && stars <= previous.stars) report(`threshold ${stars} must be greater than ${previous.stars}`);
+  }
+  return problems;
+}
+
 export function validateAll(): Problem[] {
-  return [...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS])];
+  return [...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS]), ...checkUnlocks(STAR_UNLOCKS, MISSIONS)];
 }
 
 function main(): void {

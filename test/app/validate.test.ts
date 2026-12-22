@@ -2,10 +2,30 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
-import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
+import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { MissionDef, WeaponDef, WeaponLevel } from '../../src/core/types.ts';
-import { checkEnemies, checkMissions, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
+import { checkEnemies, checkMissions, checkUnlocks, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
+
+test('validate: star unlocks are reachable', () => {
+  const missions = [...MISSIONS, ENDLESS];
+  assert.deepEqual(checkUnlocks(STAR_UNLOCKS, missions), []);
+  const unlock = STAR_UNLOCKS[0]!;
+  const maximum = MISSIONS.length * 3;
+  assert.deepEqual(checkUnlocks([{ ...unlock, stars: maximum }], missions), []);
+
+  const cases = [
+    [[{ ...unlock, stars: maximum + 1 }], maximum + 1, /maximum of 60/],
+    [[{ ...unlock, stars: 0 }], 0, /positive whole number/],
+    [[{ ...unlock, stars: 10 }, unlock], unlock.stars, /greater than 10/],
+  ] as const;
+  for (const [unlocks, stars, message] of cases) {
+    const problems = checkUnlocks(unlocks, missions);
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0]?.id, stars);
+    assert.match(problems[0]!.message, message);
+  }
+});
 
 test('validate: clean data has no problems', () => {
   assert.deepEqual(validateAll(), []);
