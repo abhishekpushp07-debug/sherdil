@@ -1,5 +1,7 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.squads.Arrived
+import app.sherdil.ai.squads.withSquads
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
@@ -14,7 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The soldier roams a fenced lane that looks onto the bait, an entry nearest every caller. Squads come from fakes. */
+/** The soldier roams a fenced lane that looks onto the bait, an entry nearest every caller. */
 class EntryRun {
     private val bait = Vec2(80.0, 100.0)
 
@@ -35,17 +37,16 @@ class EntryRun {
         println("seeds=${counts.size} squads=${counts.sumOf { it.squads }} bait refused=$refused bait used=$used hidden but too close refused=$close")
         println("under 25 m=${counts.sumOf { it.tooNear }} in sight within 150 m=${counts.sumOf { it.inSight }}")
         val sound = counts.size == 500 && used == 0 && bad == 0 && men >= 300 && refused >= 300 && close >= 300
-        println("arena entry: ${if (sound) "OK" else "FAIL"} checked $men (squads from a fake N025)")
+        println("arena entry: ${if (sound) "OK" else "FAIL"} checked $men")
         assertTrue(sound)
         assertEquals(counts[0].places, play(1).places, "A seed repeats exactly")
     }
 
     private fun play(seed: Long): Count {
         val world = map(seed).world(seed)
-        val rules = Rules.BASE.withDirector(FakeBelow)
+        val rules = Rules.BASE.withSquads().withDirector(FakeBelow)
         val pilot = randomPilot(seed)
         val rng = Rng(seed + 10_000)
-        val due = Fake.of(world).due
         val entries = listOf(
             bait, Vec2(80.0, 1.0), close, Vec2(150.0, 1.0), Vec2(1.0, 30.0), Vec2(159.0, 30.0), Vec2(1.0, 219.0), Vec2(159.0, 219.0),
         )
@@ -57,7 +58,7 @@ class EntryRun {
         var tooNear = 0
         var inSight = 0
         repeat(600) { tick ->
-            if (tick % 150 == 20) due += DueSquad(tick.toLong(), Vec2(bait.x + rng.between(-5.0, 5.0), bait.y + rng.between(-5.0, 5.0)), entries, 1 + rng.below(5), since = world.tick)
+            if (tick % 150 == 20) world.expect(Vec2(bait.x + rng.between(-5.0, 5.0), bait.y + rng.between(-5.0, 5.0)), entries, men = 1 + rng.below(5))
             val before = world.foes.size
             rules.step(world, pilot(world))
             val soldier = world.soldier.pos
