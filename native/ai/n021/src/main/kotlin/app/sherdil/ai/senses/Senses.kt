@@ -8,6 +8,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import kotlin.math.max
 
 /**
  * A sound a foe remembers. Blur is how many metres the place may be off, and 0 means he knows it exactly. A blurred
@@ -52,7 +53,7 @@ class Sense {
     var lastSeenTick: Long? = null
         internal set
 
-    /** Ticks since he last saw or heard anything. */
+    /** Ticks since he last saw or heard anything. It stops when his awareness begins to fade, and at his base. */
     var unseenTicks = 0
         internal set
 
@@ -62,8 +63,11 @@ class Sense {
      */
     var heard: Heard? = null
 
-    /** Where someone who hunts the soldier should go first. */
-    val clue: Vec2? get() = lastSeen ?: heard?.at
+    /** Where someone who hunts the soldier should go first: where he saw him, or a sound that came later. */
+    val clue: Vec2? get() {
+        val sound = heard ?: return lastSeen
+        return if (!seesNow && sound.tick > (lastSeenTick ?: -1)) sound.at else lastSeen
+    }
 
     internal fun copy() = Sense().also {
         it.aware = aware
@@ -125,14 +129,24 @@ class Senses : Part {
         private const val NAME = "n021"
         private val EMPTY = Sense().mark
 
+        /**
+         * The first call in a world that has never been stepped adds the part, and the fingerprint counts it. Compare
+         * fingerprints only after a step.
+         */
         fun of(world: World) = world.parts.getOrPut(NAME) { Senses() } as Senses
     }
 }
 
 /** Makes a foe at least this sure of a place he saw, heard or was told about. It never makes him less sure. */
-fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
-    TODO("N021.09")
+fun raise(world: World, foe: Foe, level: Notice, at: Vec2) = learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+
+/** Something new about this place makes a foe this aware, and he tells each level he passes on the way up. */
+internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {
+    val sense = Senses.of(world)[foe]
+    for (level in Notice.entries) if (sense.aware < level.aware && level.aware <= aware) world.events += Noticed(foe.id, level, at)
+    sense.aware = aware
+    sense.unseenTicks = 0
 }
 
 /** Adds eyes and ears to every foe. */
-fun Rules.withSenses(): Rules = with(Stage.SENSES) { Senses.of(it) }
+fun Rules.withSenses(): Rules = with(Stage.SENSES, ::watch)
