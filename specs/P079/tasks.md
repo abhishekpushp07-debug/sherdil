@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.16 [SOL] [T1] Check every other pulse and flash (repaired)
 - [x] P079.17 [SOL] [T1] Choose how long hold-to-skip takes (repaired)
 - [x] P079.18 [SOL] [T1] Use the chosen hold time in the story (repaired)
-- [ ] P079.19 [SOL] [T1] Make vibration fully optional
+- [x] P079.19 [SOL] [T1] Make vibration fully optional (repaired)
 - [ ] P079.20 [SOL] [T1] Format numbers in the chosen style
 - [ ] P079.21 [SOL] [T1] Show numbers in that style everywhere
 - [ ] P079.22 [SOL] [T1] Add the comfort words in three languages
@@ -193,7 +193,7 @@ If stuck: Older story tests use 1000 ms, so keep that as the default argument.
 ### P079.19  Make vibration fully optional   [SOL] [T1]
 Goal:   Every vibration in main.ts goes through one buzz function that does nothing when switched off.
 Read:   src/platform/haptics.ts, src/web/main.ts, src/app/save.ts
-Change: src/platform/haptics.ts, src/web/main.ts, test/app/comfort.test.ts
+Change: src/platform/haptics.ts, src/web/main.ts, test/app/comfort-options.test.ts
 Do:     1. Write the test "comfort: vibration off never buzzes", also checking main.ts calls haptics only through buzz. 2. Add buzz(haptics, on, milliseconds) in haptics.ts that does nothing when off. 3. Send every vibration in main.ts through it with the saved switch. 4. Check that one buzz happens with the switch on.
 Check:  npm run test:one -- "comfort: vibration off never"
 Expect: 1 pass, 0 fail

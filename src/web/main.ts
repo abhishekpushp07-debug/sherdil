@@ -37,7 +37,7 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 import { BACKUP_KEY, createSaver, exportText, recordMarks, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
-import { webHaptics } from '../platform/haptics.ts';
+import { buzz } from '../platform/haptics.ts';
 import { applyBlood, applyShake, applySettings, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
 import { dispatch, tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
@@ -771,14 +771,13 @@ function getPressed(nowMs: number) {
   const press = route?.pressed;
   return press ? { content: press.content, elapsedMs: nowMs - press.at } : undefined;
 }
-const haptics = webHaptics(navigator.vibrate?.bind(navigator));
+const haptics = navigator.vibrate?.bind(navigator);
 const settingsHooks: SettingsHooks = {
   setSound,
   setBlood: on => applyBlood(fx, on),
   setShake: on => applyShake(fx, on),
   setLang: lang => i18n.setLang(lang),
-  setVibrate: enabled => haptics.setEnabled(enabled),
-  buzz: () => haptics.buzz('tap'),
+  buzz: () => buzz(haptics, preferences.vibrate, 10),
 };
 const preferences = inspected && inspected.id !== 'settings' ? { ...save } : save;
 const resetGuard = createResetGuard(() => {

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { press, release, startStory, tick as tickStory } from '../../src/app/story.ts';
 import { heartbeat } from '../../src/audio/sfx.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
+import { buzz } from '../../src/platform/haptics.ts';
 import { fxNew, fxStep, hurtAlpha } from '../../src/render/fx.ts';
 import { skipProgress, skipSeconds } from '../../src/render/comfort.ts';
 
@@ -50,4 +52,19 @@ test('comfort: a long choice needs two seconds to skip', () => {
   assert.equal(tickStory(held, heldAt + 2000, holdMs)?.kind, 'done');
   assert.equal(release(held, heldAt + 2000, holdMs).kind, 'done');
   assert.equal(tickStory(held, heldAt + 1000)?.kind, 'done');
+});
+
+test('comfort: vibration off never buzzes', () => {
+  const pulses: number[] = [];
+  const vibrate = (milliseconds: number) => pulses.push(milliseconds);
+  buzz(vibrate, false, 10);
+  buzz(vibrate, true, 40);
+  buzz(vibrate, false, 70);
+  assert.deepEqual(pulses, [40]);
+  assert.doesNotThrow(() => buzz(undefined, true, 10));
+  assert.doesNotThrow(() => buzz(() => { throw new Error('Vibration unavailable'); }, true, 10));
+
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /buzz\(haptics, preferences\.vibrate, 10\)/);
+  assert.doesNotMatch(main, /\bhaptics(?:\s*\.(?:buzz|vibrate))?\s*\(|\.vibrate(?:\?\.)?\s*\(/);
 });
