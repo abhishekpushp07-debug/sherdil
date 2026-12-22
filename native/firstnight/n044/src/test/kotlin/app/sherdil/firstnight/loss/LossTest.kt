@@ -2,10 +2,12 @@ package app.sherdil.firstnight.loss
 
 import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Part
 import app.sherdil.rules.ReloadStage
@@ -21,6 +23,7 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
@@ -72,11 +75,11 @@ private fun Rules.play(world: World, ticks: Int = 10) = world.also {
 private fun World.shootSoldier(by: Long, weapon: Weapon = Weapon.AK, chance: Double = 1.0) =
     shootAt(this, foe(by)!!, weapon, soldier, chance)
 
-private val WEST_HIT = FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.AK, origin = Vec2(10.0, 30.0), distance = 20.0, seen = true)
+private val WEST_HIT = FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.AK, Cause.BULLET, origin = Vec2(10.0, 30.0), distance = 20.0, seen = true)
 
 private val BURNT_HUT = Post(HUT, "Signal hut", hp = 0.0, maxHp = 250.0)
 
-private val World.fall get() = loss!!.primary as Cause.SoldierFell
+private val World.fall get() = loss!!.primary as LossCause.SoldierFell
 private val World.fatalHit get() = fall.hit
 
 /** Sandbags just north of the soldier, who crouches behind them. */
@@ -85,14 +88,18 @@ private fun World.duckBehind(kind: CoverKind = CoverKind.SANDBAG_WALL, shape: Sh
     soldier.stance = Stance.CROUCH
 }
 
+/** Enough harm to kill him by the only way anyone loses health. */
+private fun World.kill(cause: Cause, by: Long?, weapon: Weapon?, from: Vec2) =
+    applyHit(this, Hit(soldier.id, damage = 500.0, cause, from, by, weapon))
+
 class LossTest {
     @Test
     fun `Loss · a fatal shot and a burnt hut leave different records on their own tick`() {
         val shot = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard())
         val burnt = rules { it.fakePost.hp = 0.0 }.play(yard())
 
-        assertEquals(Loss(3, listOf(Cause.SoldierFell(at = Vec2(30.0, 30.0), WEST_HIT, reason = null))), shot.loss)
-        assertEquals(Loss(3, listOf(Cause.PostFell(BURNT_HUT))), burnt.loss)
+        assertEquals(Loss(3, listOf(LossCause.SoldierFell(at = Vec2(30.0, 30.0), WEST_HIT, reason = null))), shot.loss)
+        assertEquals(Loss(3, listOf(LossCause.PostFell(BURNT_HUT))), burnt.loss)
         assertEquals(listOf<Event>(Event.Lost), shot.events.filter { it is Event.Lost || it is PostLost })
         assertEquals(listOf<Event>(PostLost(BURNT_HUT)), burnt.events)
     }
@@ -126,7 +133,7 @@ class LossTest {
         rules.play(world)
 
         assertEquals(0.5, report.viewHeading)
-        assertEquals(Cause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT, reason = null), report.loss.primary)
+        assertEquals(LossCause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT, reason = null), report.loss.primary)
         assertEquals(report.loss, world.loss)
     }
 
@@ -147,7 +154,7 @@ class LossTest {
             it.shootSoldier(WEST)
             it.shootSoldier(NORTH, Weapon.PISTOL)
         }
-        val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, origin = Vec2(30.0, 18.0), distance = 12.0, seen = true)
+        val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, Cause.BULLET, origin = Vec2(30.0, 18.0), distance = 12.0, seen = true)
         assertEquals(north, westFirst.play(yard()).fatalHit)
     }
 
@@ -177,13 +184,7 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a death without a shot claims no origin, and one without a kill claims no attacker`() {
-        val blade = rules {
-            it.soldier.hp = 0.0
-            it.events += Event.Kill(WEST, Weapon.KHUKRI, it.soldier.id, it.soldier.pos)
-        }.play(yard())
-        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.KHUKRI, origin = null, distance = null, seen = true), blade.fatalHit)
-
+    fun `Loss · an end without a kill claims no attacker`() {
         val unknown = rules {
             it.shootSoldier(WEST)
             it.soldier.hp = 0.0
@@ -207,17 +208,18 @@ class LossTest {
             it.shootSoldier(NORTH, chance = 0.0)
             it.soldier.hp = 0.0
         }.play(yard())
-        assertEquals(Loss(3, listOf(Cause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
+        assertEquals(Loss(3, listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
     }
 
     @Test
-    fun `Loss · a distance never comes from another weapon the killer fired`() {
+    fun `Loss · a grenade is measured from its blast even when its thrower also fired`() {
         val world = rules {
             it.shootSoldier(WEST, chance = 0.0)
-            it.soldier.hp = 0.0
-            it.events += Event.Kill(WEST, Weapon.UBGL, it.soldier.id, it.soldier.pos)
+            it.kill(Cause.BLAST, by = WEST, weapon = null, from = Vec2(33.0, 34.0))
         }.play(yard())
-        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.UBGL, origin = null, distance = null, seen = true), world.fatalHit)
+        val hit = FatalHit(WEST, FoeKind.BANDOOKCHI, null, Cause.BLAST, origin = Vec2(33.0, 34.0), distance = 5.0, seen = true)
+        assertEquals(hit, world.fatalHit)
+        assertEquals(Shooter(FoeKind.BANDOOKCHI, distance = null, bearing = null), world.lossReport(0.0)!!.shooter)
     }
 
     @Test
@@ -245,7 +247,7 @@ class LossTest {
 
     @Test
     fun `Loss · when he falls and the hut burns together both are kept and his fall comes first`() {
-        val both = listOf(Cause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT, reason = null), Cause.PostFell(BURNT_HUT))
+        val both = listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), WEST_HIT, reason = null), LossCause.PostFell(BURNT_HUT))
         val hutFirst = rules { it.fakePost.hp = 0.0; it.soldier.hp = 20.0; it.shootSoldier(WEST) }
         val soldierFirst = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST); it.fakePost.hp = 0.0 }
 
@@ -266,7 +268,7 @@ class LossTest {
         val world = rules { it.fakePost.hp = 0.0; it.soldier.hp = 20.0 }
             .with(Stage.AI) { if (it.tick == 4L) it.shootSoldier(WEST) }
             .play(yard())
-        assertEquals(Loss(3, listOf(Cause.PostFell(BURNT_HUT))), world.loss)
+        assertEquals(Loss(3, listOf(LossCause.PostFell(BURNT_HUT))), world.loss)
     }
 
     @Test
@@ -324,9 +326,7 @@ class LossTest {
             val world = yard().duckBehind(shape = Shape.Box(29.8, 29.05, 10.0, 0.6))
             return rules {
                 it.foe(WEST)!!.pos = from
-                it.soldier.hp = 0.0
-                it.events += Event.Shot(WEST, Weapon.AK, from, it.soldier.pos, it.soldier.id)
-                it.events += Event.Kill(WEST, Weapon.AK, it.soldier.id, it.soldier.pos)
+                it.kill(Cause.BULLET, WEST, Weapon.AK, from)
             }.play(world).fall.reason
         }
         assertNull(reasonAt(-59.0))
@@ -359,9 +359,14 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a launcher's blast comes before an exposed side`() {
-        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST, Weapon.UBGL) }.play(yard().duckBehind())
-        assertEquals(Reason.BLAST, world.fall.reason)
+    fun `Loss · a blast comes before an exposed side, and a fall or a blade has no reason`() {
+        fun reason(cause: Cause, by: Long?) = rules { it.kill(cause, by, weapon = null, from = Vec2(10.0, 30.0)) }
+            .with(Stage.INPUT) { it.soldier.action = Action.Reload(ReloadStage.MID, 40) }
+        assertEquals(Reason.BLAST, reason(Cause.BLAST, WEST).play(yard().duckBehind()).fall.reason)
+        assertEquals(Reason.EXPOSED_SIDE, reason(Cause.BULLET, WEST).play(yard().duckBehind()).fall.reason)
+        assertNull(reason(Cause.BLADE, WEST).play(yard().duckBehind()).fall.reason)
+        assertNull(reason(Cause.BLADE, WEST).play(yard()).fall.reason)
+        assertNull(reason(Cause.FALL, null).play(yard()).fall.reason)
     }
 
     @Test
@@ -464,7 +469,7 @@ class LossTest {
     @Test
     fun `Loss · a man he could see is named with his distance and bearing`() {
         val report = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard()).lossReport(0.0)!!
-        assertEquals(Damage.BULLET, report.damage)
+        assertEquals(Cause.BULLET, report.cause)
         assertEquals(Shooter(FoeKind.BANDOOKCHI, distance = 20.0, bearing = -PI / 2), report.shooter)
     }
 
@@ -479,7 +484,7 @@ class LossTest {
             it.visible += WEST
         }.play(world)
         val report = world.lossReport(0.0)!!
-        assertEquals(Damage.BULLET, report.damage)
+        assertEquals(Cause.BULLET, report.cause)
         assertNull(report.shooter)
         assertEquals(WEST_HIT.copy(seen = false), world.fatalHit)
     }
@@ -500,19 +505,15 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · every weapon has its kind of damage, and a burnt hut or an unknown end has none`() {
-        fun report(weapon: Weapon) = rules {
-            it.soldier.hp = 0.0
-            it.events += Event.Kill(WEST, weapon, it.soldier.id, it.soldier.pos)
-        }.play(yard()).lossReport(0.0)!!
-        assertEquals(Damage.BLADE, report(Weapon.KHUKRI).damage)
-        assertEquals(Damage.BLAST, report(Weapon.ROCKET).damage)
-        assertEquals(Damage.BULLET, report(Weapon.SHOTGUN).damage)
-        assertEquals(Shooter(FoeKind.BANDOOKCHI, distance = null, bearing = null), report(Weapon.KHUKRI).shooter)
+    fun `Loss · a fall names nobody, and a burnt hut or an unknown end has no cause to tell`() {
+        val fall = rules { it.kill(Cause.FALL, by = null, weapon = null, from = it.soldier.pos) }.play(yard()).lossReport(0.0)!!
+        assertEquals(Cause.FALL, fall.cause)
+        assertNull(fall.shooter)
+        assertNull(fall.bearing)
 
         for (end in listOf(rules { it.soldier.hp = 0.0 }, rules { it.fakePost.hp = 0.0 })) {
             val unknown = end.play(yard()).lossReport(0.0)!!
-            assertNull(unknown.damage)
+            assertNull(unknown.cause)
             assertNull(unknown.shooter)
         }
     }
@@ -535,6 +536,6 @@ class LossTest {
             .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = 20.0 }
             .with(Stage.AI) { if (it.tick == 5L) it.soldier.hp = 0.0 }
             .play(yard())
-        assertEquals(Loss(5, listOf(Cause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
+        assertEquals(Loss(5, listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
     }
 }

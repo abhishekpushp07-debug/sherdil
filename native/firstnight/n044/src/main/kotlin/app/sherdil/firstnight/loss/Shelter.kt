@@ -13,10 +13,7 @@ import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
 
-// N012 owns these questions. Its guard and its insideArc replace this file once they are merged.
-
-/** Metres from a piece within which the soldier uses it, from N012.02. */
-internal const val COVER_REACH = 0.8
+// N012 owns these questions. Its guard and its insideArc are only declared so far, and replace this file once they work.
 
 /** The protected arc reaches this far to either side of the cover's facing, from N012.04. */
 private const val HALF_ARC = PI / 3
