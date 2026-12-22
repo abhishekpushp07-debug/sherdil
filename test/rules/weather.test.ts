@@ -193,3 +193,21 @@ test('weather: shells land near and hit once', () => {
     assert.equal(w.p.hp, hp - (hit ? shelling.damage * w.m.scale.dmg : 0));
   }
 });
+
+test('weather: boulders roll on the clock', () => {
+  for (const id of [9, 19]) {
+    const w = fresh(id);
+    const rockfall = w.m.modifiers.rockfall;
+    assert.ok(rockfall);
+    const tick = Math.round(rockfall.every / DT);
+    while (w.tick < tick && w.shots.length === 0) scriptTick(w);
+    assert.equal(w.tick * DT, rockfall.every, `mission ${id}`);
+    assert.equal(w.shots.length, 1);
+    const rock = w.shots[0]!;
+    assert.equal(rock.side, 'rock');
+    assert.equal(rock.pos.y, w.p.pos.y - 760);
+    assert.ok(Math.abs(rock.pos.x - w.p.pos.x) <= 300);
+    assert.ok(rock.pos.x >= 40 && rock.pos.x <= w.m.size.w - 40);
+    assert.deepEqual(rock.vel, { x: 0, y: rockfall.speed });
+  }
+});

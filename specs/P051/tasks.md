@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P051.08 [SOL] [T1] Test blizzard vision with and without night (repaired)
 - [x] P051.09 [SOL] [T1] Test shell numbers for every shelled mission (repaired)
 - [x] P051.10 [SOL] [T1] Test shell landing spread and damage (repaired)
-- [ ] P051.11 [SOL] [T1] Test boulder spawn and speed (repaired)
+- [x] P051.11 [SOL] [T1] Test boulder spawn and speed (repaired)
 - [ ] P051.12 [SOL] [T1] Test that a boulder damages once (repaired)
 - [ ] P051.13 [SOL] [T1] Test that boulders break on cover (repaired)
 - [ ] P051.14 [SOL] [T1] Test the march rule and aggro distance (repaired)
