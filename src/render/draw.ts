@@ -1,10 +1,10 @@
 // Draw the world and its effects in logical canvas coordinates.
-import { BLADE_R, DT, PLAYER, SAATHI_SLOTS, VIEW, WEAPONS } from '../core/data/arsenal.ts';
+import { BLADE_R, DT, PLAYER, VIEW, WEAPONS } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
-import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
+import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
 import { drawHud } from './hud.ts';
 export { drawHud as hud } from './hud.ts';
@@ -60,6 +60,11 @@ export function drawSoldier(
   });
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
 }
+// The simulation indexes the formation by join order. Sort a copy for painting.
+export function squadOrder(squad: readonly Saathi[]): Saathi[] {
+  return [...squad].sort((a, b) => a.pos.y - b.pos.y);
+}
+
 export const BAND: Record<SaathiKind, string> = { rifle: '#ffffff', marksman: '#f1c40f', gunner: '#e67e22', medic: '#e74c3c' };
 
 export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: number, hpFrac: number, aiming: boolean, shielded: boolean): void {
@@ -230,8 +235,9 @@ export function drawWorld(
     if (e.aimAt) { const a = Math.atan2(e.aimAt.y - e.pos.y, e.aimAt.x - e.pos.x); line(c, e.pos.x - cam.x, e.pos.y - cam.y, e.pos.x - cam.x + Math.cos(a) * 560, e.pos.y - cam.y + Math.sin(a) * 560, 'rgba(214,48,49,0.75)', 2.5); }
     drawEnemy(c, e.kind, e.pos.x - cam.x, e.pos.y - cam.y, e.face, e.hp / e.maxHp, e.aimT > 0, e.kind === 'boss' && shielded);
   }
-  let si = 0;
-  for (const s of w.saathi) { const slot = SAATHI_SLOTS[si++]; drawSoldier(c, s.pos.x - cam.x, s.pos.y - cam.y, slot ? w.p.face : 0, BAND[s.kind], false); }
+  for (const s of squadOrder(w.saathi)) {
+    drawSoldier(c, s.pos.x - cam.x, s.pos.y - cam.y, w.p.face, BAND[s.kind], false);
+  }
   const p = w.p;
   const bay = p.weapons.bayonet;
   const orbit = WEAPONS.bayonet.levels[bay - 1];
