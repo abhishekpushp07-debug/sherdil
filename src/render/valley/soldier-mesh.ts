@@ -223,17 +223,21 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
   // Three short embroidered tabs on the outer left sleeve. The backing
   // panel pays for these faces so even a full squad retains its skin budget.
   function shoulderTab(bone: Bone) {
-    const width = detail ? .044 : .037;
+    // The left forearm lifts to the forward grip. Bias the stitch line
+    // towards level halfway between that stance and the lowered patrol.
+    const tilt = -.57, c = Math.cos(tilt), s = Math.sin(tilt);
     const columns = detail ? [-1, -.46, .46, 1] : [-1, 1];
     for (const [i, tint] of [0xff9933, 0xffffff, 0x138808].entries()) {
       bind(bone, tint);
-      const start = positions.length/3, top = -.078 - i*.021;
-      for (const dy of [0, -.018]) {
-        const y = top + dy;
-        const x = detail ? -.101 : -.107 + Math.abs(y+.119)*.15;
+      const start = positions.length/3, top = .019 - i*.013;
+      for (const dy of [0, -.012]) {
+        const h = top + dy;
         for (const t of columns) {
           const end = Math.abs(t) === 1;
-          vertex(x + (detail && end ? .002 : 0), y, width*t, end && detail ? .71 : 1, 0, 0);
+          const y = (detail ? -.100 : -.115) + h*c - .031*t*s;
+          const z = h*s + .031*t*c;
+          const x = detail ? (end ? -.1047 : -.1054) : -.107;
+          vertex(x, y, z, end && detail ? .71 : 1, 0, 0);
         }
       }
       stitch(start,columns.length-1);

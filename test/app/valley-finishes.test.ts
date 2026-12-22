@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Color, Group, SkinnedMesh, type Object3D } from 'three';
+import { Color, Group, Mesh, Raycaster, SkinnedMesh, Vector3, type Object3D } from 'three';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { DEFAULT_LOOK, gunColour } from '../../src/render/look.ts';
 import { release } from '../../src/render/valley/release.ts';
@@ -58,14 +58,23 @@ test('valley finishes: three tabs sit on the outer left sleeve from saffron down
     const joint = mesh.skeleton.bones.findIndex(b => b.name === 'left.upperArm');
     const joints = g.getAttribute('skinIndex'), dye = g.getAttribute('color'), pos = g.getAttribute('position');
     const normal = g.getAttribute('normal');
+    const surface = new Mesh(g,mesh.material);
     const y = swatches.map(c => {
+      const point = new Vector3();
       const heights: number[] = [];
       for (let i=0;i<pos.count;i++) {
         if (joints.getX(i) !== joint || Math.abs(c.r-dye.getX(i))+Math.abs(c.g-dye.getY(i))+Math.abs(c.b-dye.getZ(i)) > .00001) continue;
         assert.ok(normal.getX(i)<-.95);
+        point.add(new Vector3().fromBufferAttribute(pos, i));
         heights.push(pos.getY(i));
       }
       assert.equal(heights.length,4);
+      // Cast inward in bind space. A correctly coloured tab can still be
+      // hidden inside the sleeve when the pouch is thicker than the badge.
+      point.multiplyScalar(.25);
+      const ray = new Raycaster(point.clone().add(new Vector3(-.04,0,0)),new Vector3(1,0,0));
+      const hit = ray.intersectObject(surface,false)[0];
+      assert.ok(hit && Math.abs(hit.distance-.04) < .0001, 'the badge is outside the webbing');
       return Math.max(...heights);
     });
     assert.ok(y[0]! > y[1]! && y[1]! > y[2]!);
