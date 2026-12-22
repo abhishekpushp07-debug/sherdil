@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P064.09 [SOL] [T1] Test the stars here (repaired)
 - [x] P064.10 [SOL] [T1] Test the reward on first win (repaired)
 - [x] P064.11 [SOL] [T1] Test the coins paid (repaired)
-- [ ] P064.12 [SOL] [T1] Test which record board it posts to
+- [x] P064.12 [SOL] [T1] Test which record board it posts to (repaired)
 - [ ] P064.13 [SOL] [T1] Choose its music
 - [ ] P064.14 [SOL] [T1] Test the lose-screen tip here
 - [ ] P064.15 [SOL] [T1] Check first-time lines fire here
@@ -130,7 +130,7 @@ If stuck: First-time star bonuses are a separate function.
 ### P064.12  Test which record board it posts to   [SOL] [T1]
 Goal:   A test proves the record board of mission 13 is the time board.
 Read:   design/boards.json, src/core/data/missions.ts
-Change: src/app/boards.ts, test/app/boards.test.ts
+Change: test/app/boards.test.ts
 Do:     1. Write the test "boards: m13 board". 2. If src/app/boards.ts has no boardFor yet, add the pure function boardFor(m): 'kills' when the goal kind is survive or hold, otherwise 'time'. 3. Assert boardFor(missionById(13)) is 'time'.
 Check:  npm run test:one -- "boards: m13 board"
 Expect: 1 pass, 0 fail
