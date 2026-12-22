@@ -54,6 +54,10 @@ test('m1: brief star goals', () => {
   assert.deepEqual(starGoals(missionById(1)), [{ kind: 'win' }, { kind: 'kills', kills: 280 }, { kind: 'damage', maxDamage: 40 }]);
 });
 
+test('m2: brief star goals', () => {
+  assert.deepEqual(starGoals(missionById(2)), [{ kind: 'win' }, { kind: 'time', seconds: 300 }, { kind: 'damage', maxDamage: 45 }]);
+});
+
 test('brief: star goals by mission kind', () => {
   const win = { kind: 'win' };
   assert.deepEqual(starGoals(missionById(3)), [win, { kind: 'time', seconds: 180 }, { kind: 'damage', maxDamage: 50 }]);
