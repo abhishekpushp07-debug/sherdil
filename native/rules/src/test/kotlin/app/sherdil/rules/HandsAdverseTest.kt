@@ -3,6 +3,7 @@ package app.sherdil.rules
 import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -1010,6 +1011,42 @@ class HandsAdverseTest {
             world.play(60)
             assertEquals(rifle.serial, world.soldier.gun?.serial, "A new press works. $name")
             assertEquals(listOf(100, 0), listOf(belt.rounds, rifle.rounds), name)
+        }
+    }
+
+    @Test
+    fun `Replay · one round or one assistance setting more gives another digest from the same inputs`() {
+        val plan = script(0L to Input(), 60L to Input(swap = Slot.SIDE), 61L to Input(), 90L to Input(swap = Slot.LONG0), 91L to Input())
+        fun digest(options: Options = Options(autoReload = false), change: (World) -> Unit = {}): String {
+            val world = range.world(seed = 7, options).also(change)
+            repeat(300) { rules.step(world, plan(world)) }
+            return world.fingerprint()
+        }
+        assertEquals(digest(), digest(), "The same start gives the same end")
+        val digests = mapOf(
+            "as it was" to digest(),
+            "a round less in the rifle" to digest { it.soldier.gun!!.rounds-- },
+            "a round less in the pistol" to digest { it.soldier[Slot.SIDE]!!.rounds-- },
+            "a round more in reserve" to digest { it.soldier.ammo.add(Calibre.MM556, 1) },
+            "auto reload" to digest(Options(autoReload = true)),
+            "auto sidearm" to digest(Options(autoReload = false, autoSidearm = true)),
+            "both" to digest(Options(autoReload = true, autoSidearm = true)),
+        )
+        assertEquals(emptyList(), digests.entries.groupBy({ it.value }, { it.key }).values.filter { it.size > 1 })
+    }
+
+    @Test
+    fun `Replay · a log keeps its assistance settings and refuses a world with others`() {
+        val options = Options(autoReload = false, autoSidearm = true)
+        val log = InputLog(range.id, seed = 7, options = options)
+        val world = range.world(seed = 7, options)
+        repeat(300) {
+            log.record(world, Input())
+            rules.step(world, Input())
+        }
+        assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
+        for (other in listOf(options.copy(autoReload = true), options.copy(autoSidearm = false))) {
+            assertFailsWith<IllegalArgumentException> { InputLog(range.id, seed = 7, options = options).record(range.world(seed = 7, other), Input()) }
         }
     }
 }
