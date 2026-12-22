@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.19 [ASTRA] [T5] Bench two hundred of them
 - [x] P049.20 [SOL] [T1] Test its name is short enough
 - [x] P049.21 [SOL] [T1] Check its health table
-- [ ] P049.22 [SOL] [T1] Run the izzat check
+- [x] P049.22 [SOL] [T1] Run the izzat check
 - [ ] P049.23 [SOL] [T5] Regenerate its picture
 - [ ] P049.24 [SOL] [T5] Write the as-built note
 - [ ] P049.25 [SOL] [T2] Phase gate: Enemy: Boss Commander

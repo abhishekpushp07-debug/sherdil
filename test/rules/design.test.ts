@@ -226,6 +226,7 @@ test('izzat: bunker is clean', () => enemyPalette('bunker', ['bag', 'bagDark', '
 test('izzat: sniper is clean', () => enemyPalette('sniper', ['gun', 'foeSniper', 'foeDark', 'foeCap']));
 test('izzat: top is clean', () => enemyPalette('top', ['foeGun', 'ink', 'foe', 'foeDark']));
 test('izzat: drone is clean', () => enemyPalette('drone', ['ink', 'foeRotor', 'foeLamp', 'foeHeavy']));
+test('izzat: boss is clean', () => enemyPalette('boss', ['gun', 'foeBoss', 'ink', 'foe', 'foeBeret', 'josh']));
 
 test('izzat: insas strings are clean', () => checkNamedStrings('insas'));
 test('izzat: lmg strings are clean', () => checkNamedStrings('lmg'));
