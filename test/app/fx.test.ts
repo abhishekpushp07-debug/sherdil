@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
-import { BLOOD, drawBursts, drawHurt, drawStains, fxNew, fxStep, setBlood } from '../../src/render/fx.ts';
+import { BLOOD, drawBursts, drawHurt, drawStains, fxNew, fxStep, setBlood, stainAlpha } from '../../src/render/fx.ts';
 import { PAL, type Ctx } from '../../src/render/paint.ts';
 
 const kill = (kind: EnemyKind = 'sipahi'): GameEvent => ({ type: 'kill', kind, pos: { x: 60, y: 90 } });
@@ -132,4 +133,14 @@ test('fx: stains never exceed 220', () => {
   assert.equal(fx.decals.length, 220);
   assert.equal(fx.decals[0]?.seed, 281);
   assert.equal(fx.decals.at(-1)?.seed, 500);
+});
+
+test('fx: stains fade out in 25 seconds', () => {
+  assert.deepEqual([0, 6.25, 12.5, 25, 26].map(stainAlpha), [0.75, 0.5625, 0.375, 0, 0]);
+  const fx = fxNew();
+  fxStep(fx, [kill()]);
+  for (let tick = 1; tick < Math.round(24 / DT); tick++) fxStep(fx, []);
+  assert.equal(fx.decals.length, 1);
+  for (let tick = 0; tick < Math.round(2 / DT); tick++) fxStep(fx, []);
+  assert.deepEqual(fx.decals, []);
 });
