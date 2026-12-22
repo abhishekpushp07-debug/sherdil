@@ -66,3 +66,17 @@ test('outpost: settled snow bridges the ridge and curls over the gable', () => {
     assert.ok(ridge.size >= 5 && lip);
   }
 });
+
+test('outpost: packed snow settles into the terrain around a low doorway path', () => {
+  const post = makePost(1,1);
+  const pos = post.geometry.getAttribute('position'), tint = post.geometry.getAttribute('color');
+  let sill = 0, wall = 0, grounded = false;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (y > .12 || z < .52 || tint.getZ(i) < .5) continue;
+    if (Math.abs(x+.226) < .09) sill = Math.max(sill,y);
+    if (x > 0) wall = Math.max(wall,y);
+    if (z > .67 && y < .001) grounded = true;
+  }
+  assert.ok(grounded && sill > 0 && sill < .022 && wall > .04);
+});

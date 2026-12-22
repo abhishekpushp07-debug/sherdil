@@ -40,12 +40,11 @@ export function foundation(parts: Parts, seed: number) {
           }
         }
         const block = new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points,3));
-        const stone = block.setIndex(faces).toNonIndexed().rotateY(face*Math.PI/2);
-        block.dispose();
+        const stone = block.setIndex(faces).rotateY(face*Math.PI/2);
         stone.computeVertexNormals();
         const shade = grain(i,4,0,key);
         part(parts,stone,(tint,x,y,z,up) => {
-          const relief = .74 + .26*grain(x,y,z,seed) + .38*up;
+          const relief = .74 + .26*grain(x,y,z,seed) + .16*up;
           const shadow = y > .24 ? .6 : y < .045 ? .66 : 1;
           tint.copy(slate).lerp(grit,shade).multiplyScalar(relief*shadow);
         });
