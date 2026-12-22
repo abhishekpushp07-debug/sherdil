@@ -75,6 +75,6 @@ fun applyHit(world: World, hit: Hit) {
         if (target[piece] == null) world.events += Event.ArmourBroken(target.id, piece)
     }
     if (target.hp > 0.0) return
-    world.events += Event.Kill(hit.by, hit.weapon, target.id, target.pos)
+    world.events += Event.Kill(hit.by, target.id, target.pos, hit.cause, hit.from, hit.weapon, hit.gun, hit.head)
     forget(world, target.id)
 }

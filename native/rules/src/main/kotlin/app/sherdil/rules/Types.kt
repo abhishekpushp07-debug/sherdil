@@ -351,7 +351,14 @@ interface Event {
 
     data class ArmourBroken(val who: Long, val piece: ArmourPiece) : Event
     data class Miss(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2) : Event
-    data class Kill(val who: Long?, val weapon: Weapon?, val target: Long, val at: Vec2) : Event
+
+    /** Someone died, and this is why. It holds copies, so it stays true whatever the killer does next. */
+    data class Kill(
+        val who: Long?, val target: Long, val at: Vec2,
+        val cause: Cause, val from: Vec2, val weapon: Weapon?, val gun: Long?, val head: Boolean,
+    ) : Event {
+        val distance get() = distance(from, at)
+    }
 
     /** Where a round struck. No material means open ground. */
     data class Impact(val at: Vec2, val material: CoverMaterial?) : Event

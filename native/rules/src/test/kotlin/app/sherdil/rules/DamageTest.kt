@@ -260,7 +260,7 @@ class DamageTest {
         applyHit(world, shot)
         val at = Vec2(10.0, 5.0)
         val hit = Event.Hit(who = 0, target = 5, at, damage = 30.0, Cause.BULLET, shot.from, Weapon.INSAS, gun = 6, head = false)
-        assertEquals(listOf(hit, Event.Kill(0, Weapon.INSAS, 5, at)), world.events)
+        assertEquals(listOf(hit, Event.Kill(who = 0, target = 5, at, Cause.BULLET, shot.from, Weapon.INSAS, gun = 6, head = false)), world.events)
         assertEquals(10.0, hit.distance)
         assertEquals(null to emptyList(), world.soldier.aim.target to world.visible.toList(), "Nobody aims at the dead")
     }
@@ -520,5 +520,23 @@ class DamageTest {
         assertEquals(136.83, easy.helmet?.left ?: 0.0, 1e-9)
         val standard = after(Difficulty.JAWAN, sniped, ArmourLevel.THREE.newHelmet()).soldier
         assertEquals(1.0 to null, standard.hp to standard.helmet, "This one would, so the helmet saves him")
+    }
+
+    @Test
+    fun `Damage · a kill says who, with what, from where`() {
+        val world = duel(hp = 50.0)
+        val headshot = shot.copy(weapon = Weapon.DMR, gun = 31, head = true)
+        applyHit(world, headshot)
+        applyHit(world, headshot.copy(by = 8))
+        val kill = world.events.filterIsInstance<Event.Kill>().single()
+        assertEquals(Event.Kill(who = 0, target = 5, at = Vec2(10.0, 5.0), Cause.BULLET, from = Vec2(10.0, 15.0), Weapon.DMR, gun = 31, head = true), kill)
+        assertEquals(10.0, kill.distance)
+
+        // A grenade far from its thrower, who is no longer in the world.
+        val blown = duel(hp = 50.0)
+        applyHit(blown, Hit(target = 5, damage = 90.0, cause = Cause.BLAST, from = Vec2(10.0, 8.0), by = 77))
+        val blast = blown.events.filterIsInstance<Event.Kill>().single()
+        assertEquals(Event.Kill(who = 77, target = 5, at = Vec2(10.0, 5.0), Cause.BLAST, from = Vec2(10.0, 8.0), weapon = null, gun = null, head = false), blast)
+        assertEquals(3.0, blast.distance, "From the blast, not from the thrower")
     }
 }
