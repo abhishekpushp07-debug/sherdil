@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.01 [SOL] [T1] Test rifleman damage and rounds (repaired)
 - [x] P040.02 [SOL] [T1] Test rifleman delay and range (repaired)
 - [x] P040.03 [SOL] [T1] Test sniper saathi damage and rounds (repaired)
-- [ ] P040.04 [SOL] [T1] Test sniper saathi delay and range
+- [x] P040.04 [SOL] [T1] Test sniper saathi delay and range (repaired)
 - [ ] P040.05 [SOL] [T1] Test LMG saathi damage and rounds
 - [ ] P040.06 [SOL] [T1] Test LMG saathi delay and range
 - [ ] P040.07 [SOL] [T1] Test medic damage and rounds
@@ -58,7 +58,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Give the enem
 ### P040.04  Test sniper saathi delay and range   [SOL] [T1]
 Goal:   A test proves the sniper saathi waits 2.2 seconds between volleys and reaches 580 pixels.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi marksman delay and range" with a single sniper saathi. 2. Set the saathi position to soldier plus SAATHI_SLOTS[0], so it does not walk before firing. 3. Put an enemy 575 pixels from the saathi and assert it fires, then check cd equals 2.2. 4. In a fresh world put the enemy 585 pixels away and assert nothing fires. 5. Assert the idle delay is 0.2 seconds there.
 Check:  npm run test:one -- "saathi marksman delay"
 Expect: 1 pass, 0 fail

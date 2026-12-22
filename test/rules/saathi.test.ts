@@ -54,3 +54,7 @@ test('saathi marksman damage and rounds', () => {
   assert.equal(firedRounds(world), 1);
   assert.equal(enemy.maxHp - enemy.hp, 60);
 });
+
+test('saathi marksman delay and range', () => {
+  assertRangeAndDelay('marksman', 575, 585, 2.2, 1);
+});
