@@ -638,21 +638,6 @@ class HandsAdverseTest {
     }
 
     @Test
-    fun `Slots · a take held from far away stays refused as he comes close, and a fresh one works`() {
-        val world = field()
-        val lying = world.lay(Weapon.AK, 4, away = 4.0)
-        val id = world.itemOf(lying)
-        world.play(90, Input(mx = 0.5, take = id))
-        assertTrue(distance(world.soldier.pos, world.items.single().pos) <= REACH + 1.0)
-        world.soldier.pos = world.items.single().pos
-        world.play(5, Input(take = id))
-        assertEquals(1, world.items.size, "The held request picked it up")
-        world.play(1)
-        world.play(1, Input(take = id))
-        assertEquals(lying.serial, world.soldier[Slot.LONG0]?.serial)
-    }
-
-    @Test
     fun `Slots · taking an identical item id twice, a missing one or a bandage harms nothing`() {
         val world = field()
         val gun = world.hold(Slot.LONG0, Weapon.INSAS, 3)
@@ -1011,5 +996,24 @@ class HandsAdverseTest {
             assertEquals(total, world.rounds(), name)
             assertEquals(held.magazine / 2, old.rounds, name)
         }
+    }
+
+    @Test
+    fun `Slots · walking into range with the same held take never picks up the gun`() {
+        val world = field()
+        val lying = world.lay(Weapon.AK, 4, away = 4.0)
+        val take = world.itemOf(lying)
+        var near = 0
+        while (world.soldier.pos.x < 35.0) {
+            world.play(1, Input(mx = 0.5, take = take))
+            if (distance(world.soldier.pos, world.items.single().pos) <= REACH) near++
+        }
+        assertTrue(near >= 30, "Ticks within reach: $near")
+        assertEquals(lying.serial, world.items.single().gun?.serial)
+        assertNull(world.soldier[Slot.LONG0])
+
+        world.play(1)
+        world.play(1, Input(take = take))
+        assertEquals(lying.serial, world.soldier[Slot.LONG0]?.serial, "A new press takes it")
     }
 }
