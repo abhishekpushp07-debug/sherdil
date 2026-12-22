@@ -1092,3 +1092,5 @@ P079.02 | missing file | Keep the read-only storage fixture ahead of the new ver
 P079.07 | missing file | The browser owns mission rendering in src/web/main.ts, not app/loop.ts.
 
 P079.08 | missing file | Text rendering is split across field modules. The WebGL overlay needs the same preference.
+
+P079.09 | missing file | The header and lower panels own the HUD layout.

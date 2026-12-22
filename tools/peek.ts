@@ -6,11 +6,12 @@ import { drawCards } from '../src/app/card-face.ts';
 import { describe } from '../src/app/cards.ts';
 import { PASSIVE_IDS, SAATHI_ORDER, SAATHI_SLOTS, VIEW } from '../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../src/core/data/missions.ts';
-import { tr } from '../src/core/data/strings.ts';
+import { LANG_NAMES, tr } from '../src/core/data/strings.ts';
 import { applyChoice } from '../src/core/levelup.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { World } from '../src/core/types.ts';
 import { BAND, drawSoldier, gearOf, PAL, drawObstacle, drawPickup, drawWorld, fxNew, fxStep } from '../src/render/draw.ts';
+import { DEFAULT_COMFORT } from '../src/render/comfort.ts';
 import { box, text, type Ctx } from '../src/render/primitives.ts';
 
 function passiveCards(world: World) {
@@ -95,6 +96,33 @@ if (process.argv[2] === 'gear') {
   process.exit(0);
 }
 const [mode, first, second] = process.argv.slice(2);
+if (mode === 'bighud') {
+  const variants = [0, 1, 2] as const;
+  const gap = 12, labelHeight = 44;
+  const canvas = createCanvas(variants.length * VIEW.w + (variants.length - 1) * gap, VIEW.h + labelHeight);
+  const c = canvas.getContext('2d') as unknown as Ctx;
+  const world = createWorld(missionById(2), 71, expectedLoadout(2));
+  Object.assign(world.p, { gussa: 8, goli: 7, reveal: 10, tiranga: 4 });
+  Object.assign(world.p.weapons, { insas: 3, lmg: 2, grenade: 1, bayonet: 2 });
+  const fx = fxNew(false);
+  fx.radio = { key: 'm2.start', age: 0 };
+  box(c, 0, 0, canvas.width, canvas.height, '#112531');
+  for (const lang of variants) {
+    const x = lang * (VIEW.w + gap);
+    text(c, LANG_NAMES[lang], x + VIEW.w / 2, labelHeight / 2, 23, '#f3d7a7', 'center', true);
+    c.save();
+    c.translate(x, labelHeight);
+    c.beginPath();
+    c.rect(0, 0, VIEW.w, VIEW.h);
+    c.clip();
+    drawWorld(c, world, fx, tr(lang), null, true, undefined, { ...DEFAULT_COMFORT, bigText: true });
+    c.restore();
+  }
+  mkdirSync('out', { recursive: true });
+  writeFileSync('out/peek.png', canvas.toBuffer('image/png'));
+  console.log('out/peek.png · Large HUD in three languages');
+  process.exit(0);
+}
 if (mode === 'flag-scene') {
   const t = Number(first ?? '0');
   if (!Number.isFinite(t) || t < 0) throw new Error('Expected seconds on the summit');
@@ -114,7 +142,7 @@ const kind = SAATHI_ORDER.find(id => id === variant);
 if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst' && mode !== 'plane' && mode !== 'arrows' && mode !== 'crates')
   || (lang !== 0 && lang !== 1 && lang !== 2)
   || (variant !== undefined && (mode !== 'squad-cards' || (variant !== 'level' && kind === undefined)))) {
-  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst|plane|arrows|crates> [0|1|2] [level|rifle|marksman|gunner|medic]');
+  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst|plane|arrows|crates|bighud> [0|1|2] [level|rifle|marksman|gunner|medic]');
 }
 const world = createWorld(missionById(1), 9, expectedLoadout(1));
 const canvas = createCanvas(VIEW.w, VIEW.h);

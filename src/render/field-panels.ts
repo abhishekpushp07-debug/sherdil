@@ -124,12 +124,13 @@ export function drawWeapons(c: Ctx, w: World, lang: Localize, comfort: Readonly<
   c.save();
   const label = lang('hud.level');
   const size = hudSize(18, comfort.bigText);
+  const width = comfort.bigText ? 110 : 92;
   weaponSlots(w.p, lang).forEach(({ name, level }, i) => {
-    const x = 20 + 100 * i;
-    const mid = x + 46;
-    box(c, x, 1196, 92, 64, PANEL, EDGE, 8);
+    const x = 20 + (width + 8) * i;
+    const mid = x + width / 2;
+    box(c, x, 1196, width, 64, PANEL, EDGE, 8);
     text(c, name, mid, 1215, size, PAPER, 'center', true);
-    box(c, x + 8, 1230, 76, 22, INSET, undefined, 5);
+    box(c, x + 8, 1230, width - 16, 22, INSET, undefined, 5);
     text(c, `${label} ${level}`, mid, 1241, size, AMBER, 'center', true);
   });
   c.restore();
@@ -139,10 +140,13 @@ export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | nul
   comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
   if (!fx.radio || radioTop === null) return;
   c.save();
-  const size = hudSize(22, comfort.bigText);
-  const rows = wrap(c, lang(fx.radio.key), 518, size).slice(0, 2);
+  const { bigText } = comfort;
+  const message = lang(fx.radio.key);
+  let size = hudSize(22, bigText);
+  let rows = wrap(c, message, 518, size);
+  while (bigText && rows.length > 2 && size > 16) rows = wrap(c, message, 518, --size);
   const top = radioTop + 66;
-  box(c, 60, top, 600, 76, PANEL, EDGE, 8);
+  box(c, 60, top, 600, bigText ? 86 : 76, PANEL, EDGE, 8);
 
   const signalY = top + 44;
   disc(c, 84, signalY, 3, AMBER);
@@ -154,9 +158,10 @@ export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | nul
     c.arc(84, signalY, r, -Math.PI * 0.8, -Math.PI * 0.2);
     c.stroke();
   }
-  line(c, 108, top + 12, 108, top + 64, EDGE, 2);
-  text(c, lang('radio.tag'), 124, top + 15, hudSize(18, comfort.bigText), AMBER, 'left', true);
+  line(c, 108, top + 12, 108, top + (bigText ? 74 : 64), EDGE, 2);
+  text(c, lang('radio.tag'), 124, top + 15, hudSize(18, bigText), AMBER, 'left', true);
   const firstLine = rows.length === 1 ? 47 : 38;
-  rows.forEach((row, i) => text(c, row, 124, top + firstLine + 24 * i, size, PAPER));
+  rows.slice(0, 2).forEach((row, i) =>
+    text(c, row, 124, top + firstLine + (bigText ? 28 : 24) * i, size, PAPER));
   c.restore();
 }

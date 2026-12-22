@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.06 [SOL] [T1] Calm the screen shake when asked
 - [x] P079.07 [SOL] [T1] Hand comfort choices to the frame drawing (repaired)
 - [x] P079.08 [SOL] [T1] Scale HUD text to 115 percent (repaired)
-- [ ] P079.09 [SOL] [T5] Make room for the larger HUD text
+- [x] P079.09 [SOL] [T5] Make room for the larger HUD text (repaired)
 - [ ] P079.10 [SOL] [T1] Mirror the pause button for left hands
 - [ ] P079.11 [SOL] [T1] Draw and touch the mirrored pause button
 - [ ] P079.12 [SOL] [T1] Write the contrast calculation
@@ -103,7 +103,7 @@ If stuck: A base size of 20 must give 23; missed text calls stay small and look 
 ### P079.09  Make room for the larger HUD text   [SOL] [T5]
 Goal:   With larger text on, no HUD word overlaps another in any of the three languages.
 Read:   tools/peek.ts, src/render/hud.ts, design/screens.json
-Change: tools/peek.ts, src/render/hud.ts
+Change: src/render/field-panels.ts, tools/peek.ts
 Do:     1. Add a tools/peek.ts case "bighud": one delivery mission HUD with bigText on, drawn once per language side by side. 2. Where words collide, widen the box or move the line a few pixels. 3. Shrink only the radio line if it cannot fit. 4. Keep the layout unchanged when the setting is off.
 Check:  LOOK: run node tools/peek.ts bighud and open out/peek.png: in all three languages no HUD word overlaps another.
 Expect: three HUDs with every word inside its box
