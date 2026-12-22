@@ -1,0 +1,17 @@
+package app.sherdil.rules
+
+/**
+ * The share of a hit that armour takes, and the damage a new piece can take before it breaks.
+ * A vest and a helmet of the same level take the same share. From design2/gear.json.
+ */
+enum class ArmourLevel(val share: Double, val vestDurability: Double, val helmetDurability: Double) {
+    ONE(0.30, 120.0, 80.0),
+    TWO(0.40, 170.0, 150.0),
+    THREE(0.55, 240.0, 230.0);
+
+    fun newVest() = Armour(this, vestDurability)
+    fun newHelmet() = Armour(this, helmetDurability)
+}
+
+/** One worn piece and the durability it has left. It never changes: a hit replaces it, so copies can share it. */
+data class Armour(val level: ArmourLevel, val left: Double)
