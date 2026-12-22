@@ -1,3 +1,4 @@
+import { runMission } from '../src/core/run.ts';
 import type { RunResult } from '../src/core/types.ts';
 
 export type Row = {
@@ -26,4 +27,11 @@ export function summarise(id: number, results: readonly Run[]): Row {
     level: median(results.map(run => run.level)),
     pace: median(results.map(({ level, seconds }) => seconds > 0 ? (level - 1) * 60 / seconds : 0)),
   };
+}
+
+export type Pilot = NonNullable<Parameters<typeof runMission>[3]>;
+
+export function runRow(id: number, seeds: number, pilot?: Pilot): Row {
+  const results = Array.from({ length: seeds }, (_, index) => runMission(id, 1999 + index, 0, pilot).result);
+  return summarise(id, results);
 }
