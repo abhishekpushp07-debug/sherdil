@@ -1,6 +1,6 @@
 import { DT, POWERS, VIEW } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
-import type { Blast, GameEvent, PickupKind, Vec } from '../core/types.ts';
+import type { Blast, EnemyKind, GameEvent, PickupKind, Vec } from '../core/types.ts';
 import { PLANE_SECONDS } from './hudmath.ts';
 import { disc, hash, line, PAL, type Ctx } from './paint.ts';
 
@@ -16,6 +16,20 @@ export type Fx = {
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number;
 };
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
+
+type BloodRecipe = { readonly spray: number; readonly stain: number };
+const bloodFor = (kind: EnemyKind): BloodRecipe => ({ spray: 6, stain: 9 + ENEMIES[kind].radius * 0.7 });
+
+export const BLOOD: Readonly<Record<EnemyKind, BloodRecipe | null>> = {
+  sipahi: bloodFor('sipahi'),
+  tez: bloodFor('tez'),
+  bhaari: bloodFor('bhaari'),
+  bunker: null,
+  sniper: bloodFor('sniper'),
+  top: bloodFor('top'),
+  drone: null,
+  boss: bloodFor('boss'),
+};
 
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {

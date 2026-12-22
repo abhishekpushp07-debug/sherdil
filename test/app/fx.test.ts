@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
-import { drawBursts, drawHurt, drawStains, fxNew, fxStep } from '../../src/render/fx.ts';
+import { BLOOD, drawBursts, drawHurt, drawStains, fxNew, fxStep } from '../../src/render/fx.ts';
 import { PAL, type Ctx } from '../../src/render/paint.ts';
 
 const kill = (kind: EnemyKind = 'sipahi'): GameEvent => ({ type: 'kill', kind, pos: { x: 60, y: 90 } });
@@ -56,4 +57,12 @@ test('fx: draw functions paint effects', () => {
 
   const source = readFileSync(new URL('../../src/render/draw.ts', import.meta.url), 'utf8');
   for (const name of ['drawStains', 'drawBursts', 'drawHurt']) assert.ok(source.includes(name + '('), name);
+});
+
+test('fx: blood table per enemy kind', () => {
+  assert.deepEqual(Object.keys(BLOOD).sort(), [...ENEMY_KINDS].sort());
+  for (const kind of ENEMY_KINDS) {
+    const expected = kind === 'drone' || kind === 'bunker' ? null : { spray: 6, stain: 9 + 0.7 * ENEMIES[kind].radius };
+    assert.deepEqual(BLOOD[kind], expected, kind);
+  }
 });
