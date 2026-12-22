@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.15 [SOL] [T1] Turn taps into accept or refuse
 - [x] P029.16 [SOL] [T1] Revive after a watched ad
 - [x] P029.17 [SOL] [T1] Treat a failed ad as refusal
-- [ ] P029.18 [SOL] [T1] Stop the ring while the ad plays
+- [x] P029.18 [SOL] [T1] Stop the ring while the ad plays
 - [ ] P029.19 [SOL] [T1] Send no thanks to the lose path
 - [ ] P029.20 [SOL] [T1] Ignore a second tap on accept
 - [ ] P029.21 [SOL] [T5] Open the offer on first death

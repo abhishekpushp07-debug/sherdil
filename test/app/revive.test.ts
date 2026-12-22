@@ -94,3 +94,9 @@ test('revive offer: a failed ad goes to lose', async () => {
     assert.deepEqual(world, before);
   }
 });
+
+test('revive offer: the ring stops while the ad plays', () => {
+  const playing = offerTap(offerTick(offerStart(), 4.9), accept);
+  assert.equal(playing.kind, 'playing');
+  assert.equal(offerTick(playing, 10), playing);
+});
