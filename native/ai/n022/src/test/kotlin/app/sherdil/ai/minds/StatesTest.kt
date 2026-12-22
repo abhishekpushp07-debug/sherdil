@@ -34,4 +34,70 @@ class StatesTest {
         world.addFoe(FoeKind.DHAAVA, Vec2(17.0, 5.0))
         look()
     }
+
+    @Test
+    fun `States · thresholds move him up`() {
+        fun after(aware: Double, from: State = State.Routine): State {
+            val world = field(Vec2(20.0, 20.0))
+            world.play()
+            world.mind().state = from
+            world.sense().aware = aware
+            world.sense().hear(world, Vec2(5.0, 5.0))
+            world.sense().see(world, Vec2(6.0, 6.0), tick = 0)
+            val changes = world.play().filterIsInstance<Changed>()
+            val state = world.mind().state
+            assertEquals(if (state == from) emptyList() else listOf(from to state), changes.map { it.from to it.to })
+            return state
+        }
+
+        val spot = Vec2(5.0, 5.0)
+        val seen = Vec2(6.0, 6.0)
+        assertEquals(State.Routine, after(34.999))
+        assertEquals(State.Suspicious(spot), after(35.0))
+        assertEquals(State.Suspicious(spot), after(69.999))
+        assertEquals(State.Alert(spot), after(70.0))
+        assertEquals(State.Alert(spot), after(99.999))
+        assertEquals(State.Combat(seen), after(100.0), "A noise never tells him whom to fight")
+        assertEquals(State.Alert(spot), after(70.0, from = State.Suspicious(seen)))
+        assertEquals(State.Combat(seen), after(100.0, from = State.Suspicious(spot)))
+        assertEquals(State.Combat(seen), after(100.0, from = State.Alert(spot)))
+        assertEquals(State.Alert(seen), after(50.0, from = State.Alert(seen)), "He does not calm down by himself")
+    }
+
+    @Test
+    fun `States · the newer of ear and eye gives the spot`() {
+        val eye = Vec2(6.0, 6.0)
+        val ear = Vec2(5.0, 5.0)
+        fun after(aware: Double, seen: Long?, heard: Long?): Changed? {
+            val world = field(Vec2(20.0, 20.0))
+            world.sense().aware = aware
+            if (seen != null) world.sense().see(world, eye, seen)
+            if (heard != null) world.sense().hear(world, ear, heard)
+            return world.play().filterIsInstance<Changed>().singleOrNull()
+        }
+
+        assertEquals(Changed(1, State.Routine, State.Suspicious(ear), Why.HEARD), after(35.0, seen = 40, heard = 50))
+        assertEquals(Changed(1, State.Routine, State.Suspicious(eye), Why.SAW), after(35.0, seen = 50, heard = 40))
+        assertEquals(Changed(1, State.Routine, State.Alert(eye), Why.SAW), after(70.0, seen = 50, heard = 50))
+        assertEquals(Changed(1, State.Routine, State.Suspicious(eye), Why.SAW), after(35.0, seen = 50, heard = null))
+        assertEquals(Changed(1, State.Routine, State.Suspicious(ear), Why.HEARD), after(35.0, seen = null, heard = 50))
+        assertEquals(Changed(1, State.Routine, State.Combat(eye), Why.CONFIRMED), after(100.0, seen = 40, heard = 50))
+        assertEquals(Changed(1, State.Routine, State.Alert(ear), Why.HEARD), after(100.0, seen = null, heard = 50))
+        assertEquals(null, after(100.0, seen = null, heard = null), "He knows of no place at all")
+    }
+
+    @Test
+    fun `States · a man who lost sight fights again only when he sees`() {
+        val old = Vec2(6.0, 6.0)
+        val new = Vec2(8.0, 6.0)
+        val world = field(Vec2(20.0, 20.0))
+        world.mind().state = State.Lost(old)
+        world.sense().see(world, old)
+        world.sense().aware = 100.0
+        world.play(45)
+        assertEquals(State.Lost(old), world.mind().state, "Awareness left over from the fight is not sight")
+        world.sense().see(world, new)
+        world.sense().seesNow = true
+        assertEquals(listOf(Changed(1, State.Lost(old), State.Combat(new), Why.SAW)), world.play().filterIsInstance<Changed>())
+    }
 }

@@ -1,5 +1,6 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.withSenses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -7,6 +8,7 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.World
+import app.sherdil.rules.hostile
 
 /** What the body shows. The renderer draws it. */
 enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT }
@@ -59,6 +61,13 @@ class Minds private constructor() : Part {
 fun Rules.withMinds(): Rules = withSenses().with(Stage.AI, ::think)
 
 private fun think(world: World) {
+    val senses = Senses.of(world)
     val minds = Minds.own(world)
-    for (foe in world.foes) minds.own(foe)
+    for (foe in world.foes) {
+        val mind = minds.own(foe)
+        if (!foe.hostile) continue
+        val change = changeOf(foe.id, mind.state, senses[foe]) ?: continue
+        mind.state = change.to
+        world.events += change
+    }
 }

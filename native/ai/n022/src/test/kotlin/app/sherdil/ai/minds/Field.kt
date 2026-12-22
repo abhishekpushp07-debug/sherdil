@@ -1,5 +1,6 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Sense
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -28,3 +29,16 @@ internal fun World.play(ticks: Int = 1, rules: Rules = RULES): List<Event> = Lis
     rules.step(this, Input())
     events.toList()
 }.flatten()
+
+/** He remembers a place he saw. */
+internal fun Sense.see(world: World, at: Vec2, tick: Long = world.tick) {
+    lastSeen = at
+    lastSeenTick = tick
+}
+
+/** He remembers a noise. A footstep carries 6 m and a rifle 80 m. */
+internal fun Sense.hear(world: World, at: Vec2, tick: Long = world.tick, loud: Double = 6.0) {
+    heard = at
+    heardTick = tick
+    heardLoud = loud
+}
