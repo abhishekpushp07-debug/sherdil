@@ -1,12 +1,19 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.rules.Body
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
+import app.sherdil.rules.Hit
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.between
+import app.sherdil.rules.bulletPath
 import app.sherdil.rules.contains
+import app.sherdil.rules.distance
+import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
@@ -28,6 +35,10 @@ private const val BEEP_TICKS = TICKS_PER_SECOND / 2L
 /** How far a throw may land from where it was aimed, in metres. */
 private const val SCATTER = 1.5
 private const val SCATTER_TRIES = 20
+
+/** Metres above the ground, so a low wall shelters a man who ducks. */
+private const val BLAST_HEIGHT = 0.3
+private const val BLAST_PENETRATION = 2
 
 /** One live grenade, whoever threw it. The tick it left the hand decides everything that follows. */
 data class Grenade(val by: Long, val from: Vec2, val landing: Vec2, val thrownTick: Long) {
@@ -71,8 +82,23 @@ internal fun burnFuses(world: World) {
     val live = Pressure.of(world).live
     for (grenade in live) {
         val age = world.tick - grenade.thrownTick
-        if (age == FUSE_TICKS) world.events += Exploded(grenade.by, grenade.landing, Frag.RADIUS, grenade.thrownTick)
+        if (age == FUSE_TICKS) explode(world, grenade)
         else if (age > 0 && age % BEEP_TICKS == 0L) world.events += Beep(grenade.at(world.tick))
     }
     live.removeAll { world.tick - it.thrownTick >= FUSE_TICKS }
+}
+
+private fun explode(world: World, grenade: Grenade) {
+    val centre = grenade.landing
+    world.events += Exploded(grenade.by, centre, Frag.RADIUS, grenade.thrownTick)
+    world.events += Event.Noise(grenade.by, centre, Frag.NOISE)
+    fun strike(man: Body) {
+        val metres = distance(centre, man.pos)
+        if (metres >= Frag.RADIUS) return
+        // Stone, sand, earth and steel stop it. Thin cover halves it, as it does a round.
+        val scale = bulletPath(world, centre, BLAST_HEIGHT, man.pos, man.eyes, BLAST_PENETRATION).scale
+        applyHit(world, Hit(man.id, Frag.DAMAGE * (1 - metres / Frag.RADIUS), Cause.BLAST, centre, grenade.by, scale = scale))
+    }
+    strike(world.soldier)
+    world.foes.forEach(::strike)
 }

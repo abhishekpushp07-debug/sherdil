@@ -1,6 +1,7 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.rules.Body
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
 import app.sherdil.rules.Gun
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -80,10 +81,10 @@ fun nearRounds(world: World): List<NearRound> {
     for (event in world.events) {
         if (event is Event.Shot) shot = event
         val done = shot ?: continue
-        // A hit, or the impact of a miss, ends the shot before it.
-        val end = when (event) {
-            is Event.Hit -> event.at
-            is Event.Impact -> if (event.material == null) strayEnd(world, done, event.at) else event.at
+        // A hit, or the impact of a miss, ends the shot before it. A blast hits as well, but it is no round.
+        val end = when {
+            event is Event.Hit && event.cause == Cause.BULLET -> event.at
+            event is Event.Impact -> if (event.material == null) strayEnd(world, done, event.at) else event.at
             else -> continue
         }
         shot = null

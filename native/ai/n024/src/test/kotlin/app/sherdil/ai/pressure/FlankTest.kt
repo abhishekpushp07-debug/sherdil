@@ -1,10 +1,15 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.rules.Cause
+import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.contains
@@ -92,6 +97,77 @@ class FlankTest {
                 distance(landing, target)
             }
             assertTrue(metres.max() in 1.3..1.5, "$name scatters up to ${metres.max()} m")
+        }
+    }
+
+    /** A grenade bursts here in the next tick. It answers with what that tick brought. */
+    private fun World.burst(at: Vec2): List<Event> {
+        Pressure.of(this).live += Grenade(by = 77, at, at, thrownTick = tick - 105)
+        return play(1).map { it.second }
+    }
+
+    /** What a burst at a place takes from a man without armour at 50, 30. */
+    private fun harm(at: Vec2, stance: Stance = Stance.STAND, cover: World.() -> Unit = {}): Double {
+        val world = field(Vec2(90.0, 90.0))
+        val man = world.man(50.0, 30.0, FoeKind.DHAAVA)
+        man.hp = 1000.0
+        man.stance = stance
+        world.cover()
+        world.burst(at)
+        return 1000 - man.hp
+    }
+
+    @Test
+    fun `Flank · blast falls off and cover stops it`() {
+        for ((metres, damage) in listOf(0.0 to 150.0, 3.0 to 75.0, 5.0 to 25.0, 5.99 to 0.25, 6.0 to 0.0, 6.01 to 0.0)) {
+            assertEquals(damage, harm(Vec2(50.0 + metres, 30.0)), 1e-9, "$metres metres away")
+        }
+
+        fun wall(kind: CoverKind): World.() -> Unit = { piece(kind, 45.0, 28.6, 55.0, 29.2) }
+        val beyond = Vec2(50.0, 27.0)
+        for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH, CoverKind.BERM, CoverKind.WRECK)) {
+            assertEquals(0.0, harm(beyond, Stance.CROUCH, wall(kind)), "Behind a ${kind.id}")
+            assertEquals(75.0, harm(Vec2(50.0, 33.0), Stance.CROUCH, wall(kind)), 1e-9, "On his own side of a ${kind.id}")
+        }
+        for (kind in listOf(CoverKind.TIN_SHEET, CoverKind.CRATE, CoverKind.HUT_WALL)) {
+            assertEquals(37.5, harm(beyond, Stance.CROUCH, wall(kind)), 1e-9, "Half gets through a ${kind.id}")
+        }
+        assertEquals(37.5, harm(Vec2(50.0, 25.5), cover = wall(CoverKind.SANDBAG_WALL)), 1e-9, "A standing man shows above low sandbags")
+        assertEquals(0.0, harm(Vec2(50.0, 25.5), Stance.CROUCH, wall(CoverKind.SANDBAG_WALL)), "Until he ducks")
+    }
+
+    @Test
+    fun `Flank · one blast hurts everyone near it and can end the run at once`() {
+        val world = field(Vec2(50.0, 50.0))
+        val near = world.man(52.0, 50.0)
+        val thrower = world.man(48.0, 50.0, FoeKind.GOLABAAZ)
+        val dead = world.man(50.0, 51.0).also { it.hp = 0.0 }
+        Pressure.of(world).live += Grenade(thrower.id, world.soldier.pos, world.soldier.pos, thrownTick = -104)
+        assertEquals(emptyList(), world.play(1).map { it.second }.filterIsInstance<Event.Hit>(), "Not a tick early")
+        val events = world.play(1).map { it.second }
+        val hits = events.filterIsInstance<Event.Hit>()
+        assertEquals(setOf(world.soldier.id, near.id, thrower.id), hits.map { it.target }.toSet())
+        assertEquals(hits.size, hits.distinctBy { it.target }.size)
+        for (hit in hits) assertEquals(listOf(thrower.id, Cause.BLAST, null, world.soldier.pos), listOf(hit.who, hit.cause, hit.weapon, hit.from))
+        assertEquals(0.0, dead.hp)
+        assertTrue(events.indexOfFirst { it is Exploded } in 0 until events.indexOf(hits[0]), "The burst comes before its hits")
+        assertTrue(Event.Noise(thrower.id, world.soldier.pos, 150.0) in events)
+        assertEquals(Status.LOST, world.status, "He dies in the tick of the burst")
+        assertEquals(1, events.count { it is Exploded })
+    }
+
+    @Test
+    fun `Flank · a blast spares civilians and nobody else`() {
+        for (soldierThrows in listOf(true, false)) {
+            val world = field(Vec2(90.0, 90.0))
+            val gaveUp = world.man(53.0, 50.0, FoeKind.DHAAVA).also { it.surrendered = true }
+            world.civilians += Civilian(500, Vec2(50.0, 50.0))
+            val by = if (soldierThrows) world.soldier.id else world.man(10.0, 10.0).id
+            Pressure.of(world).live += Grenade(by, Vec2(50.0, 50.0), Vec2(50.0, 50.0), thrownTick = -105)
+            val hit = world.play(1).map { it.second }.filterIsInstance<Event.Hit>().single()
+            assertEquals(listOf(gaveUp.id, by), listOf(hit.target, hit.who), "The man who gave up is hurt, and the thrower answers for it")
+            assertEquals(15.0, gaveUp.hp, 1e-9)
+            assertEquals(Vec2(50.0, 50.0), world.civilians.single().pos)
         }
     }
 }

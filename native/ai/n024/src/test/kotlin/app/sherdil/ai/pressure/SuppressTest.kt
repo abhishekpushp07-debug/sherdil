@@ -1,7 +1,10 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.rules.Body
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
@@ -10,6 +13,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.shootAt
 import kotlin.test.Test
@@ -68,6 +72,12 @@ class SuppressTest {
         val near = nearRounds(world).map { Triple(it.shot.who, it.shot.weapon, it.who) }
         assertEquals(listOf(Triple(west.id, Weapon.AK, 0L), Triple(north.id, Weapon.LMG, friend.id), Triple(0L, Weapon.INSAS, west.id)), near)
         assertEquals(false, near.any { it.third == behind.id })
+
+        // A round whose target is already dead brings no hit, and a blast in the same tick must not pass for its end.
+        world.events.clear()
+        world.events += Event.Shot(west.id, Weapon.AK, west.pos, world.soldier.pos, world.soldier.id)
+        applyHit(world, Hit(friend.id, 10.0, Cause.BLAST, friend.pos, by = null))
+        assertEquals(emptyList(), nearRounds(world), "A blast is not a round")
     }
 
     /** Two foes can fire past the soldier at each other's side of the field, and he can fire past the third at the fourth. */
