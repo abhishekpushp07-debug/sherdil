@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
-import type { Input2 } from '../../src/core2/types.ts';
+import { step2 } from '../../src/core2/step.ts';
+import type { Input2, World2 } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
 test('bot: do-nothing returns a neutral input', async () => {
@@ -66,4 +67,69 @@ test('bot: a script holds input until the next entry', async () => {
   assert.deepEqual(late(world), { ...neutral, mx: -1 });
   world.tick = 7;
   assert.deepEqual(late(world), neutral);
+});
+
+test('bot: random bot is seeded and keeps the world valid', async () => {
+  const { randomBot } = await import('../../src/core2/bot2.ts');
+  const { worldProblem } = await import('../../src/core2/run.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const bot = randomBot(8);
+  const repeat = randomBot(8);
+  assert.notDeepEqual(randomBot(9)(world), bot(world));
+  const controls: Input2[] = [];
+
+  for (let tick = 0; tick < 900; tick++) {
+    const rng = { ...world.rng };
+    const input = bot(world);
+    assert.deepEqual(input, repeat(world));
+    assert.deepEqual(bot(world), input);
+    assert.deepEqual(world.rng, rng);
+    assert.ok(input.tap === null || world.foes.some(({ id }) => id === input.tap));
+    if (tick % 30 !== 0) assert.deepEqual(input, controls.at(-1));
+    controls.push(input);
+    step2(world, input);
+    assert.equal(worldProblem(world), null);
+  }
+  assert.equal(world.tick, 900);
+  assert.equal(world.status, 'playing');
+  for (const field of ['mx', 'my', 'sprint', 'stance', 'holdFire', 'tap'] as const) {
+    assert.ok(new Set(controls.map((input) => input[field])).size >= 2, field);
+  }
+
+  const [foe] = world.foes;
+  const [cover] = world.cover;
+  const [item] = world.items;
+  assert.ok(foe && cover && item);
+  const zone: World2['zones'][number] = { shape: { kind: 'circle', x: 10, y: 10, r: 2 }, surface: 'ground', ground: 0 };
+  const civilian = { id: 100, pos: { x: 2, y: 2 } };
+  const objective = { k: 'reach' as const, pos: { x: 20, y: 20 }, r: 2 };
+  const patrol = { ...foe, routine: { k: 'patrol' as const, points: [{ x: 10, y: 4 }] } };
+  const loaded = { ...world, foes: [patrol], zones: [zone], civilians: [civilian], objectives: [objective] };
+  const before = structuredClone(loaded);
+  assert.equal(worldProblem(loaded), null);
+  assert.deepEqual(loaded, before);
+
+  const invalid: [World2, RegExp][] = [
+    [{ ...loaded, seed: NaN }, /non-finite/],
+    [{ ...loaded, foes: [{ ...patrol, facing: Infinity }] }, /non-finite/],
+    [{ ...loaded, zones: [{ ...zone, ground: -Infinity }] }, /non-finite/],
+    [{ ...loaded, size: { ...loaded.size, w: 0 } }, /dimensions/],
+    [{ ...loaded, soldier: { ...loaded.soldier, hp: -1 } }, /negative hp/],
+    [{ ...loaded, foes: [{ ...patrol, hp: -1 }] }, /negative hp/],
+    [{ ...loaded, cover: [{ ...cover, hp: -1 }] }, /negative hp/],
+    [{ ...loaded, items: [{ ...item, count: -1 }] }, /negative count/],
+    [{ ...loaded, soldier: { ...loaded.soldier, pos: { x: -1, y: 0 } } }, /outside the map/],
+    [{ ...loaded, foes: [{ ...patrol, pos: { x: -1, y: 0 } }] }, /outside the map/],
+    [{ ...loaded, items: [{ ...item, pos: { x: -1, y: 0 } }] }, /outside the map/],
+    [{ ...loaded, civilians: [{ ...civilian, pos: { x: -1, y: 0 } }] }, /outside the map/],
+    [{ ...loaded, foes: [{ ...patrol, routine: { k: 'patrol', points: [{ x: -1, y: 0 }] } }] }, /patrol.*outside/],
+    [{ ...loaded, cover: [{ ...cover, shape: { kind: 'box', x: 59, y: 10, w: 2, h: 2 } }] }, /Cover/],
+    [{ ...loaded, zones: [{ ...zone, shape: { kind: 'circle', x: 1, y: 10, r: 2 } }] }, /Zone/],
+    [{ ...loaded, objectives: [{ ...objective, pos: { x: 10, y: 119 } }] }, /Objective/],
+  ];
+  for (const [broken, problem] of invalid) {
+    const original = structuredClone(broken);
+    assert.match(worldProblem(broken) ?? '', problem);
+    assert.deepEqual(broken, original);
+  }
 });
