@@ -186,4 +186,27 @@ class ReloadTest {
         assertFalse(freeHands(world))
         assertEquals<Action?>(swap, world.soldier.action)
     }
+
+    /** What the gun and the reserve hold after one press of reload has run its course. */
+    private fun reloaded(weapon: Weapon, rounds: Int, reserve: Int): Pair<Int, Int> {
+        val world = armed(weapon, rounds, reserve)
+        repeat(200) { world.play(if (it == 0) reloading else Input(holdFire = true)) }
+        assertNull(world.soldier.action)
+        return world.soldier.gun!!.rounds to world.soldier.ammo[weapon.calibre!!]
+    }
+
+    @Test
+    fun `Reload · one stays in the chamber`() {
+        assertEquals(21 to 70, reloaded(Weapon.INSAS, rounds = 1, reserve = 90), "The extra round leaves the reserve too")
+        assertEquals(20 to 70, reloaded(Weapon.INSAS, rounds = 0, reserve = 90))
+        assertEquals(20 to 0, reloaded(Weapon.INSAS, rounds = 1, reserve = 19))
+        assertEquals(100 to 51, reloaded(Weapon.LMG, rounds = 1, reserve = 150))
+
+        val closedBolt = listOf(Weapon.PISTOL, Weapon.SMG, Weapon.INSAS, Weapon.AK, Weapon.CARBINE, Weapon.DMR)
+        for (weapon in Weapon.entries.filter { it.magazine > 1 && it.feed != Feed.PER_ROUND }) {
+            val extra = if (weapon in closedBolt) 1 else 0
+            assertEquals(weapon.magazine + extra, reloaded(weapon, rounds = 1, weapon.calibre!!.carry).first, weapon.id)
+            assertEquals(weapon.magazine, reloaded(weapon, rounds = 0, weapon.calibre.carry).first, weapon.id)
+        }
+    }
 }
