@@ -161,3 +161,4 @@ test('izzat: sniper strings are clean', () => checkWeaponStrings('sniper'));
 test('izzat: grenade strings are clean', () => checkWeaponStrings('grenade'));
 test('izzat: mortar strings are clean', () => checkWeaponStrings('mortar'));
 test('izzat: bofors strings are clean', () => checkWeaponStrings('bofors'));
+test('izzat: bayonet strings are clean', () => checkWeaponStrings('bayonet'));
