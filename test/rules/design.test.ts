@@ -73,7 +73,10 @@ test('effects: mortar has a hit row', () => checkHit('mortar', true));
 function checkSound(weapon: string, event: string, expected: string): void {
   const row = soundMap.find(item => item.weapon === weapon && item.event === event);
   assert.equal(row?.sound, expected);
-  if (expected !== 'none') assert.ok(sounds.some(sound => sound.name === expected));
+  if (expected === 'none') return;
+  const recipe = sounds.find(sound => sound.name === expected);
+  assert.ok(recipe);
+  if (expected === 'boom') assert.ok((recipe.maxPerSecond ?? 0) > 0);
 }
 
 test('sound map: insas fire', () => checkSound('insas', 'fire', 'fire'));
@@ -85,10 +88,8 @@ test('sound map: mortar fire', () => checkSound('mortar', 'fire', 'whistle'));
 test('sound map: insas impact', () => checkSound('insas', 'impact', 'none'));
 test('sound map: lmg impact', () => checkSound('lmg', 'impact', 'none'));
 test('sound map: sniper impact', () => checkSound('sniper', 'impact', 'none'));
-test('sound map: grenade impact', () => {
-  checkSound('grenade', 'impact', 'boom');
-  assert.ok((sounds.find(sound => sound.name === 'boom')?.maxPerSecond ?? 0) > 0);
-});
+test('sound map: grenade impact', () => checkSound('grenade', 'impact', 'boom'));
+test('sound map: mortar impact', () => checkSound('mortar', 'impact', 'boom'));
 
 function checkVibration(weapon: string, expected: string): void {
   assert.equal(haptics.find(row => row.weapon === weapon)?.vibration, expected);
