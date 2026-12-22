@@ -54,3 +54,25 @@ export function drawPlan(c: Ctx, m: MissionDef, area: Area, labels: boolean): vo
   }
   c.restore();
 }
+
+function makePlanCanvas(width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+export function planCache(makeCanvas = makePlanCanvas) {
+  const plans = new Map<number, HTMLCanvasElement>();
+  function get(mission: MissionDef): HTMLCanvasElement {
+    const cached = plans.get(mission.id);
+    if (cached) return cached;
+    const canvas = makeCanvas(500, 560);
+    const c = canvas.getContext('2d');
+    if (!c) throw new Error('Missing 2D context for mission plan');
+    drawPlan(c, mission, { x: 0, y: 0, w: canvas.width, h: canvas.height }, false);
+    plans.set(mission.id, canvas);
+    return canvas;
+  }
+  return { get };
+}

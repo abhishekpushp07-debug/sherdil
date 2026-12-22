@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MISSIONS } from '../../src/core/data/missions.ts';
-import { planFit } from '../../src/render/plan.ts';
+import { createCanvas } from '@napi-rs/canvas';
+import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
+import { planCache, planFit } from '../../src/render/plan.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
   assert.equal(MISSIONS.length, 20);
@@ -17,4 +18,25 @@ test('brief: plan fits 500 by 560 for every mission', () => {
     assert.ok(Math.abs(2 * left + span - 500) < 1e-8);
     assert.ok(Math.abs(2 * top + columnHeight - 560) < 1e-8);
   }
+});
+
+test('brief: plan cache draws once', () => {
+  let made = 0;
+  const labels: string[] = [];
+  const cache = planCache((width, height) => {
+    made++;
+    const canvas = createCanvas(width, height);
+    canvas.getContext('2d').fillText = (s) => { labels.push(s); };
+    return canvas as unknown as HTMLCanvasElement;
+  });
+  assert.equal(made, 0);
+  const mission = missionById(2);
+  const first = cache.get(mission);
+  assert.deepEqual([first.width, first.height], [500, 560]);
+  assert.ok(labels.includes('1') && !labels.includes('500'), 'delivery stops without grid numbers');
+  assert.notEqual(cache.get(missionById(10)), first);
+  labels.length = 0;
+  assert.equal(cache.get({ ...mission }), first);
+  assert.deepEqual(labels, [], 'the existing plan was not redrawn');
+  assert.equal(made, 2);
 });
