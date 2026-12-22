@@ -15,4 +15,5 @@ tasks.register<JavaExec>("arena") {
     description = "Stages one measured scene: --args=\"senses\""
     classpath = tools.runtimeClasspath
     mainClass = "app.sherdil.ai.senses.tools.ArenaKt"
+    systemProperty("java.awt.headless", true)
 }
