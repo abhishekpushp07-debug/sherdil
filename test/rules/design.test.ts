@@ -91,6 +91,7 @@ function checkUnlock(id: WeaponId): void {
 
 test('unlocks: insas row', () => checkUnlock('insas'));
 test('unlocks: lmg row', () => checkUnlock('lmg'));
+test('unlocks: sniper row', () => checkUnlock('sniper'));
 
 function checkWeaponHint(id: WeaponId): void {
   const key = `tut.weapon.${id}`;

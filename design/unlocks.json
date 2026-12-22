@@ -1,4 +1,5 @@
 [
  { "id": "insas", "icon": "insas", "title": "INSAS", "textKey": "card.insas" },
- { "id": "lmg", "icon": "lmg", "title": "LMG", "textKey": "card.lmg" }
+ { "id": "lmg", "icon": "lmg", "title": "LMG", "textKey": "card.lmg" },
+ { "id": "sniper", "icon": "sniper", "title": "Sniper", "textKey": "card.sniper" }
 ]
