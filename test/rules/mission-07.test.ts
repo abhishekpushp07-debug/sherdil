@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertSurvivalClock, still, worldWithoutWaves } from './mission-world.ts';
+import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertSurvivalClock, still, worldWithoutWaves } from './mission-world.ts';
 import assert from 'node:assert/strict';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
@@ -26,3 +26,5 @@ test('m7: weather', () => {
 });
 
 test('m7: first arrivals', () => assertFirstArrivals(mission));
+
+test('m7: crates and radio', () => assertMissionSchedule(mission, [['tiranga', 130]], [1, 120]));
