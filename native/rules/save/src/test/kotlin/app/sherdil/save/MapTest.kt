@@ -1,0 +1,68 @@
+package app.sherdil.save
+
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Surface
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weather
+import app.sherdil.rules.Zone
+import java.lang.reflect.Modifier
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+
+/** A save holds everything that can change in play. Its header holds a hash of the rest of the scenario. */
+class MapTest {
+    private val box = Shape.Box(0.0, 60.0, 60.0, 60.0)
+    private val circle = Shape.Circle(10.0, 10.0, 5.0)
+    private val map = SAMPLE.copy(zones = listOf(Zone(box, Surface.SNOW, 4.0), Zone(circle, Surface.WOOD, 1.0)), lamps = listOf(Vec2(1.0, 2.0)))
+
+    private fun boxed(shape: Shape) = map.copy(zones = listOf(map.zones[0].copy(shape = shape), map.zones[1]))
+    private fun round(shape: Shape) = map.copy(zones = listOf(map.zones[0], map.zones[1].copy(shape = shape)))
+
+    /** The same map with one field changed. */
+    private val hashed = mapOf(
+        "Scenario.size" to map.copy(size = Size(60.0, 121.0)),
+        "Scenario.zones" to map.copy(zones = map.zones.reversed()),
+        "Scenario.weather" to map.copy(weather = Weather.STORM),
+        "Scenario.lamps" to map.copy(lamps = emptyList()),
+        "Size.w" to map.copy(size = Size(61.0, 120.0)),
+        "Size.h" to map.copy(size = Size(60.0, 121.0)),
+        "Vec2.x" to map.copy(lamps = listOf(Vec2(1.5, 2.0))),
+        "Vec2.y" to map.copy(lamps = listOf(Vec2(1.0, 2.5))),
+        "Zone.shape" to boxed(circle),
+        "Zone.surface" to map.copy(zones = map.zones.map { it.copy(surface = Surface.GRASS) }),
+        "Zone.ground" to map.copy(zones = map.zones.map { it.copy(ground = 9.0) }),
+        "Box.x" to boxed(box.copy(x = 1.0)),
+        "Box.y" to boxed(box.copy(y = 59.0)),
+        "Box.w" to boxed(box.copy(w = 59.0)),
+        "Box.h" to boxed(box.copy(h = 59.0)),
+        "Circle.x" to round(circle.copy(x = 11.0)),
+        "Circle.y" to round(circle.copy(y = 11.0)),
+        "Circle.r" to round(circle.copy(r = 6.0)),
+    )
+
+    private val leftOut = mapOf(
+        "Scenario.id" to "the header names it",
+        "Scenario.soldier" to "his place is in the record",
+        "Scenario.cover" to "every piece is in the record",
+        "Scenario.items" to "every item is in the record",
+        "Scenario.foes" to "every foe is in the record",
+    )
+
+    @Test
+    fun `Map · any change to the ground, the light or the air is noticed`() {
+        for ((name, changed) in hashed) assertNotEquals(map.map, changed.map, "$name can change without anybody noticing")
+    }
+
+    @Test
+    fun `Map · every field of a scenario is hashed, or has a reason not to be`() {
+        val types = listOf(Scenario::class, Zone::class, Size::class, Vec2::class) + Shape::class.java.declaredClasses.map { it.kotlin }
+        val fields = types.flatMap { type ->
+            type.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.map { "${type.java.simpleName}.${it.name}" }
+        }
+        assertEquals(emptyList(), fields - hashed.keys - leftOut.keys, "Hash these in Scenario.map, or say here why a save does not need them")
+        assertEquals(emptySet(), hashed.keys + leftOut.keys - fields.toSet(), "These are gone")
+    }
+}
