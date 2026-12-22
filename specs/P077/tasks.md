@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.17 [SOL] [T1] Choose the track for every mission
 - [x] P077.18 [ASTRA] [T1] Switch to the boss track on shield drop
 - [x] P077.19 [SOL] [T1] Speed up the pluck when the boss weakens
-- [ ] P077.20 [ASTRA] [T1] Play the chosen music in the game
+- [x] P077.20 [ASTRA] [T1] Play the chosen music in the game
 - [ ] P077.21 [SOL] [T1] Obey the music switch
 - [ ] P077.22 [SOL] [T0] Measure what the music costs the phone
 - [ ] P077.23 [SOL] [T1] Guard against imitating a known tune

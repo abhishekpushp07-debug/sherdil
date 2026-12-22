@@ -1,3 +1,5 @@
+import { fastForWorld, trackForScreen, trackForWorld } from '../app/music-choice.ts';
+import { musicNew, setDuck, setMusicOn, setTrack, startMusic, stopMusic, type MusicState, type MusicTimer } from '../audio/music.ts';
 import { fxWatch } from '../render/fx.ts';
 import { replayPlan, afterWin, endingNext, markPart2, part2Due } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
@@ -898,10 +900,44 @@ function invalidate(): void {
   pending = true;
   requestAnimationFrame(frame);
 }
+const musicTimer: MusicTimer = (tick, ms) => {
+  const id = window.setInterval(tick, ms);
+  return () => window.clearInterval(id);
+};
+let music: MusicState | undefined;
+function syncScore(): void {
+  if (!liveSfx.unlocked || pageAway || !liveSfx.context) return;
+  const place = route ? top(route.stack)
+    : screen.at === 'result' ? (screen.summary.won ? 'win' : 'lose')
+    : screen.at === 'play' ? 'hud' : screen.at === 'paused' ? 'pause' : screen.at;
+  const choice = place === 'guide' ? (world ? 'mission' : 'chowki') : trackForScreen(place);
+  const inField = choice === 'mission';
+  if (choice === 'silence' || (inField && !world) || !preferences.music) {
+    if (music?.enabled) {
+      setMusicOn(music, false);
+      stopMusic(music);
+    }
+    return;
+  }
+  if (!music) {
+    music = musicNew(liveSfx.context);
+    setMusicOn(music, preferences.music);
+  }
+  if (choice === 'mission') {
+    if (!world) return;
+    const track = world.m.id === ENDLESS.id ? lastEndlessTrack ?? 'ladai' : trackForWorld(world);
+    setTrack(music, track, recorder?.log.seed ?? 1999, fastForWorld(world, track));
+  } else setTrack(music, choice, 1999);
+  setDuck(music, inField && (world?.status === 'choosing' || screen.at === 'paused'));
+  if (!music.enabled) setMusicOn(music, true);
+  startMusic(music, musicTimer);
+}
+
 function frame(now: number): void {
   pending = false;
   if (world) stick = gateStick(stick, world.status, screen.at !== 'play');
   if (surfaceLost || !view.scale) return;
+  syncScore();
   // Cover the bars in backing pixels. Only the fitted rectangle may reveal WebGL.
   c.save();
   c.resetTransform();
@@ -1577,10 +1613,11 @@ watchPage(window, document, () => {
   saver.flush();
   pageAway = true;
   void setHidden(liveSfx, true);
+  if (music) stopMusic(music);
   resetInput(true);
   syncAvailability();
 }, () => {
   pageAway = false;
-  void setHidden(liveSfx, false);
+  void setHidden(liveSfx, false).then(syncScore);
   syncAvailability();
 });

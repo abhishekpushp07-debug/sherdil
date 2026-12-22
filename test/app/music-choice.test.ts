@@ -81,3 +81,14 @@ test('choice: shield drop picks commander', () => {
     assert.equal(trackForWorld(world), trackForMission(mission));
   }
 });
+
+test('choice: main plays the chosen music', async () => {
+  const { readFileSync } = await import('node:fs');
+  const main = readFileSync('src/web/main.ts', 'utf8');
+  for (const call of ['trackForScreen', 'trackForWorld', 'setDuck', 'startMusic', 'stopMusic']) {
+    assert.ok(main.includes(call + '('), call);
+  }
+  assert.match(main, /musicNew\(liveSfx.context\)/);
+  assert.doesNotMatch(main, /new AudioContext/);
+  assert.match(main, /setHidden\(liveSfx, true\);\s*if \(music\) stopMusic\(music\)/);
+});
