@@ -1,17 +1,17 @@
 import type { Ctx } from '../../src/render/primitives.ts';
-import { briefAction, createBriefController, rewardPanel, ticks } from '../../src/app/brief.ts';
+import { briefAction, createBriefController, rewardPanel, ticks, starGoals, goalText, rewardLine, bestLine } from '../../src/app/brief.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { MISSIONS, missionById, expectedLoadout } from '../../src/core/data/missions.ts';
 import { planCache, planFit } from '../../src/render/plan.ts';
-import { starGoals, goalText, rewardLine, bestLine } from '../../src/app/brief.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { createWorld, starMarks, stars } from '../../src/core/sim.ts';
 import { readFileSync } from 'node:fs';
 import { BACKUP_KEY, decodeSave, importText, migrate, newSave, SAVE_KEY, type Save, validate, recordMarks } from '../../src/app/save.ts';
 import { memoryStorage, openProfile } from '../../src/platform/storage.ts';
+import { clockText, numberText } from '../../src/app/format.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
   assert.equal(MISSIONS.length, 20);
@@ -257,4 +257,24 @@ test('brief: play and back give actions', () => {
   controller.enter();
   assert.deepEqual(controller.action('menu.play'), { kind: 'push', id: 'hud' });
   assert.deepEqual(controller.action('menu.back'), { kind: 'pop' });
+});
+
+test('brief: every mission has three clear goals', () => {
+  assert.equal(MISSIONS.length, 20);
+  for (const mission of MISSIONS) {
+    const fixedClock = mission.objective.kind === 'survive' || mission.objective.kind === 'hold';
+    const key = fixedClock ? 'brief.star.kills' : 'brief.star.time';
+    const target = fixedClock ? numberText(mission.par.kills) : clockText(mission.par.seconds);
+    const goals = starGoals(mission);
+    for (const lang of [0, 1, 2] as const) {
+      const t = tr(lang);
+      const lines = goals.map(goal => goalText(goal, t));
+      const description = `mission ${mission.id}, language ${lang}`;
+      assert.deepEqual(lines, [t('star.win'), `${t(key)} ${target}`, `${t('brief.star.hp')} ${mission.par.hpLoss}`], description);
+      for (const line of lines) {
+        assert.ok(line.trim().length > 0, description);
+        assert.doesNotMatch(line, /^(?:brief|star)\.|\bundefined\b/, description);
+      }
+    }
+  }
 });
