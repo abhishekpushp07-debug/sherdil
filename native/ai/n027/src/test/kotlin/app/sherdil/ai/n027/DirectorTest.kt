@@ -346,6 +346,18 @@ class DirectorTest {
         copy.feelFor(4.9)
         assertEquals(hurt, copy.heat, 1e-9, "So does harm from someone unseen")
 
+        val (fresh, stale) = listOf(true, false).map { fought ->
+            field().also {
+                it.feelFor(10.0)
+                if (fought) it.events += hit(it.soldier.id, 1.0)
+                it.feelFor(1.0)
+                Director.of(it).intensity = 50.0
+            }.copy()
+        }
+        assertNotEquals(fresh.fingerprint(), stale.fingerprint())
+        fresh.feelFor(3.9)
+        assertEquals(50.0, fresh.heat, "A copy knows how long it has been quiet")
+
         assertEquals(
             listOf(Mood.CALM, Mood.CALM, Mood.TENSE, Mood.TENSE, Mood.HOT, Mood.HOT),
             listOf(0.0, 25.0, 25.1, 59.9, 60.0, 100.0).map(::mood),

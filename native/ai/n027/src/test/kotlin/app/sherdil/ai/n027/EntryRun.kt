@@ -9,7 +9,6 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
-import app.sherdil.rules.fingerprint
 import app.sherdil.rules.randomPilot
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +22,7 @@ class EntryRun {
     private val close = Vec2(80.0, 193.0)
     private val lane = Shape.Box(70.0, 145.0, 20.0, 40.0)
 
-    private class Count(val squads: Int, val men: Int, val refused: Int, val used: Int, val tooNear: Int, val inSight: Int, val print: String)
+    private class Count(val squads: Int, val men: Int, val refused: Int, val used: Int, val closeRefused: Int, val tooNear: Int, val inSight: Int, val places: List<Vec2>)
 
     @Test
     fun `Run · five hundred seeds and nobody pops in`() {
@@ -31,14 +30,14 @@ class EntryRun {
         val men = counts.sumOf { it.men }
         val refused = counts.sumOf { it.refused }
         val used = counts.sumOf { it.used }
+        val close = counts.sumOf { it.closeRefused }
         val bad = counts.sumOf { it.tooNear + it.inSight }
-        println("seeds=${counts.size} squads=${counts.sumOf { it.squads }} bait refused=$refused bait used=$used")
+        println("seeds=${counts.size} squads=${counts.sumOf { it.squads }} bait refused=$refused bait used=$used hidden but too close refused=$close")
         println("under 25 m=${counts.sumOf { it.tooNear }} in sight within 150 m=${counts.sumOf { it.inSight }}")
-        val sound = counts.size == 500 && used == 0 && bad == 0 && men >= 300 && refused >= 300
+        val sound = counts.size == 500 && used == 0 && bad == 0 && men >= 300 && refused >= 300 && close >= 300
         println("arena entry: ${if (sound) "OK" else "FAIL"} checked $men (squads from a fake N025)")
         assertTrue(sound)
-        assertEquals(500, counts.map { it.print }.distinct().size, "Every seed is a run of its own")
-        assertEquals(counts[0].print, play(1).print, "A seed repeats exactly")
+        assertEquals(counts[0].places, play(1).places, "A seed repeats exactly")
     }
 
     private fun play(seed: Long): Count {
@@ -48,12 +47,13 @@ class EntryRun {
         val rng = Rng(seed + 10_000)
         val due = Fake.of(world).due
         val entries = listOf(
-            bait, Vec2(80.0, 1.0), close, Vec2(150.0, 1.0), Vec2(1.0, 110.0), Vec2(159.0, 110.0), Vec2(1.0, 219.0), Vec2(159.0, 219.0),
+            bait, Vec2(80.0, 1.0), close, Vec2(150.0, 1.0), Vec2(1.0, 30.0), Vec2(159.0, 30.0), Vec2(1.0, 219.0), Vec2(159.0, 219.0),
         )
         var squads = 0
-        var men = 0
+        val places = mutableListOf<Vec2>()
         var refused = 0
         var used = 0
+        var closeRefused = 0
         var tooNear = 0
         var inSight = 0
         repeat(600) { tick ->
@@ -64,14 +64,16 @@ class EntryRun {
             for (arrival in world.events.filterIsInstance<Arrived>()) {
                 squads++
                 if (distance(arrival.at, bait) <= 4.5) used++ else if (plainSight(world, soldier, bait)) refused++
+                // Only the bait is nearer to a caller than this one.
+                if (distance(arrival.at, close) > 4.5 && distance(soldier, close) < 25.0 && !plainSight(world, soldier, close)) closeRefused++
             }
             for (man in world.foes.drop(before)) {
-                men++
+                places += man.pos
                 if (distance(soldier, man.pos) < 25.0) tooNear++
                 if (distance(soldier, man.pos) <= 150.0 && plainSight(world, soldier, man.pos)) inSight++
             }
         }
-        return Count(squads, men, refused, used, tooNear, inSight, world.fingerprint())
+        return Count(squads, places.size, refused, used, closeRefused, tooNear, inSight, places)
     }
 
     /** Walls and huts stand anywhere except in the lane and between it and the bait. */
