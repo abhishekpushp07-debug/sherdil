@@ -217,3 +217,9 @@ Tap the live portrait or press I to move closer. Drag left or right to turn. The
 - V018.01–04 layer rounded snow over the high branches, taper the bark and root each bough in the trunk. Colour extends beyond the needle mask so the outermost tips survive mip filtering. Each tree stays at 168 triangles and 324 vertices with a 256 × 128 texture. Sprays can still look thin when viewed edge-on.
 - V019.01–04 give the sight a recessed lens with a shifting sky reflection, catch glancing light along the worn metal and recess the centre of the muzzle. These share the existing geometry pass.
 - V019.05 rebuilds the title, Chowki still and equipment sheet with the same geometry and materials. The sheet covers uniform changes, weapons and headgear. The stills retain the default kit.
+
+## V020–V022 · Rescue, transport and storms
+
+- V020.01–03 give a resting ally a responsive gaze. The carrier settles into a braced pose for lift and return. A low field litter sits beside the base. In matched controlled Mission 4 states with waves off, the approach, carry and successful return preserved timing and positions. The visible litter and shadow add two draws and 664 triangles at arrival.
+- V021.01–07 put tread and load on the tyres, seat the cab over closed wheel arches, add frosted finish, steel rims and a painted ridge reflection in the glass, and secure the cargo behind the timber gate. Fixed reflections share a 128 × 128 atlas. The vehicle uses 2,194 triangles in one draw. The matched Mission 1 field view stayed at 22 draws.
+- V022.01–03 cool the storm light and fade the distant treeline without bleaching the nearby actors or cutting bright holes through the canopy. Matched Mission 8 and 18 views kept the same HUD pixels. Reduced motion holds 768 grains in world space. Normal motion moves 2,304.
