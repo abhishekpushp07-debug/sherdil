@@ -110,26 +110,30 @@ const headings = layout.elements.filter(e => e.kind === 'text');
 
 export function createMissionsController(
   getSave: () => Pick<Save, 'stars'>, t: Translate, atlas?: HTMLImageElement,
-  play?: (name: 'locked' | 'tap') => void,
+  play?: (name: 'locked' | 'tap') => void, reduced = () => false,
 ) {
+  let shake: { id: number; at: number } | null = null;
   let chosen: number | null = null;
   let views: TileView[] = [];
   let totals: number[] = [];
   return {
     enter() {
       chosen = null;
+      shake = null;
       const save = getSave();
       views = BLOCKS.flatMap(group => group.map(id => tileView(save, id)));
       totals = BLOCKS.map(group => group.reduce((sum, id) => sum + clamp(save.stars[id] ?? 0, 0, 3), 0));
     },
-    leave() {},
+    leave() { shake = null; },
+    get moving() { return shake !== null; },
     get views() { return views; },
     get chosen() { return chosen; },
-    action(content: string, x?: number, y?: number) {
+    action(content: string, x?: number, y?: number, now = 0) {
       if (content === 'menu.back') return { kind: 'pop' };
       const action = x === undefined || y === undefined ? null : tapAction(views, x, y);
       if (!action) return { kind: 'stay' };
       if (action.kind === 'locked') {
+        shake = reduced() ? null : { id: action.id, at: now };
         play?.('locked');
         return { kind: 'stay' };
       }
@@ -137,12 +141,20 @@ export function createMissionsController(
       chosen = action.id;
       return { kind: 'push', id: 'brief' };
     },
-    draw(c, _now) {
+    draw(c, now) {
+      if (shake && (now - shake.at >= SHAKE_MS || reduced())) shake = null;
       drawScreen(c, back, t);
       headings.forEach((heading, i) => chapter(c, t(heading.content), heading.y + heading.h / 2, totals[i] ?? 0));
-      for (const view of views) drawTile(c, view, t, atlas);
+      for (const view of views) {
+        if (shake && view.id === shake.id) {
+          c.save();
+          c.translate(shakeOffset(now - shake.at), 0);
+          drawTile(c, view, t, atlas);
+          c.restore();
+        } else drawTile(c, view, t, atlas);
+      }
     },
-  } satisfies Controller & { readonly views: readonly TileView[]; readonly chosen: number | null };
+  } satisfies Controller & { readonly views: readonly TileView[]; readonly chosen: number | null; readonly moving: boolean };
 }
 
 export function tileAt(views: readonly TileView[], x: number, y: number): TileView | null {

@@ -581,7 +581,7 @@ function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
   };
 }
 
-const missionList = createMissionsController(() => save, L, campaign, play);
+const missionList = createMissionsController(() => save, L, campaign, play, () => !!reducedMotion?.matches);
 let missionFocus = -1;
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
@@ -699,6 +699,7 @@ function frame(now: number): void {
       });
     }
     if (id === 'missions') {
+      if (missionList.moving && !pageAway) invalidate();
       const tile = missionList.views[missionFocus]?.box;
       if (tile) box(c, tile.x - 4, tile.y - 4, tile.w + 8, tile.h + 8, 'transparent', GOLD, 12);
     }
