@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P070.01 [SOL] [T1] Check the mission record
 - [x] P070.02 [SOL] [T1] Check the map is fair
-- [ ] P070.03 [SOL] [T1] Test the goal rule here
+- [x] P070.03 [SOL] [T1] Test the goal rule here (repaired)
 - [ ] P070.04 [SOL] [T1] Test the weather here
 - [ ] P070.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P070.06 [SOL] [T1] Test crates and radio times
@@ -49,7 +49,7 @@ If stuck: Wire and ice are not solid and may be near the start.
 ### P070.03  Test the goal rule here   [SOL] [T1]
 Goal:   A test proves that on this mission crossing the top line wins.
 Read:   src/core/goals.ts, src/core/data/missions.ts
-Change: test/rules/mission-19.test.ts
+Change: test/rules/mission-09.test.ts, test/rules/mission-19.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m19: goal". 2. Place the soldier one step below the summit line and step upward; assert the status is won. 3. Use seed 7 and no waves so nothing else decides the result.
 Check:  npm run test:one -- "m19: goal"
 Expect: 1 pass, 0 fail

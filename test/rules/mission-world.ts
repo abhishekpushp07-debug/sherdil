@@ -252,3 +252,14 @@ export function assertMarch(mission: MissionDef): void {
   assert.equal(enemy.pos.x, pos.x);
   assert.ok(enemy.pos.y > pos.y);
 }
+
+export function assertSummitCrossing(mission: MissionDef): void {
+  const w = worldWithoutWaves(mission);
+  const goal = w.m.objective;
+  assert.equal(goal.kind, 'climb');
+  w.p.pos.y = goal.summitY + PLAYER.speed * goal.speed * DT / 2;
+  assert.equal(w.status, 'playing');
+  step(w, { mx: 0, my: -1, pick: -1 });
+  assert.ok(w.p.pos.y < goal.summitY);
+  assert.equal(w.status, 'won');
+}
