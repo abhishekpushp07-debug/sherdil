@@ -423,39 +423,45 @@ function frame(now: number): void {
   if (screen.at === 'play' && world) {
     while (acc >= DT) {
       acc -= DT;
-      const { x: mx, y: my } = movement(controls);
-      const input: Input = { mx, my, pick };
-      const was = world.status;
-      if (recorder) record(recorder, world, input);
-      step(world, input);
-      if (world.status !== was) resetInput();
-      if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
-      if (world.status === 'won' || world.status === 'lost') {
-        if (recorder) {
-          recorder.log.end = world.tick;
-          try {
-            keepLastReplay(packLog(recorder.log));
-          } catch {
-            // A very long input gap can exceed the format. Still grant the result.
-            console.warn('Unable to keep this replay in memory.');
-          }
-        }
-        const summary = summarize(save, world);
-        const before = { stars: { ...save.stars } };
-        recordResult(save, summary);
-        persist();
-        guidePending = false;
-        screen = { at: 'result', summary, unlocked: newUnlocks(before, save) };
-        recorder = null;
-        world = null;
-        break;
-      }
+      if (playTick(now) === 'stop') break;
     }
   } else acc = 0;
   draw();
   const btn = buttons[focus];
   if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
   if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0)) invalidate();
+}
+
+function playTick(now: number): 'go' | 'stop' {
+  if (!world) return 'stop';
+  const { x: mx, y: my } = movement(controls);
+  const input: Input = { mx, my, pick };
+  const was = world.status;
+  if (recorder) record(recorder, world, input);
+  step(world, input);
+  if (world.status !== was) resetInput();
+  if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
+  if (world.status === 'won' || world.status === 'lost') {
+    if (recorder) {
+      recorder.log.end = world.tick;
+      try {
+        keepLastReplay(packLog(recorder.log));
+      } catch {
+        // A very long input gap can exceed the format. Still grant the result.
+        console.warn('Unable to keep this replay in memory.');
+      }
+    }
+    const summary = summarize(save, world);
+    const before = { stars: { ...save.stars } };
+    recordResult(save, summary);
+    persist();
+    guidePending = false;
+    screen = { at: 'result', summary, unlocked: newUnlocks(before, save) };
+    recorder = null;
+    world = null;
+    return 'stop';
+  }
+  return 'go';
 }
 
 canvas.addEventListener('pointerdown', (e) => {
