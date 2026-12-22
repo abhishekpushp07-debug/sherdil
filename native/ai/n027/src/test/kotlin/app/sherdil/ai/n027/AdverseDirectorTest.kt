@@ -254,17 +254,20 @@ class AdverseDirectorTest {
             assertFalse(fairPoint(world, Vec2(200.0, 120.0)), "He looks over the wall, $stance")
         }
         // Low cover just before a soldier in a dip: he looks out over it, though a man on the bank cannot see him.
-        val dip = Scenario(
+        // When the bank reaches nearer to him, the ground itself hides the man.
+        fun dip(edge: Double) = Scenario(
             "dip", Size(400.0, 400.0), soldier,
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 197.6, 100.0, 1.0))),
             zones = listOf(
-                Zone(Shape.Box(100.0, 144.0, 200.0, 50.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(100.0, 144.0, 200.0, edge - 144.0), Surface.GROUND, ground = 2.9),
                 Zone(Shape.Box(150.0, 197.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
             ),
         ).world(7)
         for (stance in Stance.entries) {
-            dip.soldier.stance = stance
-            assertFalse(fairPoint(dip, Vec2(200.0, 174.0)), "He only has to stand up, $stance")
+            val open = dip(edge = 184.0).also { it.soldier.stance = stance }
+            assertFalse(fairPoint(open, Vec2(200.0, 174.0)), "He only has to stand up, $stance")
+            val hidden = dip(edge = 194.0).also { it.soldier.stance = stance }
+            assertTrue(fairPoint(hidden, Vec2(200.0, 174.0)), "The bank hides him, $stance")
         }
     }
 
