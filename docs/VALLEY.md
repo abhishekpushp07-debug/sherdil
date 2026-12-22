@@ -202,3 +202,12 @@ The GPU comparisons above were made with desktop Chromium and SwiftShader. Draw 
 - V015.01–03 use the existing normals of the scattered stones and a mineral tint which fades at distance. Matched title, Mission 1 and Mission 3 renders retained the same draw counts, triangle counts and textures.
 - V016.01 turns the opening sentry toward the viewer and eases the camera out. The 196-frame check projects the glove and helmet against the safe area and checks the facing direction of the visor. Both boots stay planted.
 - V016.02 refreshes the default offline portrait with the updated camera and foreground. The Chowki still is unchanged.
+
+## V017 · Inspect a soldier at Chowki
+
+Tap the live portrait or press I to move closer. Drag left or right to turn. The arrows and the A and D keys step 15 degrees. Tap again or press Escape to return. The next Back action opens the regular exit confirmation. The portrait is still on devices without WebGL and has no inspection prompt there.
+
+- V017.01–02 hold the current bearing and release cancelled gestures. Reduced motion changes camera distance immediately.
+- V017.03–04 check helmet clearance through 72 turns at each of five camera distances. Re-entering the menu starts at full length.
+- V017.05–06 connect the controls to the game. In a 360 × 640 reduced-motion Chromium run, one arrow tap followed by the opposite key restored the exact original close-up. Escape restored the original full figure. Drag and the moving camera both worked before opening the mission list.
+- V017.07 blends the lower edge into the menu. The last pixel of the portrait darkens while the first row of the mission button remains untouched.

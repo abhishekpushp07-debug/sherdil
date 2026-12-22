@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fakeCanvas } from './fake-canvas.ts';
+import { inspectionMark } from '../../src/render/inspect.ts';
 import { sentryControl } from '../../src/app/sentry.ts';
 
 test('sentry inspection: taps ease into a held pose and resume without jumping', () => {
@@ -67,4 +69,19 @@ test('sentry inspection: side arrows step in opposite directions without closing
     assert.ok(s.close);
     assert.ok(Math.abs(s.read(550,1,false).angle-(x===666 ? Math.PI/12 : 0))<1e-6);
   }
+});
+
+test('sentry inspection: blend the cropped shoulders and keep the menu buttons untouched', () => {
+  const {c} = fakeCanvas();
+  c.fillStyle = '#fff';
+  c.fillRect(0,0,720,1280);
+  const red = (row: number) => c.getImageData(360,row,1,1).data[0]!;
+  inspectionMark(c,false,0);
+  assert.equal(red(599),255);
+  inspectionMark(c,true,1);
+  assert.equal(red(493),255);
+  assert.ok(red(543)<250 && red(543)>80);
+  assert.ok(red(599)<16);
+  assert.equal(red(600),255);
+  assert.equal(c.globalAlpha,1);
 });

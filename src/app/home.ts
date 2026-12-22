@@ -182,7 +182,7 @@ export function createHomeController(options: HomeOptions) {
         drawSoldier(c, 0, 0, angle, null, false, look);
         c.restore();
       }
-      if (enabled()) inspectionMark(c,turn.close);
+      if (enabled()) inspectionMark(c,turn.close,zoom);
       const pressed = options.getPressed(now);
       if (pressed?.content === 'menu.endless' && !view.endlessOpen) {
         text(c, options.t('home.endless.locked'), 472, 1165, 27, '#ffd284', 'center', true);
