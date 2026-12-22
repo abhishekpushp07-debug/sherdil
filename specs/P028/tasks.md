@@ -25,6 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.21 [SOL] [T1] Apply the time scale in the loop
 - [x] P028.22 [SOL] [T1] Check the four lines in three languages (repaired)
 - [x] P028.23 [SOL] [T2] Fit every prompt inside the panel
+- [x] P028.26 [SOL] [T1] Keep the design dictionary aligned with the guidance
 - [ ] P028.24 [SOL] [T5] Play the first mission as a newcomer
 - [ ] P028.25 [SOL] [T2] Phase gate: converge phase 28
 
@@ -252,3 +253,12 @@ Do:     1. Walk the spec success list and point at the code or test for each lin
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no code or test behind it is missing work, so add a line instead of arguing it passes.
+
+### P028.26  Keep the design dictionary aligned with the guidance   [SOL] [T1]
+Goal:   Mirror the updated movement and cover help plus eight new enemy lines.
+Read:   design/data.json
+Change: design/data.json
+Do:     Update only the affected language arrays and compare all runtime keys.
+Check:  npm run validate
+Expect: The shipped dictionary matches.
+If stuck: Keep the same indicators in both game views.
