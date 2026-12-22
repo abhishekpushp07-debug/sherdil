@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { addBlast, fireWeapons, updateBlasts, updateSaathi, vision } from '../../src/core/combat.ts';
+import { addBlast, fireWeapons, updateBlasts, updateSaathi, updateShots, vision } from '../../src/core/combat.ts';
 import { DT, PLAYER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
@@ -210,4 +210,23 @@ test('weather: boulders roll on the clock', () => {
     assert.ok(rock.pos.x >= 40 && rock.pos.x <= w.m.size.w - 40);
     assert.deepEqual(rock.vel, { x: 0, y: rockfall.speed });
   }
+});
+
+function rollBoulder(w: World, above: number): void {
+  const rockfall = w.m.modifiers.rockfall;
+  assert.ok(rockfall);
+  w.shots.push({
+    side: 'rock', pos: { x: w.p.pos.x, y: w.p.pos.y - above },
+    vel: { x: 0, y: rockfall.speed }, damage: rockfall.damage, pierce: 0, life: 9, r: 24, hit: [],
+  });
+  for (let tick = 0; tick < 2 / DT; tick++) updateShots(w);
+}
+
+test('weather: a boulder hurts only once', () => {
+  const w = fresh(9, true);
+  const hp = w.p.hp;
+  rollBoulder(w, 60);
+  assert.equal(w.events.filter(({ type }) => type === 'hurt').length, 1);
+  assert.equal(w.p.hp, hp - w.m.modifiers.rockfall!.damage * w.m.scale.dmg);
+  assert.ok(w.shots[0]!.pos.y > w.p.pos.y);
 });
