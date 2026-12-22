@@ -5,9 +5,6 @@ enum class ItemKind(val id: String) {
     THROWABLE("throwable"), HEALTH("health"), INTEL("intel"), KEY("key"),
 }
 
-/** How rare a find is, from the plainest to the best. */
-enum class Tier(val id: String) { AAM("aam"), ACHHA("achha"), DURLABH("durlabh"), KHAAS("khaas") }
-
 /** Gear that has its own place on the body instead of in the bag. */
 enum class Wear(val id: String) { VEST("vest"), HELMET("helmet"), PACK("pack") }
 
@@ -28,7 +25,7 @@ data class ItemRow(
 }
 
 // Guns and rounds take their weight and their limit from the tables that already hold them.
-private fun gun(weapon: Weapon, tier: Tier) = ItemRow(weapon.id, ItemKind.WEAPON, weapon.weight, tier)
+private fun gun(weapon: Weapon) = ItemRow(weapon.id, ItemKind.WEAPON, weapon.weight, weapon.tier)
 
 private fun rounds(calibre: Calibre, type: String, tier: Tier) =
     ItemRow("ammo_${calibre.id}_$type", ItemKind.AMMO, calibre.weight, tier, calibre.carry, calibre)
@@ -38,18 +35,18 @@ private fun worn(wear: Wear, level: Int, weight: Double, tier: Tier) =
 
 /** The authored items, in the order of design2/items.json. */
 val ITEM_ROWS: List<ItemRow> = listOf(
-    gun(Weapon.KHUKRI, Tier.AAM),
-    gun(Weapon.PISTOL, Tier.AAM),
-    gun(Weapon.SMG, Tier.AAM),
-    gun(Weapon.SHOTGUN, Tier.ACHHA),
-    gun(Weapon.INSAS, Tier.AAM),
-    gun(Weapon.AK, Tier.AAM),
-    gun(Weapon.CARBINE, Tier.DURLABH),
-    gun(Weapon.LMG, Tier.DURLABH),
-    gun(Weapon.DMR, Tier.DURLABH),
-    gun(Weapon.SNIPER, Tier.KHAAS),
-    gun(Weapon.UBGL, Tier.DURLABH),
-    gun(Weapon.ROCKET, Tier.KHAAS),
+    gun(Weapon.KHUKRI),
+    gun(Weapon.PISTOL),
+    gun(Weapon.SMG),
+    gun(Weapon.SHOTGUN),
+    gun(Weapon.INSAS),
+    gun(Weapon.AK),
+    gun(Weapon.CARBINE),
+    gun(Weapon.LMG),
+    gun(Weapon.DMR),
+    gun(Weapon.SNIPER),
+    gun(Weapon.UBGL),
+    gun(Weapon.ROCKET),
     rounds(Calibre.MM9, "ball", Tier.AAM),
     rounds(Calibre.MM9, "subsonic", Tier.ACHHA),
     rounds(Calibre.MM556, "ball", Tier.AAM),
