@@ -74,15 +74,17 @@ if (process.argv[2] === 'gear') {
   writeFileSync('out/peek.png', canvas.toBuffer('image/png'));
   process.exit(0);
 }
-const mode = process.argv[2];
-const option = process.argv[3];
-const variant = mode === 'squad-cards' && (option === 'medic' || option === 'level') ? option : null;
-const lang = Number(process.argv[variant ? 4 : 3] ?? 2);
-if ((mode !== 'passive-cards' && mode !== 'squad-cards') || (lang !== 0 && lang !== 1 && lang !== 2)) {
-  throw new Error('Usage: node tools/peek.ts gear, squad, uniforms, passive-cards [0|1|2] or squad-cards [medic|level] [0|1|2]');
+const [mode, first, second] = process.argv.slice(2);
+const languageFirst = first === '0' || first === '1' || first === '2';
+const lang = Number((languageFirst ? first : second) ?? 2);
+const variant = languageFirst ? second : first;
+const kind = SAATHI_ORDER.find(id => id === variant);
+if ((mode !== 'passive-cards' && mode !== 'squad-cards') || (lang !== 0 && lang !== 1 && lang !== 2)
+  || (variant !== undefined && (mode !== 'squad-cards' || (variant !== 'level' && kind === undefined)))) {
+  throw new Error('Usage: node tools/peek.ts gear, squad, uniforms, passive-cards [0|1|2] or squad-cards [0|1|2] [level|rifle|marksman|gunner|medic]');
 }
 const world = createWorld(missionById(1), 9, expectedLoadout(1));
-const kinds = variant === 'medic' ? ['medic'] as const : SAATHI_ORDER.filter(kind => kind !== 'medic');
+const kinds = kind ? [kind] : SAATHI_ORDER.filter(id => id !== 'marksman');
 const views = mode === 'passive-cards' ? passiveCards(world)
   : variant === 'level' ? squadLevelCards(world)
     : kinds.map(add => describe({ kind: 'saathi', add, toLevel: 1 }, world));
