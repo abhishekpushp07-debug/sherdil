@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
-import { envelope, makeLoop, musicNew, musicTick, notesDue, playNote, setTrack, startMusic, stopMusic, TRACKS }
+import { envelope, makeLoop, musicNew, musicTick, notesDue, playNote, setDuck, setTrack, startMusic, stopMusic, TRACKS }
   from '../../src/audio/music.ts';
 import type { NoteEvent, TrackName } from '../../src/audio/music.ts';
 import { fakeAudio } from './fake-music.ts';
@@ -251,6 +251,32 @@ test('music: same track does not restart', () => {
   ticks[0]?.();
   assert.equal(state.voices.size, 0);
   assert.equal(fake.oscillators.length, 3);
+});
+
+test('music: duck to 40 percent and back', () => {
+  const fake = fakeAudio();
+  const state = musicNew(fake.context);
+  const master = fake.gains[0]!;
+  const held: number[] = [];
+  Object.assign(master.gain, { cancelAndHoldAtTime: (time: number) => held.push(time) });
+  assert.equal(master.edges[0], fake.destination);
+  assert.equal(master.gain.value, 1);
+  setTrack(state, 'jeet', 71);
+  startMusic(state, () => () => {});
+  const voice = fake.gains[2]!;
+  assert.equal(voice.edges[0], state.channel);
+  assert.equal(fake.gains[1]!.edges[0], master);
+  const notes = voice.gain.points.slice();
+
+  fake.clock.now = 2;
+  setDuck(state, true);
+  setDuck(state, true);
+  assert.deepEqual(master.gain.points, [{ kind: 'linear', value: 0.4, time: 2.2 }]);
+  fake.clock.now = 2.4;
+  setDuck(state, false);
+  assert.deepEqual(held, [2, 2.4]);
+  assert.deepEqual(master.gain.points.at(-1), { kind: 'linear', value: 1, time: 2.6 });
+  assert.deepEqual(voice.gain.points, notes);
 });
 
 test('music: cross-fade takes 1.5 seconds', () => {
