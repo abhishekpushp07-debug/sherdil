@@ -56,3 +56,19 @@ test('sipahi: brain one', () => {
   assert.ok(Math.abs(dist(e.pos, w.p.pos) - (400 - ENEMIES.sipahi.speed)) < 1e-8);
   assert.equal(e.pos.y, start.y);
 });
+
+test('sipahi: brain two', () => {
+  const w = fresh();
+  spawn(w, 'sipahi', w.p.pos, 0, false);
+  const hits: number[] = [];
+  for (let tick = 1; tick <= 3 / DT; tick++) {
+    const previousHp = w.p.hp;
+    updateEnemies(w);
+    if (w.p.hp < previousHp) hits.push(tick);
+  }
+
+  assert.equal(hits.length, 5);
+  assert.equal(hits[0], 1);
+  assert.ok(hits.slice(1).every((tick, i) => (tick - hits[i]!) * DT >= 0.6), hits.join(', '));
+  assert.equal(w.stats.hurtBy.touch, 5 * ENEMIES.sipahi.touch * w.m.scale.dmg);
+});
