@@ -274,6 +274,22 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
   }
 
+  // Sew a shaped panel into bind space, sharing vertices between rows.
+  function panel(bone: Bone, across: number, high: number,
+    sample: (column: number, row: number) => [number,number,number,number,number?,number?,number?], wrap = false) {
+    bind(bone,0);
+    for (let j = 0; j <= high; j++) {
+      const base = positions.length / 3;
+      for (let i = 0; i <= across; i++) {
+        const [x,y,z,tint,light = 1,texU = 0,texV = 0] = sample(i,j);
+        color.setHex(tint);
+        vertex(x,y,z,light,texU,texV);
+      }
+      if (wrap) joins.push(base,base + across);
+      if (j) stitch(base-across-1,across);
+    }
+  }
+
   // A curved anti-glare lens, with a narrow cold horizon reflected under the brow.
   function lens(bone: Bone, side: number) {
     const steps = crowd ? 6 : 10;
@@ -310,7 +326,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
     return result;
   }
-  return { loft, pad, shoulderTab, tube, lathe, tape, lens, tread, geometry, detail };
+  return { loft, pad, shoulderTab, tube, lathe, tape, lens, panel, tread, geometry, detail };
 }
 
 export type Tailor = ReturnType<typeof tailor>;

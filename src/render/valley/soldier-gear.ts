@@ -33,6 +33,31 @@ export function fieldCloth(look: SoldierLook | undefined, detail: boolean): Clot
   return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow, ...kit };
 }
 
+// A continuous polycarbonate visor. The low reflected ridge breaks against
+// a thin band of dawn sky. Darken the wrap under the helmet and at the ears.
+function visor({ panel }: Tailor, head: Rig['head']) {
+  const ridge = [.08,.03,.05,-.015,.035,-.02,.07,-.03,.09,.015,-.105,-.02,.025,.12,-.015,.02,-.055,.015,.04,-.01,.07];
+  const bands = [
+    [0,.023,0x141716],[.01,.004,0x2b2d28],[.065,.001,0x515049],[.103,.002,0x0f1414],
+    [.125,.003,0x142126],[.24,.001,0x32414a],[.32,.001,0x101e28],
+    [.408,.0004,0x243747],[.434,.0004,0x101921],[.46,.0004,0x728998],
+    [.705,.001,0x405f73],[.88,.002,0x192b39],[.906,.001,0x151714],
+    [.96,.001,0x656455],[1,.019,0x171815],
+  ] as const;
+  panel(head,20,bands.length-1,(i,j) => {
+    const t = i/10-1, x = .097*Math.sin(t*1.2)/Math.sin(1.2);
+    const [level, inset, tint] = bands[j]!;
+    const peak = ridge[i]!;
+    const h = level + (j === 6 ? peak*.3 : j >= 7 && j <= 9 ? peak : 0);
+    const bottom = .102 + .023*Math.exp(-x*x*3100) + .01*t**4;
+    const y = bottom + (.158 - .005*t*t - bottom)*h;
+    const z = -.137 + .064*t*t + inset + .003*(2*h-1)**2;
+    const snow = j === 7 && peak > .03;
+    const dawn = j === 9 && t > .15 && t < .6;
+    return [x,y,z,snow ? 0x57717c : dawn ? 0xb09476 : tint,1.1 - .72*t*t];
+  });
+}
+
 function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number, commander = false) {
   const { loft, pad, tube, tape, lens, detail } = cut;
   const { olive, canvas, web } = cloth;
@@ -47,13 +72,12 @@ function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: num
       [.034,.105,.119,-.015],[.049,.098,.119,-.013],[.057,.102,.12,-.012],
       [.076,.097,.115,-.007],[.11,.095,.107],[.147,.089,.099]],.94,true,24);
     loft(head,seam,[[.114,.097,.111],[.123,.1,.113],[.143,.101,.113],[.16,.097,.111]],1,false,24,true);
+    visor(cut,head);
   } else loft(head,dark,[[.117,.093,.107],[.148,.093,.107]]);
   for (const side of [-1,1]) {
-    pad(head, rubber,[side*0.041,0.137,-0.093],[0.093,0.063,0.051],true);
+    if (!detail) pad(head, rubber,[side*0.041,0.137,-0.093],[0.093,0.063,0.051],true);
     if (detail) {
-      lens(head,side);
-      tube(head,dark,[side*.013,.156,-.119],[side*.067,.157,-.117],.002);
-      pad(head,dark,[side*0.095,0.114,0.008],[0.04,0.089,0.078],true);
+      pad(head,dark,[side*0.095,0.114,0.008],[0.04,0.089,0.078],true,8);
       pad(head,olive,[side*0.104,0.114,0.008],[0.041,0.076,0.065],true);
       tape(head,seam,[[side*.069,.025,-.098],[side*.084,.054,-.082],
         [side*.098,.087,-.042],[side*.1,.123,-.025]],[0,0,side*.019]);
