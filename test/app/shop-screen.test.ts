@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { drawShopScreen, gridBoxes, selectShopAt, shopHit, shopScreenNew } from '../../src/app/shop-screen.ts';
+import { drawShopScreen, gridBoxes, previewWearing, selectShopAt, SHOP_PREVIEW_BOX, shopHit, shopScreenNew } from '../../src/app/shop-screen.ts';
 import { ITEMS } from '../../src/app/shop.ts';
 import { tr } from '../../src/core/data/strings.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -66,4 +66,28 @@ test('shop screen: a tile tap selects the item', () => {
   for (const label of ['Barfila Safed', '500 Coins', 'Worn', '10 Stars needed']) assert.ok(labels.includes(label), label);
   assert.ok(marks.some(mark => mark.mode === 'fill' && mark.colour === '#e6bd83'
     && mark.path.some(shape => shape.kind === 'box' && shape.x === 260 && shape.y === 510 && shape.w === 200)));
+});
+
+test('shop screen: preview uses the selected item', () => {
+  const save = newSave();
+  const worn = { ...save.wearing };
+  assert.deepEqual(previewWearing(save.wearing, 'uniforms:snow'), { ...worn, uniform: 'snow' });
+  assert.deepEqual(previewWearing(save.wearing, 'guns:snow'), { ...worn, gun: 'snow' });
+  assert.deepEqual(previewWearing(save.wearing, 'helmets:gold'), { ...worn, helmet: 'gold' });
+  assert.deepEqual(previewWearing(save.wearing, 'helmets:snow'), worn);
+  assert.notEqual(previewWearing(save.wearing, null), save.wearing);
+
+  const state = selectShopAt(shopScreenNew(), 330, 560);
+  const { c, marks } = fakeCanvas();
+  drawShopScreen(c, state, save, tr(2));
+  assert.ok(marks.some(mark => mark.mode === 'fill' && mark.colour === '#dde3e8'
+    && Math.abs(Math.hypot(mark.transform.a, mark.transform.b) - 6) < 1e-8));
+  let custom = 0;
+  drawShopScreen(c, state, save, tr(2), { preview: (_context, bounds, look) => {
+    assert.deepEqual(bounds, SHOP_PREVIEW_BOX);
+    assert.equal(look.body, '#DDE3E8');
+    custom++;
+  } });
+  assert.equal(custom, 1);
+  assert.deepEqual(save.wearing, worn);
 });

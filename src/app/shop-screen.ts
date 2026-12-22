@@ -1,7 +1,7 @@
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawPreview } from '../render/draw.ts';
 import { homeBar } from '../render/home.ts';
-import { lookFor } from '../render/look.ts';
+import { lookFor, type Look } from '../render/look.ts';
 import { box, disc, text, type Ctx } from '../render/primitives.ts';
 import { formatCoins } from './economy.ts';
 import type { Save } from './save.ts';
@@ -10,7 +10,10 @@ import { ITEMS, itemState, totalStars, type ItemId, type ShopItem, type Tab } fr
 
 export type ShopScreenState = Readonly<{ tab: Tab; selected: ItemId | null }>;
 type Label = (key: string) => string;
-type ShopOptions = { backdrop?: HTMLImageElement };
+export type ShopOptions = {
+  backdrop?: HTMLImageElement;
+  preview?: (c: Ctx, bounds: Box, look: Look) => void;
+};
 type ShopHit = { kind: 'tab'; tab: Tab } | { kind: 'item'; id: ItemId } | { kind: 'back' } | { kind: 'action' };
 
 const tabs = ['uniforms', 'guns', 'helmets'] as const;
@@ -34,8 +37,14 @@ const tabBoxes = tabs.map((tab, column) => ({
 }));
 const slots = { uniforms: 'uniform', guns: 'gun', helmets: 'helmet' } as const;
 const defaultWearing = { uniform: 'jungle', gun: 'steel', helmet: 'standard' };
-const tileLooks = new Map(ITEMS.map(item => [item.id,
-  lookFor({ ...defaultWearing, [slots[item.tab]]: item.rowId })]));
+const catalogue = new Map<string, ShopItem>(ITEMS.map(item => [item.id, item]));
+
+export function previewWearing(wearing: Readonly<Save['wearing']>, id: string | null): Save['wearing'] {
+  const item = id === null ? undefined : catalogue.get(id);
+  return item ? { ...wearing, [slots[item.tab]]: item.rowId } : { ...wearing };
+}
+
+const tileLooks = new Map(ITEMS.map(item => [item.id, lookFor(previewWearing(defaultWearing, item.id))]));
 
 export function gridBoxes(items: readonly ShopItem[]): (Box & { id: ItemId })[] {
   const columns = 3, tileHeight = 150, rows = 4;
@@ -97,6 +106,25 @@ function drawButton(c: Ctx, bounds: Box, label: string, selected = false): void 
   text(c, label, x + w / 2, y + h / 2, 27, selected ? NIGHT : PAPER, 'center', true);
 }
 
+function drawShopPreview(c: Ctx, look: Look, preview: ShopOptions['preview']): void {
+  const { x, y, w, h } = SHOP_PREVIEW_BOX;
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, 16);
+  c.clip();
+  if (preview) preview(c, SHOP_PREVIEW_BOX, look);
+  else {
+    const snow = c.createLinearGradient(x, y, x, y + h);
+    snow.addColorStop(0, '#547280');
+    snow.addColorStop(1, '#e0ecee');
+    c.fillStyle = snow;
+    c.fillRect(x, y, w, h);
+    drawPreview(c, x + w / 2, y + 170, look);
+  }
+  c.restore();
+  box(c, x, y, w, h, 'transparent', '#b6b7a4', 16);
+}
+
 function lock(c: Ctx, x: number, y: number): void {
   c.beginPath();
   c.arc(x, y - 4, 5, Math.PI, 0);
@@ -136,6 +164,7 @@ export function drawShopScreen(c: Ctx, state: ShopScreenState, save: Save, t: La
   homeBar(c, coinsBox, 'coins', `${t('reward.coins')} ${formatCoins(save.coins)}`, 0);
   homeBar(c, starsBox, 'stars', `${t('records.stars')} ${stars}`, stars / 60);
   text(c, t('menu.shop'), 40, 126, 38, GOLD, 'left', true);
+  drawShopPreview(c, lookFor(previewWearing(save.wearing, state.selected)), options.preview);
   for (const bounds of tabBoxes) drawButton(c, bounds, t(`shop.${bounds.tab}`), bounds.tab === state.tab);
   const items = ITEMS.filter(item => item.tab === state.tab);
   for (const [index, bounds] of gridBoxes(items).entries()) {
