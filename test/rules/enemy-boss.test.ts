@@ -114,3 +114,18 @@ test('boss: brain three', () => {
   assert.ok(first >= 4 / DT && first <= 4 / DT + 1);
   assert.ok(second - first >= 6 / DT && second - first <= 6 / DT + 1);
 });
+
+test('boss: falls and is counted', () => {
+  const w = fresh();
+  const pos = { x: w.p.pos.x + 300, y: w.p.pos.y };
+  const boss = spawn(w, 'boss', pos, 0, false);
+  const damage = boss.hp;
+  hurtEnemy(w, boss, damage);
+  hurtEnemy(w, boss, damage);
+
+  assert.equal(boss.hp, 0);
+  assert.equal(w.stats.kills, 1);
+  assert.equal(w.stats.byKind.boss, 1);
+  assert.deepEqual(w.pickups, []);
+  assert.deepEqual(w.events, [{ type: 'kill', kind: 'boss', pos }]);
+});
