@@ -1,40 +1,40 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Weapon
 
 /** Both ends of the line he looks along. On an optic they are the two ends of its axis. */
-data class SightLine(val rear: Point, val front: Point)
+data class SightLine(val rear: Vec3, val front: Vec3)
 
 /**
  * The places on one weapon that hands, eye, shoulder and effects use, for a right-handed soldier.
- * A null means that this weapon does not have the part. For the axes see Point.
+ * A null means that this weapon does not have the part. Metres in the frame of what the
+ * right hand holds: +x is to his right, +y up and -z where the muzzle points.
  */
 data class Sockets(
     /** Where the round leaves. A blade has its tip here. */
-    val muzzle: Point,
+    val muzzle: Vec3,
 
     /**
      * Where the middle of the stock meets the shoulder pocket. The rocket's faces down onto the top of the shoulder.
      */
-    val butt: Point? = null,
+    val butt: Vec3? = null,
 
     /** The surface that the left palm presses on. */
-    val support: Point? = null,
+    val support: Vec3? = null,
     val sight: SightLine? = null,
 
     /** The magazine well, the loading port, the feed cover or the breech. */
-    val feed: Point? = null,
+    val feed: Vec3? = null,
 
     /** What a hand pulls to work the action. */
-    val bolt: Point? = null,
+    val bolt: Vec3? = null,
 ) {
     /** The middle of the closed right hand. Every weapon is measured from here. */
-    val grip get() = ORIGIN
+    val grip get() = Vec3.ZERO
 }
 
-private val ORIGIN = Point(0.0, 0.0, 0.0)
-
-private fun at(ahead: Double, up: Double, right: Double = 0.0) = Point(right, up, -ahead)
+private fun at(ahead: Double, up: Double, right: Double = 0.0) = Vec3(right, up, -ahead)
 
 /** Proportions typical of each kind of weapon, until a finished mesh gives its own. */
 val SOCKETS: Map<Weapon, Sockets> = mapOf(

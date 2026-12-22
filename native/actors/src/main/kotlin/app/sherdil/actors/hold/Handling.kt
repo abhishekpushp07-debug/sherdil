@@ -1,5 +1,7 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.mix
 import app.sherdil.rules.Feed
 import app.sherdil.rules.Gun
 import app.sherdil.rules.ReloadStage
@@ -8,14 +10,14 @@ import app.sherdil.rules.Weapon
 
 /** Where both palms and the loose parts of the gun are, in the gun's own metres. A null part is out of sight. */
 data class Handling(
-    val left: Point,
-    val right: Point,
+    val left: Vec3,
+    val right: Vec3,
 
-    /** The box that is in the gun, or that he is taking away from it. The point is the one that sits at the feed socket. */
-    val oldBox: Point? = null,
+    /** The box that is in the gun, or that he is taking away from it. It is measured where it meets the feed socket. */
+    val oldBox: Vec3? = null,
 
     /** The box that he is bringing. Once it is in, it is the old one. */
-    val newBox: Point? = null,
+    val newBox: Vec3? = null,
 
     /** How far back the bolt, the slide or the pump is, from 0 for closed to 1. */
     val bolt: Double = 0.0,
@@ -31,7 +33,7 @@ internal class HandWork {
     private var from: Handling? = null
     private var idle = 0
 
-    fun advance(soldier: Soldier, wasLoading: Boolean, seated: Boolean, pouch: Point) {
+    fun advance(soldier: Soldier, wasLoading: Boolean, seated: Boolean, pouch: Vec3) {
         val held = soldier.gun
         if (held?.serial != gun) {
             gun = held?.serial
@@ -61,13 +63,13 @@ internal class HandWork {
         val to = now ?: return null
         val from = before ?: return to
         if (fraction >= 1.0) return to
-        fun part(a: Point?, b: Point?) = if (a == null || b == null) a else blend(a, b, fraction)
+        fun part(a: Vec3?, b: Vec3?) = if (a == null || b == null) a else mix(a, b, fraction)
         return Handling(
-            left = blend(from.left, to.left, fraction),
-            right = blend(from.right, to.right, fraction),
+            left = mix(from.left, to.left, fraction),
+            right = mix(from.right, to.right, fraction),
             oldBox = part(from.oldBox, to.oldBox),
             newBox = part(from.newBox, to.newBox),
-            bolt = from.bolt + (to.bolt - from.bolt) * fraction,
+            bolt = mix(from.bolt, to.bolt, fraction),
         )
     }
 }
@@ -90,23 +92,23 @@ internal fun atRest(gun: Gun): Handling {
     )
 }
 
-private fun reloading(gun: Gun, loading: Loading, from: Handling, pouch: Point) = when (gun.weapon.feed) {
+private fun reloading(gun: Gun, loading: Loading, from: Handling, pouch: Vec3) = when (gun.weapon.feed) {
     Feed.CLOSED_BOLT -> changeBox(gun, loading, from, pouch)
     else -> atRest(gun)
 }
 
 /** From the gun's edge to the palm on a seated box. The SMG's lies on its side, and only the pistol's foot sticks out. */
 private fun boxGrip(weapon: Weapon) = when (weapon) {
-    Weapon.SMG -> Point(-0.08, 0.0, 0.0)
-    Weapon.PISTOL -> Point(0.0, -0.03, 0.0)
-    else -> Point(0.0, -0.08, 0.0)
+    Weapon.SMG -> Vec3(-0.08, 0.0, 0.0)
+    Weapon.PISTOL -> Vec3(0.0, -0.03, 0.0)
+    else -> Vec3(0.0, -0.08, 0.0)
 }
 
 /**
  * The left hand takes the old box to the pouch and comes back with the new one. It never lets a box go, so a reload
  * that is given up always has one to put back.
  */
-private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Point): Handling {
+private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Vec3): Handling {
     val rest = atRest(gun)
     val well = SOCKETS.getValue(gun.weapon).feed!!
     val grip = boxGrip(gun.weapon)
@@ -114,17 +116,17 @@ private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Point):
     val clear = seated + grip * (SHORT_OF_SEAT / grip.length)
     val share = loading.share
     return when (loading.stage) {
-        ReloadStage.START -> rest.copy(left = blend(from.left, seated, smooth(share)))
+        ReloadStage.START -> rest.copy(left = mix(from.left, seated, smooth(share)))
         ReloadStage.MID -> if (share < 0.5) {
             val palm = along(smooth(share * 2), seated, clear, pouch)
             rest.copy(left = palm, oldBox = palm - grip)
         } else {
-            val palm = blend(pouch, clear, smooth(share * 2 - 1))
+            val palm = mix(pouch, clear, smooth(share * 2 - 1))
             rest.copy(left = palm, oldBox = null, newBox = palm - grip)
         }
         // It goes in faster and faster, so it is plainly open until the tick that seats it.
         ReloadStage.END -> {
-            val palm = blend(clear, seated, share * share)
+            val palm = mix(clear, seated, share * share)
             rest.copy(left = palm, oldBox = null, newBox = if (share == 1.0) well else palm - grip)
         }
     }
@@ -136,7 +138,7 @@ private fun returning(gun: Gun, from: Handling, ticks: Int): Handling {
     val well = SOCKETS.getValue(gun.weapon).feed!!
     val box = from.oldBox ?: from.newBox
     if (box == null || box == well) {
-        return if (ticks >= HOME_TICKS) rest else rest.copy(left = blend(from.left, rest.left, ticks / HOME_TICKS.toDouble()))
+        return if (ticks >= HOME_TICKS) rest else rest.copy(left = mix(from.left, rest.left, ticks / HOME_TICKS.toDouble()))
     }
     if (ticks >= PUT_BACK_TICKS) return rest
     val grip = boxGrip(gun.weapon)
@@ -146,6 +148,17 @@ private fun returning(gun: Gun, from: Handling, ticks: Int): Handling {
     val isIn = share * (back + (rest.left - seated).length) >= back
     val left = along(share, from.left, seated, rest.left)
     return rest.copy(left = left, oldBox = if (isIn) well else left - grip)
+}
+
+/** The place this much of the way along a broken line, from 0 to 1. */
+private fun along(share: Double, vararg line: Vec3): Vec3 {
+    var left = share * line.asList().zipWithNext { a, b -> (b - a).length }.sum()
+    for (i in 1 until line.size) {
+        val leg = (line[i] - line[i - 1]).length
+        if (left < leg) return mix(line[i - 1], line[i], left / leg)
+        left -= leg
+    }
+    return line.last()
 }
 
 private fun smooth(share: Double) = share * share * (3 - 2 * share)

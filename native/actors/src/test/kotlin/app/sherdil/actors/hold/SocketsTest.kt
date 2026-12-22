@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Feed
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.*
@@ -12,7 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** How far in front of the firing grip a point is. */
-private val Point.ahead get() = -z
+private val Vec3.ahead get() = -z
 
 class SocketsTest {
     private val guns = Weapon.entries - KHUKRI

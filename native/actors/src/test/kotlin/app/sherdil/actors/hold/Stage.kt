@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
@@ -39,7 +40,7 @@ fun hitOnTick(tick: Long) = Rules.BASE.with(Stage.AI) {
 }
 
 /** A pouch on the left of his chest, as seen from a gun at his shoulder. */
-val POUCH = Point(-0.12, -0.30, -0.05)
+val POUCH = Vec3(-0.12, -0.30, -0.05)
 
 /**
  * The farthest a palm may go in one tick: 12 cm, or 3.6 metres a second. A quick reach for something near peaks at two
@@ -49,7 +50,7 @@ const val PALM_LIMIT = 0.12
 
 /** Both hands and every part after each tick of the real rules. The first tick has the number 1. */
 class Film(
-    val world: World, ticks: Int, rules: Rules = Rules.BASE, pouch: Point = POUCH, before: (World) -> Unit = {}, input: (Int) -> Input,
+    val world: World, ticks: Int, rules: Rules = Rules.BASE, pouch: Vec3 = POUCH, before: (World) -> Unit = {}, input: (Int) -> Input,
 ) {
     private val recent = Recent(world.soldier.id)
     private val start = run {
@@ -73,4 +74,4 @@ class Film(
         .map { maxOf(gap(this[it].left, this[it - 1].left), gap(this[it].right, this[it - 1].right)) to it }.maxBy { it.first }
 }
 
-fun gap(a: Point, b: Point) = (a - b).length
+fun gap(a: Vec3, b: Vec3) = (a - b).length
