@@ -77,3 +77,20 @@ test('revive offer: a watched ad revives the soldier', async () => {
   assert.deepEqual(await runRevive(ads, world), { kind: 'refused' });
   assert.deepEqual(asks, ['revive']);
 });
+
+test('revive offer: a failed ad goes to lose', async () => {
+  const failures: Ads['showRewarded'][] = [
+    async () => ({ kind: 'closed' }),
+    async () => ({ kind: 'unavailable' }),
+    async () => ({ kind: 'refused' }),
+    async () => { throw new Error('reward display failed'); },
+    () => { throw new Error('reward interface failed'); },
+  ];
+  for (const showRewarded of failures) {
+    const ads: Ads = { isReady: () => true, showInterstitial: async () => ({ kind: 'unavailable' }), showRewarded };
+    const world = fallen();
+    const before = structuredClone(world);
+    assert.deepEqual(await runRevive(ads, world), { kind: 'refused' });
+    assert.deepEqual(world, before);
+  }
+});

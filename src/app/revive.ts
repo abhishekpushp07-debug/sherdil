@@ -37,6 +37,11 @@ export function offerTap(offer: Offer, point: Readonly<Vec>): Offer {
 
 export async function runRevive(ads: Ads, world: World): Promise<Extract<Offer, { kind: 'accepted' | 'refused' }>> {
   if (!shouldOffer(world, true)) return { kind: 'refused' };
-  const result = await ads.showRewarded('revive');
-  return result.kind === 'earned' && revive(world) ? { kind: 'accepted' } : { kind: 'refused' };
+  let earned: boolean;
+  try {
+    earned = (await ads.showRewarded('revive')).kind === 'earned';
+  } catch {
+    return { kind: 'refused' };
+  }
+  return earned && revive(world) ? { kind: 'accepted' } : { kind: 'refused' };
 }
