@@ -1,6 +1,8 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import java.util.concurrent.Callable
@@ -26,4 +28,9 @@ private fun meets(a: Vec2, b: Vec2, box: Shape.Box): Boolean {
     if (maxOf(a.x, b.x) < box.x || minOf(a.x, b.x) > box.x + box.w || maxOf(a.y, b.y) < box.y || minOf(a.y, b.y) > box.y + box.h) return false
     val sides = listOf(box.x, box.x + box.w).flatMap { x -> listOf(box.y, box.y + box.h).map { y -> (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) } }
     return sides.min() <= 0.0 && sides.max() >= 0.0
+}
+
+/** Brings in every squad that is due as soon as it has a fair entry. In the game the director decides when. */
+fun Rules.withArrivals() = with(Stage.DAMAGE) { world ->
+    for (due in Squads.of(world).due) fairEntry(world, due)?.let { arrive(world, due, it) }
 }

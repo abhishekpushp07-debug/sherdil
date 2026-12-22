@@ -2,7 +2,10 @@ package app.sherdil.save
 
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Options
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Zone
 import app.sherdil.rules.scenarios.range
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -45,9 +48,20 @@ class HeaderTest {
     }
 
     @Test
-    fun `Header · a save from before the scenario was edited never opens in the new one`() {
-        val moved = range().let { it.copy(foes = listOf(it.foes[0].copy(pos = Vec2(30.0, 94.0))) + it.foes.drop(1)) }
-        assertIs<Reading.ScenarioChanged>(records(scenario = moved).read(saved))
+    fun `Header · newer rules may name a difficulty this game has never heard of`() {
+        assertIs<Reading.TooNew>(records(rules = 8).read(saved.withText("COMMANDO", "COMMANDX").resealed()))
+    }
+
+    @Test
+    fun `Header · a save from before the ground was changed never opens on the new ground`() {
+        val snowed = range().copy(zones = listOf(Zone(Shape.Box(0.0, 0.0, 60.0, 60.0), Surface.SNOW, ground = 2.0)))
+        assertIs<Reading.MapChanged>(records(scenario = snowed).read(saved))
+    }
+
+    @Test
+    fun `Header · moving a foe or a bandage in an update costs no player his save`() {
+        val moved = range().let { it.copy(foes = it.foes.map { foe -> foe.copy(pos = Vec2(1.0, 1.0)) }, items = emptyList(), cover = emptyList()) }
+        assertSameWorld(played(ticks = 12, Options(Difficulty.COMMANDO)), records(scenario = moved).opened(saved).world)
     }
 
     @Test
