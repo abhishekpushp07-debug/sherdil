@@ -1,8 +1,15 @@
+import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
+import { drawScreen } from './drawScreen.ts';
+import { SCREENS } from './screens.ts';
 import { drawFlagScene, type PeakView, type RidgeArt } from '../render/flag.ts';
-import { type Ctx } from '../render/primitives.ts';
+import { box, line, text, type Ctx } from '../render/primitives.ts';
 import { canSkip, flagPose, toneDue } from './endings.ts';
 
+const layout = SCREENS.find(s => s.id === 'flag')!;
+const caption = { ...layout, elements: layout.elements.filter(e => e.content === 'story.end1') };
+
 type Options = {
+  t?: (key: string) => string;
   art?: () => RidgeArt;
   live?: PeakView;
   reduced?: () => boolean;
@@ -34,7 +41,15 @@ export function createFlag(play: (name: 'tiranga') => void, options: Options = {
     draw(c: Ctx, now: number) {
       if (previous !== undefined) update((now - previous) / 1000);
       previous = now;
-      drawFlagScene(c, options.reduced?.() ? 8 : elapsed, art, options.live);
+      const atRest = flagPose(elapsed).done || !!options.reduced?.();
+      drawFlagScene(c, atRest ? 8 : elapsed, art, options.live);
+      line(c, 40, 921, 680, 921, GOLD, 2);
+      if (!options.t) return;
+      if (atRest) drawScreen(c, caption, options.t);
+      if (!canSkip(elapsed)) return;
+      const label = options.t(atRest ? 'story.next' : 'menu.skip');
+      if (atRest) box(c, 193, 1134, 334, 88, GOLD, undefined, 13);
+      text(c, label, 360, 1178, atRest ? 31 : 26, atRest ? NIGHT : PAPER, 'center', true);
     },
     action() { return { kind: 'stay' } as const; },
     tap() { return canSkip(elapsed); },

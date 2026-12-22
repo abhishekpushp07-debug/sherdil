@@ -775,6 +775,7 @@ const briefing = createBriefController({
 });
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const flag = createFlag(play, {
+  t: L,
   reduced: () => !!reducedMotion?.matches,
   live: valley.onPeak,
   leave: valley.dismiss,

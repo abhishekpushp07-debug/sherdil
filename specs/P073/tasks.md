@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.08 [SOL] [T1] Open the flag after winning mission 10
 - [x] P073.09 [SOL] [T1] Prove the flag stays upright
 - [x] P073.10 [SOL] [T1] Prove the flag never touches ground
-- [ ] P073.11 [SOL] [T5] Show the first ending card
+- [x] P073.11 [SOL] [T5] Show the first ending card (repaired)
 - [ ] P073.12 [SOL] [T1] Show the homecoming card after mission 20
 - [ ] P073.13 [SOL] [T5] Check the ending cards in three languages
 - [ ] P073.14 [SOL] [T1] Show Part 2 cards after first mission 10 win
@@ -121,7 +121,7 @@ If stuck: While the pole is still short the cloth must be absent, not lying down
 ### P073.11  Show the first ending card   [SOL] [T5]
 Goal:   After the flag, one card shows the morning line under the finished picture.
 Read:   src/app/flag.ts, design/screens.json, src/web/main.ts
-Change: src/app/flag.ts, design/screens.json
+Change: src/app/flag.ts, src/web/main.ts
 Do:     1. Show story.end1 in the text box listed for screen flag. 2. Keep the scene visible above the text and do not cover the flag. 3. Let a tap move on once skipping is allowed.
 Check:  LOOK: ?dev=1, import missions 1 to 9 won, start mission 10, press v: line sits below flag.
 Expect: the card text under the flag, not over it
