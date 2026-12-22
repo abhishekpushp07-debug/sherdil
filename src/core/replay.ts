@@ -1,6 +1,6 @@
 import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from './data/arsenal.ts';
 import { ENDLESS, MISSIONS, missionById } from './data/missions.ts';
-import { createWorld, step } from './sim.ts';
+import { createWorld, revive, step } from './sim.ts';
 import { stick } from './stick.ts';
 import type { Input, Loadout, World } from './types.ts';
 
@@ -11,6 +11,7 @@ export type InputLog = {
   readonly mission: number;
   readonly loadout: Loadout;
   end: number;
+  reviveAt?: number;
   readonly entries: [tick: number, mx: number, my: number, pick: number][];
 };
 
@@ -74,16 +75,20 @@ export function nextInput(player: ReplayPlayer, world: World): Input {
   return { mx: player.mx, my: player.my, pick };
 }
 
-/** Run through end ticks, including a recorded choice at the last tick. */
+/** Run through end ticks, including a recorded choice or revival at the last tick. */
 export function playLog(log: InputLog): World {
-  if (!Number.isSafeInteger(log.end) || log.end < 0) throw new Error('replay: invalid end tick');
+  const { end, reviveAt } = log;
+  if (!isCount(end)) throw new Error('replay: invalid end tick');
+  if (reviveAt !== undefined && !isReviveTick(reviveAt, end)) throw new Error('replay: invalid revive tick');
   const world = createWorld(missionById(log.mission), log.seed, log.loadout);
   const player = createPlayer(log);
-  while (world.status === 'choosing' || (world.status === 'playing' && world.tick < log.end)) {
+  while (world.status === 'choosing' || (world.status === 'playing' && world.tick < end)) {
     const input = nextInput(player, world);
     if (world.status === 'choosing' && !world.choices[input.pick]) break;
     step(world, input);
+    if (world.tick === reviveAt && !revive(world)) break;
   }
+  if (reviveAt !== undefined && !world.revived) throw new Error('replay: revive tick does not match a health defeat');
   return world;
 }
 
@@ -108,6 +113,10 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function isReviveTick(value: unknown, end: number): value is number {
+  return isCount(value) && value > 0 && value <= end;
+}
+
 function hasIds<T extends string>(value: unknown, allowed: readonly T[]): value is T[] {
   return Array.isArray(value) && value.every((id: unknown) => allowed.some((candidate) => candidate === id));
 }
@@ -115,15 +124,18 @@ function hasIds<T extends string>(value: unknown, allowed: readonly T[]): value 
 function readHeader(value: unknown): PackedLog | BadLog {
   if (!isObject(value)) return bad('Invalid replay header');
   if (value.v !== 1) return bad('Unsupported replay version');
-  const { mission, seed, end, loadout, entries } = value;
+  const { mission, seed, end, loadout, entries, reviveAt } = value;
   if (!isCount(mission) || (mission !== ENDLESS.id && !MISSIONS.some((item) => item.id === mission))) return bad('Unknown replay mission');
   if (typeof seed !== 'number' || !Number.isFinite(seed)) return bad('Invalid replay seed');
   if (!isCount(end)) return bad('Invalid replay end tick');
+  if (reviveAt !== undefined && !isReviveTick(reviveAt, end)) return bad('Invalid replay revive tick');
   if (typeof entries !== 'string') return bad('Invalid replay entries');
   if (!isObject(loadout)) return bad('Invalid replay loadout');
   const { weapons, passives, saathi } = loadout;
   if (!hasIds(weapons, WEAPON_IDS) || !hasIds(passives, PASSIVE_IDS) || !hasIds(saathi, SAATHI_ORDER)) return bad('Invalid replay loadout');
-  return { v: 1, mission, seed, end, loadout: { weapons, passives, saathi }, entries };
+  const header: PackedLog = { v: 1, mission, seed, end, loadout: { weapons, passives, saathi }, entries };
+  if (reviveAt !== undefined) header.reviveAt = reviveAt;
+  return header;
 }
 
 function axisCode(axis: number): number {
@@ -156,8 +168,9 @@ function bad(reason: string): BadLog {
 }
 
 export function packLog(log: InputLog): string {
-  const { v, seed, mission, loadout, end } = log;
+  const { v, seed, mission, loadout, end, reviveAt } = log;
   if (!isCount(end)) throw new Error('replay: invalid end tick');
+  if (reviveAt !== undefined && !isReviveTick(reviveAt, end)) throw new Error('replay: invalid revive tick');
   let entries = '';
   let previous = -1;
   for (const [tick, mx, my, pick] of log.entries) {
@@ -186,7 +199,7 @@ export function packLog(log: InputLog): string {
     if (code >= MOVE_COUNT) entries += writeDigits(gap, 3);
     previous = tick;
   }
-  return JSON.stringify({ v, seed, mission, loadout, end, entries });
+  return JSON.stringify({ v, seed, mission, loadout, end, entries, reviveAt });
 }
 
 export function unpackLog(text: string): UnpackedLog {

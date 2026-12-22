@@ -9,7 +9,7 @@ import { botInput } from '../../src/core/bot.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createPlayer, createRecorder, newLog, nextInput, packLog, playLog, record, unpackLog } from '../../src/core/replay.ts';
 import { fingerprint, runMission } from '../../src/core/run.ts';
-import { createWorld, step } from '../../src/core/sim.ts';
+import { createWorld, revive, step } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
 import type { PassiveId, SaathiKind, WeaponId, World } from '../../src/core/types.ts';
 
@@ -240,6 +240,69 @@ test('replay: pack round trip', () => {
   const packed = packLog(log);
   assert.equal(packed.length - empty.length, 2 * log.entries.length);
   assert.deepEqual(unpackLog(packed), { kind: 'ok', log });
+});
+
+test('replay: one health revival round trips', () => {
+  const mission = 7;
+  const seed = 7;
+  const loadout = expectedLoadout(mission);
+  const world = createWorld(missionById(mission), seed, loadout);
+  const recorder = createRecorder(mission, seed, loadout);
+  const { log } = recorder;
+  function finish(mx: number): void {
+    while ((world.status === 'playing' || world.status === 'choosing') && world.tick < 7200) {
+      const input = { mx, my: 0, pick: 0 };
+      record(recorder, world, input);
+      step(world, input);
+    }
+    assert.equal(world.status, 'lost');
+    assert.equal(world.p.hp, 0);
+  }
+
+  finish(0);
+  const defeat = structuredClone(world);
+  const deathTick = world.tick;
+  log.reviveAt = deathTick;
+  assert.ok(revive(world));
+  const resumed = structuredClone(world);
+  finish(0.25);
+  log.end = world.tick;
+  assert.ok(log.end > deathTick);
+  assert.ok(log.entries.some(([tick, mx]) => tick === deathTick && mx === 0.25));
+
+  const packed = packLog(log);
+  const decoded = unpackLog(packed);
+  assert.equal(decoded.kind, 'ok');
+  assert.deepEqual(decoded.log, log);
+  assert.deepEqual(playLog(decoded.log), world);
+  const checkpoint = { ...log, end: deathTick, entries: log.entries.filter(([tick]) => tick <= deathTick) };
+  assert.deepEqual(playLog(checkpoint), resumed, 'reviveAt may equal end');
+
+  const legacy = { ...log };
+  delete legacy.reviveAt;
+  assert.deepEqual(playLog(legacy), defeat);
+  assert.equal(packLog(newLog(1, 7, { weapons: ['insas'], passives: [], saathi: [] })),
+    '{"v":1,"seed":7,"mission":1,"loadout":{"weapons":["insas"],"passives":[],"saathi":[]},"end":0,"entries":""}');
+
+  for (const reviveAt of [0, -1, 0.5, log.end + 1, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity]) {
+    assert.throws(() => packLog({ ...log, reviveAt }), /invalid revive tick/);
+    assert.throws(() => playLog({ ...log, reviveAt }), /invalid revive tick/);
+  }
+  const header: unknown = JSON.parse(packed);
+  assert.ok(typeof header === 'object' && header !== null);
+  for (const reviveAt of [0, -1, 0.5, log.end + 1, Number.MAX_SAFE_INTEGER + 1, '1', null]) {
+    assert.deepEqual(unpackLog(JSON.stringify({ ...header, reviveAt })), { kind: 'bad', reason: 'Invalid replay revive tick' });
+  }
+  assert.throws(() => playLog({ ...log, reviveAt: deathTick - 1 }), /health defeat/);
+  assert.throws(() => playLog({ ...log, reviveAt: deathTick + 1 }), /health defeat/);
+
+  const bridge = newLog(6, seed, expectedLoadout(6));
+  bridge.entries.push([0, 0, 1, -1]);
+  bridge.end = 300;
+  const outside = playLog(bridge);
+  assert.equal(outside.status, 'lost');
+  assert.ok(outside.p.hp > 0);
+  assert.throws(() => playLog({ ...bridge, reviveAt: outside.tick }), /health defeat/);
 });
 
 test('replay: packs gaps and picks', () => {

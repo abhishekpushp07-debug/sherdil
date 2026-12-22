@@ -28,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.23 [SOL] [T1] Finish the mission after refusing
 - [x] P029.24 [SOL] [T1] Offer nothing on the second death
 - [x] P029.27 [SOL] [T1] Keep simultaneous bridge and health losses final
+- [x] P029.28 [SOL] [T1] Replay a health revival at its exact tick
 - [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29
 
 ### P029.01  Add the revived flag to the world   [ASTRA] [T1]
@@ -271,4 +272,13 @@ Change: src/core/sim.ts, src/app/revive.ts, test/app/revive.test.ts
 Do:     Share one eligibility rule for the offer, replay and actual recovery.
 Check:  npm run test:one -- "revive offer: simultaneous"
 Expect: One pass for both reasons the bridge can fall.
+If stuck: Keep the same indicators in both game views.
+
+### P029.28  Replay a health revival at its exact tick   [SOL] [T1]
+Goal:   Retain a valid one-time recovery without changing old replay bytes.
+Read:   src/core/replay.ts, test/app/replay.test.ts
+Change: src/core/replay.ts, test/app/replay.test.ts
+Do:     Only accept a valid recorded health defeat at that tick.
+Check:  npm run test:one -- "replay: one health revival"
+Expect: One pass and existing replay data unchanged.
 If stuck: Keep the same indicators in both game views.
