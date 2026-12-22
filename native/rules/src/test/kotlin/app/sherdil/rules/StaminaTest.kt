@@ -46,7 +46,8 @@ class StaminaTest {
         assertTrue(payForRoll(world))
         assertEquals(100.0 - cost, soldier.stamina)
         soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        assertEquals(65.0, world.play(Input(), 15), "He pays once and does not rest while he rolls")
+        assertEquals(65.0, world.play(Input(), 8), "He pays once and does not rest while he rolls")
+        assertEquals(65.0, world.play(sprint, 7), "Holding sprint while he rolls costs nothing more")
 
         soldier.action = Action.Climb(ticksLeft = 30)
         assertEquals(59.0, world.play(Input(), 30), 1e-9)
@@ -86,7 +87,10 @@ class StaminaTest {
         val roller = open.world(seed = 7)
         roller.sprintUntilEmpty()
         repeat(45) {
-            assertFalse(roller.soldier.copy().also { rested -> rested.stamina = 100.0 }.canRoll, "Refused tick ${it + 1}")
+            // Even a full bar buys no roll before the wait is over.
+            val rested = roller.copy().also { copy -> copy.soldier.stamina = 100.0 }
+            assertFalse(payForRoll(rested), "Refused tick ${it + 1}")
+            assertEquals(100.0, rested.soldier.stamina)
             rules.step(roller, Input())
         }
         assertEquals(21.0, roller.soldier.stamina, 1e-9)
@@ -175,6 +179,10 @@ class StaminaTest {
             roller.soldier.stamina = 35 * factor - 0.001
             assertFalse(payForRoll(roller), "He cannot pay. $what")
         }
+
+        val inHand = carrying(0.8, spare = null)
+        inHand.soldier[Slot.LONG0] = inHand.newGun(Weapon.DMR)
+        assertEquals(85.0, inHand.play(sprint, 30), 1e-9, "The heavy gun is in his hand")
 
         val both = carrying(over, Weapon.DMR)
         assertEquals(81.25, both.play(sprint, 30), 1e-9, "Both together cost 18.75 a second")

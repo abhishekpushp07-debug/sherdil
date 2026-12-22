@@ -6,6 +6,7 @@ import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class ScenarioTest {
     private val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(5.0, 5.0, 2.0, 0.6), id = 1)
@@ -68,6 +69,8 @@ class ScenarioTest {
             oneProblem("Cover #2 has unknown kind $name", broken)
             assertFailsWith<IllegalArgumentException> { broken.world(seed = 7) }
         }
+        // Pieces without an id each get their own.
+        assertNull(placed.world(seed = 7).problem())
         // One bad piece can need two repairs, and the author hears of both.
         assertEquals(
             listOf("Cover 9 has unknown kind cloth_wall", "Cover 9 is outside the map"),

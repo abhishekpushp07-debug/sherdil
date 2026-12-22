@@ -1,0 +1,313 @@
+package app.sherdil.rules
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class FireTest {
+    /** A soldier with one foe to the north of him who outlives any burst. */
+    private fun lane(metres: Double = 10.0, seed: Long = 7): World {
+        val foe = ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 100.0 - metres))
+        val scenario = Scenario("lane", Size(60.0, 120.0), soldier = Vec2(20.0, 100.0), foes = listOf(foe))
+        return scenario.world(seed).apply { foes[0].hp = 1e9 }
+    }
+
+    /** Plays on and answers with the ticks at which the soldier fired, counting from 1. */
+    private fun World.shots(ticks: Int, controls: (Int) -> Input = { Input() }) = (1..ticks).flatMap { tick ->
+        Rules.BASE.step(this, controls(tick))
+        List(events.count { it is Event.Shot }) { tick }
+    }
+
+    private class Busy(val name: String, val start: (Soldier) -> Unit = {}, val controls: (Int) -> Input = { Input() })
+
+    @Test
+    fun `Fire · busy hands cannot fire`() {
+        val fresh = checkNotNull(lane().soldier.gun)
+        assertEquals(listOf(Weapon.INSAS, FireMode.BURST, 0.0, 0.0, 20), listOf(fresh.weapon, fresh.mode, fresh.bloom, fresh.cooldown, fresh.rounds))
+
+        for (busy in listOf(
+            Busy("a sprint") { Input(mx = 1.0, sprint = true) },
+            Busy("changing stance") { tick -> Input(stance = if (tick <= PRONE_TICKS) Stance.PRONE else Stance.STAND) },
+            Busy("changing guns") { tick -> Input(swap = if (tick <= 12) Slot.SIDE else Slot.LONG0) },
+            Busy("a roll", start = { it.action = Action.Roll(0.0, 99) }),
+            Busy("a climb", start = { it.action = Action.Climb(99) }),
+            Busy("a new magazine", start = { it.gun?.rounds = 9 }) { Input(reload = true) },
+        )) {
+            val world = lane().apply { busy.start(soldier) }
+            assertEquals(emptyList(), world.shots(30, busy.controls), "Shots during ${busy.name}")
+            // The same man with free hands fires, so the silence above came from his hands.
+            world.soldier.action = null
+            world.soldier.change = null
+            world.soldier.hand = Slot.LONG0
+            assertEquals(11, world.shots(30).firstOrNull(), "First shot after ${busy.name}")
+        }
+    }
+
+    @Test
+    fun `Fire · a steady aim is not ready while his hands are busy`() {
+        for (busy in listOf(
+            Busy("a sprint", { it.gait = Gait.SPRINT }),
+            Busy("a stance", { it.change = StanceChange(Stance.CROUCH, 5) }),
+            Busy("a swap", { it.action = Action.Swap(Slot.SIDE, 5) }),
+            Busy("a roll", { it.action = Action.Roll(0.0, 5) }),
+            Busy("a climb", { it.action = Action.Climb(5) }),
+            Busy("a new magazine", { it.action = Action.Reload(checkNotNull(it.gun).serial, ReloadStage.START, 5) }),
+            Busy("a khukri", { it.hand = Slot.KHUKRI }),
+        )) {
+            val world = lane()
+            world.shots(11)
+            assertTrue(world.soldier.ready, busy.name)
+            busy.start(world.soldier)
+            assertFalse(world.soldier.ready, busy.name)
+        }
+    }
+
+    private fun World.chance() = with(checkNotNull(soldier.gun)) { hitChance(this@chance, soldier, foes[0], weapon, bloom) }
+
+    @Test
+    fun `Fire · he answers a man who peeks, at half the chance`() {
+        fun peeking(metres: Double, seed: Long = 7) = lane(metres, seed).apply { foes[0].posture = Posture.PEEK }
+        assertEquals(0.37, peeking(30.0).chance(), 1e-12)
+        var saved = 0
+        for (seed in 1L..100L) {
+            val world = peeking(30.0, seed)
+            assertEquals(listOf(11), world.shots(11), "Seed $seed")
+            val draw = Rng(seed).next()
+            assertEquals(draw < 0.37, world.events.any { it is Event.Hit }, "Seed $seed drew $draw")
+            if (draw in 0.37..0.74) saved++
+        }
+        assertTrue(saved > 10, "Peeking saved him only $saved times, so the half chance is hardly tested")
+    }
+
+    @Test
+    fun `Fire · a peeking man too far, too low or too quick gets no shot`() {
+        fun shots(metres: Double, hand: Slot = Slot.LONG0, change: (Foe) -> Unit = {}) = lane(metres).apply {
+            soldier.hand = hand
+            foes[0].posture = Posture.PEEK
+            change(foes[0])
+        }.shots(30).size
+        val prone: (Foe) -> Unit = { it.stance = Stance.PRONE }
+        val crossing: (Foe) -> Unit = { it.velocity = Vec2(2.0, 0.0) }
+
+        assertTrue(shots(20.0, Slot.SIDE) > 0, "A pistol reaches 20 m")
+        assertEquals(0, shots(25.0, Slot.SIDE), "A pistol has 0.37 at 25 m even in the open")
+        assertTrue(shots(78.0) > 0)
+        assertTrue(shots(60.0, change = prone) > 0)
+        assertEquals(0, shots(70.0, change = prone))
+        assertTrue(shots(70.0, change = crossing) > 0)
+        assertEquals(0, shots(78.0, change = crossing))
+    }
+
+    @Test
+    fun `Fire · he watches from behind a wall and fires when he rises`() {
+        val world = lane()
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(19.0, 99.0, 2.0, 0.4))
+        world.soldier.stance = Stance.CROUCH
+        assertEquals(emptyList(), world.shots(40))
+        assertEquals(listOf(5L), world.visible)
+        val shots = world.shots(40) { Input(stance = Stance.STAND) }
+        assertEquals(CROUCH_TICKS + 10, shots.firstOrNull())
+    }
+
+    /** Holds or releases the trigger for some ticks and answers with the ticks at which rounds left, counting from 0. */
+    private fun Gun.pull(ticks: Int, held: Boolean = true) = (0 until ticks).flatMap { tick -> List(trigger(this, held)) { tick } }
+
+    private fun gun(weapon: Weapon, mode: FireMode) = Gun(1, weapon).also { it.mode = mode }
+
+    @Test
+    fun `Fire · bloom grows while firing and recovers after`() {
+        val ak = gun(Weapon.AK, FireMode.AUTO)
+        for (shot in 1..10) {
+            ak.pull(if (shot == 1) 1 else 3)
+            assertEquals(shot * 0.045, ak.bloom, 1e-12, "After $shot shots")
+        }
+        for (idle in 1..30) {
+            ak.pull(1, held = false)
+            assertEquals(maxOf(0.0, 0.45 - maxOf(0, idle - 4) * 0.03), ak.bloom, 1e-12, "After $idle idle ticks")
+        }
+        assertEquals(0.0, ak.bloom)
+
+        ak.pull(58)
+        assertEquals(0.6, ak.bloom)
+        ak.pull(3, held = false)
+        assertEquals(1, ak.pull(1).size)
+        ak.pull(4, held = false)
+        assertEquals(0.6, ak.bloom, "A shot at the cap starts the wait again")
+        ak.pull(1, held = false)
+        assertEquals(0.57, ak.bloom, 1e-12)
+    }
+
+    @Test
+    fun `Fire · a gun on his back steadies as fast as one in his hands`() {
+        val held = lane().apply { soldier.gun?.bloom = 0.6 }
+        val stowed = lane().apply { soldier.gun?.bloom = 0.6 }
+        for (tick in 1..30) {
+            Rules.BASE.step(held, Input(holdFire = true))
+            Rules.BASE.step(stowed, Input(holdFire = true, swap = Slot.SIDE))
+            val expected = maxOf(0.0, 0.6 - maxOf(0, tick - 4) * 1.1 / 30)
+            for (world in listOf(held, stowed)) assertEquals(expected, checkNotNull(world.soldier[Slot.LONG0]).bloom, 1e-12, "Tick $tick")
+        }
+        assertEquals(Slot.SIDE, stowed.soldier.hand)
+    }
+
+    /** Ticks of settling until he is ready. The target is set by hand, so nothing but the settling is at work. */
+    private fun World.ticksToReady() = (1..99).first { settle(this); soldier.ready }
+
+    @Test
+    fun `Fire · settle delays the first shot`() {
+        for ((weapon, ticks) in listOf(
+            Weapon.PISTOL to 6, Weapon.SMG to 7, Weapon.SHOTGUN to 8, Weapon.INSAS to 11, Weapon.AK to 12, Weapon.CARBINE to 8,
+            Weapon.LMG to 18, Weapon.DMR to 23, Weapon.SNIPER to 48, Weapon.UBGL to 15, Weapon.ROCKET to 27,
+        )) {
+            val world = lane()
+            world.soldier.hand = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
+            world.soldier[world.soldier.hand] = world.newGun(weapon)
+            world.soldier.aim.target = 5
+            assertEquals(ticks, world.ticksToReady(), weapon.id)
+        }
+        assertEquals(11, lane().shots(20).first())
+        assertEquals(6, lane().apply { soldier.hand = Slot.SIDE }.shots(20).first())
+    }
+
+    @Test
+    fun `Fire · looking away or losing his hands starts the settling again`() {
+        val world = lane()
+        val soldier = world.soldier
+        fun settled() = world.apply { soldier.aim.target = 5 }.ticksToReady()
+        assertEquals(11, settled())
+        settle(world)
+        assertTrue(soldier.ready, "He stays ready on the same target")
+        val interruptions: Map<String, () -> Unit> = mapOf(
+            "another target" to { soldier.aim.target = 6; settle(world) },
+            "no target" to { soldier.aim.target = null; settle(world) },
+            "a roll" to { soldier.action = Action.Roll(0.0, 1); settle(world); soldier.action = null },
+            "a change of stance" to { soldier.change = StanceChange(Stance.CROUCH, 1); settle(world); soldier.change = null },
+            "a sprint" to { soldier.gait = Gait.SPRINT; settle(world); soldier.gait = Gait.STILL },
+        )
+        for ((name, interrupt) in interruptions) {
+            interrupt()
+            assertFalse(soldier.ready, name)
+            assertEquals(11, settled(), "After $name")
+        }
+        soldier.aim.target = 6
+        assertFalse(soldier.ready, "A new target is never ready before its settling")
+        repeat(5) { settle(world) }
+        assertEquals(11, settled(), "Back to the first target half way through the second")
+    }
+
+    @Test
+    fun `Fire · modes differ in rounds and bloom`() {
+        val (single, burst, auto) = listOf(FireMode.SINGLE, FireMode.BURST, FireMode.AUTO).map { gun(Weapon.AK, it) }
+        assertEquals(listOf(0, 12, 24, 36, 48, 60, 72, 84), single.pull(90))
+        assertEquals(listOf(0, 3, 6, 18, 21, 24, 36, 39, 42, 54, 57, 60, 72, 75, 78), burst.pull(90))
+        assertEquals(List(30) { 3 * it }, auto.pull(90))
+        assertEquals(listOf(0.015, 0.0, 0.6), listOf(single, burst, auto).map { it.bloom }.map { Math.round(it * 1e9) / 1e9 })
+
+        // Neither rate fits whole ticks, and yet a minute holds exactly the authored number of rounds.
+        for ((weapon, rounds) in listOf(Weapon.LMG to 650, Weapon.SMG to 800)) {
+            assertEquals(List(rounds) { it * 1800 / rounds }, gun(weapon, FireMode.AUTO).pull(1800), weapon.id)
+        }
+        // These are fired by hand.
+        for (weapon in listOf(Weapon.UBGL, Weapon.ROCKET)) assertEquals(emptyList(), gun(weapon, FireMode.SINGLE).pull(90), weapon.id)
+    }
+
+    @Test
+    fun `Fire · letting go shortens no pause`() {
+        val ak = gun(Weapon.AK, FireMode.AUTO)
+        assertEquals(listOf(0), ak.pull(1))
+        ak.pull(1, held = false)
+        assertEquals(listOf(1), ak.pull(3), "The next round is due three ticks after the first")
+
+        for (rounds in 1..3) {
+            val burst = gun(Weapon.AK, FireMode.BURST)
+            assertEquals(rounds, burst.pull(rounds * 3 - 2).size)
+            burst.pull(1, held = false)
+            assertEquals(listOf(10, 13, 16), burst.pull(20).take(3), "A full pause of 12 ticks after round $rounds, then a full burst")
+        }
+        val rested = gun(Weapon.AK, FireMode.BURST)
+        rested.pull(1)
+        rested.pull(60, held = false)
+        assertEquals(listOf(0, 3, 6), rested.pull(12), "A long rest owes nothing")
+    }
+
+    /** Ways to hold the trigger or the selector: every rhythm up to 24 ticks, then random ones. */
+    private fun rhythms() = sequence<(Int) -> Boolean> {
+        for (period in 2..24) for (on in 1 until period) for (from in 0 until 3) yield { tick -> (tick + from) % period < on }
+        for (seed in 1L..200L) {
+            val rng = Rng(seed)
+            val flips = BooleanArray(102) { rng.next() < 0.5 }
+            yield { tick -> flips[tick] }
+        }
+    }
+
+    @Test
+    fun `Fire · tapping hold fire never beats a steady burst`() {
+        fun rounds(controls: (Int) -> Input) = lane().apply { soldier.gun?.rounds = 999 }.shots(101, controls).size
+        val steady = rounds { Input() }
+        assertEquals(18, steady)
+        val most = rhythms().maxOf { held -> rounds { tick -> Input(holdFire = held(tick)) } }
+        assertTrue(most <= steady, "Tapping gives $most rounds against $steady")
+    }
+
+    @Test
+    fun `Fire · the mode changes only to a listed one`() {
+        val world = lane()
+        fun ask(mode: FireMode?) = Rules.BASE.step(world, Input(holdFire = true, mode = mode))
+        fun mode() = world.soldier.gun?.mode
+        for (asked in listOf(FireMode.AUTO, null, FireMode.BURST)) {
+            ask(asked)
+            assertEquals(FireMode.BURST, mode(), "INSAS asked for $asked")
+        }
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
+        for ((asked, given) in listOf(
+            FireMode.AUTO to FireMode.AUTO, null to FireMode.AUTO, FireMode.SINGLE to FireMode.SINGLE, FireMode.BURST to FireMode.BURST,
+        )) {
+            ask(asked)
+            assertEquals(given, mode(), "AK asked for $asked")
+        }
+        world.soldier.hand = Slot.KHUKRI
+        ask(FireMode.SINGLE)
+        assertEquals(null, mode())
+    }
+
+    @Test
+    fun `Fire · switching the mode never beats a steady burst`() {
+        fun rounds(weapon: Weapon, controls: (Int) -> Input) = lane().apply {
+            soldier[Slot.LONG0] = newGun(weapon).also { it.rounds = 999 }
+        }.shots(101, controls).size
+        for (weapon in listOf(Weapon.INSAS, Weapon.AK)) {
+            val steady = rounds(weapon) { Input() }
+            val most = rhythms().maxOf { first ->
+                rounds(weapon) { tick -> Input(mode = if (first(tick)) FireMode.SINGLE else FireMode.BURST) }
+            }
+            assertTrue(most <= steady, "Switching a ${weapon.id} gives $most rounds against $steady")
+        }
+        // Bloom, not the trigger, limits how many rounds he fires on auto, so here each gap counts.
+        for (other in listOf(FireMode.SINGLE, FireMode.BURST)) {
+            val gaps = rhythms().flatMap { first ->
+                val ak = lane().apply { soldier[Slot.LONG0] = newGun(Weapon.AK) }
+                ak.shots(101) { tick -> Input(mode = if (first(tick)) other else FireMode.AUTO) }.zipWithNext { a, b -> b - a }
+            }
+            assertEquals(3, gaps.min(), "Fewest ticks between rounds, switching between auto and $other")
+        }
+    }
+
+    @Test
+    fun `Fire · a change of mode alone survives a replay`() {
+        val scenario = Scenario("lane", Size(60.0, 120.0), Vec2(20.0, 100.0), foes = listOf(ScenarioFoe(5, FoeKind.BHAARI, Vec2(20.0, 90.0))))
+        val world = scenario.world(seed = 7)
+        val log = InputLog("lane", seed = 7)
+        repeat(60) { tick ->
+            val input = Input(mode = if (tick == 13) FireMode.SINGLE else null)
+            log.record(world, input)
+            Rules.BASE.step(world, input)
+        }
+        assertEquals(listOf(13L, 14L), log.entries.map { it.first })
+        val again = log.play(scenario, Rules.BASE)
+        assertEquals(FireMode.SINGLE, again.soldier.gun?.mode)
+        assertEquals(world.fingerprint(), again.fingerprint())
+        val without = InputLog("lane", 7, end = log.end).play(scenario, Rules.BASE)
+        assertTrue(checkNotNull(without.soldier.gun).rounds < checkNotNull(world.soldier.gun).rounds, "Single uses fewer rounds than burst")
+    }
+}

@@ -12,6 +12,9 @@ data class ScenarioItem(val id: Long, val itemId: String, val pos: Vec2, val cou
 
 data class ScenarioFoe(val id: Long, val kind: FoeKind, val pos: Vec2, val routine: Routine = Routine.Stand)
 
+/** Someone who takes no part in the fight. Nothing can hurt him. */
+data class ScenarioCivilian(val id: Long, val pos: Vec2)
+
 /** What the soldier wears at the start. Each piece is new. */
 data class Kit(val vest: ArmourLevel? = null, val helmet: ArmourLevel? = null)
 
@@ -27,8 +30,9 @@ data class Scenario(
     val weather: Weather = Weather.CLEAR,
     val lamps: List<Vec2> = emptyList(),
     val kit: Kit = Kit(),
+    val civilians: List<ScenarioCivilian> = emptyList(),
 ) {
-    private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id }
+    private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id } + civilians.map { it.id }
 
     /** Everything that stops this scenario from being played, in words an author can act on. */
     fun problems(): List<String> {
@@ -47,14 +51,23 @@ data class Scenario(
                     soldier in piece.shape -> add("Soldier starts inside cover $label")
                 }
                 for (foe in foes) if (foe.pos in piece.shape) add("Foe ${foe.id} starts inside cover $label")
+                for (civilian in civilians) if (civilian.pos in piece.shape) add("Civilian ${civilian.id} starts inside cover $label")
             }
-            for (item in items) if (item.pos !in map) add("Item ${item.id} is outside the map")
+            for (item in items) {
+                if (item.pos !in map) add("Item ${item.id} is outside the map")
+                val row = itemRow(item.itemId)
+                if (row == null) add("Item ${item.id} has the unknown id ${item.itemId}")
+                // A weapon on the ground is one real gun with its own rounds, so a second one needs its own item.
+                if (item.count < 1) add("Item ${item.id} needs a count of 1 or more")
+                else if (row?.kind == ItemKind.WEAPON && item.count > 1) add("Item ${item.id} is a weapon, so its count must be 1")
+            }
             for (foe in foes) {
                 if (foe.pos !in map) add("Foe ${foe.id} is outside the map")
                 if (foe.routine is Routine.Patrol && foe.routine.points.any { it !in map }) {
                     add("Foe ${foe.id} patrols outside the map")
                 }
             }
+            for (civilian in civilians) if (civilian.pos !in map) add("Civilian ${civilian.id} is outside the map")
             lamps.forEachIndexed { index, lamp -> if (lamp !in map) add("Lamp #${index + 1} is outside the map") }
             zones.forEachIndexed { index, zone ->
                 if (!zone.shape.isSolid() || !zone.shape.fitsIn(map)) add("Zone #${index + 1} does not fit the map")
@@ -84,6 +97,7 @@ data class Scenario(
             soldier = man,
             nextId = nextId,
             foes = foes.map { Foe(it.id, it.kind, it.pos, it.kind.hp, it.routine.copy()) },
+            civilians = civilians.map { Civilian(it.id, it.pos) },
             items = items,
             cover = cover,
             zones = zones,

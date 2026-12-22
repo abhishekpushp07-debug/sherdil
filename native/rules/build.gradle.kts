@@ -68,6 +68,14 @@ toolTask("picture", "Draws a scenario from above into build/: --args=\"range 60\
     systemProperty("java.awt.headless", "true")
 }
 
+toolTask("lootPicture", "Draws things of every tier and the load into build/lootground.png", "LootPictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
+toolTask("ammoPicture", "Draws the rifle with 4 and with 6 rounds into build/", "AmmoPictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
 tasks.check {
     dependsOn(golden)
 }
