@@ -1098,3 +1098,5 @@ P079.09 | missing file | The header and lower panels own the HUD layout.
 P079.11 | missing file | Mirror projected warnings as well as the tactical HUD and live touch target.
 
 P079.14 | missing file | The scrim is owned by the field header.
+
+P079.16 | missing file | Separate preference checks into comfort-options.test.ts. Old same-tick resets in two tests contradicted the flash limit. Preserve the original lifetime and check the new repeat guard.

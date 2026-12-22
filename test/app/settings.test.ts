@@ -87,7 +87,7 @@ test('settings shake: stops movement immediately and keeps the hurt glow', () =>
   assert.equal(save.shake, false);
   fxStep(fx, [hit, { type: 'boom', pos: { x: 40, y: 80 }, r: 120, tag: 'shell' }]);
   assert.equal(fx.shake, 0);
-  assert.equal(fx.hurt, glow);
+  assert.ok(fx.hurt > 0 && fx.hurt < glow);
   const reloaded = fxNew();
   applySettings(null, save, { setShake: on => applyShake(reloaded, on) });
   assert.equal(reloaded.shakeOn, false);

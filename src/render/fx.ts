@@ -64,6 +64,7 @@ const BIG_BLAST_SHAKE = 9;
 const HIT_SHAKE = 4;
 const METAL_SPARK = '#555';
 const HURT_SECONDS = 0.35;
+const HURT_RESTART_SECONDS = 0.34;
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
@@ -143,7 +144,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
       case 'fire': fx.fireAge = 0; break;
       case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
       case 'hurt':
-        fx.hurt = HURT_SECONDS;
+        if (HURT_SECONDS - fx.hurt >= HURT_RESTART_SECONDS) fx.hurt = HURT_SECONDS;
         if (fx.shakeOn) fx.shake = Math.max(fx.shake, HIT_SHAKE);
         break;
       case 'levelup':

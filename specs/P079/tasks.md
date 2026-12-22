@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.13 [SOL] [T1] List every HUD text colour pair
 - [x] P079.14 [SOL] [T1] Fix the colour pairs that fail contrast (repaired)
 - [x] P079.15 [SOL] [T1] Keep blinking under three per second
-- [ ] P079.16 [SOL] [T1] Check every other pulse and flash
+- [x] P079.16 [SOL] [T1] Check every other pulse and flash (repaired)
 - [ ] P079.17 [SOL] [T1] Choose how long hold-to-skip takes
 - [ ] P079.18 [SOL] [T1] Use the chosen hold time in the story
 - [ ] P079.19 [SOL] [T1] Make vibration fully optional
@@ -166,7 +166,7 @@ If stuck: One flash is one on plus one off, so two per second means four changes
 ### P079.16  Check every other pulse and flash   [SOL] [T1]
 Goal:   The red hurt edge restarts at most once in 0.34 seconds, and the heartbeat pulses once a second.
 Read:   src/render/fx.ts, src/render/hud.ts, test/app/comfort.test.ts
-Change: src/render/fx.ts, test/app/comfort.test.ts
+Change: src/render/fx.ts, test/app/comfort-options.test.ts, test/app/fx.test.ts, test/app/settings.test.ts
 Do:     1. Write the test "comfort: hurt edge does not strobe", feeding rapid hurt events and counting heartbeat over 90 ticks. 2. In fx.ts do not restart the hurt glow within 0.34 seconds of its last start. 3. Keep the glow strength and length unchanged.
 Check:  npm run test:one -- "comfort: hurt edge does"
 Expect: 1 pass, 0 fail
