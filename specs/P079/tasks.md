@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.05 [SOL] [T1] Give sniper aim lines the same cue
 - [x] P079.06 [SOL] [T1] Calm the screen shake when asked
 - [x] P079.07 [SOL] [T1] Hand comfort choices to the frame drawing (repaired)
-- [ ] P079.08 [SOL] [T1] Scale HUD text to 115 percent
+- [x] P079.08 [SOL] [T1] Scale HUD text to 115 percent (repaired)
 - [ ] P079.09 [SOL] [T5] Make room for the larger HUD text
 - [ ] P079.10 [SOL] [T1] Mirror the pause button for left hands
 - [ ] P079.11 [SOL] [T1] Draw and touch the mirrored pause button
@@ -94,7 +94,7 @@ If stuck: Read the save value each frame rather than copying it at mission start
 ### P079.08  Scale HUD text to 115 percent   [SOL] [T1]
 Goal:   With larger text on, every HUD word and number is 15 percent bigger.
 Read:   src/render/hud.ts, src/render/draw.ts, src/render/comfort.ts
-Change: src/render/hud.ts, src/render/draw.ts, test/app/comfort.test.ts
+Change: src/render/comfort.ts, src/render/draw.ts, src/render/field-header.ts, src/render/field-objective.ts, src/render/field-panels.ts, src/render/hud.ts, src/render/valley/overlay.ts, src/web/main.ts, src/web/valley.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: big text is 1.15 times", also recording drawHud font sizes on the fake canvas. 2. Add hudSize(base, big) in hud.ts returning the rounded size. 3. Give drawHud a last comfort parameter and pass it from drawWorld. 4. Use hudSize for every text call in hud.ts and leave world labels alone.
 Check:  npm run test:one -- "comfort: big text is"
 Expect: 1 pass, 0 fail

@@ -1,4 +1,5 @@
 import { bossShielded } from '../core/foes.ts';
+import { DEFAULT_COMFORT, hudSize, type Comfort } from './comfort.ts';
 import { EDGE, PANEL } from './field-ink.ts';
 import type { World } from '../core/types.ts';
 import type { Fx } from './draw.ts';
@@ -11,10 +12,12 @@ export { goalText } from './field-goals.ts';
 export { PAUSE_BOX };
 export { powerRows, weaponSlots } from './field-panels.ts';
 export { goalTargets, edgeArrow, arrowList, crateTargets } from './hud-edge.ts';
+export { hudSize };
 
-export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null): void {
-  drawHeader(c, w, lang);
-  drawObjective(c, w, lang);
+export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null,
+  comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
+  drawHeader(c, w, lang, comfort);
+  drawObjective(c, w, lang, comfort);
   const fraction = bossView(w);
   if (fraction !== null) {
     const { p } = w;
@@ -25,16 +28,17 @@ export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string,
     // and shows the same percentage. Return that line of space to the field.
     box(c, 145, 166, width, shielded ? 50 : 24, PANEL, EDGE, 7);
     if (shielded) {
-      text(c, lang('hud.boss'), 157, 183, 21, color, 'left', true);
-      text(c, Math.ceil(fraction * 100) + '%', 133 + width, 183, 21, color, 'right', true);
+      const size = hudSize(21, comfort.bigText);
+      text(c, lang('hud.boss'), 157, 183, size, color, 'left', true);
+      text(c, Math.ceil(fraction * 100) + '%', 133 + width, 183, size, color, 'right', true);
     }
     const barY = shielded ? 200 : 174;
     box(c, 157, barY, width - 24, 8, '#bed1ba40', undefined, 3);
     box(c, 157, barY, (width - 24) * fraction, 8, color, undefined, 3);
   }
-  drawWeapons(c, w, lang);
-  drawPowers(c, w, lang);
-  drawRadio(c, fx, lang, radioTop);
+  drawWeapons(c, w, lang, comfort);
+  drawPowers(c, w, lang, comfort);
+  drawRadio(c, fx, lang, radioTop, comfort);
 }
 
 export function hudHit(x: number, y: number): 'pause' | null {

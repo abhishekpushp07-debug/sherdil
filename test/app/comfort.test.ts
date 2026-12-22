@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { tr } from '../../src/core/data/strings.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { DEFAULT_COMFORT, shakeOffset } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
+import { drawHud, hudSize } from '../../src/render/hud.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('comfort: defaults change nothing', () => {
@@ -92,4 +94,22 @@ test('comfort: drawWorld accepts comfort', () => {
   drawWorld(c, world, fx, key => key, null, false, undefined, calm);
   const hurt = c.getImageData(50, 50, 1, 1).data;
   assert.ok(hurt[0]! - hurt[1]! > previous[0]! - previous[1]!);
+});
+
+test('comfort: big text is 1.15 times', () => {
+  assert.equal(hudSize(20, true), 23);
+  assert.equal(hudSize(20, false), 20);
+  const world = createWorld(missionById(10), 71, expectedLoadout(10));
+  Object.assign(world.p, { hp: 20, gussa: 2, goli: 3, reveal: 4, tiranga: 5 });
+  const fx = fxNew(false);
+  fx.radio = { key: 'test.radio', age: 0 };
+  const lang = (key: string) => key === fx.radio?.key ? 'Short call' : tr(2)(key);
+  const { c } = fakeCanvas();
+  const sizes: { label: string; px: number }[] = [];
+  c.fillText = label => sizes.push({ label, px: Number(c.font.match(/(\d+(?:\.\d+)?)px/)?.[1]) });
+  drawHud(c, world, fx, lang, 956);
+  const original = sizes.splice(0);
+  assert.ok(original.length >= 18);
+  drawHud(c, world, fx, lang, 956, { ...DEFAULT_COMFORT, bigText: true });
+  assert.deepEqual(sizes, original.map(({ label, px }) => ({ label, px: hudSize(px, true) })));
 });

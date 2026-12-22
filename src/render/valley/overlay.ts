@@ -1,3 +1,4 @@
+import { DEFAULT_COMFORT, type Comfort } from '../comfort.ts';
 import type { PerspectiveCamera } from 'three';
 import { vision } from '../../core/combat.ts';
 import type { Vec, World } from '../../core/types.ts';
@@ -26,7 +27,8 @@ function locator(c: Ctx, w: World): void {
   disc(c, cx, cy, 5, '#f3fff9', '#1a3836', 2);
 }
 
-export function overlay(c: Ctx, camera: PerspectiveCamera, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null): void {
+export function overlay(c: Ctx, camera: PerspectiveCamera, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null,
+  comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
   c.clearRect(0, 0, 720, 1280);
   if (fx.hurt > 0) {
     const pulse = c.createRadialGradient(360, 640, 340, 360, 640, 720);
@@ -51,5 +53,5 @@ export function overlay(c: Ctx, camera: PerspectiveCamera, w: World, fx: Fx, lan
     const head = screenPoint(camera, w.p.pos, 2.25);
     if (head) drawPickupLabel(c, fx.pickup, head.x, head.y, lang);
   }
-  hud(c, w, fx, lang, radioTop);
+  hud(c, w, fx, lang, radioTop, comfort);
 }

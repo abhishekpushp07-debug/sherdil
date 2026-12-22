@@ -1,3 +1,4 @@
+import { DEFAULT_COMFORT, type Comfort } from '../render/comfort.ts';
 import sunrise from '../../art/valley/summit.webp';
 import { summit } from '../render/valley/summit.ts';
 import sentry from '../../art/valley/chowki.webp';
@@ -176,7 +177,8 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     c.drawImage(resting, 0, 0, 720, 640);
     return true;
   }
-  function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean, ringStep = 0): boolean {
+  function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean, ringStep = 0,
+    comfort: Readonly<Comfort> = DEFAULT_COMFORT): boolean {
     if (!playing) muteFootsteps();
     if (!image.naturalWidth) return false;
     try {
@@ -206,7 +208,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
         drawnHelmet = helmet;
         drawnJacket = jacket;
       }
-      overlay(c, field.camera, w, fx, lang, stick);
+      overlay(c, field.camera, w, fx, lang, stick, comfort);
       return true;
     } catch (error) {
       disabled(error);

@@ -2,6 +2,7 @@ import type { Fx } from './draw.ts';
 import { MAX_WEAPON_SLOTS, POWERS, WEAPON_IDS } from '../core/data/arsenal.ts';
 import type { Player, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
+import { DEFAULT_COMFORT, hudSize, type Comfort } from './comfort.ts';
 import { AMBER, EDGE, PANEL } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
@@ -68,7 +69,8 @@ function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
   c.restore();
 }
 
-export function drawPowers(c: Ctx, w: World, lang: Localize): void {
+export function drawPowers(c: Ctx, w: World, lang: Localize, comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
+  const { bigText } = comfort;
   c.save();
   let y = 179;
   for (const { key, seconds, colour, share } of powerRows(w.p)) {
@@ -77,13 +79,13 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
     box(c, 491, y, 218, 50, PANEL, blink ? colour : EDGE, 8);
     disc(c, 517, mid, 17, SHADE);
     powerIcon(c, key, 517, mid);
-    text(c, lang(`hud.power.${key}`), 542, mid - 3, 26, PAPER, 'left', true);
+    text(c, lang(`hud.power.${key}`), 542, mid - 3, hudSize(26, bigText), PAPER, 'left', true);
     box(c, 542, y + 39, 109, 4, SHADE, undefined, 2);
     box(c, 542, y + 39, 109 * share, 4, '#fff', undefined, 2);
 
     const timerX = 681;
     disc(c, timerX, mid, 18, SHADE, EDGE, 2);
-    text(c, `${seconds}`, timerX, mid, 23, colour, 'center', true);
+    text(c, `${seconds}`, timerX, mid, hudSize(23, bigText), colour, 'center', true);
     y += 56;
   }
   c.restore();
@@ -118,24 +120,27 @@ export function weaponSlots(player: Pick<Player, 'weapons'>, lang: Localize): { 
   return slots;
 }
 
-export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
+export function drawWeapons(c: Ctx, w: World, lang: Localize, comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
   c.save();
   const label = lang('hud.level');
+  const size = hudSize(18, comfort.bigText);
   weaponSlots(w.p, lang).forEach(({ name, level }, i) => {
     const x = 20 + 100 * i;
     const mid = x + 46;
     box(c, x, 1196, 92, 64, PANEL, EDGE, 8);
-    text(c, name, mid, 1215, 18, PAPER, 'center', true);
+    text(c, name, mid, 1215, size, PAPER, 'center', true);
     box(c, x + 8, 1230, 76, 22, INSET, undefined, 5);
-    text(c, `${label} ${level}`, mid, 1241, 18, AMBER, 'center', true);
+    text(c, `${label} ${level}`, mid, 1241, size, AMBER, 'center', true);
   });
   c.restore();
 }
 
-export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | null): void {
+export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | null,
+  comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
   if (!fx.radio || radioTop === null) return;
   c.save();
-  const rows = wrap(c, lang(fx.radio.key), 518, 22).slice(0, 2);
+  const size = hudSize(22, comfort.bigText);
+  const rows = wrap(c, lang(fx.radio.key), 518, size).slice(0, 2);
   const top = radioTop + 66;
   box(c, 60, top, 600, 76, PANEL, EDGE, 8);
 
@@ -150,8 +155,8 @@ export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | nul
     c.stroke();
   }
   line(c, 108, top + 12, 108, top + 64, EDGE, 2);
-  text(c, lang('radio.tag'), 124, top + 15, 18, AMBER, 'left', true);
+  text(c, lang('radio.tag'), 124, top + 15, hudSize(18, comfort.bigText), AMBER, 'left', true);
   const firstLine = rows.length === 1 ? 47 : 38;
-  rows.forEach((row, i) => text(c, row, 124, top + firstLine + 24 * i, 22, PAPER));
+  rows.forEach((row, i) => text(c, row, 124, top + firstLine + 24 * i, size, PAPER));
   c.restore();
 }

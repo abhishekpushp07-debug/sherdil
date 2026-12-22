@@ -17,3 +17,7 @@ export const DEFAULT_COMFORT: Readonly<Comfort> = Object.freeze({
 export function shakeOffset(shake: number, less: boolean): number {
   return less ? 0 : shake;
 }
+
+export function hudSize(base: number, big: boolean): number {
+  return big ? Math.round(base * 1.15) : base;
+}

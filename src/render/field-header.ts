@@ -3,6 +3,7 @@ import { joshNeed } from '../core/data/arsenal.ts';
 import { clamp } from '../core/geom.ts';
 import type { Objective, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
+import { DEFAULT_COMFORT, hudSize, type Comfort } from './comfort.ts';
 import { AMBER, EDGE, MUTED } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
@@ -35,14 +36,14 @@ function bar(c: Ctx, y: number, ratio: number, color: string): void {
   if (width > 0) box(c, 20, y, width, 10, color, undefined, 3);
 }
 
-function drawVitals(c: Ctx, { p, tick }: World, lang: Localize): void {
+function drawVitals(c: Ctx, { p, tick }: World, lang: Localize, big: boolean): void {
   const { fill, low: critical, numbers } = healthView(p.hp, p.maxHp);
   const color = critical ? '#ff9b87' : '#a6d7b7';
   // The plus turns into an exclamation mark at critical health.
   line(c, 31, 14, 31, critical ? 25 : 32, color, 6);
   if (critical) disc(c, 31, 34, 3, color);
   else line(c, 22, 23, 40, 23, color, 6);
-  text(c, numbers, 54, 24, 26, critical ? color : PAPER, 'left', true);
+  text(c, numbers, 54, 24, hudSize(26, big), critical ? color : PAPER, 'left', true);
   bar(c, 43, fill, color);
   if (critical) {
     c.save();
@@ -52,14 +53,15 @@ function drawVitals(c: Ctx, { p, tick }: World, lang: Localize): void {
   }
 
   const need = joshNeed(p.level);
-  text(c, `${lang('hud.level')} ${p.level}`, 20, 71, 23, AMBER, 'left', true);
-  text(c, `${clamp(Math.floor(p.xp), 0, need)} / ${need}`, 273, 71, 21, PAPER, 'right', true);
+  text(c, `${lang('hud.level')} ${p.level}`, 20, 71, hudSize(23, big), AMBER, 'left', true);
+  text(c, `${clamp(Math.floor(p.xp), 0, need)} / ${need}`, 273, 71, hudSize(21, big), PAPER, 'right', true);
   bar(c, 88, joshFraction(p.xp, p.level), AMBER);
 }
 
 export const PAUSE_BUTTON = { x: 604, y: 8, w: 102, h: 90 } as const;
 
-export function drawHeader(c: Ctx, w: World, lang: Localize): void {
+export function drawHeader(c: Ctx, w: World, lang: Localize, comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
+  const { bigText } = comfort;
   // Keep the vital signs and both objective labels over shade in snow and in tactical view.
   const scrim = c.createLinearGradient(0, 0, 0, 183);
   scrim.addColorStop(0, '#101a17f5');
@@ -69,16 +71,16 @@ export function drawHeader(c: Ctx, w: World, lang: Localize): void {
   c.fillStyle = scrim;
   c.fillRect(0, 0, 720, 183);
   line(c, 20, 106, 699, 106, '#c3d0bc42', 1.5);
-  drawVitals(c, w, lang);
+  drawVitals(c, w, lang, bigText);
   line(c, 294, 17, 294, 89, EDGE, 1.5);
   const time = missionClock(w);
   const digits = clock(time.seconds);
-  text(c, lang(time.kind === 'remaining' ? 'pause.remaining' : 'brief.time'), 385, 28, 22, MUTED, 'center', true);
-  text(c, digits, 385, 70, digits.length <= 5 ? 42 : 30, PAPER, 'center', true);
+  text(c, lang(time.kind === 'remaining' ? 'pause.remaining' : 'brief.time'), 385, 28, hudSize(22, bigText), MUTED, 'center', true);
+  text(c, digits, 385, 70, hudSize(digits.length <= 5 ? 42 : 30, bigText), PAPER, 'center', true);
   line(c, 475, 17, 475, 89, EDGE, 1.5);
   const kills = String(w.stats.kills);
-  text(c, lang('hud.kills'), 578, 28, 22, MUTED, 'right', true);
-  text(c, kills, 578, 70, kills.length < 5 ? 36 : 26, PAPER, 'right', true);
+  text(c, lang('hud.kills'), 578, 28, hudSize(22, bigText), MUTED, 'right', true);
+  text(c, kills, 578, 70, hudSize(kills.length < 5 ? 36 : 26, bigText), PAPER, 'right', true);
 
   if (w.status === 'playing') drawPauseButton(c);
 }

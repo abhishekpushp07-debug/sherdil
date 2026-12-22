@@ -558,7 +558,7 @@ function draw(now: number): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused' || screen.at === 'revive') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
-    const drawn3d = valley.play(c, world, fx, L, null, playing, ringStep);
+    const drawn3d = valley.play(c, world, fx, L, null, playing, ringStep, save.comfort);
     plantedSteps = drawn3d;
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);

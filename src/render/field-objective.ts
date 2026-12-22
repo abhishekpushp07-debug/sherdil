@@ -3,6 +3,7 @@ import { goalText } from './field-goals.ts';
 import type { World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
 import { AMBER } from './field-ink.ts';
+import { DEFAULT_COMFORT, hudSize, type Comfort } from './comfort.ts';
 import { box, disc, type Ctx, text } from './primitives.ts';
 import { objectiveStatus } from './status.ts';
 
@@ -38,7 +39,7 @@ export function objectiveText(w: World, lang: Localize, compact = false): [actio
   }
 }
 
-export function drawObjective(c: Ctx, w: World, lang: Localize): void {
+export function drawObjective(c: Ctx, w: World, lang: Localize, comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
   const kind = w.m.objective.kind;
   const [action, detail, urgent] = objectiveText(w, lang, true);
   let left = lang('brief.mission') + ' ' + w.m.id;
@@ -53,12 +54,13 @@ export function drawObjective(c: Ctx, w: World, lang: Localize): void {
   box(c, -9, -9, 18, 18, 'transparent', color);
   disc(c, 0, 0, 3, color);
   c.restore();
-  label(c, left, 60, 295, PAPER, 'left');
-  label(c, right, 697, 320, color, 'right');
+  const size = hudSize(26, comfort.bigText);
+  label(c, left, 60, comfort.bigText ? 300 : 295, PAPER, 'left', size);
+  label(c, right, 697, comfort.bigText ? 333 : 320, color, 'right', size);
 }
 
-function label(c: Ctx, value: string, x: number, width: number, color: string, align: CanvasTextAlign): void {
-  c.font = '700 26px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif';
-  const size = Math.min(26, Math.floor(26 * width / Math.max(1, c.measureText(value).width)));
+function label(c: Ctx, value: string, x: number, width: number, color: string, align: CanvasTextAlign, base: number): void {
+  c.font = `700 ${base}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
+  const size = Math.min(base, Math.floor(base * width / Math.max(1, c.measureText(value).width)));
   text(c, value, x, 135, size, color, align, true);
 }
