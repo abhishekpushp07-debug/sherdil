@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { darkness } from '../../src/render/weather.ts';
+import { darkness, streak } from '../../src/render/weather.ts';
 
 const draw = readFileSync(new URL('../../src/render/draw.ts', import.meta.url), 'utf8');
 const fresh = (id: number) => createWorld(missionById(id), 7, expectedLoadout(id));
@@ -24,4 +24,21 @@ test('weather: darkness picks night, storm or flare', () => {
   combined.goal.flare = 1;
   assert.deepEqual(darkness(combined), { kind: 'storm', radius: 280 });
   assert.match(draw, /\bdarkness\(/);
+});
+
+test('weather: snow streaks move down and right', () => {
+  const speeds = [0, 1].map(i => {
+    const before = streak(i, 0), after = streak(i, 1);
+    const dx = after.x - before.x, dy = after.y - before.y;
+    assert.ok(dx >= 6 && dx <= 11);
+    assert.ok(dy >= 9 && dy <= 15);
+    return { dx, dy };
+  });
+  assert.notDeepEqual(speeds[0], speeds[1]);
+
+  for (let i = 0; i < 70; i++) {
+    const { x, y } = streak(i, 1800);
+    assert.ok(x >= -90 && x < 810 && y >= -60 && y < 1340);
+  }
+  assert.match(draw, /\bstreak\(/);
 });

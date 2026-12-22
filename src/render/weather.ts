@@ -1,6 +1,7 @@
 import { vision } from '../core/combat.ts';
 import { dist2 } from '../core/geom.ts';
 import type { Enemy, World } from '../core/types.ts';
+import { hash } from './primitives.ts';
 
 export function isHidden(w: World, enemy: Pick<Enemy, 'kind' | 'pos'>, sight = vision(w)): boolean {
   return enemy.kind !== 'bunker' && enemy.kind !== 'boss' && dist2(w.p.pos, enemy.pos) > (sight + 30) ** 2;
@@ -15,4 +16,11 @@ export function darkness(w: World, sight = vision(w)): Darkness {
   if (night && w.goal.flare <= 0 && w.p.reveal <= 0) return { kind: 'night', radius: sight };
   if (blizzard) return { kind: 'storm', radius: sight };
   return { kind: night ? 'flare' : 'clear', radius: null };
+}
+
+export function streak(i: number, tick: number): { x: number; y: number } {
+  return {
+    x: (hash(i, 3) * 900 + tick * (6 + hash(i, 5) * 5)) % 900 - 90,
+    y: (hash(i, 9) * 1400 + tick * (9 + hash(i, 4) * 6)) % 1400 - 60,
+  };
 }

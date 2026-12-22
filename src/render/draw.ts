@@ -13,7 +13,7 @@ export { drawHud as hud } from './hud.ts';
 import { arrowList } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
-import { darkness, isHidden } from './weather.ts';
+import { darkness, isHidden, streak } from './weather.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
@@ -436,7 +436,10 @@ export function drawWorld(
     const warmth = tintAlpha(Math.max(w.goal.flare, p.reveal));
     box(c, -20, -20, VIEW.w + 40, VIEW.h + 40, `rgba(255,240,200,${warmth})`);
   }
-  if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) { const x = (hash(i, 3) * 900 + w.tick * (6 + hash(i, 5) * 5)) % 900 - 90, y = (hash(i, 9) * 1400 + w.tick * (9 + hash(i, 4) * 6)) % 1400 - 60; line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2); }
+  if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) {
+    const { x, y } = streak(i, w.tick);
+    line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2);
+  }
   c.restore();
   if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
   if (showHud) {
