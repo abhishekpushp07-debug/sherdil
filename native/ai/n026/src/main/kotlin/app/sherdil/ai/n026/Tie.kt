@@ -10,7 +10,7 @@ import app.sherdil.rules.eyes
 import app.sherdil.rules.lineOfSight
 
 private const val REACH = 1.5
-private const val TIE_TICKS = 2 * TICKS_PER_SECOND
+internal const val TIE_TICKS = 2 * TICKS_PER_SECOND
 
 data class TiedMan(val pos: Vec2, val heading: Double)
 

@@ -16,6 +16,7 @@ import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 
 class IzzatTest {
     private val below = FakeBelow()
@@ -179,5 +180,47 @@ class IzzatTest {
         assertEquals(IzzatRecord(52, "run 2"), first.after("run 2", listOf(harm(1))), "The next mission goes on from there")
         assertEquals(IzzatRecord(77, "run 2"), first.after("run 2", emptyList()))
         assertEquals(listOf(0, 100), listOf(-40, 900).map { IzzatRecord.read(it, null).value }, "A damaged save stays within the range")
+    }
+
+    @Test
+    fun `Izzat · the tie prompt shows in reach`() {
+        val near = man(50.0, 48.5)
+        assertEquals(TiePrompt(Word.TIE_PROMPT, progress = 0.0), tiePrompt(world))
+        assertEquals(emptyMap(), world.parts, "Looking changes nothing")
+        tick()
+        repeat(30) { tick(Input(tie = true)) }
+        assertEquals(0.5, tiePrompt(world)?.progress)
+        val nearer = man(50.0, 49.0)
+        assertEquals(0.5, tiePrompt(world)?.progress, "It stays with the man he has begun with")
+        repeat(30) { tick(Input(tie = true)) }
+        assertEquals(listOf(tie(near)), deeds)
+        assertEquals(0.0, tiePrompt(world)?.progress, "The next man starts from nothing")
+
+        world.foe(nearer)!!.pos = Vec2(50.0, 48.3)
+        assertNull(tiePrompt(world), "One metre seventy is too far")
+        world.foe(nearer)!!.pos = Vec2(50.0, 49.0)
+        world.foe(nearer)!!.hp = 0.0
+        assertNull(tiePrompt(world))
+        man(50.0, 51.0, surrendered = false)
+        assertNull(tiePrompt(world), "He still fights")
+        man(51.0, 50.0)
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(50.4, 49.0, 0.2, 2.0))
+        assertNull(tiePrompt(world), "There is a wall between them")
+    }
+
+    @Test
+    fun `Izzat · every message has its words in three languages`() {
+        val words = Word.entries.map { listOf(it.key, it.hinglish, it.hindi, it.english) }
+        assertEquals(
+            listOf(
+                listOf("tie.prompt", "Haath baandho", "हाथ बाँधो", "Tie his hands"),
+                listOf("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour lost"),
+                listOf("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour gained"),
+            ),
+            words,
+        )
+        assertEquals(Word.IZZAT_LOST, izzatWord(before = 100, after = 75))
+        assertEquals(Word.IZZAT_GAIN, izzatWord(before = 75, after = 77))
+        assertNull(izzatWord(before = 100, after = 100), "Nothing rose, so nothing is said")
     }
 }
