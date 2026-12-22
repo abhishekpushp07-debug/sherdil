@@ -1,7 +1,11 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -254,6 +258,80 @@ class MoveTest {
             val world = firing()
             world.shots(input, 5)
             assertFalse(world.soldier.handsBusy, "$input")
+        }
+    }
+
+    private fun field(at: Vec2, vararg shapes: Shape) = World(
+        seed = 7, size = Size(20.0, 20.0), soldier = Soldier(0, at, 100.0), nextId = 100,
+        cover = shapes.mapIndexed { index, shape -> Cover(index + 1L, CoverKind.STONE_WALL_HIGH, shape, 0.0) },
+    )
+
+    /** Metres between a point and the outside of a shape. Zero means the point is inside. */
+    private fun metresTo(shape: Shape, at: Vec2) = when (shape) {
+        is Shape.Circle -> max(0.0, hypot(at.x - shape.x, at.y - shape.y) - shape.r)
+        is Shape.Box -> hypot(max(0.0, abs(at.x - shape.x - shape.w / 2) - shape.w / 2), max(0.0, abs(at.y - shape.y - shape.h / 2) - shape.h / 2))
+    }
+
+    private fun towards(degrees: Double, sprint: Boolean = false): Input {
+        val turn = degrees * PI / 180
+        return Input(mx = StrictMath.sin(turn), my = -StrictMath.cos(turn), sprint = sprint)
+    }
+
+    /** Holds the stick and checks on every tick that he overlaps nothing and is never pushed back against it. */
+    private fun World.push(input: Input, ticks: Int, each: (Vec2) -> Unit = {}) = repeat(ticks) {
+        val before = soldier.pos
+        rules.step(this, input)
+        val at = soldier.pos
+        val where = "Tick $tick, from $before to $at, stick ${input.mx}, ${input.my}"
+        for (piece in cover) assertTrue(metresTo(piece.shape, at) >= 0.35 - 1e-6, "Inside ${piece.shape}. $where")
+        assertTrue((at.x - before.x) * input.mx + (at.y - before.y) * input.my >= 0.0, "Thrown back. $where")
+        each(at)
+    }
+
+    @Test
+    fun `Move · circles stop and slide`() {
+        val boulder = Shape.Circle(10.0, 10.0, 1.0)
+        for (sprint in listOf(false, true)) for (side in listOf(-1, 1)) for (offset in listOf(0.05, 0.5, 1.2)) {
+            val world = field(Vec2(10 + side * offset, 13.0), boulder)
+            world.push(towards(0.0, sprint), 75)
+            assertTrue(world.soldier.pos.y < 8.65, "He is past it. Offset ${side * offset}, sprint $sprint, ${world.soldier.pos}")
+            assertTrue((world.soldier.pos.x - 10) * side >= 1.349, "He went round his own side")
+        }
+        val headOn = field(Vec2(10.0, 13.0), boulder)
+        headOn.push(towards(0.0), 60)
+        assertEquals(11.35, headOn.soldier.pos.y, 1e-9)
+        assertEquals(Gait.STILL, headOn.soldier.gait)
+
+        // He is 0.7 m wide. Two boulders 0.6 m apart stop him from both ends, and 0.8 m apart let him through.
+        for (side in listOf(1, -1)) for (degrees in -20..20 step 5) for ((gap, passes) in listOf(0.6 to false, 0.8 to true)) {
+            val world = field(Vec2(10.0, 10.0 + 2 * side), Shape.Circle(9 - gap / 2, 10.0, 1.0), Shape.Circle(11 + gap / 2, 10.0, 1.0))
+            world.push(towards(degrees + if (side > 0) 0.0 else 180.0), 75) {
+                if (!passes && it.x in 9.0..11.0) assertTrue((it.y - 10) * side > 0.0, "Squeezed through at $it")
+            }
+            if (passes) assertTrue((world.soldier.pos.y - 10) * side < -1.0, "$degrees degrees from side $side stopped at ${world.soldier.pos}")
+        }
+    }
+
+    @Test
+    fun `Move · someone who starts inside cover walks out and is never thrown`() {
+        val boulder = Shape.Circle(10.0, 10.0, 2.0)
+        val house = Shape.Box(8.0, 8.0, 4.0, 4.0)
+        // The wall stands so close that there is no room to come out on the east side.
+        val wall = Shape.Box(12.4, 0.0, 0.1, 20.0)
+        for (home in listOf(boulder, house)) for (start in listOf(Vec2(11.0, 10.0), Vec2(10.0, 10.0), Vec2(11.9, 9.0))) {
+            for (degrees in 0 until 360 step 15) {
+                val world = field(start, home, wall)
+                val input = towards(degrees.toDouble())
+                repeat(120) {
+                    val before = world.soldier.pos
+                    rules.step(world, input)
+                    val at = world.soldier.pos
+                    val where = "$home, $degrees degrees, from $before to $at"
+                    assertTrue(distance(before, at) <= 0.1401 && at.x < 12.4, where)
+                    assertTrue((at.x - before.x) * input.mx + (at.y - before.y) * input.my >= 0.0, where)
+                }
+                if (start.x == 10.0 && degrees >= 180) assertTrue(metresTo(home, world.soldier.pos) >= 0.35, "$home, $degrees degrees, still at ${world.soldier.pos}")
+            }
         }
     }
 }
