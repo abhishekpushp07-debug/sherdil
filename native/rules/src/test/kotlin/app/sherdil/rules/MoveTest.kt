@@ -510,6 +510,10 @@ class MoveTest {
         val wall = field(Vec2(10.0, 9.35), Shape.Box(5.0, 8.0, 10.0, 1.0))
         assertEquals(List(90) { null }, wall.steps(sprint, 90), "Pushing against a wall is silent")
 
+        // Half of this push goes into the wall, so 60 ticks cover 4.2 m and not 8.4.
+        val along = field(Vec2(10.0, 9.35), Shape.Box(5.0, 8.0, 10.0, 1.0))
+        assertEquals(3, along.steps(towards(30.0), 60).count { it != null }, "Only the metres he really covers count")
+
         // A long stride cut short leaves one short step to make up, not two at once.
         val hasty = on(null)
         hasty.steps(sprint, 7)
