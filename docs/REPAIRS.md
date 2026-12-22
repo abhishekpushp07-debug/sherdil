@@ -168,3 +168,5 @@ P026.18 | missing file | was: src/app/results.ts, design/screens.json, test/app/
 P026.19 | missing file | was: src/render/result.ts, test/app/results.test.ts | now: src/render/result.ts, test/app/result-paint.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
 
 P026.20 | missing file | was: src/web/main.ts, src/core/data/strings.ts | now: src/web/main.ts, src/web/outcome.ts, src/core/data/strings.ts. Use the shared report for campaign losses and keep the existing Endless record comparison.
+
+P026.22 | missing file | was: src/render/result.ts, src/web/main.ts, src/core/data/strings.ts | now: src/render/result.ts, src/web/outcome.ts. Compute the record from the pre-save summary in the report. The existing result.improved translation distinguishes new records from stored bests.

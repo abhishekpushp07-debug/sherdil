@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.19 [SOL] [T1] Draw the lost screen (repaired)
 - [x] P026.20 [SOL] [T5] Show the lost screen after a loss (repaired)
 - [x] P026.21 [SOL] [T1] Spot a new best result
-- [ ] P026.22 [SOL] [T5] Show the best-ever marker
+- [x] P026.22 [SOL] [T5] Show the best-ever marker (repaired)
 - [ ] P026.23 [SOL] [T1] Count first-time stars
 - [ ] P026.24 [SOL] [T5] Show the first-time star bonus
 - [ ] P026.25 [SOL] [T2] Phase gate: converge phase 26
@@ -221,9 +221,9 @@ If stuck: Read the previous best before anything writes the new one.
 ### P026.22  Show the best-ever marker   [SOL] [T5]
 Goal:   A marker sits beside the stat row that set a new best.
 Read:   src/render/result.ts, src/web/main.ts, src/core/data/strings.ts
-Change: src/render/result.ts, src/web/main.ts, src/core/data/strings.ts
-Do:     1. Add string result.best as Naya record, नया रिकॉर्ड, New best. 2. Pass newBest from the saved data into the view before the save is updated. 3. Draw the marker beside the matching row only.
-Check:  LOOK: ?result=won after npm run build: Naya record beside exactly one row; main.ts calls newBest before finishMission.
+Change: src/render/result.ts, src/web/outcome.ts
+Do:     1. Reuse result.improved for Naya record, नया रिकॉर्ड, New best. 2. Pass newBest from the saved data into the view before the save is updated. 3. Draw the marker beside the matching row only.
+Check:  LOOK: ?result=won after npm run build: Naya record beside exactly one row; main.ts snapshots outcome with newBest before settlement.
 Expect: one marker, and the call comes before the save
 If stuck: Make the sample view in the dev option a new best so the marker can be seen.
 

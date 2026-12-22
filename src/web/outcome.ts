@@ -1,5 +1,5 @@
 import { howFar, tipKey } from '../app/result-loss.ts';
-import { coinsShown, resultView, rewardLine, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
+import { coinsShown, newBest, resultView, rewardLine, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
 import { resultButtonId, resultScreen } from '../app/result-buttons.ts';
 import type { ResultSummary } from '../app/summary.ts';
 import { result } from '../core/sim.ts';
@@ -19,13 +19,14 @@ export type Outcome = {
   loss: { progress: number; tip: string } | null;
   started: number | null;
   shown: number;
+  best: ReturnType<typeof newBest>;
 };
 
 export function outcome(world: World, seed: number, summary: ResultSummary): Outcome | null {
   if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
-    view: resultView(run, 0),
+    view: resultView(run, 0), best: newBest(summary.before, run),
     reward: run.won ? rewardLine(world.m.reward, summary.before.stars > 0) : null,
     loss: run.won ? null : { progress: howFar(world), tip: tipKey(world.stats.hurtBy) },
     started: null, shown: 0,
@@ -60,7 +61,10 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
   header(c, atlas, view, L);
   const title = area(view.kind === 'won' ? 'result.won' : 'result.lost');
   text(c, L(title.content), 360, title.y + title.h / 2, 52, view.kind === 'won' ? GOLD : PAPER, 'center', true);
-  const rows = statRows(view).map(({ key, value }) => ({ label: L(key), value }));
+  const best = state.best === 'kills' ? 'result.kills' : state.best === 'seconds' ? 'result.time' : null;
+  const rows = statRows(view).map(({ key, value }) => ({
+    label: L(key), value, marker: key === best ? L('result.improved') : undefined,
+  }));
   let animating = false;
   if (view.kind === 'won') {
     state.started ??= now;
@@ -77,7 +81,7 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
       360, coins.y + coins.h - 22, 24, PAPER, 'center', true);
     animating = filled < view.stars || amount < view.coins;
   } else if (state.loss) {
-    rows[2] = { label: L('result.far'), value: state.loss.progress + '%' };
+    rows[2] = { label: L('result.far'), value: state.loss.progress + '%', marker: undefined };
     drawLost(c, { stats: area('kills, time, how far'), tip: area('value:tip') }, rows, L(state.loss.tip));
   }
   for (const { content, x, y, w, h } of elements) {

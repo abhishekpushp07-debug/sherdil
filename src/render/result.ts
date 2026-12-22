@@ -2,7 +2,7 @@ import { GOLD, PAPER } from './cover.ts';
 import { disc, line, PAL, text, type Ctx } from './primitives.ts';
 
 type Area = { x: number; y: number; w: number; h: number };
-type Row = { label: string; value: string };
+type Row = { label: string; value: string; marker?: string | undefined };
 
 const divider = '#a4b6b947';
 const end = '#0b1c28f5';
@@ -73,10 +73,12 @@ export function drawStatRows(c: Ctx, area: Area, rows: readonly Row[]): void {
   const top = y + (h - step * rows.length) / 2;
   c.save();
   panel(c, area, '#253946f0', '#6a7c83');
-  rows.forEach(({ label, value }, i) => {
+  rows.forEach(({ label, value, marker }, i) => {
     const at = top + step * (i + .5);
     if (i > 0) line(c, left, at - step / 2, right, at - step / 2, divider, 1.2);
-    fit(c, label, left, at, (right - left) * .57, Math.min(27, step * .6), '#e0e7e4');
+    const width = right - left;
+    fit(c, label, left, at, width * (marker ? .23 : .57), Math.min(27, step * .6), '#e0e7e4');
+    if (marker) fit(c, marker, left + width * .43, at, width * .34, 23, GOLD, 'center', true);
     fit(c, value, right, at, (right - left) * .39, Math.min(31, step * .7), PAPER, 'right', true);
   });
   c.restore();
