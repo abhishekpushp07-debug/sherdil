@@ -1,11 +1,10 @@
 import {
-  BufferGeometry, CanvasTexture, Color, DirectionalLight, HemisphereLight, LinearFilter,
-  Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, SkinnedMesh,
+  CanvasTexture, DirectionalLight, HemisphereLight, LinearFilter,
+  Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Scene,
   SRGBColorSpace, Vector3,
 } from 'three';
-import { makeSoldier } from './soldier.ts';
-
-type Look = { body: string; dark: string };
+import type { SoldierLook } from '../draw.ts';
+import { makePlayerSoldier } from './soldier.ts';
 
 function cabin(image: HTMLImageElement) {
   // Keep only the last panel on the GPU, with a small inset to exclude the seams.
@@ -66,46 +65,13 @@ function contact() {
   return plane;
 }
 
-function wardrobe(mesh: SkinnedMesh) {
-  // Only the dye buffer is private. Reuse every other attribute of the shared hero.
-  const base = mesh.geometry, original = base.getAttribute('color');
-  const colors = original.clone(), geometry = new BufferGeometry();
-  geometry.setIndex(base.index);
-  for (const key in base.attributes) geometry.setAttribute(key, base.getAttribute(key));
-  geometry.setAttribute('color', colors);
-  mesh.geometry = geometry;
-  const body = new Color(), dark = new Color();
-  let lastBody = '', lastDark = '';
-  return (look: Look) => {
-    if (look.body === lastBody && look.dark === lastDark) return;
-    lastBody = look.body;
-    lastDark = look.dark;
-    body.setHex(parseInt(lastBody.replace('#', ''), 16));
-    dark.setHex(parseInt(lastDark.replace('#', ''), 16));
-    const fabric = body.getHex() === 0x4f6b3a ? 0 : 1;
-    // Keep bright gold and saffron trim muted against the underlying canvas.
-    const accent = dark.getHex() === 0x34482a ? 0 : dark.r > body.r ? .42 : 1;
-    for (let i = 0; i < original.count; i++) {
-      const r = original.getX(i), g = original.getY(i), b = original.getZ(i);
-      // The fatigues, helmet and vest have olive dyes. Leave skin, leather and metal alone.
-      if (g <= r || r < b * 1.2) continue;
-      const trim = g > 1.027 * r, dye = trim ? dark : body;
-      const strength = trim ? accent : fabric;
-      const light = r / .188;
-      colors.setXYZ(i, r + strength * (dye.r * light - r),
-        g + strength * (dye.g * light - g), b + strength * (dye.b * light - b));
-    }
-    colors.needsUpdate = true;
-  };
-}
-
 // A minimum-jerk turn comes to rest without a snap at either end of the glance.
 function settle(seconds: number, start: number, duration: number): number {
   const t = Math.min(1, Math.max(0, (seconds - start) / duration));
   return t * t * t * (10 + t * (6 * t - 15));
 }
 
-export function chowki(image: HTMLImageElement) {
+export function chowki(image: HTMLImageElement, look?: SoldierLook) {
   const scene = new Scene(), camera = new PerspectiveCamera(60, 9 / 16, .1, 12);
   camera.position.set(0, 1.5, -4.88);
   camera.rotation.y = Math.PI;
@@ -116,18 +82,16 @@ export function chowki(image: HTMLImageElement) {
   key.position.set(-5, 4, -4);
   const rim = new DirectionalLight(0xa4d1ff, 5.75);
   rim.position.set(4, 1, 5);
-  const figure = makeSoldier('hero');
+  const figure = makePlayerSoldier(look);
   const root = figure.root;
   root.add(contact());
   scene.add(new HemisphereLight(0xbaceff, 0x99877f, 1.65), key, rim, root);
-  const tint = wardrobe(root.getObjectByName('uniform') as SkinnedMesh);
   const stance = { x: 0, z: -1, phase: 0, cycleLength: 0, stance: .53, blend: 0 };
   const head = root.getObjectByName('head')!, rifle = root.getObjectByName('rifle')!;
   const chest = root.getObjectByName('chest')!;
   const left = root.getObjectByName('left.upperArm')!, right = root.getObjectByName('right.upperArm')!;
   const low = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -.61);
-  function advance(seconds: number, angle: number, look: Look) {
-    tint(look);
+  function advance(seconds: number, angle: number) {
     root.rotation.y = .80 + angle;
     figure.pose(seconds, 0, 0, false, stance);
     chest.rotation.y += .025 * Math.sin(.79 * seconds);
@@ -147,5 +111,5 @@ export function chowki(image: HTMLImageElement) {
     left.quaternion.premultiply(low);
     right.quaternion.premultiply(low);
   }
-  return { scene, camera, advance, dispose: () => backdrop.dispose() };
+  return { scene, camera, advance, look, dispose: () => backdrop.dispose() };
 }

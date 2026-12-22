@@ -1,3 +1,4 @@
+import { lookFor } from '../render/look.ts';
 import { formatCoins } from './economy.ts';
 import { endlessOpen } from './progress.ts';
 import { box, disc, text } from '../render/primitives.ts';
@@ -134,10 +135,11 @@ export function createHomeController(options: HomeOptions) {
     return homeView(options.getSave(), options.today());
   }
   let view = read();
+  let look = lookFor(options.getSave().wearing);
   let started: number | undefined;
   let asking = false;
   return {
-    enter() { view = read(); started = undefined; },
+    enter() { view = read(); look = lookFor(options.getSave().wearing); started = undefined; },
     leave() { options.dismiss(); },
     get view() { return view; },
     get asking() { return asking; },
@@ -159,7 +161,6 @@ export function createHomeController(options: HomeOptions) {
       started ??= now;
       const seconds = options.reduced() ? 0 : (now - started) / 1000;
       const angle = faceAt(seconds);
-      const look = uniformLook(options.getSave().wearing.uniform);
       if (!options.portrait(c, seconds, angle, look)) {
         c.save();
         c.translate(panel.x + panel.w / 2, panel.y + panel.h / 2);

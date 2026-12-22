@@ -154,12 +154,12 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (renderer && available()) {
-        if (!quarters) {
+        if (quarters?.look !== look) {
           dismiss();
-          quarters = chowki(atlas);
+          quarters = chowki(atlas, look);
         }
         fit(renderer);
-        quarters.advance(seconds, angle, look);
+        quarters.advance(seconds, angle);
         renderer.render(quarters.scene, quarters.camera);
         c.clearRect(0, 0, 720, 600);
         return true;
