@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P065.12 [SOL] [T1] Test which record board it posts to (repaired)
 - [x] P065.13 [SOL] [T1] Choose its music
 - [x] P065.14 [SOL] [T1] Test the lose-screen tip here (repaired)
-- [ ] P065.15 [SOL] [T1] Check first-time lines fire here
+- [x] P065.15 [SOL] [T1] Check first-time lines fire here (repaired)
 - [ ] P065.16 [SOL] [T1] Test the reference run
 - [ ] P065.17 [ASTRA] [T5] Bench the whole mission
 - [ ] P065.18 [SOL] [T5] Look at three pictures of the run
@@ -157,7 +157,7 @@ If stuck: Tips are per damage source; tip.sniper is right when the test player w
 ### P065.15  Check first-time lines fire here   [SOL] [T1]
 Goal:   Enemy kinds first met in this mission introduce themselves once.
 Read:   src/app/tutorial.ts
-Change: test/app/tutorial.test.ts
+Change: test/rules/mission-14-results.test.ts
 Do:     1. Write the test "tutorial: m14 introductions". 2. With a save that has seen nothing, run 60 seconds and collect prompts. 3. Assert each enemy kind on screen was introduced once and never twice.
 Check:  npm run test:one -- "tutorial: m14 introductions"
 Expect: 1 pass, 0 fail
