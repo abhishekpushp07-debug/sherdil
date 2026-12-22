@@ -14,6 +14,7 @@ export type Foe = Actor & {
   posture: 'open' | 'peek' | 'shield';
   aiming: boolean;
   surrendered: boolean;
+  routine?: { k: 'stand' } | { k: 'patrol'; points: Vec2[] };
 };
 export type Civilian = { id: number; pos: Vec2 };
 export type Item = { id: number; itemId: string; pos: Vec2; count: number };
@@ -43,6 +44,7 @@ export type World2 = {
   tick: number;
   seed: number;
   rng: Rng;
+  scenarioId?: string;
   size: { w: number; h: number };
   soldier: Soldier;
   foes: Foe[];
@@ -50,6 +52,7 @@ export type World2 = {
   items: Item[];
   cover: Cover[];
   zones: Zone[];
+  objectives?: { k: 'reach'; pos: Vec2; r: number }[];
   events: Event2[];
   status: 'playing' | 'won' | 'lost';
 };

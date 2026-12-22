@@ -14,3 +14,18 @@ export const PLAYER2 = {
   roll: [3.5, 0.5, 0.7],
   swap: [0.4, 0.9],
 } as const;
+
+export const FOE_HP = {
+  pehredar: 80,
+  bandookchi: 100,
+  dhaava: 90,
+  golabaaz: 100,
+  machinegun: 130,
+  nishanchi: 80,
+  dhaalwala: 120,
+  radiowala: 90,
+  topwala: 90,
+  dronewala: 80,
+  sardar: 110,
+  bhaari: 420,
+} as const;
