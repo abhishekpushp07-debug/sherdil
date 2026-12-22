@@ -30,25 +30,32 @@ internal fun startReload(world: World) {
     val calibre = gun.weapon.calibre ?: return
     if (!asked || soldier.hp <= 0.0 || soldier.action != null) return
     if (soldier.ammo[calibre] == 0 || gun.rounds >= gun.weapon.magazine) return
-    soldier.action = Action.Reload(ReloadStage.START, reloadTicks(gun.weapon))
+    soldier.action = Action.Reload(gun.serial, ReloadStage.START, reloadTicks(gun.weapon))
     world.events += Event.ReloadStarted(gun.weapon)
 }
 
-/** Gives up a reload and keeps every round where it was. A belt past its middle cannot be given up. */
+/** Gives up a reload and keeps every round where it was. False when there is none, or a belt is past its middle. */
 fun cancelReload(world: World): Boolean {
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return false
-    val weapon = soldier.gun?.weapon
+    val weapon = soldier.gun?.takeIf { it.serial == reload.gun }?.weapon
     if (weapon != null && weapon.feed == Feed.BELT && reload.ticksLeft * 2 < reloadTicks(weapon)) return false
     soldier.action = null
     if (weapon != null) world.events += Event.ReloadCancelled(weapon)
     return true
 }
 
+/**
+ * Clears his hands for something else, and gives up a reload to do it. True when they are idle now.
+ * A swap, a drop, a take and a roll all ask here first. A belt past its middle answers false, and so does any other action.
+ */
+fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
+
 internal fun advanceReload(world: World) {
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return
-    val gun = soldier.gun
+    if (soldier.hp <= 0.0) return
+    val gun = soldier.gun?.takeIf { it.serial == reload.gun }
     val calibre = gun?.weapon?.calibre
     if (gun == null || calibre == null) {
         soldier.action = null
@@ -59,7 +66,7 @@ internal fun advanceReload(world: World) {
     if (left > 0) {
         val stage = reloadStage(total, left)
         if (stage == ReloadStage.MID && reload.stage == ReloadStage.START) world.events += Event.ReloadMid(gun.weapon)
-        soldier.action = Action.Reload(stage, left)
+        soldier.action = reload.copy(stage = stage, ticksLeft = left)
         return
     }
     val chambered = if (gun.weapon.feed == Feed.CLOSED_BOLT && gun.rounds > 0) 1 else 0
@@ -67,10 +74,11 @@ internal fun advanceReload(world: World) {
     val oneByOne = gun.weapon.feed == Feed.PER_ROUND
     gun.rounds += soldier.ammo.take(calibre, if (oneByOne) minOf(1, room) else maxOf(0, room))
     if (oneByOne && gun.rounds < gun.weapon.magazine && soldier.ammo[calibre] > 0) {
-        soldier.action = Action.Reload(ReloadStage.START, total)
+        soldier.action = Action.Reload(gun.serial, ReloadStage.START, total)
         return
     }
     soldier.action = null
+    gun.warned = false
     world.events += Event.ReloadDone(gun.weapon)
 }
 
@@ -84,13 +92,16 @@ fun swapTicks(drawn: Weapon): Int {
     return ceil(seconds / DT).toInt()
 }
 
-internal fun startSwap(world: World) = startSwap(world, world.controls.swap)
+/** One press asks once, so a refused swap never waits for its turn. */
+internal fun startSwap(world: World) {
+    if (world.controls.swap != world.lastControls.swap) startSwap(world, world.controls.swap)
+}
 
 private fun startSwap(world: World, to: Slot?) {
     val soldier = world.soldier
     if (to == null || to == soldier.hand || soldier.hp <= 0.0) return
     val drawn = if (to == Slot.KHUKRI) Weapon.KHUKRI else soldier[to]?.weapon ?: return
-    if (soldier.action != null && !cancelReload(world)) return
+    if (!freeHands(world)) return
     soldier.action = Action.Swap(to, swapTicks(drawn))
 }
 
@@ -128,9 +139,6 @@ internal fun drawOnDry(world: World) {
 
 // The ground
 
-/** He can let go of a gun only with idle hands or in the middle of a reload he can give up. */
-private fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
-
 /** Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now. */
 fun dropGun(world: World): Boolean {
     val soldier = world.soldier
@@ -150,7 +158,7 @@ fun dropGun(world: World): Boolean {
 fun takeGun(world: World, item: Item): Boolean {
     val soldier = world.soldier
     val gun = item.gun ?: return false
-    if (soldier.hp <= 0.0 || item !in world.items || distance(item.pos, soldier.pos) > REACH) return false
+    if (soldier.hp <= 0.0 || item !in world.items || !soldier.near(item, REACH)) return false
     if (soldier.action != null && soldier.action !is Action.Reload) return false
 
     val places = Slot.entries.filter { it.fits(gun.weapon) }
@@ -171,7 +179,6 @@ internal fun dropWhenAsked(world: World) {
 
 /** One request takes the gun the player named. */
 internal fun takeWhenAsked(world: World) {
-    val wanted = world.controls.take
-    if (wanted == null || wanted == world.lastControls.take) return
+    val wanted = world.newTake ?: return
     world.items.find { it.id == wanted }?.let { takeGun(world, it) }
 }
