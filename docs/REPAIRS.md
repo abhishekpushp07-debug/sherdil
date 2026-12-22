@@ -258,3 +258,5 @@ P038.02 | missing file | was: test/core.test.ts | now: test/rules/passives.test.
 P038.03 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.
 
 P038.04 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.
+
+P038.10 | missing file | was: src/app/cards.ts | now: test/app/cards.test.ts. Card rendering already places all icons clear of text in card-face.ts. Protect the actual positions with a pixel and text test.

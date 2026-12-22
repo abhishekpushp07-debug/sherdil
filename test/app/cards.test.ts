@@ -1,6 +1,6 @@
 import { joshNeed } from '../../src/core/data/arsenal.ts';
 import { applyChoice, checkLevelUp } from '../../src/core/levelup.ts';
-import { chooseCard, tickCards } from '../../src/app/card-selection.ts';
+import { cardBoxes, chooseCard, tickCards } from '../../src/app/card-selection.ts';
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { drawCards } from '../../src/app/card-face.ts';
@@ -11,6 +11,7 @@ import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from '../../src/core/data/arsen
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
+import { drawIcon } from '../../src/render/icons.ts';
 
 test('cards: world is frozen until a pick', () => {
   const world = createWorld(missionById(3), 1, loadoutFor([], 0));
@@ -81,6 +82,35 @@ test('cards: passive now and next', () => {
     const row = describe({ kind: 'passive', id, toLevel: 3 }, world).numbers[0];
     assert.equal(row?.from, from, id);
     assert.equal(row?.to, to, id);
+  }
+});
+
+test('cards: passive icons stay clear of text', () => {
+  const world = createWorld(missionById(1), 9, loadoutFor([], 0));
+  const views = PASSIVE_IDS.map(id => describe({ kind: 'passive', id, toLevel: 1 }, world));
+  const c = createCanvas(720, 1280).getContext('2d') as unknown as CanvasRenderingContext2D;
+  const textLeft: { x: number; y: number }[] = [];
+  c.fillText = (value, x, y) => {
+    const width = c.measureText(value).width;
+    textLeft.push({ x: c.textAlign === 'center' ? x - width / 2 : x, y });
+  };
+  drawCards(c, views, tr(2));
+
+  for (const [index, view] of views.entries()) {
+    const card = cardBoxes()[index];
+    assert.ok(card);
+    const iconX = card.x + 16;
+    const iconY = card.y + 13;
+    const size = 94;
+    const icon = createCanvas(size, size).getContext('2d') as unknown as CanvasRenderingContext2D;
+    drawIcon(icon, view.icon, 0, 0, size);
+    const want = icon.getImageData(10, 10, 74, 74).data;
+    const actual = c.getImageData(iconX + 10, iconY + 10, 74, 74).data;
+    // Translated canvas gradients can differ by one channel value.
+    assert.ok(actual.every((value, offset) => Math.abs(value - want[offset]!) <= 2), view.icon);
+    const nearbyText = textLeft.filter(({ y }) => y >= iconY && y <= iconY + size);
+    assert.ok(nearbyText.length > 0);
+    assert.ok(nearbyText.every(({ x }) => x >= iconX + size), view.icon);
   }
 });
 

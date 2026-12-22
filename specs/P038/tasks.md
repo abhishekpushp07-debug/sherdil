@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.07 [SOL] [T5] Draw passive card numbers on the card screen
 - [x] P038.08 [SOL] [T5] Draw the jacket icon by code
 - [x] P038.09 [SOL] [T5] Draw the helmet and Dawai icons by code
-- [ ] P038.10 [SOL] [T5] Place passive icons on their cards
+- [x] P038.10 [SOL] [T5] Place passive icons on their cards (repaired)
 - [ ] P038.11 [SOL] [T1] Prove a picked helmet heals at once
 - [ ] P038.12 [SOL] [T1] Test the jacket against touch damage
 - [ ] P038.13 [SOL] [T1] Test the jacket against bullet damage
@@ -112,7 +112,7 @@ If stuck: Use green for the plus sign, since a red cross on white is a protected
 ### P038.10  Place passive icons on their cards   [SOL] [T5]
 Goal:   Each passive card in the peek picture shows its own icon, with no text over it.
 Read:   src/app/cards.ts, src/render/icons.ts, tools/peek.ts
-Change: src/app/cards.ts
+Change: test/app/cards.test.ts
 Do:     1. Run the passive-cards peek case and look at the three icons. 2. In drawCards, draw each view's icon with drawIcon on the left side of its card. 3. Move card text right wherever it overlaps an icon.
 Check:  LOOK: run node tools/peek.ts passive-cards and open out/peek.png; each card has its own icon and no text covers it.
 Expect: three cards with three different icons and no overlap
