@@ -11,6 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.07 [SOL] [T1] Write goal text for survive and deliver (repaired)
 - [x] P023.08 [SOL] [T1] Write goal text for destroy and rescue (repaired)
 - [x] P023.09 [SOL] [T1] Write goal text for hold, climb, boss (repaired)
+- [x] P023.26 [SOL] [T1] Keep the pause and gameplay clocks in sync
 - [ ] P023.10 [SOL] [T5] Draw the goal line
 - [ ] P023.11 [SOL] [T1] Test clock and goal text on every mission
 - [ ] P023.12 [SOL] [T1] Show power timers
@@ -67,7 +68,7 @@ If stuck: Josh can exceed the need for one tick before the level rises, hence th
 ### P023.05  Show the clock the right way   [SOL] [T1]
 Goal:   hudClock counts down for fixed-clock missions and up for all others, as m:ss.
 Read:   src/render/hud.ts
-Change: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts, src/render/status.ts
+Change: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts
 Do:     1. Write the test "hud: clock counts down or up by kind". 2. Add hudClock(objective, seconds) returning m:ss. 3. Count down for survive and hold, never below 0:00; count up otherwise. 4. Test 0, 59.9, 61 and past the limit.
 Check:  npm run test:one -- "hud: clock counts"
 Expect: 1 pass, 0 fail
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in the spec and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier lines in the tasks file; only append new ones below the last pocket.
+
+### P023.26  Keep the pause and gameplay clocks in sync   [SOL] [T1]
+Goal:   Both clocks show the same second at campaign and Endless boundaries.
+Read:   src/render/status.ts, test/app/hud.test.ts
+Change: src/render/status.ts, test/app/hud.test.ts
+Do:     Check the shared rounding logic extracted during P023.05 against the pause clock.
+Check:  npm run test:one -- "hud: pause and gameplay"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

@@ -1,3 +1,4 @@
+import { clock, missionClock } from '../../src/render/status.ts';
 import { healthView, pulseAlpha, joshFraction, hudClock, killsText } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -101,4 +102,14 @@ test('hud: kills text uses the language', () => {
   assert.equal(killsText(1234, tr(0)), 'Dher 1234');
   assert.equal(killsText(0, tr(2)), 'Kills 0');
   assert.equal(killsText(1234, tr(2)), 'Kills 1234');
+});
+
+test('hud: pause and gameplay clocks agree at tick boundaries', () => {
+  for (const mission of [missionById(1), missionById(2), missionById(6), ENDLESS]) {
+    const world = createWorld(mission, 41, expectedLoadout(1));
+    for (const tick of [0, 1, 29, 30, 1799, 1800, 5399, 5400, 6301]) {
+      world.tick = tick;
+      assert.equal(hudClock(world.m.objective, tick * DT), clock(missionClock(world).seconds));
+    }
+  }
 });
