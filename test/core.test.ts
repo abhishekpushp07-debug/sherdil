@@ -190,3 +190,17 @@ test('revive: health returns at sixty percent', () => {
   assert.equal(w.status, 'playing');
   assert.equal(w.revived, true);
 });
+
+test('revive: a second revive is refused', () => {
+  const w = fallen();
+  assert.ok(revive(w));
+  w.p.hp = 0;
+  w.status = 'lost';
+  spawn(w, 'sipahi', { x: w.p.pos.x + 20, y: w.p.pos.y }, 0, false);
+  const before = structuredClone(w);
+  assert.equal(revive(w), false);
+  assert.equal(w.p.hp, 0);
+  assert.equal(w.status, 'lost');
+  assert.deepEqual(w.enemies, before.enemies);
+  assert.deepEqual(w, before);
+});

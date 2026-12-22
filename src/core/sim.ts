@@ -33,6 +33,7 @@ export function createWorld(m: MissionDef, seed: number, loadout: Loadout): Worl
 }
 
 export function revive(w: World): boolean {
+  if (w.revived) return false;
   w.p.hp = w.p.maxHp * 0.6;
   w.status = 'playing';
   w.revived = true;
