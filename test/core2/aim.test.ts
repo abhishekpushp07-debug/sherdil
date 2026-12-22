@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
-import { CROUCH_TICKS2 } from '../../src/core2/data/index.ts';
+import { CROUCH_TICKS2, DT2, PLAYER2 } from '../../src/core2/data/index.ts';
 import { range } from '../../src/core2/scenarios/range.ts';
 import { step2 } from '../../src/core2/step.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
@@ -166,4 +166,60 @@ test('aim: hit chance is the documented formula', async () => {
   assert.equal(hitChance(world, foe, soldier, insas), 0);
   world.cover = [];
   close(hitChance(world, foe, soldier, insas), 0.74);
+});
+
+test('aim: moving target uses resolved velocity', async () => {
+  const { targetFactor } = await import('../../src/core2/aim.ts');
+  const { canSee } = await import('../../src/core2/vision.ts');
+  const scenario = range();
+  const world = createWorld2({
+    ...scenario,
+    soldier: { x: 20, y: 20 },
+    cover: [{ kind: 'brick_wall', shape: { kind: 'box', x: 20.6, y: 18, w: 1, h: 4 } }],
+    foes: [{ id: 5, kind: 'bandookchi', pos: { x: 20, y: 10 }, routine: { k: 'stand' } }],
+  }, 7);
+  const { soldier } = world;
+  const [foe] = world.foes;
+  assert.ok(foe);
+  foe.facing = Math.PI / 2;
+  const east = { ...NEUTRAL, mx: 1 };
+  const factor = () => {
+    assert.equal(canSee(world, foe, soldier), true);
+    return targetFactor(world, foe, soldier);
+  };
+
+  step2(world, east);
+  const velocity = soldier.vel;
+  assert.ok(velocity);
+  assert.ok(Math.abs(velocity.x - PLAYER2.run) < 1e-12);
+  assert.equal(velocity.y, 0);
+  assert.equal(factor(), 0.8);
+
+  step2(world, NEUTRAL);
+  assert.equal(soldier.vel, velocity);
+  assert.deepEqual(velocity, { x: 0, y: 0 });
+  assert.equal(factor(), 1);
+
+  const startX = soldier.pos.x;
+  step2(world, east);
+  assert.equal(soldier.coverBumped, true);
+  assert.equal(velocity.x, (soldier.pos.x - startX) / DT2);
+  assert.ok(velocity.x > 1 && velocity.x < PLAYER2.run);
+  assert.equal(velocity.y, 0);
+  assert.equal(factor(), 0.8);
+
+  const contact = { ...soldier.pos };
+  step2(world, east);
+  assert.equal(soldier.coverBumped, true);
+  assert.equal(soldier.gait, 'still');
+  assert.deepEqual(soldier.pos, contact);
+  assert.equal(soldier.vel, velocity);
+  assert.deepEqual(velocity, { x: 0, y: 0 });
+  assert.equal(factor(), 1);
+  step2(world, { ...NEUTRAL, my: 0.8 });
+  assert.equal(soldier.vel, velocity);
+  assert.equal(velocity.x, 0);
+  assert.ok(Math.abs(velocity.y - PLAYER2.run) < 1e-12);
+  assert.equal(factor(), 1);
+  assert.equal(world.tick, 5);
 });

@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.04 [STD] [T1] Raise chance by lying low (repaired)
 - [x] S005.05 [STD] [T1] Cut chance on hidden targets (repaired)
 - [x] S005.06 [MAX] [T1] Join the terms into one chance (repaired)
-- [ ] S005.26 [STD] [T1] Track resolved soldier velocity for aim
+- [x] S005.26 [STD] [T1] Track resolved soldier velocity for aim
 - [ ] S005.07 [STD] [T1] Give the soldier a gun in hand
 - [ ] S005.08 [MAX] [T1] Grow and recover bloom
 - [ ] S005.09 [STD] [T1] Settle before the first shot

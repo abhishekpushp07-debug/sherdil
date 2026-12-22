@@ -117,6 +117,9 @@ export function move(
   }
   const dx = pos.x - tickStartX;
   const dy = pos.y - tickStartY;
+  const vel = soldier.vel ??= { x: 0, y: 0 };
+  vel.x = dx / DT2;
+  vel.y = dy / DT2;
   if (dx * dx + dy * dy < STILL_DISTANCE2 * STILL_DISTANCE2) soldier.gait = 'still';
   if (soldier.gait === 'still') return;
 
