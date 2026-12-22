@@ -2,7 +2,7 @@
 // --run executes that whole list (explicit paths are additive) and checks the canonical task file.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 function git(args: string[], input?: string): string {
@@ -15,13 +15,13 @@ function workingFiles(): string[] {
 }
 
 function phaseHistory(files: string[]): string | undefined {
-  const dirty = files.flatMap(file => /^specs\/(P\d{3})\/tasks\.md$/.exec(file)?.[1] ?? []);
+  const dirty = files.flatMap(file => /^specs\/(S\d{3})\/tasks\.md$/.exec(file)?.[1] ?? []);
   if (dirty.length > 1) return;
   const head = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { encoding: 'utf8' });
   if (head.status === 1) return dirty[0]; // An unborn branch still has working files.
   if (head.status !== 0) throw new Error('Could not identify the current commit.');
   const subject = git(['log', '-1', '--format=%s']);
-  const phase = dirty.length === 1 ? dirty[0] : /^(P\d{3})\.\d{2}: /.exec(subject)?.[1];
+  const phase = dirty.length === 1 ? dirty[0] : /^(S\d{3})\.\d{2}: /.exec(subject)?.[1];
   if (!phase) return;
 
   // Provisional work reused the pocket IDs. Only first-parent commits updating the
@@ -31,7 +31,7 @@ function phaseHistory(files: string[]): string | undefined {
   const commits: string[] = [];
   for (const line of log.split('\n')) {
     const [ids, title] = line.split('\t');
-    if (!ids || !title || /^(P\d{3})\.\d{2}: /.exec(title)?.[1] !== phase) continue;
+    if (!ids || !title || /^(S\d{3})\.\d{2}: /.exec(title)?.[1] !== phase) continue;
     commits.push(ids.trim().split(' ').slice(0, 2).join(' ')); // First parent even on merge commits.
   }
   if (!dirty.length && commits[0]?.split(' ')[0] !== head.stdout.trim()) return;
@@ -77,6 +77,21 @@ function fail(reason: string): never {
   process.exit(1);
 }
 
+export function taskProblem(phase: string, root = '.'): string | undefined {
+  if (!/^S\d{3}$/.test(phase) || phase < 'S001' || phase > 'S100') return `Invalid phase ${phase}`;
+  const tasks = `specs/${phase}/tasks.md`;
+  const file = join(root, tasks);
+  if (!existsSync(file)) return `Missing ${tasks}`;
+  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+  const open = lines.filter(line => {
+    const item = /^\s*-\s+\[ \]\s*(\S*)/.exec(line);
+    return item && item[1] !== `${phase}.25`;
+  });
+  if (open.length) return `${open.length} unticked line(s) in ${tasks}, first: ${open[0]}`;
+  if (!/^Converged\b/.test(lines[0] ?? '')) return `${tasks} does not start with Converged`;
+  return undefined;
+}
+
 function gate(checks: string[], phase: string | undefined) {
   if (!phase) fail('No active canonical phase.');
   let done = 0;
@@ -87,15 +102,8 @@ function gate(checks: string[], phase: string | undefined) {
     if (result.status !== 0) fail(`${command} (${done} of ${checks.length} passed)`);
     done++;
   }
-  const tasks = `specs/${phase}/tasks.md`;
-  if (!existsSync(tasks)) fail(`Missing ${tasks}`);
-  const lines = readFileSync(tasks, 'utf8').split(/\r?\n/);
-  const open = lines.filter(line => {
-    const item = /^\s*-\s+\[ \]\s*(\S*)/.exec(line);
-    return item && item[1] !== `${phase}.25`;
-  });
-  if (open.length) fail(`${open.length} unticked line(s) in ${tasks}, first: ${open[0]}`);
-  if (!/^Converged\b/.test(lines[0] ?? '')) fail(`${tasks} does not start with Converged`);
+  const problem = taskProblem(phase);
+  if (problem) fail(problem);
   console.log(`\nGATE PASSED: ${done} of ${checks.length} checks`);
 }
 
