@@ -28,6 +28,11 @@ fun randomPilot(seed: Long): Pilot {
                 stance = rng.pick(listOf(null) + Stance.entries),
                 holdFire = rng.next() < 0.5,
                 tap = rng.pick(listOf(null) + world.foes.map { it.id }),
+                mode = rng.pick(listOf(null) + FireMode.entries),
+                swap = rng.pick(listOf(null) + Slot.entries),
+                reload = rng.next() < 0.5,
+                drop = rng.next() < 0.1,
+                take = rng.pick(listOf(null) + world.items.map { it.id }),
             )
         }
         input

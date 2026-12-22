@@ -14,6 +14,10 @@ class StateGuardTest {
     private val samples = mapOf<Class<*>, Any>(
         Vec2::class.java to Vec2(3.0, 4.0),
         java.lang.Long::class.java to 77L,
+        StanceChange::class.java to StanceChange(Stance.PRONE, 3),
+        Action::class.java to Action.Reload(ReloadStage.MID, 9),
+        Reserve::class.java to Reserve(Calibre.MM762 to 5),
+        Aim::class.java to Aim().also { it.settle = 4 },
     )
 
     private fun changed(field: Field, owner: Any): Any {
@@ -31,11 +35,11 @@ class StateGuardTest {
 
     @Test
     fun `State · every mutable field is copied and fingerprinted`() {
-        val owners: List<(World) -> Any> = listOf({ it.soldier }, { it.foes[0] }, { it.civilians[0] }, { it.items[0] }, { it.cover[0] })
+        val owners: List<(World) -> Any> = listOf({ it.soldier }, { it.soldier.gun!! }, { it.soldier.aim }, { it.foes[0] }, { it.civilians[0] }, { it.items[0] }, { it.cover[0] })
         var checked = 0
         for (owner in owners) {
-            val fields = owner(world()).javaClass.declaredFields
-                .filter { !Modifier.isFinal(it.modifiers) && !Modifier.isStatic(it.modifiers) }
+            val fields = generateSequence<Class<*>>(owner(world()).javaClass) { it.superclass }.flatMap { it.declaredFields.asSequence() }
+                .filter { !Modifier.isFinal(it.modifiers) && !Modifier.isStatic(it.modifiers) }.toList()
             assertTrue(fields.isNotEmpty())
             for (field in fields) {
                 field.isAccessible = true
@@ -45,12 +49,11 @@ class StateGuardTest {
                 val value = changed(field, owner(world))
                 field.set(owner(world), value)
                 assertNotEquals(before, world.fingerprint(), "$name is missing from the fingerprint")
-                assertEquals(value, field.get(owner(world.copy())), "$name is missing from the copy")
-                assertEquals(world.fingerprint(), world.copy().fingerprint(), name)
+                assertEquals(world.fingerprint(), world.copy().fingerprint(), "$name is missing from the copy")
                 checked++
             }
         }
-        assertTrue(checked >= 15, "Only $checked fields were checked")
+        assertTrue(checked >= 41, "Only $checked fields were checked")
     }
 
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also { it.civilians += Civilian(90, Vec2(1.0, 1.0)) }

@@ -56,7 +56,7 @@ class ReplayTest {
             "item count" to { it.items[0].count = 9 },
             "item place" to { it.items[0].pos = Vec2(1.0, 1.0) },
             "cover health" to { it.cover[1].hp = 1.0 },
-            "cover gone" to { it.cover.removeLast() },
+            "cover gone" to { it.removeCover(2) },
             "civilian" to { it.civilians += Civilian(90, Vec2(1.0, 1.0)) },
         )
         val values = changes.mapValues { (_, change) -> range.world(seed = 7).also(change).fingerprint() }

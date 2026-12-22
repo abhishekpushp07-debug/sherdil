@@ -1,5 +1,33 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
+import kotlin.math.sqrt
+
+operator fun Vec2.plus(other: Vec2) = Vec2(x + other.x, y + other.y)
+operator fun Vec2.minus(other: Vec2) = Vec2(x - other.x, y - other.y)
+operator fun Vec2.times(scale: Double) = Vec2(x * scale, y * scale)
+
+val Vec2.length get() = sqrt(x * x + y * y)
+
+fun distance(a: Vec2, b: Vec2) = (b - a).length
+
+/** The point a share t of the way from a to b. */
+fun between(a: Vec2, b: Vec2, t: Double) = Vec2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+
+/** Radians clockwise from north. The strict version gives the same bits on every machine. */
+fun headingOf(direction: Vec2) = StrictMath.atan2(direction.x, -direction.y)
+
+/** One metre in the direction of a heading. */
+fun forward(heading: Double) = Vec2(StrictMath.sin(heading), -StrictMath.cos(heading))
+
+/** The signed turn from one heading to another, the short way round. */
+fun turn(from: Double, to: Double): Double {
+    var angle = (to - from) % (2 * PI)
+    if (angle > PI) angle -= 2 * PI
+    if (angle < -PI) angle += 2 * PI
+    return angle
+}
+
 internal fun positive(value: Double) = value.isFinite() && value > 0.0
 
 /** Edges count as inside. A value that is not a number is always outside. */
@@ -20,6 +48,12 @@ operator fun Shape.contains(point: Vec2): Boolean {
 fun Shape.isSolid() = when (this) {
     is Shape.Circle -> positive(r)
     is Shape.Box -> positive(w) && positive(h)
+}
+
+/** West, north, east and south edges. */
+internal val Shape.bounds get() = when (this) {
+    is Shape.Circle -> doubleArrayOf(x - r, y - r, x + r, y + r)
+    is Shape.Box -> doubleArrayOf(x, y, x + w, y + h)
 }
 
 fun Shape.fitsIn(size: Size) = when (this) {

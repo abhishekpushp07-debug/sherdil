@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class StepTest {
-    private val range = SCENARIOS.getValue("range")().copy(cover = emptyList())
+    private val range = SCENARIOS.getValue("range")().copy(cover = emptyList(), foes = emptyList())
     private val rules = Rules.BASE
 
     private fun walk(input: Input, ticks: Int, world: World = range.world(seed = 7)): World {

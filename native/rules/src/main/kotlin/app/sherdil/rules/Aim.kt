@@ -1,0 +1,167 @@
+package app.sherdil.rules
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+
+/** The numbers of docs/v2/ACCURACY.md that belong to no single weapon. */
+private object Accuracy {
+    /** What is left at the weapon's greatest range, and how far past it a lucky round still counts. */
+    const val AT_MAX_RANGE = 0.35
+    const val BEYOND_MAX = 0.15
+    const val LEAST = 0.02
+    const val MOST = 0.95
+    const val RUNNING = 0.5
+
+    const val CROSSING = 0.8
+    const val PRONE = 0.7
+    const val PEEKING = 0.5
+    const val CROSSING_SPEED = 1.0
+    const val SHIELD_HALF_ANGLE = PI / 3
+}
+
+/** Foes within the same five metres count as equally near. */
+private const val BAND = 5.0
+
+/** A chosen foe stays chosen until he has been hidden this long. */
+val TAPPED_HIDDEN_TICKS = 2 * TICKS_PER_SECOND
+
+/** High ground stretches every distance by the boost. */
+fun rangeFactor(weapon: Weapon, metres: Double, boost: Double = 1.0): Double {
+    val best = weapon.bestRange + weapon.bestRange * (boost - 1)
+    if (metres <= best) return 1.0
+    // The cutoff grows before the boost, so the exact edge still counts.
+    if (metres > (weapon.maxRange + weapon.maxRange * Accuracy.BEYOND_MAX) * boost) return 0.0
+    val most = weapon.maxRange + weapon.maxRange * (boost - 1)
+    if (metres >= most) return Accuracy.AT_MAX_RANGE
+    return 1 - (1 - Accuracy.AT_MAX_RANGE) * (metres - best) / (most - best)
+}
+
+fun moveFactor(weapon: Weapon, gait: Gait) = when (gait) {
+    Gait.STILL -> 1.0
+    Gait.WALK -> weapon.moving
+    Gait.RUN -> weapon.moving * Accuracy.RUNNING
+    Gait.SPRINT -> 0.0
+}
+
+/** How much of the target there is to hit: 1 in the open, less when he peeks, lies or crosses, 0 behind cover. */
+fun targetFactor(world: World, shooter: Body, target: Body): Double {
+    if (!lineOfSight(world, shooter.pos, shooter.eyes, target.pos, target.eyes)) return 0.0
+    val toShooter = shooter.pos - target.pos
+    if (target is Foe) {
+        if (target.posture == Posture.SHIELD && toShooter.length > 0.0 &&
+            abs(turn(target.heading, headingOf(toShooter))) <= Accuracy.SHIELD_HALF_ANGLE
+        ) return 0.0
+        if (target.posture == Posture.PEEK) return Accuracy.PEEKING
+    }
+    if (target.stance == Stance.PRONE) return Accuracy.PRONE
+    val going = target.velocity
+    if (going.length <= Accuracy.CROSSING_SPEED) return 1.0
+    val across = abs(toShooter.x * going.y - toShooter.y * going.x)
+    val along = abs(toShooter.x * going.x + toShooter.y * going.y)
+    return if (across > along) Accuracy.CROSSING else 1.0
+}
+
+/** Reloading round by round leaves the gun ready between rounds. */
+internal val Soldier.actionAllowsAim get() = action == null || action is Action.Reload && gun?.weapon?.feed == Feed.PER_ROUND
+
+/** The rule of docs/v2/ACCURACY.md. A shot that can hit at all has between 2 and 95 in a hundred. */
+fun hitChance(
+    world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double = 0.0,
+    gait: Gait = (shooter as? Soldier)?.gait ?: Gait.STILL,
+): Double {
+    if (shooter is Soldier && !shooter.actionAllowsAim) return 0.0
+    val high = heightFactor(world, shooter.pos, target.pos)
+    val steady = moveFactor(weapon, gait) * rangeFactor(weapon, distance(shooter.pos, target.pos), high)
+    if (steady <= 0.0) return 0.0
+    val seen = targetFactor(world, shooter, target)
+    if (seen <= 0.0) return 0.0
+    val chance = weapon.accuracy * high * steady * shooter.stance.row.accuracy * (1 - bloom) * seen
+    return chance.coerceIn(Accuracy.LEAST, Accuracy.MOST)
+}
+
+/** Someone the soldier may shoot. */
+val Foe.hostile get() = hp > 0.0 && !surrendered
+
+/** First whoever aims at him, then the foe he already has, then the nearest, then the most exposed, then the lowest id. */
+private fun World.moreUrgent(a: Foe, b: Foe): Boolean {
+    if (a.aiming != b.aiming) return a.aiming
+    val current = soldier.aim.target
+    if (a.id == current || b.id == current) return a.id == current
+    val bandA = floor(distance(soldier.pos, a.pos) / BAND)
+    val bandB = floor(distance(soldier.pos, b.pos) / BAND)
+    if (bandA != bandB) return bandA < bandB
+    val open = targetFactor(this, soldier, a) - targetFactor(this, soldier, b)
+    return if (open == 0.0) a.id < b.id else open > 0
+}
+
+fun bestTarget(world: World): Long? {
+    val soldier = world.soldier
+    val gun = soldier.gun ?: return null
+    if (soldier.hp <= 0.0) return null
+    var best: Foe? = null
+    for (id in world.visible) {
+        val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
+        if (distance(soldier.pos, foe.pos) > gun.weapon.sight.limit) continue
+        if (hitChance(world, soldier, foe, gun.weapon, gun.bloom) <= 0.0) continue
+        if (best == null || world.moreUrgent(foe, best)) best = foe
+    }
+    return best?.id
+}
+
+internal fun chooseTarget(world: World) {
+    val aim = world.soldier.aim
+    val tap = world.controls.tap
+    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
+        aim.tapped = tap
+        aim.tappedHiddenTicks = 0
+    }
+    val chosen = aim.tapped?.let(world::foe)
+    if (chosen != null && chosen.hostile) {
+        aim.tappedHiddenTicks = if (chosen.id in world.visible) 0 else aim.tappedHiddenTicks + 1
+        if (aim.tappedHiddenTicks < TAPPED_HIDDEN_TICKS) {
+            aim.target = chosen.id
+            return
+        }
+    }
+    aim.tapped = null
+    aim.tappedHiddenTicks = 0
+    aim.target = bestTarget(world)
+}
+
+private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim
+
+/** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
+internal fun settle(world: World) {
+    val soldier = world.soldier
+    val aim = soldier.aim
+    val gun = soldier.gun
+    if (gun == null || aim.target == null || !soldier.canSettle) {
+        aim.unsettle()
+        return
+    }
+    if (aim.settledOn != aim.target || aim.settledGun != gun.serial) {
+        aim.settledOn = aim.target
+        aim.settledGun = gun.serial
+        aim.settle = ceil(gun.weapon.settle / DT).toInt()
+    }
+    if (aim.settle > 0) aim.settle--
+}
+
+val Soldier.ready: Boolean get() {
+    val gun = gun ?: return false
+    return aim.target != null && aim.settledOn == aim.target && aim.settledGun == gun.serial && aim.settle == 0 &&
+        canSettle && (action == null || gun.rounds > 0)
+}
+
+/** Someone who is dead or gone can no longer be aimed at. */
+internal fun forget(world: World, id: Long) {
+    val aim = world.soldier.aim
+    if (aim.target == id) {
+        aim.target = null
+        aim.unsettle()
+    }
+    if (aim.tapped == id) aim.tapped = null
+    world.visible -= id
+}

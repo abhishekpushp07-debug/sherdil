@@ -15,22 +15,164 @@ sealed interface Shape {
 
 enum class Stance { STAND, CROUCH, PRONE }
 
-/** The soldier the player controls. Heading is in radians, clockwise from north. */
-class Soldier(val id: Long, var pos: Vec2, var hp: Double) {
+enum class Gait { STILL, WALK, RUN, SPRINT }
+
+/** Anyone who can stand, see and be shot. Heading is in radians, clockwise from north. */
+sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     var heading = 0.0
     var stance = Stance.STAND
 
-    fun copy() = Soldier(id, pos, hp).also {
-        it.heading = heading
-        it.stance = stance
+    /** Metres per second over the last tick, set by whatever moved this body. */
+    var velocity = Vec2(0.0, 0.0)
+
+    protected fun copyBody(from: Body) {
+        heading = from.heading
+        stance = from.stance
+        velocity = from.velocity
     }
 
-    internal fun digest(into: Digest) = with(into) {
+    protected fun digestBody(into: Digest) = with(into) {
         add(id)
         add(pos)
         add(hp)
         add(heading)
         add(stance)
+        add(velocity)
+    }
+}
+
+/** A change of stance that is under way. */
+data class StanceChange(val to: Stance, val ticksLeft: Int)
+
+enum class ReloadStage { START, MID, END }
+
+/** Something that keeps the soldier's hands or his whole body busy. */
+sealed interface Action {
+    val ticksLeft: Int
+
+    data class Swap(val to: Slot, override val ticksLeft: Int) : Action
+    data class Reload(val stage: ReloadStage, override val ticksLeft: Int) : Action
+    data class Roll(val heading: Double, override val ticksLeft: Int) : Action
+    data class Climb(override val ticksLeft: Int) : Action
+}
+
+/** Whom the soldier aims at, and how steady he is. */
+class Aim {
+    var target: Long? = null
+
+    /** Ticks until the first shot, for the target and the gun named below. */
+    var settle = 0
+    var settledOn: Long? = null
+    var settledGun: Long? = null
+
+    /** The foe the player chose, and how long he has been out of sight. */
+    var tapped: Long? = null
+    var tappedHiddenTicks = 0
+
+    /** The next target or gun must settle from the beginning. */
+    fun unsettle() {
+        settle = 0
+        settledOn = null
+        settledGun = null
+    }
+
+    fun copy() = Aim().also {
+        it.target = target
+        it.settle = settle
+        it.settledOn = settledOn
+        it.settledGun = settledGun
+        it.tapped = tapped
+        it.tappedHiddenTicks = tappedHiddenTicks
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        addOptional(target) { add(it) }
+        add(settle)
+        addOptional(settledOn) { add(it) }
+        addOptional(settledGun) { add(it) }
+        addOptional(tapped) { add(it) }
+        add(tappedHiddenTicks)
+    }
+}
+
+/** The soldier the player controls. */
+class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
+    var gait = Gait.STILL
+    var change: StanceChange? = null
+    var stamina = Player.STAMINA
+
+    /** Ticks before an exhausted soldier may sprint or roll again. */
+    var lockTicks = 0
+
+    /** The last tick with a full push, and whether a second one now means sprint. */
+    var fullPushTick: Long? = null
+    var sprintArmed = false
+
+    /** Metres walked since the last footstep. */
+    var stride = 0.0
+    var bumped = false
+
+    var action: Action? = null
+    var hand = Slot.LONG0
+    private val guns = arrayOfNulls<Gun>(3)
+    var ammo = Reserve()
+        private set
+    var aim = Aim()
+        private set
+
+    /** The gun in his hand. The khukri is always with him and is not a gun. */
+    val gun: Gun? get() = this[hand]
+
+    operator fun get(slot: Slot): Gun? = guns.getOrNull(slot.ordinal)
+
+    operator fun set(slot: Slot, gun: Gun?) {
+        require(slot != Slot.KHUKRI) { "The khukri's place never holds a gun" }
+        guns[slot.ordinal] = gun
+    }
+
+    fun copy() = Soldier(id, pos, hp).also {
+        it.copyBody(this)
+        it.gait = gait
+        it.change = change
+        it.stamina = stamina
+        it.lockTicks = lockTicks
+        it.fullPushTick = fullPushTick
+        it.sprintArmed = sprintArmed
+        it.stride = stride
+        it.bumped = bumped
+        it.action = action
+        it.hand = hand
+        guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
+        it.ammo = ammo.copy()
+        it.aim = aim.copy()
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        digestBody(this)
+        add(gait)
+        addOptional(change) {
+            add(it.to)
+            add(it.ticksLeft)
+        }
+        add(stamina)
+        add(lockTicks)
+        addOptional(fullPushTick) { add(it) }
+        add(sprintArmed)
+        add(stride)
+        add(bumped)
+        addOptional(action) {
+            when (it) {
+                is Action.Swap -> { add(0); add(it.to) }
+                is Action.Reload -> { add(1); add(it.stage) }
+                is Action.Roll -> { add(2); add(it.heading) }
+                is Action.Climb -> add(3)
+            }
+            add(it.ticksLeft)
+        }
+        add(hand)
+        for (gun in guns) addOptional(gun) { it.digest(this) }
+        ammo.digest(this)
+        aim.digest(this)
     }
 }
 
@@ -41,28 +183,21 @@ sealed interface Routine {
     data class Patrol(val points: List<Vec2>) : Routine
 }
 
-class Foe(val id: Long, val kind: FoeKind, var pos: Vec2, var hp: Double, val routine: Routine) {
-    var heading = 0.0
-    var stance = Stance.STAND
+class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routine) : Body(id, pos, hp) {
     var posture = Posture.OPEN
     var aiming = false
     var surrendered = false
 
     fun copy() = Foe(id, kind, pos, hp, routine).also {
-        it.heading = heading
-        it.stance = stance
+        it.copyBody(this)
         it.posture = posture
         it.aiming = aiming
         it.surrendered = surrendered
     }
 
     internal fun digest(into: Digest) = with(into) {
-        add(id)
+        digestBody(this)
         add(kind)
-        add(pos)
-        add(hp)
-        add(heading)
-        add(stance)
         add(posture)
         add(aiming)
         add(surrendered)
@@ -82,14 +217,16 @@ class Civilian(val id: Long, var pos: Vec2) {
     }
 }
 
-class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int) {
-    fun copy() = Item(id, itemId, pos, count)
+/** A thing on the ground. A gun keeps its rounds and its serial there. */
+class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null) {
+    fun copy() = Item(id, itemId, pos, count, gun?.copy())
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
         add(itemId)
         add(pos)
         add(count)
+        addOptional(gun) { it.digest(this) }
     }
 }
 
@@ -116,12 +253,66 @@ data class Input(
     val stance: Stance? = null,
     val holdFire: Boolean = false,
     val tap: Long? = null,
-)
+    val mode: FireMode? = null,
+    val swap: Slot? = null,
+    val reload: Boolean = false,
+    val drop: Boolean = false,
+    val take: Long? = null,
+) {
+    internal fun digest(into: Digest) = with(into) {
+        add(mx)
+        add(my)
+        add(sprint)
+        add(stance)
+        add(holdFire)
+        addOptional(tap) { add(it) }
+        add(mode)
+        add(swap)
+        add(reload)
+        add(drop)
+        addOptional(take) { add(it) }
+    }
+}
 
 /** Something that happened during one tick. Other modules add their own kinds. */
 interface Event {
     /** The soldier died. */
     data object Lost : Event
+
+    data class StanceChanged(val from: Stance, val to: Stance) : Event
+    data object Tired : Event
+    data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
+
+    data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
+    data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long) : Event
+    data class Hit(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2, val damage: Double) : Event
+    data class Miss(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2) : Event
+    data class Kill(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2) : Event
+
+    /** Where a round struck. No material means open ground. */
+    data class Impact(val at: Vec2, val material: CoverMaterial?) : Event
+    data class CoverBroken(val id: Long) : Event
+
+    data class Dry(val weapon: Weapon) : Event
+    data class LowMagazine(val weapon: Weapon, val left: Int) : Event
+    data class ReloadStarted(val weapon: Weapon) : Event
+    data class ReloadMid(val weapon: Weapon) : Event
+    data class ReloadDone(val weapon: Weapon) : Event
+    data class ReloadCancelled(val weapon: Weapon) : Event
 }
+
+/** Light and air decide how far anyone sees. The factor scales sight in the open. */
+enum class Weather(val sight: Double) {
+    CLEAR(1.0), DUSK(0.8), NIGHT(0.5), FOG(0.6), BLIZZARD(0.4), STORM(0.4)
+}
+
+enum class Difficulty { RANGROOT, JAWAN, COMMANDO, SHERDIL }
+
+/** What the player chose before the run. The two easier levels reload an empty gun by themselves. */
+data class Options(
+    val difficulty: Difficulty = Difficulty.JAWAN,
+    val autoReload: Boolean = difficulty <= Difficulty.JAWAN,
+    val autoSidearm: Boolean = false,
+)
 
 enum class Status { PLAYING, WON, LOST }

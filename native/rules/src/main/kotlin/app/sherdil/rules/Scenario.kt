@@ -2,6 +2,7 @@ package app.sherdil.rules
 
 data class ScenarioCover(val kind: CoverKind, val shape: Shape, val id: Long? = null)
 
+/** An itemId that names a weapon is a loaded gun. */
 data class ScenarioItem(val id: Long, val itemId: String, val pos: Vec2, val count: Int = 1)
 
 data class ScenarioFoe(val id: Long, val kind: FoeKind, val pos: Vec2, val routine: Routine = Routine.Stand)
@@ -15,6 +16,8 @@ data class Scenario(
     val items: List<ScenarioItem> = emptyList(),
     val foes: List<ScenarioFoe> = emptyList(),
     val zones: List<Zone> = emptyList(),
+    val weather: Weather = Weather.CLEAR,
+    val lamps: List<Vec2> = emptyList(),
 ) {
     private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id }
 
@@ -41,27 +44,40 @@ data class Scenario(
                     add("Foe ${foe.id} patrols outside the map")
                 }
             }
+            lamps.forEachIndexed { index, lamp -> if (lamp !in map) add("Lamp #${index + 1} is outside the map") }
             zones.forEachIndexed { index, zone ->
                 if (!zone.shape.isSolid() || !zone.shape.fitsIn(map)) add("Zone #${index + 1} does not fit the map")
             }
         }
     }
 
-    fun world(seed: Long): World {
+    fun world(seed: Long, options: Options = Options()): World {
         val problems = problems()
         require(problems.isEmpty()) { "Invalid scenario $id: ${problems.joinToString()}" }
         var nextId = maxOf(SOLDIER_ID, placedIds.maxOrNull() ?: SOLDIER_ID) + 1
         val cover = cover.map { Cover(it.id ?: nextId++, it.kind, it.shape, it.kind.hp) }
+        val items = items.map { item ->
+            val gun = Weapon.entries.find { it.id == item.itemId && it.firstMode != null }?.let { Gun(nextId++, it) }
+            Item(item.id, item.itemId, item.pos, item.count, gun)
+        }
+        val man = Soldier(SOLDIER_ID, soldier, Player.HP)
+        man[Slot.LONG0] = Gun(nextId++, Weapon.INSAS)
+        man[Slot.SIDE] = Gun(nextId++, Weapon.PISTOL)
+        man.ammo.add(Calibre.MM556, 90)
+        man.ammo.add(Calibre.MM9, 26)
         return World(
             seed = seed,
             size = size,
-            soldier = Soldier(SOLDIER_ID, soldier, Player.HP),
+            soldier = man,
             nextId = nextId,
             foes = foes.map { Foe(it.id, it.kind, it.pos, it.kind.hp, it.routine) },
-            items = items.map { Item(it.id, it.itemId, it.pos, it.count) },
+            items = items,
             cover = cover,
             zones = zones,
             scenarioId = id,
+            options = options,
+            weather = weather,
+            lamps = lamps,
         )
     }
 

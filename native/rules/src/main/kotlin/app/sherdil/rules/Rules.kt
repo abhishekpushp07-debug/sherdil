@@ -19,6 +19,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
         world.events.clear()
         world.controls = input
         for (stage in order) byStage[stage]?.forEach { it.run(world) }
+        world.lastControls = world.controls
         world.tick++
     }
 
@@ -26,7 +27,20 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
         val EMPTY = Rules(emptyMap())
         val BASE = EMPTY
             .with(Stage.INPUT, ::readControls)
-            .with(Stage.MOVE, ::move)
+            .with(Stage.STANCE, ::changeStance)
+            .with(Stage.MOVE, ::moveSoldier)
+            .with(Stage.STAMINA, ::spendStamina)
+            .with(Stage.SENSES, ::lookAround)
+            .with(Stage.AIM, ::chooseTarget)
+            .with(Stage.FIRE, ::dropGun)
+            .with(Stage.FIRE, ::takeGun)
+            .with(Stage.FIRE, ::startSwap)
+            .with(Stage.FIRE, ::startReload)
+            .with(Stage.FIRE, ::fire)
+            // These finish only after this tick's chance to fire has passed.
+            .with(Stage.FIRE, ::advanceReload)
+            .with(Stage.FIRE, ::advanceSwap)
+            .with(Stage.FIRE, ::drawOnDry)
             .with(Stage.END, ::endRun)
     }
 }

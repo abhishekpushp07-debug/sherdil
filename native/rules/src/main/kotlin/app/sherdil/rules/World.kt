@@ -18,6 +18,10 @@ class World(
     cover: List<Cover> = emptyList(),
     val zones: List<Zone> = emptyList(),
     val scenarioId: String? = null,
+    val options: Options = Options(),
+    val weather: Weather = Weather.CLEAR,
+    val lamps: List<Vec2> = emptyList(),
+    val terrain: Terrain = ZoneTerrain(zones),
 ) {
     /** Completed ticks. */
     var tick = 0L
@@ -28,7 +32,15 @@ class World(
     val foes = foes.toMutableList()
     val civilians = civilians.toMutableList()
     val items = items.toMutableList()
-    val cover = cover.toMutableList()
+    private val pieces = cover.toMutableList()
+
+    /** Change it only through breakCover and addCover, so sight never uses a piece that is gone. */
+    val cover: List<Cover> get() = pieces
+    private var coverGrid: CoverGrid? = null
+    internal val grid get() = coverGrid ?: CoverGrid(pieces).also { coverGrid = it }
+
+    /** The foes the soldier sees this tick, by id, lowest first. */
+    val visible = mutableListOf<Long>()
     var rng = Rng(seed)
         private set
 
@@ -37,6 +49,10 @@ class World(
 
     /** What the player asks for during this tick. */
     var controls = Input()
+
+    /** What he asked for during the tick before, so a held button counts once. */
+    var lastControls = Input()
+        internal set
 
     /** What happened during the last completed tick, in order. */
     val events = mutableListOf<Event>()
@@ -47,22 +63,40 @@ class World(
         return id
     }
 
-    fun addItem(itemId: String, pos: Vec2, count: Int = 1): Long {
+    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null): Long {
         val id = nextId++
-        items += Item(id, itemId, pos, count)
+        items += Item(id, itemId, pos, count, gun)
         return id
     }
+
+    fun newGun(weapon: Weapon, rounds: Int = weapon.magazine) = Gun(nextId++, weapon, rounds)
+
+    fun addCover(kind: CoverKind, shape: Shape): Long {
+        val id = nextId++
+        pieces += Cover(id, kind, shape, kind.hp)
+        coverGrid = null
+        return id
+    }
+
+    /** Takes a piece away at once, whatever its health. */
+    fun removeCover(id: Long) {
+        if (pieces.removeAll { it.id == id }) coverGrid = null
+    }
+
+    fun foe(id: Long): Foe? = foes.find { it.id == id }
 
     /** A separate world that plays on in exactly the same way. */
     fun copy() = World(
         seed, size, soldier.copy(), nextId,
         foes.map { it.copy() }, civilians.map { it.copy() }, items.map { it.copy() }, cover.map { it.copy() }, zones,
-        scenarioId,
+        scenarioId, options, weather, lamps, terrain,
     ).also {
         it.tick = tick
         it.status = status
         it.rng = rng.copy()
         it.controls = controls
+        it.lastControls = lastControls
+        it.visible += visible
         it.events += events
         for ((name, part) in parts) it.parts[name] = part.copy()
     }

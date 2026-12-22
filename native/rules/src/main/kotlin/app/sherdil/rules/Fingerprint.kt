@@ -50,6 +50,10 @@ fun World.fingerprint(): String {
         add(status)
         add(nextId)
         rng.digest(this)
+        add(options.difficulty)
+        add(options.autoReload)
+        add(options.autoSidearm)
+        lastControls.digest(this)
         soldier.digest(this)
         addAll(foes) { it.digest(this) }
         addAll(civilians) { it.digest(this) }

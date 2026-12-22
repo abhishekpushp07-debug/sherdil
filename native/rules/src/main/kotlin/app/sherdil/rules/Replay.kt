@@ -1,7 +1,13 @@
 package app.sherdil.rules
 
 /** The controls of one run. An entry holds until the next one, so only changes are kept. */
-class InputLog(val scenario: String, val seed: Long, entries: List<Pair<Long, Input>> = emptyList(), end: Long = 0) {
+class InputLog(
+    val scenario: String,
+    val seed: Long,
+    entries: List<Pair<Long, Input>> = emptyList(),
+    end: Long = 0,
+    val options: Options = Options(),
+) {
     private val changes = entries.toMutableList()
     val entries: List<Pair<Long, Input>> get() = changes
 
@@ -14,6 +20,7 @@ class InputLog(val scenario: String, val seed: Long, entries: List<Pair<Long, In
         if (world.status != Status.PLAYING) return
         require(world.seed == seed) { "This log is for seed $seed, not ${world.seed}" }
         require(world.scenarioId == scenario) { "This log is for $scenario, not ${world.scenarioId}" }
+        require(world.options == options) { "This log is for $options, not ${world.options}" }
         require(world.tick == end) { "This log ends at tick $end, but the world is at ${world.tick}" }
         if (input != (changes.lastOrNull()?.second ?: Input())) changes += end to input
         end++
@@ -21,7 +28,7 @@ class InputLog(val scenario: String, val seed: Long, entries: List<Pair<Long, In
 
     fun play(scenario: Scenario, rules: Rules): World {
         require(scenario.id == this.scenario) { "This log is for ${this.scenario}, not ${scenario.id}" }
-        val world = scenario.world(seed)
+        val world = scenario.world(seed, options)
         val pilot = script(*changes.toTypedArray())
         while (world.tick < end && world.status == Status.PLAYING) rules.step(world, pilot(world))
         return world

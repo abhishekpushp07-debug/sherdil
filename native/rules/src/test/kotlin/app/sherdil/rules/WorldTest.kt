@@ -47,6 +47,7 @@ class WorldTest {
     fun `World · new ids are unique and repeatable`() {
         fun grow(): Pair<World, List<Long>> {
             val world = range.world(seed = 7)
+            assertEquals(10, world.nextId, "Two guns follow the seven placed things")
             val ids = listOf(
                 world.addFoe(FoeKind.BANDOOKCHI, Vec2(5.0, 5.0)),
                 world.addItem("bandage", Vec2(6.0, 6.0), count = 2),
@@ -55,12 +56,12 @@ class WorldTest {
             return world to ids
         }
         val (world, ids) = grow()
-        val all = with(world) { listOf(soldier.id) + foes.map { it.id } + items.map { it.id } + cover.map { it.id } }
+        val all = with(world) { listOf(soldier.id) + foes.map { it.id } + items.map { it.id } + cover.map { it.id } + Slot.entries.mapNotNull { soldier[it]?.serial } }
         assertEquals(all.size, all.toSet().size)
-        assertEquals(listOf(8L, 9L, 10L), ids)
+        assertEquals(listOf(10L, 11L, 12L), ids)
         assertEquals(ids, grow().second)
 
-        world.foes.removeAll { it.id == 10L }
-        assertEquals(11, world.addItem("bandage", Vec2(6.0, 6.0)))
+        world.foes.removeAll { it.id == 12L }
+        assertEquals(13, world.addItem("bandage", Vec2(6.0, 6.0)))
     }
 }
