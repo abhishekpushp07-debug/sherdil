@@ -24,6 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.19 [SOL] [T1] Check damage is counted by weapon
 - [x] P034.20 [SOL] [T1] Check seconds-to-kill
 - [x] P034.21 [ASTRA] [T5] Bench it in a crowd
+- [x] P034.27 [SOL] [T1] Frame every grenade warning on the range
 - [ ] P034.22 [SOL] [T5] Look at the range pictures
 - [ ] P034.23 [SOL] [T5] Write the as-built note
 - [ ] P034.24 [SOL] [T1] Run the izzat check on new text
@@ -261,4 +262,13 @@ Change: tools/range.ts, test/app/range.test.ts
 Do:     Count real events and health changes on a single fixed target at both ranks. Keep every subsequent hit in the full damage total.
 Check:  npm run test:one -- "range: stacked blasts"
 Expect: The timed first blast matches a single hit and the full figure accounts for all three hits.
+If stuck: Keep the same indicators in both game views.
+
+### P034.27  Frame every grenade warning on the range   [SOL] [T1]
+Goal:   Show all three warning circles inside the review picture.
+Read:   tools/shots.ts
+Change: tools/shots.ts
+Do:     Use the full field width in the grenade range camera and preserve the other crops.
+Check:  LOOK: node tools/shots.ts weapons then review grenade levels 1, 4 and 8.
+Expect: The three complete level-eight rings fit the image.
 If stuck: Keep the same indicators in both game views.
