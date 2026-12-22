@@ -23,14 +23,20 @@ function turned(c: Ctx, x: number, y: number, a: number, f: () => void): void {
 }
 
 // ---- sprites (all drawn facing +x, then rotated) ----
-export function drawSoldier(c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean): void {
+export type SoldierLook = { readonly body: string; readonly dark: string };
+
+export function drawSoldier(
+  c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look?: SoldierLook,
+): void {
+  const body = look?.body ?? PAL.olive;
+  const dark = look?.dark ?? PAL.oliveDark;
   disc(c, x + 2, y + 4, PLAYER.r, 'rgba(0,0,0,0.18)');
   turned(c, x, y, face, () => {
-    box(c, -13, -7, 8, 14, PAL.oliveDark, undefined, 2);             // pack
-    line(c, 4, 6, 24, 6, PAL.gun, 4);                                 // rifle
-    disc(c, 0, 0, PLAYER.r, PAL.olive, PAL.oliveDark);               // body
-    disc(c, 3, 0, 8.5, PAL.oliveDark);                                // helmet
-    disc(c, 5, 0, 3, PAL.olive);
+    box(c, -13, -7, 8, 14, dark, undefined, 2);      // pack
+    line(c, 4, 6, 24, 6, PAL.gun, 4);                // rifle
+    disc(c, 0, 0, PLAYER.r, body, dark);            // body
+    disc(c, 3, 0, 8.5, dark);                       // helmet
+    disc(c, 5, 0, 3, body);
     if (band) disc(c, -5, -9, 3.5, band, PAL.ink, 1);
   });
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
