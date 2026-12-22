@@ -77,11 +77,17 @@ function walk(w: World, e: Enemy, tx: number, ty: number, speed: number): void {
   if (d.x !== 0 || d.y !== 0) e.face = Math.atan2(d.y, d.x);
   const r = ENEMIES[e.kind].radius;
   for (const o of w.m.obstacles) {
-    if (!SOLID[o.kind]) continue;
-    const dd = dist(e.pos, o.pos);
-    if (dd < o.r + r && dd > 1e-6) {
-      e.pos.x = o.pos.x + ((e.pos.x - o.pos.x) / dd) * (o.r + r);
-      e.pos.y = o.pos.y + ((e.pos.y - o.pos.y) / dd) * (o.r + r);
+    // Most obstacles are nowhere near this walker. Check the current
+    // position each time because an earlier collision may have pushed it.
+    const reach = o.r + r;
+    const dx = e.pos.x - o.pos.x;
+    if (Math.abs(dx) >= reach) continue;
+    const dy = e.pos.y - o.pos.y;
+    if (Math.abs(dy) >= reach || !SOLID[o.kind]) continue;
+    const dd = Math.sqrt(dx * dx + dy * dy);
+    if (dd < reach && dd > 1e-6) {
+      e.pos.x = o.pos.x + (dx / dd) * reach;
+      e.pos.y = o.pos.y + (dy / dd) * reach;
     }
   }
 }

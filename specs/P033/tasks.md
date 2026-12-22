@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P033 Weapon: Sniper: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.23 [SOL] [T5] Write the as-built note
 - [x] P033.24 [SOL] [T1] Run the izzat check on new text
 - [x] P033.26 [SOL] [T1] Keep the pale tracer colour identical in design and rendering
+- [x] P033.27 [ASTRA] [T3] Reject distant obstacles before collision work in a crowded valley
 - [ ] P033.25 [SOL] [T2] Phase gate: Weapon: Sniper
 
 ### P033.01  Check Sniper numbers against the design   [SOL] [T1]
@@ -261,4 +264,20 @@ Change: src/render/primitives.ts, src/render/draw.ts, design/effects.json
 Do:     Promote the existing yellow tint into the palette and apply it unchanged.
 Check:  npm run test:one -- "effects: sniper has a fire row"
 Expect: The fire row points to a valid palette colour with the observed size and life.
+If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/weapon-sniper.test.ts checks the eight levels, instant lines, visibility, tie order, power modifiers, card descriptions and run damage.
+- docs/asbuilt/weapon-sniper.md has the two one-target measurements, both inside the 15% tolerance. It records the icon and range inspections and the line overlap rule.
+- The design tests check effects, audio, silent impacts, haptics, unlock, hint and Izzat. The line colour comes from the same palette entry in the overhead renderer and the design.
+- docs/BASELINE.md retains all three 200-opponent timings. The best passed and two exceeded the threshold under concurrent load.
+
+### P033.27  Reject distant obstacles before collision work in a crowded valley   [ASTRA] [T3]
+Goal:   Reduce enemy walking cost while retaining exact movement and collision order.
+Read:   src/core/foes.ts, docs/BASELINE.md
+Change: src/core/foes.ts, docs/BASELINE.md
+Do:     Check broad bounds before loading material data or taking a square root. Compare full movement traces, golden outcomes and all three 200-opponent timings.
+Check:  npm run test:golden
+Expect: The previous traces and all 20 outcomes match.
 If stuck: Keep the same indicators in both game views.
