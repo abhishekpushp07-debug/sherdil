@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.16 [SOL] [T5] Show weapon damage on the result (repaired)
 - [x] P030.17 [SOL] [T1] Settle one run into the save
 - [x] P030.18 [SOL] [T1] Pay mission bonus coins once
-- [ ] P030.19 [SOL] [T1] Keep lifetime totals in the save
+- [x] P030.19 [SOL] [T1] Keep lifetime totals in the save
 - [ ] P030.20 [SOL] [T1] Pay coins at the end of a mission
 - [ ] P030.21 [SOL] [T1] Double coins only once
 - [ ] P030.22 [SOL] [T5] Connect the double coins button

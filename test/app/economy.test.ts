@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coinsForRun, endlessCoins, firstStarBonus, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
+import { endMission } from '../../src/app/progress.ts';
 import { newSave, recordStars } from '../../src/app/save.ts';
 import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts';
 
@@ -125,4 +126,23 @@ test('economy: a first win pays the bonus reward once', () => {
   assert.equal(replay.save.coins, 1250);
   assert.equal(settle(before, mission, false, 0, 0).missionBonus, 0);
   assert.equal(settle(before, mission, true, 0, 0).missionBonus, 0);
+});
+
+test('economy: totals count once per run', () => {
+  const initial = newSave();
+  const emptyKinds = initial.totals.byKind;
+  const won = { mission: 1, won: true, stars: 3, kills: 9, seconds: 80.5 };
+  const paidWin = settle(initial, missionById(won.mission), won.won, won.stars, won.kills);
+  assert.deepEqual(paidWin.save.totals, initial.totals);
+  const first = endMission(paidWin.save, won, { ...emptyKinds, sipahi: 6, tez: 3 });
+
+  const lost = { mission: 2, won: false, stars: 0, kills: 4, seconds: 12.25 };
+  const paidLoss = settle(first.save, missionById(lost.mission), lost.won, lost.stars, lost.kills);
+  assert.deepEqual(paidLoss.save.totals, first.save.totals);
+  const final = endMission(paidLoss.save, lost, { ...emptyKinds, sipahi: 2, bhaari: 2 });
+  assert.deepEqual(final.save.totals, {
+    runs: 2, wins: 1, kills: 13, seconds: 92.75,
+    byKind: { sipahi: 8, tez: 3, bhaari: 2, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
+  });
+  assert.equal(final.save.coins, paidLoss.save.coins);
 });
