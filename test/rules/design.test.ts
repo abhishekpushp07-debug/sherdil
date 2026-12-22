@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import effects from '../../design/effects.json' with { type: 'json' };
 import haptics from '../../design/haptics.json' with { type: 'json' };
 import medals from '../../design/medals.json' with { type: 'json' };
+import musicMap from '../../design/music-map.json' with { type: 'json' };
+import music from '../../design/music.json' with { type: 'json' };
 import soundMap from '../../design/sound-map.json' with { type: 'json' };
 import sounds from '../../design/sfx.json' with { type: 'json' };
 import unlocks from '../../design/unlocks.json' with { type: 'json' };
@@ -27,6 +29,13 @@ test('design: every weapon in the code is in design/data.json with the same leve
 test('design: every enemy in the code is in design/data.json with the same health', () => {
   for (const k of ENEMY_KINDS) assert.equal(design.enemies.find((e) => e.kind === k)?.hp, ENEMIES[k].hp, k);
 });
+
+function checkMissionMusic(mission: number, track: string): void {
+  assert.deepEqual(musicMap.filter(row => row.mission === mission), [{ mission, track }]);
+  assert.ok(music.some(song => song.name === track));
+}
+
+test('music map: m1', () => checkMissionMusic(1, 'ladai'));
 
 function checkFire(id: string, kind: string) {
   const fire = effects.fire.find(row => row.id === id);
