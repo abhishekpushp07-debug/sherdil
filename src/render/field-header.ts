@@ -25,6 +25,10 @@ export function hudClock(objective: Objective, elapsed: number): string {
   return clock(objectiveClock(objective, elapsed).seconds);
 }
 
+export function killsText(n: number, t: Localize): string {
+  return t('hud.kills') + ' ' + n;
+}
+
 function bar(c: Ctx, y: number, ratio: number, color: string): void {
   box(c, 20, y, 253, 10, '#bed1ba40', undefined, 3);
   const width = 253 * clamp(ratio, 0, 1);
@@ -72,9 +76,9 @@ export function drawHeader(c: Ctx, w: World, lang: Localize): void {
   text(c, lang(time.kind === 'remaining' ? 'pause.remaining' : 'brief.time'), 385, 28, 22, MUTED, 'center', true);
   text(c, digits, 385, 70, digits.length <= 5 ? 42 : 30, PAPER, 'center', true);
   line(c, 475, 17, 475, 89, EDGE, 1.5);
-  text(c, lang('hud.kills'), 539, 28, 22, MUTED, 'center', true);
   const kills = String(w.stats.kills);
-  text(c, kills, 539, 70, kills.length < 5 ? 36 : 26, PAPER, 'center', true);
+  text(c, lang('hud.kills'), 578, 28, 22, MUTED, 'right', true);
+  text(c, kills, 578, 70, kills.length < 5 ? 36 : 26, PAPER, 'right', true);
 
   if (w.status === 'playing') {
     const { x, y, w: width, h } = PAUSE_BUTTON;

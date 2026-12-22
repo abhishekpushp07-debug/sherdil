@@ -63,3 +63,5 @@ P023.03 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src
 P023.04 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Bound the josh bar on both sides during a level change and expose its helper to both cameras.
 
 P023.05 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts, src/render/status.ts. Use the existing field header for Share one rounding rule across elapsed and remaining time and expose its helper to both cameras.
+
+P023.06 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Keep the localised kill count inside its header column and expose its helper to both cameras.

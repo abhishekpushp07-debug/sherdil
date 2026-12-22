@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.03 [SOL] [T1] Pulse the bar when health is low (repaired)
 - [x] P023.04 [SOL] [T1] Draw josh bar and level (repaired)
 - [x] P023.05 [SOL] [T1] Show the clock the right way (repaired)
-- [ ] P023.06 [SOL] [T1] Draw the kill counter
+- [x] P023.06 [SOL] [T1] Draw the kill counter (repaired)
 - [ ] P023.07 [SOL] [T1] Write goal text for survive and deliver
 - [ ] P023.08 [SOL] [T1] Write goal text for destroy and rescue
 - [ ] P023.09 [SOL] [T1] Write goal text for hold, climb, boss
@@ -76,7 +76,7 @@ If stuck: A countdown should round up, so 0.4 seconds left still reads 0:01.
 ### P023.06  Draw the kill counter   [SOL] [T1]
 Goal:   killsText joins the translated kills word and the number.
 Read:   src/render/hud.ts, design/screens.json
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts
 Do:     1. Write the test "hud: kills text uses the language". 2. Add killsText(n, t) joining the hud.kills word and the number. 3. Draw it right aligned in the design box given for hud.kills. 4. Test a count of 0 and 1234 in Hinglish and in English.
 Check:  npm run test:one -- "hud: kills text"
 Expect: 1 pass, 0 fail

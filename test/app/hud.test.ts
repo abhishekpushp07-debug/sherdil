@@ -1,4 +1,4 @@
-import { healthView, pulseAlpha, joshFraction, hudClock } from '../../src/render/hud.ts';
+import { healthView, pulseAlpha, joshFraction, hudClock, killsText } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -94,4 +94,11 @@ test('hud: clock counts down or up by kind', () => {
   assert.equal(hudClock(missionById(6).objective, 250), '0:00');
   assert.deepEqual([0, 59.9, 61].map(t => hudClock(missionById(2).objective, t)), ['0:00', '0:59', '1:01']);
   assert.equal(hudClock(ENDLESS.objective, 61), '1:01');
+});
+
+test('hud: kills text uses the language', () => {
+  assert.equal(killsText(0, tr(0)), 'Dher 0');
+  assert.equal(killsText(1234, tr(0)), 'Dher 1234');
+  assert.equal(killsText(0, tr(2)), 'Kills 0');
+  assert.equal(killsText(1234, tr(2)), 'Kills 1234');
 });
