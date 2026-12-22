@@ -1,4 +1,4 @@
-import { DT, MAX_WEAPON_LEVEL, WEAPON_IDS } from '../src/core/data/arsenal.ts';
+import { DT, MAX_WEAPON_LEVEL, WEAPON_IDS, WEAPONS } from '../src/core/data/arsenal.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { MissionDef, Placed, WeaponId, World } from '../src/core/types.ts';
 
@@ -44,22 +44,42 @@ export function tickRange(w: World): void {
   pinDummies(w);
 }
 
-export function measureWeapon(weapon: WeaponId, level: number, targets: 'one' | 'all' = 'all'): number {
+export function measureWeapon(weapon: WeaponId, level: number, targets: 'one' | 'all' | 'rotating' = 'all'): number {
   const w = makeRange();
   // The weapon tables describe one target. Keep the original three-target
   // measurement available for group damage and piercing comparisons.
-  if (targets === 'one') w.enemies.length = 1;
+  if (targets !== 'all') w.enemies.length = 1;
+  if (targets === 'rotating' && WEAPONS[weapon].pattern !== 'radial') {
+    throw new Error('The rotating target checks only radial bursts');
+  }
   for (const id of WEAPON_IDS) w.p.weapons[id] = 0;
   w.p.weapons[weapon] = level;
 
   const seconds = 60;
   const ticks = Math.round(seconds / DT);
-  for (let tick = 0; tick < ticks; tick++) tickRange(w);
+  for (let tick = 0; tick < ticks; tick++) {
+    if (targets !== 'rotating') {
+      tickRange(w);
+      continue;
+    }
+    // Follow one spoke at the same 70 px radius. The mark moves continuously
+    // with the ring, independently of whether a burst fired or a hit landed.
+    const dummy = w.enemies[0]!;
+    const angle = w.p.orbit / 2;
+    dummy.pos.x = w.p.pos.x + 70 * Math.cos(angle);
+    dummy.pos.y = w.p.pos.y + 70 * Math.sin(angle);
+    dummy.hp = dummy.maxHp;
+    step(w, { mx: 0, my: 0, pick: -1 });
+  }
   return w.stats.damageDealt / seconds;
 }
 
 function printMeasurement(weapon: WeaponId, level: number): void {
-  console.log(`${weapon} level ${level} ${measureWeapon(weapon, level, 'one').toFixed(2)} DPS`);
+  const fixed = measureWeapon(weapon, level, 'one').toFixed(2);
+  if (WEAPONS[weapon].pattern === 'radial') {
+    const rotating = measureWeapon(weapon, level, 'rotating').toFixed(2);
+    console.log(`${weapon} level ${level} fixed ${fixed} DPS, rotating ${rotating} DPS`);
+  } else console.log(`${weapon} level ${level} ${fixed} DPS`);
 }
 
 function main(name: string | undefined, levelText: string | undefined): number {

@@ -9,6 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.05 [SOL] [T1] Test radial range and the night limit (repaired)
 - [x] P032.06 [SOL] [T1] Test that the ring turns between bursts
 - [x] P032.07 [SOL] [T1] Test Gussa, Goli and carrying
+- [x] P032.26 [SOL] [T1] Measure a turning ring against both a fixed and a moving mark
 - [ ] P032.08 [SOL] [T5] Measure real damage per second
 - [ ] P032.09 [SOL] [T5] Draw the card icon
 - [ ] P032.10 [SOL] [T5] Draw the small slot icon
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P032.26  Measure a turning ring against both a fixed and a moving mark   [SOL] [T1]
+Goal:   Report the actual stationary hit rate and the one-hit-per-burst design comparison separately.
+Read:   tools/range.ts, test/app/range.test.ts
+Change: tools/range.ts, test/app/range.test.ts
+Do:     Use a single target at 70 px for both runs. In the second run let it follow the same angular speed as the ring. Never change the weapon, step, or hit detection.
+Check:  npm run test:one -- "range: radial"
+Expect: Both figures are reported. The moving comparison uses only simulated hits and excludes additional dummies.
+If stuck: Keep the same indicators in both game views.

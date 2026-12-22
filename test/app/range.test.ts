@@ -49,3 +49,14 @@ test('range: one target excludes piercing damage to other dummies', () => {
   assert.ok(Math.abs(single - 360) <= 360 * .15);
   assert.ok(measureWeapon('insas', 8) > single);
 });
+
+test('range: radial damage keeps stationary misses distinct from one spoke', () => {
+  assert.throws(() => measureWeapon('insas', 1, 'rotating'), /radial/);
+  for (const [level, table, fixed] of [[1, 4, 1.5], [8, 18, 18]] as const) {
+    const actual = measureWeapon('lmg', level, 'one');
+    const aligned = measureWeapon('lmg', level, 'rotating');
+    assert.equal(actual, fixed);
+    assert.ok(Math.abs(aligned - table) <= table * .15);
+    if (level === 1) assert.ok(actual < aligned);
+  }
+});
