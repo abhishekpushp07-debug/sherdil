@@ -448,3 +448,4 @@ function testSurfaceMove(prefix: string, kind: ObstacleKind, factor: number): vo
 }
 
 testSurfaceMove('cover wire move', 'wire', 0.5);
+testCoverFire('cover wire fire', 'wire', 0, false);
