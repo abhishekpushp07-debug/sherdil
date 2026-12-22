@@ -48,16 +48,16 @@ void main() {
     return;
   }
   float t = age / life;
-  float run = (1. - exp(-4.2 * age)) * (.24 + .48 * a) * drift.z;
-  float spread = curl * (.06 + .52 * t);
+  float run = (.09 + (1. - exp(-6.2 * age)) * (.25 + .51 * a)) * drift.z;
+  float spread = curl * (.10 + .62 * t);
   vec2 offset = drift.xy * run + vec2(-drift.y, drift.x) * spread;
-  float hop = max(.007, .018 + (1.08 + 1.7 * b) * age - 4.9 * age * age);
-  float lift = mix(hop, .026 + (.32 + .24 * b) * age, dust);
+  float hop = max(.007, .013 + (.76 + .94 * b) * age - 4.9 * age * age);
+  float lift = mix(hop, .018 + (.16 + .22 * b) * age, dust);
   vec4 mvPosition = modelViewMatrix * vec4(origin.xyz + vec3(offset.x, lift, offset.y), 1.);
   float radius = mix(.007 + .018 * a, .048 + .046 * b + .11 * t, dust);
-  mvPosition.xy += position.xy * radius * vec2(1.24, .82);
+  mvPosition.xy += position.xy * radius * vec2(1.24, mix(.82, .60, dust));
   local = position.xy;
-  float strength = mix(.33, .17, dust) * drift.z;
+  float strength = mix(.37, .19, dust) * drift.z;
   powder = vec3(strength * smoothstep(0., .035, age) * pow(1. - t, 1.35), dust, seed);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
