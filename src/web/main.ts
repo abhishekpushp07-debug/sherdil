@@ -1,5 +1,6 @@
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
-import { isDev, watchPage } from '../platform/page.ts';
+import { backing, fit } from '../app/viewport.ts';
+import { isDev, readScreen, watchPage, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
@@ -57,6 +58,21 @@ const L = (key: string): string => tr(save.lang)(key);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d') as Ctx;
 const valley = prepareValley(canvas, invalidate);
+let view = fit(0, 0);
+function layout(): void {
+  const { width, height, ratio, insets } = readScreen(window, getComputedStyle(document.documentElement));
+  view = fit(width, height, insets);
+  const pixels = backing(width, height, ratio, insets);
+  if (canvas.width !== pixels.width) canvas.width = pixels.width;
+  if (canvas.height !== pixels.height) canvas.height = pixels.height;
+  canvas.style.position = 'absolute';
+  canvas.style.inset = '0';
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  c.setTransform(pixels.scale, 0, 0, pixels.scale, pixels.x, pixels.y);
+  valley.layout(view.x, view.y, view.scale * VIEW.w, view.scale * VIEW.h);
+  invalidate();
+}
 let screen: Screen = { at: 'title' };
 const stills = new Image();
 stills.onload = stills.onerror = () => { if (screen.at === 'story') invalidate(); };
@@ -521,8 +537,9 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('keyup', (e) => { controls = setMovementKey(controls, e.key, false); });
-canvas.addEventListener('contextrestored', invalidate);
-invalidate();
+canvas.addEventListener('contextrestored', layout);
+watchSize(window, layout);
+layout();
 
 // A trip to the lock screen or another tab must never cost the player a mission.
 watchPage(window, document, () => {

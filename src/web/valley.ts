@@ -38,9 +38,18 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let sizeDirty = true;
   let footstepsActive = false;
 
+  function layout(x: number, y: number, width: number, height: number): void {
+    surface.style.position = 'absolute';
+    surface.style.left = x + 'px';
+    surface.style.top = y + 'px';
+    surface.style.width = width + 'px';
+    surface.style.height = height + 'px';
+    sizeDirty = true;
+  }
+
   function fit(r: WebGLRenderer): void {
     if (!sizeDirty) return;
-    const units = Math.max(50, Math.min(80, Math.ceil(ui.clientWidth * display.density() / 9)));
+    const units = Math.max(50, Math.min(80, Math.ceil(surface.clientWidth * display.density() / 9)));
     r.setSize(units * 9, units * 16, false);
     sizeDirty = false;
     drawnTick = -1;
@@ -138,5 +147,5 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       return false;
     }
   }
-  return { title, play, switchView, available, dismiss, muteFootsteps, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
+  return { layout, title, play, switchView, available, dismiss, muteFootsteps, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
 }
