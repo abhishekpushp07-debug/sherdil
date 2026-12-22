@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P046.08 [SOL] [T1] Test the crowd rule
 - [x] P046.09 [SOL] [T5] Make it readable without colour (repaired)
 - [x] P046.10 [SOL] [T5] Check its sprite
-- [ ] P046.11 [SOL] [T1] Add its hit and fall rows
+- [x] P046.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P046.12 [SOL] [T1] Map its sounds
 - [ ] P046.13 [SOL] [T1] Write its first-sight line
 - [ ] P046.14 [SOL] [T1] Test its tip on the lose screen
