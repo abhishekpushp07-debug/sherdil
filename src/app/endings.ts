@@ -64,7 +64,9 @@ export function endingFor(missionId: number, won: boolean): { kind: EndingKind }
   return { kind: 'none' };
 }
 
-export function afterWin(missionId: number, won: boolean, save: Save): { show: 'none' | 'flag'; save: Save } {
-  if (endingFor(missionId, won).kind === 'flag') return { show: 'flag', save: markStory(save, 'end10') };
+export function afterWin(missionId: number, won: boolean, save: Save): { show: 'none' | 'flag' | 'end20'; save: Save } {
+  const { kind } = endingFor(missionId, won);
+  if (kind === 'flag') return { show: 'flag', save: markStory(save, 'end10') };
+  if (kind === 'homecoming') return { show: 'end20', save: markStory(save, 'end20') };
   return { show: 'none', save };
 }

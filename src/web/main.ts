@@ -1130,6 +1130,8 @@ function finishRun(): void {
     valley.dismiss();
     flag.enter();
     route = { controllers, stack: ['result', 'flag'], changedAt: performance.now() };
+  } else if (ending.show === 'end20') {
+    openStory('end20', invalidate);
   }
   invalidate();
 }

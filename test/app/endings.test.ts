@@ -115,3 +115,15 @@ test('endings: flag comes before the result', () => {
   assert.equal(setFor({ kind: 'won', mission: 10 }, ending.save), null);
   assert.deepEqual(afterWin(10, false, save), { show: 'none', save });
 });
+
+test('endings: homecoming comes before the result', () => {
+  const save = { ...newSave(), stars: { 20: 3 }, seen: ['story.intro', 'story.end10'] };
+  assert.equal(setFor({ kind: 'won', mission: 20 }, save), 'end20');
+  const ending = afterWin(20, true, save);
+  assert.equal(ending.show, 'end20');
+  assert.deepEqual(ending.save.seen, ['story.intro', 'story.end10', 'story.end20']);
+  assert.deepEqual(ending.save.stars, { 20: 3 });
+  assert.deepEqual(save.seen, ['story.intro', 'story.end10']);
+  assert.equal(setFor({ kind: 'won', mission: 20 }, ending.save), null);
+  assert.deepEqual(afterWin(20, false, save), { show: 'none', save });
+});
