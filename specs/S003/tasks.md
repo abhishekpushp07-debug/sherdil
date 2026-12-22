@@ -11,6 +11,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.07 [STD] [T1] Go prone in 0.6 seconds (repaired)
 - [x] S003.08 [STD] [T1] Block firing during a change
 - [x] S003.09 [MAX] [T1] Spend and refill stamina (repaired)
+- [x] S003.26 [STD] [T1] Verify stamina and cooldown on a fresh spawn
 - [ ] S003.10 [STD] [T1] Charge stamina for rolling and climbing
 - [ ] S003.11 [STD] [T1] Lock out an empty soldier
 - [ ] S003.12 [STD] [T1] Charge more for weight
@@ -263,3 +264,16 @@ Do:     1. For each success line in spec.md, name the test, capture or file that
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.
+
+## Additional integration checks
+
+The following follow-up checks add no guide credit.
+
+### S003.26  Verify stamina and cooldown on a fresh spawn   [STD] [T1]
+Goal:   The original world placement test guards the new stamina and lock fields at creation as well as the prior soldier fields.
+Read:   src/core2/world.ts, test/core2/world.test.ts
+Change: test/core2/world.test.ts
+Do:     1. Run the named test to observe the stale initial soldier literal after S003.09. 2. Keep the full deep comparison with its existing spawn values and include the 100 stamina and zero lockTicks now required. 3. Check that changing these fields in one run cannot affect a repeat.
+Check:  npm run test:one -- "world: createWorld2 places the scenario"
+Expect: 1 pass, 0 fail. All earlier spawn, independent copy and health checks still run.
+If stuck: Test a new world before any ticks.
