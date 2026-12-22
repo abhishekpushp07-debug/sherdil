@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.12 [SOL] [T1] Map its sounds
 - [x] P049.13 [SOL] [T1] Write its first-sight line (repaired)
 - [x] P049.14 [SOL] [T1] Test its tip on the lose screen
-- [ ] P049.15 [SOL] [T1] Count it in the save
+- [x] P049.15 [SOL] [T1] Count it in the save
 - [ ] P049.16 [SOL] [T1] Check the medals that count it
 - [ ] P049.17 [SOL] [T1] Test where it appears
 - [ ] P049.18 [SOL] [T1] Test that the bot avoids it
