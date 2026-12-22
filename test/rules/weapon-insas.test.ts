@@ -99,3 +99,23 @@ test('insas: range and night limit', () => {
     assert.equal(insasTriggers(world), 1);
   }
 });
+
+test('insas: a round stops after piercing', () => {
+  for (const [level, expected] of [[1, [9, 0, 0, 0, 0]], [8, [24, 24, 24, 24, 0]]] as const) {
+    const world = makeRange();
+    world.p.weapons.insas = level;
+    world.enemies = [];
+    const dummies = [70, 115, 160, 205, 250].map((distance) => {
+      const dummy = spawn(world, 'sipahi', { x: world.p.pos.x + distance, y: world.p.pos.y }, Math.PI, false);
+      dummy.hp = dummy.maxHp = 1000;
+      return dummy;
+    });
+    fireWeapons(world);
+    const middle = world.shots[Math.floor(world.shots.length / 2)];
+    assert.ok(middle);
+    world.shots = [middle];
+    for (let tick = 0; tick < 30 && world.shots.length > 0; tick++) updateShots(world);
+    assert.deepEqual(dummies.map((dummy) => dummy.maxHp - dummy.hp), expected);
+    assert.equal(world.shots.length, 0);
+  }
+});
