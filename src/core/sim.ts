@@ -84,8 +84,10 @@ function movePlayer(w: World, input: Input): void {
     speed *= o.kind === 'wire' ? 0.5 : 1.35; // wire slows, ice slides
     break;
   }
-  p.pos.x += input.mx * k * speed * DT;
-  p.pos.y += input.my * k * speed * DT;
+  const startX = p.pos.x, startY = p.pos.y;
+  const right = w.m.size.w - PLAYER.r, bottom = w.m.size.h - PLAYER.r;
+  p.pos.x = clamp(startX + input.mx * k * speed * DT, PLAYER.r, right);
+  p.pos.y = clamp(startY + input.my * k * speed * DT, PLAYER.r, bottom);
   const pushOut = (cx: number, cy: number, r: number): void => {
     const dx = p.pos.x - cx, dy = p.pos.y - cy;
     const d = dist(p.pos, { x: cx, y: cy });
@@ -93,8 +95,12 @@ function movePlayer(w: World, input: Input): void {
   };
   for (const o of w.m.obstacles) if (SOLID[o.kind]) pushOut(o.pos.x, o.pos.y, o.r);
   for (const e of w.enemies) if (ENEMIES[e.kind].speed === 0) pushOut(e.pos.x, e.pos.y, ENEMIES[e.kind].radius);
-  p.pos.x = clamp(p.pos.x, PLAYER.r, w.m.size.w - PLAYER.r);
-  p.pos.y = clamp(p.pos.y, PLAYER.r, w.m.size.h - PLAYER.r);
+  // A push through the wall means the gap is too narrow. Clamping again would
+  // put the soldier back inside cover, so keep the last valid position.
+  if (p.pos.x < PLAYER.r || p.pos.x > right || p.pos.y < PLAYER.r || p.pos.y > bottom) {
+    p.pos.x = startX;
+    p.pos.y = startY;
+  }
 }
 
 /** Advance the world by one tick (1/30 s). While 'choosing', only a card pick moves it on. */

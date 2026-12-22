@@ -17,6 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.13 [SOL] [T1] Test sandbag luck follows the seed
 - [x] P050.14 [SOL] [T1] Guard the core against unseeded luck
 - [x] P050.15 [ASTRA] [T1] Test no tunneling for the soldier (repaired)
+- [x] P050.26 [SOL] [T1] Keep the soldier clear of rocks at the perimeter
 - [ ] P050.16 [ASTRA] [T1] Test no tunneling between two close obstacles (repaired)
 - [ ] P050.17 [ASTRA] [T1] Test no tunneling for enemies (repaired)
 - [ ] P050.18 [SOL] [T5] Give every solid obstacle a ground shadow
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no test or code to point at is missing work, so append it rather than ticking it.
+
+### P050.26  Keep the soldier clear of rocks at the perimeter   [SOL] [T1]
+Goal:   A wall must not push a running soldier back into solid cover.
+Read:   src/core/sim.ts
+Change: src/core/sim.ts
+Do:     Exercise the closest legal margin and keep the last valid step on a squeezed edge.
+Check:  npm run test:one -- "no tunneling: pairs"
+Expect: Stops outside the rock
+If stuck: Keep the same indicators in both game views.
