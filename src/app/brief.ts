@@ -1,3 +1,4 @@
+import { planCache } from '../render/plan.ts';
 import { missionById } from '../core/data/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawLocation } from '../render/missions.ts';
@@ -62,19 +63,23 @@ export function bestLine(mission: MissionDef, save: Pick<Save, 'best' | 'stars'>
   return hasTime ? `${t('brief.best.time')} ${clockText(best.seconds)}` : null;
 }
 
+const missionPlans = planCache();
 const layout = SCREENS.find(screen => screen.id === 'brief')!;
 const story = { ...layout, elements: layout.elements.filter(e => e.content === 'mN.brief') };
 const head = layout.elements.find(e => e.content === 'mN.name')!;
+const panel = layout.elements.find(e => e.content === 'map plan')!;
 
 type BriefOptions = {
   selected(): number;
   getSave(): Save;
   t: Translate;
   atlas?: HTMLImageElement;
+  plans?: ReturnType<typeof planCache>;
 };
 
 export function createBriefController(options: BriefOptions) {
   const { t } = options;
+  const plans = options.plans ?? missionPlans;
   let mission: MissionDef;
   let profile: Save;
 
@@ -100,6 +105,9 @@ export function createBriefController(options: BriefOptions) {
       text(c, String(mission.id).padStart(2, '0'), 76, 74, 30, GOLD, 'center', true);
       text(c, t(key + '.name'), 360, 74, 40, PAPER, 'center', true);
       text(c, '★'.repeat(stars) + '☆'.repeat(3 - stars), 632, 74, 24, GOLD, 'center');
+      box(c, panel.x - 9, panel.y - 9, panel.w + 18, panel.h + 18, '#091c2cc5', '#bf9b62', 10);
+      c.drawImage(plans.get(mission), panel.x, panel.y);
+      box(c, panel.x, panel.y, panel.w, panel.h, 'transparent', NIGHT);
       drawScreen(c, story, () => t(key + '.brief'));
     },
   } satisfies Controller & { readonly id: number };

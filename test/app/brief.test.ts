@@ -193,6 +193,7 @@ function briefCanvas() {
 test('brief: controller fills name and text', () => {
   let reads = 0;
   const controller = createBriefController({
+    plans: planCache((w,h) => createCanvas(w, h) as unknown as HTMLCanvasElement),
     selected: () => 2, getSave: () => { reads++; return newSave(); }, t: k => k,
   });
   controller.enter();
@@ -203,4 +204,24 @@ test('brief: controller fills name and text', () => {
   assert.ok(lines.includes('m2.name') && lines.includes('m2.brief'));
   assert.equal(controller.id, 2);
   assert.equal(reads, 1);
+});
+
+test('brief: plan drawn in panel', () => {
+  const sheet = createCanvas(500, 560) as unknown as HTMLCanvasElement;
+  const controller = createBriefController({
+    selected: () => 6, getSave: newSave, t: tr(2), plans: { get(m) {
+      assert.equal(m.id, 6);
+      return sheet;
+    } },
+  });
+  controller.enter();
+  const c = briefCanvas();
+  let draws = 0;
+  c.drawImage = (image, x, y) => {
+    assert.equal(image, sheet);
+    assert.deepEqual([x, y], [110, 130]);
+    draws++;
+  };
+  controller.draw(c);
+  assert.equal(draws, 1);
 });
