@@ -3,6 +3,7 @@ package app.sherdil.actors.rig
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -114,6 +115,67 @@ class PoseTest {
     }
 
     @Test
+    fun `a turn past half a circle stops at the nearer end`() {
+        val pose = Pose()
+        pose[Bone.UPPER_ARM_R] = turnZ(185.0)
+        pose[Bone.UPPER_ARM_L] = turnZ(-185.0)
+        pose[Bone.SHIN_R] = turnX(-185.0)
+        pose[Bone.FOREARM_L] = turnX(200.0)
+        pose.clamp()
+        val man = solve(pose)
+        for (side in Side.entries) assertTrue((man[forearm(side)].at - man[upperArm(side)].at).unit().y > 0.99, "the arm stays up")
+        assertTrue(pose[Bone.SHIN_R].degreesTo(turnX(-150.0)) < 1e-6)
+        assertTrue(pose[Bone.FOREARM_L].degreesTo(turnX(150.0)) < 1e-6)
+    }
+
+    @Test
+    fun `a lifted shoulder leaves the arm less to lift`() {
+        val pose = Pose().apply {
+            bend(Bone.CLAVICLE_R, aside = 40.0)
+            bend(Bone.UPPER_ARM_R, aside = 180.0)
+            clamp()
+        }
+        val man = solve(pose)
+        val arm = (man[Bone.FOREARM_R].at - man[Bone.UPPER_ARM_R].at).unit()
+        assertTrue(arm.y > 0.9, "within 25 degrees of straight up, not 40 across the head: $arm")
+    }
+
+    @Test
+    fun `the chest turns 45 degrees either way over still hips`() {
+        for (way in listOf(-1.0, 1.0)) {
+            val pose = Pose().apply {
+                bend(Bone.WAIST, twist = 12 * way)
+                bend(Bone.SPINE, twist = 15 * way)
+                bend(Bone.CHEST, twist = 18 * way)
+                clamp()
+            }
+            assertTrue(solve(pose)[Bone.CHEST].turn.degreesTo(turnY(-45 * way)) < 1e-6)
+        }
+    }
+
+    @Test
+    fun `clamping twice changes nothing more`() {
+        val random = kotlin.random.Random(5)
+        fun any() = random.nextDouble(-1.0, 1.0)
+        repeat(500) {
+            val once = Pose().apply { for (bone in Bone.entries) this[bone] = Quat(any(), any(), any(), any()).unit(); clamp() }
+            val twice = once.copy().apply { clamp() }
+            for (bone in Bone.entries) assertTrue(once[bone].degreesTo(twice[bone]) < 0.01, "$bone moves ${once[bone].degreesTo(twice[bone])}")
+        }
+    }
+
+    @Test
+    fun `memory given back is written over completely`() {
+        val solved = solve(BIND)
+        val there = Placement(Vec3(1.0, 2.0, 3.0), 1.0)
+        solve(AT_EASE, there, solved)
+        for (bone in Bone.entries) assertEquals(solve(AT_EASE, there)[bone], solved[bone])
+        val pose = BIND.copy()
+        AT_EASE.blend(BIND, 0.3, Mask.UPPER, pose)
+        for (bone in Bone.entries) assertEquals(AT_EASE.blend(BIND, 0.3, Mask.UPPER)[bone], pose[bone])
+    }
+
+    @Test
     fun `a clamp mirrors its range for the left side`() {
         val pose = Pose()
         pose[Bone.THIGH_R] = turnZ(80.0)
@@ -150,6 +212,25 @@ class PoseTest {
         val out = palette(pose)
         // The knee's hinge lies across the body, so the last corner of the matrix is the cosine of the bend.
         assertEquals(cos(Math.toRadians(50.0)).toFloat(), out[Helper.KNEE_R.joint * JOINT_FLOATS + 10], 1e-4f)
+    }
+
+    @Test
+    fun `a man off balance keeps his whole attitude when he is placed and turned`() {
+        val pose = Pose().apply {
+            pelvis = Vec3(0.12, -0.25, -0.3)
+            this[Bone.PELVIS] = turnX(-15.0) * turnZ(8.0)
+            raiseArm(Side.RIGHT, turnX(70.0))
+        }
+        val still = solve(pose)
+        for (heading in listOf(0.7, 1.5707963267948966, 3.0, -2.0)) {
+            val man = solve(pose, Placement(Vec3(12.0, 3.0, 8.0), heading))
+            for (bone in Bone.entries) {
+                val p = still[bone].at
+                // Written out, so that it shares nothing with Placement.
+                val want = Vec3(12 + p.x * cos(heading) - p.z * sin(heading), 3 + p.y, 8 + p.x * sin(heading) + p.z * cos(heading))
+                assertNear(want, man[bone].at, 1e-9)
+            }
+        }
     }
 }
 
