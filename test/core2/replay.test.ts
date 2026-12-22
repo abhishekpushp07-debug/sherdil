@@ -281,3 +281,39 @@ test('replay: swap changes keep sparse snapshots', async (t) => {
   ]);
   assert.deepEqual(roundTrip, log);
 });
+
+test('replay: reload presses and releases keep sparse snapshots', async (t) => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const scenario = SCENARIOS.range();
+  const world = createWorld2(scenario, 7);
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  const press: Input2 = { ...NEUTRAL, reload: true };
+  const release: Input2 = { ...NEUTRAL, reload: false };
+  const inputs = [NEUTRAL, release, press, press, release, NEUTRAL, press, NEUTRAL];
+
+  for (const input of inputs) {
+    record2(log, world, input);
+    step2(world, input);
+  }
+  press.reload = false;
+  assert.equal(log.end, inputs.length);
+  assert.deepEqual(log.entries, [
+    [2, { ...NEUTRAL, reload: true }], [4, NEUTRAL],
+    [6, { ...NEUTRAL, reload: true }], [7, NEUTRAL],
+  ]);
+  assert.equal(Object.hasOwn(NEUTRAL, 'reload'), false);
+
+  const applied: Input2['reload'][] = [];
+  const move = SYSTEMS.find(({ name }) => name === 'move');
+  assert.ok(move);
+  const { run } = move;
+  t.mock.method(move, 'run', (state: World2, input: Input2) => {
+    applied.push(input.reload);
+    return run(state, input);
+  });
+
+  const roundTrip: InputLog2 = JSON.parse(JSON.stringify(log));
+  assert.deepEqual(playLog2(roundTrip, scenario), world);
+  assert.deepEqual(applied, [undefined, undefined, true, true, undefined, undefined, true, undefined]);
+  assert.deepEqual(roundTrip, log);
+});

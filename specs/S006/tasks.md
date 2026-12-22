@@ -18,6 +18,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.31 [STD] [T1] Keep movement stamina active during a swap
 - [x] S006.09 [STD] [T1] Keep the sidearm the fastest answer
 - [x] S006.32 [MAX] [T1] Measure reload stages in whole ticks
+- [x] S006.33 [STD] [T1] Keep optional reload controls in replays
 - [ ] S006.10 [MAX] [T1] Reload in three stages
 - [ ] S006.11 [STD] [T1] Cancel a reload cleanly
 - [ ] S006.12 [STD] [T1] Keep one in the chamber
@@ -339,4 +340,13 @@ Read:   src/core2/data/index.ts, src/core2/data/weapons.ts, test/core2/reload.te
 Change: src/core2/data/index.ts, src/core2/reload.ts, test/core2/reload.test.ts
 Do:     1. Test INSAS stage boundaries at 22 and 58 elapsed ticks out of 72, exact boundaries, fractional ticks and no reload time. 2. Put the 30% and 80% fractions in typed data. Derive duration in ticks and the current stage from cumulative elapsed ticks. Live controls and transfers belong to S006.10.
 Check:  npm run test:one -- "reload: weapon duration and stage boundaries"
+Expect: 1 pass, 0 fail
+
+### S006.33  Keep optional reload controls in replays   [STD] [T1]
+Supplement before S006.10. No separate scorecard credit.
+Goal:   Reload-only input changes replay accurately, including a held press and its release.
+Read:   src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Change: src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Do:     1. Test recording a reload press, hold and release through a JSON round trip. 2. Add optional boolean Input2.reload; treat false and omission as neutral while preserving earlier sparse controls and compile-time input field coverage. Live reload behavior belongs to S006.10.
+Check:  npm run test:one -- "replay: reload presses and releases keep sparse snapshots"
 Expect: 1 pass, 0 fail

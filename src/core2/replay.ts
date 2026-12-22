@@ -12,8 +12,10 @@ export type InputLog2 = {
   readonly entries: [tick: number, input: Input2][];
 };
 
-const optionalFields = ['mode', 'swap'] as const satisfies readonly (keyof Input2)[];
-type RequiredControls = Required<Omit<Input2, (typeof optionalFields)[number]>>;
+const optionalDefaults = { mode: null, swap: null, reload: false } as const satisfies Partial<Input2>;
+type OptionalControl = keyof typeof optionalDefaults;
+type RequiredControls = Required<Omit<Input2, OptionalControl>>;
+const optionalFields = Object.keys(optionalDefaults) as OptionalControl[];
 const idle: Readonly<RequiredControls> = NEUTRAL;
 const inputFields = Object.keys(idle) as (keyof RequiredControls)[];
 
@@ -31,10 +33,13 @@ export function record2(log: InputLog2, world: World2, input: Input2): void {
     tap: Number.isFinite(input.tap) ? input.tap : null,
   };
   for (const field of optionalFields) {
-    if (sample[field] == null) delete sample[field];
+    if (sample[field] == null || sample[field] === optionalDefaults[field]) delete sample[field];
   }
-  if (optionalFields.some((field) => (previous[field] ?? undefined) !== sample[field])
-    || inputFields.some((field) => previous[field] !== sample[field])) {
+  const optionalChanged = optionalFields.some((field) => {
+    const neutral = optionalDefaults[field];
+    return (previous[field] ?? neutral) !== (sample[field] ?? neutral);
+  });
+  if (optionalChanged || inputFields.some((field) => previous[field] !== sample[field])) {
     log.entries.push([world.tick, sample]);
   }
   log.end = world.tick + 1;

@@ -89,6 +89,7 @@ export type Input2 = {
   tap: Foe['id'] | null;
   mode?: FireMode2 | null;
   swap?: Slot2 | null;
+  reload?: boolean;
 };
 export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }
