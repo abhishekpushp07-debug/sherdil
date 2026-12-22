@@ -198,3 +198,12 @@ test('medals: sipahi medals', () => {
     assert.ok(names.every(name => !condition.includes(name)), medal.id);
   }
 });
+
+function checkKillMedal(id: string, how: RegExp): void {
+  const medal = medals.find(row => row.id === id);
+  assert.ok(medal, id);
+  assert.match(medal.how, how);
+  assert.ok(medal.coins > 0, id);
+}
+
+test('medals: tez medals', () => checkKillMedal('tez_300', /\b300\s+runners?\b/i));
