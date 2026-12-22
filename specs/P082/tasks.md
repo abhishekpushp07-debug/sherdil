@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.11 [SOL] [T1] Lay out the seven boxes
 - [x] P082.27 [SOL] [T1] Verify all daily status translations against the offline data export
 - [x] P082.12 [SOL] [T5] Draw the screen from the design list (repaired)
-- [ ] P082.13 [SOL] [T5] Make today's box pulse
+- [x] P082.13 [SOL] [T5] Make today's box pulse (repaired)
 - [ ] P082.14 [SOL] [T1] Choose the button's state from status
 - [ ] P082.15 [SOL] [T5] Claim when the button is tapped
 - [ ] P082.16 [SOL] [T1] Badge the home button when unclaimed
@@ -140,7 +140,7 @@ If stuck: After day 7 is claimed all seven stay ticked until the next day.
 ### P082.13  Make today's box pulse   [SOL] [T5]
 Goal:   The box that can be claimed now gently grows and shrinks.
 Read:   src/app/daily-screen.ts
-Change: src/app/daily-screen.ts
+Change: src/app/daily-screen.ts, src/web/main.ts, test/app/daily.test.ts
 Do:     1. Scale the ready box between 100 and 106 percent once a second. 2. Use the frame time passed to the draw call. 3. Do not pulse when status is claimed or clockBack. 4. Draw the pulsing box last so it sits on top of its neighbours.
 Check:  LOOK: open out/sher-choti.html after npm run build, open the daily screen, and see only day 1 pulsing.
 Expect: one box pulses and the other six stay still

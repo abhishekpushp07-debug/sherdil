@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { dailyBoxes, drawDailyScreen } from '../../src/app/daily-screen.ts';
+import { dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
 import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
 import { loadSave, newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
@@ -186,4 +186,19 @@ test('daily screen: shows each reward and keeps day 7 ticked until tomorrow', ()
   labels.length = 0;
   drawDailyScreen(c, save, '2026-12-23', t);
   assert.equal(labels.filter(label => label === '✓').length, 0);
+});
+
+test('daily pulse: only the ready box draws above the others', () => {
+  assert.equal(dailyPulse(0), 1);
+  assert.equal(dailyPulse(500), 1.06);
+  assert.equal(dailyPulse(1000), 1);
+
+  const save = newSave();
+  const c = createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
+  const labels: string[] = [];
+  c.fillText = label => { labels.push(label); };
+  const t = (key: string) => STRINGS[key]?.[2] ?? key;
+  drawDailyScreen(c, save, '2026-12-23', t, 500);
+  assert.deepEqual(labels.filter(label => label.startsWith('Day ')),
+    ['Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 1']);
 });

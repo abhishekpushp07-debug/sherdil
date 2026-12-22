@@ -921,7 +921,11 @@ const controllers: RouterState['controllers'] = {
   daily: {
     enter() {}, leave() {},
     action: content => content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' },
-    draw(ctx) { drawDailyScreen(ctx, save, systemClock().today(), L, { backdrop: mountain }); },
+    draw(ctx, now) {
+      const reduced = !!reducedMotion?.matches;
+      drawDailyScreen(ctx, save, systemClock().today(), L, now, { backdrop: mountain, reducedMotion: reduced });
+      if (!pageAway && !reduced) invalidate();
+    },
   },
   records: room('records'),
   credits,

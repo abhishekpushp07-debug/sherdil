@@ -1138,3 +1138,5 @@ P081.23 | missing file | The controller lives in main.ts and a screen test check
 P081.24 | missing file | Place the seven drawn shapes in medal-icon.ts and verify each family without changing the combat renderer.
 
 P082.12 | missing file | Keep the existing design boxes and cover the view in the native canvas test.
+
+P082.13 | missing file | Animate from the main scene clock and test the ready pulse in isolation.

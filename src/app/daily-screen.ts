@@ -23,28 +23,48 @@ if (!screen || !list) throw new Error('Missing the daily reward layout');
 const boxes = dailyBoxes(list);
 
 type Label = (key: string) => string;
-type DailyViewOptions = { backdrop?: HTMLImageElement };
+type DailyViewOptions = { backdrop?: HTMLImageElement; reducedMotion?: boolean };
 
-function drawDay(c: Ctx, { x, y, w, h }: Box, day: number, claimed: boolean, save: Save, t: Label): void {
+export function dailyPulse(nowMs: number): number {
+  if (!Number.isFinite(nowMs)) return 1;
+  return 1 + 0.03 * (1 - Math.cos(nowMs % 1000 * Math.PI / 500));
+}
+
+function drawDay(c: Ctx, { x, y, w, h }: Box, day: number, claimed: boolean, save: Save, t: Label, ready = false): void {
   const { numbers } = save.comfort;
   const center = x + w / 2;
-  box(c, x, y, w, h, claimed ? '#1b3b39' : '#152d3d', claimed ? '#6d937c' : '#4f6f80', 12);
+  const edge = ready ? GOLD : claimed ? '#6d937c' : '#4f6f80';
+  box(c, x, y, w, h, claimed ? '#1b3b39' : '#152d3d', edge, 12);
   text(c, `${t('daily.day')} ${formatNumber(day, numbers)}`, center, y + h * .31, 27, PAPER, 'center', true);
   const coins = formatNumber(coinsForDay(day), numbers);
   text(c, `${coins} ${t('reward.coins')}`, center, y + h * .66, 27, GOLD, 'center', true);
   if (claimed) text(c, '✓', x + w - 26, y + 25, 24, '#bce2bf');
 }
 
-export function drawDailyScreen(c: Ctx, save: Save, today: string, t: Label, { backdrop }: DailyViewOptions = {}): void {
+export function drawDailyScreen(c: Ctx, save: Save, today: string, t: Label, nowMs = 0,
+  { backdrop, reducedMotion = false }: DailyViewOptions = {},
+): void {
   const status = statusFor(save.daily, today);
   const claimed = status.kind === 'ready' ? status.day - 1
     : status.kind === 'claimed' ? status.day : save.daily.streakDay;
+  const ready = status.kind === 'ready' ? status.day : 0;
   settingsBackdrop(c, backdrop);
   drawScreen(c, screen!, t, {
     heading: 'menu.daily',
     palette: { text: PAPER, button: NIGHT, buttonEdge: '#c19d68', row: NIGHT, rowEdge: '#4f6f80' },
   });
   for (const [index, bounds] of boxes.entries()) {
-    drawDay(c, bounds, index + 1, index < claimed, save, t);
+    if (index + 1 !== ready) drawDay(c, bounds, index + 1, index < claimed, save, t);
   }
+
+  const active = boxes[ready - 1];
+  if (!active) return;
+  const scale = reducedMotion ? 1 : dailyPulse(nowMs);
+  const x = active.x + active.w / 2, y = active.y + active.h / 2;
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+  c.translate(-x, -y);
+  drawDay(c, active, ready, false, save, t, true);
+  c.restore();
 }
