@@ -33,3 +33,42 @@ test('ads: interstitial resolves', async () => {
   assert.deepEqual(await offline.showInterstitial(), { kind: 'unavailable' });
   assert.equal(offline.interstitialsShown, 0);
 });
+
+test('ads: busy means not ready', async () => {
+  const waits: { resolve: () => void; reject: (error: Error) => void }[] = [];
+  const ads = fakeAds(() => new Promise<void>((resolve, reject) => {
+    waits.push({ resolve, reject });
+  }));
+  const nextWait = () => {
+    const pending = waits.shift();
+    assert.ok(pending);
+    return pending;
+  };
+
+  assert.equal(ads.isReady(), true);
+  const reward = ads.showRewarded();
+  assert.equal(ads.isReady(), false);
+  assert.deepEqual(await ads.showRewarded(), { kind: 'unavailable' });
+  assert.deepEqual(await ads.showInterstitial(), { kind: 'unavailable' });
+  assert.equal(waits.length, 1);
+  nextWait().resolve();
+  assert.deepEqual(await reward, { kind: 'earned' });
+  assert.equal(ads.isReady(), true);
+
+  const interstitial = ads.showInterstitial();
+  assert.equal(ads.isReady(), false);
+  assert.deepEqual(await ads.showRewarded(), { kind: 'unavailable' });
+  nextWait().resolve();
+  assert.deepEqual(await interstitial, { kind: 'shown' });
+
+  const interrupted = ads.showInterstitial();
+  nextWait().reject(new Error('Interrupted fake wait'));
+  assert.deepEqual(await interrupted, { kind: 'unavailable' });
+  assert.equal(ads.isReady(), true);
+  assert.equal(ads.interstitialsShown, 1);
+
+  const retry = ads.showRewarded();
+  nextWait().resolve();
+  assert.deepEqual(await retry, { kind: 'earned' });
+  assert.equal(ads.isReady(), true);
+});

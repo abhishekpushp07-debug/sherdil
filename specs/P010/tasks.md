@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.08 [SOL] [T1] Define the ad interface and fake timer
 - [x] P010.09 [SOL] [T1] Make the fake rewarded ad answer
 - [x] P010.10 [SOL] [T1] Make the fake interstitial finish
-- [ ] P010.11 [SOL] [T1] Block a second ad while one shows
+- [x] P010.11 [SOL] [T1] Block a second ad while one shows
 - [ ] P010.12 [ASTRA] [T5] Define the five server calls
 - [ ] P010.13 [SOL] [T1] Add the offline server fake
 - [ ] P010.14 [SOL] [T1] Add a scripted server fake for tests

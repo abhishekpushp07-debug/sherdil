@@ -21,19 +21,32 @@ export function fakeAds(
   wait: Wait = waitForTimer,
   { rewarded = 'earned', interstitial = 'shown' }: FakeOptions = {},
 ): Ads & { readonly interstitialsShown: number } {
-  const show = () => wait(1000);
+  let busy = false;
   let interstitialsShown = 0;
+
+  async function waitForDisplay(): Promise<boolean> {
+    if (busy) return false;
+    busy = true;
+    try {
+      await wait(1000);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      busy = false;
+    }
+  }
+
   return {
     get interstitialsShown() { return interstitialsShown; },
     async showRewarded() {
-      await show();
-      return { kind: rewarded };
+      return { kind: await waitForDisplay() ? rewarded : 'unavailable' };
     },
     async showInterstitial() {
-      await show();
-      if (interstitial === 'shown') interstitialsShown++;
-      return { kind: interstitial };
+      const kind = await waitForDisplay() ? interstitial : 'unavailable';
+      if (kind === 'shown') interstitialsShown++;
+      return { kind };
     },
-    isReady: () => true,
+    isReady: () => !busy,
   };
 }
