@@ -967,7 +967,7 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
     if (current.status === 'choosing') cardsOpenedAt = now;
     cardViews = current.status === 'choosing' ? choiceViews(current) : [];
   }
-  if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events, world.p.pos); playEvents(world.events, now); world.events = []; }
+  if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events, world.p.pos, world.blasts); playEvents(world.events, now); world.events = []; }
   if (was === 'playing' && world.status === 'playing' && heartbeat(world.p.hp < world.p.maxHp * 0.3, world.tick)) play('low');
   if (world.status !== 'won' && world.status !== 'lost') return 'go';
   completeOrOffer(now);

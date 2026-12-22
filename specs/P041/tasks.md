@@ -20,6 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.15 [SOL] [T1] Choose a sound for each pick-up
 - [x] P041.16 [SOL] [T1] Play the right pick-up sound in game
 - [x] P041.17 [SOL] [T1] Compute the air strike plane position
+- [x] P041.27 [SOL] [T1] Track the aircraft shadow from the active strike
 - [ ] P041.18 [SOL] [T5] Draw the plane shadow over the strike
 - [ ] P041.19 [SOL] [T1] Add a warm light tint for flares
 - [ ] P041.20 [SOL] [T1] Make crates bob with a moving shadow
@@ -261,4 +262,13 @@ Change: design/data.json
 Do:     Copy the paired design export after verifying all other sections are unchanged.
 Check:  npm run test:golden
 Expect: All twenty outcomes agree.
+If stuck: Keep the same indicators in both game views.
+
+### P041.27  Track the aircraft shadow from the active strike   [SOL] [T1]
+Goal:   Use only the freshest nine warning marks.
+Read:   src/render/hudmath.ts, src/render/draw.ts, src/web/main.ts
+Change: src/render/hudmath.ts, src/render/draw.ts, src/web/main.ts
+Do:     Share one outline and age the flight in the effects layer.
+Check:  npm run test:one -- "hud: plane path"
+Expect: The aircraft crosses the target center on time.
 If stuck: Keep the same indicators in both game views.

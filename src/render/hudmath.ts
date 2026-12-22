@@ -1,6 +1,11 @@
 import type { Vec } from '../core/types.ts';
 
 export const PLANE_SECONDS = 1;
+export const PLANE_OUTLINE = [
+  [66, 0], [38, -9], [16, -10], [2, -55], [-13, -55], [-10, -10],
+  [-38, -7], [-52, -22], [-64, -22], [-59, 0], [-64, 22], [-52, 22],
+  [-38, 7], [-10, 10], [-13, 55], [2, 55], [16, 10], [38, 9],
+] as const;
 
 export function planePos(center: Readonly<Vec>, angle: number, age: number): Vec | null {
   if (!Number.isFinite(angle) || !Number.isFinite(age) || age < 0 || age > PLANE_SECONDS) return null;

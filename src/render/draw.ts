@@ -4,9 +4,10 @@ import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
-import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
+import type { Blast, EnemyKind, GameEvent, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
 import { drawHud } from './hud.ts';
+import { planePos, PLANE_OUTLINE, PLANE_SECONDS } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
 import { arrowList } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
@@ -130,12 +131,13 @@ type Decal = { x: number; y: number; r: number; age: number; seed: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
 type PowerPickup = Exclude<PickupKind, 'josh'>;
 type PickupLabel = { key: `power.${PowerPickup}`; age: number; colour: string };
+type Plane = { center: Vec; angle: number; age: number };
 export type Fx = {
   blood: boolean; decals: Decal[]; sparks: Spark[]; booms: { x: number; y: number; r: number; age: number }[];
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; hurt: number;
-  radio: { key: string; age: number } | null; pickup: PickupLabel | null; n: number;
+  radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number;
 };
-export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, pickup: null, n: 0 });
+export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
 
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
@@ -156,6 +158,29 @@ function pickupBurst(fx: Fx, kind: PowerPickup, pos: Readonly<Vec>): void {
   fx.n++;
 }
 
+function strikePlane(blasts: readonly Readonly<Blast>[]): Plane | null {
+  const fresh = blasts.filter(blast => blast.tag === 'hawai' && blast.fuse === blast.total);
+  const start = fresh.at(-POWERS.hawai.blasts)?.pos;
+  const end = fresh.at(-1)?.pos;
+  if (!start || !end) return null;
+  return {
+    center: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+    angle: Math.atan2(end.y - start.y, end.x - start.x), age: 0,
+  };
+}
+
+function drawPlaneShadow(c: Ctx, plane: Plane, cam: Vec): void {
+  const point = planePos(plane.center, plane.angle, plane.age);
+  if (!point) return;
+  turned(c, point.x - cam.x, point.y - cam.y, plane.angle, () => {
+    c.beginPath();
+    for (const [x, y] of PLANE_OUTLINE) c.lineTo(x, y);
+    c.closePath();
+    c.fillStyle = 'rgba(14, 27, 32, .38)';
+    c.fill();
+  });
+}
+
 export function drawPickupLabel(c: Ctx, label: PickupLabel, x: number, y: number, lang: (key: string) => string): void {
   const name = lang(label.key);
   c.save();
@@ -170,11 +195,16 @@ export function drawPickupLabel(c: Ctx, label: PickupLabel, x: number, y: number
 }
 
 /** Feed one tick of game events into the effects. Pickup events use the soldier's position for their burst. */
-export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>): void {
+export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>, blasts?: readonly Readonly<Blast>[]): void {
   if (fx.pickup) {
     const ticks = Math.round(fx.pickup.age / DT) + 1;
     if (ticks >= 1 / DT) fx.pickup = null;
     else fx.pickup.age = ticks * DT;
+  }
+  if (fx.plane) {
+    const ticks = Math.round(fx.plane.age / DT) + 1;
+    if (ticks > PLANE_SECONDS / DT) fx.plane = null;
+    else fx.plane.age = ticks * DT;
   }
   if (fx.radio) {
     const ticks = Math.round(fx.radio.age / DT) + 1;
@@ -199,6 +229,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
           fx.pickup = { key: `power.${e.kind}`, age: 0, colour: PICKUP_COLOURS[e.kind] };
           if (playerPos) pickupBurst(fx, e.kind, playerPos);
         }
+        if (e.kind === 'hawai' && blasts) fx.plane = strikePlane(blasts);
         break;
       default: break;
     }
@@ -266,6 +297,7 @@ export function drawWorld(
   for (const o of w.m.obstacles) if (o.kind !== 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
   for (const k of w.pickups) drawPickup(c, k.kind, k.pos.x - cam.x, k.pos.y - cam.y, t);
 
+  if (fx.plane) drawPlaneShadow(c, fx.plane, cam);
   for (const b of w.blasts) { // warning circles: red = theirs (run), amber = ours
     const x = b.pos.x - cam.x, y = b.pos.y - cam.y, f = 1 - b.fuse / b.total;
     disc(c, x, y, b.r, b.side === 'them' ? 'rgba(214,48,49,0.13)' : 'rgba(243,156,18,0.10)', b.side === 'them' ? PAL.warn : PAL.ours, b.side === 'them' ? 3 : 1.5);
