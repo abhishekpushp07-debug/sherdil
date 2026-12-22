@@ -122,3 +122,9 @@ export function keyCard(key: string, dev: boolean): 0 | 1 | 2 | null {
     default: return null;
   }
 }
+
+export function cardSounds(before: World['status'], after: World['status']): 'levelup' | 'card' | null {
+  if (before === 'playing' && after === 'choosing') return 'levelup';
+  if (before === 'choosing' && after === 'playing') return 'card';
+  return null;
+}

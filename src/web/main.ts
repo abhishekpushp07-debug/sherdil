@@ -1,4 +1,4 @@
-import { describe, keyCard, type CardView } from '../app/cards.ts';
+import { cardSounds, describe, keyCard, type CardView } from '../app/cards.ts';
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
@@ -773,6 +773,9 @@ function playTick(now: number): 'go' | 'stop' {
   step(world, input);
   if (world.status !== was) {
     resetInput();
+    const sound = cardSounds(was, world.status);
+    if (sound === 'levelup') world.events = world.events.filter(event => event.type !== 'levelup');
+    if (sound) play(sound);
     const current = world;
     cardViews = current.status === 'choosing' ? current.choices.map(choice => describe(choice, current)) : [];
   }

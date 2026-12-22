@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { drawCards } from '../../src/app/card-face.ts';
-import { describe, keyCard, numberLine } from '../../src/app/cards.ts';
+import { cardSounds, describe, keyCard, numberLine } from '../../src/app/cards.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
@@ -85,4 +85,13 @@ test('cards: keys one two three are development shortcuts only', () => {
   }
   for (const key of ['0', '4', '01', '', 'Escape']) assert.equal(keyCard(key, true), null);
   assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /selectUpgrade\(keyCard\(e.key, dev\)\)/);
+});
+
+test('cards: sounds once on open and once on pick', () => {
+  const states = ['playing', 'playing', 'choosing', 'choosing', 'playing', 'playing', 'won'] as const;
+  const sounds = states.slice(1).map((after, i) => cardSounds(states[i]!, after));
+  assert.deepEqual(sounds, [null, 'levelup', null, 'card', null, null]);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /cardSounds\(was, world.status\)/);
+  assert.match(main, /event.type !== 'levelup'/);
 });
