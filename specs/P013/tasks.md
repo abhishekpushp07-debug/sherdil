@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P013.17 [SOL] [T5] Wire blur and card release
 - [x] P013.18 [SOL] [T1] Map keyboard keys to movement
 - [x] P013.19 [SOL] [T1] Cancel opposite keys
-- [ ] P013.20 [SOL] [T1] Map a gamepad to movement
+- [x] P013.20 [SOL] [T1] Map a gamepad to movement
 - [ ] P013.21 [SOL] [T1] Read the gamepad in dev
 - [ ] P013.22 [SOL] [T1] Choose one input source each tick
 - [ ] P013.23 [SOL] [T5] Wire keys and gamepad in dev

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clearKeys, keyVector } from '../../src/app/keys.ts';
+import { clearKeys, keyVector, padVector } from '../../src/app/keys.ts';
 
 test('keys: arrows and WASD give a vector', () => {
   assert.deepEqual(keyVector(new Set(['ArrowRight'])), { x: 1, y: 0 });
@@ -21,4 +21,19 @@ test('keys: opposite keys cancel', () => {
   const cleared = clearKeys();
   assert.equal(cleared.size, 0);
   assert.notEqual(cleared, clearKeys());
+});
+
+test('keys: gamepad stick has a dead zone', () => {
+  assert.deepEqual(padVector([0.1, 0]), { x: 0, y: 0 });
+  assert.deepEqual(padVector([0.2, -0]), { x: 0, y: 0 });
+  assert.deepEqual(padVector([-0.3, 0]), { x: -0.3, y: 0 });
+  assert.deepEqual(padVector([]), { x: 0, y: 0 });
+  assert.deepEqual(padVector([NaN, 1]), { x: 0, y: 0 });
+  const diagonal = padVector([1, 1, -0.6, 0]);
+  assert.ok(diagonal.x > 0 && diagonal.y > 0);
+  assert.equal(diagonal.x, diagonal.y);
+  assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.y) - 1) < 1e-12);
+  const large = padVector([Number.MAX_VALUE, -Number.MAX_VALUE]);
+  assert.ok(large.x > 0 && large.y < 0);
+  assert.ok(Math.abs(Math.hypot(large.x, large.y) - 1) < 1e-12);
 });
