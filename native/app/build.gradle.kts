@@ -46,6 +46,7 @@ kotlin {
 
 // Audit the actual packaged variants only on request, independently of ordinary unit tests.
 val auditOfflineApks = tasks.register("auditOfflineApks") { group = "verification" }
+val verifyTrialFence = tasks.register("verifyTrialFence") { group = "verification" }
 androidComponents.onVariants { variant ->
     val suffix = variant.name.replaceFirstChar { it.uppercase() }
     val apks = variant.artifacts.get(SingleArtifact.APK)
@@ -57,6 +58,17 @@ androidComponents.onVariants { variant ->
         args(sdk.resolve("build-tools/${android.buildToolsVersion}/aapt2"), variant.applicationId.get(), apks.get().asFile)
     }
     auditOfflineApks.configure { dependsOn(audit) }
+
+    val fence = tasks.register<JavaExec>("verify${suffix}TrialFence") {
+        val trial = project(":trial").layout.buildDirectory.dir("outputs/apk/${variant.name}")
+        dependsOn(":trial:assemble$suffix")
+        inputs.dir(trial)
+        inputs.dir(apks)
+        classpath = tasks.named<Test>("test${suffix}UnitTest").get().classpath
+        mainClass.set("app.sherdil.game.TrialFence")
+        args(trial.get().asFile, apks.get().asFile)
+    }
+    verifyTrialFence.configure { dependsOn(fence) }
 }
 
 // Report resolved inputs so Studio and the command line can be compared.
