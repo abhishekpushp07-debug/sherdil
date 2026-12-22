@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.04 [SOL] [T1] Test sniper saathi delay and range (repaired)
 - [x] P040.05 [SOL] [T1] Test LMG saathi damage and rounds (repaired)
 - [x] P040.06 [SOL] [T1] Test LMG saathi delay and range (repaired)
-- [ ] P040.07 [SOL] [T1] Test medic damage and rounds
+- [x] P040.07 [SOL] [T1] Test medic damage and rounds (repaired)
 - [ ] P040.08 [SOL] [T1] Test medic delay and range
 - [ ] P040.09 [SOL] [T1] Test the sniper saathi picks the toughest
 - [ ] P040.10 [SOL] [T1] Test the gunner fires a fan of three
@@ -85,7 +85,7 @@ If stuck: Range is measured from the saathi, not the soldier, and mission 1 must
 ### P040.07  Test medic damage and rounds   [SOL] [T1]
 Goal:   A test proves the medic deals 6 damage with 1 round per volley.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi medic damage and rounds" on a mission 1 world. 2. Use one medic, one tough enemy 150 pixels away, and call updateSaathi once. 3. Count the new shots in w.shots and read their damage. 4. Assert damage 6 and 1 fired per volley at squad level 1.
 Check:  npm run test:one -- "saathi medic damage"
 Expect: 1 pass, 0 fail
