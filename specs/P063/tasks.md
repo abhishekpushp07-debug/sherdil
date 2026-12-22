@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P063.01 [SOL] [T1] Check the mission record
 - [x] P063.02 [SOL] [T1] Check the map is fair
 - [x] P063.03 [SOL] [T1] Test the goal rule here (repaired)
-- [ ] P063.04 [SOL] [T1] Test the weather here
+- [x] P063.04 [SOL] [T1] Test the weather here (repaired)
 - [ ] P063.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P063.06 [SOL] [T1] Test crates and radio times
 - [ ] P063.07 [SOL] [T1] Check the four strings
@@ -59,7 +59,7 @@ If stuck: Copy the mission and empty its waves; never change the shared record.
 ### P063.04  Test the weather here   [SOL] [T1]
 Goal:   A test proves the night of this mission use their written values.
 Read:   src/core/goals.ts, src/core/combat.ts
-Change: test/rules/mission-12.test.ts
+Change: test/rules/mission-05.test.ts, test/rules/mission-12.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m12: weather". 2. Assert night is vision 260, flareEvery 30, flareFor 6. 3. Night: assert vision(world) equals the night vision value while goal.flare is 0, and 9999 when goal.flare is set to 1.
 Check:  npm run test:one -- "m12: weather"
 Expect: 1 pass, 0 fail

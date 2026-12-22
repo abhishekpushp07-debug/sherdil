@@ -760,3 +760,5 @@ P062.21 | missing file | Record the explicit no-data outcome in specs/P062/playt
 P062.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-11-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P063.03 | missing file | was test/rules/mission-12.test.ts. Now test/rules/mission-02.test.ts, test/rules/mission-12.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.
+
+P063.04 | missing file | was test/rules/mission-12.test.ts. Now test/rules/mission-05.test.ts, test/rules/mission-12.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.

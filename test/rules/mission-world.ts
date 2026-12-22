@@ -158,3 +158,11 @@ export function assertDeliveryKeepsProgress(mission: MissionDef): void {
   assert.equal(w.goal.step, 1);
   assert.equal(w.goal.hold, 0);
 }
+
+export function assertNightVision(mission: MissionDef, expected: NonNullable<MissionDef['modifiers']['night']>): void {
+  const w = worldWithoutWaves(mission);
+  assert.deepEqual(w.m.modifiers.night, expected);
+  assert.equal(vision(w), Math.min(expected.vision, w.m.modifiers.blizzard?.vision ?? 9999));
+  w.goal.flare = 1;
+  assert.equal(vision(w), w.m.modifiers.blizzard?.vision ?? 9999);
+}
