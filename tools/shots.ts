@@ -92,6 +92,11 @@ function sprite(name: string, drawIt: (c: Ctx) => void, size = 200, k = 3): void
 
 const lookSize = 200;
 const defaultWearing = { uniform: 'jungle', gun: 'steel', helmet: 'standard' };
+const lookGroups = [
+  { category: 'uniforms', slot: 'uniform', items: shop.uniforms },
+  { category: 'guns', slot: 'gun', items: shop.guns },
+  { category: 'helmets', slot: 'helmet', items: shop.helmets },
+] as const;
 
 function lookShot(name: string, wearing: Parameters<typeof lookFor>[0]): Canvas {
   const cv = createCanvas(lookSize, lookSize);
@@ -198,8 +203,14 @@ if (only === 'all' || only === 'icons') {
   console.log('icons done');
 }
 if (only === 'looks') {
-  for (const { id } of shop.uniforms) lookShot(`look_uniforms_${id}`, { ...defaultWearing, uniform: id });
-  console.log(`${shop.uniforms.length} uniform pictures were written`);
+  const total = lookGroups.reduce((count, { items }) => count + items.length, 0);
+  if (total !== 26 || lookGroups.some(({ items }) => new Set(items.map(({ id }) => id)).size !== items.length)) {
+    throw new Error('Expected 26 distinct shop pictures across the three categories');
+  }
+  for (const { category, slot, items } of lookGroups) {
+    for (const { id } of items) lookShot(`look_${category}_${id}`, { ...defaultWearing, [slot]: id });
+  }
+  console.log(`${total} look pictures written`);
 }
 // A tall "poster" frame for the covers: mission 10, late in the fight.
 if (only === 'all' || only === 'cover') {

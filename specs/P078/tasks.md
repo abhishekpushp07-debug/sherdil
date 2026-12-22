@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.14 [SOL] [T1] Use the saved choice in the game (repaired)
 - [x] P078.15 [SOL] [T1] Add a six times size preview
 - [x] P078.16 [SOL] [T0] Photograph the twelve uniforms
-- [ ] P078.17 [SOL] [T0] Photograph guns and helmets too
+- [x] P078.17 [SOL] [T0] Photograph guns and helmets too
 - [ ] P078.18 [SOL] [T5] Make one sheet of all looks
 - [ ] P078.19 [SOL] [T5] Look for pale looks lost on snow
 - [ ] P078.20 [SOL] [T5] Check the patch and helmets close up
