@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P041 Powers on the field: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -29,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.28 [SOL] [T1] Share supply artwork between the map and the edge of the screen
 - [x] P041.23 [SOL] [T5] Draw arrows toward crates off screen (repaired)
 - [x] P041.24 [SOL] [T5] Check all six powers in one played picture
-- [ ] P041.25 [SOL] [T2] Phase gate: powers on the field
+- [x] P041.25 [SOL] [T2] Phase gate: powers on the field
 
 ### P041.01  Test the Gussa power   [SOL] [T1]
 Goal:   A test proves gussa lasts 10 seconds and doubles both fire rate and damage.
@@ -282,3 +284,11 @@ Do:     Separate the crate outline from its height and shadow.
 Check:  node tools/peek.ts plane
 Expect: A pixel comparison of the original and extracted artwork is identical.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- The supplies suite covers all six pickups, collection radius and 180/300/360 tick expiries. Replacing each of four powers on its last tick also yielded the full duration and one tick less after the following update.
+- Drop placement keeps a 14 px clearance from solid cover and preserves the seeded random sequence. The crate-cover suite checks all four obstacle shapes and constrained edges. The map sweep covered 742 solid objects.
+- Timers show seconds plus remaining bars in field-panels. The timer and pickup previews cover translated names and effects. The 3D pass projects the label, burst and shared strike path. A same-frame comparison shows the shadow over the line of warning marks.
+- Pickup sound recipes are covered by powersound. The field arrows keep objective priority, visibility limits and a cap of four markers. The arrows and crates previews verify distinct supply symbols against snow and darkness.
+- Golden re-recorded after the timer and placement changes. Missions 7, 8, 9, 10, 14, 15, 19 and 20 changed deterministic fingerprints. The design export differs only in runs. Ten seeds per mission produced 188 campaign wins and 481 stars, previously 185 and 473. Mission 19 rose from 9 to 10 wins and mission 20 from 3 to 5. Prior recorded inputs may diverge. Recheck difficulty at P097.
