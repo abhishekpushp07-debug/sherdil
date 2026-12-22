@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseArgs } from '../../tools/bench.ts';
+import { mean, parseArgs, percentile } from '../../tools/bench.ts';
 
 test('bench: args are parsed', () => {
   const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200 };
@@ -12,4 +12,13 @@ test('bench: args are parsed', () => {
   assert.throws(() => parseArgs(['8', 'Infinity']), /seconds must be/);
   assert.throws(() => parseArgs(['8', 'soon']), /seconds must be/);
   assert.throws(() => parseArgs(['8', '30', 'extra']), /unexpected argument/);
+});
+
+test('bench: p99 of one to a hundred', () => {
+  const descending = Array.from({ length: 100 }, (_, i) => 100 - i);
+  assert.equal(percentile(descending, 99), 99);
+  assert.deepEqual(descending, Array.from({ length: 100 }, (_, i) => 100 - i));
+  assert.equal(mean([1, 2, 3]), 2);
+  assert.equal(mean([]), 0);
+  assert.equal(percentile([], 99), 0);
 });
