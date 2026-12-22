@@ -14,11 +14,13 @@ import { rescueView } from './rescue.ts';
 import { supplyView } from './supply.ts';
 import { footTracks, type FootSurface } from './tracks.ts';
 
-export function missionScene(image: HTMLImageElement, world: World, onPlant?: (surface: FootSurface) => void) {
+export function missionScene(
+  image: HTMLImageElement, world: World, onPlant?: (surface: FootSurface) => void, reducedMotion = false,
+) {
   const sky = atmosphere(image, false);
   const { scene } = sky;
   const { size, objective } = world.m;
-  const player = playerView();
+  const player = playerView(reducedMotion);
   const actors = cast();
   const effects = makeEffects();
   const cover = missionCover(world.m);

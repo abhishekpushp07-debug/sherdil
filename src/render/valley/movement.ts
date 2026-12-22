@@ -68,12 +68,12 @@ export function performer(figure: Figure, offset = 0) {
   return { root, place, reset };
 }
 
-export function playerView() {
+export function playerView(reducedMotion = false) {
   const camera = valleyCamera();
   const player = performer(makeSoldier('hero'));
   player.root.name = 'player';
-  function update({ p, tick }: World): void {
-    follow(camera, p.pos);
+  function update({ m, p, tick }: World): void {
+    follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined);
     player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true);
   }
   return { root: player.root, camera, update };

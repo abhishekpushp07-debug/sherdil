@@ -122,7 +122,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
         dismiss();
         field = missionScene(image, w, (material) => {
           if (footstepsActive) playFootstep(material);
-        });
+        }, display.reducedMotion());
       }
       footstepsActive = playing;
       fit(renderer);

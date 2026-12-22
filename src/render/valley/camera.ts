@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import { VIEW } from '../../core/data/arsenal.ts';
+import { DT, VIEW } from '../../core/data/arsenal.ts';
 import type { Vec } from '../../core/types.ts';
 
 export const METRE = 20;
@@ -9,9 +9,23 @@ export function valleyCamera(): PerspectiveCamera {
   return new PerspectiveCamera(58, VIEW.w / VIEW.h, 0.12, 420);
 }
 
-export function follow(camera: PerspectiveCamera, pos: Vec): void {
-  camera.position.set(pos.x / METRE, 4.65, pos.y / METRE + 10.1);
-  camera.rotation.set(-Math.PI / 19, 0, 0);
+const chaseHeight = 4.65, chaseDistance = 10.1, chasePitch = -Math.PI / 19;
+const footAngle = Math.atan2(chaseHeight, chaseDistance) + chasePitch;
+
+export function follow(camera: PerspectiveCamera, pos: Vec, arrivalTick = Infinity): void {
+  const t = arrivalTick * DT / 1.5;
+  if (t < 1) {
+    // Dolly up and back, holding the boots at the same screen height as the chase view.
+    const close = 1 - t * t * (3 - 2 * t);
+    const height = chaseHeight - (chaseHeight - 0.9) * close;
+    const distance = chaseDistance - (chaseDistance - 3.8) * close;
+    const angle = 0.21 * close;
+    camera.position.set(pos.x / METRE + distance * Math.sin(angle), height, pos.y / METRE + distance * Math.cos(angle));
+    camera.rotation.set(footAngle - Math.atan2(height, distance), angle, 0, 'YXZ');
+  } else {
+    camera.position.set(pos.x / METRE, chaseHeight, pos.y / METRE + chaseDistance);
+    camera.rotation.set(chasePitch, 0, 0, 'XYZ');
+  }
   camera.updateMatrixWorld();
 }
 
