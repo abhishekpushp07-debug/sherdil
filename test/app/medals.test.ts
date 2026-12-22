@@ -392,7 +392,7 @@ test('medals wiring: run end counts then awards', () => {
   assert.equal(settleMedals(result.save, facts).save, result.save);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /function start\([^]*?medalTracker = newTracker\(\)/);
-  assert.match(main, /const carrying = world\.p\.carrying > 0;\s+step\(world, input\);\s+medalTracker = track\(medalTracker, world\.events, carrying\)/);
+  assert.match(main, /const carrying = world\.p\.carrying > 0;\s+if \(recorder\) record\(recorder, world, input\);\s+step\(world, input\);\s+medalTracker = track\(medalTracker, world\.events, carrying\)/);
   const finish = main.slice(main.indexOf('function finishRun('), main.indexOf('function finishCredits('));
   assert.match(finish, /endMission\([^]*?settleMedals\(save, factsFromWorld\(world, medalTracker, systemClock\(\)\.today\(\)\)\)[^]*?persist\(\)/);
   assert.equal(finish.match(/\bpersist\(\)/g)?.length, 1);

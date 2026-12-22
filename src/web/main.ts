@@ -1150,9 +1150,9 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
   const { x: mx, y: my } = moveFrom(thumb ? { x: thumb.mx, y: thumb.my } : null, keyboard, pad);
   const input: Input = { mx, my, pick };
   const was = world.status;
-  if (recorder) record(recorder, world, input);
   // Combat runs before the goal can lift or set down a casualty this tick.
   const carrying = world.p.carrying > 0;
+  if (recorder) record(recorder, world, input);
   step(world, input);
   medalTracker = track(medalTracker, world.events, carrying);
   for (const event of world.events) {

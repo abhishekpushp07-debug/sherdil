@@ -32,6 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.29 [SOL] [T1] Distinguish a medal tap from a scrolling gesture
 - [x] P081.30 [SOL] [T1] Explain each medal in large type with its one-time coin reward
 - [x] P081.31 [SOL] [T1] Open and close medal details without losing the scroll position
+- [x] P081.32 [SOL] [T1] Read carry state before the contiguous replay and simulation calls
 - [ ] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
 
 ### P081.01  Load the medal table with typed ids   [SOL] [T1]
@@ -311,4 +312,20 @@ Change: src/web/main.ts
 Do:     Open and close medal details without losing the scroll position.
 Check:  LOOK: Check the last award on a narrow screen and return to the list.
 Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+## Verification
+
+- test/app/medals.test.ts exercises an earning case and a near miss for every id, with Indian midnight boundaries. The golden mission checks still match all 20 missions.
+- The payout test covers first dates, repeat settlement and a refused wallet change. A browser run started with 950 coins, tapped early, then read the tribute and received 50 once. Reopening the game, viewing the award and returning home all left 1,000.
+- medalProgress uses the same counters as the award rules. test/app/medals-screen.test.ts checks clipping, earned dates, bar widths, seven badge silhouettes and enlarged conditions. Inspected 46 cards in three languages. At 360 × 640 the last row was reachable by touch drag, wheel and keyboard.
+- Legacy saves already carry optional per-mission bonus marks. The older-save test verifies empty lists when missing and preserves existing progress. The claim hook is exercised through awardClaim. The daily button and browser integration follow in P082.
+
+### P081.32  Read carry state before the contiguous replay and simulation calls   [SOL] [T1]
+Goal:   Record the input and use it directly in the simulation while keeping the pre-step carrying flag.
+Read:   src/web/main.ts, test/app/medals.test.ts
+Change: src/web/main.ts, test/app/medals.test.ts
+Do:     Read carrying before recording and check both observers.
+Check:  node --test --test-name-pattern="replay: the prototype|medals wiring:" test/app/replay.test.ts test/app/medals.test.ts
+Expect: Both observers pass
 If stuck: Keep the same indicators in both game views.
