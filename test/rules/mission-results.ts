@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { coinsForRun } from '../../src/app/economy.ts';
+import { coinsForRun, settle } from '../../src/app/economy.ts';
 import { applyResult, type Unlock } from '../../src/app/progress.ts';
 import { tipKey } from '../../src/app/result-loss.ts';
 import { newSave } from '../../src/app/save.ts';
@@ -44,14 +44,35 @@ export function checkMissionStars(id: number): void {
   assert.equal(stars(world), 0);
 }
 
-export function checkMissionReward(id: number, expected: readonly Unlock[]): void {
+function saveBeforeMission(id: number) {
   const save = newSave();
   for (let previous = 1; previous < id; previous++) save.stars[previous] = 1;
+  return save;
+}
+
+export function checkMissionReward(id: number, expected: readonly Unlock[]): void {
+  const save = saveBeforeMission(id);
   const result = { mission: id, won: true, stars: 1, seconds: 180, kills: 0 };
   const first = applyResult(save, result);
   assert.deepEqual(first.unlocked.slice(0, expected.length), expected);
   assert.equal(first.save.stars[id], 1);
   assert.deepEqual(applyResult(first.save, result).unlocked, []);
+}
+
+export function checkMissionCoinReward(id: number, coins: number): void {
+  const mission = missionById(id);
+  const save = saveBeforeMission(id);
+  assert.equal(settle(save, mission, false, 0, 0).missionBonus, 0);
+
+  const first = settle(save, mission, true, 1, 0);
+  assert.equal(first.missionBonus, coins);
+  assert.equal(first.save.coins - save.coins, first.runCoins + first.starBonus + coins);
+  const result = { mission: id, won: true, stars: 1, seconds: mission.par.seconds, kills: 0 };
+  const completed = applyResult(first.save, result);
+  assert.equal(completed.save.stars[id], 1);
+  const replay = settle(completed.save, mission, true, 3, 0);
+  assert.equal(replay.missionBonus, 0);
+  assert.equal(replay.earned, replay.runCoins + replay.starBonus);
 }
 
 export function checkMissionCoins(id: number, wins: readonly [number, number, number, number], loss: number): void {
