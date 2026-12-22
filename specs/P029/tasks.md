@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P029 Revive: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -32,7 +34,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.29 [SOL] [T1] Record accepted revivals from live play
 - [x] P029.30 [SOL] [T1] Keep the soldier visible beneath the decision
 - [x] P029.31 [SOL] [T1] Refresh the 3D field on same-tick recovery
-- [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29
+- [x] P029.25 [SOL] [T2] Phase gate: converge phase 29
 
 ### P029.01  Add the revived flag to the world   [ASTRA] [T1]
 Goal:   Every world starts with revived false and no safe time.
@@ -312,3 +314,11 @@ Do:     Refresh the renderer once when health crosses the defeat boundary withou
 Check:  LOOK: npm run build, force defeat and recover at the same clock time in the developer sample.
 Expect: The health and field refresh without adding a tick.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- The revival checks in the core and app cover a 60% recovery, exactly 90 protected ticks, one recovery per world, nearby mobile enemies and stationary defences.
+- The offer and playback share the eligibility rule in sim.ts. A bridge failure stays final even if health also runs out on the same tick. The replay suite checks a genuine loss, recovery, movement and another loss, including older replay data.
+- In Chromium, Mission 1 reached 60 kills with 1:41 remaining, recovered to 60 health with the same time and experience, then saved one run with 64 kills at 83 seconds. Timeout, refusal, repeated taps and keyboard acceptance also ran. The 3D view showed the soldier beneath the menu.
+- Offline play grants a free recovery. The developer sample uses the simulated rewarded-ad wording. Neither mode contacts an ad network.
+- The golden check compares the existing campaign results without a revive. The bot never calls revive.
