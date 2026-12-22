@@ -204,7 +204,7 @@ function goalMarks(c: Ctx, w: World, cam: Vec, t: number): void {
 
 /** Draw one whole frame of the game at 720 x 1280. */
 export function drawWorld(
-  c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null = null, showHud = true,
+  c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null = null, showHud = true, uniform?: SoldierLook,
 ): void {
   const t = w.tick * DT;
   const cam = camera(w);
@@ -236,7 +236,7 @@ export function drawWorld(
     drawEnemy(c, e.kind, e.pos.x - cam.x, e.pos.y - cam.y, e.face, e.hp / e.maxHp, e.aimT > 0, e.kind === 'boss' && shielded);
   }
   for (const s of squadOrder(w.saathi)) {
-    drawSoldier(c, s.pos.x - cam.x, s.pos.y - cam.y, w.p.face, BAND[s.kind], false);
+    drawSoldier(c, s.pos.x - cam.x, s.pos.y - cam.y, w.p.face, BAND[s.kind], false, uniform);
   }
   const p = w.p;
   const bay = p.weapons.bayonet;
@@ -255,7 +255,7 @@ export function drawWorld(
   }
   if (p.gussa > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 9, 'rgba(214,48,49,0.20)', PAL.red, 2);
   if (p.tiranga > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 13, 'rgba(255,153,51,0.0)', PAL.saffron, 2.5);
-  drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0, undefined, gearOf(p));
+  drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0, uniform, gearOf(p));
   for (const s of w.shots) {
     const x = s.pos.x - cam.x, y = s.pos.y - cam.y;
     if (s.side === 'rock') { disc(c, x, y + 6, s.r, 'rgba(0,0,0,0.2)'); disc(c, x, y, s.r, PAL.rockDark, PAL.ink); disc(c, x - 6, y - 7, s.r * 0.4, PAL.rock); }

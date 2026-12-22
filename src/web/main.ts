@@ -41,6 +41,7 @@ import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loo
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { fieldViews, prepareValley } from './valley.ts';
+import { uniformColors } from '../app/shop.ts';
 import { clearKeys, keyVector, moveFrom, padVector } from '../app/keys.ts';
 import { drawStick } from '../app/drawStick.ts';
 import { gateStick, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
@@ -492,7 +493,7 @@ function draw(now: number): void {
     const drawn3d = valley.play(c, world, fx, L, null, playing);
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
-    if (!drawn3d) drawWorld(c, world, fx, L);
+    if (!drawn3d) drawWorld(c, world, fx, L, null, true, uniformColors(save));
     if (screen.at === 'revive') {
       drawChance(c, screen, dev, L);
       if (screen.offer.kind === 'waiting') {
