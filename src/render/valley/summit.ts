@@ -4,6 +4,7 @@ import {
 import { flagPose, soldierPoint } from '../../app/endings.ts';
 import type { SoldierLook } from '../draw.ts';
 import { smooth } from './land-noise.ts';
+import { ceremonialArms } from './summit-arms.ts';
 import { makePlayerSoldier, makeSaathi } from './soldier.ts';
 import { snowLine, summitLand } from './summit-land.ts';
 
@@ -39,14 +40,15 @@ export function summit(image: HTMLImageElement, look?: SoldierLook) {
   scene.add(new HemisphereLight(0xe0ebff, 0xb7c6dd, 1.55), sun, sun.target, fill, summitLand());
   const hero = makePlayerSoldier(look);
   const gaze = hero.root.getObjectByName('head')!;
-  const escort = [[-1.85, 1.45, -.62, '#8aa39c'], [1.86, 1.69, .66, '#b59a70'],
-    [1.1, 2.92, .36, '#778471']] as const;
+  const climb = ceremonialArms(hero.root, true);
+  const escort = [[-1.74, 1.69, -.62, '#8aa39c'], [1.88, 1.43, .66, '#b59a70'],
+    [.98, 3.46, .36, '#778471']] as const;
   const squad = escort.map(([x, z, angle, band]) => {
     const soldier = makeSaathi(band, look);
-    soldier.root.position.set(x, snowLine(z) + .015, z);
+    soldier.root.position.set(x, snowLine(z) - .026, z);
     soldier.root.rotation.y = angle;
     scene.add(soldier.root);
-    return soldier;
+    return { ...soldier, lower: ceremonialArms(soldier.root, false) };
   });
   scene.add(hero.root);
   function advance(seconds: number): void {
@@ -57,16 +59,18 @@ export function summit(image: HTMLImageElement, look?: SoldierLook) {
     const z = distance * (depth - height) / (depth + distance * .235);
     const x = (station.x - 360) * (distance - z) / focal;
     const blend = smooth((1 - walk) * 8);
-    hero.root.position.set(x, snowLine(z) + .012, z);
+    hero.root.position.set(x, snowLine(z) - .016, z);
     hero.root.rotation.y = -.56 * smooth((t - 2.57) / .68);
     hero.pose(t, .43 * blend, 0, false, {
       x: 0, z: -1, phase: (4.2 - z) / 1.23, stance: .58, cycleLength: 1.23, blend,
     });
+    climb(t);
     gaze.rotation.x += .22 * smooth(pole);
     gaze.rotation.y -= .3 * smooth(cloth);
     for (let i = 0; i < squad.length; i++) {
       const ally = squad[i]!;
       ally.pose(t + .83 * i, 0, 0, true);
+      ally.lower(t);
       ally.root.getObjectByName('head')!.rotation.x += .2 * smooth(pole - .06 * i);
     }
   }
