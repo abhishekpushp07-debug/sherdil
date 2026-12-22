@@ -1,3 +1,4 @@
+import { smooth } from './land-noise.ts';
 import type { SoldierLook } from '../draw.ts';
 import { makePlayerSoldier } from './soldier.ts';
 import { atmosphere } from './atmosphere.ts';
@@ -66,9 +67,17 @@ export function surveyShot(image: HTMLImageElement, mission: MissionDef, reduced
   figure.root.position.set(start.x/METRE,0,start.y/METRE);
   figure.root.rotation.y = -.62;
   stage.scene.add(figure.root);
+  const head = figure.root.getObjectByName('head')!;
   function advance(seconds: number) {
     const t = stage.at(seconds);
     figure.pose(t,0,0,false);
+    // Sight the high pass, then check the path as the camera comes to rest.
+    // Body motion is evaluated first so repeated frames never add angles.
+    const ridge = smooth((t-.29)/.86)*smooth((2.9-t)/1.04);
+    const trail = smooth((t-2.23)/.94);
+    head.rotation.y += -.21 + .62*ridge - .13*trail;
+    head.rotation.x += .13*ridge - .082*trail;
+    head.rotation.z += .045*ridge;
     return t < approachSeconds;
   }
   return { scene:stage.scene, camera:stage.camera, dispose:stage.dispose, figure, advance, mission, reduced };

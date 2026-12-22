@@ -88,3 +88,18 @@ test('brief kit: the fitted hero retains one skin at the actual start throughout
   shot.dispose();
   release(shot.scene);
 });
+
+test('brief gaze: the head checks the ridge once and settles without accumulating rotation', () => {
+  const shot = surveyShot({} as HTMLImageElement,MISSIONS[0]!,false);
+  const head = shot.figure.root.getObjectByName('head')!;
+  function face(t: number) {
+    shot.advance(t);
+    return head.quaternion.clone();
+  }
+  const first = face(0), ridge = face(1.3), trail = face(4.2);
+  assert.ok(first.angleTo(ridge)>.5 && ridge.angleTo(trail)>.6);
+  assert.deepEqual(ridge,face(1.3));
+  assert.deepEqual(trail,face(7));
+  shot.dispose();
+  release(shot.scene);
+});
