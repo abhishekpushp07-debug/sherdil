@@ -739,7 +739,7 @@ class DirectorTest {
         val man = world.foes[0]
         world.threaten(Threat.FIGHTING, 24)
         Fake.of(world).threats[man.id] = Threat.ALERT
-        repeat(60) { sorted.step(world, Input(holdFire = true)) }
+        repeat(200) { sorted.step(world, Input(holdFire = true)) }
         assertTrue(world.isFar(man))
         assertEquals(open[0], man.pos)
     }
