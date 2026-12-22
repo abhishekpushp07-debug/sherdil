@@ -1,6 +1,8 @@
 package app.sherdil.checkpoint
 
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 /** The few file operations a save needs. Tests stop or fail any of them. Every one throws IOException when it fails. */
 interface Files {
@@ -23,8 +25,38 @@ interface Output {
 
 /** Files inside one private folder of the game. */
 class DiskFiles(private val folder: File) : Files {
-    override fun size(name: String): Long? = TODO("N034.21")
-    override fun read(name: String): ByteArray = TODO("N034.21")
-    override fun create(name: String): Output = TODO("N034.21")
-    override fun rename(from: String, to: String): Unit = TODO("N034.21")
+    private fun file(name: String) = File(folder, name)
+
+    override fun size(name: String): Long? = file(name).takeIf { it.exists() }?.length()
+    override fun read(name: String): ByteArray = file(name).readBytes()
+
+    override fun create(name: String): Output {
+        folder.mkdirs()
+        val out = FileOutputStream(file(name))
+        return object : Output {
+            override fun write(bytes: ByteArray) = out.write(bytes)
+            override fun sync() = out.fd.sync()
+            override fun close() = out.close()
+        }
+    }
+
+    override fun rename(from: String, to: String) {
+        if (!file(from).renameTo(file(to))) throw IOException("$from could not become $to")
+    }
 }
+
+/** A reader finds the old bytes or all of the new ones, whenever this stops. */
+internal fun Files.replace(name: String, bytes: ByteArray) {
+    val waiting = "$name.tmp"
+    val out = create(waiting)
+    try {
+        out.write(bytes)
+        out.sync()
+    } finally {
+        out.close()
+    }
+    rename(waiting, name)
+}
+
+/** Moves a file out of the way under a name that no other file has. */
+internal fun Files.setAside(name: String) = rename(name, generateSequence(1) { it + 1 }.map { "$name.kept$it" }.first { size(it) == null })

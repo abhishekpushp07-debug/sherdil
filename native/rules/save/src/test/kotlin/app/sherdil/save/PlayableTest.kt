@@ -14,8 +14,11 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.StanceChange
 import app.sherdil.rules.Status
+import app.sherdil.rules.Surface
+import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.scenarios.range
 import org.junit.jupiter.api.assertTimeoutPreemptively
 import java.time.Duration
 import kotlin.test.Test
@@ -85,6 +88,23 @@ class PlayableTest {
         check(saved.intAt(at) == 90)
         assertContains(assertIs<Reading.Damaged>(records.read(saved.withInt(at, 151).resealed())).reason, "MM556")
         assertIs<Reading.Damaged>(records.read(saved.withInt(at, -1).resealed()))
+    }
+
+    @Test
+    fun `Playable · a world on flat ground is not saved for a place with snow nine metres up`() {
+        val flat = played(ticks = 3)
+        val high = object : Terrain {
+            override fun height(at: Vec2) = 9.0
+            override fun surface(at: Vec2) = Surface.GROUND
+        }
+        val snowy = object : Terrain {
+            override fun height(at: Vec2) = 0.0
+            override fun surface(at: Vec2) = if (at.y > 60.0) Surface.SNOW else Surface.GROUND
+        }
+        for (terrain in listOf(high, snowy)) {
+            val refused = Records(RULES, { Place(range(), terrain) }).capture(flat, attempt = 1, step = 1)
+            assertContains(assertIs<Captured.Refused>(refused).reason, "ground")
+        }
     }
 
     @Test
