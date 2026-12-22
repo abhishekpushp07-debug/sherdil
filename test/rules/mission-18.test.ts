@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertBlizzard, assertMapFair, assertMissionRecord, assertNightVision, assertSurvivalClock } from './mission-world.ts';
+import { assertBlizzard, assertFirstArrivals, assertMapFair, assertMissionRecord, assertNightVision, assertSurvivalClock } from './mission-world.ts';
 
 const mission = missionById(18);
 
@@ -23,3 +23,5 @@ test('m18: weather', () => {
   assertNightVision({ ...mission, modifiers: { ...mission.modifiers, blizzard: null } }, night);
   assertBlizzard(mission, { playerSpeed: 0.78, enemySpeed: 0.72, vision: 280 });
 });
+
+test('m18: first arrivals', () => assertFirstArrivals(mission));
