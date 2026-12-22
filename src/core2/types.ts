@@ -1,0 +1,55 @@
+import type { Rng } from '../core/rng.ts';
+
+/** Metres on the map, with x east and y south. Facing is in radians from east. */
+export type Vec2 = { x: number; y: number };
+export type Shape =
+  | { kind: 'circle'; x: number; y: number; r: number }
+  | { kind: 'box'; x: number; y: number; w: number; h: number };
+
+export type Stance = 'stand' | 'crouch' | 'prone';
+type Actor = { id: number; pos: Vec2; facing: number; stance: Stance; hp: number };
+export type Soldier = Actor;
+export type Foe = Actor & {
+  kind: string;
+  posture: 'open' | 'peek' | 'shield';
+  aiming: boolean;
+  surrendered: boolean;
+};
+export type Civilian = { id: number; pos: Vec2 };
+export type Item = { id: number; itemId: string; pos: Vec2; count: number };
+
+export type Cover = {
+  id: number;
+  kind: string;
+  height: 'low' | 'high' | 'wall';
+  material: 'wood' | 'tin' | 'sandbag' | 'stone' | 'ice' | 'earth' | 'thinwall' | 'steel';
+  hp: number;
+  shape: Shape;
+};
+export type Zone = { shape: Shape; surface: 'ground' | 'snow' | 'wood' | 'grass'; ground: number };
+
+export type Input2 = {
+  mx: number; my: number;
+  sprint: boolean;
+  stance: Stance | null;
+  holdFire: boolean;
+  tap: Foe['id'] | null;
+};
+export type Event2 =
+  | { type: 'stance'; stance: Stance }
+  | { type: 'end'; won: boolean };
+
+export type World2 = {
+  tick: number;
+  seed: number;
+  rng: Rng;
+  size: { w: number; h: number };
+  soldier: Soldier;
+  foes: Foe[];
+  civilians: Civilian[];
+  items: Item[];
+  cover: Cover[];
+  zones: Zone[];
+  events: Event2[];
+  status: 'playing' | 'won' | 'lost';
+};
