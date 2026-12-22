@@ -62,7 +62,7 @@ toolTask("goldenRecord", "Records the canonical replays again, on purpose", "Gol
     args("golden.txt")
 }
 
-toolTask("bench", "Fails when a step of the crowd takes 4 ms or more at p99", "BenchKt")
+toolTask("bench", "Fails when a step of the crowd, or 200 walking enemies, take 4 ms or more at p99", "BenchKt")
 
 tasks.check {
     dependsOn(golden)
