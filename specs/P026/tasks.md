@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.03 [SOL] [T1] Cue a rising tone for each new star
 - [x] P026.04 [SOL] [T1] Draw the three stars (repaired)
 - [x] P026.05 [SOL] [T1] List the stats on a win
-- [ ] P026.06 [SOL] [T1] Add the stat label words
+- [x] P026.06 [SOL] [T1] Add the stat label words (repaired)
 - [ ] P026.07 [SOL] [T1] Count the coins up
 - [ ] P026.08 [SOL] [T1] Draw the stats and coins
 - [ ] P026.09 [SOL] [T1] Name the reward on the win screen
@@ -76,7 +76,7 @@ If stuck: 65 seconds must read 1:05, not 1:5.
 ### P026.06  Add the stat label words   [SOL] [T1]
 Goal:   The stat labels exist in Hinglish, Hindi and English.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/results.test.ts
+Change: src/core/data/strings.ts, test/app/result-loss.test.ts
 Do:     1. Write the test "results: stat labels": result.kills, result.time and result.hurt have three lines each. 2. Add result.kills as Dher, ढेर, Kills. 3. Add result.time as Samay, समय, Time. 4. Add result.hurt as Health gayi, हेल्थ गई, Health lost.
 Check:  npm run test:one -- "results: stat labels"
 Expect: 1 pass, 0 fail
