@@ -1,4 +1,5 @@
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
+import type { Box } from './screens.ts';
 
 function idsFor(part: 1 | 2): readonly number[] {
   return Object.freeze(MISSIONS.filter(m => m.part === part && m.id !== ENDLESS.id).map(m => m.id));
@@ -8,4 +9,11 @@ const BLOCKS = Object.freeze([idsFor(1), idsFor(2)] as const);
 
 export function missionBlocks(): readonly [readonly number[], readonly number[]] {
   return BLOCKS;
+}
+
+export function tileBox(id: number): Box {
+  if (!Number.isInteger(id) || id < 1 || id > 20) throw new RangeError(`No campaign tile for mission ${id}`);
+  const index = id - 1;
+  const row = Math.floor((index % 10) / 2);
+  return { x: 40 + (index % 2) * 330, y: (id <= 10 ? 110 : 690) + row * 102, w: 310, h: 90 };
 }

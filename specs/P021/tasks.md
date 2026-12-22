@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P021.01 [SOL] [T1] Add the two mission blocks
-- [ ] P021.02 [SOL] [T1] Place twenty tiles in two columns
+- [x] P021.02 [SOL] [T1] Place twenty tiles in two columns
 - [ ] P021.03 [SOL] [T1] Open a mission after the previous win
 - [ ] P021.04 [SOL] [T1] Keep Part 2 shut until mission 10
 - [ ] P021.05 [SOL] [T1] Describe the star row of a tile
