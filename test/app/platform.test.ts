@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserPlatform, createPlatform } from '../../src/platform/index.ts';
+import { fakePlatform } from './fakes.ts';
 
 function fakeBrowser() {
   const values = new Map<string, string>();
@@ -53,4 +54,20 @@ test('platform: works headless', async () => {
   });
   assert.equal(denied.storage.persistent, false);
   assert.doesNotThrow(() => denied.haptics.buzz('tap'));
+});
+
+test('platform: fake parts are usable', async () => {
+  const platform = fakePlatform({ claimDaily: { kind: 'ok', data: 50 } });
+  platform.storage.set('profile', 'test value');
+  assert.equal(platform.storage.get('profile'), 'test value');
+  assert.equal(platform.storage.persistent, false);
+  assert.doesNotThrow(() => platform.haptics.buzz('tap'));
+  assert.deepEqual(await platform.ads.showRewarded(), { kind: 'earned' });
+  assert.deepEqual(await platform.net.claimDaily(), { kind: 'ok', data: 50 });
+  assert.deepEqual(platform.net.calls, [{ name: 'claimDaily', args: [] }]);
+
+  const evening = Date.UTC(2026, 1, 7, 18, 30);
+  platform.clock.set(evening);
+  assert.equal(platform.clock.now(), evening);
+  assert.equal(platform.clock.today(), '2026-02-08');
 });
