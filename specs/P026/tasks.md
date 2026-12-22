@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.20 [SOL] [T5] Show the lost screen after a loss (repaired)
 - [x] P026.21 [SOL] [T1] Spot a new best result
 - [x] P026.22 [SOL] [T5] Show the best-ever marker (repaired)
-- [ ] P026.23 [SOL] [T1] Count first-time stars
+- [x] P026.23 [SOL] [T1] Count first-time stars
 - [ ] P026.24 [SOL] [T5] Show the first-time star bonus
 - [ ] P026.25 [SOL] [T2] Phase gate: converge phase 26
 

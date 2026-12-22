@@ -80,3 +80,8 @@ export function newBest(previous: PreviousBest | null | undefined, run: RecordRu
   }
   return run.won && (firstWin || run.seconds < beforeSeconds) ? 'seconds' : null;
 }
+
+export function newStarBonus(previousStars: number, stars: number): { count: number; coins: number } {
+  const count = Math.max(0, starCount(stars) - starCount(previousStars));
+  return { count, coins: count * 50 };
+}
