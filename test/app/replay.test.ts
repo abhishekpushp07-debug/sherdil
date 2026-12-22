@@ -395,9 +395,24 @@ test('replay: the prototype records its runs', async () => {
   const start = code.slice(code.indexOf('function start('), code.indexOf('type Btn'));
   assert.match(start, /createWorld\(missionById\(id\), next.seed, loadout\)/);
   assert.match(start, /createRecorder\(id, next.seed, loadout\)/);
-  const loop = code.slice(code.indexOf('function frame('));
-  assert.match(loop, /record\(recorder, world, input\);\s*step\(world, input\);/);
-  assert.match(loop, /recorder.log.end = world.tick;[\s\S]*keepLastReplay\(packLog\(recorder.log\)\)/);
+  const playTick = code.split('\nfunction playTick(')[1]?.split('\n}\n')[0]?.replace(/\s+/g, ' ');
+  assert.ok(playTick?.includes([
+    'if (recorder) record(recorder, world, input);',
+    "if (perf && was === 'playing') {",
+    'const active = world;',
+    'const before = active.tick;',
+    'perf.tickMs = timed(perf.tickMs, perfClock, () => step(active, input), true);',
+    'perf.ticks += active.tick - before;',
+    '} else step(world, input);',
+  ].join(' ')), 'Record input before both timed and normal simulation steps');
+
+  const finishRun = code.split('\nfunction finishRun(')[1]?.split('\n}\n')[0]?.replace(/\s+/g, ' ');
+  assert.ok(finishRun?.includes([
+    'if (recorder) {',
+    'recorder.log.end = world.tick;',
+    'try {',
+    'keepLastReplay(packLog(recorder.log));',
+  ].join(' ')), 'Set the final tick before saving the packed replay');
 });
 
 test('replay: short gaps preserve old logs and the full boss run under 20 KiB', () => {
