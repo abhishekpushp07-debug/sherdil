@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.10 [SOL] [T5] Draw icons for weapons
 - [x] P024.11 [SOL] [T5] Draw icons for passives and saathi
 - [x] P024.12 [SOL] [T1] Keep the card boxes from the design (repaired)
-- [ ] P024.13 [SOL] [T1] Draw the three cards
+- [x] P024.13 [SOL] [T1] Draw the three cards (repaired)
 - [ ] P024.14 [SOL] [T5] Replace the old card drawing
 - [ ] P024.15 [SOL] [T1] Find which card was tapped
 - [ ] P024.16 [SOL] [T1] Animate the chosen card for 120 ms
@@ -139,7 +139,7 @@ If stuck: The first element of that screen is the title text, so compare only th
 ### P024.13  Draw the three cards   [SOL] [T1]
 Goal:   Each card is drawn with name, tag, text and number lines over a dim layer.
 Read:   src/app/cards.ts, src/render/icons.ts, design/screens.json
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/card-face.ts, test/app/cards.test.ts
 Do:     1. Write the test "cards: three cards are written": a fake context gets card.title, three names, tags and number lines. 2. Add drawCards(ctx, views, t) with the dim layer and card.title. 3. Put the icon left, name and tag on top, text below, numbers at the bottom. 4. Colour NEW red and levels green, and shrink long text before wrapping to two lines.
 Check:  npm run test:one -- "cards: three cards are written"
 Expect: 1 pass, 0 fail

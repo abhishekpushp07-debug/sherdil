@@ -1,8 +1,11 @@
+import { createCanvas } from '@napi-rs/canvas';
+import { drawCards } from '../../src/app/card-face.ts';
+import { describe, numberLine } from '../../src/app/cards.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
-import { STRINGS } from '../../src/core/data/strings.ts';
+import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 
 test('cards: world is frozen until a pick', () => {
@@ -46,5 +49,30 @@ test('cards: number labels exist', () => {
     const row = STRINGS[key];
     assert.equal(row?.length, 3, key);
     assert.ok(row?.every(label => label.trim().length > 0), key);
+  }
+});
+
+test('cards: three cards are written with names, tags and actual values', () => {
+  const w = createWorld(missionById(1), 4, loadoutFor([], 0));
+  const views = [
+    describe({ kind: 'weapon', id: 'insas', toLevel: 2 }, w),
+    describe({ kind: 'passive', id: 'helmet', toLevel: 1 }, w),
+    describe({ kind: 'heal' }, w),
+  ];
+  const ctx = createCanvas(720, 1280).getContext('2d') as unknown as CanvasRenderingContext2D;
+  const drawn: string[] = [];
+  ctx.fillText = value => { drawn.push(value); };
+  for (const language of [0, 1, 2] as const) {
+    const t = tr(language);
+    drawn.length = 0;
+    drawCards(ctx, views, t);
+    assert.ok(drawn.includes(t('card.title')));
+    assert.ok(drawn.includes(t('card.new')));
+    assert.ok(drawn.includes(t('hud.level') + ' 2'));
+    assert.ok(drawn.includes('+0'));
+    for (const view of views) {
+      assert.ok(drawn.includes(t(view.nameKey)));
+      for (const row of view.numbers) assert.ok(drawn.includes(numberLine(row, t)));
+    }
   }
 });

@@ -108,3 +108,5 @@ P024.08 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: sr
 P024.09 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/cards.ts, test/app/card-values.test.ts. Keep card values and touch selection independently testable.
 
 P024.12 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/card-selection.ts, test/app/card-selection.test.ts. Keep card values and touch selection independently testable.
+
+P024.13 | missing file | was: src/app/cards.ts, test/app/cards.test.ts | now: src/app/card-face.ts, test/app/cards.test.ts. Keep drawing independent from the level data and the touchscreen state.
