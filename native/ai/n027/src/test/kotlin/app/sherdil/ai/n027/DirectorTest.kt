@@ -9,6 +9,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
+import app.sherdil.rules.Rng
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
@@ -647,6 +648,100 @@ class DirectorTest {
         hidden.surrendered = true
         sortFoes(world, FakeBelow)
         assertEquals(24, fighters.count { !world.isFar(it) }, "A prisoner takes no place, even under a tap")
+    }
+
+    /** A wall hides everything south of it, so a man who walks there is far. */
+    private fun beat(vararg points: Vec2, blocked: Boolean = false): World {
+        val walls = listOf(CoverKind.BRICK_WALL to Shape.Box(100.0, 260.0, 200.0, 1.0), CoverKind.CRATE to Shape.Box(205.0, 300.0, 1.0, 20.0))
+        val world = field(*walls.take(if (blocked) 2 else 1).toTypedArray())
+        world.addFoe(FoeKind.PEHREDAR, points[0], Routine.Patrol(points.toList()))
+        return world
+    }
+
+    private val open = arrayOf(Vec2(200.0, 310.0), Vec2(208.0, 310.0), Vec2(208.0, 316.0), Vec2(201.0, 317.0))
+    private val near = Rules.BASE.withFakeMinds()
+    private val sorted = near.withDirector(FakeBelow)
+
+    @Test
+    fun `Director · far foes step at five hertz`() {
+        for (blocked in listOf(false, true)) {
+            val world = beat(*open, blocked = blocked)
+            val full = world.copy()
+            val man = world.foes[0]
+            for (tick in 1..900) {
+                sorted.step(world, Input())
+                near.step(full, Input())
+                assertTrue(world.isFar(man))
+                assertTrue(distance(man.pos, full.foes[0].pos) <= 0.3, "Tick $tick: ${man.pos}, a near man is at ${full.foes[0].pos}")
+                assertTrue(world.cover.none { man.pos in it.shape })
+            }
+            assertEquals(150, Fake.of(world).walks[man.id], "Five steps a second for thirty seconds")
+            assertNull(Fake.of(world).looks[man.id], "He never looks")
+        }
+        // They take turns, so the work spreads over the ticks.
+        val world = beat(*open)
+        repeat(5) { world.addFoe(FoeKind.PEHREDAR, open[1], Routine.Patrol(open.toList())) }
+        repeat(6) {
+            val before = Fake.of(world).walks.values.sum()
+            sorted.step(world, Input())
+            assertEquals(1, Fake.of(world).walks.values.sum() - before)
+        }
+    }
+
+    @Test
+    fun `Director · no step is lost or doubled when a man wakes`() {
+        val world = beat(*open)
+        val full = world.copy()
+        val man = world.foes[0]
+        val rng = Rng(5)
+        var awake = 0
+        var shown = 0
+        var wall: Long? = world.cover[0].id
+        repeat(3_000) { tick ->
+            if (rng.next() < 0.1) {
+                wall?.let(world::removeCover)
+                wall = if (wall == null) world.addCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 260.0, 200.0, 1.0)) else null
+            }
+            // A tap on a man in sight would stay for seconds, so he is tapped only behind the wall.
+            sorted.step(world, Input(tap = man.id.takeIf { wall != null && rng.next() < 0.3 }))
+            near.step(full, Input())
+            val seen = man.id in world.visible
+            if (!world.isFar(man)) awake++ else if (seen) shown++
+            // Whoever thinks fully or is on the screen is exactly where he would be if he had never been far.
+            if (!world.isFar(man) || seen) assertEquals(full.foes[0].pos, man.pos, "Tick $tick")
+        }
+        assertTrue(awake > 300 && shown > 300, "Awake $awake, far on the screen $shown")
+
+        val copy = world.copy()
+        repeat(200) { listOf(world, copy).forEach { sorted.step(it, Input()) } }
+        assertEquals(world.fingerprint(), copy.fingerprint())
+    }
+
+    @Test
+    fun `Director · the coarse step leaves alone whoever has no routine to follow`() {
+        fun moved(change: (World, Foe) -> Unit): Boolean {
+            val world = beat(*open)
+            val man = world.foes[0]
+            repeat(100) { sorted.step(world, Input()) }
+            assertTrue(world.isFar(man))
+            change(world, man)
+            val before = man.pos
+            repeat(60) { sorted.step(world, Input()) }
+            return man.pos != before
+        }
+        assertTrue(moved { _, _ -> })
+        assertFalse(moved { world, man -> Fake.of(world).threats[man.id] = Threat.OUT }, "Fleeing or tied")
+        assertFalse(moved { _, man -> man.surrendered = true }, "Surrendered")
+        assertFalse(moved { _, man -> man.hp = 0.0 }, "Dead")
+
+        // Over the cap a man who knows of the soldier stays far, but he no longer follows his beat.
+        val world = beat(*open)
+        val man = world.foes[0]
+        world.threaten(Threat.FIGHTING, 24)
+        Fake.of(world).threats[man.id] = Threat.ALERT
+        repeat(60) { sorted.step(world, Input(holdFire = true)) }
+        assertTrue(world.isFar(man))
+        assertEquals(open[0], man.pos)
     }
 
     private companion object {

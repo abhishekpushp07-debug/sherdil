@@ -20,6 +20,12 @@ interface Below {
 
     fun setFar(world: World, foe: Foe, far: Boolean)
 
+    /**
+     * Lets a calm man live this many ticks of his routine at once: he walks straight on, pauses and turns, and looks
+     * for nobody. A near man lives through the same code one tick at a time, so both take the same way.
+     */
+    fun walkRoutine(world: World, foe: Foe, ticks: Int)
+
     /** While true, no new flank, push or grenade starts. Running ones finish. */
     fun holdPushes(world: World, hold: Boolean)
 
