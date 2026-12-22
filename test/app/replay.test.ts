@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { missionById } from '../../src/core/data/missions.ts';
+import { botInput } from '../../src/core/bot.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createPlayer, createRecorder, newLog, nextInput, playLog, record } from '../../src/core/replay.ts';
+import { fingerprint, runMission } from '../../src/core/run.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
 import type { PassiveId, SaathiKind, WeaponId } from '../../src/core/types.ts';
@@ -157,4 +159,22 @@ test('replay: play runs to the end', () => {
   choice.entries[0] = [waiting.tick, 0, 0, 99];
   assert.equal(playLog(choice).status, 'choosing');
   assert.throws(() => playLog({ ...empty, end: Infinity }), /end tick/);
+});
+
+function recordBot(mission: number, seed = 1999) {
+  const recorder = createRecorder(mission, seed, expectedLoadout(mission));
+  const { world } = runMission(mission, seed, 0, (live) => {
+    const input = botInput(live);
+    record(recorder, live, input);
+    return input;
+  });
+  recorder.log.end = world.tick;
+  return { log: recorder.log, world };
+}
+
+test('replay: mission 1 matches', () => {
+  const { log, world } = recordBot(1);
+  assert.ok(log.entries.length > 0);
+  assert.ok(world.status === 'won' || world.status === 'lost');
+  assert.equal(fingerprint(playLog(log)), fingerprint(world));
 });
