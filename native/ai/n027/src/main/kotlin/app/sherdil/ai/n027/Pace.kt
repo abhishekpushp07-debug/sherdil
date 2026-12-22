@@ -56,16 +56,24 @@ class Director : Part {
     /** The tick when the last ease began. */
     internal var easedAt: Long? = null
 
+    /** The last tick lived by each far foe who is behind the others, by id. */
+    internal val lived = sortedMapOf<Long, Long>()
+
     override fun copy() = Director().also {
         it.intensity = intensity
         it.lastFight = lastFight
         it.easedAt = easedAt
+        it.lived += lived
     }
 
     override fun digest(into: Digest) = with(into) {
         add(intensity)
         add(lastFight)
         addOptional(easedAt) { add(it) }
+        addAll(lived.entries) { (id, tick) ->
+            add(id)
+            add(tick)
+        }
     }
 
     companion object {

@@ -239,6 +239,8 @@ class SuppressTest {
     /** The bearing the soldier feels when a foe fires over him from this place. */
     private fun bearing(facing: Double, from: Vec2): Double {
         val world = field()
+        // Without a gun he has no target, so he keeps facing this way.
+        world.soldier.hand = Slot.KHUKRI
         world.soldier.heading = facing
         val shooter = world.man(from.x, from.y)
         val target = world.man(100 - from.x, 100 - from.y)
