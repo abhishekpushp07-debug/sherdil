@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.09 [SOL] [T1] Test the sniper saathi picks the toughest (repaired)
 - [x] P040.10 [SOL] [T1] Test the gunner fires a fan of three (repaired)
 - [x] P040.11 [SOL] [T1] Test medic healing and pistol together (repaired)
-- [ ] P040.12 [SOL] [T1] Test gussa doubles saathi damage
+- [x] P040.12 [SOL] [T1] Test gussa doubles saathi damage (repaired)
 - [ ] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again
 - [ ] P040.14 [SOL] [T1] Test saathi obey the night sight limit
 - [ ] P040.15 [SOL] [T5] Draw four saathi icons by code
@@ -130,7 +130,7 @@ If stuck: Healing also grows with squad level, so keep the level at 1 and allow 
 ### P040.12  Test gussa doubles saathi damage   [SOL] [T1]
 Goal:   A test proves that during gussa every saathi hit is twice as strong.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi gussa doubles damage" using rifle and gunner. 2. Set p.gussa to 5 and call updateSaathi once for each kind. 3. Assert shot damage 20 and 14. 4. Assert the next delay is unchanged, because gussa does not speed up saathi.
 Check:  npm run test:one -- "saathi gussa doubles"
 Expect: 1 pass, 0 fail

@@ -117,3 +117,19 @@ test('saathi medic heals and shoots', () => {
   }
   assert.equal(world.p.hp, world.p.maxHp);
 });
+
+test('saathi gussa doubles damage', () => {
+  for (const [kind, expected] of [['rifle', [20]], ['gunner', [14, 14, 14]]] as const) {
+    const normal = scenario(kind, 150);
+    const boosted = scenario(kind, 150);
+    boosted.world.p.gussa = 5;
+    updateSaathi(normal.world);
+    updateSaathi(boosted.world);
+    assert.deepEqual(boosted.world.shots.map(({ damage }) => damage), expected);
+    assert.equal(boosted.ally.cd, normal.ally.cd);
+    updateSaathi(normal.world);
+    updateSaathi(boosted.world);
+    assert.equal(boosted.ally.cd, normal.ally.cd);
+    assert.equal(boosted.world.shots.length, expected.length);
+  }
+});
