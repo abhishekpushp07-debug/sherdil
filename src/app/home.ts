@@ -35,3 +35,18 @@ export function markMedalsSeen(save: Save): Save {
   const marks = unseenMedalMarks(save);
   return marks.length === 0 ? save : { ...save, seen: [...save.seen, ...marks] };
 }
+
+export type HomeAction = 'missions' | 'endless' | 'shop' | 'medals' | 'records' | 'daily' | 'settings';
+
+export function actionFor(content: string): HomeAction | null {
+  switch (content) {
+    case 'menu.missions': return 'missions';
+    case 'menu.endless': return 'endless';
+    case 'menu.shop': return 'shop';
+    case 'menu.medals': return 'medals';
+    case 'menu.records': return 'records';
+    case 'menu.daily': return 'daily';
+    case 'menu.settings': return 'settings';
+    default: return null;
+  }
+}

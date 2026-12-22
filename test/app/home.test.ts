@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { homeView, markMedalsSeen } from '../../src/app/home.ts';
+import { actionFor, homeView, markMedalsSeen } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
+import { SCREENS } from '../../src/app/screens.ts';
 
 const TODAY = '2025-03-01';
 
@@ -56,4 +57,16 @@ test('home badge: cleared', () => {
   assert.equal(opened.medals, medals);
   assert.equal(homeView(opened, TODAY).medalBadge, 0);
   assert.equal(markMedalsSeen(opened), opened);
+});
+
+test('home actions: all buttons', () => {
+  const home = SCREENS.find(({ id }) => id === 'home');
+  assert.ok(home);
+  const buttons = home.elements.filter(({ kind }) => kind === 'button');
+  assert.deepEqual(buttons.map(({ content }) => actionFor(content)),
+    ['missions', 'endless', 'shop', 'medals', 'records', 'daily', 'settings']);
+  for (const { kind, content } of home.elements) {
+    if (kind !== 'button') assert.equal(actionFor(content), null);
+  }
+  assert.equal(actionFor('menu.unknown'), null);
 });

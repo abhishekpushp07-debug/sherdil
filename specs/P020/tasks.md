@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.03 [SOL] [T1] Badge an unclaimed daily reward
 - [x] P020.04 [SOL] [T1] Badge newly earned medals
 - [x] P020.05 [SOL] [T1] Clear the medal badge when opened
-- [ ] P020.06 [SOL] [T1] Turn home buttons into actions
+- [x] P020.06 [SOL] [T1] Turn home buttons into actions
 - [ ] P020.07 [SOL] [T5] Draw the home screen
 - [ ] P020.08 [SOL] [T5] Lead from play to home
 - [ ] P020.09 [SOL] [T1] Return from a mission to home
