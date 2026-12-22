@@ -1,7 +1,7 @@
 import { clamp } from '../core/geom.ts';
 import type { Rect, Vec } from '../core/types.ts';
 import type { Save } from './save.ts';
-import { markStory } from './story.ts';
+import { markStory, setFor } from './story.ts';
 
 const WALK_END = 3;
 const UNFOLD_START = 4.5;
@@ -69,4 +69,8 @@ export function afterWin(missionId: number, won: boolean, save: Save): { show: '
   if (kind === 'flag') return { show: 'flag', save: markStory(save, 'end10') };
   if (kind === 'homecoming') return { show: 'end20', save: markStory(save, 'end20') };
   return { show: 'none', save };
+}
+
+export function part2Due(save: Save): boolean {
+  return setFor({ kind: 'play', mission: 11 }, save) === 'part2';
 }

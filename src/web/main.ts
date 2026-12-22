@@ -1,4 +1,4 @@
-import { afterWin } from '../app/endings.ts';
+import { afterWin, part2Due } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
 import climbSource from '../../art/valley/climb.webp';
 import { createFlag } from '../app/flag.ts';
@@ -1139,6 +1139,10 @@ function finishRun(): void {
 function leaveFlag(): void {
   if (!route || !flag.tap()) return;
   flag.leave();
+  if (part2Due(save)) {
+    openStory('part2', invalidate);
+    return;
+  }
   route = undefined;
   invalidate();
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/sfx.json' with { type: 'json' };
-import { afterWin, canSkip, flagBands, flagPose, GROUND_Y, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { afterWin, canSkip, flagBands, flagPose, GROUND_Y, part2Due, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
 import { newSave } from '../../src/app/save.ts';
 import { setFor } from '../../src/app/story.ts';
 import { play, SFX } from '../../src/web/audio.ts';
@@ -126,4 +126,14 @@ test('endings: homecoming comes before the result', () => {
   assert.deepEqual(save.seen, ['story.intro', 'story.end10']);
   assert.equal(setFor({ kind: 'won', mission: 20 }, ending.save), null);
   assert.deepEqual(afterWin(20, false, save), { show: 'none', save });
+});
+
+test('endings: part two cards after first win', () => {
+  assert.ok(readFileSync('src/web/main.ts', 'utf8').includes('part2Due('));
+  const save = { ...newSave(), stars: { 10: 2 }, seen: ['story.intro'] };
+  const ending = afterWin(10, true, save);
+  assert.equal(ending.show, 'flag');
+  assert.equal(part2Due(ending.save), true);
+  assert.equal(part2Due({ ...ending.save, seen: [...ending.save.seen, 'story.part2'] }), false);
+  assert.equal(part2Due(newSave()), false);
 });
