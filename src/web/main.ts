@@ -298,6 +298,7 @@ function syncAvailability(): void {
     storyPointer = undefined;
     storyCards.cancel(performance.now());
     if (route && top(route.stack) === 'records') recordsBoard.cancelPointer();
+    if (route && top(route.stack) === 'home') home.inspect.cancel();
     if (screen.at === 'play') pause();
     else if (screen.at === 'paused') pauseState = pauseStep(pauseState, 'open');
   }
@@ -829,7 +830,8 @@ const home = createHomeController({
   getSave: () => save, today: systemClock().today, t: L, getPressed,
   update(next) { Object.assign(save, next); persist(); },
   sound: routeSound,
-  portrait: (ctx, seconds, angle, look) => valley.home(ctx, epilogue, seconds, angle, look),
+  portrait: (ctx, seconds, angle, look, zoom) => valley.home(ctx, epilogue, seconds, angle, look, zoom),
+  live: valley.available,
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
 });
@@ -1439,6 +1441,14 @@ function tapRecords(x: number, y: number, now: number): void {
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (event.kind === 'down') void unlock(liveSfx);
   if (landscape || pageAway || surfaceLost) return;
+  if (route && top(route.stack) === 'home' && !home.asking) {
+    const now = performance.now();
+    if (route.changedAt !== undefined && now - route.changedAt >= FADE_MS && home.inspect.pointer(event,now)) {
+      homeFocus = -1;
+      invalidate();
+      return;
+    }
+  }
   if (route && top(route.stack) === 'records') {
     const now = performance.now();
     if (route.changedAt !== undefined && now - route.changedAt < FADE_MS) return;
@@ -1532,7 +1542,7 @@ watchBack(window, () => {
   if (!route && screen.at === 'revive') return tapChance(reviveLayout.refuse.x + 10, reviveLayout.refuse.y + 10);
   if (!route && (screen.at === 'play' || screen.at === 'paused')) return pauseBack();
   if (route && top(route.stack) === 'home' && !landscape && !pageAway && !surfaceLost) {
-    home.ask(homeBack(home.asking));
+    if (!home.inspect.back(performance.now())) home.ask(homeBack(home.asking));
     invalidate();
   }
 });
@@ -1560,6 +1570,12 @@ addEventListener('keydown', (e) => {
   }
   if (route && top(route.stack) === 'home' && !landscape && !pageAway && !surfaceLost &&
       !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (home.inspect.key(e.key,performance.now())) {
+      homeFocus = -1;
+      e.preventDefault();
+      invalidate();
+      return;
+    }
     if (e.key === 'Enter' || e.key === ' ') {
       const chosen = homeItems[Math.max(0, homeFocus)]!;
       homeFocus = -1;

@@ -6,6 +6,7 @@ import { formatCoins } from './economy.ts';
 import { endlessOpen } from './progress.ts';
 import { box, disc, text } from '../render/primitives.ts';
 import { clamp } from '../core/geom.ts';
+import { inspectionMark } from '../render/inspect.ts';
 import { homeBar, homeButton } from '../render/home.ts';
 import { numberText } from './format.ts';
 import shop from '../../design/shop.json' with { type: 'json' };
@@ -181,6 +182,7 @@ export function createHomeController(options: HomeOptions) {
         drawSoldier(c, 0, 0, angle, null, false, look);
         c.restore();
       }
+      if (enabled()) inspectionMark(c,turn.close);
       const pressed = options.getPressed(now);
       if (pressed?.content === 'menu.endless' && !view.endlessOpen) {
         text(c, options.t('home.endless.locked'), 472, 1165, 27, '#ffd284', 'center', true);
