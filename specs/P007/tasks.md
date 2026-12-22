@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.07 [SOL] [T5] Print one bench line and add the script
 - [x] P007.08 [SOL] [T5] Record missions 1 and 8
 - [x] P007.09 [SOL] [T5] Record missions 18 and 20
-- [ ] P007.10 [SOL] [T5] Record Endless at ten minutes
+- [x] P007.10 [SOL] [T5] Record Endless at ten minutes
 - [ ] P007.11 [SOL] [T5] Note the machine used
 - [ ] P007.12 [SOL] [T1] Set the four millisecond budget
 - [ ] P007.13 [SOL] [T1] Make an over-budget run fail

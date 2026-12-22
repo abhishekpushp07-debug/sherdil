@@ -26,7 +26,10 @@ Skills verified by `node tools/skills-check.ts` are cheap-tests, izzat-check, le
 | 8 | 300 | 0.133 | 0.570 | 64 | 17 | — | Normal |
 | 18 | 300 | 0.155 | 0.666 | 67 | 19 | — | Kept alive |
 | 20 | 420 | 0.118 | 0.455 | 72 | 26 | — | Kept alive |
+| Endless (21) | 600 | 0.099 | 0.452 | 81 | 26 | 0.465 | Kept alive |
 
 These timings cover the game rules only. Drawing, sound, bot decisions, upgrades and the first 90 warm-up ticks are excluded. Each row reports the run with the middle p99 of three attempts, including its mean and peak counts. The p99 is the time at or below which 99% of measured steps finished.
 
 Mission 18 has both night and blizzard. Missions 18 and 20 used `--alive` to keep the soldier alive by refilling health before each step.
+
+Endless also used `--alive`. Its final-minute p99 covers only the last 1,800 of the 18,000 measured ticks to show late crowd cost. The other rows predate this metric.
