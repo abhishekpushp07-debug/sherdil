@@ -6,7 +6,7 @@ import { tr } from '../../src/core/data/strings.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { blend, contrast, DEFAULT_COMFORT, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
+import { blend, contrast, DEFAULT_COMFORT, HUD_PAIRS, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
 import { drawHud, hudHit, hudSize } from '../../src/render/hud.ts';
 import { screenCue } from '../../src/render/navigation.ts';
@@ -106,6 +106,14 @@ test('comfort: contrast black on white is 21', () => {
   assert.equal(blend('#cf5731', 0, '#e7eef1'), '#e7eef1');
   assert.equal(blend('#cf5731', 1, '#e7eef1'), '#cf5731');
   assert.ok(Math.abs(contrast('#777777', '#ffffff') - 4.4781) < 0.0001);
+});
+
+test('comfort: every HUD pair has a ratio', () => {
+  assert.equal(new Set(HUD_PAIRS.map(pair => pair.label)).size, 16);
+  for (const { label, front, back } of HUD_PAIRS) {
+    const ratio = contrast(front, back);
+    assert.ok(ratio >= 1 && ratio <= 21, label);
+  }
 });
 
 test('comfort: big text is 1.15 times', () => {

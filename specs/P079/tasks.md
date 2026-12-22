@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.10 [SOL] [T1] Mirror the pause button for left hands
 - [x] P079.11 [SOL] [T1] Draw and touch the mirrored pause button (repaired)
 - [x] P079.12 [SOL] [T1] Write the contrast calculation
-- [ ] P079.13 [SOL] [T1] List every HUD text colour pair
+- [x] P079.13 [SOL] [T1] List every HUD text colour pair
 - [ ] P079.14 [SOL] [T1] Fix the colour pairs that fail contrast
 - [ ] P079.15 [SOL] [T1] Keep blinking under three per second
 - [ ] P079.16 [SOL] [T1] Check every other pulse and flash

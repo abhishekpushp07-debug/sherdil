@@ -1,4 +1,6 @@
 import { VIEW } from '../core/data/arsenal.ts';
+import { PAPER } from './cover.ts';
+import { AMBER, MUTED, PANEL } from './field-ink.ts';
 
 export type Comfort = {
   lessShake: boolean;
@@ -75,3 +77,46 @@ export function blend(colour: string, alpha: number, under: string): string {
     Math.round(front * opacity + back * (1 - opacity)).toString(16).padStart(2, '0');
   return `#${encoded(r, ur)}${encoded(g, ug)}${encoded(b, ub)}`;
 }
+
+const snow = '#ffffff';
+const scrimInk = '#101a17';
+export const HUD_SCRIM_HEIGHT = 183;
+export const HUD_SCRIM_STOPS = ([[0, 0xf5], [0.57, 0xeb], [0.8, 0xdf], [1, 0]] as const)
+  .map(([at, byte]) => ({ at, alpha: byte / 255, colour: `${scrimInk}${byte.toString(16).padStart(2, '0')}` }));
+
+function headerBackground(y: number): string {
+  const at = y / HUD_SCRIM_HEIGHT;
+  for (let i = 1; i < HUD_SCRIM_STOPS.length; i++) {
+    const right = HUD_SCRIM_STOPS[i]!;
+    if (at > right.at) continue;
+    const left = HUD_SCRIM_STOPS[i - 1]!;
+    const share = (at - left.at) / (right.at - left.at);
+    return blend(scrimInk, left.alpha + share * (right.alpha - left.alpha), snow);
+  }
+  return snow;
+}
+
+// Use the bottom of each label band and white snow to audit the lightest plausible backdrop.
+const vitals = headerBackground(98);
+const objective = headerBackground(157);
+const urgent = blend('#743b32', 0xa6 / 255, objective);
+const panel = blend(PANEL.slice(0, 7), Number.parseInt(PANEL.slice(7), 16) / 255, snow);
+
+export const HUD_PAIRS = [
+  { label: 'Header numbers', front: PAPER, back: vitals },
+  { label: 'Header captions', front: MUTED, back: vitals },
+  { label: 'Player level', front: AMBER, back: vitals },
+  { label: 'Critical health', front: '#ff9b87', back: vitals },
+  { label: 'Objective title', front: PAPER, back: objective },
+  { label: 'Objective detail', front: AMBER, back: objective },
+  { label: 'Urgent objective title', front: PAPER, back: urgent },
+  { label: 'Urgent objective detail', front: '#ffb59e', back: urgent },
+  { label: 'Shielded Commander', front: '#b7d7e9', back: panel },
+  { label: 'Radio, rifle and power labels', front: PAPER, back: panel },
+  { label: 'Radio tag', front: AMBER, back: panel },
+  { label: 'Gussa timer', front: '#ffab75', back: '#101a17' },
+  { label: 'Goli timer', front: AMBER, back: '#101a17' },
+  { label: 'Roshni timer', front: PAPER, back: '#101a17' },
+  { label: 'Tiranga timer', front: '#54bc74', back: '#101a17' },
+  { label: 'Rifle level', front: AMBER, back: '#27372c' },
+] as const;
