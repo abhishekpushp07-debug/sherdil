@@ -22,8 +22,8 @@ export function lossCoins(mission: Pick<MissionDef, 'coins'>): number {
   return nonnegativeCoins(Math.round(mission.coins * 0.2));
 }
 
-export function coinsForRun(mission: Pick<MissionDef, 'id' | 'coins'>, won: boolean, stars: number, kills: number): number {
-  if (mission.id === ENDLESS.id) return endlessCoins(kills);
+export function coinsForRun(mission: Pick<MissionDef, 'id' | 'coins'>, won: boolean, stars: number, kills: number, seconds = 0): number {
+  if (mission.id === ENDLESS.id) return endlessTimeCoins(seconds);
   if (!Number.isFinite(mission.coins) || !Number.isFinite(kills) || (won && !Number.isFinite(stars))) return 0;
   const base = won ? winCoins(mission, stars) : lossCoins(mission);
   return nonnegativeCoins(base + killCoins(kills));
@@ -44,14 +44,14 @@ export function firstStarBonus(previousStars: number, stars: number): number {
   return Math.max(0, after - before) * 50;
 }
 
-export function settle(saveBefore: Save, mission: Pick<MissionDef, 'id' | 'coins' | 'reward'>, won: boolean, stars: number, kills: number): {
+export function settle(saveBefore: Save, mission: Pick<MissionDef, 'id' | 'coins' | 'reward'>, won: boolean, stars: number, kills: number, seconds = 0): {
   save: Save;
   earned: number;
   runCoins: number;
   starBonus: number;
   missionBonus: number;
 } {
-  const runCoins = coinsForRun(mission, won, stars, kills);
+  const runCoins = coinsForRun(mission, won, stars, kills, seconds);
   const previousStars = saveBefore.stars[mission.id] ?? 0;
   const starBonus = won && mission.id !== ENDLESS.id ? firstStarBonus(previousStars, stars) : 0;
   const reward = mission.reward;

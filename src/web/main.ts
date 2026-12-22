@@ -1078,8 +1078,8 @@ function finishRun(): void {
     }
   }
   const summary = summarize(save, world);
-  const endless = summary.kind === 'endless' ? endlessResult(save, summary.seconds) : undefined;
-  const payment = settle(save, world.m, summary.won, summary.stars, summary.kills);
+  const payment = settle(save, world.m, summary.won, summary.stars, summary.kills, summary.seconds);
+  const endless = summary.kind === 'endless' ? { ...endlessResult(save, summary.seconds), coins: payment.earned } : undefined;
   const report = outcome(world, recorder?.log.seed ?? 0, summary, payment);
   const before = { stars: { ...save.stars } };
   const run = { ...summary, mission: summary.missionId };

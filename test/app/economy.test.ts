@@ -8,7 +8,7 @@ import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts'
 
 test('economy: main settles before progress', () => {
   const code = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
-  const pay = code.indexOf('settle(save, world.m, summary.won, summary.stars, summary.kills)');
+  const pay = code.indexOf('settle(save, world.m, summary.won, summary.stars, summary.kills, summary.seconds)');
   assert.ok(pay > code.indexOf('runRecorded = true;') && pay > 0);
   assert.ok(code.indexOf('endMission(payment.save, run, summary.byKind)') > pay);
   assert.equal(code.match(/\bsettle\(/g)?.length, 1);
@@ -59,11 +59,18 @@ test('economy: only new stars pay fifty', () => {
 
 test('economy: endless pays by kills only', () => {
   assert.equal(endlessCoins(280), 28);
-  assert.equal(coinsForRun(ENDLESS, false, 0, 280), 28);
-  assert.equal(coinsForRun(ENDLESS, false, 0, 0), 0);
-  const withCoins = { ...ENDLESS, coins: 120 };
-  assert.equal(coinsForRun(withCoins, true, 3, 280), 28);
-  assert.equal(coinsForRun(withCoins, false, 3, 280), 28);
+});
+
+test('endless: coins are one per two seconds', () => {
+  const save = { ...newSave(), coins: 7 };
+  const mission = { ...ENDLESS, coins: 120 };
+  for (const [seconds, coins] of [[0, 0], [1, 0], [2, 1], [601, 300]] as const) {
+    const paid = settle(save, mission, false, 3, 1000, seconds);
+    assert.equal(paid.save.coins, 7 + coins);
+    assert.equal(paid.earned, coins);
+    assert.equal(paid.starBonus, 0);
+    assert.equal(paid.missionBonus, 0);
+  }
 });
 
 test('economy: coin table wins for all twenty missions', () => {
@@ -116,7 +123,7 @@ test('economy: settle adds run coins and star bonus', () => {
   assert.equal(before.coins, 70);
   assert.deepEqual(settled.save.stars, { 1: 1 });
   assert.equal(settle(before, missionById(1), false, 3, 280).starBonus, 0);
-  assert.equal(settle(before, ENDLESS, true, 3, 280).earned, 28);
+  assert.equal(settle(before, ENDLESS, true, 3, 280, 56).earned, 28);
   assert.equal(settle({ ...before, coins: -30 }, ENDLESS, false, 0, 0).save.coins, 0);
 });
 
@@ -180,7 +187,7 @@ test('economy: full wallets never report a rejected payment', () => {
   const before = { ...newSave(), coins: top - 1 };
   const rejected = settle(before, missionById(11), true, 1, 0);
   assert.deepEqual(rejected, { save: before, earned: 0, runCoins: 0, starBonus: 0, missionBonus: 0 });
-  const last = settle(before, ENDLESS, false, 0, 10);
+  const last = settle(before, ENDLESS, false, 0, 10, 2);
   assert.equal(last.save.coins, top);
   assert.equal(last.earned, 1);
   assert.deepEqual(doubleCoins(last.save, 1, false), { save: last.save, doubled: false });

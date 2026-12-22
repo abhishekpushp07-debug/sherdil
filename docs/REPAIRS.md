@@ -1026,3 +1026,5 @@ P072.02 | missing file | The five screen boxes already fit. Mirror the three loc
 P072.08 | missing file | Use the shared score for the saved run summary as well as the Endless controller.
 
 P072.10 | missing file | The report renderer owns the recap buttons and the final layout, reusing the existing Endless view.
+
+P072.14 | missing file | Send the settled seconds through the existing one-time call in the Web shell.

@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.11 [SOL] [T5] Wire the endless result buttons
 - [x] P072.12 [SOL] [T1] Keep the best endless time
 - [x] P072.13 [SOL] [T1] Save the run once at its end
-- [ ] P072.14 [SOL] [T1] Pay one coin per two seconds
+- [x] P072.14 [SOL] [T1] Pay one coin per two seconds (repaired)
 - [ ] P072.15 [SOL] [T1] Send scores to both endless boards
 - [ ] P072.16 [SOL] [T1] Survive offline board calls and show rank
 - [ ] P072.17 [SOL] [T1] Test the commander arrives every five minutes
@@ -148,7 +148,7 @@ If stuck: The loop keeps drawing after death, so any second path saves every fra
 ### P072.14  Pay one coin per two seconds   [SOL] [T1]
 Goal:   A mission 21 run pays one coin for every two whole seconds, and nothing for kills.
 Read:   src/app/economy.ts, test/app/economy.test.ts
-Change: src/app/economy.ts, test/app/economy.test.ts
+Change: src/app/economy.ts, src/web/main.ts, test/app/economy.test.ts
 Do:     1. Write the test "endless: coins are one per two seconds" in test/app/economy.test.ts. 2. Give coinsForRun a last argument seconds, default 0; settle passes result.seconds. 3. For ENDLESS return endlessTimeCoins(seconds); assert 0, 1, 2, 601 pay 0, 0, 1, 300 through settle. 4. Delete only the coinsForRun-for-Endless assertion from the older kills test.
 Check:  npm run test:one -- "endless: coins are one per two seconds"
 Expect: 1 pass, 0 fail
