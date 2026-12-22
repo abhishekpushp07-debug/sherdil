@@ -1,3 +1,4 @@
+import { loopFrame, loopNew } from '../../src/app/loop.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -259,4 +260,24 @@ test('tutorial: first red warning halves time for one second', () => {
   assert.equal(oneSecond.active, 'tut.red');
   assert.equal(timeScale(oneSecond), 1);
   assert.equal(timeScale(tutStep(tutStart(['tut.red']), world, false, 0)), 1);
+});
+
+test('tutorial: half scale gives half the ticks', () => {
+  for (const rate of [10, 30, 60, 120]) {
+    let loop = loopFrame(loopNew(), 0).loop;
+    let ticks = 0;
+    for (let step = 1; step <= rate; step++) {
+      const frame = loopFrame(loop, step * 1000 / rate, 0.5);
+      loop = frame.loop;
+      ticks += frame.ticks;
+    }
+    assert.equal(ticks, 15);
+    for (let step = 1; step <= rate; step++) {
+      const frame = loopFrame(loop, 1000 + step * 1000 / rate);
+      loop = frame.loop;
+      ticks += frame.ticks;
+    }
+    assert.equal(ticks, 45);
+  }
+  assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /timeScale\(tutorial\)/);
 });

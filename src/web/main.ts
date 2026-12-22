@@ -1,4 +1,4 @@
-import { tutSeen, tutStart, tutStep } from '../app/tutorial.ts';
+import { timeScale, tutSeen, tutStart, tutStep } from '../app/tutorial.ts';
 import { drawArrow, drawPrompt } from '../render/tutorial.ts';
 import { drawUnlock } from '../render/unlock.ts';
 import { drawOutcome, outcome, type Outcome } from './outcome.ts';
@@ -879,12 +879,15 @@ function frame(now: number): void {
       cardScale = reducedMotion?.matches ? 1 : update.scale;
       if (update.pick !== null) pick = update.pick;
     }
-    const frameTime = loopFrame(loop, now);
+    const scale = timeScale(tutorial);
+    const frameTime = loopFrame(loop, now, scale);
     loop = frameTime.loop;
     const ticks = gateTicks(frameTime.ticks, pauseState);
     for (let tick = 0; tick < ticks; tick++) {
       if (world.status === 'choosing' && pick < 0) break;
-      if (playTick(now) === 'stop') break;
+      // One fixed step consumes more wall time during the first warning.
+      const realStep = loop.speed > 0 ? DT / (scale * loop.speed) : 0;
+      if (playTick(now, realStep) === 'stop') break;
     }
   } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
   draw(now);
@@ -904,7 +907,7 @@ function frame(now: number): void {
   if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0 || selection.kind === 'chosen')) invalidate();
 }
 
-function playTick(now: number): 'go' | 'stop' {
+function playTick(now: number, realStep: number): 'go' | 'stop' {
   if (!world) return 'stop';
   const thumb = stick.kind === 'on' ? stickVector(stick) : null;
   const keyboard = held.size ? keyVector(held) : neutral;
@@ -914,7 +917,7 @@ function playTick(now: number): 'go' | 'stop' {
   const was = world.status;
   if (recorder) record(recorder, world, input);
   step(world, input);
-  tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : DT);
+  tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : realStep);
   if (world.status !== was) {
     resetInput();
     const sound = cardSounds(was, world.status);
