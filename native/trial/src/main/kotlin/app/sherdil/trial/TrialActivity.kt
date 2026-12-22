@@ -2,10 +2,20 @@ package app.sherdil.trial
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.widget.TextView
+import com.google.android.filament.gltfio.Gltfio
 
 class TrialActivity : Activity() {
+    companion object {
+        init {
+            // Gltfio initializes Filament before loading its own JNI library.
+            Gltfio.init()
+            Log.i("SherdilTrial", "Filament and gltfio JNI initialized")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply {

@@ -31,7 +31,8 @@ android {
 }
 
 dependencies {
-    implementation("com.google.android.filament:filament-android:1.70.2")
+    implementation(libs.filament.android)
+    implementation(libs.gltfio.android)
 }
 
 kotlin {

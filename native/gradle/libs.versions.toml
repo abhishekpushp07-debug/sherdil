@@ -1,0 +1,6 @@
+[versions]
+filament = { strictly = "1.70.2" }
+
+[libraries]
+filament-android = { module = "com.google.android.filament:filament-android", version.ref = "filament" }
+gltfio-android = { module = "com.google.android.filament:gltfio-android", version.ref = "filament" }
