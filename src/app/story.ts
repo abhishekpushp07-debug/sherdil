@@ -66,5 +66,10 @@ export function tick(state: StoryState, nowMs: number): StoryDone | null {
 
 export function release(state: StoryState, nowMs: number): StoryState {
   if (state.kind === 'done' || state.pressedAt === null || nowMs < state.pressedAt) return state;
-  return tick(state, nowMs) ?? { ...state, pressedAt: null };
+  return tick(state, nowMs) ?? next(state);
+}
+
+export function cancel(state: StoryState): StoryState {
+  if (state.kind === 'done' || state.pressedAt === null) return state;
+  return { ...state, pressedAt: null };
 }

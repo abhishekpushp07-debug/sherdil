@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
+import { cancel, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
   type StoryCard, type StoryState } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
@@ -75,4 +75,25 @@ test('story hold: skip all', () => {
   assert.deepEqual(done, { kind: 'done', set: 'intro' });
   assert.equal(tick(done, 1200), null);
   assert.equal(tick(startStory('part2'), 1300), null);
+});
+
+test('story hold: tap or skip', () => {
+  const start = startStory('intro');
+  for (const duration of [100, 600]) {
+    assert.deepEqual(release(press(start, 0), duration), next(start));
+  }
+  const held = press(start, 0);
+  const done = tick(held, 1000);
+  assert.ok(done);
+  assert.equal(release(done, 1200), done);
+  assert.deepEqual(release(held, 1200), done);
+
+  const once = release(press(start, 0), 100);
+  assert.equal(once.kind, 'card');
+  const twice = release(press(once, 110), 210);
+  assert.equal(twice.kind, 'card');
+  assert.equal(twice.key, 'story.3');
+  const canceled = cancel(press(twice, 300));
+  assert.equal(tick(canceled, 1500), null);
+  assert.deepEqual(release(canceled, 1500), twice);
 });
