@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.07 [STD] [T1] Give the soldier a gun in hand
 - [x] S005.08 [MAX] [T1] Grow and recover bloom (repaired)
 - [x] S005.09 [STD] [T1] Settle before the first shot
-- [ ] S005.10 [MAX] [T1] Fire single, burst and auto
+- [x] S005.10 [MAX] [T1] Fire single, burst and auto
 - [ ] S005.11 [STD] [T1] Change fire mode from input
 - [ ] S005.12 [MAX] [T1] Choose the target by threat
 - [ ] S005.13 [STD] [T1] Tap to set the target

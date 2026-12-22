@@ -31,7 +31,15 @@ export type Soldier = Actor & {
   change?: { to: Stance; ticksLeft: number } | null;
   stepDistance?: number;
   coverBumped?: boolean;
-  gun?: { id: WeaponId2; mode: FireMode2; bloom: number; cooldown: number; bloomIdleTicks?: number } | null;
+  gun?: {
+    id: WeaponId2;
+    mode: FireMode2;
+    bloom: number;
+    cooldown: number;
+    bloomIdleTicks?: number;
+    burstShots?: number;
+    shotsFired?: number;
+  } | null;
   aim?: {
     target: Foe['id'] | null;
     settle: number;

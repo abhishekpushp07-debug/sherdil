@@ -148,3 +148,62 @@ test('fire: settle delays the first shot', async () => {
   soldier.gun = { id: 'pistol', mode: 'single', bloom: 0, cooldown: 0 };
   expectReadyAfter(6);
 });
+
+test('fire: modes differ in rounds and bloom', async () => {
+  const { cadence } = await import('../../src/core2/fire.ts');
+  const { WEAPONS2 } = await import('../../src/core2/data/weapons.ts');
+  const base = createWorld2(range(), 7).soldier.gun!;
+  type Gun = typeof base;
+  function run(gun: Gun, ticks: number) {
+    const fired: number[] = [];
+    for (let tick = 0; tick < ticks; tick++) {
+      const count = cadence(gun, true);
+      for (let i = 0; i < count; i++) fired.push(tick);
+    }
+    assert.equal(gun.shotsFired, fired.length);
+    return fired;
+  }
+
+  const single: Gun = { ...base, id: 'ak', mode: 'single' };
+  const burst: Gun = { ...base, id: 'ak', mode: 'burst' };
+  const auto: Gun = { ...base, id: 'ak', mode: 'auto' };
+  assert.deepEqual(run(single, 90), [0, 12, 24, 36, 48, 60, 72, 84]);
+  assert.deepEqual(run(burst, 90), [0, 3, 6, 18, 21, 24, 36, 39, 42, 54, 57, 60, 72, 75, 78]);
+  assert.deepEqual(run(auto, 90), Array.from({ length: 30 }, (_, i) => 3 * i));
+  // The last burst ends six ticks earlier than the last single shot.
+  assert.ok(Math.abs(single.bloom - 0.015) < 1e-12);
+  assert.equal(burst.bloom, 0);
+  assert.equal(auto.bloom, 0.6);
+
+  for (const id of ['lmg', 'smg'] as const) {
+    const ticks = run({ ...base, id, mode: 'auto' }, 1800);
+    const { rpm } = WEAPONS2[id];
+    assert.equal(ticks.length, rpm);
+    for (const [n, tick] of ticks.entries()) assert.equal(tick, Math.floor(n * 1800 / rpm));
+  }
+
+  const paused: Gun = { ...base, id: 'ak', mode: 'auto' };
+  assert.equal(cadence(paused, true), 1);
+  assert.equal(cadence(paused, false), 0);
+  assert.equal(cadence(paused, true), 0); // Releasing cannot shorten the interval.
+  assert.equal(cadence(paused, true), 1);
+  for (let i = 0; i < 4; i++) cadence(paused, false);
+  assert.equal(paused.bloom, 0.09);
+  cadence(paused, false);
+  assert.equal(paused.bloom, 0.06);
+  for (let i = 0; i < 120; i++) cadence(paused, false);
+  assert.equal(paused.cooldown, 0);
+  assert.equal(cadence(paused, true), 1);
+  assert.equal(paused.shotsFired, 3);
+
+  const overdue: Gun = { ...base, id: 'smg', mode: 'auto', cooldown: -0.05 };
+  assert.equal(cadence(overdue, true), 2);
+  assert.equal(overdue.shotsFired, 2);
+  assert.ok(Math.abs(overdue.bloom - 0.07) < 1e-12);
+  for (const id of ['khukri', 'ubgl', 'rocket'] as const) {
+    const gun: Gun = { ...base, id, mode: 'single' };
+    assert.equal(cadence(gun, true), 0);
+    assert.equal(gun.cooldown, 0);
+    assert.equal(gun.bloom, 0);
+  }
+});

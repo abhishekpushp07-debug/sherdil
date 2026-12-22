@@ -11,7 +11,9 @@ export function canFire(soldier: Soldier): boolean {
 
 export function shoot(gun: Gun): void {
   const weapon = WEAPONS2[gun.id];
-  if (weapon.rpm === 0 || weapon.bloom === 0) return;
+  if (weapon.rpm === 0) return;
+  gun.shotsFired = (gun.shotsFired ?? 0) + 1;
+  if (weapon.bloom === 0) return;
   gun.bloom = Math.min(BLOOM2.cap, gun.bloom + weapon.bloom);
   gun.bloomIdleTicks = 0;
 }
@@ -23,6 +25,34 @@ export function recover(gun: Gun): void {
   // Compare whole ticks before converting the per-second recovery rate.
   if (gun.bloomIdleTicks * rpm < BLOOM2.delayIntervals * 60 / DT2) return;
   gun.bloom = Math.max(0, gun.bloom - recover * DT2);
+}
+
+/** Advance one trigger tick, including recovery. Cooldown is in seconds. */
+export function cadence(gun: Gun, held = true): number {
+  const { rpm, burst } = WEAPONS2[gun.id];
+  recover(gun);
+  gun.cooldown -= DT2;
+  if (!held || rpm === 0) {
+    gun.cooldown = Math.max(0, gun.cooldown);
+    gun.burstShots = 0;
+    return 0;
+  }
+
+  let rounds = 0;
+  // A shot exactly on the tick's upper boundary belongs to the following tick.
+  while (gun.cooldown < -Number.EPSILON) {
+    shoot(gun);
+    rounds++;
+    gun.burstShots = gun.mode === 'burst' ? (gun.burstShots ?? 0) + 1 : 0;
+    if (gun.mode === 'single' || gun.burstShots >= burst[0]) {
+      gun.burstShots = 0;
+      gun.cooldown += burst[1];
+    } else {
+      gun.cooldown += 60 / rpm;
+    }
+  }
+  gun.cooldown = Math.max(0, gun.cooldown);
+  return rounds;
 }
 
 function settleTicks(gun: Gun): number {
