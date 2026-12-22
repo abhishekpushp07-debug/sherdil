@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.12 [ASTRA] [T5] Define the five server calls
 - [x] P010.13 [SOL] [T1] Add the offline server fake
 - [x] P010.14 [SOL] [T1] Add a scripted server fake for tests
-- [ ] P010.15 [SOL] [T1] Work out today in India time
+- [x] P010.15 [SOL] [T1] Work out today in India time
 - [ ] P010.16 [SOL] [T1] Test the midnight and year edges
 - [ ] P010.17 [SOL] [T1] Add the clock with monotonic time
 - [ ] P010.18 [SOL] [T1] Pick implementations in one place
