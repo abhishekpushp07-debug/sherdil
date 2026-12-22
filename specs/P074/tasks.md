@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.26 [SOL] [T1] Check shake persistence, live feedback and five switches
 - [x] P074.27 [SOL] [T1] Apply shake settings to fresh runs and paused battles
 - [x] P074.16 [SOL] [T1] Time the hurt flash
-- [ ] P074.17 [ASTRA] [T1] Reuse sparks from a fixed pool
+- [x] P074.17 [ASTRA] [T1] Reuse sparks from a fixed pool
 - [ ] P074.18 [SOL] [T1] Burst a ring at level up
 - [ ] P074.19 [SOL] [T1] Burst when the boss shield falls
 - [ ] P074.20 [SOL] [T5] Check the shield burst on screen

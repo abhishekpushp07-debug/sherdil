@@ -12,11 +12,25 @@ type PowerPickup = Exclude<PickupKind, 'josh'>;
 export type PickupLabel = { key: `power.${PowerPickup}`; age: number; colour: string };
 export type Plane = { center: Vec; angle: number; age: number };
 export type Fx = {
-  blood: boolean; decals: Decal[]; sparks: Spark[]; booms: { x: number; y: number; r: number; age: number }[];
+  blood: boolean; decals: Decal[]; sparks: Spark[]; nextSpark: number; booms: { x: number; y: number; r: number; age: number }[];
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number;
 };
-export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
+export const fxNew = (blood = true): Fx => ({ blood, decals: [], nextSpark: 0,
+  sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
+  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
+
+function writeSpark(fx: Fx, x: number, y: number, vx: number, vy: number, life: number, r: number, color: string): void {
+  const s = fx.sparks[fx.nextSpark]!;
+  fx.nextSpark = (fx.nextSpark + 1) % fx.sparks.length;
+  s.x = x;
+  s.y = y;
+  s.vx = vx;
+  s.vy = vy;
+  s.life = life;
+  s.r = r;
+  s.color = color;
+}
 
 type BloodRecipe = { readonly spray: number; readonly stain: number };
 const bloodFor = (kind: EnemyKind): BloodRecipe => ({ spray: 6, stain: 9 + ENEMIES[kind].radius * 0.7 });
@@ -50,10 +64,7 @@ function pickupBurst(fx: Fx, kind: PowerPickup, pos: Readonly<Vec>): void {
     const angle = (i / 16 + turn) * Math.PI * 2;
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const speed = 100 + hash(i, fx.n) * 45;
-    fx.sparks.push({
-      x: pos.x + 13 * dx, y: pos.y + 13 * dy, vx: dx * speed, vy: dy * speed,
-      life: 0.43, color: PICKUP_COLOURS[kind], r: 3.8,
-    });
+    writeSpark(fx, pos.x + 13 * dx, pos.y + 13 * dy, dx * speed, dy * speed, .43, 3.8, PICKUP_COLOURS[kind]);
   }
   fx.n++;
 }
@@ -95,10 +106,8 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
         for (let i = 0; i < count; i++) {
           const angle = hash(fx.n, i) * Math.PI * 2;
           const speed = blood ? 40 + hash(i, fx.n) * 110 : 90;
-          fx.sparks.push({
-            x: e.pos.x, y: e.pos.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-            life: blood ? 0.35 : 0.3, color: blood ? PAL.blood : '#555', r: blood ? 2.6 : 2.5,
-          });
+          writeSpark(fx, e.pos.x, e.pos.y, Math.cos(angle) * speed, Math.sin(angle) * speed,
+            blood ? .35 : .3, blood ? 2.6 : 2.5, blood ? PAL.blood : '#555');
         }
         fx.n++;
         break;
@@ -124,11 +133,10 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
     }
   }
   for (const d of fx.decals) d.age += DT;
-  for (const s of fx.sparks) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
+  for (const s of fx.sparks) if (s.life > 0) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
   for (const b of fx.booms) b.age += DT;
   for (const r of fx.rails) r.age += DT;
   fx.decals = fx.decals.filter((d) => d.age < STAIN_SECONDS).slice(-STAIN_CAP);
-  fx.sparks = fx.sparks.filter((s) => s.life > 0);
   fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS);
   fx.rails = fx.rails.filter((r) => r.age < 0.18);
   fx.shake = fx.shakeOn ? fx.shake * 0.85 : 0;
@@ -155,7 +163,7 @@ export function boomPose(age: number, radius: number): { disc: number; core: num
 
 export function drawBursts(c: Ctx, fx: Fx, cam: Vec): void {
   for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : PAL.red, 4); c.globalAlpha = 1; }
-  for (const s of fx.sparks) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
+  for (const s of fx.sparks) if (s.life > 0) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
   for (const b of fx.booms) {
     const pose = boomPose(b.age, b.r);
     c.globalAlpha = pose.alpha;
@@ -182,5 +190,5 @@ export function setBlood(fx: Fx, on: boolean): void {
   fx.blood = on;
   if (on) return;
   fx.decals.length = 0;
-  fx.sparks = fx.sparks.filter(({ color }) => color !== PAL.blood);
+  for (const s of fx.sparks) if (s.color === PAL.blood) s.life = 0;
 }

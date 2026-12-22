@@ -17,8 +17,8 @@ test('fx: a kill leaves one stain and sparks', () => {
   const fx = fxNew();
   fxStep(fx, [kill()]);
   assert.equal(fx.decals.length, 1);
-  assert.equal(fx.sparks.length, 6);
-  assert.ok(fx.sparks.every(({ color }) => color === PAL.blood));
+  assert.equal(fx.sparks.filter(s => s.life > 0).length, 6);
+  assert.ok(fx.sparks.filter(s => s.life > 0).every(({ color }) => color === PAL.blood));
 });
 
 test('fx: draw functions paint effects', () => {
@@ -77,7 +77,7 @@ test('fx: kill follows the blood table', () => {
     const second = fxNew();
     fxStep(first, [kill(kind)]);
     fxStep(second, [kill(kind)]);
-    assert.equal(first.sparks.length, recipe.spray, kind);
+    assert.equal(first.sparks.filter(s => s.life > 0).length, recipe.spray, kind);
     assert.equal(first.decals.length, 1, kind);
     assert.equal(first.decals[0]?.r, recipe.stain, kind);
     assert.deepEqual(first, second, kind);
@@ -89,8 +89,8 @@ test('fx: no blood for drone or bunker', () => {
     const fx = fxNew();
     fxStep(fx, [kill(kind)]);
     assert.deepEqual(fx.decals, [], kind);
-    assert.equal(fx.sparks.length, 6, kind);
-    assert.ok(fx.sparks.every(({ color }) => color !== PAL.blood && color === '#555'), kind);
+    assert.equal(fx.sparks.filter(s => s.life > 0).length, 6, kind);
+    assert.ok(fx.sparks.filter(s => s.life > 0).every(({ color }) => color !== PAL.blood && color === '#555'), kind);
   }
   const control = fxNew();
   fxStep(control, [kill()]);
@@ -102,7 +102,7 @@ test('fx: our soldiers never bleed', () => {
   for (const amount of [1, 12, 90]) {
     fxStep(fx, [{ type: 'hurt', amount }]);
     assert.deepEqual(fx.decals, []);
-    assert.deepEqual(fx.sparks, []);
+    assert.deepEqual(fx.sparks.filter(s => s.life > 0), []);
     assert.ok(fx.hurt > 0);
   }
 });
@@ -110,19 +110,19 @@ test('fx: our soldiers never bleed', () => {
 test('fx: blood switch clears old blood', () => {
   const fx = fxNew();
   fxStep(fx, [kill(), kill('drone')]);
-  const grey = fx.sparks.filter(({ color }) => color !== PAL.blood);
+  const grey = fx.sparks.filter(s => s.life > 0).filter(({ color }) => color !== PAL.blood);
   assert.equal(grey.length, 6);
   assert.equal(fx.decals.length, 1);
-  assert.equal(fx.sparks.length, 12);
+  assert.equal(fx.sparks.filter(s => s.life > 0).length, 12);
 
   setBlood(fx, false);
   assert.equal(fx.blood, false);
   assert.deepEqual(fx.decals, []);
-  assert.deepEqual(fx.sparks, grey);
+  assert.deepEqual(fx.sparks.filter(s => s.life > 0), grey);
   fxStep(fx, [kill()]);
   assert.deepEqual(fx.decals, []);
-  assert.equal(fx.sparks.length, 12);
-  assert.ok(fx.sparks.every(({ color }) => color === '#555'));
+  assert.equal(fx.sparks.filter(s => s.life > 0).length, 12);
+  assert.ok(fx.sparks.filter(s => s.life > 0).every(({ color }) => color === '#555'));
 });
 
 test('fx: stains never exceed 220', () => {
@@ -196,4 +196,29 @@ test('fx: hurt glow lasts 0.35 seconds', () => {
   assert.ok(hurtAlpha(fx.hurt) > 0);
   fxStep(fx, []);
   assert.equal(hurtAlpha(fx.hurt), 0);
+});
+
+test('fx: spark pool never grows past 300', () => {
+  const fx = fxNew();
+  const original = fx.sparks.slice();
+  assert.equal(original.length, 300);
+  assert.equal(new Set(original).size, 300);
+  const event = kill('drone');
+  fxStep(fx, Array.from({ length: 50 }, () => event));
+  assert.ok(fx.sparks.every(s => s.life > 0));
+  assert.equal(fx.nextSpark, 0);
+  fxStep(fx, [{ ...kill(), pos: { x: 1000, y: 1000 } } as GameEvent]);
+  assert.equal(fx.nextSpark, 6);
+  assert.equal(fx.sparks.length, 300);
+  for (const [i, spark] of fx.sparks.entries()) {
+    assert.equal(spark, original[i]);
+    assert.equal(spark.x > 900, i < 6);
+  }
+  setBlood(fx, false);
+  assert.equal(fx.sparks.filter(s => s.life > 0).length, 294);
+  for (let i = 0; i < 15; i++) fxStep(fx, []);
+  const oldX = fx.sparks[0]!.x;
+  assert.ok(fx.sparks.every(s => s.life <= 0));
+  fxStep(fx, []);
+  assert.equal(fx.sparks[0]!.x, oldX);
 });

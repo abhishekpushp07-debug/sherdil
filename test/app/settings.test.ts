@@ -124,9 +124,9 @@ test('settings blood: live', () => {
   const fx = fxNew();
   const kill = { type: 'kill', kind: 'sipahi', pos: { x: 20, y: 30 } } as const;
   fxStep(fx, [kill, { ...kill, kind: 'drone' }]);
-  const machineSparks = fx.sparks.filter(({ color }) => color !== PAL.blood);
+  const machineSparks = fx.sparks.filter(s => s.life > 0).filter(({ color }) => color !== PAL.blood);
   assert.equal(fx.decals.length, 1);
-  assert.ok(fx.sparks.length > machineSparks.length && machineSparks.length > 0);
+  assert.ok(fx.sparks.filter(s => s.life > 0).length > machineSparks.length && machineSparks.length > 0);
 
   const controller = createSettingsController({
     getSave: () => save,
@@ -137,10 +137,10 @@ test('settings blood: live', () => {
   controller.action('settings.blood');
   assert.equal(fx.blood, false);
   assert.deepEqual(fx.decals, []);
-  assert.deepEqual(fx.sparks, machineSparks);
+  assert.deepEqual(fx.sparks.filter(s => s.life > 0), machineSparks);
   fxStep(fx, [kill]);
   assert.deepEqual(fx.decals, []);
-  assert.ok(fx.sparks.every(({ color }) => color !== PAL.blood));
+  assert.ok(fx.sparks.filter(s => s.life > 0).every(({ color }) => color !== PAL.blood));
 });
 
 test('settings saves: language', () => {
