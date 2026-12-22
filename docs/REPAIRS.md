@@ -406,3 +406,7 @@ P047.16 | wrong fact | The design contains top_30 for 30 gun crews and 200 coins
 
 P048.09 | missing file | was: src/render/draw.ts | now: src/render/draw.ts, src/render/primitives.ts. The rotor and illuminated centre use named palette entries for the unmarked-gear check.
 P048.09 | wrong fact | The old replay frame has no Drone. Twelve frames, frame 5, shows the armed lamp at tick 2703.
+
+P048.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.drone. Validate all three shipped strings without duplicating the key.
+
+P048.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.

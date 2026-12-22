@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P048.10 [SOL] [T5] Check its sprite
 - [x] P048.11 [SOL] [T1] Add its hit and fall rows
 - [x] P048.12 [SOL] [T1] Map its sounds
-- [ ] P048.13 [SOL] [T1] Write its first-sight line
+- [x] P048.13 [SOL] [T1] Write its first-sight line (repaired)
 - [ ] P048.14 [SOL] [T1] Test its tip on the lose screen
 - [ ] P048.15 [SOL] [T1] Count it in the save
 - [ ] P048.16 [SOL] [T1] Check the medals that count it
@@ -139,8 +139,8 @@ If stuck: Looping sounds need a stop condition in the row.
 ### P048.13  Write its first-sight line   [SOL] [T1]
 Goal:   The first time a player sees a Drone, one line tells him how to beat it.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/rules/design.test.ts
-Do:     1. Write the test "strings: tut.enemy.drone has three languages". 2. Add tut.enemy.drone in Hinglish, Hindi and English, 70 characters at most. 3. Base it on: Shoot it on the way in (9 health), or step out of its circle.
+Change: test/rules/design.test.ts
+Do:     1. Write the test "strings: tut.enemy.drone has three languages". 2. Check the live foe.drone in Hinglish, Hindi and English, 70 characters at most. 3. Base it on: Shoot it on the way in (9 health), or step out of its circle.
 Check:  npm run test:one -- "strings: tut.enemy.drone"
 Expect: 1 pass, 0 fail
 If stuck: Strings do not change the rules: no golden test.
@@ -149,7 +149,7 @@ If stuck: Strings do not change the rules: no golden test.
 Goal:   A test proves that when the Drone did the most damage, the lose screen picks the tip for "shell", the way this enemy hurts.
 Read:   src/app/results.ts, src/core/data/strings.ts
 Change: test/app/results.test.ts
-Do:     1. Write the test "results: drone tip". 2. Build a hurtBy record with 40 under shell and 0 under the other four sources. 3. Assert tipKey(hurtBy) from src/app/results.ts is "tip.shell". 4. Assert the string tip.shell has three non-empty languages.
+Do:     1. Write the test "results: drone tip". 2. Build a hurtBy record with 40 under shell and 0 under the other four sources. 3. Assert tipKey(hurtBy) from src/app/result-loss.ts is "tip.shell". 4. Assert the string tip.shell has three non-empty languages.
 Check:  npm run test:one -- "results: drone tip"
 Expect: 1 pass, 0 fail
 If stuck: Tips are per damage source (touch, bullet, sniper, shell, rock), not per enemy: several enemies share one tip.
