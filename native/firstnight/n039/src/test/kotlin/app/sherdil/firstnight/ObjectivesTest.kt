@@ -122,6 +122,12 @@ class ObjectivesTest {
         near.play()
         assertEquals("mark", Night.of(near).step?.id)
 
+        val sliding = safe()
+        sliding.play(1, Input(take = 900))
+        sliding.play(5, take)
+        sliding.play()
+        assertEquals("collect", Night.of(sliding).step?.id, "The finger was already down for something else")
+
         val far = safe { soldier.pos = Vec2(22.01, 20.0) }
         far.play(5, take)
         far.play()

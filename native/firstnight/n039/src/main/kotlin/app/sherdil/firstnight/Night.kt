@@ -227,8 +227,8 @@ private fun Night.takeRadio(world: World) {
     }
     if (step !== collect) return
     if (near && !pressed && holding == collect.radio) radioHeld = true
-    // A finger that was down before this step does not count, also after a retry.
-    if (!pressed) holding = null else if (world.lastControls.take != collect.radio) holding = collect.radio
+    // Only a fresh press counts. A finger that was already down for something else must let go first, also after a retry.
+    if (!pressed) holding = null else if (world.lastControls.take == null) holding = collect.radio
 }
 
 /**
