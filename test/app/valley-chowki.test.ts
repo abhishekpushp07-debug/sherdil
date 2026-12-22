@@ -1,7 +1,7 @@
 import { createCanvas } from '@napi-rs/canvas';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SkinnedMesh } from 'three';
+import { SkinnedMesh, Vector3 } from 'three';
 import { createHomeController } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { DEFAULT_LOOK, lookFor } from '../../src/render/look.ts';
@@ -50,6 +50,37 @@ test('chowki: the sentry shares the field skin through the idle pose and gaze', 
     view.scene.add(field.root);
     view.dispose();
     release(view.scene);
+  } finally {
+    Reflect.deleteProperty(globalThis,'document');
+  }
+});
+
+test('chowki camera: keep the entire helmet below the wallet through a full turn and zoom', () => {
+  const atlas = Object.assign(createCanvas(48,32),{ naturalWidth:48, naturalHeight:32 });
+  Object.defineProperty(globalThis,'document',{ configurable:true, value:{ createElement: () => createCanvas(16,16) } });
+  try {
+    const view = chowki(atlas as unknown as HTMLImageElement);
+    const { scene,camera } = view;
+    const original = camera.projectionMatrix.clone();
+    const head = scene.getObjectByName('head')!;
+    for (const t of [0,.25,.5,.75,1]) {
+      view.focus(t);
+      camera.updateMatrixWorld();
+      for (let i=0; i<72; i++) {
+        view.advance(i*.29,i*Math.PI/36);
+        scene.updateMatrixWorld(true);
+        for (const x of [-.13,.13]) for (const z of [-.11,.11]) for (const y of [.04,.275]) {
+          const projected = head.localToWorld(new Vector3(x,y,z)).project(camera);
+          const row = 640*(1-projected.y);
+          assert.ok(row>80 && row<536 && Math.abs(projected.x)<.94, 'frame '+i+' at '+t+' row '+row);
+        }
+      }
+    }
+    view.focus(0);
+    assert.deepEqual(camera.projectionMatrix,original);
+    assert.equal(camera.position.y,1.5);
+    view.dispose();
+    release(scene);
   } finally {
     Reflect.deleteProperty(globalThis,'document');
   }

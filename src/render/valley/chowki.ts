@@ -120,5 +120,15 @@ export function chowki(image: HTMLImageElement, look?: SoldierLook) {
       radio.reach(listen);
     }
   }
-  return { scene, camera, advance, look, dispose: () => backdrop.dispose() };
+  let previous = 0;
+  // Keep the perspective centre on the sentry, with room for the wallet
+  // and star counter above the helmet. The shop owns its own lens.
+  function focus(amount: number) {
+    if (amount === previous) return;
+    previous = amount;
+    camera.fov = 60 - 41*amount;
+    camera.position.y = 1.5 + .145*amount;
+    camera.setViewOffset(720,1280,0,458-88*amount,720,1280);
+  }
+  return { scene, camera, advance, focus, look, dispose: () => backdrop.dispose() };
 }
