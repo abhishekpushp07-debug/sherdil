@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P067.11 [SOL] [T1] Test the coins paid (repaired)
 - [x] P067.12 [SOL] [T1] Test which record board it posts to (repaired)
 - [x] P067.13 [SOL] [T1] Choose its music
-- [ ] P067.14 [SOL] [T1] Test the lose-screen tip here
+- [x] P067.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [ ] P067.15 [SOL] [T1] Check first-time lines fire here
 - [ ] P067.16 [SOL] [T1] Test the reference run
 - [ ] P067.17 [ASTRA] [T5] Bench the whole mission
@@ -147,9 +147,9 @@ If stuck: Boss missions start on the battle track and switch when the shield dro
 
 ### P067.14  Test the lose-screen tip here   [SOL] [T1]
 Goal:   A test proves the lose screen would show "tip.none" after the reference run of mission 16, because that is what hurt the test player most.
-Read:   src/app/results.ts, src/core/run.ts
-Change: test/app/results.test.ts
-Do:     1. Write the test "results: m16 tip". 2. Call runMission(16, 1999) and read world.stats.hurtBy. 3. Assert tipKey of that record from src/app/results.ts is "tip.none". 4. Assert that key has three non-empty languages in STRINGS.
+Read:   src/app/result-loss.ts, src/core/run.ts
+Change: test/rules/mission-16-results.test.ts
+Do:     1. Write the test "results: m16 tip". 2. Call runMission(16, 1999) and read world.stats.hurtBy. 3. Assert tipKey of that record from src/app/result-loss.ts is "tip.none". 4. Assert that key has three non-empty languages in STRINGS.
 Check:  npm run test:one -- "results: m16 tip"
 Expect: 1 pass, 0 fail
 If stuck: Tips are per damage source; tip.none is right when the test player was never hurt.
