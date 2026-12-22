@@ -1,3 +1,5 @@
+import shop from '../../design/shop.json' with { type: 'json' };
+
 const helmets = ['standard', 'net', 'snowcover', 'goggles', 'stripe', 'gold'] as const;
 export type HelmetId = typeof helmets[number];
 
@@ -16,3 +18,9 @@ export const DEFAULT_LOOK: Look = Object.freeze({
   helmet: helmets[0],
   patch: false,
 });
+
+export function uniformColours(id: string): Pick<Look, 'body' | 'dark' | 'patch'> {
+  const row = shop.uniforms.find(uniform => uniform.id === id);
+  return row ? { body: `#${row.body}`, dark: `#${row.dark}`, patch: row.id === 'patch' }
+    : { body: DEFAULT_LOOK.body, dark: DEFAULT_LOOK.dark, patch: false };
+}
