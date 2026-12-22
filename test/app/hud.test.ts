@@ -7,12 +7,26 @@ import { DT, VIEW } from '../../src/core/data/arsenal.ts';
 import { ENDLESS, expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { tr } from '../../src/core/data/strings.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
-import { drawWorld, fxNew, fxStep, type Ctx } from '../../src/render/draw.ts';
+import { drawWorld, fxNew, fxStep, hud, type Ctx } from '../../src/render/draw.ts';
 
 function input(controls: Controls) {
   const { x, y } = movement(controls);
   return { mx: x, my: y, pick: -1 };
 }
+
+test('HUD keeps its labels shaded over snow and fades back into the field', () => {
+  const c = createCanvas(VIEW.w, VIEW.h).getContext('2d') as unknown as Ctx;
+  const world = createWorld(missionById(1), 42, expectedLoadout(1));
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, VIEW.w, VIEW.h);
+  hud(c, world, fxNew(), tr(2), null);
+
+  const background = (y: number) => c.getImageData(282, y, 1, 1).data[1] ?? NaN;
+  assert.ok(background(28) <= 65, 'vital signs and clock stay shaded');
+  assert.ok(background(143) <= 65, 'shade extends beyond the objective baseline');
+  assert.ok(background(168) > 115 && background(168) < 205, 'scrim fades below the objective');
+  assert.equal(background(184), 255, 'field is clear at the locator');
+});
 
 test('repeated HUD draws preserve the live world, RNG, effects, controls and next step', () => {
   const c = createCanvas(VIEW.w, VIEW.h).getContext('2d') as unknown as Ctx;

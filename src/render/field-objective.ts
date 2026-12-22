@@ -1,5 +1,6 @@
 import type { World } from '../core/types.ts';
-import { GOLD, PAPER } from './cover.ts';
+import { PAPER } from './cover.ts';
+import { AMBER } from './field-ink.ts';
 import { box, disc, type Ctx, text } from './primitives.ts';
 import { objectiveStatus } from './status.ts';
 
@@ -37,13 +38,13 @@ export function objectiveText(w: World, lang: Localize): [action: string, detail
 
 export function drawObjective(c: Ctx, w: World, lang: Localize): void {
   const [action, detail, urgent] = objectiveText(w, lang);
-  const color = urgent ? '#ffb59e' : GOLD;
-  box(c, 0, 106, 720, 58, urgent ? '#5e2b28f5' : '#142f40ed');
+  const color = urgent ? '#ffb59e' : AMBER;
+  if (urgent) box(c, 14, 113, 691, 44, '#743b32a6', undefined, 5);
   c.save();
   c.translate(32, 135);
   c.rotate(Math.PI / 4);
-  box(c, -10, -10, 20, 20, 'transparent', color, 3);
-  disc(c, 0, 0, 4, color);
+  box(c, -9, -9, 18, 18, 'transparent', color);
+  disc(c, 0, 0, 3, color);
   c.restore();
   text(c, action, 60, 135, 26, PAPER, 'left', true);
   text(c, detail, 697, 135, 26, color, 'right', true);

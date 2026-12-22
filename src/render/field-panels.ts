@@ -1,13 +1,14 @@
 import type { Fx } from './draw.ts';
 import { MAX_WEAPON_SLOTS, POWERS, WEAPON_IDS } from '../core/data/arsenal.ts';
 import type { World } from '../core/types.ts';
-import { GOLD, NIGHT, PAPER } from './cover.ts';
+import { PAPER } from './cover.ts';
+import { AMBER, EDGE, PANEL } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
 type Localize = (key: string) => string;
 
-const PANEL = '#102635f2';
-const EDGE = '#4a6573';
+const INSET = '#27372c';
+const SHADE = '#101a17';
 const TIMED_POWERS = [
   ['gussa', 'gussa'], ['goli', 'goli'], ['roshni', 'reveal'], ['tiranga', 'tiranga'],
 ] as const;
@@ -30,8 +31,8 @@ function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
       break;
     case 'goli':
       for (const dx of [-8, 0, 8]) {
-        box(c, dx - 2.5, -10, 5, 17, GOLD, undefined, 2.5);
-        line(c, dx - 2, 10, dx + 2, 10, GOLD, 3);
+        box(c, dx - 2.5, -10, 5, 17, AMBER, undefined, 2.5);
+        line(c, dx - 2, 10, dx + 2, 10, AMBER, 3);
       }
       break;
     case 'roshni':
@@ -39,7 +40,7 @@ function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4;
         const dx = Math.cos(a), dy = Math.sin(a);
-        line(c, 9 * dx, 9 * dy, 13 * dx, 13 * dy, GOLD, 2.5);
+        line(c, 9 * dx, 9 * dy, 13 * dx, 13 * dy, AMBER, 2.5);
       }
       break;
     case 'tiranga':
@@ -47,7 +48,7 @@ function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
       box(c, -8, -10, 20, 5, '#ffa452');
       box(c, -8, -5, 20, 5, PAPER);
       box(c, -8, 0, 20, 5, '#54bc74');
-      disc(c, 2, -2.5, 1.5, NIGHT);
+      disc(c, 2, -2.5, 1.5, SHADE);
       break;
   }
   c.restore();
@@ -60,22 +61,22 @@ export function drawPowers(c: Ctx, w: World, lang: Localize): void {
     const seconds = w.p[field];
     if (seconds <= 0) continue;
     const mid = y + 25;
-    box(c, 491, y, 218, 50, PANEL, EDGE, 13);
-    disc(c, 517, mid, 17, NIGHT);
+    box(c, 491, y, 218, 50, PANEL, EDGE, 8);
+    disc(c, 517, mid, 17, SHADE);
     powerIcon(c, key, 517, mid);
     text(c, lang(`hud.power.${key}`), 542, mid, 26, PAPER, 'left', true);
 
     const timerX = 681;
-    disc(c, timerX, mid, 18, NIGHT, EDGE, 2);
+    disc(c, timerX, mid, 18, SHADE, EDGE, 2);
     const start = -Math.PI / 2;
     const progress = Math.min(1, seconds / POWERS[key].seconds);
     c.beginPath();
     c.arc(timerX, mid, 18, start, start + Math.PI * 2 * progress);
-    c.strokeStyle = GOLD;
+    c.strokeStyle = AMBER;
     c.lineWidth = 2.5;
     c.lineCap = 'round';
     c.stroke();
-    text(c, `${Math.ceil(seconds)}`, timerX, mid, 23, GOLD, 'center', true);
+    text(c, `${Math.ceil(seconds)}`, timerX, mid, 23, AMBER, 'center', true);
     y += 56;
   }
   c.restore();
@@ -109,7 +110,7 @@ export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
 
     const x = 15 + slot * 174;
     const mid = x + 83;
-    box(c, x, 1173, 166, 95, PANEL, EDGE, 13);
+    box(c, x, 1173, 166, 95, PANEL, EDGE, 8);
     const label = lang(`card.${id}`);
     const colon = label.indexOf(':');
     const name = colon < 0 ? label : label.slice(0, colon);
@@ -117,8 +118,8 @@ export function drawWeapons(c: Ctx, w: World, lang: Localize): void {
     const top = 1205 - (rows.length - 1) * 13;
     rows.forEach((row, i) => text(c, row, mid, top + 26 * i, 25, PAPER, 'center', true));
 
-    box(c, x + 15, 1234, 136, 26, '#213c4b', undefined, 10);
-    text(c, `${lang('hud.level')} ${level}`, mid, 1247, 21, GOLD, 'center', true);
+    box(c, x + 15, 1234, 136, 26, INSET, undefined, 5);
+    text(c, `${lang('hud.level')} ${level}`, mid, 1247, 21, AMBER, 'center', true);
     slot++;
   }
   c.restore();
@@ -132,11 +133,11 @@ export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | nul
   const height = 45 + step * rows.length;
   const bottom = radioTop + 135;
   const top = bottom - height;
-  box(c, 29, top, 662, height, PANEL, GOLD, 15);
+  box(c, 29, top, 662, height, PANEL, EDGE, 8);
 
   const signalY = top + 37;
-  disc(c, 58, signalY, 3, GOLD);
-  c.strokeStyle = GOLD;
+  disc(c, 58, signalY, 3, AMBER);
+  c.strokeStyle = AMBER;
   c.lineWidth = 2.5;
   c.lineCap = 'round';
   for (const r of [8, 15]) {
@@ -145,7 +146,7 @@ export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | nul
     c.stroke();
   }
   line(c, 85, top + 15, 85, bottom - 15, EDGE, 2);
-  text(c, lang('radio.tag'), 106, top + 22, 21, GOLD, 'left', true);
+  text(c, lang('radio.tag'), 106, top + 22, 21, AMBER, 'left', true);
   rows.forEach((row, i) => text(c, row, 106, top + 45 + step * (i + 0.25), step - 1, PAPER));
   c.restore();
 }
