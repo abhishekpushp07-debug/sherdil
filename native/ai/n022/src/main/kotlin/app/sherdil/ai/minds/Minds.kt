@@ -153,7 +153,8 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     val gap = world.tick - mind.thoughtTick > 1
     val back = gap && mind.thoughtTick >= 0
     val free = back || !mind.taken
-    val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
+    // What another man tells him can be older than the last thing he heard himself.
+    val noise = sense.heard?.takeIf { it.tick != mind.noiseTick }
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
     if (back) mind.there = false
     mind.taken = false

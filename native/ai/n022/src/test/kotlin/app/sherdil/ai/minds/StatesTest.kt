@@ -172,6 +172,35 @@ class StatesTest {
     }
 
     @Test
+    fun `States · what he is told may be older than his last tick`() {
+        val spot = Vec2(20.0, 50.0)
+        val old = Vec2(20.0, 45.0)
+        for (step in listOf(null, 95L)) {
+            val world = field(Vec2(20.0, 40.0))
+            world.play(100)
+            // Once he has heard a step of his own a little later, and has dealt with it.
+            if (step != null) world.sense().hear(world, old, tick = step)
+            world.play()
+            world.sense().heard = Heard(spot, world.tick - 90, radius = 0.0, blur = 0.0)
+            raise(world, world.foes[0], Notice.ALERT, spot)
+            assertEquals(listOf<Event>(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), world.play())
+        }
+    }
+
+    @Test
+    fun `States · a shot from the very place he glimpsed is a thing he heard`() {
+        val spot = Vec2(20.0, 20.0)
+        val world = field(Vec2(20.0, 40.0), soldier = spot)
+        val rules = Rules.BASE.withMinds()
+        while (world.sense().aware < 20.0) world.play(1, rules)
+        world.foes[0].heading = PI
+        world.play(150, rules)
+        assertEquals(State.Routine, world.mind().state)
+        world.play(1, rules.with(Stage.FIRE) { it.events += Event.Noise(0, spot, 80.0) })
+        assertEquals(listOf(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), world.play(1, rules).filterIsInstance<Changed>())
+    }
+
+    @Test
     fun `States · a man who is made to kneel stays down until he is let go`() {
         val world = field(Vec2(20.0, 20.0))
         val foe = world.foes[0]
