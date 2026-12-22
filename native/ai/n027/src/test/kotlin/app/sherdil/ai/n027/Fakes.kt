@@ -25,6 +25,9 @@ class Fake : Part {
     var hold = false
     val far = sortedSetOf<Long>()
 
+    /** Where each man heard the last noise. */
+    val heard = sortedMapOf<Long, Vec2>()
+
     /** The next point of each man's beat, and the ticks he still rests before he goes there. */
     val beats = sortedMapOf<Long, Pair<Int, Int>>()
 
@@ -38,6 +41,7 @@ class Fake : Part {
         it.hold = hold
         it.far += far
         it.beats += beats
+        it.heard += heard
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -48,6 +52,10 @@ class Fake : Part {
         }
         add(hold)
         addAll(far) { add(it) }
+        addAll(heard.entries) { (id, at) ->
+            add(id)
+            add(at)
+        }
         addAll(beats.entries) { (id, beat) ->
             add(id)
             add(beat.first)

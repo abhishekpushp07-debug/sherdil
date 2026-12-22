@@ -1,5 +1,7 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.squads.Arrived
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
@@ -55,11 +57,10 @@ class MoraleTest {
     private fun tick(input: Input = Input(), shots: () -> Unit = {}) {
         shooting = shots
         rules.step(world, input)
-        below.blasts = emptyList()
         arriving = emptyList()
     }
 
-    private fun blast(at: Vec2, by: Long = world.soldier.id) = Blast(by, at, radius = 5.0, thrown = world.tick)
+    private fun blast(at: Vec2, by: Long = world.soldier.id) = Exploded(by, at, radius = 5.0, thrownTick = world.tick)
 
     /** A real round that always finds him. */
     private fun shoot(man: Long, by: Body = world.soldier) = shootAt(world, by, Weapon.INSAS, world.foe(man)!!, chance = 1.0)
@@ -257,18 +258,18 @@ class MoraleTest {
         val near = squad(1, size = 4)
         val far = world.addFoe(FoeKind.BANDOOKCHI, Vec2(40.0, 90.0))
         below.squads += Roster(2, listOf(far))
-        tick { below.blasts = listOf(blast(Vec2(41.0, 30.0))) }
+        tick { world.events += listOf(blast(Vec2(41.0, 30.0))) }
         assertEquals(listOf<Double?>(90.0, 100.0), listOf(morale(1), morale(2)), "Once for the squad, however many men it reaches")
-        tick { below.blasts = listOf(blast(Vec2(40.0, 25.0)), blast(Vec2(43.0, 35.0))) }
+        tick { world.events += listOf(blast(Vec2(40.0, 25.0)), blast(Vec2(43.0, 35.0))) }
         assertEquals(70.0, morale(1), "Each blast counts, and its edge is still inside")
-        tick { below.blasts = listOf(blast(Vec2(40.0, 24.9)), blast(Vec2(41.0, 30.0), by = far)) }
+        tick { world.events += listOf(blast(Vec2(40.0, 24.9)), blast(Vec2(41.0, 30.0), by = far)) }
         assertEquals(70.0, morale(1), "Out of reach, or not thrown by the soldier")
         tick {
             kill(near[3])
-            below.blasts = listOf(blast(Vec2(48.0, 30.0)))
+            world.events += listOf(blast(Vec2(48.0, 30.0)))
         }
         assertEquals(40.0, morale(1), "It reached only the man it killed")
-        tick { below.blasts = listOf(blast(Vec2(48.0, 30.0))) }
+        tick { world.events += listOf(blast(Vec2(48.0, 30.0))) }
         assertEquals(40.0, morale(1), "His body feels nothing")
 
         Morale.of(world)[2]!!.morale = 50.0
@@ -316,7 +317,7 @@ class MoraleTest {
         tick { kill(men[6]) }
         assertEquals(30.0 to listOf(shaken), morale(1) to nerve())
         var last = men[7]
-        fun shake() = tick { below.blasts = listOf(blast(world.foe(last)!!.pos)) }
+        fun shake() = tick { world.events += listOf(blast(world.foe(last)!!.pos)) }
         tick()
         assertEquals(emptyList(), nerve())
         shake()
@@ -380,7 +381,7 @@ class MoraleTest {
         // Calm is slower than help, and just as late.
         below.calm += men[1]
         Morale.of(world)[1]!!.morale = 40.0
-        tick { below.blasts = listOf(blast(Vec2(41.0, 30.0))) }
+        tick { world.events += listOf(blast(Vec2(41.0, 30.0))) }
         assertEquals(listOf(shaken), nerve())
         assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
     }
@@ -388,7 +389,7 @@ class MoraleTest {
     /** The soldier's blast at the first man brings his squad to exactly this. */
     private fun shakeTo(left: Double, squad: Long, men: List<Long>) {
         Morale.of(world)[squad]!!.morale = left + 10.0
-        tick { below.blasts = listOf(blast(world.foe(men[0])!!.pos)) }
+        tick { world.events += listOf(blast(world.foe(men[0])!!.pos)) }
     }
 
     /** One man of a fresh pair runs. Answers where he wants to go. */
@@ -540,7 +541,7 @@ class MoraleTest {
         assertEquals(emptyList(), surrendered(), "Shaken men run or fight, but keep their weapons")
 
         // Whoever is already running gives up as well.
-        tick { below.blasts = listOf(blast(world.foe(heavy)!!.pos)) }
+        tick { world.events += listOf(blast(world.foe(heavy)!!.pos)) }
         assertEquals(listOf(open, edge), surrendered(), "Near, in the open and in plain sight")
         assertEquals(listOf(open, edge), men.filter { world.foe(it)!!.surrendered })
         assertEquals(false, world.foe(open)!!.aiming)
@@ -616,7 +617,7 @@ class MoraleTest {
         repeat(3) {
             tick {
                 arriving = listOf(world.foe(second)!!.pos)
-                below.blasts = listOf(blast(world.foe(second)!!.pos))
+                world.events += listOf(blast(world.foe(second)!!.pos))
             }
         }
         assertEquals(50.0, morale(1), "No help, no calm and no fear any more")
@@ -639,7 +640,7 @@ class MoraleTest {
         val below = FakeBelow()
         below.squads = listOf(Roster(1, listOf(man)), Roster(2, listOf(behind)))
         val rules = Rules.BASE.with(Stage.DAMAGE) {
-            if (it.events.any { event -> event is Event.Shot }) below.blasts = listOf(Blast(0, it.foe(man)!!.pos, radius = 1.0, thrown = 0))
+            if (it.events.any { event -> event is Event.Shot }) it.events += Exploded(0, it.foe(man)!!.pos, radius = 1.0, thrownTick = 0)
         }.withMorale(below)
         rules.step(world, Input(tap = man))
         rules.step(world, Input(tap = man))
@@ -741,8 +742,10 @@ class MoraleTest {
         world.soldier.pos = Vec2(50.0, 50.0)
         hold(59)
         assertEquals(emptyList(), tied(), "So does stepping away")
-        val enemy = world.addFoe(FoeKind.BANDOOKCHI, Vec2(90.0, 90.0))
+        // Near enough for a pistol round to keep its force.
+        val enemy = world.addFoe(FoeKind.BANDOOKCHI, Vec2(60.0, 60.0))
         tick(Input(tie = true)) { shootAt(world, world.foe(enemy)!!, Weapon.PISTOL, world.soldier, chance = 1.0) }
+        assertEquals(1, world.events.count { it is Event.Hit && it.target == world.soldier.id })
         hold(59)
         assertEquals(emptyList(), tied(), "And a hit on the soldier")
         tick(Input(tie = true)) { shootAt(world, world.foe(enemy)!!, Weapon.PISTOL, world.soldier, chance = 0.0) }
@@ -780,7 +783,7 @@ class MoraleTest {
         world.foe(man)!!.pos = Vec2(50.0, 49.0)
         tick()
         Morale.of(world)[1]!!.morale = 20.0
-        tick(Input(tie = true)) { below.blasts = listOf(blast(Vec2(50.0, 49.0))) }
+        tick(Input(tie = true)) { world.events += listOf(blast(Vec2(50.0, 49.0))) }
         assertEquals(listOf(man), surrendered())
         hold(59)
         assertEquals(emptyList(), tied())

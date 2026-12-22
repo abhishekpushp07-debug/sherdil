@@ -29,8 +29,8 @@ internal object LossPicture {
     private const val ARROW = 72.0
     private const val BUTTONS = 56.0
 
-    /** Where the last line of words ends when they are drawn. */
-    class Layout(val bottom: Double, val widest: Double, val left: Double)
+    /** How much room the words take. */
+    class Layout(val bottom: Double, val widest: Double, val left: Double, val adviceLines: Int)
 
     val textBottom = HEIGHT - BUTTONS - MARGIN
     val textRight = WIDTH - MARGIN
@@ -49,20 +49,22 @@ internal object LossPicture {
         val left = if (report.shooter?.bearing == null) MARGIN else MARGIN * 2 + ARROW
         var y = MARGIN / 2
         var widest = 0.0
-        fun put(words: String, size: Float, bold: Boolean, colour: Color) {
-            for (line in lines(words, font(size, bold), textRight - left)) {
+        fun put(words: String, size: Float, bold: Boolean, colour: Color): Int {
+            val lines = lines(words, font(size, bold), textRight - left)
+            for (line in lines) {
                 y += line.ascent
                 g?.color = colour
                 line.takeIf { g != null }?.draw(g, left.toFloat(), y.toFloat())
                 y += line.descent + 2
-                widest = maxOf(widest, line.advance.toDouble())
+                widest = maxOf(widest, line.visibleAdvance.toDouble())
             }
             y += 4
+            return lines.size
         }
         put(text.title, 16f, bold = true, Color(0xf4ead2))
         for (fact in text.facts) put(fact, 14f, bold = false, Color(0xd5dbe2))
-        text.advice?.let { put(it, 15f, bold = true, Color(0xffc861)) }
-        return Layout(y, widest, left)
+        val adviceLines = text.advice?.let { put(it, 15f, bold = true, Color(0xffc861)) } ?: 0
+        return Layout(y, widest, left, adviceLines)
     }
 
     fun save(name: String, report: LossReport, language: Language) {
