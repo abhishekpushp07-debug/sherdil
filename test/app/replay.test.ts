@@ -238,3 +238,20 @@ test('replay: pack round trip', () => {
   assert.equal(packed.length - empty.length, 2 * log.entries.length);
   assert.deepEqual(unpackLog(packed), { kind: 'ok', log });
 });
+
+test('replay: packs gaps and picks', () => {
+  const log = newLog(8, 1999, { weapons: ['insas'], passives: [], saathi: [] });
+  log.end = 18005;
+  const empty = packLog(log);
+  log.entries.push(
+    [0, 1, 0, -1],
+    [1, 0, 0, 0],
+    [1, -0.5, 0.5, -1],
+    [3, 0, 0, 1],
+    [9003, 0, 0, 2],
+    [18003, 0, -1, -1],
+  );
+  const packed = packLog(log);
+  assert.equal(packed.length - empty.length, 2 + 5 * (log.entries.length - 1));
+  assert.deepEqual(unpackLog(packed), { kind: 'ok', log });
+});

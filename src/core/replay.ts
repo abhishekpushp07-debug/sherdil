@@ -91,6 +91,8 @@ import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from './data/arsenal.ts';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const AXIS_STEPS = 33;
 const MOVE_COUNT = AXIS_STEPS * AXIS_STEPS;
+const PICK_START = 2 * MOVE_COUNT;
+const MAX_GAP = 64 ** 3 - 1;
 
 type PackedLog = Omit<InputLog, 'entries'> & { entries: string };
 type UnpackedLog = { kind: 'ok'; log: InputLog } | { kind: 'bad'; reason: string };
@@ -123,6 +125,25 @@ function axisCode(axis: number): number {
   return code;
 }
 
+function writeDigits(value: number, width: number): string {
+  let result = '';
+  for (let i = 0; i < width; i++) {
+    result = ALPHABET[value & 63]! + result;
+    value >>= 6;
+  }
+  return result;
+}
+
+function readDigits(text: string, start: number, width: number): number {
+  let value = 0;
+  for (let i = start; i < start + width; i++) {
+    const digit = ALPHABET.indexOf(text[i]!);
+    if (digit < 0) return -1;
+    value = value * 64 + digit;
+  }
+  return value;
+}
+
 function bad(reason: string): UnpackedLog {
   return { kind: 'bad', reason };
 }
@@ -133,9 +154,18 @@ export function packLog(log: InputLog): string {
   let entries = '';
   let previous = -1;
   for (const [tick, mx, my, pick] of log.entries) {
-    if (tick !== previous + 1 || tick > end || pick !== -1) throw new Error('replay: invalid consecutive movement entry');
-    const code = axisCode(mx) * AXIS_STEPS + axisCode(my);
-    entries += ALPHABET[code >> 6]! + ALPHABET[code & 63]!;
+    const gap = tick - previous;
+    if (!isCount(tick) || tick > end || gap < 0 || gap > MAX_GAP) throw new Error('replay: invalid entry tick or gap');
+    let code: number;
+    if (pick === -1) {
+      code = axisCode(mx) * AXIS_STEPS + axisCode(my);
+      if (gap !== 1) code += MOVE_COUNT;
+    } else {
+      if (!Number.isInteger(pick) || pick < 0 || pick > 2 || mx !== 0 || my !== 0) throw new Error('replay: invalid card entry');
+      code = PICK_START + pick;
+    }
+    entries += writeDigits(code, 2);
+    if (code >= MOVE_COUNT) entries += writeDigits(gap, 3);
     previous = tick;
   }
   return JSON.stringify({ v, seed, mission, loadout, end, entries });
@@ -149,16 +179,29 @@ export function unpackLog(text: string): UnpackedLog {
   if (!header) return bad('Invalid replay header');
   const { entries, ...meta } = header;
   const log: InputLog = { ...meta, entries: [] };
-  for (let i = 0; i < entries.length; i += 2) {
+  let tick = -1;
+  let i = 0;
+  while (i < entries.length) {
     if (i + 1 >= entries.length) return bad('Truncated replay entry');
-    const a = ALPHABET.indexOf(entries[i]!);
-    const b = ALPHABET.indexOf(entries[i + 1]!);
-    if (a < 0 || b < 0) return bad('Invalid replay character');
-    const code = a * 64 + b;
-    if (code >= MOVE_COUNT) return bad('Invalid replay entry code');
-    const tick = i / 2;
-    if (tick > log.end) return bad('Replay entry exceeds end tick');
-    log.entries.push([tick, (Math.floor(code / AXIS_STEPS) - 16) / 16, (code % AXIS_STEPS - 16) / 16, -1]);
+    const code = readDigits(entries, i, 2);
+    if (code < 0) return bad('Invalid replay character');
+    if (code >= PICK_START + 3) return bad('Invalid replay entry code');
+    i += 2;
+
+    let gap = 1;
+    if (code >= MOVE_COUNT) {
+      if (i + 3 > entries.length) return bad('Truncated replay tick gap');
+      gap = readDigits(entries, i, 3);
+      if (gap < 0) return bad('Invalid replay character');
+      i += 3;
+    }
+    tick += gap;
+    if (!isCount(tick) || tick > log.end) return bad('Invalid replay entry tick');
+    if (code >= PICK_START) log.entries.push([tick, 0, 0, code - PICK_START]);
+    else {
+      const move = code % MOVE_COUNT;
+      log.entries.push([tick, (Math.floor(move / AXIS_STEPS) - 16) / 16, (move % AXIS_STEPS - 16) / 16, -1]);
+    }
   }
   return { kind: 'ok', log };
 }

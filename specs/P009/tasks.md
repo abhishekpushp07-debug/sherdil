@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.12 [SOL] [T1] Prove mission 10 replays exactly
 - [x] P009.13 [SOL] [T1] Replay a run the player quit early
 - [x] P009.14 [SOL] [T1] Pack a log into a short string
-- [ ] P009.15 [SOL] [T1] Pack long gaps and picks
+- [x] P009.15 [SOL] [T1] Pack long gaps and picks
 - [ ] P009.16 [SOL] [T1] Refuse broken log text
 - [ ] P009.17 [SOL] [T1] Keep a five minute log under 20 kB
 - [ ] P009.18 [SOL] [T1] Save a bot replay to a file
