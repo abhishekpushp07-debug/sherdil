@@ -30,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.23 [SOL] [T5] Look through all eleven pictures
 - [x] P019.24 [SOL] [T1] Prove when each set is shown
 - [x] P019.27 [SOL] [T1] Check for story cards before consuming a mission attempt
-- [ ] P019.25 [SOL] [T2] Phase gate: story cards
+- [x] P019.25 [SOL] [T2] Phase gate: story cards
 
 ### P019.01  List the four story card sets   [SOL] [T1]
 Goal:   The eleven card keys are grouped into intro, part two, first ending and last ending.
