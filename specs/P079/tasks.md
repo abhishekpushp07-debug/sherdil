@@ -32,6 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.27 [SOL] [T1] Preserve full radio text at both digit settings
 - [x] P079.28 [SOL] [T1] Route both camera settings and the pause hit target
 - [x] P079.29 [SOL] [T1] Keep the 3D locator clear when timers move
+- [x] P079.30 [SOL] [T1] Preserve music and the pause binding on the comfort route
 - [ ] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
 
 ### P079.01  Define the comfort settings and defaults   [SOL] [T1]
@@ -300,4 +301,13 @@ Change: src/render/valley/overlay.ts, test/app/comfort.test.ts
 Do:     Mirror the frame and arrow exclusion area. Check the relative position of an eastern contact on each side.
 Check:  npm run test:one -- "comfort: the 3D locator"
 Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P079.30  Preserve music and the pause binding on the comfort route   [SOL] [T1]
+Goal:   Changing comfort should keep the settings score playing and move the pause touch target.
+Read:   src/app/music-choice.ts, test/app/music-choice.test.ts, test/app/hud.test.ts
+Change: src/app/music-choice.ts, test/app/music-choice.test.ts, test/app/hud.test.ts
+Do:     Bind Comfort to Chowki and verify that the pause handler reads the current saved side before joystick input.
+Check:  node --test test/app/hud.test.ts test/app/music-choice.test.ts
+Expect: All checks pass
 If stuck: Keep the same indicators in both game views.

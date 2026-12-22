@@ -145,7 +145,7 @@ test('hud: pause box is a button', () => {
   assert.equal(hudHit(x + w / 2, y + h + 1), null);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   const input = main.slice(main.indexOf('watchPointers(canvas'));
-  assert.match(input, /hudHit\(x, y\).*'pause'/);
+  assert.match(input, /hudHit\(x, y, save\.comfort\.leftPause\).*'pause'/);
   assert.ok(input.indexOf('hudHit(') < input.indexOf('stickEvent('));
 });
 
