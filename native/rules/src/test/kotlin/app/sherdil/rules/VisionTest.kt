@@ -123,4 +123,48 @@ class VisionTest {
             assertEquals(range, range(weather, Vec2(300.0, 300.0)), "$weather")
         }
     }
+
+    @Test
+    fun `Vision · cone, range, stance and cover all count`() {
+        fun world(weather: Weather = Weather.CLEAR, lamp: Vec2? = null, cover: CoverKind? = null, ground: Double = 0.0) = open.copy(
+            weather = weather, lamps = listOfNotNull(lamp),
+            cover = listOfNotNull(cover?.let { ScenarioCover(it, Shape.Box(278.0, 248.0, 1.0, 4.0)) }),
+            zones = listOf(Zone(Shape.Circle(250.0, 250.0, 1.0), Surface.GRASS, ground)),
+        ).world(seed = 7).also { it.foes[0].heading = PI / 2 }
+        /** Whether the foe sees the soldier, then whether the soldier sees the foe. */
+        fun World.seen(at: Vec2, stance: Stance = Stance.STAND): Pair<Boolean, Boolean> {
+            soldier.pos = at
+            soldier.stance = stance
+            return canSee(this, foes[0], soldier) to canSee(this, soldier, foes[0])
+        }
+
+        assertEquals(false to true, world().seen(east(-20.0)), "Behind him")
+        // The turn across due south is short, not a whole circle.
+        for (side in listOf(-1, 1)) {
+            val turned = world().also { it.foes[0].heading = side * (PI - 0.02) }
+            assertEquals(true to true, turned.seen(watcher.pos + Vec2(side * -0.5, 20.0)))
+        }
+        for ((stance, range) in listOf(Stance.STAND to 45.0, Stance.CROUCH to 33.75, Stance.PRONE to 22.5)) {
+            assertEquals(true to true, world().seen(east(range), stance))
+            assertEquals(false to true, world().seen(east(range + 0.01), stance))
+        }
+        // The stance of whoever is looked at counts. The soldier's own changes nothing for him.
+        val low = world().also { it.foes[0].stance = Stance.PRONE }
+        assertEquals(true, low.seen(east(170.0)).second)
+        assertEquals(false, low.seen(east(170.01)).second)
+
+        val soldierAt = east(30.0)
+        assertEquals(false to true, world(Weather.NIGHT).seen(soldierAt, Stance.CROUCH))
+        assertEquals(false to true, world(Weather.NIGHT, lamp = watcher.pos).seen(soldierAt, Stance.CROUCH))
+        val lit = world(Weather.NIGHT, lamp = soldierAt)
+        assertEquals(true to true, lit.seen(soldierAt, Stance.CROUCH))
+        assertEquals(false to true, lit.seen(soldierAt, Stance.PRONE), "Light does not make up for lying down")
+        lit.foes[0].heading = -PI / 2
+        assertEquals(false to true, lit.seen(soldierAt, Stance.CROUCH), "Light does not widen the cone")
+
+        assertEquals(false to true, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt, Stance.CROUCH))
+        assertEquals(true to true, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt))
+        assertEquals(true to true, world(cover = CoverKind.STONE_WALL_LOW, ground = 3.0).seen(soldierAt, Stance.CROUCH))
+        assertEquals(false to false, world(cover = CoverKind.BRICK_WALL).seen(soldierAt))
+    }
 }
