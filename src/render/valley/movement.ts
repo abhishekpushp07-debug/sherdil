@@ -7,7 +7,7 @@ import { makeSoldier } from './soldier.ts';
 type Figure = ReturnType<typeof makeSoldier>;
 
 // Only the simulation clock moves the skeleton. Redrawing a pause frame is idempotent.
-export function performer(figure: Figure, offset = 0) {
+export function performer(figure: Figure, offset = 0, reducedMotion = false) {
   let last = -1, lastFire = -100, run = 0, cooldown = 0;
   let gait: TravelPose | undefined;
   let travelX = 0, travelZ = -1, travelSpeed = 0;
@@ -43,7 +43,7 @@ export function performer(figure: Figure, offset = 0) {
     run += (speed - run) * response;
     if (run < 0.01) run = 0;
     if (travelGait) {
-      gait ??= { phase: 0, cycleLength: 0, stance: 0.53, x: 0, z: -1, blend: 0 };
+      gait ??= { phase: 0, cycleLength: 0, stance: 0.53, x: 0, z: -1, blend: 0, reducedMotion };
       if (moving) {
         const redirect = travelSpeed > 0 ? response : 1;
         travelX += (dx / distance - travelX) * redirect;
@@ -70,7 +70,7 @@ export function performer(figure: Figure, offset = 0) {
 
 export function playerView(reducedMotion = false) {
   const camera = valleyCamera();
-  const player = performer(makeSoldier('hero'));
+  const player = performer(makeSoldier('hero'), 0, reducedMotion);
   player.root.name = 'player';
   function update({ m, p, tick }: World): void {
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined);

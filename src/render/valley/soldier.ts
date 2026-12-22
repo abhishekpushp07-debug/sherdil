@@ -7,7 +7,7 @@ import { weapon } from './soldier-rifle.ts';
 
 export type Role = 'hero' | 'ally' | 'foe' | 'heavy';
 
-function rig() {
+function rig(hero: boolean) {
   const root = new Group();
   const bones: Bone[] = [];
   function joint(parent: Group | Bone, name: string, x: number, y: number, z = 0) {
@@ -34,8 +34,13 @@ function rig() {
     return { side, thigh, shin, foot, upperArm, forearm, grip };
   }
   const limbs = [limb(-1), limb(1)];
+  // Keep the kit in its parent's bind space so the original straps stay fitted.
+  const load = hero ? {
+    pack: joint(chest, 'pack', 0, 0),
+    left: joint(hips, 'left.pouch', 0, 0), right: joint(hips, 'right.pouch', 0, 0),
+  } : null;
   root.updateMatrixWorld(true);
-  return { root, bones, hips, chest, head, limbs, rifle };
+  return { root, bones, hips, chest, head, limbs, rifle, load };
 }
 export type Rig = ReturnType<typeof rig>;
 
@@ -91,7 +96,7 @@ function pattern(r: Rig, role: Role) {
 }
 
 export function makeSoldier(role: Role) {
-  const r = rig();
+  const r = rig(role === 'hero');
   if (!material) {
     const map = fabric();
     material = new MeshStandardMaterial({ vertexColors: true, map, bumpMap: map, bumpScale: .00052, roughness: .86 });

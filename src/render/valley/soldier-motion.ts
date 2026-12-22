@@ -9,7 +9,7 @@ function smooth(value: number) {
   return t * t * (3 - 2 * t);
 }
 
-export type TravelPose = { phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number };
+export type TravelPose = { phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number; reducedMotion?: boolean };
 
 function travelLegs({ hips, limbs }: Rig) {
   const feet = limbs.map((leg) => ({ ...leg, target: new Vector3(), yaw: 0, roll: 0 }));
@@ -79,7 +79,40 @@ function travelLegs({ hips, limbs }: Rig) {
   };
 }
 
+function loadMotion({ pack, left, right }: NonNullable<Rig['load']>) {
+  const anchor = new Vector3(), joints = [pack, left, right];
+  function pivot(joint: typeof pack, x: number, y: number, z: number, pitch: number, roll: number) {
+    joint.rotation.set(pitch, 0, roll);
+    anchor.set(x, y, z);
+    joint.position.copy(anchor).applyQuaternion(joint.quaternion).negate().add(anchor);
+  }
+  return (phase: number, run: number, carrying: boolean, travel?: TravelPose) => {
+    if (!travel || travel.reducedMotion || !run || !travel.blend) {
+      for (const joint of joints) {
+        joint.position.set(0, 0, 0);
+        joint.quaternion.identity();
+      }
+      return;
+    }
+    const weight = run * travel.blend * (carrying ? 0.4 : 1);
+    // Relative lag at each footfall, analytic in stride phase so a pause or seek
+    // never adds momentum. The shoulder straps take a little of the vertical load.
+    const step = phase - travel.stance * Math.PI;
+    const rebound = Math.sin(2 * step - 0.32) * weight;
+    const sway = Math.sin(step - 0.28) * weight;
+    pivot(pack, 0, 0.35, 0.145, 0.039 * rebound, 0.037 * sway);
+    pack.position.x += 0.004 * sway;
+    pack.position.y -= 0.009 * rebound;
+
+    // Each pouch hangs from its belt loop and rocks with the thigh under it.
+    const kick = 0.135 * Math.cos(phase - 0.22) * weight;
+    pivot(left, -0.186, 0.098, 0.042, -kick, 0.081 * sway - 0.04 * weight);
+    pivot(right, 0.186, 0.098, 0.042, kick, 0.081 * sway + 0.04 * weight);
+  };
+}
+
 export function movement(r: Rig) {
+  const load = r.load && loadMotion(r.load);
   const aim = gripPose(r);
   let plant: ReturnType<typeof travelLegs> | undefined;
   const { hips, chest, head, limbs, rifle } = r;
@@ -88,6 +121,7 @@ export function movement(r: Rig) {
   return function pose(timeSeconds: number, runAmount: number, recoil: number, carrying: boolean, travel?: TravelPose) {
     const run = unit(runAmount), kick = unit(recoil);
     const phase = travel ? travel.phase * (2 * Math.PI) : timeSeconds * (2 * Math.PI / 0.54);
+    load?.(phase, run, carrying, travel);
     const stride = Math.sin(phase), swing = Math.cos(phase);
     const breath = Math.sin(timeSeconds * 2.8) * (1 - 0.75 * run);
     const height = 0.962 - run * (0.123 + 0.032 * Math.cos(2 * phase));
