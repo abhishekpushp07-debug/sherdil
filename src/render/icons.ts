@@ -268,22 +268,13 @@ function dawai(c: Ctx, size: number): void {
   line(c, 50, 49, 50, 67, PAL.green, 6);
 }
 
-function saathi(c: Ctx, band: string): void {
-  shape(c, [[20, 79], [22, 67], [31, 59], [41, 56], [42, 49], [59, 49], [59, 56],
-    [69, 59], [78, 67], [80, 79], [75, 83], [25, 83]], '#535f4a');
-  shape(c, [[37, 35], [61, 35], [64, 45], [60, 52], [61, 57], [54, 63], [46, 59],
-    [40, 54], [37, 44]], '#ac7e54');
-  c.beginPath(); c.moveTo(33, 43); c.lineTo(33, 36); c.bezierCurveTo(34, 22, 43, 19, 53, 20);
-  c.quadraticCurveTo(65, 20, 69, 37); c.lineTo(73, 41); c.lineTo(59, 43); c.closePath();
-  c.fillStyle = '#5a6457'; c.fill(); c.strokeStyle = brass; c.lineWidth = 2.4; c.stroke();
-  c.beginPath(); c.moveTo(37, 35); c.quadraticCurveTo(50, 31, 64, 35);
-  c.strokeStyle = light; c.lineWidth = 1.8; c.stroke();
-  line(c, 60, 46, 61, 46, navy, 2.2);
-  line(c, 54, 55, 58, 55, navy, 1.6);
-  line(c, 37, 60, 45, 72, light, 2.2);
-  line(c, 64, 60, 58, 72, light, 2.2);
-  shape(c, [[23, 69], [28, 64], [36, 74], [30, 80]], band, '#b4a07b');
-  line(c, 46, 77, 68, 77, shadow, 1.8);
+type DrawIconArt = (c: Ctx, size: number) => void;
+
+function saathi(c: Ctx, size: number, band: string, card: DrawIconArt, slot = card): void {
+  const small = isHudSize(size);
+  c.beginPath(); c.roundRect(5, 5, 90, 90, 10);
+  c.strokeStyle = band; c.lineWidth = small ? 3 : 2.5; c.stroke();
+  (small ? slot : card)(c, size);
 }
 
 function squad(c: Ctx): void {
@@ -311,14 +302,16 @@ function heal(c: Ctx): void {
   disc(c, 77, 63, 2.6, navy);
 }
 
-const art: Record<IconId, (c: Ctx, size: number) => void> = {
+const art: Record<IconId, DrawIconArt> = {
   insas, lmg, sniper, grenade, mortar, bofors, bayonet, jacket, helmet, dawai,
-  rifle: c => saathi(c, '#ffffff'), marksman: c => saathi(c, '#f1c40f'),
-  gunner: c => saathi(c, '#e67e22'), medic: c => saathi(c, '#e74c3c'),
+  rifle: (c, size) => saathi(c, size, PAL.white, insas, insasSlot),
+  marksman: (c, size) => saathi(c, size, '#f1c40f', sniper, sniperSlot),
+  gunner: (c, size) => saathi(c, size, '#e67e22', lmg, lmgSlot),
+  medic: (c, size) => saathi(c, size, '#e74c3c', dawai),
   squad, heal,
 };
 
-const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = {
+const slotArt: Partial<Record<IconId, DrawIconArt>> = {
   insas: insasSlot, lmg: lmgSlot, sniper: sniperSlot, grenade: grenadeSlot, mortar: mortarSlot, bofors: boforsSlot,
   bayonet: bayonetSlot,
 };
