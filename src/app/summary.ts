@@ -1,6 +1,7 @@
 import { seconds, stars } from '../core/sim.ts';
 import type { Stats, World } from '../core/types.ts';
 import { getBriefing, type MissionBrief } from './briefing.ts';
+import { endlessScore } from './endless.ts';
 import type { Save } from './save.ts';
 
 type Best = Readonly<{ seconds: number | null; kills: number | null; stars: number }>;
@@ -48,7 +49,8 @@ export function summarize(save: Save, world: World): ResultSummary {
   const { kills, byKind, damageTaken } = world.stats;
   const elapsed = seconds(world);
   const run = {
-    missionId: world.m.id, won: world.status === 'won', elapsed, seconds: Math.floor(elapsed),
+    missionId: world.m.id, won: world.status === 'won', elapsed,
+    seconds: brief.kind === 'endless' ? endlessScore(world) : Math.floor(elapsed),
     kills, byKind: { ...byKind }, damageTaken, level: world.p.level,
   };
   if (brief.kind === 'endless') {

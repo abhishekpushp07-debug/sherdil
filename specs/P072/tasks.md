@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.05 [SOL] [T1] Gate Endless Mode on mission 10
 - [x] P072.06 [SOL] [T5] Lock the home button until mission 10
 - [x] P072.07 [SOL] [T1] Start a run with the mission 21 record
-- [ ] P072.08 [SOL] [T1] Score a run in whole seconds
+- [x] P072.08 [SOL] [T1] Score a run in whole seconds (repaired)
 - [ ] P072.09 [SOL] [T1] Build the endless result view
 - [ ] P072.10 [SOL] [T5] Show the endless result screen
 - [ ] P072.11 [SOL] [T5] Wire the endless result buttons
@@ -94,7 +94,7 @@ If stuck: Take the seed from the app's one entropy source, never from Date in co
 ### P072.08  Score a run in whole seconds   [SOL] [T1]
 Goal:   The score of a finished endless run is the whole seconds the soldier lasted.
 Read:   src/app/endless.ts, src/core/sim.ts
-Change: src/app/endless.ts, test/app/endless.test.ts
+Change: src/app/endless.ts, src/app/summary.ts, test/app/endless.test.ts
 Do:     1. Write the test "endless: score is whole seconds survived" in test/app/endless.test.ts. 2. Add endlessScore(world) returning Math.floor of seconds(world). 3. Assert a world at 2,999 ticks scores 99. 4. Use this same number for the lobby, the result, the coins and the boards.
 Check:  npm run test:one -- "endless: score is whole seconds survived"
 Expect: 1 pass, 0 fail

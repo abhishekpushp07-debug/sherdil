@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createEndlessController, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
+import { createEndlessController, endlessScore, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
 import { endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
+import { summarize } from '../../src/app/summary.ts';
 import { VIEW } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -70,4 +71,13 @@ test('endless: a run uses mission 21', () => {
   assert.deepEqual(startEndless(save, 717), createWorld(missionById(21), 717, loadoutForSave(save)));
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\bstartEndless\(save, next\.seed\)/);
+});
+
+test('endless: score is whole seconds survived', () => {
+  const save = { ...newSave(), stars: { 10: 1 } };
+  const world = startEndless(save, 3);
+  world.tick = 2999;
+  world.status = 'lost';
+  assert.equal(endlessScore(world), 99);
+  assert.equal(summarize(save, world).seconds, 99);
 });

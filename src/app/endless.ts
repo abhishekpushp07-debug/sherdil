@@ -1,6 +1,7 @@
 import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS } from '../core/data/missions.ts';
-import { createWorld } from '../core/sim.ts';
+import { createWorld, seconds } from '../core/sim.ts';
+import type { World } from '../core/types.ts';
 import { cardName } from '../render/collection.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, text, type Ctx } from '../render/primitives.ts';
@@ -115,4 +116,8 @@ export function createEndlessController({ getSave, t, backdrop }: LobbyOptions):
 
 export function startEndless(save: Pick<Save, 'stars'>, seed: number) {
   return createWorld(ENDLESS, seed, loadoutForSave(save));
+}
+
+export function endlessScore(world: World): number {
+  return Math.floor(seconds(world));
 }
