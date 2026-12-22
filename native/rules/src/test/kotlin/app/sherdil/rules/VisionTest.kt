@@ -133,6 +133,39 @@ class VisionTest {
     }
 
     @Test
+    fun `Vision · light falls on whoever is looked at`() {
+        /** Two men face each other with a lamp beside one of them. Whether the first sees the second, then the reverse. */
+        fun pair(weather: Weather, lampAtFirst: Boolean): Pair<Boolean, Boolean> {
+            val second = watcher.copy(id = 6, pos = east(30.0))
+            val world = open.copy(weather = weather, lamps = listOf(if (lampAtFirst) watcher.pos else second.pos), foes = listOf(watcher, second)).world(seed = 7)
+            val (a, b) = world.foes
+            a.heading = PI / 2
+            b.heading = -PI / 2
+            return canSee(world, a, b) to canSee(world, b, a)
+        }
+        // At night they see 22 metres. The lamp lets only the man in the dark see the other.
+        assertEquals(false to true, pair(Weather.NIGHT, lampAtFirst = true))
+        assertEquals(true to false, pair(Weather.NIGHT, lampAtFirst = false))
+        for (lamp in listOf(true, false)) {
+            assertEquals(true to true, pair(Weather.DUSK, lamp), "Dusk still shows a man at 30 metres")
+            assertEquals(false to false, pair(Weather.FOG, lamp), "A lamp does not help in fog")
+        }
+
+        // The soldier sees 170 metres at night, or 340 to where a lamp burns. A sniper sees 110 or 220.
+        fun duel(metres: Double, lampAtSoldier: Boolean): Pair<Boolean, Boolean> {
+            val lamp = if (lampAtSoldier) east(metres) else watcher.pos
+            val sniper = watcher.copy(kind = FoeKind.NISHANCHI)
+            val world = open.copy(weather = Weather.NIGHT, lamps = listOf(lamp), soldier = east(metres), foes = listOf(sniper)).world(seed = 7)
+            val foe = world.foes[0].also { it.heading = PI / 2 }
+            return canSee(world, world.soldier, foe) to canSee(world, foe, world.soldier)
+        }
+        assertEquals(true to false, duel(200.0, lampAtSoldier = false))
+        assertEquals(false to true, duel(200.0, lampAtSoldier = true))
+        assertEquals(true to false, duel(340.0, lampAtSoldier = false))
+        assertEquals(false to false, duel(341.0, lampAtSoldier = false))
+    }
+
+    @Test
     fun `Vision · cone, range, stance and cover all count`() {
         fun world(weather: Weather = Weather.CLEAR, lamp: Vec2? = null, cover: CoverKind? = null, ground: Double = 0.0) = open.copy(
             weather = weather, lamps = listOfNotNull(lamp),
