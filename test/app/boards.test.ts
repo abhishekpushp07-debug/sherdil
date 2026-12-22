@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { boardFor } from '../../src/app/boards.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+
+test('boards: m1 board', () => assert.equal(boardFor(missionById(1)), 'kills'));
