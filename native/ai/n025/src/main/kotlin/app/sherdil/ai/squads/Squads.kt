@@ -20,7 +20,8 @@ enum class Mood { CALM, SEARCHING, ENGAGED }
  */
 data class Contact(val place: Vec2, val seen: Long, val message: Long, val blur: Double = 0.0) {
     /** Newer news replaces older news, and a clear place always replaces a vague one. */
-    internal fun beats(held: Contact?) = held == null || seen > held.seen || blur == 0.0 && held.blur > 0.0
+    internal fun beats(held: Contact?) = held == null || beats(held.seen, held.blur)
+    internal fun beats(tick: Long, vague: Double) = seen > tick || blur == 0.0 && vague > 0.0
 
     internal fun digest(into: Digest) = with(into) {
         add(place)
