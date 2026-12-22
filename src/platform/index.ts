@@ -13,8 +13,8 @@ export type Platform = {
 };
 
 type Environment = {
-  readonly localStorage?: Parameters<typeof safeStorage>[0]['localStorage'];
-  readonly vibrate?: (milliseconds: number) => void;
+  readonly localStorage?: Parameters<typeof safeStorage>[0]['localStorage'] | undefined;
+  readonly vibrate?: ((milliseconds: number) => void) | undefined;
 };
 
 export function createPlatform(environment: Environment): Platform {
@@ -33,4 +33,19 @@ export function createPlatform(environment: Environment): Platform {
   return {
     storage, haptics: webHaptics(vibrate), ads: fakeAds(), net: offlineNet, clock: systemClock(),
   };
+}
+
+type BrowserGlobals = {
+  readonly window?: Pick<Environment, 'localStorage'>;
+  readonly navigator?: Pick<Environment, 'vibrate'>;
+};
+
+export function browserPlatform(globals: BrowserGlobals = globalThis): Platform {
+  return createPlatform({
+    get localStorage() { return globals.window?.localStorage; },
+    get vibrate() {
+      const navigator = globals.navigator;
+      return navigator?.vibrate?.bind(navigator);
+    },
+  });
 }
