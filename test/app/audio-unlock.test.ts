@@ -40,6 +40,8 @@ test('audio unlock: once', async () => {
   assert.equal(made, 1);
   assert.equal(resumed, 1);
   assert.equal(played, 1);
+  play('locked');
+  assert.equal(played, 2);
 });
 
 test('audio unlock: handlers call it', () => {

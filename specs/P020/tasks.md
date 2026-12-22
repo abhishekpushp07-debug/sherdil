@@ -22,6 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.17 [SOL] [T5] Send missions to the mission list
 - [x] P020.18 [SOL] [T5] Open the screens not yet built
 - [x] P020.19 [SOL] [T1] Handle the Endless button
+- [x] P020.27 [SOL] [T1] Play distinct feedback on a locked button
 - [ ] P020.20 [SOL] [T5] Open endless and settings
 - [ ] P020.21 [SOL] [T1] Ask before leaving on back
 - [ ] P020.22 [SOL] [T1] Leave the app on yes
@@ -262,3 +263,12 @@ Do:     Add menu.home to the game and the exported translation table.
 Check:  node --input-type=module -e "import {STRINGS} from './src/core/data/strings.ts';import assert from 'node:assert/strict';import data from './design/data.json' with {type:'json'};assert.deepEqual(STRINGS,data.strings);assert.equal(STRINGS['menu.home'].length,3);"
 Expect: zero exit, three translations
 If stuck: Keep menu.missions separate from the chowki key.
+
+### P020.27  Play distinct feedback on a locked button   [SOL] [T1]
+Goal:   The existing audio mixer can play the locked cue.
+Read:   src/web/audio.ts, test/app/audio-unlock.test.ts
+Change: src/web/audio.ts, test/app/audio-unlock.test.ts
+Do:     Add a short falling tone and prove it schedules a voice through the unlocked mixer.
+Check:  node --test test/app/audio-unlock.test.ts
+Expect: no failures, exactly one additional scheduled voice
+If stuck: The locked feedback is a tone rather than a sampled field sound.

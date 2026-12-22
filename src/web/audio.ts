@@ -6,6 +6,7 @@ import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts
 type Tone = { wave: OscillatorType; from: number; to: number; secs: number; gain: number };
 const TONES: Readonly<Record<string, Tone>> = {
   pickup: { wave: 'sine', from: 660, to: 990, secs: 0.12, gain: 0.12 },
+  locked: { wave: 'triangle', from: 245, to: 147, secs: 0.15, gain: 0.09 },
   levelup: { wave: 'triangle', from: 440, to: 1320, secs: 0.4, gain: 0.18 },
   end: { wave: 'triangle', from: 330, to: 660, secs: 0.9, gain: 0.2 },
 };
