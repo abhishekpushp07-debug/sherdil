@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { hurtEnemy, updateBlasts } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
-import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -170,4 +170,11 @@ test('drone: crowd', () => {
       assert.ok(dist(e.pos, other.pos) >= ENEMIES.drone.radius, `overlap between ${e.id} and ${other.id}`);
     }
   }
+});
+
+test('drone: appears in the right missions', () => {
+  const appearances = MISSIONS
+    .filter((mission) => mission.waves.some(({ kind }) => kind === 'drone') || mission.placed.some(({ kind }) => kind === 'drone'))
+    .map(({ id }) => id);
+  assert.deepEqual(appearances, [11, 13, 15, 16, 17, 18, 20]);
 });
