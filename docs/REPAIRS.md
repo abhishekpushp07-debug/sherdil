@@ -1238,3 +1238,5 @@ S006.16 | missing file | was: no shared data file was listed for the quarter-mag
 S006.18 | missing file | was: addItem and scenario item copying could not retain attached gun state | now: allow src/core2/world.ts to copy payloads and coordinate drop ownership; optional drop state and item payload use the types register.
 
 S006.19 | missing file | was: the scoped files could not atomically replace a picked up item with the former gun | now: allow src/core2/world.ts to own the item transfer and use the types register for the optional held take input state.
+
+S006.20 | missing file | was: the world defaults were inaccessible to the replay recorder | now: allow src/core2/world.ts to share the effective configuration defaults, keeping default version-one logs sparse.

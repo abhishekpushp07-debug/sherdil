@@ -34,7 +34,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.18 [STD] [T1] Drop a weapon on the ground (repaired)
 - [x] S006.38 [STD] [T1] Preserve the requested pickup item in replays
 - [x] S006.19 [STD] [T1] Take a gun with one input (repaired)
-- [ ] S006.20 [STD] [T1] Keep replays true to ammunition
+- [x] S006.20 [STD] [T1] Keep replays true to ammunition (repaired)
 - [ ] S006.21 [STD] [T1] Keep the test player supplied
 - [ ] S006.22 [MAX] [T5] Show ammunition and its warning
 - [ ] S006.23 [STD] [T2] Keep the range check passing
@@ -231,7 +231,7 @@ Criteria: D9.3
 ### S006.20  Keep replays true to ammunition   [STD] [T1]
 Goal:   Fingerprint and replay cover slots, magazines, reserve and the new inputs.
 Read:   src/core2/fingerprint.ts, src/core2/replay.ts, src/core2/types.ts
-Change: src/core2/fingerprint.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Change: src/core2/fingerprint.ts, src/core2/replay.ts, src/core2/world.ts, test/core2/replay.test.ts
 Do:     1. Write the test "replay: swaps and reloads replay the same": a log with reload, swap, drop and take matches; one round less changes the fingerprint. 2. Hash slots, ammo and action. 3. Compare reload, swap, drop, take and mode in the input log.
 Check:  npm run test:one -- "replay: swaps and reloads replay the same"
 Expect: 1 pass, 0 fail

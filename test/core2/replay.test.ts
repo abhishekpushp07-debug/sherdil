@@ -409,3 +409,131 @@ test('replay: take keeps the requested item id', async (t) => {
   ]);
   assert.deepEqual(roundTrip, log);
 });
+
+test('replay: swaps and reloads replay the same', async () => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const base = SCENARIOS.range();
+  const [foe] = base.foes;
+  assert.ok(foe);
+  const scenario = { ...base, cover: [], foes: [foe] };
+  const world = createWorld2(scenario, 7, { difficulty: 'commando', settings: { autoReload: true, autoSidearm: true } });
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  const tick = (controls: Partial<Input2> = {}) => {
+    const input = { ...NEUTRAL, holdFire: true, ...controls };
+    record2(log, world, input);
+    step2(world, input);
+  };
+  const events = () => world.events.map(({ type }) => type);
+  const { soldier } = world;
+
+  tick({ mode: 'single' });
+  for (let i = 1; i < 11; i++) tick();
+  assert.equal(soldier.gun?.mode, 'single');
+  tick({ holdFire: false });
+  assert.ok(events().includes('shot'));
+  assert.equal(soldier.gun?.mag, 19);
+
+  tick({ reload: true });
+  assert.deepEqual(events(), ['reload_start']);
+  const reloading = structuredClone(world);
+  for (let i = 1; i < 72; i++) tick();
+  assert.deepEqual(events(), ['reload_done']);
+  assert.equal(soldier.gun?.mag, 21);
+  assert.equal(soldier.ammo?.['5.56'], 88);
+
+  tick({ swap: 'side' });
+  const swapping = structuredClone(world);
+  assert.deepEqual(swapping.soldier.action, { k: 'swap', to: 'side', ticksLeft: 11 });
+  for (let i = 1; i < 12; i++) tick();
+  assert.equal(soldier.hand, 'side');
+  assert.equal(soldier.stowed?.long0?.mag, 21);
+  for (let i = 1; i < 6; i++) tick();
+  tick({ holdFire: false });
+  assert.ok(events().includes('shot'));
+  assert.equal(soldier.gun?.mag, 12);
+
+  const expectedId = world.nextId;
+  tick({ drop: true });
+  const dropped = world.items.at(-1);
+  assert.ok(dropped?.gun);
+  assert.equal(dropped.id, expectedId);
+  assert.equal(dropped.gun.id, 'pistol');
+  assert.equal(dropped.gun.mag, 12);
+  assert.equal(soldier.hand, 'long0');
+  const onGround = structuredClone(world);
+
+  tick({ take: dropped.id });
+  assert.equal(soldier.stowed?.side?.mag, 12);
+  assert.ok(!world.items.some(({ id }) => id === dropped.id));
+  assert.equal(world.tick, 104);
+  assert.deepEqual(log.entries.flatMap(([at, input]) => {
+    const action = input.mode ?? (input.reload ? 'reload' : input.swap ?? (input.drop ? 'drop' : input.take));
+    return action == null ? [] : [[at, action]];
+  }), [[0, 'single'], [12, 'reload'], [84, 'side'], [102, 'drop'], [103, expectedId]]);
+  assert.deepEqual(log.options, { difficulty: 'commando', settings: { autoReload: true, autoSidearm: true } });
+  assert.notEqual(log.options?.settings, world.settings);
+
+  const roundTrip: InputLog2 = JSON.parse(JSON.stringify(log));
+  const replayed = playLog2(roundTrip, scenario);
+  assert.deepEqual(replayed, world);
+  assert.equal(fingerprint2(replayed), fingerprint2(world));
+  const changedSettings = structuredClone(world);
+  changedSettings.settings.autoReload = false;
+  assert.throws(() => record2(log, changedSettings, NEUTRAL), /world settings/);
+  const prefix = { ...roundTrip, end: onGround.tick, entries: roundTrip.entries.filter(([at]) => at < onGround.tick) };
+  assert.deepEqual(playLog2(prefix, scenario), onGround);
+
+  const legacy = createWorld2(scenario, 7);
+  const oldLog: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  record2(oldLog, legacy, NEUTRAL);
+  step2(legacy, NEUTRAL);
+  assert.deepEqual(oldLog, { v: 1, scenario: scenario.id, seed: 7, end: 1, entries: [] });
+  assert.deepEqual(playLog2(JSON.parse(JSON.stringify(oldLog)), scenario), legacy);
+
+  const change = (base: World2, label: string, mutate: (copy: World2) => void) => {
+    const copy = structuredClone(base);
+    mutate(copy);
+    assert.notEqual(fingerprint2(copy), fingerprint2(base), label);
+  };
+  const oneLess = (gun: Soldier['gun']) => {
+    assert.ok(gun && gun.mag !== undefined);
+    gun.mag -= 1;
+  };
+  change(world, 'held magazine', (copy) => oneLess(copy.soldier.gun));
+  change(world, 'stowed magazine', (copy) => oneLess(copy.soldier.stowed?.side));
+  change(onGround, 'dropped magazine', (copy) => oneLess(copy.items.find(({ id }) => id === expectedId)?.gun));
+  change(world, 'held slot', (copy) => { copy.soldier.hand = 'long1'; });
+  change(world, 'reserve', (copy) => { copy.soldier.ammo!['5.56'] -= 1; });
+  change(world, 'last take', (copy) => { delete copy.soldier.lastTake; });
+  change(onGround, 'drop button', (copy) => { delete copy.soldier.dropHeld; });
+  change(world, 'next item id', (copy) => { copy.nextId += 1; });
+  change(world, 'auto reload', (copy) => { copy.settings.autoReload = false; });
+  change(world, 'auto sidearm', (copy) => { copy.settings.autoSidearm = false; });
+  change(world, 'difficulty', (copy) => { copy.difficulty = 'jawan'; });
+
+  for (const [state, action] of [[reloading, 'reload'], [swapping, 'swap']] as const) {
+    change(state, `${action} countdown`, (copy) => {
+      const { action: current } = copy.soldier;
+      assert.ok(typeof current === 'object' && current.k === action);
+      current.ticksLeft -= 1;
+    });
+  }
+  change(reloading, 'reload stage', (copy) => {
+    const { action } = copy.soldier;
+    assert.ok(typeof action === 'object' && action.k === 'reload');
+    action.stage = 'mid';
+  });
+  change(swapping, 'swap destination', (copy) => {
+    const { action } = copy.soldier;
+    assert.ok(typeof action === 'object' && action.k === 'swap');
+    action.to = 'khukri';
+  });
+
+  const reordered = structuredClone(reloading);
+  assert.ok(reordered.soldier.ammo);
+  reordered.soldier.ammo = Object.fromEntries(Object.entries(reordered.soldier.ammo).reverse()) as
+    NonNullable<Soldier['ammo']>;
+  reordered.soldier.action = { ticksLeft: 71, stage: 'start', k: 'reload' };
+  reordered.settings = { autoSidearm: true, autoReload: true };
+  assert.equal(fingerprint2(reordered), fingerprint2(reloading));
+});
