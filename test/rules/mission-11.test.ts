@@ -1,0 +1,7 @@
+import { test } from 'node:test';
+import { missionById } from '../../src/core/data/missions.ts';
+import { assertMissionRecord } from './mission-world.ts';
+
+const mission = missionById(11);
+
+test('m11: record matches design', () => assertMissionRecord(mission));
