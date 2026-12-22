@@ -122,3 +122,28 @@ test('grenade: range and night limit', () => {
     assert.equal(outside.maxHp - outside.hp, 26, 'blast damage can reach beyond aimed range');
   }
 });
+
+test('grenade: the blast stays where thrown', () => {
+  const world = grenadeRange();
+  world.enemies = [];
+  const target = placeDummy(world, 70, 0);
+  const witness = placeDummy(world, 70, 25);
+  const mark = { ...target.pos };
+  const playerHp = world.p.hp;
+  fireWeapons(world);
+  assert.equal(grenadeTriggers(world), 1);
+  target.pos.x += 200;
+  assert.deepEqual(world.blasts[0]?.pos, mark);
+
+  for (let tick = 0; tick < 16; tick++) updateBlasts(world);
+  assert.equal(world.blasts.length, 1);
+  assert.equal(witness.hp, witness.maxHp);
+  updateBlasts(world);
+  assert.equal(world.blasts.length, 0);
+  assert.deepEqual(world.events.filter((event) => event.type === 'boom'), [{
+    type: 'boom', pos: mark, r: 72, tag: 'grenade',
+  }]);
+  assert.equal(target.hp, target.maxHp);
+  assert.equal(witness.maxHp - witness.hp, 26);
+  assert.equal(world.p.hp, playerHp, 'the nearby soldier takes no damage from his blast');
+});
