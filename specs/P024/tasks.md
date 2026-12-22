@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.04 [SOL] [T1] Describe the frame of a card (repaired)
 - [x] P024.05 [SOL] [T1] Add weapon numbers to the card (repaired)
 - [x] P024.06 [SOL] [T1] Add passive numbers to the card (repaired)
-- [ ] P024.07 [SOL] [T1] Add saathi card numbers
+- [x] P024.07 [SOL] [T1] Add saathi card numbers (repaired)
 - [ ] P024.08 [SOL] [T1] Add the heal card numbers
 - [ ] P024.09 [SOL] [T1] Turn a number row into text
 - [ ] P024.10 [SOL] [T5] Draw icons for weapons
@@ -85,7 +85,7 @@ If stuck: Helmet shows maximum health, so read the current maximum from the play
 ### P024.07  Add saathi card numbers   [SOL] [T1]
 Goal:   A new saathi card shows damage, wait and range; a squad card shows the power percentage.
 Read:   src/app/cards.ts, src/core/data/arsenal.ts, src/core/combat.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/cards.ts, test/app/card-values.test.ts
 Do:     1. Write the test "cards: saathi numbers". 2. For a new saathi read damage, cooldown and range from SAATHI, scaled by squad level. 3. For the medic also show health per second. 4. For the squad upgrade show 100 plus 25 per level above one, as updateSaathi does.
 Check:  npm run test:one -- "cards: saathi numbers"
 Expect: 1 pass, 0 fail

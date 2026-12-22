@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describe } from '../../src/app/cards.ts';
-import { MAX_WEAPON_LEVEL, PASSIVES, PASSIVE_IDS, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
+import { MAX_SAATHI_LEVEL, MAX_WEAPON_LEVEL, PASSIVES, PASSIVE_IDS, SAATHI, SAATHI_ORDER, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
@@ -79,6 +79,29 @@ test('cards: passive numbers for every level', () => {
       world.p.maxHp = 117 + 20 * (level - 1);
       const rows = describe({ kind: 'passive', id, toLevel: level }, world).numbers;
       assert.deepEqual(rows, [{ ...label, from: values[level - 1], to: values[level] }]);
+    }
+  }
+});
+
+test('cards: saathi numbers', () => {
+  const world = worldForCards();
+  for (let level = 1; level <= MAX_SAATHI_LEVEL; level++) {
+    world.saathiLevel = level;
+    const percent = 100 + 25 * (level - 1);
+    for (const add of SAATHI_ORDER) {
+      const { damage, cooldown, range, heal } = SAATHI[add];
+      const expected = [
+        { key: 'card.num.damage', to: damage * percent / 100 },
+        { key: 'card.num.wait', to: cooldown, unit: 's' },
+        { key: 'card.num.range', to: range },
+      ];
+      if (heal > 0) expected.push({ key: 'card.num.regen', to: heal * percent / 100 });
+      assert.deepEqual(describe({ kind: 'saathi', add, toLevel: level }, world).numbers, expected);
+    }
+    if (level < MAX_SAATHI_LEVEL) {
+      assert.deepEqual(describe({ kind: 'saathi', add: null, toLevel: level + 1 }, world).numbers, [
+        { key: 'card.num.power', from: percent, to: percent + 25, unit: '%' },
+      ]);
     }
   }
 });

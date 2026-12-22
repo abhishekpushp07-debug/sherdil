@@ -1,4 +1,4 @@
-import { PASSIVES, WEAPONS } from '../core/data/arsenal.ts';
+import { PASSIVES, SAATHI, WEAPONS } from '../core/data/arsenal.ts';
 import { must } from '../core/geom.ts';
 import type { Choice, PassiveId, Player, SaathiKind, WeaponId, World } from '../core/types.ts';
 
@@ -61,6 +61,20 @@ function passiveNumber(id: PassiveId, player: Player, next: number): CardNumber 
   }
 }
 
+const squadPower = (level: number): number => 100 + 25 * (level - 1);
+
+function saathiNumbers(kind: SaathiKind, level: number): CardNumber[] {
+  const { damage, cooldown, range, heal } = SAATHI[kind];
+  const power = squadPower(level);
+  const rows: CardNumber[] = [
+    { key: 'card.num.damage', to: damage * power / 100 },
+    { key: 'card.num.wait', to: cooldown, unit: 's' },
+    { key: 'card.num.range', to: range },
+  ];
+  if (heal > 0) rows.push({ key: 'card.num.regen', to: heal * power / 100 });
+  return rows;
+}
+
 export function describe(choice: Choice, world: World): CardView {
   switch (choice.kind) {
     case 'weapon':
@@ -76,11 +90,13 @@ export function describe(choice: Choice, world: World): CardView {
     case 'saathi':
       if (choice.add) return {
         icon: choice.add, nameKey: `card.name.saathi.${choice.add}`, tag: { kind: 'new' },
-        textKey: `card.saathi.${choice.add}`, numbers: [],
+        textKey: `card.saathi.${choice.add}`, numbers: saathiNumbers(choice.add, world.saathiLevel),
       };
       return {
         icon: 'squad', nameKey: 'card.name.squad', tag: { kind: 'level', level: choice.toLevel },
-        textKey: 'card.saathi.up', numbers: [],
+        textKey: 'card.saathi.up', numbers: [{
+          key: 'card.num.power', from: squadPower(world.saathiLevel), to: squadPower(choice.toLevel), unit: '%',
+        }],
       };
     case 'heal':
       return {
