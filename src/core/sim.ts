@@ -32,6 +32,7 @@ export function createWorld(m: MissionDef, seed: number, loadout: Loadout): Worl
   return w;
 }
 
+/** Restore the player once on request. Neither step nor the bot ever calls revive. */
 export function revive(w: World): boolean {
   if (w.revived || w.status !== 'lost' || !(w.p.hp <= 0)) return false;
   w.p.hp = w.p.maxHp * 0.6;
