@@ -10,26 +10,37 @@ class GameClock(private val rules: Rules, val world: World) {
     /** Time not yet played, counted so that one step is exactly one second's worth. */
     private var owed = 0L
 
+    private val running get() = !paused && world.status == Status.PLAYING
+
     /** How far the display is into the next step, from 0 up to 1, for blending two finished ticks. */
     val fraction get() = owed.toDouble() / STEP
 
-    /** Plays the time since the last frame. Each finished tick is handed over before the next one begins. */
-    fun advance(nanos: Long, input: Input, onTick: (World) -> Unit = {}): Advance {
+    /**
+     * Plays the time since the last frame. Each finished tick is handed over before the next one begins, so a pause
+     * or an end during a slow frame stops play at that tick.
+     *
+     * It asks for the input once for each tick it really plays, just before that tick, and names the tick. A host that
+     * queues its taps and hands out one at a time therefore neither loses a quick tap nor sends it twice.
+     */
+    fun advance(nanos: Long, input: (Long) -> Input, onTick: (World) -> Unit = {}): Advance {
         if (nanos < 0) return Advance(0, "Time ran backwards by ${nanos.toString().drop(1)} ns")
-        if (paused) return Advance(0)
+        if (!running) return Advance(0)
         // A second is already far past the cut, and it keeps the largest frames from overflowing.
         owed += minOf(nanos, STEP) * TICKS_PER_SECOND
         var steps = 0
-        while (owed >= STEP && steps < MAX_STEPS) {
+        while (running && owed >= STEP && steps < MAX_STEPS) {
             owed -= STEP
-            rules.step(world, input)
+            rules.step(world, input(world.tick))
             onTick(world)
             steps++
         }
         if (owed < STEP) return Advance(steps)
         owed %= STEP
-        return Advance(steps, "A frame of ${nanos / 1_000_000} ms was cut to $steps steps")
+        return Advance(steps, if (running) "A frame of ${nanos / 1_000_000} ms was cut to $steps steps" else null)
     }
+
+    /** The same controls for every tick of this frame. */
+    fun advance(nanos: Long, input: Input, onTick: (World) -> Unit = {}) = advance(nanos, { input }, onTick)
 
     companion object {
         private const val STEP = 1_000_000_000L

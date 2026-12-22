@@ -21,10 +21,13 @@ class ScenarioTest {
         assertEquals(emptyList(), fine.problems())
         oneProblem("Cover 1 is outside the map", fine.copy(cover = listOf(wall.copy(shape = Shape.Box(19.0, 5.0, 2.0, 1.0)))))
         oneProblem("Cover 1 is outside the map", fine.copy(cover = listOf(wall.copy(shape = Shape.Circle(1.0, 5.0, 1.1)))))
+        oneProblem("Cover 1 is outside the map", fine.copy(cover = listOf(wall.copy(shape = Shape.Box(5.0, 19.5, 2.0, 0.6)))))
         oneProblem("Item 2 is outside the map", fine.copy(items = listOf(item.copy(pos = Vec2(3.0, 20.1)))))
         oneProblem("Foe 3 is outside the map", fine.copy(foes = listOf(foe.copy(pos = Vec2(-0.1, 8.0)))))
         oneProblem("Duplicate id 3", fine.copy(items = listOf(item.copy(id = 3))))
+        oneProblem("Duplicate id 1", fine.copy(foes = listOf(foe.copy(id = 1))))
         oneProblem("Soldier starts inside cover 1", fine.copy(soldier = Vec2(6.0, 5.3)))
+        oneProblem("Soldier starts inside cover 1", fine.copy(cover = listOf(wall.copy(shape = Shape.Circle(10.0, 11.5, 2.0)))))
         oneProblem("Soldier starts inside cover #1", fine.copy(soldier = Vec2(6.0, 5.3), cover = listOf(wall.copy(id = null))))
     }
 

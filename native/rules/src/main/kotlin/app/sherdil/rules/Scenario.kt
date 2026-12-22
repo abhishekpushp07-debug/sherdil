@@ -83,7 +83,7 @@ data class Scenario(
             size = size,
             soldier = man,
             nextId = nextId,
-            foes = foes.map { Foe(it.id, it.kind, it.pos, it.kind.hp, it.routine) },
+            foes = foes.map { Foe(it.id, it.kind, it.pos, it.kind.hp, it.routine.copy()) },
             items = items,
             cover = cover,
             zones = zones,
