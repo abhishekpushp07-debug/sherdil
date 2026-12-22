@@ -114,3 +114,23 @@ test('mortar: range and night limit', () => {
     assert.equal(outside.maxHp - outside.hp, 40, 'splash can reach a target the mortar could not select');
   }
 });
+
+test('mortar: shells land 0.15 s apart', () => {
+  const world = mortarRange(8);
+  tickRange(world);
+  const fuses = world.blasts.map(({ total }) => total);
+  assert.deepEqual(fuses, [0.9, 1.05, 1.2, 1.35]);
+
+  const landed: number[] = [];
+  while (world.tick < 45 && world.blasts.length > 0) {
+    tickRange(world);
+    for (const event of world.events) {
+      if (event.type === 'boom' && event.tag === 'mortar') landed.push(world.tick * DT);
+    }
+  }
+  assert.equal(landed.length, fuses.length);
+  for (const [i, fuse] of fuses.entries()) {
+    const elapsed = landed[i]!;
+    assert.ok(elapsed >= fuse - 1e-9 && elapsed <= fuse + DT + 1e-9, `shell ${i + 1}: ${elapsed} s`);
+  }
+});
