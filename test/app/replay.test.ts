@@ -409,11 +409,11 @@ test('replay: short gaps preserve old logs and the full boss run under 20 KiB', 
   // Code 1089 and the three-digit gap 2 from an earlier full-gap writer.
   const old = JSON.stringify({ ...log, entries: 'RBAAC' });
   assert.deepEqual(unpackLog(old), { kind: 'ok', log: { ...log, entries: [log.entries[0]] } });
-  // Boosted volleys can now finish the boss before 13,500 ticks. Retain the
-  // complete boss replay and check a longer campaign run against the same cap.
-  for (const mission of [10, 19]) {
-    const { log: captured, world } = recordBot(mission, 1999);
-    assert.equal(world.status, 'won');
+  // The anchored Commander changes the path of the original 1999 replay.
+  // Keep that entire run, a boss victory and a 13,500+ tick campaign victory.
+  for (const [mission, seed, status] of [[10,1999,'lost'], [10,2001,'won'], [19,1999,'won']] as const) {
+    const { log: captured, world } = recordBot(mission, seed);
+    assert.equal(world.status, status);
     assert.equal(captured.end, world.tick);
     if (mission === 19) assert.ok(world.tick >= 13500);
     const text = packLog(captured);

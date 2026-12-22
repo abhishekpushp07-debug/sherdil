@@ -27,8 +27,8 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.21 [SOL] [T1] Check its health table
 - [x] P049.22 [SOL] [T1] Run the izzat check
 - [x] P049.23 [SOL] [T5] Regenerate its picture
+- [x] P049.27 [SOL] [T1] Refresh the two shield mission records
 - [ ] P049.24 [SOL] [T5] Write the as-built note
-- [ ] P049.27 [SOL] [T1] Refresh the two shield mission records
 - [ ] P049.25 [SOL] [T2] Phase gate: Enemy: Boss Commander
 
 ### P049.01  Check Boss Commander numbers against the design   [SOL] [T1]
