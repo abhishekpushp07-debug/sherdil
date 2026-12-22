@@ -94,3 +94,13 @@ test('fx: no blood for drone or bunker', () => {
   fxStep(control, [kill()]);
   assert.equal(control.decals.length, 1);
 });
+
+test('fx: our soldiers never bleed', () => {
+  const fx = fxNew();
+  for (const amount of [1, 12, 90]) {
+    fxStep(fx, [{ type: 'hurt', amount }]);
+    assert.deepEqual(fx.decals, []);
+    assert.deepEqual(fx.sparks, []);
+    assert.ok(fx.hurt > 0);
+  }
+});

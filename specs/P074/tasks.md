@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.04 [SOL] [T1] Put blood amounts in one table
 - [x] P074.05 [SOL] [T1] Spray and stain from the table
 - [x] P074.06 [SOL] [T1] Keep drone and bunker bloodless
-- [ ] P074.07 [SOL] [T1] Keep our soldiers bloodless
+- [x] P074.07 [SOL] [T1] Keep our soldiers bloodless
 - [ ] P074.08 [SOL] [T1] Switch blood off at once
 - [ ] P074.09 [SOL] [T5] Wire the blood setting to effects
 - [ ] P074.10 [SOL] [T1] Cap stains at 220
