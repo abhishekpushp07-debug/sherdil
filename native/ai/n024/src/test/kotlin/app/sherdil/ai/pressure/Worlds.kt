@@ -1,0 +1,22 @@
+package app.sherdil.ai.pressure
+
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
+
+/** An empty field of 100 metres with the soldier, who holds the rifle and faces north. */
+internal fun field(soldier: Vec2 = Vec2(50.0, 50.0), seed: Long = 7) =
+    World(seed, Size(100.0, 100.0), Soldier(0, soldier, 100.0), nextId = 1).also { it.soldier[Slot.LONG0] = it.newGun(Weapon.INSAS) }
+
+internal fun World.man(x: Double, y: Double, kind: FoeKind = FoeKind.BANDOOKCHI): Foe = foe(addFoe(kind, Vec2(x, y)))!!
+
+/** A piece from its west, north, east and south edges. */
+internal fun World.piece(kind: CoverKind, west: Double, north: Double, east: Double, south: Double) =
+    addCover(kind, Shape.Box(west, north, east - west, south - north))
