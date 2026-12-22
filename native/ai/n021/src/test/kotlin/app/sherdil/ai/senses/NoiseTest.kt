@@ -177,19 +177,39 @@ class NoiseTest {
     }
 
     @Test
-    fun `Noise · the larger noise wins a tick and a later one replaces it`() {
-        val near = Vec2(50.0, 218.0)
-        val loud = noise(Vec2(50.0, 200.0), 80.0)
-        val quiet = noise(near, 14.0)
-        for (order in listOf(arrayOf(loud, quiet), arrayOf(quiet, loud), arrayOf(loud, noise(near, 80.0)))) {
-            val world = duel(30.0)
+    fun `Noise · he follows what is loudest at his ear`() {
+        // The foe stands at (50, 220). Loudness at the ear is the radius divided by the metres, and never by less than 1.
+        fun step(metres: Double, radius: Double) = Event.Step(0, Vec2(50.0, 220.0 + metres), Surface.GROUND, radius)
+        fun shot(metres: Double, radius: Double) = noise(Vec2(50.0, 220.0 - metres), radius)
+        class Case(val winner: Event, val loser: Event, val aware: Double, val kind: FoeKind, val asleep: Boolean = false)
+        val cases = listOf(
+            // The louder sound is farther away.
+            Case(shot(40.0, 150.0), step(2.0, 2.5), 70.0, FoeKind.BANDOOKCHI),
+            Case(step(6.0, 20.0), step(2.0, 2.5), 35.0, FoeKind.MACHINEGUN),
+            // Running feet close by drown a distant shot, which still alarms him.
+            Case(step(2.0, 14.0), shot(20.0, 80.0), 70.0, FoeKind.PEHREDAR),
+            // Nothing gets louder than at one metre.
+            Case(step(0.2, 3.0), step(1.0, 2.5), 35.0, FoeKind.RADIOWALA),
+            // A sleeper misses the feet, so he follows the shot.
+            Case(shot(20.0, 80.0), step(8.0, 14.0), 70.0, FoeKind.SARDAR, asleep = true),
+        )
+        for (case in cases) for (order in listOf(arrayOf(case.winner, case.loser), arrayOf(case.loser, case.winner))) {
+            val world = duel(30.0, case.kind).also { it.sense.asleep = case.asleep }
             world.hears(*order)
-            assertEquals(Heard(loud.at, 0, 80.0, 0.0), world.sense.heard)
-            world.hears()
-            assertEquals(0L, world.sense.heard?.tick)
-            world.hears(quiet)
-            assertEquals(Heard(near, 2, 14.0, 0.0), world.sense.heard)
+            val place = when (val sound = case.winner) { is Event.Step -> sound.at; else -> (sound as Event.Noise).at }
+            assertEquals(place, world.sense.heard?.at, "${case.kind} of ${order.toList()}")
+            assertEquals(case.aware, world.sense.aware)
+            assertTrue(world.events.filterIsInstance<Noticed>().all { it.at == place })
         }
+
+        // The first of two equal sounds wins. A later tick replaces what he remembers, even with a quieter sound.
+        val world = duel(30.0)
+        world.hears(step(1.0, 3.0), step(0.5, 3.0))
+        assertEquals(Vec2(50.0, 221.0), world.sense.heard?.at)
+        world.hears()
+        assertEquals(0L, world.sense.heard?.tick)
+        world.hears(step(2.0, 2.5))
+        assertEquals(Heard(Vec2(50.0, 222.0), 2, 2.5, 0.0), world.sense.heard)
     }
 
     @Test
