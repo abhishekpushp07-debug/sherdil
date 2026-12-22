@@ -1,0 +1,142 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Part
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+
+enum class Mood { CALM, ENGAGED, SEARCHING }
+
+/** Where the soldier was, the tick he was noticed there, and the message that carried the news. */
+data class Contact(val place: Vec2, val seen: Long, val message: Long) {
+    internal fun digest(into: Digest) = with(into) {
+        add(place)
+        add(seen)
+        add(message)
+    }
+}
+
+class Member internal constructor(val id: Long) {
+    /** What this man was told or called out himself. He acts on this and on his own senses, never on the squad's contact. */
+    var contact: Contact? = null
+        internal set
+    internal var voice = Voice.QUIET
+
+    internal fun copy() = Member(id).also {
+        it.contact = contact
+        it.voice = voice
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        addOptional(contact) { it.digest(this) }
+        add(voice)
+    }
+}
+
+/** Men who fight together. The members are in id order, and the fallen stay on the list. */
+class Squad internal constructor(val id: Long, val members: List<Member>) {
+    var state = Mood.CALM
+        internal set
+
+    /** The newest contact that a shout or a radio gave this squad. A man who missed it does not know it. */
+    var lastKnown: Contact? = null
+        internal set
+
+    /** How long the squad has fought since it was last calm. A search between two fights does not count. */
+    var combatTicks = 0
+        internal set
+
+    /** The most alarmed man sets the mood. A squad with nobody left to fight is calm. */
+    internal fun settleMood(highest: Alarm) {
+        val now = when {
+            highest >= Alarm.COMBAT -> Mood.ENGAGED
+            highest == Alarm.ALERT -> Mood.SEARCHING
+            else -> Mood.CALM
+        }
+        if (now == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
+        state = now
+        // While one man is still suspicious the squad remembers.
+        if (highest == Alarm.ROUTINE) {
+            lastKnown = null
+            combatTicks = 0
+            for (member in members) member.contact = null
+        }
+    }
+
+    internal fun copy() = Squad(id, members.map { it.copy() }).also {
+        it.state = state
+        it.lastKnown = lastKnown
+        it.combatTicks = combatTicks
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        addAll(members) { it.digest(this) }
+        add(state)
+        addOptional(lastKnown) { it.digest(this) }
+        add(combatTicks)
+    }
+}
+
+/** Every squad in the world, and what its men tell each other. */
+class Squads private constructor(private val plan: SquadPlan) : Part {
+    private val byId = sortedMapOf<Long, Squad>()
+    private val byFoe = hashMapOf<Long, Squad>()
+
+    /** One counter for everything that is said, so an id is never used twice. */
+    internal var nextMessage = 1L
+
+    /** In id order. */
+    val all: Collection<Squad> get() = byId.values
+
+    /** The squad of this foe. A man who appeared after this tick's AI stage has none until the next tick. */
+    operator fun get(foe: Foe): Squad? = byFoe[foe.id]
+
+    private fun add(squad: Squad) {
+        byId[squad.id] = squad
+        for (member in squad.members) byFoe[member.id] = squad
+    }
+
+    /** A man nobody planned for forms his own squad. */
+    internal fun enlist(world: World) {
+        for (foe in world.foes.filter { it.id !in byFoe }.sortedBy { it.id }) {
+            add(Squad(if (byId.isEmpty()) 1 else byId.lastKey() + 1, listOf(Member(foe.id))))
+        }
+    }
+
+    override fun copy() = Squads(plan).also { copy ->
+        all.forEach { copy.add(it.copy()) }
+        copy.nextMessage = nextMessage
+    }
+
+    override fun digest(into: Digest) = with(into) {
+        plan.digest(this)
+        addAll(all) { it.digest(this) }
+        add(nextMessage)
+    }
+
+    companion object {
+        internal const val NAME = "n025"
+
+        /** The squads the rules keep. Before the first tick of a world without a plan this only shows what they will be. */
+        fun of(world: World): Squads = world.parts[NAME] as Squads? ?: build(world, SquadPlan())
+
+        internal fun build(world: World, plan: SquadPlan) = Squads(plan).also { squads ->
+            for (squad in plan.squads) squads.add(Squad(squad.id, squad.members.sorted().map(::Member)))
+            squads.enlist(world)
+        }
+    }
+}
+
+/** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
+fun Rules.withSquads(minds: FoeMinds = NoMinds): Rules = this
+    .with(Stage.AI) { world ->
+        val squads = Squads.of(world)
+        world.parts[Squads.NAME] = squads
+        squads.enlist(world)
+    }
+    .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world, minds) }

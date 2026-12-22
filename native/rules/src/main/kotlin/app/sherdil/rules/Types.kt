@@ -74,7 +74,10 @@ sealed interface Action {
     val ticksLeft: Int
 
     data class Swap(val to: Slot, override val ticksLeft: Int) : Action
-    data class Reload(val stage: ReloadStage, override val ticksLeft: Int) : Action
+
+    /** The serial names the gun he is loading, so a reload never carries over to another one. */
+    data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
+
     data class Roll(val heading: Double, override val ticksLeft: Int) : Action
     data class Climb(override val ticksLeft: Int) : Action
 }
@@ -136,6 +139,9 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var bumped = false
 
     var action: Action? = null
+
+    /** The cover he is using, if any. */
+    var shelter: Shelter? = null
     var hand = Slot.LONG0
     private val guns = arrayOfNulls<Gun>(3)
     var ammo = Reserve()
@@ -173,6 +179,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         it.stride = stride
         it.bumped = bumped
         it.action = action
+        it.shelter = shelter
         it.hand = hand
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
@@ -197,12 +204,13 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         addOptional(action) {
             when (it) {
                 is Action.Swap -> { add(0); add(it.to) }
-                is Action.Reload -> { add(1); add(it.stage) }
+                is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
                 is Action.Roll -> { add(2); add(it.heading) }
                 is Action.Climb -> add(3)
             }
             add(it.ticksLeft)
         }
+        addOptional(shelter) { it.digest(this) }
         add(hand)
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
@@ -318,6 +326,11 @@ data class Input(
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
+    /** Held to stay behind cover. Letting go rises to look and shoot. */
+    val aad: Boolean = false,
+    val blind: Boolean = false,
+    val roll: Boolean = false,
+    val climb: Boolean = false,
     val dropPack: DropPack? = null,
 ) {
     internal fun digest(into: Digest) = with(into) {
@@ -332,6 +345,10 @@ data class Input(
         add(reload)
         add(drop)
         addOptional(take) { add(it) }
+        add(aad)
+        add(blind)
+        add(roll)
+        add(climb)
         addOptional(dropPack) {
             add(it.itemId)
             add(it.count)
@@ -346,6 +363,8 @@ interface Event {
 
     data class StanceChanged(val from: Stance, val to: Stance) : Event
     data object Tired : Event
+    data object Ducked : Event
+    data object Peeked : Event
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
     data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event

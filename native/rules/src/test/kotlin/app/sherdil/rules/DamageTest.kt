@@ -261,6 +261,15 @@ class DamageTest {
     }
 
     @Test
+    fun `Damage · nobody lives on rounding dust`() {
+        val world = duel(hp = 0.8)
+        applyHit(world, shot.copy(damage = 0.7))
+        applyHit(world, shot.copy(damage = 0.1))
+        assertEquals(0.0, world.foes[0].hp)
+        assertEquals(1, world.events.count { it is Event.Kill })
+    }
+
+    @Test
     fun `Damage · a hit without a victim or real damage changes nothing`() {
         val nothing = listOf(0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY)
         val hits = nothing.map { shot.copy(damage = it) } + nothing.map { shot.copy(scale = it) } +
@@ -275,5 +284,73 @@ class DamageTest {
         val world = duel(hp = 0.0)
         applyHit(world, shot)
         assertEquals(emptyList(), world.events, "The dead cannot be killed again")
+    }
+
+    @Test
+    fun `Damage · still and scoped doubles head chance`() {
+        val shots = 4000
+        fun share(weapon: Weapon, gait: Gait, byFoe: Boolean = false): Double {
+            val world = duel()
+            val (soldier, foe) = world.soldier to world.foes[0]
+            soldier.gait = gait
+            if (gait != Gait.STILL) foe.velocity = Vec2(0.0, 1.0)
+            repeat(shots) {
+                soldier.hp = 1000.0
+                foe.hp = 1000.0
+                if (byFoe) shootAt(world, foe, weapon, soldier, chance = 1.0) else shootAt(world, soldier, weapon, foe, chance = 1.0)
+            }
+            val hits = world.events.filterIsInstance<Event.Hit>()
+            assertEquals(shots, hits.size)
+            return hits.count { it.head } / shots.toDouble()
+        }
+        assertEquals(0.2, share(Weapon.DMR, Gait.WALK), 0.025)
+        assertEquals(0.4, share(Weapon.DMR, Gait.STILL), 0.025)
+        assertEquals(0.7, share(Weapon.SNIPER, Gait.STILL), 0.025)
+        assertEquals(0.1, share(Weapon.INSAS, Gait.STILL), 0.025, "A rifle without a scope gains nothing")
+        assertEquals(0.0, share(Weapon.SHOTGUN, Gait.STILL))
+        assertEquals(0.4, share(Weapon.DMR, Gait.STILL, byFoe = true), 0.025, "The rule is the same for foes")
+        assertEquals(0.2, share(Weapon.DMR, Gait.WALK, byFoe = true), 0.025)
+    }
+
+    @Test
+    fun `Damage · only a round that reaches him rolls for the head`() {
+        fun draws(weapon: Weapon, chance: Double, wall: Boolean = false): Int {
+            val world = duel()
+            if (wall) world.addCover(CoverKind.BRICK_WALL, Shape.Box(8.0, 9.0, 4.0, 1.0))
+            val fresh = world.rng.copy()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance)
+            val next = world.rng.copy().next()
+            return generateSequence { fresh.next() }.take(9).indexOf(next)
+        }
+        assertEquals(2, draws(Weapon.INSAS, chance = 1.0), "One for the hit and one for the head")
+        assertEquals(2, draws(Weapon.SHOTGUN, chance = 1.0), "A gun that never strikes the head draws all the same")
+        assertEquals(1, draws(Weapon.INSAS, chance = 1.0, wall = true))
+        assertEquals(3, draws(Weapon.INSAS, chance = 0.0), "One for the miss and two for where it lands")
+    }
+
+    @Test
+    fun `Damage · distance weakens damage like accuracy`() {
+        assertEquals(listOf(27.0, 27.0), listOf(5.0, 45.0).map { damageAt(Weapon.INSAS, it) })
+        assertEquals(9.45, damageAt(Weapon.INSAS, 110.0), 1e-9)
+        assertEquals(0.0, damageAt(Weapon.INSAS, 127.0))
+        assertEquals(30.3, damageAt(Weapon.AK, 45.0), 0.05)
+
+        for (weapon in Weapon.entries) {
+            assertEquals(weapon.damage, damageAt(weapon, weapon.bestRange), "$weapon at its best range")
+            assertEquals(weapon.damage * 0.35, damageAt(weapon, weapon.maxRange * 1.0000001), 1e-4, "$weapon at its greatest range")
+            assertEquals(0.0, damageAt(weapon, weapon.maxRange * 1.16), "$weapon beyond it")
+        }
+        // High ground carries a round farther. It never makes it stronger than the weapon.
+        assertEquals(27.0, damageAt(Weapon.INSAS, 5.0, boost = 1.15))
+        assertEquals(27.0, damageAt(Weapon.INSAS, 45.0 * 1.15, boost = 1.15), 1e-9)
+
+        val field = Scenario("field", Size(20.0, 200.0), Vec2(10.0, 150.0), foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 105.0)))).world(seed = 7)
+        fun chanceAt(metres: Double): Double {
+            field.foes[0].pos = Vec2(10.0, 150.0 - metres)
+            return hitChance(field, field.soldier, field.foes[0], Weapon.INSAS)
+        }
+        for (metres in listOf(60.0, 80.0, 110.0, 127.0)) {
+            assertEquals(damageAt(Weapon.INSAS, metres) / 27.0, chanceAt(metres) / chanceAt(45.0), 1e-9, "Both fade alike at $metres m")
+        }
     }
 }

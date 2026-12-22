@@ -76,5 +76,77 @@ class SlotsTest {
         }
         val named = listOf(Weapon.PISTOL, Weapon.KHUKRI, Weapon.INSAS, Weapon.LMG, Weapon.ROCKET)
         assertEquals(listOf(12, 12, 18, 26, 27), named.map(::swapTicks))
+
+        // The gun he draws sets the time, not the one he puts away.
+        val world = duel()
+        putGun(world.soldier, world.newGun(Weapon.LMG))
+        for ((slot, ticks) in listOf(Slot.LONG1 to 26, Slot.SIDE to 12, Slot.LONG0 to 18, Slot.KHUKRI to 12)) {
+            val took = (1..60).first {
+                world.play(Input(holdFire = true, swap = slot.takeIf { _ -> it == 1 }))
+                world.soldier.hand == slot
+            }
+            assertEquals(ticks, took, "$slot")
+        }
+    }
+
+    @Test
+    fun `Slots · swapping blocks fire until done`() {
+        val world = duel()
+        val soldier = world.soldier
+        while (world.play().none { it is Event.Shot }) assertTrue(world.tick < 60, "The rifle never fired")
+        val rifle = soldier.gun!!
+        val rounds = rifle.rounds
+        val pistol = soldier[Slot.SIDE]!!
+
+        for (tick in 1..12) {
+            assertSame(rifle, soldier.gun, "Still the rifle before tick $tick")
+            assertTrue(world.play(Input(swap = Slot.SIDE)).none { it is Event.Shot }, "A shot in tick $tick of the swap")
+        }
+        assertSame(pistol, soldier.gun)
+        assertNull(soldier.action)
+        assertEquals(rounds, rifle.rounds)
+
+        // Its 0.2 seconds of settling start only now that it is in his hand.
+        val first = (1..60).first { world.play(Input(swap = Slot.SIDE)).any { event -> event is Event.Shot } }
+        assertEquals(6, first)
+        assertEquals(Weapon.PISTOL, world.events.filterIsInstance<Event.Shot>().single().weapon)
+        assertEquals(12, pistol.rounds)
+    }
+
+    @Test
+    fun `Slots · asking for an empty place changes nothing`() {
+        val asking = duel()
+        val plain = duel()
+        repeat(60) {
+            assertEquals(plain.play(), asking.play(Input(swap = Slot.LONG1)))
+            assertNull(asking.soldier.action)
+        }
+        assertTrue(asking.soldier.gun!!.rounds < 20, "He fires all the while")
+    }
+
+    @Test
+    fun `Slots · a dead man changes no gun`() {
+        val fallen = duel().also { it.soldier.hp = 0.0 }
+        fallen.play(Input(swap = Slot.SIDE))
+        assertNull(fallen.soldier.action)
+
+        val halfway = duel()
+        repeat(11) { halfway.play(Input(swap = Slot.SIDE)) }
+        halfway.soldier.hp = 0.0
+        halfway.play(Input(swap = Slot.SIDE))
+        assertEquals(Slot.LONG0, halfway.soldier.hand)
+    }
+
+    @Test
+    fun `Slots · sidearm draw beats every long reload`() {
+        // One reload action, which for the shotgun is one shell.
+        val reloads = Design.table("weapons").asJsonArray.associate { it.asJsonObject.need("id").asString to it.asJsonObject.need("reload").asBigDecimal }
+        val long = Weapon.entries.filter(Slot.LONG0::fits)
+        assertEquals(10, long.size, "Launchers count too")
+        val draw = swapTicks(Weapon.PISTOL)
+        for (gun in long) {
+            assertTrue(draw < exactTicks(reloads.getValue(gun.id)), "${gun.id} by the table")
+            assertTrue(draw < reloadTicks(gun), "${gun.id} in play")
+        }
     }
 }

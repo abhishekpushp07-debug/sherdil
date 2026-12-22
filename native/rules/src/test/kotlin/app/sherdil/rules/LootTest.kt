@@ -250,22 +250,22 @@ class LootTest {
 
     @Test
     fun `Loot · a belt reload past its middle keeps the gun in his hands`() {
-        fun taken(reload: Action.Reload): World {
+        fun taken(stage: ReloadStage, ticksLeft: Int): World {
             val world = world(lying(3, "ak", 1.5))
             world.soldier[Slot.LONG0] = world.newGun(Weapon.LMG, rounds = 10)
             world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
             world.soldier.ammo.add(Calibre.MM762, 100)
-            world.soldier.action = reload
+            world.soldier.action = Action.Reload(world.soldier.gun!!.serial, stage, ticksLeft)
             rules.step(world, Input(take = 3))
             assertEquals(100, world.soldier.ammo[Calibre.MM762])
             return world
         }
-        val late = taken(Action.Reload(ReloadStage.MID, 60))
+        val late = taken(ReloadStage.MID, 60)
         assertEquals(Weapon.LMG to listOf("ak"), late.soldier.gun?.weapon to late.items.map { it.itemId })
         assertEquals(emptyList(), late.trades())
-        assertEquals<Action?>(Action.Reload(ReloadStage.MID, 59), late.soldier.action)
+        assertEquals(59, (late.soldier.action as? Action.Reload)?.ticksLeft)
 
-        val early = taken(Action.Reload(ReloadStage.START, 150))
+        val early = taken(ReloadStage.START, 150)
         assertEquals(Weapon.AK to null, early.soldier.gun?.weapon to early.soldier.action)
         assertEquals(listOf(Event.Dropped("lmg", 1), Event.Picked("ak", 1)), early.trades())
         assertEquals(10, early.items.single().gun?.rounds)
