@@ -210,4 +210,47 @@ class SightTest {
         val back = bulletPath(field(crate, hut, brick, farCrate), to, 1.0, from, 1.0, 2)
         assertEquals(listOf(2L, 3L), back.crossed.map { it.id })
     }
+
+    @Test
+    fun `Los · grid and brute force agree`() {
+        val rng = Rng(7)
+        val cover = (1L..150L).map { id ->
+            val x = rng.between(3.0, 57.0)
+            val y = rng.between(3.0, 117.0)
+            if (id % 2 == 0L) piece(CoverKind.HUT_WALL, Shape.Box(x, y, rng.between(0.5, 3.0), rng.between(0.5, 3.0)), id)
+            else piece(CoverKind.CRATE, Shape.Circle(x, y, rng.between(0.5, 2.0)), id)
+        }
+        val world = field(*cover.toTypedArray())
+        fun clearRays(): Int {
+            val rays = Rng(19)
+            fun point() = Vec2(rays.between(0.0, 60.0), rays.between(0.0, 120.0))
+            return (1..2000).count { ray ->
+                val from = point()
+                val to = point()
+                val eye = rays.between(0.3, 2.5)
+                val target = rays.between(0.3, 2.5)
+                val clear = lineOfSight(world, from, eye, to, target)
+                assertEquals(lineOfSightByHand(world, from, eye, to, target), clear, "Ray $ray")
+                clear
+            }
+        }
+        val before = clearRays()
+        assertTrue(before in 200..1800, "$before clear rays prove little")
+        for (piece in world.cover.take(10)) damageCover(world, piece.id, piece.hp)
+        assertEquals(140, world.cover.size)
+        assertTrue(clearRays() > before)
+
+        // A long wall lies in several cells, but a round goes through it once.
+        val long = field(piece(CoverKind.CRATE, Shape.Box(10.0, 8.0, 30.0, 2.0)))
+        assertEquals(Trace(null, 0.5, listOf(1)), trace(bulletPath(long, Vec2(1.0, 9.0), 1.0, Vec2(55.0, 9.0), 1.0, 1)))
+        // This line leaves a column so close to a corner that rounding once put it in the wrong row.
+        val corner = field(piece(CoverKind.BRICK_WALL, Shape.Box(20.0, 10.0, 0.5, 0.6)))
+        val from = Vec2(26.9, 4.7)
+        val to = Vec2(6.199999999999999, 20.6)
+        assertEquals(false, lineOfSightByHand(corner, from, STAND, to, STAND))
+        assertEquals(false, lineOfSight(corner, from, STAND, to, STAND))
+        // The grid saves work only if it leaves out what is far from the line.
+        val far = field(piece(CoverKind.BRICK_WALL, Shape.Circle(4.0, 46.0, 1.0)))
+        assertEquals(emptyList(), far.grid.along(Vec2(1.0, 1.0), Vec2(55.0, 55.0)))
+    }
 }
