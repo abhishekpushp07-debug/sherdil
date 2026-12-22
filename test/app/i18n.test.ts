@@ -127,3 +127,13 @@ test('i18n: every screen key is in the table', () => {
     .map((key) => `${id}: ${key}`));
   assert.deepEqual(missing, []);
 });
+
+test('i18n: phrasing has no plural forms', () => {
+  const counted = Object.entries(STRINGS)
+    .filter(([, row]) => row[2].includes('(s)') || row[2].startsWith('1 '))
+    .map(([key]) => key);
+  assert.deepEqual(counted, []);
+
+  const guidance = readFileSync(new URL('../../AGENTS.md', import.meta.url), 'utf8');
+  assert.match(guidance, /Kills: 5/);
+});

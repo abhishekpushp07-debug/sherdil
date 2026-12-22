@@ -14,6 +14,8 @@ You are finishing a 2D phone game. The rules of the game already work and are te
 9. **Izzat.** Never add a real name, a civilian target, a religious or national marker on an enemy, or blood on our own soldiers. See `docs/IZZAT.md`.
 10. **Report.** End with: files changed, the Check and its real output, and anything you noticed but did not touch.
 
+Use a label followed by a number for every count, as in `Kills: 5`.
+
 ## Commands
 | Command | Cost | When |
 |---|---|---|

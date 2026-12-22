@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.13 [SOL] [T1] Move battle screen words into keys
 - [x] P015.14 [SOL] [T1] Move remaining screen words into keys
 - [x] P015.15 [SOL] [T1] Check every screen key exists (repaired)
-- [ ] P015.16 [SOL] [T1] Forbid plural tricks in strings
+- [x] P015.16 [SOL] [T1] Forbid plural tricks in strings
 - [ ] P015.17 [SOL] [T5] Show a Devanagari font sample
 - [ ] P015.18 [SOL] [T1] Decide whether a string overflows
 - [ ] P015.19 [SOL] [T1] Measure every screen in three languages
