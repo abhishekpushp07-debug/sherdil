@@ -224,7 +224,7 @@ export function drawWorld(
     else if (s.side === 'us') { line(c, x, y, x - s.vel.x * 0.034, y - s.vel.y * 0.034, '#f39c12', 5); line(c, x, y, x - s.vel.x * 0.02, y - s.vel.y * 0.02, '#fff7cc', 2.5); }
     else { disc(c, x, y, 5.5, PAL.red, '#5e0f0f', 1.5); }
   }
-  for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? '#fff3b0' : PAL.red, 4); c.globalAlpha = 1; }
+  for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : PAL.red, 4); c.globalAlpha = 1; }
   for (const s of fx.sparks) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
   for (const b of fx.booms) { const f = b.age / 0.4; c.globalAlpha = 1 - f; disc(c, b.x - cam.x, b.y - cam.y, b.r * (0.5 + 0.5 * f), '#f6b93b'); disc(c, b.x - cam.x, b.y - cam.y, b.r * 0.4 * (1 - f), PAL.white); c.globalAlpha = 1; }
 

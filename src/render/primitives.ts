@@ -8,7 +8,7 @@ export const PAL = {
   foe: '#8a6f4d', foeDark: '#4a3a28', foeFast: '#7a2e2e', foeHeavy: '#3d3d46', foeSniper: '#39472f', foeGun: '#5c5340',
   blood: '#9b1c1c', bloodDark: '#5e0f0f',
   josh: '#f39c12', red: '#d63031', green: '#27ae60', white: '#ffffff', ink: '#1c2530',
-  saffron: '#ff9933', flagGreen: '#138808', navy: '#000080',
+  rail: '#fff3b0', saffron: '#ff9933', flagGreen: '#138808', navy: '#000080',
   warn: 'rgba(214,48,49,0.9)', ours: 'rgba(243,156,18,0.9)', night: 'rgba(8,14,30,0.86)',
   bag: '#c9b48a', bagDark: '#9c8963', wood: '#6b4a2f', burnt: '#2b2623', ice: 'rgba(170,215,240,0.55)',
 } as const;

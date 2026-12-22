@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.22 [SOL] [T5] Look at the range pictures
 - [x] P033.23 [SOL] [T5] Write the as-built note
 - [x] P033.24 [SOL] [T1] Run the izzat check on new text
+- [x] P033.26 [SOL] [T1] Keep the pale tracer colour identical in design and rendering
 - [ ] P033.25 [SOL] [T2] Phase gate: Weapon: Sniper
 
 ### P033.01  Check Sniper numbers against the design   [SOL] [T1]
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P033.26  Keep the pale tracer colour identical in design and rendering   [SOL] [T1]
+Goal:   Point the effect row and renderer to one shared named colour.
+Read:   src/render/primitives.ts, src/render/draw.ts, design/effects.json
+Change: src/render/primitives.ts, src/render/draw.ts, design/effects.json
+Do:     Promote the existing yellow tint into the palette and apply it unchanged.
+Check:  npm run test:one -- "effects: sniper has a fire row"
+Expect: The fire row points to a valid palette colour with the observed size and life.
+If stuck: Keep the same indicators in both game views.
