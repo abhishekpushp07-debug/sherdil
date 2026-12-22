@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DataTexture } from 'three';
 import { makeTruck } from '../../src/render/valley/object-structures.ts';
 import { release } from '../../src/render/valley/release.ts';
 
@@ -51,7 +52,7 @@ test('truck: wheel arches, packed snow and a cab step meet the chassis on each s
 test('truck: worn steel shares a small colour and bump atlas within the same draw', () => {
   const a = makeTruck(1,1), b = makeTruck(2.3,7);
   const map = a.material.map;
-  assert.ok(map && map === b.material.map && map === a.material.bumpMap);
+  assert.ok(map instanceof DataTexture && map === b.material.map && map === a.material.bumpMap);
   assert.deepEqual([map.image.width,map.image.height],[128,128]);
   assert.equal(a.geometry.groups.length,0);
   const uv = a.geometry.getAttribute('uv');
@@ -128,5 +129,22 @@ test('truck: cargo boards and stacked crates retain grain beneath the hold-down 
   assert.ok(crate && gate);
   assert.deepEqual([...boards].sort(),[-1,1]);
   assert.deepEqual([...straps].sort(),[-1,1]);
+  release(truck);
+});
+
+test('truck: inner skirts close the wheel wells and bezels surround both lamp lenses', () => {
+  const truck = makeTruck(1,9);
+  const pos = truck.geometry.getAttribute('position');
+  for (const side of [-1,1]) {
+    const skirt = new Set<number>(), lamp = new Set<number>();
+    for (let i = 0; i < pos.count; i++) {
+      const x = side*pos.getX(i)/.96, y = pos.getY(i), z = pos.getZ(i)/.96;
+      if (Math.abs(x-.465) < .001 && y < .32 && Math.abs(z) > .7) skirt.add(Math.sign(z));
+      const d = Math.hypot(x-.334,y-.481);
+      if (z < -.865 && d < .06) lamp.add(Math.round(d*1000));
+    }
+    assert.deepEqual([...skirt].sort(),[-1,1]);
+    assert.ok(lamp.has(0) && lamp.has(43) && lamp.has(56));
+  }
   release(truck);
 });

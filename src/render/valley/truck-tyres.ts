@@ -60,6 +60,15 @@ export function guard(parts: Parts, side: number, z: number, r: number, paint: P
   }
   arch.computeVertexNormals();
   part(parts,arch,paint);
+  const skirt = new PlaneGeometry(1,1);
+  const edge = skirt.getAttribute('position');
+  for (let i = 0; i < edge.count; i++) {
+    const top = edge.getY(i) > 0;
+    const depth = z - side*edge.getX(i)*(top ? .385 : .48);
+    edge.setXYZ(i,side*.465*r,(top ? .39 : .312)*r,depth*r);
+  }
+  skirt.computeVertexNormals();
+  part(parts,skirt,'#282922');
 
   // Windblown snow caught at the sidewalls. Bury the perimeter slightly
   // in the terrain so those edges do not lift off the ground.
@@ -74,5 +83,5 @@ export function guard(parts: Parts, side: number, z: number, r: number, paint: P
       (z+side*row*(.16+.04*spread))*r);
   }
   bank.computeVertexNormals();
-  part(parts,bank,'#a9b7bd');
+  part(parts,bank,'#8b979d');
 }

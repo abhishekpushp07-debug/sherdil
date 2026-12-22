@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, CylinderGeometry, MathUtils, PlaneGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, CircleGeometry, Color, CylinderGeometry, MathUtils, PlaneGeometry, RingGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { block, grain, link, part, type Paint, type Parts } from './object-geometry.ts';
 import { boards, finishTruck } from './truck-finish.ts';
@@ -96,8 +96,17 @@ export function makeTruck(radius: number, seed: number) {
     },side);
     link(parts, [side * 0.075 * r, 0.692 * r, (windscreenZ(0.692) - 0.007) * r],
       [side * 0.241 * r, 0.731 * r, (windscreenZ(0.731) - 0.007) * r], 0.005 * r, '#383b34', 4);
-    const lamp = new CylinderGeometry(0.056 * r, 0.056 * r, 0.027 * r, 12).rotateX(Math.PI / 2);
-    part(parts, lamp.translate(side * 0.334 * r, 0.481 * r, -0.853 * r), side > 0 ? '#b5b2a0' : '#444643');
+    const x = side*.334*r, y = .481*r;
+    const lamp = new CylinderGeometry(.056*r,.056*r,.027*r,9,1,true).rotateX(Math.PI/2);
+    part(parts,lamp.translate(x,y,-.853*r),'#393d35');
+    const bezel = new RingGeometry(.043*r,.056*r,9).rotateY(Math.PI);
+    part(parts,bezel.translate(x,y,-.8665*r),'#6f7062');
+    const lens = new CircleGeometry(.043*r,9).rotateY(Math.PI);
+    part(parts,lens.translate(x,y,-.8665*r),(color,px,py) => {
+      const centre = Math.hypot(px-x,py-y) < .02*r;
+      color.setHex(side > 0 ? 0xffe4bd : 0x868775);
+      color.multiplyScalar(centre ? 1.13 : py > y ? .48 : .21);
+    });
   }
   const hatch = new BoxGeometry(0.84 * r, 0.19 * r, 0.035 * r).rotateX(-0.23);
   part(parts, hatch.translate(0, 0.48 * r, 0.875 * r), '#746146');
