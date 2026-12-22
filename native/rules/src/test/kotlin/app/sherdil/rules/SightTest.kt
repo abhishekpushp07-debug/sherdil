@@ -168,6 +168,7 @@ class SightTest {
         for (face in listOf(19.0, 21.0)) assertEquals(false, seen(hill(face, 6.0), target = STAND), "Only the face at $face is raised")
 
         assertEquals(false, seen(hill(from.x, -2.0), target = STAND), "He looks out of a pit")
+        assertEquals(false, seen(Zone(Shape.Box(5.0, 5.0, 30.0, 10.0), Surface.GROUND, -2.0)), "Level ground is level at any height")
 
         // From three metres up he looks down behind the wall that shelters a crouched man.
         val close = piece(CoverKind.STONE_WALL_LOW, Shape.Box(27.0, 8.0, 2.0, 4.0))
@@ -390,6 +391,12 @@ class SightTest {
         assertEquals(true, seen(dip, 45.0, STAND, 55.0, PRONE))
         val high = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(50.0, 45.0, 1.0, 10.0)), zones = listOf(strip(0.0, 100.0, 5.0)))
         assertEquals(listOf(true, false), listOf(STAND, PRONE).map { seen(high, 10.0, STAND, 90.0, it) })
+
+        // A thing that lies on the ground is seen and hit there, whether or not the map has a hill elsewhere.
+        val faraway = Zone(Shape.Box(0.0, 0.0, 5.0, 5.0), Surface.GROUND, 6.0)
+        for (world in listOf(field(), field(zones = listOf(faraway)), field(zones = listOf(strip(0.0, 100.0, 5.0))))) {
+            for ((eye, target) in listOf(STAND to 0.0, 0.0 to STAND, 0.0 to 0.0)) assertEquals(true, seen(world, 10.0, eye, 90.0, target), "$eye to $target")
+        }
 
         // The first zone that holds a place gives its height, so a cutting listed first opens the hill.
         val hill = strip(40.0, 60.0, 6.0)

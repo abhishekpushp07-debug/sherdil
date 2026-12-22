@@ -18,9 +18,6 @@ private const val LAMP_METRES = 10.0
 private const val SOLDIER_SIGHT = 340.0
 private const val HALVED = 0.5
 
-/** A line that reaches a corner within this share of its length touches it. */
-private const val CORNER = 1e-12
-
 /** How far along the line it first touches the shape, from 0 to 1, or null. Starting inside gives 0. */
 fun crossing(from: Vec2, to: Vec2, shape: Shape): Double? {
     if (from in shape) return 0.0
@@ -35,7 +32,7 @@ private fun touches(from: Vec2, to: Vec2, shape: Shape): Boolean {
     val dy = to.y - from.y
     val enter = shape.enter(from, dx, dy)
     val leave = shape.leave(from, dx, dy)
-    return enter <= leave + CORNER && enter <= 1.0 && leave >= 0.0
+    return enter <= leave + SLIVER && enter <= 1.0 && leave >= 0.0
 }
 
 private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
@@ -56,10 +53,11 @@ private fun obstructed(
         if (terrain.level && min(eye, target) > height) continue
         // A man can always look and shoot out of the piece he touches.
         val near = crossing(from, to, piece.shape)?.takeIf { it > 0.0 } ?: continue
-        val behind = crossing(to, from, piece.shape) ?: continue
-        val sheltered = behind * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground, farGround) &&
-            target <= height + terrain.height(between(to, from, behind))
-        val at = terrain.meets(from, eye, to, target, height, near, max(near, 1 - behind)) ?: if (sheltered) near else continue
+        val far = piece.shape.leave(from, to.x - from.x, to.y - from.y).coerceIn(near, 1.0)
+        // Just inside the far face, so an edge shared with a zone never counts the ground beyond it.
+        val sheltered = (1 - far) * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground, farGround) &&
+            target <= height + terrain.height(between(from, to, far - SLIVER))
+        val at = terrain.meets(from, eye, to, target, height, near, far) ?: if (sheltered) near else continue
         if (contacts == null) return true
         contacts += Contact(at, piece)
     }
@@ -67,7 +65,8 @@ private fun obstructed(
 }
 
 /**
- * Where the ground itself stops the line, or null. A man leans over the ledge he stands on, so within his reach
+ * Where the line goes below the ground, or null. Unlike cover, bare ground does not stop a line that only touches it.
+ * A man leans over the ledge he stands on, so within his reach
  * the ground stops nothing unless it rises above his feet. Without this nobody could defend a roof.
  */
 private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double): Double? {
@@ -77,7 +76,7 @@ private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight:
     val eye = ground + fromHeight
     val target = farGround + toHeight
     fun stop(start: Double, end: Double, a: Double = eye, b: Double = target) =
-        if (start < end) terrain.meets(from, a, to, b, above = 0.0, start, end) else null
+        if (start < end) terrain.meets(from, a, to, b, above = -2 * HAIR, start, end) else null
 
     val stop = stop(0.0, 1.0) ?: return null
     val looksDown = ground >= farGround
