@@ -146,3 +146,16 @@ export function decodeSave(raw: string | null): Decoded {
   const save = migrate(value);
   return save ? { kind: 'ok', save } : { kind: 'invalid' };
 }
+
+/** Repair parsed data field by field. Storage acceptance is handled by decodeSave. */
+export function validate(raw: unknown, nowIso: string): Save {
+  const save = newSave(nowIso);
+  if (!record(raw)) return save;
+
+  if (language(raw.lang)) save.lang = raw.lang;
+  for (const flag of ['blood', 'sound', 'music', 'vibrate', 'adsPersonal'] as const) {
+    const value = raw[flag];
+    if (typeof value === 'boolean') save[flag] = value;
+  }
+  return save;
+}

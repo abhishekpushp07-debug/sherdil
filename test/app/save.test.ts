@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decodeSave, migrate, newSave, type Save } from '../../src/app/save.ts';
+import { decodeSave, migrate, newSave, validate, type Save } from '../../src/app/save.ts';
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
@@ -30,6 +30,18 @@ test('save: new save is empty', () => {
   assert.equal(save.adsPersonal, false);
   assert.deepEqual(save.owned, { uniforms: ['jungle'], guns: ['steel'], helmets: ['standard'] });
   assert.deepEqual(save.wearing, { uniform: 'jungle', gun: 'steel', helmet: 'standard' });
+});
+
+const repairTime = '2026-01-02T03:04:05.000Z';
+
+test('save validate: flags', () => {
+  for (const raw of [null, 12, []]) assert.deepEqual(validate(raw, repairTime), newSave(repairTime));
+  const mixed = { lang: 7, blood: 'false', sound: false, music: false, vibrate: false, adsPersonal: true };
+  assert.deepEqual(validate(mixed, repairTime), {
+    ...newSave(repairTime), sound: false, music: false, vibrate: false, adsPersonal: true,
+  });
+  assert.equal(validate({ lang: 2, blood: false }, repairTime).lang, 2);
+  assert.equal(validate({ lang: 1, blood: false }, repairTime).blood, false);
 });
 
 test('new profiles never share mutable progress, inventory or settings', () => {
