@@ -66,6 +66,15 @@ Agreed after the start, because the director (N027) sits above the other enemy p
 | N024 | `Pressure.of(world).hold`. While it is true, no new flank, push or grenade starts. Running ones finish. |
 | N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. `arrive(world, squad, at)` places it. Only the director calls it. |
 
+Also agreed between the phases:
+
+| Phase | Provides | For |
+|---|---|---|
+| N010 | `applyHit` refuses everything the soldier does to a foe with `surrendered` set: gun, blade and blast. | N026 |
+| N023 | `coverScore(world, foe, threat, spot)`, public and pure. A writable `spot` for each foe, to which he runs and from which he fights. A writable `holds`: he keeps his spot, stays down 0.8 s between bursts and may fire blind at his last known place. | N025 |
+| N024 | One event for each explosion with thrower, place, radius and the tick it left the hand. A blast hit can be told from a gunshot. | N026 |
+| N026 | Works on far men too, because a squad can break anywhere. It moves a man who runs for an exit, so N027 leaves him alone. | N027 |
+
 The clock asks for the player's input once for each tick that is really played: `GameClock.advance(nanos, { tick -> input })`.
 
 When you need something that is not merged yet, first fetch its branch and merge it into yours. If it does not exist, write against the signature above with a small fake in your test, and note the pocket as waiting for a rerun.
