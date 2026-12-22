@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { botInput } from '../../src/core/bot.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { fingerprint } from '../../src/core/run.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
 import { BLOOD, boomPose, drawBursts, drawHurt, drawStains, fxNew, fxStep, fxWatch, hurtAlpha, setBlood, stainAlpha } from '../../src/render/fx.ts';
@@ -315,4 +317,26 @@ test('fx: a quiet field has no effects', () => {
   assert.equal(fx.rails.length, 0);
   assert.equal(fx.hurt, 0);
   assert.ok(fx.shake < 0.5);
+});
+
+test('fx: effects never change the fingerprint', () => {
+  const mission = missionById(10);
+  const loadout = expectedLoadout(10);
+  const duration = Math.round(90 / DT);
+  function run(feedEffects: boolean): string {
+    const w = createWorld(mission, 1999, loadout);
+    const fx = fxNew();
+    if (feedEffects) fxWatch(fx, w);
+    while (w.tick < duration && (w.status === 'playing' || w.status === 'choosing')) {
+      const before = w.tick;
+      step(w, botInput(w));
+      if (feedEffects && w.tick !== before) {
+        fxStep(fx, w.events, w.p.pos, w.blasts);
+        fxWatch(fx, w);
+      }
+    }
+    assert.equal(w.tick, duration);
+    return fingerprint(w);
+  }
+  assert.equal(run(true), run(false));
 });

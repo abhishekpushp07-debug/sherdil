@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.21 [SOL] [T1] Count effects in a heavy fight
 - [x] P074.22 [SOL] [T1] Check effect counts fade to zero
 - [x] P074.23 [ASTRA] [T1] Forbid rules from reading effects
-- [ ] P074.24 [SOL] [T1] Prove effects leave the run unchanged
+- [x] P074.24 [SOL] [T1] Prove effects leave the run unchanged
 - [ ] P074.25 [SOL] [T2] Phase gate: blood, sparks and blasts
 
 ### P074.01  Move paint helpers into their own file   [SOL] [T1]
