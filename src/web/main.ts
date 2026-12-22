@@ -4,7 +4,7 @@ import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { createSettingsController } from '../app/settings.ts';
 import { tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
-import { fadeAlpha, FADE_MS, top } from '../app/stack.ts';
+import { fadeAlpha, FADE_MS, push, top } from '../app/stack.ts';
 import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
@@ -386,9 +386,11 @@ function draw(now: number): void {
     setting(258, L('settings.sound'), L(save.sound ? 'settings.on' : 'settings.off'), () => {
       save.sound = !save.sound; setSound(save.sound); saver.change(save);
     });
-    setting(480, L('settings.blood'), L(save.blood ? 'settings.on' : 'settings.off'), () => {
-      save.blood = !save.blood; saver.change(save);
-    });
+    button(L('menu.settings'), 480, 1100, 204, 100, () => {
+      route = { controllers, stack: push(['title'], 'settings'), changedAt: performance.now() };
+      controllers.settings?.enter();
+      valley.dismiss();
+    }, '#244239');
     if (profile.status !== 'ok' && !(profile.status === 'reset' && resetAcknowledged)) {
       text(c, L(profile.status === 'future' ? 'save.update' : `save.${profile.status}`), 360, 1240, 23, GOLD, 'center');
     }
@@ -647,7 +649,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       if (route.changedAt === undefined) return;
       const next = tap(route, x, y, performance.now());
       if (next !== route) invalidate();
-      route = next;
+      route = !inspected && top(next.stack) === 'title' ? undefined : next;
       return;
     }
     const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
