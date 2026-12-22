@@ -159,10 +159,16 @@ export function failures(rows: readonly Row[], diffs: readonly RowDiff[]): Failu
     const before = diff?.kind === 'diff' ? diff.before.wins / diff.before.seeds : null;
     failed.push({ id: row.id, kind: 'wins', before, after: row.wins / row.seeds, limit: .3 });
   }
+  // Allow only floating-point noise at the exact threshold.
+  const over = (value: number | null, limit: number) =>
+    value !== null && Math.abs(value) - limit > 4 * Number.EPSILON * limit;
   for (const diff of diffs) {
     if (diff.kind !== 'diff' || diff.before.seeds !== diff.after.seeds) continue;
-    if (diff.secondsPercent !== null && Math.abs(diff.secondsPercent) > 25) {
+    if (over(diff.secondsPercent, 25)) {
       failed.push({ id: diff.id, kind: 'time', before: diff.before.seconds, after: diff.after.seconds, limit: 25 });
+    }
+    if (over(diff.pacePercent, 20)) {
+      failed.push({ id: diff.id, kind: 'pace', before: diff.before.pace, after: diff.after.pace, limit: 20 });
     }
   }
   return failed;

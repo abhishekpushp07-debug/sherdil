@@ -91,3 +91,21 @@ test('sweep rule time: 25 percent passes and 26 percent fails', () => {
     assert.deepEqual(failures([changed], diffRows([], [changed])), []);
   }
 });
+
+test('sweep rule pace: 20 percent passes and 21 percent fails', () => {
+  const row = { ...summarise(1, []), seeds: 10, wins: 6, pace: .8 };
+  for (const pace of [.96, .64]) {
+    const changed = { ...row, pace };
+    assert.deepEqual(failures([changed], diffRows([row], [changed])), []);
+  }
+  for (const pace of [.968, .632]) {
+    const changed = { ...row, pace };
+    assert.deepEqual(failures([changed], diffRows([row], [changed])),
+      [{ id: 1, kind: 'pace', before: .8, after: pace, limit: 20 }]);
+    assert.deepEqual(failures([changed], diffRows([{ ...row, seeds: 9 }], [changed])), []);
+    assert.deepEqual(failures([changed], diffRows([{ ...row, pace: 0 }], [changed])), []);
+    assert.deepEqual(failures([changed], diffRows([], [changed])), []);
+  }
+  const roundedToBoundary = { ...row, pace: .96001 };
+  assert.equal(failures([roundedToBoundary], diffRows([row], [roundedToBoundary])).length, 1);
+});
