@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { step } from '../../src/core/sim.ts';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(3);
 
@@ -22,3 +22,5 @@ test('m3: goal', () => {
   step(w, still);
   assert.equal(w.status, 'won');
 });
+
+test('m3: weather', () => assertClearWeather(mission));
