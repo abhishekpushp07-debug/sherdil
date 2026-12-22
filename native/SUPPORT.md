@@ -23,3 +23,14 @@ python3 -B app/checks/package.py "$tools" release app/build/outputs/apk/release/
 ```
 
 The checks read the APK's merged manifest, validate each shared object's architecture and require the full expected ABI set. File names alone cannot pass. Check the compressed download, installed footprint and runtime memory separately during device trials.
+
+## Repeat an offline build on Linux
+
+Select an installed JDK 17, set `ANDROID_HOME` and keep the same Gradle user home for both commands. The first run downloads the wrapper, plugins, compiler, runtime dependencies and release lint tools. The second requires util-linux, iproute2 and permission to create unprivileged user and network namespaces.
+
+```sh
+./gradlew :app:assembleDebug :app:assembleRelease
+./check-offline.sh
+```
+
+The second command creates an isolated network with only loopback for local Gradle communication. It cleans the app outputs and disables remote dependency resolution, build caches and reuse of a running build daemon. It fails if isolation is unavailable. A successful build proves the current dependency cache suffices. Repeat after dependency or SDK changes.
