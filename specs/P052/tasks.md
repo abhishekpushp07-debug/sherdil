@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P052.03 [SOL] [T1] Test the goal rule here (repaired)
 - [x] P052.04 [SOL] [T1] Test that the weather is clear (repaired)
 - [x] P052.05 [SOL] [T1] Test the first ten seconds of arrivals (repaired)
-- [ ] P052.06 [SOL] [T1] Test crates and radio times
+- [x] P052.06 [SOL] [T1] Test crates and radio times
 - [ ] P052.07 [SOL] [T1] Check the four strings
 - [ ] P052.08 [SOL] [T1] Test the brief for this mission
 - [ ] P052.09 [SOL] [T1] Test the stars here
