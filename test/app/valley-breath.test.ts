@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Group, Mesh, ShaderMaterial } from 'three';
+import { coldBreath } from '../../src/render/valley/breath.ts';
+import { release } from '../../src/render/valley/release.ts';
+
+test('breath: a single exhale follows the opening gaze and leaves the resting portrait clear', () => {
+  const head = new Group();
+  const vapor = coldBreath(head);
+  const scene = new Group();
+  scene.add(head, vapor.mesh);
+  const { mesh } = vapor;
+  assert.ok(mesh instanceof Mesh && mesh.material instanceof ShaderMaterial);
+  assert.equal(mesh.material.depthWrite, false);
+  assert.equal(mesh.material.depthTest, true);
+  vapor.update(0);
+  assert.equal(mesh.visible, false);
+  head.position.set(1, 1.6, -2);
+  head.rotation.y = -Math.PI / 2;
+  vapor.update(1.2);
+  assert.ok(mesh.visible);
+  assert.ok(mesh.position.x > 1.1 && mesh.position.y > 1.6);
+  const first = mesh.position.clone();
+  vapor.update(1.2);
+  assert.ok(mesh.position.equals(first));
+  vapor.update(3.25);
+  assert.equal(mesh.visible, false);
+  let disposed = 0;
+  mesh.geometry.addEventListener('dispose', () => disposed++);
+  mesh.material.addEventListener('dispose', () => disposed++);
+  release(scene);
+  assert.equal(disposed, 2);
+});

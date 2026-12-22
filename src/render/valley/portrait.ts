@@ -1,4 +1,5 @@
 import { DirectionalLight } from 'three';
+import { coldBreath } from './breath.ts';
 import { atmosphere } from './atmosphere.ts';
 import { valleyCamera } from './camera.ts';
 import { makeLandscape } from './landscape.ts';
@@ -22,6 +23,8 @@ export function establish(image: HTMLImageElement) {
   sky.scene.add(valley, figure.root);
   sky.light({ x: 280, y: 109 }, 10000, false);
   const head = figure.root.getObjectByName('head')!;
+  const vapor = coldBreath(head);
+  sky.scene.add(vapor.mesh);
   // A single short physical camera move. The sentry shifts his gaze toward the
   // pass as he exhales, then the whole title can return to on-demand rendering.
   function advance(seconds: number): boolean {
@@ -35,6 +38,7 @@ export function establish(image: HTMLImageElement) {
     figure.pose(t, 0, 0, false);
     head.rotation.y -= .31 * (1 - gaze * gaze * (3 - 2 * gaze));
     head.rotation.x += .055 * Math.sin(gaze * Math.PI);
+    vapor.update(t);
     return t < duration;
   }
   return { ...sky, camera, figure, advance };
