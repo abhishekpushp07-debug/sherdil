@@ -3,7 +3,6 @@ package app.sherdil.ai.squads
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.withMinds
-import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
@@ -37,7 +36,8 @@ import kotlin.test.assertTrue
 
 /** The real rules, senses, minds and squads. The tests place men on a map. One also puts a vague sound in a man's ears. */
 class ChainTest {
-    private val rules = Rules.BASE.withMinds().withPressure().withSquads()
+    // Drop withMinds() here on the day withPressure() brings it, or every man thinks twice.
+    private val rules = Rules.BASE.withMinds().withSquads()
 
     /** A high wall hides the soldier from everyone east of x = 60. The men face north. */
     private fun walled(id: String, vararg men: ScenarioFoe) = Scenario(
@@ -116,6 +116,23 @@ class ChainTest {
         assertEquals(listOf(1L to contact), shouts.map { it.who to it.contact })
         assertEquals(contact, Squads.of(world).all.single().members.last().contact)
         for (id in 1L..2L) assertEquals(contact.place, assertIs<State.Alert>(world.state(id)).lastKnown)
+    }
+
+    /** A plain scenario and its squads. The rules do the rest. */
+    @Test
+    fun `Real · a man who never saw the soldier turns alert because his mate shouted`() {
+        fun believes(mate: ScenarioFoe, vararg squads: List<Long>): Pair<State, Vec2> {
+            val world = walled("voice", man(1, 50.0, 60.0), mate).world(1, SquadPlan(squads.mapIndexed { index, men -> PlannedSquad(index + 1L, men) }))
+            val shout = until<Shout>(world)
+            assertEquals(1, shout.who)
+            repeat(60) { rules.step(world, Input(holdFire = true)) }
+            assertNull(Senses.of(world)[2L].lastSeenTick, "He saw the soldier himself")
+            return world.state(2) to shout.contact.place
+        }
+        val (state, called) = believes(man(2, 74.0, 60.0), listOf(1, 2))
+        assertEquals(called, assertIs<State.Alert>(state).lastKnown)
+        assertEquals(State.Routine, believes(man(2, 76.0, 60.0), listOf(1, 2)).first, "Out of earshot")
+        assertEquals(State.Routine, believes(man(2, 74.0, 60.0), listOf(1), listOf(2)).first, "Another squad")
     }
 
     /** Everything that happens in so many ticks, with the tick. */

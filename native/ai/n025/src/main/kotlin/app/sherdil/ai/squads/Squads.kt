@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -188,8 +189,8 @@ internal fun activeFoes(world: World): Map<Long, Foe> {
     return world.foes.filter { it.hostile && !senses[it].far }.associateBy { it.id }
 }
 
-/** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
-fun Rules.withSquads(): Rules = this
+/** Squads that talk and act together, on top of pressure. */
+fun Rules.withSquads(): Rules = withPressure()
     .with(Stage.AI) { world ->
         val squads = Squads.own(world)
         squads.enlist(world)
