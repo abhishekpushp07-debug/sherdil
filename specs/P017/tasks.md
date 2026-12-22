@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.21 [ASTRA] [T5] Confirm before erasing
 - [x] P017.22 [SOL] [T1] Handle the back key in settings
 - [x] P017.23 [SOL] [T1] Prove every choice survives a restart
-- [ ] P017.24 [SOL] [T0] Fit all settings labels in three languages
+- [x] P017.24 [SOL] [T0] Fit all settings labels in three languages
 - [ ] P017.25 [SOL] [T2] Phase gate: settings
 
 ### P017.01  Add the settings screen strings   [SOL] [T1]
