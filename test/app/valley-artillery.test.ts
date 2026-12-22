@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BufferAttribute } from 'three';
+import { BufferAttribute, Mesh } from 'three';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { artilleryMotion } from '../../src/render/valley/artillery-motion.ts';
+import { cast } from '../../src/render/valley/cast.ts';
 import { makeArtillery } from '../../src/render/valley/object-machines.ts';
 import { release } from '../../src/render/valley/release.ts';
 
@@ -90,4 +91,51 @@ test('artillery: neither a cooldown reset nor another gun’s shell is sufficien
   world.blasts[0]!.side = 'us';
   watch.update(world, gun);
   assert.equal(motions.length, 0);
+});
+
+test('artillery: reduced motion, first sight, pooling and re-entry never replay a shot', () => {
+  const { world, gun } = battery();
+  const actors = cast(), still = cast(undefined, true);
+  actors.update(world);
+  still.update(world);
+  const model = actors.root.getObjectByName('top-' + gun.id);
+  const reduced = still.root.getObjectByName('top-' + gun.id);
+  assert.ok(model instanceof Mesh && reduced instanceof Mesh);
+  const barrel = model.geometry.getAttribute('position');
+  const rest = barrel.array.slice();
+  step(world, idle);
+  actors.update(world);
+  still.update(world);
+  assert.ok(barrel.version > 0);
+  assert.equal(reduced.geometry.getAttribute('position').version, 0);
+  assert.deepEqual(reduced.geometry.getAttribute('position').array, rest);
+  const version = barrel.version;
+  actors.update(world);
+  assert.equal(barrel.version, version);
+  world.p.pos.x += 2300;
+  actors.update(world);
+  assert.equal(model.visible, false);
+  world.p.pos.x -= 2300;
+  actors.update(world);
+  assert.equal(model.visible, true);
+  assert.deepEqual(barrel.array, rest);
+  step(world, idle);
+  actors.update(world);
+  assert.deepEqual(barrel.array, rest);
+
+  // Reassign a gun during its next kick while the shell is still live.
+  gun.cd = 0;
+  step(world, idle);
+  actors.update(world);
+  step(world, idle);
+  actors.update(world);
+  assert.notDeepEqual(barrel.array, rest);
+  gun.hp = 0;
+  const fresh = spawn(world, 'top', gun.pos, gun.face, false);
+  fresh.cd = gun.cd;
+  actors.update(world);
+  assert.equal(actors.root.getObjectByName('top-' + fresh.id), model);
+  assert.deepEqual(barrel.array, rest);
+  release(actors.root);
+  release(still.root);
 });

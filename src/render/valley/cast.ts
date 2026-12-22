@@ -2,15 +2,19 @@ import { Group, IcosahedronGeometry, MeshBasicMaterial, type Object3D } from 'th
 import { vision } from '../../core/combat.ts';
 import type { EnemyKind, SaathiKind, Vec, World } from '../../core/types.ts';
 import { BAND, type SoldierLook } from '../draw.ts';
+import { artilleryMotion } from './artillery-motion.ts';
 import { METRE, yaw } from './camera.ts';
 import { instances } from './effect-pool.ts';
 import { performer } from './movement.ts';
-import { DRONE_HULL_Y } from './object-machines.ts';
+import { DRONE_HULL_Y, makeArtillery } from './object-machines.ts';
 import { makeSaathi, makeSoldier } from './soldier.ts';
 import { makeMachine } from './objects.ts';
 
 type Role = SaathiKind | 'foe' | 'heavy' | 'bunker' | 'top' | 'drone';
-type Member = { root: Object3D; role: Role; issue?: (kind: EnemyKind) => void; motion?: ReturnType<typeof performer> };
+type Member = {
+  root: Object3D; role: Role; issue?: (kind: EnemyKind) => void;
+  motion?: ReturnType<typeof performer>; gun?: ReturnType<typeof artilleryMotion>;
+};
 
 function roleFor(kind: EnemyKind): Role {
   if (kind === 'top' || kind === 'bunker' || kind === 'drone') return kind;
@@ -22,7 +26,7 @@ export function inSight(w: World, point: Vec, limit = vision(w)): boolean {
   return (point.x - w.p.pos.x) ** 2 + (point.y - w.p.pos.y) ** 2 <= radius * radius;
 }
 
-export function cast(look?: SoldierLook) {
+export function cast(look?: SoldierLook, reducedMotion = false) {
   const root = new Group();
   root.name = 'actors';
   let droneLights: ReturnType<typeof instances> | undefined;
@@ -36,6 +40,10 @@ export function cast(look?: SoldierLook) {
       const member = idle.splice(index, 1)[0]!;
       member.motion?.reset();
       return member;
+    }
+    if (role === 'top' && !reducedMotion) {
+      const root = makeArtillery();
+      return { root, role, gun: artilleryMotion(root.recoil) };
     }
     if (role === 'bunker' || role === 'top' || role === 'drone') return { root: makeMachine(role), role };
     const soldier = role === 'foe' || role === 'heavy' ? makeSoldier(role) : makeSaathi(BAND[role],look);
@@ -66,6 +74,7 @@ export function cast(look?: SoldierLook) {
       // Slots can move, but the band belongs to the saathi. Pool by kind.
       if (ids.has(id) && (id >= 0 || actor.role === w.saathi[-id-1]!.kind)) continue;
       if (id < 0) actor.root.name = '';
+      actor.gun?.reset();
       actor.root.visible = false;
       idle.push(actor);
       active.delete(id);
@@ -83,6 +92,7 @@ export function cast(look?: SoldierLook) {
       } else {
         actor.root.position.set(e.pos.x / METRE, e.kind === 'drone' ? 0.12 * Math.sin(w.tick * 0.18) : 0, e.pos.y / METRE);
         actor.root.rotation.y = yaw(e.face);
+        actor.gun?.update(w, e);
         if (e.kind === 'drone' && e.aimT > 0) {
           if (!droneLights) {
             droneLights = instances('drone-arming-lights', new IcosahedronGeometry(1), new MeshBasicMaterial(), 40);

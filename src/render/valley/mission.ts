@@ -24,7 +24,7 @@ export function missionScene(
   const { scene } = sky;
   const { size, objective } = world.m;
   const player = playerView(reducedMotion, look);
-  const actors = cast(look);
+  const actors = cast(look, reducedMotion);
   const effects = makeEffects(player.flash);
   const health = enemyHealth(world.m.maxAlive);
   const cover = missionCover(world.m);
