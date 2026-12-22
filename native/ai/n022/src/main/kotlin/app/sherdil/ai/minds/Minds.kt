@@ -10,6 +10,7 @@ import app.sherdil.rules.Rule
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
@@ -29,6 +30,14 @@ class Mind {
      * the next tick and clears the mark. His state still follows what he knows.
      */
     var taken = false
+
+    /** His job, or null when he has the simple routine of his scenario. */
+    var duty: Duty? = null
+        internal set
+
+    /** Where his job takes him, in order. */
+    var route: List<Vec2> = emptyList()
+        internal set
 
     /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
     internal var ticksLeft: Int? = null
@@ -62,6 +71,8 @@ class Mind {
         it.state = state
         it.pose = pose
         it.taken = taken
+        it.duty = duty
+        it.route = route
         it.ticksLeft = ticksLeft
         it.there = there
         it.pending = pending
@@ -74,6 +85,9 @@ class Mind {
         state.digest(this)
         add(pose)
         add(taken)
+        // A duty is plain data, and its text holds all of it.
+        addOptional(duty) { add(it.toString()) }
+        addAll(route) { add(it) }
         addOptional(ticksLeft) { add(it) }
         add(there)
         addOptional(pending) { it.digest(this) }
