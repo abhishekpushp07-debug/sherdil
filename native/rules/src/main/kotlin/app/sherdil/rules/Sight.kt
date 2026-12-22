@@ -78,7 +78,7 @@ private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight:
     val eye = ground + fromHeight
     val target = farGround + toHeight
     fun stop(start: Double, end: Double, a: Double = eye, b: Double = target) =
-        if (start < end) terrain.meets(from, a, to, b, above = -2 * HAIR, start, end) else null
+        if (end - start > SLIVER) terrain.meets(from, a, to, b, above = -2 * HAIR, start, end) else null
 
     val stop = stop(0.0, 1.0) ?: return null
     val looksDown = ground >= farGround

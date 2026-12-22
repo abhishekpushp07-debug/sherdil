@@ -451,6 +451,11 @@ class SightTest {
         // Within his reach a rise above his feet still stops the line, but one no higher than his feet does not.
         assertEquals(false to false, bothWays(roof(20.5, strip(20.6, 20.7, 3.5)), at(20.0), 0.3, at(22.0), 0.3))
         assertEquals(true to true, bothWays(roof(20.5, strip(20.6, 20.7, 3.0)), at(20.0), 0.3, at(22.0), 0.3))
+        // From a high roof he looks over a kerb at its edge.
+        assertEquals(true to true, bothWays(field(zones = listOf(strip(20.1, 20.2, 3.8), strip(10.0, 20.9, 3.0))), at(20.0), standing, at(21.1), standing))
+        // Two men exactly a metre apart at the rim of a pit both see each other, though rounding leaves a hair beyond his reach.
+        val rim = field(zones = listOf(Zone(Shape.Box(20.9, 20.6, 5.0, 1.0), Surface.GROUND, -3.0)))
+        assertEquals(true to true, bothWays(rim, Vec2(21.5, 20.3), CROUCH, Vec2(20.9, 21.1), PRONE))
         // Two men on the same level get no such help, and neither does a ridge beyond his reach.
         assertEquals(false to false, bothWays(field(zones = listOf(strip(20.3, 20.7, 2.0))), at(20.0), standing, at(21.0), standing))
         assertEquals(false to false, bothWays(roof(20.5, strip(22.0, 22.5, 3.0)), at(20.0), standing, at(23.0), standing))
