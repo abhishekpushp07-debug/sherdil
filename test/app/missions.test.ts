@@ -1,7 +1,7 @@
 import { tap } from '../../src/app/router.ts';
 import { createCanvas } from '@napi-rs/canvas';
 import type { Ctx } from '../../src/render/primitives.ts';
-import { createMissionsController, drawTile, tapAction, tileAt } from '../../src/app/missions.ts';
+import { createMissionsController, drawTile, shakeOffset, tapAction, tileAt } from '../../src/app/missions.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isOpen, missionBlocks, starRow, tileBox, tileView } from '../../src/app/missions.ts';
@@ -163,4 +163,11 @@ test('missions: locked tap asks for the locked sound', () => {
   board.action('list', 101, 121);
   assert.deepEqual(heard, ['locked', 'tap']);
   assert.equal(board.chosen, 1);
+});
+
+test('missions: shake settles to zero', () => {
+  for (const ms of [-100, 0, 300, 301, 1000]) assert.equal(shakeOffset(ms), 0);
+  assert.ok(shakeOffset(25) > 7 && shakeOffset(25) < 8);
+  assert.ok(shakeOffset(75) < 0);
+  assert.ok(Math.abs(shakeOffset(275)) < 1);
 });

@@ -158,3 +158,10 @@ export function tapAction(views: readonly TileView[], x: number, y: number): Mis
   if (!target) return null;
   return { kind: target.kind === 'open' ? 'brief' : 'locked', id: target.id };
 }
+
+const SHAKE_MS = 300;
+export function shakeOffset(elapsed: number): number {
+  if (!(elapsed > 0 && elapsed < SHAKE_MS)) return 0;
+  const progress = elapsed / SHAKE_MS;
+  return 8 * (1 - progress) * Math.sin(6 * Math.PI * progress);
+}
