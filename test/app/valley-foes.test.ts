@@ -1,3 +1,7 @@
+import { cast } from '../../src/render/valley/cast.ts';
+import { createWorld } from '../../src/core/sim.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SkinnedMesh, Vector3 } from 'three';
@@ -61,4 +65,47 @@ test('valley: reissued marksman skin keeps the original skeleton and one visible
   assert.equal(uniform(figure), base);
   assert.equal(scoped.visible, false);
   assert.equal(base.visible, true);
+});
+
+test('valley: runner has no rifle and pumps opposite hands through a complete stride', () => {
+  const actor = makeSoldier('foe');
+  const original = uniform(actor);
+  const grip = (side: string) => actor.root.getObjectByName(side + '.grip')!;
+  const standard = [grip('left').position.clone(), grip('right').position.clone()];
+  actor.issue('tez');
+  assert.equal(front(actor), 0);
+  assert.ok(uniform(actor).geometry.index!.count / 3 < 4600);
+  const samples: number[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = .54 * i / 40;
+    actor.pose(t, 1, 0, false);
+    actor.root.updateMatrixWorld(true);
+    samples.push(grip('left').position.z);
+    for (const side of ['left', 'right']) {
+      const wrist = actor.root.getObjectByName(side + '.forearm')!.localToWorld(new Vector3(0, -.308, 0));
+      const target = grip(side).getWorldPosition(new Vector3());
+      assert.ok(wrist.distanceTo(target) < .001, side + ' grip separated on sample ' + i);
+    }
+  }
+  assert.ok(Math.max(...samples) - Math.min(...samples) > .27);
+  assert.ok(Math.abs(samples[40]! - samples[0]!) < 1e-6);
+  actor.issue('sipahi');
+  actor.pose(.2, 1, 0, false);
+  assert.deepEqual([grip('left').position, grip('right').position], standard);
+  assert.equal(uniform(actor), original);
+});
+
+test('valley: runner is slim and returns to adult infantry proportions on reassignment', () => {
+  const w = createWorld(missionById(1), 13, expectedLoadout(1));
+  const actors = cast();
+  const fast = spawn(w, 'tez', { x: 555, y: 933 }, 0, false);
+  actors.update(w);
+  const body = actors.root.getObjectByName('foe-' + fast.id)!;
+  assert.ok(body.scale.x < body.scale.y && body.scale.y >= .93);
+  fast.hp = 0;
+  const foot = spawn(w, 'sipahi', { x: 552, y: 934 }, 0, false);
+  w.tick++;
+  actors.update(w);
+  assert.equal(body, actors.root.getObjectByName('foe-' + foot.id));
+  assert.deepEqual(body.scale.toArray(), [1, 1, 1]);
 });

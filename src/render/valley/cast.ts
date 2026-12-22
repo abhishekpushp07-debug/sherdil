@@ -74,7 +74,8 @@ export function cast(look?: SoldierLook) {
         const face = aim && (aim.x !== e.pos.x || aim.y !== e.pos.y)
           ? Math.atan2(aim.y - e.pos.y, aim.x - e.pos.x) : e.face;
         actor.motion.place(w.tick, e.pos, face, e.cd, false, true, 'aim');
-        actor.root.scale.setScalar(e.kind === 'boss' ? 1.14 : e.kind === 'tez' ? 0.94 : 1);
+        if (e.kind === 'tez') actor.root.scale.set(.855, .94, .94);
+        else actor.root.scale.setScalar(e.kind === 'boss' ? 1.14 : 1);
       } else {
         actor.root.position.set(e.pos.x / METRE, e.kind === 'drone' ? 0.12 * Math.sin(w.tick * 0.18) : 0, e.pos.y / METRE);
         actor.root.rotation.y = yaw(e.face);
