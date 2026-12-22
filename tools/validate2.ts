@@ -106,3 +106,41 @@ export function checkRefs(tables: Tables): Problem[] {
   }
   return problems;
 }
+
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+const bounds = {
+  '0..1': (v: number) => v >= 0 && v <= 1,
+  '0..3': (v: number) => v >= 0 && v <= 3,
+  '>= 0': (v: number) => v >= 0,
+  '>= 1': (v: number) => v >= 1,
+  '> 0': (v: number) => v > 0,
+};
+const ranges: Record<string, Record<string, keyof typeof bounds>> = {
+  'weapons.json': { acc: '0..1', head: '0..1', weight: '>= 0' },
+  'items.json': { weight: '>= 0', stack: '>= 1' },
+  'enemies.json': { hp: '> 0', vest: '0..3' },
+  'difficulty.json': { enemy_damage: '> 0', reaction: '> 0', skill: '> 0', numbers: '> 0' },
+  'weather.json': { vision: '0..1', sound: '0..1', stamina: '0..1' },
+};
+
+export function checkRanges(tables: Tables): Problem[] {
+  const problems: Problem[] = [];
+  for (const [file, rules] of Object.entries(ranges)) {
+    for (const row of rows(tables[file])) {
+      const id = validId(file, row.id) ? row.id : '?';
+      for (const [field, bound] of Object.entries(rules)) {
+        const value = row[field];
+        if (!finite(value) || !bounds[bound](value)) {
+          problems.push({ file, id, message: `${field} must be a finite number ${bound}` });
+        }
+      }
+      if (file === 'weapons.json' && (!finite(row.r_opt) || !finite(row.r_max) || row.r_opt > row.r_max)) {
+        problems.push({ file, id, message: 'expected finite ranges with r_opt <= r_max' });
+      }
+    }
+  }
+  return problems;
+}

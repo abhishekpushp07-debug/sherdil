@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, match } from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkIds, checkRefs, loadTables } from '../../tools/validate2.ts';
+import { checkIds, checkRanges, checkRefs, loadTables } from '../../tools/validate2.ts';
 
 test('validate2: duplicate id is reported', () => {
   const bandage = { id: 'bandage' };
@@ -68,4 +68,37 @@ test('validate2: broken reference is reported', () => {
   bad('loot.json', { airdrop: null }, 'airdrop');
   bad('missions.json', [{ ...mission, radio: ['guide', null] }], 'radio');
   bad('missions.json', [{ ...mission, enemies: [] }], 'enemies');
+});
+
+test('validate2: bad number is reported', () => {
+  const edges = {
+    'weapons.json': { id: 'blade', acc: 1, head: 0, r_opt: 2, r_max: 2, weight: 0, mag: 0, rpm: 0, cal: null },
+    'items.json': { id: 'kit', weight: 0, stack: 1 },
+    'enemies.json': { id: 'scout', hp: 1, vest: 3 },
+    'difficulty.json': { id: 'easy', enemy_damage: 0.1, reaction: 1, skill: 1, numbers: 1 },
+    'weather.json': { id: 'rain', vision: 0, sound: 1, stamina: 0.5 },
+  };
+  deepStrictEqual(checkRanges(loadTables()), []);
+  for (const [file, row] of Object.entries(edges)) deepStrictEqual(checkRanges({ [file]: [row] }), []);
+  const bad = (file: keyof typeof edges, field: string, ...values: unknown[]) => {
+    const row = edges[file];
+    for (const value of [...values, null, '1', NaN, Infinity, undefined]) {
+      const problems = checkRanges({ [file]: [{ ...row, [field]: value }] });
+      equal(problems.length, 1, `${file} ${field} = ${value}`);
+      equal(problems[0]?.file, file);
+      equal(problems[0]?.id, row.id);
+      match(problems[0]!.message, new RegExp(field));
+    }
+  };
+  bad('weapons.json', 'acc', -0.1, 1.1);
+  bad('weapons.json', 'head', -0.1, 1.1);
+  bad('weapons.json', 'weight', -1);
+  bad('weapons.json', 'r_opt', 3);
+  bad('weapons.json', 'r_max', 1);
+  bad('items.json', 'weight', -1);
+  bad('items.json', 'stack', 0);
+  bad('enemies.json', 'hp', 0, -1);
+  bad('enemies.json', 'vest', -1, 4);
+  for (const key of ['enemy_damage', 'reaction', 'skill', 'numbers']) bad('difficulty.json', key, 0, -1);
+  for (const key of ['vision', 'sound', 'stamina']) bad('weather.json', key, -0.1, 1.1);
 });
