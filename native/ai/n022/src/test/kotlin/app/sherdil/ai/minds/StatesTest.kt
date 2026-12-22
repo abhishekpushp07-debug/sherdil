@@ -1,11 +1,15 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.raise
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
@@ -64,7 +68,7 @@ class StatesTest {
             world.mind().state = from
             world.sense().aware = aware
             world.sense().hear(world, Vec2(5.0, 5.0))
-            world.sense().see(world, Vec2(6.0, 6.0), tick = 0, now = true)
+            world.sense().see(world, Vec2(6.0, 6.0), tick = 0, now = aware >= 100.0)
             val changes = world.play().filterIsInstance<Changed>()
             val state = world.mind().state
             assertEquals(if (state == from) emptyList() else listOf(from to state), changes.map { it.from to it.to })
@@ -82,9 +86,9 @@ class StatesTest {
         assertEquals(State.Alert(spot), after(70.0, from = State.Suspicious(seen)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Suspicious(spot)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Alert(spot)))
-        assertEquals(State.Alert(seen), after(50.0, from = State.Alert(seen)), "He does not calm down by himself")
-        assertEquals(State.Combat(spot), after(100.0, from = State.Combat(spot)), "He is in the fight already")
-        assertEquals(State.Combat(spot), after(70.0, from = State.Combat(spot)))
+        assertEquals(State.Alert(spot), after(50.0, from = State.Alert(spot)), "He does not calm down by himself")
+        assertEquals(State.Combat(seen), after(100.0, from = State.Combat(seen)), "He is in the fight already")
+        assertEquals(State.Combat(seen), after(70.0, from = State.Combat(seen)))
     }
 
     @Test
@@ -108,6 +112,82 @@ class StatesTest {
             changes.filter { it.who == world.foes[0].id }.map { it.to to it.why },
         )
         assertEquals(State.Routine, world.mind(world.foes[1]).state, "The man who looks the other way knows nothing")
+    }
+
+    @Test
+    fun `States · a slow kind takes half as long again to be sure`() {
+        // Counted from the first tick he sees him, because an unaware man looks only on every third tick.
+        fun ticksToFight(factor: Double): Int {
+            val world = field(Vec2(20.0, 40.0), soldier = Vec2(20.0, 10.0))
+            world.sense().noticeFactor = factor
+            var seen = 0
+            while (world.mind().state !is State.Combat && seen < 300) {
+                world.play(1, Rules.BASE.withMinds())
+                if (world.sense().lastSeen != null) seen++
+            }
+            return seen
+        }
+        assertEquals(1.2 * 30, ticksToFight(1.0).toDouble(), 1.0)
+        assertEquals(1.8 * 30, ticksToFight(1.5).toDouble(), 1.0)
+    }
+
+    @Test
+    fun `States · the dead and the surrendered come to rest`() {
+        for (stop in listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })) {
+            val world = field(Vec2(20.0, 20.0))
+            world.foes[0].velocity = Vec2(1.4, 0.0)
+            stop(world.foes[0])
+            world.sense().far = true
+            world.play()
+            assertEquals(Vec2(1.4, 0.0), world.foes[0].velocity, "A far man belongs to the director")
+            world.sense().far = false
+            world.play()
+            assertEquals(Vec2(0.0, 0.0), world.foes[0].velocity)
+        }
+    }
+
+    @Test
+    fun `States · a shot at the end of a tick alarms him on the next`() {
+        val world = field(Vec2(20.0, 40.0))
+        val spot = Vec2(20.0, 50.0)
+        val rules = Rules.BASE.withMinds()
+        world.play(5, rules)
+        assertEquals(emptyList(), world.play(1, rules.with(Stage.FIRE) { it.events += Event.Noise(0, spot, 80.0) }).filterIsInstance<Changed>())
+        assertEquals(listOf(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), world.play(1, rules).filterIsInstance<Changed>())
+    }
+
+    @Test
+    fun `States · a man who is told goes on alert at the place he was told of`() {
+        val world = field(Vec2(20.0, 40.0))
+        val spot = Vec2(20.0, 50.0)
+        val rules = Rules.BASE.withMinds()
+        world.play(5, rules)
+        world.play(1, rules.with(Stage.AI) {
+            world.sense().heard = Heard(spot, world.tick, radius = 0.0, blur = 0.0)
+            raise(world, world.foes[0], Notice.ALERT, spot)
+        })
+        assertEquals(State.Routine, world.mind().state)
+        world.play(1, rules)
+        assertEquals(State.Alert(spot), world.mind().state)
+    }
+
+    @Test
+    fun `States · a man who is made to kneel stays down until he is let go`() {
+        val world = field(Vec2(20.0, 20.0))
+        val foe = world.foes[0]
+        val kneeling = RULES.with(Stage.AI) {
+            world.mind().taken = true
+            world.mind().pose = Pose.KNEEL
+            foe.stance = Stance.CROUCH
+        }
+        world.play(1, kneeling)
+        repeat(30) {
+            world.play(1, RULES.with(Stage.AI) { assertEquals(Pose.KNEEL to Stance.CROUCH, world.mind().pose to foe.stance) }.with(Stage.AI) {
+                world.mind().taken = true
+            })
+        }
+        world.play(2)
+        assertEquals(Pose.STAND to Stance.STAND, world.mind().pose to foe.stance)
     }
 
     @Test
@@ -306,6 +386,123 @@ class StatesTest {
         assertEquals(listOf<Event>(Changed(1, State.Routine, State.Alert(new), Why.HEARD)), back(40.0))
         assertEquals(listOf<Event>(Changed(1, State.Routine, State.Suspicious(new), Why.HEARD)), back(80.0, 39.9))
         assertEquals(emptyList(), back(), "He had dealt with that noise before he was far")
+    }
+
+    @Test
+    fun `States · a noise at the end of his last near tick is not lost`() {
+        val world = field(Vec2(20.0, 20.0))
+        val spot = Vec2(5.0, 5.0)
+        world.play(5)
+        world.play(1, RULES.with(Stage.END) { world.sense().hear(world, spot) })
+        world.sense().far = true
+        world.play(300)
+        world.sense().far = false
+        assertEquals(listOf<Event>(Changed(1, State.Routine, State.Suspicious(spot), Why.HEARD)), world.play())
+    }
+
+    @Test
+    fun `States · going far and coming back again and again only makes him slower`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.play(1, warnedBy(world))
+        val acted = List(60) { tick ->
+            world.sense().far = tick / 3 % 2 == 0
+            tick to world.play()
+        }.filter { it.second.isNotEmpty() }
+        assertEquals(listOf(29 to listOf<Event>(Acted(1, Act.THROW))), acted, "Fifteen near ticks and one act")
+    }
+
+    @Test
+    fun `States · a far man announces nothing`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.sense().far = true
+        var started: Boolean? = null
+        assertEquals(emptyList(), world.play(1, RULES.with(Stage.AI) { started = startTell(world, world.foes[0], Act.DIVE, 0.1) }))
+        assertEquals(false, started)
+    }
+
+    @Test
+    fun `States · a warning runs on while another phase moves him and while his mind changes`() {
+        val world = field(Vec2(20.0, 20.0))
+        val rules = RULES.with(Stage.AI) { world.mind().taken = true }
+        world.play(1, warnedBy(world))
+        world.play(5, rules)
+        world.sense().aware = 70.0
+        world.sense().see(world, Vec2(5.0, 5.0))
+        assertEquals(emptyList(), world.play(9, rules).filterIsInstance<Acted>())
+        assertEquals(listOf<Event>(Acted(1, Act.THROW)), world.play(1, rules))
+    }
+
+    @Test
+    fun `States · a warning lasts to the nearest tick`() {
+        for ((seconds, ticks) in listOf(0.35 to 11, 0.55 to 17, 2.3 to 69)) {
+            val world = field(Vec2(20.0, 20.0))
+            startTell(world, world.foes[0], Act.RUSH, seconds)
+            assertEquals(emptyList(), world.play(ticks - 1))
+            assertEquals(listOf<Event>(Acted(1, Act.RUSH)), world.play())
+        }
+    }
+
+    @Test
+    fun `States · a newcomer who is taken in his first tick is left alone on the next`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.play(50)
+        world.addFoe(FoeKind.DHAAVA, Vec2(30.0, 30.0))
+        val foe = world.foes[1]
+        world.mind(foe).taken = true
+        world.mind(foe).pose = Pose.POINT
+        foe.velocity = Vec2(2.0, 0.0)
+        world.play()
+        assertEquals(Pose.POINT to Vec2(2.0, 0.0), world.mind(foe).pose to foe.velocity)
+    }
+
+    @Test
+    fun `States · the first tick back from far away changes only his mind`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.mind().enter(State.Lost(Vec2(5.0, 5.0)))
+        world.play()
+        world.sense().far = true
+        world.play(10)
+        world.sense().far = false
+        world.mind().pose = Pose.SIT
+        fun body() = listOf(world.foes[0].pos, world.foes[0].heading, world.mind().pose)
+        val before = body()
+        world.play()
+        assertEquals(before, body(), "A later phase could not take him in time")
+        world.play()
+        assertEquals(Pose.AIM, world.mind().pose)
+    }
+
+    @Test
+    fun `States · one tick far away is enough to miss a noise, and he does not hear it twice`() {
+        val world = field(Vec2(20.0, 20.0))
+        fun farFor(ticks: Int) {
+            world.sense().far = true
+            world.play(ticks)
+            world.sense().far = false
+        }
+        world.play(5)
+        farFor(1)
+        world.sense().hear(world, Vec2(5.0, 5.0), tick = world.tick - 1)
+        assertEquals(1, world.play().size)
+        world.mind().enter(State.Routine)
+        farFor(1)
+        assertEquals(emptyList(), world.play(5))
+    }
+
+    @Test
+    fun `States · a noise he missed does not turn him away from a fight`() {
+        for (state in listOf(State.Combat(Vec2(20.0, 10.0)), State.Lost(Vec2(20.0, 10.0)))) {
+            val world = field(Vec2(20.0, 20.0))
+            world.mind().enter(state)
+            world.play()
+            world.sense().far = true
+            world.play(3)
+            world.sense().hear(world, Vec2(5.0, 5.0), loud = 80.0)
+            world.play(3)
+            world.sense().far = false
+            assertEquals(emptyList(), world.play(3))
+            assertEquals(state, world.mind().state)
+        }
     }
 
     @Test
