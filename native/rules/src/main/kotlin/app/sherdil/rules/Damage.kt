@@ -3,6 +3,9 @@ package app.sherdil.rules
 import kotlin.math.max
 import kotlin.math.min
 
+/** How much worse a hit is to the head, before the helmet. From docs/v2/ACCURACY.md. */
+const val HEAD_DAMAGE = 2.2
+
 /** The way a hit hurts. It decides what protects against it. */
 enum class Cause { BULLET, BLAST, FALL, BLADE }
 
@@ -31,11 +34,12 @@ data class Hit(
 /** The only way anyone loses health. A hit on someone dead or gone, or with no real damage, changes nothing. */
 fun applyHit(world: World, hit: Hit) {
     val target = if (hit.target == world.soldier.id) world.soldier else world.foe(hit.target) ?: return
-    val force = hit.damage * hit.scale
+    val force = hit.damage * hit.scale * if (hit.head) HEAD_DAMAGE else 1.0
     // The damage is checked as well, because two negative numbers make a positive force.
     if (target.hp <= 0.0 || !positive(hit.damage) || !positive(force)) return
-    // Blasts and blades strike the body. Nothing worn softens a fall, and a vest does not cover the head.
-    val worn = if (hit.cause == Cause.FALL || hit.head) null else target.vest
+    // A blast or a blade meets armour as a bullet does. Nothing worn softens a fall.
+    val piece = if (hit.head) ArmourPiece.HELMET else ArmourPiece.VEST
+    val worn = if (hit.cause == Cause.FALL) null else target[piece]
     val absorbed = if (worn == null) 0.0 else min(worn.left, force * worn.level.share)
     val before = target.hp
     target.hp = max(0.0, before - (force - absorbed))
@@ -43,8 +47,8 @@ fun applyHit(world: World, hit: Hit) {
         hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
     )
     if (worn != null) {
-        target.vest = worn.after(absorbed)
-        if (target.vest == null) world.events += Event.ArmourBroken(target.id, ArmourPiece.VEST)
+        target[piece] = worn.after(absorbed)
+        if (target[piece] == null) world.events += Event.ArmourBroken(target.id, piece)
     }
     if (target.hp > 0.0) return
     world.events += Event.Kill(hit.by, hit.weapon, target.id, target.pos)

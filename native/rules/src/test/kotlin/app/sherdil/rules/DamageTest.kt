@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -141,6 +142,38 @@ class DamageTest {
         foe.vest = ArmourLevel.ONE.newVest()
         repeat(25) { applyHit(world, shot.copy(damage = 16.0)) }
         assertEquals(null, foe.vest)
+    }
+
+    // A function name cannot hold a full stop, so the display name carries the exact words.
+    @Test
+    @DisplayName("Damage · a head hit counts 2.2 before the helmet")
+    fun `a head hit counts more before the helmet`() {
+        val headshot = shot.copy(damage = 27.0, head = true)
+        fun lost(hit: Hit, vest: ArmourLevel? = null, helmet: ArmourLevel? = null): Double {
+            val world = duel()
+            world.foes[0].vest = vest?.newVest()
+            world.foes[0].helmet = helmet?.newHelmet()
+            applyHit(world, hit)
+            return 1000.0 - world.foes[0].hp
+        }
+        val table = listOf(null to 59.4, ArmourLevel.ONE to 41.58, ArmourLevel.TWO to 35.64, ArmourLevel.THREE to 26.73)
+        for ((helmet, damage) in table) assertEquals(damage, lost(headshot, helmet = helmet), 1e-9, "Helmet $helmet")
+        assertEquals(59.4, lost(headshot, vest = ArmourLevel.THREE), 1e-9, "A vest does not cover the head")
+        assertEquals(27.0, lost(headshot.copy(head = false), helmet = ArmourLevel.THREE), 1e-9, "A helmet does not cover the body")
+
+        val world = duel()
+        val foe = world.foes[0]
+        foe.vest = ArmourLevel.ONE.newVest()
+        foe.helmet = ArmourLevel.ONE.newHelmet()
+        val broken = List(5) {
+            world.events.clear()
+            applyHit(world, headshot)
+            world.events.filterIsInstance<Event.ArmourBroken>()
+        }
+        // Each hit wears off 17.82, so the fifth finds only 8.72 of the 80 left.
+        assertEquals(List(4) { emptyList<Event>() } + listOf(listOf(Event.ArmourBroken(5, ArmourPiece.HELMET))), broken)
+        assertEquals(1000.0 - 5 * 59.4 + 80.0, foe.hp, 1e-9)
+        assertEquals(ArmourLevel.ONE.newVest() to null, foe.vest to foe.helmet)
     }
 
     @Test

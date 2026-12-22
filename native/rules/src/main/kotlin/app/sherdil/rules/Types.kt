@@ -29,6 +29,16 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     var vest: Armour? = null
     var helmet: Armour? = null
 
+    operator fun get(piece: ArmourPiece) = when (piece) {
+        ArmourPiece.VEST -> vest
+        ArmourPiece.HELMET -> helmet
+    }
+
+    operator fun set(piece: ArmourPiece, armour: Armour?) = when (piece) {
+        ArmourPiece.VEST -> vest = armour
+        ArmourPiece.HELMET -> helmet = armour
+    }
+
     protected fun copyBody(from: Body) {
         heading = from.heading
         stance = from.stance
