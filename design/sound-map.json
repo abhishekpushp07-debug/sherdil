@@ -2,5 +2,6 @@
  { "weapon": "insas", "event": "fire", "sound": "fire" },
  { "weapon": "insas", "event": "impact", "sound": "none" },
  { "weapon": "lmg", "event": "fire", "sound": "fire_lmg" },
- { "weapon": "lmg", "event": "impact", "sound": "none" }
+ { "weapon": "lmg", "event": "impact", "sound": "none" },
+ { "weapon": "sniper", "event": "fire", "sound": "rail" }
 ]
