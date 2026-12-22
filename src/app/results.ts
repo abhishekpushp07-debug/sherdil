@@ -1,6 +1,7 @@
+import { WEAPON_IDS } from '../core/data/arsenal.ts';
 import { MISSIONS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
-import type { Reward, RunResult } from '../core/types.ts';
+import type { Reward, RunResult, WeaponId } from '../core/types.ts';
 import { starGoals } from './brief.ts';
 import { clockText, numberText } from './format.ts';
 
@@ -84,4 +85,18 @@ export function newBest(previous: PreviousBest | null | undefined, run: RecordRu
 export function newStarBonus(previousStars: number, stars: number): { count: number; coins: number } {
   const count = Math.max(0, starCount(stars) - starCount(previousStars));
   return { count, coins: count * 50 };
+}
+
+export function topWeapons(damage: Readonly<Partial<Record<WeaponId, number>>>): { key: string; value: number }[] {
+  // Preserve the game's slot order when two totals match.
+  return WEAPON_IDS.map(id => ({ key: 'card.' + id, value: damage[id] ?? 0 }))
+    .filter(({ value }) => Number.isFinite(value) && Math.round(value) > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 3)
+    .map(({ key, value }) => ({ key, value: Math.round(value) }));
+}
+
+export function shortName(label: string): string {
+  const split = label.indexOf(':');
+  return (split < 0 ? label : label.slice(0, split)).trim();
 }

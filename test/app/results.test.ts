@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsShown, newBest, newStarBonus, resultView, rewardLine, starCues, starsShown, statRows } from '../../src/app/results.ts';
+import { coinsShown, newBest, newStarBonus, resultView, rewardLine, starCues, starsShown, statRows, shortName, topWeapons } from '../../src/app/results.ts';
 import { ENDLESS, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { RunResult } from '../../src/core/types.ts';
@@ -94,4 +94,16 @@ test('results: only new stars show a bonus of 50 each', () => {
   assert.deepEqual(newStarBonus(3, 3), { count: 0, coins: 0 });
   assert.deepEqual(newStarBonus(2, 1), { count: 0, coins: 0 });
   assert.deepEqual(newStarBonus(2, 7), { count: 1, coins: 50 });
+});
+
+test('results: weapon damage lists the top three', () => {
+  const tally = Object.freeze({ insas: 63.7, lmg: 63.8, sniper: 612, grenade: 63.7, mortar: 0 });
+  assert.deepEqual(topWeapons(tally), [
+    { key: 'card.sniper', value: 612 }, { key: 'card.lmg', value: 64 }, { key: 'card.insas', value: 64 },
+  ]);
+  assert.deepEqual(topWeapons({ insas: 0, lmg: -2, mortar: NaN }), []);
+  assert.deepEqual(topWeapons({ insas: 47.1 }), [{ key: 'card.insas', value: 47 }]);
+  assert.equal(shortName('INSAS: straight fire, fast'), 'INSAS');
+  assert.equal(shortName('लाइट मशीन गन : शॉट'), 'लाइट मशीन गन');
+  assert.equal(shortName('LMG'), 'LMG');
 });

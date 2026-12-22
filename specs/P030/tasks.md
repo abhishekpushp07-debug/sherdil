@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.12 [ASTRA] [T1] Count blast, rail and blade damage (repaired)
 - [x] P030.13 [ASTRA] [T1] Leave helpers and air strikes out (repaired)
 - [x] P030.14 [ASTRA] [T3] Prove the golden file is unchanged (repaired)
-- [ ] P030.15 [SOL] [T1] List the top weapons for results
+- [x] P030.15 [SOL] [T1] List the top weapons for results
 - [ ] P030.16 [SOL] [T5] Show weapon damage on the result
 - [ ] P030.17 [SOL] [T1] Settle one run into the save
 - [ ] P030.18 [SOL] [T1] Pay mission bonus coins once
