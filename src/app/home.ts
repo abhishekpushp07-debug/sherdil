@@ -102,6 +102,7 @@ type HomeOptions = {
   dismiss(): void;
   getSave(): Save;
   update(save: Save): void;
+  sound?(key: string): void;
   today(): string;
   t(key: string): string;
   getPressed(nowMs: number): ScreenDrawOptions['pressed'];
@@ -129,7 +130,9 @@ export function createHomeController(options: HomeOptions) {
         const marked = markMedalsSeen(current);
         if (marked !== current) options.update(marked);
       }
-      if (id && id !== 'settings' && id !== 'endless') return { kind: 'push', id };
+      const result = homePress(id, view);
+      if (result.kind !== 'locked') return result;
+      options.sound?.(result.sound);
       return { kind: 'stay' };
     },
     draw(c, now) {
@@ -145,6 +148,9 @@ export function createHomeController(options: HomeOptions) {
         c.restore();
       }
       const pressed = options.getPressed(now);
+      if (pressed?.content === 'menu.endless' && !view.endlessOpen) {
+        text(c, options.t('home.endless.locked'), 472, 1165, 27, '#ffd284', 'center', true);
+      }
       for (const item of body.elements) {
         const key = item.content;
         if (key === 'coins') homeBar(c, item, key, homeBars(view).coinText, 0);

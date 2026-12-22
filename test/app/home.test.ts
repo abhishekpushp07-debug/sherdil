@@ -156,3 +156,12 @@ test('home press: endless', () => {
   assert.equal(line?.length, 3);
   assert.ok(line?.every(text => text.trim()));
 });
+
+test('home nav: settings and endless', () => {
+  const { controller, save } = homeFixture();
+  assert.deepEqual(controller.action('menu.settings'), { kind: 'push', id: 'settings' });
+  assert.equal(controller.action('menu.endless').kind, 'stay');
+  save.stars[10] = 1;
+  controller.enter();
+  assert.deepEqual(controller.action('menu.endless'), { kind: 'push', id: 'endless' });
+});

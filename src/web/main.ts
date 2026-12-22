@@ -579,6 +579,7 @@ const storyCards = createStoryController('intro', set => {
 const home = createHomeController({
   getSave: () => save, today: systemClock().today, t: L, getPressed,
   update(next) { Object.assign(save, next); persist(); },
+  sound: play,
   portrait: (ctx, seconds, angle, look) => valley.home(ctx, epilogue, seconds, angle, look),
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
@@ -603,6 +604,7 @@ const controllers: RouterState['controllers'] = {
   story: storyCards,
   home,
   missions: idleController,
+  endless: idleController,
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
   settings: createSettingsController({
@@ -831,6 +833,11 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       if (top(route.stack) === 'credits' && top(next.stack) === 'story') {
         storyPointer = undefined;
         storyCards.replay(save, leaveReplay);
+      }
+      if (top(next.stack) === 'endless') {
+        route = undefined;
+        start(ENDLESS.id);
+        return;
       }
       if (top(next.stack) === 'missions') {
         route = undefined;
