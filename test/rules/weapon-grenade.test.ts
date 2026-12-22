@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
-import { makeRange } from '../../tools/range.ts';
+import { makeRange, tickRange } from '../../tools/range.ts';
 
 test('grenade: levels match design', () => {
   const text = readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8');
@@ -36,4 +36,24 @@ test('grenade: level 1 pattern', () => {
   assert.deepEqual(world.blasts, [{
     side: 'us', pos: nearest, r: 72, damage: 26, fuse: 0.55 - DT, total: 0.55, tag: 'grenade',
   }]);
+});
+
+test('grenade: level 8 pattern', () => {
+  const world = grenadeRange(8);
+  const targets = world.enemies.map(({ pos }) => ({ ...pos }));
+  tickRange(world);
+  assert.equal(grenadeTriggers(world), 1);
+  assert.deepEqual(world.blasts.map(({ r, total }) => [r, total]), [[112, 0.55], [112, 0.67], [112, 0.79]]);
+  assert.deepEqual(world.blasts[0]?.pos, targets[0]);
+  for (const { pos } of world.blasts) assert.ok(targets.some(({ x, y }) => x === pos.x && y === pos.y));
+
+  const detonations: number[] = [];
+  while (world.tick < 30 && world.blasts.length > 0) {
+    tickRange(world);
+    for (const event of world.events) {
+      if (event.type === 'boom' && event.tag === 'grenade') detonations.push(world.tick);
+    }
+  }
+  assert.deepEqual(detonations, [17, 21, 24]);
+  assert.equal(world.blasts.length, 0);
 });
