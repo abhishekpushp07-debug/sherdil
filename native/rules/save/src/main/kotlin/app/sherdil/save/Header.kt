@@ -1,6 +1,8 @@
 package app.sherdil.save
 
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Scenario
 
 /** What a record says about itself. It is read before the payload. */
 data class Header(
@@ -20,3 +22,19 @@ data class Header(
     /** Completed ticks. */
     val tick: Long,
 )
+
+internal fun SaveWriter.header(header: Header) {
+    int(header.rules)
+    text(header.scenario)
+    long(header.content)
+    long(header.attempt)
+    int(header.step)
+    choice(header.difficulty)
+    long(header.seed)
+    long(header.tick)
+}
+
+internal fun SaveReader.header(format: Int) = Header(format, int(), text(), long(), long(), int(), choice(Difficulty.entries), long(), long())
+
+/** Every fact in a scenario is part of its text, a field that somebody adds later too. */
+internal val Scenario.content get() = Digest().also { it.add(toString()) }.value

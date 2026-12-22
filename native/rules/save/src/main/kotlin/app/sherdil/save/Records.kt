@@ -41,16 +41,46 @@ class Records(
     private val codecs: List<PartCodec<*>> = emptyList(),
 ) {
     /** Call it on the play thread between two ticks. */
-    fun capture(world: World, attempt: Long, step: Int): Captured = TODO("N034.01")
+    fun capture(world: World, attempt: Long, step: Int): Captured {
+        fun refuse(reason: String) = Captured.Refused(reason)
+        val scenario = world.scenarioId?.let(place)?.scenario ?: return refuse("Scenario ${world.scenarioId} is unknown")
+        if (world.size != scenario.size || world.zones != scenario.zones || world.lamps != scenario.lamps || world.weather != scenario.weather) {
+            return refuse("The map differs from scenario ${scenario.id}")
+        }
+        return Capture(world.copy(), attempt, step)
+    }
 
     /** Fails with the part's name when the world holds a part without a codec. */
-    fun write(capture: Capture): ByteArray = TODO("N034.01")
+    fun write(capture: Capture): ByteArray {
+        val world = capture.world
+        val scenario = requireNotNull(world.scenarioId?.let(place)).scenario
+        val header = Header(
+            FORMAT, rules, scenario.id, scenario.content, capture.attempt, capture.step, world.options.difficulty, world.seed, world.tick,
+        )
+        return Envelope(FORMAT, SaveWriter().apply { header(header) }.done(), SaveWriter().apply { world(world) }.done()).seal(MAGIC)
+    }
 
     /** Never throws, whatever the bytes are. The world it opens is exactly the one that was captured. */
-    fun read(bytes: ByteArray): Reading = TODO("N034.01")
+    fun read(bytes: ByteArray): Reading = try {
+        open(Envelope.open(MAGIC, bytes))
+    } catch (problem: RuntimeException) {
+        Reading.Damaged(problem.message ?: "The record ends too early")
+    }
+
+    private fun open(envelope: Envelope): Reading {
+        val header = SaveReader(envelope.header).header(envelope.format)
+        if (header.rules > rules) return Reading.TooNew("Rules ${header.rules} are newer than $rules")
+        val place = place(header.scenario) ?: return Reading.Unsupported("There is no scenario ${header.scenario}")
+        if (header.content != place.scenario.content) return Reading.ScenarioChanged(header)
+        return Reading.Opened(header, SaveReader(envelope.payload).world(header, place))
+    }
 
     companion object {
         /** No record is larger. A store checks a file's size against this before it reads the file. */
         const val MAX_BYTES = 4 shl 20
+
+        /** "SHRD" */
+        private const val MAGIC = 0x53485244
+        private const val FORMAT = 1
     }
 }
