@@ -63,15 +63,15 @@ export function soaringBird({start,modifiers}: MissionDef) {
   const mesh = lammergeier();
   // Glide through the shoulder of an updraft. Differentiate the same
   // parabola for the heading, angle of attack and coordinated bank.
-  const duration = 4.2, drift = 2.4, lift = 1.8;
-  const x = start.x/METRE-15, z = start.y/METRE-67;
+  const duration = 4.2, drift = 4.3, lift = .94;
+  const x = start.x/METRE-13, z = start.y/METRE-64;
   function update(seconds: number) {
     const u = Math.min(1,Math.max(0,seconds/duration)), arc = 4*u*(1-u);
-    mesh.position.set(x+18.3*u+drift*arc,12.25-.55*u+lift*arc,z+39*u);
-    const dx = 18.3+4*drift*(1-2*u), dy = -.55+4*lift*(1-2*u);
-    const yaw = Math.atan2(dx,39);
+    mesh.position.set(x+14*u+drift*arc,13.35-2.45*u+lift*arc,z+38*u);
+    const dx = 14+4*drift*(1-2*u), dy = -2.45+4*lift*(1-2*u);
+    const yaw = Math.atan2(dx,38);
     const bank = Math.atan(8*drift*Math.cos(yaw)/(duration*duration*9.81));
-    mesh.rotation.set(-Math.atan2(dy,Math.hypot(dx,39))-.055,yaw,bank,'YXZ');
+    mesh.rotation.set(-Math.atan2(dy,Math.hypot(dx,38))-.055,yaw,bank,'YXZ');
   }
   update(0);
   return {mesh,update};

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { soaringBird } from '../../src/render/valley/soaring.ts';
+import { approachCamera, approachSeconds } from '../../src/render/valley/survey.ts';
 
 test('brief vulture: one adult silhouette with slotted wingtips and a long diamond tail in clear daylight', () => {
   for (const m of MISSIONS) {
@@ -49,5 +50,29 @@ test('brief vulture: a continuous glide banks into its turn and points along the
     assert.ok(mesh.rotation.z>.05 && mesh.rotation.z<.22);
     from.copy(mesh.position);
     yaw = mesh.rotation.y;
+  }
+});
+
+test('brief vulture: the full wingspan clears the cedar tips, helmet and screen edges throughout the camera arc', () => {
+  // Both tracks are translated by the same mission start, so one pass
+  // covers the angular clearances in all daylight shots.
+  const m = missionById(1), { mesh,update } = soaringBird(m)!;
+  const { camera,at } = approachCamera(m);
+  const points = mesh.geometry.getAttribute('position'), v = new Vector3();
+  for (let i=0;i<=126;i++) {
+    const t = approachSeconds*i/126;
+    at(t);
+    update(t);
+    mesh.updateMatrixWorld();
+    let left = 640, right = 0;
+    for (let j=0;j<points.count;j++) {
+      v.fromBufferAttribute(points,j).applyMatrix4(mesh.matrixWorld).project(camera);
+      const x = 320*(1+v.x), y = 280*(1-v.y);
+      assert.ok(x>160 && x<425 && y>19 && y<72 && v.z<1);
+      if (i===0) assert.ok(y<43);
+      left = Math.min(left,x);
+      right = Math.max(right,x);
+    }
+    assert.ok(right-left>24 && right-left<74);
   }
 });
