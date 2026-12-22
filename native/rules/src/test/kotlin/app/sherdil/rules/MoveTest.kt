@@ -434,4 +434,33 @@ class MoveTest {
             assertTrue(end.x >= 8.01 - 1e-9, "Pushed $metres m through the wall to $end")
         }
     }
+
+    @Test
+    fun `Move · a corner holds without jitter`() {
+        val north = Shape.Box(5.0, 7.0, 6.0, 1.0)
+        val east = Shape.Box(11.0, 7.0, 1.0, 6.0)
+        val boulder = Shape.Circle(10.0, 8.0, 1.0)
+        val corners = mapOf(
+            "Two walls" to listOf(north, east),
+            "A boulder against a wall" to listOf(boulder, east),
+            "Two boulders" to listOf(Shape.Circle(8.8, 8.0, 1.2), Shape.Circle(11.2, 8.0, 1.2)),
+        )
+        for ((name, pieces) in corners) for (cover in listOf(pieces, pieces.reversed())) for (sprint in listOf(false, true)) {
+            for (degrees in if (name == "Two boulders") listOf(-10.0, 0.0, 10.0) else listOf(20.0, 45.0, 70.0)) {
+                val world = field(Vec2(9.8, 10.5), *cover.toTypedArray())
+                val what = "$name, $degrees degrees, sprint $sprint"
+                world.push(towards(degrees, sprint), 60)
+                assertTrue(cover.all { metresTo(it, world.soldier.pos) < 0.46 }, "He reaches the corner. $what, ${world.soldier.pos}")
+                if (name == "Two walls") assertTrue(distance(Vec2(10.65, 8.35), world.soldier.pos) < 1e-9, "Right into the corner. $what, ${world.soldier.pos}")
+                var moved = 0.0
+                var last = world.soldier.pos
+                world.push(towards(degrees, sprint), 30) {
+                    moved += distance(last, it)
+                    last = it
+                    assertEquals(Gait.STILL, world.soldier.gait, what)
+                }
+                assertTrue(moved < 0.01, "He still moved $moved m. $what")
+            }
+        }
+    }
 }

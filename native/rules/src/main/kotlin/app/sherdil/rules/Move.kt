@@ -22,8 +22,8 @@ object Stick {
 /** No thinner wall can be jumped when every piece of a move is this short. */
 private const val LONGEST_PIECE = 0.1
 
-/** Attempts to find a clear place among several pieces. */
-private const val PUSHES = 4
+/** One push for each side of a corner and a last look that he is clear. */
+private const val LOOKS = 3
 
 /** Overlap in metres that only rounding can cause. */
 private const val ROUNDING = 1e-12
@@ -167,7 +167,7 @@ private fun coverWithin(metres: Double, world: World, from: Vec2): List<Shape> {
 /** Leaves the deepest piece first, so the seam between two walls has no corner to catch on. Without room he stays at the start. */
 private fun keepClear(near: List<Shape>, start: Vec2, aim: Vec2, size: Size): Vec2 {
     var at = aim
-    repeat(PUSHES) {
+    repeat(LOOKS) {
         var deepest: Shape? = null
         var depth = ROUNDING
         for (shape in near) {
