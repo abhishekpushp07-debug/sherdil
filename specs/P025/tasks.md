@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.17 [SOL] [T5] Leave the mission with no rewards
 - [x] P025.18 [SOL] [T1] Toggle sound inside pause
 - [x] P025.19 [SOL] [T1] Toggle music inside pause
-- [ ] P025.20 [SOL] [T5] Show toggle states clearly
+- [x] P025.20 [SOL] [T5] Show toggle states clearly (repaired)
 - [ ] P025.21 [SOL] [T1] Set the music level while paused
 - [ ] P025.22 [ASTRA] [T5] Freeze effects while paused
 - [ ] P025.23 [SOL] [T1] Test a full pause round trip
@@ -204,7 +204,7 @@ If stuck: The music player arrives in a later phase; for now only the saved choi
 ### P025.20  Show toggle states clearly   [SOL] [T5]
 Goal:   Each toggle reads its name with on or off and looks different in each state.
 Read:   src/app/pause.ts, src/core/data/strings.ts, src/app/i18n.ts
-Change: src/app/pause.ts
+Change: src/app/pause-view.ts
 Do:     1. Draw settings.sound on the left half and settings.music on the right. 2. Add a filled dot beside the word for on and an empty ring for off. 3. Use green for on and grey for off. 4. Build and tap both.
 Check:  LOOK: after npm run build pause a mission and tap both toggles; word, dot and colour flip each time.
 Expect: both states are obvious at a glance

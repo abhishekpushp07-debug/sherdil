@@ -1,5 +1,5 @@
 import { VIEW } from '../core/data/arsenal.ts';
-import { box, text, type Ctx } from '../render/primitives.ts';
+import { box, disc, text, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { countdownNumber, type PauseState } from './pause.ts';
 import { SCREENS, type Box, type Element, type ScreenDef } from './screens.ts';
@@ -72,7 +72,7 @@ const primaryPalette = { ...palette, text: '#142630', button: '#f0c88b', buttonE
 
 function toggleLabel(action: keyof PauseToggles): Element {
   const { x, y, w, h } = toggleBoxes[action];
-  return { kind: 'text', content: `settings.${action}`, x: x + 18, y, w: w - 24, h };
+  return { kind: 'text', content: `settings.${action}`, x: x + 29, y, w: w - 36, h };
 }
 const toggleLabels = section(toggleLabel('sound'), toggleLabel('music'));
 
@@ -92,8 +92,11 @@ export function drawPause(c: Ctx, state: PauseState, toggles: PauseToggles, t: T
     } else {
       drawScreen(c, secondary, t, { palette, heading: title.content });
       drawScreen(c, primary, t, { palette: primaryPalette });
-      for (const { x, y, w, h } of Object.values(toggleBoxes)) {
-        box(c, x + 3, y, w - 6, h, palette.row, palette.rowEdge, 10);
+      for (const key of ['sound', 'music'] as const) {
+        const { x, y, w, h } = toggleBoxes[key];
+        const on = toggles[key];
+        box(c, x + 3, y, w - 6, h, on ? '#173e35' : palette.row, on ? '#477564' : palette.rowEdge, 10);
+        disc(c, x + 20, y + h / 2, 6, on ? '#a0e4ad' : 'transparent', on ? '#a0e4ad' : '#a6b2ba', 2);
       }
       drawScreen(c, toggleLabels, key => {
         const on = key === 'settings.sound' ? toggles.sound : toggles.music;
