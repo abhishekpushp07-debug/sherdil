@@ -246,7 +246,7 @@ test('tutorial: main keeps seen lines', () => {
   const confirm = source.slice(source.indexOf('function pauseAction'), source.indexOf('function pausedObjective'));
   assert.match(confirm, /tutSeen\(tutorial, save\)[^]*?start\(world.m.id\)/);
   assert.match(confirm, /action === 'leave'[^]*?tutSeen\(tutorial, save\)[^]*?leaveMission\(save\)/);
-  assert.match(source, /endMission\(save, run, summary.byKind\)[^]*?tutSeen\(tutorial, settled.save\)[^]*?persist\(\)/);
+  assert.match(source, /endMission\(payment\.save, run, summary\.byKind\)[^]*?tutSeen\(tutorial, settled.save\)[^]*?persist\(\)/);
 });
 
 test('tutorial: first red warning halves time for one second', () => {

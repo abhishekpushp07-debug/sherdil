@@ -22,6 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.18 [SOL] [T1] Pay mission bonus coins once
 - [x] P030.19 [SOL] [T1] Keep lifetime totals in the save
 - [x] P030.20 [SOL] [T1] Pay coins at the end of a mission (repaired)
+- [x] P030.26 [SOL] [T1] Follow the paid save through teaching and objectives
 - [ ] P030.21 [SOL] [T1] Double coins only once
 - [ ] P030.22 [SOL] [T5] Connect the double coins button
 - [ ] P030.23 [SOL] [T1] Format large numbers with commas
@@ -252,3 +253,12 @@ Do:     1. Walk the spec success list and point at the code or test for each lin
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no code or test behind it is missing work, so add a line instead of arguing it passes.
+
+### P030.26  Follow the paid save through teaching and objectives   [SOL] [T1]
+Goal:   Keep the existing save-order checks specific to the settlement path.
+Read:   test/app/brief.test.ts, test/app/tutorial.test.ts
+Change: test/app/brief.test.ts, test/app/tutorial.test.ts
+Do:     Require the paid save to reach progress, tutorial flags and star marks before persistence.
+Check:  node --test test/app/brief.test.ts test/app/tutorial.test.ts
+Expect: Save-order assertions pass for the paid path.
+If stuck: Keep the same indicators in both game views.
