@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { allow, play, playRecipe, RECIPES, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
+import { allow, loudness, play, playRecipe, RECIPES, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -121,4 +121,8 @@ test('sfx: play drops the fifteenth shot in one second', () => {
   assert.equal(gains.length, 14);
   assert.equal(play(state, 'fire', 1000), true);
   assert.equal(oscillators.length, 15);
+});
+
+test('sfx: loudness falls after 500 px', () => {
+  assert.deepEqual([0, 500, 850, 1200, 2000].map(loudness), [1, 1, 0.625, 0.25, 0.25]);
 });

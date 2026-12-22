@@ -165,3 +165,8 @@ export function allow(times: PlayTimes, name: SfxName, nowMs: number): { allowed
   if (allowed) recent.push(nowMs);
   return { allowed, times: { ...times, [name]: recent } };
 }
+
+export function loudness(distance: number): number {
+  if (!(distance > 500)) return 1;
+  return Math.max(0.25, 1 - 0.75 * (distance - 500) / 700);
+}
