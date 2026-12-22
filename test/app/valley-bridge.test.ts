@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3, BoxGeometry, DataTexture, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { Box3, BoxGeometry, DataTexture, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { missionById } from '../../src/core/data/missions.ts';
 import { missionBridge } from '../../src/render/valley/bridge.ts';
 import { METRE } from '../../src/render/valley/camera.ts';
@@ -106,4 +106,37 @@ test('valley bridge: only bridge missions get a ravine, and the scenery releases
   assert.equal(disposed, true);
   assert.equal(weatherDisposed, true);
   assert.equal(landscape.children.length, 0);
+});
+
+test('valley bridge: both rivers advect foam and ripples by tick without replacing their resources', () => {
+  for (const id of [6, 16]) {
+    const bridge = missionBridge(missionById(id), new Group());
+    assert.ok(bridge);
+    const river = bridge.getObjectByName('Glacial whitewater');
+    assert.ok(river instanceof Mesh && river.material instanceof MeshStandardMaterial);
+    const { map, bumpMap } = river.material;
+    assert.ok(map && bumpMap);
+    assert.notEqual(map.offset, bumpMap.offset);
+    assert.equal(map.source, bumpMap.source);
+    const positions = river.geometry.getAttribute('position');
+    const version = map.source.version;
+    const offsets = () => [map.offset.x, map.offset.y, bumpMap.offset.x, bumpMap.offset.y];
+
+    bridge.updateWater(15);
+    const paused = offsets();
+    assert.ok(map.offset.x < bumpMap.offset.x && bumpMap.offset.x < 0);
+    bridge.updateWater(15);
+    assert.deepEqual(offsets(), paused);
+    bridge.updateWater(45);
+    assert.ok(map.offset.x < paused[0]! && bumpMap.offset.x < paused[2]!);
+    assert.notEqual(bumpMap.offset.y, paused[3]);
+    bridge.updateWater(15);
+    assert.deepEqual(offsets(), paused);
+    bridge.updateWater(10_000_000);
+    assert.ok(map.offset.x > -1 && bumpMap.offset.x > -1);
+    assert.equal(map.source.version, version, 'flow does not upload texture data again');
+    assert.equal(river.geometry.getAttribute('position'), positions);
+    assert.equal(bridge.children.length, 4);
+    release(bridge);
+  }
 });

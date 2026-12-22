@@ -1,4 +1,5 @@
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { DT } from '../../core/data/arsenal.ts';
 import type { MissionDef } from '../../core/types.ts';
 import { timberDeck, type Crossing } from './bridge-deck.ts';
 import { METRE } from './camera.ts';
@@ -34,23 +35,35 @@ function cutRavine(land: Group, { north, south }: Crossing): void {
   }
 }
 
-function river({ width, north, south }: Crossing): Mesh {
-  const geometry = new PlaneGeometry(width + 20, south - north - 6);
+function river({ width, north, south }: Crossing) {
+  const span = width + 20;
+  const geometry = new PlaneGeometry(span, south - north - 6);
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(width / 2, -4.63, (north + south) / 2);
   const map = grain(256, (u, v) => {
-    const current = v + (tile(u * 0.2, v, 8) - 0.5) * 0.12;
-    const ribs = tile(u * 0.16, current, 64);
+    const current = v + (tile(u, v, 4) - 0.5) * 0.12;
+    const ribs = tile(u, current * 8, 8);
     const foam = smooth((ribs * 0.61 + tile(u, current, 16) * 0.39 - 0.54) * 6);
     return 0.22 + ribs * 0.25 + foam * 0.53;
   });
   map.repeat.set(2, 1);
+  const bumpMap = map.clone();
+  bumpMap.repeat.set(2.75, 1.25);
   const water = new Mesh(geometry, new MeshStandardMaterial({
-    color: 0x88c9d6, map, bumpMap: map, bumpScale: 0.07, roughness: 0.3, metalness: 0.16,
+    color: 0x88c9d6, map, bumpMap, bumpScale: 0.07, roughness: 0.3, metalness: 0.16,
   }));
   water.receiveShadow = true;
   water.name = 'Glacial whitewater';
-  return water;
+  // Foam travels downriver faster than the underlying ripples. Both layers
+  // use the same periodic texture and are driven by the simulation clock.
+  const foamStep = 3.3 * DT * map.repeat.x / span;
+  const rippleStep = 1.85 * DT * bumpMap.repeat.x / span;
+  function updateWater(tick: number): void {
+    map.offset.x = -(tick * foamStep % 1);
+    bumpMap.offset.x = -(tick * rippleStep % 1);
+    bumpMap.offset.y = 0.021 * Math.sin(tick * DT * 1.4);
+  }
+  return { water, updateWater };
 }
 
 function masonry({ width, north, south }: Crossing): Mesh {
@@ -124,13 +137,14 @@ function structure({ width, north, south, seed }: Crossing): Mesh {
   return object(parts, 'Steel trusses and cable rails', 0.83, 0.32);
 }
 
-export function missionBridge({ id, key, name, size, objective }: MissionDef, landscape: Group): Group | null {
+export function missionBridge({ id, key, name, size, objective }: MissionDef, landscape: Group) {
   if (objective.kind !== 'hold' || (key !== 'pul' && key !== 'aakhripul')) return null;
   const { y, h } = objective.zone;
   const crossing = { width: size.w / METRE, north: y / METRE, south: (y + h) / METRE, seed: id };
   cutRavine(landscape, crossing);
-  const bridge = new Group();
+  const { water, updateWater } = river(crossing);
+  const bridge = Object.assign(new Group(), { updateWater });
   bridge.name = name;
-  bridge.add(river(crossing), masonry(crossing), timberDeck(crossing), structure(crossing));
+  bridge.add(water, masonry(crossing), timberDeck(crossing), structure(crossing));
   return bridge;
 }

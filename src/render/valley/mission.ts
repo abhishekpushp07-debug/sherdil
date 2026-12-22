@@ -36,6 +36,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
     const sight = vision(world);
     const illumination = Math.max(0, goal.flare, p.reveal);
     sky.light(p.pos, sight, !!m.modifiers.night, illumination);
+    bridge?.updateWater(world.tick);
     player.update(world);
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);
