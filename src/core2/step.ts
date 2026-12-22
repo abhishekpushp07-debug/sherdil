@@ -1,4 +1,6 @@
 import { updateTarget } from './aim.ts';
+import { ammoWeight } from './ammo.ts';
+import { BASE_CARRY_CAPACITY2 } from './data/index.ts';
 import { fire } from './fire.ts';
 import { changeStance, move } from './move.ts';
 import { stamina } from './stamina.ts';
@@ -27,7 +29,13 @@ export const SYSTEMS: readonly System[] = [
   },
   { name: 'stance', run: changeStance },
   { name: 'move', run: move },
-  { name: 'stamina', run: stamina },
+  {
+    name: 'stamina',
+    run(world) {
+      world.soldier.load = ammoWeight(world.soldier) / BASE_CARRY_CAPACITY2;
+      stamina(world);
+    },
+  },
   { name: 'noise', run: pending },
   { name: 'senses', run: updateVisible },
   { name: 'ai', run: pending },

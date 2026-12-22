@@ -119,3 +119,33 @@ test('ammo: base capacity and reserve weight follow the design', async () => {
   assert.deepEqual(soldier, before);
   assert.equal(ammoWeight({ ...soldier, ammo: { ...empty, '9mm': 1, '7.62': 1, '12b': 1 } }), 2.1);
 });
+
+test('ammo: rounds weigh on the load', async () => {
+  const { NEUTRAL } = await import('../../src/core2/bot2.ts');
+  const { range } = await import('../../src/core2/scenarios/range.ts');
+  const { step2 } = await import('../../src/core2/step.ts');
+  const { createWorld2 } = await import('../../src/core2/world.ts');
+  const scenario = { ...range(), cover: [], foes: [] };
+  const sprint = { ...NEUTRAL, mx: 1, sprint: true, holdFire: true };
+  const world = createWorld2(scenario, 7);
+  const { soldier } = world;
+  const ammo = { '9mm': 0, '5.56': 100, '7.62': 0, '12b': 0, '.338': 0, '40mm': 0, '84mm': 0 };
+  soldier.ammo = ammo;
+
+  for (const [rounds, roundedLoad, cost] of [[100, 0.67, 12], [120, 0.8, 12], [122, 0.81, 15], [130, 0.87, 15]] as const) {
+    ammo['5.56'] = rounds;
+    soldier.stamina = 100;
+    step2(world, sprint);
+    assert.equal(soldier.gait, 'sprint');
+    assert.equal(soldier.load, (rounds * 0.5) / 75);
+    assert.equal(Math.round((soldier.load ?? NaN) * 100) / 100, roundedLoad);
+    assert.ok(Math.abs((soldier.stamina ?? NaN) - (100 - cost / 30)) < 1e-10);
+    for (let tick = 1; tick < 30; tick++) step2(world, sprint);
+    assert.ok(Math.abs((soldier.stamina ?? NaN) - (100 - cost)) < 1e-10);
+    assert.equal(ammo['5.56'], rounds);
+  }
+  assert.equal(world.tick, 120);
+  delete soldier.ammo;
+  step2(world, NEUTRAL);
+  assert.equal(soldier.load, 0);
+});

@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.26 [STD] [T1] Initialize independent starting ammunition reserves
 - [x] S006.03 [STD] [T1] Carry a counted reserve
 - [x] S006.27 [STD] [T1] Define base carry capacity and reserve weight
-- [ ] S006.04 [STD] [T1] Weigh the carried rounds
+- [x] S006.04 [STD] [T1] Weigh the carried rounds
 - [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
 - [ ] S006.06 [STD] [T1] Spend rounds from the magazine
 - [ ] S006.07 [STD] [T1] Swap by weapon weight

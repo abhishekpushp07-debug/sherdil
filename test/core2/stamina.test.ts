@@ -160,28 +160,36 @@ test('stamina: empty means no sprint for 1.5 s', async () => {
 
 test('stamina: heavy weapon and overload cost more', async () => {
   const { canRoll, spendRoll } = await import('../../src/core2/stamina.ts');
-  const sprint = { ...NEUTRAL, mx: 1, sprint: true };
+  const still = { ...NEUTRAL, holdFire: true };
+  const sprint = { ...still, mx: 1, sprint: true };
   const cases = [
-    { loadout: {}, sprintCost: 12, climbCost: 6, rollCost: 35 },
-    { loadout: { load: 0.8, heavy: false }, sprintCost: 12, climbCost: 6, rollCost: 35 },
-    { loadout: { load: 0.81 }, sprintCost: 15, climbCost: 7.5, rollCost: 43.75 },
-    { loadout: { heavy: true }, sprintCost: 15, climbCost: 7.5, rollCost: 43.75 },
-    { loadout: { load: 0.81, heavy: true }, sprintCost: 18.75, climbCost: 9.375, rollCost: 54.6875 },
+    { rounds: 0, loadout: {}, sprintCost: 12, climbCost: 6, rollCost: 35 },
+    { rounds: 120, loadout: { heavy: false }, sprintCost: 12, climbCost: 6, rollCost: 35 },
+    { rounds: 122, loadout: {}, sprintCost: 15, climbCost: 7.5, rollCost: 43.75 },
+    { rounds: 0, loadout: { heavy: true }, sprintCost: 15, climbCost: 7.5, rollCost: 43.75 },
+    { rounds: 122, loadout: { heavy: true }, sprintCost: 18.75, climbCost: 9.375, rollCost: 54.6875 },
   ];
 
-  for (const { loadout, sprintCost, climbCost, rollCost } of cases) {
+  for (const { rounds, loadout, sprintCost, climbCost, rollCost } of cases) {
     const world = createWorld2(SCENARIOS.range(), 7);
     const { soldier } = world;
     Object.assign(soldier, loadout);
+    soldier.ammo = { '9mm': 0, '5.56': rounds, '7.62': 0, '12b': 0, '.338': 0, '40mm': 0, '84mm': 0 };
+    step2(world, still);
+    assert.equal(soldier.load, (rounds * 0.5) / 75);
+    assert.equal(spendRoll(soldier), true);
+    assert.equal(soldier.stamina, 100 - rollCost);
+    assert.equal(soldier.lockTicks, 0);
+    soldier.stamina = 100;
 
     for (let tick = 0; tick < 30; tick++) step2(world, sprint);
     assert.ok(Math.abs((soldier.stamina ?? NaN) - (100 - sprintCost)) < 1e-10);
-    for (let tick = 0; tick < 30; tick++) step2(world, NEUTRAL);
+    for (let tick = 0; tick < 30; tick++) step2(world, still);
     assert.ok(Math.abs((soldier.stamina ?? NaN) - Math.min(100, 100 - sprintCost + 14)) < 1e-10);
 
     soldier.stamina = 100;
     soldier.action = 'climb';
-    for (let tick = 0; tick < 30; tick++) step2(world, NEUTRAL);
+    for (let tick = 0; tick < 30; tick++) step2(world, still);
     assert.ok(Math.abs((soldier.stamina ?? NaN) - (100 - climbCost)) < 1e-10);
     soldier.action = 'none';
 
