@@ -64,7 +64,7 @@ Agreed after the start, because the director (N027) sits above the other enemy p
 | N022 to N026 | Skip a foe whose `far` is true: no states, paths, guns or squad work. |
 | N023 | `tuned(kind, difficulty)`: a foe's reaction, skill and damage factor. It is the one place where difficulty applies. |
 | N024 | `Pressure.of(world).hold`. While it is true, no new flank, push or grenade starts. Running ones finish. |
-| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. `arrive(world, squad, at)` places it. Only the director calls it. |
+| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. It also says how many men it has. `arrive(world, squad, spots)` puts one man on each spot, chooses no place itself and takes the squad off the list. Only the director calls it, because each man's own spot must pass the fair-entry rule. |
 
 Also agreed between the phases:
 
