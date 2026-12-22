@@ -377,3 +377,35 @@ test('brief scout: the selected location opens without a map allocation and can 
   controller.leave();
   assert.equal(left,1);
 });
+
+test('brief toggle: map and 3D share one large touch target above the text and actions', () => {
+  const c = briefCanvas(), frames: number[] = [];
+  let live = true, made = 0;
+  const ctl = createBriefController({
+    selected: () => 4, getSave:newSave, t:tr(1),
+    plans:planCache((w,h) => { made++; return createCanvas(w,h) as unknown as HTMLCanvasElement; }),
+    survey(_c,_m,_bounds,t) { frames.push(t); return live; },
+  });
+  ctl.enter();
+  assert.equal(ctl.switchPanel(600,625),false);
+  ctl.draw(c,12);
+  assert.equal(ctl.switchPanel(530,1175),false);
+  assert.equal(ctl.switchPanel(312,762),false);
+  assert.equal(ctl.switchPanel(618,620),true);
+  ctl.draw(c,16);
+  assert.equal(made,1);
+  assert.deepEqual(frames,[12]);
+  assert.equal(ctl.switchPanel(661,640),true);
+  ctl.draw(c,56);
+  assert.deepEqual(frames,[12,56]);
+  assert.equal(ctl.switchPanel(340,245),true);
+  ctl.draw(c,75);
+  assert.equal(made,1);
+  ctl.leave();
+  assert.equal(ctl.switchPanel(340,245),false);
+  ctl.enter();
+  live = false;
+  ctl.draw(c,88);
+  assert.deepEqual(frames,[12,56,88]);
+  assert.equal(ctl.switchPanel(340,245),false);
+});

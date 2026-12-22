@@ -72,6 +72,22 @@ const panel = layout.elements.find(e => e.content === 'map plan')!;
 
 const surveyBox = {x:40,y:panel.y,w:640,h:panel.h};
 
+function viewSwitch(c: Ctx, map: boolean) {
+  // The folded sheet swaps to the plan. The return button sits entirely
+  // outside its 500-unit image so it can never hide a route marker.
+  const x = map ? 661 : 617;
+  box(c,x-39,598,78,70,'#071b2eef','#e5c08a',12);
+  if (map) return text(c,'3D',x,633,28,GOLD,'center',true);
+  for (let i=0;i<4;i++) {
+    const left = x-21+14*i, top = 619-(i%2)*6;
+    line(c,left,top,left,top+33,GOLD,3);
+    if (i===3) break;
+    const next = 619-((i+1)%2)*6;
+    line(c,left,top,left+14,next,GOLD,3);
+    line(c,left,top+33,left+14,next+33,GOLD,3);
+  }
+}
+
 type BriefOptions = {
   survey?(c: Ctx, mission: MissionDef, bounds: Box, now: number): boolean;
   dismiss?(): void;
@@ -86,6 +102,7 @@ export function createBriefController(options: BriefOptions) {
   const { t } = options;
   const plans = options.plans ?? missionPlans;
   const dev = typeof location !== 'undefined' && isDev(location.search);
+  let map = false, canSwitch = false;
   let plan: HTMLCanvasElement | undefined;
   let mission: MissionDef;
   let profile: Save;
@@ -93,11 +110,17 @@ export function createBriefController(options: BriefOptions) {
   return {
     enter() {
       plan = undefined;
+      canSwitch = map = false;
       mission = missionById(options.selected());
       profile = options.getSave();
     },
     get id() { return mission.id; },
-    leave() { options.dismiss?.(); },
+    leave() { canSwitch = false; options.dismiss?.(); },
+    switchPanel(x: number, y: number) {
+      if (!canSwitch || x<surveyBox.x || x>704 || y<panel.y || y>panel.y+panel.h) return false;
+      map = !map;
+      return true;
+    },
     action(content: string) {
       const selected = briefAction(content, mission.id);
       if (selected?.kind === 'start') return { kind: 'push', id: 'hud' };
@@ -118,7 +141,8 @@ export function createBriefController(options: BriefOptions) {
       text(c, String(mission.id).padStart(2, '0'), 76, 74, 30, GOLD, 'center', true);
       text(c, t(key + '.name'), 360, 74, 40, PAPER, 'center', true);
       text(c, '★'.repeat(stars) + '☆'.repeat(3 - stars), 632, 74, 24, GOLD, 'center');
-      const live = options.survey?.(c,mission,surveyBox,now) ?? false;
+      const live = !map && !!options.survey?.(c,mission,surveyBox,now);
+      if (!map) canSwitch = live;
       if (live) {
         box(c, surveyBox.x-3,panel.y-3,surveyBox.w+6,panel.h+6,'transparent','#bf9b62',4);
       } else {
@@ -131,6 +155,7 @@ export function createBriefController(options: BriefOptions) {
         c.drawImage(plan, panel.x, panel.y);
         box(c, panel.x, panel.y, panel.w, panel.h, 'transparent', NIGHT);
       }
+      if (canSwitch) viewSwitch(c,map);
       drawScreen(c, story, () => t(key + '.brief'));
       const earned = ticks(profile, mission.id);
       box(c, 40, 850, 640, 150, '#112c3c', '#244659', 12);
@@ -162,7 +187,7 @@ export function createBriefController(options: BriefOptions) {
         text(c, t(button.content), x + w / 2, y + h / 2, primary ? 36 : 28, primary ? NIGHT : PAPER, 'center', true);
       }
     },
-  } satisfies Controller & { readonly id: number };
+  } satisfies Controller & { readonly id: number; switchPanel(x:number,y:number): boolean };
 }
 
 export function ticks(save: Pick<Save, 'stars' | 'marks'>, id: number): [boolean, boolean, boolean] {
