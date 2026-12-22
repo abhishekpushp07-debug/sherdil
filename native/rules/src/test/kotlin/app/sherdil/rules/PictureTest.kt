@@ -5,6 +5,7 @@ import app.sherdil.rules.tools.Picture
 import java.awt.Color
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -58,6 +59,28 @@ class PictureTest {
         picture.cones(listOf(scene.foe(1)!!))
         assertTrue(picture.at(16.0, 21.0) != east)
         assertEquals(west, picture.at(8.0, 21.0))
+    }
+
+    @Test
+    fun `Picture · a cone is as wide as the foe's view`() {
+        // 110 degrees, so 55 to each side of east.
+        val foe = scene.foe(1)!!
+        val plain = Picture(scene)
+        val cone = Picture(scene).cones(listOf(foe))
+        for ((degrees, inside) in listOf(52.0 to true, -52.0 to true, 58.0 to false, -58.0 to false)) {
+            val at = foe.pos + forward(foe.heading + degrees * PI / 180) * 6.0
+            assertEquals(inside, plain.at(at.x, at.y) != cone.at(at.x, at.y), "$degrees degrees off")
+        }
+    }
+
+    @Test
+    fun `Picture · a crop does not name what lies outside it`() {
+        fun crop(world: World, name: String) = ImageIO.read(Picture(world, Shape.Box(0.0, 14.0, 20.0, 12.0), "crop").write(File("build/$name.png")))
+        val bare = scene.copy().apply { cover.map { it.id }.forEach(::removeCover) }
+        val a = crop(scene, "crop")
+        val b = crop(bare, "crop-bare")
+        // The strip along the east edge, where a label for the wall or the crate used to be pinned.
+        for (y in 0 until a.height) for (x in 1000 until 1390) assertEquals(b.getRGB(x, y), a.getRGB(x, y), "$x, $y")
     }
 
     @Test

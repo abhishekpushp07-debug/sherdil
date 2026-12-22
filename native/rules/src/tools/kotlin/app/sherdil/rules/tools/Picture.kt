@@ -91,7 +91,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
     private val living get() = world.foes.filter { it.hp > 0.0 }
 
     /**
-     * How far each living foe sees a standing man in the open. Cover does not cut the cone, so ask sightLines who is hidden.
+     * How far each living foe sees a standing man in the open. Draw cones before lines and people. Cover does not cut the cone, so ask sightLines who is hidden.
      * A lamp shows its yellow circle from farther away.
      */
     fun cones(foes: List<Foe> = living) = apply {
@@ -171,7 +171,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
             pen.color = if (body.stance == Stance.PRONE) ink else Color.WHITE
             pen.stroke = BasicStroke(2f)
             pen.draw(disc)
-            if (body.pos in view && (body is Soldier || !crowded)) label(body.pos, name(body), ink)
+            if (body is Soldier || !crowded) label(body.pos, name(body), ink)
         }
     }
 
@@ -195,6 +195,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
 
     /** Beside a place, inside the map and clear of earlier labels when there is room. Labels go on last, over everything. */
     fun label(at: Vec2, text: String, ink: Color = Ink.TEXT) = apply {
+        if (at !in view) return this
         val width = TextLayout(text, font(15), pen.fontRenderContext).advance.toDouble()
         val left = min(x(at) + 13, map.maxX - width - 6)
         val spots = LABEL_ROWS.map { row -> Rectangle2D.Double(left, (y(at) - 26 + row * 19).coerceIn(map.minY + 3, map.maxY - 22), width, 18.0) }
