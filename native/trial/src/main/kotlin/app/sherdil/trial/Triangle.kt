@@ -2,6 +2,7 @@ package app.sherdil.trial
 
 import android.content.res.AssetManager
 import android.opengl.Matrix
+import android.util.Log
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
@@ -13,31 +14,28 @@ import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 internal class Triangle(private val engine: Engine, private val scene: Scene, assets: AssetManager) {
     private companion object {
-        const val RING_SEGMENTS = 192
-        const val INNER_RADIUS = 0.834f
-        const val OUTER_RADIUS = 0.846f
-        const val VERTEX_COUNT = 3 + RING_SEGMENTS * 2
-        const val INDEX_COUNT = 3 + RING_SEGMENTS * 6
+        // tools/pack_triangle.py writes the vertex block followed by unsigned short indices.
+        const val MESH = "meshes/triangle.bin"
+        const val VERTEX_COUNT = 387
+        const val INDEX_COUNT = 1155
+        const val STRIDE = 16
+        const val VERTEX_BYTES = VERTEX_COUNT * STRIDE
+        const val INDEX_BYTES = INDEX_COUNT * Short.SIZE_BYTES
     }
 
     private val material = assets.open("materials/triangle.filamat").use {
         val bytes = it.readBytes()
-        val payload = buffer(bytes.size).apply { put(bytes); flip() }
-        Material.Builder().payload(payload, bytes.size).build(engine)
+        Material.Builder().payload(bytes.uploadBuffer(), bytes.size).build(engine)
     }
     private val instance = material.createInstance()
     private val vertices = VertexBuffer.Builder()
         .vertexCount(VERTEX_COUNT)
         .bufferCount(1)
-        .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, 16)
-        .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 12, 16)
+        .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, STRIDE)
+        .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 12, STRIDE)
         .normalized(VertexAttribute.COLOR)
         .build(engine)
     private val indices = IndexBuffer.Builder()
@@ -50,34 +48,16 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
     private val model = FloatArray(16)
 
     init {
-        val radius = 0.72f
-        val halfWidth = radius * sqrt(3f) / 2f
-        vertices.setBufferAt(engine, 0, buffer(VERTEX_COUNT * 16).apply {
-            vertex(0f, radius, 255, 0, 0)
-            vertex(-halfWidth, -radius / 2f, 0, 255, 0)
-            vertex(halfWidth, -radius / 2f, 0, 0, 255)
-            repeat(RING_SEGMENTS) { i ->
-                val angle = 2.0 * PI * i / RING_SEGMENTS
-                val x = cos(angle).toFloat()
-                val y = sin(angle).toFloat()
-                vertex(x * INNER_RADIUS, y * INNER_RADIUS, 112, 174, 202)
-                vertex(x * OUTER_RADIUS, y * OUTER_RADIUS, 112, 174, 202)
-            }
-            flip()
-        })
-        indices.setBuffer(engine, buffer(INDEX_COUNT * Short.SIZE_BYTES).apply {
-            putShort(0).putShort(1).putShort(2)
-            repeat(RING_SEGMENTS) { i ->
-                val inner = 3 + 2 * i
-                val next = 3 + 2 * ((i + 1) % RING_SEGMENTS)
-                putShort(inner.toShort()).putShort((inner + 1).toShort()).putShort((next + 1).toShort())
-                putShort(inner.toShort()).putShort((next + 1).toShort()).putShort(next.toShort())
-            }
-            flip()
-        })
+        val mesh = assets.open(MESH).use { it.readBytes() }
+        require(mesh.size == VERTEX_BYTES + INDEX_BYTES) {
+            "$MESH expected ${VERTEX_BYTES + INDEX_BYTES} bytes, read ${mesh.size}"
+        }
+        Log.i("SherdilTrial", "mesh $MESH bytes=${mesh.size}")
+        vertices.setBufferAt(engine, 0, mesh.uploadBuffer(0, VERTEX_BYTES))
+        indices.setBuffer(engine, mesh.uploadBuffer(VERTEX_BYTES, INDEX_BYTES))
         // Separate transforms keep the reference circle still while the triangle rotates.
-        addGeometry(entity, 0, 3, radius)
-        addGeometry(ring, 3, INDEX_COUNT - 3, OUTER_RADIUS)
+        addGeometry(entity, 0, 3, 0.72f)
+        addGeometry(ring, 3, INDEX_COUNT - 3, 0.846f)
     }
 
     private fun addGeometry(id: Int, offset: Int, count: Int, radius: Float) {
@@ -91,12 +71,11 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
         scene.addEntity(id)
     }
 
-    private fun buffer(size: Int) = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
-
-    private fun ByteBuffer.vertex(x: Float, y: Float, red: Int, green: Int, blue: Int) {
-        putFloat(x).putFloat(y).putFloat(0f)
-        put(red.toByte()).put(green.toByte()).put(blue.toByte()).put(255.toByte())
-    }
+    private fun ByteArray.uploadBuffer(offset: Int = 0, count: Int = size) =
+        ByteBuffer.allocateDirect(count).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put(this@uploadBuffer, offset, count)
+            flip()
+        }
 
     fun rotateClockwise(degrees: Float) {
         Matrix.setRotateM(model, 0, -degrees, 0f, 0f, 1f)
