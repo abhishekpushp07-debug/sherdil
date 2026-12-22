@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P024 Level-up cards: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -30,7 +32,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.28 [SOL] [T1] Mirror names, recovery text and stat labels
 - [x] P024.29 [SOL] [T1] Keep both choice tones audible under heavy fire
 - [x] P024.24 [SOL] [T2] Run all card tests together
-- [ ] P024.25 [SOL] [T2] Phase gate: level-up cards
+- [x] P024.25 [SOL] [T2] Phase gate: level-up cards
 
 ### P024.01  Prove the world freezes during cards   [SOL] [T1]
 Goal:   A test shows that nothing moves while cards are up until a valid pick arrives.
@@ -292,3 +294,11 @@ Do:     Reserve two of the existing twelve voices for the choice transition.
 Check:  LOOK: use an accelerated mission with Web Audio instrumentation. Accept one pick at 200 ms and attempt a repeat.
 Expect: One 1320 Hz endpoint and one 880 Hz endpoint, with the same twelve-voice cap.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/app/cards.test.ts holds the world still for 20 steps then applies one pick. Ten consecutive levels with repeated taps granted exactly ten upgrades. The input guard waits 200 ms after opening, and the animated confirmation takes 120 ms. Reduced motion keeps the outline and omits growth.
+- test/app/card-values.test.ts compares all 80 upgrade variants to the current loadout and game tables. Measured renders in three languages placed 240 sets of labels in their cards. Chromium displayed three live offers on the bridge in all languages. Bofors, Medic and Marksman were also visually inspected.
+- Mission 1 originally displayed a full-health heal twice. The world still has its three replay indices. The UI omits trailing redundant heals, retaining one return action if the equipment pool is exhausted. The first rifle upgrade remains at index 0.
+- In an accelerated Chromium replay a burst of sound effects initially prevented the opening tone. Reserving two mixer slots kept the twelve-voice limit. Touch and development keyboard trials each registered the level tone once and the pick tone once, and both applied rifle level two. A tap at 199 ms was ignored. Input at 200 ms was accepted.
+- The 619-test suite passed. File-list repairs separate the existing renderer, stat computation and selection input. The design export includes all new translated keys.
