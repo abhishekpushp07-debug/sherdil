@@ -50,3 +50,22 @@ test('cedar: fissured bark and tapering old wood show between needle sprays', ()
   }
   release(trees);
 });
+
+test('cedar: each old limb meets the trunk and the spray twists toward the tip', () => {
+  const trees = pines(28,36,[]);
+  const pos = trees.geometry.getAttribute('position'), uv = trees.geometry.getAttribute('uv');
+  let limbs = 0, twisted = 0;
+  for (let i = 0; i < pos.count; i++) {
+    if (uv.getX(i) < 16/256 || uv.getY(i)%.5 > .1 || uv.getX(i) >= uv.getX(i+1)) continue;
+    const t = (37.5-uv.getY(i)%0.5*128)/((uv.getY(i+2)-uv.getY(i))*128);
+    const x = pos.getX(i)*(1-t) + pos.getX(i+2)*t;
+    const z = pos.getZ(i)*(1-t) + pos.getZ(i+2)*t;
+    assert.ok(Math.hypot(x,z) < .0015);
+    const slope = (a: number) => Math.hypot(pos.getX(a)-pos.getX(a+2),
+      pos.getZ(a)-pos.getZ(a+2))/(pos.getY(a+2)-pos.getY(a));
+    if (Math.abs(slope(i) - slope(i+1)) > .12) twisted++;
+    limbs++;
+  }
+  assert.ok(limbs > 60 && twisted > limbs/2);
+  release(trees);
+});

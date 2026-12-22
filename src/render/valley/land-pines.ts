@@ -112,21 +112,26 @@ function pine(): BufferGeometry {
   // Offset the lower branches more than the crown to break up horizontal rows.
   for (let i = 0; i < 78; i++) {
     const t = i / 78, h = .17 + .83 * t + (.15 * t + .14 * (hash(i, 314) - .5)) * (1 - t);
-    const a = i * 2.4 + hash(i, 348) * 2.28;
+    const a = i * 2.4 + hash(i, 348) * 1.34;
     const dx = Math.sin(a), dz = Math.cos(a);
-    const span = (.03 + .202 * (1 - t ** 1.25)) * (.54 + hash(i, 14) * .66);
-    const down = span * (.026 - .31 * t + .34 * hash(i, 4));
-    const lift = .015 + span * (.255 + .17 * hash(i, 99));
-    const fan = span * (hash(i, 75) - .5) * .94;
+    const exposed = hash(i, 70) < .41 + .37 * t;
+    const crown = Math.max(0, (t-.81)/.19);
+    const span = (.04 + .2 * (1 - t ** 1.23)) * (.62 + hash(i, 14) * .54);
+    const down = span * (.07 + .29*hash(i,4) + (exposed ? .07 : 0) - .38*t) - .019*crown*crown;
+    const lift = .015 + span * (.235 + .154 * hash(i, 99));
+    const fan = span * (hash(i,75) - .5) * .51;
     const bx = dx * span, bz = dz * span;
     const j = pos.length / 3;
-    // Overlap the trunk and keep the sprays planar as they spread outward.
-    pos.push(-bx * .13 - dz * fan * .65, h - lift * .65, -bz * .13 + dx * fan * .65,
+    // Anchor the painted stem, at row 37, to the trunk. The collar is
+    // narrower and twists independently from the hanging outer needles.
+    const collar = 1.08*lift;
+    const twist = .18*span*(hash(i,91)-.5);
+    const root = (37.5-6.4)/51.2;
+    pos.push(-dz*twist*root, h - collar*root, dx*twist*root,
       bx - dz * fan, h - down - lift, bz + dx * fan,
-      -bx * .13 + dz * fan * .65, h + lift * .65, -bz * .13 - dx * fan * .65,
+      dz*twist*(1-root), h + collar*(1-root), -dx*twist*(1-root),
       bx + dz * fan, h - down + lift, bz - dx * fan);
-    // The crown and outer tips catch the most powder and morning light.
-    const u = hash(i, 70) < .41 + .37 * t ? 138 / 256 : 20 / 256;
+    const u = (exposed ? 138.5 : 20.5) / 256;
     // Trim empty borders from each card to limit overdraw at the tree line.
     const v = hash(i, 217) < .5 ? .55 : .05;
     uv.push(u, v, u + .42, v, u, v + .4, u + .42, v + .4);
