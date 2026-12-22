@@ -171,3 +171,21 @@ test('tutorial: red prompt starts at first warning', () => {
   sniper.aimAt = { ...world.p.pos };
   assert.equal(tutStep(start, world, false, 0).active, 'tut.red');
 });
+
+test('tutorial: a new enemy kind in view shows its line', () => {
+  const world = tutorialWorld(2);
+  const start = tutStart([]);
+  const { x, y } = world.p.pos;
+  const drone = spawn(world, 'drone', { x: x + 421, y }, 0, false);
+  assert.equal(tutStep(start, world, false, 0).active, null);
+  drone.pos.x = x + 420;
+  const shown = tutStep(start, world, false, 0);
+  assert.equal(shown.active, 'foe.drone');
+  assert.equal(tutStep(shown, world, false, 3.99).active, 'foe.drone');
+  assert.equal(tutStep(shown, world, false, 4).active, null);
+
+  world.m = { ...world.m, modifiers: { ...world.m.modifiers, night: { vision: 150, flareEvery: 10, flareFor: 2 } } };
+  assert.equal(tutStep(start, world, false, 0).active, null);
+  drone.pos.x = x + 150;
+  assert.equal(tutStep(start, world, false, 0).active, 'foe.drone');
+});

@@ -1,8 +1,10 @@
+import { vision } from '../core/combat.ts';
+import { ENEMIES } from '../core/data/enemies.ts';
 import { dist2 } from '../core/geom.ts';
-import type { World } from '../core/types.ts';
+import type { EnemyKind, World } from '../core/types.ts';
 import type { Save } from './save.ts';
 
-export type PromptId = 'tut.move' | 'tut.josh' | 'tut.cover' | 'tut.red';
+export type PromptId = 'tut.move' | 'tut.josh' | 'tut.cover' | 'tut.red' | `foe.${EnemyKind}`;
 
 export type TutState = Readonly<{
   seen: readonly string[];
@@ -14,12 +16,13 @@ export type TutState = Readonly<{
 
 type PromptStart = Readonly<{ kills: number; joshCollected: number; movedSeconds: number }>;
 
-export type PromptTrigger = Readonly<{
+type Prompt = Readonly<{
   id: PromptId;
   seconds: number;
-  when: (world: Readonly<World>) => boolean;
   done?: (world: Readonly<World>, start: PromptStart, movedSeconds: number) => boolean;
 }>;
+
+export type PromptTrigger = Prompt & Readonly<{ when: (world: Readonly<World>) => boolean }>;
 
 const defaultTriggers: readonly PromptTrigger[] = [
   {
@@ -43,6 +46,18 @@ const defaultTriggers: readonly PromptTrigger[] = [
   },
 ];
 
+const foePrompts = (Object.keys(ENEMIES) as EnemyKind[]).map(kind => ({ kind, id: `foe.${kind}` as const, seconds: 4 }));
+
+function nearbyFoePrompts(world: Readonly<World>, seen: readonly string[]): readonly (typeof foePrompts[number])[] {
+  if (world.enemies.length === 0 || foePrompts.every(({ id }) => seen.includes(id))) return [];
+  const rangeSquared = Math.min(420, vision(world)) ** 2;
+  const nearby = new Set<EnemyKind>();
+  for (const enemy of world.enemies) {
+    if (enemy.hp > 0 && !nearby.has(enemy.kind) && dist2(enemy.pos, world.p.pos) <= rangeSquared) nearby.add(enemy.kind);
+  }
+  return foePrompts.filter(({ kind, id }) => nearby.has(kind) && !seen.includes(id));
+}
+
 export function tutStart(seen: readonly string[]): TutState {
   return { active: null, age: 0, movedSeconds: 0, seen: [...new Set(seen)] };
 }
@@ -51,7 +66,7 @@ export function tutSeen(state: TutState, save: Save): Save {
   return { ...save, seen: [...new Set([...save.seen, ...state.seen])] };
 }
 
-function showPrompt(state: TutState, world: Readonly<World>, trigger: PromptTrigger, movedSeconds: number): TutState {
+function showPrompt(state: TutState, world: Readonly<World>, trigger: Prompt, movedSeconds: number): TutState {
   const { kills, joshCollected } = world.stats;
   return {
     ...state, active: trigger.id, age: 0, seconds: trigger.seconds, movedSeconds,
@@ -82,7 +97,8 @@ export function tutStep(
     }
     return elapsed > 0 ? { ...state, age, movedSeconds } : state;
   }
-  const next = triggers.find(({ id, when }) => !state.seen.includes(id) && when(world));
+  const next = triggers.find(({ id, when }) => !state.seen.includes(id) && when(world))
+    ?? (triggers === defaultTriggers ? nearbyFoePrompts(world, state.seen)[0] : undefined);
   if (next) return showPrompt(state, world, next, movedSeconds);
   return movedSeconds === state.movedSeconds ? state : { ...state, movedSeconds };
 }
