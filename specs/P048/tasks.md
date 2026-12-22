@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P048.17 [SOL] [T1] Test where it appears
 - [x] P048.18 [SOL] [T1] Test that the bot avoids it
 - [x] P048.19 [ASTRA] [T5] Bench two hundred of them
-- [ ] P048.20 [SOL] [T1] Test its name is short enough
+- [x] P048.20 [SOL] [T1] Test its name is short enough
 - [ ] P048.21 [SOL] [T1] Check its health table
 - [ ] P048.22 [SOL] [T1] Run the izzat check
 - [ ] P048.23 [SOL] [T5] Regenerate its picture

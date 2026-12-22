@@ -6,6 +6,7 @@ import { hurtEnemy, updateBlasts } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -185,4 +186,11 @@ test('drone: the bot reacts', () => {
   w.p.pos = { x: w.m.size.w / 2, y: w.m.size.h / 2 };
   spawn(w, 'drone', { x: w.p.pos.x + 100, y: w.p.pos.y }, 0, false);
   assert.ok(botMove(w).x < 0);
+});
+
+test('drone: name is short', () => {
+  const names = STRINGS['enemy.drone'];
+  assert.ok(names);
+  assert.equal(names.length, 3);
+  for (const name of names) assert.ok(name.length > 0 && [...name].length <= 16, name);
 });
