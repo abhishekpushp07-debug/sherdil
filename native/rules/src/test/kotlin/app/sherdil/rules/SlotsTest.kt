@@ -100,14 +100,16 @@ class SlotsTest {
 
         for (tick in 1..12) {
             assertSame(rifle, soldier.gun, "Still the rifle before tick $tick")
-            assertTrue(world.play(Input(swap = Slot.SIDE)).none { it is Event.Shot }, "A shot in tick $tick of the swap")
+            // One tap is enough.
+            val input = if (tick == 1) Input(swap = Slot.SIDE) else Input()
+            assertTrue(world.play(input).none { it is Event.Shot }, "A shot in tick $tick of the swap")
         }
         assertSame(pistol, soldier.gun)
         assertNull(soldier.action)
         assertEquals(rounds, rifle.rounds)
 
         // Its 0.2 seconds of settling start only now that it is in his hand.
-        val first = (1..60).first { world.play(Input(swap = Slot.SIDE)).any { event -> event is Event.Shot } }
+        val first = (1..60).first { world.play().any { event -> event is Event.Shot } }
         assertEquals(6, first)
         assertEquals(Weapon.PISTOL, world.events.filterIsInstance<Event.Shot>().single().weapon)
         assertEquals(12, pistol.rounds)

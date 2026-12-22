@@ -78,6 +78,7 @@ internal fun advanceReload(world: World) {
         return
     }
     soldier.action = null
+    gun.warned = false
     world.events += Event.ReloadDone(gun.weapon)
 }
 
@@ -91,7 +92,10 @@ fun swapTicks(drawn: Weapon): Int {
     return ceil(seconds / DT).toInt()
 }
 
-internal fun startSwap(world: World) = startSwap(world, world.controls.swap)
+/** One press asks once, so a refused swap never waits for its turn. */
+internal fun startSwap(world: World) {
+    if (world.controls.swap != world.lastControls.swap) startSwap(world, world.controls.swap)
+}
 
 private fun startSwap(world: World, to: Slot?) {
     val soldier = world.soldier
