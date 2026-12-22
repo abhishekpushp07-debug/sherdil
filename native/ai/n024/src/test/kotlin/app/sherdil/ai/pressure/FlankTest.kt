@@ -226,4 +226,43 @@ class FlankTest {
         val moved = field().also { it.soldier.pos = Vec2(80.0, 80.0); it.soldier.heading = PI }
         assertEquals(place(75.0), flankGoal(moved, right, known, facing = 0.0), "He cannot know that the soldier has left")
     }
+
+    /** The soldier stands behind a long row of sandbags to his north. */
+    private fun sandbags(vararg foes: Vec2) = field().also {
+        for (foe in foes) it.man(foe.x, foe.y)
+        it.piece(CoverKind.SANDBAG_WALL, 10.0, 48.8, 90.0, 49.4)
+    }
+
+    /** Holds these controls for some ticks. The button ducks him while it is held. */
+    private fun World.hold(ticks: Int, button: Boolean = true, east: Double = 0.0) = repeat(ticks) {
+        Rules.BASE.withPressure().step(this, Input(mx = east, aad = button, holdFire = true))
+    }
+
+    @Test
+    fun `Flank · ducked time counts and resets`() {
+        for (foes in listOf(emptyList(), listOf(Vec2(45.0, 20.0), Vec2(55.0, 20.0)))) {
+            val world = sandbags(*foes.toTypedArray())
+            world.hold(195)
+            assertEquals(195, duckedTicks(world), "Six and a half seconds with ${foes.size} foes")
+        }
+
+        // He is up from the sixth tick after he lets go, and down again at the fifth tick after he presses.
+        val quick = sandbags().also { it.hold(100); it.hold(16, button = false); it.hold(20) }
+        assertEquals(136, duckedTicks(quick), "Up for 15 ticks is a peek")
+        val slow = sandbags().also { it.hold(100); it.hold(17, button = false); it.hold(20) }
+        assertEquals(16, duckedTicks(slow), "Up for 16 ticks is not")
+        assertEquals(0, duckedTicks(sandbags().also { it.hold(100); it.hold(60, button = false) }), "Standing")
+
+        // Ducked he creeps 1.3 metres a second, so two metres take a little over 46 ticks.
+        val creeping = sandbags().also { it.hold(100); it.hold(46, east = 1.0) }
+        assertEquals(146, duckedTicks(creeping), "Two metres are the same place")
+        creeping.hold(1, east = 1.0)
+        assertEquals(1, duckedTicks(creeping), "Farther is another place")
+        creeping.hold(30, east = 1.0)
+        assertEquals(31, duckedTicks(creeping))
+
+        assertEquals(0, duckedTicks(field().also { it.hold(100) }), "There is nothing to duck behind")
+        val prone = field().also { it.soldier.stance = Stance.PRONE; it.hold(100, button = false) }
+        assertEquals(0, duckedTicks(prone), "Lying in the open is not cover")
+    }
 }
