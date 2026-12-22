@@ -178,3 +178,11 @@ test('replay: mission 1 matches', () => {
   assert.ok(world.status === 'won' || world.status === 'lost');
   assert.equal(fingerprint(playLog(log)), fingerprint(world));
 });
+
+test('replay: mission 6 matches', () => {
+  const { log, world } = recordBot(6, 1999);
+  const replay = playLog(log);
+  assert.equal(replay.status, world.status);
+  assert.equal(replay.stats.kills, world.stats.kills);
+  assert.equal(fingerprint(replay), fingerprint(world));
+});
