@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.13 [SOL] [T1] Add the double coins hook (repaired)
 - [x] P026.26 [SOL] [T1] Give earned stars a rising three-note cue
 - [x] P026.14 [SOL] [T5] Show the win screen after a mission (repaired)
-- [ ] P026.15 [SOL] [T1] Work out how far a lost run got
+- [x] P026.15 [SOL] [T1] Work out how far a lost run got (repaired)
 - [ ] P026.16 [SOL] [T1] Pick one tip from what hurt most
 - [ ] P026.17 [SOL] [T1] Add the six tip lines
 - [ ] P026.18 [SOL] [T1] Set the lost screen buttons
@@ -158,8 +158,8 @@ If stuck: Phase 30 fills the real coin amount, so do not invent a coin formula h
 ### P026.15  Work out how far a lost run got   [SOL] [T1]
 Goal:   A pure function says how far the player got, by mission kind.
 Read:   src/core/types.ts, src/app/results.ts
-Change: src/app/results.ts, test/app/results.test.ts
-Do:     1. Write the test "results: how far depends on the mission kind": one case for every kind, and both rescue cases. 2. Add howFar(world) returning percent from 0 to 100. 3. Use time for survive and hold, stops for deliver, bunkers destroyed for destroy and boss, height for climb. 4. For rescue give 50 once a casualty is carried, else 0.
+Change: src/app/result-loss.ts, test/app/result-loss.test.ts
+Do:     1. Write the test "results: how far depends on the mission kind": one case for every kind, and both rescue cases. 2. Add howFar(world) returning percent from 0 to 100. 3. Use time for survive and hold, stops for deliver, actual objectives for destroy, shields and the commander for boss, height for climb. 4. Count each pickup and return as one leg of a rescue. Reserve 100 percent for victory.
 Check:  npm run test:one -- "results: how far"
 Expect: 1 pass, 0 fail.
 If stuck: Climbing goes up the screen, so progress rises as y falls from start to summit.

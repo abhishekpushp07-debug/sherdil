@@ -154,3 +154,7 @@ P026.12 | missing file | was: src/app/results.ts, test/app/results.test.ts | now
 P026.13 | missing file | was: src/app/results.ts, test/app/results.test.ts, src/core/data/strings.ts | now: src/app/result-buttons.ts, test/app/result-buttons.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
 
 P026.14 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/outcome.ts. Keep the campaign report and its timer apart from the game loop. Retain the dedicated Endless comparison.
+
+P026.15 | wrong fact | Mission 14 requires two rescues, Mission 17 uses artillery and a boss outlives its shields. Count objective legs and targets, preserving incomplete runs below 100 percent.
+
+P026.15 | missing file | was: src/app/results.ts, test/app/results.test.ts | now: src/app/result-loss.ts, test/app/result-loss.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
