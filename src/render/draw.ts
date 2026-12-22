@@ -6,7 +6,7 @@ import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { EnemyKind, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
-import { hitPush, recoil, walkBob } from './anim.ts';
+import { fallPose, hitPush, recoil, walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
 import { crateBob, planePos, PLANE_OUTLINE, tintAlpha } from './hudmath.ts';
@@ -298,6 +298,16 @@ export function drawWorld(
     disc(c, x, y, b.r * f, b.side === 'them' ? 'rgba(214,48,49,0.30)' : 'rgba(243,156,18,0.18)');
   }
   const see = vision(w);
+  for (const fall of fx.falls) {
+    if (isHidden(w, fall, see)) continue;
+    const pose = fallPose(fall.age);
+    c.save();
+    c.translate(fall.pos.x - cam.x, fall.pos.y - cam.y);
+    c.scale(pose.scale, pose.scale);
+    c.globalAlpha = pose.alpha;
+    drawEnemy(c, fall.kind, 0, 0, 0, 1, false, false);
+    c.restore();
+  }
   const shielded = bossShielded(w);
   for (const e of w.enemies) {
     if (isHidden(w, e, see)) continue;

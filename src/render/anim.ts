@@ -24,3 +24,10 @@ export function recoil(age: number): number {
 export function hitPush(age: number): number {
   return age >= 0 && age < TWO_TICKS ? 2 : 0;
 }
+
+export const FALL_SECONDS = 0.25;
+
+export function fallPose(age: number): { scale: number; alpha: number } {
+  const fraction = progress(age, FALL_SECONDS);
+  return { scale: 1 - 0.4 * fraction, alpha: 1 - fraction };
+}

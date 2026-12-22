@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.04 [SOL] [T5] Bob the walking soldier
 - [x] P075.05 [SOL] [T5] Kick the rifle back on firing
 - [x] P075.06 [SOL] [T5] Flash and push a hit enemy
-- [ ] P075.07 [SOL] [T5] Shrink and fade a falling enemy
+- [x] P075.07 [SOL] [T5] Shrink and fade a falling enemy
 - [ ] P075.08 [SOL] [T5] Confirm josh diamonds fly in
 - [ ] P075.09 [SOL] [T5] Bob power crates over a round shadow
 - [ ] P075.10 [SOL] [T5] Fill warning circles as fuses burn

@@ -3,11 +3,13 @@ import { DT, POWERS, VIEW } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import type { Blast, Enemy, EnemyKind, GameEvent, PickupKind, Vec, World } from '../core/types.ts';
+import { FALL_SECONDS } from './anim.ts';
 import { PLANE_SECONDS } from './hudmath.ts';
 import { disc, hash, line, PAL, type Ctx } from './paint.ts';
 
 // ---- effects that only the screen cares about (the rules never read these) ----
 type EnemyHit = { hp: number; tick: number; dx: number; dy: number };
+type Fall = { kind: EnemyKind; pos: Readonly<Vec>; age: number };
 type Decal = { x: number; y: number; r: number; age: number; seed: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
 type PowerPickup = Exclude<PickupKind, 'josh'>;
@@ -18,11 +20,11 @@ export type Fx = {
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number; wasShielded: boolean;
   walk: { x: number; y: number; moving: boolean } | null; fireAge: number;
-  enemyHits: WeakMap<Enemy, EnemyHit>;
+  enemyHits: WeakMap<Enemy, EnemyHit>; falls: Fall[];
 };
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], nextSpark: 0,
   sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
-  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null, fireAge: Infinity, enemyHits: new WeakMap() });
+  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null, fireAge: Infinity, enemyHits: new WeakMap(), falls: [] });
 
 function writeSpark(fx: Fx, x: number, y: number, vx: number, vy: number, life: number, r: number, color: string): void {
   const s = fx.sparks[fx.nextSpark]!;
@@ -50,6 +52,7 @@ export const BLOOD: Readonly<Record<EnemyKind, BloodRecipe | null>> = {
   boss: bloodFor('boss'),
 };
 
+const FALL_CAP = 40;
 const STAIN_CAP = 220;
 const STAIN_SECONDS = 25;
 const BOOM_SECONDS = 0.4;
@@ -105,9 +108,17 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
     if (ticks >= RADIO_TICKS) fx.radio = null;
     else fx.radio.age = ticks * DT;
   }
+  let remainingFalls = 0;
+  for (const fall of fx.falls) {
+    fall.age += DT;
+    if (fall.age < FALL_SECONDS) fx.falls[remainingFalls++] = fall;
+  }
+  fx.falls.length = remainingFalls;
   for (const e of events) {
     switch (e.type) {
       case 'kill': {
+        if (fx.falls.length === FALL_CAP) fx.falls.shift();
+        fx.falls.push({ kind: e.kind, pos: e.pos, age: 0 });
         const blood = fx.blood ? BLOOD[e.kind] : null;
         if (blood) fx.decals.push({ x: e.pos.x, y: e.pos.y, r: blood.stain, age: 0, seed: fx.n });
         const count = blood?.spray ?? 6;
