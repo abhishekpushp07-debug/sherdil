@@ -55,14 +55,15 @@ test('effects: grenade has a fire row', () => {
   assert.equal(fire.life, WEAPONS.grenade.fuse);
 });
 
-function checkBulletHit(id: string): void {
+function checkHit(id: string, blast: boolean): void {
   const hit = effects.hit.find(row => row.id === id);
-  assert.deepEqual(hit, { id, flash: 'white', flashFrames: 2, push: 2, blast: false });
+  assert.deepEqual(hit, { id, flash: 'white', flashFrames: 2, push: 2, blast });
 }
 
-test('effects: insas has a hit row', () => checkBulletHit('insas'));
-test('effects: lmg has a hit row', () => checkBulletHit('lmg'));
-test('effects: sniper has a hit row', () => checkBulletHit('sniper'));
+test('effects: insas has a hit row', () => checkHit('insas', false));
+test('effects: lmg has a hit row', () => checkHit('lmg', false));
+test('effects: sniper has a hit row', () => checkHit('sniper', false));
+test('effects: grenade has a hit row', () => checkHit('grenade', true));
 
 function checkSound(weapon: string, event: string, expected: string): void {
   const row = soundMap.find(item => item.weapon === weapon && item.event === event);
