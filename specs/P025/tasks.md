@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.02 [SOL] [T1] Change state from pause events
 - [x] P025.03 [SOL] [T1] Count down three, two, one
 - [x] P025.04 [ASTRA] [T1] Stop stepping while paused (repaired)
-- [ ] P025.05 [SOL] [T1] Add the pause strings
+- [x] P025.05 [SOL] [T1] Add the pause strings (repaired)
 - [ ] P025.06 [SOL] [T1] Point the design list at string keys
 - [ ] P025.07 [SOL] [T1] Draw the pause panel
 - [ ] P025.08 [SOL] [T1] Draw the countdown number
@@ -67,7 +67,7 @@ If stuck: If banked time is kept, the game rushes forward after resume.
 ### P025.05  Add the pause strings   [SOL] [T1]
 Goal:   Every word on the pause panel exists in Hinglish, Hindi and English.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/pause.test.ts
+Change: src/core/data/strings.ts, test/app/pause-view.test.ts
 Do:     1. Write the test "pause: strings in three languages". 2. Add any missing of pause.title, pause.resume, pause.restart, pause.leave, pause.ask, pause.yes and pause.no. 3. Write the question so it says that this run will be lost. 4. Assert three entries for each.
 Check:  npm run test:one -- "pause: strings in three"
 Expect: 1 pass, 0 fail
