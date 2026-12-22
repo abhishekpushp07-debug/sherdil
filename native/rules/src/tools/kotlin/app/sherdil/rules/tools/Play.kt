@@ -30,7 +30,7 @@ fun playRows(scenario: String, seeds: LongRange, pilot: String, maxTicks: Long):
     val player = requireNotNull(PILOTS[pilot]) { "No pilot $pilot. Choose from ${PILOTS.keys}" }
     return seeds.map { seed ->
         val end = start.run(seed, Rules.BASE, player(seed), maxTicks)
-        "$scenario seed $seed: ${end.status.name.lowercase()}, ${end.ticks} ticks, fingerprint ${end.fingerprint}"
+        "$scenario seed $seed: ${end.status.name.lowercase()}, ${end.ticks} ticks, fingerprint ${end.fingerprint}, kills ${end.kills} hp ${tidy(end.hp)}"
     }
 }
 

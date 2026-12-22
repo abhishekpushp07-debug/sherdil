@@ -26,9 +26,9 @@ class ToolsTest {
         val rows = playRows("range", parseSeeds("1-3"), "random", maxTicks = 60)
         assertEquals(3, rows.size)
         rows.forEachIndexed { index, row ->
-            assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}").matches(row), row)
+            assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}, kills \\d+ hp 100").matches(row), row)
         }
-        assertEquals(3, rows.map { it.takeLast(16) }.toSet().size)
+        assertEquals(3, rows.map { it.substringAfter("fingerprint ") }.toSet().size)
         assertEquals(rows, playRows("range", parseSeeds("1-3"), "random", maxTicks = 60))
         assertFailsWith<IllegalArgumentException> { playRows("nowhere", parseSeeds("1"), "random", maxTicks = 60) }
         assertFailsWith<IllegalArgumentException> { playRows("range", parseSeeds("1"), "nobody", maxTicks = 60) }
