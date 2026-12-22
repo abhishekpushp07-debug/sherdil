@@ -834,4 +834,26 @@ class DamageTest {
             if (tick > 0) assertEquals(6L to null, world.soldier.aim.target to world.soldier.aim.tapped, "The tap lets go and he turns to the armed one")
         }
     }
+
+    @Test
+    fun `Damage · the gun steadies while he waits for a civilian`() {
+        val world = duelNear(Vec2(4.0, 10.0))
+        while (world.events.none { it is Event.Shot }) Rules.BASE.step(world, Input())
+        val gun = checkNotNull(world.soldier.gun)
+        assertTrue(gun.bloom > 0.0)
+        world.civilians[0].pos = Vec2(10.0, 10.0)
+        assertEquals(0, world.shotsFired())
+        assertEquals(Triple(0.0, 0.0, 0), Triple(gun.bloom, gun.cooldown, gun.burstShots))
+    }
+
+    @Test
+    fun `Damage · a civilian is no reason when the shot was too poor anyway`() {
+        val world = Scenario(
+            id = "far", size = Size(40.0, 200.0), soldier = Vec2(20.0, 180.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(20.0, 105.0))), civilians = listOf(ScenarioCivilian(20, Vec2(20.0, 175.0))),
+        ).world(seed = 7)
+        assertEquals(0 to Holding.CIVILIAN, world.shotsFired() to world.soldier.holding, "Standing still he would shoot")
+        assertEquals(0 to null, world.shotsFired(Input(mx = 0.1)) to world.soldier.holding, "On the move at 75 metres he would not")
+        assertEquals(5, world.soldier.aim.target)
+    }
 }
