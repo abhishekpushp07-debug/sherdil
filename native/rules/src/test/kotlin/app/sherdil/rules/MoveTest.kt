@@ -600,4 +600,21 @@ class MoveTest {
             }
         }
     }
+
+    @Test
+    fun `Move · letting go midway still finishes one change of stance`() {
+        for (from in Stance.entries) for (to in Stance.entries - from) for (moving in listOf(false, true)) {
+            val ticks = if (from == Stance.PRONE || to == Stance.PRONE) 18 else 8
+            val world = field(Vec2(10.0, 10.0)).also { it.soldier.stance = from }
+            val changes = (1..90).flatMap { tick ->
+                // He asks for a few ticks, then lets go of everything halfway.
+                val held = tick <= ticks / 2
+                rules.step(world, Input(mx = if (moving && held) 1.0 else 0.0, stance = to.takeIf { held }))
+                world.events.filterIsInstance<Event.StanceChanged>().map { tick to it }
+            }
+            assertEquals(listOf(ticks to Event.StanceChanged(from, to)), changes, "Moving $moving")
+            assertEquals(to, world.soldier.stance)
+            assertNull(world.soldier.change, "Nothing is left waiting")
+        }
+    }
 }
