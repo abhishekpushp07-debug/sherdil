@@ -1,24 +1,30 @@
-import { Color, DirectionalLight, FogExp2, HemisphereLight, Scene, SRGBColorSpace, Texture } from 'three';
+import { Color, DirectionalLight, FogExp2, HemisphereLight, Scene, SRGBColorSpace, Texture, type PerspectiveCamera } from 'three';
 import type { Vec } from '../../core/types.ts';
 import { moonlitPass } from './moon.ts';
-import { METRE } from './camera.ts';
+import { ARRIVAL_YAW, METRE } from './camera.ts';
 
-// Extend the daylight above the first row of painted clouds. Keep the skyline
-// on the same texels below it, where foreground peaks meet the distant plate.
-function daySky(image: HTMLImageElement, plate: Texture) {
+// Extend the daylight above the first row of painted clouds. Keep the peaks
+// in the same resting frame where the valley meets the distant pass.
+function daySky(image: HTMLImageElement, plate: Texture, pan: boolean) {
   const w = image.naturalWidth, h = image.naturalHeight;
   if (!w || !h || !image.ownerDocument) return null;
-  const pad = Math.ceil(h * (plate.offset.y + plate.repeat.y - 1));
+  const extension = Math.ceil(h * (plate.offset.y + plate.repeat.y - 1));
+  const rise = pan ? Math.floor(h * .096) : 0;
+  const pad = extension + rise;
   // Reclaim the off-screen left edge and forest hidden beneath the valley.
   // Keep the same texel budget and align shifts to the visible mip levels.
-  const left = Math.floor(w * plate.offset.x / 16) * 16;
+  const left = pan ? 0 : Math.floor(w * plate.offset.x / 16) * 16;
   const canvas = image.ownerDocument.createElement('canvas');
-  canvas.width = w - left;
+  // The moving camera needs the left edge and extra sky. Trade horizontal
+  // oversampling for headroom, keeping the same total pixel budget.
+  canvas.width = pan ? Math.floor(w * h / (h + extension + 16) / 16) * 16 : w - left;
   canvas.height = Math.floor(w * h / canvas.width / 16) * 16;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  if (pan) ctx.scale(canvas.width / w, 1);
+  const width = pan ? w : canvas.width;
   // Soft cirrus at altitude. Carry the wisps upwind into the sky below.
-  ctx.drawImage(image, 0, 0, w * .31, h * .08, 0, 0, canvas.width, pad);
+  ctx.drawImage(image, 0, 0, w * .31, h * .08, 0, 0, width, pad);
   ctx.save();
   ctx.transform(1, 0, -3.4, -1.95, -left, pad);
   ctx.drawImage(image, 0, 0, w, h * .052, 0, 0, w, h * .052);
@@ -27,26 +33,28 @@ function daySky(image: HTMLImageElement, plate: Texture) {
   ctx.restore();
   const sky = ctx.createLinearGradient(0, 0, 0, pad);
   sky.addColorStop(0, 'rgba(38,87,141,.60)');
-  sky.addColorStop(.63, '#7394c0');
-  sky.addColorStop(.76, 'rgba(115,148,192,.85)');
+  // The reflected cloud strip starts at a fixed distance from the image.
+  // Keep its cut edge behind the opaque sky as the available headroom grows.
+  sky.addColorStop(1 - .37 * extension / pad, '#7394c0');
+  sky.addColorStop(1 - .24 * extension / pad, 'rgba(115,148,192,.85)');
   sky.addColorStop(1, 'rgba(115,148,192,0)');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, pad);
   ctx.drawImage(image, -left, pad);
-  plate.offset.x = (plate.offset.x * w - left) / canvas.width;
+  plate.offset.x = (plate.offset.x * w - left) / width;
   plate.offset.y = 1 - ((1 - plate.offset.y) * h + pad) / canvas.height;
-  plate.repeat.x *= w / canvas.width;
+  plate.repeat.x *= w / width;
   plate.repeat.y *= h / canvas.height;
   plate.image = canvas;
   plate.needsUpdate = true;
-  return canvas;
+  return { canvas, origin: plate.offset.clone(), lift: rise / canvas.height };
 }
 
-// A fixed distant skyline. Every foreground surface is depth-tested geometry.
-export function atmosphere(image: HTMLImageElement, portrait: boolean, aspect = 9/16) {
+// Foreground surfaces use depth. Only the opening camera pans the distant skyline.
+export function atmosphere(image: HTMLImageElement, portrait: boolean, aspect = 9/16, arrival?: PerspectiveCamera) {
   const scene = new Scene();
   const plate = new Texture(image);
-  let day: HTMLCanvasElement | null | undefined;
+  let day: ReturnType<typeof daySky> | undefined;
   plate.colorSpace = SRGBColorSpace;
   plate.needsUpdate = true;
   const span = portrait ? 840 : 545;
@@ -87,7 +95,12 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean, aspect = 
     const limited = sight < 9000;
     const flare = afterDusk ? Math.max(0, Math.min(1, illumination)) : 0;
     night.copy(blizzard ? snowNight : moon).lerp(embers, flare);
-    if (!portrait && !afterDusk && !limited && day === undefined) day = daySky(image, plate);
+    if (!portrait && !afterDusk && !limited && day === undefined) day = daySky(image, plate, !!arrival);
+    if (day && arrival) {
+      // Absolute camera yaw keeps repeated pause frames and retries identical.
+      const arc = Math.min(1, Math.max(0, arrival.rotation.y / ARRIVAL_YAW));
+      plate.offset.set(day.origin.x * (1 - arc), day.origin.y + day.lift * arc);
+    }
     const haze = blizzard ? overcast : limitedSky;
     scene.background = afterDusk ? night : limited ? haze : plate;
     const clearNight = afterDusk && !blizzard && !portrait;
@@ -120,7 +133,7 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean, aspect = 
   function dispose() {
     plate.dispose();
     sun.shadow.dispose();
-    if (day) day.width = 0;
+    if (day) day.canvas.width = 0;
   }
   return { scene, light, dispose };
 }
