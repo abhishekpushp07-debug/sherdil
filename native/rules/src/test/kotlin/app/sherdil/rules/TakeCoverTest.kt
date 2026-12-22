@@ -41,6 +41,19 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · everything about his cover is in the fingerprint`() {
+        val shelter = Shelter(cover = 1, heading = 0.0, Guard.DUCKED)
+        val changed = listOf(
+            shelter, shelter.copy(cover = 2), shelter.copy(heading = 1.0), shelter.copy(guard = Guard.PEEKING), shelter.copy(ticks = 1),
+            shelter.copy(mark = 9), shelter.copy(side = 1), shelter.copy(lean = Vec2(0.1, 0.0)),
+        )
+        val fields = Shelter::class.java.declaredFields.count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
+        assertEquals(1 + fields, changed.size, "A new field needs an example here")
+        val world = world()
+        assertEquals(changed.size, changed.map { world.soldier.shelter = it; world.fingerprint() }.toSet().size)
+    }
+
+    @Test
     fun `Cover · nearest piece within 0,8 metres`() {
         val at = Vec2(9.2, 9.2)
         fun wall(gap: Double) = CoverKind.SANDBAG_WALL to Shape.Box(at.x - 2.0, at.y + gap, 4.0, 0.5)
@@ -147,6 +160,17 @@ class TakeCoverTest {
                 assertEquals(Player.HP, world.soldier.hp)
             } else assertTrue(chance > 0.02, "Only the sight line counts behind $kind")
         }
+    }
+
+    @Test
+    fun `Cover · a foe on his own side of the wall can hit him`() {
+        // The wall ends at y = 28.4. The foe leans on it from the south too, so nothing stands between them.
+        val world = world(sandbags(4.0), Vec2(30.0, 29.2), foe = Vec2(30.7, 28.75)).play(Input(aad = true, holdFire = true))
+        assertEquals(Guard.DUCKED, world.soldier.guard)
+        assertTrue(insideArc(world, world.soldier, world.foes[0].pos))
+        val chance = world.chanceOnSoldier()
+        assertTrue(chance > 0.02)
+        assertEquals(chance, world.play(Input(holdFire = true), ticks = 10).chanceOnSoldier(), 1e-12, "Rising is no safer either")
     }
 
     @Test

@@ -216,6 +216,11 @@ private val CoverMaterial.hard get() = when (this) {
 internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? {
     val shelter = soldier.shelter?.takeIf { insideArc(world, soldier, from) } ?: return null
     val piece = world.cover.find { it.id == shelter.cover } ?: return null
+    // Someone on his own side of the wall has nothing in the way.
+    val front = forward(shelter.heading)
+    val ahead = from - soldier.pos
+    val home = soldier.pos - shelter.lean
+    if (ahead.x * front.x + ahead.y * front.y <= distance(home, piece.shape.nearest(home))) return null
     return when {
         shelter.guard == Guard.PEEKING -> Accuracy.PEEKING
         piece.kind.material.hard -> 0.0
