@@ -111,7 +111,7 @@ internal fun takeCover(world: World) {
     val held = world.controls.aad
     val old = soldier.shelter
     val shelter = if (old == null) {
-        val reach = (if (held) coverInReach(world, soldier.pos) else null) ?: return
+        val reach = (if (held && soldier.action !is Action.Roll) coverInReach(world, soldier.pos) else null) ?: return
         Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED, before = soldier.stance, mark = soldier.aim.target)
     } else old.after(held).copy(mark = soldier.aim.target ?: old.mark)
     val ducked = shelter.guard == Guard.DUCKED
@@ -140,7 +140,7 @@ private fun settleAt(world: World, shelter: Shelter) {
     else soldier.shelter = shelter.copy(cover = piece.id, heading = headingOf(piece.frontFrom(soldier.pos)), side = 0, lean = Vec2(0.0, 0.0))
 }
 
-private fun leaveCover(world: World, shelter: Shelter) {
+internal fun leaveCover(world: World, shelter: Shelter) {
     val soldier = world.soldier
     soldier.shelter = null
     world.events += Event.LeftCover
