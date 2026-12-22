@@ -56,8 +56,11 @@ class Sense {
     var unseenTicks = 0
         internal set
 
+    /**
+     * The last sound worth following. A shout writes the place that the man who shouts believes in, then calls raise.
+     * It never writes the soldier's true place.
+     */
     var heard: Heard? = null
-        internal set
 
     /** Where someone who hunts the soldier should go first. */
     val clue: Vec2? get() = lastSeen ?: heard?.at

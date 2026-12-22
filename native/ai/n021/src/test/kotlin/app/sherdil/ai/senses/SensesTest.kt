@@ -35,6 +35,18 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · detect time follows the distance curve`() {
+        fun check(range: Double, vararg points: Pair<Double, Double>) {
+            for ((metres, seconds) in points) assertEquals(seconds, detectSeconds(metres, range), 1e-12, "$metres m of $range m")
+        }
+        check(45.0, 0.0 to 0.2, 5.0 to 0.3, 10.0 to 0.4, 20.0 to 0.8, 30.0 to 1.2, 37.5 to 2.1, 45.0 to 3.0)
+        // The last line always ends at the foe's own range.
+        check(35.0, 30.0 to 1.2, 32.5 to 2.1, 35.0 to 3.0)
+        check(220.0, 30.0 to 1.2, 125.0 to 2.1, 220.0 to 3.0)
+        for (range in listOf(35.0, 45.0, 220.0)) assertEquals(Double.POSITIVE_INFINITY, detectSeconds(range + 0.001, range))
+    }
+
+    @Test
     fun `Senses · every field of a foe's memory is copied and fingerprinted`() {
         val examples = mapOf(
             "aware" to 40.0, "base" to 10.0, "noticeFactor" to 2.0, "hearing" to 0.5, "far" to true, "seesNow" to true,

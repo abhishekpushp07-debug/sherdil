@@ -1,0 +1,13 @@
+package app.sherdil.ai.senses
+
+/** Seconds to notice a man who stands still in the open, by straight lines between the design's points. */
+fun detectSeconds(metres: Double, range: Double): Double = with(Detect) {
+    fun line(from: Double, fromSeconds: Double, to: Double, toSeconds: Double) =
+        fromSeconds + (toSeconds - fromSeconds) * (metres - from) / (to - from)
+    when {
+        metres > range -> Double.POSITIVE_INFINITY
+        metres <= NEAR_METRES -> line(0.0, TOUCHING_SECONDS, NEAR_METRES, NEAR_SECONDS)
+        metres <= FAR_METRES -> line(NEAR_METRES, NEAR_SECONDS, FAR_METRES, FAR_SECONDS)
+        else -> line(FAR_METRES, FAR_SECONDS, range, LIMIT_SECONDS)
+    }
+}
