@@ -1,3 +1,4 @@
+import { clamp } from '../core/geom.ts';
 import type { RunResult } from '../core/types.ts';
 
 type ResultFacts = Readonly<Pick<RunResult, 'mission' | 'seconds' | 'kills' | 'damageTaken'>>;
@@ -10,4 +11,16 @@ export type ResultView = ResultFacts & (
 export function resultView({ mission, seconds, kills, damageTaken, won, stars }: Readonly<RunResult>, coins = 0): ResultView {
   const facts = { mission, seconds, kills, damageTaken };
   return won ? { ...facts, kind: 'won', stars, coins } : { ...facts, kind: 'lost' };
+}
+
+const STAR_SECONDS = 0.4;
+const TIME_EPSILON = 1e-9;
+
+function starCount(stars: number): number {
+  return Number.isNaN(stars) ? 0 : clamp(Math.floor(stars), 0, 3);
+}
+
+export function starsShown(stars: number, elapsedSeconds: number): number {
+  if (!(elapsedSeconds > 0)) return 0;
+  return Math.min(starCount(stars), Math.floor((elapsedSeconds + TIME_EPSILON) / STAR_SECONDS));
 }

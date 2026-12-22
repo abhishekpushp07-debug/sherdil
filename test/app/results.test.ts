@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resultView } from '../../src/app/results.ts';
+import { resultView, starsShown } from '../../src/app/results.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
 const won: Readonly<RunResult> = {
@@ -13,4 +13,12 @@ test('results: a won run gives a won view', () => {
   assert.deepEqual(resultView(won, 140), { kind: 'won', ...stats, stars: 3, coins: 140 });
   assert.deepEqual(resultView(won), { kind: 'won', ...stats, stars: 3, coins: 0 });
   assert.deepEqual(resultView({ ...won, won: false, stars: 0 }, 140), { kind: 'lost', ...stats });
+});
+
+test('results: stars appear 0.4 s apart', () => {
+  assert.deepEqual([-1, 0, 0.399, 0.4, 0.7999999999, 1.2, 3].map(time => starsShown(3, time)),
+    [0, 0, 0, 1, 2, 3, 3]);
+  assert.equal(starsShown(2, 10), 2);
+  assert.equal(starsShown(0, 10), 0);
+  assert.equal(starsShown(4, 10), 3);
 });
