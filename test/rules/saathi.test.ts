@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { updateSaathi } from '../../src/core/combat.ts';
-import { SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
+import { DT, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -132,4 +132,26 @@ test('saathi gussa doubles damage', () => {
     assert.equal(boosted.ally.cd, normal.ally.cd);
     assert.equal(boosted.world.shots.length, expected.length);
   }
+});
+
+test('saathi tiranga rate', () => {
+  const counts: number[] = [];
+  for (const [tiranga, rate, count, delayTicks] of [[0, 1, 22, 14], [20, 1.5, 34, 9]] as const) {
+    const { world, ally } = scenario('rifle', 150);
+    world.p.tiranga = tiranga;
+    const volleys: number[] = [];
+    for (let tick = 1; tick <= 300; tick++) {
+      const before = world.shots.length;
+      updateSaathi(world);
+      if (world.shots.length > before) volleys.push(tick);
+      if (tick === 2) assert.ok(Math.abs(ally.cd - (0.45 - DT * rate)) < 1e-9);
+    }
+    assert.equal(volleys.length, count);
+    for (let i = 1; i < volleys.length; i++) {
+      assert.equal(volleys[i]! - volleys[i - 1]!, delayTicks);
+    }
+    counts.push(volleys.length);
+  }
+  const ratio = counts[1]! / counts[0]!;
+  assert.ok(ratio >= 1.4 && ratio <= 1.6, `volley ratio: ${ratio}`);
 });

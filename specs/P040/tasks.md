@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.11 [SOL] [T1] Test medic healing and pistol together (repaired)
 - [x] P040.12 [SOL] [T1] Test gussa doubles saathi damage (repaired)
 - [x] P040.26 [SOL] [T1] Expire boosted squad cooldowns on their intended tick
-- [ ] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again
+- [x] P040.13 [SOL] [T1] Test tiranga speeds saathi by half again (repaired)
 - [ ] P040.14 [SOL] [T1] Test saathi obey the night sight limit
 - [ ] P040.15 [SOL] [T5] Draw four saathi icons by code
 - [ ] P040.16 [SOL] [T5] Place saathi icons on their cards
@@ -140,7 +140,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Gussa speeds 
 ### P040.13  Test tiranga speeds saathi by half again   [SOL] [T1]
 Goal:   A test proves that during tiranga the saathi fire one and a half times as often.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi tiranga rate" with one rifleman and an enemy that cannot die. 2. Count shots over 300 ticks with tiranga at zero, then with it held at 20. 3. Assert the second count is between 1.4 and 1.6 times the first.
 Check:  npm run test:one -- "saathi tiranga rate"
 Expect: 1 pass, 0 fail
