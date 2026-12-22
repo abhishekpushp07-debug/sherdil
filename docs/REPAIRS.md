@@ -360,3 +360,7 @@ P041.12 | missing file | was: src/render/hud.ts, tools/peek.ts | now: src/render
 P041.13 | missing file | was: src/render/draw.ts, tools/peek.ts | now: src/render/draw.ts, src/web/main.ts, tools/peek.ts. The pickup event needs the current position from the web shell to place the effect in world space.
 
 P041.14 | missing file | was: src/render/draw.ts, tools/peek.ts | now: src/render/draw.ts, src/render/valley/overlay.ts. The pickup name must also be visible in the default 3D projection.
+
+P041.18 | missing file | was: src/render/draw.ts, tools/peek.ts | now: src/render/valley/effect-combat.ts, tools/peek.ts. The shared geometry and overhead pass landed separately in P041.27. Render the same path in the default 3D view.
+
+P041.18 | missing file | was: src/render/valley/effect-combat.ts, tools/peek.ts | now: src/render/draw.ts, src/render/valley/effect-combat.ts, tools/peek.ts. The shared flight needs the POWERS import after integration with the newer squad gear renderer.

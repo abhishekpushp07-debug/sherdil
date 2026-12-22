@@ -1,5 +1,5 @@
 // Draw the world and its effects in logical canvas coordinates.
-import { BLADE_R, DT, PLAYER, VIEW, WEAPONS } from '../core/data/arsenal.ts';
+import { BLADE_R, DT, PLAYER, POWERS, VIEW, WEAPONS } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';

@@ -7,7 +7,7 @@ import { PASSIVE_IDS, SAATHI_ORDER, SAATHI_SLOTS, VIEW } from '../src/core/data/
 import { expectedLoadout, missionById } from '../src/core/data/missions.ts';
 import { tr } from '../src/core/data/strings.ts';
 import { applyChoice } from '../src/core/levelup.ts';
-import { createWorld } from '../src/core/sim.ts';
+import { createWorld, step } from '../src/core/sim.ts';
 import type { World } from '../src/core/types.ts';
 import { BAND, drawSoldier, gearOf, PAL, drawWorld, fxNew, fxStep } from '../src/render/draw.ts';
 import { box, type Ctx } from '../src/render/primitives.ts';
@@ -79,21 +79,29 @@ const languageFirst = first === '0' || first === '1' || first === '2';
 const lang = Number((languageFirst ? first : second) ?? 2);
 const variant = languageFirst ? second : first;
 const kind = SAATHI_ORDER.find(id => id === variant);
-if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst') || (lang !== 0 && lang !== 1 && lang !== 2)
+if ((mode !== 'passive-cards' && mode !== 'squad-cards' && mode !== 'timers' && mode !== 'burst' && mode !== 'plane')
+  || (lang !== 0 && lang !== 1 && lang !== 2)
   || (variant !== undefined && (mode !== 'squad-cards' || (variant !== 'level' && kind === undefined)))) {
-  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst> [0|1|2] [level|rifle|marksman|gunner|medic]');
+  throw new Error('Usage: node tools/peek.ts <gear|uniforms|squad|passive-cards|squad-cards|timers|burst|plane> [0|1|2] [level|rifle|marksman|gunner|medic]');
 }
 const world = createWorld(missionById(1), 9, expectedLoadout(1));
 const canvas = createCanvas(VIEW.w, VIEW.h);
 const c = canvas.getContext('2d') as unknown as Ctx;
-if (mode === 'timers' || mode === 'burst') {
+if (mode === 'timers' || mode === 'burst' || mode === 'plane') {
   const fx = fxNew();
   if (mode === 'timers') {
     Object.assign(world.p, { gussa: 7.2, goli: 1.5, reveal: 10, tiranga: 4.4 });
     world.tick = 9;
-  } else {
+  } else if (mode === 'burst') {
     fxStep(fx, [{ type: 'pickup', kind: 'gussa' }], world.p.pos);
     for (let tick = 0; tick < 5; tick++) fxStep(fx, []);
+  } else {
+    world.p.pos.y = 660;
+    world.pickups.push({ kind: 'hawai', pos: { ...world.p.pos }, value: 0 });
+    for (let tick = 0; tick <= 15; tick++) {
+      step(world, { mx: 0, my: 0, pick: -1 });
+      fxStep(fx, world.events, world.p.pos, world.blasts);
+    }
   }
   drawWorld(c, world, fx, tr(lang));
 } else {

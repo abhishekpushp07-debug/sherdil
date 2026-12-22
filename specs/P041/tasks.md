@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.16 [SOL] [T1] Play the right pick-up sound in game
 - [x] P041.17 [SOL] [T1] Compute the air strike plane position
 - [x] P041.27 [SOL] [T1] Track the aircraft shadow from the active strike
-- [ ] P041.18 [SOL] [T5] Draw the plane shadow over the strike
+- [x] P041.18 [SOL] [T5] Draw the plane shadow over the strike (repaired) (repaired)
 - [ ] P041.19 [SOL] [T1] Add a warm light tint for flares
 - [ ] P041.20 [SOL] [T1] Make crates bob with a moving shadow
 - [ ] P041.21 [SOL] [T1] Compute the edge arrow position
@@ -186,7 +186,7 @@ If stuck: Angle zero points east and y grows downward, the same as everywhere in
 ### P041.18  Draw the plane shadow over the strike   [SOL] [T5]
 Goal:   A dark plane shape sweeps along the line of blasts when the air strike is taken.
 Read:   src/render/draw.ts, src/render/hudmath.ts, tools/peek.ts
-Change: src/render/draw.ts, tools/peek.ts
+Change: src/render/draw.ts, src/render/valley/effect-combat.ts, tools/peek.ts
 Do:     1. On a hawai pickup event, store centre and angle from the hawai blasts in Fx. 2. Age it in fxStep and draw a see-through plane shadow at planePos. 3. Add the peek case "plane" at half the flight.
 Check:  LOOK: run node tools/peek.ts plane and open out/peek.png; a plane shaped shadow lies along the line of warning circles.
 Expect: a plane shadow aligned with nine circles

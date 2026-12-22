@@ -1,11 +1,12 @@
 import {
-  BoxGeometry, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial, Vector3,
+  BoxGeometry, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import type { Group, Object3D } from 'three';
 import { DT, WEAPONS } from '../../core/data/arsenal.ts';
 import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx } from '../draw.ts';
+import { planePos, PLANE_OUTLINE } from '../hudmath.ts';
 import { flatRing, instances, METRES, seen, visibleLine } from './effect-pool.ts';
 import type { Sight } from './effect-pool.ts';
 
@@ -13,6 +14,19 @@ const FRIENDLY = 0xf4d591;
 const HOSTILE = 0xe48471;
 const RAIL_LIFE = 0.18;
 const BOOM_LIFE = 0.4;
+
+function makePlaneShadow(): Mesh {
+  const outline = new Shape();
+  const [[x, z], ...points] = PLANE_OUTLINE;
+  outline.moveTo(x * METRES, -z * METRES);
+  for (const [px, pz] of points) outline.lineTo(px * METRES, -pz * METRES);
+  outline.closePath();
+  const mesh = new Mesh(new ShapeGeometry(outline).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ color: 0x0e1b20, transparent: true, opacity: 0.38, depthWrite: false }));
+  mesh.name = 'hawai-shadow';
+  mesh.visible = false;
+  return mesh;
+}
 
 export function makeCombatEffects(root: Group, flash?: Object3D): (world: World, fx: Fx, sight: Sight) => void {
   const box = new BoxGeometry();
@@ -31,8 +45,9 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
   const sparks = instances('impact-sparks', fragments, glow, 192);
   const smoke = instances('blast-plumes', fragments, dust, 64);
   const blades = instances('bayonet-orbit', box, solid, 24);
+  const planeShadow = makePlaneShadow();
   const pools = [tracers, rocks, hazards, charge, aim, rails, sparks, smoke, blades];
-  root.add(...pools.map((pool) => pool.mesh));
+  root.add(...pools.map((pool) => pool.mesh), planeShadow);
 
   const muzzle = flash && new Vector3();
   const rifleLife = WEAPONS.insas.range / WEAPONS.insas.speed;
@@ -137,7 +152,17 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
 
   return (world, fx, sight) => {
     for (const pool of pools) pool.reset();
+    planeShadow.visible = false;
     if (world.status === 'won' || world.status === 'lost') return;
+    const pass = fx.plane;
+    if (pass) {
+      const point = planePos(pass.center, pass.angle, pass.age);
+      if (point && seen(sight, point.x, point.y)) {
+        planeShadow.position.set(point.x * METRES, 0.065, point.y * METRES);
+        planeShadow.rotation.y = -pass.angle;
+        planeShadow.visible = true;
+      }
+    }
     projectiles(world, sight);
     warnings(world, sight);
     bursts(fx, sight);
