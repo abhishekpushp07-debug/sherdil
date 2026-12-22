@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
 import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
@@ -159,4 +160,12 @@ test('records kills: 999, 1000 and 123456 are grouped', () => {
   assert.equal(formatValue('stars', '45'), '45/60');
   assert.equal(formatValue('endless', '77'), '1:17.0');
   assert.equal(formatValue('time', 5), '0:05.0');
+});
+
+test('records net: the offline fake reports failure', async () => {
+  const query = boardQuery('time', 2, '2026-01-01');
+  assert.deepEqual(await offlineNet.board(query), { kind: 'fail' });
+  const net = scriptedNet();
+  assert.deepEqual(await net.board(query), { kind: 'fail' });
+  assert.deepEqual(net.calls, [{ name: 'board', args: [{ ...query, limit: 50 }] }]);
 });
