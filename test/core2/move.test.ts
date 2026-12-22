@@ -67,3 +67,37 @@ test('move: crouch and prone speeds', () => {
     }
   }
 });
+
+test('move: sprint needs standing and a strong push', () => {
+  const cases = [
+    { stance: 'stand', mx: 1, sprint: true, gait: 'sprint', distance: 6 },
+    { stance: 'stand', mx: 0.65, sprint: true, gait: 'sprint', distance: 6 },
+    { stance: 'stand', mx: 0.4, sprint: true, gait: 'walk', distance: 2.2 },
+    { stance: 'stand', mx: 0.4, sprint: false, gait: 'walk', distance: 2.2 },
+    { stance: 'stand', mx: 1, sprint: false, gait: 'run', distance: 4.2 },
+    { stance: 'crouch', mx: 1, sprint: true, gait: 'walk', distance: 1.3 },
+    { stance: 'prone', mx: 1, sprint: true, gait: 'walk', distance: 0.6 },
+  ] as const;
+  for (const { stance, mx, sprint, gait, distance } of cases) {
+    const world = createWorld2(SCENARIOS.range(), 7);
+    world.soldier.stance = stance;
+    const start = { ...world.soldier.pos };
+    const input = { ...NEUTRAL, mx, sprint };
+    for (let tick = 0; tick < 30; tick++) {
+      step2(world, input);
+      assert.equal(world.soldier.gait, gait);
+    }
+    assert.equal(world.tick, 30);
+    assert.ok(Math.abs(world.soldier.pos.x - start.x - distance) < 0.001);
+    assert.equal(world.soldier.pos.y, start.y);
+  }
+
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const sprint = { ...NEUTRAL, mx: 1, sprint: true };
+  step2(world, { ...sprint, stance: 'stand' });
+  assert.equal(world.soldier.gait, 'run');
+  step2(world, sprint);
+  assert.equal(world.soldier.gait, 'sprint');
+  step2(world, { ...sprint, stance: 'crouch' });
+  assert.ok(world.soldier.gait === 'run' || world.soldier.gait === 'walk');
+});
