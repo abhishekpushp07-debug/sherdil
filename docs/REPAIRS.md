@@ -41,3 +41,5 @@ P018.12 | missing file | was: src/app/title.ts, src/web/main.ts | now: src/app/t
 P018.16 | missing file | was: src/app/title.ts, test/app/title.test.ts | now: src/app/title.ts, test/app/title.test.ts, src/web/main.ts. Bind the title action to the live stack.
 
 P018.20 | missing file | was: src/platform/ads.ts, src/platform/index.ts, test/app/ads.test.ts | now: src/platform/ads.ts, test/app/ads.test.ts, test/app/platform.test.ts. The guard lives in fakeAds. The platform integration test must now name the win screen.
+
+P018.12 | missing file | was: four files including the masthead placement in 8d2ee23 | now: list only title, main and valley for scene integration. Track the ornament and script-specific masthead check separately in P018.26 to respect the three-file card limit.

@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P018 Tribute and title: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.22 [SOL] [T5] Log the start time in dev
 - [x] P018.23 [SOL] [T5] Record the cold start baseline
 - [x] P018.24 [SOL] [T1] Prove the launch order
+- [x] P018.26 [SOL] [T5] Keep Devanagari clusters together on the masthead
 - [ ] P018.25 [SOL] [T2] Phase gate: tribute and title
 
 ### P018.01  Time the three second tribute minimum   [SOL] [T1]
@@ -130,7 +133,7 @@ If stuck: The remainder of a negative number is negative in JavaScript, so keep 
 ### P018.12  Draw the snowy scene behind the title   [SOL] [T5]
 Goal:   The title shows the drifting map with falling snow behind its words and buttons.
 Read:   src/app/title.ts, src/render/draw.ts, src/app/screens.ts
-Change: src/app/title.ts, src/web/main.ts, src/web/valley.ts, src/render/valley/masthead.ts
+Change: src/app/title.ts, src/web/main.ts, src/web/valley.ts
 Do:     1. Add the title controller and a background draw using drawWorld with showHud false. 2. Draw the flakes over the map as small white discs, then the design elements on top. 3. Register it in main.ts in place of the prototype title drawing.
 Check:  LOOK: after npm run build open out/sher-choti.html and pass the tribute; snow falls over the map behind the title words and buttons.
 Expect: moving snow, no enemies, title on top
@@ -252,3 +255,21 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; new work goes only at the end of the list.
+
+## Phase evidence
+
+- `launch: order` and a timed Chromium run verified a fresh launch and a reload. The lamp, dedication and fiction notice precede the 3000 ms tap prompt. A touch before it cannot dismiss them. Credits use the same lamp.
+- `title scene: no enemies` and the camera and flake tests cover the quiet first map. The 3D sentry and mountains settle beneath the snow. In Chromium, settled snow changed pixels with no extra WebGL draws. With WebGL disabled the same rendered portrait carries the snow, with the overhead map available if the still fails.
+- Play reached the meadow. Three language taps spaced beyond the save delay made three profile writes and scheduled three Web Audio tones. Settings and Back returned to the title. The language, settings and screen checks in `test/app/title.test.ts` cover the actions independently.
+- The unlock tests cover pointer and keyboard input on the shared mixer. The ad tests refuse protected screens, including the tribute and title, before the offline fake can act. There is no real ad provider.
+- The cold-start run is in `docs/BASELINE.md`. The release window printed no timing line.
+- Four cards required file-list repairs, logged in `docs/REPAIRS.md`. They account for the live scene, frame scheduler and controller wiring, and the existing platform test.
+
+### P018.26  Keep Devanagari clusters together on the masthead   [SOL] [T5]
+Goal:   The widened soldier portrait keeps the name, operation and footer legible in three languages.
+Read:   src/render/valley/masthead.ts
+Change: src/render/valley/masthead.ts
+Do:     Keep the new lower ornament clear of the Play row and preserve natural spacing for Hindi combining forms while maintaining Latin title tracking.
+Check:  LOOK: inspect the Hindi and Latin mastheads after the camera settles in Chromium.
+Expect: clear clusters, inset letters, centered ornament and no collision with actions
+If stuck: Apply letter spacing separately to the two title lines.

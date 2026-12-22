@@ -17,13 +17,13 @@ export function masthead(c: Ctx, title: string, operation: string): void {
   c.textBaseline = 'middle';
   c.fillStyle = '#ffd797';
   c.font = '700 23px system-ui, sans-serif';
-  c.letterSpacing = '5px';
+  c.letterSpacing = /[\u0900-\u097f]/u.test(operation) ? '0px' : '5px';
   c.fillText(operation.toUpperCase(), 360, 64, 350);
   line(c, 95, 64, 163, 64, GOLD, 2);
   line(c, 557, 64, 625, 64, GOLD, 2);
   c.fillStyle = PAPER;
   c.font = 'bold 122px Georgia, "Noto Serif", serif';
-  c.letterSpacing = '6px';
+  c.letterSpacing = /[\u0900-\u097f]/u.test(title) ? '0px' : '6px';
   c.shadowColor = '#071521';
   c.shadowOffsetY = 6;
   c.shadowBlur = 18;
