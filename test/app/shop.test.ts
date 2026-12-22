@@ -96,3 +96,18 @@ test('shop: owned and worn survive a reload', () => {
   });
   assert.equal(repaired.save.coins, 100);
 });
+
+test('shop: second buy is refused', () => {
+  for (const balance of [400, 800]) {
+    const paid = buy({ ...newSave(), coins: balance }, 'helmets:net');
+    assert.equal(paid.kind, 'ok');
+    const before = structuredClone(paid.save);
+    assert.deepEqual(buy(paid.save, 'helmets:net'), { kind: 'owned' });
+    assert.deepEqual(paid.save, before);
+    assert.deepEqual(paid.save.owned.helmets, ['standard', 'net']);
+    assert.equal(paid.save.coins, balance - 400);
+    const worn = wear(paid.save, 'helmets:net');
+    assert.equal(worn.kind, 'ok');
+    assert.deepEqual(buy(worn.save, 'helmets:net'), { kind: 'owned' });
+  }
+});

@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.12 [SOL] [T1] Wear an owned item
 - [x] P080.13 [SOL] [T1] Make the main button wear and save (repaired)
 - [x] P080.14 [SOL] [T1] Keep owned items across restarts
-- [ ] P080.15 [SOL] [T1] Refuse to buy the same item twice
+- [x] P080.15 [SOL] [T1] Refuse to buy the same item twice
 - [ ] P080.16 [SOL] [T1] Never let coins go below zero
 - [ ] P080.17 [SOL] [T1] Test buying all twenty-six items
 - [ ] P080.18 [SOL] [T1] Test the shop edge cases
