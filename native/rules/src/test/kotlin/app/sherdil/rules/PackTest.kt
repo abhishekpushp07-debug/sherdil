@@ -42,7 +42,7 @@ class PackTest {
     @Test
     fun `Pack · only packed things weigh`() {
         val soldier = soldier(Calibre.MM556 to 100)
-        soldier.vest = Worn(2, 170.0)
+        soldier.vest = ArmourLevel.TWO.newVest()
         soldier.bag += listOf(Stack("bandage", 2), Stack("frag", 1))
         assertEquals(Weapon.INSAS, soldier.gun?.weapon)
         assertEquals(59.0, soldier.carriedWeight)
@@ -52,8 +52,8 @@ class PackTest {
     fun `Pack · guns, magazines, worn gear and the pack itself weigh nothing`() {
         val soldier = soldier()
         soldier[Slot.LONG1] = Gun(90, Weapon.LMG)
-        soldier.vest = Worn(3, 240.0)
-        soldier.helmet = Worn(3, 230.0)
+        soldier.vest = ArmourLevel.THREE.newVest()
+        soldier.helmet = ArmourLevel.THREE.newHelmet()
         soldier.pack = 3
         assertEquals(0.0, soldier.carriedWeight)
         soldier.bag += Stack("vest3", 1)

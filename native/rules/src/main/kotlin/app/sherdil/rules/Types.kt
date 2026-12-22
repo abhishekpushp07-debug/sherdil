@@ -25,10 +25,16 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     /** Metres per second over the last tick, set by whatever moved this body. */
     var velocity = Vec2(0.0, 0.0)
 
+    /** Null when he wears none, or when it is broken. */
+    var vest: Armour? = null
+    var helmet: Armour? = null
+
     protected fun copyBody(from: Body) {
         heading = from.heading
         stance = from.stance
         velocity = from.velocity
+        vest = from.vest
+        helmet = from.helmet
     }
 
     protected fun digestBody(into: Digest) = with(into) {
@@ -38,6 +44,8 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
         add(heading)
         add(stance)
         add(velocity)
+        addOptional(vest) { it.digest(this) }
+        addOptional(helmet) { it.digest(this) }
     }
 }
 
@@ -95,9 +103,6 @@ class Aim {
     }
 }
 
-/** A vest or a helmet on a man, and how much damage it can still soak up. */
-data class Worn(val level: Int, val left: Double)
-
 /** The soldier the player controls. */
 class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var gait = Gait.STILL
@@ -130,8 +135,6 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
             field = level
         }
     val bag = mutableListOf<Stack>()
-    var vest: Worn? = null
-    var helmet: Worn? = null
 
     /** The gun in his hand. The khukri is always with him and is not a gun. */
     val gun: Gun? get() = this[hand]
@@ -160,8 +163,6 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         it.aim = aim.copy()
         it.pack = pack
         bag.mapTo(it.bag) { stack -> stack.copy() }
-        it.vest = vest
-        it.helmet = helmet
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -192,10 +193,6 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         aim.digest(this)
         add(pack)
         addAll(bag) { it.digest(this) }
-        for (worn in listOf(vest, helmet)) addOptional(worn) {
-            add(it.level)
-            add(it.left)
-        }
     }
 }
 
@@ -210,6 +207,11 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
     var posture = Posture.OPEN
     var aiming = false
     var surrendered = false
+
+    init {
+        vest = kind.vest?.newVest()
+        helmet = kind.helmet?.newHelmet()
+    }
 
     fun copy() = Foe(id, kind, pos, hp, routine).also {
         it.copyBody(this)
