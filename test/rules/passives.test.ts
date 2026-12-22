@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { hurtPlayer } from '../../src/core/combat.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { applyChoice } from '../../src/core/levelup.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
+
+const still = { mx: 0, my: 0, pick: -1 };
 
 function fresh() {
   return createWorld(missionById(1), 7, expectedLoadout(1));
@@ -25,5 +27,16 @@ test('passive helmet levels match the table', () => {
     applyChoice(world, { kind: 'passive', id: 'helmet', toLevel: level });
     assert.equal(world.p.passives.helmet, level);
     assert.equal(world.p.maxHp, 100 + 20 * level);
+  }
+});
+
+test('passive dawai levels match the table', () => {
+  for (let level = 1; level <= 5; level++) {
+    const world = fresh();
+    world.p.passives.dawai = level;
+    world.p.hp = 50;
+    for (let tick = 0; tick < 30; tick++) step(world, still);
+    assert.equal(world.stats.damageTaken, 0);
+    assert.ok(Math.abs(world.p.hp - (50 + 0.4 * level)) <= 0.01, `dawai level ${level}`);
   }
 });

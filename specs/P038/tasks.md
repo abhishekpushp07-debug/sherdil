@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P038.01 [SOL] [T1] Test every Jacket level against the table (repaired)
 - [x] P038.02 [SOL] [T1] Test every Helmet level against the table (repaired)
-- [ ] P038.03 [SOL] [T1] Test every Dawai level against the table
+- [x] P038.03 [SOL] [T1] Test every Dawai level against the table (repaired)
 - [ ] P038.04 [SOL] [T1] Test that passives stop at level 5
 - [ ] P038.05 [SOL] [T1] Add a pure function for passive card numbers
 - [ ] P038.06 [SOL] [T1] Show current and next number on passive cards
@@ -49,7 +49,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. The choice ne
 ### P038.03  Test every Dawai level against the table   [SOL] [T1]
 Goal:   A test proves that one second of Dawai at each level restores 0.4 health per level.
 Read:   test/core.test.ts, src/core/sim.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "passive dawai levels match the table" for levels 1 to 5. 2. For each level, make a fresh mission 1 world, set health to 50 and step 30 ticks. 3. Assert health rose by 0.4 times the level, within 0.01.
 Check:  npm run test:one -- "passive dawai levels"
 Expect: 1 pass, 0 fail
