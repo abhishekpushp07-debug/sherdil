@@ -74,7 +74,13 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
   if (kind !== 'bunker') disc(c, x + 2, y + (kind === 'drone' ? 16 : 4), r * (kind === 'drone' ? 0.8 : 1), 'rgba(0,0,0,0.18)');
   turned(c, x, y, face, () => {
     switch (kind) {
-      case 'sipahi': line(c, 3, 5, 19, 5, PAL.gun, 3); disc(c, 0, 0, r, PAL.foe, PAL.foeDark); disc(c, 2, 0, 6.5, PAL.foeDark); break;
+      case 'sipahi':
+        line(c, 3, 5, 20, 5, PAL.gun, 3);
+        box(c, 9, 2, 7, 6, PAL.foeDark, PAL.gun, 1);
+        disc(c, 0, 0, r, PAL.foe, PAL.foeDark);
+        disc(c, 1, 0, 6.5, PAL.foeDark);
+        line(c, 7, -4, 7, 4, PAL.foeDark, 3);
+        break;
       case 'tez': line(c, 6, -4, 18, -8, '#d0d5da', 3); disc(c, 0, 0, r, PAL.foeFast, PAL.foeDark); disc(c, 2, 0, 5.5, PAL.foeDark); line(c, -2, -5, -2, 5, PAL.red, 2); break;
       case 'bhaari': line(c, 4, 8, 24, 8, PAL.gun, 5); disc(c, 0, 0, r, PAL.foeHeavy, PAL.ink, 3); disc(c, 0, 0, r - 6, PAL.foe); disc(c, 3, 0, 7, PAL.ink); break;
       case 'sniper': line(c, 2, 4, 30, 4, PAL.gun, 2.5); disc(c, 0, 0, r, PAL.foeSniper, PAL.foeDark); disc(c, 1, 0, 6, '#2a3523'); break;
