@@ -5,6 +5,7 @@ import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -21,7 +22,7 @@ data class Contact(val place: Vec2, val seen: Long, val message: Long) {
     }
 }
 
-class Member internal constructor(val id: Long, job: Job?) {
+class Member internal constructor(val id: Long, job: SquadRole?) {
     /** Null while he is dead, surrendered or far from the fight. */
     var job = job
         internal set
@@ -122,7 +123,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** A man nobody planned for forms his own squad. */
     internal fun enlist(world: World) {
         for (foe in world.foes.filter { it.id !in byFoe }.sortedBy { it.id }) {
-            add(Squad(if (byId.isEmpty()) 1 else byId.lastKey() + 1, listOf(Member(foe.id, foe.kind.job))))
+            add(Squad(if (byId.isEmpty()) 1 else byId.lastKey() + 1, listOf(Member(foe.id, foe.kind.squad))))
         }
     }
 
@@ -149,7 +150,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
 
         internal fun build(world: World, plan: SquadPlan) = Squads(plan).also { squads ->
             for (squad in plan.squads) {
-                squads.add(Squad(squad.id, squad.members.sorted().map { Member(it, world.foe(it)?.kind?.job) }))
+                squads.add(Squad(squad.id, squad.members.sorted().map { Member(it, world.foe(it)?.kind?.squad) }))
             }
             squads.enlist(world)
         }
