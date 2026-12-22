@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
-import { drawRecordsScreen, offlineNote, recordsPointer, recordsScreenNew, recordsScroll, recordsTap } from '../../src/app/records-screen.ts';
+import { drawRecordsScreen, editRecordName, offlineNote, recordsPointer, recordsScreenNew, recordsScroll, recordsTap } from '../../src/app/records-screen.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('records words: every new key has three languages', () => {
@@ -104,4 +104,21 @@ test('records screen: tabs and arrows reload only when the board changes', () =>
   const again = recordsTap(stars.state, 418, 136, hooks);
   assert.equal(again.state.choices.endless, 'all');
   assert.deepEqual(calls, ['tap', 'endless:week', 'tap', 'endless:all', 'tap', 'stars:0', 'tap', 'endless:all']);
+});
+
+test('records screen: name prompt rejects invalid text', () => {
+  const t = tr(2);
+  const current = 'Fauji';
+  assert.deepEqual(editRecordName(current, t, (value, message) => {
+    assert.equal(value, current);
+    assert.equal(message, t('records.nameEdit'));
+    return null;
+  }), { kind: 'cancel' });
+  assert.deepEqual(editRecordName(current, t, () => 'ab'), {
+    kind: 'refused', reason: 'length', notice: 'Use 3 to 16 characters.',
+  });
+  assert.deepEqual(editRecordName(current, t, () => 'admin'), {
+    kind: 'refused', reason: 'notAllowed', notice: 'This name is not allowed.',
+  });
+  assert.deepEqual(editRecordName(current, t, () => '  Hill  Watch  '), { kind: 'accepted', name: 'Hill Watch' });
 });

@@ -4,6 +4,14 @@ import { webHaptics, type Haptics } from './haptics.ts';
 import { offlineNet, type Net } from './net.ts';
 import { safeStorage } from './storage.ts';
 
+export function askText(current: string, message = 'Edit name'): string | null {
+  try {
+    return typeof window === 'undefined' ? null : window.prompt(message, current);
+  } catch {
+    return null;
+  }
+}
+
 export type Platform = {
   readonly storage: ReturnType<typeof safeStorage>;
   readonly haptics: Haptics;

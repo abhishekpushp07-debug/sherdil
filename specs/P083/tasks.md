@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.27 [SOL] [T1] Include the nonpersonal name in the fresh profile check
 - [x] P083.22 [SOL] [T1] Refuse names on the bad-word list
 - [x] P083.28 [SOL] [T1] Apply the same display-name rules to saved imports
-- [ ] P083.23 [SOL] [T5] Edit the name from your row
+- [x] P083.23 [SOL] [T5] Edit the name from your row (repaired)
 - [ ] P083.24 [ASTRA] [T1] Save the new name and send it
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
@@ -232,7 +232,7 @@ If stuck: Short entries can block innocent names; keep entries at four letters o
 ### P083.23  Edit the name from your row   [SOL] [T5]
 Goal:   Tapping your row asks for a new name and shows why a bad one is refused.
 Read:   src/app/records-screen.ts, src/app/records.ts, src/platform/index.ts
-Change: src/app/records-screen.ts, src/platform/index.ts
+Change: src/app/records-screen.ts, src/platform/index.ts, test/app/records-screen.test.ts
 Do:     1. Add askText(current) to the platform layer using the browser prompt. 2. On tapping your row, ask, then run checkPlayerName. 3. Show the matching message when refused. 4. Keep the old name when the player cancels.
 Check:  LOOK: open out/sher-choti.html after npm run build, tap your row, type ab, and see the length message.
 Expect: the refusal message appears

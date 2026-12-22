@@ -1,12 +1,13 @@
 import { clamp } from '../core/geom.ts';
 import { todayIst } from '../platform/clock.ts';
+import { askText } from '../platform/index.ts';
 import type { PagePointer } from '../platform/page.ts';
 import { formatNumber } from '../render/comfort.ts';
 import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { fitText } from './fitText.ts';
-import { BOARD_TABS, formatValue, newChoices, step, type BoardChoice, type BoardTab, type BoardView, type ownRow } from './records.ts';
+import { BOARD_TABS, checkPlayerName, formatValue, newChoices, step, type BoardChoice, type BoardTab, type BoardView, type ownRow } from './records.ts';
 import { SCREENS, type Box } from './screens.ts';
 
 type Label = (key: string) => string;
@@ -27,6 +28,8 @@ type RecordsTapOptions = Readonly<{
   play?: (sound: 'tap') => void;
 }>;
 type RecordsTapResult = Readonly<{ state: RecordsScreenState; action: 'none' | 'reload' | 'back' | 'edit' }>;
+type RecordNameEdit = { kind: 'accepted'; name: string } | { kind: 'cancel' }
+  | { kind: 'refused'; reason: 'length' | 'notAllowed'; notice: string };
 
 const screen = SCREENS.find(row => row.id === 'records');
 if (!screen) throw new Error('Missing records screen');
@@ -85,6 +88,17 @@ export function recordsTap(state: RecordsScreenState, x: number, y: number, hook
   hooks.play?.('tap');
   hooks.reload?.(tab, next);
   return { state: { tab, choices, offset: 0, drag: null }, action: 'reload' };
+}
+
+export function editRecordName(current: string, t: Label, ask: typeof askText = askText): RecordNameEdit {
+  const text = ask(current, t('records.nameEdit'));
+  if (text === null) return { kind: 'cancel' };
+  const checked = checkPlayerName(text);
+  if (checked.kind === 'ok') return { kind: 'accepted', name: checked.name };
+  return {
+    kind: 'refused', reason: checked.kind,
+    notice: t(checked.kind === 'length' ? 'records.nameLength' : 'records.nameNotAllowed'),
+  };
 }
 
 function maxScroll(rowCount: number): number {
