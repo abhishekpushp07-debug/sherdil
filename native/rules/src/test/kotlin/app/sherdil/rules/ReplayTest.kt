@@ -110,7 +110,7 @@ class ReplayTest {
         world.civilians += Civilian(90, Vec2(1.0, 1.0))
         world.rng.next()
         world.visible += 5
-        world.events += Event.Lost
+        world.events += Event.Lost()
         world.status = Status.WON
         fun World.passing() = listOf(status, controls, lastControls, visible.toList(), events.toList(), scenarioId, options, weather, lamps, zones)
         val finished = world.copy()
