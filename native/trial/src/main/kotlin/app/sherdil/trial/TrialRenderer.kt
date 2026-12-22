@@ -39,11 +39,14 @@ internal class TrialRenderer(private val engine: Engine, assets: AssetManager) {
     }
 
     fun resize(width: Int, height: Int) {
+        val current = view.viewport
+        if (current.width == width && current.height == height) return
         view.viewport = Viewport(0, 0, width, height)
         val shortSide = minOf(width, height).toDouble()
         val x = width / shortSide
         val y = height / shortSide
         camera.setProjection(Camera.Projection.ORTHO, -x, x, -y, y, 0.1, 10.0)
+        Log.i("SherdilTrial", "viewport width=$width height=$height engineId=${System.identityHashCode(engine)}")
     }
 
     fun pause() = clock.pause()
