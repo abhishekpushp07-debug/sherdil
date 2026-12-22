@@ -1739,9 +1739,10 @@ addEventListener('keydown', (e) => {
     }
   }
   if (route && top(route.stack) === 'brief' && !landscape && !pageAway && !surfaceLost &&
-      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && ['Enter', ' ', 'i', 'I'].includes(e.key)) {
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && ['Enter', ' ', 'i', 'I', 'm', 'M'].includes(e.key)) {
     e.preventDefault();
-    tapRoute(e.key.toLowerCase() === 'i' ? 310 : 530, 1175);
+    if (e.key.toLowerCase() === 'm') tapRoute(360,410);
+    else tapRoute(e.key.toLowerCase() === 'i' ? 310 : 530, 1175);
     return;
   }
   if (route && top(route.stack) === 'endless' && !landscape && !pageAway && !surfaceLost &&
