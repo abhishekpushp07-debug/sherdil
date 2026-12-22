@@ -225,3 +225,35 @@ test('medals weapon: sirf_insas not yet', () => {
   assert.ok(!check(newSave(), other).includes('sirf_insas'));
   assert.ok(!check(newSave(), runFacts()).includes('sirf_insas'));
 });
+
+test('medals toli: poori_toli earned', () => {
+  const facts = runFacts({ saathi: ['gunner', 'medic', 'rifle', 'marksman'] });
+  const save = newSave();
+  assert.ok(check(save, facts).includes('poori_toli'));
+  save.medals.poori_toli = '2026-01-02';
+  assert.ok(!check(save, facts).includes('poori_toli'));
+});
+
+test('medals toli: poori_toli not yet', () => {
+  const facts = runFacts({ saathi: ['gunner', 'rifle', 'rifle', 'marksman'] });
+  assert.ok(!check(newSave(), facts).includes('poori_toli'));
+});
+
+test('medals toli: toli_5 earned', () => {
+  assert.ok(check(newSave(), runFacts({ saathi: ['medic'], saathiLevel: 5 })).includes('toli_5'));
+});
+
+test('medals toli: toli_5 not yet', () => {
+  assert.ok(!check(newSave(), runFacts({ saathiLevel: 5 })).includes('toli_5'));
+  assert.ok(!check(newSave(), runFacts({ saathi: ['medic'], saathiLevel: 4 })).includes('toli_5'));
+});
+
+test('medals toli: akela earned', () => {
+  assert.ok(check(newSave(), runFacts({ mission: 5, won: true })).includes('akela'));
+});
+
+test('medals toli: akela not yet', () => {
+  assert.ok(!check(newSave(), runFacts({ mission: 4, won: true })).includes('akela'));
+  assert.ok(!check(newSave(), runFacts({ mission: 5, won: true, saathi: ['medic'] })).includes('akela'));
+  assert.ok(!check(newSave(), runFacts({ mission: 5 })).includes('akela'));
+});

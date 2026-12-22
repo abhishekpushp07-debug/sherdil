@@ -4,6 +4,7 @@ import { MISSIONS } from '../core/data/missions.ts';
 import { seconds, starFlags, stars } from '../core/sim.ts';
 import { totalStars } from './progress.ts';
 import { recordMarks, type Save } from './save.ts';
+import { toliNow, toliOnWin } from './toli.ts';
 import type { EnemyKind, GameEvent, HurtBy, RunResult, SaathiKind, WeaponId, World } from '../core/types.ts';
 
 export const MEDAL_IDS = [
@@ -101,7 +102,7 @@ export function factsFromWorld(world: World, tracker: MedalTracker, today: strin
 }
 
 type Counter = { need: number; read: (save: Save) => number };
-type Rule = ((save: Save, facts: MedalFacts) => boolean) & { counter?: Counter };
+type Rule = ((save: Save, facts: MedalFacts, squad: readonly MedalId[]) => boolean) & { counter?: Counter };
 
 function onRun(test: (facts: RunFacts, save: Save) => boolean): Rule {
   return (save, facts) => facts.kind === 'run' && test(facts, save);
@@ -137,9 +138,22 @@ const rules: Partial<Record<MedalId, Rule>> = {
   insas_8: onRun(f => f.weapons.insas === MAX_WEAPON_LEVEL),
   teen_ustaad: onRun(f => WEAPON_IDS.filter(id => f.weapons[id] === MAX_WEAPON_LEVEL).length >= 3),
   sirf_insas: onRun(f => f.won && WEAPON_IDS.every(id => id === 'insas' || f.weapons[id] === 0)),
+  poori_toli: (_, __, squad) => squad.includes('poori_toli'),
+  toli_5: (_, __, squad) => squad.includes('toli_5'),
+  akela: (_, __, squad) => squad.includes('akela'),
   do_kandhe: onRun(f => f.won && f.mission === 14),
 };
 
+function squadMedals(facts: MedalFacts): MedalId[] {
+  if (facts.kind !== 'run') return [];
+  const saathi = facts.saathi.map(kind => ({ kind }));
+  return [
+    ...toliNow({ saathi, saathiLevel: facts.saathiLevel }),
+    ...toliOnWin({ saathi, m: { id: facts.mission }, status: facts.won ? 'won' : 'lost' }),
+  ];
+}
+
 export function check(save: Save, facts: MedalFacts): MedalId[] {
-  return MEDAL_IDS.filter(id => !Object.hasOwn(save.medals, id) && rules[id]?.(save, facts));
+  const squad = squadMedals(facts);
+  return MEDAL_IDS.filter(id => !Object.hasOwn(save.medals, id) && rules[id]?.(save, facts, squad));
 }
