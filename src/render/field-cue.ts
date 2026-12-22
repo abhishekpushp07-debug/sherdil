@@ -1,17 +1,20 @@
 import { GOLD, NIGHT, PAPER } from './cover.ts';
+import type { HudArrow } from './hud-edge.ts';
 import { box, disc, line, type Ctx } from './primitives.ts';
 
-type CueKind = 'delivery' | 'rescue' | 'return' | 'hold' | 'summit' | 'target';
+type CueKind = 'delivery' | 'rescue' | 'return' | 'hold' | 'summit' | 'target' | 'crate' | 'medical';
 
 function pictogram(c: Ctx, kind: CueKind): void {
   c.fillStyle = PAPER;
   switch (kind) {
     case 'delivery':
+    case 'crate':
       box(c, -12, -9, 24, 18, PAPER, undefined, 2);
       line(c, -10, -3, 10, -3, NIGHT, 2.5);
       line(c, 0, -7, 0, 2, NIGHT, 2.5);
       break;
     case 'rescue':
+    case 'medical':
       box(c, -4, -12, 8, 24, PAPER, undefined, 2);
       box(c, -12, -4, 24, 8, PAPER, undefined, 2);
       break;
@@ -55,11 +58,11 @@ function pictogram(c: Ctx, kind: CueKind): void {
 }
 
 /** Draw at logical canvas coordinates, with zero radians pointing right. */
-export function drawFieldCue(c: Ctx, cue: { x: number; y: number; angle: number }, kind: CueKind): void {
+export function drawFieldCue(c: Ctx, cue: { x: number; y: number; angle: number }, kind: CueKind, accent = GOLD): void {
   c.save();
   c.translate(cue.x, cue.y);
   disc(c, 0, 0, 23, NIGHT);
-  disc(c, 0, 0, 20, NIGHT, GOLD, 2.5);
+  disc(c, 0, 0, 20, NIGHT, accent, 2.5);
 
   c.save();
   c.rotate(cue.angle);
@@ -72,10 +75,15 @@ export function drawFieldCue(c: Ctx, cue: { x: number; y: number; angle: number 
   c.strokeStyle = NIGHT;
   c.lineWidth = 4;
   c.stroke();
-  c.fillStyle = GOLD;
+  c.fillStyle = accent;
   c.fill();
   c.restore();
 
   pictogram(c, kind);
   c.restore();
+}
+
+export function drawHudArrow(c: Ctx, arrow: HudArrow): void {
+  if (arrow.kind === 'goal') drawFieldCue(c, arrow, arrow.symbol, '#a3dfb6');
+  else drawFieldCue(c, arrow, arrow.kind, arrow.kind === 'medical' ? PAPER : GOLD);
 }

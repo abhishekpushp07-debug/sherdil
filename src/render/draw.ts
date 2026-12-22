@@ -5,17 +5,17 @@ import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { EnemyKind, GameEvent, ObstacleKind, PickupKind, SaathiKind, Vec, World } from '../core/types.ts';
-import { destination } from './destination.ts';
-import { fieldCue, knownTarget, radioTopFor } from './navigation.ts';
+import { camera, radioTopFor } from './navigation.ts';
 import { drawHud } from './hud.ts';
 export { drawHud as hud } from './hud.ts';
-import { drawFieldCue } from './field-cue.ts';
+import { arrowList } from './hud-edge.ts';
+import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
 import { box, disc, hash, line, PAL, type Ctx } from './primitives.ts';
 
 export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
 export type { Stick } from './field-stick.ts';
-export { radioTopFor } from './navigation.ts';
+export { camera, radioTopFor } from './navigation.ts';
 
 function turned(c: Ctx, x: number, y: number, a: number, f: () => void): void {
   c.save(); c.translate(x, y); c.rotate(a); f(); c.restore();
@@ -145,13 +145,6 @@ export function fxStep(fx: Fx, events: readonly GameEvent[]): void {
   fx.shake *= 0.85; fx.hurt = Math.max(0, fx.hurt - DT);
 }
 
-export function camera(w: World): Vec {
-  const { w: W, h: H } = w.m.size;
-  const cx = W <= VIEW.w ? (W - VIEW.w) / 2 : Math.min(Math.max(w.p.pos.x - VIEW.w / 2, 0), W - VIEW.w);
-  const cy = H <= VIEW.h ? (H - VIEW.h) / 2 : Math.min(Math.max(w.p.pos.y - VIEW.h * 0.55, 0), H - VIEW.h);
-  return { x: cx, y: cy };
-}
-
 function ground(c: Ctx, w: World, cam: Vec): void {
   box(c, 0, 0, VIEW.w, VIEW.h, PAL.voidBlue);
   const { w: W, h: H } = w.m.size;
@@ -244,13 +237,10 @@ export function drawWorld(
   if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) { const x = (hash(i, 3) * 900 + w.tick * (6 + hash(i, 5) * 5)) % 900 - 90, y = (hash(i, 9) * 1400 + w.tick * (9 + hash(i, 4) * 6)) % 1400 - 60; line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2); }
   c.restore();
   if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
-  const radioTop = radioTopFor(w.p.pos.y - cam.y, fx.radio !== null);
-  if (stick) drawStick(c, stick, radioTop);
-  const next = destination(w);
-  const point = next?.pos ?? knownTarget(w);
-  if (point) {
-    const cue = fieldCue(w, cam, point, radioTop);
-    if (cue) drawFieldCue(c, cue, next?.kind ?? 'target');
+  if (showHud) {
+    const radioTop = radioTopFor(w.p.pos.y - cam.y, fx.radio !== null);
+    if (stick) drawStick(c, stick, radioTop);
+    for (const arrow of arrowList(w, radioTop)) drawHudArrow(c, arrow);
+    drawHud(c, w, fx, lang, radioTop);
   }
-  if (showHud) drawHud(c, w, fx, lang, radioTop);
 }

@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.17 [SOL] [T1] Point to off-screen goals (repaired)
 - [x] P023.18 [SOL] [T1] Place arrows on the screen edge (repaired)
 - [x] P023.19 [SOL] [T1] Draw arrows for goal and boxes (repaired)
-- [ ] P023.27 [SOL] [T1] Paint common supply and target markers in both views
+- [x] P023.27 [SOL] [T1] Paint common supply and target markers in both views
 - [ ] P023.20 [SOL] [T1] Show the boss health bar
 - [ ] P023.21 [SOL] [T1] Beat a heart at low health
 - [ ] P023.22 [SOL] [T1] Send every HUD word through i18n

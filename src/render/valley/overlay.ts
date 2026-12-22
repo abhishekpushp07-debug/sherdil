@@ -1,16 +1,15 @@
 import type { PerspectiveCamera } from 'three';
 import { vision } from '../../core/combat.ts';
-import type { World } from '../../core/types.ts';
-import { destination } from '../destination.ts';
+import type { Vec, World } from '../../core/types.ts';
 import { hud, radioTopFor, type Ctx, type Fx, type Stick } from '../draw.ts';
-import { drawFieldCue } from '../field-cue.ts';
+import { drawHudArrow } from '../field-cue.ts';
 import { drawStick } from '../field-stick.ts';
-import { knownTarget, screenCue } from '../navigation.ts';
+import { arrowList } from '../hud-edge.ts';
 import { disc, line } from '../primitives.ts';
 import { projectGoal, screenPoint } from './camera.ts';
 import { inSight } from './cast.ts';
 
-const origin = { x: 0, y: 0 };
+const nearLocator = ({ x, y }: Vec) => Math.hypot(x - 77, y - 242) <= 100;
 
 // A north-up locator covers the blind spot behind the fixed camera. Its range is capped by sight.
 function locator(c: Ctx, w: World): void {
@@ -38,12 +37,15 @@ export function overlay(c: Ctx, camera: PerspectiveCamera, w: World, fx: Fx, lan
   }
   const player = screenPoint(camera, w.p.pos)!;
   const radioTop = radioTopFor(player.y, !!fx.radio);
-  const next = destination(w);
-  const goal = next?.pos ?? knownTarget(w);
-  const point = goal && projectGoal(camera, w.p.pos, goal, radioTop ?? 1172, vision(w));
-  const cue = point && screenCue(w, origin, player, point, radioTop);
-  if (!cue || Math.hypot(cue.x - 77, cue.y - 242) > 100) locator(c, w);
+  const sight = vision(w);
+  const arrows = arrowList(w, radioTop, {
+    player, point: pos => projectGoal(camera, w.p.pos, pos, radioTop ?? 1172, sight),
+  });
+  const showLocator = !arrows.some(arrow => arrow.kind === 'goal' && nearLocator(arrow));
+  if (showLocator) locator(c, w);
   if (stick) drawStick(c, stick, radioTop);
-  if (cue) drawFieldCue(c, cue, next?.kind ?? 'target');
+  for (const arrow of arrows) {
+    if (!showLocator || !nearLocator(arrow)) drawHudArrow(c, arrow);
+  }
   hud(c, w, fx, lang, radioTop);
 }
