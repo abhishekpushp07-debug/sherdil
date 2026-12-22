@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.28 [SOL] [T1] Show the live wallet over the Kashmir campaign scenery
 - [x] P082.29 [SOL] [T1] Refresh the claimed screen and home badge at Indian midnight
 - [x] P082.17 [ASTRA] [T1] Give the server claim a typed result (repaired)
-- [ ] P082.18 [ASTRA] [T1] Claim online with an offline fallback
+- [x] P082.18 [ASTRA] [T1] Claim online with an offline fallback
 - [ ] P082.19 [ASTRA] [T1] Treat a slow server as offline
 - [ ] P082.20 [ASTRA] [T1] Reconcile when the server says already claimed
 - [ ] P082.21 [ASTRA] [T1] Remember an offline claim for later

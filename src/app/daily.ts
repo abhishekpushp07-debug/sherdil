@@ -1,4 +1,5 @@
 import rewards from '../../design/daily.json' with { type: 'json' };
+import type { Net } from '../platform/net.ts';
 import { awardClaim, type MedalId } from './medals.ts';
 import { addCoins, writeSave, type Save } from './save.ts';
 
@@ -36,10 +37,7 @@ type PaidClaim = { kind: 'paid'; save: Save; day: number; coins: number };
 type RefusedClaim = { kind: 'refused'; save: Save; status: DailyStatus };
 export type DailyClaim = PaidClaim | RefusedClaim;
 
-export function claim(save: Save, today: string): DailyClaim {
-  const status = statusFor(save.daily, today);
-  if (status.kind !== 'ready') return { kind: 'refused', save, status };
-
+function pay(save: Save, today: string, status: Extract<DailyStatus, { kind: 'ready' }>): DailyClaim {
   const claims = save.daily.claims + 1;
   const { day, coins } = status;
   const credited = addCoins(save, coins);
@@ -49,6 +47,26 @@ export function claim(save: Save, today: string): DailyClaim {
     kind: 'paid', day, coins,
     save: { ...credited, daily: { ...save.daily, lastDay: today, streakDay: day, claims } },
   };
+}
+
+export function claim(save: Save, today: string): DailyClaim {
+  const status = statusFor(save.daily, today);
+  return status.kind === 'ready' ? pay(save, today, status) : { kind: 'refused', save, status };
+}
+
+type ClaimNet = Pick<Net, 'claimDaily'>;
+
+export async function claimToday(save: Save, today: string, net: ClaimNet): Promise<DailyClaim> {
+  const status = statusFor(save.daily, today);
+  if (status.kind !== 'ready') return { kind: 'refused', save, status };
+
+  const answer = await net.claimDaily();
+  if (answer.kind === 'offline') return claim(save, today);
+  if (answer.kind === 'paid') {
+    const day = DAILY_COINS.indexOf(answer.coins) + 1;
+    if (day > 0) return pay(save, today, { kind: 'ready', day, coins: answer.coins });
+  }
+  return { kind: 'refused', save, status };
 }
 
 export type SavedDailyClaim =

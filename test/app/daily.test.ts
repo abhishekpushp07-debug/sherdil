@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { buttonFor, createDailyController, dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
-import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
+import { claim, claimAndSave, claimToday, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
 import { loadSave, newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -245,4 +245,30 @@ test('daily net: the offline fake answers offline', async () => {
   assert.deepEqual(paid.calls, [{ name: 'claimDaily', args: [] }]);
   const already = scriptedNet({ claimDaily: { kind: 'already' } });
   assert.deepEqual(await already.claimDaily(), { kind: 'already' });
+});
+
+test('daily online: the server amount wins', async () => {
+  const today = '2026-12-22';
+  const save = { ...newSave(), coins: 25 };
+  const paidNet = scriptedNet({ claimDaily: { kind: 'paid', coins: 400 } });
+  const paid = await claimToday(save, today, paidNet);
+  assert.equal(paid.kind, 'paid');
+  if (paid.kind !== 'paid') assert.fail('Server claim was refused');
+  assert.equal(paid.day, 6);
+  assert.equal(paid.coins, 400);
+  assert.equal(paid.save.coins, 425);
+  assert.equal(paid.save.daily.streakDay, 6);
+
+  assert.equal((await claimToday(paid.save, today, paidNet)).kind, 'refused');
+  assert.equal(paidNet.calls.length, 1);
+  const offline = await claimToday(save, today, offlineNet);
+  assert.equal(offline.kind, 'paid');
+  if (offline.kind !== 'paid') assert.fail('Offline claim was refused');
+  assert.equal(offline.day, 1);
+  assert.equal(offline.save.coins, 125);
+
+  const unexpected = scriptedNet({ claimDaily: { kind: 'paid', coins: 123 } });
+  const refused = await claimToday(save, today, unexpected);
+  assert.equal(refused.kind, 'refused');
+  assert.equal(refused.save, save);
 });
