@@ -14,4 +14,20 @@ enum class ArmourLevel(val share: Double, val vestDurability: Double, val helmet
 }
 
 /** One worn piece and the durability it has left. It never changes: a hit replaces it, so copies can share it. */
-data class Armour(val level: ArmourLevel, val left: Double)
+data class Armour(val level: ArmourLevel, val left: Double) {
+    internal fun digest(into: Digest) = with(into) {
+        add(level)
+        add(left)
+    }
+}
+
+/** What each kind of foe arrives in. From design2/enemies.json. */
+val FoeKind.vest: ArmourLevel? get() = when (this) {
+    FoeKind.BANDOOKCHI, FoeKind.GOLABAAZ, FoeKind.RADIOWALA -> ArmourLevel.ONE
+    FoeKind.MACHINEGUN, FoeKind.DHAALWALA, FoeKind.SARDAR -> ArmourLevel.TWO
+    FoeKind.BHAARI -> ArmourLevel.THREE
+    FoeKind.PEHREDAR, FoeKind.DHAAVA, FoeKind.NISHANCHI, FoeKind.TOPWALA, FoeKind.DRONEWALA -> null
+}
+
+/** The enemy table has no helmets. The bhaari is the only foe who wears one. */
+val FoeKind.helmet: ArmourLevel? get() = if (this == FoeKind.BHAARI) ArmourLevel.TWO else null

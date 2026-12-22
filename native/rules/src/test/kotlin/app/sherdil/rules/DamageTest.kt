@@ -25,4 +25,32 @@ class DamageTest {
         }.toMap()
         assertEquals(table, ours)
     }
+
+    @Test
+    fun `Damage · foes wear their table vest`() {
+        val table = Design.table("enemies").asJsonArray.map { it.asJsonObject }
+            .associate { it.need("id").asString to it.need("vest").asInt }
+        val ground = Scenario(
+            id = "parade", size = Size(20.0, 20.0), soldier = Vec2(10.0, 10.0),
+            foes = FoeKind.entries.mapIndexed { index, kind -> ScenarioFoe(1L + index, kind, Vec2(1.0 + index, 1.0)) },
+        )
+        val world = ground.world(seed = 7)
+        assertEquals(table, world.foes.associate { it.kind.id to (it.vest?.level?.let { level -> level.ordinal + 1 } ?: 0) })
+
+        fun worn(kind: FoeKind) = world.foes.first { it.kind == kind }.let { it.vest?.left to it.helmet }
+        assertEquals(120.0 to null, worn(FoeKind.BANDOOKCHI))
+        assertEquals(240.0 to Armour(ArmourLevel.TWO, 150.0), worn(FoeKind.BHAARI))
+        assertEquals(null to null, worn(FoeKind.PEHREDAR))
+        assertEquals(listOf(FoeKind.BHAARI), world.foes.filter { it.helmet != null }.map { it.kind })
+        assertEquals(null to null, world.soldier.vest to world.soldier.helmet)
+
+        val late = checkNotNull(world.foe(world.addFoe(FoeKind.SARDAR, Vec2(5.0, 5.0))))
+        assertEquals(ArmourLevel.TWO.newVest(), late.vest, "A foe who arrives later is dressed too")
+        late.vest = null
+        assertEquals(null, late.copy().vest, "A copy must not mend a broken vest")
+
+        val bhaari = world.foes.first { it.kind == FoeKind.BHAARI }
+        bhaari.vest = bhaari.vest?.copy(left = 1.0)
+        assertEquals(240.0, ground.world(seed = 7).foes.first { it.kind == FoeKind.BHAARI }.vest?.left, "Each world has its own armour")
+    }
 }
