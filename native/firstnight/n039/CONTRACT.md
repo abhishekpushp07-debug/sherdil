@@ -1,0 +1,66 @@
+# The first night: how it fits together
+
+Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map and the outcome. `n041` adds the armoury and the two devices. `n043` adds the radio, the roof and the ending.
+
+## What the host calls
+
+```kotlin
+val night = Attempt(chowki7(), Rules.BASE.withDirector(), seed, options)  // start kit and mission state included
+night.step(input)        // one tick
+night.world              // draw it, and read its events
+night.view()             // step, metres, seconds left, hut health, spots, the Uthao button
+night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
+night.run                // 0, then 1 more for each retry
+night.result()           // when the run has ended
+```
+
+`Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
+
+`mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
+
+## Decisions
+
+| Question | Answer |
+|---|---|
+| Which button places a device, takes the radio and lights the fire? | The one that picks things up. Everything the player can use has an id, and holding the button sends `Input.take = id`. No new input field, so replays already carry it. When two things are in reach the nearer one gets the button. |
+| When does each step end? | Reach: within 3 m of the armoury marker. Plant: both spots filled, 60 still ticks each, or 60 seconds gone. Defend: 210 s with the hut standing and both spots filled. Collect: the named radio only. Mark: on the roof, within 2 m of the fire, 90 ticks held still and unhurt. |
+| What if the 60 seconds run out? | The encounter starts once. The empty spots stay usable, and at 210 s the clock waits at zero, with the hut still in danger, until they are filled. |
+| Who loses? | The soldier at 0 health, or the hut at 0. A loss always beats a success on the same tick. Each hostile within 4 m of the hut's walls costs it 4 health a second. |
+| Which floor is he on? | The mission keeps `onRoof`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
+| Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, wait in the saddle, and advance at 140 s. A man who falls early never comes back. |
+| How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait, and after 10 s they try another group's entry. N027 can take this over through `arrive`. |
+| How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. |
+
+## What a caller must know
+
+- **A retry turns `World.tick` back.** Key an event by run, tick and its place in the tick. A replay stays one straight line: when he retries, keep the entries before the new `world.tick` and record on from there.
+- **The retry point** is a copy taken after the tick on which the step changed. It lives in `Attempt`, never in the world. Every retry gets a fresh copy.
+- **After 60 seconds the step is `defend`**, and the open spots stay usable. A late placement is not a step, so the retry point stays the start of `defend`. A filled spot stays filled after its device has fired.
+- **Ticks.** If he arrives on tick T, the minute ends on tick T + 1800. A last placement on that tick gives one attack with both spots filled. The hold ends on tick P + 6300, where P is the tick the attack began.
+- **A hold breaks** on a stick push of `Stick.WALK` or more (even into a wall), on movement, on release, on any hit, and on a fall in health. Crouching does not break it. A running hold keeps its id whatever drops nearby.
+- **The radio** is taken by pressing the button within 2 m and letting go there. A press from before the step does not count. During the defence the same button only records `ClueSeen`, once. It lies where the scout fell, or where he stands when the post is safe.
+- **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe. Orders then stay on the hut.
+- **The hut** can lose health only from the start of the attack until the post is safe. A burnt hut ends the run with `HutBurnt` and without `Event.Lost`, because the soldier still stands. If both fall on one tick, the cause is the soldier's.
+- **The roof** can be left only by the stair.
+- **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
+
+## Counting
+
+A device reports the men it caught in `DeviceFired` and sends no `Event.Kill`. A result must count both.
+
+## Until other phases land
+
+| Stand-in | Lives in | Replaced by |
+|---|---|---|
+| Foes who walk to their orders, look and shoot | test fixtures of `n039`, never in the game | `Rules.withDirector()`, N027 |
+| Bag, pack and weights | `Kit.kt` | N011 |
+| Damage of a placed device, straight from health | `Devices.kt` | N010 `applyHit` |
+| Protected side of cover | `Death.kt` | N012 `insideArc` |
+
+## What Codex needs to provide
+
+| Need | Why | Failing example |
+|---|---|---|
+| Terrain that answers `height` and `surface` for the ids and places in `Chowki7.kt`, within 1 cm | feet, eyes and bullets share one ground | a mesh stair that ends beside `ROOF_LANDING` leaves the soldier on the ground floor, so the fire never offers itself |
+| The west fence section drawn from cover `WEST_FENCE` | it must vanish on the tick that opens the path | drawing it from a timer keeps a fence on screen that men walk through |
+| Playing `Uthao` as a held button | one held finger places a device | sending `take` for a single tick never finishes a 60 tick hold |

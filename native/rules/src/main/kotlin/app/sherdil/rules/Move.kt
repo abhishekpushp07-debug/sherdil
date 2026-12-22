@@ -22,6 +22,12 @@ object Stick {
 /** No thinner wall can be jumped when every piece of a move is this short. */
 private const val LONGEST_PIECE = 0.1
 
+/** One push for each side of a corner and a last look that he is clear. */
+private const val LOOKS = 3
+
+/** Overlap in metres that only rounding can cause. */
+private const val ROUNDING = 1e-12
+
 /** Less than this in one tick counts as standing still. */
 private const val STILL_METRES = 0.001
 
@@ -77,11 +83,11 @@ internal fun moveSoldier(world: World) {
 
     soldier.stride += moved.metres
     val stride = Steps.length(soldier.stance, soldier.gait)
-    while (soldier.stride >= stride) {
-        soldier.stride -= stride
-        val surface = world.terrain.surface(soldier.pos)
-        world.events += Event.Step(soldier.id, soldier.pos, surface, Steps.noise(soldier.stance, soldier.gait) * surface.loudness)
-    }
+    if (soldier.stride < stride) return
+    // Changing from long steps to short ones may leave more than one stride, but a foot falls only once.
+    soldier.stride %= stride
+    val surface = world.terrain.surface(soldier.pos)
+    world.events += Event.Step(soldier.id, soldier.pos, surface, Steps.noise(soldier.stance, soldier.gait) * surface.loudness)
 }
 
 /** Sets the gait from the stick and answers with a speed in metres per second. */
@@ -120,10 +126,14 @@ private fun chooseGait(world: World, push: Double): Double {
 /** Where a move ended, how much ground it covered and whether anything stood in the way. */
 class Moved(val end: Vec2, val metres: Double, val bumped: Boolean)
 
-/** Moves a body in short pieces, sliding along whatever it touches. It never ends inside cover or off the map. */
+/**
+ * Moves a body in short pieces, sliding along whatever it touches. It never enters cover or leaves the map.
+ * Someone who starts inside cover can walk out, but never deeper.
+ */
 fun slide(world: World, from: Vec2, by: Vec2): Moved {
     val distance = by.length
     if (distance == 0.0) return Moved(from, 0.0, bumped = false)
+    val near = coverWithin(distance + BODY_RADIUS, world, from)
     val pieces = max(1, ceil(distance / LONGEST_PIECE).toInt())
     val piece = by * (1.0 / pieces)
     var at = from
@@ -132,15 +142,58 @@ fun slide(world: World, from: Vec2, by: Vec2): Moved {
     repeat(pieces) {
         val start = at
         val aim = keepOnMap(start + piece, world.size)
-        var next = aim
-        // Two passes settle a corner of two pieces.
-        repeat(2) { for (cover in world.cover) next = pushOut(next, start, cover.shape) }
-        if (next != keepOnMap(next, world.size)) return Moved(start, metres, bumped = true)
-        if (next != aim) bumped = true
+        val next = keepClear(near, start, aim, world.size)
+        if (next != aim) {
+            bumped = true
+            val step = next - start
+            // Nothing may push him back against his own direction.
+            if (step.x * piece.x + step.y * piece.y <= 0.0) return Moved(start, metres, bumped)
+        }
         metres += distance(start, next)
         at = next
     }
     return Moved(at, metres, bumped)
+}
+
+/** Most moves touch nothing, so the list is made only when it is needed. */
+private fun coverWithin(metres: Double, world: World, from: Vec2): List<Shape> {
+    var near: MutableList<Shape>? = null
+    for (piece in world.cover) {
+        if (piece.shape.gapTo(from) < metres) near = (near ?: ArrayList(4)).apply { add(piece.shape) }
+    }
+    return near ?: emptyList()
+}
+
+/** Leaves the deepest piece first, so the seam between two walls has no corner to catch on. Without room he stays at the start. */
+private fun keepClear(near: List<Shape>, start: Vec2, aim: Vec2, size: Size): Vec2 {
+    var at = aim
+    repeat(LOOKS) {
+        var deepest: Shape? = null
+        var depth = ROUNDING
+        for (shape in near) {
+            val into = shape.roomFrom(start) - shape.gapTo(at)
+            if (into > depth) {
+                depth = into
+                deepest = shape
+            }
+        }
+        if (deepest == null) return at
+        at = keepOnMap(pushOut(at, start, deepest), size)
+    }
+    return start
+}
+
+/** The room he must keep: half his width, or what little he had if he started inside. */
+private fun Shape.roomFrom(start: Vec2) = min(BODY_RADIUS, gapTo(start))
+
+/** Metres from the outline to a point, negative inside. */
+private fun Shape.gapTo(at: Vec2): Double = when (this) {
+    is Shape.Circle -> sqrt((at.x - x) * (at.x - x) + (at.y - y) * (at.y - y)) - r
+    is Shape.Box -> {
+        val across = max(x - at.x, at.x - (x + w))
+        val along = max(y - at.y, at.y - (y + h))
+        if (across > 0.0 && along > 0.0) sqrt(across * across + along * along) else max(across, along)
+    }
 }
 
 private fun keepOnMap(at: Vec2, size: Size) = Vec2(keepIn(at.x, size.w), keepIn(at.y, size.h))
@@ -148,41 +201,39 @@ private fun keepOnMap(at: Vec2, size: Size) = Vec2(keepIn(at.x, size.w), keepIn(
 private fun keepIn(position: Double, size: Double) =
     if (size < 2 * BODY_RADIUS) size / 2 else position.coerceIn(BODY_RADIUS, size - BODY_RADIUS)
 
-private fun pushOut(at: Vec2, start: Vec2, shape: Shape) = when (shape) {
-    is Shape.Box -> pushOutOfBox(at, shape)
-    is Shape.Circle -> pushOutOfCircle(at, start, shape)
+private fun pushOut(at: Vec2, start: Vec2, shape: Shape): Vec2 {
+    val room = shape.roomFrom(start)
+    return when (shape) {
+        is Shape.Box -> pushOutOfBox(at, start, shape, room)
+        is Shape.Circle -> pushOutOfCircle(at, start, shape, room)
+    }
 }
 
-private fun pushOutOfBox(at: Vec2, box: Shape.Box): Vec2 {
+private fun pushOutOfBox(at: Vec2, start: Vec2, box: Shape.Box, room: Double): Vec2 {
     val right = box.x + box.w
     val bottom = box.y + box.h
     val edge = Vec2(at.x.coerceIn(box.x, right), at.y.coerceIn(box.y, bottom))
     val away = at - edge
     val gap = away.length
-    if (gap >= BODY_RADIUS) return at
-    if (gap > 0.0) return edge + away * (BODY_RADIUS / gap)
+    if (gap > 0.0) return edge + away * (room / gap)
 
-    // The centre is inside, so the closest edge says which way is out.
-    val nearest = min(min(at.x - box.x, right - at.x), min(at.y - box.y, bottom - at.y))
+    // The centre is inside, so he leaves by the side he came from. The far side of a thin wall may be nearer.
+    val nearest = min(min(start.x - box.x, right - start.x), min(start.y - box.y, bottom - start.y))
     return when (nearest) {
-        at.x - box.x -> at.copy(x = box.x - BODY_RADIUS)
-        right - at.x -> at.copy(x = right + BODY_RADIUS)
-        at.y - box.y -> at.copy(y = box.y - BODY_RADIUS)
-        else -> at.copy(y = bottom + BODY_RADIUS)
+        start.x - box.x -> at.copy(x = box.x - room)
+        right - start.x -> at.copy(x = right + room)
+        start.y - box.y -> at.copy(y = box.y - room)
+        else -> at.copy(y = bottom + room)
     }
 }
 
 /** Keeps the sideways part of the step and stops the inward part at the near arc. */
-private fun pushOutOfCircle(at: Vec2, start: Vec2, circle: Shape.Circle): Vec2 {
-    if (at == start) return at
+private fun pushOutOfCircle(at: Vec2, start: Vec2, circle: Shape.Circle, room: Double): Vec2 {
     val centre = Vec2(circle.x, circle.y)
-    val radius = circle.r + BODY_RADIUS
+    val radius = circle.r + room
     val now = at - centre
-    if (now.length >= radius) return at
     val before = start - centre
-    val distance = before.length
-    if (distance == 0.0) return at
-    val out = before * (1.0 / distance)
+    val out = before * (1.0 / before.length)
     val sideways = out.x * now.y - out.y * now.x
     val outward = sqrt(max(0.0, radius * radius - sideways * sideways))
     return Vec2(centre.x + out.x * outward - out.y * sideways, centre.y + out.y * outward + out.x * sideways)

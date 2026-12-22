@@ -72,6 +72,10 @@ toolTask("armour", "Draws the soldier's health, vest and helmet before and after
     systemProperty("java.awt.headless", "true")
 }
 
+toolTask("lootPicture", "Draws things of every tier and the load into build/lootground.png", "LootPictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
 tasks.check {
     dependsOn(golden)
 }
