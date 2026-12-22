@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.21 [ASTRA] [T5] Bench it in a crowd
 - [x] P034.27 [SOL] [T1] Frame every grenade warning on the range
 - [x] P034.22 [SOL] [T5] Look at the range pictures
-- [ ] P034.23 [SOL] [T5] Write the as-built note
+- [x] P034.23 [SOL] [T5] Write the as-built note
 - [ ] P034.24 [SOL] [T1] Run the izzat check on new text
 - [ ] P034.25 [SOL] [T2] Phase gate: Weapon: Grenade
 
