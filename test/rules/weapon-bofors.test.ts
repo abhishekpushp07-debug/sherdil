@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -72,4 +76,43 @@ test('bofors: waits with no target', () => {
   }
   assert.equal(triggers, 1);
   assert.equal(world.blasts.length, 6);
+});
+
+test('bofors: range and night limit', () => {
+  const day = boforsRange();
+  day.p.pos.x = 100;
+  const night = createWorld(missionById(5), 1999, { weapons: ['bofors'], passives: [], saathi: [] });
+  night.p.weapons.insas = 0;
+  night.p.weapons.bofors = 1;
+  night.goal.flare = 0;
+
+  for (const [world, limit, beyond] of [[day, 760, 761], [night, 250, 300]] as const) {
+    const { x, y } = world.p.pos;
+    world.enemies = [];
+    const outside = spawn(world, 'sipahi', { x: x + beyond, y }, 0, false);
+    outside.hp = outside.maxHp = 1000;
+    // Test acquisition without enemy movement, waves or flares.
+    for (let tick = 0; tick < 2 / DT; tick++) {
+      fireWeapons(world);
+      updateBlasts(world);
+    }
+    assert.equal(boforsTriggers(world), 0);
+    assert.equal(outside.hp, outside.maxHp);
+
+    outside.pos.x = x + limit;
+    world.p.cd.bofors = 0;
+    fireWeapons(world);
+    assert.equal(boforsTriggers(world), 0, 'the target must be strictly inside the limit');
+
+    outside.pos.x = x + beyond;
+    const inside = spawn(world, 'sipahi', { x: x + limit - 1, y }, 0, false);
+    inside.hp = inside.maxHp = 1000;
+    world.p.cd.bofors = 0;
+    fireWeapons(world);
+    assert.equal(boforsTriggers(world), 1);
+    world.blasts.length = 1;
+    for (let tick = 0; tick < 60 && world.blasts.length > 0; tick++) updateBlasts(world);
+    assert.equal(inside.maxHp - inside.hp, 95);
+    assert.equal(outside.maxHp - outside.hp, 95, 'splash can reach an unselected dummy');
+  }
 });
