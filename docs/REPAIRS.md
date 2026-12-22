@@ -572,3 +572,5 @@ P055.16 | wrong fact | Keep the full export comparison after intentional contact
 P055.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three samples and record all three p99 values.
 
 P055.21 | missing file | Record the explicit no-data outcome in specs/P055/playtest.md. Revisit after three phone results.
+
+P055.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-04-results.test.ts. Reuse mission fixtures and keep each named check independent.
