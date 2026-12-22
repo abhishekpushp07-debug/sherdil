@@ -136,7 +136,7 @@ test('brief pass: the far peaks follow the pan without exposing a repeated edge'
   let left = 0, top = 0;
   for (let i=0;i<=84;i++) {
     shot.at(i/20);
-    const {x,y} = sky.offset;
+    const {x,y}: {x:number; y:number} = sky.offset;
     assert.ok(x>=left && x+sky.repeat.x<=1);
     assert.ok(y>=top && y+sky.repeat.y<=1);
     left = x;
