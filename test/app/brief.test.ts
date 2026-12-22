@@ -229,7 +229,7 @@ test('brief: app records marks', () => {
   assert.ok(result >= 0);
   const flush = main.indexOf('persist();', result);
   assert.ok(flush > result);
-  assert.match(main.slice(result, flush), /recordMarks\(save, world\.m\.id, starMarks\(world\)\)/);
+  assert.match(main.slice(result, flush), /settleMedals\(save, factsFromWorld\(world, medalTracker,/);
 });
 
 test('brief: reward or already earned', () => {

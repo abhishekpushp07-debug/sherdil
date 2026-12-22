@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.19 [SOL] [T1] Add the three date medals by IST date
 - [x] P081.20 [ASTRA] [T1] Award medals and pay coins once
 - [x] P081.21 [ASTRA] [T1] Call award at run end, claim and tribute
+- [x] P081.27 [SOL] [T1] Verify the mission journal uses the final tracked run
 - [ ] P081.22 [SOL] [T1] Compute progress for each medal bar
 - [ ] P081.23 [SOL] [T5] Draw the two-column medal grid
 - [ ] P081.24 [SOL] [T5] Draw medal icons by code
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P081.27  Verify the mission journal uses the final tracked run   [SOL] [T1]
+Goal:   Keep the mission journal linked to the tracker.
+Read:   test/app/brief.test.ts
+Change: test/app/brief.test.ts
+Do:     Verify the browser sends the final world into medal settlement before saving the journal.
+Check:  npm run test:one -- "brief: app records"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
