@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P045.18 [SOL] [T1] Test that the bot avoids it
 - [x] P045.19 [ASTRA] [T5] Bench twelve stationary bunkers
 - [x] P045.20 [SOL] [T1] Test its name is short enough
-- [ ] P045.21 [SOL] [T1] Check its health table
+- [x] P045.21 [SOL] [T1] Check its health table
 - [ ] P045.22 [SOL] [T1] Run the izzat check
 - [ ] P045.23 [SOL] [T5] Regenerate its picture
 - [ ] P045.24 [SOL] [T5] Write the as-built note
@@ -209,7 +209,7 @@ Expect: 1 pass, 0 fail
 If stuck: Count characters with the spread operator so Hindi marks are counted properly.
 
 ### P045.21  Check its health table   [SOL] [T1]
-Goal:   A test proves the health of the Bunker Wala by minute equals the hpTable in design/data.json.
+Goal:   Check the published base health and the placed mission scale for every minute.
 Read:   src/core/foes.ts
 Change: test/rules/enemy-bunker.test.ts
 Do:     1. Write the test "bunker: health table". 2. For missions 3 and 20, minutes 0 to 6, compute the health the code would give. 3. Assert each equals base x scale.hp for placed ones.

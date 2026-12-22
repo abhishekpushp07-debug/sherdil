@@ -388,3 +388,5 @@ P045.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P045.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
 
 P045.19 | wrong fact | The card title said 200. The goal, command and expected result all specify 12 bunkers.
+
+P045.21 | wrong fact | There are no arrival rows for bunker. Placed health uses the published mission scale.
