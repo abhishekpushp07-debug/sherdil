@@ -18,7 +18,7 @@ test('fresh v2 profiles contain all defaults and no personal details', () => {
     },
     owned: { uniforms: ['jungle'], guns: ['steel'], helmets: ['standard'] },
     wearing: { uniform: 'jungle', gun: 'steel', helmet: 'standard' },
-    medals: {}, daily: { lastDay: null, streakDay: 0, claims: 0 }, seen: [],
+    medals: {}, daily: { lastDay: null, streakDay: 0, claims: 0, unsentDay: null }, seen: [],
     cloudVersion: 0, updatedAt: '1970-01-01T00:00:00.000Z',
   });
 });
@@ -219,16 +219,16 @@ test('save validate: medals and daily', () => {
   const seen = ['intro', 12, 'intro', 'boss'];
   const save = validate({ medals, daily, seen, updatedAt: false }, repairTime);
   assert.deepEqual(save.medals, { first: medals.first, third: medals.third });
-  assert.deepEqual(save.daily, { lastDay: '2025-01-01', streakDay: 0, claims: 9 });
+  assert.deepEqual(save.daily, { lastDay: '2025-01-01', streakDay: 0, claims: 9, unsentDay: null });
   assert.deepEqual(save.seen, ['intro', 'boss']);
   assert.equal(save.updatedAt, repairTime);
 
   const good = newSave('2024-02-29T12:00:00Z');
-  good.daily = { lastDay: null, streakDay: 2, claims: 0 };
+  good.daily = { lastDay: null, streakDay: 2, claims: 0, unsentDay: null };
   good.seen = ['intro'];
   assert.deepEqual(validate(good, repairTime), good);
   assert.deepEqual(validate({ daily: { lastDay: 12, streakDay: 2.8, claims: -1 } }, repairTime).daily, {
-    lastDay: null, streakDay: 2, claims: 0,
+    lastDay: null, streakDay: 2, claims: 0, unsentDay: null,
   });
 });
 
@@ -509,7 +509,7 @@ test('decode preserves populated profiles including fractional times and leap da
   save.owned.uniforms.push('new');
   save.wearing.uniform = 'new';
   save.medals = { first: '2024-02-29', second: '2024-02-29T11:00:00Z' };
-  save.daily = { lastDay: '2024-02-29', streakDay: 1, claims: 1 };
+  save.daily = { lastDay: '2024-02-29', streakDay: 1, claims: 1, unsentDay: '2024-02-29' };
   save.seen = ['intro'];
   save.cloudVersion = 1;
   save.updatedAt = '2024-02-29T12:00:00+01:00';

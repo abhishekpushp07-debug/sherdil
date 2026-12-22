@@ -264,7 +264,7 @@ test('settings reset: keeps prefs', () => {
       helmets: [...initial.owned.helmets, 'helmet'],
     },
     wearing: { uniform: 'uniform', gun: 'gun', helmet: 'helmet' },
-    medals: { first: '2025-05-30' }, daily: { lastDay: '2025-05-31', streakDay: 2, claims: 2 }, seen: ['intro'],
+    medals: { first: '2025-05-30' }, daily: { lastDay: '2025-05-31', streakDay: 2, claims: 2, unsentDay: '2025-05-31' }, seen: ['intro'],
   };
   const before = structuredClone(full);
   const reset = resetProgress(full, now);

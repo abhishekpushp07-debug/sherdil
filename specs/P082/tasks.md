@@ -29,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.19 [ASTRA] [T1] Treat a slow server as offline
 - [x] P082.20 [ASTRA] [T1] Reconcile when the server says already claimed
 - [x] P082.21 [ASTRA] [T1] Remember an offline claim for later
+- [x] P082.32 [SOL] [T1] Verify saved profiles and resets with a pending reward date
 - [ ] P082.22 [ASTRA] [T1] Send today's offline claim on reconnect
 - [ ] P082.23 [SOL] [T1] Use the online flow from the screen
 - [ ] P082.24 [SOL] [T5] Check the whole daily flow by hand
@@ -311,4 +312,13 @@ Change: src/app/daily-screen.ts, test/app/daily-wallet.test.ts
 Do:     Display pending state until one request completes.
 Check:  npm run test:one -- "daily request: one"
 Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P082.32  Verify saved profiles and resets with a pending reward date   [SOL] [T1]
+Goal:   Preserve profile compatibility and clear a pending day only on reset or invalid input.
+Read:   test/app/save.test.ts, test/app/settings.test.ts
+Change: test/app/save.test.ts, test/app/settings.test.ts
+Do:     Load the old format, repair invalid dates and check fresh and reset profiles.
+Check:  node --test --test-name-pattern="fresh v2|save validate: medals|decode preserves populated|settings reset: keeps" test/app/save.test.ts test/app/settings.test.ts
+Expect: All four cases pass
 If stuck: Keep the same indicators in both game views.
