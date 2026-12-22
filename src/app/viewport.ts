@@ -51,3 +51,7 @@ export function toLogical(view: View, x: number, y: number): { x: number; y: num
   const logicalY = (y - view.y) / view.scale;
   return Number.isFinite(logicalX) && Number.isFinite(logicalY) ? { x: logicalX, y: logicalY } : null;
 }
+
+export function isLandscape(width: number, height: number, touch: boolean): boolean {
+  return touch && Number.isFinite(width) && Number.isFinite(height) && height > 0 && width > height;
+}

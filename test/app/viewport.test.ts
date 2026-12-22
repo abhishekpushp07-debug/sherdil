@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backing, fit, ratio, toLogical, type View } from '../../src/app/viewport.ts';
+import { backing, fit, isLandscape, ratio, toLogical, type View } from '../../src/app/viewport.ts';
 
 const tolerance = 0.001;
 
@@ -103,4 +103,13 @@ test('viewport: transform holds with insets', () => {
   const barY = view.y + 640 * view.scale;
   assert.ok(barX >= 40 && barX < view.x);
   assert.deepEqual(toLogical(view, barX, barY), { x: -100, y: 640 });
+});
+
+test('viewport: wider than tall is landscape', () => {
+  assert.equal(isLandscape(800, 360, true), true);
+  assert.equal(isLandscape(360, 800, true), false);
+  assert.equal(isLandscape(500, 500, true), false);
+  assert.equal(isLandscape(800, 360, false), false);
+  assert.equal(isLandscape(800, 0, true), false);
+  assert.equal(isLandscape(Infinity, 360, true), false);
 });

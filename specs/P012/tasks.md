@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.13 [SOL] [T5] Let the page use the whole screen
 - [x] P012.14 [SOL] [T5] Route pointers through the viewport
 - [x] P012.15 [SOL] [T5] Block scroll, zoom and long-press menu
-- [ ] P012.16 [SOL] [T1] Decide when the screen is landscape
+- [x] P012.16 [SOL] [T1] Decide when the screen is landscape
 - [ ] P012.17 [SOL] [T1] Add the turn-your-phone words (repaired)
 - [ ] P012.18 [SOL] [T1] Draw the turn-your-phone card
 - [ ] P012.19 [SOL] [T5] Show the card and pause in landscape
