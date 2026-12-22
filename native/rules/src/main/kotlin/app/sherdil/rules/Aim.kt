@@ -6,7 +6,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /** The numbers of docs/v2/ACCURACY.md that belong to no single weapon. */
-private object Accuracy {
+internal object Accuracy {
     /** What is left at the weapon's greatest range, and how far past it a lucky round still counts. */
     const val AT_MAX_RANGE = 0.35
     const val BEYOND_MAX = 0.15
@@ -155,7 +155,7 @@ internal fun faceTarget(world: World) {
     if (target.pos != soldier.pos) soldier.heading = headingOf(target.pos - soldier.pos)
 }
 
-private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim
+private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && guard != Guard.DUCKED
 
 /** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
 internal fun settle(world: World) {
