@@ -962,4 +962,29 @@ class DamageTest {
         revive(down, health = 500.0)
         assertEquals(100.0 to null, down.soldier.hp to down.death, "Never above full health")
     }
+
+    @Test
+    fun `Damage · a gun traded after the shot does not take the credit`() {
+        /** The world after a round that was already in the air when the soldier did this with his hands. */
+        fun landing(vararg turns: Input): World {
+            val world = duel(hp = 50.0)
+            val gun = checkNotNull(world.soldier.gun)
+            val round = Hit(target = 5, damage = 90.0, cause = Cause.BULLET, from = world.soldier.pos, by = 0, weapon = gun.weapon, gun = gun.serial)
+            for (turn in turns) Rules.BASE.step(world, turn.copy(holdFire = true))
+            assertTrue(world.soldier.gun?.serial != gun.serial, "Another gun is in his hand when it lands")
+            applyHit(world, round)
+            val credit = world.events.mapNotNull { event ->
+                when (event) {
+                    is Event.Hit -> event.weapon to event.gun
+                    is Event.Kill -> event.weapon to event.gun
+                    else -> null
+                }
+            }
+            assertEquals(List(2) { Weapon.INSAS to gun.serial }, credit)
+            return world
+        }
+        landing(Input(drop = true))
+        val long = Array(60) { Input(swap = Slot.SIDE) }
+        assertEquals(Slot.SIDE, landing(*long).soldier.hand)
+    }
 }
