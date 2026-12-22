@@ -1,5 +1,5 @@
 import type { Rng } from '../core/rng.ts';
-import type { CoverHeight, CoverKind, CoverMaterial } from './data/index.ts';
+import type { Cal, CoverHeight, CoverKind, CoverMaterial } from './data/index.ts';
 import type { FireMode2, WeaponId2 } from './data/weapons.ts';
 
 /** Metres on the map, with x east and y south. Facing is in radians from east. */
@@ -33,6 +33,7 @@ export type Soldier = Actor & {
   coverBumped?: boolean;
   tapped?: { id: Foe['id']; hiddenTicks: number } | null;
   lastAimTap?: Input2['tap'];
+  ammo?: Record<Cal, number>;
   gun?: {
     id: WeaponId2;
     mode: FireMode2;

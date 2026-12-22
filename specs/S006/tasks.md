@@ -4,6 +4,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 
 - [x] S006.01 [STD] [T1] Put seven calibres in data
 - [x] S006.02 [STD] [T1] Give each weapon only its calibre
+- [x] S006.26 [STD] [T1] Initialize independent starting ammunition reserves
 - [ ] S006.03 [STD] [T1] Carry a counted reserve
 - [ ] S006.04 [STD] [T1] Weigh the carried rounds
 - [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
@@ -269,3 +270,13 @@ Do:     1. For each success line in spec.md, name the test, capture or file that
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.
+
+### S006.26  Initialize independent starting ammunition reserves   [STD] [T1]
+Supplement before S006.03. No separate scorecard credit.
+Goal:   Every new world has a fresh reserve with all seven calibre keys and the specified starting counts.
+Read:   src/core2/data/index.ts, src/core2/types.ts, src/core2/world.ts, test/core2/world.test.ts
+Change: src/core2/data/index.ts, src/core2/world.ts, test/core2/world.test.ts
+Do:     1. Extend the exact soldier expectation and test reserve independence on world creation. 2. Store 90 of 5.56, 26 of 9mm and zero for each other calibre in shared data. 3. Give each new soldier a copy and add the optional complete reserve slot through the types register.
+Check:  npm run test:one -- "world: createWorld2 places the scenario"
+Expect: 1 pass, 0 fail
+If stuck: Keep the exact comparison and all earlier world assertions.

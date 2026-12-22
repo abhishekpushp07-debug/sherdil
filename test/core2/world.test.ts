@@ -35,6 +35,7 @@ test('world: createWorld2 places the scenario', async () => {
     id: 0, pos: scenario.soldier, hp: 100, facing: 0, stance: 'stand', stamina: 100, lockTicks: 0,
     gun: { id: 'insas', mode: 'burst', bloom: 0, cooldown: 0 },
     aim: { target: null, settle: 0 },
+    ammo: { '9mm': 26, '5.56': 90, '7.62': 0, '12b': 0, '.338': 0, '40mm': 0, '84mm': 0 },
   });
   assert.deepEqual(world.foes, scenario.foes.map((foe) => ({
     ...foe, hp: 100, facing: 0, stance: 'stand', posture: 'open', aiming: false, surrendered: false,
@@ -61,6 +62,11 @@ test('world: createWorld2 places the scenario', async () => {
   world.soldier.pos.y = 109;
   world.soldier.stamina = 40;
   world.soldier.lockTicks = 3;
+  const { ammo } = world.soldier;
+  assert.ok(ammo && repeat.soldier.ammo);
+  assert.notEqual(ammo, repeat.soldier.ammo);
+  ammo['5.56'] = 40;
+  ammo['12b'] = 2;
   world.size.w = 61;
   world.foes.pop();
   world.items.pop();
@@ -69,6 +75,9 @@ test('world: createWorld2 places the scenario', async () => {
   assert.equal(JSON.stringify(scenario), scenarioBefore);
   assert.equal(repeat.soldier.stamina, 100);
   assert.equal(repeat.soldier.lockTicks, 0);
+  assert.equal(repeat.soldier.ammo['5.56'], 90);
+  assert.equal(repeat.soldier.ammo['12b'], 0);
+  assert.equal(createWorld2(scenario, 7).soldier.ammo?.['5.56'], 90);
   assert.deepEqual(repeat, createWorld2(scenario, 7));
 
   const enemies: { id: string; hp: number }[] = JSON.parse(

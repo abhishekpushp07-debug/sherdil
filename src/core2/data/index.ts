@@ -155,3 +155,13 @@ export const CALIBRES = {
 } as const satisfies Record<string, { weight: number; carry: number }>;
 
 export type Cal = keyof typeof CALIBRES;
+
+export const STARTING_AMMO2 = {
+  '9mm': 26,
+  '5.56': 90,
+  '7.62': 0,
+  '12b': 0,
+  '.338': 0,
+  '40mm': 0,
+  '84mm': 0,
+} as const satisfies Record<Cal, number>;
