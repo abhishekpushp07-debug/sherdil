@@ -93,6 +93,24 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
     progress.visible = true;
   }
 
+  function ammoBand(x: number, z: number): void {
+    cases.put(x, .335, z, .065, .32, .874, 0xe2b854);
+  }
+
+  function fitCase(x: number, z: number, medical: boolean): void {
+    // All visible supplies have their two slots already. Fit whole sets only.
+    if (cases.mesh.count + 7 > cases.mesh.instanceMatrix.count) return;
+    const w = medical ? .76 : .53, d = medical ? .5 : .85, lid = medical ? .36 : .48;
+    cases.put(x, .018, z, w + .048, .092, d + .048, 0x303632);
+    cases.put(x, lid - .091, z, w + .034, .036, d + .034, 0x434740);
+    cases.put(x, lid + .126, z, .36, .066, .102, 0x302e27);
+    for (let side = -1; side <= 1; side += 2) {
+      cases.put(x + side * .15, lid + .055, z, .06, .13, .094, 0x656453);
+      if (medical) cases.put(x + side * .248, lid - .091, z + .258, .084, .124, .064, 0x896435);
+      else ammoBand(x + side * .124, z);
+    }
+  }
+
   const pools = [rings, borders, cases, canisters];
   return (world, sight) => {
     for (const pool of pools) pool.reset();
@@ -113,7 +131,7 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
           break;
         case 'goli':
           cases.put(x, .225, z, .53, .51, .85, 0x536548);
-          cases.put(x, .335, z, .065, .32, .874, 0xe2b854);
+          ammoBand(x, z);
           break;
         case 'hawai':
           cases.put(x, 0.31, z, 0.85, 0.62, 0.58, 0x51646b);
@@ -135,8 +153,11 @@ export function makeObjectives(root: Group): (world: World, sight: Sight) => voi
       }
     }
     for (const pickup of world.pickups) {
-      if (pickup.kind !== 'josh' || pickup.value < 0 || !seen(sight, pickup.pos.x, pickup.pos.y)) continue;
-      canisters.put(pickup.pos.x * METRES, 0.06, pickup.pos.y * METRES, 0.28, 0.09, 0.28, AMBER);
+      const { kind, pos, value } = pickup;
+      if (kind !== 'josh' && kind !== 'dawai' && kind !== 'goli') continue;
+      if (value < 0 || !seen(sight, pos.x, pos.y)) continue;
+      if (kind === 'josh') canisters.put(pos.x * METRES, .06, pos.y * METRES, .28, .09, .28, AMBER);
+      else fitCase(pos.x * METRES, pos.y * METRES, kind === 'dawai');
     }
     for (const pool of pools) pool.commit();
   };
