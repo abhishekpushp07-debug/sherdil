@@ -100,6 +100,14 @@ export function homeBack(askingLeave: boolean, reply: 'back' | 'no' = 'back'): b
   return reply === 'back' && !askingLeave;
 }
 
+export function homeLeave(askingLeave: boolean, yes: boolean, hooks: { flush(): void; exit(): void }): false {
+  if (askingLeave && yes) {
+    hooks.flush();
+    hooks.exit();
+  }
+  return false;
+}
+
 export const RESULT_EXIT = 'home';
 
 type HomeOptions = {

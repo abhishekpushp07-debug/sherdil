@@ -1,4 +1,4 @@
-import { createHomeController, RESULT_EXIT } from '../app/home.ts';
+import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import epilogueArt from '../../art/valley/epilogue.webp';
@@ -19,7 +19,7 @@ import { fadeAlpha, FADE_MS, pop, push, top } from '../app/stack.ts';
 import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
-import { blockGestures, isDev, padAxes, readScreen, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
+import { blockGestures, isDev, padAxes, readScreen, watchBack, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
@@ -816,6 +816,16 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     invalidate();
     return;
   }
+  if (route && top(route.stack) === 'home' && home.asking) {
+    if (event.kind === 'down') {
+      const yes = homeReply(event.x, event.y);
+      if (yes !== undefined) {
+        home.ask(homeLeave(home.asking, yes, { flush: saver.flush, exit() {} }));
+        invalidate();
+      }
+    }
+    return;
+  }
   if (route && top(route.stack) === 'settings') {
     const now = performance.now();
     if (route.changedAt === undefined || now - route.changedAt < FADE_MS) return;
@@ -855,8 +865,18 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   }
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
+watchBack(window, () => {
+  if (route && top(route.stack) === 'home' && !landscape && !pageAway && !surfaceLost) {
+    home.ask(homeBack(home.asking));
+    invalidate();
+  }
+});
 addEventListener('keydown', (e) => {
   unlockAudio();
+  if (route && top(route.stack) === 'home' && (home.asking || e.key === 'Escape' || e.key === 'GoBack')) {
+    e.preventDefault();
+    return;
+  }
   if (route && top(route.stack) === 'tribute') {
     if (!e.repeat && !landscape && !pageAway && !surfaceLost && (e.key === 'Enter' || e.key === ' ')) leaveTribute();
     return;

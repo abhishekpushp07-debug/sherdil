@@ -5,7 +5,7 @@ import { createHomeController, RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionFor, faceAt, HOME_LEAVE_ASK, homeBack, homePress, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
+import { actionFor, faceAt, homeLeave, HOME_LEAVE_ASK, homeBack, homePress, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
@@ -181,4 +181,18 @@ test('home leave: asks', () => {
   const line = STRINGS[HOME_LEAVE_ASK];
   assert.equal(line?.length, 3);
   assert.ok(line?.every(text => text.trim()));
+});
+
+test('home leave: yes', () => {
+  assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /homeBack\(/);
+  const calls: string[] = [];
+  const hooks = {
+    flush: () => { calls.push('flush'); },
+    exit: () => { calls.push('exit'); },
+  };
+  assert.equal(homeLeave(homeBack(false), false, hooks), false);
+  assert.equal(homeLeave(false, true, hooks), false);
+  assert.deepEqual(calls, []);
+  assert.equal(homeLeave(homeBack(false), true, hooks), false);
+  assert.deepEqual(calls, ['flush', 'exit']);
 });
