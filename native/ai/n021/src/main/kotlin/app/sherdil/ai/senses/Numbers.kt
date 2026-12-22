@@ -16,6 +16,10 @@ object Detect {
     /** At the end of the foe's own range. */
     const val LIMIT_SECONDS = 3.0
 
+    /** Farther away than this, nobody notices him in less than the fastest time, however fast he runs. */
+    const val CLOSE_METRES = 6.0
+    const val FASTEST_SECONDS = 0.2
+
     /** A man who lies still in grass is never noticed from farther away than this. */
     const val CONCEALED_METRES = 8.0
 }

@@ -222,6 +222,34 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · detection is never instant beyond six metres`() {
+        val seen = mutableSetOf<FoeKind>()
+        for (kind in FoeKind.entries) for (half in 13..90) for (weather in Weather.entries) for (keen in listOf(1.0, 0.1)) {
+            val world = duel(half / 2.0, kind, weather = weather)
+            world.sense.noticeFactor = keen
+            for (stance in Stance.entries) for (gait in Gait.entries) {
+                world.soldier.stance = stance
+                world.soldier.gait = gait
+                val seconds = noticeTime(world, world.foes[0])
+                assertTrue(seconds >= 0.2, "$kind took $seconds s at ${half / 2.0} m, $weather $stance $gait")
+                if (seconds.isFinite()) seen += kind
+            }
+        }
+        assertEquals(FoeKind.entries.toSet(), seen)
+
+        // A sprinting man 10 m away would take 0.12 s. The foe needs all six looks of 0.2 s.
+        val world = duel(10.0, FoeKind.SARDAR, weather = Weather.DUSK)
+        GAME.play(world, 5, Input(mx = 1.0, sprint = true))
+        assertTrue(world.sense.aware < 100.0)
+        GAME.play(world, 1, Input(mx = 1.0, sprint = true))
+        assertEquals(100.0, world.sense.aware)
+
+        // Close up there is no such limit.
+        val close = duel(6.0).also { it.soldier.gait = Gait.SPRINT }
+        assertEquals(0.32 * 0.3, noticeTime(close, close.foes[0]), 1e-12)
+    }
+
+    @Test
     fun `Senses · the newest clue wins unless he sees the soldier now`() {
         val seen = Vec2(1.0, 1.0)
         val sound = Vec2(9.0, 9.0)
