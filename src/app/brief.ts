@@ -1,3 +1,4 @@
+import { isDev } from '../platform/page.ts';
 import { planCache } from '../render/plan.ts';
 import { missionById } from '../core/data/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
@@ -80,11 +81,14 @@ type BriefOptions = {
 export function createBriefController(options: BriefOptions) {
   const { t } = options;
   const plans = options.plans ?? missionPlans;
+  const dev = typeof location !== 'undefined' && isDev(location.search);
+  let plan: HTMLCanvasElement | undefined;
   let mission: MissionDef;
   let profile: Save;
 
   return {
     enter() {
+      plan = undefined;
       mission = missionById(options.selected());
       profile = options.getSave();
     },
@@ -111,7 +115,12 @@ export function createBriefController(options: BriefOptions) {
       text(c, t(key + '.name'), 360, 74, 40, PAPER, 'center', true);
       text(c, '★'.repeat(stars) + '☆'.repeat(3 - stars), 632, 74, 24, GOLD, 'center');
       box(c, panel.x - 9, panel.y - 9, panel.w + 18, panel.h + 18, '#091c2cc5', '#bf9b62', 10);
-      c.drawImage(plans.get(mission), panel.x, panel.y);
+      if (!plan) {
+        const started = dev ? performance.now() : 0;
+        plan = plans.get(mission);
+        if (dev) console.info('Brief plan', mission.id, performance.now() - started, 'ms');
+      }
+      c.drawImage(plan, panel.x, panel.y);
       box(c, panel.x, panel.y, panel.w, panel.h, 'transparent', NIGHT);
       drawScreen(c, story, () => t(key + '.brief'));
       const earned = ticks(profile, mission.id);

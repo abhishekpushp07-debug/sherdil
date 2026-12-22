@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.17 [SOL] [T1] Draw reward and best lines
 - [x] P022.18 [SOL] [T1] Connect play and back buttons
 - [x] P022.19 [SOL] [T5] Wire the brief into the app
-- [ ] P022.20 [ASTRA] [T5] Check the plan appears in one frame
+- [x] P022.20 [ASTRA] [T5] Check the plan appears in one frame
 - [ ] P022.21 [SOL] [T1] Test star text for every mission kind
 - [ ] P022.22 [SOL] [T5] Check text fit in three languages
 - [ ] P022.23 [SOL] [T5] Check the map plan by eye
