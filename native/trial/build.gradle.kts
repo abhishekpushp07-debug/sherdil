@@ -3,9 +3,18 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val trialBuildId = providers.gradleProperty("trialBuildId").orNull
+require(trialBuildId == null || trialBuildId.matches(Regex("[0-9a-f]{40}"))) {
+    "trialBuildId must be a full lowercase source commit SHA"
+}
+
 android {
     namespace = "app.sherdil.trial"
     compileSdk = 35
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
         applicationId = "app.sherdil.trial"
@@ -13,6 +22,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "TRIAL_BUILD_ID", "\"${trialBuildId ?: "local"}\"")
         testInstrumentationRunner = "app.sherdil.trial.MaterialCheck"
     }
 

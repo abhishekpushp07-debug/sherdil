@@ -8,11 +8,13 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
+import java.io.File
 
 internal class TrialRenderer(
     private val engine: Engine,
     assets: TrialAssets,
     private val content: TrialScene = TriangleScene(),
+    traceDirectory: File? = null,
 ) {
     private val renderer = engine.createRenderer()
     private val scene = content.open(engine, assets)
@@ -20,6 +22,7 @@ internal class TrialRenderer(
     private val camera = engine.createCamera(cameraId)
     private val view = engine.createView()
     private val clock = TrialClock()
+    private val trace = traceDirectory?.let { TrialFrameTrace(it, content.id) }
     private var updates = 0L
     private var draws = 0L
     private var warmupFence: Fence? = null
@@ -75,6 +78,7 @@ internal class TrialRenderer(
         content.draw(renderer, view)
         if (++draws == 1L) Log.i("SherdilTrial", "scene=${content.id} draw count=$draws")
         renderer.endFrame()
+        trace?.record(draws, frameTimeNanos)
         if (!warmedUp) {
             // Submit one static frame and keep cold shader compilation outside active time.
             warmupFence = engine.createFence()
@@ -95,5 +99,6 @@ internal class TrialRenderer(
         Log.i("SherdilTrial", "scene=${content.id} close updates=$updates draws=$draws")
         engine.destroyCameraComponent(cameraId)
         engine.entityManager.destroy(cameraId)
+        trace?.export()
     }
 }

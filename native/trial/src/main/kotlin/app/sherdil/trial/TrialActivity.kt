@@ -55,10 +55,11 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
         engine = Engine.create(Engine.Backend.OPENGL)
         check(engine.isValid && engine.backend == Engine.Backend.OPENGL)
         Log.i(TAG, "engine created id=${System.identityHashCode(engine)} backend=${engine.backend} valid=true")
+        val traceDirectory = if (intent.getBooleanExtra("trace", false)) filesDir else null
         renderer = if (intent.getStringExtra("scene") == EmptyScene.id) {
-            TrialRenderer(engine, loaded, EmptyScene)
+            TrialRenderer(engine, loaded, EmptyScene, traceDirectory)
         } else {
-            TrialRenderer(engine, loaded)
+            TrialRenderer(engine, loaded, traceDirectory = traceDirectory)
         }
         surfaceView = SurfaceView(this).apply {
             contentDescription = getString(R.string.app_name)
