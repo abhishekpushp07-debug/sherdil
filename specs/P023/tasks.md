@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.06 [SOL] [T1] Draw the kill counter (repaired)
 - [x] P023.07 [SOL] [T1] Write goal text for survive and deliver (repaired)
 - [x] P023.08 [SOL] [T1] Write goal text for destroy and rescue (repaired)
-- [ ] P023.09 [SOL] [T1] Write goal text for hold, climb, boss
+- [x] P023.09 [SOL] [T1] Write goal text for hold, climb, boss (repaired)
 - [ ] P023.10 [SOL] [T5] Draw the goal line
 - [ ] P023.11 [SOL] [T1] Test clock and goal text on every mission
 - [ ] P023.12 [SOL] [T1] Show power timers
@@ -103,7 +103,7 @@ If stuck: Each rescue takes two steps, so the number brought back is step divide
 ### P023.09  Write goal text for hold, climb, boss   [SOL] [T1]
 Goal:   Hold shows leaks and the return warning, climb shows metres, boss shows bunkers left.
 Read:   src/render/hud.ts, src/core/data/strings.ts
-Change: src/render/hud.ts, src/core/data/strings.ts, test/app/hud.test.ts
+Change: src/core/data/strings.ts, src/render/field-goals.ts, test/app/hud-goals.test.ts
 Do:     1. Write the test "hud: goal text for hold, climb and boss": also hud.return and hud.boss have three languages. 2. Hold: leaks of maximum, plus key hud.return with seconds left while outside. 3. Climb: goal.climb plus metres left. 4. Boss: goal.boss while bunkers stand, then hud.boss with health percent.
 Check:  npm run test:one -- "hud: goal text for hold"
 Expect: 1 pass, 0 fail

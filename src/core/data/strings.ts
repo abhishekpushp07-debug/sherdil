@@ -120,6 +120,8 @@ export const STRINGS: Record<string, Row> = {
   'hud.past': ['Nikal gaye', 'निकल गए', 'Got past'],
   'hud.targets': ['Nishane baaki', 'निशाने बाक़ी', 'Targets left'],
   'hud.bunkers': ['Bunker todo', 'बंकर तोड़ें', 'Destroy the bunkers'],
+  'hud.return': ['Pul par lauto', 'पुल पर लौटें', 'Return to the bridge'],
+  'hud.boss': ['Commander ki health', 'कमांडर की सेहत', 'Commander health'],
   'hud.shield': ['Dhaal hai', 'ढाल सक्रिय', 'Shield up'],
   'hud.exposed': ['Dhaal tooti', 'ढाल टूटी', 'Shield down'],
   'hud.summit': ['Choti tak', 'चोटी तक', 'To the summit'],

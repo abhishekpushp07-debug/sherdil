@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
-import { tr } from '../../src/core/data/strings.ts';
+import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { STOP_R } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { goalText } from '../../src/render/field-goals.ts';
@@ -55,4 +55,40 @@ test('hud: goal text for destroy and rescue', () => {
   assert.equal(goalText(rescue, english), 'Bring him to the post 1/2');
   rescue.goal.step = 4;
   assert.equal(goalText(rescue, english), 'Bring him to the post 2/2');
+});
+
+test('hud: goal text for hold, climb and boss', () => {
+  const hold = worldFor(6);
+  hold.goal.leaks = 2;
+  assert.equal(goalText(hold, english), 'Got past 2/12');
+  hold.goal.outside = 1.5;
+  assert.equal(goalText(hold, english), 'Got past 2/12 · Return to the bridge 3 s');
+  hold.goal.outside = 5;
+  assert.equal(goalText(hold, english), 'Got past 2/12 · Return to the bridge 0 s');
+
+  const climb = worldFor(9);
+  const objective = climb.m.objective;
+  assert.equal(objective.kind, 'climb');
+  climb.p.pos.y = objective.summitY + 11;
+  assert.equal(goalText(climb, english), 'To the top: 2 m');
+
+  const battle = worldFor(20);
+  assert.equal(goalText(battle, english), 'Bunkers first, then the Commander · 3');
+  const bunker = battle.enemies.find(enemy => enemy.kind === 'bunker');
+  assert.ok(bunker);
+  bunker.hp = 0;
+  assert.equal(goalText(battle, english), 'Bunkers first, then the Commander · 2');
+  for (const enemy of battle.enemies) if (enemy.kind === 'bunker') enemy.hp = 0;
+  const commander = battle.enemies.find(enemy => enemy.kind === 'boss');
+  assert.ok(commander);
+  commander.hp = commander.maxHp / 2;
+  assert.equal(goalText(battle, english), 'Commander health 50%');
+  commander.hp = 1;
+  assert.equal(goalText(battle, english), 'Commander health 1%');
+
+  for (const key of ['hud.return', 'hud.boss']) {
+    const row = STRINGS[key];
+    assert.equal(row?.length, 3, key);
+    assert.ok(row?.every(label => label.trim()), key);
+  }
 });

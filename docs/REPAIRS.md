@@ -69,3 +69,5 @@ P023.06 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src
 P023.07 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-goals.ts, test/app/hud-goals.test.ts, src/render/hud.ts. Follow the live split HUD and keep focused checks with their renderer.
 
 P023.08 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-goals.ts, test/app/hud-goals.test.ts. Follow the live split HUD and keep focused checks with their renderer.
+
+P023.09 | missing file | was: src/render/hud.ts, src/core/data/strings.ts, test/app/hud.test.ts | now: src/core/data/strings.ts, src/render/field-goals.ts, test/app/hud-goals.test.ts. Follow the live split HUD and keep focused checks with their renderer.

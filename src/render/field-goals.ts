@@ -27,6 +27,21 @@ export function goalText(world: World, t: (key: string) => string): string {
       if (status.phase !== 'lift' || objective.kind !== 'rescue') return line;
       return `${line} · ${progressPercent(status.liftSeconds, objective.liftSeconds)}%`;
     }
-    default: return t(`goal.${status.kind}`);
+    case 'hold': {
+      const line = `${t('hud.past')} ${status.leaks}/${status.maxLeaks}`;
+      if (status.graceSeconds === null) return line;
+      return `${line} · ${t('hud.return')} ${Math.ceil(status.graceSeconds)} ${t('hud.seconds')}`;
+    }
+    case 'climb': return `${t('goal.climb')} ${status.meters} ${t('hud.meters')}`;
+    case 'boss': {
+      if (status.shielded) {
+        let bunkers = 0;
+        for (const enemy of world.enemies) if (enemy.kind === 'bunker' && enemy.hp > 0) bunkers++;
+        return `${t('goal.boss')} · ${bunkers}`;
+      }
+      const commander = world.enemies.find(enemy => enemy.kind === 'boss' && enemy.hp > 0);
+      const health = commander ? Math.ceil(clamp(commander.hp / commander.maxHp, 0, 1) * 100) : 0;
+      return `${t('hud.boss')} ${health}%`;
+    }
   }
 }
