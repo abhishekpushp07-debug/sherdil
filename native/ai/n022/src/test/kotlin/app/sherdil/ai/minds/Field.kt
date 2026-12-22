@@ -1,5 +1,6 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Sense
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
@@ -10,10 +11,12 @@ import app.sherdil.rules.Player
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 
-internal val RULES = Rules.BASE.withMinds()
+/** The minds alone. The tests write what the foes saw and heard, so no sense may write over it. */
+internal val RULES = Rules.BASE.with(Stage.AI, ::think)
 
 /** An open field with the soldier far off in a corner and one foe at each place. */
 internal fun field(vararg foes: Vec2, seed: Long = 7, soldier: Vec2 = Vec2(59.0, 59.0)) =
@@ -30,15 +33,17 @@ internal fun World.play(ticks: Int = 1, rules: Rules = RULES): List<Event> = Lis
     events.toList()
 }.flatten()
 
-/** He remembers a place he saw. */
-internal fun Sense.see(world: World, at: Vec2, tick: Long = world.tick) {
-    lastSeen = at
-    lastSeenTick = tick
+/** He remembers a place he saw, and perhaps he still sees it. Only N021 may write this in the game, so a test must force it. */
+internal fun Sense.see(world: World, at: Vec2, tick: Long = world.tick, now: Boolean = false) {
+    force("lastSeen", at)
+    force("lastSeenTick", tick)
+    force("seesNow", now)
 }
+
+private fun Sense.force(name: String, value: Any) =
+    Sense::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(this, value)
 
 /** He remembers a noise. A footstep carries 6 m and a rifle 80 m. */
 internal fun Sense.hear(world: World, at: Vec2, tick: Long = world.tick, loud: Double = 6.0) {
-    heard = at
-    heardTick = tick
-    heardLoud = loud
+    heard = Heard(at, tick, loud, blur = 0.0)
 }

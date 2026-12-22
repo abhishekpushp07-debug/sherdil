@@ -1,5 +1,6 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Sense
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -52,13 +53,6 @@ enum class Why { HEARD, SAW, CONFIRMED }
 /** Every change of state is reported exactly once. */
 data class Changed(val who: Long, val from: State, val to: State, val why: Why) : Event
 
-/** Awareness runs from 0 to 100. These levels come from docs/v2/SENSES.md and are meant to move to N021. */
-internal object Aware {
-    const val SUSPICIOUS = 35.0
-    const val ALERT = 70.0
-    const val SURE = 100.0
-}
-
 /** What his senses make of him now, or null when nothing changes. The highest level counts, so he skips the lower ones. */
 internal fun changeOf(who: Long, from: State, sense: Sense): Changed? {
     val seen = sense.lastSeen
@@ -67,13 +61,14 @@ internal fun changeOf(who: Long, from: State, sense: Sense): Changed? {
         // Awareness is still full just after he loses sight, so only his eyes bring him back.
         return if (sense.seesNow && seen != null) Changed(who, from, State.Combat(seen), Why.SAW) else null
     }
-    if (sense.aware < Aware.SUSPICIOUS) return null
-    if (sense.aware >= Aware.SURE && seen != null) return Changed(who, from, State.Combat(seen), Why.CONFIRMED)
+    if (sense.aware < Notice.SUSPICIOUS.aware) return null
+    if (sense.aware >= Notice.SEEN.aware && sense.seesNow && seen != null) return Changed(who, from, State.Combat(seen), Why.CONFIRMED)
 
-    val byEar = sense.heard != null && (seen == null || sense.heardTick > sense.lastSeenTick)
-    val spot = (if (byEar) sense.heard else seen) ?: return null
+    val heard = sense.heard
+    val byEar = heard != null && heard.tick > (sense.lastSeenTick ?: -1)
+    val spot = (if (byEar) heard?.at else seen) ?: return null
     val to = when {
-        sense.aware >= Aware.ALERT && from !is State.Alert -> State.Alert(spot)
+        sense.aware >= Notice.ALERT.aware && from !is State.Alert -> State.Alert(spot)
         from == State.Routine -> State.Suspicious(spot)
         else -> return null
     }

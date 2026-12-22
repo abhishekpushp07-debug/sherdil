@@ -60,7 +60,7 @@ class Minds private constructor() : Part {
 
 fun Rules.withMinds(): Rules = withSenses().with(Stage.AI, ::think)
 
-private fun think(world: World) {
+internal fun think(world: World) {
     val senses = Senses.of(world)
     val minds = Minds.own(world)
     for (foe in world.foes) {
