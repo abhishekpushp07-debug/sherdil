@@ -1,4 +1,5 @@
-import type { Shape, Vec2 } from './types.ts';
+import { COVER_HEIGHT } from './data/index.ts';
+import type { Shape, Vec2, World2 } from './types.ts';
 
 /** First contact along the closed segment, including tangency and starting inside. */
 export function crossing(from: Vec2, to: Vec2, shape: Shape): number | null {
@@ -36,4 +37,21 @@ export function crossing(from: Vec2, to: Vec2, shape: Shape): number | null {
     exit = Math.min(exit, Math.max(a, b));
   }
   return enter <= exit ? enter : null;
+}
+
+export function lineOfSight(world: World2, from: Vec2, eyeHeight: number, to: Vec2, targetHeight: number): boolean {
+  // Enter from the lower end so first contact is the lowest ray point inside the cover.
+  const descending = eyeHeight > targetHeight;
+  const lower = Math.min(eyeHeight, targetHeight);
+  const rise = Math.abs(targetHeight - eyeHeight);
+  for (const { shape, height } of world.cover) {
+    const top = COVER_HEIGHT[height];
+    if (lower > top) continue;
+    const t = descending ? crossing(to, from, shape) : crossing(from, to, shape);
+    if (t === null || lower + rise * t > top) continue;
+    // Only the viewer can look out from inside a piece of cover.
+    if (descending ? crossing(from, from, shape) === 0 : t === 0) continue;
+    return false;
+  }
+  return true;
 }

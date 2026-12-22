@@ -58,3 +58,49 @@ test('los: segments cross circles and boxes', async () => {
   const hit = across(3 + 1e-8);
   assert.ok(hit !== null && hit < 0.5 && hit > 0.499999999);
 });
+
+test('los: a high boulder hides, a low rock seen over', async () => {
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const { lineOfSight } = await import('../../src/core2/los.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const from = { x: 10, y: 4 }, to = { x: 20, y: 4 };
+  const middle = { kind: 'circle', x: 15, y: 4, r: 1 } as const;
+  const wall = { kind: 'box', x: 14, y: 3, w: 2, h: 2 } as const;
+  const visible = (eye: number, target: number) => lineOfSight(world, from, eye, to, target);
+
+  world.cover = [];
+  assert.equal(visible(1.6, 1.6), true);
+  world.cover = [makeCover('boulder', middle, 1)];
+  assert.equal(visible(1.6, 1.6), false);
+  world.cover = [makeCover('brick_wall', wall, 1)];
+  assert.equal(visible(1.6, 1.6), false);
+  assert.equal(visible(3, 3), false);
+  assert.equal(visible(3.01, 3.01), true);
+
+  for (const shape of [middle, wall]) {
+    world.cover = [makeCover('rock', shape, 1)];
+    assert.equal(visible(1.6, 1.6), true);
+    assert.equal(visible(1, 1), false);
+    // The ray clears the near edge but falls below the top before leaving.
+    assert.equal(visible(1.5, 0.5), false);
+    assert.equal(lineOfSight(world, to, 0.5, from, 1.5), false);
+  }
+
+  for (const [x, clear] of [[12, true], [13, false], [17, false]] as const) {
+    world.cover = [makeCover('stone_wall_low', { ...wall, x }, 1)];
+    // At x = 13 the far face is exactly at the ray height of 1 m.
+    assert.equal(visible(1.5, 0.5), clear);
+    assert.equal(lineOfSight(world, to, 0.5, from, 1.5), clear);
+  }
+
+  world.cover = [
+    makeCover('boulder', { ...middle, x: 10 }, 1),
+    makeCover('brick_wall', { ...wall, x: 6 }, 2),
+    makeCover('brick_wall', { ...wall, x: 21 }, 3),
+  ];
+  assert.equal(visible(1.6, 0.3), true);
+  assert.equal(visible(0.3, 1.6), true);
+  assert.equal(lineOfSight(world, to, 1.6, from, 0.3), false);
+  world.cover.push(makeCover('boulder', middle, 4));
+  assert.equal(visible(1.6, 0.3), false);
+});

@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.04 [STD] [T1] Break breakable cover
 - [x] S004.05 [STD] [T1] Name the eye and cover heights
 - [x] S004.06 [MAX] [T1] Cross rays with cover shapes
-- [ ] S004.07 [MAX] [T1] Trace sight over cover by height
+- [x] S004.07 [MAX] [T1] Trace sight over cover by height
 - [ ] S004.08 [MAX] [T1] Hide a crouched man behind low cover
 - [ ] S004.09 [MAX] [T1] See over cover from high ground
 - [ ] S004.10 [STD] [T1] Reward shooting from above
