@@ -13,6 +13,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
+import app.sherdil.rules.hostile
 
 /** A man called out where he believes the soldier is. The contact names the message. If he passes on a radio report, relays names that. */
 data class Shout(val who: Long, val squad: Long, val at: Vec2, val contact: Contact, val relays: Long? = null) : Event
@@ -42,6 +43,7 @@ internal enum class Voice { QUIET, TOLD, SHOUTED }
 val FoeKind.hasRadio get() = this == FoeKind.RADIOWALA || this == FoeKind.SARDAR
 
 private class Talk(private val world: World, private val squads: Squads, private val minds: FoeMinds) {
+    private val hostile = world.foes.filter { it.hostile }.associateBy { it.id }
     private val active = activeFoes(world)
 
     fun run() {
@@ -66,9 +68,13 @@ private class Talk(private val world: World, private val squads: Squads, private
         val shouts = mutableListOf<() -> Unit>()
         for (squad in squads.all) {
             var highest = Alarm.ROUTINE
+            var forget = true
             for (member in squad.members) {
-                val foe = active[member.id] ?: continue
+                val foe = hostile[member.id] ?: continue
                 val alarm = minds.alarm(world, foe)
+                if (alarm > Alarm.ROUTINE) forget = false
+                // A far man takes no part, but the squad does not forget the fight while he remembers it.
+                if (foe.id !in active) continue
                 highest = maxOf(highest, alarm)
                 if (alarm < Alarm.ALERT) member.voice = Voice.QUIET
                 val notice = noticed[foe.id] ?: continue
@@ -80,7 +86,7 @@ private class Talk(private val world: World, private val squads: Squads, private
                 member.contact = contact
                 shouts += { shout(foe, squad, contact) }
             }
-            squad.settleMood(highest)
+            squad.settleMood(highest, forget)
         }
         return shouts
     }

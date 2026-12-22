@@ -63,8 +63,8 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         if (contact.seen > (lastKnown?.seen ?: -1)) lastKnown = contact
     }
 
-    /** The most alarmed man sets the mood. A squad with nobody left to fight is calm. */
-    internal fun settleMood(highest: Alarm) {
+    /** The most alarmed man near the fight sets the mood. The squad forgets only when every man is back at his routine. */
+    internal fun settleMood(highest: Alarm, forget: Boolean) {
         val now = when {
             highest >= Alarm.COMBAT -> Mood.ENGAGED
             highest == Alarm.ALERT -> Mood.SEARCHING
@@ -72,8 +72,7 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         }
         if (now == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
         state = now
-        // While one man is still suspicious the squad remembers.
-        if (highest == Alarm.ROUTINE) {
+        if (forget) {
             lastKnown = null
             combatTicks = 0
             for (member in members) member.contact = null
