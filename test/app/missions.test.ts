@@ -189,3 +189,18 @@ test('missions: a played save shows stars and locks', () => {
   assert.equal(board.views[3]?.kind, 'open');
   assert.equal(board.views[4]?.kind, 'locked');
 });
+
+test('missions: entering again rebuilds the tiles', () => {
+  let save = newSave();
+  const board = createMissionsController(() => save, k => k);
+  board.enter();
+  board.action('list', 404, 121, 500);
+  assert.equal(board.moving, true);
+  const old = board.views;
+  save = { ...save, stars: { 1: 2 } };
+  board.enter();
+  assert.equal(board.moving, false);
+  assert.equal(old[1]?.kind, 'locked');
+  assert.equal(board.views[1]?.kind, 'open');
+  assert.deepEqual(board.views[0], tileView(save, 1));
+});
