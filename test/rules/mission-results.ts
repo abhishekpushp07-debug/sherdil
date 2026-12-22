@@ -3,11 +3,16 @@ import { coinsForRun } from '../../src/app/economy.ts';
 import { applyResult, type Unlock } from '../../src/app/progress.ts';
 import { tipKey } from '../../src/app/result-loss.ts';
 import { newSave } from '../../src/app/save.ts';
+import { tutSeen, tutStart, tutStep } from '../../src/app/tutorial.ts';
+import { botInput } from '../../src/core/bot.ts';
+import { vision } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
+import { dist2 } from '../../src/core/geom.ts';
 import { runMission } from '../../src/core/run.ts';
-import { createWorld, stars } from '../../src/core/sim.ts';
+import { createWorld, seconds, stars, step } from '../../src/core/sim.ts';
+import type { EnemyKind } from '../../src/core/types.ts';
 import { checkStrings } from '../../tools/validate-data.ts';
 
 const REFERENCE_SEED = 1999;
@@ -61,4 +66,29 @@ export function checkMissionTip(id: number, expected: ReturnType<typeof tipKey>)
   const { world } = runMission(id, REFERENCE_SEED);
   assert.equal(tipKey(world.stats.hurtBy), expected);
   assert.deepEqual(checkStrings({ [expected]: STRINGS[expected] }), []);
+}
+
+export function checkMissionIntroductions(id: number, expected: readonly EnemyKind[]): void {
+  const save = newSave();
+  const world = missionWorld(id);
+  let tutorial = tutStart(save.seen);
+  const encountered = new Set<EnemyKind>();
+  const shown: string[] = [];
+  while (seconds(world) < 60 && (world.status === 'playing' || world.status === 'choosing')) {
+    const input = botInput(world);
+    const elapsed = world.status === 'playing' ? DT : 0;
+    step(world, input);
+    const sight = Math.min(420, vision(world));
+    for (const enemy of world.enemies) {
+      if (enemy.hp > 0 && dist2(enemy.pos, world.p.pos) <= sight * sight) encountered.add(enemy.kind);
+    }
+    const previous = tutorial.active;
+    tutorial = tutStep(tutorial, world, input.mx !== 0 || input.my !== 0, elapsed);
+    if (tutorial.active?.startsWith('foe.') && tutorial.active !== previous) shown.push(tutorial.active);
+  }
+  assert.deepEqual([...encountered].sort(), [...expected].sort());
+  const prompts = expected.map(kind => `foe.${kind}`).sort();
+  assert.deepEqual(shown.sort(), prompts);
+  const persisted = tutSeen(tutorial, save);
+  assert.deepEqual(persisted.seen.filter(key => key.startsWith('foe.')).sort(), prompts);
 }
