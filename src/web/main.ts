@@ -1,3 +1,7 @@
+import { drawScreen } from '../app/drawScreen.ts';
+import { tap, type RouterState } from '../app/router.ts';
+import { SCREENS } from '../app/screens.ts';
+import { fadeAlpha, FADE_MS } from '../app/stack.ts';
 import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
@@ -456,6 +460,14 @@ function draw(now: number): void {
 }
 
 const dev = isDev(location.search);
+const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : null;
+const inspected = inspectedId ? SCREENS.find(item => item.id === inspectedId) : undefined;
+let inspector: RouterState | undefined = inspected && {
+  stack: [inspected.id],
+  controllers: {
+    [inspected.id]: { enter() {}, leave() {}, action() { return { kind: 'stay' }; } },
+  },
+};
 let meter = meterNew();
 let loop = loopNew();
 // Static screens repaint on demand. Multiple events before a frame share one redraw.
@@ -482,6 +494,21 @@ function frame(now: number): void {
   if (landscape) {
     drawTurnCard(c, L('screen.turn'));
     c.restore();
+    return;
+  }
+  if (inspected && inspector) {
+    const start = inspector.changedAt ?? now;
+    if (inspector.changedAt === undefined) inspector = { ...inspector, changedAt: start };
+    const elapsed = now - start;
+    const press = inspector.pressed;
+    box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
+    c.globalAlpha = fadeAlpha(elapsed);
+    drawScreen(c, inspected, content => content, {
+      inspect: true,
+      ...(press && { pressed: { content: press.content, elapsedMs: now - press.at } }),
+    });
+    c.restore();
+    if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();
     return;
   }
   if (screen.at === 'play' && world) {
@@ -542,12 +569,20 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (event.kind === 'down') {
     const { x, y } = event;
     if (x < 0 || y < 0 || x > VIEW.w || y > VIEW.h) return;
+    if (inspector) {
+      if (inspector.changedAt === undefined) return;
+      const next = tap(inspector, x, y, performance.now());
+      if (next !== inspector) invalidate();
+      inspector = next;
+      return;
+    }
     const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (hit) { activate(hit); return; }
   }
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 addEventListener('keydown', (e) => {
+  if (inspector) return;
   if (landscape || pageAway || surfaceLost || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (dev) {
     const speed = speedForKey(e.key);
