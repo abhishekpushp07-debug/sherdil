@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.07 [SOL] [T1] Test that bullets and rocks pass through saathi (repaired)
 - [x] P039.08 [SOL] [T1] Test squad level adds a quarter each (repaired)
 - [x] P039.09 [SOL] [T1] Test the squad level cap of 5 (repaired)
-- [ ] P039.10 [SOL] [T1] Test the card flow add then upgrade
+- [x] P039.10 [SOL] [T1] Test the card flow add then upgrade (repaired)
 - [ ] P039.11 [SOL] [T1] Add the saathi card description function
 - [ ] P039.12 [SOL] [T1] Add squad level strings in three languages
 - [ ] P039.13 [SOL] [T5] Show squad level on saathi cards
@@ -112,7 +112,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Upgrade cards
 ### P039.10  Test the card flow add then upgrade   [SOL] [T1]
 Goal:   A test proves that a picked saathi card adds a soldier first and raises the level only after all are present.
 Read:   test/core.test.ts, src/core/levelup.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad card flow" with rifle and marksman unlocked. 2. Pick saathi cards through step while status is choosing. 3. Assert the first two picks add one saathi each at level 1. 4. Assert the third pick keeps two saathi and sets level 2.
 Check:  npm run test:one -- "squad card flow"
 Expect: 1 pass, 0 fail

@@ -5,7 +5,7 @@ import { SAATHI_ORDER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { SaathiKind, World } from '../../src/core/types.ts';
 
 function fresh(saathi: readonly SaathiKind[] = SAATHI_ORDER): World {
@@ -150,4 +150,20 @@ test('squad level capped at 5', () => {
   for (let roll = 0; roll < 300; roll++) {
     assert.ok(rollChoices(world).every((choice) => choice.kind !== 'saathi'));
   }
+});
+
+test('squad card flow', () => {
+  const world = fresh(['rifle', 'marksman']);
+  for (const [add, members, level] of [['rifle', 1, 1], ['marksman', 2, 1], [null, 2, 2]] as const) {
+    const choice = offeredSaathi(world);
+    assert.equal(choice.add, add);
+    assert.equal(choice.toLevel, level);
+    world.choices = [choice];
+    world.status = 'choosing';
+    step(world, { mx: 0, my: 0, pick: 0 });
+    assert.equal(world.status, 'playing');
+    assert.equal(world.saathi.length, members);
+    assert.equal(world.saathiLevel, level);
+  }
+  assert.deepEqual(world.saathi.map(({ kind }) => kind), ['rifle', 'marksman']);
 });
