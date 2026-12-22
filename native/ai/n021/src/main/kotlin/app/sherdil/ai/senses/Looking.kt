@@ -8,6 +8,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.canSee
 import app.sherdil.rules.distance
 import app.sherdil.rules.row
+import kotlin.math.max
 
 private val FULL = Notice.SEEN.aware
 
@@ -43,11 +44,18 @@ internal fun watch(world: World) {
 private fun look(world: World, foe: Foe, sense: Sense) {
     val seconds = noticeTime(world, foe)
     sense.seesNow = seconds.isFinite()
-    if (!sense.seesNow) return
+    if (!sense.seesNow) return fade(sense)
+    sense.unseenTicks = 0
     sense.lastSeen = world.soldier.pos
     sense.lastSeenHeading = world.soldier.heading
     sense.lastSeenTick = world.tick
     val aware = sense.aware + FULL * DT / seconds
     // Adding up many small shares leaves dust, and dust must not cost him a tick.
     sense.aware = if (aware > FULL - 1e-9) FULL else aware
+}
+
+private fun fade(sense: Sense) {
+    if (sense.aware <= sense.base) return
+    if (sense.unseenTicks < Fade.DELAY_TICKS) sense.unseenTicks++
+    else sense.aware = max(sense.base, sense.aware - Fade.PER_TICK)
 }

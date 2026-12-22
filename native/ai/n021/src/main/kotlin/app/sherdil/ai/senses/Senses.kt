@@ -52,7 +52,7 @@ class Sense {
     var lastSeenTick: Long? = null
         internal set
 
-    /** Ticks since he last saw or heard anything. */
+    /** Ticks since he last saw or heard anything. It stops when his awareness begins to fade, and at his base. */
     var unseenTicks = 0
         internal set
 

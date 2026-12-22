@@ -130,6 +130,50 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · awareness drains after he breaks view`() {
+        fun turnedAway(aware: Double, base: Double = 0.0) = duel(20.0).also {
+            it.foes[0].heading = 0.0
+            it.sense.aware = aware
+            it.sense.base = base
+        }
+        val world = turnedAway(80.0)
+        GAME.play(world, 45)
+        assertEquals(80.0, world.sense.aware)
+        GAME.play(world, 1)
+        assertEquals(79.5, world.sense.aware)
+        GAME.play(world, 59)
+        assertEquals(50.0, world.sense.aware, 1e-9)
+        GAME.play(world, 300)
+        assertEquals(0.0, world.sense.aware)
+
+        val wary = turnedAway(80.0, base = 20.0)
+        GAME.play(wary, 300)
+        assertEquals(20.0, wary.sense.aware)
+
+        // A base that is set above his awareness does not lift it.
+        val calm = turnedAway(10.0, base = 20.0)
+        GAME.play(calm, 300)
+        assertEquals(10.0, calm.sense.aware)
+    }
+
+    @Test
+    fun `Senses · one glimpse starts the wait again`() {
+        val world = duel(30.0)
+        val foe = world.foes[0]
+        GAME.play(world, 20)
+        foe.heading = 0.0
+        GAME.play(world, 40)
+        foe.heading = PI
+        while (!world.sense.seesNow) GAME.play(world, 1)
+        foe.heading = 0.0
+        val aware = world.sense.aware
+        GAME.play(world, 45)
+        assertEquals(aware, world.sense.aware)
+        GAME.play(world, 1)
+        assertTrue(world.sense.aware < aware)
+    }
+
+    @Test
     fun `Senses · the newest clue wins unless he sees the soldier now`() {
         val seen = Vec2(1.0, 1.0)
         val sound = Vec2(9.0, 9.0)
