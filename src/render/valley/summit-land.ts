@@ -24,8 +24,11 @@ export function summitLand() {
     const crest = Math.abs(x + .08) - 2.72 + Math.max(0, z) * .1;
     const edge = Math.max(crest - .89 * irregular, -z - .93 - .73 * band);
     const slope = smooth(.83 + edge * 1.12);
+    // Round the end of the compacted trail just beyond the last planted boot.
+    // Extending the protected strip downhill would cut a shelf through the far ridge.
+    const path = Math.hypot(x + .46, Math.min(0, z + .07));
     const pads = Math.min(Math.hypot(x + 1.74, z - 1.69), Math.hypot(x - 1.88, z - 1.43),
-      Math.hypot(x - .98, z - 3.46), Math.abs(x + .46), Math.hypot(x, z));
+      Math.hypot(x - .98, z - 3.46), path, Math.hypot(x, z));
     const trail = smooth((pads - .32) * 2.9);
     const stone = band * .57 + fault * .28 + grit * .15;
     const ledge = slope * (.2 + .56 * stone) + Math.max(0, edge) * 1.29;
