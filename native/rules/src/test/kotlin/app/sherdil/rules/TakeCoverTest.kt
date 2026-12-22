@@ -325,6 +325,72 @@ class TakeCoverTest {
         assertEquals(0.0, blind.chanceOnSoldier(), "A wall between them still stops everything")
     }
 
+    @Test
+    fun `Cover · blind fire shoots at 30 percent`() {
+        val blind = Input(aad = true, blind = true)
+        val high = Shape.Box(28.0, 28.0, 2.0, 0.4)
+        val foeAt = Vec2(29.7, 10.0)
+        for ((wall, place) in listOf(
+            (CoverKind.SANDBAG_WALL to high) to Vec2(29.7, 29.0),
+            (CoverKind.STONE_WALL_HIGH to high) to Vec2(30.3, 29.0),
+        )) {
+            val world = world(Vec2(29.7, 29.0), wall, foe = foeAt).play(Input(aad = true), ticks = 5)
+            val foe = world.foes[0]
+            var shots = 0
+            var hits = 0
+            repeat(1500) {
+                foe.hp = foe.kind.hp
+                val gun = checkNotNull(world.soldier.gun)
+                gun.rounds = 10
+                val chance = 0.30 * hitChance(world, Soldier(0, place, 100.0), foe, gun.weapon, gun.bloom)
+                val hit = world.rng.copy().next() < chance
+                world.play(blind)
+                for (shot in world.events.filterIsInstance<Event.Shot>()) {
+                    shots++
+                    assertTrue(distance(place, shot.from) < 1e-9, "The gun is where he would stand to shoot")
+                    // The first draw of the tick decides this shot, so each one checks the chance itself.
+                    assertEquals(hit, world.events.any { it is Event.Hit }, "Shot $shots at $chance")
+                    if (hit) hits++
+                }
+                assertEquals(Guard.DUCKED to 0.0, world.soldier.guard to world.chanceOnSoldier())
+            }
+            assertTrue(shots > 200 && hits > 20, "$shots shots and $hits hits prove little")
+        }
+
+        fun shots(input: Input, foe: Vec2 = foeAt, width: Double = 2.0, before: (World) -> Unit = {}): Int {
+            val world = world(Vec2(29.7, 29.0), CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.0, width, 0.4), foe = foe)
+                .play(Input(aad = true), ticks = 5).also(before)
+            return (1..30).sumOf { world.play(input).events.count { it is Event.Shot } }
+        }
+        assertTrue(shots(blind) > 0)
+        assertEquals(0, shots(blind.copy(holdFire = true)), "Hold fire still counts")
+        assertEquals(0, shots(blind) { it.soldier.gun?.rounds = 0 }, "The gun is empty")
+        assertEquals(0, shots(blind) { it.soldier.action = Action.Swap(Slot.SIDE, 40) }, "His hands are busy")
+        assertEquals(0, shots(blind) { it.foes[0].surrendered = true })
+        assertEquals(0, shots(blind, width = 20.0), "He would see nobody from either side")
+    }
+
+    @Test
+    fun `Cover · blind fire goes to the last target, then to the nearest`() {
+        val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 8.0))
+        val nearer = world.addFoe(FoeKind.BANDOOKCHI, Vec2(28.0, 18.0))
+        val farther = world.addFoe(FoeKind.BANDOOKCHI, Vec2(32.0, 14.0))
+        fun targets(mark: Long?): Set<Long> {
+            val copy = world.copy()
+            copy.soldier.shelter = Shelter(cover = 1, heading = 0.0, Guard.DUCKED, mark = mark)
+            return (1..20).flatMap {
+                // He sees nobody while he is down.
+                copy.soldier.aim.target = null
+                copy.play(Input(aad = true, blind = true))
+                copy.events.filterIsInstance<Event.Shot>().map { it.target }
+            }.toSet()
+        }
+        assertEquals(setOf(farther), targets(farther))
+        assertEquals(setOf(nearer), targets(null))
+        world.foe(farther)?.surrendered = true
+        assertEquals(setOf(nearer), targets(farther))
+    }
+
     private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT).toInt()
 
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)

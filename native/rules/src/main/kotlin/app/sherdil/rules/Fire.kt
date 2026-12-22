@@ -66,6 +66,7 @@ internal fun fire(world: World) {
     soldier.gun?.let { chooseMode(world, it) }
     settle(world)
     val gun = soldier.gun ?: return
+    if (blindFire(world, gun)) return
     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
     else soldier.aim.target?.let(world::foe)?.takeIf {
         it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit
@@ -75,11 +76,16 @@ internal fun fire(world: World) {
         trigger(gun, held = false)
         return
     }
+    fireOn(world, gun, soldier, foe, chance)
+}
+
+/** Fires as fast as the gun allows. The shooter is the soldier, or a stand-in where he holds his gun out of cover. */
+internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: Double) {
     val low = floor(gun.weapon.magazine * LOW_MAGAZINE).toInt()
     trigger(gun, held = true) {
         cancelReload(world)
         gun.rounds--
-        shootAt(world, soldier, gun.weapon, foe, chance)
+        shootAt(world, shooter, gun.weapon, foe, chance)
         if (gun.weapon.magazine > 1 && gun.rounds == low) world.events += Event.LowMagazine(gun.weapon, low)
         if (gun.rounds == 0) {
             gun.burstShots = 0

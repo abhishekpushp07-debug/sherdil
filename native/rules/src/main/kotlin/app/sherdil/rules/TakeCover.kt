@@ -20,6 +20,9 @@ private const val STEP_ASIDE = 0.6
 /** The places he looks from, in the order he prefers them. */
 private val SIDES = intArrayOf(0, 1, -1)
 
+/** What is left of his hit chance when he only holds the gun out. */
+private const val BLIND = 0.3
+
 /** Cover protects this far to either side of its front, in radians. */
 private const val HALF_ARC = PI / 3
 
@@ -148,9 +151,7 @@ private fun Shelter.aside(side: Int): Vec2 {
 private fun clearSide(world: World, shelter: Shelter): Int {
     val piece = world.cover.find { it.id == shelter.cover } ?: return 0
     if (piece.kind.height == CoverHeight.LOW) return 0
-    val soldier = world.soldier
-    val home = soldier.pos - shelter.lean
-    val men = Array(SIDES.size) { Soldier(soldier.id, slide(world, home, shelter.aside(SIDES[it])).end, soldier.hp) }
+    val men = Array(SIDES.size) { standing(world, shelter, SIDES[it]) }
 
     // His own cover hides most foes, and on level ground nobody looks over it. Asking it first saves most of the full checks.
     fun sees(man: Soldier, foe: Foe) =
@@ -164,13 +165,45 @@ private fun clearSide(world: World, shelter: Shelter): Int {
     for (foe in world.foes) {
         if (!foe.hostile) continue
         if (sees(men[0], foe)) return 0
-        val metres = distance(home, foe.pos)
+        val metres = distance(men[0].pos, foe.pos)
         if (metres >= least) continue
         val index = if (sees(men[1], foe)) 1 else if (sees(men[2], foe)) 2 else continue
         best = SIDES[index]
         least = metres
     }
     return best
+}
+
+/** A stand-in for him, upright where he would be after a step to that side. */
+private fun standing(world: World, shelter: Shelter, side: Int): Soldier {
+    val soldier = world.soldier
+    return Soldier(soldier.id, slide(world, soldier.pos - shelter.lean, shelter.aside(side)).end, soldier.hp)
+}
+
+/** Holds the gun out from behind cover while he stays down. It answers false when nothing can be shot at this way. */
+internal fun blindFire(world: World, gun: Gun): Boolean {
+    val soldier = world.soldier
+    val shelter = soldier.shelter?.takeIf { it.guard == Guard.DUCKED && world.controls.blind } ?: return false
+    if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || soldier.handsBusy || !soldier.actionAllowsAim) return false
+    val risen = standing(world, shelter, clearSide(world, shelter))
+    fun chance(foe: Foe) = if (!foe.hostile || distance(risen.pos, foe.pos) > gun.weapon.sight.limit) 0.0
+    else hitChance(world, risen, foe, gun.weapon, gun.bloom, soldier.gait)
+
+    var target = shelter.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
+    if (target == null) {
+        var least = Double.MAX_VALUE
+        for (foe in world.foes) {
+            val metres = distance(risen.pos, foe.pos)
+            if (metres >= least || chance(foe) <= 0.0 || !canSee(world, risen, foe)) continue
+            target = foe
+            least = metres
+        }
+    }
+    // The gun asks for the same standing chance as ever. Only the rounds go wide.
+    val standing = chance(target ?: return false)
+    if (standing < gun.weapon.fireAt) return false
+    fireOn(world, gun, risen, target, standing * BLIND)
+    return true
 }
 
 /** Bullets never come through or round the edge of these. */
