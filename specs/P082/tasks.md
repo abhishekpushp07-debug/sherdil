@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.07 [SOL] [T1] Write the pure claim function
 - [x] P082.08 [SOL] [T1] Block a second claim the same day
 - [x] P082.09 [SOL] [T1] Write the claim to storage and award medals
-- [ ] P082.10 [SOL] [T1] Add the daily screen words
+- [x] P082.10 [SOL] [T1] Add the daily screen words
 - [ ] P082.11 [SOL] [T1] Lay out the seven boxes
 - [ ] P082.12 [SOL] [T5] Draw the screen from the design list
 - [ ] P082.13 [SOL] [T5] Make today's box pulse

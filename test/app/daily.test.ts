@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
 import { loadSave, newSave } from '../../src/app/save.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { todayIst } from '../../src/platform/clock.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 
@@ -128,4 +129,16 @@ test('daily persist: a reload shows the claim', () => {
 
   const broken = { get: () => null, set() { throw new Error('Storage unavailable'); } };
   assert.deepEqual(claimAndSave(broken, save, today, now), { kind: 'write-failed', save });
+});
+
+test('daily words: four keys in three languages', () => {
+  for (const name of ['collect', 'done', 'clock', 'day']) {
+    const key = `daily.${name}`;
+    const row = STRINGS[key];
+    assert.ok(row, key);
+    assert.equal(row.length, 3, key);
+    assert.ok(row.every(label => label.trim().length > 0 && label.length <= (name === 'clock' ? 48 : 24)));
+    assert.match(row[1], /\p{Script=Devanagari}/u);
+  }
+  assert.match(STRINGS['daily.clock']?.[2] ?? '', /date.*correct/i);
 });
