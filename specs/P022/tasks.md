@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P022 Mission brief: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -29,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.23 [SOL] [T5] Check the map plan by eye
 - [x] P022.28 [SOL] [T5] Preserve access to hazards and field guide
 - [x] P022.24 [SOL] [T2] Run all brief tests together
-- [ ] P022.25 [SOL] [T2] Phase gate: mission brief
+- [x] P022.25 [SOL] [T2] Phase gate: mission brief
 
 ### P022.01  Move the map drawing into render   [ASTRA] [T0]
 Goal:   src/render/plan.ts exports drawPlan, holding the map drawing moved from mapPlan.
@@ -282,3 +284,11 @@ Do:     Place the hazard shortcut between Back and Play and accept the i key for
 Check:  LOOK: in Chromium open the details for mission 6, open the guide and return to the list, then use the keyboard and play.
 Expect: The selected bridge, its hazards and the guide are accessible. Play still starts mission 6.
 If stuck: Keep one shared source of lesson and hazard text.
+
+## Phase evidence
+
+- The 17 tests in test/app/brief.test.ts include every map, every goal type, localized strings, tick history, rewards, best results and actions. The complete suite passed 576 tests. The title and story text fit in phone views for missions 1, 6 and 16 in all three languages.
+- All 20 printed map outputs were identical before and after extraction. The summit in 9, bridge boundary in 6 and bunker positions and firing arcs in 10 matched in Chromium.
+- Cold plan lookups in a desktop Chromium build took 3.7 ms for 2 and 9.2 ms for 9. Cached lookups read 0 ms at browser timer resolution. This measures the plan lookup, not device frame time.
+- src/app/save.ts records marks per goal across wins, independently of the best star count. Old saves show a win where known and leave unrecorded bonuses blank.
+- Chromium returned from 1 to the list and started 1 from Play. Both touch and the i key reached mission 6 hazards. The guide returned to the same mission and Start launched the bridge defence.
