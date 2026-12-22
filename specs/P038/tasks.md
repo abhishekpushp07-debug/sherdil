@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P038.01 [SOL] [T1] Test every Jacket level against the table (repaired)
-- [ ] P038.02 [SOL] [T1] Test every Helmet level against the table
+- [x] P038.02 [SOL] [T1] Test every Helmet level against the table (repaired)
 - [ ] P038.03 [SOL] [T1] Test every Dawai level against the table
 - [ ] P038.04 [SOL] [T1] Test that passives stop at level 5
 - [ ] P038.05 [SOL] [T1] Add a pure function for passive card numbers
@@ -40,7 +40,7 @@ If stuck: Damage is also multiplied by the mission damage scale, so use mission 
 ### P038.02  Test every Helmet level against the table   [SOL] [T1]
 Goal:   A test proves that each helmet card adds 20 maximum health, up to 100 at level 5.
 Read:   test/core.test.ts, src/core/levelup.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "passive helmet levels match the table" starting from a fresh mission 1 world. 2. Apply the helmet choice for levels 1 to 5 with applyChoice, one after another. 3. After each, assert maximum health is 100 plus 20 times the level.
 Check:  npm run test:one -- "passive helmet levels"
 Expect: 1 pass, 0 fail

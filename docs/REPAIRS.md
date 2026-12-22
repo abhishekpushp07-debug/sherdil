@@ -252,3 +252,5 @@ P037.08 | wrong fact | was: assume a stationary target is always touching a movi
 P037.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep translated text in the checked design snapshot.
 
 P038.01 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.
+
+P038.02 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.
