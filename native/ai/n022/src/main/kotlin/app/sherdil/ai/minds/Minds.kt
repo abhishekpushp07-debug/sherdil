@@ -90,8 +90,7 @@ class Mind {
         add(pose)
         add(taken)
         add(out)
-        // A duty is plain data, and its text holds all of it.
-        addOptional(duty) { add(it.toString()) }
+        addOptional(duty) { it.digest(this) }
         addAll(route) { add(it) }
         addOptional(ticksLeft) { add(it) }
         add(there)

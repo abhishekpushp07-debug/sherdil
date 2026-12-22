@@ -70,6 +70,19 @@ class MindGuardTest {
     }
 
     @Test
+    fun `Mind · every part of a duty counts in the fingerprint`() {
+        val duties = listOf(
+            null, Duty.Stand,
+            Duty.Patrol(listOf("a", "b")), Duty.Patrol(listOf("ab")), Duty.Patrol(listOf("a", "b"), 0.0), Duty.Patrol(listOf("a", "b"), 3.0),
+            Duty.Post("a", 0.0), Duty.Post("b", 0.0), Duty.Post("a", 1.0),
+            Duty.Fire("a"), Duty.Fire("b"), Duty.Sleep("a"), Duty.Sleep("b"), Duty.Work("a"), Duty.Work("b"),
+            Duty.Chat("a", 1), Duty.Chat("b", 1), Duty.Chat("a", 2),
+        )
+        assertEquals(Duty::class.java.declaredClasses.toSet(), duties.mapNotNull { it?.javaClass }.toSet(), "A duty has no example")
+        assertEquals(duties.size, duties.map { duty -> field(here).also { it.mind().duty = duty }.fingerprint() }.toSet().size)
+    }
+
+    @Test
     fun `Mind · every part of a warning and a walk counts in the fingerprint`() {
         fun prints(changes: List<(Mind) -> Unit>) = changes.map { change -> field(here).also { change(it.mind()) }.fingerprint() }
         val warnings = listOf(Pending(Act.BURST, 3), Pending(Act.BURST, 4), Pending(Act.RUSH, 3))

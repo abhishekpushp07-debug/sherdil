@@ -1,6 +1,7 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Digest
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
@@ -28,6 +29,39 @@ sealed interface Duty {
 
     /** He talks at this place with the foe of this id, who must have the same duty with him. */
     data class Chat(val place: String, val with: Long) : Duty
+}
+
+internal fun Duty.digest(into: Digest) = with(into) {
+    when (val duty = this@digest) {
+        Duty.Stand -> add(0)
+        is Duty.Patrol -> {
+            add(1)
+            addAll(duty.points) { add(it) }
+            addOptional(duty.pause) { add(it) }
+        }
+        is Duty.Post -> {
+            add(2)
+            add(duty.place)
+            add(duty.facing)
+        }
+        is Duty.Fire -> {
+            add(3)
+            add(duty.place)
+        }
+        is Duty.Sleep -> {
+            add(4)
+            add(duty.place)
+        }
+        is Duty.Work -> {
+            add(5)
+            add(duty.place)
+        }
+        is Duty.Chat -> {
+            add(6)
+            add(duty.place)
+            add(duty.with)
+        }
+    }
 }
 
 /** The ids of the places this duty names, in order. */
@@ -67,15 +101,17 @@ internal fun fits(at: Vec2, size: Size, shapes: Sequence<Shape>) =
 data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
     /** Everything that keeps these men from their work, in words an author can act on. */
     fun problems(scenario: Scenario): List<String> = buildList {
-        places.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Place $it is named twice") }
-        for (place in places) if (place.pos !in scenario.size) add("Place ${place.id} is outside the map")
+        places.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Place \"$it\" is named twice") }
+        for (place in places) if (place.pos !in scenario.size) add("Place \"${place.id}\" is outside the map")
+        val men = scenario.foes.map { it.id }.toSet()
         for ((id, duty) in duties) {
-            if (scenario.foes.none { it.id == id }) add("Foe $id has a duty but is not in the scenario")
+            if (id !in men) add("Foe $id has a duty but is not in the scenario")
             for (stop in duty.stops) {
                 val place = places.find { it.id == stop }
-                if (place == null) add("Foe $id is sent to $stop, which is not a place")
+                if (place == null) add("Foe $id is sent to \"$stop\", which is not a place")
                 else if (duty.footing(place.pos).any { !fits(it, scenario.size, scenario.cover.asSequence().map { it.shape }) }) {
-                    add("Foe $id cannot stand at $stop")
+                    val aside = if (duty is Duty.Chat) ", and each man stands $CHAT_STEP m to one side of the place" else ""
+                    add("Foe $id has no room at \"$stop\": keep $BODY_RADIUS m from cover and the map edge$aside")
                 }
             }
             when (duty) {
@@ -86,8 +122,9 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
                 is Duty.Post -> if (!duty.facing.isFinite()) add("Foe $id watches an impossible heading")
                 is Duty.Chat -> when {
                     duty.with == id -> add("Foe $id talks to himself")
+                    duty.with !in men -> add("Foe $id talks to foe ${duty.with}, who is not in the scenario")
                     duties[duty.with] != Duty.Chat(duty.place, id) -> {
-                        add("Foe $id talks to foe ${duty.with}, who does not talk back at ${duty.place}")
+                        add("Foe $id talks to foe ${duty.with}, who does not talk back at \"${duty.place}\"")
                     }
                 }
                 Duty.Stand, is Duty.Fire, is Duty.Sleep, is Duty.Work -> {}
