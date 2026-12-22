@@ -712,3 +712,5 @@ P061.05 | wrong fact | The first export bucket covers [0, 10) seconds, as specif
 P061.09 | missing file | was test/rules/mission-10.test.ts. Now test/rules/mission-10-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P061.10 | missing file | was test/app/progress.test.ts. Now test/rules/mission-10-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P061.11 | missing file | was test/app/economy.test.ts. Now test/rules/mission-10-results.test.ts. Reuse mission fixtures and keep each named check independent.
