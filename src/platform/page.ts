@@ -25,6 +25,8 @@ export function watchPage(win: Target, doc: Target & { readonly hidden: boolean 
 
 export function watchBack(win: Target, onBack: () => void): void {
   win.addEventListener('keydown', event => {
+    const key = event as KeyboardEvent;
+    if (key.repeat || key.altKey || key.ctrlKey || key.metaKey) return;
     if ('key' in event && (event.key === 'Escape' || event.key === 'GoBack')) onBack();
   });
 }

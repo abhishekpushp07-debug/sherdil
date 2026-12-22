@@ -14,6 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.10 [SOL] [T5] Open pause from the HUD button
 - [x] P025.11 [SOL] [T5] Resume through the countdown
 - [x] P025.12 [SOL] [T5] Open pause with the back key
+- [x] P025.26 [SOL] [T1] Ignore repeated and modified navigation keys
 - [ ] P025.13 [ASTRA] [T5] Pause when the app goes away
 - [ ] P025.14 [SOL] [T1] Keep cards safe under pause
 - [ ] P025.15 [SOL] [T1] Ask once before restart
@@ -252,3 +253,12 @@ Do:     1. Walk the success list in the spec and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier lines in the tasks file; only append new ones below the last pocket.
+
+### P025.26  Ignore repeated and modified navigation keys   [SOL] [T1]
+Goal:   Holding Escape cannot change the pause state more than once.
+Read:   src/platform/page.ts, test/app/pause.test.ts
+Change: src/platform/page.ts, test/app/pause.test.ts
+Do:     Ignore auto-repeat and modified Escape including while the confirmation panel is open.
+Check:  npm run test:one -- "pause: auto-repeat"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

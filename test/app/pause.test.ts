@@ -1,3 +1,4 @@
+import { watchBack } from '../../src/platform/page.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
@@ -57,4 +58,14 @@ test('pause: back key opens then resumes and dismisses confirmation', () => {
   assert.deepEqual(second, { kind: 'countdown', seconds: 3 });
   assert.deepEqual(pauseStep(second, 'back'), first);
   assert.deepEqual(pauseStep({ kind: 'confirm' }, 'back'), first);
+});
+
+test('pause: auto-repeat and browser shortcuts cannot dismiss the panel', () => {
+  const target = new EventTarget();
+  let count = 0;
+  watchBack(target, () => count++);
+  for (const extras of [{}, { repeat: true }, { altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+    target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape', ...extras }));
+  }
+  assert.equal(count, 1);
 });
