@@ -8,7 +8,7 @@ import { advanceSwap, drawOnDry, startSwap } from './slots.ts';
 import { stamina } from './stamina.ts';
 import type { Input2, World2 } from './types.ts';
 import { updateVisible } from './vision.ts';
-import { dropHeldGun } from './world.ts';
+import { dropHeldGun, takeItem } from './world.ts';
 
 type System = { name: string; run: (world: World2, input: Input2) => Input2 | void };
 
@@ -47,6 +47,7 @@ export const SYSTEMS: readonly System[] = [
     name: 'fire',
     run(world, input) {
       dropHeldGun(world, input.drop);
+      takeItem(world, input.take);
       startSwap(world, input.swap);
       if (input.reload || (world.settings.autoReload && world.soldier.gun?.mag === 0)) startReload(world);
       fire(world, input);

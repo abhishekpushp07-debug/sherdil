@@ -1236,3 +1236,5 @@ S006.15 | missing file | was: the live fire-stage integration was omitted from C
 S006.16 | missing file | was: no shared data file was listed for the quarter-magazine threshold | now: allow src/core2/data/index.ts to hold the specified fraction under rule 10.
 
 S006.18 | missing file | was: addItem and scenario item copying could not retain attached gun state | now: allow src/core2/world.ts to copy payloads and coordinate drop ownership; optional drop state and item payload use the types register.
+
+S006.19 | missing file | was: the scoped files could not atomically replace a picked up item with the former gun | now: allow src/core2/world.ts to own the item transfer and use the types register for the optional held take input state.

@@ -33,7 +33,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.37 [STD] [T1] Keep optional drop controls in replays
 - [x] S006.18 [STD] [T1] Drop a weapon on the ground (repaired)
 - [x] S006.38 [STD] [T1] Preserve the requested pickup item in replays
-- [ ] S006.19 [STD] [T1] Take a gun with one input
+- [x] S006.19 [STD] [T1] Take a gun with one input (repaired)
 - [ ] S006.20 [STD] [T1] Keep replays true to ammunition
 - [ ] S006.21 [STD] [T1] Keep the test player supplied
 - [ ] S006.22 [MAX] [T5] Show ammunition and its warning
@@ -221,7 +221,7 @@ Criteria: D9.3
 ### S006.19  Take a gun with one input   [STD] [T1]
 Goal:   One input picks up a gun within 2 metres, swapping with the held one if full.
 Read:   src/core2/slots.ts, src/core2/step.ts
-Change: src/core2/slots.ts, src/core2/types.ts, src/core2/step.ts, test/core2/slots.test.ts
+Change: src/core2/slots.ts, src/core2/step.ts, src/core2/world.ts, test/core2/slots.test.ts
 Do:     1. Write the test "slots: take a gun mid-fight": both long slots full: take swaps the held gun for the ground one in one tick, rounds kept; 3 m away nothing happens. 2. Add Input2.take (item id or null); range 2 m. 3. A free matching slot takes it; else the held or first matching gun drops in its place. 4. Nothing pauses and no menu state exists.
 Check:  npm run test:one -- "slots: take a gun mid-fight"
 Expect: 1 pass, 0 fail

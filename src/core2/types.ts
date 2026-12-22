@@ -51,6 +51,7 @@ export type Soldier = Actor & {
   tapped?: { id: Foe['id']; hiddenTicks: number } | null;
   lastAimTap?: Input2['tap'];
   dropHeld?: true;
+  lastTake?: Item['id'];
   ammo?: Record<Cal, number>;
   gun?: Gun2 | null;
   hand?: Slot2;

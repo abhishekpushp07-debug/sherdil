@@ -30,20 +30,33 @@ export function updateHeavy(soldier: Soldier): void {
   soldier.heavy = carriedGuns(soldier).some((gun) => gun != null && WEAPONS2[gun.id].weight >= HEAVY_WEAPON_WEIGHT2);
 }
 
-/** Store a copy of a firearm in an empty slot that accepts its class. */
-export function putGun(soldier: Soldier, gun: Gun2): boolean {
+type FirearmSlot = Exclude<Slot2, 'khukri'>;
+
+export function findGunSlot(soldier: Soldier, gun: Gun2, replace = false) {
   const { hand, stowed } = soldier;
-  if (!hand || !stowed || !Object.hasOwn(WEAPONS2, gun.id)) return false;
+  if (!hand || !stowed || !Object.hasOwn(WEAPONS2, gun.id)) return null;
   const { cls } = WEAPONS2[gun.id];
-  if (cls === 'melee' || carriedGuns(soldier).includes(gun)) return false;
+  if (cls === 'melee' || carriedGuns(soldier).includes(gun)) return null;
 
   const candidates = cls === 'pistol' ? sideSlots : longSlots;
-  const slot = candidates.find((candidate) => (candidate === hand ? soldier.gun : stowed[candidate]) == null);
-  if (!slot) return false;
+  const contents = (slot: FirearmSlot) => slot === hand ? soldier.gun : stowed[slot];
+  const empty = candidates.find((slot) => contents(slot) == null);
+  const slot = empty ?? (replace ? candidates.find((slot) => slot === hand) ?? candidates[0] : undefined);
+  return slot ? { slot, previous: contents(slot) ?? null } : null;
+}
 
-  if (slot === hand) soldier.gun = { ...gun };
-  else stowed[slot] = { ...gun };
+/** Copy a firearm into a slot chosen by findGunSlot. */
+export function storeGun(soldier: Soldier, slot: FirearmSlot, gun: Gun2): void {
+  if (slot === soldier.hand) soldier.gun = { ...gun };
+  else if (soldier.stowed) soldier.stowed[slot] = { ...gun };
   updateHeavy(soldier);
+}
+
+/** Store a copy of a firearm in an empty slot that accepts its class. */
+export function putGun(soldier: Soldier, gun: Gun2): boolean {
+  const destination = findGunSlot(soldier, gun);
+  if (!destination) return false;
+  storeGun(soldier, destination.slot, gun);
   return true;
 }
 

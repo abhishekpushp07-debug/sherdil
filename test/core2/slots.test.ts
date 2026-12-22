@@ -425,3 +425,139 @@ test('slots: a dropped gun keeps its rounds', async () => {
   assert.equal(ready(aimed), false);
   assert.ok(!aimed.events.some(({ type }) => type === 'shot'));
 });
+
+test('slots: take a gun mid-fight', async () => {
+  const { NEUTRAL } = await import('../../src/core2/bot2.ts');
+  const { ready } = await import('../../src/core2/fire.ts');
+  const { putGun, selectSlot } = await import('../../src/core2/slots.ts');
+  const { step2 } = await import('../../src/core2/step.ts');
+  const { TAKE_DISTANCE2 } = await import('../../src/core2/data/index.ts');
+  const hold = { ...NEUTRAL, holdFire: true };
+  const scenario = { ...range(), cover: [] };
+  const lane = (withFoes = false) => createWorld2(
+    withFoes ? scenario : { ...scenario, foes: [] }, 7, { settings: { autoReload: false } },
+  );
+  const gun = (id: WeaponId2, mag: number): Gun2 => {
+    const mode = defaultFireMode2(id);
+    assert.ok(mode);
+    return { id, mag, mode, cooldown: 0, bloom: 0, burstShots: 0 };
+  };
+  const place = (world: ReturnType<typeof lane>, item: Gun2, distance: number) => addItem(world, {
+    itemId: item.id, pos: { x: world.soldier.pos.x + distance, y: world.soldier.pos.y }, count: 1, gun: item,
+  });
+  const totalRounds = (world: ReturnType<typeof lane>) => {
+    const { gun, stowed } = world.soldier;
+    const weapons = [gun, stowed?.long0, stowed?.long1, stowed?.side, ...world.items.map((item) => item.gun)];
+    return weapons.reduce((sum, item) => sum + (item?.mag ?? 0), 0);
+  };
+
+  const world = lane(true);
+  const { soldier } = world;
+  assert.ok(soldier.gun && soldier.stowed);
+  soldier.gun.mag = 7;
+  assert.equal(putGun(soldier, gun('dmr', 5)), true);
+  const nearerId = place(world, gun('pistol', 3), 1);
+  const selectedId = place(world, gun('insas', 9), TAKE_DISTANCE2);
+  const selected = world.items.find(({ id }) => id === selectedId);
+  assert.ok(selected?.gun);
+  const otherItems = world.items.filter(({ id }) => id !== selectedId);
+  const reserve = { ...soldier.ammo };
+  const rounds = totalRounds(world);
+  for (let tick = 0; tick < 11; tick++) step2(world, hold);
+  assert.equal(ready(world), true);
+  const stowedExchange = structuredClone(world);
+  assert.equal(selectSlot(stowedExchange.soldier, 'side'), true);
+  const sidearm = stowedExchange.soldier.gun;
+  step2(stowedExchange, { ...hold, take: selectedId });
+  assert.equal(stowedExchange.soldier.hand, 'side');
+  assert.equal(stowedExchange.soldier.gun, sidearm);
+  assert.equal(stowedExchange.soldier.stowed?.long0?.mag, 9);
+  assert.equal(stowedExchange.soldier.stowed?.long1?.id, 'dmr');
+  assert.equal(stowedExchange.items.at(-1)?.gun?.mag, 7);
+  assert.equal(totalRounds(stowedExchange), rounds);
+
+  const control = structuredClone(world);
+  step2(control, NEUTRAL);
+  assert.equal(control.events.filter(({ type }) => type === 'shot').length, 1);
+
+  const held = soldier.gun;
+  const oldState = { ...held };
+  const replacementId = world.nextId;
+  step2(world, { ...NEUTRAL, take: selectedId });
+  assert.equal(soldier.hand, 'long0');
+  assert.equal(soldier.stowed.long0, null);
+  assert.equal(soldier.stowed.long1?.id, 'dmr');
+  assert.equal(soldier.gun?.id, 'insas');
+  assert.equal(soldier.gun?.mag, 9);
+  assert.notEqual(soldier.gun, selected.gun);
+  assert.notEqual(soldier.gun, held);
+  assert.equal(world.tick, 12);
+  assert.equal(soldier.aim?.settle, 10);
+  assert.equal(ready(world), false);
+  assert.ok(!world.events.some(({ type }) => type === 'shot'));
+  const replacement = world.items.at(-1);
+  assert.ok(replacement?.gun);
+  assert.deepEqual(replacement, { id: replacementId, itemId: 'insas', pos: selected.pos, count: 1, gun: oldState });
+  assert.notEqual(replacement.pos, selected.pos);
+  assert.notEqual(replacement.gun, held);
+  assert.equal(world.nextId, replacementId + 1);
+  assert.deepEqual(world.items.slice(0, -1), otherItems);
+  assert.ok(world.items.some(({ id }) => id === nearerId));
+  assert.deepEqual(soldier.ammo, reserve);
+  assert.equal(totalRounds(world), rounds);
+  for (let tick = 0; tick < 3; tick++) step2(world, { ...hold, take: selectedId });
+  assert.equal(soldier.gun?.mag, 9);
+  assert.equal(world.items.at(-1), replacement);
+  assert.equal(totalRounds(world), rounds);
+
+  const free = lane();
+  const farId = place(free, gun('ak', 6), 3);
+  const released = { ...hold, take: farId };
+  for (let tick = 0; tick < 16; tick++) step2(free, { ...released, mx: tick === 0 ? 0 : 0.4 });
+  assert.ok(free.soldier.pos.x > scenario.soldier.x + 1);
+  assert.ok(free.items.some(({ id }) => id === farId));
+  assert.equal(free.soldier.stowed?.long1, null);
+  assert.ok(free.soldier.gun);
+  free.soldier.gun.mag = 3;
+  step2(free, { ...hold, reload: true });
+  assert.deepEqual(free.soldier.action, { k: 'reload', stage: 'start', ticksLeft: 71 });
+  step2(free, released);
+  assert.deepEqual(free.soldier.action, { k: 'reload', stage: 'start', ticksLeft: 70 });
+  assert.equal(free.soldier.gun.mag, 3);
+  assert.equal(free.soldier.hand, 'long0');
+  assert.deepEqual(free.soldier.stowed?.long1, gun('ak', 6));
+  assert.ok(!free.items.some(({ id }) => id === farId));
+  assert.deepEqual(free.events, []);
+
+  const steady = lane(true);
+  const extraId = place(steady, gun('ak', 8), 1);
+  for (let tick = 0; tick < 11; tick++) step2(steady, hold);
+  assert.equal(ready(steady), true);
+  step2(steady, { ...NEUTRAL, take: extraId });
+  assert.equal(steady.soldier.stowed?.long1?.mag, 8);
+  assert.equal(steady.soldier.gun?.mag, 19);
+  assert.equal(steady.events.filter(({ type }) => type === 'shot').length, 1);
+
+  const belt = lane();
+  assert.equal(putGun(belt.soldier, gun('lmg', 7)), true);
+  assert.equal(selectSlot(belt.soldier, 'long1'), true);
+  assert.ok(belt.soldier.ammo);
+  belt.soldier.ammo['7.62'] = 110;
+  const take = place(belt, gun('ak', 5), 1);
+  for (let tick = 0; tick < 91; tick++) step2(belt, { ...hold, reload: tick === 0 });
+  step2(belt, { ...hold, take });
+  assert.deepEqual(belt.soldier.action, { k: 'reload', stage: 'mid', ticksLeft: 88 });
+  assert.deepEqual(belt.events, []);
+  assert.equal(belt.soldier.gun?.mag, 7);
+  while (belt.tick <= 180) step2(belt, { ...hold, take });
+  assert.equal(belt.soldier.gun?.mag, 100);
+  assert.equal(belt.soldier.ammo['7.62'], 17);
+  assert.ok(belt.items.some(({ id }) => id === take));
+  step2(belt, hold);
+  step2(belt, { ...hold, take });
+  assert.equal(belt.soldier.gun?.id, 'ak');
+  assert.equal(belt.soldier.gun?.mag, 5);
+  assert.equal(belt.items.at(-1)?.gun?.mag, 100);
+  assert.equal(belt.soldier.heavy, false);
+  assert.equal(belt.soldier.ammo['7.62'], 17);
+});

@@ -1,10 +1,11 @@
+import { dist2 } from '../core/geom.ts';
 import { rngNew } from '../core/rng.ts';
 import { makeCover } from './cover.ts';
-import { FOE_HP, PLAYER2, STARTING_AMMO2 } from './data/index.ts';
+import { FOE_HP, PLAYER2, STARTING_AMMO2, TAKE_DISTANCE2 } from './data/index.ts';
 import { cancelReload } from './reload.ts';
 import { checkScenario, explicitScenarioIds, type Scenario2 } from './scenario.ts';
-import { selectSlot, startingSlots, updateHeavy } from './slots.ts';
-import type { Foe, Input2, Item, World2 } from './types.ts';
+import { findGunSlot, selectSlot, startingSlots, storeGun, updateHeavy } from './slots.ts';
+import type { Foe, Input2, Item, Soldier, World2 } from './types.ts';
 
 function createFoe({ id, kind, pos, routine }: Scenario2['foes'][number]): Foe {
   if (!Object.hasOwn(FOE_HP, kind)) throw new Error(`Unknown foe kind ${kind}`);
@@ -114,7 +115,7 @@ export function dropHeldGun(world: World2, pressed: Input2['drop']): void {
   if (soldier.dropHeld) return;
   soldier.dropHeld = true;
 
-  const { gun, hand, stowed, action, aim } = soldier;
+  const { gun, hand, stowed, action } = soldier;
   if (!gun || gun.id === 'khukri' || !hand || hand === 'khukri' || !stowed || soldier.hp <= 0) return;
   const reloading = typeof action === 'object' && action.k === 'reload';
   if (!reloading && (action ?? 'none') !== 'none') return;
@@ -127,9 +128,42 @@ export function dropHeldGun(world: World2, pressed: Input2['drop']): void {
   const next = (['long0', 'long1', 'side'] as const).find((slot) => slot !== hand && stowed[slot]) ?? 'khukri';
   selectSlot(soldier, next);
   updateHeavy(soldier);
-  if (aim) {
-    aim.settle = 0;
-    delete aim.settleTarget;
-    delete aim.settleWeapon;
+  resetHeldAim(soldier);
+}
+
+function resetHeldAim({ aim }: Soldier): void {
+  if (!aim) return;
+  aim.settle = 0;
+  delete aim.settleTarget;
+  delete aim.settleWeapon;
+}
+
+export function takeItem(world: World2, requested: Input2['take']): void {
+  const { soldier, items } = world;
+  if ((soldier.lastTake ?? null) === (requested ?? null)) return;
+  if (requested == null) {
+    delete soldier.lastTake;
+    return;
   }
+  soldier.lastTake = requested;
+
+  const index = items.findIndex(({ id }) => id === requested);
+  const item = items[index];
+  if (!item?.gun || item.count !== 1 || soldier.hp <= 0
+    || dist2(item.pos, soldier.pos) > TAKE_DISTANCE2 * TAKE_DISTANCE2) return;
+  const destination = findGunSlot(soldier, item.gun, true);
+  if (!destination) return;
+
+  const { slot, previous } = destination;
+  const { action } = soldier;
+  const changesHand = slot === soldier.hand;
+  const reloading = typeof action === 'object' && action.k === 'reload';
+  if (!reloading && (action ?? 'none') !== 'none') return;
+  if (previous) nextEntityId(world.nextId);
+  if (changesHand && reloading && !cancelReload(world)) return;
+
+  if (previous) addItem(world, { itemId: previous.id, pos: item.pos, count: 1, gun: previous });
+  storeGun(soldier, slot, item.gun);
+  items.splice(index, 1);
+  if (changesHand) resetHeldAim(soldier);
 }
