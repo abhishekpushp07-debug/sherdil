@@ -23,6 +23,7 @@ import org.junit.jupiter.api.assertTimeoutPreemptively
 import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -38,7 +39,7 @@ class PlayableTest {
         "still in use" to { it.soldier.aim.target = it.nextId },
         "still in use" to { it.visible += it.nextId },
         "same serial" to { it.items += Item(it.newGun(it.soldier.gun!!.weapon).serial, "insas", Vec2(1.0, 1.0), 1, it.soldier.gun!!.copy()) },
-        "stamina" to { it.soldier.stamina = 101.0 },
+        "stamina" to { it.soldier.stamina = -1.0 },
         "stride" to { it.soldier.stride = 1e9 },
         "stride" to { it.soldier.stride = Double.NaN },
         "ticks" to { it.soldier.lockTicks = -1 },
@@ -51,14 +52,16 @@ class PlayableTest {
         "roll" to { it.soldier.action = Action.Roll(Double.NaN, 5) },
         "speed" to { it.soldier.velocity = Vec2(Double.POSITIVE_INFINITY, 0.0) },
         "speed" to { it.foes[0].velocity = Vec2(0.0, Double.NaN) },
-        "rounds" to { it.soldier.gun!!.rounds = 22 },
+        "rounds" to { it.soldier.gun!!.rounds = Int.MAX_VALUE },
         "rounds" to { it.soldier[Slot.SIDE]!!.rounds = -1 },
         "bloom" to { it.soldier.gun!!.bloom = 1.5 },
         "cooldown" to { it.soldier.gun!!.cooldown = -1e9 },
         "burst" to { it.soldier.gun!!.burstShots = -1 },
         "Cover" to { it.addCover(CoverKind.FENCE, Shape.Box(1.0, 1.0, 1e9, 1.0)) },
         "Cover" to { it.addCover(CoverKind.FENCE, Shape.Circle(5.0, 5.0, -1.0)) },
-        "Cover" to { it.cover[0].hp = 1.0 },
+        "health" to { it.cover[0].hp = 1e300 },
+        "health" to { it.soldier.hp = 1e300 },
+        "health" to { it.foes[0].hp = 1e300 },
     )
 
     @Test
@@ -68,8 +71,8 @@ class PlayableTest {
             val refused = records.capture(world, attempt = 1, step = 1)
             assertContains(assertIs<Captured.Refused>(refused, "$why was captured").reason, why)
             // The same facts in a file, as if a bug had written them.
-            val reading = records.read(records.write(Capture(world, attempt = 1, step = 1)))
-            assertContains(assertIs<Reading.Damaged>(reading, "$why was opened").reason, why)
+            val reading = records.read(records.write(bypass(world)))
+            assertContains(assertIs<Reading.Unsupported>(reading, "$why was opened").reason, why)
         }
     }
 
@@ -86,8 +89,8 @@ class PlayableTest {
         val saved = records.save(played(ticks = 3))
         val at = String(saved, Charsets.ISO_8859_1).indexOf("MM556") + "MM556".length
         check(saved.intAt(at) == 90)
-        assertContains(assertIs<Reading.Damaged>(records.read(saved.withInt(at, 151).resealed())).reason, "MM556")
-        assertIs<Reading.Damaged>(records.read(saved.withInt(at, -1).resealed()))
+        assertContains(assertIs<Reading.Unsupported>(records.read(saved.withInt(at, 151).resealed())).reason, "MM556")
+        assertIs<Reading.Unsupported>(records.read(saved.withInt(at, -1).resealed()))
     }
 
     @Test
@@ -111,12 +114,14 @@ class PlayableTest {
     fun `Playable · a tick that is only half played is not captured`() {
         val seen = mutableListOf<Captured>()
         val rules = Rules.BASE.with(Stage.ITEMS, Rule { seen += records.capture(it, attempt = 1, step = 1) })
+        rules.step(played(ticks = 0), Input(mx = 1.0))
         val world = played(ticks = 3)
         rules.step(world, Input(mx = 1.0))
 
-        assertContains(assertIs<Captured.Refused>(seen.single()).reason, "tick")
+        assertEquals(2, seen.size)
+        for (half in seen) assertContains(assertIs<Captured.Refused>(half).reason, "tick")
         assertIs<Capture>(records.capture(world, attempt = 1, step = 1))
-        assertIs<Capture>(records.capture(played(ticks = 0), attempt = 1, step = 1), "He has not moved yet, but he can save")
+        assertIs<Captured.Refused>(records.capture(played(ticks = 0), attempt = 1, step = 1), "Starting again gives the same")
         assertIs<Capture>(records.capture(records.opened(records.save(world)).world, attempt = 1, step = 1), "Just opened")
     }
 

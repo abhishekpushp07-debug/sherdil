@@ -1,5 +1,6 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Part
 import app.sherdil.rules.World
 import java.lang.reflect.InvocationTargetException
 import kotlin.reflect.KClass
@@ -18,16 +19,21 @@ private val FIXED = setOf(
 )
 
 /**
- * Changes everything in the world, one thing at a time, and fails by name when the change is missing from the copy or from the save.
+ * The one call for a module that keeps a part in the world. It puts the part into the sample world, changes everything
+ * the part reaches, one thing at a time, and fails by name when a change is missing from the copy or from the save.
  *
- * One call is enough for a module: hand it records with the module's codec, and a world that holds the module's part.
- * Give every value in that part something other than its starting value, and every list two different entries.
- *
+ * Give every value in the part something other than its starting value, and every list two different entries.
  * Name in rebuilt, as "Class.field", what the part works out again after loading. Add to samples an example of any type
  * that the guard says it cannot build.
  */
-fun assertEveryFieldIsSaved(records: Records, world: World, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList()) =
-    assertEveryFieldIsSaved(world, rebuilt, samples, records::saveAndOpen)
+fun assertPartIsSaved(codec: PartCodec<*>, part: Part, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList()) {
+    val world = sampleWorld().also { it.parts[codec.name] = part }
+    val records = Records(rules = 1, { Place(SAMPLE) }, listOf(codec))
+    Guard(world, rebuilt, Examples(samples), records::saveAndOpen).run(part)
+}
+
+/** The same for the whole world. It is the test of State.kt, and other modules do not need it. */
+fun assertEveryFieldIsSaved(world: World, saveAndOpen: (World) -> World) = Guard(world, emptySet(), Examples(emptyList()), saveAndOpen).run(world)
 
 /** The world that comes back from the bytes of a save. */
 fun Records.saveAndOpen(world: World): World = when (val captured = capture(world, attempt = 1, step = 1)) {
@@ -41,14 +47,6 @@ fun Records.saveAndOpen(world: World): World = when (val captured = capture(worl
 /** The changed world could never be saved, so the change proves nothing. */
 class NotPlayable(reason: String) : Exception(reason)
 
-/** For the guard's own tests, which hand it a save that forgets something. */
-fun assertEveryFieldIsSaved(world: World, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList(), saveAndOpen: (World) -> World) {
-    assertSameWorld(world, world.copy(), rebuilt)
-    assertNothingShared(world, world.copy(), rebuilt)
-    assertSameWorld(world, saveAndOpen(world), rebuilt)
-    Guard(world, rebuilt, Examples(samples), saveAndOpen).run()
-}
-
 private class Guard(private val world: World, private val rebuilt: Set<String>, private val examples: Examples, private val saveAndOpen: (World) -> World) {
     private val start = describe(world, rebuilt)
     private val proved = HashSet<String>()
@@ -56,10 +54,23 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
     /** Why nothing has been proved about a name yet. */
     private val doubts = LinkedHashMap<String, String>()
 
-    fun run() {
-        visit(world, null, "World") {}
+    fun run(root: Any) {
+        check(start, "Something")
+        assertNothingShared(world, world.copy(), rebuilt)
+        visitObject(root)
         difference(start, describe(world, rebuilt))?.let { fail("The guard did not put everything back: $it") }
-        (doubts - proved).entries.firstOrNull()?.let { (name, why) -> fail("Nothing proves that $name is saved: $why") }
+        (doubts - proved).entries.firstOrNull()?.let { (name, why) ->
+            fail("Nothing proves that $name is saved: $why. Put two different values of it into the ${root.javaClass.simpleName} you passed")
+        }
+    }
+
+    /** Both the copy and the save must have what the world has now. */
+    private fun check(now: List<String>, name: String) {
+        difference(now, describe(copyOf(world), rebuilt))?.let { fail("$name is missing from the copy, so add it to copy(). $it") }
+        difference(now, describe(saveAndOpen(world), rebuilt))?.let {
+            val place = if ("world.parts[" in it) "the part's codec" else "State.kt"
+            fail("$name is not saved, so write and read it in $place. $it")
+        }
     }
 
     /** Set puts another value in the place where this one was found. */
@@ -109,8 +120,7 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
             try {
                 val changed = describe(world, rebuilt)
                 if (changed == start) continue
-                difference(changed, describe(copyOf(world), rebuilt))?.let { fail("$name is missing from the copy. $it") }
-                difference(changed, describe(saveAndOpen(world), rebuilt))?.let { fail("$name is not saved. $it") }
+                check(changed, name)
                 proved += name
             } catch (refused: NotPlayable) {
                 doubts[name] = "every other value was refused, the last one because: ${refused.message}"

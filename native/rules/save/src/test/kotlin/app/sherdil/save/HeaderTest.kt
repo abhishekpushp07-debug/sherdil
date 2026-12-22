@@ -1,12 +1,15 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.FireMode
 import app.sherdil.rules.Options
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Zone
 import app.sherdil.rules.scenarios.range
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -36,9 +39,9 @@ class HeaderTest {
     }
 
     @Test
-    fun `Header · an unknown difficulty is damage and not a crash`() {
+    fun `Header · an unknown difficulty is reported by its name and is not a crash`() {
         val reading = records().read(saved.withText("COMMANDO", "COMMANDX").resealed())
-        assertContains(assertIs<Reading.Damaged>(reading).reason, "COMMANDX")
+        assertContains(assertIs<Reading.Unsupported>(reading).reason, "COMMANDX")
     }
 
     @Test
@@ -50,6 +53,38 @@ class HeaderTest {
     @Test
     fun `Header · newer rules may name a difficulty this game has never heard of`() {
         assertIs<Reading.TooNew>(records(rules = 8).read(saved.withText("COMMANDO", "COMMANDX").resealed()))
+    }
+
+    @Test
+    fun `Header · a save from older rules is made to fit today's tables, and can be saved again`() {
+        val world = played(ticks = 3)
+        world.soldier.gun!!.rounds = 25 // more than his magazine takes today
+        world.cover[1].hp = 999.0
+        fun saved(rules: Int) = records(rules).save(world).let { it.withInt(String(it, Charsets.ISO_8859_1).indexOf("MM556") + 5, 160).resealed() }
+
+        assertIs<Reading.Unsupported>(records().read(saved(RULES)), "Today's rules never let him carry that much")
+        val opened = records().opened(saved(RULES - 1)).world
+        assertEquals(150, opened.soldier.ammo[Calibre.MM556])
+        assertEquals(25, opened.soldier.gun?.rounds)
+        assertEquals(999.0, opened.cover[1].hp)
+        assertSameWorld(opened, records().opened(records().save(opened)).world)
+    }
+
+    @Test
+    fun `Header · a gun whose mode is gone since older rules takes its first mode`() {
+        val world = played(ticks = 3).also { it.soldier.gun!!.mode = FireMode.AUTO }
+        fun saved(rules: Int) = records(rules).write(bypass(world))
+
+        assertIs<Reading.Unsupported>(records().read(saved(RULES)))
+        assertEquals(FireMode.BURST, records().opened(saved(RULES - 1)).world.soldier.gun?.mode)
+    }
+
+    @Test
+    fun `Header · a place that cannot be loaded now says nothing against the save`() {
+        for (trouble in listOf(IOException("The mountain is busy"), NotImplementedError())) {
+            assertIs<Reading.CouldNotLook>(Records(RULES, { throw trouble }).read(saved))
+        }
+        assertIs<Captured.Refused>(Records(RULES, { throw IOException() }).capture(played(ticks = 1), attempt = 1, step = 1))
     }
 
     @Test

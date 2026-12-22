@@ -47,42 +47,55 @@ internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
     list(world.items) { item(it) }
     list(world.cover) { cover(it) }
     list(world.visible) { long(it) }
-    list(world.parts.entries) { (name, part) ->
-        text(name)
-        bytes(codecs.getValue(name).bytesOf(part))
-    }
+    list(world.parts.entries) { (name, part) -> part(codecs.getValue(name), part) }
 }
 
-internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, PartCodec<*>>): World {
+/** Rules may have changed since, and then a gun or a pocket that held more than it can today is made to fit. */
+internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, PartCodec<*>>, fromOlderRules: Boolean): World {
     val options = Options(header.difficulty, autoReload = flag(), autoSidearm = flag())
     val moment = Moment(header.tick, int(), input())
     val scenario = place.scenario
     val world = World(
-        header.seed, scenario.size, nextId = long(), soldier = soldier(),
+        header.seed, scenario.size, nextId = long(), soldier = soldier(fromOlderRules),
         foes = list { foe() }, civilians = list { civilian() }, items = list { item() }, cover = list { cover() },
         zones = scenario.zones, scenarioId = scenario.id, options = options,
         weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain,
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
+    if (fromOlderRules) for (gun in world.guns) if (gun.mode !in gun.weapon.modes) gun.mode = gun.weapon.firstMode!!
     world.visible += list { long() }
-    list {
-        val name = text()
-        val codec = codecs[name] ?: throw MissingCodec(name)
-        val from = SaveReader(bytes())
-        world.parts[name] = codec.read(from)
-        from.finish("Part $name")
-    }
+    world.parts += list { part(codecs) }
     finish("The payload")
     return world
 }
 
-internal class MissingCodec(part: String) : RuntimeException() {
-    override val message = "Part $part has no codec"
-}
+/** Ends the reading of a record with this answer. */
+internal class Stopped(val reading: Reading) : RuntimeException()
 
 @Suppress("UNCHECKED_CAST") // The host puts each part in the world under the name of its own codec.
-private fun <P : Part> PartCodec<P>.bytesOf(part: Part) = SaveWriter().also { write(part as P, it) }.done()
+private fun <P : Part> SaveWriter.part(codec: PartCodec<P>, part: Part) {
+    text(codec.name)
+    int(codec.version)
+    try {
+        bytes(SaveWriter().also { codec.write(part as P, it) }.done())
+    } catch (problem: Throwable) {
+        throw IllegalStateException("Part ${codec.name} could not be written: $problem", problem)
+    }
+}
+
+private fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Part> {
+    val name = text()
+    val version = int()
+    val from = SaveReader(bytes())
+    val codec = codecs[name] ?: throw Stopped(Reading.Unsupported("Part $name has no codec"))
+    if (version > codec.version) throw Stopped(Reading.TooNew("Part $name has version $version, which is newer than ${codec.version}"))
+    return try {
+        name to codec.read(from, version).also { from.finish("It") }
+    } catch (problem: Throwable) {
+        throw Stopped(Reading.Unsupported("Part $name could not be read: $problem"))
+    }
+}
 
 private fun SaveWriter.input(input: Input) {
     double(input.mx)
@@ -151,7 +164,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     aim(soldier.aim)
 }
 
-private fun SaveReader.soldier() = Soldier(id = long(), pos = point(), hp = double()).also {
+private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), pos = point(), hp = double()).also {
     body(it)
     it.gait = choice(Gait.entries)
     it.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
@@ -164,7 +177,7 @@ private fun SaveReader.soldier() = Soldier(id = long(), pos = point(), hp = doub
     it.action = optional { action() }
     it.hand = choice(Slot.entries)
     for (slot in GUN_SLOTS) it[slot] = optional { gun() }
-    reserve(it.ammo)
+    reserve(it.ammo, fromOlderRules)
     aim(it.aim)
 }
 
@@ -219,10 +232,11 @@ private fun SaveWriter.reserve(ammo: Reserve) = list(Calibre.entries) {
     int(ammo[it])
 }
 
-private fun SaveReader.reserve(ammo: Reserve) {
+private fun SaveReader.reserve(ammo: Reserve, fromOlderRules: Boolean) {
     list {
         val calibre = choice(Calibre.entries)
-        require(ammo.add(calibre, int()) == 0) { "He carries more $calibre than he can" }
+        val left = ammo.add(calibre, int())
+        require(left == 0 || fromOlderRules) { "He carries more $calibre than he can" }
     }
 }
 
