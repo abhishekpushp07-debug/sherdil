@@ -57,6 +57,25 @@ test('save load: backup', () => {
   assert.deepEqual(loadSave(storage, repairTime), { kind: 'ok', save: { ...newSave(repairTime), stars: { 1: 3 } } });
 });
 
+test('save load: newer version', () => {
+  const storage = memoryStorage();
+  const original = JSON.stringify(newSave());
+  const future = ' { "v": 2, "future": [1, 2] } ';
+  for (const [main, backup] of [[future, original], [original, future], ['{', '{"v":1.5}']] as const) {
+    storage.set(SAVE_KEY, main);
+    storage.set(BACKUP_KEY, backup);
+    assert.deepEqual(loadSave(storage, repairTime), { kind: 'newer' });
+    assert.equal(storage.get(SAVE_KEY), main);
+    assert.equal(storage.get(BACKUP_KEY), backup);
+  }
+  storage.set(SAVE_KEY, '{');
+  storage.set(BACKUP_KEY, '[');
+  const reset = { kind: 'reset', save: newSave(repairTime) };
+  assert.deepEqual(loadSave(storage, repairTime), reset);
+  storage.remove(SAVE_KEY);
+  assert.deepEqual(loadSave(storage, repairTime), reset);
+});
+
 test('save validate: flags', () => {
   for (const raw of [null, 12, []]) assert.deepEqual(validate(raw, repairTime), newSave(repairTime));
   const mixed = { lang: 7, blood: 'false', sound: false, music: false, vibrate: false, adsPersonal: true };

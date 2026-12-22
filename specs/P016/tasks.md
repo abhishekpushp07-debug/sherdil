@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.07 [SOL] [T1] Validate owned items and what is worn
 - [x] P016.08 [SOL] [T1] Validate medals, daily claim and seen list
 - [x] P016.09 [ASTRA] [T1] Read the main save with backup fallback
-- [ ] P016.10 [ASTRA] [T1] Report broken and newer saves safely
+- [x] P016.10 [ASTRA] [T1] Report broken and newer saves safely
 - [ ] P016.11 [ASTRA] [T1] Write with a backup copy first
 - [ ] P016.12 [SOL] [T1] Debounce writes and flush on leaving
 - [ ] P016.13 [ASTRA] [T1] Add the migrate step chain

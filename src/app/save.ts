@@ -219,27 +219,29 @@ export function validate(raw: unknown, nowIso: string): Save {
   return save;
 }
 
-type Slot = { kind: 'valid'; save: Save } | { kind: 'partial'; value: Record<string, unknown> };
+type Slot = { kind: 'valid'; save: Save } | { kind: 'partial'; value: Record<string, unknown> } | { kind: 'newer' };
 
 function readSlot(raw: string | null): Slot | undefined {
   if (raw === null) return;
   let value: unknown;
   try { value = JSON.parse(raw); } catch { return; }
   if (!record(value)) return;
+  if (typeof value.v === 'number' && value.v > 1) return { kind: 'newer' };
   if ('v' in value && value.v !== 0 && value.v !== 1) return;
   const save = validV1(value) ? value : migrate(value);
   return save ? { kind: 'valid', save } : { kind: 'partial', value };
 }
 
-export type LoadResult = { kind: 'ok' | 'backup' | 'fresh'; save: Save };
+export type LoadResult = { kind: 'ok' | 'backup' | 'fresh' | 'reset'; save: Save } | { kind: 'newer' };
 
 export function loadSave(storage: Pick<Storage, 'get'>, nowIso: string): LoadResult {
-  const main = readSlot(storage.get(SAVE_KEY));
-  const backup = readSlot(storage.get(BACKUP_KEY));
+  const raw = storage.get(SAVE_KEY), copy = storage.get(BACKUP_KEY);
+  const main = readSlot(raw), backup = readSlot(copy);
+  if (main?.kind === 'newer' || backup?.kind === 'newer') return { kind: 'newer' };
   // Keep intact inventories and records. Repair fields only if neither copy is complete.
   if (main?.kind === 'valid') return { kind: 'ok', save: main.save };
   if (backup?.kind === 'valid') return { kind: 'backup', save: backup.save };
   if (main) return { kind: 'ok', save: validate(main.value, nowIso) };
   if (backup) return { kind: 'backup', save: validate(backup.value, nowIso) };
-  return { kind: 'fresh', save: newSave(nowIso) };
+  return { kind: raw === null && copy === null ? 'fresh' : 'reset', save: newSave(nowIso) };
 }
