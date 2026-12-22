@@ -56,6 +56,7 @@ Each row uses three 60-second runs of Mission 8 in Node 24.22.3 on the cloud AMD
 | LMG | 200 | 0.377 | 1.329 | 1.772, 3.773, 1.329 |
 | Sniper | 200 | 0.545 | 3.067 | 5.867, 6.071, 3.067 |
 | Grenade | 200 | 0.423 | 3.056 | 12.712, 6.058, 3.056 |
+| Mortar | 200 | 0.503 | 3.974 | 3.974, 8.231, 6.384 |
 
 Before P031.27, p99 was 23.647, 14.968 and 29.905 ms. A CPU profile of the same crowd concentrated samples in enemy updates and separation. Reading each moving actor's radius once per step retained the pair order. Every enemy position and health value, plus the final world, matched the previous implementation for 1,890 steps with one enemy type and 290 steps with six types. Both reached 200 enemies.
 
