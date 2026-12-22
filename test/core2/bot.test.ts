@@ -201,8 +201,13 @@ test('bot: figure of eight comes back to the start', async () => {
 });
 
 test('bot: hides where no foe can see', async () => {
-  const { botByName } = await import('../../src/core2/bot2.ts');
+  const { botByName, NEUTRAL } = await import('../../src/core2/bot2.ts');
   const { canSee } = await import('../../src/core2/vision.ts');
+  const bot = botByName('hide');
+  assert.ok(bot);
+  const noCover = createWorld2({ ...SCENARIOS.range(), cover: [] }, 7);
+  assert.deepEqual(bot(noCover), { ...NEUTRAL, holdFire: true });
+
   const scenarios = [
     {
       cover: [{ kind: 'boulder', shape: { kind: 'circle', x: 22, y: 20, r: 2 } }],
@@ -241,13 +246,16 @@ test('bot: hides where no foe can see', async () => {
       assert.equal(world.foes.filter((foe) => canSee(world, foe, farther)).length, 0);
     }
 
-    const bot = botByName('hide');
-    assert.ok(bot);
+    const health = world.foes.map(({ hp }) => hp);
+    assert.ok(health.every((hp) => hp > 0));
     let flanked = false;
     for (let tick = 0; tick < 300; tick++) {
       const input: Input2 = bot(world);
       assert.equal(input.sprint, false);
+      assert.equal(input.holdFire, true);
       step2(world, input);
+      assert.equal(world.events.some(({ type }) => type === 'shot'), false);
+      assert.deepEqual(world.foes.map(({ hp }) => hp), health);
       assert.equal(world.soldier.coverBumped, false);
       if (stance === 'stand' && Math.abs(world.soldier.pos.y - 20) > 2) flanked = true;
       if (tick >= 270) {
@@ -257,6 +265,7 @@ test('bot: hides where no foe can see', async () => {
     }
 
     assert.equal(world.tick, 300);
+    assert.equal(world.soldier.gun?.shotsFired ?? 0, 0);
     assert.deepEqual(world.foes.map(({ id }) => id), [1, 2]);
     assert.ok(world.foes.every(({ hp }) => hp > 0));
     assert.ok(Math.abs(world.soldier.pos.x - targetX) < 0.1);

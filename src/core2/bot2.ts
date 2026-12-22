@@ -129,11 +129,15 @@ export const hideBot: Bot2 = (world) => {
     }
   }
 
-  if (!target) return idleBot(world);
+  const input = { ...NEUTRAL, holdFire: true };
+  if (!target) return input;
   const { next, stance } = target;
+  input.stance = stance;
   const remaining = dist(start, next);
-  if (remaining <= walkStep) return { ...NEUTRAL, stance };
-  return { ...NEUTRAL, stance, mx: walkStick * (next.x - start.x) / remaining, my: walkStick * (next.y - start.y) / remaining };
+  if (remaining <= walkStep) return input;
+  input.mx = walkStick * (next.x - start.x) / remaining;
+  input.my = walkStick * (next.y - start.y) / remaining;
+  return input;
 };
 
 // Two clear corner waypoints can take the bot around opposite sides of a piece.

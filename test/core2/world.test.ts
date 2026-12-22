@@ -33,6 +33,8 @@ test('world: createWorld2 places the scenario', async () => {
   assert.deepEqual(world.size, scenario.size);
   assert.deepEqual(world.soldier, {
     id: 0, pos: scenario.soldier, hp: 100, facing: 0, stance: 'stand', stamina: 100, lockTicks: 0,
+    gun: { id: 'insas', mode: 'burst', bloom: 0, cooldown: 0 },
+    aim: { target: null, settle: 0 },
   });
   assert.deepEqual(world.foes, scenario.foes.map((foe) => ({
     ...foe, hp: 100, facing: 0, stance: 'stand', posture: 'open', aiming: false, surrendered: false,

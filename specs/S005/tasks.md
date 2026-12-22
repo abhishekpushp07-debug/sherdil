@@ -31,6 +31,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.23 [STD] [T1] Let the test player fight
 - [x] S005.30 [STD] [T1] Fingerprint firing state in replays
 - [x] S005.24 [STD] [T3] Re-record golden runs on purpose
+- [x] S005.31 [STD] [T1] Keep hiding quiet and verify soldier defaults
 - [ ] S005.25 [STD] [T2] Phase gate: Nishana aur apne-aap goli
 
 ### S005.01  Put twelve weapons in data   [STD] [T1]
@@ -318,3 +319,12 @@ Change: src/core2/fingerprint.ts, test/core2/replay.test.ts
 Do:     1. Write "replay: firing state survives a recorded run". Exercise actual fire, mode changes and aim in a JSON replay, then change each stored field independently. 2. Include gun, aim, manual lock and actor velocity in a fixed field order, with sparse state supported. Derived visibility remains outside the fingerprint. 3. Leave the golden file for S005.24.
 Check:  npm run test:one -- "replay: firing state survives a recorded run"
 Expect: 1 pass, 0 fail
+
+### S005.31  Keep hiding quiet and verify soldier defaults   [STD] [T1]
+Supplement before S005.25. No separate scorecard credit.
+Goal:   The hide bot never fires while evading live foes, and the world fixture verifies initialized gun and aim state.
+Read:   src/core2/bot2.ts, test/core2/bot.test.ts, test/core2/world.test.ts
+Change: src/core2/bot2.ts, test/core2/bot.test.ts, test/core2/world.test.ts
+Do:     1. Verify that the hide bot holds fire while moving, at shelter and without a route. 2. Keep the existing hide checks and verify no shot events and untouched living foes. 3. Update the world fixture's exact default soldier expectation for gun and aim.
+Check:  node --test --test-name-pattern '^(bot: hides where no foe can see|world: createWorld2 places the scenario)$' test/core2/bot.test.ts test/core2/world.test.ts
+Expect: 2 pass, 0 fail
