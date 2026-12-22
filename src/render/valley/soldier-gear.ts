@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
 import type { HelmetId } from '../look.ts';
+import { shoulder } from './soldier-carrier.ts';
 import { chinStrap, gaiter } from './soldier-face.ts';
 import { crown } from './soldier-helmet.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
@@ -212,16 +213,12 @@ function pack(cut: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth)
   }
   pad(hips,dark,[0,0.072,-0.144],[0.087,0.054,0.022]);
   for (const s of [-1,1]) {
-    const over: Point[] = [[s*.138,.344,.145],[s*.14,.416,.104],[s*.141,.448,.043],
-      [s*.138,.452,-.01],[s*.135,.44,-.072],[s*.128,.402,-.115],[s*.123,.329,-.151],[s*.123,.292,-.16]];
-    tape(chest,web,over,[-.068,0,0]);
+    shoulder(cut,chest,s,cloth);
     for (const y of [.122,.176,.23,.284]) {
       const w = .188 + (y-.122)*.126;
       tape(chest,olive,[[s*(w-.041),y,.134],[s*(w-.006),y,.091],[s*(w+.005),y,.046],
         [s*(w+.008),y,-.003],[s*(w+.004),y,-.058],[s*(w-.006),y,-.094],[s*(w-.041),y,-.135]],[0,s*.035,0]);
     }
-    pad(chest,web,[s*0.123,0.241,-0.144],[0.067,0.167,0.032],true);
-    pad(chest,seam,[s*0.123,0.302,-0.158],[0.065,0.043,0.021]);
     const pouch = s < 0 ? load.left : load.right;
     pad(pouch,olive,[s*0.194,0.048,0.042],[0.075,0.145,0.119],true);
     pad(pouch,web,[s*0.221,0.068,0.042],[0.031,0.058,0.122],true);

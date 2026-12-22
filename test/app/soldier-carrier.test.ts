@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SkinnedMesh, Vector3 } from 'three';
+import { DEFAULT_LOOK } from '../../src/render/look.ts';
+import { release } from '../../src/render/valley/release.ts';
+import { soldierArmour } from '../../src/render/valley/soldier-armour.ts';
+import { makePlayerSoldier } from '../../src/render/valley/soldier.ts';
+
+function front(armour: boolean) {
+  const { root } = makePlayerSoldier(DEFAULT_LOOK);
+  if (armour) soldierArmour(root)({ helmet: 1, jacket: 1, dawai: 0 });
+  const mesh = root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh);
+  assert.ok(mesh.geometry.index!.count/3 <= 22736);
+  assert.equal(mesh.geometry.groups.length,0);
+  const joints = mesh.geometry.getAttribute('skinIndex');
+  const xyz = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv');
+  const chest = mesh.skeleton.bones.findIndex(b => b.name === 'chest');
+  const points = [];
+  for (let i = 0; i < joints.count; i++) if (joints.getX(i) === chest) {
+    const p = new Vector3().fromBufferAttribute(xyz,i).applyMatrix4(mesh.skeleton.boneInverses[chest]!);
+    if (p.z < -.1) points.push({ x: p.x, y: p.y, z: p.z, u: uv.getX(i) });
+  }
+  release(root);
+  return points;
+}
+
+test('soldier carrier: webbing folds around both shoulder adjusters', () => {
+  for (const armoured of [false,true]) {
+    const points = front(armoured);
+    for (const side of [-1,1]) {
+      const clip = points.filter(p => p.x*side > .076 && p.x*side < .166 && p.y > .271 && p.y < .33);
+      const web = clip.filter(p => p.u > .875 && p.y > .292 && p.y < .311);
+      assert.ok(web.some(p => p.z < -.17) && web.some(p => p.z > -.158));
+      const metal = clip.filter(p => p.u === 0 && p.z < -.16);
+      assert.ok(metal.some(p => p.y > .318) && metal.some(p => p.y < .285));
+      assert.ok(metal.some(p => p.y > .296 && p.y < .31));
+    }
+  }
+});
