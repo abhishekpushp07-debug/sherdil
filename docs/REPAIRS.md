@@ -1076,3 +1076,5 @@ P075.22 | missing file | The named grey comes from the shared palette.
 P076.04 | missing file | Keep the fake WebAudio fixture aligned with the focused engine test.
 
 P076.18 | missing file | The shared mixer is in place. Test keyboard and touch unlock with the live game loop.
+
+P076.19 | missing file | The UI helper is ready. The outcome renderer owns the on-screen star and coin values.

@@ -80,7 +80,7 @@ import { drawEndlessResult } from '../render/result.ts';
 import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
 import { soundFor, watch, watchNew, type SoundMemory } from '../app/sound-events.ts';
-import { play as playCue, setHidden, setSoundOn, unlock } from '../audio/sfx.ts';
+import { play as playCue, setHidden, setSoundOn, uiSound, unlock } from '../audio/sfx.ts';
 import { liveSfx, setSound as muteBus, setWind } from './mixer.ts';
 
 import { installSalt } from '../platform/entropy.ts';
@@ -179,6 +179,13 @@ let plantedSteps = false;
 function setSound(on: boolean): void {
   setSoundOn(liveSfx, on);
   muteBus(on);
+}
+
+let routeAnnounced = false;
+function routeSound(name: string): void {
+  routeAnnounced = true;
+  if (name === 'locked') uiSound(liveSfx, 'locked');
+  else uiSound(liveSfx, 'tap');
 }
 
 function play(name: string): void {
@@ -392,7 +399,7 @@ function activate(btn: Btn): void {
     invalidate();
     return;
   }
-  if (screen.at !== 'play') play('pickup');
+  if (screen.at !== 'play') uiSound(liveSfx, 'tap');
   const destination = btn.go === toHome ? RESULT_EXIT : btn.go;
   const step = screen.at === 'result' ? afterResult(screen.summary, save, destination) : btn.go;
   if (typeof step === 'function') step();
@@ -485,6 +492,7 @@ function pauseOption(x: number, key: 'blood' | 'shake'): void {
 
 function pauseAction(action: PauseAction): void {
   if (screen.at !== 'paused' || !world) return;
+  uiSound(liveSfx, 'tap');
   focus = -1;
   buttons = [];
   if (action === 'resume') return resume();
@@ -537,7 +545,7 @@ function drawAward(result: ResultScreen, item: Unlock): void {
     const popup = popupNext(result.queue);
     if (!popup) return;
     screen = { ...result, queue: popup.rest };
-    play('medal');
+    uiSound(liveSfx, 'medal');
   });
 }
 
@@ -720,6 +728,8 @@ function draw(now: number): void {
       const front = item ? { ...result.outcome, started: now } : result.outcome;
       const active = drawOutcome(c, front, now, !!reducedMotion?.matches, L, campaign, item ? () => {} : button,
         { again, home: toHome, next: () => preview(missionId + 1),
+          star: step => { if (!item) uiSound(liveSfx, 'star', step); },
+          coin: () => { if (!item) uiSound(liveSfx, 'coin'); },
           onDouble: !item && front.double === 'ready' && Number.isSafeInteger(save.coins + front.earned) && ads.isReady() ? doubleReward : undefined,
           doubleLabel: dev ? L('result.double') : '2× ' + L('reward.coins') });
       if (item) return drawAward(result, item);
@@ -794,7 +804,7 @@ const storyCards = createStoryController('intro', set => {
 const home = createHomeController({
   getSave: () => save, today: systemClock().today, t: L, getPressed,
   update(next) { Object.assign(save, next); persist(); },
-  sound: play,
+  sound: routeSound,
   portrait: (ctx, seconds, angle, look) => valley.home(ctx, epilogue, seconds, angle, look),
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
@@ -813,7 +823,7 @@ function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
   };
 }
 
-const missionList = createMissionsController(() => save, L, campaign, play, () => !!reducedMotion?.matches);
+const missionList = createMissionsController(() => save, L, campaign, routeSound, () => !!reducedMotion?.matches);
 let missionFocus = -1;
 const briefing = createBriefController({
   selected: () => missionList.chosen ?? 1, getSave: () => save, atlas: campaign, t: L,
@@ -1106,6 +1116,7 @@ function tapChance(x: number, y: number): void {
   if (screen !== current || current.offer.kind !== 'waiting') return;
   const choice = offerTap(current.offer, { x, y });
   if (choice === current.offer) return;
+  uiSound(liveSfx, 'tap');
   current.offer = choice;
   buttons = [];
   focus = -1;
@@ -1146,7 +1157,7 @@ async function doubleReward(): Promise<void> {
     report.view = { ...report.view, coins: report.earned * 2 };
     report.double = 'paid';
     persist();
-    play('pickup');
+    uiSound(liveSfx, 'coin');
   } catch {
     // A failed request leaves the original payout intact.
   } finally {
@@ -1250,7 +1261,9 @@ let endlessFocus = -1;
 function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
   const now = performance.now();
+  routeAnnounced = false;
   const next = tap(route, x, y, now);
+  if (!routeAnnounced && next !== route && (next.pressed || next.stack !== route.stack)) uiSound(liveSfx, 'tap');
   if (top(route.stack) === 'credits' && top(next.stack) === 'win') return finishCredits();
   if (next !== route && top(route.stack) === 'brief' && next.pressed?.content === 'brief.hazards') {
     route = undefined;
@@ -1339,7 +1352,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     }
     if (screen.at === 'revive') return tapChance(x, y);
     if (screen.at === 'play' && world && hudHit(x, y) === 'pause') {
-      play('pickup');
+      uiSound(liveSfx, 'tap');
       return pause();
     }
     if (screen.at === 'play' && world && cardsShown(world.status, pauseState)) return selectUpgrade(cardHit(x, y));

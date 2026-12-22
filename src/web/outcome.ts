@@ -11,10 +11,9 @@ import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawLocation } from '../render/missions.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
 import { drawCoins, drawStars, drawStatRows, drawLost } from '../render/result.ts';
-import { playStar } from './audio.ts';
 
 type Label = (key: string) => string;
-type Actions = { again: () => void; home: () => void; next: () => void; onDouble: (() => void) | undefined; doubleLabel: string };
+type Actions = { star?(step: 0 | 1 | 2): void; coin?(): void; again: () => void; home: () => void; next: () => void; onDouble: (() => void) | undefined; doubleLabel: string };
 type Button = (label: string, x: number, y: number, w: number, h: number, go: () => void, color?: string) => void;
 export type Outcome = {
   view: ResultView;
@@ -26,6 +25,7 @@ export type Outcome = {
   loss: { progress: number; tip: string } | null;
   started: number | null;
   shown: number;
+  lastCoins?: number;
   skippedCoins: boolean;
   best: ReturnType<typeof newBest>;
   bonus: ReturnType<typeof newStarBonus>;
@@ -88,12 +88,14 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     state.started ??= now;
     const elapsed = reduced ? Infinity : (now - state.started) / 1000;
     const filled = starsShown(view.stars, elapsed);
-    if (!reduced) for (const cue of starCues(state.shown, filled)) playStar(cue.step);
+    if (!reduced) for (const cue of starCues(state.shown, filled)) actions.star?.(cue.step);
     state.shown = filled;
     drawStars(c, area('three stars'), view.stars, elapsed);
     drawStatRows(c, area('kills, time, health lost'), rows, damage);
     const coins = area('coins earned; reward.unlocked');
     const amount = coinsShown(view.coins, view.stars, elapsed, state.skippedCoins);
+    if (amount > (state.lastCoins ?? 0)) actions.coin?.();
+    state.lastCoins = amount;
     drawCoins(c, coins, (state.double === 'paid' ? '2× ' : '') + L('reward.coins'), amount);
     const { count, coins: bonus } = state.bonus;
     if (count && state.earned) text(c, L('result.newstars') + '   ' + count + '   ·   +' + formatCoins(bonus),

@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.16 [ASTRA] [T1] Watch for gunfire, boulders, leaks and shields
 - [x] P076.17 [SOL] [T1] Watch powers, josh, cards and footsteps
 - [x] P076.18 [ASTRA] [T1] Feed every tick into the new engine (repaired)
-- [ ] P076.19 [SOL] [T1] Sound the buttons, stars and coins
+- [x] P076.19 [SOL] [T1] Sound the buttons, stars and coins (repaired)
 - [ ] P076.20 [SOL] [T1] Loop the drone hum when it is close
 - [ ] P076.21 [SOL] [T1] Loop the wind during blizzard missions
 - [ ] P076.22 [SOL] [T1] Beat the low-health warning once a second
@@ -193,7 +193,7 @@ If stuck: Events are cleared after each step, so read them before the next step 
 ### P076.19  Sound the buttons, stars and coins   [SOL] [T1]
 Goal:   uiSound plays the six screen sounds, and main.ts calls it for tap, locked, star and coin.
 Read:   src/audio/sfx.ts, src/app/screens.ts, src/web/main.ts
-Change: src/audio/sfx.ts, src/web/main.ts, test/app/sfx.test.ts
+Change: src/web/main.ts, src/web/outcome.ts, test/app/sfx.test.ts
 Do:     1. Write the test "sfx: ui sounds use known names", also reading main.ts for uiSound calls with tap, locked, star and coin. 2. Add uiSound(state, kind) with a union of tap, locked, star, coin, buy and medal. 3. Play tap on every button press and locked on a locked tile. 4. Play star and coin from the result screen as each one appears.
 Check:  npm run test:one -- "sfx: ui sounds"
 Expect: 1 pass, 0 fail

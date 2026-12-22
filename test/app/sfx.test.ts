@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { allow, loudness, play, playRecipe, RECIPES, setHidden, setSoundOn, setVolume, SFX_NAMES, sfxNew, unlock, type PlayTimes } from '../../src/audio/sfx.ts';
+import { allow, loudness, play, playRecipe, RECIPES, setHidden, setSoundOn, setVolume, SFX_NAMES, sfxNew, uiSound, unlock, type PlayTimes } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -230,4 +230,22 @@ test('sfx: hidden suspends and visible resumes', async () => {
   assert.deepEqual(lifecycle, { resumes: 2, suspends: 2 });
   assert.equal(context.state, 'running');
   assert.equal(play(state, 'fire', 200), true);
+});
+
+test('sfx: ui sounds use known names', async () => {
+  const { readFileSync } = await import('node:fs');
+  const main = readFileSync('src/web/main.ts', 'utf8');
+  const { context } = fakeAudio();
+  const heard: string[] = [];
+  const state = sfxNew(() => context, (name, volume, step) => {
+    assert.ok(volume > 0);
+    heard.push(name + (step ?? ''));
+    return true;
+  });
+  for (const kind of ['tap', 'locked', 'star', 'coin', 'buy', 'medal'] as const) {
+    assert.ok(uiSound(state, kind, kind === 'star' ? 2 : undefined));
+    assert.ok(SFX_NAMES.includes(kind));
+  }
+  assert.deepEqual(heard, ['tap', 'locked', 'star2', 'coin', 'buy', 'medal']);
+  for (const kind of ['tap', 'locked', 'star', 'coin']) assert.ok(main.includes(`uiSound(liveSfx, '${kind}'`));
 });
