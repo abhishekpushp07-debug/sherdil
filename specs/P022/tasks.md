@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.03 [SOL] [T1] Fit the plan into 500 by 560
 - [x] P022.04 [ASTRA] [T1] Cache each plan on its own canvas
 - [x] P022.05 [SOL] [T1] Name the three star goals by kind (repaired)
-- [ ] P022.06 [SOL] [T1] Add the brief strings in three languages
+- [x] P022.06 [SOL] [T1] Add the brief strings in three languages
 - [ ] P022.07 [SOL] [T1] Turn star goals into text
 - [ ] P022.08 [ASTRA] [T1] Export which star goals a run met
 - [ ] P022.09 [ASTRA] [T1] Remember earned marks in the save

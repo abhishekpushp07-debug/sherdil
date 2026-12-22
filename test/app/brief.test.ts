@@ -4,6 +4,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { planCache, planFit } from '../../src/render/plan.ts';
 import { starGoals } from '../../src/app/brief.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
   assert.equal(MISSIONS.length, 20);
@@ -47,4 +48,12 @@ test('brief: star goals by mission kind', () => {
   assert.deepEqual(starGoals(missionById(1)), [win, { kind: 'kills', kills: 280 }, { kind: 'damage', maxDamage: 40 }]);
   assert.deepEqual(starGoals(missionById(3)), [win, { kind: 'time', seconds: 180 }, { kind: 'damage', maxDamage: 50 }]);
   assert.deepEqual(starGoals(missionById(6)), [win, { kind: 'kills', kills: 350 }, { kind: 'damage', maxDamage: 45 }]);
+});
+
+test('brief: strings exist in three languages', () => {
+  for (const key of ['brief.star.kills', 'brief.star.time', 'brief.star.hp', 'brief.best.time', 'brief.best.kills', 'brief.earned']) {
+    const row = STRINGS[key];
+    assert.equal(row?.length, 3, key);
+    assert.ok(row?.every(label => label.trim()), key);
+  }
 });
