@@ -257,3 +257,26 @@ test('medals toli: akela not yet', () => {
   assert.ok(!check(newSave(), runFacts({ mission: 5, won: true, saathi: ['medic'] })).includes('akela'));
   assert.ok(!check(newSave(), runFacts({ mission: 5 })).includes('akela'));
 });
+
+for (const [id, missions, fault] of [
+  ['kandha', [4], { carryHits: 1 }],
+  ['pul_band', [6,16], { leaks: 1 }],
+  ['patthar_se_bache', [9,19], { hurtBy: { rock: 1 } }],
+  ['andhere_ka_raja', [5], { roshniPickups: 1 }],
+  ['ghere_se_bahar', [7], { hurtBy: { shell: 1 } }],
+] as const) {
+  test(`medals challenge: ${id} earned`, () => {
+    for (const mission of missions) {
+      const facts = runFacts({ mission, won: true, hurtBy: { bullet: 3 } });
+      assert.ok(check(newSave(), facts).includes(id));
+    }
+  });
+  test(`medals challenge: ${id} not yet`, () => {
+    const save = newSave();
+    for (const mission of missions) {
+      assert.ok(!check(save, runFacts({ mission, won: true, ...fault })).includes(id));
+      assert.ok(!check(save, runFacts({ mission })).includes(id));
+    }
+    assert.ok(!check(save, runFacts({ mission: 21, won: true })).includes(id));
+  });
+}

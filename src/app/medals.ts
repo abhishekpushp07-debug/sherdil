@@ -141,7 +141,13 @@ const rules: Partial<Record<MedalId, Rule>> = {
   poori_toli: (_, __, squad) => squad.includes('poori_toli'),
   toli_5: (_, __, squad) => squad.includes('toli_5'),
   akela: (_, __, squad) => squad.includes('akela'),
+  kandha: onRun(f => f.won && f.mission === 4 && f.carryHits === 0),
   do_kandhe: onRun(f => f.won && f.mission === 14),
+  pul_band: onRun(f => f.won && f.leaks === 0 && MISSIONS.some(m => m.id === f.mission && m.objective.kind === 'hold')),
+  patthar_se_bache: onRun(f => f.won && f.hurtBy.rock === 0
+    && MISSIONS.some(m => m.id === f.mission && m.objective.kind === 'climb')),
+  andhere_ka_raja: onRun(f => f.won && f.mission === 5 && f.roshniPickups === 0),
+  ghere_se_bahar: onRun(f => f.won && f.mission === 7 && f.hurtBy.shell === 0),
 };
 
 function squadMedals(facts: MedalFacts): MedalId[] {
