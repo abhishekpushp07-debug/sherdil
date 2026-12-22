@@ -26,6 +26,12 @@ class Mind {
      * the next tick and clears the mark. His state still follows what he knows.
      */
     var taken = false
+
+    /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
+    internal var ticksLeft: Int? = null
+
+    /** He is where his state sends him, or as close as he can get. */
+    internal var there = false
     internal var pending: Pending? = null
     internal var progress: Progress? = null
 
@@ -35,10 +41,26 @@ class Mind {
     /** The tick of the last noise he dealt with. */
     internal var noiseTick = -1L
 
+    /** Whatever he waited for in the state before does not count in this one. */
+    internal fun enter(next: State) {
+        state = next
+        ticksLeft = null
+        there = false
+    }
+
+    /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
+    internal inline fun waits(length: () -> Int): Boolean {
+        val left = (ticksLeft ?: length()) - 1
+        ticksLeft = left
+        return left > 0
+    }
+
     internal fun copy() = Mind().also {
         it.state = state
         it.pose = pose
         it.taken = taken
+        it.ticksLeft = ticksLeft
+        it.there = there
         it.pending = pending
         it.progress = progress
         it.thoughtTick = thoughtTick
@@ -49,6 +71,8 @@ class Mind {
         state.digest(this)
         add(pose)
         add(taken)
+        addOptional(ticksLeft) { add(it) }
+        add(there)
         addOptional(pending) { it.digest(this) }
         addOptional(progress) { it.digest(this) }
         add(thoughtTick)
@@ -110,17 +134,19 @@ internal fun minds(walker: Walker) = Rule { world ->
 private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
     val back = world.tick - mind.thoughtTick > 1
     val free = back || !mind.taken
-    val missed = sense.heard?.takeIf { back && it.tick > mind.noiseTick }
+    val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
+    val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
+    if (back) mind.there = false
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = sense.heard?.tick ?: mind.noiseTick
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST
-    val change = changeOf(foe.id, mind.state, sense, missed)
+    val change = reconsider(world, foe, mind, sense, news = sight || noise != null, missed = noise.takeIf { back })
     if (change != null) {
         // His body follows on the next tick, so a later phase may already move him on this one.
-        mind.state = change.to
+        mind.enter(change.to)
         world.events += change
     } else if (free) {
         act(mind)
