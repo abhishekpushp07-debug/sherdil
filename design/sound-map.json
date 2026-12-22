@@ -26,5 +26,9 @@
  { "enemy": "top", "event": "fall", "sound": "kill_big" },
  { "enemy": "drone", "event": "near", "sound": "drone", "stop": "no live drone within 300 px" },
  { "enemy": "drone", "event": "arm", "sound": "warn" },
- { "enemy": "drone", "event": "burst", "sound": "boom" }
+ { "enemy": "drone", "event": "burst", "sound": "boom" },
+ { "enemy": "boss", "event": "fan", "sound": "mg" },
+ { "enemy": "boss", "event": "call", "sound": "radio" },
+ { "enemy": "boss", "event": "shieldDrop", "sound": "shield" },
+ { "enemy": "boss", "event": "fall", "sound": "boom_big" }
 ]
