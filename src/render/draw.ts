@@ -60,9 +60,14 @@ function drawHelmet(c: Ctx, look: Partial<Look>, armoured = false): void {
       line(c, -2, 2, 5, -5, PAL.bagDark, 1.7);
       line(c, 1, 5, 8, -2, PAL.bagDark, 1.7);
       return;
-    case 'standard':
     case 'snowcover':
+      disc(c, 3, 0, 7.6, PAL.white, PAL.ink, 1.8);
+      return;
     case 'goggles':
+      disc(c, 8.4, -3.3, 2.8, '#b4d7e4', PAL.ink, 1.5);
+      disc(c, 8.4, 3.3, 2.8, '#b4d7e4', PAL.ink, 1.5);
+      return;
+    case 'standard':
     case 'stripe':
     case 'gold':
       return;

@@ -88,3 +88,21 @@ test('look: net helmet draws crossed lines', () => {
   drawSoldier(c, 40, 50, 0, null, false, { helmet: 'standard' });
   assert.ok(!marks.some(mark => mark.mode === 'stroke' && mark.colour === PAL.bagDark));
 });
+
+test('look: snow cover and goggles differ', () => {
+  const { c, marks } = fakeCanvas();
+  drawSoldier(c, 40, 50, 0, null, false, { helmet: 'snowcover' });
+  assert.ok(marks.some(mark => mark.mode === 'fill' && mark.colour === PAL.white
+    && mark.path.some(shape => shape.kind === 'arc' && shape.r >= 7)));
+  assert.ok(marks.some(mark => mark.mode === 'stroke' && mark.colour === PAL.ink
+    && mark.path.some(shape => shape.kind === 'arc' && shape.r >= 7 && shape.r < PLAYER.r)));
+
+  marks.length = 0;
+  drawSoldier(c, 40, 50, 0, null, false, { helmet: 'goggles' });
+  const lenses = marks.filter(mark => mark.mode === 'fill' && mark.colour === '#b4d7e4')
+    .flatMap(mark => mark.path.filter(shape => shape.kind === 'arc'));
+  assert.equal(lenses.length, 2);
+  assert.ok(lenses.every(lens => lens.x > 6 && lens.r >= 2));
+  assert.ok(lenses[0]!.y * lenses[1]!.y < 0);
+  assert.ok(!marks.some(mark => mark.mode === 'fill' && mark.colour === PAL.white));
+});
