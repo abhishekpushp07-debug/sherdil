@@ -187,3 +187,16 @@ test('lmg: card text shows the change', () => {
     { key: 'card.num.count', from: 13, to: 14 },
   ]);
 });
+
+test('lmg: damage is counted under its name', () => {
+  const world = lmgRange(8);
+  let damage = 0;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    // The fixture restores dummy health before each tick, leaving only this tick's damage.
+    tickRange(world);
+    for (const dummy of world.enemies) damage += dummy.maxHp - dummy.hp;
+  }
+  assert.ok(damage > 0);
+  assert.equal(world.stats.byWeapon.lmg, damage);
+  assert.equal(world.stats.damageDealt, damage);
+});
