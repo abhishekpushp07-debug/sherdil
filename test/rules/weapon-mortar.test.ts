@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
@@ -169,4 +170,19 @@ test('mortar: rate changes', () => {
   const damage = damageOfOneHit(0);
   assert.equal(damage, 40);
   assert.equal(damageOfOneHit(1), damage * 2);
+});
+
+test('mortar: card text shows the change', () => {
+  const world = makeRange();
+  const first = describe({ kind: 'weapon', id: 'mortar', toLevel: 1 }, world);
+  assert.equal(first.textKey, 'card.mortar');
+  assert.deepEqual(first.tag, { kind: 'new' });
+
+  world.p.weapons.mortar = 7;
+  const upgrade = describe({ kind: 'weapon', id: 'mortar', toLevel: 8 }, world);
+  assert.deepEqual(upgrade.numbers, [
+    { key: 'card.num.damage', from: 113, to: 125 },
+    { key: 'card.num.wait', from: 2.6, to: 2.4, unit: 's' },
+    { key: 'card.num.area', from: 120, to: 126 },
+  ]);
 });
