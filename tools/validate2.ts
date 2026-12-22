@@ -52,3 +52,57 @@ export function checkIds(tables: Tables): Problem[] {
   }
   return problems;
 }
+
+function rows(data: unknown): Row[] {
+  return Array.isArray(data) ? data.filter(isRow) : [];
+}
+
+function keys(value: unknown): string[] {
+  return isRow(value) ? Object.keys(value) : [];
+}
+
+export function checkRefs(tables: Tables): Problem[] {
+  const problems: Problem[] = [];
+  const ids = (file: string) => new Set(rows(tables[file]).map(row => row.id));
+  const weapons = ids('weapons.json');
+  const items = ids('items.json');
+  const enemies = ids('enemies.json');
+  const bosses = ids('bosses.json');
+  const people = ids('people.json');
+  const ammo = tables['ammo.json'];
+  const calibres = new Set(isRow(ammo) ? keys(ammo.calibres) : []);
+
+  function check(file: string, row: Row, field: string, target: ReadonlySet<unknown>, shape: 'one' | 'list' | 'keys' = 'one') {
+    const value = row[field];
+    const id = validId(file, row.id) ? row.id : field;
+    if ((shape === 'list' && !Array.isArray(value)) || (shape === 'keys' && !isRow(value))) {
+      problems.push({ file, id, message: `invalid ${field}, expected ${shape === 'list' ? 'a list' : 'an object'}` });
+      return;
+    }
+    const refs: unknown[] = shape === 'keys' ? keys(value) : shape === 'list' && Array.isArray(value) ? value : [value];
+    for (const ref of refs) {
+      if (typeof ref !== 'string' || !target.has(ref)) {
+        problems.push({ file, id, message: `${field} refers to unknown id ${JSON.stringify(ref)}` });
+      }
+    }
+  }
+
+  for (const row of rows(tables['attachments.json'])) check('attachments.json', row, 'fits', weapons, 'list');
+  for (const row of rows(tables['enemies.json'])) check('enemies.json', row, 'weapon', weapons);
+  for (const row of rows(tables['weapons.json'])) {
+    if (row.cal !== null) check('weapons.json', row, 'cal', calibres);
+  }
+  const cover = tables['cover.json'];
+  if (isRow(cover)) {
+    const materials = new Set(keys(cover.materials));
+    for (const row of rows(cover.kinds)) check('cover.json', row, 'material', materials);
+  }
+  const loot = tables['loot.json'];
+  if (isRow(loot)) check('loot.json', loot, 'airdrop', items, 'list');
+  for (const row of rows(tables['missions.json'])) {
+    check('missions.json', row, 'enemies', enemies, 'keys');
+    if (row.boss !== null) check('missions.json', row, 'boss', bosses);
+    check('missions.json', row, 'radio', people, 'list');
+  }
+  return problems;
+}

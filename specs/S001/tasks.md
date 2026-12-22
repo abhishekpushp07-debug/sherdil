@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.05 [STD] [T1] Teach which the new folders
 - [x] S001.06 [STD] [T1] Close Plan 1 in one file
 - [x] S001.07 [STD] [T1] Check ids in design tables
-- [ ] S001.08 [STD] [T1] Check that table references resolve
+- [x] S001.08 [STD] [T1] Check that table references resolve
 - [ ] S001.09 [STD] [T1] Check number ranges in tables
 - [ ] S001.10 [STD] [T2] Add the validate2 command
 - [ ] S001.11 [STD] [T1] Count scorecard criteria from evidence
