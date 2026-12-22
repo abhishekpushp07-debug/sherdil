@@ -551,3 +551,18 @@ test('layout: keep-out 150', () => {
     }
   }
 });
+
+test('layout: gap 70', () => {
+  let visited = 0;
+  for (const mission of MISSIONS) {
+    visited++;
+    for (const [i, a] of mission.obstacles.entries()) {
+      for (const b of mission.obstacles.slice(i + 1)) {
+        const gap = dist(a.pos, b.pos) - a.r - b.r;
+        assert.ok(gap >= 70,
+          `mission ${mission.id}: ${a.kind} at (${a.pos.x}, ${a.pos.y}) and ${b.kind} at (${b.pos.x}, ${b.pos.y}) leave ${gap}px`);
+      }
+    }
+  }
+  assert.equal(visited, 20);
+});
