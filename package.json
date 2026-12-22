@@ -14,6 +14,7 @@
     "validate": "node tools/validate-data.ts",
     "validate2": "node tools/validate2.ts",
     "score": "node tools/score.ts",
+    "see": "node tools/see.ts",
     "which": "node tools/which-tests.ts",
     "sim": "node tools/sim.ts",
     "sweep": "node tools/sweep.ts",

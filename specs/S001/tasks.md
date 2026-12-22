@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.12 [STD] [T2] Record the baseline and print score
 - [x] S001.13 [MAX] [T1] Drive headless Chrome without a package
 - [x] S001.14 [MAX] [T1] Make a capture page with a card
-- [ ] S001.15 [STD] [T5] Add the see command
+- [x] S001.15 [STD] [T5] Add the see command
 - [ ] S001.16 [MAX] [T5] Add the 3D mission scene
 - [ ] S001.17 [STD] [T1] Make captures repeatable
 - [ ] S001.18 [MAX] [T5] Watch a scenario as a clip
