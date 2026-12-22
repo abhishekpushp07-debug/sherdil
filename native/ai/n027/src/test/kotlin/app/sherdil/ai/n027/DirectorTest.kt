@@ -5,6 +5,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
@@ -26,6 +27,7 @@ import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.lineOfSight
+import app.sherdil.rules.randomPilot
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,7 +76,7 @@ class DirectorTest {
     @Test
     fun `Director · enemy numbers scale by level`() {
         val named = setOf(INTEL, 902L, 903L)
-        fun Scenario.at(level: Difficulty, seed: Long = 7) = worldAtLevel(seed, Options(level), setOf(INTEL))
+        fun Scenario.at(level: Difficulty, seed: Long = 7) = atLevel(seed, level, setOf(INTEL)).world(seed, Options(level))
         fun extras(count: Int) = Difficulty.entries.map { level -> camp(count).at(level).foes.count { it.id !in named } }
         assertEquals(listOf(16, 20, 23, 25), extras(20))
         assertEquals(listOf(8, 10, 12, 13), extras(10))
@@ -99,11 +101,27 @@ class DirectorTest {
         }
         val men = (1L..10L).map { seed -> camp.at(Difficulty.RANGROOT, seed).foes.map { it.id } }
         assertTrue(men.distinct().size > 5, "The seed chooses who stays")
-        val normal = camp.at(Difficulty.JAWAN)
-        assertEquals(camp.world(7).fingerprint(), normal.fingerprint(), "The standard level changes nothing")
-        assertEquals(normal.rng.next(), camp.at(Difficulty.SHERDIL).rng.next(), "Choosing men does not use up the run's chances")
+        assertEquals(camp.world(7).fingerprint(), camp.at(Difficulty.JAWAN).fingerprint(), "The standard level changes nothing")
 
-        assertFailsWith<IllegalArgumentException> { camp.worldAtLevel(7, named = setOf(12_345L)) }
+        assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN, named = setOf(12_345L)) }
+    }
+
+    @Test
+    fun `Director · a scaled run replays from its log`() {
+        for (level in Difficulty.entries) {
+            val scenario = camp(20).atLevel(seed = 7, level)
+            val world = scenario.world(7, Options(level))
+            val log = InputLog(scenario.id, seed = 7, options = Options(level))
+            val pilot = randomPilot(3)
+            repeat(300) {
+                val input = pilot(world)
+                log.record(world, input)
+                Rules.BASE.step(world, input)
+            }
+            // A replay only knows the authored scenario, the seed and the level.
+            val again = camp(20).atLevel(log.seed, log.options.difficulty)
+            assertEquals(world.fingerprint(), log.play(again, Rules.BASE).fingerprint())
+        }
     }
 
     @Test
@@ -117,12 +135,12 @@ class DirectorTest {
         )
         val boxedIn = Vec2(10.0, 10.0)
         for (seed in 1L..20L) {
-            val world = scenario(boxedIn, Vec2(40.0, 30.0)).worldAtLevel(seed, Options(Difficulty.SHERDIL))
+            val world = scenario(boxedIn, Vec2(40.0, 30.0)).atLevel(seed, Difficulty.SHERDIL).world(seed)
             assertEquals(3, world.foes.size)
             assertEquals(2.0, distance(Vec2(40.0, 30.0), world.foes.last().pos), 1e-9)
         }
         val failure = assertFailsWith<IllegalStateException> {
-            scenario(boxedIn, boxedIn).worldAtLevel(1, Options(Difficulty.SHERDIL))
+            scenario(boxedIn, boxedIn).atLevel(1, Difficulty.SHERDIL)
         }
         assertTrue("closet" in failure.message.orEmpty())
     }

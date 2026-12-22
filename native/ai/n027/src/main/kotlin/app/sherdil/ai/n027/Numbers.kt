@@ -2,12 +2,13 @@ package app.sherdil.ai.n027
 
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
-import app.sherdil.rules.Options
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
-import app.sherdil.rules.World
 import app.sherdil.rules.distance
+
+/** Keeps the choice of men apart from the run, which starts from the same seed. */
+private const val MEN_SEED = 0x5ca1ab1eL
 
 private val NAMED_KINDS = setOf(FoeKind.RADIOWALA, FoeKind.SARDAR)
 
@@ -16,24 +17,21 @@ internal fun scaledCount(men: Int, difficulty: Difficulty) =
     ((men * Math.round(difficulty.row.numbers * 100) + 50) / 100).toInt()
 
 /**
- * Builds the scenario with as many men as the level asks for. Radio men, leaders and the foes in `named`,
- * such as the one with the intel, are always there and never copied.
+ * The scenario with as many men as the level asks for. Radio men, leaders and the foes in `named`, such as the one
+ * with the intel, are always there and never copied. Runs, logs and worlds use the answer like any other scenario.
  */
-fun Scenario.worldAtLevel(seed: Long, options: Options = Options(), named: Set<Long> = emptySet()): World {
+fun Scenario.atLevel(seed: Long, difficulty: Difficulty, named: Set<Long> = emptySet()): Scenario {
     require(foes.map { it.id }.containsAll(named)) { "Scenario $id has no foe for one of the named ids $named" }
-    val authored = world(seed, options)
-    // A generator of its own, so the run's chances stay the same on every level.
-    val rng = Rng(seed)
+    val rng = Rng(seed xor MEN_SEED)
     val extras = foes.filter { it.kind !in NAMED_KINDS && it.id !in named }.toMutableList()
     for (last in extras.indices.reversed()) extras += extras.removeAt(rng.below(last + 1))
-    val wanted = scaledCount(extras.size, options.difficulty)
-    val gone = extras.drop(wanted).toSet()
-    val copies = copyMen(authored, extras, wanted - extras.size, rng)
-    return copy(foes = foes - gone + copies).world(seed, options)
+    val wanted = scaledCount(extras.size, difficulty)
+    return copy(foes = foes - extras.drop(wanted).toSet() + copyMen(extras, wanted - extras.size, rng))
 }
 
-/** Copies men in turn, each two metres from his original. The world only shows where there is room. */
-private fun Scenario.copyMen(world: World, men: List<ScenarioFoe>, count: Int, rng: Rng): List<ScenarioFoe> {
+/** Copies men in turn, each two metres from his original. A world shows where there is room. */
+private fun Scenario.copyMen(men: List<ScenarioFoe>, count: Int, rng: Rng): List<ScenarioFoe> {
+    val world = world(seed = 0)
     val copies = mutableListOf<ScenarioFoe>()
     while (copies.size < count) {
         val before = copies.size
