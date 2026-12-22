@@ -1,3 +1,6 @@
+import { createCanvas } from '@napi-rs/canvas';
+import type { Ctx } from '../../src/render/primitives.ts';
+import { drawTile } from '../../src/app/missions.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isOpen, missionBlocks, starRow, tileBox, tileView } from '../../src/app/missions.ts';
@@ -78,4 +81,17 @@ test('missions: tile view shows stars or lock', () => {
   assert.deepEqual(tileView({ ...save, stars: { 12: 1, 13: 3 } }, 13), {
     kind: 'locked', id: 13, nameKey: 'm13.name', box: tileBox(13),
   });
+});
+
+function recording() {
+  const lines: string[] = [];
+  const c = createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
+  c.fillText = label => { lines.push(label); };
+  return { c, lines };
+}
+
+test('missions: open tile writes', () => {
+  const { c, lines } = recording();
+  drawTile(c, tileView({ ...newSave(), stars: { 1: 2 } }, 1), key => 'translated ' + key);
+  assert.deepEqual(lines, ['01', 'translated m1.name', '★★☆']);
 });

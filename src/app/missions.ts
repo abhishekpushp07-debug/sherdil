@@ -1,3 +1,6 @@
+import { box, line, text, type Ctx } from '../render/primitives.ts';
+import { GOLD, PAPER } from '../render/cover.ts';
+import { drawLocation } from '../render/missions.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
 import { unlocked } from './progress.ts';
@@ -47,4 +50,43 @@ export function tileView(save: Pick<Save, 'stars'>, id: number): TileView {
   const tile: TileDetails = { id, nameKey: `m${id}.name`, box: tileBox(id) };
   if (!isOpen(save.stars, id)) return { ...tile, kind: 'locked' };
   return { ...tile, kind: 'open', stars: starRow(save.stars[id] ?? 0) };
+}
+
+type Translate = (key: string) => string;
+export function drawTile(c: Ctx, view: TileView, t: Translate, atlas?: HTMLImageElement): void {
+  const { x, y, w, h } = view.box;
+  const open = view.kind === 'open';
+  c.save();
+  box(c, x, y, w, h, '#162e3d', undefined, 11);
+  c.clip();
+  if (atlas) {
+    const opacity = c.globalAlpha;
+    c.globalAlpha *= open ? .97 : .64;
+    drawLocation(c, atlas, view.id, x + 48, y, w - 48, h);
+    c.globalAlpha = opacity;
+  }
+  const shade = c.createLinearGradient(x, y, x + w, y);
+  shade.addColorStop(0, open ? '#214456' : '#132b3b');
+  shade.addColorStop(.30, '#081e2ded');
+  shade.addColorStop(.75, '#0a1c2aa1');
+  shade.addColorStop(1, '#0819254a');
+  c.fillStyle = shade;
+  c.fillRect(x, y, w, h);
+  const edge = open ? GOLD : '#9eb7c7';
+  text(c, String(view.id).padStart(2, '0'), x + 27, y + 45, 24, edge, 'center', true);
+  line(c, x + 53, y + 23, x + 53, y + 67, open ? '#968262' : '#365264', 1.5);
+  const name = t(view.nameKey);
+  const family = 'system-ui, "Noto Sans Devanagari", sans-serif';
+  c.shadowColor = '#06111b';
+  c.shadowBlur = 5;
+  c.shadowOffsetY = 1;
+  c.textAlign = 'left';
+  c.fillStyle = open ? PAPER : '#e1edf2';
+  let px = 25;
+  c.font = '700 ' + px + 'px ' + family;
+  while (px > 20 && c.measureText(name).width > w - 75) c.font = '700 ' + (--px) + 'px ' + family;
+  c.fillText(name, x + 65, y + 29, w - 75);
+  if (view.kind === 'open') text(c, view.stars, x + 65, y + 64, 26, GOLD);
+  c.restore();
+  box(c, x, y, w, h, 'transparent', open ? '#b3945d' : '#294454', 11);
 }
