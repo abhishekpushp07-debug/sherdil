@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.06 [SOL] [T1] Format large numbers
 - [x] P015.07 [SOL] [T5] Use the formatters in the result screen (repaired)
 - [x] P015.08 [SOL] [T1] Tell screens when language changes
-- [ ] P015.09 [SOL] [T1] Keep the chosen language
+- [x] P015.09 [SOL] [T1] Keep the chosen language
 - [ ] P015.10 [SOL] [T5] Switch the prototype to i18n
 - [ ] P015.11 [SOL] [T1] Label screen elements from keys
 - [ ] P015.12 [SOL] [T1] Move menu screen words into keys

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createI18n } from '../../src/app/i18n.ts';
+import { createI18n, readLang } from '../../src/app/i18n.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 
 test('i18n: t uses the current language', () => {
@@ -63,4 +63,17 @@ test('i18n: setLang notifies at once', () => {
   removeLater = i18n.onChange(() => assert.fail('A removed listener ran'));
   i18n.setLang(2);
   assert.deepEqual(seen, [{ lang: 1, text: 'खेलो' }]);
+});
+
+test('i18n: chosen language survives a restart', () => {
+  let saved: unknown = null;
+  const before = createI18n(STRINGS, readLang(saved));
+  before.onChange((lang) => { saved = lang; });
+  before.setLang(2);
+
+  const after = createI18n(STRINGS, readLang(saved));
+  assert.equal(after.lang, 2);
+  assert.equal(after.t('menu.play'), 'Play');
+  assert.equal(readLang(1), 1);
+  for (const junk of [null, undefined, '2', -1, 3, 1.5, NaN, {}, []]) assert.equal(readLang(junk), 0);
 });

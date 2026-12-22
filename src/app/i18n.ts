@@ -40,3 +40,7 @@ export function createI18n(table: Table, initial: Lang, logMissing?: (key: strin
     },
   };
 }
+
+export function readLang(value: unknown): Lang {
+  return value === 1 || value === 2 ? value : 0;
+}
