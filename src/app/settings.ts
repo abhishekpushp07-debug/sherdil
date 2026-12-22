@@ -210,6 +210,11 @@ export function createResetGuard(confirm: () => void) {
     get asking() { return asking; },
     get active() { return !!hold && !asking; },
     cancel,
+    back(): Command {
+      if (!asking && !hold) return { kind: 'pop' };
+      cancel();
+      return { kind: 'stay' };
+    },
     step(now: number) {
       if (hold && !asking) advance(tick(hold, now));
     },

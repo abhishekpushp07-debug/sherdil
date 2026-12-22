@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P017.20 [ASTRA] [T1] Reset progress but keep preferences
 - [x] P017.27 [ASTRA] [T1] Keep confirmed resets separate from ordinary progress writes
 - [x] P017.21 [ASTRA] [T5] Confirm before erasing
-- [ ] P017.22 [SOL] [T1] Handle the back key in settings
+- [x] P017.22 [SOL] [T1] Handle the back key in settings
 - [ ] P017.23 [SOL] [T1] Prove every choice survives a restart
 - [ ] P017.24 [SOL] [T0] Fit all settings labels in three languages
 - [ ] P017.25 [SOL] [T2] Phase gate: settings

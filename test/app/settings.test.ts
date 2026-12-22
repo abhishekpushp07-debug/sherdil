@@ -267,3 +267,19 @@ test('settings confirm: no keeps save', () => {
   assert.equal(save.coins, 0);
   assert.equal(guard.asking, false);
 });
+
+test('settings back: order', () => {
+  const guard = createResetGuard(() => assert.fail('Back must never confirm'));
+  const press = { kind: 'down', x: 565, y: 1220, id: 1 } as const;
+  guard.input(press, 0);
+  assert.deepEqual(guard.back(), { kind: 'stay' });
+  guard.step(4000);
+  assert.equal(guard.asking, false);
+  assert.equal(guard.active, false);
+  guard.input(press, 4100);
+  guard.step(7100);
+  assert.equal(guard.asking, true);
+  assert.deepEqual(guard.back(), { kind: 'stay' });
+  assert.equal(guard.asking, false);
+  assert.deepEqual(guard.back(), { kind: 'pop' });
+});

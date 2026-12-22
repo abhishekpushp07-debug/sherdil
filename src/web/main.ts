@@ -5,7 +5,7 @@ import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { webHaptics } from '../platform/haptics.ts';
 import { applyBlood, applySettings, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
-import { tap, type Controller, type RouterState } from '../app/router.ts';
+import { dispatch, tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS, push, top } from '../app/stack.ts';
 import { drawTurnCard } from '../app/turnCard.ts';
@@ -702,6 +702,16 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 addEventListener('keydown', (e) => {
+  if (route && (e.key === 'Escape' || e.key === 'GoBack') && !e.repeat) {
+    e.preventDefault();
+    if (top(route.stack) !== 'settings' || resetGuard.back().kind === 'pop') {
+      const next = dispatch(route, 'menu.back');
+      route = !inspected && top(next.stack) === 'title' ? undefined
+        : { ...next, changedAt: performance.now(), pressed: null };
+    }
+    invalidate();
+    return;
+  }
   if (route && !(dev && !resetGuard.asking && !resetGuard.active && ['e', 'i'].includes(e.key.toLowerCase()))) {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if (!dev || resetGuard.asking || resetGuard.active) return;
