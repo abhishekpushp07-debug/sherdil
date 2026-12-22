@@ -17,6 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.08 [SOL] [T1] Decide when the ground cache is stale (repaired)
 - [x] P094.11 [SOL] [T1] Know what is on screen (repaired)
 - [x] P094.12 [ASTRA] [T5] Skip drawing what is off screen
+- [x] P094.26 [SOL] [T5] Keep timing controls below mission captions
 
 ## Outstanding measurements and tuning
 
@@ -267,3 +268,18 @@ Do:     Quantize the backing size into 9 by 16 blocks, respect the physical limi
 Check:  npm run test:one -- "quality backing"
 Expect: 1 pass, 0 fail
 If stuck: Check the narrowest native width and an empty surface before testing the full view.
+
+### P094.26  Keep timing controls below mission captions   [SOL] [T5]
+Goal:   The development timing panel never hides the objective.
+Read:   src/web/main.ts
+Change: src/web/main.ts
+Do:     Place the meter below the objective bar and hide the extra stress controls during tutorials.
+Check:  LOOK: open mission 1 with dev and perf set to 1. Check the objective and tactical meter. Toggle the panel.
+Expect: Both labels show in the packaged game and the overlay can be hidden.
+If stuck: Test one control at a time in portrait orientation.
+
+## Builder checks
+
+- The desktop timing window reports CPU submission time, not GPU execution. Tests cover an interrupted five-second decision, preserving gameplay caps, debug overrides, and an 18,000-tick effect run.
+- A packaged tactical run showed the three-finger timing toggle and the objective together. The stress option is restricted to development mode. The 200-enemy fixture retains its crowd while the test runs.
+- At 1× and 2× backing scale the two sampled bridge views and a warning fixture were pixel-identical before and after culling. Path starts in the two bridge views went from 1,382 to 1,146 and 1,385 to 1,137. Timing was noisy. These counts cannot establish phone speed or battery life.

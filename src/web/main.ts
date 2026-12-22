@@ -1191,14 +1191,19 @@ function frame(now: number): void {
         qualityLabel = `${fieldTier()} · ${mode} · ${valley.fieldPixelWidth()} px`;
       }
     }
-    box(c, 15, 111, 385, 97, '#081620ed', '#6c8895', 8);
+    box(c, 15, 164, 385, 113, '#081620ed', '#6c8895', 8);
     for (let row = 0; row < measure.labels.length; row++) {
-      text(c, measure.labels[row]!, 27, 130 + 27 * row, row === 0 ? 23 : 18, row === 0 ? GOLD : PAPER, 'left', true);
+      text(c, measure.labels[row]!, 27, 182 + 24 * row, row === 0 ? 23 : 18, row === 0 ? GOLD : PAPER, 'left', true);
     }
-    if (plantedSteps) button(qualityLabel, 15, 214, 385, 51, () => forceFieldQuality(nextTier(fieldTier())), '#203e50');
-    else text(c, 'Tactical · native', 27, 234, 20, PAPER, 'left', true);
-    button(stressRun ? 'Restart crowd' : '200-enemy scene', 15, 271, 265, 54, startStress, '#203e50');
-    if (plantedSteps && forcedTier) button('Auto', 286, 271, 114, 54, () => forceFieldQuality(null), '#203e50');
+    if (plantedSteps) {
+      box(c, 21, 244, 373, 28, '#203e50', undefined, 7);
+      text(c, qualityLabel, 27, 258, 20, PAPER, 'left', true);
+      buttons.push({ x: 15, y: 239, w: 385, h: 38, go: () => forceFieldQuality(nextTier(fieldTier())) });
+    } else text(c, 'Tactical · native', 27, 258, 20, PAPER, 'left', true);
+    if (!tutorial.active) {
+      button(stressRun ? 'Restart 200 foes' : '200-enemy scene', 15, 282, 265, 52, startStress, '#203e50');
+      if (plantedSteps && forcedTier) button('Auto', 286, 282, 114, 52, () => forceFieldQuality(null), '#203e50');
+    }
   } else if (perf) perf.since = null;
   if (dev && !perf) {
     meter = meterFrame(meter, now);
