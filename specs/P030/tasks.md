@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.14 [ASTRA] [T3] Prove the golden file is unchanged (repaired)
 - [x] P030.15 [SOL] [T1] List the top weapons for results
 - [x] P030.16 [SOL] [T5] Show weapon damage on the result (repaired)
-- [ ] P030.17 [SOL] [T1] Settle one run into the save
+- [x] P030.17 [SOL] [T1] Settle one run into the save
 - [ ] P030.18 [SOL] [T1] Pay mission bonus coins once
 - [ ] P030.19 [SOL] [T1] Keep lifetime totals in the save
 - [ ] P030.20 [SOL] [T1] Pay coins at the end of a mission

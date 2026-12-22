@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsForRun, endlessCoins, firstStarBonus, killCoins, lossCoins, winCoins } from '../../src/app/economy.ts';
+import { coinsForRun, endlessCoins, firstStarBonus, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
+import { newSave } from '../../src/app/save.ts';
 import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts';
 
 test('economy: a win pays by stars', () => {
@@ -93,4 +94,18 @@ test('economy: coin table losses for all twenty missions', () => {
     return coinsForRun(mission, false, 0, 0);
   });
   assert.deepEqual(actual, expected);
+});
+
+test('economy: settle adds run coins and star bonus', () => {
+  const before = { ...newSave(), coins: 70, stars: { 1: 1 } };
+  const settled = settle(Object.freeze(before), missionById(1), true, 3, 280);
+  assert.deepEqual({ earned: settled.earned, runCoins: settled.runCoins, starBonus: settled.starBonus }, {
+    earned: 338, runCoins: 238, starBonus: 100,
+  });
+  assert.equal(settled.save.coins, 408);
+  assert.equal(before.coins, 70);
+  assert.deepEqual(settled.save.stars, { 1: 1 });
+  assert.equal(settle(before, missionById(1), false, 3, 280).starBonus, 0);
+  assert.equal(settle(before, ENDLESS, true, 3, 280).earned, 28);
+  assert.equal(settle({ ...before, coins: -30 }, ENDLESS, false, 0, 0).save.coins, 0);
 });

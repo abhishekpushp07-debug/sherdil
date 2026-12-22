@@ -1,6 +1,7 @@
 import { ENDLESS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
 import type { MissionDef } from '../core/types.ts';
+import { addCoins, type Save } from './save.ts';
 
 function nonnegativeCoins(coins: number): number {
   return Number.isFinite(coins) ? Math.max(0, coins) : 0;
@@ -35,4 +36,18 @@ export function firstStarBonus(previousStars: number, stars: number): number {
   const before = clamp(Math.floor(previousStars), 0, 3);
   const after = clamp(Math.floor(stars), 0, 3);
   return Math.max(0, after - before) * 50;
+}
+
+export function settle(saveBefore: Save, mission: Pick<MissionDef, 'id' | 'coins'>, won: boolean, stars: number, kills: number): {
+  save: Save;
+  earned: number;
+  runCoins: number;
+  starBonus: number;
+} {
+  const runCoins = coinsForRun(mission, won, stars, kills);
+  const starBonus = won && mission.id !== ENDLESS.id ? firstStarBonus(saveBefore.stars[mission.id] ?? 0, stars) : 0;
+  const earned = runCoins + starBonus;
+  const coins = Number.isSafeInteger(saveBefore.coins) ? Math.max(0, saveBefore.coins) : 0;
+  const balance = coins === saveBefore.coins ? saveBefore : { ...saveBefore, coins };
+  return { save: addCoins(balance, earned), earned, runCoins, starBonus };
 }
