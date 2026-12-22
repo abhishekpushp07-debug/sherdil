@@ -75,3 +75,22 @@ test('daily claim: day 1 adds 100 coins', () => {
   assert.equal(blocked.save, full);
   assert.equal(full.daily.lastDay, null);
 });
+
+test('daily double: the second claim pays nothing', () => {
+  const first = claim(newSave(), '2026-12-22');
+  assert.equal(first.kind, 'paid');
+  if (first.kind !== 'paid') assert.fail('First claim was refused');
+
+  const repeated = claim(first.save, '2026-12-22');
+  assert.deepEqual(repeated, { kind: 'refused', save: first.save, status: { kind: 'claimed', day: 1 } });
+  assert.equal(repeated.save, first.save);
+  assert.equal(repeated.save.coins, 100);
+
+  const next = claim(first.save, '2026-12-23');
+  assert.equal(next.kind, 'paid');
+  if (next.kind !== 'paid') assert.fail('Next claim was refused');
+  assert.equal(next.day, 2);
+  assert.equal(next.coins, 150);
+  assert.equal(next.save.coins, 250);
+  assert.equal(next.save.daily.claims, 2);
+});
