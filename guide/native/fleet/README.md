@@ -89,6 +89,9 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 4. **Walking takes its route from above.** N022 moves in a straight line by default and takes a route function in `withMinds(...)`. N023 passes its path finder there.
 5. `trigger` and `recover` in `Fire.kt` are public, so foes share the soldier's fire timing.
 6. **Blind fire** happens in the lost state (N023.18) and also on a squad's order to cover a flanker (N025.12). Both aim only at the last known place, at 15 percent. A foe without that order keeps N023.18 as written.
+7. **The soldier faces the man he aims at.** On a tick in which he has a target, is not sprinting, rolling, climbing or ducked, his heading points at that target. Otherwise it follows the stick as before. Walking sideways or backwards while he aims is then real movement, so his legs follow the change of position and not the heading. Flankers (N024) and the dark edge of the screen need his true front. (N008, `Fire.kt`)
+8. **One rule for a fair entry, in the lowest module that needs it.** `Entry.kt` moves from N027 to N025 unchanged: 25 m or more away and unseen within 150 m, one open spot for each man, nearest to the caller. N025.16 and N025.22 prove it, and N027 calls it. `arrive` in N025 also emits the one event `Arrived(squad, at)`, which N026 and N027 read. Nobody else declares either.
+9. **A route may avoid a front.** The search in N023 takes an optional `Avoid(at, heading)`: cells within 60 degrees of that heading and 25 m cost six times as much, and cells in sight of that place cost three times as much (S014.03). `avoid` is a writable field of the fighter, copied and fingerprinted. It holds the front the foe last saw, never the true one. N024 sets it.
 
 ## One pocket at a time
 

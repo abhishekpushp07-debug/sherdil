@@ -1,0 +1,113 @@
+package app.sherdil.ai.fight
+
+import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Cover
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.between
+import app.sherdil.rules.crossing
+import app.sherdil.rules.distance
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/** A man pressed against a wall touches it. Only more than this counts as being inside it. */
+private const val TOUCHING = 1e-6
+private const val ROOM = BODY_RADIUS - TOUCHING
+
+/** The eight ways out of a cell. A way and its opposite are four places apart. */
+internal val STEP_X = intArrayOf(1, 1, 0, -1, -1, -1, 0, 1)
+internal val STEP_Y = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)
+
+/** Where a man can stand and step, in cells of one metre. It never changes: new cover means a new grid. */
+class Grid(private val size: Size, cover: List<Cover>) {
+    val columns = ceil(size.w).toInt()
+    val rows = ceil(size.h).toInt()
+    internal val cells = columns * rows
+    private val pieces = cover.map(::Piece)
+    private val newest = cover.maxOfOrNull { it.id } ?: -1
+    private val open = BooleanArray(cells) { onMap(centre(it)) }
+
+    /** One bit for each way out of a cell. */
+    private val exits = ByteArray(cells)
+
+    init {
+        for (piece in pieces) piece.eachCellNear { cell -> if (piece.touches(centre(cell), centre(cell))) open[cell] = false }
+        for (cell in 0 until cells) exits[cell] = (0 until 8).sumOf { way -> if (allows(cell % columns, cell / columns, way)) 1 shl way else 0 }.toByte()
+        // A thin sheet can stand between two open cells, so every step near cover is tried with a whole body.
+        for (piece in pieces) piece.eachCellNear { cell ->
+            for (way in 0 until 8) if (leads(cell, way) && piece.touches(centre(cell), centre(neighbour(cell, way)))) {
+                exits[cell] = (exits[cell].toInt() and (1 shl way).inv()).toByte()
+            }
+        }
+    }
+
+    /** Both ends must be open, and a slanted step must not cut a corner. */
+    private fun allows(column: Int, row: Int, way: Int) = isOpen(column, row) && isOpen(column + STEP_X[way], row + STEP_Y[way]) &&
+        isOpen(column + STEP_X[way], row) && isOpen(column, row + STEP_Y[way])
+
+    fun isOpen(column: Int, row: Int) = column in 0 until columns && row in 0 until rows && open[row * columns + column]
+
+    internal fun leads(cell: Int, way: Int) = exits[cell].toInt() shr way and 1 == 1
+
+    internal fun neighbour(cell: Int, way: Int) = cell + STEP_Y[way] * columns + STEP_X[way]
+
+    internal fun centre(cell: Int) = Vec2(cell % columns + 0.5, cell / columns + 0.5)
+
+    private fun onMap(at: Vec2) = at.x >= ROOM && at.y >= ROOM && at.x <= size.w - ROOM && at.y <= size.h - ROOM
+
+    /** True when a man can walk straight from one place to the other without touching anything. */
+    fun clear(from: Vec2, to: Vec2) = onMap(from) && onMap(to) && pieces.none { it.touches(from, to) }
+
+    /** New cover always has the highest id and stands last, so the count and the newest id show every change. */
+    internal fun matches(world: World) = pieces.size == world.cover.size && !lacks(world)
+
+    /** True when cover has come since this grid was made. An old path may then run into it. */
+    internal fun lacks(world: World) = world.cover.isNotEmpty() && world.cover.last().id > newest
+
+    /** A piece of cover with its edges at hand, so most questions end after four comparisons. */
+    private inner class Piece(cover: Cover) {
+        private val shape = cover.shape
+        private val left = when (shape) { is Shape.Box -> shape.x; is Shape.Circle -> shape.x - shape.r }
+        private val top = when (shape) { is Shape.Box -> shape.y; is Shape.Circle -> shape.y - shape.r }
+        private val right = when (shape) { is Shape.Box -> shape.x + shape.w; is Shape.Circle -> shape.x + shape.r }
+        private val bottom = when (shape) { is Shape.Box -> shape.y + shape.h; is Shape.Circle -> shape.y + shape.r }
+
+        /** Every cell from which one step could touch this piece. */
+        inline fun eachCellNear(act: (Int) -> Unit) {
+            for (row in max(0, floor(top).toInt() - 2)..min(rows - 1, floor(bottom).toInt() + 2)) {
+                for (column in max(0, floor(left).toInt() - 2)..min(columns - 1, floor(right).toInt() + 2)) act(row * columns + column)
+            }
+        }
+
+        /** Whether a body would overlap this piece anywhere on a straight walk. */
+        fun touches(from: Vec2, to: Vec2): Boolean {
+            if (max(from.x, to.x) + ROOM <= left || min(from.x, to.x) - ROOM >= right) return false
+            if (max(from.y, to.y) + ROOM <= top || min(from.y, to.y) - ROOM >= bottom) return false
+            return when (shape) {
+                is Shape.Circle -> gap(Vec2(shape.x, shape.y), from, to) < shape.r + ROOM
+                is Shape.Box -> crossing(from, to, shape) != null || gapToBox(from) < ROOM || gapToBox(to) < ROOM ||
+                    gap(Vec2(left, top), from, to) < ROOM || gap(Vec2(right, top), from, to) < ROOM ||
+                    gap(Vec2(left, bottom), from, to) < ROOM || gap(Vec2(right, bottom), from, to) < ROOM
+            }
+        }
+
+        private fun gapToBox(at: Vec2) = distance(at, Vec2(at.x.coerceIn(left, right), at.y.coerceIn(top, bottom)))
+    }
+}
+
+/** Metres between a point and the nearest place on a line. */
+private fun gap(point: Vec2, from: Vec2, to: Vec2): Double {
+    val x = to.x - from.x
+    val y = to.y - from.y
+    val square = x * x + y * y
+    if (square == 0.0) return distance(point, from)
+    val along = ((point.x - from.x) * x + (point.y - from.y) * y) / square
+    return distance(point, between(from, to, along.coerceIn(0.0, 1.0)))
+}
+
+/** The grid of this world, as its cover stands now. */
+fun gridOf(world: World): Grid = Fighting.of(world).grid(world)
