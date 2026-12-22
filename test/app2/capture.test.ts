@@ -1,3 +1,4 @@
+import { buildSync } from 'esbuild';
 import { strict as assert } from 'node:assert';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,5 +16,23 @@ test('capture: chrome reads a page value', async t => {
     const png = await chrome.screenshot();
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [200, 100]);
+  });
+});
+
+test('capture: page draws the card scene', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'sherdil-card-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const page = join(dir, 'index.html');
+  const bundle = buildSync({
+    entryPoints: ['src/web/capture.ts'], bundle: true, loader: { '.webp': 'dataurl' }, write: false,
+  }).outputFiles[0]!;
+  writeFileSync(page, `<!doctype html><body><script>${bundle.text}</script>`);
+  await withChrome(page, { width: 1280, height: 720 }, async chrome => {
+    await assert.rejects(chrome.evaluate('capture.open("missing", 1999)'), /missing.*card/);
+    await chrome.evaluate('capture.open("card", 1999)');
+    assert.deepEqual(await chrome.evaluate('capture.frame(90)'), { seed: 1999, tick: 90 });
+    const pixels = await chrome.evaluate(`[200,400,600].map(x =>
+      [...document.querySelector('canvas').getContext('2d').getImageData(x,300,1,1).data])`);
+    assert.deepEqual(pixels, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]]);
   });
 });
