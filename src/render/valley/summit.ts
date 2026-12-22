@@ -5,6 +5,7 @@ import { flagPose, soldierPoint } from '../../app/endings.ts';
 import type { SoldierLook } from '../draw.ts';
 import { smooth } from './land-noise.ts';
 import { ceremonialArms } from './summit-arms.ts';
+import { summitMast } from './summit-mast.ts';
 import { makePlayerSoldier, makeSaathi } from './soldier.ts';
 import { snowLine, summitLand } from './summit-land.ts';
 
@@ -50,7 +51,8 @@ export function summit(image: HTMLImageElement, look?: SoldierLook) {
     scene.add(soldier.root);
     return { ...soldier, lower: ceremonialArms(soldier.root, false) };
   });
-  scene.add(hero.root);
+  const mast = summitMast(scale, distance, height);
+  scene.add(hero.root, mast.root);
   function advance(seconds: number): void {
     const t = Math.min(8, Math.max(0, seconds));
     const { walk, pole, cloth } = flagPose(t);
@@ -65,6 +67,7 @@ export function summit(image: HTMLImageElement, look?: SoldierLook) {
       x: 0, z: -1, phase: (4.2 - z) / 1.23, stance: .58, cycleLength: 1.23, blend,
     });
     climb(t);
+    mast.advance(t);
     gaze.rotation.x += .22 * smooth(pole);
     gaze.rotation.y -= .3 * smooth(cloth);
     for (let i = 0; i < squad.length; i++) {
