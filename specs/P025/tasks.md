@@ -29,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.23 [SOL] [T1] Test a full pause round trip
 - [x] P025.28 [SOL] [T1] Mirror the restart prompt and button translations
 - [x] P025.29 [SOL] [T1] Keep new attempts distinct through a restart
-- [ ] P025.24 [SOL] [T2] Run all pause tests together
+- [x] P025.24 [SOL] [T2] Run all pause tests together
 - [ ] P025.25 [SOL] [T2] Phase gate: pause
 
 ### P025.01  Define the pause states   [SOL] [T1]
