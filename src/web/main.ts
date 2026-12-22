@@ -293,13 +293,13 @@ function storyBeforePlay(mission: number): StorySet | null {
 function start(id: number): void {
   const set = storyBeforePlay(id);
   if (set) return openStory(set, () => start(id));
+  const next = startSeed(attempts, id, sessionSalt);
   saver.flush();
   resetInput();
   loop = loopSpeed(loopNew(), loop.speed);
   pauseState = { kind: 'running' };
   cardViews = [];
   if (dev) meter = meterNew();
-  const next = startSeed(attempts, id, sessionSalt);
   const loadout = equipmentFor(save);
   world = createWorld(missionById(id), next.seed, loadout);
   recorder = createRecorder(id, next.seed, loadout);

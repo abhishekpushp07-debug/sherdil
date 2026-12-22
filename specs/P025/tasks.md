@@ -28,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.22 [ASTRA] [T5] Freeze effects while paused
 - [x] P025.23 [SOL] [T1] Test a full pause round trip
 - [x] P025.28 [SOL] [T1] Mirror the restart prompt and button translations
+- [x] P025.29 [SOL] [T1] Keep new attempts distinct through a restart
 - [ ] P025.24 [SOL] [T2] Run all pause tests together
 - [ ] P025.25 [SOL] [T2] Phase gate: pause
 
@@ -281,4 +282,13 @@ Change: design/data.json
 Do:     Include the newly translated pause labels.
 Check:  node --test test/app/strings.test.ts
 Expect: All translation checks pass.
+If stuck: Keep the same indicators in both game views.
+
+### P025.29  Keep new attempts distinct through a restart   [SOL] [T1]
+Goal:   The start path keeps its seed check intact when resetting the pause state.
+Read:   src/web/main.ts
+Change: src/web/main.ts
+Do:     Derive the attempt immediately after the pre-mission story check, before constructing UI state objects.
+Check:  npm run test:one -- "seed: the app starts"
+Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.
