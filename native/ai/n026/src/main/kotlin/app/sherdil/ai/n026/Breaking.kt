@@ -88,6 +88,7 @@ private fun Morale.giveUp(world: World, below: Below, foe: Foe) {
     fleeing -= foe.id
     foe.surrendered = true
     foe.aiming = false
+    below.stopFighting(world, foe)
     below.disarm(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
     lookAway(world, foe)
     world.events += Surrendered(foe.id)

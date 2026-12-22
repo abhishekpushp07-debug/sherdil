@@ -21,6 +21,9 @@ class FakeBelow : Below {
     var exits = listOf<Vec2>()
     var blasts = listOf<Blast>()
     val calm = mutableSetOf<Long>()
+
+    /** Everyone morale asked about. */
+    val asked = mutableSetOf<Long>()
     val stopped = mutableSetOf<Long>()
     val guns = mutableMapOf<Long, Gun>()
 
@@ -30,7 +33,11 @@ class FakeBelow : Below {
 
     override fun squads(world: World) = squads
     override fun exits(world: World) = exits
-    override fun engaged(world: World, foe: Foe) = foe.id !in calm
+    override fun engaged(world: World, foe: Foe): Boolean {
+        asked += foe.id
+        return foe.id !in calm
+    }
+
     override fun blasts(world: World) = blasts
 
     override fun run(world: World, foe: Foe, to: Vec2): Boolean {

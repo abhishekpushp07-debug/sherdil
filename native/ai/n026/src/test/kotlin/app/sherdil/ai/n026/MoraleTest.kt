@@ -666,4 +666,37 @@ class MoraleTest {
         assertEquals(9, guns.size)
         for (weapon in guns) for (seed in 1L..5L) surrenderUnderFire(weapon, seed)
     }
+
+    /**
+     * The phases below are played by one rule here: whoever has not been told to stop shoots every tick. So this proves
+     * that a prisoner is told to stop and that morale itself moves nobody. Whether he then really neither sees, calls,
+     * shouts, throws nor shoots is for the phases below to prove.
+     */
+    @Test
+    fun `Morale · hands up means no hostile act`() {
+        val (man) = squad(1, size = 1)
+        val (other) = squad(2, size = 1)
+        for (foe in listOf(man, other)) world.foe(foe)!!.pos = Vec2(45.0 + foe, 40.0)
+        fun fight() = tick {
+            for (foe in world.foes) if (foe.id !in below.stopped) shootAt(world, foe, Weapon.AK, world.soldier, chance = 0.0)
+        }
+        fun shooters() = world.events.filterIsInstance<Event.Shot>().map { it.who }
+        fight()
+        assertEquals(listOf(man, other), shooters())
+        shakeTo(15.0, 1, listOf(man))
+        assertEquals(listOf(man), surrendered())
+
+        val place = world.foe(man)!!.pos
+        below.asked.clear()
+        repeat(60 * 30) {
+            fight()
+            assertEquals(listOf(other), shooters())
+            assertEquals(listOf<Event>(), world.events.filter { it is Surrendered || it is Escaped || it is NerveLost })
+        }
+        assertEquals(true, man in world.visible, "The soldier watches him all the time")
+        assertEquals(place to true, world.foe(man)!!.let { it.pos to it.surrendered })
+        assertEquals(false, world.foe(man)!!.aiming)
+        assertEquals(emptyList(), below.runs)
+        assertEquals(setOf(other), below.asked, "Nobody counts on him in the fight")
+    }
 }
