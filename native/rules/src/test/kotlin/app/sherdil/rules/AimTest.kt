@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
 import kotlin.math.nextUp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,5 +71,97 @@ class AimTest {
         assertEquals(0.74, chance(), 1e-12)
         Rules.BASE.step(world, Input(mx = -1.0))
         assertEquals(0.74 * 0.35, chance(), 1e-12)
+    }
+
+    /** A soldier with one foe ten metres north of him, so the line of a shot is exact. */
+    private fun duel(cover: List<ScenarioCover> = emptyList()) = field.copy(
+        soldier = Vec2(20.0, 20.0), cover = cover, foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 10.0))),
+    ).world(seed = 7)
+
+    private fun World.exposure() = targetFactor(this, soldier, foes[0])
+
+    @Test
+    fun `Aim · target state sets the factor`() {
+        val world = duel()
+        val foe = world.foes[0]
+        assertEquals(1.0, world.exposure())
+        for ((velocity, factor) in listOf(
+            Vec2(0.99, 0.0) to 1.0, Vec2(1.0, 0.0) to 1.0, Vec2(1.01, 0.0) to 0.8, Vec2(-2.0, 0.0) to 0.8,
+            Vec2(0.0, -2.0) to 1.0, Vec2(0.0, 2.0) to 1.0, Vec2(2.0, -2.0) to 1.0, Vec2(2.0, 2.0) to 1.0,
+            Vec2(2.01, -2.0) to 0.8, Vec2(-2.01, 2.0) to 0.8, Vec2(1.99, 2.0) to 1.0,
+        )) {
+            foe.velocity = velocity
+            assertEquals(factor, world.exposure(), "$velocity")
+        }
+
+        foe.velocity = Vec2(0.0, 0.0)
+        foe.stance = Stance.PRONE
+        assertEquals(0.7, world.exposure())
+        foe.stance = Stance.STAND
+        foe.posture = Posture.PEEK
+        assertEquals(0.5, world.exposure())
+
+        foe.posture = Posture.SHIELD
+        val towards = PI
+        for ((off, factor) in listOf(
+            0.0 to 0.0, PI / 3 - 1e-9 to 0.0, PI / 3 + 1e-9 to 1.0, PI to 1.0,
+        )) for (side in listOf(-1, 1)) {
+            foe.heading = towards + side * off
+            assertEquals(factor, world.exposure(), "Shield $off from the front")
+        }
+        // With the soldier to the north the front is heading 0, so nothing rounds the edge itself.
+        world.soldier.pos = Vec2(20.0, 5.0)
+        for (heading in listOf(-PI / 3, PI / 3)) {
+            foe.heading = heading
+            assertEquals(0.0, world.exposure(), "Shield exactly 60 degrees from the front")
+        }
+    }
+
+    @Test
+    fun `Aim · the lowest matching factor wins`() {
+        val world = duel()
+        val foe = world.foes[0]
+        for (posture in Posture.entries) for (stance in Stance.entries) for (crossing in listOf(false, true)) for (facing in listOf(false, true)) {
+            foe.posture = posture
+            foe.stance = stance
+            foe.velocity = if (crossing) Vec2(2.0, 0.0) else Vec2(0.0, 0.0)
+            foe.heading = if (facing) PI else 0.0
+            val matching = listOf(
+                1.0,
+                if (crossing) 0.8 else 1.0,
+                if (stance == Stance.PRONE) 0.7 else 1.0,
+                if (posture == Posture.PEEK) 0.5 else 1.0,
+                if (posture == Posture.SHIELD && facing) 0.0 else 1.0,
+            )
+            assertEquals(matching.min(), world.exposure(), "$posture, $stance, crossing $crossing, facing $facing")
+        }
+    }
+
+    @Test
+    fun `Aim · a wall hides every target and a low rock only a prone one`() {
+        val between = Shape.Box(19.0, 14.0, 2.0, 1.0)
+        val rock = duel(listOf(ScenarioCover(CoverKind.ROCK, between)))
+        rock.foes[0].posture = Posture.PEEK
+        assertEquals(0.5, rock.exposure())
+        rock.foes[0].stance = Stance.PRONE
+        assertEquals(0.0, rock.exposure())
+
+        val wall = duel(listOf(ScenarioCover(CoverKind.BRICK_WALL, between)))
+        for (posture in Posture.entries) {
+            wall.foes[0].posture = posture
+            assertEquals(0.0, wall.exposure(), "$posture")
+        }
+    }
+
+    @Test
+    fun `Aim · a soldier running across is harder for a foe to hit too`() {
+        val world = duel()
+        fun factor() = targetFactor(world, world.foes[0], world.soldier)
+        Rules.BASE.step(world, Input(mx = 1.0))
+        assertEquals(0.8, factor())
+        Rules.BASE.step(world, Input())
+        assertEquals(1.0, factor())
+        Rules.BASE.step(world, Input(my = 1.0))
+        assertEquals(1.0, factor())
     }
 }
