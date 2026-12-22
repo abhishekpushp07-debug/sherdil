@@ -180,6 +180,41 @@ class NoiseTest {
             assertEquals(Heard(near, 2, 14.0, 0.0), world.sense.heard)
         }
     }
+
+    @Test
+    fun `Noise · hearing raises awareness to the right floor`() {
+        val place = Vec2(50.0, 218.0)
+        fun after(aware: Double, sound: Event, kind: FoeKind = FoeKind.BANDOOKCHI) = duel(30.0, kind).also {
+            it.sense.aware = aware
+            it.sense.unseenTicks = 40
+            it.hears(sound)
+        }
+        fun levels(world: World) = world.events.filterIsInstance<Noticed>()
+        fun noticed(vararg level: Notice) = level.map { Noticed(3, it, place) }
+
+        val step = after(0.0, Event.Step(0, place, Surface.GROUND, 14.0), FoeKind.PEHREDAR)
+        assertEquals(35.0, step.sense.aware)
+        assertEquals(noticed(Notice.SUSPICIOUS), levels(step))
+        for (sound in listOf(noise(place, Weapon.PISTOL.noise), noise(place, Sound.BLAST.radius))) {
+            val shot = after(0.0, sound, FoeKind.NISHANCHI)
+            assertEquals(70.0, shot.sense.aware)
+            assertEquals(noticed(Notice.SUSPICIOUS, Notice.ALERT), levels(shot))
+        }
+        assertEquals(35.0, after(0.0, noise(place, 39.9)).sense.aware)
+        assertEquals(70.0, after(0.0, noise(place, 40.0)).sense.aware)
+        // A sleeper hears less far, but a shot is still a shot to him.
+        val sleeper = duel(30.0).also { it.sense.asleep = true }
+        sleeper.hears(noise(place, 45.0))
+        assertEquals(70.0, sleeper.sense.aware)
+
+        // It never makes him less sure or fully sure, and it always starts the wait again.
+        for (aware in listOf(70.0, 90.0, 99.9)) {
+            val world = after(aware, noise(place, 150.0))
+            assertEquals(aware, world.sense.aware)
+            assertEquals(0, world.sense.unseenTicks)
+            assertEquals(emptyList(), levels(world))
+        }
+    }
 }
 
 private operator fun <T> List<T>.component6() = this[5]

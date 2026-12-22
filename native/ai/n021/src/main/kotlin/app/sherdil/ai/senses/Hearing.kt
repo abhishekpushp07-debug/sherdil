@@ -7,9 +7,6 @@ import app.sherdil.rules.World
 import app.sherdil.rules.hostile
 import kotlin.math.sqrt
 
-/** A sleeper hears only within this share of a noise's radius. */
-private const val ASLEEP = 0.5
-
 /** Something that can be heard. It carries the place of the noise, never the place of the man who made it. */
 private class Cue(val at: Vec2, val radius: Double)
 
@@ -29,7 +26,7 @@ private fun cue(world: World, event: Event) = when (event) {
 }
 
 private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
-    val reach = if (sense.asleep) ASLEEP else 1.0
+    val reach = if (sense.asleep) Hearing.ASLEEP else 1.0
     var best: Cue? = null
     for (index in cues.indices) {
         val cue = cues[index]
@@ -37,6 +34,7 @@ private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
     }
     if (best == null) return
     sense.heard = Heard(best.at, world.tick, best.radius, blur = 0.0)
+    raise(world, foe, if (best.radius >= Hearing.ALARM_METRES) Notice.ALERT else Notice.SUSPICIOUS, best.at)
 }
 
 /** The distance without a new point, because it is asked for every foe and every noise. */
