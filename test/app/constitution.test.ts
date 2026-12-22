@@ -196,3 +196,26 @@ test('constitution: phone access is fenced', () => {
     assert.deepEqual(checkSource(path, text), []);
   }
 });
+
+test('constitution: comments are ignored', () => {
+  const text = [
+    '// window.innerWidth and document.body',
+    '/* localStorage',
+    '   navigator */',
+    'const label = "window document localStorage navigator";',
+    "const caption = 'document and window';",
+    'const settings = { windowSize: 128 }; settings.windowSize;',
+    'const example = `window and \\${document.title}`;',
+    'const size = window.innerWidth;',
+    'const status = `literal navigator ${format({',
+    '  label: "document",',
+    '  text: `${navigator.onLine}`',
+    '})} localStorage`;',
+    'const title = `literal window ${document.title}`;',
+  ].join('\r\n');
+  assert.deepEqual(checkSource(app, text), [
+    { path: app, line: 8, rule: 'window' },
+    { path: app, line: 11, rule: 'navigator' },
+    { path: app, line: 13, rule: 'document' },
+  ]);
+});

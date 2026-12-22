@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.19 [SOL] [T1] Make the platform work with nothing
 - [x] P010.20 [SOL] [T1] Give tests one fake platform
 - [x] P010.21 [ASTRA] [T1] Forbid phone access outside platform and render
-- [ ] P010.22 [SOL] [T1] Avoid false alarms in the fence rule
+- [x] P010.22 [SOL] [T1] Avoid false alarms in the fence rule
 - [ ] P010.23 [SOL] [T1] Run the house check on the whole project
 - [ ] P010.24 [SOL] [T5] Try the prototype in a real browser
 - [ ] P010.25 [SOL] [T2] Phase gate: converge phase 10
