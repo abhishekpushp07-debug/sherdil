@@ -102,7 +102,7 @@ export function surveyShot(image: HTMLImageElement, mission: MissionDef, reduced
   const figure = makePlayerSoldier(look);
   const {start} = mission;
   figure.root.position.set(start.x/METRE,0,start.y/METRE);
-  figure.root.rotation.y = -.62;
+  figure.root.rotation.y = -1.12;
   stage.scene.add(figure.root);
   settleBoots(stage.scene,figure.root);
   const head = figure.root.getObjectByName('head')!;

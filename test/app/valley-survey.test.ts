@@ -222,3 +222,21 @@ test('brief grove: distant needle tips keep a cutout without sample holes in the
   shot.dispose();
   release(shot.scene);
 });
+
+test('brief stance: the profile separates hands and prop from the pack through the whole arc', () => {
+  const shot = surveyShot({} as HTMLImageElement,MISSIONS[0]!,false);
+  const {root} = shot.figure;
+  const prop = root.getObjectByName('rifle')!;
+  const head = root.getObjectByName('head')!;
+  const tip = new Vector3(), brow = new Vector3();
+  for (let i=0;i<=126;i++) {
+    shot.advance(i/30);
+    tip.set(0,0,-.862);
+    prop.localToWorld(tip).project(shot.camera);
+    head.getWorldPosition(brow).project(shot.camera);
+    assert.ok(tip.x-brow.x>.27 && tip.x<.75 && tip.y>-.53 && tip.y<.4,
+      JSON.stringify({i,tip,brow}));
+  }
+  shot.dispose();
+  release(shot.scene);
+});
