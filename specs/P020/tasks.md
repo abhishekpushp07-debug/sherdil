@@ -10,6 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.06 [SOL] [T1] Turn home buttons into actions
 - [x] P020.07 [SOL] [T5] Draw the home screen
 - [x] P020.08 [SOL] [T5] Lead from play to home
+- [x] P020.26 [SOL] [T1] Label the return to the chowki in all languages
 - [ ] P020.09 [SOL] [T1] Return from a mission to home
 - [ ] P020.10 [SOL] [T1] Let the soldier be drawn in colours
 - [ ] P020.11 [SOL] [T1] Read the worn uniform colours
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; new work goes only at the end of the list.
+
+### P020.26  Label the return to the chowki in all languages   [SOL] [T1]
+Goal:   The result exit button names its new destination.
+Read:   src/core/data/strings.ts, design/data.json
+Change: src/core/data/strings.ts, design/data.json
+Do:     Add menu.home to the game and the exported translation table.
+Check:  node --input-type=module -e "import {STRINGS} from './src/core/data/strings.ts';import assert from 'node:assert/strict';import data from './design/data.json' with {type:'json'};assert.deepEqual(STRINGS,data.strings);assert.equal(STRINGS['menu.home'].length,3);"
+Expect: zero exit, three translations
+If stuck: Keep menu.missions separate from the chowki key.

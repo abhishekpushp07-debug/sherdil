@@ -144,6 +144,7 @@ export const STRINGS: Record<string, Row> = {
   'story.end1': ['Subah ke chhe baje. Sher Choti par Tiranga. Neeche ki sadak phir khul gayi.', 'सुबह के छह बजे। शेर चोटी पर तिरंगा। नीचे की सड़क फिर खुल गई।', 'Six in the morning. The Tiranga on Sher Choti. The road below is open again.'],
   'story.end2': ['Sargana ka adda khatam. Tum ghar ki taraf mud gaye. Phoolghati me is saal phir phool khile hain.', 'सरगना का अड्डा ख़त्म। तुम घर की तरफ़ मुड़ गए। फूलघाटी में इस साल फिर फूल खिले हैं।', 'The Sargana\'s camp is finished. You turn for home. In Phoolghati the flowers have bloomed again this year.'],
 
+  'menu.home': ['Chowki', 'चौकी', 'Home'],
   'menu.play': ['Khelo', 'खेलो', 'Play'], 'menu.missions': ['Mission', 'मिशन', 'Missions'], 'menu.endless': ['Endless Mode', 'एंडलेस मोड', 'Endless Mode'],
   'menu.shop': ['Dukaan', 'दुकान', 'Shop'], 'menu.medals': ['Medal', 'मेडल', 'Medals'], 'menu.records': ['Record Board', 'रिकॉर्ड बोर्ड', 'Leaderboard'],
   'menu.daily': ['Roz Ka Inaam', 'रोज़ का इनाम', 'Daily Reward'], 'menu.settings': ['Settings', 'सेटिंग', 'Settings'], 'menu.back': ['Wapas', 'वापस', 'Back'],
