@@ -12,12 +12,16 @@ export const STORY_SETS = Object.freeze({
 
 export type StoryEvent =
   | { readonly kind: 'play'; readonly mission: number }
+  /** Emit this event when a mission ends in a win. */
   | { readonly kind: 'won'; readonly mission: number };
 
 export function setFor(event: StoryEvent, save: Save): StorySet | null {
   if (event.kind === 'play') {
     if (!save.seen.includes('story.intro')) return 'intro';
     if (event.mission === 11 && !save.seen.includes('story.part2')) return 'part2';
+  } else {
+    if (event.mission === 10 && !save.seen.includes('story.end10')) return 'end10';
+    if (event.mission === 20 && !save.seen.includes('story.end20')) return 'end20';
   }
   return null;
 }

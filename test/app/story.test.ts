@@ -29,3 +29,14 @@ test('story when: mission 11', () => {
     assert.equal(setFor({ kind: 'play', mission }, save), null);
   }
 });
+
+test('story when: wins', () => {
+  const save = newSave();
+  const won10 = { kind: 'won', mission: 10 } as const;
+  const won20 = { kind: 'won', mission: 20 } as const;
+  assert.equal(setFor(won10, save), 'end10');
+  assert.equal(setFor(won20, save), 'end20');
+  assert.equal(setFor({ kind: 'won', mission: 9 }, save), null);
+  assert.equal(setFor(won10, { ...save, seen: ['story.end10'] }), null);
+  assert.equal(setFor(won20, { ...save, seen: ['story.end20'] }), null);
+});
