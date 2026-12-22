@@ -26,6 +26,9 @@ private const val PAUSE_TICKS = 8L * TICKS_PER_SECOND
 private const val WIND_UP_SECONDS = 1.2
 private const val THROW_METRES = 30.0
 
+/** From here or nearer his own blast could reach him. */
+private const val LEAST_METRES = Frag.RADIUS + SCATTER
+
 /** One rifleman in four has a grenade. */
 private const val RIFLEMAN_CHANCE = 0.25
 
@@ -53,9 +56,13 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
     return if (state is State.Combat || state is State.Lost) sense.lastSeen else null
 }
 
-/** The place at which he can throw: where he remembers the soldier, when that is where he ducked. A building stops him, and he throws over anything lower. */
+/**
+ * The place at which he can throw: where he remembers the soldier, when that is where he ducked. He throws over
+ * everything but a building.
+ */
 private fun throwTarget(world: World, foe: Foe, ducked: Vec2): Vec2? = quarry(world, foe)?.takeIf { target ->
-    distance(target, ducked) <= SAME_PLACE && distance(foe.pos, target) <= THROW_METRES &&
+    val metres = distance(foe.pos, target)
+    distance(target, ducked) <= SAME_PLACE && metres > LEAST_METRES && metres <= THROW_METRES &&
         world.cover.none { it.kind.height == CoverHeight.WALL && crossing(foe.pos, target, it.shape) != null }
 }
 
@@ -63,7 +70,7 @@ private fun throwTarget(world: World, foe: Foe, ducked: Vec2): Vec2? = quarry(wo
 internal fun flushOut(world: World) {
     val pressure = Pressure.of(world)
     val spell = pressure.spell ?: return
-    if (pressure.hold || world.tick - spell.since < PATIENCE_TICKS) return
+    if (pressure.hold || world.tick - spell.since <= PATIENCE_TICKS) return
     if (pressure.lastThrow?.let { world.tick - it < PAUSE_TICKS } == true) return
 
     val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe, spell.at)?.let { foe to it } }

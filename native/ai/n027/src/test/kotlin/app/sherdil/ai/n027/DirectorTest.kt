@@ -1,5 +1,11 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.squads.Arrived
+import app.sherdil.ai.squads.DueSquad
+import app.sherdil.ai.squads.Entry
+import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.fairEntry
+import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
@@ -125,7 +131,7 @@ class DirectorTest {
                 log.record(world, input)
                 Rules.BASE.step(world, input)
             }
-            // A replay only knows the authored scenario, the seed and the level.
+            // Besides the seed and the level in the log, a replay needs the same authored scenario.
             val again = camp(20).atLevel(log.seed, log.options.difficulty)
             assertEquals(world.fingerprint(), log.play(again, Rules.BASE).fingerprint())
         }
@@ -189,12 +195,12 @@ class DirectorTest {
 
         val boulder = field(CoverKind.BOULDER to Shape.Circle(200.0, 100.0, 5.0), CoverKind.BOULDER to Shape.Circle(200.0, 20.0, 5.0))
         check(boulder, mapOf(north(95.0) to false, north(100.0) to false, north(180.0) to false, north(106.0) to true))
-        // Low cover on a bank hides a man from someone a little higher, yet he looks out over it.
+        // He stands at the edge of a bank. Low cover below it hides a man from someone a little higher, yet he looks out over it.
         val bank = Scenario(
             "bank", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0),
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 175.4, 100.0, 1.0))),
             zones = listOf(
-                Zone(Shape.Box(100.0, 180.0, 200.0, 50.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(100.0, 199.0, 200.0, 31.0), Surface.GROUND, ground = 2.9),
                 Zone(Shape.Box(150.0, 175.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
             ),
         ).world(seed = 7)
@@ -207,7 +213,7 @@ class DirectorTest {
         val wall = CoverKind.BRICK_WALL to Shape.Box(195.0, 260.0, 10.0, 1.0)
         val seen = north(60.0)
         val hidden = Vec2(200.0, 270.0)
-        fun squad(vararg entries: Vec2, men: Int = 1, caller: Vec2 = seen) = DueSquad(id = 40, caller, entries.toList(), men, since = 0)
+        fun squad(vararg entries: Vec2, men: Int = 1, caller: Vec2 = seen) = DueSquad(id = 1, caller, entries.toList(), men, since = 0)
 
         assertEquals(listOf(hidden), fairEntry(field(wall), squad(seen, hidden)), "The nearer entry is in plain sight")
         assertNull(fairEntry(field(wall), squad(seen, north(20.0))))
@@ -218,10 +224,10 @@ class DirectorTest {
 
         val rules = Rules.BASE.withDirector(FakeBelow)
         val world = field(wall)
-        Fake.of(world).due += squad(seen, hidden)
+        val due = world.expect(seen, listOf(seen, hidden))
         rules.step(world, Input())
         assertEquals(listOf(hidden), world.foes.map { it.pos })
-        assertEquals(listOf(Arrived(40, hidden)), world.events.filterIsInstance<Arrived>())
+        assertEquals(listOf(Arrived(due.id, hidden)), world.events.filterIsInstance<Arrived>())
         rules.step(world, Input())
         assertEquals(1, world.foes.size, "He comes only once")
     }
@@ -242,7 +248,7 @@ class DirectorTest {
         assertTrue(assertNotNull(fairEntry(cut, DueSquad(1, entry, listOf(entry), men = 6, since = 0))).all { it.y < 271.0 }, "Nobody lands beyond the fence")
 
         val wide = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0))
-        Fake.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5, since = 0) }
+        repeat(2) { wide.expect(entry, men = 5) }
         Rules.BASE.withDirector(FakeBelow).step(wide, Input())
         assertEquals(10, wide.foes.size)
         for (man in wide.foes) {
@@ -255,11 +261,11 @@ class DirectorTest {
     fun `Director · a wall that breaks this tick no longer hides an arrival`() {
         val world = field(CoverKind.HUT_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
         val entry = Vec2(200.0, 270.0)
-        Fake.of(world).due += DueSquad(1, entry, listOf(entry), men = 1, since = 0)
+        world.expect(entry)
         val breaking = Rules.BASE.with(Stage.DAMAGE) { damageCover(it, it.cover[0].id, 1_000.0) }.withDirector(FakeBelow)
         breaking.step(world, Input())
         assertTrue(world.foes.isEmpty() && world.events.none { it is Arrived })
-        assertEquals(1, Fake.of(world).due.size, "The squad waits")
+        assertEquals(1, Squads.of(world).due.size, "The squad waits")
 
         world.addCover(CoverKind.HUT_WALL, Shape.Box(150.0, 260.0, 100.0, 1.0))
         Rules.BASE.withDirector(FakeBelow).step(world, Input())
@@ -376,29 +382,35 @@ class DirectorTest {
     @Test
     fun `Director · optional help waits out the peak`() {
         val hidden = Vec2(200.0, 270.0)
-        fun waiting(vararg squads: DueSquad) = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0)).also { Fake.of(it).due += squads }
-        fun squad(id: Long, since: Long = 0, optional: Boolean = true, entry: Vec2 = hidden) =
-            DueSquad(id, entry, listOf(entry), men = 1, since, optional)
+        fun walled() = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
 
-        val optional = waiting(squad(1))
+        val optional = walled()
+        optional.expect(hidden)
         optional.playAt(70.0, 5.0)
         assertEquals(0, optional.foes.size)
         optional.playAt(59.0, 1.0)
         assertEquals(1, optional.foes.size, "He comes within a second of the drop")
 
-        val story = waiting(squad(1), squad(2, optional = false))
+        val story = walled()
+        val help = story.expect(hidden)
+        story.expect(hidden, optional = false)
         story.playAt(70.0, 1.0)
-        assertEquals(listOf(1L), Fake.of(story).due.map { it.id }, "A story squad does not wait")
+        assertEquals(listOf(help), Squads.of(story).due, "A story squad does not wait")
 
-        val long = waiting(squad(1), squad(2, since = 300))
-        long.playAt(100.0, 30.0)
+        val long = walled()
+        long.expect(hidden)
+        long.playAt(100.0, 10.0)
+        val later = long.expect(hidden)
+        long.playAt(100.0, 20.0)
         assertEquals(0, long.foes.size)
         long.playAt(100.0, 0.1)
-        assertEquals(listOf(2L), Fake.of(long).due.map { it.id }, "Each squad waits at most 30 s of its own")
+        assertEquals(listOf(later), Squads.of(long).due, "Each squad waits at most 30 s of its own")
         long.playAt(100.0, 10.0)
         assertEquals(2, long.foes.size)
 
-        val seen = waiting(squad(1, entry = north(60.0)), squad(2, optional = false, entry = north(60.0)))
+        val seen = walled()
+        seen.expect(north(60.0))
+        seen.expect(north(60.0), optional = false)
         seen.playAt(70.0, 40.0)
         assertEquals(0, seen.foes.size, "Nothing makes an entry in sight fair")
     }
@@ -457,7 +469,7 @@ class DirectorTest {
 
         play(3)
         assertEquals(36.0, world.heat, 1e-9)
-        Fake.of(world).due += DueSquad(1, Vec2(200.0, 270.0), listOf(Vec2(200.0, 270.0)), men = 1, since = world.tick)
+        world.expect(Vec2(200.0, 270.0))
         harm = 75.0
         rules.step(world, Input(holdFire = true))
         harm = 0.0

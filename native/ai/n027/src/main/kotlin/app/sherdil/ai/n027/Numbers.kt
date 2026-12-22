@@ -1,5 +1,10 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.squads.APART
+import app.sherdil.ai.squads.DIRECTIONS
+import app.sherdil.ai.squads.beside
+import app.sherdil.ai.squads.fits
+import app.sherdil.ai.squads.openGround
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Rng
