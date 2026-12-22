@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P052.04 [SOL] [T1] Test that the weather is clear (repaired)
 - [x] P052.05 [SOL] [T1] Test the first ten seconds of arrivals (repaired)
 - [x] P052.06 [SOL] [T1] Test crates and radio times
-- [ ] P052.07 [SOL] [T1] Check the four strings
+- [x] P052.07 [SOL] [T1] Check the four strings (repaired)
 - [ ] P052.08 [SOL] [T1] Test the brief for this mission
 - [ ] P052.09 [SOL] [T1] Test the stars here
 - [ ] P052.10 [SOL] [T1] Test the reward on first win
@@ -85,7 +85,7 @@ If stuck: A crate lands 190 px from the soldier, clamped to the map.
 ### P052.07  Check the four strings   [SOL] [T1]
 Goal:   A test proves name, brief and both radio lines of mission 1 exist in three languages and each radio line is 60 characters or fewer.
 Read:   src/core/data/strings.ts
-Change: test/rules/mission-01.test.ts
+Change: test/rules/mission-01.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m1: strings". 2. Assert m1.name, m1.brief, m1.start and m1.mid each have three non-empty entries. 3. Assert each radio line is 60 characters or fewer in every language.
 Check:  npm run test:one -- "m1: strings"
 Expect: 1 pass, 0 fail

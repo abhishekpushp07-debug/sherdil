@@ -4,7 +4,7 @@ import { DT } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { step } from '../../src/core/sim.ts';
 import type { PickupKind } from '../../src/core/types.ts';
-import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionStrings, still, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(1);
 
@@ -51,3 +51,5 @@ test('m1: crates and radio', () => {
   assert.ok(Math.abs(radio[0]!.at - Math.round(1 / DT)) <= 1);
   assert.ok(Math.abs(radio[1]!.at - Math.round(90 / DT)) <= 1);
 });
+
+test('m1: strings', () => assertMissionStrings(mission.id));

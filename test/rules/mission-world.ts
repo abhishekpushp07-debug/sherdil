@@ -5,6 +5,7 @@ import { vision } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { SOLID } from '../../src/core/data/enemies.ts';
 import { expectedLoadout } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import type { EnemyKind, Input, MissionDef } from '../../src/core/types.ts';
@@ -75,4 +76,17 @@ export function assertFirstArrivals(mission: MissionDef): void {
   }
   assert.equal(w.tick, end);
   assert.deepEqual(counts, published);
+}
+
+export function assertMissionStrings(id: number): void {
+  for (const suffix of ['name', 'brief', 'start', 'mid']) {
+    const key = `m${id}.${suffix}`;
+    const row = STRINGS[key];
+    assert.ok(row, `missing ${key}`);
+    assert.equal(row.length, 3, key);
+    for (const text of row) {
+      assert.ok(text.trim().length > 0, key);
+      if (suffix === 'start' || suffix === 'mid') assert.ok([...text].length <= 60, key);
+    }
+  }
 }
