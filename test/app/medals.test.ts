@@ -290,3 +290,26 @@ for (const [id, target] of [['endless_5', 300], ['endless_10', 600], ['endless_2
     assert.ok(!check(newSave(), runFacts({ mission: 20, seconds: target })).includes(id));
   });
 }
+
+for (const [id, needed] of [['roz_7', 7], ['roz_30', 30]] as const) {
+  test(`medals other: ${id} earned`, () => {
+    const save = newSave();
+    save.daily.claims = needed;
+    assert.ok(check(save, { kind: 'claim' }).includes(id));
+    assert.ok(!check(save, runFacts()).includes(id));
+  });
+  test(`medals other: ${id} not yet`, () => {
+    const save = newSave();
+    save.daily.claims = needed - 1;
+    assert.ok(!check(save, { kind: 'claim' }).includes(id));
+  });
+}
+
+test('medals other: shraddhanjali earned', () => {
+  assert.deepEqual(check(newSave(), { kind: 'tribute' }), ['shraddhanjali']);
+});
+
+test('medals other: shraddhanjali not yet', () => {
+  assert.ok(!check(newSave(), { kind: 'claim' }).includes('shraddhanjali'));
+  assert.ok(!check(newSave(), runFacts({ won: true })).includes('shraddhanjali'));
+});

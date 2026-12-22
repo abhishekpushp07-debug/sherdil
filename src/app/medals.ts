@@ -150,6 +150,9 @@ const rules: Partial<Record<MedalId, Rule>> = {
   andhere_ka_raja: onRun(f => f.won && f.mission === 5 && f.roshniPickups === 0),
   ghere_se_bahar: onRun(f => f.won && f.mission === 7 && f.hurtBy.shell === 0),
   endless_5: survived(300), endless_10: survived(600), endless_20: survived(1200),
+  roz_7: counting(7, save => save.daily.claims, 'claim'),
+  roz_30: counting(30, save => save.daily.claims, 'claim'),
+  shraddhanjali: (_, facts) => facts.kind === 'tribute',
 };
 
 function squadMedals(facts: MedalFacts): MedalId[] {
