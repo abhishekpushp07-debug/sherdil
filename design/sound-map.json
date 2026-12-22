@@ -11,5 +11,6 @@
  { "weapon": "mortar", "event": "impact", "sound": "boom" },
  { "weapon": "bofors", "event": "fire", "sound": "whistle" },
  { "weapon": "bofors", "event": "impact", "sound": "boom_big" },
- { "weapon": "bayonet", "event": "fire", "sound": "blade" }
+ { "weapon": "bayonet", "event": "fire", "sound": "blade" },
+ { "weapon": "bayonet", "event": "impact", "sound": "blade" }
 ]
