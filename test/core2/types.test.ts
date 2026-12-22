@@ -16,7 +16,7 @@ test('types: the eight core shapes exist', () => {
   };
   const zone: Zone = { shape: { kind: 'box', x: 0, y: 0, w: 10, h: 6 }, surface: 'grass', ground: 2 };
   const input: Input2 = { mx: 0, my: 0, sprint: false, stance: null, holdFire: true, tap: foe.id };
-  const event: Event2 = { type: 'stance', stance: soldier.stance };
+  const event: Event2 = { type: 'stance', from: 'stand', to: soldier.stance };
   const seed = 7;
   const world: World2 = {
     tick: 0, seed, rng: rngNew(seed), nextId: cover.id + 1, size: { w: 10, h: 6 }, soldier,
@@ -27,5 +27,5 @@ test('types: the eight core shapes exist', () => {
   assert.equal(world.foes.find(f => f.id === input.tap), foe);
   assert.equal(cover.shape.kind === 'circle' && cover.shape.r, 1);
   assert.equal(zone.shape.kind === 'box' && zone.shape.w, world.size.w);
-  assert.ok(world.events.some(e => e.type === 'stance' && e.stance === world.soldier.stance));
+  assert.ok(world.events.some(e => e.type === 'stance' && e.from === 'stand' && e.to === world.soldier.stance));
 });

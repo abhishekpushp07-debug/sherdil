@@ -11,7 +11,7 @@ test('step: events last one tick and death ends the run', () => {
   const living = createWorld2({ ...scenario, foes: [], objectives: [
     { k: 'reach', pos: scenario.soldier, r: 1 },
   ] }, 7);
-  living.events.push({ type: 'stance', stance: 'stand' });
+  living.events.push({ type: 'stance', from: 'crouch', to: 'stand' });
   step2(living, idle);
   assert.deepEqual(living.events, []);
   assert.equal(living.tick, 1);

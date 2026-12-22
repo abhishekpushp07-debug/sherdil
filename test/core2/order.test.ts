@@ -18,7 +18,7 @@ test('order: ORDER.md lists the systems in step order', (t) => {
 
   const world = createWorld2(SCENARIOS.range(), 7);
   const input: Input2 = { mx: 0, my: 0, sprint: false, stance: null, holdFire: true, tap: null };
-  world.events.push({ type: 'stance', stance: 'stand' });
+  world.events.push({ type: 'stance', from: 'crouch', to: 'stand' });
   const tick = world.tick;
   const calls: string[] = [];
   for (const system of SYSTEMS) {

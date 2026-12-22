@@ -48,7 +48,7 @@ export type Input2 = {
   tap: Foe['id'] | null;
 };
 export type Event2 =
-  | { type: 'stance'; stance: Stance }
+  | { type: 'stance'; from: Stance; to: Stance }
   | { type: 'step'; pos: Vec2; surface: Zone['surface']; radius: number }
   | { type: 'end'; won: boolean }
   | { type: 'lost' };

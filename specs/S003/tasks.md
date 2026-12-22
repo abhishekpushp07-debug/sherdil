@@ -20,6 +20,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.15 [STD] [T1] Never tunnel through thin walls (repaired)
 - [x] S003.16 [STD] [T1] Stay steady in a corner (repaired)
 - [x] S003.17 [STD] [T1] Make footsteps heard (repaired)
+- [x] S003.27 [STD] [T2] Carry both stance endpoints in the typed event and its fixtures
 - [ ] S003.18 [STD] [T1] Announce stance and tiredness
 - [ ] S003.19 [STD] [T1] Keep replays true to movement
 - [ ] S003.20 [STD] [T1] Run a figure of eight
@@ -277,3 +278,12 @@ Do:     1. Run the named test to observe the stale initial soldier literal after
 Check:  npm run test:one -- "world: createWorld2 places the scenario"
 Expect: 1 pass, 0 fail. All earlier spawn, independent copy and health checks still run.
 If stuck: Test a new world before any ticks.
+
+### S003.27  Carry both stance endpoints in the typed event and its fixtures   [STD] [T2]
+Goal:   Use one unambiguous stance event with a required source and destination before wiring its emission in S003.18.
+Read:   src/core2/types.ts, test/core2/types.test.ts, test/core2/order.test.ts, test/core2/step.test.ts
+Change: src/core2/types.ts, test/core2/types.test.ts, test/core2/order.test.ts, test/core2/step.test.ts
+Do:     1. Change the three existing event fixtures to the new shape {type: 'stance', from, to} with distinct stances and preserve their existing order and event-clearing assertions. 2. Check the source and destination in the typed sample. 3. Replace the old stance-only variant in Event2 with a single variant requiring both endpoints. Do not emit anything in this check.
+Check:  npm run typecheck
+Expect: tsc exits 0 and the old malformed event can no longer satisfy Event2.
+If stuck: Do not make either endpoint optional or add a second version of the same event.
