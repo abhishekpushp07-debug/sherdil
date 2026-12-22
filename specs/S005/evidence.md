@@ -1,0 +1,28 @@
+# S005 evidence
+
+## Phase success criteria
+
+1. `aim: range factor falls from r_opt to r_max`, `aim: stance and movement factors`, `aim: target state sets the factor`, and `aim: hit chance is the documented formula` cover the terms individually and in combination. The fixtures check the range plateau, falloff and cutoff, stance and gait, target motion and cover, bloom and the clamp. At a ground advantage of at least 3 m, live hit chance applies 1.15 to base accuracy and to the range curve. The separate optical acquisition limit still applies. [Aim tests](../../test/core2/aim.test.ts) · [Accuracy rule](../../docs/v2/ACCURACY.md)
+2. `fire: auto fire waits for the threshold` exercises the real aim and fire systems through `step2`, with first shots on tick 11 for the INSAS and tick 6 for the pistol, an exact-threshold shot, and checks for blocked firing. `fire: goli roko stops all fire` keeps a viable tapped target for 120 live ticks without a shot, completes settling, fires on tick 121, and verifies passive cooldown and bloom recovery. S005.28 isolated the manually assigned target in the standalone timer test and preserved the timing assertions. S005.14 verifies the timing in the full step path. [Firing tests](../../test/core2/fire.test.ts)
+3. `aim: a tapped target holds until dead or hidden` uses live cover occlusion. A tap selects the farther foe over automatic targeting. A visible tick resets the hidden counter, the lock drops on the 60th hidden tick at 30 Hz, and holding the tap cannot renew the lock. Death and surrender release the target immediately. [Aim tests](../../test/core2/aim.test.ts)
+4. S005.21 ran `node tools/range2.ts all --check` with exit 0 and 27 output rows across nine guns with positive rates of fire. Three ranges per gun compare measured hit rate and mean kill time against the authored design calculation within the original 10% tolerance. The INSAS row at 45 m measured 71.63% hits and 1.096 s mean kill time. The companion test confirms that wrong damage fails the check. [Range CLI](../../tools/range2.ts) · [Range tests](../../test/core2/range2.test.ts)
+5. `fire: modes differ in rounds and bloom` records 8 single, 15 burst and 30 auto rounds from the AK across 90 ticks, with mode-specific bloom. Live mode requests and JSON replay are checked separately. Ammunition counts and reloads are outside this phase. [Firing tests](../../test/core2/fire.test.ts) · [Replay tests](../../test/core2/replay.test.ts)
+
+## Supporting checks
+
+- The shared shot resolver calls the cover path test when an accuracy roll lands. The fixtures cover exact stone contact, half damage through a crate and full damage over low cover. The live aim stage keeps an occluded manual target without firing at it. Shot, noise and ground or material impact events carry copied positions. [Firing tests](../../test/core2/fire.test.ts) · [Bullet path tests](../../test/core2/los.test.ts)
+- The five fire control labels have Hinglish, Hindi and English entries. `fight` and `main` clear all three range foes through real shot and kill events in under 60 seconds on seeds 1, 7 and 19. [String test](../../test/app2/strings.test.ts) · [Bot tests](../../test/core2/bot.test.ts)
+- S005.30 added gun, aim, manual target lock and velocity state to the replay fingerprint. S005.24 explained all three changes with final player position, health and stance intact. Range seed 1 fired no shots and kept its random generator state. Seed 2 fired 16 shots, killed targets 6, 7 and 5, and advanced the random generator by 24 draws. Seed 3 fired nine shots, killed targets 5 and 6, and advanced it by 11 draws. The refresh and both runs with updates disabled passed two tests with zero failures, including the changed-fingerprint control. [Replay tests](../../test/core2/replay.test.ts) · [Golden snapshots](../../test/golden2.json)
+- S005 logged eight repairs. One distinguished playable fire rhythms from authored selectors. Seven placed documented tuning values in the shared data table. [Repair log](../../docs/REPAIRS.md)
+
+## Scorecard
+
+- D7.1, D7.2, D7.3, D10.1 and E10.1 have local test evidence. C3.1, D8.3 and E8.1 advanced from partial evidence to locally verified simulation behavior.
+- D10.2 and D10.3 have live input and simulation evidence. Their player-facing toggle and screen tap remain pending. D10.4 has mode, cadence and bloom evidence, with ammunition use pending. [Scorecard evidence](../../docs/v2/SCORE.md)
+- `npm run score` exited 0 with `met 31 / 360 (guide count, includes inferred entries)`, `inferred 18 / 360`, and `verified 0 / 360`. Independent verification is separate from the local test and CLI results above.
+
+## S005.25 gate
+
+- The first run stopped at core2 with `GATE FAILED: node --test test/core2/**/*.test.ts (3 of 7 passed)`. Typecheck and constitution passed, the main suite passed 2,100 of 2,100, and legacy golden passed 1 of 1. Core2 passed 88 of 90. The hide bot could fire while seeking cover, and the world fixture omitted the new default gun and aim state. Full log at `/workspace/scratch/s2/gate-S005-1.log`.
+- S005.31 made the hide bot hold fire on every path and checked that it still reaches shelter with both foes alive and undamaged. The world fixture adds the exact gun and aim fields to its full soldier comparison. Both focused tests and typecheck passed. [Hide bot tests](../../test/core2/bot.test.ts) · [World fixture](../../test/core2/world.test.ts)
+- The retry exited 0 with `GATE PASSED: 7 of 7 checks`. Typecheck and constitution passed. The main suite passed 2,100 of 2,100, legacy golden 1 of 1, core2 90 of 90, golden2 2 of 2, and app2 18 of 18. Data validation printed `data ok`. Full log at `/workspace/scratch/s2/gate-S005-2.log`.

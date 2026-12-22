@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # S005 Nishana aur apne-aap goli: tasks
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
@@ -32,7 +34,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.30 [STD] [T1] Fingerprint firing state in replays
 - [x] S005.24 [STD] [T3] Re-record golden runs on purpose
 - [x] S005.31 [STD] [T1] Keep hiding quiet and verify soldier defaults
-- [ ] S005.25 [STD] [T2] Phase gate: Nishana aur apne-aap goli
+- [x] S005.25 [STD] [T2] Phase gate: Nishana aur apne-aap goli
 
 ### S005.01  Put twelve weapons in data   [STD] [T1]
 Goal:   src/core2/data/weapons.ts holds all 12 weapons with numbers equal to design2/weapons.json.

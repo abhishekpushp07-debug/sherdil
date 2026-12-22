@@ -28,6 +28,15 @@
 - C3.4 | Sight tests show that low cover conceals a crouched soldier and high cover conceals a standing soldier. The hide bot walks into cover and remains unseen by two live foes. [Sight tests](../../test/core2/los.test.ts) · [Bot test](../../test/core2/bot.test.ts)
 - E1.1 | The 15-kind cover parity test checks authored heights and materials against the runtime table, including low and high objects. [Cover tests](../../test/core2/cover.test.ts) · [Runtime table](../../src/core2/data/index.ts)
 
+- C3.1 | Standing, crouching and going prone change movement speed, footstep noise, spotting range and shot accuracy. The tests exercise all three stances in the respective systems. [Movement tests](../../test/core2/move.test.ts) · [Vision tests](../../test/core2/vision.test.ts) · [Aim tests](../../test/core2/aim.test.ts)
+- D7.1 | The live shot resolver uses the tested hit-chance formula. The tests cover range, stance, movement, bloom, target exposure and the clamp, including out-of-range and hidden targets. [Accuracy rule](ACCURACY.md) · [Aim tests](../../test/core2/aim.test.ts) · [Shot tests](../../test/core2/fire.test.ts)
+- D7.2 | Aim tests compare still, walking, running and all three stances. Live firing tests verify that slowing down raises the chance above threshold and that sprinting prevents shots. [Aim tests](../../test/core2/aim.test.ts) · [Shot tests](../../test/core2/fire.test.ts)
+- D7.3 | Sustained fire grows bloom up to the cap. Pausing starts recovery after the delay, with the same behavior during live hold-fire. [Bloom and firing tests](../../test/core2/fire.test.ts)
+- D8.3 | The shared live shot resolver uses `bulletPath`, which stops every designed round and test class 4 at stone or sandbags. A fired round intersecting stone resolves as a miss at the first blocking contact. [Bullet path tests](../../test/core2/los.test.ts) · [Shot tests](../../test/core2/fire.test.ts)
+- D10.1 | Live steps confirm that an eligible target is fired on once settling completes and hit chance meets the weapon threshold. Hidden and out-of-sight targets receive no automatic shots. [Automatic firing tests](../../test/core2/fire.test.ts)
+- E8.1 | A ground advantage of at least 3 m applies 1.15 to base accuracy and to the weapon range curve, including the cutoff used by live hit chance. Target acquisition retains the separate sight limit. [Height test](../../test/core2/vision.test.ts) · [Aim tests](../../test/core2/aim.test.ts)
+- E10.1 | Automatic targeting follows the documented aiming, distance-band and exposure priorities, retains eligible targets, and resolves ties by ID. The tested selector runs in the live aim stage. [Target rule](ACCURACY.md#target-rule) · [Aim tests](../../test/core2/aim.test.ts)
+
 ## S003 partial evidence
 
 ### B6.1 · Sprint and refill are tested in the live simulation, and roll and climb costs are tested with action fixtures. Playable roll and climb movement is pending. [Stamina tests](../../test/core2/stamina.test.ts)
@@ -36,10 +45,10 @@
 
 ### B6.3 · Applying heavy and overload flags raises all three stamina costs in tests. Equipment still needs to supply those flags. [Stamina tests](../../test/core2/stamina.test.ts)
 
-### C3.1 · Stance speeds and footstep radii are exercised in the simulation. The distinct visibility and accuracy values are tested as data and still need to be applied by those systems. [Movement tests](../../test/core2/move.test.ts)
+## S005 partial evidence
 
-## S004 partial evidence
+### D10.2 · The simulation holds fire for 120 live ticks with a tapped, visible target and fires on release. The player-facing toggle is pending. [Hold-fire test](../../test/core2/fire.test.ts)
 
-### D8.3 · `bulletPath` stops every designed round and the maximum test penetration class at stone and sandbags. Live firing still needs to call this path. [Bullet path tests](../../test/core2/los.test.ts)
+### D10.3 · Live tap inputs override automatic targeting until the foe dies, surrenders or stays hidden for two seconds. Screen-space tapping is pending. [Tap targeting test](../../test/core2/aim.test.ts)
 
-### E8.1 · The tested height factor returns 1.15 for a ground advantage of at least 3 m. Live shooting accuracy and range still need to apply it. [Height factor test](../../test/core2/vision.test.ts)
+### D10.4 · Available modes, live mode switching, shot counts and bloom are tested. Ammunition consumption is pending. [Mode data tests](../../test/core2/weapons-data.test.ts) · [Firing tests](../../test/core2/fire.test.ts)
