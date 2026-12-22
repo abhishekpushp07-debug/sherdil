@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.20 [SOL] [T1] Check seconds-to-kill
 - [x] P037.21 [ASTRA] [T5] Bench it in a crowd
 - [x] P037.27 [SOL] [T1] Separate pale blades from snow in overhead view
-- [ ] P037.22 [SOL] [T5] Look at the range pictures
+- [x] P037.22 [SOL] [T5] Look at the range pictures
 - [ ] P037.23 [SOL] [T5] Write the as-built note
 - [ ] P037.24 [SOL] [T1] Run the izzat check on new text
 - [ ] P037.25 [SOL] [T2] Phase gate: Weapon: Bayonet Ghera
