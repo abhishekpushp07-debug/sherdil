@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.20 [SOL] [T1] Give the soldier sprite a gear setting
 - [x] P038.21 [SOL] [T5] Draw the jacket on the soldier
 - [x] P038.22 [SOL] [T5] Draw the helmet on the soldier
-- [ ] P038.23 [SOL] [T1] Add passive number strings in three languages
+- [x] P038.23 [SOL] [T1] Add passive number strings in three languages (repaired)
 - [ ] P038.24 [SOL] [T5] Put the translated stat lines on cards
 - [ ] P038.25 [SOL] [T2] Phase gate: the three passives
 
@@ -229,7 +229,7 @@ If stuck: The sprite is drawn facing right and then rotated, so place the highli
 ### P038.23  Add passive number strings in three languages   [SOL] [T1]
 Goal:   The three passive number labels exist in all three languages, each under 30 characters.
 Read:   src/core/data/strings.ts, test/app/cards.test.ts
-Change: src/core/data/strings.ts, test/app/cards.test.ts
+Change: src/core/data/strings.ts, test/app/cards.test.ts, design/data.json
 Do:     1. Write the test "strings: passive stats" for card.num.guard, card.num.maxhp and card.num.regen. 2. Assert three non-empty entries under 30 characters for each. 3. Word them as damage blocked percent, total health and health per second. 4. Fix only entries that fail or say something else.
 Check:  npm run test:one -- "strings: passive stats"
 Expect: 1 pass, 0 fail

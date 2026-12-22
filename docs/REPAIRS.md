@@ -278,3 +278,5 @@ P038.17 | missing file | was: test/core.test.ts | now: test/rules/passives.test.
 P038.18 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Isolate the new passive check from the existing large core suite.
 
 P038.19 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Isolate the new passive check from the existing large core suite.
+
+P038.23 | missing file | was: src/core/data/strings.ts, test/app/cards.test.ts | now: src/core/data/strings.ts, test/app/cards.test.ts, design/data.json. Retain the same labels in the checked translation snapshot.

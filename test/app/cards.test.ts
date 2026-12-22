@@ -57,6 +57,18 @@ test('cards: number labels exist', () => {
   }
 });
 
+test('strings: passive stats', () => {
+  const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
+    strings: Record<string, readonly string[]>;
+  };
+  for (const key of ['card.num.guard', 'card.num.maxhp', 'card.num.regen']) {
+    const row = STRINGS[key];
+    assert.equal(row?.length, 3, key);
+    assert.ok(row?.every(label => label.trim().length > 0 && label.length < 30), key);
+    assert.deepEqual(design.strings[key], row, key);
+  }
+});
+
 test('cards: passive totals', () => {
   const world = createWorld(missionById(1), 9, loadoutFor([], 0));
   applyChoice(world, { kind: 'passive', id: 'jacket', toLevel: 1 });
