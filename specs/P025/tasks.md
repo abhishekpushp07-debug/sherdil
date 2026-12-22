@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.12 [SOL] [T5] Open pause with the back key
 - [x] P025.26 [SOL] [T1] Ignore repeated and modified navigation keys
 - [x] P025.13 [ASTRA] [T5] Pause when the app goes away
-- [ ] P025.14 [SOL] [T1] Keep cards safe under pause
+- [x] P025.14 [SOL] [T1] Keep cards safe under pause
 - [ ] P025.15 [SOL] [T1] Ask once before restart
 - [ ] P025.16 [SOL] [T5] Restart the mission on yes
 - [ ] P025.17 [SOL] [T5] Leave the mission with no rewards

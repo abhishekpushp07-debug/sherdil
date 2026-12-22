@@ -1,3 +1,5 @@
+import type { Status } from '../core/types.ts';
+
 export type PauseState =
   | { readonly kind: 'running' }
   | { readonly kind: 'paused' }
@@ -42,4 +44,8 @@ export function countdownNumber(state: PauseState): 3 | 2 | 1 | null {
   if (state.kind !== 'countdown') return null;
   const number = Math.ceil(state.seconds - COUNTDOWN_EPSILON);
   return number === 3 || number === 2 || number === 1 ? number : null;
+}
+
+export function cardsShown(status: Status, state: PauseState): boolean {
+  return status === 'choosing' && worldRuns(state);
 }

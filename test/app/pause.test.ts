@@ -1,7 +1,10 @@
+import { createWorld } from '../../src/core/sim.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { checkLevelUp } from '../../src/core/levelup.ts';
 import { watchBack } from '../../src/platform/page.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
+import { cardsShown, countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
 
 test('pause: only running lets the world move', () => {
   assert.equal(worldRuns({ kind: 'running' }), true);
@@ -76,4 +79,18 @@ test('pause: hidden app opens the panel even mid-countdown', () => {
     assert.deepEqual(first, { kind: 'paused' });
     assert.equal(pauseStep(first, 'open'), first);
   }
+});
+
+test('pause: same cards after resume with no battlefield ticks', () => {
+  const w = createWorld(missionById(6), 17, expectedLoadout(6));
+  w.p.xp = 10;
+  checkLevelUp(w);
+  const before = structuredClone(w);
+  const paused = pauseStep({ kind: 'running' }, 'open');
+  const countdown = pauseStep(paused, 'resume');
+  assert.equal(cardsShown(w.status, paused), false);
+  assert.equal(cardsShown(w.status, countdown), false);
+  assert.equal(cardsShown(w.status, tickCountdown(countdown, 3)), true);
+  assert.equal(cardsShown('playing', { kind: 'running' }), false);
+  assert.deepEqual(w, before);
 });

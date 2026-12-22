@@ -1,4 +1,4 @@
-import { pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
+import { cardsShown, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
 import { gateTicks } from '../app/pause-time.ts';
 import { drawPause, pauseAreas, pauseHit, type PauseAction } from '../app/pause-view.ts';
 import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts';
@@ -438,7 +438,7 @@ function draw(now: number): void {
       if (valley.available()) button(L(valley.modeLabel()), 110, 1148, 500, 88, valley.switchView, '#294558');
       return;
     }
-    if (world.status === 'choosing') {
+    if (cardsShown(world.status, pauseState)) {
       drawCards(c, cardViews, L, selection.kind === 'chosen' ? selection.index : -1, cardScale);
       if (selection.kind === 'idle' && pick < 0) {
         for (const i of [0, 1, 2] as const) {
@@ -945,7 +945,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       const action = pauseHit(pauseState, x, y);
       if (action) return pauseAction(action);
     }
-    if (screen.at === 'play' && world?.status === 'choosing') return selectUpgrade(cardHit(x, y));
+    if (screen.at === 'play' && world && cardsShown(world.status, pauseState)) return selectUpgrade(cardHit(x, y));
     if (screen.at === 'play' && world?.status === 'playing' && hudHit(x, y) === 'pause') {
       play('pickup');
       return pause();
@@ -1093,7 +1093,7 @@ addEventListener('keydown', (e) => {
   }
   if (screen.at !== 'play') return;
   if (world?.status === 'playing') held.add(e.key.toLowerCase());
-  if (world?.status === 'choosing') selectUpgrade(keyCard(e.key, dev));
+  if (world && cardsShown(world.status, pauseState)) selectUpgrade(keyCard(e.key, dev));
 });
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); });
 watchContext(canvas, () => {
