@@ -23,7 +23,11 @@ class N002IntegrationProbeTest {
         val seen = mutableListOf<Pair<Long, Long?>>()
         val rules = Rules.BASE.with(Stage.INPUT) { seen += it.tick to it.controls.tap }
         val clock = GameClock(rules, range().world(seed = 7))
-        for ((nanos, input) in frames) clock.advance(nanos, input)
+        val taps = ArrayDeque<Long>()
+        for ((nanos, input) in frames) {
+            input.tap?.let { taps.addLast(it) }
+            clock.advance(nanos, { input.copy(tap = taps.removeFirstOrNull()) })
+        }
         return seen
     }
 
