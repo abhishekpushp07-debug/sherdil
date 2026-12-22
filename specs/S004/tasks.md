@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
 - [x] S004.01 [STD] [T1] Put the cover kinds in data
-- [ ] S004.02 [STD] [T1] Say which round passes what
+- [x] S004.02 [STD] [T1] Say which round passes what
 - [ ] S004.03 [STD] [T1] Build scenarios from cover kinds
 - [ ] S004.04 [STD] [T1] Break breakable cover
 - [ ] S004.05 [STD] [T1] Name the eye and cover heights

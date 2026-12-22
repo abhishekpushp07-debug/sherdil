@@ -73,3 +73,16 @@ export const COVER_KINDS = {
 } as const satisfies Record<string, { height: CoverHeight; material: CoverMaterial; hp: number }>;
 
 export type CoverKind = keyof typeof COVER_KINDS;
+
+// The base game classes end at 3. The later ammunition bonus adds one class.
+export const MAX_PEN_CLASS = 4;
+export const MATERIAL_CLASS = {
+  wood: 1,
+  tin: 1,
+  ice: 1,
+  thinwall: 2,
+  steel: 3,
+  sandbag: 9,
+  stone: 9,
+  earth: 9,
+} as const satisfies Record<CoverMaterial, number>;

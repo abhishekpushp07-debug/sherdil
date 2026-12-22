@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import type { CoverKind } from '../../src/core2/data/index.ts';
+import type { CoverKind, CoverMaterial } from '../../src/core2/data/index.ts';
 import type { Cover, Shape } from '../../src/core2/types.ts';
 
 test('cover: 15 kinds match the table', async () => {
@@ -34,4 +34,24 @@ test('cover: 15 kinds match the table', async () => {
 
   assert.throws(() => makeCover('constructor' as CoverKind, { kind: 'circle', x: 4, y: 5, r: 2 }, 1),
     /Unknown cover kind constructor/);
+});
+
+test('cover: penetration follows the material table', async () => {
+  const { MATERIAL_CLASS } = await import('../../src/core2/data/index.ts');
+  const { penetrates } = await import('../../src/core2/cover.ts');
+  const { materials }: { materials: Record<CoverMaterial, number> } = JSON.parse(
+    readFileSync(new URL('../../design2/cover.json', import.meta.url), 'utf8'),
+  );
+  const thresholds = { wood: 1, tin: 1, ice: 1, thinwall: 2, steel: 3, sandbag: 9, stone: 9, earth: 9 };
+  assert.deepEqual(materials, thresholds);
+  assert.deepEqual(MATERIAL_CLASS, thresholds);
+
+  for (const material of Object.keys(thresholds) as CoverMaterial[]) {
+    for (const pen of [0, 1, 2, 3, 4]) {
+      assert.equal(penetrates(material, pen), pen >= thresholds[material], `${material}, class ${pen}`);
+    }
+    for (const pen of [-1, 1.5, 5, 9, NaN, Infinity]) {
+      assert.equal(penetrates(material, pen), false, `${material}, invalid class ${pen}`);
+    }
+  }
 });
