@@ -6,10 +6,20 @@ function clampSoldierAxis(position: number, size: number): number {
   return Math.max(SOLDIER_RADIUS, Math.min(position, size - SOLDIER_RADIUS));
 }
 
-export function move({ soldier, size }: World2, { mx, my, sprint, stance: requestedStance }: Input2): void {
+export function move({ soldier, size, tick }: World2, { mx, my, sprint, stance: requestedStance }: Input2): void {
   const push = Math.sqrt(mx * mx + my * my);
   const { stance } = soldier;
-  const runOrSprint = sprint && requestedStance === null ? 'sprint' : 'run';
+  const canSprint = stance === 'stand' && requestedStance === null;
+  const full = canSprint && push >= STICK2.full;
+  // Count centered ticks only. The second full push keeps the gesture armed while held.
+  if (full) {
+    soldier.lastFullTick = tick;
+  } else {
+    soldier.tapArmed = canSprint && push < STICK2.walk && soldier.lastFullTick != null
+      && tick - soldier.lastFullTick <= STICK2.doublePushTicks;
+    if (!soldier.tapArmed) soldier.lastFullTick = null;
+  }
+  const runOrSprint = (canSprint && sprint) || (full && soldier.tapArmed) ? 'sprint' : 'run';
   soldier.gait = push < STICK2.walk ? 'still' : stance === 'stand' && push >= STICK2.run ? runOrSprint : 'walk';
   let scale = 0;
   if (soldier.gait !== 'still') {

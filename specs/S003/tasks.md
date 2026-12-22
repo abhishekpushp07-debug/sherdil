@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.02 [MAX] [T1] Pick walk or run from the stick (repaired)
 - [x] S003.03 [STD] [T1] Move slowly crouched and prone
 - [x] S003.04 [STD] [T1] Sprint at six metres a second
-- [ ] S003.05 [MAX] [T1] Sprint by pushing full twice
+- [x] S003.05 [MAX] [T1] Sprint by pushing full twice (repaired)
 - [ ] S003.06 [STD] [T1] Crouch in a quarter second
 - [ ] S003.07 [STD] [T1] Go prone in 0.6 seconds
 - [ ] S003.08 [STD] [T1] Block firing during a change
@@ -70,7 +70,7 @@ If stuck: Stamina limits come in a later pocket of this phase.
 ### S003.05  Sprint by pushing full twice   [MAX] [T1]
 Goal:   Releasing a full push and pushing full again within 0.3 s sprints until the push eases.
 Read:   src/core2/move.ts, src/core2/types.ts
-Change: src/core2/move.ts, src/core2/types.ts, test/core2/move.test.ts
+Change: src/core2/move.ts, src/core2/types.ts, src/core2/data/index.ts, test/core2/move.test.ts
 Do:     1. Write the test "move: double full push sprints": full 0.2 s, centre 0.2 s, full gives sprint; a 0.5 s gap does not; easing to 0.8 ends it. 2. Keep lastFullTick and tapArmed on the soldier; full means push 0.95 or more, released means under 0.15. 3. Sprint ends when push drops under 0.95 unless the button is held.
 Check:  npm run test:one -- "move: double full push sprints"
 Expect: 1 pass, 0 fail

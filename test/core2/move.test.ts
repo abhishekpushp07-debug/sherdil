@@ -101,3 +101,60 @@ test('move: sprint needs standing and a strong push', () => {
   step2(world, { ...sprint, stance: 'crouch' });
   assert.ok(world.soldier.gait === 'run' || world.soldier.gait === 'walk');
 });
+
+test('move: double full push sprints', () => {
+  function controls() {
+    const world = createWorld2(SCENARIOS.range(), 7);
+    function push(mx: number, ticks = 1, sprint = false) {
+      for (let i = 0; i < ticks; i++) step2(world, { ...NEUTRAL, mx, sprint });
+      return world.soldier.gait;
+    }
+    return { push, soldier: world.soldier };
+  }
+
+  const { push, soldier } = controls();
+  assert.equal(push(1, 6), 'run');
+  assert.equal(push(0, 6), 'still');
+  const start = soldier.pos.x;
+  assert.equal(push(1), 'sprint');
+  assert.equal(controls().push(1), 'run');
+  assert.equal(push(1, 29), 'sprint');
+  assert.ok(Math.abs(soldier.pos.x - start - 6) < 0.001);
+  assert.equal(push(0.8), 'run');
+  assert.equal(push(1), 'run');
+
+  for (const gap of [9, 10, 15]) {
+    const { push } = controls();
+    assert.equal(push(0.95, 30), 'run');
+    assert.equal(push(0.149, gap), 'still');
+    const gait = gap <= 9 ? 'sprint' : 'run';
+    assert.equal(push(0.95), gait);
+    assert.equal(push(1, 12), gait);
+  }
+
+  for (const partial of [0.15, 0.8, 0.949]) {
+    const { push } = controls();
+    assert.equal(push(1), 'run');
+    push(partial);
+    assert.equal(push(1), 'run');
+  }
+
+  const button = controls();
+  button.push(1);
+  button.push(0);
+  assert.equal(button.push(1), 'sprint');
+  assert.equal(button.push(0.8, 1, true), 'sprint');
+  assert.equal(button.push(1), 'run');
+  assert.equal(button.push(1, 1, true), 'sprint');
+  assert.equal(button.push(1), 'run');
+
+  for (const stance of ['crouch', 'prone'] as const) {
+    const { push, soldier } = controls();
+    push(1);
+    push(0);
+    soldier.stance = stance;
+    assert.equal(push(1), 'walk');
+    soldier.stance = 'stand';
+    assert.equal(push(1), 'run');
+  }
+});
