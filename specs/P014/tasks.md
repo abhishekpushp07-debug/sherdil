@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.01 [SOL] [T0] Describe screens and elements as types
 - [x] P014.02 [SOL] [T1] Reject unknown kinds and missing fields
 - [x] P014.03 [SOL] [T1] Reject boxes outside the picture
-- [ ] P014.04 [SOL] [T1] Load the real screen list
+- [x] P014.04 [SOL] [T1] Load the real screen list
 - [ ] P014.05 [SOL] [T1] Draw panels and text
 - [ ] P014.06 [SOL] [T1] Draw a button
 - [ ] P014.07 [SOL] [T1] Draw a bar

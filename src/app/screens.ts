@@ -1,3 +1,4 @@
+import screenData from '../../design/screens.json' with { type: 'json' };
 import { VIEW } from '../core/data/arsenal.ts';
 
 export type Box = {
@@ -78,3 +79,7 @@ export function loadScreens(data: unknown): ScreenLoad {
   }
   return { kind: 'ok', screens };
 }
+
+const shipped = loadScreens(screenData);
+if (shipped.kind === 'error') throw new Error(`design/screens.json: ${shipped.message}`);
+export const SCREENS = shipped.screens;
