@@ -15,7 +15,8 @@ interface Terrain {
 
     /**
      * How far along the line it first comes down to this height above the ground, looking only from start to end, or null.
-     * Both ends are above sea level. This answer samples the ground, so a terrain with sharp edges needs its own.
+     * Both ends are above sea level. This answer samples the ground every quarter metre, so it is slow and can miss a sharp edge.
+     * Zones have an exact answer below, and a mountain mesh needs its own too.
      */
     fun meets(from: Vec2, fromZ: Double, to: Vec2, toZ: Double, above: Double, start: Double = 0.0, end: Double = 1.0): Double? {
         val steps = max(1, ceil(distance(from, to) * (end - start) / SAMPLE_METRES).toInt())
@@ -30,9 +31,6 @@ interface Terrain {
         const val SAMPLE_METRES = 0.25
     }
 }
-
-/** Shorter shares of a line than this are only rounding between two shapes that share an edge. */
-private const val SLIVER = 1e-12
 
 class ZoneTerrain(zones: List<Zone>) : Terrain {
     private val zones = zones.toList()

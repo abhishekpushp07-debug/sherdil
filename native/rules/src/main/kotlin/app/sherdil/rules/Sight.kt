@@ -2,7 +2,6 @@ package app.sherdil.rules
 
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 
 /** Cover this close in front of a target shelters whatever is lower than its top. */
@@ -14,9 +13,6 @@ private const val HIGH_GROUND_FACTOR = 1.15
 private const val LAMP_METRES = 10.0
 private const val SOLDIER_SIGHT = 340.0
 private const val HALVED = 0.5
-
-/** A line that reaches a corner within this share of its length touches it. */
-private const val CORNER = 1e-12
 
 /** How far along the line it first touches the shape, from 0 to 1, or null. Starting inside gives 0. */
 fun crossing(from: Vec2, to: Vec2, shape: Shape): Double? {
@@ -32,7 +28,7 @@ private fun touches(from: Vec2, to: Vec2, shape: Shape): Boolean {
     val dy = to.y - from.y
     val enter = shape.enter(from, dx, dy)
     val leave = shape.leave(from, dx, dy)
-    return enter <= leave + CORNER && enter <= 1.0 && leave >= 0.0
+    return enter <= leave + SLIVER && enter <= 1.0 && leave >= 0.0
 }
 
 private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
@@ -53,19 +49,20 @@ private fun obstructed(
         if (terrain.level && min(eye, target) > height) continue
         // A man can always look and shoot out of the piece he touches.
         val near = crossing(from, to, piece.shape)?.takeIf { it > 0.0 } ?: continue
-        val behind = crossing(to, from, piece.shape) ?: continue
-        val sheltered = behind * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground, farGround) &&
-            target <= height + terrain.height(between(to, from, behind))
-        val at = terrain.meets(from, eye, to, target, height, near, max(near, 1 - behind)) ?: if (sheltered) near else continue
+        val far = piece.shape.leave(from, to.x - from.x, to.y - from.y).coerceIn(near, 1.0)
+        // Just inside the far face, so an edge shared with a zone never counts the ground beyond it.
+        val sheltered = (1 - far) * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground, farGround) &&
+            target <= height + terrain.height(between(from, to, far - SLIVER))
+        val at = terrain.meets(from, eye, to, target, height, near, far) ?: if (sheltered) near else continue
         if (contacts == null) return true
         contacts += Contact(at, piece)
     }
     return !contacts.isNullOrEmpty()
 }
 
-/** Where the ground itself stops the line, or null. */
+/** Where the line goes below the ground, or null. Unlike cover, bare ground does not stop a line that only touches it. */
 private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
-    if (terrain.level) null else terrain.meets(from, terrain.height(from) + fromHeight, to, terrain.height(to) + toHeight, above = 0.0)
+    if (terrain.level) null else terrain.meets(from, terrain.height(from) + fromHeight, to, terrain.height(to) + toHeight, above = -2 * HAIR)
 
 fun lineOfSight(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
     !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null) && world.groundStop(from, fromHeight, to, toHeight) == null
