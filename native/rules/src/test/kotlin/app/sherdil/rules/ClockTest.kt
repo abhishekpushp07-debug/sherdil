@@ -1,0 +1,84 @@
+package app.sherdil.rules
+
+import app.sherdil.rules.scenarios.SCENARIOS
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class ClockTest {
+    private val range = SCENARIOS.getValue("range")()
+    private val draws = Rules.BASE.with(Stage.AI) { it.rng.next() }
+    private val east = Input(mx = 1.0)
+    private val second = 1_000_000_000L
+
+    private fun clock() = GameClock(draws, range.world(seed = 7))
+
+    /** Sixty seconds of frames at one display rate. */
+    private fun play(framesPerSecond: Int, between: (GameClock) -> Unit = {}): GameClock {
+        val clock = clock()
+        val frames = 6 * framesPerSecond
+        for (frame in 0 until frames) {
+            // Whole nanoseconds that add up exactly to six seconds.
+            clock.advance(6 * second * (frame + 1) / frames - 6 * second * frame / frames, east)
+            between(clock)
+        }
+        return clock
+    }
+
+    @Test
+    fun `Clock · every display rate gives the same thirty steps a second`() {
+        val results = listOf(24, 30, 60, 90, 120, 144).associateWith { play(it).world }
+        assertEquals(setOf(180L), results.values.map { it.tick }.toSet())
+        assertEquals(1, results.values.map { it.fingerprint() }.toSet().size)
+    }
+
+    @Test
+    fun `Clock · each completed tick is delivered once, in order`() {
+        val clock = clock()
+        val seen = mutableListOf<Long>()
+        repeat(20) { clock.advance(second / 10, east) { seen += it.tick } }
+        assertEquals((1L..60L).toList(), seen)
+        clock.advance(0, east) { seen += it.tick }
+        assertEquals(60, seen.size)
+    }
+
+    @Test
+    fun `Clock · a negative advance changes nothing and says so`() {
+        val clock = play(60)
+        clock.advance(second / 45, east)
+        val before = clock.world.fingerprint() to clock.fraction
+        val refused = clock.advance(-1, Input(my = 1.0))
+        assertEquals(0, refused.steps)
+        assertEquals("Time ran backwards by 1 ns", refused.problem)
+        assertEquals(before, clock.world.fingerprint() to clock.fraction)
+        assertEquals(0, clock.advance(Long.MIN_VALUE, east).steps)
+        assertNull(clock.advance(1, east).problem)
+    }
+
+    @Test
+    fun `Clock · a long stall is cut short and says so`() {
+        val clock = clock()
+        val stalled = clock.advance(second, east)
+        assertEquals(GameClock.MAX_STEPS, stalled.steps)
+        assertNotNull(stalled.problem)
+        assertEquals(GameClock.MAX_STEPS.toLong(), clock.world.tick)
+        assertEquals(1, clock.advance(second / 30 + 1, east).steps)
+        assertEquals(GameClock.MAX_STEPS, clock.advance(Long.MAX_VALUE, east).steps)
+    }
+
+    @Test
+    fun `Clock · pausing again and again costs no draw and no tick`() {
+        val steady = play(60)
+        val paused = play(60) { clock ->
+            clock.paused = true
+            assertEquals(Advance(0), clock.advance(5 * second, Input(my = 1.0)))
+            clock.paused = false
+            clock.paused = true
+            clock.paused = false
+        }
+        assertEquals(steady.world.tick, paused.world.tick)
+        assertEquals(steady.world.fingerprint(), paused.world.fingerprint())
+        assertEquals(steady.fraction, paused.fraction)
+    }
+}
