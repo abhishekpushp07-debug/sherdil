@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { shouldOffer } from '../../src/app/revive.ts';
+import { offerStart, offerTick, shouldOffer, type Offer } from '../../src/app/revive.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
@@ -18,4 +18,22 @@ test('revive offer: only on first death with an ad ready', () => {
   assert.equal(shouldOffer({ ...world, status: 'playing' }, true), false);
   assert.equal(shouldOffer({ ...world, p: { ...world.p, hp: 1 } }, true), false);
   assert.equal(shouldOffer({ ...world, revived: true }, true), false);
+});
+
+test('revive offer: times out after five seconds', () => {
+  const offer = offerStart();
+  assert.deepEqual(offer, { kind: 'waiting', left: 5 });
+  assert.deepEqual(offerTick(offer, 1.5), { kind: 'waiting', left: 3.5 });
+  assert.deepEqual(offerTick(offer, 5), { kind: 'refused' });
+  assert.equal(offerTick(offer, -1), offer);
+  assert.equal(offerTick(offer, NaN), offer);
+
+  let frames: Offer = offer;
+  for (let frame = 0; frame < 299; frame++) frames = offerTick(frames, 1 / 60);
+  assert.equal(frames.kind, 'waiting');
+  assert.deepEqual(offerTick(frames, 1 / 60), { kind: 'refused' });
+
+  for (const state of [{ kind: 'accepted' }, { kind: 'refused' }] as const) {
+    assert.equal(offerTick(state, 10), state);
+  }
 });
