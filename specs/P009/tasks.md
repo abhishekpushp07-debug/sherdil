@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P009 Replay: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.23 [SOL] [T5] Write the replay document
 - [x] P009.27 [ASTRA] [T1] Shorten frequent gaps in long replays
 - [x] P009.24 [SOL] [T5] Write measured log sizes
-- [ ] P009.25 [SOL] [T2] Phase gate: converge phase 9
+- [x] P009.25 [SOL] [T2] Phase gate: converge phase 9
 
 ### P009.01  Define the input log type   [SOL] [T1]
 Goal:   An InputLog type holds everything needed to play a run again.
@@ -272,3 +274,10 @@ Do:     Reserve extension codes for two-tick and short gaps. Preserve decoding o
 Check:  npm run test:one -- "replay: short gaps"
 Expect: No loss of precision or ticks. The Mission 10 replay stays under 20480 bytes.
 If stuck: Keep zero gaps, card picks and long gaps in their original representation.
+
+## Phase evidence
+
+- The replay tests in `test/app/replay.test.ts` compare end fingerprints on missions 1, 6 and 10. The boss case also checks health during battle. P009.26 covers repeated quantisation, and P009.04 updated the reference outcomes once for these rules.
+- The five-minute mission 8 run took 10,750 bytes. Mission 10 first exceeded the file check. P009.27 saved space by using shorter gap codes and compared every unpacked input to the original.
+- Both `tools/replay.ts` commands and four measured results appear in `docs/REPLAY.md`. All four runs matched. The broken file cases include an absent file and malformed JSON with a single plain error.
+- `src/web/main.ts` records play before each step. A browser run ended at tick 2373 with 60 kills, and the saved test capture reproduced that outcome in the CLI. Only the latest packed log stays in app memory.
