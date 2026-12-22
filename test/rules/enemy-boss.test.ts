@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { hurtEnemy } from '../../src/core/combat.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { bossShielded, spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { EnemyDef } from '../../src/core/types.ts';
 
@@ -34,4 +36,29 @@ test('boss: health on arrival', () => {
     assert.equal(boss.hp, hp, `mission ${id}`);
     assert.equal(boss.maxHp, hp, `mission ${id} maximum health`);
   }
+});
+
+function fresh(id = 1) {
+  const mission = missionById(id);
+  return createWorld({ ...mission, boxes: [], obstacles: [], placed: [], waves: [] }, 7, expectedLoadout(id));
+}
+
+test('boss: brain one', () => {
+  const w = fresh();
+  const { x, y } = w.p.pos;
+  const boss = spawn(w, 'boss', { x: x + 300, y }, 0, false);
+  const left = spawn(w, 'bunker', { x: x + 100, y: y + 100 }, 0, false);
+  const right = spawn(w, 'bunker', { x: x + 300, y: y + 100 }, 0, false);
+  const start = boss.hp;
+
+  assert.ok(bossShielded(w));
+  hurtEnemy(w, boss, 500);
+  assert.equal(boss.hp, start);
+  left.hp = 0;
+  hurtEnemy(w, boss, 500);
+  assert.equal(boss.hp, start);
+  right.hp = 0;
+  assert.equal(bossShielded(w), false);
+  hurtEnemy(w, boss, 500);
+  assert.equal(boss.hp, start - 500);
 });
