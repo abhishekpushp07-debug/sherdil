@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.02 [SOL] [T1] Test the level 1 firing pattern
 - [x] P034.03 [SOL] [T1] Test the level 8 firing pattern
 - [x] P034.04 [SOL] [T1] Test that it waits when nothing is near
-- [ ] P034.05 [SOL] [T1] Test range and the night limit
+- [x] P034.05 [SOL] [T1] Test range and the night limit
 - [ ] P034.06 [SOL] [T1] Test that the blast stays where it was thrown
 - [ ] P034.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P034.08 [SOL] [T5] Measure real damage per second

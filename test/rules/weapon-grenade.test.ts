@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
-import { step } from '../../src/core/sim.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -77,4 +80,45 @@ test('grenade: waits with no target', () => {
   }
   assert.equal(throws, 1);
   assert.equal(world.blasts.length, 1);
+});
+
+function placeDummy(world: World, dx: number, dy: number) {
+  const dummy = spawn(world, 'sipahi', { x: world.p.pos.x + dx, y: world.p.pos.y + dy }, 0, false);
+  dummy.hp = dummy.maxHp = 1000;
+  return dummy;
+}
+
+test('grenade: range and night limit', () => {
+  const day = grenadeRange();
+  const night = createWorld(missionById(5), 1999, { weapons: ['grenade'], passives: [], saathi: [] });
+  night.p.weapons.insas = 0;
+  night.p.weapons.grenade = 1;
+  night.goal.flare = 0;
+
+  for (const [world, limit, beyond] of [[day, 340, 341], [night, 250, 300]] as const) {
+    world.enemies = [];
+    const outside = placeDummy(world, beyond, 0);
+    // Exercise only throwing and blasts so waves, movement and flares cannot change the shot.
+    for (let tick = 0; tick < 3 / DT; tick++) {
+      fireWeapons(world);
+      updateBlasts(world);
+    }
+    assert.equal(grenadeTriggers(world), 0);
+    assert.equal(outside.hp, outside.maxHp);
+
+    outside.pos.x = world.p.pos.x + limit;
+    world.p.cd.grenade = 0;
+    fireWeapons(world);
+    assert.equal(grenadeTriggers(world), 0, 'the target must be strictly inside the limit');
+
+    outside.pos.x = world.p.pos.x + beyond;
+    const inside = placeDummy(world, limit - 1, 0);
+    world.p.cd.grenade = 0;
+    fireWeapons(world);
+    assert.equal(grenadeTriggers(world), 1);
+    assert.deepEqual(world.blasts[0]?.pos, inside.pos);
+    for (let tick = 0; tick < 30 && world.blasts.length > 0; tick++) updateBlasts(world);
+    assert.equal(inside.maxHp - inside.hp, 26);
+    assert.equal(outside.maxHp - outside.hp, 26, 'blast damage can reach beyond aimed range');
+  }
 });
