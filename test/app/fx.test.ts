@@ -6,7 +6,7 @@ import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
-import { BLOOD, boomPose, drawBursts, drawHurt, drawStains, fxNew, fxStep, setBlood, stainAlpha } from '../../src/render/fx.ts';
+import { BLOOD, boomPose, drawBursts, drawHurt, drawStains, fxNew, fxStep, hurtAlpha, setBlood, stainAlpha } from '../../src/render/fx.ts';
 import { PAL, type Ctx } from '../../src/render/paint.ts';
 
 const kill = (kind: EnemyKind = 'sipahi'): GameEvent => ({ type: 'kill', kind, pos: { x: 60, y: 90 } });
@@ -177,4 +177,23 @@ test('fx: shake depends on size', () => {
   const label = STRINGS['settings.shake'];
   assert.equal(label?.length, 3);
   assert.ok(label?.every(value => value.trim().length > 0));
+});
+
+test('fx: hurt glow lasts 0.35 seconds', () => {
+  assert.deepEqual([0, 0.175, 0.35].map(hurtAlpha), [0, 0.275, 0.55]);
+
+  const fx = fxNew();
+  const hit: GameEvent = { type: 'hurt', amount: 8 };
+  fxStep(fx, [hit]);
+  const first = hurtAlpha(fx.hurt);
+  assert.equal(first, hurtAlpha(0.35 - DT));
+  for (let tick = 1; tick < 6; tick++) fxStep(fx, []);
+  assert.ok(hurtAlpha(fx.hurt) < first);
+
+  fxStep(fx, [hit]);
+  assert.equal(hurtAlpha(fx.hurt), first);
+  for (let tick = 1; tick < 10; tick++) fxStep(fx, []);
+  assert.ok(hurtAlpha(fx.hurt) > 0);
+  fxStep(fx, []);
+  assert.equal(hurtAlpha(fx.hurt), 0);
 });

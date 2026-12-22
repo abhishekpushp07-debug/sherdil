@@ -38,6 +38,7 @@ const BOOM_SECONDS = 0.4;
 const BLAST_SHAKE = 5;
 const BIG_BLAST_SHAKE = 9;
 const HIT_SHAKE = 4;
+const HURT_SECONDS = 0.35;
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
@@ -108,7 +109,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
         break;
       case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
       case 'hurt':
-        fx.hurt = 0.35;
+        fx.hurt = HURT_SECONDS;
         if (fx.shakeOn) fx.shake = Math.max(fx.shake, HIT_SHAKE);
         break;
       case 'radio': fx.radio = { key: e.key, age: 0 }; break;
@@ -164,8 +165,17 @@ export function drawBursts(c: Ctx, fx: Fx, cam: Vec): void {
   }
 }
 
+export function hurtAlpha(hurt: number): number {
+  return 0.55 * clamp(hurt / HURT_SECONDS, 0, 1);
+}
+
 export function drawHurt(c: Ctx, fx: Fx): void {
-  if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
+  if (fx.hurt <= 0) return;
+  const gradient = c.createRadialGradient(360, 640, 380, 360, 640, 760);
+  gradient.addColorStop(0, 'rgba(214,48,49,0)');
+  gradient.addColorStop(1, `rgba(214,48,49,${hurtAlpha(fx.hurt)})`);
+  c.fillStyle = gradient;
+  c.fillRect(0, 0, VIEW.w, VIEW.h);
 }
 
 export function setBlood(fx: Fx, on: boolean): void {
