@@ -50,9 +50,17 @@ test('valley uniforms: player and four allies share each palette while foes and 
       assert.deepEqual(mesh.geometry.index!.array, base.index!.array);
       if (i === 0) continue;
       const uv = mesh.geometry.getAttribute('uv');
+      // The pack uses the same webbing atlas as the three role bands, but its
+      // straps follow the uniform palette. Identify the bands by their joints.
+      const skinIndices = mesh.geometry.getAttribute('skinIndex');
+      const joints = new Set<string>();
       for (let k = 0; k < uv.count; k++) if (uv.getX(k) > .875) {
+        const joint = mesh.skeleton.bones[skinIndices.getX(k)]!.name;
+        if (joint !== 'head' && !joint.endsWith('.upperArm')) continue;
+        joints.add(joint);
         for (let j = 0; j < 3; j++) assert.equal(colour[k * 3 + j], original[k * 3 + j], id);
       }
+      assert.deepEqual([...joints].sort(), ['head', 'left.upperArm', 'right.upperArm']);
     }
     world.p.passives.helmet = world.p.passives.jacket = 1;
     player.update(world);
