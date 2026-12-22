@@ -179,10 +179,27 @@ private fun wear(world: World, item: Item, row: ItemRow) {
 
 private val ArmourLevel.number get() = ordinal + 1
 
+/** How close he must pass to pick rounds up by walking, in metres. */
+private const val WALK_OVER = 1.0
+
 /** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
 private fun Soldier.takesByWalking(row: ItemRow): Boolean {
     val calibre = row.calibre ?: return false
     return Slot.entries.any { this[it]?.weapon?.accepts(calibre) == true } && room(row) > 0
+}
+
+/** Rounds that fit a gun he carries go into the reserve without a press. What does not fit stays where it is. */
+internal fun walkOver(world: World) {
+    val soldier = world.soldier
+    if (soldier.hp <= 0.0) return
+    var index = 0
+    while (index < world.items.size) {
+        val item = world.items[index]
+        val row = if (soldier.near(item, WALK_OVER)) itemRow(item.itemId) else null
+        if (row != null && soldier.takesByWalking(row)) takeIntoPack(world, item)
+        // An empty pile has left the list, and the next one stands in its place.
+        if (world.items.getOrNull(index) === item) index++
+    }
 }
 
 /** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */

@@ -346,4 +346,48 @@ class LootTest {
         assertEquals(3, prints.toSet().size)
         for ((original, copy) in prints) assertEquals(original, copy)
     }
+
+    @Test
+    fun `Loot · walking over carried ammo takes it`() {
+        for (free in listOf(null, 5)) {
+            val world = world(lying(3, "ammo_5.56_ball", 4.0, count = 30))
+            // 45 points of rounds and this load leave exactly 5.
+            world.soldier.ammo.take(Calibre.MM9, 26)
+            if (free != null) world.soldier.bag += listOf(Stack("frag", 4), Stack("frag", 1))
+            var reachedAt: Long? = null
+            while (world.tick < 90 && world.soldier.ammo[Calibre.MM556] == 90) {
+                rules.step(world, Input(mx = 1.0))
+                if (reachedAt == null && distance(world.soldier.pos, Vec2(34.0, 110.0)) <= 1.0) reachedAt = world.tick
+            }
+            assertTrue(world.tick - reachedAt!! < 9, "Later than 9 ticks")
+            val taken = if (free == null) 30 else 10
+            assertEquals(90 + taken, world.soldier.ammo[Calibre.MM556])
+            assertEquals(listOf(Event.Picked("ammo_5.56_ball", taken)), world.picked())
+            assertEquals(if (free == null) emptyList() else listOf(Triple(3L, "ammo_5.56_ball", 20)), world.ground())
+            repeat(60) {
+                rules.step(world, Input())
+                assertEquals(emptyList(), world.events.filterIsInstance<Event.PackRefused>(), "Walking never complains")
+            }
+        }
+    }
+
+    @Test
+    fun `Loot · two piles underfoot share the room, and only within 1 metre`() {
+        val world = world(lying(3, "ammo_5.56_ap", 1.0, 40), lying(4, "ammo_9mm_ball", -0.5, 10), lying(5, "ammo_5.56_ball", 0.2, 40), lying(6, "ammo_5.56_ball", 1.01, 9))
+        world.soldier.pack = 1
+        rules.step(world, Input())
+        assertEquals(listOf(Triple(5L, "ammo_5.56_ball", 20), Triple(6L, "ammo_5.56_ball", 9)), world.ground())
+        assertEquals(listOf(150, 36), listOf(Calibre.MM556, Calibre.MM9).map { world.soldier.ammo[it] })
+    }
+
+    @Test
+    fun `Loot · a press on rounds underfoot takes them once and a dead man takes none`() {
+        val world = world(lying(3, "ammo_5.56_ball", 0.5, 30))
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf(Event.Picked("ammo_5.56_ball", 30)), world.picked())
+        assertEquals(120, world.soldier.ammo[Calibre.MM556])
+        val dead = world(lying(3, "ammo_5.56_ball", 0.5, 30))
+        rules.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.step(dead, Input())
+        assertEquals(1, dead.items.size)
+    }
 }
