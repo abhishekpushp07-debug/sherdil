@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P037 Weapon: Bayonet Ghera: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.22 [SOL] [T5] Look at the range pictures
 - [x] P037.23 [SOL] [T5] Write the as-built note
 - [x] P037.24 [SOL] [T1] Run the izzat check on new text
-- [ ] P037.25 [SOL] [T2] Phase gate: Weapon: Bayonet Ghera
+- [x] P037.25 [SOL] [T2] Phase gate: Weapon: Bayonet Ghera
 
 ### P037.01  Check Bayonet Ghera numbers against the design   [SOL] [T1]
 Goal:   A test proves all eight levels of the Bayonet Ghera in the code equal the design table.
@@ -272,3 +274,10 @@ Do:     Draw a dark contour behind the existing 36 px blade. Keep angle, reach, 
 Check:  LOOK: node tools/shots.ts weapons then inspect bayonet levels 1, 4 and 8.
 Expect: Each grip leads into visible steel on snow, with no change to the rules.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/weapon-bayonet.test.ts checks all eight levels, contact arcs, cooldowns, visibility, upgrades and actual damage. Six repairs were needed because the original cards assumed a projectile weapon and continuous time. The alternate checks exercise real collisions and the 30 Hz clock.
+- docs/asbuilt/weapon-bayonet.md records stationary damage of 6.13 and 51.60 outside tolerance. Following a blade yields 21.87 and 90.00 against references of 24 and 100. Keep the fixed-target exception for P097.
+- The range shows two, four and six outlined blades. The design tests check effects, sounds, haptics, unlock, hint and Izzat.
+- docs/BASELINE.md retains all three 200-opponent percentiles. All three pass the tail budget despite an individual 100.713 ms outlier.
