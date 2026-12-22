@@ -35,4 +35,39 @@ class SightTest {
             }
         }
     }
+
+    @Test
+    fun `Los · segments cross circles and boxes`() {
+        val circle = Shape.Circle(5.0, 4.0, 1.0)
+        val box = Shape.Box(4.0, 3.0, 3.0, 2.0)
+        val left = Vec2(0.0, 4.0)
+        val right = Vec2(10.0, 4.0)
+        val centre = Vec2(5.0, 4.0)
+        val edge = Vec2(4.0, 4.0)
+        for (shape in listOf(circle, box)) {
+            assertEquals(0.4, crossing(left, right, shape))
+            assertEquals(if (shape == circle) 0.4 else 0.3, crossing(right, left, shape))
+            assertEquals(3.0 / 8, crossing(Vec2(5.0, 8.0), Vec2(5.0, 0.0), shape))
+            // It ends on the edge, or starts on it or inside.
+            assertEquals(1.0, crossing(left, edge, shape))
+            for (start in listOf(edge, centre)) for (end in listOf(left, start)) assertEquals(0.0, crossing(start, end, shape))
+            // Grazing one side counts.
+            assertEquals(if (shape == circle) 0.5 else 0.4, crossing(Vec2(0.0, 3.0), Vec2(10.0, 3.0), shape))
+            // It stops short, points away, passes beside, or has no length.
+            assertNull(crossing(left, Vec2(3.99, 4.0), shape))
+            assertNull(crossing(Vec2(3.0, 4.0), left, shape))
+            assertNull(crossing(Vec2(0.0, 2.0), Vec2(10.0, 2.0), shape))
+            assertNull(crossing(Vec2(3.0, 0.0), Vec2(3.0, 8.0), shape))
+            assertNull(crossing(left, left, shape))
+        }
+        // This diagonal touches only the corner of the box, and the next one passes just outside it.
+        assertEquals(0.5, crossing(Vec2(1.0, 6.0), Vec2(7.0, 0.0), box))
+        assertNull(crossing(Vec2(1.0, 5.99), Vec2(7.0, -0.01), box))
+
+        // A very long line still tells a graze from a miss.
+        fun across(y: Double) = crossing(Vec2(5 - 1e6, y), Vec2(5 + 1e6, y), circle)
+        assertNull(across(3 - 1e-8))
+        assertEquals(0.5, across(3.0))
+        assertTrue(checkNotNull(across(3 + 1e-8)) in 0.499999999..<0.5)
+    }
 }
