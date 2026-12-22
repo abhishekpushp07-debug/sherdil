@@ -4,6 +4,8 @@ Candidate `5e20dae42d13f15fa213d9d8dc8a741ff46f3758` on `claude/sherdil-native`.
 
 On JDK 17 and Gradle 8.9 the existing `ReplayTest` case matching `Fingerprint*same inputs*` passed in an isolated copy. All four additional [Kotlin examples](N002IntegrationProbeTest.kt) compiled and failed on that candidate.
 
+The same five checks ran against `75685f8f869b30d022c1e69fc1246581a8b5c721` after the combat changes. The fingerprint check passed again and all four examples produced the same failures.
+
 | Case | Observation | Required behavior |
 |---|---|---|
 | Terminal callback | Zero HP, then frames of 100 ms and 34 ms. The world stopped at tick 1. The clock reported 3 then 1 steps and published the same loss four times. | Report 1 then 0 steps and one loss. Count only ticks the simulation completed. |
