@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateShots } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -199,4 +200,15 @@ test('lmg: damage is counted under its name', () => {
   assert.ok(damage > 0);
   assert.equal(world.stats.byWeapon.lmg, damage);
   assert.equal(world.stats.damageDealt, damage);
+});
+
+test('lmg: seconds to kill match', () => {
+  // The nominal single-target estimate assumes one round from each ring hits.
+  for (const [level, enemy, expected] of [[1, 'sipahi', 3], [8, 'bhaari', 4]] as const) {
+    const row = WEAPONS.lmg.levels[level - 1];
+    assert.ok(row);
+    const damagePerSecond = row.damage / row.cooldown;
+    const seconds = ENEMIES[enemy].hp / damagePerSecond;
+    assert.equal(Math.round(seconds * 10) / 10, expected, `level ${level} against ${enemy}`);
+  }
 });
