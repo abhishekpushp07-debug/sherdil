@@ -3,6 +3,7 @@ package app.sherdil.ai.n026
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
@@ -18,6 +19,7 @@ import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /** Every amount that moves morale. The Sardar's 40 and the two break points are authored, the rest are our choices. */
 object Nerve {
@@ -126,10 +128,13 @@ class Morale : Part {
     internal fun weigh(world: World) {
         for ((id, squad) in squads) {
             val men = world.foes.filter { it.hostile && squadOf[it.id] == id }
-            var cost = world.events.count { it is Event.Kill && squadOf[it.target] == id } * Nerve.DEATH / squad.size
+            val fallen = world.events.filterIsInstance<Event.Kill>().filter { squadOf[it.target] == id }
+            var cost = fallen.sumOf { if (world.foe(it.target)?.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size }
             val hit = world.events.any { it is Event.Hit && it.who == world.soldier.id && squadOf[it.target] == id }
             if (hit && men.isNotEmpty() && squad.crossfire(world.tick, world.soldier.pos, centreOf(men))) cost += Nerve.CROSSFIRE
-            squad.morale = max(0.0, squad.morale - cost)
+            // A living Sardar stops the fall at his floor. He never lifts a squad that is already lower.
+            val floor = if (men.any { it.kind == FoeKind.SARDAR }) min(squad.morale, Nerve.SARDAR_FLOOR) else 0.0
+            squad.morale = max(floor, squad.morale - cost)
         }
     }
 

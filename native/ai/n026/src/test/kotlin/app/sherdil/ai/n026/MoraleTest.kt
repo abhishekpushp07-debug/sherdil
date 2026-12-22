@@ -160,4 +160,52 @@ class MoraleTest {
         tick { shoot(spread[0], by = world.foe(other)!!) }
         assertEquals(100.0, morale(1), "Only the soldier's own hits count")
     }
+
+    @Test
+    fun `Morale · the sardar holds and his fall shakes`() {
+        val led = squad(1, FoeKind.SARDAR, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI)
+        val leaderless = squad(2, size = 5)
+        tick()
+        assertEquals(listOf<Double?>(100.0, 100.0), listOf(morale(1), morale(2)))
+        for (losses in 1..4) tick {
+            kill(led[losses])
+            kill(leaderless[losses])
+        }
+        assertEquals(36.0, morale(1), "Four of five at 16 each")
+        assertEquals(36.0, morale(2))
+        Morale.of(world)[1]!!.morale = 40.0
+        val late = world.addFoe(FoeKind.BANDOOKCHI, Vec2(45.0, 30.0))
+        val later = world.addFoe(FoeKind.BANDOOKCHI, Vec2(46.0, 30.0))
+        below.squads = listOf(Roster(1, led + late + later), Roster(2, leaderless))
+        tick {
+            kill(late)
+            kill(leaderless[0])
+        }
+        assertEquals(listOf<Double?>(31.0, 20.0), listOf(morale(1), morale(2)), "Only the squad with a leader holds")
+        Morale.of(world)[1]!!.morale = 20.0
+        tick { kill(later) }
+        assertEquals(20.0, morale(1), "He keeps it from falling, he does not lift it")
+
+        Morale.of(world)[1]!!.morale = 90.0
+        tick { kill(led[0]) }
+        assertEquals(50.0, morale(1), "Forty, and no share on top")
+        Morale.of(world)[1]!!.morale = 31.0
+        val last = world.addFoe(FoeKind.BANDOOKCHI, Vec2(47.0, 30.0))
+        below.squads = listOf(Roster(1, led + last))
+        tick { kill(last) }
+        assertEquals(15.0, morale(1), "Nobody holds them now")
+    }
+
+    @Test
+    fun `Morale · a sardar who falls with his men holds nobody`() {
+        val men = squad(1, FoeKind.SARDAR, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI)
+        tick { men.drop(1).forEach { kill(it) } }
+        assertEquals(40.0, morale(1))
+        tick { kill(men[0]) }
+        assertEquals(0.0, morale(1))
+
+        val others = squad(2, FoeKind.SARDAR, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI)
+        tick { others.take(3).reversed().forEach { kill(it) } }
+        assertEquals(20.0, morale(2), "Forty for him and twenty for each of the two")
+    }
 }
