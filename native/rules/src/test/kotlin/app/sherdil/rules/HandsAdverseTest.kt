@@ -349,6 +349,31 @@ class HandsAdverseTest {
     }
 
     @Test
+    fun `Reload · a foe who appears between rounds is shot at once and the next round waits`() {
+        for (weapon in listOf(Weapon.SHOTGUN, Weapon.SNIPER)) {
+            val world = field(foes = arrayOf(Vec2(30.0, 55.0)))
+            world.foes.single().hp = 1e6
+            val gun = world.hold(Slot.LONG0, weapon, 0)
+            val calibre = weapon.calibre!!
+            val before = world.soldier.ammo[calibre]
+            world.play(1, Input(reload = true, holdFire = true))
+            val each = reloadTicks(weapon)
+            for (tick in 2..2 * each) {
+                assertTrue(world.play(1, Input(holdFire = true)).none { it is Event.Shot })
+                assertEquals(tick / each, gun.rounds, "$weapon at tick $tick")
+            }
+            // Part of the third round is lost with the shot, but the round itself is not.
+            world.play(each / 2, Input(holdFire = true))
+            val events = world.play(2)
+            assertEquals(1, events.count { it is Event.Shot }, "$weapon")
+            assertEquals(1, events.count { it is Event.ReloadCancelled }, "$weapon")
+            assertNull(world.soldier.action)
+            assertEquals(1, gun.rounds, "$weapon")
+            assertEquals(before - 2, world.soldier.ammo[calibre], "$weapon")
+        }
+    }
+
+    @Test
     fun `Reload · a belt can be given up at exactly half and never one tick later`() {
         for ((done, given) in listOf(90 to true, 91 to false, 179 to false)) {
             val world = field()
@@ -643,6 +668,24 @@ class HandsAdverseTest {
     }
 
     @Test
+    fun `Reload · dying in the middle moves no round and finishes nothing`() {
+        for (weapon in guns) for (left in listOf(1, 2, reloadTicks(weapon) / 2)) {
+            val world = field()
+            val gun = world.hold(if (weapon.type == WeaponClass.PISTOL) Slot.SIDE else Slot.LONG0, weapon, 0)
+            val reserve = world.soldier.ammo[weapon.calibre!!]
+            world.play(1, Input(reload = true))
+            world.play(reloadTicks(weapon) - 1 - left)
+            assertEquals(left, assertNotNull(world.soldier.action).ticksLeft)
+            world.soldier.hp = 0.0
+            val events = world.play(3)
+            assertEquals(Status.LOST, world.status)
+            assertEquals(0, gun.rounds, "$weapon killed with $left ticks left")
+            assertEquals(reserve, world.soldier.ammo[weapon.calibre])
+            assertTrue(events.none { it is Event.ReloadDone }, "$weapon killed with $left ticks left")
+        }
+    }
+
+    @Test
     fun `Slots · a dead soldier drops, takes, draws and reloads nothing`() {
         val asks = listOf(Input(drop = true), Input(swap = Slot.SIDE), Input(reload = true), Input(take = 0))
         for (ask in asks) for (reloading in listOf(false, true)) {
@@ -666,6 +709,24 @@ class HandsAdverseTest {
     }
 
     // Rulings on held buttons, borrowed reloads and the warning
+
+    @Test
+    fun `Reload · a reload dies when another gun, even a twin, is suddenly in his hand`() {
+        for (weapon in listOf(Weapon.INSAS, Weapon.AK, Weapon.LMG, Weapon.SHOTGUN)) for (left in listOf(1, 5)) {
+            val world = field()
+            val old = world.hold(Slot.LONG0, Weapon.INSAS.takeIf { weapon.feed == Feed.CLOSED_BOLT } ?: weapon, 0)
+            world.play(1, Input(reload = true))
+            world.play(reloadTicks(old.weapon) - 1 - left)
+            val other = world.newGun(weapon, 0)
+            world.soldier[Slot.LONG0] = other
+            val calm = Calibre.entries.map { world.soldier.ammo[it] }
+            val events = world.play(left + 1)
+            assertEquals(listOf(0, 0), listOf(old.rounds, other.rounds), "$weapon with $left ticks left")
+            assertEquals(calm, Calibre.entries.map { world.soldier.ammo[it] })
+            assertNull(world.soldier.action, "$weapon")
+            assertTrue(events.none { it is Event.ReloadDone }, "$weapon")
+        }
+    }
 
     @Test
     fun `Slots · the last kill draws no pistol for a foe who gave up or is out of sight`() {
