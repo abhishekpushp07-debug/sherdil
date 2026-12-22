@@ -74,7 +74,7 @@ test('ads: busy means not ready', async () => {
 });
 
 test('ads: banned screens', () => {
-  assert.deepEqual(NO_AD_SCREENS, ['tribute', 'title', 'story', 'flag']);
+  assert.deepEqual(NO_AD_SCREENS, ['tribute', 'title', 'story', 'flag', 'credits']);
   assert.ok(Object.isFrozen(NO_AD_SCREENS));
   for (const id of [...NO_AD_SCREENS, ' Title ', '', '   ']) assert.equal(canShowAd(id), false, id);
   assert.equal(Reflect.apply(canShowAd, null, []), false);

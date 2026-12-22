@@ -1,4 +1,4 @@
-export const NO_AD_SCREENS: readonly string[] = Object.freeze(['tribute', 'title', 'story', 'flag']);
+export const NO_AD_SCREENS: readonly string[] = Object.freeze(['tribute', 'title', 'story', 'flag', 'credits']);
 
 export function canShowAd(screenId: string): boolean {
   if (typeof screenId !== 'string') return false;

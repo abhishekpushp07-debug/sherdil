@@ -6,6 +6,7 @@ import { afterWin, canSkip, creditsRoll, endingNext, flagBands, flagPose, GROUND
 import { newSave } from '../../src/app/save.ts';
 import { pop, push, replace, top } from '../../src/app/stack.ts';
 import { setFor } from '../../src/app/story.ts';
+import { canShowAd } from '../../src/platform/ads.ts';
 import { play, SFX } from '../../src/web/audio.ts';
 
 test('flag: unfold takes two seconds', () => {
@@ -181,4 +182,9 @@ test('endings: replay returns to credits', () => {
     const replay = push(['credits'], plan.show);
     assert.equal(top(pop(replay)), plan.returnTo);
   }
+});
+
+test('ads: never on flag, story or credits', () => {
+  for (const id of ['flag', 'story', 'credits', 'tribute', 'title']) assert.equal(canShowAd(id), false, id);
+  assert.equal(canShowAd('win'), true);
 });

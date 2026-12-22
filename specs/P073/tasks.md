@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.18 [SOL] [T1] Roll credits after the homecoming card
 - [x] P073.19 [SOL] [T5] Add replay buttons to credits (repaired)
 - [x] P073.20 [SOL] [T1] Make replay change nothing
-- [ ] P073.21 [SOL] [T1] Block ads during the endings
+- [x] P073.21 [SOL] [T1] Block ads during the endings (repaired)
 - [ ] P073.22 [SOL] [T1] Allow skip only after two seconds
 - [ ] P073.23 [SOL] [T1] Apply the skip wait to cards and credits
 - [ ] P073.24 [SOL] [T1] Test every ending trigger
@@ -211,7 +211,7 @@ If stuck: The story controller already has a replay mode that marks nothing.
 ### P073.21  Block ads during the endings   [SOL] [T1]
 Goal:   canShowAd answers no for flag, story and credits.
 Read:   src/platform/ads.ts, test/app/endings.test.ts
-Change: src/platform/ads.ts, test/app/endings.test.ts
+Change: src/platform/ads.ts, test/app/ads.test.ts, test/app/endings.test.ts
 Do:     1. Write the test "ads: never on flag, story or credits" in test/app/endings.test.ts. 2. Assert canShowAd is false for those three ids and for tribute and title. 3. Add credits to NO_AD_SCREENS; add no second rule.
 Check:  npm run test:one -- "ads: never on flag, story or credits"
 Expect: 1 pass, 0 fail

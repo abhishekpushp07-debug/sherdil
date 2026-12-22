@@ -1040,3 +1040,5 @@ P072.20 | missing file | Group pure Endless wave checks in test/rules/endless-wa
 P073.11 | missing file | Main supplies the existing localizer to the flag controller. The caption fits without changing the box.
 
 P073.19 | missing file | The localized labels are in the design mirror already. Test both button gates.
+
+P073.21 | missing file | Keep the original exact ad list test in sync with the credits guard.
