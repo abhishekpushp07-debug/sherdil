@@ -53,6 +53,7 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
       hp: PLAYER2.hp, stamina: PLAYER2.stamina, lockTicks: 0,
     },
     foes: scenario.foes.map(createFoe),
+    visible: [],
     civilians: [],
     items: scenario.items.map((item) => ({ ...item, pos: { ...item.pos } })),
     cover,

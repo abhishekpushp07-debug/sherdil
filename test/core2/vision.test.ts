@@ -266,3 +266,19 @@ test('vision: cone, range, stance and cover all count', async () => {
   assert.equal(spotted(), false);
   assert.equal(seenBySoldier(), false);
 });
+
+test('vision: new worlds have independent sight lists', () => {
+  const scenario = SCENARIOS.range();
+  const first = createWorld2(scenario, 7);
+  const second = createWorld2(scenario, 7);
+  assert.equal(first.visible.length, 0);
+  assert.equal(second.visible.length, 0);
+  assert.notEqual(first.visible, second.visible);
+
+  const [foe] = first.foes;
+  assert.ok(foe);
+  first.visible.push(foe.id);
+  assert.deepEqual(first.visible, [foe.id]);
+  assert.deepEqual(second.visible, []);
+  assert.deepEqual(createWorld2(scenario, 7).visible, []);
+});

@@ -20,7 +20,7 @@ test('types: the eight core shapes exist', () => {
   const seed = 7;
   const world: World2 = {
     tick: 0, seed, rng: rngNew(seed), nextId: cover.id + 1, size: { w: 10, h: 6 }, soldier,
-    foes: [foe], civilians: [], items: [item], cover: [cover], zones: [zone],
+    foes: [foe], visible: [], civilians: [], items: [item], cover: [cover], zones: [zone],
     weather: 'clear', lights: [],
     events: [event], status: 'playing',
   };

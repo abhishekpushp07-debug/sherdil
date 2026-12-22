@@ -24,6 +24,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.17 [STD] [T1] Set sight range by weather
 - [x] S004.18 [STD] [T1] See fully beside a lamp (repaired)
 - [x] S004.19 [MAX] [T1] Answer who can see whom
+- [x] S004.30 [STD] [T1] Initialize an independent sight list per world
 - [ ] S004.20 [STD] [T1] Keep the soldier sight list
 - [ ] S004.21 [STD] [T1] Make a sight test ground
 - [ ] S004.22 [MAX] [T5] Draw cones and blocked rays
@@ -302,3 +303,12 @@ Do:     1. Write the test "vision: new worlds have independent environment defau
 Check:  npm run test:one -- "vision: new worlds have independent environment defaults"
 Expect: 1 pass, 0 fail
 If stuck: Scenario overrides and copies arrive in S004.15.
+
+### S004.30  Initialize an independent sight list per world   [STD] [T1]
+Goal:   Every World2 has a required, initially empty visibility list that belongs to that world.
+Read:   src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts
+Change: src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts, test/core2/vision.test.ts
+Do:     1. Write the test "vision: new worlds have independent sight lists" to check empty lists and independence after a mutation. 2. Initialize the required visible array in createWorld2 and the existing typed world fixture without weakening its assertions.
+Check:  npm run test:one -- "vision: new worlds have independent sight lists"
+Expect: 1 pass, 0 fail
+If stuck: The senses system fills the list in S004.20.

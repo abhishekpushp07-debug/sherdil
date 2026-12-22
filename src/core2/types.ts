@@ -69,6 +69,7 @@ export type World2 = {
   size: { w: number; h: number };
   soldier: Soldier;
   foes: Foe[];
+  visible: number[];
   civilians: Civilian[];
   items: Item[];
   cover: Cover[];
