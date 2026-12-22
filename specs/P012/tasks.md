@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.05 [SOL] [T1] Keep clear of notches and bars
 - [x] P012.06 [SOL] [T1] Turn a touch into game coordinates
 - [x] P012.07 [SOL] [T1] Check two tall phone sizes
-- [ ] P012.08 [SOL] [T1] Check a tablet and a small phone
+- [x] P012.08 [SOL] [T1] Check a tablet and a small phone
 - [ ] P012.09 [SOL] [T1] Check a desktop window with insets
 - [ ] P012.10 [SOL] [T1] Read screen size and insets
 - [ ] P012.11 [SOL] [T1] Report resize and rotation

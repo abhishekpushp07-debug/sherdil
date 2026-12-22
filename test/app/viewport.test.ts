@@ -17,6 +17,12 @@ function checkRoundTrips(view: View): void {
   }
 }
 
+function checkBounds(view: View, width: number, height: number): void {
+  assert.ok(view.x >= -tolerance && view.y >= -tolerance);
+  assert.ok(view.x + 720 * view.scale <= width + tolerance);
+  assert.ok(view.y + 1280 * view.scale <= height + tolerance);
+}
+
 test('viewport: fits a 360 by 640 screen', () => {
   assert.deepEqual(fit(360, 640), { scale: 0.5, x: 0, y: 0 });
 });
@@ -68,9 +74,18 @@ test('viewport: transform holds on tall phones', () => {
     near(view.scale, scale);
     near(view.x, 0);
     near(view.y, y);
-    assert.ok(view.x >= -tolerance && view.y >= -tolerance);
-    assert.ok(view.x + 720 * view.scale <= width + tolerance);
-    assert.ok(view.y + 1280 * view.scale <= height + tolerance);
+    checkBounds(view, width, height);
+    checkRoundTrips(view);
+  }
+});
+
+test('viewport: transform holds on tablet and small', () => {
+  for (const [width, height, scale, x] of [[768, 1024, 0.8, 96], [320, 568, 0.44375, 0.25]] as const) {
+    const view = fit(width, height);
+    near(view.scale, scale);
+    near(view.x, x);
+    near(view.y, 0);
+    checkBounds(view, width, height);
     checkRoundTrips(view);
   }
 });
