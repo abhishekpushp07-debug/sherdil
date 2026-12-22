@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -50,6 +51,8 @@ class DamageTest {
         assertEquals(null, late.copy().vest, "A copy must not mend a broken vest")
 
         val bhaari = world.foes.first { it.kind == FoeKind.BHAARI }
+        bhaari.helmet = null
+        assertEquals(null, bhaari.copy().helmet, "A copy must not mend a broken helmet")
         bhaari.vest = bhaari.vest?.copy(left = 1.0)
         assertEquals(240.0, ground.world(seed = 7).foes.first { it.kind == FoeKind.BHAARI }.vest?.left, "Each world has its own armour")
     }
@@ -65,6 +68,23 @@ class DamageTest {
             assertEquals(null to level.newHelmet(), dressed(Kit(helmet = level)))
         }
         assertEquals(null to null, plain.world(seed = 7).soldier.let { it.vest to it.helmet })
+    }
+
+    @Test
+    fun `Damage · every state of armour has its own fingerprint`() {
+        val plain = Scenario(id = "wardrobe", size = Size(9.0, 9.0), soldier = Vec2(4.0, 4.0))
+        val piece = Armour(ArmourLevel.ONE, left = 50.0)
+        val wardrobes = listOf(
+            null to null, piece to null, null to piece, piece to piece,
+            piece.copy(left = 49.0) to null, piece.copy(level = ArmourLevel.TWO) to null,
+        )
+        val prints = wardrobes.map { (vest, helmet) ->
+            val world = plain.world(seed = 7)
+            world.soldier.vest = vest
+            world.soldier.helmet = helmet
+            world.fingerprint()
+        }
+        assertEquals(wardrobes.size, prints.toSet().size)
     }
 
     /** The soldier and one bare foe with the given health, ten metres apart. */
@@ -118,11 +138,84 @@ class DamageTest {
         applyHit(world, shot)
         assertEquals(910.0 to null, foe.hp to foe.vest, "The last hit is softened only by what was left")
 
-        // In binary, 0.8 less 0.7 less 0.1 is not quite zero. That dust is not a vest.
-        foe.vest = Armour(ArmourLevel.ONE, left = 0.8)
-        applyHit(world, shot.copy(damage = 0.7 / 0.3))
-        applyHit(world, shot.copy(damage = 0.1 / 0.3))
+        // 25 hits of 4.8 use up 120 exactly, but in binary a speck is left over. That is not a vest.
+        foe.vest = ArmourLevel.ONE.newVest()
+        repeat(25) { applyHit(world, shot.copy(damage = 16.0)) }
         assertEquals(null, foe.vest)
+    }
+
+    // A function name cannot hold a full stop, so the display name carries the exact words.
+    @Test
+    @DisplayName("Damage · a head hit counts 2.2 before the helmet")
+    fun `a head hit counts more before the helmet`() {
+        val headshot = shot.copy(damage = 27.0, head = true)
+        fun lost(hit: Hit, vest: ArmourLevel? = null, helmet: ArmourLevel? = null): Double {
+            val world = duel()
+            world.foes[0].vest = vest?.newVest()
+            world.foes[0].helmet = helmet?.newHelmet()
+            applyHit(world, hit)
+            return 1000.0 - world.foes[0].hp
+        }
+        val table = listOf(null to 59.4, ArmourLevel.ONE to 41.58, ArmourLevel.TWO to 35.64, ArmourLevel.THREE to 26.73)
+        for ((helmet, damage) in table) assertEquals(damage, lost(headshot, helmet = helmet), 1e-9, "Helmet $helmet")
+        assertEquals(59.4, lost(headshot, vest = ArmourLevel.THREE), 1e-9, "A vest does not cover the head")
+        assertEquals(27.0, lost(headshot.copy(head = false), helmet = ArmourLevel.THREE), 1e-9, "A helmet does not cover the body")
+
+        val world = duel()
+        val foe = world.foes[0]
+        foe.vest = ArmourLevel.ONE.newVest()
+        foe.helmet = ArmourLevel.ONE.newHelmet()
+        val broken = List(5) {
+            world.events.clear()
+            applyHit(world, headshot)
+            world.events.filterIsInstance<Event.ArmourBroken>()
+        }
+        // Each hit wears off 17.82, so the fifth finds only 8.72 of the 80 left.
+        assertEquals(List(4) { emptyList<Event>() } + listOf(listOf(Event.ArmourBroken(5, ArmourPiece.HELMET))), broken)
+        assertEquals(1000.0 - 5 * 59.4 + 80.0, foe.hp, 1e-9)
+        assertEquals(ArmourLevel.ONE.newVest() to null, foe.vest to foe.helmet)
+    }
+
+    @Test
+    @DisplayName("Damage · helmet three survives one .338 head hit")
+    fun `helmet three survives one sniper head hit`() {
+        val sniped = shot.copy(damage = 220.0, weapon = Weapon.SNIPER, head = true)
+        val whole = ArmourLevel.THREE.newHelmet()
+        fun after(hit: Hit, helmet: Armour?, hp: Double = 100.0): World {
+            val world = duel(hp)
+            world.foes[0].helmet = helmet
+            applyHit(world, hit)
+            return world
+        }
+        fun World.told() = events.map { it::class.simpleName }
+
+        val world = after(sniped, whole)
+        val foe = world.foes[0]
+        assertEquals(1.0 to null, foe.hp to foe.helmet)
+        assertEquals(listOf("Hit", "ArmourBroken"), world.told())
+        assertEquals(99.0, world.events.filterIsInstance<Event.Hit>().single().damage)
+        applyHit(world, sniped)
+        assertEquals(0.0, foe.hp, "The second one kills")
+
+        val deadly = mapOf(
+            "a worn helmet" to after(sniped, whole.copy(left = 229.0)),
+            "a lesser helmet" to after(sniped, ArmourLevel.TWO.newHelmet()),
+            "another calibre" to after(sniped.copy(weapon = Weapon.DMR), whole),
+            "a blast" to after(sniped.copy(cause = Cause.BLAST), whole),
+            "a body hit" to after(sniped.copy(head = false), whole),
+        )
+        for ((why, end) in deadly) assertEquals(0.0 to "Kill", end.foes[0].hp to end.told().last(), why)
+
+        val weak = after(sniped, whole, hp = 0.5)
+        assertEquals(0.5 to listOf("Hit", "ArmourBroken"), weak.foes[0].hp to weak.told(), "The helmet never heals")
+
+        // Half the force costs the helmet 133.1 and leaves 108.9, which this man survives without the rule.
+        val strong = after(sniped.copy(scale = 0.5), whole, hp = 420.0)
+        assertEquals(311.1, strong.foes[0].hp, 1e-9)
+        assertEquals(96.9, strong.foes[0].helmet?.left ?: 0.0, 1e-9)
+        // The same hit would kill this one, so the helmet gives all it has.
+        val saved = after(sniped.copy(scale = 0.5), whole)
+        assertEquals(1.0 to null, saved.foes[0].hp to saved.foes[0].helmet)
     }
 
     @Test
