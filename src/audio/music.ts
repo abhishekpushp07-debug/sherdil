@@ -141,3 +141,20 @@ export function makeLoop(name: TrackName, seed: number, fast = false): MusicLoop
   events.sort((a, b) => a.beat - b.beat);
   return { name, beats: LOOP_BEATS, once: false, events };
 }
+
+const envelopes = {
+  hold: { attack: 0.56, peak: 0.055, release: 0.84 },
+  flute: { attack: 0.055, peak: 0.072, release: 0.21 },
+  drum: { attack: 0.006, peak: 0.16, release: 0.105 },
+  bass: { attack: 0.032, peak: 0.052, release: 0.14 },
+  pluck: { attack: 0.012, peak: 0.065, release: 0.20 },
+  tick: { attack: 0.004, peak: 0.042, release: 0.072 },
+  high: { attack: 0.065, peak: 0.038, release: 0.42 },
+} as const satisfies Record<NoteEvent['kind'], { attack: number; peak: number; release: number }>;
+
+export function envelope(kind: NoteEvent['kind'], lengthSeconds: number) {
+  const length = Number.isFinite(lengthSeconds) ? Math.max(0, lengthSeconds) : 0;
+  const { attack, peak, release } = envelopes[kind];
+  const scale = Math.min(1, length / (attack + release));
+  return { attack: attack * scale, peak, release: release * scale };
+}

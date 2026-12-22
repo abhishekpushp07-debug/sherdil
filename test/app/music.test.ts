@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
-import { makeLoop, TRACKS } from '../../src/audio/music.ts';
-import type { TrackName } from '../../src/audio/music.ts';
+import { envelope, makeLoop, TRACKS } from '../../src/audio/music.ts';
+import type { NoteEvent, TrackName } from '../../src/audio/music.ts';
 
 test('music: six tracks with speed and notes', () => {
   assert.deepEqual(Object.keys(TRACKS), ['chowki', 'ladai', 'raat', 'sarhad', 'commander', 'jeet']);
@@ -111,4 +111,18 @@ test('music: jeet rises once', () => {
   for (const name of Object.keys(TRACKS) as TrackName[]) {
     if (name !== 'jeet') assert.equal(makeLoop(name, 71).once, false, name);
   }
+});
+
+test('music: envelope starts and ends near zero', () => {
+  const kinds: NoteEvent['kind'][] = ['hold', 'flute', 'drum', 'bass', 'pluck', 'tick', 'high'];
+  for (const kind of kinds) {
+    for (const seconds of [0.006, 0.05, 0.6, 10]) {
+      const shape = envelope(kind, seconds);
+      assert.ok(shape.attack > 0 && shape.release > 0 && shape.peak > 0 && shape.peak < 0.2);
+      assert.ok(shape.attack + shape.release <= seconds + 1e-12, kind);
+    }
+  }
+  assert.ok(envelope('hold', 3).attack > envelope('flute', 3).attack);
+  assert.ok(envelope('hold', 3).attack > envelope('drum', 3).attack);
+  assert.ok(envelope('pluck', 3).attack < envelope('bass', 3).attack);
 });
