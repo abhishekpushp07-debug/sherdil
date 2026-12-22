@@ -123,3 +123,21 @@ export function diffRows(oldRows: readonly Row[], newRows: readonly Row[]): RowD
     };
   });
 }
+
+export function parseArgs(argv: readonly string[]) {
+  const options = { seeds: 10, save: false, force: false };
+  for (let index = 0; index < argv.length; index++) {
+    switch (argv[index]) {
+      case '--seeds':
+        options.seeds = Number(argv[++index]);
+        if (!Number.isSafeInteger(options.seeds) || options.seeds < 1) {
+          throw new Error('--seeds requires a positive integer');
+        }
+        break;
+      case '--save': options.save = true; break;
+      case '--force-save': options.force = true; break;
+      default: throw new Error(`Unknown option: ${argv[index]}`);
+    }
+  }
+  return options;
+}

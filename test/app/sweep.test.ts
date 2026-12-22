@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
+import { parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
   const results = [
@@ -56,4 +56,13 @@ test('sweep diff: time from 100 to 130 shows plus 30 percent', () => {
   assert.deepEqual(change, { kind: 'diff', id: 1, before: old, after: next,
     wins: -1, secondsPercent: 30, pacePercent: null });
   assert.deepEqual(added, { kind: 'new', id: 2 });
+});
+
+test('sweep args: save is off unless --save is given', () => {
+  assert.deepEqual(parseArgs([]), { seeds: 10, save: false, force: false });
+  assert.deepEqual(parseArgs(['--seeds', '1', '--save']), { seeds: 1, save: true, force: false });
+  assert.deepEqual(parseArgs(['--force-save']), { seeds: 10, save: false, force: true });
+  assert.throws(() => parseArgs(['--seeds', '0']), /positive integer/);
+  assert.throws(() => parseArgs(['--seeds']), /positive integer/);
+  assert.throws(() => parseArgs(['--saev']), /Unknown option/);
 });

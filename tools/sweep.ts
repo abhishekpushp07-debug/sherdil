@@ -1,6 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MISSIONS } from '../src/core/data/missions.ts';
-import { diffRows, formatTable, fromJson, runRow, type Row } from './sweep-lib.ts';
+import { diffRows, formatTable, fromJson, parseArgs, runRow, toJson, type Row } from './sweep-lib.ts';
 
 const baselinePath = new URL('./sweep-last.json', import.meta.url);
 
@@ -34,14 +36,26 @@ function printTable(rows: readonly Row[], oldRows: readonly Row[] | undefined): 
   }
 }
 
+function saveTable(rows: readonly Row[], seeds: number): void {
+  const path = fileURLToPath(baselinePath);
+  const directory = mkdtempSync(path + '.tmp-');
+  const draft = join(directory, 'table.json');
+  try {
+    writeFileSync(draft, toJson(rows, seeds));
+    renameSync(draft, path);
+    console.log(`Wrote ${path}`);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 function main(): void {
-  const arg = process.argv.indexOf('--seeds');
-  const seeds = arg === -1 ? 10 : Number(process.argv[arg + 1]);
-  if (!Number.isSafeInteger(seeds) || seeds < 1) throw new Error('--seeds requires a positive integer');
+  const { seeds, save, force } = parseArgs(process.argv.slice(2));
   const oldRows = readTable();
   const start = performance.now();
   const rows = MISSIONS.map(mission => runRow(mission.id, seeds));
   printTable(rows, oldRows);
+  if (save || force) saveTable(rows, seeds);
   console.log(`Total seconds: ${((performance.now() - start) / 1000).toFixed(1)}`);
 }
 
