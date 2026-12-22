@@ -5,7 +5,7 @@ import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { MissionDef, WeaponDef, WeaponLevel } from '../../src/core/types.ts';
-import { checkEnemies, checkMissions, checkUnlocks, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
+import { checkEnemies, checkMissions, checkRewards, checkUnlocks, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
 
 test('validate: star unlocks are reachable', () => {
   const missions = [...MISSIONS, ENDLESS];
@@ -25,6 +25,19 @@ test('validate: star unlocks are reachable', () => {
     assert.equal(problems[0]?.id, stars);
     assert.match(problems[0]!.message, message);
   }
+});
+
+test('validate: reward chain matches the owner list', () => {
+  assert.deepEqual(checkRewards(MISSIONS), []);
+  const broken = MISSIONS.map((mission): MissionDef => {
+    if (mission.id === 1) return { ...mission, reward: { kind: 'weapon', id: 'sniper' } };
+    if (mission.id === 9) return { ...mission, reward: { kind: 'saathi', kinds: ['gunner'] } };
+    return mission;
+  });
+  const problems = checkRewards(broken);
+  assert.deepEqual(problems.map((problem) => problem.id), [1, 9]);
+  assert.match(problems[0]!.message, /expected weapon lmg, found weapon sniper/);
+  assert.match(problems[1]!.message, /expected saathi \["gunner","medic"\], found saathi \["gunner"\]/);
 });
 
 test('validate: clean data has no problems', () => {

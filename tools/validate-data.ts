@@ -2,7 +2,7 @@ import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
 import { ENEMIES } from '../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../src/core/data/missions.ts';
 import { STRINGS } from '../src/core/data/strings.ts';
-import type { EnemyDef, EnemyKind, MissionDef, WeaponDef, WeaponId } from '../src/core/types.ts';
+import type { EnemyDef, EnemyKind, MissionDef, Reward, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 export type Problem = { table: string; id: string | number; message: string };
 type Report = (message: string) => void;
@@ -145,8 +145,42 @@ export function checkUnlocks(unlocks: typeof STAR_UNLOCKS, missions: readonly Mi
   return problems;
 }
 
+const EARLY_REWARDS: readonly Reward[] = [
+  { kind: 'weapon', id: 'lmg' },
+  { kind: 'weapon', id: 'grenade' },
+  { kind: 'weapon', id: 'mortar' },
+  { kind: 'saathi', kinds: ['rifle'] },
+  { kind: 'saathi', kinds: ['marksman'] },
+  { kind: 'weapon', id: 'bayonet' },
+  { kind: 'weapon', id: 'bofors' },
+  { kind: 'passive', id: 'jacket' },
+  { kind: 'saathi', kinds: ['gunner', 'medic'] },
+  { kind: 'mode', id: 'endless' },
+];
+
+function rewardName(reward: Reward | undefined): string {
+  if (!reward) return 'missing';
+  if (reward.kind === 'coins') return `${reward.amount} coins`;
+  if (reward.kind === 'saathi') return `saathi ${JSON.stringify(reward.kinds)}`;
+  return `${reward.kind} ${reward.id}`;
+}
+
+export function checkRewards(missions: readonly MissionDef[]): Problem[] {
+  const problems: Problem[] = [];
+  for (const [index, reward] of EARLY_REWARDS.entries()) {
+    const id = index + 1;
+    const expected = rewardName(reward);
+    const found = rewardName(missions.find((mission) => mission.id === id)?.reward);
+    if (expected !== found) problems.push({ table: 'mission rewards', id, message: `expected ${expected}, found ${found}` });
+  }
+  return problems;
+}
+
 export function validateAll(): Problem[] {
-  return [...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS]), ...checkUnlocks(STAR_UNLOCKS, MISSIONS)];
+  return [
+    ...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS]),
+    ...checkUnlocks(STAR_UNLOCKS, MISSIONS), ...checkRewards(MISSIONS),
+  ];
 }
 
 function main(): void {
