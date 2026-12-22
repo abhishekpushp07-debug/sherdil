@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.18 [ASTRA] [T1] Feed every tick into the new engine (repaired)
 - [x] P076.19 [SOL] [T1] Sound the buttons, stars and coins (repaired)
 - [x] P076.20 [SOL] [T1] Loop the drone hum when it is close
-- [ ] P076.21 [SOL] [T1] Loop the wind during blizzard missions
+- [x] P076.21 [SOL] [T1] Loop the wind during blizzard missions (repaired)
 - [ ] P076.22 [SOL] [T1] Beat the low-health warning once a second
 - [ ] P076.23 [SOL] [T1] Prove every sound has a way to play
 - [ ] P076.24 [SOL] [T5] Make a listen page for forty sounds
@@ -211,7 +211,7 @@ If stuck: Return drone once per tick even with several drones near.
 ### P076.21  Loop the wind during blizzard missions   [SOL] [T1]
 Goal:   Blizzard missions have a soft wind that stops when the mission ends or pauses.
 Read:   src/app/sound-events.ts, design/sfx.json
-Change: src/app/sound-events.ts, test/app/sound-events.test.ts
+Change: src/app/sound-events.ts, src/audio/weather-cues.ts, test/app/sound-events.test.ts
 Do:     1. Write the test "watch: wind repeats every two seconds in blizzard", also asserting silence in other and finished missions. 2. Return wind on the first tick of a blizzard mission. 3. Return it again every 2 seconds of world time. 4. Return nothing in other missions or after the mission is over.
 Check:  npm run test:one -- "watch: wind repeats"
 Expect: 1 pass, 0 fail

@@ -4,6 +4,9 @@ export type WeatherCue = 'flare' | 'warn' | 'boulder' | 'wind';
 export type WeatherCueState = { readonly tick: number; readonly heard: readonly Blast[] };
 
 const empty: readonly Blast[] = [];
+export function windDue(tick: number): boolean {
+  return tick > 0 && tick % 60 === 0;
+}
 
 export function weatherCues(w: World, previous?: WeatherCueState): { cues: WeatherCue[]; state: WeatherCueState } {
   const cues: WeatherCue[] = [];
@@ -13,6 +16,6 @@ export function weatherCues(w: World, previous?: WeatherCueState): { cues: Weath
   const heard = w.blasts.length > 0 ? w.blasts.filter(({ side }) => side === 'them') : empty;
   for (const blast of heard) if (!previous?.heard.includes(blast)) cues.push('warn');
   for (const shot of w.shots) if (shot.side === 'rock' && shot.life === 9) cues.push('boulder');
-  if (w.m.modifiers.blizzard && w.tick > 0 && w.tick % 60 === 0) cues.push('wind');
+  if (w.m.modifiers.blizzard && windDue(w.tick)) cues.push('wind');
   return { cues, state: { tick: w.tick, heard } };
 }

@@ -131,6 +131,33 @@ test('watch: drone hums only within 300 px', () => {
   assert.deepEqual(next(), []);
 });
 
+test('watch: wind repeats every two seconds in blizzard', () => {
+  const w = fresh(8);
+  const memory = watchNew(w);
+  assert.deepEqual(watch(memory, w), []);
+  const hear = (tick: number) => { w.tick = tick; return watch(memory, w); };
+  assert.deepEqual(hear(1), [{ name: 'wind' }]);
+  assert.deepEqual(hear(1), []);
+  assert.deepEqual(hear(59), []);
+  assert.deepEqual(hear(60), [{ name: 'wind' }]);
+  assert.deepEqual(hear(61), []);
+  assert.deepEqual(hear(120), [{ name: 'wind' }]);
+
+  w.status = 'choosing';
+  assert.deepEqual(hear(180), []);
+  w.status = 'lost';
+  assert.deepEqual(hear(240), []);
+  w.status = 'won';
+  assert.deepEqual(hear(300), []);
+
+  const clear = fresh();
+  const clearMemory = watchNew(clear);
+  for (const tick of [1, 60, 120]) {
+    clear.tick = tick;
+    assert.deepEqual(watch(clearMemory, clear), []);
+  }
+});
+
 test('watch: leak and shield sound once', () => {
   const w = createWorld(missionById(10), 1999, expectedLoadout(10));
   const memory = watchNew(w);
