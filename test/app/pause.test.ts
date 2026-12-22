@@ -1,5 +1,7 @@
+import { loopFrame, loopNew, loopPause, loopResume } from '../../src/app/loop.ts';
+import { DT } from '../../src/core/data/arsenal.ts';
 import { newSave } from '../../src/app/save.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { checkLevelUp } from '../../src/core/levelup.ts';
 import { watchBack } from '../../src/platform/page.ts';
@@ -124,4 +126,57 @@ test('pause: music toggle leaves sound alone and writes once', () => {
   togglePauseSetting(save, 'music', { setSound: () => assert.fail('sound changed') }, () => writes.push(save.music));
   assert.deepEqual(writes, [!before.music]);
   assert.deepEqual(save, { ...before, music: !before.music });
+});
+
+test('pause: paused run equals unpaused run', () => {
+  const inputs = Array.from({ length: 600 }, (_, tick) => {
+    const heading = tick / 40;
+    return { mx: Math.cos(heading), my: Math.sin(heading), pick: -1 };
+  });
+
+  function run(pauseGaps: ReadonlyMap<number, number>) {
+    const world = createWorld(missionById(1), 1988, expectedLoadout(1));
+    let state: PauseState = { kind: 'running' };
+    let loop = loopNew();
+    let nowMs = 0;
+
+    function frame(deltaMs: number): void {
+      nowMs += deltaMs;
+      const time = loopFrame(loop, nowMs);
+      loop = time.loop;
+      const ticks = worldRuns(state) ? time.ticks : 0;
+      for (let i = 0; i < ticks; i++) {
+        const input = inputs[world.tick];
+        assert.ok(input, 'each rules tick has exactly one recorded input');
+        step(world, input);
+      }
+    }
+
+    frame(0);
+    for (let tick = 0; tick < inputs.length; tick++) {
+      const gap = pauseGaps.get(tick);
+      if (gap !== undefined) {
+        state = pauseStep(state, 'open');
+        loop = loopPause(loop);
+        frame(gap);
+        state = pauseStep(state, 'resume');
+        for (const elapsed of [0.8, 0.4, 1.8]) {
+          frame(elapsed * 1000);
+          state = tickCountdown(state, elapsed);
+        }
+        loop = loopResume(loop);
+        frame(0);
+        assert.equal(world.tick, tick, 'pause and countdown preserve the rules tick');
+      }
+      frame(DT * 1000);
+      assert.equal(world.tick, tick + 1);
+    }
+    return world;
+  }
+
+  const unpaused = run(new Map());
+  const paused = run(new Map([[73, 10_500], [261, 760], [479, 34_200]]));
+  assert.equal(unpaused.tick, 600);
+  assert.ok(unpaused.stats.kills > 0);
+  assert.deepEqual(paused, unpaused);
 });
