@@ -37,15 +37,21 @@ function audioBuffer(channels: number, length: number, rate: number) {
 const playerNode = () => ({ ...source(), buffer: null as ReturnType<typeof audioBuffer> | null });
 const filterNode = () => ({ ...connections(), frequency: parameter(), type: 'lowpass' as BiquadFilterType });
 
-export function fakeAudio(currentTime = 4) {
+export function fakeAudio(currentTime = 4, initialState: AudioContextState = 'running') {
   const gains: ReturnType<typeof gainNode>[] = [];
   const oscillators: ReturnType<typeof oscillatorNode>[] = [];
   const buffers: ReturnType<typeof audioBuffer>[] = [];
   const players: ReturnType<typeof playerNode>[] = [];
   const filters: ReturnType<typeof filterNode>[] = [];
   const destination = {};
+  const lifecycle = { resumes: 0 };
   const context = {
-    currentTime, destination, sampleRate: 48_000, state: 'running' as AudioContextState,
+    currentTime, destination, sampleRate: 48_000, state: initialState,
+    async resume() {
+      lifecycle.resumes++;
+      await Promise.resolve();
+      context.state = 'running';
+    },
     createBuffer(channels: number, length: number, rate: number) {
       const buffer = audioBuffer(channels, length, rate);
       buffers.push(buffer);
@@ -72,5 +78,5 @@ export function fakeAudio(currentTime = 4) {
       return oscillator;
     },
   };
-  return { context: context as unknown as AudioContext, gains, oscillators, destination, buffers, players, filters };
+  return { context: context as unknown as AudioContext, gains, oscillators, destination, buffers, players, filters, lifecycle };
 }

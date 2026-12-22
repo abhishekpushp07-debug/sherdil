@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { allow, loudness, play, playRecipe, RECIPES, setSoundOn, setVolume, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
+import { allow, loudness, play, playRecipe, RECIPES, setSoundOn, setVolume, SFX_NAMES, sfxNew, unlock, type PlayTimes } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -180,4 +180,25 @@ test('sfx: the sound switch mutes and unmutes', () => {
   setSoundOn(state, false);
   assert.equal(play(state, 'tap', 100), false);
   assert.deepEqual([factories, gains.length, oscillators.length, players.length], [1, 2, 1, 1]);
+});
+
+test('sfx: unlock resumes a sleeping context once', async () => {
+  const { context, lifecycle, oscillators } = fakeAudio(4, 'suspended');
+  let factories = 0;
+  const state = sfxNew(() => { factories++; return context; });
+  const first = unlock(state);
+  const second = unlock(state);
+  assert.equal(factories, 1);
+  assert.equal(lifecycle.resumes, 1);
+  await Promise.all([first, second]);
+  assert.equal(context.state, 'running');
+  await unlock(state);
+  assert.equal(lifecycle.resumes, 1);
+  assert.equal(oscillators.length, 0);
+  assert.equal(play(state, 'tap', 0), true);
+
+  const alreadyRunning = fakeAudio();
+  await unlock(sfxNew(() => alreadyRunning.context));
+  assert.equal(alreadyRunning.lifecycle.resumes, 0);
+  await unlock(sfxNew(() => null));
 });

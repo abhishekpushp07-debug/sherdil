@@ -117,13 +117,14 @@ export type SfxState = {
   readonly makeContext: () => AudioContext | null;
   context: AudioContext | null;
   attempted: boolean;
+  resumePending: Promise<void> | null;
   times: PlayTimes;
   master: number;
   sfx: number;
 };
 
 export function sfxNew(makeContext: () => AudioContext | null): SfxState {
-  return { makeContext, context: null, attempted: false, times: {}, master: 1, sfx: 1 };
+  return { makeContext, context: null, attempted: false, resumePending: null, times: {}, master: 1, sfx: 1 };
 }
 
 export function setVolume(state: SfxState, which: 'master' | 'sfx', value: number): void {
@@ -143,6 +144,19 @@ function getContext(state: SfxState): AudioContext | null {
     // This device can run the game with no audio context.
   }
   return state.context;
+}
+
+export function unlock(state: SfxState): Promise<void> {
+  const context = getContext(state);
+  if (state.resumePending) return state.resumePending;
+  if (context?.state !== 'suspended') return Promise.resolve();
+  try {
+    // The browser needs resume to start in the gesture handler.
+    state.resumePending = context.resume().catch(() => {}).finally(() => { state.resumePending = null; });
+    return state.resumePending;
+  } catch {
+    return Promise.resolve();
+  }
 }
 
 function isSfxName(name: string): name is SfxName {
