@@ -120,3 +120,15 @@ export function assertMissionSchedule(
   assertTimes(cratesSeen, crates);
   assertTimes(radioSeen, [[`m${mission.id}.start`, radioAt[0]], [`m${mission.id}.mid`, radioAt[1]]]);
 }
+
+export function assertSurvivalClock(mission: MissionDef, seconds: number): void {
+  const w = worldWithoutWaves(mission);
+  const lastTick = Math.round(seconds / DT);
+  for (let i = 1; i < lastTick; i++) step(w, still);
+  assert.equal(w.tick, lastTick - 1);
+  assert.equal(w.status, 'playing');
+  step(w, still);
+  assert.equal(w.tick, lastTick);
+  assert.equal(w.status, 'won');
+  assert.ok(w.events.some(event => event.type === 'end' && event.won));
+}
