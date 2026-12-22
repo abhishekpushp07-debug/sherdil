@@ -24,6 +24,7 @@ type RecordsOptions = {
 
 type RecordsController = Controller & {
   pointer(event: PagePointer): void;
+  cancelPointer(): void;
   key(key: string, backward: boolean): 'handled' | { x: number; y: number } | undefined;
 };
 const stay = { kind: 'stay' } as const;
@@ -95,6 +96,9 @@ export function createRecordsController({
         invalidate();
       }
       state = next;
+    },
+    cancelPointer() {
+      if (state.drag) state = { ...state, drag: null };
     },
     key(key, backward) {
       if (key === 'Tab' || key === 'Enter' || key === ' ') {

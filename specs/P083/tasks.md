@@ -37,6 +37,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.35 [SOL] [T1] Retire the last placeholder after the three live controllers take over
 - [x] P083.33 [SOL] [T1] Add visible keyboard focus to the records board
 - [x] P083.37 [SOL] [T1] Use the platform calendar for record dates and cached fetch times
+- [x] P083.36 [SOL] [T1] Release records drags when the screen is obscured
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -360,5 +361,14 @@ Read:   src/platform/clock.ts, src/web/main.ts
 Change: src/platform/clock.ts, src/web/main.ts
 Do:     Use the platform calendar for record dates and cached fetch times.
 Check:  node tools/constitution-check.ts
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.36  Release records drags when the screen is obscured   [SOL] [T1]
+Goal:   A hidden page must release any in-progress swipe.
+Read:   src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
+Change: src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
+Do:     Release records drags when the screen is obscured.
+Check:  npm run test:one -- "records controller: cancelling a hidden drag"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.

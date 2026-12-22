@@ -297,6 +297,7 @@ function syncAvailability(): void {
     flag.resume();
     storyPointer = undefined;
     storyCards.cancel(performance.now());
+    if (route && top(route.stack) === 'records') recordsBoard.cancelPointer();
     if (screen.at === 'play') pause();
     else if (screen.at === 'paused') pauseState = pauseStep(pauseState, 'open');
   }

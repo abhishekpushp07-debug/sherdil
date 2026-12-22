@@ -92,3 +92,20 @@ test('records controller: refused edits never reach storage or the adapter', () 
   assert.equal(writes.length, 2);
   assert.deepEqual(sounds, ['locked', 'tap', 'locked', 'tap', 'tap']);
 });
+
+test('records controller: cancelling a hidden drag frees the tab controls', () => {
+  const net = scriptedNet();
+  const records = createRecordsController({
+    getSave: newSave, t: tr(2), net, storage: memoryStorage(), now: () => Date.UTC(2026, 11, 22),
+    invalidate() {}, routeSound() {},
+  });
+  records.enter();
+  records.pointer({ kind: 'down', x: 130, y: 550, id: 1 });
+  records.action('records.touch', 412, 135);
+  assert.equal(net.calls.length, 1);
+  records.cancelPointer();
+  records.pointer({ kind: 'move', x: 130, y: 340, id: 1 });
+  records.action('records.touch', 412, 135);
+  assert.equal(net.calls.length, 2);
+  assert.deepEqual(net.calls[1], { name: 'board', args: [{ board: 'endless_week', mission: 21, week: '2026-12-21', limit: 50 }] });
+});
