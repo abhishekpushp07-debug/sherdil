@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fireWeapons, updateSaathi, vision } from '../../src/core/combat.ts';
-import { DT, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
+import { DT, PLAYER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
+import { dist } from '../../src/core/geom.ts';
 import { updateScript } from '../../src/core/goals.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { Saathi, World } from '../../src/core/types.ts';
 import { isHidden } from '../../src/render/weather.ts';
 
@@ -97,4 +98,17 @@ test('weather: roshni lifts the night', () => {
   storm.p.reveal = 12;
   assert.equal(vision(night), 9999);
   assert.equal(vision(storm), 280);
+});
+
+const stormMissions = [8, 14, 18];
+
+test('weather: blizzard slows the soldier', () => {
+  for (const id of stormMissions) {
+    const w = fresh(id, true);
+    const blizzard = w.m.modifiers.blizzard;
+    assert.ok(blizzard);
+    const start = { ...w.p.pos };
+    step(w, { mx: 1, my: 0, pick: -1 });
+    assert.ok(Math.abs(dist(start, w.p.pos) - PLAYER.speed * blizzard.playerSpeed * DT) < 1e-8, `mission ${id}`);
+  }
 });
