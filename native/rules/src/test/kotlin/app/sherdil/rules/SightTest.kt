@@ -502,4 +502,27 @@ class SightTest {
         val low = piece(CoverKind.STONE_WALL_LOW, Shape.Box(50.0, 45.0, 1.0, 10.0))
         assertEquals(true to true, bothWays(shaped(low) { 0.001 }, at(30.0), STAND, at(70.0), 0.9))
     }
+
+    @Test
+    fun `Los · one panel moved opens one gap and closes the other`() {
+        val shapes = List(5) { Shape.Box(20.0, 10.0 * it + 8.0, 1.0, 4.0) }
+        val world = field(*shapes.mapIndexed { index, shape -> piece(CoverKind.HUT_WALL, shape, id = index + 1L) }.toTypedArray())
+        val gate = Shape.Box(20.0, 58.0, 1.0, 4.0)
+        fun open(world: World) = (shapes + gate).map { panel ->
+            val west = Vec2(12.0, panel.y + 2)
+            val east = Vec2(29.0, panel.y + 2)
+            val ways = bothWays(world, west, STAND, east, STAND)
+            assertEquals(ways.first, ways.second)
+            assertEquals(!ways.first, bulletPath(world, west, STAND, east, STAND, 1).blocked, "The eye and a light round share the gap at ${panel.y}")
+            ways.first
+        }
+        // This look files the old panels, so a stale answer would show.
+        assertEquals(listOf(false, false, false, false, false, true), open(world))
+        val before = world.copy()
+        world.removeCover(3)
+        world.addCover(CoverKind.HUT_WALL, gate)
+        assertEquals(5, world.cover.size)
+        assertEquals(listOf(false, false, true, false, false, false), open(world))
+        assertEquals(listOf(false, false, false, false, false, true), open(before), "The copy keeps its own panels")
+    }
 }
