@@ -118,10 +118,16 @@ export type SfxState = {
   context: AudioContext | null;
   attempted: boolean;
   times: PlayTimes;
+  master: number;
+  sfx: number;
 };
 
 export function sfxNew(makeContext: () => AudioContext | null): SfxState {
-  return { makeContext, context: null, attempted: false, times: {} };
+  return { makeContext, context: null, attempted: false, times: {}, master: 1, sfx: 1 };
+}
+
+export function setVolume(state: SfxState, which: 'master' | 'sfx', value: number): void {
+  state[which] = Number.isNaN(value) ? 0 : Math.min(1, Math.max(0, value));
 }
 
 function getContext(state: SfxState): AudioContext | null {
@@ -143,12 +149,14 @@ export function play(
   state: SfxState, name: string, nowMs: number, position?: Readonly<Vec>, listener?: Readonly<Vec>,
 ): boolean {
   if (!isSfxName(name)) return false;
+  const attenuation = position && listener ? loudness(Math.hypot(position.x - listener.x, position.y - listener.y)) : 1;
+  const volume = state.master * state.sfx * attenuation;
+  if (volume === 0) return false;
   const limit = allow(state.times, name, nowMs);
   if (!limit.allowed) return false;
   const context = getContext(state);
   if (!context || context.state !== 'running') return false;
   try {
-    const volume = position && listener ? loudness(Math.hypot(position.x - listener.x, position.y - listener.y)) : 1;
     if (!playRecipe(context, RECIPES[name], volume)) return false;
     state.times = limit.times;
     return true;

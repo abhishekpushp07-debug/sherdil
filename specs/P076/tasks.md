@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.06 [SOL] [T1] Make play obey the limit
 - [x] P076.07 [SOL] [T1] Make far sounds quieter beyond 500 px
 - [x] P076.08 [SOL] [T1] Give play a place and a listener
-- [ ] P076.09 [SOL] [T1] Add master and sound effect volume
+- [x] P076.09 [SOL] [T1] Add master and sound effect volume
 - [ ] P076.10 [SOL] [T1] Connect the sound switch to the volume
 - [ ] P076.11 [SOL] [T1] Unlock audio on the first touch
 - [ ] P076.12 [SOL] [T1] Stop sound when the app goes away

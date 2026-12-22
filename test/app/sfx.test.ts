@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { allow, loudness, play, playRecipe, RECIPES, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
+import { allow, loudness, play, playRecipe, RECIPES, setVolume, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -138,4 +138,27 @@ test('sfx: a far blast has lower gain', () => {
   assert.deepEqual(gains.map(gain => gain.gain.calls[1]?.value), [
     RECIPES.boom.gain, RECIPES.boom.gain * 0.25, RECIPES.boom.gain, RECIPES.tap.gain,
   ]);
+});
+
+test('sfx: zero volume makes no nodes', () => {
+  const { context, oscillators, gains, buffers, players } = fakeAudio();
+  let factories = 0;
+  const state = sfxNew(() => { factories++; return context; });
+  setVolume(state, 'master', -1);
+  assert.equal(state.master, 0);
+  assert.equal(play(state, 'boom', 0), false);
+  setVolume(state, 'master', 2);
+  assert.equal(state.master, 1);
+  setVolume(state, 'sfx', 0);
+  assert.equal(play(state, 'tap', 0), false);
+  assert.equal(factories, 0);
+  assert.deepEqual([oscillators.length, gains.length, buffers.length, players.length], [0, 0, 0, 0]);
+
+  setVolume(state, 'master', 0.5);
+  setVolume(state, 'sfx', 0.25);
+  assert.equal(play(state, 'tap', 0), true);
+  assert.equal(gains[0]?.gain.calls[1]?.value, RECIPES.tap.gain * 0.125);
+  setVolume(state, 'sfx', NaN);
+  assert.equal(play(state, 'boom', 0), false);
+  assert.deepEqual([oscillators.length, gains.length, buffers.length, players.length], [1, 1, 0, 0]);
 });
