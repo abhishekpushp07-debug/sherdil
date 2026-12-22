@@ -556,4 +556,24 @@ class MoveTest {
             for (shape in heap) assertTrue(metresTo(shape, to) >= 0.35 - 1e-6, "Round $round, inside $shape at $to")
         }
     }
+
+    @Test
+    fun `Move · every direction takes him equally far`() {
+        for ((push, sprint, speed) in listOf(Triple(0.4, false, 2.2), Triple(1.0, false, 4.2), Triple(1.0, true, 6.0))) {
+            // Straight, both keys at once, and all the way round. Two keys together report more than a full push.
+            val keys = listOf(-1.0, 0.0, 1.0).flatMap { x -> listOf(-1.0, 0.0, 1.0).map { y -> Vec2(x, y) } } - Vec2(0.0, 0.0)
+            for (stick in keys + List(72) { forward(it * PI / 36) }) {
+                val world = field(Vec2(10.0, 10.0))
+                val step = stick * push
+                var before = world.soldier.pos
+                repeat(30) {
+                    rules.step(world, Input(mx = step.x, my = step.y, sprint = sprint))
+                    assertEquals(speed / 30, distance(before, world.soldier.pos), 1e-9, "Stick $step, sprint $sprint")
+                    before = world.soldier.pos
+                }
+                val straight = Vec2(10.0, 10.0) + stick * (speed / stick.length)
+                assertEquals(0.0, distance(straight, before), 1e-9, "Stick $step, sprint $sprint")
+            }
+        }
+    }
 }
