@@ -19,12 +19,18 @@ export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string,
   if (fraction !== null) {
     const { p } = w;
     const width = p.gussa || p.reveal || p.tiranga || p.goli ? 335 : 480;
-    const color = bossShielded(w) ? '#b7d7e9' : '#ffad91';
-    box(c, 145, 166, width, 50, PANEL, EDGE, 7);
-    text(c, lang('hud.boss'), 157, 183, 21, color, 'left', true);
-    text(c, Math.ceil(fraction * 100) + '%', 133 + width, 183, 21, color, 'right', true);
-    box(c, 157, 200, width - 24, 8, '#bed1ba40', undefined, 3);
-    box(c, 157, 200, (width - 24) * fraction, 8, color, undefined, 3);
+    const shielded = bossShielded(w);
+    const color = shielded ? '#b7d7e9' : '#ffad91';
+    // Once the bunkers fall, the objective row already names the Commander
+    // and shows the same percentage. Return that line of space to the field.
+    box(c, 145, 166, width, shielded ? 50 : 24, PANEL, EDGE, 7);
+    if (shielded) {
+      text(c, lang('hud.boss'), 157, 183, 21, color, 'left', true);
+      text(c, Math.ceil(fraction * 100) + '%', 133 + width, 183, 21, color, 'right', true);
+    }
+    const barY = shielded ? 200 : 174;
+    box(c, 157, barY, width - 24, 8, '#bed1ba40', undefined, 3);
+    box(c, 157, barY, (width - 24) * fraction, 8, color, undefined, 3);
   }
   drawWeapons(c, w, lang);
   drawPowers(c, w, lang);

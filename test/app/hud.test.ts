@@ -205,3 +205,29 @@ test('hud: arrow targets', () => {
   assert.deepEqual(crateTargets(items, { x: 20, y: 10 }), [items[4], items[1], items[5], items[2]]);
   assert.deepEqual(items, before);
 });
+
+test('hud: one Commander health label survives the shield transition in every language', () => {
+  const ctx = createCanvas(VIEW.w, VIEW.h).getContext('2d') as unknown as Ctx;
+  const seen: string[] = [];
+  const paint = ctx.fillText.bind(ctx);
+  ctx.fillText = (s, x, y) => { seen.push(s); paint(s, x, y); };
+  for (const id of [10, 20]) for (const lang of [0, 1, 2] as const) {
+    const t = tr(lang);
+    const w = createWorld(missionById(id), 1999, expectedLoadout(id));
+    const boss = w.enemies.find(e => e.kind === 'boss')!;
+    for (const shield of [true, false]) {
+      if (!shield) {
+        for (const e of w.enemies) if (e.kind === 'bunker') e.hp = 0;
+        boss.hp = boss.maxHp / 4;
+      }
+      for (const power of [0, 4]) {
+        w.p.gussa = power;
+        seen.length = 0;
+        hud(ctx, w, fxNew(), t, null);
+        assert.equal(seen.filter(value => value.includes(t('hud.boss'))).length, 1);
+        assert.equal(seen.filter(value => value.endsWith(shield ? '100%' : '25%')).length, 1);
+        assert.ok(seen.includes(t(shield ? 'hud.shield' : 'hud.exposed')));
+      }
+    }
+  }
+});

@@ -18,6 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P061.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [x] P061.15 [SOL] [T1] Check first-time lines fire here (repaired)
 - [x] P061.16 [SOL] [T1] Test the reference run (repaired)
+- [x] P061.26 [SOL] [T1] Show Commander health once in both shield states
 - [ ] P061.17 [ASTRA] [T5] Bench the whole mission
 - [ ] P061.18 [SOL] [T5] Look at three pictures of the run
 - [ ] P061.19 [YOU] [T5] Ask the owner to play it
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P061.26  Show Commander health once in both shield states   [SOL] [T1]
+Goal:   Keep one localized label and the exact percentage, reclaiming field space when the shield falls.
+Read:   src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/hud.ts, test/app/hud.test.ts
+Do:     Trace both Commander encounters in three languages, with and without active powers. Remove the second copy under the objective.
+Check:  npm run test:one -- "hud: one Commander health label"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
