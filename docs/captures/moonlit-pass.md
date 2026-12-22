@@ -39,3 +39,5 @@ V006.05 compares the same 258 frames of the initial patrol with revision `9b3a49
 | Mean first ally sole drift per consecutive contact pair | 241 mm | 65 mm |
 
 All 19 INSAS shots matched the simulated bearing within 0.001°. Each soldier still has ten consecutive flat-contact pairs with more than 75 mm of slip. These measurements use a reference plane. A toe pivot and a flat sole are measured separately.
+
+V006.06 rebuilt the sound against the updated contacts. The capture passes every weather step to `playWeather`, including the flare at tick 960. This keeps the illumination and onset of the sound aligned at 2.000 s. There are 30 contact cues in this interval and 81 sound starts in all. Decoded peak level is −1.6 dBFS.
