@@ -7,6 +7,7 @@ import { METRE } from './camera.ts';
 
 const trailCapacity = 28;
 const soleRadius = 0.175;
+export type FootSurface = 'snow' | 'timber';
 
 function soleGeometry(): BufferGeometry {
   // Toe at -Z, with a slightly narrower heel. The outer rim blends into the snow.
@@ -46,9 +47,12 @@ function soleGeometry(): BufferGeometry {
   return geometry;
 }
 
-function snowHeight(land: Group, mission: MissionDef, bridge: Group | null) {
-  const deck = bridge?.getObjectByName('Weathered timber deck');
-  const timber = deck ? new Box3().setFromObject(deck) : null;
+function overDeck(deck: Box3 | null, x: number, z: number, padding = 0): boolean {
+  return deck !== null && x > deck.min.x - padding && x < deck.max.x + padding
+    && z > deck.min.z - padding && z < deck.max.z + padding;
+}
+
+function snowHeight(land: Group, mission: MissionDef) {
   const ice = mission.obstacles.filter(({ kind }) => kind === 'ice').map(({ pos, r }) => ({
     x: pos.x / METRE, z: pos.y / METRE, radiusSquared: (r / METRE + soleRadius) ** 2,
   }));
@@ -62,8 +66,6 @@ function snowHeight(land: Group, mission: MissionDef, bridge: Group | null) {
   if (!color) return () => undefined;
 
   return (x: number, z: number): number | undefined => {
-    if (timber && x > timber.min.x - soleRadius && x < timber.max.x + soleRadius
-      && z > timber.min.z - soleRadius && z < timber.max.z + soleRadius) return;
     if (ice.some((patch) => (x - patch.x) ** 2 + (z - patch.z) ** 2 < patch.radiusSquared)) return;
 
     const u = (x - minX) * widthSegments / width, v = (z - minZ) * heightSegments / height;
@@ -83,8 +85,12 @@ function snowHeight(land: Group, mission: MissionDef, bridge: Group | null) {
   };
 }
 
-export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge: Group | null) {
-  const heightAt = snowHeight(land, mission, bridge);
+export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge: Group | null,
+  onPlant?: (surface: FootSurface) => void) {
+  const deck = bridge?.getObjectByName('Weathered timber deck');
+  const timber = deck ? new Box3().setFromObject(deck) : null;
+  const snowAt = snowHeight(land, mission);
+  const heightAt = (x: number, z: number) => overDeck(timber, x, z, soleRadius) ? undefined : snowAt(x, z);
   const mesh = new InstancedMesh(soleGeometry(), new MeshStandardMaterial({
     vertexColors: true, transparent: true, depthWrite: false, roughness: 1,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
@@ -118,8 +124,14 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
       foot.lifted = false;
       sole.set(0, -0.08, -0.065).applyMatrix4(joint.matrixWorld);
       if ((foot.x - sole.x) ** 2 + (foot.z - sole.z) ** 2 < 0.13 ** 2) continue;
-      const y = heightAt(sole.x, sole.z);
+      if (overDeck(timber, sole.x, sole.z)) {
+        onPlant?.('timber');
+        continue;
+      }
+      const y = snowAt(sole.x, sole.z);
       if (y === undefined) continue;
+      onPlant?.('snow');
+      if (overDeck(timber, sole.x, sole.z, soleRadius)) continue;
       toe.set(0, 0, -1).transformDirection(joint.matrixWorld).setY(0).normalize();
       side.set(-toe.z, 0, toe.x);
       const front = heightAt(sole.x + toe.x * 0.14, sole.z + toe.z * 0.14);

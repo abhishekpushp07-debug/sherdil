@@ -16,6 +16,8 @@ const FIELD = {
   kill: { length: 0.13, snap: [1800, 0.15, 0.012], body: [580, 0.34, 0.031], weight: [98, 0.055, 0.023], reflections: [] },
   hurt: { length: 0.23, snap: [1250, 0.19, 0.017], body: [430, 0.47, 0.051], weight: [76, 0.105, 0.042], reflections: [] },
   flare: { length: 0.61, snap: [5150, 0.15, 0.190], body: [970, 0.17, 0.134], weight: [110, 0, 0.016], reflections: [[0.115, 0.10]] },
+  'step-snow': { length: 0.16, snap: [2940, 0.19, 0.030], body: [430, 0.10, 0.039], weight: [76, 0.021, 0.020], reflections: [[0.022, 0.23], [0.043, 0.12]] },
+  'step-timber': { length: 0.15, snap: [1650, 0.09, 0.008], body: [520, 0.095, 0.021], weight: [183, 0.15, 0.032], reflections: [[0.014, 0.12]] },
 } satisfies Record<string, Recipe>;
 
 export type FieldSound = keyof typeof FIELD;

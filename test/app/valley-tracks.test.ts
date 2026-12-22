@@ -7,7 +7,7 @@ import type { MissionDef } from '../../src/core/types.ts';
 import { missionBridge } from '../../src/render/valley/bridge.ts';
 import { playerView } from '../../src/render/valley/movement.ts';
 import { release } from '../../src/render/valley/release.ts';
-import { footTracks } from '../../src/render/valley/tracks.ts';
+import { footTracks, type FootSurface } from '../../src/render/valley/tracks.ts';
 
 const snow = [0.70, 0.80, 0.93];
 const earth = [0.25, 0.17, 0.11];
@@ -29,10 +29,10 @@ function terrain(tint: number[]): Group {
   return group;
 }
 
-function trial(mission: MissionDef, land: Group, bridge: Group | null = null) {
+function trial(mission: MissionDef, land: Group, bridge: Group | null = null, onPlant?: (surface: FootSurface) => void) {
   const world = createWorld(mission, 13, expectedLoadout(mission.id));
   const figure = playerView();
-  const tracks = footTracks(figure.root, land, mission, bridge);
+  const tracks = footTracks(figure.root, land, mission, bridge, onPlant);
   function update() {
     figure.update(world);
     tracks.update(world.tick);
@@ -55,13 +55,15 @@ function trial(mission: MissionDef, land: Group, bridge: Group | null = null) {
 
 test('valley tracks: stamp the actual grounded boot on the snow surface', () => {
   const mission = { ...missionById(1), obstacles: [] };
-  const { tracks, travel, figure, dispose } = trial(mission, terrain(snow));
+  const steps: FootSurface[] = [];
+  const { tracks, travel, figure, dispose } = trial(mission, terrain(snow), null, surface => steps.push(surface));
   const bothFeet = ['left.foot', 'right.foot'].map((name) => figure.root.getObjectByName(name)!);
   const matrix = new Matrix4(), impression = new Vector3(), planted = new Vector3();
   assert.equal(tracks.mesh.count, 0);
   for (let i = 0; i < 52; i++) {
     const previous = tracks.mesh.count;
     travel();
+    assert.equal(steps.length, tracks.mesh.count);
     for (let j = previous; j < tracks.mesh.count; j++) {
       tracks.mesh.getMatrixAt(j, matrix);
       impression.setFromMatrixPosition(matrix);
@@ -76,14 +78,17 @@ test('valley tracks: stamp the actual grounded boot on the snow surface', () => 
     }
   }
   assert.ok(tracks.mesh.count >= 5 && tracks.mesh.count < 16);
+  assert.ok(steps.every(surface => surface === 'snow'));
   dispose();
 });
 
 test('valley tracks: stop, turn and redraw without stamping, then recycle a fixed trail', () => {
   const mission = { ...missionById(1), obstacles: [] };
-  const { world, tracks, travel, update, dispose } = trial(mission, terrain(snow));
+  const steps: FootSurface[] = [];
+  const { world, tracks, travel, update, dispose } = trial(mission, terrain(snow), null, surface => steps.push(surface));
   for (let i = 0; i < 25; i++) travel();
   const count = tracks.mesh.count;
+  const audible = steps.length;
   assert.ok(count > 0);
   const before = tracks.mesh.instanceMatrix.array.slice();
   world.p.face = Math.PI / 2;
@@ -91,6 +96,7 @@ test('valley tracks: stop, turn and redraw without stamping, then recycle a fixe
   const saved = structuredClone(world);
   for (let i = 0; i < 4; i++) update();
   assert.equal(tracks.mesh.count, count);
+  assert.equal(steps.length, audible);
   assert.deepEqual(tracks.mesh.instanceMatrix.array, before);
   assert.deepEqual(world, saved);
   for (let i = 0; i < 160; i++) travel(i < 80 ? 5 : -5, 0);
@@ -106,9 +112,13 @@ test('valley tracks: skip exposed ground, ice and bridge decks', () => {
   const crossing = terrain(snow);
   const bridge = missionBridge(bridgeMission, crossing);
   assert.ok(bridge);
-  for (const view of [trial(clear, terrain(earth)), trial(wintry, terrain(snow)), trial(bridgeMission, crossing, bridge)]) {
+  for (const [mission, land, deck] of [[clear, terrain(earth), null], [wintry, terrain(snow), null], [bridgeMission, crossing, bridge]] as const) {
+    const steps: FootSurface[] = [];
+    const view = trial(mission, land, deck, surface => steps.push(surface));
     for (let i = 0; i < 38; i++) view.travel();
     assert.equal(view.tracks.mesh.count, 0);
+    if (deck) assert.ok(steps.length > 0 && steps.every(surface => surface === 'timber'));
+    else assert.deepEqual(steps, []);
     view.dispose();
   }
 });

@@ -12,9 +12,9 @@ import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
 import { rescueView } from './rescue.ts';
 import { supplyView } from './supply.ts';
-import { footTracks } from './tracks.ts';
+import { footTracks, type FootSurface } from './tracks.ts';
 
-export function missionScene(image: HTMLImageElement, world: World) {
+export function missionScene(image: HTMLImageElement, world: World, onPlant?: (surface: FootSurface) => void) {
   const sky = atmosphere(image, false);
   const { scene } = sky;
   const { size, objective } = world.m;
@@ -24,7 +24,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
   const cover = missionCover(world.m);
   const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles);
   const bridge = missionBridge(world.m, landscape);
-  const tracks = footTracks(player.root, landscape, world.m, bridge);
+  const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh);
   if (bridge) scene.add(bridge);
 

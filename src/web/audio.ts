@@ -1,5 +1,6 @@
 // WebAudio is optional. The game does not depend on an audio device.
 import type { GameEvent } from '../core/types.ts';
+import type { FootSurface } from '../render/valley/tracks.ts';
 import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts';
 
 type Tone = { wave: OscillatorType; from: number; to: number; secs: number; gain: number };
@@ -9,7 +10,8 @@ const TONES: Readonly<Record<string, Tone>> = {
   end: { wave: 'triangle', from: 330, to: 660, secs: 0.9, gain: 0.2 },
 };
 
-const SPACING: Record<FieldSound, number> = { fire: 70, boom: 115, kill: 90, hurt: 135, rail: 105, flare: 220 };
+type StepSound = 'step-snow' | 'step-timber';
+const SPACING: Record<Exclude<FieldSound, StepSound>, number> = { fire: 70, boom: 115, kill: 90, hurt: 135, rail: 105, flare: 220 };
 const VOLUME = 0.78;
 const MAX_VOICES = 12;
 const VARIATION = [0.968, 1.023, 0.992, 1.04, 1] as const;
@@ -22,7 +24,7 @@ type Mixer = {
   context: AudioContext;
   input: DynamicsCompressorNode;
   volume: GainNode;
-  voices: Set<AudioScheduledSourceNode>;
+  voices: Map<AudioScheduledSourceNode, GainNode | undefined>;
   effects: Map<FieldSound, AudioBuffer>;
   sequence: number;
   wind: WindVoice | undefined;
@@ -52,7 +54,7 @@ function getMixer(): Mixer | undefined {
     input.connect(volume);
     volume.connect(context.destination);
     mixer = {
-      context, input, volume, voices: new Set(), effects: new Map(), sequence: 0,
+      context, input, volume, voices: new Map(), effects: new Map(), sequence: 0,
       wind: undefined, windBuffer: undefined, windUnavailable: false,
     };
   } catch {
@@ -174,7 +176,7 @@ export function setSound(on: boolean): void {
   const start = mixer.context.currentTime;
   mixer.volume.gain.cancelScheduledValues(start);
   mixer.volume.gain.setTargetAtTime(on ? VOLUME : 0, start, 0.008);
-  if (!on) for (const voice of mixer.voices) voice.stop(start + 0.042);
+  if (!on) for (const voice of mixer.voices.keys()) voice.stop(start + 0.042);
   updateWind(mixer);
 }
 
@@ -182,6 +184,7 @@ function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
   if (current.voices.size >= MAX_VOICES) return false;
   const { context, input, voices, effects } = current;
   const start = context.currentTime;
+  const footstep = sound === 'step-snow' || sound === 'step-timber';
   let source: AudioScheduledSourceNode;
   let envelope: GainNode | undefined;
   let duration: number;
@@ -198,6 +201,10 @@ function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
     player.playbackRate.value = rate;
     duration = buffer.duration / rate;
     source = player;
+    if (footstep) {
+      envelope = context.createGain();
+      envelope.connect(input);
+    }
   } else {
     const oscillator = context.createOscillator();
     oscillator.type = sound.wave;
@@ -220,7 +227,7 @@ function schedule(current: Mixer, sound: FieldSound | Tone): boolean {
   };
   source.start(start);
   source.stop(start + duration);
-  voices.add(source);
+  voices.set(source, footstep ? envelope : undefined);
   return true;
 }
 
@@ -245,6 +252,21 @@ function emit(sound: FieldSound | Tone, interactive = false): boolean {
 export function play(name: string): void {
   const sound = isFieldSound(name) ? name : Object.hasOwn(TONES, name) ? TONES[name] : undefined;
   if (sound) emit(sound, true);
+}
+
+export function playFootstep(surface: FootSurface): void {
+  emit(surface === 'timber' ? 'step-timber' : 'step-snow');
+}
+
+export function stopFootsteps(): void {
+  if (!mixer || mixer.context.state === 'closed') return;
+  const now = mixer.context.currentTime;
+  for (const [node, footstepGain] of mixer.voices) {
+    if (!footstepGain) continue;
+    footstepGain.gain.cancelScheduledValues(now);
+    footstepGain.gain.setTargetAtTime(0, now, 0.0035);
+    node.stop(now + 0.018);
+  }
 }
 
 /** Limit repeated nearby impacts and let the sniper's rail event carry its own report. */

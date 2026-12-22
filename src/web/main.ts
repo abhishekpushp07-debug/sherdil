@@ -87,6 +87,7 @@ function pause(): void {
   acc = 0;
   screen = { at: 'paused' };
   setWind(null);
+  valley.muteFootsteps();
   buttons = [];
   invalidate();
 }
@@ -232,8 +233,9 @@ function pausedObjective(w: World): void {
 function draw(): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
-    const drawn3d = valley.play(c, world, fx, L, controls.stick);
-    const wind = drawn3d && screen.at === 'play' && world.status === 'playing' && !document.hidden;
+    const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
+    const drawn3d = valley.play(c, world, fx, L, controls.stick, playing);
+    const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
     if (!drawn3d) drawWorld(c, world, fx, L, controls.stick);
     if (screen.at === 'paused') {

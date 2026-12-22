@@ -8,6 +8,7 @@ import { establish } from '../render/valley/portrait.ts';
 import { masthead } from '../render/valley/masthead.ts';
 import type { Ctx } from '../render/primitives.ts';
 import dawn from '../../art/valley/dawn.webp';
+import { playFootstep, stopFootsteps } from './audio.ts';
 
 function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | null {
   const options = { alpha: false, antialias: true, powerPreference: 'high-performance' } as const;
@@ -36,6 +37,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let tactical = false;
   let drawnTick = -1;
   let sizeDirty = true;
+  let footstepsActive = false;
 
   function fit(r: WebGLRenderer): void {
     if (!sizeDirty) return;
@@ -49,7 +51,14 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     invalidate();
   });
 
+  function muteFootsteps(): void {
+    if (!footstepsActive) return;
+    footstepsActive = false;
+    stopFootsteps();
+  }
+
   function dismiss(): void {
+    muteFootsteps();
     const view = field ?? portrait;
     if (!view) return;
     view.dispose();
@@ -61,6 +70,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   }
   surface.addEventListener('webglcontextlost', e => {
     e.preventDefault();
+    muteFootsteps();
     invalidate();
   });
   surface.addEventListener('webglcontextrestored', () => {
@@ -79,6 +89,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   }
   function switchView(): void {
     if (available()) tactical = !tactical;
+    if (tactical) muteFootsteps();
     drawnTick = -1;
   }
   function title(c: Ctx, name: string, operation: string, now: number): boolean {
@@ -104,15 +115,22 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     masthead(c, name, operation);
     return true;
   }
-  function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null): boolean {
+  function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean): boolean {
+    if (!playing) muteFootsteps();
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
-      if (!renderer || tactical || !available()) return false;
+      if (!renderer || tactical || !available()) {
+        muteFootsteps();
+        return false;
+      }
       if (field?.world !== w) {
         dismiss();
-        field = missionScene(image, w);
+        field = missionScene(image, w, (material) => {
+          if (footstepsActive) playFootstep(material);
+        });
       }
+      footstepsActive = playing;
       fit(renderer);
       if (drawnTick !== w.tick) {
         field.update(fx);
@@ -126,5 +144,5 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       return false;
     }
   }
-  return { title, play, switchView, available, dismiss, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
+  return { title, play, switchView, available, dismiss, muteFootsteps, modeLabel: () => tactical ? 'view.valley' : 'view.tactical' };
 }
