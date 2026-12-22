@@ -19,3 +19,15 @@ test('screens: loader rejects an unknown kind', () => {
   assert.match(wrongContent.message, /screen\[0\].*title.*element\[0\].*content/);
   assert.deepEqual(loadScreens([screen]), { kind: 'ok', screens: [screen] });
 });
+
+test('screens: loader rejects a box off screen', () => {
+  for (const box of [{ x: 700, w: 100 }, { h: 0 }, { x: -1 }, { y: 1250, h: 100 }]) {
+    const result = loadScreens([{ ...screen, elements: [{ ...element, ...box }] }]);
+    assert.equal(result.kind, 'error');
+    assert.match(result.message, /title.*element\[0\].*box/);
+  }
+  const duplicate = loadScreens([screen, screen]);
+  assert.equal(duplicate.kind, 'error');
+  assert.match(duplicate.message, /screen\[1\].*title.*duplicate id/);
+  assert.equal(loadScreens([{ ...screen, elements: [{ ...element, x: 400, y: 1080 }] }]).kind, 'ok');
+});

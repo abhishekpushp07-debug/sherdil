@@ -1,3 +1,5 @@
+import { VIEW } from '../core/data/arsenal.ts';
+
 export type Box = {
   readonly x: number;
   readonly y: number;
@@ -66,6 +68,9 @@ export function loadScreens(data: unknown): ScreenLoad {
       if (!elementKind(kind)) return invalid(`${where}: unknown kind${typeof kind === 'string' ? ` "${kind}"` : ''}`);
       if (typeof content !== 'string') return invalid(`${where}: content must be text`);
       if (!finite(x) || !finite(y) || !finite(w) || !finite(h)) return invalid(`${where}: x, y, w and h must be finite numbers`);
+      if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > VIEW.w || y + h > VIEW.h) {
+        return invalid(`${where}: the box must have positive size and fit inside ${VIEW.w} by ${VIEW.h}`);
+      }
       elements.push({ kind, content, x, y, w, h });
     }
     ids.add(id);
