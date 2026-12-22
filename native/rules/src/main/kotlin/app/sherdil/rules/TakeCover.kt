@@ -58,5 +58,19 @@ private fun Shape.nearest(to: Vec2) = when (this) {
     is Shape.Box -> Vec2(to.x.coerceIn(x, x + w), to.y.coerceIn(y, y + h))
 }
 
+/** Holding the button ducks him behind whatever is in reach. The cover then decides his stance. */
+internal fun takeCover(world: World) {
+    val soldier = world.soldier
+    if (soldier.shelter == null) {
+        val reach = (if (world.controls.aad) coverInReach(world, soldier.pos) else null) ?: return
+        soldier.shelter = Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED)
+        world.events += Event.Ducked
+    }
+    val shelter = soldier.shelter ?: return
+    soldier.change = null
+    soldier.stance = Stance.CROUCH
+    soldier.heading = shelter.heading
+}
+
 /** Whether someone at this place faces the front of the cover or shield that this body is using. */
 fun insideArc(world: World, body: Body, from: Vec2): Boolean = TODO("N012.04 for $world, $body and $from")

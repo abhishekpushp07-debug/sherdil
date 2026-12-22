@@ -62,6 +62,34 @@ class TakeCoverTest {
         assertEquals(1.0, inside.front.x, 1e-9, "From inside, the front is towards the middle")
     }
 
+    @Test
+    fun `Cover · holding aad ducks the soldier`() {
+        val beside = world(sandbags(10.0), Vec2(29.0, 29.0))
+        beside.soldier.heading = 2.0
+        beside.soldier.change = StanceChange(Stance.PRONE, 9)
+        beside.play(Input(aad = true, stance = Stance.STAND))
+        with(beside.soldier) {
+            assertEquals(Guard.DUCKED to 1L, guard to shelter?.cover)
+            assertEquals(Stance.CROUCH to null, stance to change)
+            assertEquals(0.0, heading, "He faces the wall")
+        }
+        assertEquals(1, beside.events.count { it == Event.Ducked })
+        beside.play(Input(aad = true, stance = Stance.PRONE), ticks = 30)
+        assertEquals(Guard.DUCKED to Stance.CROUCH, beside.soldier.guard to beside.soldier.stance, "Cover decides his stance")
+        assertEquals(emptyList(), beside.events)
+
+        val far = world(sandbags(10.0), Vec2(29.0, 31.0)).play(Input(aad = true), ticks = 5)
+        assertEquals(Guard.OPEN to Stance.STAND, far.soldier.guard to far.soldier.stance)
+        far.play(Input(aad = true, my = -1.0), ticks = 20)
+        assertEquals(Guard.DUCKED, far.soldier.guard, "He may hold the button on the way to the wall")
+        assertEquals(Guard.OPEN, world(sandbags(10.0), Vec2(29.0, 29.0)).play(Input(), ticks = 5).soldier.guard)
+    }
+
+    /** A sandbag wall along y = 28 to 28.4, this wide, and a soldier somewhere south of it. */
+    private fun sandbags(width: Double) = CoverKind.SANDBAG_WALL to Shape.Box(30.0 - width / 2, 28.0, width, 0.4)
+
+    private fun world(cover: Pair<CoverKind, Shape>, at: Vec2, foe: Vec2? = null) = world(at, cover, foe = foe)
+
     private fun world() = world(Vec2(30.0, 30.0))
 
     private fun World.fingerprintAfter(input: Input): String {
