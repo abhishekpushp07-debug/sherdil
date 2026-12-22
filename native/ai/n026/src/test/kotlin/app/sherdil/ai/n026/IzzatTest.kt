@@ -165,4 +165,19 @@ class IzzatTest {
         hit(fighting, Cause.BULLET)
         assertEquals(listOf(harm(men[0]), harm(men[1])), deeds, "A blast is judged by where it went off, not by its hits")
     }
+
+    @Test
+    fun `Izzat · the save keeps the number`() {
+        val fresh = IzzatRecord()
+        assertEquals(100, fresh.value)
+        assertEquals(fresh, IzzatRecord.read(value = null, lastRun = null), "An old save knows nothing of it")
+        val first = fresh.after("run 1", listOf(harm(1), tie(2)))
+        assertEquals(IzzatRecord(77, "run 1"), first)
+        assertEquals(first, IzzatRecord.read(first.value, first.lastRun))
+
+        assertEquals(first, first.after("run 1", listOf(harm(1), tie(2))), "Finishing the same run twice counts once")
+        assertEquals(IzzatRecord(52, "run 2"), first.after("run 2", listOf(harm(1))), "The next mission goes on from there")
+        assertEquals(IzzatRecord(77, "run 2"), first.after("run 2", emptyList()))
+        assertEquals(listOf(0, 100), listOf(-40, 900).map { IzzatRecord.read(it, null).value }, "A damaged save stays within the range")
+    }
 }
