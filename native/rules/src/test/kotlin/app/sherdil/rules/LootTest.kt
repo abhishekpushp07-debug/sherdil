@@ -193,7 +193,6 @@ class LootTest {
 
     @Test
     fun `Loot · a scenario gun comes loaded`() {
-        val serials = mutableSetOf<Long>()
         for (weapon in Weapon.entries - Weapon.KHUKRI) {
             val world = world(lying(3, weapon.id, 1.0), lying(4, weapon.id, 9.0))
             for (slot in listOf(Slot.LONG0, Slot.SIDE)) world.soldier[slot] = null
@@ -201,7 +200,6 @@ class LootTest {
             val gun = Slot.entries.firstNotNullOf { world.soldier[it] }
             assertEquals(listOf(weapon, weapon.magazine, weapon.firstMode), listOf(gun.weapon, gun.rounds, gun.mode), weapon.id)
             assertEquals(listOf(0.0, 0.0), listOf(gun.bloom, gun.cooldown), "${weapon.id} is ready to fire")
-            serials += gun.serial
             assertEquals(2, setOf(gun.serial, world.items.single().gun?.serial).size, "Two guns of one model are two guns")
             assertTrue(gun.serial !in listOf(0L, 3L, 4L))
         }
@@ -248,5 +246,28 @@ class LootTest {
         rules.step(world, Input(take = 3))
         assertEquals(listOf(Weapon.AK, Weapon.DMR, Weapon.PISTOL), listOf(Slot.LONG0, Slot.LONG1, Slot.SIDE).map { world.soldier[it]?.weapon })
         assertEquals("insas", world.items.single().itemId)
+    }
+
+    @Test
+    fun `Loot · a belt reload past its middle keeps the gun in his hands`() {
+        fun taken(reload: Action.Reload): World {
+            val world = world(lying(3, "ak", 1.5))
+            world.soldier[Slot.LONG0] = world.newGun(Weapon.LMG, rounds = 10)
+            world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+            world.soldier.ammo.add(Calibre.MM762, 100)
+            world.soldier.action = reload
+            rules.step(world, Input(take = 3))
+            assertEquals(100, world.soldier.ammo[Calibre.MM762])
+            return world
+        }
+        val late = taken(Action.Reload(ReloadStage.MID, 60))
+        assertEquals(Weapon.LMG to listOf("ak"), late.soldier.gun?.weapon to late.items.map { it.itemId })
+        assertEquals(emptyList(), late.trades())
+        assertEquals<Action?>(Action.Reload(ReloadStage.MID, 59), late.soldier.action)
+
+        val early = taken(Action.Reload(ReloadStage.START, 150))
+        assertEquals(Weapon.AK to null, early.soldier.gun?.weapon to early.soldier.action)
+        assertEquals(listOf(Event.Dropped("lmg", 1), Event.Picked("ak", 1)), early.trades())
+        assertEquals(10, early.items.single().gun?.rounds)
     }
 }
