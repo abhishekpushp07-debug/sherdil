@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.07 [SOL] [T1] Check two tall phone sizes
 - [x] P012.08 [SOL] [T1] Check a tablet and a small phone
 - [x] P012.09 [SOL] [T1] Check a desktop window with insets
-- [ ] P012.10 [SOL] [T1] Read screen size and insets
+- [x] P012.10 [SOL] [T1] Read screen size and insets
 - [ ] P012.11 [SOL] [T1] Report resize and rotation
 - [ ] P012.12 [SOL] [T5] Size the canvas from the viewport
 - [ ] P012.13 [SOL] [T5] Let the page use the whole screen

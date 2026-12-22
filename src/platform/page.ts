@@ -26,3 +26,17 @@ export function watchPage(win: Target, doc: Target & { readonly hidden: boolean 
 export function isDev(query: string): boolean {
   return new URLSearchParams(query).get('dev') === '1';
 }
+
+export function readScreen(win: Pick<Window, 'innerWidth' | 'innerHeight' | 'devicePixelRatio'>,
+  style: Pick<CSSStyleDeclaration, 'getPropertyValue'>) {
+  const inset = (key: string): number => {
+    const value = Number.parseFloat(style.getPropertyValue(key));
+    return Number.isFinite(value) ? value : 0;
+  };
+  return {
+    width: win.innerWidth,
+    height: win.innerHeight,
+    ratio: win.devicePixelRatio,
+    insets: { top: inset('--sat'), right: inset('--sar'), bottom: inset('--sab'), left: inset('--sal') },
+  };
+}
