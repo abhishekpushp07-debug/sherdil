@@ -53,7 +53,7 @@ import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
 import { blockGestures, isDev, padAxes, readScreen, watchBack, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
-import { perfFrame, perfNew, timed } from '../app/perf.ts';
+import { overlayText, perfFrame, perfNew, summary as perfSummary, timed } from '../app/perf.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { fieldViews, prepareValley } from './valley.ts';
@@ -1139,12 +1139,18 @@ function frame(now: number): void {
   } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
   if (perf && screen.at === 'play' && world?.status === 'playing' && !pageAway) {
     perf.drawMs = timed(perf.drawMs, perfClock, () => draw(now), true);
-    perfFrame(perf, now);
+    if (perfFrame(perf, now) || !perf.labels) {
+      perf.labels = overlayText(perfSummary(perf.tickMs), perfSummary(perf.drawMs), perf.tps, perf.fps);
+    }
+    box(c, 15, 111, 385, 97, '#081620ed', '#6c8895', 8);
+    for (let row = 0; row < perf.labels.length; row++) {
+      text(c, perf.labels[row]!, 27, 130 + 27 * row, row === 0 ? 23 : 18, row === 0 ? GOLD : PAPER, 'left', true);
+    }
   } else {
     if (perf) perf.since = null;
     draw(now);
   }
-  if (dev) {
+  if (dev && !perf) {
     meter = meterFrame(meter, now);
     drawMeter(c, meter);
   }
@@ -1552,6 +1558,35 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   }
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
+if (dev) {
+  let touchProbe: { start: number; points: Touch[] } | null = null;
+  function trackTouch(touches: TouchList): void {
+    if (!touchProbe) return;
+    for (const point of Array.from(touches)) {
+      const start = touchProbe.points.find(initial => initial.identifier === point.identifier);
+      if (!start || Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) > 16) {
+        touchProbe = null;
+        return;
+      }
+    }
+  }
+  canvas.addEventListener('touchstart', event => {
+    touchProbe = !touchProbe && event.touches.length === 3
+      ? { start: event.timeStamp, points: Array.from(event.touches) } : null;
+  }, { passive: true });
+  canvas.addEventListener('touchmove', event => trackTouch(event.changedTouches), { passive: true });
+  canvas.addEventListener('touchcancel', () => { touchProbe = null; }, { passive: true });
+  canvas.addEventListener('touchend', event => {
+    trackTouch(event.changedTouches);
+    if (event.touches.length) return;
+    const ended = touchProbe;
+    touchProbe = null;
+    if (!ended || event.timeStamp - ended.start > 270 || route || screen.at !== 'play' || landscape || pageAway) return;
+    perf = perf ? null : perfNew();
+    stick = releaseAll();
+    invalidate();
+  }, { passive: true });
+}
 watchBack(window, () => {
   if (landscape || pageAway || surfaceLost) return;
   if (!route && screen.at === 'revive') return tapChance(reviveLayout.refuse.x + 10, reviveLayout.refuse.y + 10);

@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P094.02 [SOL] [T1] Keep rolling timing numbers
 - [x] P094.03 [SOL] [T1] Time every tick and every draw
-- [ ] P094.04 [SOL] [T1] Show the speed overlay on the phone
+- [x] P094.04 [SOL] [T1] Show the speed overlay on the phone
 - [ ] P094.05 [SOL] [T1] Make a 200 enemy test scene
 - [ ] P094.13 [SOL] [T1] Cap the decals
 - [ ] P094.14 [SOL] [T1] Cap the particles

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { addSample, perfFrame, perfNew, summary, timed, type PerfWindow } from '../../src/app/perf.ts';
+import { addSample, overlayText, perfFrame, perfNew, summary, timed, type PerfWindow } from '../../src/app/perf.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -38,4 +38,14 @@ test('perf timed: the wrapper records one sample from a fake clock', () => {
   assert.equal(perf.fps, 60);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.equal(main.match(/\btimed\(/g)?.length, 2);
+});
+
+test('perf label: the overlay text shows four numbers', () => {
+  assert.deepEqual(overlayText({ avg: 1.1, p95: 2.2 }, { avg: 3.3, p95: 4.4 }, 29.8, 54.5), [
+    '30 TPS   55 FPS',
+    'Step avg 1.1 ms   p95 2.2 ms',
+    'Draw CPU avg 3.3 ms   p95 4.4 ms',
+  ]);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\boverlayText\(/);
 });

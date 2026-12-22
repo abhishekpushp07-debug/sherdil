@@ -35,10 +35,11 @@ type Perf = {
   frames: number;
   tps: number;
   fps: number;
+  labels: readonly string[] | null;
 };
 
 export function perfNew(): Perf {
-  return { tickMs: [], drawMs: [], since: null, ticks: 0, frames: 0, tps: 0, fps: 0 };
+  return { tickMs: [], drawMs: [], since: null, ticks: 0, frames: 0, tps: 0, fps: 0, labels: null };
 }
 
 /** Counts completed playing frames between two RAF timestamps. */
@@ -56,4 +57,12 @@ export function perfFrame(perf: Perf, now: number): boolean {
   perf.since = now;
   perf.ticks = perf.frames = 0;
   return true;
+}
+
+export function overlayText(tick: PerfSummary, draw: PerfSummary, tps: number, fps: number): readonly string[] {
+  return [
+    `${Math.round(tps)} TPS   ${Math.round(fps)} FPS`,
+    `Step avg ${tick.avg.toFixed(1)} ms   p95 ${tick.p95.toFixed(1)} ms`,
+    `Draw CPU avg ${draw.avg.toFixed(1)} ms   p95 ${draw.p95.toFixed(1)} ms`,
+  ];
 }
