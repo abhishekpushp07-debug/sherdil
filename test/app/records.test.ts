@@ -204,3 +204,18 @@ test('records load: fresh rows are cached', async () => {
   assert.equal((await loadBoard(query, net, full, 124)).source, 'fresh');
   assert.equal(readCache(store, query)?.time, 123);
 });
+
+test('records offline: a failed net call shows the cached list', async () => {
+  const store = memoryStorage(), query = boardQuery('endless', 'week', '2026-01-07');
+  const rows = [{ place: 3, name: 'Fauji', value: 203 }];
+  const down = { async board(): Promise<never> { throw new Error('offline'); } };
+  assert.deepEqual(await loadBoard(query, down, store, 123), { source: 'none', rows: [], time: null });
+  writeCache(store, query, rows, 123);
+  const broken = scriptedNet({ board: { kind: 'ok', rows: [{ place: 0, name: '', value: NaN }] } });
+  for (const net of [offlineNet, down, broken]) {
+    assert.deepEqual(await loadBoard(query, net, store, 555), { source: 'cached', rows, time: 123 });
+  }
+  const denied = { ...store, get(): never { throw new Error('denied'); } };
+  assert.equal((await loadBoard(query, down, denied, 555)).source, 'none');
+  assert.deepEqual(readCache(store, query), { rows, time: 123 });
+});

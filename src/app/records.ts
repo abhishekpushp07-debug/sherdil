@@ -166,14 +166,21 @@ export function writeCache(storage: BoardStorage, query: BoardQuery, rows: reado
 export type BoardView = ({ source: 'fresh' | 'cached' } & Snapshot)
   | { source: 'none' | 'loading'; rows: readonly BoardRow[]; time: null };
 
+function fallback(storage: BoardStorage, query: BoardQuery, empty: 'none' | 'loading'): BoardView {
+  const prior = readCache(storage, query);
+  return prior ? { source: 'cached', ...prior } : { source: empty, rows: [], time: null };
+}
+
 export async function loadBoard(
   query: BoardQuery, net: Pick<Net, 'board'>, storage: BoardStorage, now: number,
 ): Promise<BoardView> {
-  const answer = await net.board({ ...query, limit: 50 });
-  const rows = answer.kind === 'ok' && publicRows(answer.rows);
-  if (rows) {
-    writeCache(storage, query, rows, now);
-    return { source: 'fresh', rows, time: now };
-  }
-  return { source: 'none', rows: [], time: null };
+  try {
+    const answer = await net.board({ ...query, limit: 50 });
+    const rows = answer.kind === 'ok' && publicRows(answer.rows);
+    if (rows) {
+      writeCache(storage, query, rows, now);
+      return { source: 'fresh', rows, time: now };
+    }
+  } catch { /* A rejected transport is equivalent to an offline result. */ }
+  return fallback(storage, query, 'none');
 }
