@@ -21,7 +21,7 @@ class LootTest {
     fun `Loot · papers and keys weigh nothing and a wrong id has no row`() {
         for ((id, kind) in listOf("intel" to ItemKind.INTEL, "key" to ItemKind.KEY)) {
             val row = itemRow(id)
-            assertEquals(listOf(kind, 0.0, 1), listOf(row?.kind, row?.weight, row?.stack))
+            assertEquals(listOf(kind, 0.0, Tier.AAM, 1), listOf(row?.kind, row?.weight, row?.tier, row?.stack))
         }
         for (id in listOf("banana", "", "Bandage", "ammo_5.56", "ammo_9mm_ap")) assertNull(itemRow(id), id)
     }
