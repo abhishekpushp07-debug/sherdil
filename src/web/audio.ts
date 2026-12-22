@@ -14,6 +14,10 @@ const VOLUME = 0.78;
 const MAX_VOICES = 12;
 const VARIATION = [0.968, 1.023, 0.992, 1.04, 1] as const;
 
+const WIND = { calm: { level: 0.12, cutoff: 570 }, blizzard: { level: 0.28, cutoff: 1130 } };
+type WindMode = keyof typeof WIND;
+type WindVoice = { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; mode: WindMode | null };
+
 type Mixer = {
   context: AudioContext;
   input: DynamicsCompressorNode;
@@ -21,12 +25,16 @@ type Mixer = {
   voices: Set<AudioScheduledSourceNode>;
   effects: Map<FieldSound, AudioBuffer>;
   sequence: number;
+  wind: WindVoice | undefined;
+  windBuffer: AudioBuffer | undefined;
+  windUnavailable: boolean;
 };
 
 let mixer: Mixer | undefined;
 let unavailable = false;
 let soundOn = true;
 let activation = 0;
+let windMode: WindMode | null = null;
 const lastPlayed = new Map<FieldSound, number>();
 
 function getMixer(): Mixer | undefined {
@@ -43,11 +51,119 @@ function getMixer(): Mixer | undefined {
     volume.gain.value = VOLUME;
     input.connect(volume);
     volume.connect(context.destination);
-    mixer = { context, input, volume, voices: new Set(), effects: new Map(), sequence: 0 };
+    mixer = {
+      context, input, volume, voices: new Set(), effects: new Map(), sequence: 0,
+      wind: undefined, windBuffer: undefined, windUnavailable: false,
+    };
   } catch {
     unavailable = true;
   }
   return mixer;
+}
+
+function makeWind(context: BaseAudioContext): AudioBuffer {
+  const rate = 12_000;
+  const samples = rate * 8;
+  const blend = rate / 4;
+  const buffer = context.createBuffer(1, samples, rate);
+  const pcm = buffer.getChannelData(0);
+  const gusts = [0.68, 0.59, 0.84, 0.67, 0.93, 0.72, 0.56, 0.76] as const;
+  let seed = 7291;
+  let floor = 0, body = 0, air = 0, hiss = 0;
+  for (let i = 0; i < samples + blend; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+    const noise = seed / 2147483648;
+    floor += (noise - floor) * 0.011;
+    body += (noise - body) * 0.055;
+    air += (noise - air) * 0.24;
+    hiss += (noise - hiss) * 0.61;
+
+    const phase = (i % samples) * gusts.length / samples;
+    const index = Math.floor(phase);
+    const t = phase - index;
+    const a = gusts[index]!;
+    const swell = a + (gusts[(index + 1) % gusts.length]! - a) * t * t * (3 - 2 * t);
+    const sample = swell * (0.49 * (body - floor) + 0.62 * (air - body) + 0.17 * (hiss - air));
+    if (i < samples) pcm[i] = sample;
+    else {
+      // Blend the continuation into the start, avoiding a tick at the loop seam.
+      const at = i - samples;
+      const mix = at / (blend - 1);
+      pcm[at] = sample * (1 - mix) + pcm[at]! * mix;
+    }
+  }
+  return buffer;
+}
+
+function releaseWind(current: Mixer, wind: WindVoice): void {
+  wind.source.onended = null;
+  wind.source.disconnect();
+  wind.filter.disconnect();
+  wind.gain.disconnect();
+  if (current.wind === wind) current.wind = undefined;
+}
+
+function updateWind(current: Mixer): void {
+  if (current.windUnavailable) return;
+  const { context } = current;
+  const running = context.state === 'running';
+  const wanted = soundOn && running ? windMode : null;
+  const existing = current.wind;
+  if (!wanted) {
+    if (!existing) return;
+    if (!running) {
+      if (context.state !== 'closed') existing.source.stop();
+      releaseWind(current, existing);
+    } else if (existing.mode !== null) {
+      existing.mode = null;
+      const now = context.currentTime;
+      existing.gain.gain.cancelScheduledValues(now);
+      existing.gain.gain.setTargetAtTime(0, now, 0.018);
+      existing.source.stop(now + 0.105);
+    }
+    return;
+  }
+
+  if (existing) {
+    // If the old loop is fading out, its ended handler starts the next one.
+    if (existing.mode === null || existing.mode === wanted) return;
+    existing.mode = wanted;
+    existing.filter.frequency.setTargetAtTime(WIND[wanted].cutoff, context.currentTime, 0.14);
+    existing.gain.gain.setTargetAtTime(WIND[wanted].level, context.currentTime, 0.10);
+    return;
+  }
+
+  try {
+    const source = context.createBufferSource();
+    source.buffer = current.windBuffer ??= makeWind(context);
+    source.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = WIND[wanted].cutoff;
+    filter.Q.value = 0.55;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(current.volume);
+    const wind = { source, filter, gain, mode: wanted };
+    current.wind = wind;
+    source.onended = () => {
+      releaseWind(current, wind);
+      updateWind(current);
+    };
+    const now = context.currentTime;
+    gain.gain.setTargetAtTime(WIND[wanted].level, now, 0.10);
+    source.start(now);
+  } catch {
+    current.windUnavailable = true;
+    if (current.wind) releaseWind(current, current.wind);
+  }
+}
+
+export function setWind(mode: WindMode | null): void {
+  windMode = mode;
+  if (mixer) updateWind(mixer);
 }
 
 export function setSound(on: boolean): void {
@@ -59,6 +175,7 @@ export function setSound(on: boolean): void {
   mixer.volume.gain.cancelScheduledValues(start);
   mixer.volume.gain.setTargetAtTime(on ? VOLUME : 0, start, 0.008);
   if (!on) for (const voice of mixer.voices) voice.stop(start + 0.042);
+  updateWind(mixer);
 }
 
 function schedule(current: Mixer, sound: FieldSound | Tone): boolean {

@@ -25,7 +25,7 @@ import { drawPrologue } from '../render/prologue.ts';
 import prologueArt from '../../art/valley/prologue.webp';
 import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
-import { play, playEvents, setSound } from './audio.ts';
+import { play, playEvents, setSound, setWind } from './audio.ts';
 
 import { installSalt } from '../platform/entropy.ts';
 import { openProfile } from '../platform/storage.ts';
@@ -86,6 +86,7 @@ function pause(): void {
   resetInput();
   acc = 0;
   screen = { at: 'paused' };
+  setWind(null);
   buttons = [];
   invalidate();
 }
@@ -231,7 +232,10 @@ function pausedObjective(w: World): void {
 function draw(): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
-    if (!valley.play(c, world, fx, L, controls.stick)) drawWorld(c, world, fx, L, controls.stick);
+    const drawn3d = valley.play(c, world, fx, L, controls.stick);
+    const wind = drawn3d && screen.at === 'play' && world.status === 'playing' && !document.hidden;
+    setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
+    if (!drawn3d) drawWorld(c, world, fx, L, controls.stick);
     if (screen.at === 'paused') {
       box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
       text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);
@@ -266,6 +270,7 @@ function draw(): void {
     }
     return;
   }
+  setWind(null);
   if (screen.at !== 'title' && !world) valley.dismiss();
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
