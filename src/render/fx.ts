@@ -1,0 +1,99 @@
+import { DT, POWERS } from '../core/data/arsenal.ts';
+import { ENEMIES } from '../core/data/enemies.ts';
+import type { Blast, GameEvent, PickupKind, Vec } from '../core/types.ts';
+import { PLANE_SECONDS } from './hudmath.ts';
+import { hash, PAL } from './paint.ts';
+
+// ---- effects that only the screen cares about (the rules never read these) ----
+type Decal = { x: number; y: number; r: number; age: number; seed: number };
+type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
+type PowerPickup = Exclude<PickupKind, 'josh'>;
+export type PickupLabel = { key: `power.${PowerPickup}`; age: number; colour: string };
+export type Plane = { center: Vec; angle: number; age: number };
+export type Fx = {
+  blood: boolean; decals: Decal[]; sparks: Spark[]; booms: { x: number; y: number; r: number; age: number }[];
+  rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; hurt: number;
+  radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number;
+};
+export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
+
+const RADIO_TICKS = 4 / DT;
+const PICKUP_COLOURS: Record<PowerPickup, string> = {
+  gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
+};
+
+function pickupBurst(fx: Fx, kind: PowerPickup, pos: Readonly<Vec>): void {
+  const turn = hash(fx.n, 0);
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16 + turn) * Math.PI * 2;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const speed = 100 + hash(i, fx.n) * 45;
+    fx.sparks.push({
+      x: pos.x + 13 * dx, y: pos.y + 13 * dy, vx: dx * speed, vy: dy * speed,
+      life: 0.43, color: PICKUP_COLOURS[kind], r: 3.8,
+    });
+  }
+  fx.n++;
+}
+
+function strikePlane(blasts: readonly Readonly<Blast>[]): Plane | null {
+  const fresh = blasts.filter(blast => blast.tag === 'hawai' && blast.fuse === blast.total);
+  const start = fresh.at(-POWERS.hawai.blasts)?.pos;
+  const end = fresh.at(-1)?.pos;
+  if (!start || !end) return null;
+  return {
+    center: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+    angle: Math.atan2(end.y - start.y, end.x - start.x), age: 0,
+  };
+}
+
+/** Feed one tick of game events into the effects. Pickup events use the soldier's position for their burst. */
+export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>, blasts?: readonly Readonly<Blast>[]): void {
+  if (fx.pickup) {
+    const ticks = Math.round(fx.pickup.age / DT) + 1;
+    if (ticks >= 1 / DT) fx.pickup = null;
+    else fx.pickup.age = ticks * DT;
+  }
+  if (fx.plane) {
+    const ticks = Math.round(fx.plane.age / DT) + 1;
+    if (ticks > PLANE_SECONDS / DT) fx.plane = null;
+    else fx.plane.age = ticks * DT;
+  }
+  if (fx.radio) {
+    const ticks = Math.round(fx.radio.age / DT) + 1;
+    if (ticks >= RADIO_TICKS) fx.radio = null;
+    else fx.radio.age = ticks * DT;
+  }
+  for (const e of events) {
+    switch (e.type) {
+      case 'kill':
+        if (fx.blood && e.kind !== 'drone' && e.kind !== 'bunker') {
+          fx.decals.push({ x: e.pos.x, y: e.pos.y, r: 9 + ENEMIES[e.kind].radius * 0.7, age: 0, seed: fx.n });
+          for (let i = 0; i < 6; i++) { const a = hash(fx.n, i) * Math.PI * 2, s = 40 + hash(i, fx.n) * 110; fx.sparks.push({ x: e.pos.x, y: e.pos.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35, color: PAL.blood, r: 2.6 }); }
+        } else for (let i = 0; i < 6; i++) { const a = hash(fx.n, i) * Math.PI * 2; fx.sparks.push({ x: e.pos.x, y: e.pos.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.3, color: '#555', r: 2.5 }); }
+        fx.n++;
+        break;
+      case 'boom': fx.booms.push({ x: e.pos.x, y: e.pos.y, r: e.r, age: 0 }); fx.shake = Math.max(fx.shake, e.r > 100 ? 9 : 5); break;
+      case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
+      case 'hurt': fx.hurt = 0.35; fx.shake = Math.max(fx.shake, 4); break;
+      case 'radio': fx.radio = { key: e.key, age: 0 }; break;
+      case 'pickup':
+        if (e.kind !== 'josh') {
+          fx.pickup = { key: `power.${e.kind}`, age: 0, colour: PICKUP_COLOURS[e.kind] };
+          if (playerPos) pickupBurst(fx, e.kind, playerPos);
+        }
+        if (e.kind === 'hawai' && blasts) fx.plane = strikePlane(blasts);
+        break;
+      default: break;
+    }
+  }
+  for (const d of fx.decals) d.age += DT;
+  for (const s of fx.sparks) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
+  for (const b of fx.booms) b.age += DT;
+  for (const r of fx.rails) r.age += DT;
+  fx.decals = fx.decals.filter((d) => d.age < 25).slice(-220);
+  fx.sparks = fx.sparks.filter((s) => s.life > 0);
+  fx.booms = fx.booms.filter((b) => b.age < 0.4);
+  fx.rails = fx.rails.filter((r) => r.age < 0.18);
+  fx.shake *= 0.85; fx.hurt = Math.max(0, fx.hurt - DT);
+}
