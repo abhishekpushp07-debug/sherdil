@@ -14,9 +14,14 @@ class Pressure : Part {
     /** Whoever had a round pass close, by id. */
     internal val strains = sortedMapOf<Long, Strain>()
 
+    /** The live grenades, oldest first. */
+    val grenades: List<Grenade> get() = live
+    internal val live = mutableListOf<Grenade>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
+        it.live += live
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -26,6 +31,7 @@ class Pressure : Part {
             add(strain.value)
             add(strain.since)
         }
+        addAll(live) { it.digest(this) }
     }
 
     companion object {
@@ -37,4 +43,5 @@ class Pressure : Part {
 fun Rules.withPressure(): Rules = this
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
+    .with(Stage.FIRE, ::burnFuses)
     .with(Stage.DAMAGE, ::suppress)
