@@ -147,6 +147,7 @@ test('strings: tut.weapon.sniper has three languages', () => checkWeaponHint('sn
 test('strings: tut.weapon.grenade has three languages', () => checkWeaponHint('grenade'));
 test('strings: tut.weapon.mortar has three languages', () => checkWeaponHint('mortar'));
 test('strings: tut.weapon.bofors has three languages', () => checkWeaponHint('bofors'));
+test('strings: tut.weapon.bayonet has three languages', () => checkWeaponHint('bayonet'));
 
 function checkWeaponStrings(id: string): void {
   const rows = Object.fromEntries(Object.entries(STRINGS).filter(([key]) => key.toLowerCase().includes(id)));
