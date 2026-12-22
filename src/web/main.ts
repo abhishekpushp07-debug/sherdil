@@ -14,6 +14,7 @@ import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
+import { createEndlessController } from '../app/endless.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
@@ -690,6 +691,7 @@ const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : n
 const inspected = inspectedId ? SCREENS.find(item => item.id === inspectedId) : undefined;
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const mountain = new Image();
+mountain.addEventListener('load', invalidate, { once: true });
 mountain.src = dawn;
 let tributeStart: number | undefined;
 let showNumbers = false;
@@ -768,7 +770,7 @@ const controllers: RouterState['controllers'] = {
   missions: missionList,
   brief: briefing,
   hud: idleController,
-  endless: idleController,
+  endless: createEndlessController({ getSave: () => save, t: L, backdrop: mountain }),
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
   settings: createSettingsController({
@@ -899,7 +901,8 @@ function frame(now: number): void {
       if (resetGuard.active) invalidate();
     }
     if (id === 'story' && storyCards.state.kind === 'card' && storyCards.state.pressedAt !== null) invalidate();
-    const selected = id === 'home' && !home.asking && homeItems[homeFocus];
+    const selected = id === 'home' && !home.asking ? homeItems[homeFocus]
+      : id === 'endless' ? endlessItems[endlessFocus] : undefined;
     if (selected) box(c, selected.x - 6, selected.y - 6, selected.w + 12, selected.h + 12, 'transparent', GOLD, 12);
     if (id === 'home' && valley.available() && !home.asking && !pageAway && !reducedMotion?.matches && !homeTimer) {
       homeTimer = window.setTimeout(() => {
@@ -1106,7 +1109,9 @@ function leaveTribute(): void {
 }
 
 const homeItems = SCREENS.find(item => item.id === 'home')!.elements.filter(item => item.kind === 'button');
+const endlessItems = SCREENS.find(item => item.id === 'endless')!.elements.filter(item => item.kind === 'button');
 let homeFocus = -1;
+let endlessFocus = -1;
 function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
   const now = performance.now();
@@ -1127,11 +1132,12 @@ function tapRoute(x: number, y: number): void {
     storyPointer = undefined;
     storyCards.replay(save, leaveReplay);
   }
-  if (top(next.stack) === 'endless') {
+  if (top(route.stack) === 'endless' && top(next.stack) === 'hud') {
     route = undefined;
     start(ENDLESS.id);
     return;
   }
+  if (top(route.stack) !== top(next.stack)) endlessFocus = -1;
   if (next !== route) invalidate();
   route = !inspected && top(next.stack) === 'title' ? undefined : next;
 }
@@ -1179,6 +1185,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     if (x < 0 || y < 0 || x > VIEW.w || y > VIEW.h) return;
     if (route) {
       homeFocus = -1;
+      endlessFocus = -1;
       return tapRoute(x, y);
     }
     if (screen.at === 'paused') {
@@ -1238,6 +1245,24 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     tapRoute(e.key.toLowerCase() === 'i' ? 310 : 530, 1175);
     return;
+  }
+  if (route && top(route.stack) === 'endless' && !landscape && !pageAway && !surfaceLost &&
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const item = endlessItems[Math.max(0, endlessFocus)]!;
+      tapRoute(item.x + item.w / 2, item.y + item.h / 2);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Tab' || e.key.startsWith('Arrow')) {
+      const previous = e.shiftKey || e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+      const count = endlessItems.length;
+      endlessFocus = endlessFocus < 0 ? (previous ? count - 1 : 0)
+        : (endlessFocus + (previous ? -1 : 1) + count) % count;
+      e.preventDefault();
+      invalidate();
+      return;
+    }
   }
   if (route && top(route.stack) === 'missions' && !landscape && !pageAway && !surfaceLost &&
       !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
