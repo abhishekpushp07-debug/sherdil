@@ -30,12 +30,37 @@ function source() {
 const gainNode = () => ({ ...connections(), gain: parameter() });
 const oscillatorNode = () => ({ ...source(), frequency: parameter(), type: 'sine' as OscillatorType });
 
+function audioBuffer(channels: number, length: number, rate: number) {
+  const pcm = Array.from({ length: channels }, () => new Float32Array(length));
+  return { length, duration: length / rate, getChannelData(channel: number) { return pcm[channel]!; } };
+}
+const playerNode = () => ({ ...source(), buffer: null as ReturnType<typeof audioBuffer> | null });
+const filterNode = () => ({ ...connections(), frequency: parameter(), type: 'lowpass' as BiquadFilterType });
+
 export function fakeAudio(currentTime = 4) {
   const gains: ReturnType<typeof gainNode>[] = [];
   const oscillators: ReturnType<typeof oscillatorNode>[] = [];
+  const buffers: ReturnType<typeof audioBuffer>[] = [];
+  const players: ReturnType<typeof playerNode>[] = [];
+  const filters: ReturnType<typeof filterNode>[] = [];
   const destination = {};
   const context = {
-    currentTime, destination,
+    currentTime, destination, sampleRate: 48_000,
+    createBuffer(channels: number, length: number, rate: number) {
+      const buffer = audioBuffer(channels, length, rate);
+      buffers.push(buffer);
+      return buffer;
+    },
+    createBufferSource() {
+      const player = playerNode();
+      players.push(player);
+      return player;
+    },
+    createBiquadFilter() {
+      const filter = filterNode();
+      filters.push(filter);
+      return filter;
+    },
     createGain() {
       const gain = gainNode();
       gains.push(gain);
@@ -47,5 +72,5 @@ export function fakeAudio(currentTime = 4) {
       return oscillator;
     },
   };
-  return { context: context as unknown as AudioContext, gains, oscillators, destination };
+  return { context: context as unknown as AudioContext, gains, oscillators, destination, buffers, players, filters };
 }

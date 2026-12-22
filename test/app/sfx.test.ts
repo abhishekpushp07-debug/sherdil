@@ -42,3 +42,33 @@ test('sfx: a tone uses the table pitches', () => {
   assert.deepEqual(oscillator.outputs, []);
   assert.deepEqual(gain.outputs, []);
 });
+
+test('sfx: noise goes through a lowpass filter', () => {
+  const { context, buffers, filters, gains, oscillators, players } = fakeAudio();
+  const recipe = RECIPES.boom;
+  playRecipe(context, recipe);
+  playRecipe(context, recipe);
+  playRecipe(context, RECIPES.wind);
+  assert.deepEqual(oscillators, []);
+  assert.equal(buffers.length, 2);
+  assert.equal(filters.length, 3);
+  assert.equal(players[0]?.buffer, buffers[0]);
+  assert.equal(players[1]?.buffer, buffers[0]);
+  assert.equal(players[2]?.buffer, buffers[1]);
+  assert.equal(buffers[0]?.length, Math.ceil(context.sampleRate * recipe.secs));
+  assert.ok(buffers[0]?.getChannelData(0).some(value => value < 0));
+  assert.ok(buffers[0]?.getChannelData(0).some(value => value > 0));
+  assert.equal(filters[0]?.type, 'lowpass');
+  assert.deepEqual(filters[0]?.frequency.calls, [
+    { kind: 'set', value: recipe.from, at: context.currentTime },
+    { kind: 'ramp', value: recipe.to, at: context.currentTime + recipe.secs },
+  ]);
+  assert.equal(players[0]?.outputs[0], filters[0]);
+  assert.equal(filters[0]?.outputs[0], gains[0]);
+  assert.deepEqual(players[0]?.stops, [context.currentTime + recipe.secs]);
+
+  const other = fakeAudio();
+  playRecipe(other.context, recipe);
+  assert.equal(other.buffers.length, 1);
+  assert.notEqual(other.buffers[0], buffers[0]);
+});

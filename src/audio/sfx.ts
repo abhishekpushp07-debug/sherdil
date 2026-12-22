@@ -46,28 +46,69 @@ export const SFX_NAMES: readonly SfxName[] = /* @__PURE__ */ (() => Object.freez
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = /* @__PURE__ */ (() =>
   Object.freeze(Object.fromEntries(rows.map(row => [row.name, row]))) as Readonly<Record<SfxName, Recipe>>)();
 
+const noiseBuffers = /* @__PURE__ */ new WeakMap<BaseAudioContext, Map<number, AudioBuffer>>();
+
+function noiseBuffer(context: BaseAudioContext, duration: number): AudioBuffer {
+  let buffers = noiseBuffers.get(context);
+  if (!buffers) {
+    buffers = new Map();
+    noiseBuffers.set(context, buffers);
+  }
+  const cached = buffers.get(duration);
+  if (cached) return cached;
+
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.ceil(rate * duration), rate);
+  const samples = buffer.getChannelData(0);
+  let seed = 7291;
+  for (let i = 0; i < samples.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+    samples[i] = seed / 2147483648;
+  }
+  buffers.set(duration, buffer);
+  return buffer;
+}
+
 export function playRecipe(context: BaseAudioContext, recipe: Recipe, volume = 1): boolean {
   const gain = recipe.gain * Math.min(1, volume);
-  if (!Number.isFinite(gain) || gain <= 0 || recipe.wave === 'noise') return false;
+  if (!Number.isFinite(gain) || gain <= 0) return false;
   const start = context.currentTime;
   const end = start + recipe.secs;
-  const oscillator = context.createOscillator();
-  oscillator.type = recipe.wave;
-  oscillator.frequency.setValueAtTime(recipe.from, start);
-  oscillator.frequency.exponentialRampToValueAtTime(recipe.to, end);
+  let source: AudioScheduledSourceNode;
+  let filter: BiquadFilterNode | undefined;
+  let pitch: AudioParam;
+  if (recipe.wave === 'noise') {
+    const player = context.createBufferSource();
+    player.buffer = noiseBuffer(context, recipe.secs);
+    filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    pitch = filter.frequency;
+    source = player;
+  } else {
+    const oscillator = context.createOscillator();
+    oscillator.type = recipe.wave;
+    pitch = oscillator.frequency;
+    source = oscillator;
+  }
+  pitch.setValueAtTime(recipe.from, start);
+  pitch.exponentialRampToValueAtTime(recipe.to, end);
 
   const envelope = context.createGain();
   const floor = Math.min(0.0001, gain);
   envelope.gain.setValueAtTime(floor, start);
   envelope.gain.exponentialRampToValueAtTime(gain, start + 0.004);
   envelope.gain.exponentialRampToValueAtTime(floor, end);
-  oscillator.connect(envelope);
+  if (filter) {
+    source.connect(filter);
+    filter.connect(envelope);
+  } else source.connect(envelope);
   envelope.connect(context.destination);
-  oscillator.onended = () => {
-    oscillator.disconnect();
+  source.onended = () => {
+    source.disconnect();
+    filter?.disconnect();
     envelope.disconnect();
   };
-  oscillator.start(start);
-  oscillator.stop(end);
+  source.start(start);
+  source.stop(end);
   return true;
 }
