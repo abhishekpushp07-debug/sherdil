@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [x] P034.26 [SOL] [T1] Distinguish one blast from all impacts on one mark
 - [x] P034.08 [SOL] [T5] Measure real damage per second (repaired)
-- [ ] P034.09 [SOL] [T5] Draw the card icon
+- [x] P034.09 [SOL] [T5] Draw the card icon
 - [ ] P034.10 [SOL] [T5] Draw the small slot icon
 - [ ] P034.11 [SOL] [T1] Check its cards level by level
 - [ ] P034.12 [SOL] [T1] Describe the firing effect as data

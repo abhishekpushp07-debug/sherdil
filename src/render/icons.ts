@@ -115,6 +115,7 @@ function sniperSlot(c: Ctx, size: number): void {
 }
 
 function grenade(c: Ctx): void {
+  c.translate(0, -5);
   tilt(c, .22);
   disc(c, 66, 28, 5.5, navy, light, 2);
   box(c, 42, 26, 19, 13, steel, brass, 3);
