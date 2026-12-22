@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 
 test('cards: world is frozen until a pick', () => {
@@ -24,4 +26,15 @@ test('cards: world is frozen until a pick', () => {
   assert.equal(world.status, 'playing');
   assert.equal(world.p.weapons.insas, 2);
   assert.deepEqual(world.choices, []);
+});
+
+test('cards: every card has a name in three languages', () => {
+  const ids = [...WEAPON_IDS, ...PASSIVE_IDS, ...SAATHI_ORDER.map(kind => `saathi.${kind}`), 'squad', 'heal'];
+  assert.equal(ids.length, 16);
+  for (const id of ids) {
+    const key = `card.name.${id}`;
+    const row = STRINGS[key];
+    assert.equal(row?.length, 3, key);
+    assert.ok(row?.every(label => label.trim().length > 0), key);
+  }
 });

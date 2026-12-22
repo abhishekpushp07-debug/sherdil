@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P024.01 [SOL] [T1] Prove the world freezes during cards
-- [ ] P024.02 [SOL] [T1] Add card name strings
+- [x] P024.02 [SOL] [T1] Add card name strings
 - [ ] P024.03 [SOL] [T1] Add labels for the changing numbers
 - [ ] P024.04 [SOL] [T1] Describe the frame of a card
 - [ ] P024.05 [SOL] [T1] Add weapon numbers to the card
