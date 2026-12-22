@@ -109,4 +109,45 @@ class FireTest {
         val shots = world.shots(40) { Input(stance = Stance.STAND) }
         assertEquals(CROUCH_TICKS + 10, shots.firstOrNull())
     }
+
+    /** Holds or releases the trigger for some ticks and answers with the ticks at which rounds left, counting from 0. */
+    private fun Gun.pull(ticks: Int, held: Boolean = true) = (0 until ticks).flatMap { tick -> List(trigger(this, held)) { tick } }
+
+    private fun gun(weapon: Weapon, mode: FireMode) = Gun(1, weapon).also { it.mode = mode }
+
+    @Test
+    fun `Fire · bloom grows while firing and recovers after`() {
+        val ak = gun(Weapon.AK, FireMode.AUTO)
+        for (shot in 1..10) {
+            ak.pull(if (shot == 1) 1 else 3)
+            assertEquals(shot * 0.045, ak.bloom, 1e-12, "After $shot shots")
+        }
+        for (idle in 1..30) {
+            ak.pull(1, held = false)
+            assertEquals(maxOf(0.0, 0.45 - maxOf(0, idle - 4) * 0.03), ak.bloom, 1e-12, "After $idle idle ticks")
+        }
+        assertEquals(0.0, ak.bloom)
+
+        ak.pull(58)
+        assertEquals(0.6, ak.bloom)
+        ak.pull(3, held = false)
+        assertEquals(1, ak.pull(1).size)
+        ak.pull(4, held = false)
+        assertEquals(0.6, ak.bloom, "A shot at the cap starts the wait again")
+        ak.pull(1, held = false)
+        assertEquals(0.57, ak.bloom, 1e-12)
+    }
+
+    @Test
+    fun `Fire · a gun on his back steadies as fast as one in his hands`() {
+        val held = lane().apply { soldier.gun?.bloom = 0.6 }
+        val stowed = lane().apply { soldier.gun?.bloom = 0.6 }
+        for (tick in 1..30) {
+            Rules.BASE.step(held, Input(holdFire = true))
+            Rules.BASE.step(stowed, Input(holdFire = true, swap = Slot.SIDE))
+            val expected = maxOf(0.0, 0.6 - maxOf(0, tick - 4) * 1.1 / 30)
+            for (world in listOf(held, stowed)) assertEquals(expected, checkNotNull(world.soldier[Slot.LONG0]).bloom, 1e-12, "Tick $tick")
+        }
+        assertEquals(Slot.SIDE, stowed.soldier.hand)
+    }
 }
