@@ -14,7 +14,7 @@ export { drawHud as hud } from './hud.ts';
 import { arrowList, summitClearance } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
-import { darkness, isHidden, streak, warnFill } from './weather.ts';
+import { darkness, flareLight, isHidden, nightRadius, streak, warnFill } from './weather.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './paint.ts';
 
 import { drawBursts, drawHurt, drawStains, type Fx, type PickupLabel, type Plane } from './fx.ts';
@@ -274,6 +274,17 @@ function goalMarks(c: Ctx, w: World, cam: Vec, t: number): void {
   }
 }
 
+function drawShade(c: Ctx, x: number, y: number, radius: number, edge: string, strength: number): void {
+  if (strength <= 0) return;
+  const gradient = c.createRadialGradient(x, y, radius * 0.55, x, y, radius * 1.15);
+  gradient.addColorStop(0, 'rgba(0,0,0,0)');
+  gradient.addColorStop(1, edge);
+  c.globalAlpha = strength;
+  c.fillStyle = gradient;
+  c.fillRect(-20, -20, VIEW.w + 40, VIEW.h + 40);
+  c.globalAlpha = 1;
+}
+
 /** Draw one whole frame of the game at 720 x 1280. */
 export function drawWorld(
   c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null = null, showHud = true, uniform?: SoldierLook,
@@ -360,14 +371,17 @@ export function drawWorld(
   if (fx.pickup) drawPickupLabel(c, fx.pickup, p.pos.x - cam.x, p.pos.y - cam.y - 58, lang);
 
   const shade = darkness(w, see);
+  const naturalFlare = w.goal.flare > 0 && !!w.m.modifiers.night;
+  const light = naturalFlare ? flareLight(w) : 1;
   if (shade.radius !== null) {
-    const x = p.pos.x - cam.x, y = p.pos.y - cam.y;
-    const g = c.createRadialGradient(x, y, shade.radius * 0.55, x, y, shade.radius * 1.15);
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, shade.kind === 'night' ? PAL.night : 'rgba(235,242,247,0.93)');
-    c.fillStyle = g; c.fillRect(-20, -20, VIEW.w + 40, VIEW.h + 40);
-  } else if (shade.kind === 'flare') {
-    const warmth = tintAlpha(Math.max(w.goal.flare, p.reveal));
+    drawShade(c, p.pos.x - cam.x, p.pos.y - cam.y, shade.radius,
+      shade.kind === 'night' ? PAL.night : 'rgba(235,242,247,0.93)', shade.kind === 'storm' && p.reveal <= 0 ? light : 1);
+  }
+  if (naturalFlare && p.reveal <= 0) {
+    drawShade(c, p.pos.x - cam.x, p.pos.y - cam.y, nightRadius(w), PAL.night, 1 - light);
+  }
+  if (naturalFlare || shade.kind === 'flare') {
+    const warmth = naturalFlare ? 0.1 * light : tintAlpha(Math.max(w.goal.flare, p.reveal));
     box(c, -20, -20, VIEW.w + 40, VIEW.h + 40, `rgba(255,240,200,${warmth})`);
   }
   if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) {

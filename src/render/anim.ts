@@ -35,3 +35,11 @@ export function fallPose(age: number): { scale: number; alpha: number } {
 export function crateBob(t: number, x: number): number {
   return -2 * Math.cos(t * 4 + x * 0.01);
 }
+
+/** Strength of the night shade during a field flare. */
+export function flareShade(flareLeft: number, flareFor: number): number {
+  if (!(flareLeft > 0)) return 1;
+  const rise = progress(flareFor - flareLeft, 0.3);
+  const fade = progress(flareLeft, 0.6);
+  return 1 - Math.min(rise, fade);
+}
