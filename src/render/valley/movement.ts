@@ -61,7 +61,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       if (turnMode === 'ally' && elapsed) {
         // A new shared bearing can be behind the formation. Let shoulders
         // lead a bounded pivot, leaving the stride on its distance clock.
-        step = clamp(step, -13*elapsed, 13*elapsed);
+        step = clamp(step, -9*elapsed, 9*elapsed);
         if (!reducedMotion) {
           const prior = gait?.lead ?? 0;
           const gap = turn - prior;

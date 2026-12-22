@@ -86,7 +86,7 @@ test('valley allies: shoulders lead a sharp change of bearing and a pooled actor
       squad.update(w);
       actor.updateMatrixWorld(true);
       const yaw = actor.rotation.y, angle = facing();
-      assert.ok(Math.abs(yaw - before) < .55, String(yaw - before));
+      assert.ok(Math.abs(yaw - before) < .31, String(yaw - before));
       assert.ok(Math.abs(angle - torso) < 1);
       before = yaw;
       torso = angle;
@@ -111,4 +111,28 @@ test('valley allies: shoulders lead a sharp change of bearing and a pooled actor
     }
     release(squad.root);
   }
+});
+
+test('valley allies: the toe releases cleanly during repeated turns at catch-up speed', () => {
+  const { w, squad, actor, ally } = patrol();
+  const feet = ['left','right'].map(side => actor.getObjectByName(side+'.foot')!);
+  const previous = [new Vector3(), new Vector3()];
+  let maxSlip = 0, plants = 0;
+  for (w.tick = 1; w.tick < 260; w.tick++) {
+    w.p.face = Math.sin(Math.floor(w.tick/8)*3.03)*Math.PI;
+    ally.pos.y -= SAATHI_SPEED*DT;
+    squad.update(w);
+    for (const [i,foot] of feet.entries()) {
+      const toe = foot.localToWorld(new Vector3(0,-.08,-.216));
+      const old = previous[i]!;
+      if (w.tick > 10 && toe.y < .001 && old.y < .001) {
+        plants++;
+        maxSlip = Math.max(maxSlip, toe.distanceTo(old));
+      }
+      old.copy(toe);
+    }
+  }
+  assert.ok(plants > 65);
+  assert.ok(maxSlip < .24, String(maxSlip));
+  release(squad.root);
 });
