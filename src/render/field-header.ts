@@ -1,7 +1,7 @@
-import { clock, missionClock } from './status.ts';
+import { clock, missionClock, objectiveClock } from './status.ts';
 import { joshNeed } from '../core/data/arsenal.ts';
 import { clamp } from '../core/geom.ts';
-import type { World } from '../core/types.ts';
+import type { Objective, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
 import { AMBER, EDGE, MUTED } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
@@ -19,6 +19,10 @@ export function pulseAlpha(low: boolean, tick: number): number {
 
 export function joshFraction(xp: number, level: number): number {
   return clamp(xp / joshNeed(level), 0, 1);
+}
+
+export function hudClock(objective: Objective, elapsed: number): string {
+  return clock(objectiveClock(objective, elapsed).seconds);
 }
 
 function bar(c: Ctx, y: number, ratio: number, color: string): void {

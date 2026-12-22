@@ -3,7 +3,7 @@ import { bossShielded } from '../core/foes.ts';
 import { dist } from '../core/geom.ts';
 import { STOP_R } from '../core/goals.ts';
 import { seconds } from '../core/sim.ts';
-import type { World } from '../core/types.ts';
+import type { Objective, World } from '../core/types.ts';
 
 export type ObjectiveStatus =
   | { kind: 'survive' | 'endless' }
@@ -15,9 +15,11 @@ export type ObjectiveStatus =
   | { kind: 'rescue'; phase: 'approach' | 'lift' | 'return' | 'complete'; casualty: number | null; total: number; liftSeconds: number };
 
 export function missionClock(world: World): { kind: 'remaining' | 'elapsed'; seconds: number } {
-  const { id, objective } = world.m;
-  const elapsed = seconds(world);
-  if (id !== ENDLESS.id && (objective.kind === 'survive' || objective.kind === 'hold')) {
+  return objectiveClock(world.m.objective, seconds(world), world.m.id === ENDLESS.id);
+}
+
+export function objectiveClock(objective: Objective, elapsed: number, endless = objective === ENDLESS.objective): { kind: 'remaining' | 'elapsed'; seconds: number } {
+  if (!endless && (objective.kind === 'survive' || objective.kind === 'hold')) {
     return { kind: 'remaining', seconds: Math.max(0, Math.ceil(objective.seconds - elapsed)) };
   }
   return { kind: 'elapsed', seconds: Math.floor(elapsed) };

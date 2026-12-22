@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.02 [SOL] [T1] Draw the health bar with low colour (repaired)
 - [x] P023.03 [SOL] [T1] Pulse the bar when health is low (repaired)
 - [x] P023.04 [SOL] [T1] Draw josh bar and level (repaired)
-- [ ] P023.05 [SOL] [T1] Show the clock the right way
+- [x] P023.05 [SOL] [T1] Show the clock the right way (repaired)
 - [ ] P023.06 [SOL] [T1] Draw the kill counter
 - [ ] P023.07 [SOL] [T1] Write goal text for survive and deliver
 - [ ] P023.08 [SOL] [T1] Write goal text for destroy and rescue
@@ -67,7 +67,7 @@ If stuck: Josh can exceed the need for one tick before the level rises, hence th
 ### P023.05  Show the clock the right way   [SOL] [T1]
 Goal:   hudClock counts down for fixed-clock missions and up for all others, as m:ss.
 Read:   src/render/hud.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts, src/render/status.ts
 Do:     1. Write the test "hud: clock counts down or up by kind". 2. Add hudClock(objective, seconds) returning m:ss. 3. Count down for survive and hold, never below 0:00; count up otherwise. 4. Test 0, 59.9, 61 and past the limit.
 Check:  npm run test:one -- "hud: clock counts"
 Expect: 1 pass, 0 fail

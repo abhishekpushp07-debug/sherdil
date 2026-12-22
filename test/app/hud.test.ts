@@ -1,4 +1,4 @@
-import { healthView, pulseAlpha, joshFraction } from '../../src/render/hud.ts';
+import { healthView, pulseAlpha, joshFraction, hudClock } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -85,4 +85,13 @@ test('hud: josh bar fraction is capped', () => {
   assert.equal(joshFraction(9, 2), 0.9);
   assert.equal(joshFraction(10, 2), 1);
   assert.equal(joshFraction(99, 2), 1);
+});
+
+test('hud: clock counts down or up by kind', () => {
+  const remain = missionById(1).objective;
+  assert.deepEqual([0, 59.9, 61, 179.6, 183].map(t => hudClock(remain, t)), ['3:00', '2:01', '1:59', '0:01', '0:00']);
+  assert.equal(hudClock(missionById(6).objective, 0.4), '3:30');
+  assert.equal(hudClock(missionById(6).objective, 250), '0:00');
+  assert.deepEqual([0, 59.9, 61].map(t => hudClock(missionById(2).objective, t)), ['0:00', '0:59', '1:01']);
+  assert.equal(hudClock(ENDLESS.objective, 61), '1:01');
 });

@@ -4,7 +4,7 @@ import type { Ctx } from './primitives.ts';
 import { drawPowers, drawRadio, drawWeapons } from './field-panels.ts';
 import { drawObjective } from './field-objective.ts';
 import { drawHeader } from './field-header.ts';
-export { healthView, pulseAlpha, joshFraction } from './field-header.ts';
+export { healthView, pulseAlpha, joshFraction, hudClock } from './field-header.ts';
 
 export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null): void {
   drawHeader(c, w, lang);
