@@ -27,6 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.27 [SOL] [T1] Show capped recovery and the full-health return action
 - [x] P024.22 [SOL] [T5] Read the cards in all languages
 - [x] P024.23 [SOL] [T1] Check many level-ups in a row (repaired)
+- [x] P024.28 [SOL] [T1] Mirror names, recovery text and stat labels
 - [ ] P024.24 [SOL] [T2] Run all card tests together
 - [ ] P024.25 [SOL] [T2] Phase gate: level-up cards
 
@@ -271,4 +272,13 @@ Change: src/core/data/strings.ts, src/app/card-face.ts, test/app/cards.test.ts
 Do:     Localise the card explanation and display the health gain instead of the uncapped amount.
 Check:  npm run test:one -- "cards: three cards are written"
 Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P024.28  Mirror names, recovery text and stat labels   [SOL] [T1]
+Goal:   The design export matches all 30 new translations.
+Read:   design/data.json
+Change: design/data.json
+Do:     Update only the strings object.
+Check:  node --test test/app/strings.test.ts
+Expect: All three languages are available.
 If stuck: Keep the same indicators in both game views.
