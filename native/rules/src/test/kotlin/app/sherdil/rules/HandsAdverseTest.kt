@@ -206,6 +206,36 @@ class HandsAdverseTest {
     // Rounds and reloads
 
     @Test
+    fun `Ammo · impossible counts and full pouches never invent a round`() {
+        for (calibre in Calibre.entries) {
+            val pouch = Reserve(calibre to calibre.carry)
+            val copy = pouch.copy()
+            assertEquals(Int.MAX_VALUE, pouch.add(calibre, Int.MAX_VALUE))
+            assertEquals(calibre.carry, pouch.take(calibre, Int.MAX_VALUE))
+            assertEquals(0, pouch.take(calibre, 1))
+            assertEquals(calibre.carry, copy[calibre], "A copy has its own rounds")
+            assertEquals(Int.MAX_VALUE - calibre.carry, pouch.add(calibre, Int.MAX_VALUE))
+        }
+    }
+
+    @Test
+    fun `Ammo · a reload makes the load lighter by the rounds that left the pouch, and a cancelled one by nothing`() {
+        val world = field()
+        world.hold(Slot.SIDE, Weapon.PISTOL)
+        val gun = world.hold(Slot.LONG0, Weapon.AK, 0)
+        val full = world.soldier.load
+        world.play(1, Input(reload = true))
+        world.play(60)
+        world.play(20, Input(swap = Slot.SIDE))
+        assertEquals(full, world.soldier.load, 0.0)
+        world.play(40, Input(swap = Slot.LONG0))
+        world.play(1, Input(reload = true))
+        world.play(reloadTicks(Weapon.AK))
+        assertEquals(30, gun.rounds)
+        assertEquals(full - 30 * 0.6 / 75, world.soldier.load, 1e-9)
+    }
+
+    @Test
     fun `Reload · a nearly empty reserve gives only what it has and never fills the chamber from nothing`() {
         for (weapon in guns) for (inside in 0 until weapon.magazine) for (reserve in 0..2) {
             val world = field()
