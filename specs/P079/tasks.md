@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P079 Comfort and access: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,6 +28,10 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.22 [SOL] [T1] Add the comfort words in three languages (repaired)
 - [x] P079.23 [SOL] [T1] Add the comfort section to settings (repaired)
 - [x] P079.24 [SOL] [T1] Bind the rows and test they apply (repaired)
+- [x] P079.26 [SOL] [T1] Check old slot guards and settings contracts
+- [ ] P079.27 [SOL] [T1] Preserve full radio text at both digit settings
+- [ ] P079.28 [SOL] [T1] Route both camera settings and the pause hit target
+- [ ] P079.29 [SOL] [T1] Keep the 3D locator clear when timers move
 - [ ] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
 
 ### P079.01  Define the comfort settings and defaults   [SOL] [T1]
@@ -40,7 +46,7 @@ If stuck: Vibration already has its own field in the save, so do not add it agai
 ### P079.02  Add comfort to the save as version 2   [ASTRA] [T1]
 Goal:   An old save loads with all progress kept and default comfort choices added.
 Read:   src/app/save.ts, docs/SAVE_FORMAT.md, src/render/comfort.ts
-Change: docs/SAVE_FORMAT.md, src/app/save.ts, test/app/save.test.ts, test/app/storage.test.ts
+Change: docs/SAVE_FORMAT.md, src/app/save.ts, test/app/save.test.ts
 Do:     1. Write the test "save migrate: v1 gains default comfort". 2. Add comfort to the Save type and newSave, and set the version to 2. 3. Add the migrate step 1 to 2, treat only versions above 2 as newer, and raise old newer-version tests to 3. 4. Update the format document to match.
 Check:  npm run test:one -- "save migrate: v1 gains"
 Expect: 1 pass, 0 fail
@@ -94,7 +100,7 @@ If stuck: Read the save value each frame rather than copying it at mission start
 ### P079.08  Scale HUD text to 115 percent   [SOL] [T1]
 Goal:   With larger text on, every HUD word and number is 15 percent bigger.
 Read:   src/render/hud.ts, src/render/draw.ts, src/render/comfort.ts
-Change: src/render/comfort.ts, src/render/draw.ts, src/render/field-header.ts, src/render/field-objective.ts, src/render/field-panels.ts, src/render/hud.ts, src/render/valley/overlay.ts, src/web/main.ts, src/web/valley.ts, test/app/comfort.test.ts
+Change: src/render/comfort.ts, src/render/hud.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: big text is 1.15 times", also recording drawHud font sizes on the fake canvas. 2. Add hudSize(base, big) in hud.ts returning the rounded size. 3. Give drawHud a last comfort parameter and pass it from drawWorld. 4. Use hudSize for every text call in hud.ts and leave world labels alone.
 Check:  npm run test:one -- "comfort: big text is"
 Expect: 1 pass, 0 fail
@@ -121,7 +127,7 @@ If stuck: The timer list sits on the left today, so it must move right or they o
 ### P079.11  Draw and touch the mirrored pause button   [SOL] [T1]
 Goal:   With left pause on, the button appears on the left and works there.
 Read:   src/render/hud.ts, src/web/main.ts, src/render/comfort.ts
-Change: src/render/draw.ts, src/render/field-header.ts, src/render/field-panels.ts, src/render/hud-edge.ts, src/render/hud.ts, src/render/navigation.ts, src/render/valley/overlay.ts, src/web/main.ts, test/app/comfort.test.ts
+Change: src/render/hud-edge.ts, src/render/navigation.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: a left touch pauses when mirrored". 2. Draw the pause button and timer list in drawHud from pauseBoxes(comfort.leftPause). 3. Give hudHit a leftPause argument using the same boxes, and pass the saved value from main.ts. 4. Check the old place no longer pauses when mirrored, and keep the health bar clear.
 Check:  npm run test:one -- "comfort: a left touch"
 Expect: 1 pass, 0 fail
@@ -166,7 +172,7 @@ If stuck: One flash is one on plus one off, so two per second means four changes
 ### P079.16  Check every other pulse and flash   [SOL] [T1]
 Goal:   The red hurt edge restarts at most once in 0.34 seconds, and the heartbeat pulses once a second.
 Read:   src/render/fx.ts, src/render/hud.ts, test/app/comfort.test.ts
-Change: src/render/fx.ts, test/app/comfort-options.test.ts, test/app/fx.test.ts, test/app/settings.test.ts
+Change: src/render/fx.ts, test/app/comfort-options.test.ts, test/app/fx.test.ts
 Do:     1. Write the test "comfort: hurt edge does not strobe", feeding rapid hurt events and counting heartbeat over 90 ticks. 2. In fx.ts do not restart the hurt glow within 0.34 seconds of its last start. 3. Keep the glow strength and length unchanged.
 Check:  npm run test:one -- "comfort: hurt edge does"
 Expect: 1 pass, 0 fail
@@ -211,7 +217,7 @@ If stuck: Write the grouping yourself; phone language settings give different re
 ### P079.21  Show numbers in that style everywhere   [SOL] [T1]
 Goal:   Kills, clock and health on the HUD follow the chosen number style.
 Read:   src/render/hud.ts, src/render/comfort.ts, test/app/comfort.test.ts
-Change: src/render/field-header.ts, src/render/field-objective.ts, src/render/field-panels.ts, src/render/hud.ts, test/app/comfort.test.ts
+Change: src/render/field-header.ts, src/render/hud.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: HUD kills use hindi digits", also checking the clock and health. 2. Send every number drawn in drawHud through formatNumber with comfort.numbers. 3. Keep the clock colon and leave saved values as plain numbers.
 Check:  npm run test:one -- "comfort: HUD kills use"
 Expect: 1 pass, 0 fail
@@ -229,7 +235,7 @@ If stuck: Only add rows; changing an existing string can break other screens.
 ### P079.23  Add the comfort section to settings   [SOL] [T1]
 Goal:   The design has a five row comfort screen, and the settings comfort button maps to opening it.
 Read:   design/screens.json, src/app/settings.ts, test/app/settings.test.ts
-Change: design/screens.json, src/app/settings.ts, test/app/comfort-options.test.ts, test/app/screens.test.ts, test/app/settings.test.ts
+Change: design/screens.json, src/app/settings.ts, test/app/comfort-options.test.ts
 Do:     1. Write the test "comfort: screen list has five rows", also asserting actionFor(settings.comfort) pushes the comfort screen. 2. Add a comfort screen with title, five rows and a back button. 3. Add the settings.comfort button in free space above the version line. 4. Add its action in settings.ts so every settings button still has one.
 Check:  npm run test:one -- "comfort: screen list has"
 Expect: 1 pass, 0 fail
@@ -252,3 +258,46 @@ Do:     1. Walk the success list of the spec and point at the code or test for e
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier pocket lines; add new ones after the last.
+
+## Verification
+
+- P079.04–.05 check dashed enemy warnings and a widening aim line against a solid friendly outline. V007.13–.14 exercise the actual 3D materials, twelve gaps cut through all three rim layers, the range endpoint and three lock times in valley-effects.test.ts. The colour is redundant.
+- P079.06–.11 and .20–.21 cover gesture placement, large labels, number formatting and camera motion. The large HUD was inspected in all three languages. Repeated screen captures before and after the scrim adjustment matched their respective reference sheets. The optional digit choice leaves time separators and numeric world state intact.
+- P079.12–.14 audit sixteen HUD pairs over white snow, including urgent, shielded and power states. The minimum computed ratio was 5.86 to 1. P079.15–.16 check two warning cycles per second and stop rapid repeat hits resetting the hurt pulse. These are component checks. Composite flashes across all devices have not had a clinical safety assessment.
+- P079.17–.19 and .22–.24 cover the hold options, silent haptics, words and controls. The Settings to Comfort flow at 360 × 640 wrote all five options to storage and restored them after a browser reload. P079.01–.03 cover versions 0, 1, 2 and protected newer data, including exact old backup bytes, field repair, import and cold restart with progress.
+
+### P079.26  Check old slot guards and settings contracts   [SOL] [T1]
+Goal:   Protect newer data and all original controls when adding the settings destination.
+Read:   test/app/storage.test.ts, test/app/screens.test.ts, test/app/settings.test.ts
+Change: test/app/storage.test.ts, test/app/screens.test.ts, test/app/settings.test.ts
+Do:     Exercise both slots, reset handling, repeat damage and screen order.
+Check:  node --test test/app/storage.test.ts test/app/screens.test.ts test/app/settings.test.ts
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P079.27  Preserve full radio text at both digit settings   [SOL] [T1]
+Goal:   Keep the complete radio call in large text across all locales.
+Read:   src/render/field-objective.ts, src/render/field-panels.ts, test/app/comfort-radio.test.ts
+Change: src/render/field-objective.ts, src/render/field-panels.ts, test/app/comfort-radio.test.ts
+Do:     Draw every campaign and endless radio key in both digit styles and compare recombined words.
+Check:  npm run test:one -- "comfort radio: every caption"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P079.28  Route both camera settings and the pause hit target   [SOL] [T1]
+Goal:   Read fresh choices for the HUD in every camera.
+Read:   src/render/draw.ts, src/web/main.ts, src/web/valley.ts
+Change: src/render/draw.ts, src/web/main.ts, src/web/valley.ts
+Do:     Follow both render branches from the browser to the overlay. Check the saved pause side is used when drawing and hit testing.
+Check:  LOOK: inspect valley.play, drawWorld, overlay, drawPauseButton and hudHit at dispatch.
+Expect: The same saved options reach both renderers and both pause paths
+If stuck: Keep the same indicators in both game views.
+
+### P079.29  Keep the 3D locator clear when timers move   [SOL] [T1]
+Goal:   Moving timers must leave bearings readable in both cameras.
+Read:   src/render/valley/overlay.ts, test/app/comfort.test.ts
+Change: src/render/valley/overlay.ts, test/app/comfort.test.ts
+Do:     Mirror the frame and arrow exclusion area. Check the relative position of an eastern contact on each side.
+Check:  npm run test:one -- "comfort: the 3D locator"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
