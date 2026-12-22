@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.01 [SOL] [T1] Check Bayonet Ghera numbers against the design
 - [x] P037.02 [SOL] [T1] Test the level 1 firing pattern (repaired)
 - [x] P037.03 [SOL] [T1] Test the level 8 firing pattern (repaired)
-- [ ] P037.04 [SOL] [T1] Test that it waits when nothing is near
+- [x] P037.04 [SOL] [T1] Test that it waits when nothing is near
 - [ ] P037.05 [SOL] [T1] Test range and the night limit
 - [ ] P037.06 [SOL] [T1] Test that a blade hurts only what it touches
 - [ ] P037.07 [SOL] [T1] Test Gussa, Goli and carrying

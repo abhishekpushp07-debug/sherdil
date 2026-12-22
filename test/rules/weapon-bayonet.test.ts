@@ -5,7 +5,7 @@ import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { step } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
-import { makeRange } from '../../tools/range.ts';
+import { makeRange, tickRange } from '../../tools/range.ts';
 
 test('bayonet: levels match design', () => {
   const text = readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8');
@@ -66,4 +66,23 @@ test('bayonet: level 1 pattern', () => {
 
 test('bayonet: level 8 pattern', () => {
   assertPattern(8, 6, 88, 24);
+});
+
+test('bayonet: waits with no target', () => {
+  const world = bayonetRange();
+  world.enemies = [];
+  tickRange(world);
+  assert.equal(world.p.cd.bayonet, 0.34, 'an empty sweep still uses the normal blade cooldown');
+  let contacts = bayonetTriggers(world);
+  for (let tick = 1; tick < 1 / DT; tick++) {
+    tickRange(world);
+    contacts += bayonetTriggers(world);
+  }
+  assert.equal(contacts, 0);
+  assert.ok(Math.abs(world.p.orbit - 3.2) < 1e-9);
+
+  world.p.weapons.bayonet = 0;
+  const start = world.p.orbit;
+  for (let tick = 0; tick < 1 / DT; tick++) tickRange(world);
+  assert.ok(Math.abs(world.p.orbit - start - 3.2) < 1e-9);
 });
