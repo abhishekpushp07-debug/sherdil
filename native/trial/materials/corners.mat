@@ -1,0 +1,14 @@
+material {
+    name : TrialCorners,
+    shadingModel : unlit,
+    parameters : [ { type : sampler2d, name : corners } ],
+    requires : [ uv0 ],
+    flipUV : false
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor = texture(materialParams_corners, getUV0());
+    }
+}

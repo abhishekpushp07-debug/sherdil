@@ -21,6 +21,7 @@ internal class TrialRenderer(private val engine: Engine, assets: AssetManager) {
     private val camera = engine.createCamera(cameraId)
     private val view = engine.createView()
     private val triangle = Triangle(engine, scene, assets)
+    private val corners = CornerTexture(engine, scene, assets)
     private val clock = TrialClock()
     private var warmupFence: Fence? = null
     private var warmedUp = false
@@ -91,6 +92,7 @@ internal class TrialRenderer(private val engine: Engine, assets: AssetManager) {
         releaseWarmupFence()
         engine.destroyRenderer(renderer)
         engine.destroyView(view)
+        corners.destroy()
         triangle.destroy()
         engine.destroyScene(scene)
         engine.destroyCameraComponent(cameraId)
