@@ -70,4 +70,31 @@ class SightTest {
         assertEquals(0.5, across(3.0))
         assertTrue(checkNotNull(across(3 + 1e-8)) in 0.499999999..<0.5)
     }
+
+    @Test
+    fun `Los · a high boulder hides, a low rock seen over`() {
+        val from = Vec2(10.0, 4.0)
+        val to = Vec2(20.0, 4.0)
+        fun middle(kind: CoverKind) = piece(kind, Shape.Circle(15.0, 4.0, 1.0))
+        assertEquals(true to true, bothWays(field(), from, STAND, to, STAND))
+        assertEquals(true to true, bothWays(field(middle(CoverKind.ROCK)), from, STAND, to, STAND))
+        for (kind in listOf(CoverKind.BOULDER, CoverKind.BRICK_WALL)) {
+            assertEquals(false to false, bothWays(field(middle(kind)), from, STAND, to, STAND))
+            val top = kind.height.metres
+            assertEquals(false to false, bothWays(field(middle(kind)), from, top, to, top), "A line level with the top is blocked")
+            assertEquals(true to true, bothWays(field(middle(kind)), from, top + 0.01, to, top + 0.01))
+        }
+        // The line clears the near face of the third wall and comes down on its far edge.
+        for ((x, clear) in listOf(12.0 to true, 13.0 to false, 14.0 to false, 17.0 to false)) {
+            val world = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(x, 3.0, 2.0, 2.0)))
+            assertEquals(clear to clear, bothWays(world, from, 1.5, to, 0.5), "Wall at $x")
+        }
+        // He looks out from his own boulder, but nobody sees in. Walls behind either man do not matter.
+        val own = field(
+            piece(CoverKind.BOULDER, Shape.Circle(10.0, 4.0, 1.0), id = 1),
+            piece(CoverKind.BRICK_WALL, Shape.Box(6.0, 3.0, 2.0, 2.0), id = 2),
+            piece(CoverKind.BRICK_WALL, Shape.Box(21.0, 3.0, 2.0, 2.0), id = 3),
+        )
+        assertEquals(true to false, bothWays(own, from, STAND, to, PRONE))
+    }
 }
