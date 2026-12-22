@@ -131,3 +131,16 @@ test('jacket cuts rock', () => {
     updateShots(world);
   });
 });
+
+test('dawai regen is capped', () => {
+  const world = fresh();
+  applyChoice(world, { kind: 'passive', id: 'helmet', toLevel: 1 });
+  world.p.passives.dawai = 5;
+  world.p.hp = world.p.maxHp - 0.5;
+  for (let tick = 1; tick <= 90; tick++) {
+    step(world, still);
+    assert.ok(world.p.hp <= world.p.maxHp, `tick ${tick}`);
+  }
+  assert.equal(world.p.hp, 120);
+  assert.equal(world.p.hp, world.p.maxHp);
+});

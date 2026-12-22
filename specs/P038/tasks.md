@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.14 [SOL] [T1] Test the jacket against sniper damage (repaired)
 - [x] P038.15 [SOL] [T1] Test the jacket against shell damage (repaired)
 - [x] P038.16 [SOL] [T1] Test the jacket against falling rock damage (repaired)
-- [ ] P038.17 [SOL] [T1] Test that Dawai healing stops at maximum
+- [x] P038.17 [SOL] [T1] Test that Dawai healing stops at maximum (repaired)
 - [ ] P038.18 [SOL] [T1] Test Jacket unlocks at mission 8
 - [ ] P038.19 [SOL] [T1] Test Helmet and Dawai unlock by stars
 - [ ] P038.20 [SOL] [T1] Give the soldier sprite a gear setting
@@ -175,7 +175,7 @@ If stuck: A rock shot hits once only, so do not keep stepping after the first hi
 ### P038.17  Test that Dawai healing stops at maximum   [SOL] [T1]
 Goal:   A test proves that health never goes above the maximum while Dawai heals.
 Read:   test/core.test.ts, src/core/sim.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "dawai regen is capped" with Dawai 5 and health 0.5 below maximum. 2. Step 90 ticks on mission 1 and assert health equals maximum exactly. 3. Also assert it never exceeded maximum on any tick.
 Check:  npm run test:one -- "dawai regen is capped"
 Expect: 1 pass, 0 fail
