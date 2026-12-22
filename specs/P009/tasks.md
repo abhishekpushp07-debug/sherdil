@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.09 [SOL] [T1] Play a whole log to its end
 - [x] P009.10 [SOL] [T1] Prove mission 1 replays exactly
 - [x] P009.11 [SOL] [T1] Prove mission 6 replays exactly
-- [ ] P009.12 [SOL] [T1] Prove mission 10 replays exactly
+- [x] P009.12 [SOL] [T1] Prove mission 10 replays exactly
 - [ ] P009.13 [SOL] [T1] Replay a run the player quit early
 - [ ] P009.14 [SOL] [T1] Pack a log into a short string
 - [ ] P009.15 [SOL] [T1] Pack long gaps and picks

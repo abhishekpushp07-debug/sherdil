@@ -6,7 +6,7 @@ import { createPlayer, createRecorder, newLog, nextInput, playLog, record } from
 import { fingerprint, runMission } from '../../src/core/run.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { stick } from '../../src/core/stick.ts';
-import type { PassiveId, SaathiKind, WeaponId } from '../../src/core/types.ts';
+import type { PassiveId, SaathiKind, WeaponId, World } from '../../src/core/types.ts';
 
 test('replay: a new log is empty', () => {
   const weapons: WeaponId[] = ['insas'];
@@ -161,9 +161,10 @@ test('replay: play runs to the end', () => {
   assert.throws(() => playLog({ ...empty, end: Infinity }), /end tick/);
 });
 
-function recordBot(mission: number, seed = 1999) {
+function recordBot(mission: number, seed = 1999, observe?: (world: World) => void) {
   const recorder = createRecorder(mission, seed, expectedLoadout(mission));
   const { world } = runMission(mission, seed, 0, (live) => {
+    observe?.(live);
     const input = botInput(live);
     record(recorder, live, input);
     return input;
@@ -185,4 +186,22 @@ test('replay: mission 6 matches', () => {
   assert.equal(replay.status, world.status);
   assert.equal(replay.stats.kills, world.stats.kills);
   assert.equal(fingerprint(replay), fingerprint(world));
+});
+
+test('replay: mission 10 matches', () => {
+  const samples: { tick: number; hp: number }[] = [];
+  const { log, world } = recordBot(10, 1999, (live) => {
+    if (samples.length || live.status !== 'playing') return;
+    const boss = live.enemies.find(enemy => enemy.kind === 'boss');
+    if (boss && boss.hp < boss.maxHp) samples.push({ tick: live.tick, hp: boss.hp });
+  });
+  const replay = playLog(log);
+  assert.equal(replay.status, world.status);
+  assert.equal(replay.stats.kills, world.stats.kills);
+  assert.equal(fingerprint(replay), fingerprint(world));
+  const sample = samples[0];
+  assert.ok(sample, 'the original run damaged a surviving boss');
+  const checkpoint = playLog({ ...log, end: sample.tick });
+  assert.equal(checkpoint.enemies.find(enemy => enemy.kind === 'boss')?.hp, sample.hp);
+  assert.equal(replay.enemies.find(enemy => enemy.kind === 'boss')?.hp, world.enemies.find(enemy => enemy.kind === 'boss')?.hp);
 });
