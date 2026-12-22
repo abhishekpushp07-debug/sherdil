@@ -21,6 +21,7 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.bestTarget
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
@@ -1049,5 +1050,26 @@ class MoraleTest {
         val other = world.addFoe(FoeKind.BANDOOKCHI, Vec2(65.0, 50.0))
         world.foe(other)!!.surrendered = true
         assertEquals(other, play(pilot, ticks = 300))
+    }
+
+    @Test
+    fun `Morale · a man who gives up mid encounter is no target any more`() {
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.soldier.ammo.add(Calibre.MM556, 90)
+        val (man) = squad(1, size = 1)
+        val (other) = squad(2, FoeKind.BHAARI)
+        world.foe(man)!!.pos = Vec2(50.0, 44.0)
+        for (foe in world.foes) foe.hp = 100_000.0
+        world.foe(other)!!.pos = Vec2(50.0, 62.0)
+        repeat(30) { tick(Input(tap = man)) }
+        assertEquals(listOf<Long?>(man, man, man), with(world.soldier.aim) { listOf(target, tapped, settledOn) })
+        assertEquals(man, bestTarget(world))
+
+        shakeTo(15.0, 1, listOf(man))
+        assertEquals(listOf(man), surrendered())
+        assertEquals(listOf<Long?>(null, null, null), with(world.soldier.aim) { listOf(target, tapped, settledOn) }, "In the same tick")
+        assertEquals(other, bestTarget(world))
+        tick(Input(tap = man))
+        assertEquals(other, world.soldier.aim.target)
     }
 }
