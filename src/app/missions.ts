@@ -1,4 +1,5 @@
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
+import { clamp } from '../core/geom.ts';
 import { unlocked } from './progress.ts';
 import type { Box } from './screens.ts';
 
@@ -23,4 +24,9 @@ export function isOpen(stars: Readonly<Record<number, number>>, id: number): boo
   const part2Open = (stars[10] ?? 0) > 0;
   if (!part2Open && BLOCKS[1].includes(id)) return false;
   return id !== ENDLESS.id && unlocked({ stars }, id);
+}
+
+export function starRow(n: number): string {
+  const filled = Number.isNaN(n) ? 0 : clamp(Math.floor(n), 0, 3);
+  return '★'.repeat(filled) + '☆'.repeat(3 - filled);
 }

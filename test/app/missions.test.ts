@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isOpen, missionBlocks, tileBox } from '../../src/app/missions.ts';
+import { isOpen, missionBlocks, starRow, tileBox } from '../../src/app/missions.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS, type Box } from '../../src/app/screens.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
@@ -59,4 +59,12 @@ test('missions: part 2 locked until mission 10', () => {
   assert.deepEqual(second.filter(id => isOpen({ 10: 0, 12: 3 }, id)), []);
   assert.deepEqual(second.filter(id => isOpen({ 10: 1 }, id)), [11]);
   assert.equal(isOpen({ 10: 1, 12: 1 }, 13), true);
+});
+
+test('missions: star row shows filled and empty', () => {
+  assert.deepEqual([0, 1, 2, 3, 7].map(starRow), ['☆☆☆', '★☆☆', '★★☆', '★★★', '★★★']);
+  assert.equal(starRow(-1), '☆☆☆');
+  assert.equal(starRow(1.8), '★☆☆');
+  assert.equal(starRow(NaN), '☆☆☆');
+  assert.equal(starRow(Infinity), '★★★');
 });
