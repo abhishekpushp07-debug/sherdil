@@ -28,7 +28,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.14 [STD] [T1] Commit a belt past half
 - [x] S006.36 [STD] [T1] Initialize difficulty and assisted-fire settings
 - [x] S006.15 [STD] [T1] Reload by himself on empty (repaired)
-- [ ] S006.16 [STD] [T1] Warn at a quarter magazine
+- [x] S006.16 [STD] [T1] Warn at a quarter magazine (repaired)
 - [ ] S006.17 [MAX] [T1] Draw the sidearm when dry
 - [ ] S006.18 [STD] [T1] Drop a weapon on the ground
 - [ ] S006.19 [STD] [T1] Take a gun with one input
@@ -190,7 +190,7 @@ Criteria: D5.4
 ### S006.16  Warn at a quarter magazine   [STD] [T1]
 Goal:   Crossing 25 percent of the magazine emits one low_mag event per magazine.
 Read:   src/core2/fire.ts, src/core2/types.ts
-Change: src/core2/fire.ts, src/core2/types.ts, test/core2/reload.test.ts
+Change: src/core2/fire.ts, src/core2/types.ts, src/core2/data/index.ts, test/core2/reload.test.ts
 Do:     1. Write the test "reload: low magazine warns once": INSAS warns when 5 rounds remain, once; again after a reload. 2. Emit {type:"low_mag", weapon, left} when mag first drops to floor(capacity / 4) or less. 3. Capacity 1 weapons never warn.
 Check:  npm run test:one -- "reload: low magazine warns once"
 Expect: 1 pass, 0 fail

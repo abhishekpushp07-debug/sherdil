@@ -613,3 +613,67 @@ test('reload: auto reload follows the setting', () => {
   assert.equal(swapped.ammo['5.56'], 90);
   assert.equal(swapped.soldier.action, 'none');
 });
+
+test('reload: low magazine warns once', async () => {
+  const { defaultFireMode2, WEAPONS2 } = await import('../../src/core2/data/weapons.ts');
+  const { ready } = await import('../../src/core2/fire.ts');
+  const scenario = range();
+  const [first] = scenario.foes;
+  assert.ok(first);
+  const lane = (id: 'insas' | 'shotgun' | 'ubgl' | 'rocket', loaded = WEAPONS2[id].mag) => {
+    const foe = { ...first, pos: { x: scenario.soldier.x, y: scenario.soldier.y - 5 } };
+    const world = createWorld2({ ...scenario, cover: [], foes: [foe] }, 7, { settings: { autoReload: false } });
+    const [target] = world.foes;
+    const mode = defaultFireMode2(id);
+    assert.ok(target && mode);
+    target.hp = 10_000;
+    const gun = { id, mode, mag: loaded, bloom: 0, cooldown: 0 };
+    world.soldier.gun = gun;
+    return { world, gun };
+  };
+
+  const drain = ({ world, gun }: ReturnType<typeof lane>, warningAt: number) => {
+    const initial = gun.mag;
+    let fired = 0, warnings = 0, dry = 0;
+    for (let tick = 0; tick < 240; tick++) {
+      const before = gun.mag;
+      step2(world, NEUTRAL);
+      const shots = world.events.filter(({ type }) => type === 'shot').length;
+      const low = world.events.filter(({ type }) => type === 'low_mag');
+      assert.equal(gun.mag, before - shots);
+      assert.deepEqual(low, before > warningAt && gun.mag <= warningAt
+        ? [{ type: 'low_mag', weapon: gun.id, left: warningAt }] : []);
+      fired += shots;
+      warnings += low.length;
+      dry += world.events.filter(({ type }) => type === 'dry').length;
+    }
+    assert.equal(fired, initial);
+    assert.equal(gun.mag, 0);
+    assert.equal(dry, 1);
+    assert.equal(warnings, initial > warningAt ? 1 : 0);
+  };
+
+  const insas = lane('insas');
+  drain(insas, 5);
+  let finished = 0;
+  for (let tick = 0; tick < 72; tick++) {
+    step2(insas.world, { ...NEUTRAL, holdFire: true, reload: tick === 0 });
+    finished += insas.world.events.filter(({ type }) => type === 'reload_done').length;
+    assert.ok(!insas.world.events.some(({ type }) => type === 'low_mag'));
+  }
+  assert.equal(finished, 1);
+  assert.equal(insas.gun.mag, 20);
+  drain(insas, 5);
+  drain(lane('shotgun'), 1);
+  drain(lane('shotgun', 1), 1);
+
+  for (const id of ['ubgl', 'rocket'] as const) {
+    const { world, gun } = lane(id);
+    assert.equal(gun.mag, 1);
+    for (let tick = 0; tick < 30; tick++) {
+      step2(world, NEUTRAL);
+      assert.ok(!world.events.some(({ type }) => type === 'low_mag'));
+    }
+    assert.equal(ready(world), true);
+  }
+});

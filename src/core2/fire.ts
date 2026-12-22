@@ -1,7 +1,7 @@
 import { dist, lerp } from '../core/geom.ts';
 import { rnd, rndRange } from '../core/rng.ts';
 import { actionAllowsAim, forgetDeadFoe, hitChance, sightLimit } from './aim.ts';
-import { BLOOM2, DT2, eyeOf, MISS_RADIUS } from './data/index.ts';
+import { BLOOM2, DT2, eyeOf, LOW_MAG_FRACTION2, MISS_RADIUS } from './data/index.ts';
 import { fireModes2, WEAPONS2 } from './data/weapons.ts';
 import { bulletPath, crossing } from './los.ts';
 import { handsBusy } from './move.ts';
@@ -173,10 +173,15 @@ export function runGun(world: World2, input: Input2, threshold: number): void {
     cadence(gun, false);
     return;
   }
+  const capacity = WEAPONS2[gun.id].mag;
+  const low = Math.floor(capacity * LOW_MAG_FRACTION2);
   cadence(gun, true, () => {
     cancelReload(world);
     if (gun.mag !== undefined) gun.mag -= 1;
     resolveShot(world, gun, foe, chance);
+    if (capacity > 1 && gun.mag === low) {
+      world.events.push({ type: 'low_mag', weapon: gun.id, left: low });
+    }
     if (gun.mag === 0) {
       gun.burstShots = 0;
       world.events.push({ type: 'dry', weapon: gun.id });

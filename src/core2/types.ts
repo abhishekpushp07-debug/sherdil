@@ -98,6 +98,7 @@ export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }
   | { type: 'shot'; weapon: WeaponId2; from: Vec2; to: Vec2; target: Foe['id'] }
   | { type: 'dry'; weapon: WeaponId2 }
+  | { type: 'low_mag'; weapon: WeaponId2; left: number }
   | { type: 'reload_start'; weapon: WeaponId2 }
   | { type: 'reload_mid'; weapon: WeaponId2 }
   | { type: 'reload_done'; weapon: WeaponId2 }
