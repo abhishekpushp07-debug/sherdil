@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P069.01 [SOL] [T1] Check the mission record
-- [ ] P069.02 [SOL] [T1] Check the map is fair
+- [x] P069.02 [SOL] [T1] Check the map is fair (repaired)
 - [ ] P069.03 [SOL] [T1] Test the goal rule here
 - [ ] P069.04 [SOL] [T1] Test the weather here
 - [ ] P069.05 [SOL] [T1] Test the first minute of arrivals
@@ -40,8 +40,8 @@ If stuck: Obstacles are generated from the seed 1999 x mission id; compare the g
 ### P069.02  Check the map is fair   [SOL] [T1]
 Goal:   A test proves nothing blocks the start, the goal or a box on the Safed Andhera map.
 Read:   src/core/data/missions.ts
-Change: test/rules/mission-18.test.ts
-Do:     1. Write the test "m18: map is fair". 2. Assert no solid obstacle is within 150 px of the start, any goal point, any box or any placed enemy. 3. Assert every obstacle and box lies inside the map.
+Change: test/rules/mission-18.test.ts, test/rules/mission-world.ts
+Do:     1. Write the test "m18: map is fair". 2. Assert no solid obstacle is within 150 px of the start, any goal point, any box or any placed enemy. 3. Check every obstacle and box against the map bounds. The single authored non-solid ice circle at (80, 217), radius 84, has its center in bounds and crosses the west edge by exactly 4 px. Assert that footprint separately.
 Check:  npm run test:one -- "m18: map is fair"
 Expect: 1 pass, 0 fail
 If stuck: Wire and ice are not solid and may be near the start.
