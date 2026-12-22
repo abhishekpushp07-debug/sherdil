@@ -1,4 +1,5 @@
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
+import { unlocked } from './progress.ts';
 import type { Box } from './screens.ts';
 
 function idsFor(part: 1 | 2): readonly number[] {
@@ -16,4 +17,8 @@ export function tileBox(id: number): Box {
   const index = id - 1;
   const row = Math.floor((index % 10) / 2);
   return { x: 40 + (index % 2) * 330, y: (id <= 10 ? 110 : 690) + row * 102, w: 310, h: 90 };
+}
+
+export function isOpen(stars: Readonly<Record<number, number>>, id: number): boolean {
+  return id !== ENDLESS.id && unlocked({ stars }, id);
 }

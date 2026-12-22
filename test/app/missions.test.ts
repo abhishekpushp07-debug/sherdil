@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { missionBlocks, tileBox } from '../../src/app/missions.ts';
+import { isOpen, missionBlocks, tileBox } from '../../src/app/missions.ts';
+import { newSave } from '../../src/app/save.ts';
 import { SCREENS, type Box } from '../../src/app/screens.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
 
@@ -37,4 +38,17 @@ test('missions: tile boxes stay inside their list', () => {
   }
   assert.equal(placed.length, 20);
   assert.throws(() => tileBox(ENDLESS.id), RangeError);
+});
+
+test('missions: unlock rule previous mission won', () => {
+  const { stars } = newSave();
+  assert.equal(isOpen(stars, 1), true);
+  assert.equal(isOpen(stars, 2), false);
+  assert.equal(isOpen({ 1: 0 }, 2), false);
+  assert.equal(isOpen({ 1: 1 }, 2), true);
+  assert.equal(isOpen({ 1: 3, 3: 1 }, 3), false);
+  assert.equal(isOpen({ 1: 3, 3: 1 }, 4), true);
+  assert.equal(isOpen({ 10: 1, 18: 3 }, 20), false);
+  assert.equal(isOpen({ 10: 1, 19: 1 }, 20), true);
+  assert.equal(isOpen({ 10: 1 }, ENDLESS.id), false);
 });
