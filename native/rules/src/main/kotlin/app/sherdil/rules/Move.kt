@@ -83,11 +83,11 @@ internal fun moveSoldier(world: World) {
 
     soldier.stride += moved.metres
     val stride = Steps.length(soldier.stance, soldier.gait)
-    while (soldier.stride >= stride) {
-        soldier.stride -= stride
-        val surface = world.terrain.surface(soldier.pos)
-        world.events += Event.Step(soldier.id, soldier.pos, surface, Steps.noise(soldier.stance, soldier.gait) * surface.loudness)
-    }
+    if (soldier.stride < stride) return
+    // Changing from long steps to short ones may leave more than one stride, but a foot falls only once.
+    soldier.stride %= stride
+    val surface = world.terrain.surface(soldier.pos)
+    world.events += Event.Step(soldier.id, soldier.pos, surface, Steps.noise(soldier.stance, soldier.gait) * surface.loudness)
 }
 
 /** Sets the gait from the stick and answers with a speed in metres per second. */

@@ -463,4 +463,58 @@ class MoveTest {
             }
         }
     }
+
+    @Test
+    fun `Move · steps carry surface and loudness`() {
+        /** Plays the controls and lists every step, never more than one in a tick. */
+        fun World.steps(input: Input, ticks: Int) = List(ticks) {
+            rules.step(this, input)
+            val steps = events.filterIsInstance<Event.Step>()
+            assertTrue(steps.size <= 1, "Two steps on tick $tick")
+            steps.firstOrNull()?.also { step ->
+                assertEquals(soldier.id, step.who)
+                assertEquals(soldier.pos, step.at)
+            }
+        }
+        fun on(surface: Surface?, stance: Stance = Stance.STAND) =
+            open.copy(zones = listOfNotNull(surface?.let { Zone(Shape.Box(0.0, 0.0, 60.0, 120.0), it, 0.0) })).world(seed = 7).also { it.soldier.stance = stance }
+
+        val walk = Input(my = -0.4)
+        val run = Input(my = -1.0)
+        val sprint = Input(my = -1.0, sprint = true)
+        data class Case(val surface: Surface?, val stance: Stance, val input: Input, val radius: Double, val stride: Double, val speed: Double)
+        for (case in listOf(
+            Case(Surface.SNOW, Stance.STAND, walk, 7.2, 0.75, 2.2), Case(Surface.WOOD, Stance.STAND, run, 21.0, 1.2, 4.2),
+            Case(null, Stance.STAND, sprint, 20.0, 1.6, 6.0), Case(Surface.GRASS, Stance.CROUCH, run, 2.0, 0.6, 1.3),
+            Case(Surface.GROUND, Stance.PRONE, run, 1.0, 0.4, 0.6),
+        )) {
+            val steps = on(case.surface, case.stance).steps(case.input, 90)
+            var strides = 0
+            steps.forEachIndexed { tick, step ->
+                if (step != null) strides++
+                // Exactly one stride may count on this tick or the next, because the metres are added up in small parts.
+                val metres = (tick + 1) * case.speed / 30
+                assertTrue(metres > strides * case.stride - 1e-9 && metres < (strides + 1) * case.stride + 1e-9, "$strides steps after $metres m, $case")
+            }
+            for (step in steps.filterNotNull()) {
+                assertEquals(case.radius, step.radius, 1e-9, "$case")
+                assertEquals(case.surface ?: Surface.GROUND, step.surface, "$case")
+            }
+        }
+        assertEquals(List(60) { null }, on(Surface.WOOD).steps(Input(), 60), "Standing is silent")
+
+        // The surface is the one under his feet. Snow begins two metres north of him.
+        val edge = open.copy(zones = listOf(Zone(Shape.Box(0.0, 0.0, 60.0, 108.0), Surface.SNOW, 0.0))).world(seed = 7)
+        for (step in edge.steps(walk, 60).filterNotNull()) assertEquals(if (step.at.y <= 108.0) 7.2 else 6.0, step.radius, 1e-9)
+
+        val wall = field(Vec2(10.0, 9.35), Shape.Box(5.0, 8.0, 10.0, 1.0))
+        assertEquals(List(90) { null }, wall.steps(sprint, 90), "Pushing against a wall is silent")
+
+        // A long stride cut short leaves one short step to make up, not two at once.
+        val hasty = on(null)
+        hasty.steps(sprint, 7)
+        hasty.steps(Input(stance = Stance.CROUCH), 8)
+        assertEquals(1, hasty.steps(walk, 1).count { it != null })
+        assertEquals(0, hasty.steps(walk, 5).count { it != null })
+    }
 }
