@@ -13,6 +13,8 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.09 [ASTRA] [T1] Remember earned marks in the save
 - [x] P022.10 [ASTRA] [T1] Record earned marks after a run
 - [x] P022.11 [SOL] [T1] Call the recorder at mission end
+- [x] P022.26 [ASTRA] [T1] Check legacy save fixtures and the optional marks record
+- [ ] P022.27 [SOL] [T1] Mirror the six goal and reward labels
 - [ ] P022.12 [SOL] [T1] Build the reward line
 - [ ] P022.13 [SOL] [T1] Build the best result line
 - [ ] P022.14 [SOL] [T1] Create the brief screen controller
@@ -252,3 +254,21 @@ Do:     1. Walk the success list in the spec and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier lines in the tasks file; only append new ones below the last pocket.
+
+### P022.26  Check legacy save fixtures and the optional marks record   [ASTRA] [T1]
+Goal:   Existing v1 fixtures still represent saves from before goal tracking.
+Read:   test/app/save.test.ts, src/app/save.ts
+Change: test/app/save.test.ts
+Do:     Require an empty marks object on new and upgraded profiles while keeping old on-disk records valid. Leave the old fixtures unchanged.
+Check:  node --test test/app/save.test.ts test/app/storage.test.ts test/app/brief.test.ts
+Expect: zero failures
+If stuck: Missing marks must not fabricate achievements or invalidate older stars.
+
+### P022.27  Mirror the six goal and reward labels   [SOL] [T1]
+Goal:   The exported game design includes each translated briefing label.
+Read:   src/core/data/strings.ts, design/data.json
+Change: design/data.json
+Do:     Export the new goals, bests and earned-reward keys.
+Check:  node --input-type=module -e "import {STRINGS} from './src/core/data/strings.ts';import assert from 'node:assert/strict';import data from './design/data.json' with {type:'json'};assert.deepEqual(STRINGS,data.strings);"
+Expect: all labels match
+If stuck: Keep the original keys and punctuation.

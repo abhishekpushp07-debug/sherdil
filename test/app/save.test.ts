@@ -10,7 +10,7 @@ test('fresh v1 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
   assert.deepEqual(save, {
     v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true,
-    birthYear: null, adsPersonal: false, stars: {}, best: {}, endlessBest: 0, coins: 0,
+    birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,
       byKind: { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
@@ -223,7 +223,7 @@ test('save samples: all load', () => {
     assert.deepEqual(loaded.save.stars, sample.expected.stars, sample.name);
     assert.equal(loaded.save.coins, sample.expected.coins, sample.name);
     assert.equal(storage.get(SAVE_KEY), raw, sample.name);
-    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, sample.raw);
+    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, { marks: {}, ...sample.raw });
   }
 });
 
@@ -507,7 +507,9 @@ test('decode preserves populated v1 profiles including fractional times and leap
 test('missing fields and malformed v1 values never reach the UI', () => {
   const save = newSave();
   for (const key of Object.keys(save)) {
-    assert.equal(decodeSave(JSON.stringify({ ...save, [key]: undefined })).kind, 'invalid', key);
+    const decoded = decodeSave(JSON.stringify({ ...save, [key]: undefined }));
+    if (key === 'marks') assert.deepEqual(decoded, { kind: 'ok', save });
+    else assert.equal(decoded.kind, 'invalid', key);
   }
   for (const bad of [
     { playerId: 4 }, { lang: 3 }, { birthYear: 0 }, { birthYear: 2001.5 }, { blood: null },
