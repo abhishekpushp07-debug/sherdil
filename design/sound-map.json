@@ -6,5 +6,6 @@
  { "weapon": "sniper", "event": "fire", "sound": "rail" },
  { "weapon": "sniper", "event": "impact", "sound": "none" },
  { "weapon": "grenade", "event": "fire", "sound": "lob" },
- { "weapon": "grenade", "event": "impact", "sound": "boom" }
+ { "weapon": "grenade", "event": "impact", "sound": "boom" },
+ { "weapon": "mortar", "event": "fire", "sound": "whistle" }
 ]
