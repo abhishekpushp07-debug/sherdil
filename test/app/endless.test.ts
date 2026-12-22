@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
 import { endMission, endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
+import { recordNow } from '../../src/app/revive.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { summarize } from '../../src/app/summary.ts';
@@ -98,4 +99,13 @@ test('endless: best time never goes down', () => {
   assert.equal(replay.endlessBest, 200);
   assert.equal(replay.totals.runs, 2);
   assert.ok(!Object.hasOwn(replay.stars, 21));
+});
+
+test('endless: a finished run is saved once', () => {
+  const world = startEndless(newSave(), 53);
+  world.status = 'lost';
+  assert.equal(recordNow(world, 'lose', false), true);
+  assert.equal(recordNow(world, 'lose', true), false);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.equal([...main.matchAll(/\bendMission\(/g)].length, 1);
 });
