@@ -95,6 +95,19 @@ function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' 
   fieldGear(cut, r, role, band, cloth);
   if (kit === 'runner') runnerGear(cut, r);
   else weapon(cut, r, role === 'foe' && kit === 'field', kit === 'scope');
+  if (role === 'heavy') {
+    cut.tube(r.rifle, 0x282c2f, [0,0,-.545], [0,0,-.726], .046, 8);
+    cut.pad(r.rifle, 0x383c3b, [0,-.101,-.36], [.133,.164,.131]);
+    cut.tube(r.rifle, 0x191c1f, [0,0,-.805], [0,0,-.909], .033, 8);
+  }
+  if (role === 'foe' || role === 'heavy') {
+    for (const { grip, side } of r.limbs) {
+      cut.tube(grip,0x474036,[side*.039,.023,-.026],[side*.015,.057,.009],.014,4);
+      for (const y of [-.023, 0, .023]) {
+        cut.tube(grip,0x302c28,[side*.042,y,.029],[side*.044,y,-.036],.009,4);
+      }
+    }
+  }
   const geometry = cut.geometry();
   patterns.set(key, geometry);
   geometry.addEventListener('dispose', () => patterns.delete(key));
