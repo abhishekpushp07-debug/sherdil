@@ -563,7 +563,7 @@ const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
   story: storyCards,
-  credits: createCreditsController({ t: L, getPressed }),
+  credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
     getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
