@@ -60,7 +60,7 @@ export function drawSoldier(
   });
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
 }
-const BAND: Record<SaathiKind, string> = { rifle: '#ffffff', marksman: '#f1c40f', gunner: '#e67e22', medic: '#e74c3c' };
+export const BAND: Record<SaathiKind, string> = { rifle: '#ffffff', marksman: '#f1c40f', gunner: '#e67e22', medic: '#e74c3c' };
 
 export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: number, hpFrac: number, aiming: boolean, shielded: boolean): void {
   const r = ENEMIES[kind].radius;
