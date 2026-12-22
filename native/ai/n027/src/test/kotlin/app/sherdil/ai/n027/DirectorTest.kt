@@ -108,8 +108,8 @@ class DirectorTest {
 
     @Test
     fun `Director · a man without room is not copied`() {
-        // The first man fills a closet. The second has a free side only toward the soldier.
-        val closet = listOf(Shape.Box(8.0, 8.0, 4.0, 0.5), Shape.Box(8.0, 11.5, 4.0, 0.5), Shape.Box(8.0, 8.0, 0.5, 4.0), Shape.Box(11.5, 8.0, 0.5, 4.0))
+        // The first man fills a closet. Two metres away is already outside its walls.
+        val closet = listOf(Shape.Box(8.7, 8.7, 2.6, 0.3), Shape.Box(8.7, 11.0, 2.6, 0.3), Shape.Box(8.7, 8.7, 0.3, 2.6), Shape.Box(11.0, 8.7, 0.3, 2.6))
         fun scenario(vararg men: Vec2) = Scenario(
             "closet", Size(60.0, 60.0), soldier = Vec2(10.0, 50.0),
             cover = closet.map { ScenarioCover(CoverKind.BRICK_WALL, it) },
@@ -212,6 +212,9 @@ class DirectorTest {
         assertTrue(spots.all { fairPoint(narrow, it) })
         val next = fairEntry(narrow, DueSquad(1, entry, listOf(entry, north(180.0)), men = 9))
         assertEquals(north(180.0), next?.first(), "Nine do not fit there, so all use the next entry")
+
+        val cut = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0), CoverKind.FENCE to Shape.Box(150.0, 271.0, 100.0, 0.4))
+        assertTrue(assertNotNull(fairEntry(cut, DueSquad(1, entry, listOf(entry), men = 6))).all { it.y < 271.0 }, "Nobody lands beyond the fence")
 
         val wide = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0))
         FakeSquads.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5) }
