@@ -1,6 +1,7 @@
 // node tools/shots.ts  -> out/fig/*.png|jpg : every picture used in the two books, drawn by the game's own code.
 import { createCanvas, GlobalFonts, type Canvas } from '@napi-rs/canvas';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import shop from '../design/shop.json' with { type: 'json' };
 import { botInput } from '../src/core/bot.ts';
 import { DT, SAATHI_ORDER, VIEW, WEAPONS, WEAPON_IDS } from '../src/core/data/arsenal.ts';
 import { ENEMY_KINDS } from '../src/core/data/enemies.ts';
@@ -13,7 +14,8 @@ import { STILL_KEYS, drawStill } from '../src/render/stills.ts';
 import { ICON_IDS, drawIcon } from '../src/render/icons.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { MissionDef, ObstacleKind, PickupKind, WeaponId } from '../src/core/types.ts';
-import { PAL, box, drawEnemy, drawObstacle, drawPickup, drawSoldier, drawWorld, fxNew, fxStep, type Ctx } from '../src/render/draw.ts';
+import { PAL, box, drawEnemy, drawObstacle, drawPickup, drawPreview, drawSoldier, drawWorld, fxNew, fxStep, type Ctx } from '../src/render/draw.ts';
+import { lookFor } from '../src/render/look.ts';
 import { camera } from '../src/render/navigation.ts';
 import { drawPlan } from '../src/render/plan.ts';
 
@@ -86,6 +88,21 @@ function sprite(name: string, drawIt: (c: Ctx) => void, size = 200, k = 3): void
   c.translate(size / 2, size / 2); c.scale(k, k);
   drawIt(c);
   savePng(cv, `spr_${name}`);
+}
+
+const lookSize = 200;
+const defaultWearing = { uniform: 'jungle', gun: 'steel', helmet: 'standard' };
+
+function lookShot(name: string, wearing: Parameters<typeof lookFor>[0]): Canvas {
+  const cv = createCanvas(lookSize, lookSize);
+  const c = ctxOf(cv);
+  box(c, 0, 0, lookSize, lookSize, PAL.snow);
+  c.translate(lookSize / 2, 118);
+  // The six-times sprite is taller than the tile with its rifle upright.
+  c.scale(0.67, 0.67);
+  drawPreview(c, 0, 0, lookFor(wearing));
+  savePng(cv, name);
+  return cv;
 }
 
 /** What one weapon looks like in use: the soldier in a ring of dummies, sampled during its first action. */
@@ -179,6 +196,10 @@ if (only === 'all' || only === 'icons') {
   ICON_IDS.forEach((id, i) => { drawIcon(c, id, 10 + i * 110, 10, 96); drawIcon(c, id, 38 + i * 110, 120, 40); });
   savePng(cv, 'icons');
   console.log('icons done');
+}
+if (only === 'looks') {
+  for (const { id } of shop.uniforms) lookShot(`look_uniforms_${id}`, { ...defaultWearing, uniform: id });
+  console.log(`${shop.uniforms.length} uniform pictures were written`);
 }
 // A tall "poster" frame for the covers: mission 10, late in the fight.
 if (only === 'all' || only === 'cover') {
