@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P014.01 [SOL] [T0] Describe screens and elements as types
+- [x] P014.01 [SOL] [T0] Describe screens and elements as types
 - [ ] P014.02 [SOL] [T1] Reject unknown kinds and missing fields
 - [ ] P014.03 [SOL] [T1] Reject boxes outside the picture
 - [ ] P014.04 [SOL] [T1] Load the real screen list
