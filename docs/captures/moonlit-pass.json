@@ -1,0 +1,48 @@
+{
+  "sha256": {
+    "night.mp4": "cb748452cc6ef7257cd8e52d3cd6cdf9c47a499f8a70daacb696734c9079f644",
+    "night.wav": "cae534098371107fdff567bf96b80d52acce5026e7dbc496d725f4903221d7aa",
+    "frames/trace.json": "f3578f8faa0fbc8c73b357cccf04ba45714d8fd8e2a570ca5c6aac6e8b24e000",
+    "film.ts": "92205db71b05e41e4e3f56dba8867aac6b19c8ce2d0c2645c7ee964e555f3a76",
+    "render.py": "5bd3d8db59c9cfe30614ea699c03f29c8439b7b31efc917832c5eb48eded33f0",
+    "bridge.js": "ff903a7bf18d14035e30b72661c9e315d3a69a7ef4b9f6b01f89adf93dc4423d",
+    "sound.py": "cd76af3895c8c7d1cda46a74ecf3274f53ea768687edae4d8f15d6e137f4c8ce",
+    "finish.sh": "308ac69fa2cd1b276ed8d2387bf1c50b06135dfaa77d23239795e8c337c3207a",
+    "verify.py": "04aecc1c10aac41f5e94fcc409d1fc7c2661702cf2b9008668ed71c9965eb096"
+  },
+  "streams": [
+    {
+      "codec_name": "h264",
+      "width": 720,
+      "height": 1280,
+      "pix_fmt": "yuv420p",
+      "color_space": "bt709",
+      "r_frame_rate": "30/1",
+      "start_time": "0.000000",
+      "duration": "8.600000",
+      "nb_frames": "258"
+    },
+    {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 1,
+      "r_frame_rate": "0/0",
+      "start_time": "0.000000",
+      "duration": "8.600000",
+      "nb_frames": "405"
+    }
+  ],
+  "distinctDecodedFrames": 258,
+  "audio_dBFS": {
+    "mean_volume": -23.8,
+    "max_volume": -1.4
+  },
+  "voiceStarts": 82,
+  "flare": [
+    [
+      2.0,
+      14640,
+      0.9919999837875366
+    ]
+  ]
+}

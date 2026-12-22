@@ -22,3 +22,7 @@ The independent pilot pass matches the inputs, positions, yaw, health, kill coun
 ## V005.11 · Sound
 
 The audio pass uses the mission event stream, 31 boot contacts, wind and the game mixer. The offline Web Audio graph ran from the start to carry earlier sounds through the cut. The extracted section runs from 30.000 to 38.600 seconds. It has 82 voice starts and 412,800 mono samples at 48 kHz. The flare sound starts at 2.000 seconds in the clip. Short 50 ms and 150 ms fades protect the beginning and end from clicks. One gain adjustment applies to the entire clip.
+
+## V005.12 · Encoded film
+
+Sherdil-Night.mp4 is an offline review file separate from the game download. It uses H.264 High, Rec. 709 at 720 × 1280, with mono AAC. Both streams start at zero and last 8.600 seconds. All 258 decoded frame hashes are distinct. Peak audio measured −1.4 dBFS and mean audio measured −23.8 dBFS. The [verification record](moonlit-pass.json) identifies the export, source trace, audio, capture scripts and streams.
