@@ -314,7 +314,7 @@ export function drawWorld(
       const a = Math.atan2(e.aimAt.y - e.pos.y, e.aimAt.x - e.pos.x);
       const x = e.pos.x - cam.x, y = e.pos.y - cam.y;
       c.setLineDash([15, 9]);
-      line(c, x, y, x + Math.cos(a) * 560, y + Math.sin(a) * 560, PAL.warn, 3);
+      line(c, x, y, x + Math.cos(a) * 560, y + Math.sin(a) * 560, 'rgba(214,48,49,0.75)', 2.5);
       c.setLineDash([]);
     }
     const hit = fx.enemyHits.get(e);

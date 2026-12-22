@@ -57,6 +57,7 @@ const STAIN_CAP = 220;
 const STAIN_SECONDS = 25;
 const BOOM_SECONDS = 0.4;
 const BOOM_CAP = 60;
+export const RAIL_SECONDS = 0.18;
 const RAIL_CAP = 40;
 const BLAST_SHAKE = 5;
 const BIG_BLAST_SHAKE = 9;
@@ -114,6 +115,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
     if (fall.age < FALL_SECONDS) fx.falls[remainingFalls++] = fall;
   }
   fx.falls.length = remainingFalls;
+  for (const rail of fx.rails) rail.age += DT;
   for (const e of events) {
     switch (e.type) {
       case 'kill': {
@@ -158,11 +160,10 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   for (const d of fx.decals) d.age += DT;
   for (const s of fx.sparks) if (s.life > 0) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
   for (const b of fx.booms) b.age += DT;
-  for (const r of fx.rails) r.age += DT;
   fx.decals = fx.decals.filter((d) => d.age < STAIN_SECONDS).slice(-STAIN_CAP);
   fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS);
   if (fx.booms.length > BOOM_CAP) fx.booms.splice(0, fx.booms.length - BOOM_CAP);
-  fx.rails = fx.rails.filter((r) => r.age < 0.18);
+  fx.rails = fx.rails.filter((r) => r.age < RAIL_SECONDS);
   if (fx.rails.length > RAIL_CAP) fx.rails.splice(0, fx.rails.length - RAIL_CAP);
   fx.shake = fx.shakeOn ? fx.shake * 0.85 : 0;
   fx.hurt = Math.max(0, fx.hurt - DT);
@@ -220,7 +221,7 @@ export function boomPose(age: number, radius: number): { disc: number; core: num
 }
 
 export function drawBursts(c: Ctx, fx: Fx, cam: Vec): void {
-  for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : PAL.red, 4); c.globalAlpha = 1; }
+  for (const r of fx.rails) { c.globalAlpha = 1 - r.age / RAIL_SECONDS; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : '#ff8e80', 4); c.globalAlpha = 1; }
   for (const s of fx.sparks) if (s.life > 0) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
   for (const b of fx.booms) {
     const pose = boomPose(b.age, b.r);
