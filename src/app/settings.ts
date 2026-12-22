@@ -32,8 +32,11 @@ export function rowLabel(action: SettingsAction, save: Save, t: (key: string) =>
 }
 
 export function toggle(save: Save, action: SettingsAction): Save {
-  if (action === 'sound') return { ...save, sound: !save.sound };
-  return save;
+  switch (action) {
+    case 'sound':
+    case 'music': return { ...save, [action]: !save[action] };
+    default: return save;
+  }
 }
 
 type SettingsOptions = {
