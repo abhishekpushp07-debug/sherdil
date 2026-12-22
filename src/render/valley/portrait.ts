@@ -1,6 +1,6 @@
 import { radioHand } from './radio.ts';
 import { smooth } from './land-noise.ts';
-import { DirectionalLight } from 'three';
+import { DirectionalLight, Quaternion, Vector3 } from 'three';
 import { coldBreath } from './breath.ts';
 import { atmosphere } from './atmosphere.ts';
 import { valleyCamera } from './camera.ts';
@@ -27,6 +27,9 @@ export function establish(image: HTMLImageElement, look?: SoldierLook) {
   sky.light({ x: 280, y: 109 }, 10000, false);
   const head = figure.root.getObjectByName('head')!;
   const radio = radioHand(figure.root);
+  const rifle = figure.root.getObjectByName('rifle')!;
+  const shoulders = ['left.upperArm','right.upperArm'].map(name => figure.root.getObjectByName(name)!);
+  const pivot = shoulders[0]!.position.y, axis = new Vector3(1,0,0), sag = new Quaternion();
   const vapor = coldBreath(head);
   sky.scene.add(vapor.mesh);
   // A single short physical camera move. The sentry shifts his gaze toward the
@@ -45,6 +48,17 @@ export function establish(image: HTMLImageElement, look?: SoldierLook) {
     head.rotation.x += .055 * Math.sin(gaze * Math.PI);
     const listen = smooth((t - .11) / .82) * smooth((2.71 - t) / .83);
     head.rotation.z -= .074 * listen;
+    // Ease the weight into the support arm just before releasing the grip.
+    // Rotate the whole shoulder line first so both grips stay attached.
+    const load = smooth(t/.65) * smooth((3.19-t)/.72);
+    if (load) {
+      sag.setFromAxisAngle(axis,-.34*load);
+      rifle.position.y -= pivot;
+      rifle.position.applyQuaternion(sag);
+      rifle.position.y += pivot;
+      rifle.quaternion.premultiply(sag);
+      for (const shoulder of shoulders) shoulder.quaternion.premultiply(sag);
+    }
     radio.reach(listen);
     vapor.update(t);
     return t < duration;

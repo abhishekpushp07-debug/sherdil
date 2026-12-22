@@ -75,11 +75,16 @@ test('radio: the opening shot reaches the receiver and settles even after a time
   const root = shot.figure.root;
   const grip = root.getObjectByName('right.grip')!;
   const stock = grip.position.clone();
+  shot.advance(0);
+  const initial = point(root,'rifle',0,0,-.8).y;
   let elbow = point(root,'right.forearm');
   for (let i=0; i<=195; ++i) {
     shot.advance(i/60);
     connected(root);
-    if (i>=56 && i<=112) atEar(root);
+    if (i>=56 && i<=112) {
+      atEar(root);
+      assert.ok(point(root,'rifle',0,0,-.8).y < initial-.18);
+    }
     const next = point(root,'right.forearm');
     if (i) assert.ok(elbow.distanceTo(next)<.04, 'elbow jump at frame '+i);
     elbow = next;

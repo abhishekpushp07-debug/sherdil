@@ -177,3 +177,21 @@ After Mission 10, the soldier climbs to the other three members of the patrol. T
 | V007.08 | Look along the optic and handguard in Close 3D. | All eight finishes have different vertex colours. Gloves, sights, joint weights, normals and the barrel profile stay in place. |
 | V007.09 and .12 | View the left sleeve from the side with the rifle raised and lowered. | The first design sat inside the pouch. Three inward rays now reach each exposed stripe before the pouch. The cloth panel exchanges two radial sections for the embroidery. |
 | V007.10–11 | Change the outfit and return to Chowki. Reopen the game. | Both animated portraits share the mission skin. The opening camera still comes to rest and the Chowki gaze remains independent of the hands. Static fallback images and campaign story art retain their original costume. |
+| V007.13–14 | Turn on dashed warnings. Watch a hostile blast, a friendly grenade and the last second of a sniper lock. | Twelve gaps distinguish a hostile radius. The friendly ring stays solid. The sight line thickens on the simulation clock. |
+| V007.15–19 | Inspect each shop category. | Each camera follows the selected part during the timed turn. The live view shares the field canvas. The offline sheet is decoded on demand. |
+
+## V008–V013 · Watch on the ridge
+
+| Pockets | What changed | Evidence |
+| --- | --- | --- |
+| V008.01–05 | A continuous visor meets the helmet clips. A stitched winter gaiter follows the covered nose, chin, jaw and strap buckles. | The soldier face tests check coverage and geometry. The player is an original clothed, masked adult rig. |
+| V009.01–05 | Three layers of windblown mist sit in the distant saddles. | The Mission 1 and 3 WebGL comparisons added one draw and 36 triangles. At tick 45 the pixels below row 248 were identical at 360 × 640. Night and blizzard scenes omit the effect. Reduced motion holds it still. |
+| V010.01–05 | A running foot throws loose grains behind the planted sole. | The track and powder tests cover snow, deck, ice, slow steps, redraws, skipped frames and reduced motion. One captured contact added 20 triangles in one draw. Both 3D cameras showed the effect. The overhead image was unchanged. |
+| V011.01–04 | Shoulder sliders, loaded pouches, a release buckle and stitched panels follow the vest. | Geometry checks across 576 looks and four armour fits measured 22,316–22,718 triangles against a 22,736 limit. |
+| V012.01–04 | The wraparound lens reflects an alpine skyline as the soldier turns. Its warm highlight fades in low light. | The visor uses a procedural reflection within the existing uniform material. The glass tests cover UV isolation, continuous normals, lighting and shader changes. It does not mirror nearby actors. |
+| V012.05 | Refreshed the 26 offline shop thumbnails with the new kit. | The kit sheet comes from the real rigs via tools/kit-sheet.ts. |
+| V013.01–03 | The soldier raises his right glove to the ear cup, listens and returns to the grip. Chowki and the opening shot share the reach. | The radio tests sample both wrists against the rig at 60 Hz. The shop disables the gesture. Jumping to the title’s final frame restores the grip. |
+| V013.04 | Updated the two stills on devices without WebGL. | tools/sentry-plates.ts captures the default outfit using the actual camera, lighting and poses. |
+| V013.05–06 | Turn the head toward the lifted hand and lower the muzzle as the support arm takes the weight. | A camera inspection exposed an elevated elbow despite connected wrists. Tests now require the elbow to stay at least 55 mm below the shoulder during contact and the muzzle to drop more than 18 cm in the opening. |
+
+The GPU comparisons above were made with desktop Chromium and SwiftShader. Draw and triangle counts describe these shots. Phone frame times, battery use and human realism scores remain unmeasured.
