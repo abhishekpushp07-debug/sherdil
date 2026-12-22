@@ -93,3 +93,38 @@ test('input: a bad stick value is harmless', (t) => {
     assert.ok(Math.abs(world.soldier.pos.y - y - expectedY * 2.2 / 30) < 1e-12);
   }
 });
+
+test('step: the soldier stays inside the map', () => {
+  const scenario = { ...SCENARIOS.range(), cover: [], items: [], foes: [] };
+  const idle: Input2 = { mx: 0, my: 0, sprint: false, stance: null, holdFire: false, tap: null };
+  const min = 0.35;
+  const maxX = scenario.size.w - min;
+  const maxY = scenario.size.h - min;
+
+  for (const mx of [-1, 1]) {
+    for (const my of [-1, 1]) {
+      const world = createWorld2(scenario, 7);
+      const input: Input2 = { ...idle, mx, my };
+      const pos = world.soldier.pos;
+      for (let tick = 0; tick < 100 * 30; tick++) {
+        step2(world, input);
+        assert.ok(pos.x >= min && pos.x <= maxX);
+        assert.ok(pos.y >= min && pos.y <= maxY);
+      }
+      const corner = { x: mx < 0 ? min : maxX, y: my < 0 ? min : maxY };
+      assert.deepEqual(pos, corner);
+      step2(world, { ...idle, mx: -mx, my: -my });
+      const delta = 2.2 / (30 * Math.SQRT2);
+      assert.ok(Math.abs(pos.x - (corner.x - mx * delta)) < 1e-12);
+      assert.ok(Math.abs(pos.y - (corner.y - my * delta)) < 1e-12);
+    }
+  }
+
+  const narrow = createWorld2({
+    ...scenario, size: { w: 0.5, h: 0.6 }, soldier: { x: 0, y: 0.6 },
+  }, 7);
+  step2(narrow, idle);
+  assert.deepEqual(narrow.soldier.pos, { x: 0.25, y: 0.3 });
+  step2(narrow, { ...idle, mx: 1, my: -1 });
+  assert.deepEqual(narrow.soldier.pos, { x: 0.25, y: 0.3 });
+});

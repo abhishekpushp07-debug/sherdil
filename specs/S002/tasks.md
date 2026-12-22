@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.07 [STD] [T1] Clear events and end the run
 - [x] S002.08 [STD] [T1] Walk the soldier with the stick
 - [x] S002.09 [STD] [T1] Ignore a bad stick value
-- [ ] S002.10 [STD] [T1] Keep the soldier inside the map
+- [x] S002.10 [STD] [T1] Keep the soldier inside the map (repaired)
 - [ ] S002.11 [STD] [T1] Give new things stable ids
 - [ ] S002.12 [MAX] [T1] Fingerprint a world
 - [ ] S002.13 [STD] [T1] Record and replay a run
@@ -113,7 +113,7 @@ If stuck: Use Math.sqrt, not Math.hypot, which the constitution check forbids.
 ### S002.10  Keep the soldier inside the map   [STD] [T1]
 Goal:   The soldier cannot leave the map on any side.
 Read:   src/core2/step.ts, src/core2/data/index.ts
-Change: src/core2/step.ts, test/core2/step.test.ts
+Change: src/core2/step.ts, src/core2/data/index.ts, test/core2/step.test.ts
 Do:     1. Write the test "step: the soldier stays inside the map": walk north and west for 100 seconds; x and y stay at 0.35 or more. 2. Clamp position to the map less the soldier radius 0.35 m. 3. Assert the east and south edges too.
 Check:  npm run test:one -- "step: the soldier stays inside the map"
 Expect: 1 pass, 0 fail

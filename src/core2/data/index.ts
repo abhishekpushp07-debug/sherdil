@@ -1,4 +1,5 @@
 export const DT2 = 1 / 30;
+export const SOLDIER_RADIUS = 0.35;
 
 export const PLAYER2 = {
   hp: 100,
