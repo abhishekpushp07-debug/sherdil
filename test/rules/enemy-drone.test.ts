@@ -6,8 +6,9 @@ import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
+import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
-import type { EnemyDef, World } from '../../src/core/types.ts';
+import type { EnemyDef, Vec, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
@@ -124,4 +125,28 @@ test('drone: falls and is counted', () => {
     assert.equal(w.p.xp, mission === 6 ? 2 : 0);
     assert.equal(w.stats.joshCollected, mission === 6 ? 2 : 0);
   }
+});
+
+function assertInMap(w: World, { x, y }: Vec): void {
+  assert.ok(x >= 0 && x <= w.m.size.w && y >= 0 && y <= w.m.size.h, `outside map at (${x}, ${y})`);
+}
+
+test('drone: obstacles', () => {
+  const clear = fresh();
+  const obstructed = fresh();
+  const start = { x: clear.p.pos.x + 300, y: clear.p.pos.y };
+  obstructed.m = { ...obstructed.m, obstacles: [
+    { kind: 'rock', pos: { x: start.x - 85, y: start.y }, r: 25 },
+    { kind: 'wire', pos: { x: start.x - 30, y: start.y }, r: 40 },
+  ] };
+  const reference = spawn(clear, 'drone', start, 0, false);
+  const drone = spawn(obstructed, 'drone', start, 0, false);
+
+  for (let i = 0; i < stepsIn(1); i++) {
+    updateEnemies(clear);
+    updateEnemies(obstructed);
+    assert.deepEqual(drone.pos, reference.pos);
+    assertInMap(obstructed, drone.pos);
+  }
+  assert.ok(Math.abs(dist(start, drone.pos) - ENEMIES.drone.speed) < 1e-8);
 });
