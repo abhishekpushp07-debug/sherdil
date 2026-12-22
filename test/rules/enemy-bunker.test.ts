@@ -6,6 +6,7 @@ import { hurtEnemy } from '../../src/core/combat.ts';
 import { DT, PLAYER } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -163,4 +164,11 @@ test('bunker: the bot reacts', () => {
   spawn(w, 'bunker', { x: w.p.pos.x + 200, y: w.p.pos.y }, Math.PI, false);
   const move = botMove(w);
   assert.ok(Math.abs(move.y) > Math.abs(move.x));
+});
+
+test('bunker: name is short', () => {
+  const names = STRINGS['enemy.bunker'];
+  assert.ok(names);
+  assert.equal(names.length, 3);
+  for (const name of names) assert.ok(name.length > 0 && [...name].length <= 16, name);
 });
