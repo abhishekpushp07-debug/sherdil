@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P013.21 [SOL] [T1] Read the gamepad in dev
 - [x] P013.22 [SOL] [T1] Choose one input source each tick
 - [x] P013.23 [SOL] [T5] Wire keys and gamepad in dev
-- [ ] P013.24 [SOL] [T5] Draw the stick half see-through
+- [x] P013.24 [SOL] [T5] Draw the stick half see-through
 - [ ] P013.25 [SOL] [T2] Phase gate: check the success list
 
 ### P013.01  Start the stick where the thumb lands   [SOL] [T1]

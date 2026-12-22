@@ -7,7 +7,8 @@ import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
 import { clearKeys, keyVector, moveFrom, padVector } from '../app/keys.ts';
-import { FULL, gateStick, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
+import { drawStick } from '../app/drawStick.ts';
+import { gateStick, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
@@ -19,7 +20,7 @@ import { ENDLESS, MISSIONS, missionById } from '../core/data/missions.ts';
 import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, step } from '../core/sim.ts';
 import type { Choice, Input, World } from '../core/types.ts';
-import { PAL, box, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
+import { PAL, box, camera, radioTopFor, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { clock, missionClock } from '../render/status.ts';
 import { objectiveText } from '../render/field-objective.ts';
 import { PAUSE_BUTTON } from '../render/field-header.ts';
@@ -95,12 +96,6 @@ const held = clearKeys();
 const neutral = { x: 0, y: 0 };
 let stick: Stick = releaseAll();
 
-function visibleStick() {
-  if (stick.kind === 'off') return null;
-  const { ox, oy } = stick;
-  const { mx, my } = stickVector(stick);
-  return { origin: { x: ox, y: oy }, handle: { x: ox + mx * FULL, y: oy + my * FULL } };
-}
 let pick = -1;
 let guidePending = false;
 
@@ -287,11 +282,15 @@ function draw(now: number): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
-    const thumb = visibleStick();
-    const drawn3d = valley.play(c, world, fx, L, thumb, playing);
+    const drawn3d = valley.play(c, world, fx, L, null, playing);
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
-    if (!drawn3d) drawWorld(c, world, fx, L, thumb);
+    if (!drawn3d) drawWorld(c, world, fx, L);
+    if (playing && stick.kind === 'on') {
+      // The valley view keeps the boots above the lower radio panel.
+      const playerY = drawn3d ? 0 : world.p.pos.y - camera(world).y;
+      drawStick(c, stick, radioTopFor(playerY, !!fx.radio));
+    }
     if (screen.at === 'paused') {
       box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
       text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);
