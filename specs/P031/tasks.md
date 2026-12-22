@@ -9,6 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.05 [SOL] [T1] Test range and the night limit
 - [x] P031.06 [SOL] [T1] Test that a round stops after its pierce count
 - [x] P031.07 [SOL] [T1] Test Gussa, Goli and carrying
+- [x] P031.26 [SOL] [T1] Measure one target separately from the three-target range
 - [ ] P031.08 [SOL] [T5] Measure real damage per second
 - [ ] P031.09 [SOL] [T5] Draw the card icon
 - [ ] P031.10 [SOL] [T5] Draw the small slot icon
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P031.26  Measure one target separately from the three-target range   [SOL] [T1]
+Goal:   Make the CLI report the one-dummy figure used by the weapon cards.
+Read:   tools/range.ts, test/app/range.test.ts
+Change: tools/range.ts, test/app/range.test.ts
+Do:     Retain the aggregate programmatic measurement, isolate the nearest dummy in the command line and compare against actual HP deltas.
+Check:  npm run test:one -- "range: one target"
+Expect: Level eight excludes damage to the two additional targets.
+If stuck: Keep the same indicators in both game views.

@@ -44,8 +44,11 @@ export function tickRange(w: World): void {
   pinDummies(w);
 }
 
-export function measureWeapon(weapon: WeaponId, level: number): number {
+export function measureWeapon(weapon: WeaponId, level: number, targets: 'one' | 'all' = 'all'): number {
   const w = makeRange();
+  // The weapon tables describe one target. Keep the original three-target
+  // measurement available for group damage and piercing comparisons.
+  if (targets === 'one') w.enemies.length = 1;
   for (const id of WEAPON_IDS) w.p.weapons[id] = 0;
   w.p.weapons[weapon] = level;
 
@@ -56,7 +59,7 @@ export function measureWeapon(weapon: WeaponId, level: number): number {
 }
 
 function printMeasurement(weapon: WeaponId, level: number): void {
-  console.log(`${weapon} level ${level} ${measureWeapon(weapon, level).toFixed(2)} DPS`);
+  console.log(`${weapon} level ${level} ${measureWeapon(weapon, level, 'one').toFixed(2)} DPS`);
 }
 
 function main(name: string | undefined, levelText: string | undefined): number {

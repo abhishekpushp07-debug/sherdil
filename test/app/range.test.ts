@@ -34,3 +34,18 @@ test('range: level 8 beats level 1', () => {
   assert.ok(starting > 0);
   assert.ok(upgraded > starting, `Expected ${upgraded} to exceed ${starting}`);
 });
+
+test('range: one target excludes piercing damage to other dummies', () => {
+  const world = makeRange();
+  world.p.weapons.insas = 8;
+  const nearest = world.enemies[0]!;
+  let dealt = 0;
+  for (let tick = 0; tick < 60 * 30; tick++) {
+    tickRange(world);
+    dealt += nearest.maxHp - nearest.hp;
+  }
+  const single = measureWeapon('insas', 8, 'one');
+  assert.equal(single, dealt / 60);
+  assert.ok(Math.abs(single - 360) <= 360 * .15);
+  assert.ok(measureWeapon('insas', 8) > single);
+});
