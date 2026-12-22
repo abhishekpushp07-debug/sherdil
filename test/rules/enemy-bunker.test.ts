@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { hurtEnemy } from '../../src/core/combat.ts';
 import { DT, PLAYER } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
-import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -147,4 +147,11 @@ test('bunker: crowd', () => {
     for (const enemy of crowd) assertInMap(w, enemy.pos);
   }
   assert.equal(w.enemies.length, crowd.length + 1);
+});
+
+test('bunker: appears in the right missions', () => {
+  const appearances = MISSIONS
+    .filter((mission) => mission.waves.some(({ kind }) => kind === 'bunker') || mission.placed.some(({ kind }) => kind === 'bunker'))
+    .map(({ id }) => id);
+  assert.deepEqual(appearances, [3, 9, 10, 13, 17, 19, 20]);
 });
