@@ -74,3 +74,22 @@ test('truck: worn steel shares a small colour and bump atlas within the same dra
   release(replacement);
   release(b);
 });
+
+test('truck: each tyre wraps deep tread across both edges with a radial hub pattern', () => {
+  const truck = makeTruck(1,11);
+  const pos = truck.geometry.getAttribute('position'), uv = truck.geometry.getAttribute('uv');
+  for (const side of [-1,1]) for (const center of [-.6,.53]) {
+    const shoulder = new Set<number>();
+    let rim = false;
+    for (let i = 0; i < pos.count; i++) {
+      const x = side*pos.getX(i)/.96, y = pos.getY(i), z = pos.getZ(i)/.96-center;
+      if (x < .35 || x > .55 || Math.abs(z) > .2211 || y > .44) continue;
+      const u = uv.getX(i), v = uv.getY(i);
+      if (u > .5 && u < .75 && v > .5 && v < .75) shoulder.add(Math.round(x*1000));
+      if (u > .5 && v < .5 && Math.abs(Math.hypot(u-.75,v-.25)-.109) < .001) rim = true;
+    }
+    assert.deepEqual([...shoulder].sort(),[354,479]);
+    assert.ok(rim);
+  }
+  release(truck);
+});

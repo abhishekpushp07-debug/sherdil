@@ -5,9 +5,28 @@ import { object, type Parts } from './object-geometry.ts';
 // One linear texture, with runoff streaks and small blisters in faded paint.
 let shared: DataTexture | undefined;
 
+// Radial grooves, fasteners and vent holes stay concentric at every scale.
+function rim(x: number, y: number): number {
+  const radius = Math.hypot(x,y), angle = Math.atan2(y,x);
+  const grit = .16*tile(x,y,128);
+  if (radius > .185) return (.53 + grit)*(Math.sin(28*angle + radius*80) > .34 ? .38 : 1);
+  if (radius > .119) return .6 + .15*Math.cos(radius*269) + grit;
+  if (radius > .097) return .89 + grit;
+  if (radius > .072) return Math.cos(8*angle) < -.12 ? .09 : .42 + grit;
+  if (radius > .047) return Math.cos(8*angle) > .5 ? 1 : .34 + grit;
+  return .71 + grit;
+}
+
 function atlas() {
   if (shared) return shared;
   const map = grain(128,(u,v) => {
+    if (u >= .5 && v < .5) return rim(u-.75,v-.25);
+    if (u >= .5 && u < .75 && v < .75) {
+      // Two courses of alternating chevrons per tyre segment.
+      const lane = Math.abs(u-.625);
+      const lug = Math.cos(20*Math.PI*(v - .62*lane));
+      return lane < .008 || lug < -.36 ? .16 : .62 + .36*tile(u,v,128);
+    }
     if (u >= .5) return .92;
     const speck = tile(u,v,128);
     const bloom = tile(u,v,16) + .28*tile(u,v,64);

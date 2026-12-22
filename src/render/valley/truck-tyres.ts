@@ -10,7 +10,7 @@ const profile = [
 ] as const;
 
 export function wheel(parts: Parts, side: number, z: number, r: number) {
-  const pos: number[] = [], normal: number[] = [], colour: number[] = [];
+  const pos: number[] = [], normal: number[] = [], colour: number[] = [], uv: number[] = [];
   const tint = new Color();
   const segments = 14;
   for (let band = 1; band < profile.length; band++) {
@@ -19,28 +19,31 @@ export function wheel(parts: Parts, side: number, z: number, r: number) {
     const length = Math.hypot(x1-x0,d1-d0);
     const radial = (x1-x0)/length, axial = (d0-d1)/length;
     tint.setHex(paint);
-    const vertex = (i: number, x: number, d: number) => {
+    const vertex = (i: number, x: number, d: number, next = false) => {
       // Two tread edges sit on the ground, compressing the tyre under load.
       const angle = (i+.5)*2*Math.PI/segments;
       const c = Math.cos(angle), s = Math.sin(angle)*side;
       const y = Math.max(0,.215-d*c);
       pos.push(side*x*r,y*r,(z+d*s)*r);
       normal.push(axial*side,-radial*c,radial*s);
+      if (band === 2) uv.push(.525+(x-.354)*1.6,next ? .725 : .525);
+      else uv.push(.75+d*s,.25-d*c);
       const light = (y < .018 ? .36 : y > .35 ? .62 : 1) * (d === .079 ? .48 : 1);
       colour.push(tint.r*light,tint.g*light,tint.b*light);
     };
     for (let i = 0; i < segments; i++) {
       if (d0) {
-        vertex(i,x0,d0); vertex(i,x1,d1); vertex(i+1,x0,d0);
+        vertex(i,x0,d0); vertex(i,x1,d1); vertex(i+1,x0,d0,true);
       }
       if (d1) {
-        vertex(i+1,x0,d0); vertex(i,x1,d1); vertex(i+1,x1,d1);
+        vertex(i+1,x0,d0,true); vertex(i,x1,d1); vertex(i+1,x1,d1,true);
       }
     }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position',new BufferAttribute(new Float32Array(pos),3));
   geometry.setAttribute('normal',new BufferAttribute(new Float32Array(normal),3));
+  geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2));
   geometry.setAttribute('color',new BufferAttribute(new Float32Array(colour),3));
   parts.push(geometry);
 }
