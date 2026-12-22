@@ -6,10 +6,16 @@ export type HomeView = {
   readonly maxStars: number;
   readonly endlessOpen: boolean;
   readonly dailyBadge: boolean;
+  readonly medalBadge: number;
 };
 
 const CAMPAIGN_MISSIONS = 20;
 const MAX_STARS = CAMPAIGN_MISSIONS * 3;
+
+function unseenMedalMarks(save: Save): string[] {
+  const seen = new Set(save.seen);
+  return Object.keys(save.medals).map(id => `medal:${id}`).filter(mark => !seen.has(mark));
+}
 
 export function homeView(save: Save, today: string): HomeView {
   let stars = 0;
@@ -21,5 +27,6 @@ export function homeView(save: Save, today: string): HomeView {
     maxStars: MAX_STARS,
     endlessOpen: (save.stars[10] ?? 0) > 0,
     dailyBadge: lastDay === null || lastDay < today,
+    medalBadge: unseenMedalMarks(save).length,
   };
 }

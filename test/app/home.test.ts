@@ -35,3 +35,12 @@ test('home badge: daily', () => {
   assert.equal(homeView(claimed, TODAY).dailyBadge, false);
   assert.equal(homeView({ ...save, daily: { ...save.daily, lastDay: '2025-03-02' } }, TODAY).dailyBadge, false);
 });
+
+test('home badge: medals', () => {
+  const save = newSave();
+  assert.equal(homeView(save, TODAY).medalBadge, 0);
+  const medals = { first: TODAY, marksman: TODAY };
+  assert.equal(homeView({ ...save, medals }, TODAY).medalBadge, 2);
+  const seen = ['tut.move', 'story.intro', 'medal:first', 'marksman'];
+  assert.equal(homeView({ ...save, medals, seen }, TODAY).medalBadge, 1);
+});

@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.01 [SOL] [T1] Summarise coins and stars for home
 - [x] P020.02 [SOL] [T1] Lock Endless until mission 10 is won
 - [x] P020.03 [SOL] [T1] Badge an unclaimed daily reward
-- [ ] P020.04 [SOL] [T1] Badge newly earned medals
+- [x] P020.04 [SOL] [T1] Badge newly earned medals
 - [ ] P020.05 [SOL] [T1] Clear the medal badge when opened
 - [ ] P020.06 [SOL] [T1] Turn home buttons into actions
 - [ ] P020.07 [SOL] [T5] Draw the home screen
