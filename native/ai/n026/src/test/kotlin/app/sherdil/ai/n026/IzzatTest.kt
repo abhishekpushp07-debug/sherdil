@@ -1,9 +1,47 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.rules.Cause
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.applyHit
+import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class IzzatTest {
+    private val below = FakeBelow()
+    private var happening = {}
+    private val rules = Rules.BASE.with(Stage.DAMAGE) { happening() }.withMorale(below)
+    private val world = field()
+    private val deeds get() = Morale.of(world).deeds
+
+    private fun tick(input: Input = Input(), what: () -> Unit = {}) {
+        happening = what
+        rules.step(world, input)
+        below.blasts = emptyList()
+    }
+
+    /** An explosion that really hurts whoever stands within five metres of it. Nobody named means the soldier threw it. */
+    private fun explode(at: Vec2, by: Long = world.soldier.id, thrown: Long = world.tick, damage: Double = 30.0) = tick {
+        below.blasts = listOf(Blast(by, at, radius = 5.0, thrown))
+        for (foe in world.foes.toList()) applyHit(world, Hit(foe.id, damage, Cause.BLAST, at, by))
+    }
+
+    private fun man(x: Double, y: Double, surrendered: Boolean = true) = world.addFoe(FoeKind.BANDOOKCHI, Vec2(x, y)).also {
+        world.foe(it)!!.surrendered = surrendered
+    }
+
+    private fun harmed() = world.events.filterIsInstance<Harmed>().map { it.who }
+
     private fun harm(who: Long) = Deed(who, DeedKind.HARM)
     private fun tie(who: Long) = Deed(who, DeedKind.TIE)
 
@@ -21,5 +59,110 @@ class IzzatTest {
         assertEquals(75, izzatAfter(100, listOf(harm(1), harm(1))), "The same deed twice is one deed")
         assertEquals(50, izzatAfter(100, listOf(harm(1), harm(2))))
         assertEquals(77, izzatAfter(100, listOf(harm(1), tie(1))), "Harming a man and tying him are two deeds")
+    }
+
+    @Test
+    fun `Izzat · a blast on a prisoner is recorded`() {
+        val (left, right) = listOf(man(20.0, 20.0), man(25.0, 20.0))
+        val fighting = man(22.0, 22.0, surrendered = false)
+        explode(Vec2(20.0, 20.0), by = fighting)
+        assertEquals(emptyList(), deeds, "Someone else threw it")
+        explode(Vec2(20.0, 20.0))
+        assertEquals(listOf(left, right), harmed(), "The edge is still inside")
+        assertEquals(listOf(harm(left), harm(right)), deeds)
+        explode(Vec2(20.0, 20.0))
+        assertEquals(emptyList(), harmed(), "Each man counts once")
+        assertEquals(listOf(harm(left), harm(right)), deeds)
+        assertEquals(50, izzatAfter(100, deeds))
+        assertEquals(Grade.B, gradeAfter(Grade.A, deeds))
+
+        assertEquals(world.fingerprint(), world.copy().fingerprint())
+        val other = world.copy().also { it.parts[Morale.NAME] = Morale() }
+        assertNotEquals(world.fingerprint(), other.fingerprint())
+    }
+
+    @Test
+    fun `Izzat · any harm lowers the grade by one letter`() {
+        assertEquals(listOf(Grade.A, Grade.B, Grade.C, Grade.D, Grade.D), Grade.entries.map { gradeAfter(it, listOf(harm(1), harm(2))) })
+        assertEquals(Grade.entries.toList(), Grade.entries.map { gradeAfter(it, listOf(tie(1))) })
+    }
+
+    @Test
+    fun `Izzat · a blast that kills a prisoner counts, and his body does not`() {
+        val man = man(20.0, 20.0)
+        val body = man(21.0, 20.0)
+        world.foe(body)!!.hp = 0.0
+        explode(Vec2(20.0, 20.0), damage = 500.0)
+        assertEquals(0.0, world.foe(man)!!.hp)
+        assertEquals(listOf(harm(man)), deeds)
+        explode(Vec2(20.0, 20.0))
+        assertEquals(listOf(harm(man)), deeds)
+    }
+
+    @Test
+    fun `Izzat · only a blast that reaches him counts`() {
+        val sheltered = man(20.0, 20.0)
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 21.0, 10.0, 0.5))
+        man(26.0, 23.1)
+        explode(Vec2(20.0, 23.0), damage = 0.0)
+        assertEquals(emptyList(), deeds, "One is behind the wall, the other too far away")
+
+        // Fragments go through wood, so a crate is no shelter.
+        val crated = man(40.0, 20.0)
+        world.addCover(CoverKind.CRATE, Shape.Box(39.0, 21.0, 2.0, 0.5))
+        explode(Vec2(40.0, 23.0), damage = 0.0)
+        assertEquals(listOf(harm(crated)), deeds)
+        assertEquals(100.0, world.foe(sheltered)!!.hp)
+    }
+
+    @Test
+    fun `Izzat · a grenade that left before he gave up is no deed`() {
+        val man = man(50.0, 40.0, surrendered = false)
+        below.squads = listOf(Roster(1, listOf(man)))
+        tick()
+        Morale.of(world)[1]!!.morale = 20.0
+        explode(Vec2(50.0, 40.0))
+        val gaveUp = world.tick - 1
+        assertEquals(true, world.foe(man)!!.surrendered)
+        assertEquals(emptyList(), deeds, "The blast that broke him found him armed")
+        explode(Vec2(50.0, 40.0), thrown = gaveUp - 20)
+        explode(Vec2(50.0, 40.0), thrown = gaveUp)
+        assertEquals(emptyList(), deeds)
+        explode(Vec2(50.0, 40.0), thrown = gaveUp + 1)
+        assertEquals(listOf(harm(man)), deeds)
+    }
+
+    @Test
+    fun `Izzat · a tied man is still protected`() {
+        val man = man(50.0, 49.0, surrendered = false)
+        below.squads = listOf(Roster(1, listOf(man)))
+        tick()
+        Morale.of(world)[1]!!.morale = 20.0
+        explode(Vec2(50.0, 49.0))
+        val gaveUp = world.tick - 1
+        repeat(60) { tick(Input(tie = true)) }
+        assertEquals(listOf(tie(man)), deeds)
+        explode(Vec2(50.0, 47.0), thrown = gaveUp)
+        assertEquals(listOf(tie(man)), deeds)
+        explode(Vec2(50.0, 47.0))
+        assertEquals(listOf(tie(man), harm(man)), deeds)
+        assertEquals(listOf(man), harmed())
+        assertEquals(75, izzatAfter(100, deeds))
+    }
+
+    @Test
+    fun `Izzat · a bullet or a blade counts if one ever gets through`() {
+        val men = List(4) { man(20.0 + it, 20.0) }
+        val fighting = man(30.0, 20.0, surrendered = false)
+        fun hit(target: Long, cause: Cause, by: Long = world.soldier.id) = tick {
+            world.events += Event.Hit(by, target, world.foe(target)!!.pos, 1.0, cause, world.soldier.pos, Weapon.INSAS, 1, head = false)
+        }
+        hit(men[0], Cause.BULLET)
+        assertEquals(listOf(men[0]), harmed())
+        hit(men[1], Cause.BLADE)
+        hit(men[2], Cause.BLAST)
+        hit(men[3], Cause.BULLET, by = fighting)
+        hit(fighting, Cause.BULLET)
+        assertEquals(listOf(harm(men[0]), harm(men[1])), deeds, "A blast is judged by where it went off, not by its hits")
     }
 }

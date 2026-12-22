@@ -25,4 +25,5 @@ fun izzatAfter(before: Int, deeds: List<Deed>): Int = deeds.distinct().fold(befo
 }
 
 /** Any harm lowers the grade of the run by one letter. */
-fun gradeAfter(grade: Grade, deeds: List<Deed>): Grade = TODO()
+fun gradeAfter(grade: Grade, deeds: List<Deed>): Grade =
+    if (deeds.none { it.kind == DeedKind.HARM }) grade else Grade.entries[minOf(grade.ordinal + 1, Grade.D.ordinal)]

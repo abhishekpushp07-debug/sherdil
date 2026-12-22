@@ -67,7 +67,7 @@ data class Intel(val who: Long, val id: String, val remaining: Int) : Event
 /** Left alone too long, he took his weapon back. */
 data class TookUpArms(val who: Long) : Event
 
-/** The soldier's blast reached a man who had given himself up. */
+/** The soldier hurt a man who had given himself up. It is said once for each man in a run. */
 data class Harmed(val who: Long) : Event
 
 /** Where the soldier stood when he hit someone. */
@@ -144,6 +144,14 @@ class Morale : Part {
 
     /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
     val tied = sortedMapOf<Long, TiedMan>()
+
+    private val done = linkedSetOf<Deed>()
+
+    /** What the soldier did to helpless men in this run, in order. */
+    val deeds get() = done.toList()
+
+    /** False when this deed is already written down. */
+    internal fun record(deed: Deed) = done.add(deed)
 
     /** What the mission wants a man to tell, by his id. The mission fills this in when it builds the world. */
     val intel = sortedMapOf<Long, String>()
@@ -224,6 +232,7 @@ class Morale : Part {
         it.prisoners += prisoners
         it.tying = tying
         it.tied += tied
+        it.done += done
         it.intel += intel
     }
 
@@ -255,6 +264,10 @@ class Morale : Part {
             add(left.pos)
             add(left.heading)
         }
+        addAll(done) {
+            add(it.who)
+            add(it.kind)
+        }
         addAll(intel.entries) { (man, id) ->
             add(man)
             add(id)
@@ -277,6 +290,7 @@ fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
     .with(Stage.AI, ::holdFire)
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
+    .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world, below) }
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
     .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }
     .with(Stage.ITEMS) { world -> Morale.of(world).watch(world, below) }
