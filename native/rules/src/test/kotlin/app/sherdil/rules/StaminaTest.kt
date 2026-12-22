@@ -141,4 +141,44 @@ class StaminaTest {
         world.soldier.action = null
         assertEquals(lockThenSprint, List(46) { world.gait(sprint) })
     }
+
+    @Test
+    fun `Stamina · heavy weapon and overload cost more`() {
+        val dmr = Design.table("weapons").asJsonArray.map { it.asJsonObject }.single { it.need("id").asString == "dmr" }
+        assertEquals(34.0, dmr.number("weight"), "The lightest heavy gun")
+
+        /** A man with this much ammunition and this gun on his back. */
+        fun carrying(load: Double, spare: Weapon?) = open.world(seed = 7).also { world ->
+            val soldier = world.soldier
+            for (calibre in Calibre.entries) soldier.ammo.take(calibre, calibre.carry)
+            // Without a pack he carries 75 points. A 5.56 round weighs half a point and a 9 mm round 0.3.
+            soldier.ammo.add(Calibre.MM556, 120)
+            if (load > 0.8) soldier.ammo.add(Calibre.MM9, 1)
+            assertEquals(load, soldier.load, 1e-12)
+            soldier[Slot.LONG1] = spare?.let { world.newGun(it) }
+        }
+        val over = 60.3 / 75
+        for ((load, spare, factor) in listOf(
+            Triple(0.8, null, 1.0), Triple(0.8, Weapon.AK, 1.0), Triple(over, null, 1.25),
+            Triple(0.8, Weapon.DMR, 1.25), Triple(0.8, Weapon.LMG, 1.25), Triple(over, Weapon.DMR, 1.5625),
+        )) {
+            val what = "Load $load with ${spare?.id}"
+            assertEquals(100 - 12 * factor, carrying(load, spare).play(sprint, 30), 1e-9, "Sprint. $what")
+
+            val climber = carrying(load, spare)
+            climber.soldier.action = Action.Climb(ticksLeft = 30)
+            assertEquals(100 - 6 * factor, climber.play(Input(), 30), 1e-9, "Climb. $what")
+
+            val roller = carrying(load, spare)
+            assertTrue(payForRoll(roller))
+            assertEquals(100 - 35 * factor, roller.soldier.stamina, 1e-9, "Roll. $what")
+            roller.soldier.stamina = 35 * factor - 0.001
+            assertFalse(payForRoll(roller), "He cannot pay. $what")
+        }
+
+        val both = carrying(over, Weapon.DMR)
+        assertEquals(81.25, both.play(sprint, 30), 1e-9, "Both together cost 18.75 a second")
+        both.soldier.stamina = 50.0
+        assertEquals(64.0, both.play(Input(), 30), 1e-9, "Weight does not slow the rest")
+    }
 }
