@@ -1,3 +1,4 @@
+import { loopFrame, loopNew } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
@@ -8,7 +9,7 @@ import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
 import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { recordResult, unlocked, wonIds } from '../app/progress.ts';
-import { DT, VIEW } from '../core/data/arsenal.ts';
+import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, MISSIONS, missionById } from '../core/data/missions.ts';
 import { LANG_NAMES, tr, type Lang } from '../core/data/strings.ts';
 import { createWorld, step } from '../core/sim.ts';
@@ -87,7 +88,7 @@ function finishIntro(): void {
 function pause(): void {
   if (screen.at !== 'play') return;
   resetInput();
-  acc = 0;
+  loop = loopNew();
   screen = { at: 'paused' };
   setWind(null);
   valley.muteFootsteps();
@@ -96,7 +97,7 @@ function pause(): void {
 }
 function resume(): void {
   resetInput();
-  prev = performance.now();
+  loop = loopNew();
   screen = { at: 'play' };
   buttons = [];
   invalidate();
@@ -127,8 +128,7 @@ function preview(id: number, from: BriefScreen['from'] = { at: 'missions' }): vo
 
 function start(id: number): void {
   resetInput();
-  acc = 0;
-  prev = performance.now();
+  loop = loopNew();
   const next = startSeed(attempts, id, sessionSalt);
   const loadout = equipmentFor(save);
   world = createWorld(missionById(id), next.seed, loadout);
@@ -235,7 +235,7 @@ function pausedObjective(w: World): void {
   text(c, clock(time.seconds), 658, 550, 27, PAPER, 'right', true);
 }
 
-function draw(): void {
+function draw(now: number): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
@@ -282,7 +282,7 @@ function draw(): void {
   if (screen.at !== 'title' && !world) valley.dismiss();
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
-    if (!valley.title(c, L('app.title'), L('app.operation'), prev)) drawCover(c, L('app.title'), L('app.operation'));
+    if (!valley.title(c, L('app.title'), L('app.operation'), now)) drawCover(c, L('app.title'), L('app.operation'));
     wrap(L('app.tribute'), 360, 768, 604, 26, PAPER);
     wrap(L('app.fiction'), 360, 883, 600, 21, '#acc0cc');
     const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
@@ -407,8 +407,7 @@ function draw(): void {
   }
 }
 
-let acc = 0;
-let prev = performance.now();
+let loop = loopNew();
 // Static screens repaint on demand. Multiple events before a frame share one redraw.
 let pending = false;
 function invalidate(): void {
@@ -418,15 +417,14 @@ function invalidate(): void {
 }
 function frame(now: number): void {
   pending = false;
-  acc += Math.max(0, Math.min(0.1, (now - prev) / 1000));
-  prev = now;
   if (screen.at === 'play' && world) {
-    while (acc >= DT) {
-      acc -= DT;
+    const frameTime = loopFrame(loop, now);
+    loop = frameTime.loop;
+    for (let tick = 0; tick < frameTime.ticks; tick++) {
       if (playTick(now) === 'stop') break;
     }
-  } else acc = 0;
-  draw();
+  } else loop = loopNew();
+  draw(now);
   const btn = buttons[focus];
   if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
   if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0)) invalidate();
