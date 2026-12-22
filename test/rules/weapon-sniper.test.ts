@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { WEAPONS } from '../../src/core/data/arsenal.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { step } from '../../src/core/sim.ts';
 import type { GameEvent, World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -40,4 +42,30 @@ test('sniper: level 1 pattern', () => {
   assert.deepEqual(rails(world), [{ type: 'rail', a: { x, y }, b: { x: x + 640, y }, side: 'us' }]);
   assert.equal(world.shots.length, 0);
   assert.equal(dummy.maxHp - dummy.hp, 48);
+});
+
+function placeDummy(world: World, dx: number, dy: number, hp = 1000) {
+  const pos = { x: world.p.pos.x + dx, y: world.p.pos.y + dy };
+  const dummy = spawn(world, 'sipahi', pos, 0, false);
+  dummy.hp = dummy.maxHp = hp;
+  return dummy;
+}
+
+test('sniper: level 8 pattern', () => {
+  const world = sniperRange(8);
+  world.enemies = [];
+  const east = placeDummy(world, 220, 0, 1000);
+  const north = placeDummy(world, 0, -160, 800);
+  const south = placeDummy(world, 0, 190, 750);
+  const west = placeDummy(world, -190, 0, 750);
+  const nearest = placeDummy(world, 65, 65, 500);
+  world.enemies.reverse();
+
+  step(world, { mx: 0, my: 0, pick: -1 });
+  assert.equal(sniperTriggers(world), 1);
+  const { x, y } = world.p.pos;
+  assert.deepEqual(rails(world).map(({ b }) => b), [
+    { x: x + 640, y }, { x, y: y - 640 }, { x, y: y + 640 },
+  ]);
+  assert.deepEqual([east, north, south, west, nearest].map((dummy) => dummy.maxHp - dummy.hp), [170, 170, 170, 0, 0]);
 });
