@@ -91,13 +91,13 @@ function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: num
       [.226,.116,.148]],1,false,8,'band');
   } else loft(head,role === 'ally' ? 0xbcad7d : web,[[0.18,0.129,0.158],[0.207,0.128,0.156]],1,false,detail ? 32 : 8,detail ? 'band' : false);
   if (!detail) return;
-  pad(head,seam,[0,0.195,-0.15],[0.054,0.049,0.019]);
+  if (cloth.helmet !== 'goggles') pad(head,seam,[0,0.195,-0.15],[0.054,0.049,0.019]);
   pad(head,dark,[0,0.192,0.148],[0.092,0.039,0.034]);
   pad(head,olive,[0,0.192,0.16],[0.071,0.031,0.02]);
   for (const s of [-1,1]) {
     pad(head,seam,[s*0.121,0.184,0],[0.017,0.032,0.115]);
     for (const z of [-0.035,0.035]) tube(head,edge,[s*0.126,0.184,z],[s*0.132,0.184,z],0.006);
-    if (cloth.helmet !== 'net') {
+    if (cloth.helmet !== 'net' && cloth.helmet !== 'goggles') {
       const binding: Point[] = [];
       for (let k = 0; k <= 12; k++) {
         const a = (k/12-.5)*Math.PI;

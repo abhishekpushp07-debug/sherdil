@@ -105,3 +105,15 @@ test('valley helmets: snow cover uses pale canvas and a gathered hem above the r
     assert.ok(points.some(p => p.tint === 0x282923 && p.y < .17));
   }
 });
+
+test('valley helmets: two recessed glacier lenses stow above eye level', () => {
+  for (const detail of [true, false]) {
+    const points = crown('goggles', detail);
+    for (const side of [-1, 1]) {
+      const lens = points.filter(p => side*p.x > 0 && p.z < -.148 && p.y > .18);
+      const centre = lens.find(p => p.tint === 0x253f47);
+      assert.ok(centre && Math.abs(side*centre.x-.045) < .001 && Math.abs(centre.y-.224) < .001);
+      assert.ok(lens.some(p => p.z < centre.z && Math.hypot(p.x-centre.x, p.y-centre.y) > .03));
+    }
+  }
+});
