@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Vector3 } from 'three';
 import { establish } from '../../src/render/valley/portrait.ts';
 import { release } from '../../src/render/valley/release.ts';
 
@@ -46,4 +47,29 @@ test('portrait: the title wears the selected kit without changing the camera mov
   portrait.scene.add(patrol.root);
   portrait.dispose();
   release(portrait.scene);
+});
+
+test('portrait: the visor faces the viewer and the receiver stays inside the safe area', () => {
+  const shot = establish({ width:1536, height:1024 } as HTMLImageElement);
+  const { camera, figure } = shot;
+  const root = figure.root;
+  const head = root.getObjectByName('head')!;
+  const hand = root.getObjectByName('right.grip')!;
+  for (let frame=0; frame<=195; ++frame) {
+    shot.advance(frame/60);
+    root.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const crown = head.localToWorld(new Vector3(0,.28,0)).project(camera);
+    const glove = hand.getWorldPosition(new Vector3()).project(camera);
+    assert.ok(crown.y < .645 && crown.y > .2,'helmet must clear title at frame '+frame);
+    assert.ok(Math.abs(glove.x)<.89 && glove.y<.60 && glove.y>-.39,'glove outside view at frame '+frame);
+    const eyes = head.localToWorld(new Vector3(0,.13,-.10));
+    const forward = new Vector3(0,0,-1).transformDirection(head.matrixWorld);
+    const towardViewer = camera.position.clone().sub(eyes).normalize();
+    const alignment = forward.dot(towardViewer);
+    assert.ok(alignment>.08,'visor turned away at frame '+frame);
+    if (frame===0) assert.ok(alignment>.83);
+  }
+  shot.dispose();
+  release(shot.scene);
 });

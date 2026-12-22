@@ -18,7 +18,9 @@ export function establish(image: HTMLImageElement, look?: SoldierLook) {
   camera.updateProjectionMatrix();
   const figure = makePlayerSoldier(look);
   figure.root.position.set(13.73, 0, 5.45);
-  figure.root.rotation.y = -0.86;
+  // Leave the right side of the frame open to the pass. The visor faces
+  // the camera before the first call and turns across it while listening.
+  figure.root.rotation.y = -2.53;
   const rim = new DirectionalLight(0xffd09b, 2.1);
   rim.position.set(-8, 2, -3);
   sky.scene.add(rim);
@@ -32,14 +34,14 @@ export function establish(image: HTMLImageElement, look?: SoldierLook) {
   const pivot = shoulders[0]!.position.y, axis = new Vector3(1,0,0), sag = new Quaternion();
   const vapor = coldBreath(head);
   sky.scene.add(vapor.mesh);
-  // A single short physical camera move. The sentry shifts his gaze toward the
-  // pass as he exhales, then the whole title can return to on-demand rendering.
+  // Ease out from the sentry to establish the pass. The helmet stays
+  // below the title and the camera parks before the menu goes idle.
   function advance(seconds: number): boolean {
     const duration = 3.25;
     const t = Math.min(duration, Math.max(0, seconds));
     const progress = t / duration;
     const remaining = 1 - progress * progress * (3 - 2 * progress);
-    camera.position.set(14 - .22 * remaining, 1.04 - .13 * remaining, 8 + .55 * remaining);
+    camera.position.set(14 - .09 * remaining, 1.04 + .18 * remaining, 8 - .48 * remaining);
     const gaze = Math.min(1, Math.max(0, (t - .42) / 1.74));
     valley.breeze(t, false);
     radio.reset();
