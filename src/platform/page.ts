@@ -46,3 +46,10 @@ export function watchSize(win: Target & { readonly visualViewport?: Target | nul
   win.addEventListener('orientationchange', onChange);
   win.visualViewport?.addEventListener('resize', onChange);
 }
+
+export function blockGestures(target: Target): void {
+  const prevent = (event: Event): void => event.preventDefault();
+  for (const type of ['contextmenu', 'gesturestart', 'dblclick']) {
+    target.addEventListener(type, prevent, { passive: false });
+  }
+}

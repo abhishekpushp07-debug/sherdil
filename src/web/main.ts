@@ -1,6 +1,6 @@
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, toLogical } from '../app/viewport.ts';
-import { isDev, readScreen, watchPage, watchSize } from '../platform/page.ts';
+import { blockGestures, isDev, readScreen, watchPage, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
@@ -538,6 +538,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { controls = setMovementKey(controls, e.key, false); });
 canvas.addEventListener('contextrestored', layout);
+blockGestures(canvas);
 watchSize(window, layout);
 layout();
 
