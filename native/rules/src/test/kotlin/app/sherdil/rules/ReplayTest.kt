@@ -47,6 +47,8 @@ class ReplayTest {
             "soldier stance" to { it.soldier.stance = Stance.PRONE },
             "a thing in the bag" to { it.soldier.bag += Stack("frag", 1) },
             "another thing in the bag" to { it.soldier.bag += Stack("smoke", 1) },
+            "a thing to put down" to { it.lastControls = Input(dropPack = DropPack("frag", 1)) },
+            "more of it" to { it.lastControls = Input(dropPack = DropPack("frag", 2)) },
             "foe place" to { it.foes[1].pos = Vec2(1.0, 1.0) },
             "foe health" to { it.foes[1].hp = 1.0 },
             "foe heading" to { it.foes[1].heading = 1.0 },

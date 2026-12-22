@@ -23,4 +23,39 @@ class PackTest {
         assertEquals("(${packCapacity(0)} without a pack)", effects.getValue("pack1").substringAfter("150 "))
         for (level in listOf(-1, 4)) assertFailsWith<IllegalArgumentException> { world().soldier.pack = level }
     }
+
+    /** A soldier with exactly these loose rounds. A new one starts with 90 of 5.56 and 26 of 9mm. */
+    private fun soldier(vararg rounds: Pair<Calibre, Int>) = world().soldier.also {
+        for (calibre in Calibre.entries) it.ammo.take(calibre, it.ammo[calibre])
+        for ((calibre, count) in rounds) it.ammo.add(calibre, count)
+    }
+
+    @Test
+    fun `Pack · only packed things weigh`() {
+        val soldier = soldier(Calibre.MM556 to 100)
+        soldier.vest = Worn(2, 170.0)
+        soldier.bag += listOf(Stack("bandage", 2), Stack("frag", 1))
+        assertEquals(Weapon.INSAS, soldier.gun?.weapon)
+        assertEquals(59.0, soldier.carriedWeight)
+    }
+
+    @Test
+    fun `Pack · guns, magazines, worn gear and the pack itself weigh nothing`() {
+        val soldier = soldier()
+        soldier[Slot.LONG1] = Gun(90, Weapon.LMG)
+        soldier.vest = Worn(3, 240.0)
+        soldier.helmet = Worn(3, 230.0)
+        soldier.pack = 3
+        assertEquals(0.0, soldier.carriedWeight)
+        soldier.bag += Stack("vest3", 1)
+        assertEquals(22.0, soldier.carriedWeight, "A spare vest in the bag is packed, not worn")
+    }
+
+    @Test
+    fun `Pack · small rounds add up exactly`() {
+        val soldier = soldier(Calibre.MM762 to 124)
+        assertEquals(74.4, soldier.carriedWeight)
+        soldier.ammo.add(Calibre.MM762, 1)
+        assertEquals(75.0, soldier.carriedWeight)
+    }
 }

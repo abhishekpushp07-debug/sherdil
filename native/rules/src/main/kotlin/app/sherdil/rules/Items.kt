@@ -113,3 +113,6 @@ private val ROW_BY_ID = (ITEM_ROWS + MISSION_ROWS).associateBy { it.id }
 
 /** The row of an item id, or null when nothing in the game has that id. */
 fun itemRow(id: String): ItemRow? = ROW_BY_ID[id]
+
+/** The thing on the ground that the take button should name, or null when nothing needs a choice. */
+fun offeredItem(world: World): Item? = TODO("N011.08")

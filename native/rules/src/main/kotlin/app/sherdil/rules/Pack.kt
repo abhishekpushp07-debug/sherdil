@@ -14,3 +14,15 @@ class Stack(val itemId: String, var count: Int) {
 private val CAPACITY = intArrayOf(75, 150, 200, 270)
 
 fun packCapacity(level: Int) = CAPACITY[level]
+
+private val Stack.row get() = checkNotNull(itemRow(itemId)) { "Nothing in the game is called $itemId" }
+
+/** Whole tenths of a point, so rounds of 0.3 can fill the last gap exactly. */
+private val Soldier.carriedTenths
+    get() = StrictMath.round(ammo.weight * 10).toInt() + bag.sumOf { it.count * it.row.tenths }
+
+/** Points of weight in the pack. What he holds, slings and wears never counts. */
+val Soldier.carriedWeight get() = carriedTenths / 10.0
+
+/** Fills the stacks in the bag, or the reserve when the item is rounds, and answers with what is left over. */
+fun addToBag(soldier: Soldier, itemId: String, count: Int): Int = TODO("N011.05")

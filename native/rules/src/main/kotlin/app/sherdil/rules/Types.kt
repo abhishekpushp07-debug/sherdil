@@ -95,6 +95,9 @@ class Aim {
     }
 }
 
+/** A vest or a helmet on a man, and how much damage it can still soak up. */
+data class Worn(val level: Int, val left: Double)
+
 /** The soldier the player controls. */
 class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var gait = Gait.STILL
@@ -127,6 +130,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
             field = level
         }
     val bag = mutableListOf<Stack>()
+    var vest: Worn? = null
+    var helmet: Worn? = null
 
     /** The gun in his hand. The khukri is always with him and is not a gun. */
     val gun: Gun? get() = this[hand]
@@ -155,6 +160,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         it.aim = aim.copy()
         it.pack = pack
         bag.mapTo(it.bag) { stack -> stack.copy() }
+        it.vest = vest
+        it.helmet = helmet
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -185,6 +192,10 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         aim.digest(this)
         add(pack)
         addAll(bag) { it.digest(this) }
+        for (worn in listOf(vest, helmet)) addOptional(worn) {
+            add(it.level)
+            add(it.left)
+        }
     }
 }
 
@@ -257,6 +268,9 @@ enum class Surface { GROUND, SNOW, WOOD, GRASS }
 /** A patch of map with its surface and its height above sea level in metres. */
 data class Zone(val shape: Shape, val surface: Surface, val ground: Double)
 
+/** Units to put down from the bag or the reserve. */
+data class DropPack(val itemId: String, val count: Int)
+
 /** One tick of player intent. mx points east, my points south, each from -1 to 1. */
 data class Input(
     val mx: Double = 0.0,
@@ -270,6 +284,7 @@ data class Input(
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
+    val dropPack: DropPack? = null,
 ) {
     internal fun digest(into: Digest) = with(into) {
         add(mx)
@@ -283,6 +298,10 @@ data class Input(
         add(reload)
         add(drop)
         addOptional(take) { add(it) }
+        addOptional(dropPack) {
+            add(it.itemId)
+            add(it.count)
+        }
     }
 }
 
