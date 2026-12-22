@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { spawn } from '../../src/core/foes.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { EnemyDef } from '../../src/core/types.ts';
+import type { EnemyDef, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
@@ -44,4 +44,31 @@ test('sniper: health on arrival', () => {
     assert.equal(e.hp, hp, `health at tick ${tick}`);
     assert.equal(e.maxHp, hp, `maximum health at tick ${tick}`);
   }
+});
+
+function lockAim(w: World) {
+  const shooter = spawn(w, 'sniper', { x: w.p.pos.x + 300, y: w.p.pos.y }, 0, false);
+  shooter.cd = 0;
+  updateEnemies(w);
+  assert.deepEqual(shooter.aimAt, w.p.pos);
+  return shooter;
+}
+
+test('sniper: brain one', () => {
+  const w = fresh();
+  const shooter = lockAim(w);
+  assert.equal(shooter.aimT, 1.4);
+  const ticks = Math.round(1.4 / DT);
+  for (let i = 0; i < ticks - 1; i++) updateEnemies(w);
+  assert.equal(w.events.length, 0);
+
+  updateEnemies(w);
+  assert.deepEqual(w.events.filter(({ type }) => type === 'rail'), [{
+    type: 'rail',
+    side: 'them',
+    a: shooter.pos,
+    b: { x: shooter.pos.x - 560, y: shooter.pos.y },
+  }]);
+  assert.equal(shooter.aimAt, null);
+  assert.equal(w.stats.hurtBy.sniper, 22 * w.m.scale.dmg);
 });
