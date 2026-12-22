@@ -38,8 +38,10 @@ sealed interface Reading {
 class Records(
     private val rules: Int,
     private val place: (String) -> Place?,
-    private val codecs: List<PartCodec<*>> = emptyList(),
+    codecs: List<PartCodec<*>> = emptyList(),
 ) {
+    private val codecs = codecs.associateBy { it.name }
+
     /** Call it on the play thread between two ticks. */
     fun capture(world: World, attempt: Long, step: Int): Captured {
         fun refuse(reason: String) = Captured.Refused(reason)
@@ -47,6 +49,7 @@ class Records(
         if (world.size != scenario.size || world.zones != scenario.zones || world.lamps != scenario.lamps || world.weather != scenario.weather) {
             return refuse("The map differs from scenario ${scenario.id}")
         }
+        world.parts.keys.find { it !in codecs }?.let { return refuse("Part $it has no codec") }
         return Capture(world.copy(), attempt, step)
     }
 
@@ -57,12 +60,14 @@ class Records(
         val header = Header(
             FORMAT, rules, scenario.id, scenario.content, capture.attempt, capture.step, world.options.difficulty, world.seed, world.tick,
         )
-        return Envelope(FORMAT, SaveWriter().apply { header(header) }.done(), SaveWriter().apply { world(world) }.done()).seal(MAGIC)
+        return Envelope(FORMAT, SaveWriter().apply { header(header) }.done(), SaveWriter().apply { world(world, codecs) }.done()).seal(MAGIC)
     }
 
     /** Never throws, whatever the bytes are. The world it opens is exactly the one that was captured. */
     fun read(bytes: ByteArray): Reading = try {
         open(Envelope.open(MAGIC, bytes))
+    } catch (missing: MissingCodec) {
+        Reading.Unsupported(missing.message)
     } catch (problem: RuntimeException) {
         Reading.Damaged(problem.message ?: "The record ends too early")
     }
@@ -72,7 +77,7 @@ class Records(
         if (header.rules > rules) return Reading.TooNew("Rules ${header.rules} are newer than $rules")
         val place = place(header.scenario) ?: return Reading.Unsupported("There is no scenario ${header.scenario}")
         if (header.content != place.scenario.content) return Reading.ScenarioChanged(header)
-        return Reading.Opened(header, SaveReader(envelope.payload).world(header, place))
+        return Reading.Opened(header, SaveReader(envelope.payload).world(header, place, codecs))
     }
 
     companion object {

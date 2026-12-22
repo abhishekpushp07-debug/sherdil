@@ -16,6 +16,7 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Moment
 import app.sherdil.rules.Options
+import app.sherdil.rules.Part
 import app.sherdil.rules.Posture
 import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Reserve
@@ -33,7 +34,7 @@ import app.sherdil.rules.resumeAt
 // Each writer stands above its reader. Change them together, give the record a new format, and add a step to MIGRATIONS.
 
 /** The seed, the tick and the difficulty are in the header, and only a run that is still being played is saved. */
-internal fun SaveWriter.world(world: World) {
+internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
     flag(world.options.autoReload)
     val moment = world.moment
     int(moment.random)
@@ -45,9 +46,13 @@ internal fun SaveWriter.world(world: World) {
     list(world.items) { item(it) }
     list(world.cover) { cover(it) }
     list(world.visible) { long(it) }
+    list(world.parts.entries) { (name, part) ->
+        text(name)
+        bytes(codecs.getValue(name).bytesOf(part))
+    }
 }
 
-internal fun SaveReader.world(header: Header, place: Place): World {
+internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, PartCodec<*>>): World {
     val options = Options(header.difficulty, autoReload = flag())
     val moment = Moment(header.tick, int(), input())
     val scenario = place.scenario
@@ -60,8 +65,23 @@ internal fun SaveReader.world(header: Header, place: Place): World {
     world.resumeAt(moment)
     world.controls = moment.lastControls
     world.visible += list { long() }
+    list {
+        val name = text()
+        val codec = codecs[name] ?: throw MissingCodec(name)
+        val from = SaveReader(bytes())
+        world.parts[name] = codec.read(from)
+        from.finish("Part $name")
+    }
+    finish("The payload")
     return world
 }
+
+internal class MissingCodec(part: String) : RuntimeException() {
+    override val message = "Part $part has no codec"
+}
+
+@Suppress("UNCHECKED_CAST") // The host puts each part in the world under the name of its own codec.
+private fun <P : Part> PartCodec<P>.bytesOf(part: Part) = SaveWriter().also { write(part as P, it) }.done()
 
 private fun SaveWriter.input(input: Input) {
     double(input.mx)
