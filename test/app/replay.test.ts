@@ -318,3 +318,13 @@ test('replay: tool rejects a bad file', t => {
     assert.equal(run.stderr, `${reason}\n`);
   }
 });
+
+import { keepLastReplay, lastReplay } from '../../src/app/lastReplay.ts';
+
+test('replay: last replay kept in memory', () => {
+  assert.deepEqual(lastReplay(), { kind: 'none' });
+  keepLastReplay('first');
+  assert.deepEqual(lastReplay(), { kind: 'some', text: 'first' });
+  keepLastReplay('second');
+  assert.deepEqual(lastReplay(), { kind: 'some', text: 'second' });
+});
