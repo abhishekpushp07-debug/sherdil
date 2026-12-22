@@ -275,6 +275,9 @@ data class Input(
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
+
+    /** Held to tie a man who has given up. */
+    val tie: Boolean = false,
 ) {
     internal fun digest(into: Digest) = with(into) {
         add(mx)
@@ -288,6 +291,7 @@ data class Input(
         add(reload)
         add(drop)
         addOptional(take) { add(it) }
+        add(tie)
     }
 }
 

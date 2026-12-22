@@ -87,6 +87,7 @@ private fun cornered(world: World, foe: Foe): Boolean {
 private fun Morale.giveUp(world: World, below: Below, foe: Foe) {
     fleeing -= foe.id
     foe.surrendered = true
+    gaveUpAt[foe.id] = world.tick
     foe.aiming = false
     below.stopFighting(world, foe)
     below.disarm(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }

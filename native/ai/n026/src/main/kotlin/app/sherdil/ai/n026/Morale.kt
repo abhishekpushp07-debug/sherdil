@@ -138,6 +138,13 @@ class Morale : Part {
 
     internal val fleeing = sortedMapOf<Long, Flight>()
 
+    /** When each man raised his hands. Someone who was a prisoner from the start is not listed. */
+    internal val gaveUpAt = sortedMapOf<Long, Long>()
+    internal var tying: Tying? = null
+
+    /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
+    val tied = sortedMapOf<Long, TiedMan>()
+
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
@@ -205,6 +212,9 @@ class Morale : Part {
         for ((id, squad) in squads) it.squads[id] = squad.copy()
         it.squadOf += squadOf
         for ((man, flight) in fleeing) it.fleeing[man] = flight.copy()
+        it.gaveUpAt += gaveUpAt
+        it.tying = tying
+        it.tied += tied
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -220,6 +230,19 @@ class Morale : Part {
             add(man)
             flight.digest(this)
         }
+        addAll(gaveUpAt.entries) { (man, tick) ->
+            add(man)
+            add(tick)
+        }
+        addOptional(tying) {
+            add(it.who)
+            add(it.ticks)
+        }
+        addAll(tied.entries) { (man, left) ->
+            add(man)
+            add(left.pos)
+            add(left.heading)
+        }
     }
 
     companion object {
@@ -233,5 +256,7 @@ class Morale : Part {
 fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
     .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
+    .with(Stage.AI) { world -> Morale.of(world).holdFire(world) }
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }
