@@ -26,7 +26,7 @@ class SaveReader internal constructor(bytes: ByteArray) {
 
     fun point() = Vec2(double(), double())
     fun <T : Any> optional(read: SaveReader.() -> T): T? = if (flag()) read() else null
-    fun <T> list(read: SaveReader.() -> T): List<T> = buildList { repeat(count()) { add(read()) } }
+    fun <T> list(read: SaveReader.() -> T): List<T> = List(count()) { read() }
 
     internal fun bytes() = raw(count())
     internal fun raw(size: Int) = ByteArray(size).also { from.get(it) }

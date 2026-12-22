@@ -14,7 +14,7 @@ class HeaderTest {
 
     @Test
     fun `Header · a save says which run, step and rules it came from`() {
-        val header = assertIs<Reading.Opened>(records().read(saved)).header
+        val header = records().opened(saved).header
 
         assertEquals(1, header.format)
         assertEquals(9, header.rules)
@@ -41,7 +41,7 @@ class HeaderTest {
     @Test
     fun `Header · a save from newer rules waits for a newer game, and one from older rules opens`() {
         assertIs<Reading.TooNew>(records(rules = 8).read(saved))
-        assertEquals(9, assertIs<Reading.Opened>(records(rules = 10).read(saved)).header.rules)
+        assertEquals(9, records(rules = 10).opened(saved).header.rules)
     }
 
     @Test
