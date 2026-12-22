@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
-import { healthView, pulseAlpha, joshFraction, hudClock, killsText } from '../../src/render/hud.ts';
+import { PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -112,4 +113,16 @@ test('hud: pause and gameplay clocks agree at tick boundaries', () => {
       assert.equal(hudClock(world.m.objective, tick * DT), clock(missionClock(world).seconds));
     }
   }
+});
+
+test('hud: pause box is a button', () => {
+  const { x, y, w, h } = PAUSE_BOX;
+  assert.equal(hudHit(x, y), 'pause');
+  assert.equal(hudHit(x + w, y + h), 'pause');
+  assert.equal(hudHit(x - 1, y + h / 2), null);
+  assert.equal(hudHit(x + w / 2, y + h + 1), null);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  const input = main.slice(main.indexOf('watchPointers(canvas'));
+  assert.match(input, /hudHit\(x, y\).*'pause'/);
+  assert.ok(input.indexOf('hudHit(') < input.indexOf('stickEvent('));
 });

@@ -44,7 +44,7 @@ import type { Choice, Input, World } from '../core/types.ts';
 import { PAL, box, camera, radioTopFor, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { clock, missionClock } from '../render/status.ts';
 import { objectiveText } from '../render/field-objective.ts';
-import { PAUSE_BUTTON } from '../render/field-header.ts';
+import { hudHit } from '../render/hud.ts';
 import { drawLesson } from '../render/training.ts';
 import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
@@ -389,7 +389,6 @@ function draw(now: number): void {
       if (valley.available()) button(L(valley.modeLabel()), 110, 1016, 500, 96, valley.switchView, '#294558');
       return;
     }
-    if (world.status === 'playing') buttons.push({ ...PAUSE_BUTTON, go: pause });
     if (world.status === 'choosing') {
       box(c, 0, 0, VIEW.w, VIEW.h, 'rgba(10,16,24,0.72)');
       text(c, L('card.title'), 360, 300, 40, PAL.white, 'center', true);
@@ -878,6 +877,10 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     if (route) {
       homeFocus = -1;
       return tapRoute(x, y);
+    }
+    if (screen.at === 'play' && world?.status === 'playing' && hudHit(x, y) === 'pause') {
+      play('pickup');
+      return pause();
     }
     const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (hit) { activate(hit); return; }
