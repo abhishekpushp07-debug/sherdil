@@ -1,6 +1,7 @@
 import type { MissionDef } from '../core/types.ts';
 import { cardName } from '../render/collection.ts';
 import { clockText, numberText } from './format.ts';
+import type { Save } from './save.ts';
 
 type Translate = (key: string) => string;
 
@@ -11,11 +12,14 @@ export type StarGoals = [
 ];
 export type StarGoal = StarGoals[number];
 
+function usesKillTarget(objective: MissionDef['objective']): boolean {
+  return objective.kind === 'survive' || objective.kind === 'hold';
+}
+
 export function starGoals({ objective, par }: MissionDef): StarGoals {
-  const fixedClock = objective.kind === 'survive' || objective.kind === 'hold';
   return [
     { kind: 'win' },
-    fixedClock ? { kind: 'kills', kills: par.kills } : { kind: 'time', seconds: par.seconds },
+    usesKillTarget(objective) ? { kind: 'kills', kills: par.kills } : { kind: 'time', seconds: par.seconds },
     { kind: 'damage', maxDamage: par.hpLoss },
   ];
 }
@@ -38,4 +42,15 @@ export function rewardLine({ reward }: Pick<MissionDef, 'reward'>, stars: number
     case 'mode': return t('menu.endless');
     case 'coins': return `${numberText(reward.amount)} ${t('reward.coins')}`;
   }
+}
+
+export function bestLine(mission: MissionDef, save: Pick<Save, 'best' | 'stars'>, t: Translate): string | null {
+  const best = save.best[mission.id];
+  if (!best) return null;
+  const hasTime = best.seconds > 0;
+  if (usesKillTarget(mission.objective)) {
+    const won = hasTime || (save.stars[mission.id] ?? 0) > 0;
+    return won ? `${t('brief.best.kills')} ${numberText(best.kills)}` : null;
+  }
+  return hasTime ? `${t('brief.best.time')} ${clockText(best.seconds)}` : null;
 }

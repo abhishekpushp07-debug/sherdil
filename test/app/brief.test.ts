@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { MISSIONS, missionById, expectedLoadout } from '../../src/core/data/missions.ts';
 import { planCache, planFit } from '../../src/render/plan.ts';
-import { starGoals, goalText, rewardLine } from '../../src/app/brief.ts';
+import { starGoals, goalText, rewardLine, bestLine } from '../../src/app/brief.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { createWorld, starMarks, stars } from '../../src/core/sim.ts';
@@ -166,4 +166,20 @@ test('brief: reward or already earned', () => {
   assert.equal(rewardLine(missionById(10), 0, t), 'Endless Mode');
   assert.equal(rewardLine(missionById(11), 0, t), '400 Coins');
   assert.equal(rewardLine(missionById(9), 1, t), 'Reward already earned');
+});
+
+test('brief: best time or kills by kind', () => {
+  const t = tr(2);
+  const empty = newSave();
+  const save = { ...empty, stars: { 1: 3, 2: 1 }, best: {
+    1: { seconds: 180, kills: 1234 }, 2: { seconds: 183.8, kills: 650 }, 6: { seconds: 210, kills: 360 },
+  } };
+  assert.equal(bestLine(missionById(1), save, t), 'Most kills 1,234');
+  assert.equal(bestLine(missionById(2), save, t), 'Best time 3:03');
+  assert.equal(bestLine(missionById(6), save, t), 'Most kills 360');
+  assert.equal(bestLine(missionById(1), empty, t), null);
+
+  const loss = { ...empty, best: { 1: { seconds: 0, kills: 30 }, 2: { seconds: 0, kills: 10 } } };
+  assert.equal(bestLine(missionById(1), loss, t), null);
+  assert.equal(bestLine(missionById(2), { ...loss, stars: { 2: 1 } }, t), null);
 });

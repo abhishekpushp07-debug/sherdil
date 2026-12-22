@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.26 [ASTRA] [T1] Check legacy save fixtures and the optional marks record
 - [x] P022.27 [SOL] [T1] Mirror the six goal and reward labels
 - [x] P022.12 [SOL] [T1] Build the reward line
-- [ ] P022.13 [SOL] [T1] Build the best result line
+- [x] P022.13 [SOL] [T1] Build the best result line
 - [ ] P022.14 [SOL] [T1] Create the brief screen controller
 - [ ] P022.15 [SOL] [T1] Draw the map plan panel
 - [ ] P022.16 [SOL] [T1] Draw star goals with ticks
