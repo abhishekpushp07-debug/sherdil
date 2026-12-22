@@ -1,0 +1,758 @@
+package app.sherdil.rules
+
+import app.sherdil.rules.tools.Bar
+import app.sherdil.rules.tools.armourPanels
+import org.junit.jupiter.api.DisplayName
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class DamageTest {
+    /** The gear table keeps its numbers inside sentences, such as "absorbs 40%; durability 170". */
+    private fun numberAfter(word: String, sentence: String) =
+        checkNotNull(Regex("$word (\\d+)").find(sentence)) { "No $word in: $sentence" }.groupValues[1].toDouble()
+
+    @Test
+    fun `Damage · armour numbers match the gear table`() {
+        val table = Design.table("gear").asJsonObject.need("gear").asJsonArray.map { it.asJsonObject }
+            .filter { it.need("id").asString.matches(Regex("(vest|helmet)\\d+")) }
+            .associate { row ->
+                val effect = row.need("effect").asString
+                row.need("id").asString to (numberAfter("absorbs", effect) / 100 to numberAfter("durability", effect))
+            }
+        val ours = ArmourLevel.entries.flatMap { level ->
+            val number = level.ordinal + 1
+            listOf(
+                "vest$number" to (level.share to level.newVest().left),
+                "helmet$number" to (level.share to level.newHelmet().left),
+            )
+        }.toMap()
+        assertEquals(table, ours)
+    }
+
+    @Test
+    fun `Damage · foes wear their table vest`() {
+        val table = Design.table("enemies").asJsonArray.map { it.asJsonObject }
+            .associate { it.need("id").asString to it.need("vest").asInt }
+        val ground = Scenario(
+            id = "parade", size = Size(20.0, 20.0), soldier = Vec2(10.0, 10.0),
+            foes = FoeKind.entries.mapIndexed { index, kind -> ScenarioFoe(1L + index, kind, Vec2(1.0 + index, 1.0)) },
+        )
+        val world = ground.world(seed = 7)
+        assertEquals(table, world.foes.associate { it.kind.id to (it.vest?.level?.let { level -> level.ordinal + 1 } ?: 0) })
+
+        fun worn(kind: FoeKind) = world.foes.first { it.kind == kind }.let { it.vest?.left to it.helmet }
+        assertEquals(120.0 to null, worn(FoeKind.BANDOOKCHI))
+        assertEquals(240.0 to Armour(ArmourLevel.TWO, 150.0), worn(FoeKind.BHAARI))
+        assertEquals(null to null, worn(FoeKind.PEHREDAR))
+        assertEquals(listOf(FoeKind.BHAARI), world.foes.filter { it.helmet != null }.map { it.kind })
+        assertEquals(null to null, world.soldier.vest to world.soldier.helmet)
+
+        val late = checkNotNull(world.foe(world.addFoe(FoeKind.SARDAR, Vec2(5.0, 5.0))))
+        assertEquals(ArmourLevel.TWO.newVest(), late.vest, "A foe who arrives later is dressed too")
+        late.vest = null
+        assertEquals(null, late.copy().vest, "A copy must not mend a broken vest")
+
+        val bhaari = world.foes.first { it.kind == FoeKind.BHAARI }
+        bhaari.helmet = null
+        assertEquals(null, bhaari.copy().helmet, "A copy must not mend a broken helmet")
+        bhaari.vest = bhaari.vest?.copy(left = 1.0)
+        assertEquals(240.0, ground.world(seed = 7).foes.first { it.kind == FoeKind.BHAARI }.vest?.left, "Each world has its own armour")
+    }
+
+    @Test
+    fun `Damage · the scenario dresses the soldier`() {
+        val plain = Scenario(id = "wardrobe", size = Size(9.0, 9.0), soldier = Vec2(4.0, 4.0))
+        fun dressed(kit: Kit) = plain.copy(kit = kit).world(seed = 7).soldier.let { it.vest to it.helmet }
+
+        assertEquals(Armour(ArmourLevel.TWO, 170.0) to Armour(ArmourLevel.ONE, 80.0), dressed(Kit(ArmourLevel.TWO, ArmourLevel.ONE)))
+        for (level in ArmourLevel.entries) {
+            assertEquals(level.newVest() to null, dressed(Kit(vest = level)))
+            assertEquals(null to level.newHelmet(), dressed(Kit(helmet = level)))
+        }
+        assertEquals(null to null, plain.world(seed = 7).soldier.let { it.vest to it.helmet })
+    }
+
+    @Test
+    fun `Damage · every state of armour has its own fingerprint`() {
+        val plain = Scenario(id = "wardrobe", size = Size(9.0, 9.0), soldier = Vec2(4.0, 4.0))
+        val piece = Armour(ArmourLevel.ONE, left = 50.0)
+        val wardrobes = listOf(
+            null to null, piece to null, null to piece, piece to piece,
+            piece.copy(left = 49.0) to null, piece.copy(level = ArmourLevel.TWO) to null,
+        )
+        val prints = wardrobes.map { (vest, helmet) ->
+            val world = plain.world(seed = 7)
+            world.soldier.vest = vest
+            world.soldier.helmet = helmet
+            world.fingerprint()
+        }
+        assertEquals(wardrobes.size, prints.toSet().size)
+    }
+
+    /** The soldier and one bare foe with the given health, ten metres apart. */
+    private fun duel(hp: Double = 1000.0): World {
+        val scenario = Scenario(
+            id = "duel", size = Size(20.0, 20.0), soldier = Vec2(10.0, 15.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 5.0))),
+        )
+        return scenario.world(seed = 7).also { it.foes[0].hp = hp }
+    }
+
+    /** One hit by the soldier on the foe of a duel. */
+    private val shot = Hit(target = 5, damage = 100.0, cause = Cause.BULLET, from = Vec2(10.0, 15.0), by = 0, weapon = Weapon.INSAS, gun = 6)
+
+    @Test
+    fun `Damage · vest levels absorb their share`() {
+        fun lost(vest: ArmourLevel?, cause: Cause = Cause.BULLET): Double {
+            val world = duel()
+            world.foes[0].vest = vest?.newVest()
+            applyHit(world, shot.copy(cause = cause))
+            return 1000.0 - world.foes[0].hp
+        }
+        assertEquals(listOf(70.0, 60.0, 45.0), ArmourLevel.entries.map { lost(it) })
+        assertEquals(100.0, lost(vest = null))
+        assertEquals(listOf(45.0, 45.0, 100.0), listOf(Cause.BLAST, Cause.BLADE, Cause.FALL).map { lost(ArmourLevel.THREE, it) }, "Only a fall passes the vest")
+
+        val world = duel()
+        world.soldier.vest = ArmourLevel.ONE.newVest()
+        applyHit(world, shot.copy(target = 0, by = 5, damage = 20.0, scale = 0.5))
+        assertEquals(96.5, world.soldier.hp, "The soldier's own vest works, after cover and the standard difficulty took half each")
+    }
+
+    @Test
+    fun `Damage · durability drops by what it absorbs`() {
+        val world = duel()
+        val foe = world.foes[0]
+        foe.vest = ArmourLevel.ONE.newVest()
+        val seen = List(5) {
+            world.events.clear()
+            val before = foe.hp
+            applyHit(world, shot)
+            Triple(before - foe.hp, foe.vest?.left, world.events.filterIsInstance<Event.ArmourBroken>())
+        }
+        val broken = Event.ArmourBroken(who = 5, ArmourPiece.VEST)
+        assertEquals(listOf(70.0, 70.0, 70.0, 70.0, 100.0), seen.map { it.first })
+        assertEquals(listOf(90.0, 60.0, 30.0, null, null), seen.map { it.second })
+        assertEquals(listOf(emptyList(), emptyList(), emptyList(), listOf(broken), emptyList()), seen.map { it.third })
+
+        foe.vest = Armour(ArmourLevel.ONE, left = 10.0)
+        foe.hp = 1000.0
+        applyHit(world, shot)
+        assertEquals(910.0 to null, foe.hp to foe.vest, "The last hit is softened only by what was left")
+
+        // 25 hits of 4.8 use up 120 exactly, but in binary a speck is left over. That is not a vest.
+        foe.vest = ArmourLevel.ONE.newVest()
+        repeat(25) { applyHit(world, shot.copy(damage = 16.0)) }
+        assertEquals(null, foe.vest)
+    }
+
+    // A function name cannot hold a full stop, so the display name carries the exact words.
+    @Test
+    @DisplayName("Damage · a head hit counts 2.2 before the helmet")
+    fun `a head hit counts more before the helmet`() {
+        val headshot = shot.copy(damage = 27.0, head = true)
+        fun lost(hit: Hit, vest: ArmourLevel? = null, helmet: ArmourLevel? = null): Double {
+            val world = duel()
+            world.foes[0].vest = vest?.newVest()
+            world.foes[0].helmet = helmet?.newHelmet()
+            applyHit(world, hit)
+            return 1000.0 - world.foes[0].hp
+        }
+        val table = listOf(null to 59.4, ArmourLevel.ONE to 41.58, ArmourLevel.TWO to 35.64, ArmourLevel.THREE to 26.73)
+        for ((helmet, damage) in table) assertEquals(damage, lost(headshot, helmet = helmet), 1e-9, "Helmet $helmet")
+        assertEquals(59.4, lost(headshot, vest = ArmourLevel.THREE), 1e-9, "A vest does not cover the head")
+        assertEquals(27.0, lost(headshot.copy(head = false), helmet = ArmourLevel.THREE), 1e-9, "A helmet does not cover the body")
+
+        val world = duel()
+        val foe = world.foes[0]
+        foe.vest = ArmourLevel.ONE.newVest()
+        foe.helmet = ArmourLevel.ONE.newHelmet()
+        val broken = List(5) {
+            world.events.clear()
+            applyHit(world, headshot)
+            world.events.filterIsInstance<Event.ArmourBroken>()
+        }
+        // Each hit wears off 17.82, so the fifth finds only 8.72 of the 80 left.
+        assertEquals(List(4) { emptyList<Event>() } + listOf(listOf(Event.ArmourBroken(5, ArmourPiece.HELMET))), broken)
+        assertEquals(1000.0 - 5 * 59.4 + 80.0, foe.hp, 1e-9)
+        assertEquals(ArmourLevel.ONE.newVest() to null, foe.vest to foe.helmet)
+    }
+
+    @Test
+    @DisplayName("Damage · helmet three survives one .338 head hit")
+    fun `helmet three survives one sniper head hit`() {
+        val sniped = shot.copy(damage = 220.0, weapon = Weapon.SNIPER, head = true)
+        val whole = ArmourLevel.THREE.newHelmet()
+        fun after(hit: Hit, helmet: Armour?, hp: Double = 100.0): World {
+            val world = duel(hp)
+            world.foes[0].helmet = helmet
+            applyHit(world, hit)
+            return world
+        }
+        fun World.told() = events.map { it::class.simpleName }
+
+        val world = after(sniped, whole)
+        val foe = world.foes[0]
+        assertEquals(1.0 to null, foe.hp to foe.helmet)
+        assertEquals(listOf("Hit", "ArmourBroken"), world.told())
+        assertEquals(99.0, world.events.filterIsInstance<Event.Hit>().single().damage)
+        applyHit(world, sniped)
+        assertEquals(0.0, foe.hp, "The second one kills")
+
+        val deadly = mapOf(
+            "a worn helmet" to after(sniped, whole.copy(left = 229.0)),
+            "a lesser helmet" to after(sniped, ArmourLevel.TWO.newHelmet()),
+            "another calibre" to after(sniped.copy(weapon = Weapon.DMR), whole),
+            "a blast" to after(sniped.copy(cause = Cause.BLAST), whole),
+            "a body hit" to after(sniped.copy(head = false), whole),
+        )
+        for ((why, end) in deadly) assertEquals(0.0 to "Kill", end.foes[0].hp to end.told().last(), why)
+
+        // A level 3 vest worn down to 230 holds the same numbers as a new helmet, and still saves nobody.
+        val vested = duel(hp = 50.0)
+        vested.foes[0].vest = whole
+        applyHit(vested, sniped.copy(head = false))
+        assertEquals(0.0, vested.foes[0].hp)
+
+        val weak = after(sniped, whole, hp = 0.5)
+        assertEquals(0.5 to listOf("Hit", "ArmourBroken"), weak.foes[0].hp to weak.told(), "The helmet never heals")
+
+        // 132 would kill a bare head, but only 59.4 gets through, so the helmet is worn and not spent.
+        val shielded = after(sniped.copy(damage = 60.0), whole).foes[0]
+        assertEquals(40.6, shielded.hp, 1e-9)
+        assertEquals(157.4, shielded.helmet?.left ?: 0.0, 1e-9)
+
+        // Half the force costs the helmet 133.1 and leaves 108.9, which this man survives without the rule.
+        val strong = after(sniped.copy(scale = 0.5), whole, hp = 420.0)
+        assertEquals(311.1, strong.foes[0].hp, 1e-9)
+        assertEquals(96.9, strong.foes[0].helmet?.left ?: 0.0, 1e-9)
+        // The same hit would kill this one, so the helmet gives all it has.
+        val saved = after(sniped.copy(scale = 0.5), whole)
+        assertEquals(1.0 to null, saved.foes[0].hp to saved.foes[0].helmet)
+    }
+
+    @Test
+    fun `Damage · a killing hit breaks the vest before the kill`() {
+        val world = duel(hp = 1.0)
+        world.foes[0].vest = Armour(ArmourLevel.ONE, left = 1.0)
+        applyHit(world, shot)
+        assertEquals(listOf("Hit", "ArmourBroken", "Kill"), world.events.map { it::class.simpleName })
+    }
+
+    @Test
+    fun `Damage · impossible armour is a problem in the world`() {
+        for (left in listOf(0.0, -1.0, 120.5, Double.NaN, Double.POSITIVE_INFINITY)) {
+            val world = duel()
+            world.foes[0].vest = Armour(ArmourLevel.ONE, left)
+            assertEquals("Foe 5 has an impossible vest", world.problem(), "$left")
+        }
+        val world = duel()
+        world.soldier.vest = ArmourLevel.ONE.newVest()
+        assertEquals(null, world.problem())
+        // A helmet lasts less long than a vest of the same level.
+        world.soldier.helmet = ArmourLevel.ONE.newVest()
+        assertEquals("Soldier has an impossible helmet", world.problem())
+    }
+
+    @Test
+    fun `Damage · a hit reports the health really lost`() {
+        val world = duel(hp = 30.0)
+        world.soldier.aim.target = 5
+        world.visible += 5
+        applyHit(world, shot)
+        val at = Vec2(10.0, 5.0)
+        val hit = Event.Hit(who = 0, target = 5, at, damage = 30.0, Cause.BULLET, shot.from, Weapon.INSAS, gun = 6, head = false)
+        assertEquals(listOf(hit, Event.Kill(who = 0, target = 5, at, Cause.BULLET, shot.from, Weapon.INSAS, gun = 6, head = false)), world.events)
+        assertEquals(10.0, hit.distance)
+        assertEquals(null to emptyList(), world.soldier.aim.target to world.visible.toList(), "Nobody aims at the dead")
+    }
+
+    @Test
+    fun `Damage · nobody lives on rounding dust`() {
+        val world = duel(hp = 0.8)
+        applyHit(world, shot.copy(damage = 0.7))
+        applyHit(world, shot.copy(damage = 0.1))
+        assertEquals(0.0, world.foes[0].hp)
+        assertEquals(1, world.events.count { it is Event.Kill })
+    }
+
+    @Test
+    fun `Damage · a hit without a victim or real damage changes nothing`() {
+        val nothing = listOf(0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY)
+        val hits = nothing.map { shot.copy(damage = it) } + nothing.map { shot.copy(scale = it) } +
+            shot.copy(damage = -5.0, scale = -1.0) + shot.copy(target = 99)
+        for (hit in hits) {
+            val world = duel()
+            val before = world.fingerprint()
+            applyHit(world, hit)
+            assertEquals(before, world.fingerprint(), "$hit")
+            assertEquals(emptyList(), world.events, "$hit")
+        }
+        val world = duel(hp = 0.0)
+        applyHit(world, shot)
+        assertEquals(emptyList(), world.events, "The dead cannot be killed again")
+    }
+
+    @Test
+    fun `Damage · still and scoped doubles head chance`() {
+        val shots = 4000
+        fun share(weapon: Weapon, gait: Gait, byFoe: Boolean = false): Double {
+            val world = duel()
+            val (soldier, foe) = world.soldier to world.foes[0]
+            // The target always does the opposite, so only the shooter's own stillness can count.
+            soldier.gait = if (!byFoe) gait else if (gait == Gait.STILL) Gait.WALK else Gait.STILL
+            if ((gait != Gait.STILL) == byFoe) foe.velocity = Vec2(0.0, 1.0)
+            repeat(shots) {
+                soldier.hp = 1000.0
+                foe.hp = 1000.0
+                if (byFoe) shootAt(world, foe, weapon, soldier, chance = 1.0) else shootAt(world, soldier, weapon, foe, chance = 1.0)
+            }
+            val hits = world.events.filterIsInstance<Event.Hit>()
+            assertEquals(shots, hits.size)
+            return hits.count { it.head } / shots.toDouble()
+        }
+        assertEquals(0.2, share(Weapon.DMR, Gait.WALK), 0.025)
+        assertEquals(0.4, share(Weapon.DMR, Gait.STILL), 0.025)
+        assertEquals(0.7, share(Weapon.SNIPER, Gait.STILL), 0.025)
+        assertEquals(0.1, share(Weapon.INSAS, Gait.STILL), 0.025, "A rifle without a scope gains nothing")
+        assertEquals(0.0, share(Weapon.SHOTGUN, Gait.STILL))
+        assertEquals(0.4, share(Weapon.DMR, Gait.STILL, byFoe = true), 0.025, "The rule is the same for foes")
+        assertEquals(0.2, share(Weapon.DMR, Gait.WALK, byFoe = true), 0.025)
+    }
+
+    @Test
+    fun `Damage · only a round that reaches him rolls for the head`() {
+        fun draws(weapon: Weapon, chance: Double, wall: Boolean = false): Int {
+            val world = duel()
+            if (wall) world.addCover(CoverKind.BRICK_WALL, Shape.Box(8.0, 9.0, 4.0, 1.0))
+            val fresh = world.rng.copy()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance)
+            val next = world.rng.copy().next()
+            return generateSequence { fresh.next() }.take(9).indexOf(next)
+        }
+        assertEquals(2, draws(Weapon.INSAS, chance = 1.0), "One for the hit and one for the head")
+        assertEquals(2, draws(Weapon.SHOTGUN, chance = 1.0), "A gun that never strikes the head draws all the same")
+        assertEquals(1, draws(Weapon.INSAS, chance = 1.0, wall = true))
+        assertEquals(3, draws(Weapon.INSAS, chance = 0.0), "One for the miss and two for where it lands")
+    }
+
+    @Test
+    fun `Damage · distance weakens damage like accuracy`() {
+        assertEquals(listOf(27.0, 27.0), listOf(5.0, 45.0).map { damageAt(Weapon.INSAS, it) })
+        assertEquals(9.45, damageAt(Weapon.INSAS, 110.0), 1e-9)
+        assertEquals(0.0, damageAt(Weapon.INSAS, 127.0))
+        assertEquals(30.3, damageAt(Weapon.AK, 45.0), 0.05)
+
+        for (weapon in Weapon.entries) {
+            assertEquals(weapon.damage, damageAt(weapon, weapon.bestRange), "$weapon at its best range")
+            assertEquals(weapon.damage * 0.35, damageAt(weapon, weapon.maxRange * 1.0000001), 1e-4, "$weapon at its greatest range")
+            assertEquals(0.0, damageAt(weapon, weapon.maxRange * 1.16), "$weapon beyond it")
+        }
+        // High ground carries a round farther. It never makes it stronger than the weapon.
+        assertEquals(27.0, damageAt(Weapon.INSAS, 5.0, boost = 1.15))
+        assertEquals(27.0, damageAt(Weapon.INSAS, 45.0 * 1.15, boost = 1.15), 1e-9)
+
+        val field = Scenario("field", Size(20.0, 200.0), Vec2(10.0, 150.0), foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 105.0)))).world(seed = 7)
+        fun chanceAt(metres: Double): Double {
+            field.foes[0].pos = Vec2(10.0, 150.0 - metres)
+            return hitChance(field, field.soldier, field.foes[0], Weapon.INSAS)
+        }
+        for (metres in listOf(60.0, 80.0, 110.0, 127.0)) {
+            assertEquals(damageAt(Weapon.INSAS, metres) / 27.0, chanceAt(metres) / chanceAt(45.0), 1e-9, "Both fade alike at $metres m")
+        }
+    }
+
+    /** A duel with one piece of cover right in front of a foe who crouches behind it. */
+    private fun behind(kind: CoverKind): World {
+        val world = duel()
+        world.foes[0].stance = Stance.CROUCH
+        world.addCover(kind, Shape.Box(9.0, 5.5, 2.0, 0.5))
+        return world
+    }
+
+    @Test
+    fun `Damage · thin cover halves damage by class`() {
+        /** The health one certain body hit costs the foe behind this cover. */
+        fun lost(weapon: Weapon, kind: CoverKind): Double {
+            val world = behind(kind)
+            do {
+                world.foes[0].hp = 1000.0
+                world.events.clear()
+                shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            } while (world.events.any { it is Event.Hit && it.head })
+            return 1000.0 - world.foes[0].hp
+        }
+        assertEquals(13.5, lost(Weapon.INSAS, CoverKind.CRATE), "Class 1 goes through wood")
+        assertEquals(13.5, lost(Weapon.INSAS, CoverKind.TIN_SHEET))
+        assertEquals(0.0, lost(Weapon.INSAS, CoverKind.HUT_WALL), "but not through a thin wall")
+        assertEquals(17.0, lost(Weapon.AK, CoverKind.HUT_WALL), "Class 2 does")
+        assertEquals(0.0, lost(Weapon.AK, CoverKind.WRECK))
+        assertEquals(110.0, lost(Weapon.SNIPER, CoverKind.WRECK), "Class 3 goes through steel")
+        assertEquals(0.0, lost(Weapon.SNIPER, CoverKind.STONE_WALL_LOW), "Nothing goes through stone")
+        assertEquals(0.0, lost(Weapon.PISTOL, CoverKind.CRATE), "A pistol stops in wood")
+
+        val world = behind(CoverKind.FENCE)
+        world.addCover(CoverKind.FENCE, Shape.Box(9.0, 6.2, 2.0, 0.1))
+        world.foes[0].vest = ArmourLevel.ONE.newVest()
+        applyHit(world, shot.copy(damage = 100.0, scale = bulletPath(world, shot.from, 1.6, world.foes[0].pos, 1.0, penetration = 1).scale))
+        assertEquals(982.5, world.foes[0].hp, "Two fences leave a quarter, and the vest takes its share of that")
+    }
+
+    @Test
+    fun `Damage · a crate is shot to pieces`() {
+        val world = behind(CoverKind.CRATE)
+        val crate = world.cover.single()
+        fun shoot(weapon: Weapon): Pair<Double, List<String?>> {
+            world.foes[0].hp = 1000.0
+            world.events.clear()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            assertEquals(emptyList(), world.events.filter { it is Event.Hit && it.head }, "This seed has body hits only")
+            return 1000.0 - world.foes[0].hp to world.events.map { it::class.simpleName }
+        }
+        val through = listOf("Shot", "Noise", "Hit")
+
+        assertEquals(0.0 to listOf("Shot", "Noise", "Miss", "Impact"), shoot(Weapon.PISTOL))
+        assertEquals(96.0, crate.hp, "A round that stops in the wood wears it too")
+        for (left in listOf(69.0, 42.0, 15.0)) {
+            assertEquals(13.5 to through, shoot(Weapon.INSAS))
+            assertEquals(left, crate.hp)
+        }
+        assertEquals(13.5 to listOf("Shot", "Noise", "CoverBroken", "Hit"), shoot(Weapon.INSAS), "The round that breaks it was still slowed")
+        assertEquals(emptyList(), world.cover)
+        assertEquals(27.0 to through, shoot(Weapon.INSAS))
+
+        val far = behind(CoverKind.HUT_WALL)
+        far.addCover(CoverKind.FENCE, Shape.Box(9.0, 9.0, 2.0, 0.1))
+        far.soldier.stance = Stance.CROUCH
+        shootAt(far, far.soldier, Weapon.INSAS, far.foes[0], chance = 1.0)
+        assertEquals(listOf(223.0, 53.0), far.cover.map { it.hp }, "Every piece it meets takes the whole round")
+
+        val stone = behind(CoverKind.STONE_WALL_LOW)
+        shootAt(stone, stone.soldier, Weapon.SNIPER, stone.foes[0], chance = 1.0)
+        assertEquals(0.0 to null, stone.cover.single().hp to stone.problem(), "Stone never changes")
+
+        val missed = behind(CoverKind.CRATE)
+        shootAt(missed, missed.soldier, Weapon.INSAS, missed.foes[0], chance = 0.0)
+        assertEquals(120.0, missed.cover.single().hp, "A round that goes wide leaves it alone")
+    }
+
+    @Test
+    fun `Damage · fire uses armour, range and cover`() {
+        /** The soldier and one bandookchi in a vest, in the open and this far apart. */
+        fun field(metres: Double, seed: Long = 7) = Scenario(
+            id = "field", size = Size(20.0, 200.0), soldier = Vec2(10.0, 190.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0, 190.0 - metres))),
+        ).world(seed)
+
+        /** Plays until the soldier's own fire first hits, and gives back that hit. */
+        fun firstHit(world: World): Event.Hit {
+            repeat(300) {
+                Rules.BASE.step(world, Input())
+                world.events.filterIsInstance<Event.Hit>().firstOrNull()?.let { return it }
+            }
+            error("He never hit")
+        }
+
+        val fights = (1L..60L).map { seed -> field(45.0, seed).let { it to firstHit(it) } }
+        val (body, wound) = fights.first { (_, hit) -> !hit.head }
+        assertEquals(81.1, body.foes[0].hp, 1e-9)
+        assertEquals(111.9, body.foes[0].vest?.left ?: 0.0, 1e-9)
+        assertEquals(18.9, wound.damage, 1e-9)
+        assertEquals(Triple(0L, Weapon.INSAS, body.soldier.gun?.serial), Triple(wound.who, wound.weapon, wound.gun))
+        assertEquals(Cause.BULLET to 45.0, wound.cause to wound.distance)
+
+        val (head, _) = fights.first { (_, hit) -> hit.head }
+        assertEquals(40.6, head.foes[0].hp, 1e-9, "27 counts as 59.4 on a bare head")
+        assertEquals(120.0, head.foes[0].vest?.left, "and passes the vest")
+
+        /** What one certain round does to him, as a share of what the vest lets through. */
+        fun force(world: World, weapon: Weapon = Weapon.INSAS): Double {
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            val hit = world.events.filterIsInstance<Event.Hit>().single()
+            return hit.damage / if (hit.head) HEAD_DAMAGE else 0.7
+        }
+        assertEquals(9.45, force(field(110.0)), 1e-9, "Far away it does less")
+        val screened = field(110.0).also { it.addCover(CoverKind.TIN_SHEET, Shape.Box(8.0, 100.0, 4.0, 0.1)) }
+        assertEquals(4.725, force(screened), 1e-9, "and through tin half of that")
+        assertEquals(73.0, screened.cover.single().hp, "The tin takes the whole round, however far it flew")
+
+        val spent = field(127.0)
+        shootAt(spent, spent.soldier, Weapon.INSAS, spent.foes[0], chance = 1.0)
+        assertEquals(listOf("Shot", "Noise", "Miss", "Impact"), spent.events.map { it::class.simpleName }, "A round with nothing left falls short")
+        assertEquals(100.0, spent.foes[0].hp)
+
+        val hill = Scenario(
+            id = "hill", size = Size(20.0, 200.0), soldier = Vec2(10.0, 190.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0, 190.0 - 45.0 * 1.15))),
+            zones = listOf(Zone(Shape.Box(0.0, 180.0, 20.0, 20.0), Surface.GROUND, ground = 5.0)),
+        ).world(seed = 7)
+        assertEquals(27.0, force(hill), 1e-9, "High ground carries full damage farther")
+    }
+
+    @Test
+    fun `Damage · difficulty scales enemy hits`() {
+        val table = Design.table("difficulty").asJsonArray.map { it.asJsonObject }.map { it.need("id").asString to it.number("enemy_damage") }
+        assertEquals(table, Difficulty.entries.map { it.name.lowercase() to it.damage })
+
+        /** The world after one hit on a soldier in this helmet. */
+        fun after(difficulty: Difficulty, hit: Hit, helmet: Armour? = null): World {
+            val world = Scenario("levels", Size(20.0, 20.0), Vec2(10.0, 15.0)).world(seed = 7, Options(difficulty))
+            world.soldier.helmet = helmet
+            applyHit(world, hit)
+            return world
+        }
+        fun lost(difficulty: Difficulty, hit: Hit) = 100.0 - after(difficulty, hit).soldier.hp
+
+        // Nobody with id 5 is in this world. A grenade can land after its thrower has died or gone.
+        val shotAtHim = Hit(target = 0, damage = 34.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK)
+        for ((level, damage) in Difficulty.entries.zip(listOf(11.9, 17.0, 23.8, 30.6))) {
+            assertEquals(damage, lost(level, shotAtHim), 1e-9, "$level")
+            assertEquals(damage, lost(level, shotAtHim.copy(cause = Cause.BLAST, weapon = null)), 1e-9, "a blast on $level")
+            assertEquals(34.0, lost(level, shotAtHim.copy(cause = Cause.BLAST, by = 0)), 1e-9, "his own grenade on $level")
+            assertEquals(34.0, lost(level, shotAtHim.copy(cause = Cause.FALL, by = null)), 1e-9, "a fall on $level")
+        }
+        val world = duel()
+        applyHit(world, shot)
+        applyHit(world, shot.copy(by = 9, cause = Cause.BLAST))
+        assertEquals(800.0, world.foes[0].hp, "What foes suffer is never scaled")
+
+        val sniped = shotAtHim.copy(damage = 220.0, weapon = Weapon.SNIPER, head = true)
+        val easy = after(Difficulty.RANGROOT, sniped, ArmourLevel.THREE.newHelmet()).soldier
+        assertEquals(23.77, easy.hp, 1e-9, "Softened first, so this one does not kill")
+        assertEquals(136.83, easy.helmet?.left ?: 0.0, 1e-9)
+        val standard = after(Difficulty.JAWAN, sniped, ArmourLevel.THREE.newHelmet()).soldier
+        assertEquals(1.0 to null, standard.hp to standard.helmet, "This one would, so the helmet saves him")
+    }
+
+    @Test
+    fun `Damage · a kill says who, with what, from where`() {
+        val world = duel(hp = 50.0)
+        val headshot = shot.copy(weapon = Weapon.DMR, gun = 31, head = true)
+        applyHit(world, headshot)
+        applyHit(world, headshot.copy(by = 8))
+        val kill = world.events.filterIsInstance<Event.Kill>().single()
+        assertEquals(Event.Kill(who = 0, target = 5, at = Vec2(10.0, 5.0), Cause.BULLET, from = Vec2(10.0, 15.0), Weapon.DMR, gun = 31, head = true), kill)
+        assertEquals(10.0, kill.distance)
+        assertEquals(null, world.death, "Only the soldier's own death is kept")
+
+        // A grenade far from its thrower, who is no longer in the world.
+        val blown = duel(hp = 50.0)
+        applyHit(blown, Hit(target = 5, damage = 90.0, cause = Cause.BLAST, from = Vec2(10.0, 8.0), by = 77))
+        val blast = blown.events.filterIsInstance<Event.Kill>().single()
+        assertEquals(Event.Kill(who = 77, target = 5, at = Vec2(10.0, 5.0), Cause.BLAST, from = Vec2(10.0, 8.0), weapon = null, gun = null, head = false), blast)
+        assertEquals(3.0, blast.distance, "From the blast, not from the thrower")
+    }
+
+    @Test
+    fun `Damage · the soldier death ends the run with a cause`() {
+        val world = duel()
+        world.soldier.hp = 1.0
+        val lethal = Hit(target = 0, damage = 34.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK, gun = 40)
+        val rules = Rules.BASE.with(Stage.DAMAGE) {
+            applyHit(it, lethal)
+            applyHit(it, lethal.copy(by = 6, cause = Cause.BLAST))
+        }
+        rules.step(world, Input())
+
+        val death = Event.Kill(who = 5, target = 0, at = Vec2(10.0, 15.0), Cause.BULLET, from = Vec2(10.0, 5.0), Weapon.AK, gun = 40, head = false)
+        assertEquals(Status.LOST, world.status)
+        assertEquals(Event.Lost(death), world.events.last())
+        world.events.clear()
+        assertEquals(death, world.death, "It outlives the events, and the first cause stays")
+        assertEquals(death, world.copy().death)
+    }
+
+    @Test
+    fun `Damage · every fact of a death is in the fingerprint`() {
+        val lethal = Hit(target = 0, damage = 900.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK, gun = 40)
+        val deaths = listOf(
+            lethal, lethal.copy(cause = Cause.BLADE), lethal.copy(from = Vec2(10.0, 6.0)), lethal.copy(by = 6),
+            lethal.copy(weapon = Weapon.INSAS), lethal.copy(weapon = null), lethal.copy(gun = 41), lethal.copy(gun = null), lethal.copy(head = true),
+        )
+        val prints = deaths.map { hit -> duel().also { applyHit(it, hit) }.fingerprint() }
+        assertEquals(deaths.size, prints.toSet().size)
+
+        // Both men lie at the same place now, but they died in different ones.
+        val moved = listOf(9.0, 10.0).map { x ->
+            val world = duel()
+            world.soldier.pos = Vec2(x, 15.0)
+            applyHit(world, lethal)
+            world.soldier.pos = Vec2(10.0, 15.0)
+            world.fingerprint()
+        }
+        assertEquals(2, moved.toSet().size)
+
+        val byHand = duel().also { it.soldier.hp = 0.0 }
+        assertEquals(deaths.size + 1, (prints + byHand.fingerprint()).toSet().size)
+        Rules.BASE.step(byHand, Input())
+        assertEquals(listOf<Event>(Event.Lost(death = null)), byHand.events, "Nobody is blamed when no hit did it")
+    }
+
+    /** A duel in which these civilians stand about as well. */
+    private fun duelNear(vararg civilians: Vec2) = Scenario(
+        id = "village", size = Size(20.0, 20.0), soldier = Vec2(10.0, 15.0),
+        foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 5.0))),
+        civilians = civilians.mapIndexed { index, at -> ScenarioCivilian(20L + index, at) },
+    ).world(seed = 7).also { it.foes[0].hp = 1000.0 }
+
+    /** The shots the soldier fires in three seconds. */
+    private fun World.shotsFired(input: Input = Input()) = (1..90).sumOf {
+        Rules.BASE.step(this, input)
+        events.count { event -> event is Event.Shot }
+    }
+
+    @Test
+    fun `Damage · aim skips surrendered and civilians`() {
+        val world = duelNear(Vec2(4.0, 8.0))
+        assertEquals(listOf(20L to Vec2(4.0, 8.0)), world.civilians.map { it.id to it.pos })
+        world.foes[0].surrendered = true
+        for (tap in listOf(null, 5L, 20L)) {
+            assertEquals(0 to null, world.shotsFired(Input(tap = tap)) to world.soldier.aim.target, "Tapped $tap")
+        }
+        world.foes[0].surrendered = false
+        assertTrue(world.shotsFired(Input(tap = 5)) > 0, "The same man under arms is shot at")
+        world.foes[0].surrendered = true
+        assertEquals(0, world.shotsFired(Input(tap = 5)), "He stops at once when the man gives up")
+    }
+
+    @Test
+    fun `Damage · a misplaced civilian is refused`() {
+        val village = Scenario(
+            id = "village", size = Size(20.0, 20.0), soldier = Vec2(10.0, 15.0),
+            cover = listOf(ScenarioCover(CoverKind.CRATE, Shape.Box(1.0, 1.0, 2.0, 2.0), id = 1)),
+            foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 5.0))),
+        )
+        fun problems(id: Long, at: Vec2) = village.copy(civilians = listOf(ScenarioCivilian(id, at))).problems()
+        assertEquals(emptyList(), problems(20, Vec2(4.0, 8.0)))
+        assertEquals(listOf("Civilian 20 is outside the map"), problems(20, Vec2(21.0, 8.0)))
+        assertEquals(listOf("Civilian 20 starts inside cover 1"), problems(20, Vec2(2.0, 2.0)))
+        assertEquals(listOf("Duplicate id 5"), problems(5, Vec2(4.0, 8.0)))
+        assertEquals(listOf("Id 0 belongs to the soldier"), problems(0, Vec2(4.0, 8.0)))
+        assertEquals(null, village.copy(civilians = listOf(ScenarioCivilian(50, Vec2(4.0, 8.0)))).world(seed = 7).problem(), "New ids start after his")
+    }
+
+    @Test
+    fun `Damage · soldier hits never hurt the protected`() {
+        /** One man who gave up, close enough for a blade, and one civilian. */
+        fun yard() = duelNear(Vec2(4.0, 8.0)).also {
+            val prisoner = it.foes[0]
+            prisoner.pos = Vec2(10.0, 13.5)
+            prisoner.hp = 50.0
+            prisoner.vest = ArmourLevel.ONE.newVest()
+            prisoner.surrendered = true
+            it.soldier.aim.target = 5
+        }
+        for (weapon in Weapon.entries) for (head in listOf(false, true)) for (cause in listOf(Cause.BULLET, Cause.BLADE)) {
+            val world = yard()
+            val before = world.fingerprint()
+            applyHit(world, shot.copy(damage = 900.0, cause = cause, weapon = weapon, head = head))
+            assertEquals(before to emptyList(), world.fingerprint() to world.events.toList(), "$weapon, $cause, head $head")
+        }
+        for (weapon in Weapon.entries) {
+            val world = yard()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            assertEquals(listOf("Shot", "Noise"), world.events.map { it::class.simpleName }, "$weapon")
+            assertEquals(50.0 to ArmourLevel.ONE.newVest(), world.foes[0].hp to world.foes[0].vest, "$weapon")
+        }
+
+        // His grenade can, and the kill names him, so the game can make him answer for it.
+        val blast = Hit(target = 5, damage = 900.0, cause = Cause.BLAST, from = Vec2(10.0, 12.0), by = 0)
+        val blown = yard()
+        applyHit(blown, blast)
+        assertEquals(listOf("Hit", "ArmourBroken", "Kill"), blown.events.map { it::class.simpleName })
+        assertEquals(0L, blown.events.filterIsInstance<Event.Kill>().single().who)
+
+        val betrayed = yard()
+        applyHit(betrayed, blast.copy(by = 9))
+        assertEquals(0.0, betrayed.foes[0].hp, "A grenade of his own side does not spare him")
+
+        val village = yard()
+        val before = village.fingerprint()
+        for (cause in Cause.entries) for (by in listOf(0L, 9L)) applyHit(village, blast.copy(target = 20, cause = cause, by = by))
+        assertEquals(before to emptyList(), village.fingerprint() to village.events.toList(), "Nothing ever hurts a civilian")
+    }
+
+    @Test
+    fun `Damage · a civilian in the line holds fire`() {
+        fun hold(vararg civilians: Vec2): Pair<Boolean, Holding?> {
+            val world = duelNear(*civilians)
+            return (world.shotsFired() == 0) to world.soldier.holding
+        }
+        // The soldier stands at (10, 15) and the foe at (10, 5).
+        val held = true to Holding.CIVILIAN
+        val free = false to null
+        assertEquals(held, hold(Vec2(10.5, 10.0)), "Half a metre off the line")
+        assertEquals(held, hold(Vec2(11.0, 10.0)), "Exactly one metre is too close")
+        assertEquals(free, hold(Vec2(11.01, 10.0)))
+        assertEquals(free, hold(Vec2(12.0, 10.0)), "Two metres aside is safe")
+        assertEquals(held, hold(Vec2(10.0, 3.0)), "Two metres behind the foe")
+        assertEquals(held, hold(Vec2(10.0, 1.0)), "One metre past where the line ends")
+        assertEquals(free, hold(Vec2(10.0, 0.9)))
+        assertEquals(held, hold(Vec2(10.0, 16.0)), "Close behind the soldier")
+        assertEquals(free, hold(Vec2(10.0, 16.1)))
+        assertEquals(held, hold(Vec2(3.0, 3.0), Vec2(10.5, 10.0)), "One of two is enough")
+
+        // On this slope one metre comes out as 1.0000000000000002, and must still count as one.
+        val slanted = duelNear(Vec2(8.0, 14.0))
+        slanted.foes[0].pos = Vec2(4.0, 7.0)
+        assertEquals(0 to Holding.CIVILIAN, slanted.shotsFired() to slanted.soldier.holding)
+    }
+
+    @Test
+    fun `Damage · he fires again when the civilian is clear`() {
+        val world = duelNear(Vec2(10.0, 10.0))
+        val rounds = world.soldier.gun?.rounds
+        assertEquals(0, world.shotsFired())
+        assertEquals(rounds to Holding.CIVILIAN, world.soldier.gun?.rounds to world.soldier.holding)
+
+        Rules.BASE.step(world, Input(holdFire = true))
+        assertEquals(null, world.soldier.holding, "The player's own order is not the civilian's doing")
+        Rules.BASE.step(world, Input())
+        assertEquals(Holding.CIVILIAN, world.soldier.holding)
+        world.soldier[world.soldier.hand] = null
+        Rules.BASE.step(world, Input())
+        assertEquals(null, world.soldier.holding, "Nor are empty hands")
+
+        val cleared = duelNear(Vec2(10.0, 10.0))
+        cleared.shotsFired()
+        cleared.civilians[0].pos = Vec2(4.0, 10.0)
+        Rules.BASE.step(cleared, Input())
+        assertEquals(1 to null, cleared.events.count { it is Event.Shot } to cleared.soldier.holding, "He was ready all the time")
+
+        // Two men on one spot leave no direction, and the civilian beside them still counts.
+        val crowded = duelNear(Vec2(10.5, 15.0))
+        crowded.foes[0].pos = crowded.soldier.pos
+        assertEquals(0 to Holding.CIVILIAN, crowded.shotsFired() to crowded.soldier.holding)
+        val alone = duelNear(Vec2(12.0, 15.0))
+        alone.foes[0].pos = alone.soldier.pos
+        assertTrue(alone.shotsFired() > 0)
+    }
+
+    // This stands in until N008 has its own test. The archived runs no longer reach far enough into a fight to show it.
+    @Test
+    fun `Aim · a nearer foe does not steal the aim`() {
+        val world = Scenario(
+            id = "two", size = Size(60.0, 60.0), soldier = Vec2(30.0, 30.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(30.0, 5.0)), ScenarioFoe(6, FoeKind.PEHREDAR, Vec2(30.0, 48.0))),
+        ).world(seed = 7)
+        fun target(): Long? {
+            Rules.BASE.step(world, Input(holdFire = true))
+            return world.soldier.aim.target
+        }
+        assertEquals(6, target(), "The nearer of the two")
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        assertEquals(6, target(), "The other one comes closer, and he stays with his man")
+    }
+
+    @Test
+    fun `Damage · the armour picture shows what the rules left`() {
+        val (before, after, broken) = armourPanels()
+        assertEquals(listOf(Bar("Health", "100 of 100", 1.0), Bar("Vest 2", "170 of 170", 1.0), Bar("Helmet 1", "80 of 80", 1.0)), before.bars)
+        // At the standard difficulty the body takes 20 and the head 22. The vest keeps 8 of it and the helmet 6.6.
+        assertEquals(listOf("72.6 of 100", "162 of 170", "73.4 of 80"), after.bars.map { it.numbers })
+        for ((share, bar) in listOf(0.726, 162.0 / 170.0, 73.4 / 80.0).zip(after.bars)) assertEquals(share, bar.share ?: 0.0, 1e-9, bar.name)
+        assertEquals(Bar("Helmet", "broken", null), broken.bars[2])
+        assertEquals("162 of 170", broken.bars[1].numbers)
+    }
+}

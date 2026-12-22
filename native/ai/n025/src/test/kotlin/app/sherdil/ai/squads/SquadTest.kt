@@ -1,0 +1,108 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.fingerprint
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SquadTest {
+    private fun men(vararg ids: Long) = Scenario(
+        "men", Size(100.0, 100.0), Vec2(50.0, 95.0),
+        foes = ids.map { ScenarioFoe(it, FoeKind.BANDOOKCHI, Vec2(it * 5.0, 10.0)) },
+    )
+
+    private fun ids(squads: Squads) = squads.all.associate { squad -> squad.id to squad.members.map { it.id } }
+
+    @Test
+    fun `Squad · members are grouped on load`() {
+        val scenario = men(8, 7, 6, 5, 4, 3, 2, 1)
+        val plan = SquadPlan(squads = listOf(PlannedSquad(20, listOf(7, 4, 6, 5)), PlannedSquad(10, listOf(3, 1, 2))))
+        val world = scenario.world(seed = 1, plan = plan)
+        val squads = Squads.of(world)
+        assertEquals(mapOf(10L to listOf(1L, 2L, 3L), 20L to listOf(4L, 5L, 6L, 7L), 21L to listOf(8L)), ids(squads))
+        assertEquals(listOf(10L, 20L, 21L), squads.all.map { it.id })
+        assertEquals(20, squads[world.foe(5)!!]?.id)
+        for (squad in squads.all) {
+            assertEquals(Mood.CALM, squad.state)
+            assertNull(squad.lastKnown)
+        }
+
+        // The copy owns its squads.
+        val copy = world.copy()
+        assertEquals(world.fingerprint(), copy.fingerprint())
+        assertNotSame(squads.all.first(), Squads.of(copy).all.first())
+        assertNotEquals(world.fingerprint(), scenario.world(1, SquadPlan(plan.squads.take(1))).fingerprint())
+
+        // With no plan each man is his own squad. Looking changes nothing, and the rules keep them from the first tick.
+        val bare = men(3, 1).world(seed = 1)
+        val before = bare.fingerprint()
+        assertEquals(mapOf(1L to listOf(1L), 2L to listOf(3L)), ids(Squads.of(bare)))
+        assertEquals(before, bare.fingerprint())
+        val rules = Rules.EMPTY.withSquads()
+        rules.step(bare, Input())
+        assertTrue("n025" in bare.parts)
+        val late = bare.addFoe(FoeKind.DHAAVA, Vec2(9.0, 9.0))
+        rules.step(bare, Input())
+        assertEquals(mapOf(1L to listOf(1L), 2L to listOf(3L), 3L to listOf(late)), ids(Squads.of(bare)))
+        assertTrue(Squads.of(men().world(1)).all.isEmpty())
+
+        // Every mistake in the plan is named, and such a plan never becomes a world.
+        val bad = SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)), PlannedSquad(1, listOf(2, 99)), PlannedSquad(3, emptyList())))
+        assertEquals(
+            listOf("Duplicate squad 1", "Foe 2 is in more than one squad", "Squad 1 names foe 99, who is not in the scenario", "Squad 3 has no members"),
+            bad.problems(scenario),
+        )
+        assertEquals(emptyList(), plan.problems(scenario))
+        assertFailsWith<IllegalArgumentException> { scenario.world(1, bad) }
+    }
+
+    @Test
+    fun `Squad · entry points are checked on load`() {
+        val scenario = Scenario(
+            "yard", Size(60.0, 40.0), Vec2(30.0, 20.0),
+            cover = listOf(
+                ScenarioCover(CoverKind.CRATE, Shape.Box(10.0, 10.0, 2.0, 2.0)),
+                ScenarioCover(CoverKind.TREE, Shape.Circle(59.0, 20.0, 0.5)),
+            ),
+        )
+        fun edge(id: Long, x: Double, y: Double) = EntryPoint(id, Vec2(x, y), EntryKind.EDGE)
+        fun problems(vararg entries: EntryPoint) = SquadPlan(entries = entries.toList()).problems(scenario)
+
+        val good = arrayOf(edge(1, 58.0, 30.0), EntryPoint(2, Vec2(30.0, 20.0), EntryKind.DOOR), EntryPoint(3, Vec2(20.0, 15.0), EntryKind.VEHICLE))
+        assertEquals(emptyList(), problems(*good))
+        assertEquals(emptyList(), problems())
+        // Two metres from any side is still the edge, and the least bit more is not.
+        assertEquals(emptyList(), problems(edge(1, 2.0, 20.0), edge(2, 30.0, 2.0), edge(3, 58.0, 25.0), edge(4, 30.0, 38.0), edge(5, 0.0, 0.0)))
+        for (inside in listOf(edge(7, 2.01, 20.0), edge(7, 30.0, 2.01), edge(7, 57.99, 25.0), edge(7, 30.0, 37.99))) {
+            assertEquals(listOf("Entry 7 is an edge entry more than 2 m from the border"), problems(inside))
+        }
+
+        // Every bad entry is named at once, the face of a piece counts as inside it, and nothing throws.
+        assertEquals(
+            listOf(
+                "Duplicate entry 5", "Entry 5 is inside cover", "Entry 6 is inside cover", "Entry 5 is outside the map",
+                "Entry 8 is outside the map", "Entry 9 is an edge entry more than 2 m from the border", "Entry 9 is inside cover",
+            ),
+            problems(
+                EntryPoint(5, Vec2(12.0, 11.0), EntryKind.DOOR), edge(6, 59.0, 20.0), EntryPoint(5, Vec2(60.5, 20.0), EntryKind.VEHICLE),
+                edge(8, Double.NaN, 1.0), edge(9, 11.0, 11.0),
+            ),
+        )
+        assertFailsWith<IllegalArgumentException> { scenario.world(1, SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))) }
+        assertNotEquals(scenario.world(1, SquadPlan()).fingerprint(), scenario.world(1, SquadPlan(entries = good.toList())).fingerprint())
+    }
+}

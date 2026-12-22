@@ -62,13 +62,48 @@ Agreed after the start, because the director (N027) sits above the other enemy p
 |---|---|
 | N021 | `Senses.of(world)[foe].far`, writable, copied and in the digest. A far foe skips sight and still hears on the same tick. |
 | N022 to N026 | Skip a foe whose `far` is true: no states, paths, guns or squad work. |
-| N023 | `tuned(kind, difficulty)`: a foe's reaction, skill and damage factor. It is the one place where difficulty applies. |
+| N023 | `tuned(kind, difficulty)`: a foe's reaction and skill at this level. Damage is not in it. |
 | N024 | `Pressure.of(world).hold`. While it is true, no new flank, push or grenade starts. Running ones finish. |
-| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. `arrive(world, squad, at)` places it. Only the director calls it. |
+| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. It also says how many men it has. `arrive(world, squad, spots)` puts one man on each spot, chooses no place itself and takes the squad off the list. Only the director calls it, because each man's own spot must pass the fair-entry rule. |
+
+Also agreed between the phases:
+
+| Phase | Provides | For |
+|---|---|---|
+| N010 | `applyHit` refuses the soldier's bullets and blade on a foe with `surrendered` set. His blast does hurt that man, as N010.17 and rule 8 of IZZAT2 say, and N026 makes it cost izzat. | N026 |
+| N023 | `coverScore(world, foe, threat, spot)`, public and pure. A writable `spot` for each foe, to which he runs and from which he fights. A writable `holds`: he keeps his spot, stays down 0.8 s between bursts and may fire blind at his last known place. | N025 |
+| N024 | One event for each explosion with thrower, place, radius and the tick it left the hand. A blast hit can be told from a gunshot. | N026 |
+| N026 | Works on far men too, because a squad can break anywhere. It moves a man who runs for an exit, so N027 leaves him alone. | N027 |
 
 The clock asks for the player's input once for each tick that is really played: `GameClock.advance(nanos, { tick -> input })`.
 
 When you need something that is not merged yet, first fetch its branch and merge it into yours. If it does not exist, write against the signature above with a small fake in your test, and note the pocket as waiting for a rerun.
+
+## Decisions of the lead
+
+These settle questions where a card was silent or two cards disagreed. Each one is a repaired card, so name it in your evidence.
+
+1. **The soldier fires at a man who peeks.** `fireAt` asks whether his aim is good enough, so it is compared with the chance before the peeking half. The round itself still has half the chance. Without this, a standing man with an INSAS has 0.37 at 30 m against a threshold of 0.40 and never answers a foe who peeks. (N008, `Fire.kt`)
+2. **Nobody shoots from a place where he cannot be shot.** A man who crouches or lies within 1.5 m of cover that hides him from his target may watch over it, but his chance to hit that target is 0 until he rises. It is one rule for both sides, in `targetFactor`: a direct shot needs a clear line in both directions. Blind fire has its own rule. (N008, `Aim.kt`)
+3. **Difficulty numbers live in the rules**, beside `Difficulty`. `applyHit` in N010 multiplies damage to the soldier by `Difficulty.damage`, once. Everyone else passes plain weapon damage.
+4. **Walking takes its route from above.** N022 moves in a straight line by default and takes a route function in `withMinds(...)`. N023 passes its path finder there.
+5. `trigger` and `recover` in `Fire.kt` are public, so foes share the soldier's fire timing.
+6. **Blind fire** happens in the lost state (N023.18) and also on a squad's order to cover a flanker (N025.12). Both aim only at the last known place, at 15 percent. A foe without that order keeps N023.18 as written.
+7. **The soldier faces the man he aims at.** On a tick in which he has a target, is not sprinting, rolling, climbing or ducked, his heading points at that target. Otherwise it follows the stick as before. Walking sideways or backwards while he aims is then real movement, so his legs follow the change of position and not the heading. Flankers (N024) and the dark edge of the screen need his true front. (N008, `Fire.kt`)
+8. **One rule for a fair entry, in the lowest module that needs it.** `Entry.kt` moves from N027 to N025 unchanged: 25 m or more away and unseen within 150 m, one open spot for each man, nearest to the caller. N025.16 and N025.22 prove it, and N027 calls it. `arrive` in N025 also emits the one event `Arrived(squad, at)`, which N026 and N027 read. Nobody else declares either.
+9. **A route may avoid a front.** The search in N023 takes an optional `Avoid(at, heading)`: cells within 60 degrees of that heading and 25 m cost six times as much, and cells in sight of that place cost three times as much (S014.03). `avoid` is a writable field of the fighter, copied and fingerprinted. It holds the front the foe last saw, never the true one. N024 sets it.
+10. **A far man hears a shout.** Far men do nothing by themselves, but a shout or a radio report tells them like anyone else, so the director can wake them (N027.15).
+11. **One mark for a man who has left the fight.** `Mind.out` in N022 is writable, copied and fingerprinted. N026 sets it while a man runs for an exit. N022 to N025 skip him as they skip a man who surrendered, and N027 reads the same mark and leaves him alone.
+12. **A far patrol walks the same path as a near one.** N022 gives `walkRoutine(world, foe, ticks)`, which moves a calm man several ticks in one call, with the same stops and turns. A man whom N022 skips has no velocity.
+13. **`world.death` belongs to the current fall.** Healing a man back above 0 clears it. (N010)
+
+## Two joint branches
+
+- `claude/sherdil-native` is always green: every build passes there. Start from it and merge it every ten pockets.
+- `claude/sherdil-next` holds the newest work of all machines, merged by the lead, and may fail. When the lead names a failure of yours there, merge `origin/claude/sherdil-next` into your branch, repair it there and push your own branch. Only the lead pushes to either.
+- **Merge `origin/claude/sherdil-next` before every push**, so that you meet other people's changes while they are small. Resolve the conflicts there: keep both sides' behaviour, and ask only when they truly disagree.
+- **Who changes a shared rule repairs what it breaks.** After a change in `native/rules`, or in a phase that others build on, run the tests of `native/rules`, `native/actors`, `native/ai` and `native/firstnight` once (add `--continue`) on that merge. When a test of another phase fails only because your rule is now more correct, change that test in the same commit and say so in your evidence. When it fails because your rule is wrong, repair your rule.
+- A new field of `Input`, `Options`, `Gun`, `Soldier` or `Foe` needs an example in `ReplayTest`, `StateGuardTest`, `MoveEdgeTest` and the random pilot. Those tests tell you where.
 
 ## One pocket at a time
 
@@ -84,7 +119,7 @@ When you need something that is not merged yet, first fetch its branch and merge
 - The least code that fully solves the pocket. Plain names. Few branches. No unused options, no speculative interfaces, no classes that only forward. Comments say why in a sentence of ordinary English.
 - A test name says what a player or a developer would notice. A test must fail when the behaviour is missing, broken or late.
 - The phone costs ₹15,000 and its processor is several times slower than this machine. The rules, the senses and the enemies together get 4 ms at p99 here in the crowd, and less is better. Do not allocate in inner loops without need.
-- Follow `docs/v2/IZZAT2.md`: no real place, person, unit, religion or country. Our soldier is never shown bleeding. Surrendered men and civilians are never harmed by his guns.
+- Follow `docs/v2/IZZAT2.md`: no real place, person, unit, religion or country. Our soldier is never shown bleeding. The soldier's bullets and blade never hurt a man who surrendered, and nothing of his ever hurts a civilian. A blast on a prisoner is possible and costs izzat.
 - Pictures for inspection come from plain Kotlin on the JVM and go to `build/`. Look at them yourself. Commit one only when a reviewer needs it, under 300 KB, in `guide/native/evidence/Claude/`.
 - Do not commit `native/rules/golden.txt`. When a rule changes on purpose, say so in the evidence, and the lead records it again after the merge.
 - Do not reformat or rename what another machine owns. Ask the lead through your evidence file, under **Requests**, with a failing example.

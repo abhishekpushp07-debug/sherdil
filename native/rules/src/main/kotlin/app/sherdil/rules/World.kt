@@ -21,7 +21,7 @@ class World(
     val options: Options = Options(),
     val weather: Weather = Weather.CLEAR,
     lamps: List<Vec2> = emptyList(),
-    val terrain: Terrain = ZoneTerrain(zones.toList()),
+    val terrain: Terrain = ZoneTerrain(zones),
 ) {
     /** Completed ticks. */
     var tick = 0L
@@ -43,8 +43,12 @@ class World(
 
     /** The foes the soldier sees this tick, by id, lowest first. */
     val visible = mutableListOf<Long>()
+
+    /** How the soldier died. Events are gone after a tick, and the last screen still has to tell him. */
+    var death: Event.Kill? = null
+        internal set
     var rng = Rng(seed)
-        private set
+        internal set
 
     /** Other modules' state by module name, in name order. */
     val parts = sortedMapOf<String, Part>()
@@ -65,9 +69,9 @@ class World(
         return id
     }
 
-    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null): Long {
+    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null, left: Double? = null): Long {
         val id = nextId++
-        items += Item(id, itemId, pos, count, gun)
+        items += Item(id, itemId, pos, count, gun, left)
         return id
     }
 
@@ -95,6 +99,7 @@ class World(
     ).also {
         it.tick = tick
         it.status = status
+        it.death = death
         it.rng = rng.copy()
         it.controls = controls
         it.lastControls = lastControls
@@ -105,14 +110,16 @@ class World(
 
     /** The first impossible fact about this world, or null when it is sound. */
     fun problem(): String? {
-        fun body(name: String, pos: Vec2, hp: Double, heading: Double) = when {
-            pos !in size -> "$name is outside the map"
-            !hp.isFinite() || hp < 0.0 -> "$name has impossible health"
-            !heading.isFinite() -> "$name has no heading"
+        fun body(name: String, body: Body) = when {
+            body.pos !in size -> "$name is outside the map"
+            !body.hp.isFinite() || body.hp < 0.0 -> "$name has impossible health"
+            !body.heading.isFinite() -> "$name has no heading"
+            body.vest?.let { it.fits(it.level.vestDurability) } == false -> "$name has an impossible vest"
+            body.helmet?.let { it.fits(it.level.helmetDurability) } == false -> "$name has an impossible helmet"
             else -> null
         }
-        body("Soldier", soldier.pos, soldier.hp, soldier.heading)?.let { return it }
-        for (foe in foes) body("Foe ${foe.id}", foe.pos, foe.hp, foe.heading)?.let { return it }
+        body("Soldier", soldier)?.let { return it }
+        for (foe in foes) body("Foe ${foe.id}", foe)?.let { return it }
         for (civilian in civilians) if (civilian.pos !in size) return "Civilian ${civilian.id} is outside the map"
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"
@@ -121,7 +128,8 @@ class World(
         for (piece in cover) if (!piece.hp.isFinite() || piece.hp < 0.0) return "Cover ${piece.id} has impossible health"
 
         val seen = hashSetOf(soldier.id)
-        for (id in foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id }) {
+        val guns = Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }
+        for (id in foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + guns.map { it.serial }) {
             if (!seen.add(id)) return "Id $id is used twice"
         }
         return null

@@ -22,7 +22,8 @@ fun duel(options: Options = Options()): World {
 fun alone() = range().copy(foes = emptyList()).world(seed = 7)
 
 fun World.arm(weapon: Weapon, rounds: Int = weapon.magazine) {
-    soldier[Slot.LONG0] = newGun(weapon, rounds)
+    soldier.hand = Slot.entries.first { it.fits(weapon) }
+    soldier[soldier.hand] = newGun(weapon, rounds)
     soldier.ammo.add(requireNotNull(weapon.calibre), weapon.magazine)
 }
 

@@ -9,6 +9,7 @@ The game's rules in plain Kotlin, with no Android and no graphics. The same seed
 | `./gradlew golden` | Compares the canonical replays. Gradle skips it when neither the rules nor `golden.txt` changed. |
 | `./gradlew goldenRecord` | Records them again. Do this only when a rule changed on purpose, and say why in the commit. |
 | `./gradlew bench` | Fails when a step of the crowd takes 4 ms or more at p99. |
+| `./gradlew armour` | Draws health, vest and helmet before and after two hits into `build/armour.png`. |
 
 Set `LC_ALL=C.UTF-8` if the compiler reports an unmappable file name.
 
