@@ -5,7 +5,7 @@ import { createHomeController, RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionFor, faceAt, homePress, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
+import { actionFor, faceAt, HOME_LEAVE_ASK, homeBack, homePress, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
@@ -164,4 +164,21 @@ test('home nav: settings and endless', () => {
   save.stars[10] = 1;
   controller.enter();
   assert.deepEqual(controller.action('menu.endless'), { kind: 'push', id: 'endless' });
+});
+
+test('home leave: asks', () => {
+  const open = homeBack(false);
+  assert.equal(open, true);
+  assert.equal(homeBack(open), false);
+  assert.equal(homeBack(open, 'no'), false);
+  assert.equal(homeBack(false, 'no'), false);
+  const view = homeView(newSave(), TODAY);
+  assert.deepEqual(homePress('missions', view), { kind: 'push', id: 'missions' });
+  for (const action of ['missions', 'endless', 'shop', 'medals', 'records', 'daily', 'settings'] as const) {
+    assert.deepEqual(homePress(action, view, open), { kind: 'stay' });
+  }
+  assert.equal(HOME_LEAVE_ASK, 'home.leave.ask');
+  const line = STRINGS[HOME_LEAVE_ASK];
+  assert.equal(line?.length, 3);
+  assert.ok(line?.every(text => text.trim()));
 });

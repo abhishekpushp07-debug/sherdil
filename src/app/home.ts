@@ -1,4 +1,4 @@
-import { disc, text } from '../render/primitives.ts';
+import { box, disc, text } from '../render/primitives.ts';
 import { clamp } from '../core/geom.ts';
 import { homeBar, homeButton } from '../render/home.ts';
 import { numberText } from './format.ts';
@@ -86,12 +86,18 @@ export type HomePress =
   | { readonly kind: 'push'; readonly id: HomeAction }
   | { readonly kind: 'locked'; readonly line: 'home.endless.locked'; readonly sound: 'locked' };
 
-export function homePress(action: HomeAction | null, view: Pick<HomeView, 'endlessOpen'>): HomePress {
-  if (action === null) return { kind: 'stay' };
+export function homePress(action: HomeAction | null, view: Pick<HomeView, 'endlessOpen'>, askingLeave = false): HomePress {
+  if (askingLeave || action === null) return { kind: 'stay' };
   if (action === 'endless' && !view.endlessOpen) {
     return { kind: 'locked', line: 'home.endless.locked', sound: 'locked' };
   }
   return { kind: 'push', id: action };
+}
+
+export const HOME_LEAVE_ASK = 'home.leave.ask';
+
+export function homeBack(askingLeave: boolean, reply: 'back' | 'no' = 'back'): boolean {
+  return reply === 'back' && !askingLeave;
 }
 
 export const RESULT_EXIT = 'home';
@@ -119,11 +125,15 @@ export function createHomeController(options: HomeOptions) {
   }
   let view = read();
   let started: number | undefined;
+  let asking = false;
   return {
     enter() { view = read(); started = undefined; },
     leave() { options.dismiss(); },
     get view() { return view; },
+    get asking() { return asking; },
+    ask(show: boolean) { asking = show; },
     action(content: string): Command {
+      if (asking) return { kind: 'stay' };
       const id = actionFor(content);
       if (id === 'medals') {
         const current = options.getSave();
@@ -170,6 +180,25 @@ export function createHomeController(options: HomeOptions) {
           }
         }
       }
+      if (asking) {
+        box(c, 0, 0, 720, 1280, '#04101bcc');
+        box(c, 46, 478, 628, 304, '#102938', '#9f8357', 18);
+        text(c, options.t(HOME_LEAVE_ASK), 360, 565, 38, '#fff5df', 'center', true);
+        for (const choice of answers) {
+          box(c, choice.x, choice.y, choice.w, choice.h, choice.yes ? '#3b515c' : '#ffc265', undefined, 12);
+          text(c, options.t(choice.yes ? 'menu.yes' : 'menu.no'), choice.x + choice.w / 2,
+            choice.y + choice.h / 2, 32, choice.yes ? '#fff5df' : '#112436', 'center', true);
+        }
+      }
     },
-  } satisfies Controller & { readonly view: HomeView };
+  } satisfies Controller & { readonly view: HomeView; readonly asking: boolean; ask(show: boolean): void };
+}
+
+const answers = [
+  { x: 80, y: 636, w: 264, h: 104, yes: false },
+  { x: 376, y: 636, w: 264, h: 104, yes: true },
+];
+
+export function homeReply(x: number, y: number): boolean | undefined {
+  return answers.find(a => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h)?.yes;
 }
