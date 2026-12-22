@@ -141,3 +141,4 @@ export const AIM_TARGET2 = {
   crossSlope: 1, // tan(45 degrees), exactly at the crossing boundary.
   shieldHalfAngle: Math.PI / 3,
 } as const;
+export const TAPPED_HIDDEN_TICKS = Math.ceil(2 / DT2);

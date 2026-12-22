@@ -290,3 +290,81 @@ test('aim: threat rule picks the target', async () => {
   soldier.gun = null;
   assert.equal(pick(), null);
 });
+
+test('aim: a tapped target holds until dead or hidden', () => {
+  const scenario = range();
+  const world = createWorld2({
+    ...scenario,
+    soldier: { x: 20, y: 20 },
+    cover: [{ id: 8, kind: 'brick_wall', shape: { kind: 'box', x: 38, y: 19, w: 1, h: 2 } }],
+    foes: [
+      { id: 5, kind: 'bandookchi', pos: { x: 28, y: 25 }, routine: { k: 'stand' } },
+      { id: 6, kind: 'bandookchi', pos: { x: 48, y: 20 }, routine: { k: 'stand' } },
+    ],
+  }, 7);
+  const { soldier, cover } = world;
+  const { aim } = soldier;
+  const [near, far] = world.foes;
+  assert.ok(aim && near && far);
+  const tick = (tap: number | null = null) => step2(world, { ...NEUTRAL, holdFire: true, tap });
+  const expectTarget = (id: number) => assert.equal(aim.target, id);
+  const expectTap = (id: number, hiddenTicks: number) => assert.deepEqual(soldier.tapped, { id, hiddenTicks });
+
+  tick(far.id);
+  expectTarget(near.id);
+  assert.deepEqual(world.visible, [near.id]);
+  tick(999);
+  expectTarget(near.id);
+  world.cover = [];
+  tick();
+  expectTarget(near.id);
+  assert.deepEqual(world.visible, [near.id, far.id]);
+  tick(far.id);
+  expectTarget(far.id);
+  expectTap(far.id, 0);
+
+  world.cover = cover;
+  for (let hidden = 1; hidden <= 30; hidden++) {
+    tick(far.id);
+    expectTarget(far.id);
+    expectTap(far.id, hidden);
+    assert.deepEqual(world.visible, [near.id]);
+  }
+  world.cover = [];
+  tick(far.id);
+  expectTarget(far.id);
+  expectTap(far.id, 0);
+
+  world.cover = cover;
+  for (let hidden = 1; hidden < 60; hidden++) {
+    tick(far.id);
+    expectTarget(far.id);
+    expectTap(far.id, hidden);
+  }
+  tick(far.id);
+  expectTarget(near.id);
+  assert.equal(soldier.tapped, null);
+  assert.deepEqual(world.visible, [near.id]);
+
+  world.cover = [];
+  tick(far.id);
+  expectTarget(near.id);
+  assert.deepEqual(world.visible, [near.id, far.id]);
+  tick();
+  tick(far.id);
+  expectTarget(far.id);
+
+  const hp = far.hp;
+  far.hp = 0;
+  tick(far.id);
+  expectTarget(near.id);
+  assert.equal(soldier.tapped, null);
+  far.hp = hp;
+  tick();
+  tick(far.id);
+  expectTarget(far.id);
+  far.surrendered = true;
+  tick(far.id);
+  expectTarget(near.id);
+  assert.equal(soldier.tapped, null);
+});

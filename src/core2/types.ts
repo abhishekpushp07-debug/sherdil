@@ -31,6 +31,8 @@ export type Soldier = Actor & {
   change?: { to: Stance; ticksLeft: number } | null;
   stepDistance?: number;
   coverBumped?: boolean;
+  tapped?: { id: Foe['id']; hiddenTicks: number } | null;
+  lastAimTap?: Input2['tap'];
   gun?: {
     id: WeaponId2;
     mode: FireMode2;

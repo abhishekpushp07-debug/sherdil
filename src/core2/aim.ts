@@ -1,10 +1,11 @@
 import { angleDiff, clamp, dist } from '../core/geom.ts';
 import {
   AIM_CHANCE2, AIM_RANGE2, AIM_RUN_FACTOR2, AIM_TARGET2, eyeOf, SIGHT_LIMIT, STANCE2, TARGET_BAND_METRES,
+  TAPPED_HIDDEN_TICKS,
 } from './data/index.ts';
 import { WEAPONS2 } from './data/weapons.ts';
 import { lineOfSight } from './los.ts';
-import type { Foe, Soldier, Stance, World2 } from './types.ts';
+import type { Foe, Input2, Soldier, Stance, World2 } from './types.ts';
 import { heightFactor } from './vision.ts';
 
 export function rangeFactor(weapon: { r_opt: number; r_max: number }, metres: number, boost = 1): number {
@@ -97,4 +98,33 @@ export function pickTarget(world: World2): Foe['id'] | null {
     if (!best || higherThreat(world, foe, best)) best = foe;
   }
   return best?.id ?? null;
+}
+
+export function updateTarget(world: World2, { tap }: Input2): void {
+  const { soldier, foes, visible } = world;
+  const { aim } = soldier;
+  if (!aim) return;
+
+  if (tap !== (soldier.lastAimTap ?? null)) {
+    soldier.lastAimTap = tap;
+    if (tap !== null && visible.includes(tap)
+      && foes.some((foe) => foe.id === tap && foe.hp > 0 && !foe.surrendered)) {
+      soldier.tapped = { id: tap, hiddenTicks: 0 };
+    }
+  }
+
+  const { tapped } = soldier;
+  if (tapped) {
+    const foe = foes.find(({ id }) => id === tapped.id);
+    if (foe && foe.hp > 0 && !foe.surrendered) {
+      tapped.hiddenTicks = visible.includes(tapped.id) ? 0 : tapped.hiddenTicks + 1;
+      if (tapped.hiddenTicks < TAPPED_HIDDEN_TICKS) {
+        aim.target = tapped.id;
+        return;
+      }
+    }
+    soldier.tapped = null;
+  }
+
+  aim.target = pickTarget(world);
 }

@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.11 [STD] [T1] Change fire mode from input
 - [x] S005.12 [MAX] [T1] Choose the target by threat
 - [x] S005.28 [STD] [T1] Isolate the manual aim settling fixture
-- [ ] S005.13 [STD] [T1] Tap to set the target
+- [x] S005.13 [STD] [T1] Tap to set the target (repaired)
 - [ ] S005.14 [MAX] [T1] Fire by himself when ready
 - [ ] S005.15 [STD] [T1] Hold all fire on goli roko
 - [ ] S005.16 [MAX] [T1] Roll seeded dice for hits
@@ -152,7 +152,7 @@ Criteria: E10.1
 ### S005.13  Tap to set the target   [STD] [T1]
 Goal:   A tapped foe stays the target until dead or hidden for 2 seconds.
 Read:   src/core2/aim.ts, src/core2/types.ts, src/core2/step.ts
-Change: src/core2/aim.ts, src/core2/types.ts, src/core2/step.ts, test/core2/aim.test.ts
+Change: src/core2/aim.ts, src/core2/data/index.ts, src/core2/step.ts, test/core2/aim.test.ts
 Do:     1. Write the test "aim: a tapped target holds until dead or hidden": far foe tapped over a near one holds; hidden 1 s it stays; hidden 2 s or hp 0, the rule takes over. 2. Store soldier.tapped {id, hiddenTicks} or null from Input2.tap. 3. Run pickTarget in the aim system and write soldier.aim.target.
 Check:  npm run test:one -- "aim: a tapped target holds until dead or hidden"
 Expect: 1 pass, 0 fail
