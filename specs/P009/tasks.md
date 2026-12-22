@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.16 [SOL] [T1] Refuse broken log text
 - [x] P009.17 [SOL] [T1] Keep a five minute log under 20 kB
 - [x] P009.18 [SOL] [T1] Save a bot replay to a file
-- [ ] P009.19 [SOL] [T1] Play a replay file
+- [x] P009.19 [SOL] [T1] Play a replay file
 - [ ] P009.20 [SOL] [T1] Explain bad replay files clearly
 - [ ] P009.21 [SOL] [T1] Keep the last replay in memory
 - [ ] P009.22 [SOL] [T1] Record real play in the prototype

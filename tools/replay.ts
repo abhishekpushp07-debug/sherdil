@@ -1,9 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { botInput } from '../src/core/bot.ts';
 import { ENDLESS, expectedLoadout } from '../src/core/data/missions.ts';
-import { createRecorder, packLog, record } from '../src/core/replay.ts';
+import { createRecorder, packLog, playLog, record, unpackLog } from '../src/core/replay.ts';
 import { fingerprint, runMission } from '../src/core/run.ts';
+import { result } from '../src/core/sim.ts';
 
 function recordRun(missionText: string | undefined, seedText: string | undefined, path: string | undefined): void {
   const mission = Number(missionText);
@@ -31,11 +32,21 @@ function recordRun(missionText: string | undefined, seedText: string | undefined
   console.log(`mission ${mission} ${world.status} fingerprint ${fingerprint(world)} ${Buffer.byteLength(packed)} bytes`);
 }
 
+function playFile(path: string | undefined): void {
+  if (!path) throw new Error('Replay input file is required');
+  const decoded = unpackLog(readFileSync(path, 'utf8'));
+  if (decoded.kind === 'bad') throw new Error(decoded.reason);
+  const world = playLog(decoded.log);
+  const outcome = result(world, decoded.log.seed);
+  console.log(`mission ${outcome.mission} ${world.status} ${outcome.seconds}s ${outcome.kills} kills fingerprint ${fingerprint(world)}`);
+}
+
 function main(args: string[]): void {
   try {
-    const [command, mission, seed, path] = args;
-    if (command !== 'record') throw new Error('Usage: node tools/replay.ts record <mission> <seed> <file>');
-    recordRun(mission, seed, path);
+    const [command, first, second, third] = args;
+    if (command === 'record') recordRun(first, second, third);
+    else if (command === 'play') playFile(first);
+    else throw new Error('Usage: node tools/replay.ts record <mission> <seed> <file> or play <file>');
   } catch (error) {
     console.error(error instanceof Error ? error.message : 'Replay command failed');
     process.exitCode = 1;
