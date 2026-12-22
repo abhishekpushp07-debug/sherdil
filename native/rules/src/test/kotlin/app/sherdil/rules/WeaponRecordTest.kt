@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
 class WeaponRecordTest {
@@ -61,6 +62,34 @@ class WeaponRecordTest {
             val extra = compared(row).apply { addProperty("extra", 0) }
             assertNotEquals(extra, record, "${weapon.id} with a field Kotlin does not know")
         }
+    }
+
+    @Test
+    fun `Weapons · modes and defaults`() {
+        val single = listOf(FireMode.SINGLE)
+        val all = listOf(FireMode.SINGLE, FireMode.BURST, FireMode.AUTO)
+        val expected = mapOf(
+            Weapon.KHUKRI to (emptyList<FireMode>() to null),
+            Weapon.PISTOL to (single to FireMode.SINGLE),
+            Weapon.SMG to (all to FireMode.BURST),
+            Weapon.SHOTGUN to (single to FireMode.SINGLE),
+            Weapon.INSAS to (listOf(FireMode.SINGLE, FireMode.BURST) to FireMode.BURST),
+            Weapon.AK to (all to FireMode.BURST),
+            Weapon.CARBINE to (all to FireMode.BURST),
+            Weapon.LMG to (listOf(FireMode.BURST, FireMode.AUTO) to FireMode.BURST),
+            Weapon.DMR to (single to FireMode.SINGLE),
+            Weapon.SNIPER to (single to FireMode.SINGLE),
+            Weapon.UBGL to (single to FireMode.SINGLE),
+            Weapon.ROCKET to (single to FireMode.SINGLE),
+        )
+        assertEquals(expected, Weapon.entries.associateWith { it.modes to it.firstMode })
+        assertEquals(3 to 0.4, Weapon.AK.burstRounds to Weapon.AK.burstPause)
+    }
+
+    @Test
+    fun `Weapons · a new gun starts in its default mode and a blade is no gun`() {
+        for (weapon in Weapon.entries - Weapon.KHUKRI) assertEquals(weapon.firstMode, Gun(1, weapon).mode, weapon.id)
+        assertFailsWith<IllegalArgumentException> { Gun(1, Weapon.KHUKRI) }
     }
 
     /** The smallest change an author could make by mistake. */
