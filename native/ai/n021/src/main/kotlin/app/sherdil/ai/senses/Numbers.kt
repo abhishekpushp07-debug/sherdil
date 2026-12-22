@@ -30,6 +30,14 @@ object Fade {
     const val PER_TICK = 15 * DT
 }
 
+object Hearing {
+    /** A sleeper hears only within this share of a noise's radius. */
+    const val ASLEEP = 0.5
+
+    /** A noise that carries at least this far is a shot or a blast, and it alarms a foe at once. */
+    const val ALARM_METRES = 40.0
+}
+
 /** Movement catches the eye: it scales the time a foe needs. */
 val Gait.notice get() = when (this) {
     Gait.STILL -> 1.0

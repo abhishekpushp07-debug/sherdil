@@ -87,7 +87,10 @@ class StaminaTest {
         val roller = open.world(seed = 7)
         roller.sprintUntilEmpty()
         repeat(45) {
-            assertFalse(roller.soldier.copy().also { rested -> rested.stamina = 100.0 }.canRoll, "Refused tick ${it + 1}")
+            // Even a full bar buys no roll before the wait is over.
+            val rested = roller.copy().also { copy -> copy.soldier.stamina = 100.0 }
+            assertFalse(payForRoll(rested), "Refused tick ${it + 1}")
+            assertEquals(100.0, rested.soldier.stamina)
             rules.step(roller, Input())
         }
         assertEquals(21.0, roller.soldier.stamina, 1e-9)
@@ -176,6 +179,10 @@ class StaminaTest {
             roller.soldier.stamina = 35 * factor - 0.001
             assertFalse(payForRoll(roller), "He cannot pay. $what")
         }
+
+        val inHand = carrying(0.8, spare = null)
+        inHand.soldier[Slot.LONG0] = inHand.newGun(Weapon.DMR)
+        assertEquals(85.0, inHand.play(sprint, 30), 1e-9, "The heavy gun is in his hand")
 
         val both = carrying(over, Weapon.DMR)
         assertEquals(81.25, both.play(sprint, 30), 1e-9, "Both together cost 18.75 a second")

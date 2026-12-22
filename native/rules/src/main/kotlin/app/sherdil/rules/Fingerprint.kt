@@ -57,6 +57,7 @@ fun World.fingerprint(): String {
         add(seed)
         add(tick)
         add(status)
+        addOptional(death) { it.digest(this) }
         add(nextId)
         rng.digest(this)
         add(options.difficulty)
