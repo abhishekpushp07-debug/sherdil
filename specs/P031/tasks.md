@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P031.01 [SOL] [T1] Check INSAS numbers against the design
-- [ ] P031.02 [SOL] [T1] Test the level 1 firing pattern
+- [x] P031.02 [SOL] [T1] Test the level 1 firing pattern
 - [ ] P031.03 [SOL] [T1] Test the level 8 firing pattern
 - [ ] P031.04 [SOL] [T1] Test that it waits when nothing is near
 - [ ] P031.05 [SOL] [T1] Test range and the night limit

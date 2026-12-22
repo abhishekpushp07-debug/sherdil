@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { WEAPONS } from '../../src/core/data/arsenal.ts';
+import { step } from '../../src/core/sim.ts';
+import type { World } from '../../src/core/types.ts';
+import { makeRange } from '../../tools/range.ts';
 
 test('insas: levels match design', () => {
   const text = readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8');
@@ -10,4 +13,30 @@ test('insas: levels match design', () => {
   assert.ok(insas);
   assert.equal(insas.levels.length, 8);
   assert.deepEqual(WEAPONS.insas.levels, insas.levels);
+});
+
+function insasTriggers(world: World): number {
+  return world.events.filter((event) => event.type === 'fire' && event.weapon === 'insas').length;
+}
+
+function firstVolley(world: World) {
+  step(world, { mx: 0, my: 0, pick: -1 });
+  assert.equal(insasTriggers(world), 1);
+  return world.shots;
+}
+
+test('insas: level 1 pattern', () => {
+  const world = makeRange();
+  const nearest = world.enemies[0]!;
+  nearest.pos = { x: world.p.pos.x + 70, y: world.p.pos.y + 40 };
+  world.enemies.reverse();
+
+  const shots = firstVolley(world);
+  assert.equal(shots.length, 1);
+  const shot = shots[0]!;
+  assert.equal(shot.side, 'us');
+  assert.equal(shot.src, 'insas');
+  assert.equal(shot.damage, 9);
+  assert.equal(shot.pierce, 0);
+  assert.ok(Math.abs(Math.atan2(shot.vel.y, shot.vel.x) - Math.atan2(40, 70)) < 1e-9);
 });
