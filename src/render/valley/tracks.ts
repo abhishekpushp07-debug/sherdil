@@ -5,6 +5,7 @@ import {
 import type { MissionDef } from '../../core/types.ts';
 import { bootContact } from './boot-contact.ts';
 import { METRE } from './camera.ts';
+import { footPowder, powderTrail } from './powder.ts';
 
 const trailCapacity = 28;
 const soleRadius = 0.175;
@@ -105,7 +106,8 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
 
   const contact = bootContact(heightAt);
-  mesh.add(contact.mesh);
+  const powder = footPowder(!!mission.modifiers.night);
+  mesh.add(contact.mesh, powder.mesh);
   const feet = ['left.foot', 'right.foot'].map((name, slot) => ({
     slot,
     joint: hero.getObjectByName(name), lifted: false, x: Infinity, z: Infinity,
@@ -115,10 +117,13 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
 
   function update(tick: number): void {
     if (tick === last) return;
-    const moving = last >= 0 && Math.hypot(hero.position.x - x, hero.position.z - z) > 0.002;
+    const dx = hero.position.x - x, dz = hero.position.z - z;
+    const elapsed = tick - last;
+    const moving = last >= 0 && Math.hypot(dx, dz) > 0.002;
     last = tick;
     x = hero.position.x;
     z = hero.position.z;
+    powder.update(tick);
     let changed = false;
     for (const foot of feet) {
       const { joint } = foot;
@@ -158,6 +163,8 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
       cursor = (cursor + 1) % trailCapacity;
       foot.x = sole.x;
       foot.z = sole.z;
+      const drift = powderTrail(dx, dz, elapsed);
+      if (drift) powder.kick(sole.x, y, sole.z, drift);
       changed = true;
     }
     contact.finish();

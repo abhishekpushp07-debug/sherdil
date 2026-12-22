@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BufferAttribute, Group, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three';
+import { BufferAttribute, Group, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, Vector3, type Object3D } from 'three';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { MissionDef } from '../../src/core/types.ts';
@@ -53,6 +53,52 @@ function trial(mission: MissionDef, land: Group, bridge: Group | null = null, on
   update();
   return { world, figure, tracks, update, travel, dispose };
 }
+
+function powderLayer(tracks: Object3D) {
+  const mesh = tracks.getObjectByName('Snow powder at planted boots');
+  assert.ok(mesh instanceof Mesh && mesh.geometry instanceof InstancedBufferGeometry);
+  return { mesh, origin: mesh.geometry.getAttribute('origin') };
+}
+
+test('valley tracks: snow spray follows both planted boots at running pace', () => {
+  const mission = { ...missionById(1), obstacles: [] };
+  const { tracks, travel, world, figure, dispose } = trial(mission, terrain(snow));
+  const { mesh, origin } = powderLayer(tracks.mesh);
+  const feet = ['left.foot', 'right.foot'].map(name => figure.root.getObjectByName(name)!);
+  const emitting = new Set<string>();
+  const sole = new Vector3();
+  for (let tick = 0; tick < 52; tick++) {
+    const count = tracks.mesh.count;
+    travel();
+    if (tracks.mesh.count === count) continue;
+    assert.equal(mesh.visible, true);
+    const index = Array.from({ length: origin.count }, (_, i) => i).find(i => origin.getW(i) === world.tick);
+    assert.notEqual(index, undefined);
+    const x = origin.getX(index!), y = origin.getY(index!), z = origin.getZ(index!);
+    const foot = feet.find(joint => {
+      joint.updateWorldMatrix(true, false);
+      sole.set(0, -.08, -.065).applyMatrix4(joint.matrixWorld);
+      return Math.hypot(sole.x - x, sole.z - z) < 1e-5;
+    });
+    assert.ok(foot);
+    emitting.add(foot.name);
+    assert.ok(Math.abs(y - elevation(x, z)) < 1e-5);
+  }
+  assert.equal(emitting.size, 2);
+  dispose();
+});
+
+test('valley tracks: shuffles leave prints without powder', () => {
+  const mission = { ...missionById(1), obstacles: [] };
+  const { tracks, travel, dispose } = trial(mission, terrain(snow));
+  const { mesh } = powderLayer(tracks.mesh);
+  for (let i = 0; i < 50; i++) {
+    travel(0, -2.5);
+    assert.equal(mesh.visible, false);
+  }
+  assert.ok(tracks.mesh.count > 0);
+  dispose();
+});
 
 test('valley tracks: stamp the actual grounded boot on the snow surface', () => {
   const mission = { ...missionById(1), obstacles: [] };
@@ -116,7 +162,11 @@ test('valley tracks: skip exposed ground, ice and bridge decks', () => {
   for (const [mission, land, deck] of [[clear, terrain(earth), null], [wintry, terrain(snow), null], [bridgeMission, crossing, bridge]] as const) {
     const steps: FootSurface[] = [];
     const view = trial(mission, land, deck, surface => steps.push(surface));
-    for (let i = 0; i < 38; i++) view.travel();
+    const { mesh } = powderLayer(view.tracks.mesh);
+    for (let i = 0; i < 38; i++) {
+      view.travel();
+      assert.equal(mesh.visible, false);
+    }
     assert.equal(view.tracks.mesh.count, 0);
     assert.equal(view.tracks.mesh.getObjectByName('Boot contact')?.visible, false);
     if (deck) assert.ok(steps.length > 0 && steps.every(surface => surface === 'timber'));
