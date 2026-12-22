@@ -1,0 +1,54 @@
+package app.sherdil.ai.n026
+
+import app.sherdil.rules.DT
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Gun
+import app.sherdil.rules.Size
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.forward
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+import kotlin.math.min
+
+/** The phases below morale, as plain fields that a test sets. Everyone is in the fight unless the test says otherwise. */
+class FakeBelow : Below {
+    var squads = listOf<Roster>()
+    var exits = listOf<Vec2>()
+    var blasts = listOf<Blast>()
+    var arrivals = listOf<Vec2>()
+    val calm = mutableSetOf<Long>()
+    val stopped = mutableSetOf<Long>()
+    val guns = mutableMapOf<Long, Gun>()
+
+    override fun squads(world: World) = squads
+    override fun exits(world: World) = exits
+    override fun engaged(world: World, foe: Foe) = foe.id !in calm
+    override fun blasts(world: World) = blasts
+    override fun arrivals(world: World) = arrivals
+
+    override fun run(world: World, foe: Foe, to: Vec2) {
+        val before = foe.pos
+        foe.heading = headingOf(to - before)
+        foe.pos = before + forward(foe.heading) * min(5.0 * DT, distance(before, to))
+        foe.velocity = (foe.pos - before) * (1 / DT)
+    }
+
+    override fun stopFighting(world: World, foe: Foe) {
+        stopped += foe.id
+    }
+
+    override fun disarm(world: World, foe: Foe) = guns.remove(foe.id)
+
+    override fun rejoin(world: World, foe: Foe, gun: Gun) {
+        stopped -= foe.id
+        guns[foe.id] = gun
+    }
+}
+
+/** An open field of a hundred metres with an unarmed soldier in the middle, so only the test decides who is shot. */
+fun field() = World(seed = 7, size = Size(100.0, 100.0), soldier = Soldier(0, Vec2(50.0, 50.0), 100.0), nextId = 1)

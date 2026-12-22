@@ -34,8 +34,8 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.STAMINA, ::spendStamina)
             .with(Stage.SENSES, ::lookAround)
             .with(Stage.AIM, ::chooseTarget)
-            .with(Stage.FIRE, ::dropGun)
-            .with(Stage.FIRE, ::takeGun)
+            .with(Stage.FIRE, ::dropWhenAsked)
+            .with(Stage.FIRE, ::takeWhenAsked)
             .with(Stage.FIRE, ::startSwap)
             .with(Stage.FIRE, ::startReload)
             .with(Stage.FIRE, ::fire)
@@ -43,6 +43,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.FIRE, ::advanceReload)
             .with(Stage.FIRE, ::advanceSwap)
             .with(Stage.FIRE, ::drawOnDry)
+            .with(Stage.ITEMS, ::takeItem)
             .with(Stage.END, ::endRun)
     }
 }
