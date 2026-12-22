@@ -126,6 +126,22 @@ test('cards: passive icons stay clear of text', () => {
   }
 });
 
+test('cards: saathi add and squad', () => {
+  const world = createWorld(missionById(1), 9, loadoutFor([], 0));
+  const choice = { kind: 'saathi', add: 'rifle', toLevel: 1 } as const;
+  const add = describe(choice, world);
+  assert.equal(add.nameKey, 'card.name.saathi.rifle');
+  assert.equal(add.icon, 'rifle');
+  assert.deepEqual(add.tag, { kind: 'new' });
+
+  applyChoice(world, choice);
+  applyChoice(world, { kind: 'saathi', add: null, toLevel: 2 });
+  const squad = describe({ kind: 'saathi', add: null, toLevel: 3 }, world);
+  assert.equal(squad.nameKey, 'card.name.squad');
+  assert.deepEqual(squad.tag, { kind: 'level', level: 3 });
+  assert.deepEqual(squad.numbers, [{ key: 'card.num.power', from: 125, to: 150, unit: '%' }]);
+});
+
 test('cards: three cards are written with names, tags and actual values', () => {
   const w = createWorld(missionById(1), 4, loadoutFor([], 0));
   w.p.hp = 80;

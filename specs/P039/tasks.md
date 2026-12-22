@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.08 [SOL] [T1] Test squad level adds a quarter each (repaired)
 - [x] P039.09 [SOL] [T1] Test the squad level cap of 5 (repaired)
 - [x] P039.10 [SOL] [T1] Test the card flow add then upgrade (repaired)
-- [ ] P039.11 [SOL] [T1] Add the saathi card description function
+- [x] P039.11 [SOL] [T1] Add the saathi card description function
 - [ ] P039.12 [SOL] [T1] Add squad level strings in three languages
 - [ ] P039.13 [SOL] [T5] Show squad level on saathi cards
 - [ ] P039.14 [SOL] [T1] Test and export the four band colours
