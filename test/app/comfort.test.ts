@@ -213,3 +213,24 @@ test('comfort: a left touch pauses when mirrored', () => {
   const cue = screenCue(world, { x: 0, y: 0 }, { x: 360, y: 340 }, { x: -250, y: 340 }, null, Infinity, true);
   assert.ok(cue && cue.x > timers.x + timers.w);
 });
+
+test('comfort: HUD kills use hindi digits alongside health, clock, counters and radio text', () => {
+  const world = createWorld(missionById(1), 71, expectedLoadout(1));
+  world.stats.kills = 1234;
+  Object.assign(world.p, { hp: 87, reveal: 6, xp: 4 });
+  const before = JSON.stringify(world);
+  const { c } = fakeCanvas();
+  const seen: string[] = [];
+  c.fillText = label => { seen.push(label); };
+  const fx = fxNew(false);
+  fx.radio = { key: 'test.transmission', age: 0 };
+  const t = (key: string) => key === fx.radio?.key ? 'Ridge 29' : tr(2)(key);
+  drawHud(c, world, fx, t, 956, { ...DEFAULT_COMFORT, bigText: true, leftPause: true, numbers: 'hindi' });
+  for (const expected of ['१,२३४','८७ / १००','३:००','६','Ridge २९']) assert.ok(seen.includes(expected), expected + ' in ' + seen);
+  assert.doesNotMatch(seen.join(''), /[0-9]/);
+  assert.equal(JSON.stringify(world),before);
+  seen.length = 0;
+  drawHud(c, world, fx, t, 956);
+  assert.ok(seen.includes('3:00') && seen.includes('87 / 100'));
+  assert.doesNotMatch(seen.join(''), /[०-९]/);
+});

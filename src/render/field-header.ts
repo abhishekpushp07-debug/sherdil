@@ -3,7 +3,7 @@ import { joshNeed } from '../core/data/arsenal.ts';
 import { clamp } from '../core/geom.ts';
 import type { Objective, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
-import { DEFAULT_COMFORT, HUD_SCRIM_HEIGHT, HUD_SCRIM_STOPS, hudSize, mirrorX, pauseBoxes, type Comfort } from './comfort.ts';
+import { DEFAULT_COMFORT, formatNumber, HUD_SCRIM_HEIGHT, HUD_SCRIM_STOPS, hudSize, mirrorX, pauseBoxes, type Comfort } from './comfort.ts';
 import { AMBER, EDGE, MUTED } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
@@ -36,14 +36,14 @@ function bar(c: Ctx, y: number, ratio: number, color: string): void {
   if (width > 0) box(c, 20, y, width, 10, color, undefined, 3);
 }
 
-function drawVitals(c: Ctx, { p, tick }: World, lang: Localize, big: boolean): void {
+function drawVitals(c: Ctx, { p, tick }: World, lang: Localize, big: boolean, style: Comfort['numbers']): void {
   const { fill, low: critical, numbers } = healthView(p.hp, p.maxHp);
   const color = critical ? '#ff9b87' : '#a6d7b7';
   // The plus turns into an exclamation mark at critical health.
   line(c, 31, 14, 31, critical ? 25 : 32, color, 6);
   if (critical) disc(c, 31, 34, 3, color);
   else line(c, 22, 23, 40, 23, color, 6);
-  text(c, numbers, 54, 24, hudSize(26, big), critical ? color : PAPER, 'left', true);
+  text(c, formatNumber(numbers, style), 54, 24, hudSize(26, big), critical ? color : PAPER, 'left', true);
   bar(c, 43, fill, color);
   if (critical) {
     c.save();
@@ -53,8 +53,8 @@ function drawVitals(c: Ctx, { p, tick }: World, lang: Localize, big: boolean): v
   }
 
   const need = joshNeed(p.level);
-  text(c, `${lang('hud.level')} ${p.level}`, 20, 71, hudSize(23, big), AMBER, 'left', true);
-  text(c, `${clamp(Math.floor(p.xp), 0, need)} / ${need}`, 273, 71, hudSize(21, big), PAPER, 'right', true);
+  text(c, formatNumber(`${lang('hud.level')} ${p.level}`, style), 20, 71, hudSize(23, big), AMBER, 'left', true);
+  text(c, formatNumber(`${clamp(Math.floor(p.xp), 0, need)} / ${need}`, style), 273, 71, hudSize(21, big), PAPER, 'right', true);
   bar(c, 88, joshFraction(p.xp, p.level), AMBER);
 }
 
@@ -70,18 +70,18 @@ export function drawHeader(c: Ctx, w: World, lang: Localize, comfort: Readonly<C
   line(c, 20, 106, 699, 106, '#c3d0bc42', 1.5);
   c.save();
   if (leftPause) c.translate(mirrorX(20, 253, true) - 20, 0);
-  drawVitals(c, w, lang, bigText);
+  drawVitals(c, w, lang, bigText, comfort.numbers);
   c.restore();
   const vitalsDivider = mirrorX(294, 0, leftPause);
   line(c, vitalsDivider, 17, vitalsDivider, 89, EDGE, 1.5);
   const time = missionClock(w);
-  const digits = clock(time.seconds);
+  const digits = formatNumber(clock(time.seconds), comfort.numbers);
   const clockX = mirrorX(385, 0, leftPause);
   text(c, lang(time.kind === 'remaining' ? 'pause.remaining' : 'brief.time'), clockX, 28, hudSize(22, bigText), MUTED, 'center', true);
   text(c, digits, clockX, 70, hudSize(digits.length <= 5 ? 42 : 30, bigText), PAPER, 'center', true);
   const killsDivider = mirrorX(475, 0, leftPause);
   line(c, killsDivider, 17, killsDivider, 89, EDGE, 1.5);
-  const kills = String(w.stats.kills);
+  const kills = formatNumber(w.stats.kills, comfort.numbers);
   const killsX = mirrorX(578, 0, leftPause);
   const align = leftPause ? 'left' : 'right';
   text(c, lang('hud.kills'), killsX, 28, hudSize(22, bigText), MUTED, align, true);

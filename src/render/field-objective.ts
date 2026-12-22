@@ -3,7 +3,7 @@ import { goalText } from './field-goals.ts';
 import type { World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
 import { AMBER } from './field-ink.ts';
-import { DEFAULT_COMFORT, hudSize, type Comfort } from './comfort.ts';
+import { DEFAULT_COMFORT, formatNumber, hudSize, type Comfort } from './comfort.ts';
 import { box, disc, type Ctx, text } from './primitives.ts';
 import { objectiveStatus } from './status.ts';
 
@@ -55,8 +55,8 @@ export function drawObjective(c: Ctx, w: World, lang: Localize, comfort: Readonl
   disc(c, 0, 0, 3, color);
   c.restore();
   const size = hudSize(26, comfort.bigText);
-  label(c, left, 60, comfort.bigText ? 300 : 295, PAPER, 'left', size);
-  label(c, right, 697, comfort.bigText ? 333 : 320, color, 'right', size);
+  label(c, formatNumber(left, comfort.numbers), 60, comfort.bigText ? 300 : 295, PAPER, 'left', size);
+  label(c, formatNumber(right, comfort.numbers), 697, comfort.bigText ? 333 : 320, color, 'right', size);
 }
 
 function label(c: Ctx, value: string, x: number, width: number, color: string, align: CanvasTextAlign, base: number): void {

@@ -2,7 +2,7 @@ import type { Fx } from './draw.ts';
 import { MAX_WEAPON_SLOTS, POWERS, WEAPON_IDS } from '../core/data/arsenal.ts';
 import type { Player, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
-import { DEFAULT_COMFORT, hudSize, pauseBoxes, type Comfort } from './comfort.ts';
+import { DEFAULT_COMFORT, formatNumber, hudSize, pauseBoxes, type Comfort } from './comfort.ts';
 import { AMBER, EDGE, PANEL } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
@@ -87,7 +87,7 @@ export function drawPowers(c: Ctx, w: World, lang: Localize, comfort: Readonly<C
 
     const timerX = x + 190;
     disc(c, timerX, mid, 18, SHADE, EDGE, 2);
-    text(c, `${seconds}`, timerX, mid, hudSize(23, bigText), colour, 'center', true);
+    text(c, formatNumber(`${seconds}`, comfort.numbers), timerX, mid, hudSize(23, bigText), colour, 'center', true);
     y += height + 6;
   }
   c.restore();
@@ -131,9 +131,9 @@ export function drawWeapons(c: Ctx, w: World, lang: Localize, comfort: Readonly<
     const x = 20 + (width + 8) * i;
     const mid = x + width / 2;
     box(c, x, 1196, width, 64, PANEL, EDGE, 8);
-    text(c, name, mid, 1215, size, PAPER, 'center', true);
+    text(c, formatNumber(name, comfort.numbers), mid, 1215, size, PAPER, 'center', true);
     box(c, x + 8, 1230, width - 16, 22, INSET, undefined, 5);
-    text(c, `${label} ${level}`, mid, 1241, size, AMBER, 'center', true);
+    text(c, formatNumber(`${label} ${level}`, comfort.numbers), mid, 1241, size, AMBER, 'center', true);
   });
   c.restore();
 }
@@ -143,7 +143,7 @@ export function drawRadio(c: Ctx, fx: Fx, lang: Localize, radioTop: number | nul
   if (!fx.radio || radioTop === null) return;
   c.save();
   const { bigText } = comfort;
-  const message = lang(fx.radio.key);
+  const message = formatNumber(lang(fx.radio.key), comfort.numbers);
   let size = hudSize(22, bigText);
   let rows = wrap(c, message, 518, size);
   while (bigText && rows.length > 2 && size > 16) rows = wrap(c, message, 518, --size);

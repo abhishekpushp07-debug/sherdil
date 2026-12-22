@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.18 [SOL] [T1] Use the chosen hold time in the story (repaired)
 - [x] P079.19 [SOL] [T1] Make vibration fully optional (repaired)
 - [x] P079.20 [SOL] [T1] Format numbers in the chosen style (repaired)
-- [ ] P079.21 [SOL] [T1] Show numbers in that style everywhere
+- [x] P079.21 [SOL] [T1] Show numbers in that style everywhere (repaired)
 - [ ] P079.22 [SOL] [T1] Add the comfort words in three languages
 - [ ] P079.23 [SOL] [T1] Add the comfort section to settings
 - [ ] P079.24 [SOL] [T1] Bind the rows and test they apply
@@ -211,7 +211,7 @@ If stuck: Write the grouping yourself; phone language settings give different re
 ### P079.21  Show numbers in that style everywhere   [SOL] [T1]
 Goal:   Kills, clock and health on the HUD follow the chosen number style.
 Read:   src/render/hud.ts, src/render/comfort.ts, test/app/comfort.test.ts
-Change: src/render/hud.ts, test/app/comfort.test.ts
+Change: src/render/field-header.ts, src/render/field-objective.ts, src/render/field-panels.ts, src/render/hud.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: HUD kills use hindi digits", also checking the clock and health. 2. Send every number drawn in drawHud through formatNumber with comfort.numbers. 3. Keep the clock colon and leave saved values as plain numbers.
 Check:  npm run test:one -- "comfort: HUD kills use"
 Expect: 1 pass, 0 fail

@@ -1,5 +1,5 @@
 import { bossShielded } from '../core/foes.ts';
-import { DEFAULT_COMFORT, hudSize, mirrorX, pauseBoxes, type Comfort } from './comfort.ts';
+import { DEFAULT_COMFORT, formatNumber, hudSize, mirrorX, pauseBoxes, type Comfort } from './comfort.ts';
 import { EDGE, PANEL } from './field-ink.ts';
 import type { World } from '../core/types.ts';
 import type { Fx } from './draw.ts';
@@ -31,7 +31,7 @@ export function drawHud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string,
     if (shielded) {
       const size = hudSize(21, comfort.bigText);
       text(c, lang('hud.boss'), x + 12, 183, size, color, 'left', true);
-      text(c, Math.ceil(fraction * 100) + '%', x + width - 12, 183, size, color, 'right', true);
+      text(c, formatNumber(Math.ceil(fraction * 100), comfort.numbers) + '%', x + width - 12, 183, size, color, 'right', true);
     }
     const barY = shielded ? 200 : 174;
     box(c, x + 12, barY, width - 24, 8, '#bed1ba40', undefined, 3);
