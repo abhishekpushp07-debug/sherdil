@@ -11,8 +11,9 @@ function costMultiplier(soldier: Soldier): number {
 function spend(soldier: Soldier, cost: number): void {
   const value = soldier.stamina ?? PLAYER2.stamina;
   soldier.stamina = Math.max(0, value - cost * costMultiplier(soldier));
-  if (value > 0 && soldier.stamina === 0 && (soldier.lockTicks ?? 0) <= 0) {
-    soldier.lockTicks = EXHAUSTION_TICKS2;
+  if (value > 0 && soldier.stamina === 0) {
+    soldier.tiredPending = true;
+    if ((soldier.lockTicks ?? 0) <= 0) soldier.lockTicks = EXHAUSTION_TICKS2;
   }
 }
 
@@ -27,7 +28,7 @@ export function spendRoll(soldier: Soldier): boolean {
   return true;
 }
 
-export function stamina({ soldier }: World2): void {
+export function stamina({ soldier, events }: World2): void {
   const { gait, action = 'none', lockTicks = 0 } = soldier;
   if (action === 'climb' || (action === 'none' && gait === 'sprint')) {
     const cost = action === 'climb' ? CLIMB_COST2 : PLAYER2.sprint_cost;
@@ -37,4 +38,8 @@ export function stamina({ soldier }: World2): void {
     soldier.stamina = Math.min(PLAYER2.stamina, value + PLAYER2.refill * DT2);
   }
   if (lockTicks > 0) soldier.lockTicks = lockTicks - 1;
+  if (soldier.tiredPending) {
+    delete soldier.tiredPending;
+    events.push({ type: 'tired' });
+  }
 }

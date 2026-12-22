@@ -552,3 +552,68 @@ test('move: steps carry surface and loudness', () => {
   assert.ok(Math.abs(blocked.soldier.pos.x - 30.65) < 1e-10);
   assert.equal(blocked.soldier.gait, 'still');
 });
+
+test('move: stance and tired events fire once', async () => {
+  const { spendRoll } = await import('../../src/core2/stamina.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  for (const [from, to] of [['stand', 'crouch'], ['crouch', 'stand']] as const) {
+    const button = { ...NEUTRAL, stance: to };
+    for (let tick = 1; tick < 8; tick++) {
+      step2(world, tick === 1 ? button : NEUTRAL);
+      assert.deepEqual(world.events, []);
+    }
+    step2(world, button);
+    assert.deepEqual(world.events, [{ type: 'stance', from, to }]);
+    step2(world, button);
+    assert.deepEqual(world.events, []);
+  }
+  step2(world, { ...NEUTRAL, stance: 'prone' });
+  assert.deepEqual(world.events, []);
+  step2(world, { ...NEUTRAL, stance: 'stand' });
+  assert.deepEqual(world.events, []);
+  for (let tick = 0; tick < 18; tick++) {
+    step2(world, NEUTRAL);
+    assert.deepEqual(world.events, []);
+  }
+
+  const sprinting = createWorld2(SCENARIOS.range(), 7);
+  const sprint = { ...NEUTRAL, mx: 1, sprint: true };
+  sprinting.soldier.stamina = 0.1;
+  step2(sprinting, sprint);
+  assert.equal(sprinting.soldier.stamina, 0);
+  assert.deepEqual(sprinting.events, [{ type: 'tired' }]);
+  for (let tick = 0; tick < 45; tick++) {
+    step2(sprinting, sprint);
+    assert.ok(!sprinting.events.some(({ type }) => type === 'tired'));
+  }
+  let repeated = 0;
+  for (let tick = 0; tick < 54; tick++) {
+    step2(sprinting, sprint);
+    repeated += sprinting.events.filter(({ type }) => type === 'tired').length;
+  }
+  assert.equal(repeated, 1);
+
+  const climbing = createWorld2(SCENARIOS.range(), 7);
+  climbing.soldier.action = 'climb';
+  climbing.soldier.stamina = 0.1;
+  step2(climbing, NEUTRAL);
+  assert.equal(climbing.soldier.stamina, 0);
+  assert.deepEqual(climbing.events, [{ type: 'tired' }]);
+  for (let tick = 0; tick < 47; tick++) {
+    step2(climbing, NEUTRAL);
+    assert.equal(climbing.soldier.stamina, 0);
+    assert.deepEqual(climbing.events, []);
+  }
+
+  const rolling = createWorld2(SCENARIOS.range(), 7);
+  rolling.soldier.action = 'roll';
+  rolling.soldier.stamina = 35;
+  assert.equal(spendRoll(rolling.soldier), true);
+  assert.equal(rolling.soldier.stamina, 0);
+  assert.deepEqual(rolling.events, []);
+  step2(rolling, NEUTRAL);
+  assert.deepEqual(rolling.events, [{ type: 'tired' }]);
+  assert.equal(spendRoll(rolling.soldier), false);
+  step2(rolling, NEUTRAL);
+  assert.deepEqual(rolling.events, []);
+});

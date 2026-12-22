@@ -11,6 +11,7 @@ type Actor = { id: number; pos: Vec2; facing: number; stance: Stance; hp: number
 export type Soldier = Actor & {
   gait?: 'still' | 'walk' | 'run' | 'sprint';
   stamina?: number;
+  tiredPending?: boolean;
   lockTicks?: number;
   action?: 'none' | 'roll' | 'climb';
   load?: number;
@@ -49,6 +50,7 @@ export type Input2 = {
 };
 export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }
+  | { type: 'tired' }
   | { type: 'step'; pos: Vec2; surface: Zone['surface']; radius: number }
   | { type: 'end'; won: boolean }
   | { type: 'lost' };

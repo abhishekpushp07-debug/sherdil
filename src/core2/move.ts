@@ -39,7 +39,7 @@ export function handsBusy(soldier: Soldier): boolean {
   return soldier.change != null || soldier.gait === 'sprint';
 }
 
-export function changeStance({ soldier }: World2, { stance }: Input2): void {
+export function changeStance({ soldier, events }: World2, { stance }: Input2): void {
   if (stance === soldier.stance) {
     if (soldier.change) soldier.change = null;
     return;
@@ -52,6 +52,7 @@ export function changeStance({ soldier }: World2, { stance }: Input2): void {
   if (!change) return;
   change.ticksLeft -= 1;
   if (change.ticksLeft === 0) {
+    events.push({ type: 'stance', from: soldier.stance, to: change.to });
     soldier.stance = change.to;
     soldier.change = null;
   }
