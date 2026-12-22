@@ -892,3 +892,5 @@ P067.12 | missing file | was src/app/boards.ts, test/app/boards.test.ts. Now tes
 P067.14 | missing file | was test/app/results.test.ts. Now test/rules/mission-16-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P067.14 | wrong fact | Verify the current reference outcome via the live tip selector after the cover correction.
+
+P067.15 | missing file | was test/app/tutorial.test.ts. Now test/rules/mission-16-results.test.ts. Reuse mission fixtures and keep each named check independent.
