@@ -1,4 +1,4 @@
-import { afterWin, part2Due } from '../app/endings.ts';
+import { afterWin, markPart2, part2Due } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
 import climbSource from '../../art/valley/climb.webp';
 import { createFlag } from '../app/flag.ts';
@@ -733,7 +733,7 @@ let storyPointer: number | undefined;
 const storyCards = createStoryController('intro', set => {
   storyPointer = undefined;
   if (!inspected) {
-    const marked = markStory(save, set);
+    const marked = set === 'part2' ? markPart2(save) : markStory(save, set);
     if (marked !== save) {
       Object.assign(save, marked);
       persist();

@@ -74,3 +74,7 @@ export function afterWin(missionId: number, won: boolean, save: Save): { show: '
 export function part2Due(save: Save): boolean {
   return setFor({ kind: 'play', mission: 11 }, save) === 'part2';
 }
+
+export function markPart2(save: Save): Save {
+  return markStory(save, 'part2');
+}

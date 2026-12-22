@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/sfx.json' with { type: 'json' };
-import { afterWin, canSkip, flagBands, flagPose, GROUND_Y, part2Due, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { afterWin, canSkip, flagBands, flagPose, GROUND_Y, markPart2, part2Due, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
 import { newSave } from '../../src/app/save.ts';
 import { setFor } from '../../src/app/story.ts';
 import { play, SFX } from '../../src/web/audio.ts';
@@ -136,4 +136,15 @@ test('endings: part two cards after first win', () => {
   assert.equal(part2Due(ending.save), true);
   assert.equal(part2Due({ ...ending.save, seen: [...ending.save.seen, 'story.part2'] }), false);
   assert.equal(part2Due(newSave()), false);
+});
+
+test('endings: part two cards show once', () => {
+  assert.ok(readFileSync('src/web/main.ts', 'utf8').includes('markPart2('));
+  const save = { ...newSave(), stars: { 10: 2 }, seen: ['story.intro', 'story.end10'] };
+  assert.equal(part2Due(save), true);
+  const marked = markPart2(save);
+  assert.equal(markPart2(marked), marked);
+  assert.equal(part2Due(marked), false);
+  assert.deepEqual(marked.seen, ['story.intro', 'story.end10', 'story.part2']);
+  assert.deepEqual(save.seen, ['story.intro', 'story.end10']);
 });
