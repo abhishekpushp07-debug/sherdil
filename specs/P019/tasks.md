@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.18 [SOL] [T5] Add the replay button to credits
 - [x] P019.26 [SOL] [T1] Bind the live credits save and mirror the new story controls
 - [x] P019.19 [SOL] [T1] Replay the whole story from credits
-- [ ] P019.20 [SOL] [T1] Ask for the chowki music track
+- [x] P019.20 [SOL] [T1] Ask for the chowki music track
 - [ ] P019.21 [SOL] [T0] Fit all eleven lines in three languages
 - [ ] P019.22 [SOL] [T1] Test the story words against the rules
 - [ ] P019.23 [SOL] [T5] Look through all eleven pictures

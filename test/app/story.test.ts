@@ -1,3 +1,4 @@
+import tracks from '../../design/music.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -209,4 +210,10 @@ test('story replay: unlocked only', () => {
   controller.up(1900);
   assert.deepEqual(destinations, ['credits', 'credits']);
   assert.deepEqual(save, before);
+});
+
+test('story music: chowki', () => {
+  const { musicTrack } = createStoryController('intro');
+  assert.equal(musicTrack, 'chowki');
+  assert.ok(tracks.some(track => track.name === musicTrack));
 });

@@ -88,6 +88,7 @@ export function replayKeys(save: Save): StillKey[] {
 }
 
 export type StoryController = Controller & {
+  readonly musicTrack: 'chowki';
   replay(save: Save, back: () => void): void;
   readonly state: StoryState;
   start(set: StorySet, destination?: () => void): void;
@@ -119,6 +120,7 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
   }
 
   return {
+    musicTrack: 'chowki',
     draw(c, now) {
       if (!view || state.kind !== 'card') return;
       text(c, view.t('menu.story'), 360, 81, 34, PAPER, 'center', true);
