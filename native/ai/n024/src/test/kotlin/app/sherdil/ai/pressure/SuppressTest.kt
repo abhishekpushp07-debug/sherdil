@@ -133,4 +133,17 @@ class SuppressTest {
         suppression(read, read.soldier.id)
         assertEquals(unread.fingerprint(), read.fingerprint())
     }
+
+    @Test
+    fun `Suppress · the mmg counts double`() {
+        fun after(vararg weapons: Weapon) = with(Crossfire()) {
+            step { for (weapon in weapons) { past(west, weapon = weapon); past(soldier, weapon = weapon) } }
+            levels()
+        }
+        assertLevels(0.8, after(Weapon.LMG, Weapon.LMG), "Two rounds of the machine gun")
+        assertLevels(0.4, after(Weapon.AK, Weapon.AK), "Two rounds of the AK")
+        assertLevels(0.6, after(Weapon.AK, Weapon.LMG), "One of each")
+        assertLevels(1.0, after(Weapon.LMG, Weapon.LMG, Weapon.LMG), "Never above one")
+        for (weapon in Weapon.entries) if (weapon != Weapon.LMG) assertLevels(0.2, after(weapon), "One round of the ${weapon.id}")
+    }
 }

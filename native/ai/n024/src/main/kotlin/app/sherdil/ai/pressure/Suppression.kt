@@ -4,6 +4,7 @@ import app.sherdil.rules.Body
 import app.sherdil.rules.Event
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.bulletPath
@@ -19,6 +20,9 @@ private const val NEAR = 1.5
 private const val ROUND = 0.2
 private const val PINNED = 0.6
 private const val DRAIN_TICKS = 2L * TICKS_PER_SECOND
+
+/** A belt gun counts double. */
+private fun weight(weapon: Weapon) = if (weapon == Weapon.LMG) 2 else 1
 
 /** How suppressed a man was after the last near round, and the first tick after it. */
 internal data class Strain(val value: Double, val since: Long)
@@ -37,7 +41,7 @@ internal fun suppress(world: World) {
     val soldier = world.soldier.id
     for ((who, shot) in nearRounds(world)) {
         if ((who == soldier) == (shot.who == soldier)) continue
-        val value = min(1.0, suppression(world, who) + ROUND)
+        val value = min(1.0, suppression(world, who) + ROUND * weight(shot.weapon))
         Pressure.of(world).strains[who] = Strain(value, world.tick + 1)
     }
 }
