@@ -34,7 +34,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.23 [SOL] [T1] Use the online flow from the screen
 - [x] P082.33 [SOL] [T1] Preserve raw legacy profiles alongside the pending-day default
 - [x] P082.34 [SOL] [T1] Use the in-game kit terminology in transaction notes
-- [ ] P082.24 [SOL] [T5] Check the whole daily flow by hand
+- [x] P082.24 [SOL] [T5] Check the whole daily flow by hand
 - [ ] P082.25 [SOL] [T2] Phase gate: confirm phase 82 is complete
 
 ### P082.01  Load the seven-day reward table   [SOL] [T1]
