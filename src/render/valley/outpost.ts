@@ -51,10 +51,16 @@ export function makePost(radius: number, seed: number) {
   const parts: Parts = [], upright: Parts = [], rough: Parts = [], panes: Parts = [];
   const wood: Paint = (out, x, y, z, up) => {
     const variation = grain(x, y, z, seed);
-    const silvering = Math.max(0, .65 - y) * (.1 + .19 * variation);
+    const course = y < .874 ? Math.round((y - .345) / .079) : 7 + Math.round((y - .912) / .073);
+    const board = grain(course, 3, 7, seed);
+    const silvering = .08 + .18 * board + Math.max(0, .67 - y) * (.27 + .27 * variation);
     const eaves = Math.max(0, Math.min(1, (y + .48 * Math.abs(x) - 1.06) * 6));
-    out.copy(CEDAR).lerp(SUN, .08 + variation * .32).lerp(SILVERED, silvering)
-      .multiplyScalar(up < -.4 ? .44 : 1.09 - .52 * eaves);
+    // The lower edges keep their damp colour and the wood under the eaves
+    // is less bleached. A board shares the same base stain along its length.
+    const damp = Math.max(0, Math.min(1, (.46 - y) * 6));
+    out.copy(CEDAR).lerp(SUN, .04 + board * .21 + variation * .15)
+      .lerp(SILVERED, silvering * (1 - .65 * eaves))
+      .multiplyScalar(up < -.4 ? .39 : 1.02 - .59 * eaves - .33 * damp);
   };
   const trim: Paint = (out, x, y, z, up) => {
     wood(out, x, y, z, up);
@@ -160,9 +166,14 @@ export function makePost(radius: number, seed: number) {
       if (v < .43) return glazing((u - .625) / .375, Math.max(0, Math.min(1, (v - .125) * 4)));
       return .59 + .45 * tile(u, v, 256) + .22 * tile(u, v, 64);
     }
-    const warp = tile(u, v, 4);
-    const fibres = tile(u * .5, v + .033 * warp, 128);
-    return .44 + .48 * fibres + .45 * tile(u, v, 256) - .17 * warp;
+    // Bend the growth rings and finer fibres together, with occasional
+    // long dark splits. This table is shared by siding, gables and door.
+    const warp = tile(u, v, 8);
+    const ring = v + .036 * warp + .009 * tile(u, v, 16);
+    const fibre = tile(u * .105, ring, 128);
+    const split = Math.max(0, 1 - 17 * Math.abs(fibre - .32));
+    return .5 + .43 * fibre + .22 * tile(u * .125, ring, 256)
+      + .12 * tile(u, v, 256) - .17 * warp - .24 * split;
   });
   post.material.map = post.material.bumpMap = map;
   post.material.bumpScale = .024;

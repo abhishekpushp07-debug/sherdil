@@ -19,3 +19,18 @@ test('outpost: snow pitches away from the ridge inside the collision circle in o
   }
   assert.deepEqual([...sides].sort(), [-1, 1]);
 });
+
+test('outpost: weathered cedar grain follows the boards on the shared atlas', () => {
+  const post = makePost(1,16);
+  const map = post.material.map!;
+  assert.equal(map, post.material.bumpMap);
+  const { width, height, data } = map.image as { width: number; height: number; data: Uint8Array };
+  assert.deepEqual([width,height],[256,256]);
+  let along = 0, across = 0;
+  for (let y = 0; y < height-1; y++) for (let x = 0; x < 158; x++) {
+    const i = 4*(width*y+x);
+    along += Math.abs(data[i]! - data[i+4]!);
+    across += Math.abs(data[i]! - data[i+4*width]!);
+  }
+  assert.ok(across > 2*along, 'cedar fibres run along the timber');
+});
