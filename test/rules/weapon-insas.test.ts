@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fireWeapons, updateShots } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
-import { step } from '../../src/core/sim.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -73,4 +76,26 @@ test('insas: waits with no target', () => {
     triggers += insasTriggers(world);
   }
   assert.equal(triggers, 1);
+});
+
+test('insas: range and night limit', () => {
+  const day = makeRange();
+  const night = createWorld(missionById(5), 1999, day.loadout);
+  for (const [world, outside, inside] of [[day, 401, 399], [night, 300, 249]] as const) {
+    // Exercise only aiming and travel, so a wave, flare or moving target cannot enter range.
+    world.goal.flare = 0;
+    world.enemies = [];
+    const dummy = spawn(world, 'sipahi', { x: world.p.pos.x + outside, y: world.p.pos.y }, Math.PI, false);
+    for (let tick = 0; tick < 2 / DT; tick++) {
+      fireWeapons(world);
+      updateShots(world);
+    }
+    assert.equal(dummy.hp, dummy.maxHp);
+    assert.equal(insasTriggers(world), 0);
+
+    dummy.pos.x = world.p.pos.x + inside;
+    world.p.cd.insas = 0;
+    fireWeapons(world);
+    assert.equal(insasTriggers(world), 1);
+  }
 });
