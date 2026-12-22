@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P043.21 [SOL] [T1] Check its health table
 - [x] P043.22 [SOL] [T1] Run the izzat check
 - [x] P043.23 [SOL] [T5] Regenerate its picture
-- [ ] P043.24 [SOL] [T5] Write the as-built note
+- [x] P043.24 [SOL] [T5] Write the as-built note
 - [ ] P043.25 [SOL] [T2] Phase gate: Enemy: Tez Wala
 
 ### P043.01  Check Tez Wala numbers against the design   [SOL] [T1]
