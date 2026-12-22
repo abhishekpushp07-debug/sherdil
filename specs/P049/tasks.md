@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P049 Enemy: Boss Commander: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -29,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.23 [SOL] [T5] Regenerate its picture
 - [x] P049.27 [SOL] [T1] Refresh the two shield mission records
 - [x] P049.24 [SOL] [T5] Write the as-built note
-- [ ] P049.25 [SOL] [T2] Phase gate: Enemy: Boss Commander
+- [x] P049.25 [SOL] [T2] Phase gate: Enemy: Boss Commander
 
 ### P049.01  Check Boss Commander numbers against the design   [SOL] [T1]
 Goal:   A test proves the Boss Commander's numbers in the code equal the design table.
@@ -282,3 +284,7 @@ Do:     Compare all 20 mission rows before copying the verified export. Check th
 Check:  npm run test:one -- "replay: short gaps preserve old logs"
 Expect: Both missions fit the existing replay budget and unchanged configs match the export.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+The numbers, three brain tests and campaign test in test/rules/enemy-boss.test.ts check both boss missions. The phase transitions use the configured 66 and 33 percent. The crowd and shield-anchor checks cover both actor orders and the last-bunker release. Mission 10 frames 12 and 16 show the ring. The 3D Commander, shield and pooling tests cover the cap, shoulder bars and same-tick disappearance. The benchmark now caps the artificial boss load. The intentional fingerprint updates affect only missions 10 and 20.
