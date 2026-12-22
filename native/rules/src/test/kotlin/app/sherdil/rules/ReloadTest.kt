@@ -247,4 +247,55 @@ class ReloadTest {
         repeat(72) { tick -> assertTrue(world.play(Input(reload = tick == 0)).none { it is Event.Shot }) }
         assertEquals(21, world.soldier.gun!!.rounds)
     }
+
+    @Test
+    fun `Reload · belt cannot be cancelled after half`() {
+        // Three of the six seconds are 90 ticks.
+        for ((elapsed, given) in listOf(87 to true, 90 to true, 91 to false, 93 to false)) {
+            for (way in listOf("swap", "roll")) {
+                val world = armed(Weapon.LMG, rounds = 10, reserve = 150)
+                val belt = world.soldier.gun!!
+                putGun(world.soldier, world.newGun(Weapon.PISTOL))
+                repeat(elapsed) { world.play(if (it == 0) reloading else Input(holdFire = true)) }
+                if (way == "swap") world.play(Input(holdFire = true, swap = Slot.SIDE)) else assertEquals(given, freeHands(world))
+                assertEquals(given, world.soldier.action !is Action.Reload, "A $way after $elapsed ticks")
+                repeat(180 - elapsed) { world.play(Input(holdFire = true)) }
+                assertEquals(if (given) 10 else 100, belt.rounds, "A $way after $elapsed ticks")
+                assertEquals(160, world.allRounds(Calibre.MM762))
+            }
+        }
+    }
+
+    @Test
+    fun `Reload · a swap held through a locked belt never fires`() {
+        val belt = armed(Weapon.LMG, rounds = 10, reserve = 150)
+        putGun(belt.soldier, belt.newGun(Weapon.PISTOL))
+        repeat(91) { belt.play(if (it == 0) reloading else Input(holdFire = true)) }
+        val swap = Input(holdFire = true, swap = Slot.SIDE)
+        repeat(150) { belt.play(swap) }
+        assertEquals(Slot.LONG0, belt.soldier.hand, "A refused swap does not wait for the belt")
+        belt.play(Input(holdFire = true))
+        repeat(12) { belt.play(swap) }
+        assertEquals(Slot.SIDE, belt.soldier.hand, "A new press does")
+    }
+
+    @Test
+    fun `Reload · auto reload follows the setting`() {
+        val chosen = Difficulty.entries.associateWith { Options(it).autoReload }
+        assertEquals(mapOf(Difficulty.RANGROOT to true, Difficulty.JAWAN to true, Difficulty.COMMANDO to false, Difficulty.SHERDIL to false), chosen)
+        assertEquals(Difficulty.JAWAN, duel().options.difficulty)
+
+        fun dry(options: Options) = duel(options).also { world ->
+            world.soldier.gun!!.rounds = 2
+            while (world.play().none { it is Event.Dry }) assertTrue(world.tick < 100, "It never ran dry")
+        }
+        for (options in listOf(Options(Difficulty.RANGROOT), Options(Difficulty.COMMANDO, autoReload = true))) {
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), dry(options).play(), "The tick after the last round")
+        }
+        for (options in listOf(Options(Difficulty.COMMANDO), Options(Difficulty.RANGROOT, autoReload = false))) {
+            val world = dry(options)
+            repeat(90) { assertTrue(world.play().isEmpty()) }
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), world.play(Input(reload = true)))
+        }
+    }
 }
