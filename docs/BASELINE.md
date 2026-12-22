@@ -82,3 +82,4 @@ Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs wi
 | Sniper Wala | 200 | 0.635 | 3.551 | 7.177, 5.612, 22.187 then 4.631, 4.607, 3.551 | Nine shots at peak. Only one sample met budget. Long tails remain for P097. |
 | Top Wala | 200 | 0.470 | 2.865 | 2.865, 4.816, 7.826 | Four shots at peak. Two samples over budget. |
 | Drone | 200 | 0.423 | 2.484 | 8.279, 13.610, 16.066 then 3.449, 2.484, 3.983 | Peak shots 9. Second set after concurrent browser rendering eased. |
+| Boss Commander | 12 | 0.102 | 0.743 | 0.969, 0.743, 0.937 | The uncapped wave probe was interrupted. Direct fill restored 12 bosses, with 39 shots at peak. |
