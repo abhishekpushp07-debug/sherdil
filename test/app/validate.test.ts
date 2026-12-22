@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MAX_WEAPON_LEVEL, WEAPONS } from '../../src/core/data/arsenal.ts';
@@ -373,4 +374,13 @@ test('validate: placed things are inside the map', () => {
   const problems = checkMissions(broken);
   assert.deepEqual(problems.map((p) => p.id), expected.map(([id]) => id));
   for (const [index, [, label]] of expected.entries()) assert.ok(problems[index]?.message.startsWith(label));
+});
+
+test('validate: which asks for it', () => {
+  const checks = (...paths: string[]) => execFileSync(process.execPath, ['tools/which-tests.ts', ...paths],
+    { encoding: 'utf8' }).trim().split(/\r?\n/);
+  const files = ['src/core/data/strings.ts', 'design/music.json', 'docs/DENY_WORDS.txt'];
+  for (const path of files) assert.ok(checks(path).includes('npm run validate'), path);
+  assert.equal(checks(...files).filter(line => line === 'npm run validate').length, 1);
+  assert.ok(!checks('docs/COMMANDS.md').includes('npm run validate'));
 });

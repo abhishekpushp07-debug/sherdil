@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P006.21 [SOL] [T1] Check screen boxes fit the screen
 - [x] P006.22 [SOL] [T1] Check the sound recipes
 - [x] P006.23 [SOL] [T1] Wire the validator as npm run validate
-- [ ] P006.24 [SOL] [T1] Make which-tests ask for validation
+- [x] P006.24 [SOL] [T1] Make which-tests ask for validation (repaired)
 - [ ] P006.25 [SOL] [T2] Phase gate: converge phase 6
 
 ### P006.01  Make test:one run only the named test   [SOL] [T1]
@@ -238,7 +238,7 @@ If stuck: Resolve file paths from the tool file, not from the current folder.
 ### P006.24  Make which-tests ask for validation   [SOL] [T1]
 Goal:   Changing a data file makes npm run which print npm run validate.
 Read:   tools/which-tests.ts
-Change: tools/which-tests.ts, test/app/validate.test.ts
+Change: tools/which-tests.ts, test/app/validate.test.ts, test/tools/which-tests.test.ts
 Do:     1. Write the test "validate: which asks for it" that runs which-tests with a data file path. 2. Print npm run validate for changes under src/core/data, design or the deny list. 3. Keep the existing lines for other files unchanged. 4. Run npm run which on one design file to confirm the new line appears.
 Check:  npm run test:one -- "validate: which asks for it"
 Expect: the named test is listed as passing, with 0 fail.

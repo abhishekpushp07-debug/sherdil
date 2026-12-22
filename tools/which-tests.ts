@@ -68,6 +68,7 @@ export function checksFor(files: readonly string[], phaseWide = false): string[]
   if (has(/^src\/(app|platform|render|web|audio)\/|^tools\/build\.ts$|^art\/valley\//)) checks.push('npm run build');
   if (has(/^server\//)) checks.push('npm run test:server');
   if (has(/^(tools\/which-tests|test\/tools\/which-tests\.test)\.ts$/)) checks.push('node --test test/tools/which-tests.test.ts');
+  if (has(/^(src\/core\/data\/|design\/|docs\/DENY_WORDS\.txt$)/)) checks.push('npm run validate');
   return checks;
 }
 

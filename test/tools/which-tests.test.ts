@@ -54,7 +54,7 @@ test('without arguments, staged, unstaged and non-ignored untracked files select
   write('src/platform/storage.ts', '');
   assert.deepEqual(checks(cwd), [
     'npm run check', 'npm test', 'npm run test:golden', 'npm run sim -- all 10',
-    'node --test test/app/storage.test.ts', 'npm run build',
+    'node --test test/app/storage.test.ts', 'npm run build', 'npm run validate',
   ]);
   assert.deepEqual(checks(cwd, 'test/core.test.ts'), ['npm run typecheck', 'npm test']);
 });
