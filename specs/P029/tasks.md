@@ -22,6 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.18 [SOL] [T1] Stop the ring while the ad plays
 - [x] P029.19 [SOL] [T1] Send no thanks to the lose path
 - [x] P029.20 [SOL] [T1] Ignore a second tap on accept
+- [x] P029.26 [SOL] [T1] Label the offline second chance truthfully
 - [ ] P029.21 [SOL] [T5] Open the offer on first death
 - [ ] P029.22 [SOL] [T5] Return to play after accepting
 - [ ] P029.23 [SOL] [T1] Finish the mission after refusing
@@ -252,3 +253,12 @@ Do:     1. Walk the spec success list and point at the code or test for each lin
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no code or test behind it is missing work, so add a line instead of arguing it passes.
+
+### P029.26  Label the offline second chance truthfully   [SOL] [T1]
+Goal:   Keep the offline build clear about the offer and the one-second wait.
+Read:   src/core/data/strings.ts, design/data.json
+Change: src/core/data/strings.ts, design/data.json
+Do:     Add concise titles, action and pending labels. Preserve ad test strings for the developer sample.
+Check:  npm run validate
+Expect: All labels have three languages and agree with the design data.
+If stuck: Keep the same indicators in both game views.
