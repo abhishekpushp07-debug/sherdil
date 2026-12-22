@@ -1,5 +1,6 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.DT
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Stance
@@ -7,6 +8,8 @@ import app.sherdil.rules.World
 import app.sherdil.rules.canSee
 import app.sherdil.rules.distance
 import app.sherdil.rules.row
+
+private val FULL = Notice.SEEN.aware
 
 /** Seconds to notice a man who stands still in the open, by straight lines between the design's points. */
 fun detectSeconds(metres: Double, range: Double): Double = with(Detect) {
@@ -29,4 +32,22 @@ internal fun noticeTime(world: World, foe: Foe): Double {
     val soldier = world.soldier
     if (!canSee(world, foe, soldier)) return Double.POSITIVE_INFINITY
     return noticeSeconds(distance(foe.pos, soldier.pos), foe.kind.sight, soldier.stance, soldier.gait) * Senses.of(world)[foe].noticeFactor
+}
+
+/** Every foe looks for the soldier. */
+internal fun watch(world: World) {
+    val senses = Senses.of(world)
+    for (foe in world.foes) look(world, foe, senses[foe])
+}
+
+private fun look(world: World, foe: Foe, sense: Sense) {
+    val seconds = noticeTime(world, foe)
+    sense.seesNow = seconds.isFinite()
+    if (!sense.seesNow) return
+    sense.lastSeen = world.soldier.pos
+    sense.lastSeenHeading = world.soldier.heading
+    sense.lastSeenTick = world.tick
+    val aware = sense.aware + FULL * DT / seconds
+    // Adding up many small shares leaves dust, and dust must not cost him a tick.
+    sense.aware = if (aware > FULL - 1e-9) FULL else aware
 }

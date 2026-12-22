@@ -17,6 +17,7 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class SensesTest {
     @Test
@@ -90,9 +91,9 @@ class SensesTest {
         check(never, duel(30.0, weather = Weather.NIGHT, lamps = listOf(Vec2(50.0, 220.0))), "the lamp is beside the foe")
 
         val slow = duel(20.0)
-        Senses.of(slow)[1].noticeFactor = 2.0
+        slow.sense.noticeFactor = 2.0
         check(1.6, slow, "a foe who needs twice as long")
-        Senses.of(slow)[1].noticeFactor = never
+        slow.sense.noticeFactor = never
         check(never, slow, "a foe who sees nothing")
     }
 
@@ -111,6 +112,21 @@ class SensesTest {
             Rules.BASE.step(world, input)
             assertEquals(seconds, noticeTime(world, world.foes[0]), 0.001, "$input")
         }
+    }
+
+    @Test
+    fun `Senses · awareness fills in the table time`() {
+        val world = duel(30.0)
+        GAME.play(world, 33)
+        assertTrue(world.sense.seesNow)
+        assertEquals(100.0 * 33 / 36, world.sense.aware, 1e-9)
+        GAME.play(world, 2)
+        assertTrue(world.sense.aware < 100.0)
+        GAME.play(world, 1)
+        assertEquals(100.0, world.sense.aware)
+        GAME.play(world, 30)
+        assertEquals(100.0, world.sense.aware)
+        assertEquals(listOf(SOLDIER_AT, world.soldier.heading, 65L), with(world.sense) { listOf(lastSeen, lastSeenHeading, lastSeenTick) })
     }
 
     @Test
@@ -145,11 +161,11 @@ class SensesTest {
             val world = duel(30.0)
             Senses.of(world)
             val before = world.fingerprint()
-            field.set(Senses.of(world)[1], examples[field.name])
+            field.set(world.sense, examples[field.name])
             assertNotEquals(before, world.fingerprint(), "${field.name} is missing from the fingerprint")
             val copy = world.copy()
             assertEquals(world.fingerprint(), copy.fingerprint(), "${field.name} is missing from the copy")
-            Senses.of(copy)[1].aware = 99.0
+            copy.sense.aware = 99.0
             assertNotEquals(world.fingerprint(), copy.fingerprint(), "The copy shares its memory with the original")
         }
     }
@@ -157,10 +173,10 @@ class SensesTest {
     @Test
     fun `Senses · asking after a step changes nothing`() {
         val world = duel(30.0)
-        Rules.BASE.withSenses().step(world, Input())
+        GAME.step(world, Input())
         world.addFoe(FoeKind.PEHREDAR, Vec2(10.0, 10.0))
         val before = world.fingerprint()
-        for (foe in world.foes) assertEquals(0.0, Senses.of(world)[foe].aware)
+        for (foe in world.foes) Senses.of(world)[foe].aware
         assertEquals(before, world.fingerprint())
     }
 }

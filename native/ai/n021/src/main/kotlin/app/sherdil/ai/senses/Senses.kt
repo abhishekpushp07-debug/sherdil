@@ -142,4 +142,4 @@ fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
 }
 
 /** Adds eyes and ears to every foe. */
-fun Rules.withSenses(): Rules = with(Stage.SENSES) { Senses.of(it) }
+fun Rules.withSenses(): Rules = with(Stage.SENSES, ::watch)
