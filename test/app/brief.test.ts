@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { planCache, planFit } from '../../src/render/plan.ts';
+import { starGoals } from '../../src/app/brief.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
   assert.equal(MISSIONS.length, 20);
@@ -39,4 +40,11 @@ test('brief: plan cache draws once', () => {
   assert.equal(cache.get({ ...mission }), first);
   assert.deepEqual(labels, [], 'the existing plan was not redrawn');
   assert.equal(made, 2);
+});
+
+test('brief: star goals by mission kind', () => {
+  const win = { kind: 'win' };
+  assert.deepEqual(starGoals(missionById(1)), [win, { kind: 'kills', kills: 280 }, { kind: 'damage', maxDamage: 40 }]);
+  assert.deepEqual(starGoals(missionById(3)), [win, { kind: 'time', seconds: 180 }, { kind: 'damage', maxDamage: 50 }]);
+  assert.deepEqual(starGoals(missionById(6)), [win, { kind: 'kills', kills: 350 }, { kind: 'damage', maxDamage: 45 }]);
 });

@@ -1,15 +1,10 @@
 import { ENDLESS, missionById } from '../core/data/missions.ts';
 import type { MissionDef, Modifiers } from '../core/types.ts';
+import { starGoals, type StarGoals } from './brief.ts';
 import { unlocked } from './progress.ts';
 import type { Save } from './save.ts';
 
 type BriefingSave = Pick<Save, 'stars' | 'best' | 'endlessBest'>;
-
-type StarCriteria = [
-  { kind: 'win' },
-  { kind: 'time'; seconds: number } | { kind: 'kills'; kills: number },
-  { kind: 'damage'; maxDamage: number },
-];
 
 type BriefObjective =
   | { kind: 'survive'; seconds: number }
@@ -24,20 +19,11 @@ export type MissionBrief = { mission: MissionDef; hazards: (keyof Modifiers)[] }
     kind: 'mission';
     stars: number;
     best: Readonly<Save['best'][number]> | null;
-    starCriteria: StarCriteria;
+    starCriteria: StarGoals;
     objective: BriefObjective;
   }
   | { kind: 'endless'; endlessBest: number; starCriteria: null; objective: { kind: 'endless' } }
 );
-
-function starCriteria({ objective, par }: MissionDef): StarCriteria {
-  const fixedClock = objective.kind === 'survive' || objective.kind === 'hold';
-  return [
-    { kind: 'win' },
-    fixedClock ? { kind: 'kills', kills: par.kills } : { kind: 'time', seconds: par.seconds },
-    { kind: 'damage', maxDamage: par.hpLoss },
-  ];
-}
 
 function describeObjective({ objective, placed }: MissionDef): BriefObjective {
   switch (objective.kind) {
@@ -60,6 +46,6 @@ export function getBriefing(save: BriefingSave, id: number): MissionBrief | null
   }
   return {
     kind: 'mission', mission, hazards, stars: save.stars[id] ?? 0, best: save.best[id] ?? null,
-    starCriteria: starCriteria(mission), objective: describeObjective(mission),
+    starCriteria: starGoals(mission), objective: describeObjective(mission),
   };
 }

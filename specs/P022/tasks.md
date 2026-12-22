@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.02 [ASTRA] [T1] Make the book tool use it
 - [x] P022.03 [SOL] [T1] Fit the plan into 500 by 560
 - [x] P022.04 [ASTRA] [T1] Cache each plan on its own canvas
-- [ ] P022.05 [SOL] [T1] Name the three star goals by kind
+- [x] P022.05 [SOL] [T1] Name the three star goals by kind (repaired)
 - [ ] P022.06 [SOL] [T1] Add the brief strings in three languages
 - [ ] P022.07 [SOL] [T1] Turn star goals into text
 - [ ] P022.08 [ASTRA] [T1] Export which star goals a run met
@@ -67,7 +67,7 @@ If stuck: Take the maker as an argument so the test runs in node, where there is
 ### P022.05  Name the three star goals by kind   [SOL] [T1]
 Goal:   A pure function returns the three star goals of any mission with their kind and target number.
 Read:   src/core/sim.ts, src/core/data/missions.ts
-Change: src/app/brief.ts, test/app/brief.test.ts
+Change: src/app/brief.ts, test/app/brief.test.ts, src/app/briefing.ts
 Do:     1. Write the test "brief: star goals by mission kind". 2. Add starGoals(m) returning win, then kills or time, then health. 3. Use par kills for survive and hold missions, otherwise par seconds; health uses par hpLoss. 4. Test mission 1, mission 3 and one hold mission.
 Check:  npm run test:one -- "brief: star goals by"
 Expect: 1 pass, 0 fail
