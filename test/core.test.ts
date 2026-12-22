@@ -566,3 +566,27 @@ test('layout: gap 70', () => {
   }
   assert.equal(visited, 20);
 });
+
+test('endless: commander arrives on a full field', () => {
+  const w = fresh(21);
+  const cap = w.m.maxAlive;
+  // Stationary units at the far end make the cap, not crowd travel, the variable.
+  let arrival = 0;
+  const through = Math.floor(320 / DT) + 1;
+  while (w.tick < through && (w.status === 'playing' || w.status === 'choosing')) {
+    w.p.hp = w.p.maxHp;
+    while (w.enemies.length < cap) {
+      const i = w.enemies.length;
+      spawn(w, 'bunker', { x: 60 + 65 * (i % 22), y: 30 + 46 * Math.floor(i / 22) }, -Math.PI / 2, false);
+    }
+    if (!arrival) assert.equal(w.enemies.length, cap);
+    step(w, w.status === 'choosing' ? { ...still, pick: 0 } : still);
+    if (!arrival && w.enemies.some(e => e.kind === 'boss')) {
+      arrival = w.tick;
+      assert.equal(w.enemies.length, cap + 1);
+    }
+  }
+  assert.equal(w.tick, through);
+  assert.ok(arrival * DT >= 300 && arrival * DT <= 320);
+  assert.equal(w.enemies.filter(e => e.kind === 'boss' && e.hp > 0).length, 1);
+});

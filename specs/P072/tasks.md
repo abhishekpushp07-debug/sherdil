@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.15 [SOL] [T1] Send scores to both endless boards
 - [x] P072.16 [SOL] [T1] Survive offline board calls and show rank (repaired)
 - [x] P072.17 [SOL] [T1] Test the commander arrives every five minutes (repaired)
-- [ ] P072.18 [ASTRA] [T1] Let the commander arrive on a full field
+- [x] P072.18 [ASTRA] [T1] Let the commander arrive on a full field
 - [ ] P072.19 [SOL] [T1] Test the wave interval tier table
 - [ ] P072.20 [SOL] [T1] Test that power crates cycle
 - [ ] P072.21 [SOL] [T1] Write the endless baseline tool
