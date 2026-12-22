@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.16 [ASTRA] [T1] Build a dummy practice range
 - [x] P007.17 [SOL] [T1] Measure one weapon at one level
 - [x] P007.18 [SOL] [T1] Print damage per second from the command line
-- [ ] P007.19 [SOL] [T5] Record the weapon range table
+- [x] P007.19 [SOL] [T5] Record the weapon range table
 - [ ] P007.20 [ASTRA] [T1] Capture one CPU profile
 - [ ] P007.21 [ASTRA] [T5] List the five hottest functions
 - [ ] P007.22 [ASTRA] [T1] Count new objects made each tick
