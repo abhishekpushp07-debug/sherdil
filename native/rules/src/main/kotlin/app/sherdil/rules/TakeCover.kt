@@ -3,6 +3,9 @@ package app.sherdil.rules
 /** How far a piece of cover may be from the soldier's centre to its edge for him to use it, in metres. */
 const val COVER_REACH = 0.8
 
+/** Sums of metres or radians this close are the same, so an exact edge counts wherever it lies on the map. */
+private const val ROUNDING = 1e-9
+
 /** How a soldier uses cover: not at all, hidden behind it, or up to look and shoot. */
 enum class Guard { OPEN, DUCKED, PEEKING }
 
@@ -21,7 +24,39 @@ val Soldier.guard get() = shelter?.guard ?: Guard.OPEN
 class Reach(val piece: Cover, val front: Vec2)
 
 /** The nearest piece whose edge is within reach. The lowest id wins a tie. */
-fun coverInReach(world: World, at: Vec2): Reach? = TODO("N012.02 for $world and $at")
+fun coverInReach(world: World, at: Vec2): Reach? {
+    var best: Cover? = null
+    var least = 0.0
+    val reach = COVER_REACH + ROUNDING
+    // Lines along two sides of the square around him cross every cell of the grid that the square touches.
+    for (side in -1..1 step 2) {
+        val y = at.y + side * reach
+        for (piece in world.grid.along(Vec2(at.x - reach, y), Vec2(at.x + reach, y))) {
+            val gap = distance(at, piece.shape.nearest(at))
+            if (gap > reach) continue
+            if (best == null || gap < least - ROUNDING || gap <= least + ROUNDING && piece.id < best.id) {
+                best = piece
+                least = gap
+            }
+        }
+    }
+    val shape = best?.shape ?: return null
+    val towards = (if (at in shape) shape.middle else shape.nearest(at)) - at
+    val length = towards.length
+    // Exactly in the middle every direction is as good. Dividing keeps a front along an axis exact.
+    return Reach(best, if (length > 0.0) Vec2(towards.x / length, towards.y / length) else forward(0.0))
+}
+
+private val Shape.middle get() = when (this) {
+    is Shape.Circle -> Vec2(x, y)
+    is Shape.Box -> Vec2(x + w / 2, y + h / 2)
+}
+
+/** The closest place in or on the shape. */
+private fun Shape.nearest(to: Vec2) = when (this) {
+    is Shape.Circle -> if (to in this) to else between(middle, to, r / distance(middle, to))
+    is Shape.Box -> Vec2(to.x.coerceIn(x, x + w), to.y.coerceIn(y, y + h))
+}
 
 /** Whether someone at this place faces the front of the cover or shield that this body is using. */
 fun insideArc(world: World, body: Body, from: Vec2): Boolean = TODO("N012.04 for $world, $body and $from")
