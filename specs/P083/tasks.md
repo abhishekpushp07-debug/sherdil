@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P083 Record board screen: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -41,7 +43,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.38 [SOL] [T1] Keep wheel, touch and keyboard on the same leaderboard rows
 - [x] P083.39 [SOL] [T1] Show the selected Kashmir landscape on an empty board
 - [x] P083.40 [SOL] [T1] Fill empty boards with personal mission and career results
-- [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
+- [x] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
 Goal:   records.ts lists the four board tabs and which missions each one offers.
@@ -402,3 +404,10 @@ Do:     Fill empty boards with personal mission and career results.
 Check:  npm run test:one -- "records screen: personal history"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.
+
+## Verification
+
+- test/app/records.test.ts and records-screen.test.ts cover all four tabs, mission and period selection, row formatting, stale dates, personal records, scrolling, name boundaries and the blocked list.
+- test/app/records-controller.test.ts exercises race handling, route changes, input cancellation and reloads. records-name-write.test.ts verifies persistence and recovery.
+- Checked the offline build in Chromium at 540 × 960. A synthetic 50-entry cache scrolled to the final row while the player's own row stayed visible. Blur released an unfinished drag. Keyboard focus reached the tabs and reopening restored Endless All-time.
+- The two-letter name was refused. A fictional accepted name survived a reload. The build makes no live ranking request. Uploads belong to P087.
