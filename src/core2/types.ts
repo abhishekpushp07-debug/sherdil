@@ -54,6 +54,7 @@ export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }
   | { type: 'tired' }
   | { type: 'step'; pos: Vec2; surface: Zone['surface']; radius: number }
+  | { type: 'cover_broken'; id: Cover['id'] }
   | { type: 'end'; won: boolean }
   | { type: 'lost' };
 

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { CoverKind, CoverMaterial } from '../../src/core2/data/index.ts';
+import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import type { Cover, Shape } from '../../src/core2/types.ts';
+import { createWorld2 } from '../../src/core2/world.ts';
 
 test('cover: 15 kinds match the table', async () => {
   const { COVER_KINDS } = await import('../../src/core2/data/index.ts');
@@ -54,4 +56,43 @@ test('cover: penetration follows the material table', async () => {
       assert.equal(penetrates(material, pen), false, `${material}, invalid class ${pen}`);
     }
   }
+});
+
+test('cover: a crate breaks, a stone wall does not', async () => {
+  const { damageCover } = await import('../../src/core2/cover.ts');
+  const kinds = ['stone_wall_low', 'crate', 'log_pile', 'crate', 'wreck'] as const;
+  const world = createWorld2({
+    ...SCENARIOS.range(), items: [], foes: [],
+    cover: kinds.map((kind, index) => ({
+      id: index + 1, kind, shape: { kind: 'box', x: 10 + index * 3, y: 20, w: 2, h: 1 },
+    })),
+  }, 7);
+  const original = structuredClone(world);
+  const placed = world.cover;
+  const [, crate, , overkill] = placed;
+  assert.ok(crate && overkill);
+  assert.equal(crate.hp, 120);
+
+  for (const amount of [0, -60, NaN, Infinity, -Infinity]) damageCover(world, 2, amount);
+  damageCover(world, 1, 500);
+  damageCover(world, 5, 500);
+  damageCover(world, 100, 500);
+  assert.deepEqual(world, original);
+
+  damageCover(world, 2, 60);
+  assert.equal(crate.hp, 60);
+  assert.deepEqual(world.events, []);
+  assert.deepEqual(placed.map(({ id }) => id), [1, 2, 3, 4, 5]);
+  damageCover(world, 2, 60);
+  assert.equal(crate.hp, 0);
+  assert.deepEqual(placed.map(({ id }) => id), [1, 3, 4, 5]);
+  assert.deepEqual(world.events, [{ type: 'cover_broken', id: 2 }]);
+  damageCover(world, 2, 60);
+  assert.deepEqual(world.events, [{ type: 'cover_broken', id: 2 }]);
+
+  damageCover(world, 4, Number.MAX_VALUE);
+  assert.equal(overkill.hp, 0);
+  assert.equal(world.cover, placed);
+  assert.deepEqual(world.cover, original.cover.filter(({ id }) => id !== 2 && id !== 4));
+  assert.deepEqual(world.events, [{ type: 'cover_broken', id: 2 }, { type: 'cover_broken', id: 4 }]);
 });
