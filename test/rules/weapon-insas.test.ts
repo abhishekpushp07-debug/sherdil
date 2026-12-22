@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateShots } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
@@ -183,4 +184,15 @@ test('insas: damage is counted under its name', () => {
   assert.ok(damage > 0);
   assert.equal(world.stats.byWeapon.insas, damage);
   assert.equal(world.stats.damageDealt, damage);
+});
+
+test('insas: seconds to kill match', () => {
+  // The design estimate assumes every round in a volley reaches the target.
+  for (const [level, enemy, expected] of [[1, 'sipahi', 0.6], [8, 'bhaari', 0.2]] as const) {
+    const row = WEAPONS.insas.levels[level - 1];
+    assert.ok(row);
+    const damagePerSecond = row.damage * row.count / row.cooldown;
+    const seconds = ENEMIES[enemy].hp / damagePerSecond;
+    assert.equal(Math.round(seconds * 10) / 10, expected, `level ${level} against ${enemy}`);
+  }
 });
