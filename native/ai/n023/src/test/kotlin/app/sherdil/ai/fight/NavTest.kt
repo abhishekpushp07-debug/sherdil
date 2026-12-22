@@ -1,22 +1,17 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.rules.CoverKind
-import app.sherdil.rules.Foe
-import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
-import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
-import app.sherdil.rules.World
+import app.sherdil.rules.between
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
-import app.sherdil.rules.minus
 import app.sherdil.rules.slide
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -87,17 +82,6 @@ class NavTest {
         assertEquals(before, world.fingerprint())
     }
 
-    /** Walks the path with the rules' own feet and fails if anything stands in the way. */
-    private fun assertWalkable(world: World, path: Path) {
-        var at = path.points.first()
-        for (point in path.points.drop(1)) {
-            val moved = slide(world, at, point - at)
-            // Any push sideways leaves him beside the point. Rounding may move a man who only brushes the cover.
-            assertTrue(distance(moved.end, point) < 1e-5, "He bumps into cover between $at and $point and ends at ${moved.end}")
-            at = moved.end
-        }
-    }
-
     @Test
     fun `Nav · a path goes round a wall`() {
         val from = Vec2(4.5, 2.5)
@@ -140,16 +124,6 @@ class NavTest {
             }
         } while (better)
         return best[to].takeIf { it < Double.MAX_VALUE }
-    }
-
-    private fun randomMap(seed: Long): World {
-        val rng = Rng(seed)
-        return map(27.0, 24.0, *Array(90) {
-            val x = rng.between(1.0, 24.0)
-            val y = rng.between(0.0, 21.0)
-            val shape = if (rng.next() < 0.3) Shape.Circle(x + 1, y + 1, rng.between(0.2, 1.0)) else Shape.Box(x, y, rng.between(0.1, 3.0), rng.between(0.1, 3.0))
-            CoverKind.BRICK_WALL to shape
-        })
     }
 
     @Test
@@ -251,137 +225,54 @@ class NavTest {
         }
     }
 
-    /** A map as large as the largest operation, with 200 walls that leave long ways round. */
-    private fun largeMap(foes: Int): World {
-        val rng = Rng(5)
-        val world = map(160.0, 220.0, *Array(200) {
-            val long = rng.between(3.0, 14.0)
-            val shape = if (rng.next() < 0.5) Shape.Box(rng.between(2.0, 145.0), rng.between(2.0, 217.0), long, 0.6)
-            else Shape.Box(rng.between(2.0, 158.0), rng.between(2.0, 205.0), 0.6, long)
-            CoverKind.BRICK_WALL to shape
-        })
-        val grid = gridOf(world)
-        repeat(foes) {
-            val at = generateSequence { Vec2(rng.between(1.0, 159.0), rng.between(1.0, 219.0)) }.first { grid.clear(it, it) }
-            world.bandookchi(at.x, at.y)
-        }
-        return world
-    }
+    private val start = Vec2(5.5, 10.5)
+    private val end = Vec2(25.5, 10.5)
+    private val watcher = Vec2(15.5, 2.5)
 
-    private val corner = Vec2(155.5, 215.5)
+    /** Twenty metres in plain view of the watcher, or round the back of a block of rock that hides a man. */
+    private fun block(depth: Double) = map(31.0, 40.0, CoverKind.STONE_WALL_HIGH to Shape.Box(7.0, 11.0, 17.0, depth))
 
-    private fun searching(world: World) = Fighting.attach(world).also { it.refresh(world) }
-
-    private fun Fighting.pathOf(foe: Foe) = this[foe].route.path?.points
-
-    @Test
-    fun `Nav · searches stay inside the tick budget`() {
-        val world = largeMap(foes = 60)
-        val fighting = searching(world)
-        val askers = world.foes.take(30)
-        // Each man wants to be where another man stands, so both ends are open.
-        val goals = askers.zip(world.foes.drop(30)) { _, other -> other.pos }
-        for ((foe, to) in askers zip goals) fighting.ask(foe, to)
-        var most = 0
-        var total = 0
-        repeat(120) {
-            val nodes = fighting.search(world)
-            most = maxOf(most, nodes)
-            total += nodes
-        }
-        assertEquals(1500, most)
-        assertTrue(total > 10_000, "The searches are too easy to prove anything: $total nodes")
-        assertTrue(askers.none(fighting::waits), "All must finish within 120 ticks")
-        for ((foe, to) in askers zip goals) assertEquals(findPath(gridOf(world), foe.pos, to)?.points, fighting.pathOf(foe))
+    /** How long the way round the back is when nothing else is left. */
+    private fun roundTheBack(depth: Double, to: Vec2): Double {
+        val world = block(depth)
+        world.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(15.0, 0.0, 1.0, 11.0))
+        return assertNotNull(findPath(gridOf(world), start, to)).metres
     }
 
     @Test
-    fun `Nav · whoever asks first is answered first, and a sealed goal costs nothing`() {
-        val world = largeMap(foes = 20)
-        val fighting = searching(world)
-        val hard = world.foes.filter { !gridOf(world).clear(it.pos, corner) }
-        for (foe in hard) fighting.ask(foe, corner)
-        val order = mutableListOf<Long>()
-        while (hard.any(fighting::waits)) {
-            fighting.search(world)
-            order += hard.filter { it.id !in order && !fighting.waits(it) }.map { it.id }
+    fun `Nav · a covered path wins under half again longer`() {
+        val ratios = mutableListOf<Double>()
+        for (depth in 1..9) for (extra in 0..20) {
+            val to = Vec2(end.x + extra / 5.0, end.y)
+            val world = block(depth.toDouble())
+            val path = assertNotNull(coveredPath(world, start, to, watcher))
+            assertWalkable(world, path)
+            val ratio = roundTheBack(depth.toDouble(), to) / (to.x - start.x)
+            ratios += ratio
+            val covered = path.points.any { it.y > 11 + depth }
+            if (covered) assertTrue(path.metres < 1.5 * (to.x - start.x), "The hidden way is $ratio times as long")
+            // Two paths over the same cells can differ by a few centimetres at their ends.
+            else assertTrue(ratio > 1.49, "The hidden way is only $ratio times as long")
+            if (!covered) assertEquals(to.x - start.x, path.metres, 1e-9)
         }
-        assertEquals(hard.map { it.id }, order)
-
-        for (side in listOf(Shape.Box(80.0, 80.0, 5.0, 0.2), Shape.Box(80.0, 85.0, 5.2, 0.2), Shape.Box(80.0, 80.0, 0.2, 5.0), Shape.Box(85.0, 80.0, 0.2, 5.0))) {
-            world.addCover(CoverKind.BRICK_WALL, side)
-        }
-        fighting.refresh(world)
-        val inside = (81..83).flatMap { x -> (81..83).map { Vec2(x + 0.5, it + 0.5) } }.first { gridOf(world).clear(it, it) }
-        fighting.ask(hard[0], inside)
-        assertEquals(0, fighting.search(world))
-        assertTrue(fighting[hard[0]].route.stuck)
+        for (wanted in listOf(1.4, 1.49, 1.51, 1.6)) assertTrue(ratios.any { it in wanted - 0.01..wanted + 0.01 }, "No case near $wanted: $ratios")
     }
 
     @Test
-    fun `Nav · he keeps his old path until the new one comes`() {
-        val world = largeMap(foes = 1)
-        val foe = world.foes[0]
-        val fighting = searching(world)
-        fighting.ask(foe, Vec2(3.5, 3.5))
-        while (fighting.waits(foe)) fighting.search(world)
-        val old = assertNotNull(fighting.pathOf(foe))
-        fighting.ask(foe, corner)
-        assertTrue(fighting.waits(foe))
-        while (fighting.waits(foe)) {
-            assertEquals(old, fighting.pathOf(foe))
-            fighting.search(world)
-        }
-        assertEquals(corner, fighting.pathOf(foe)?.last())
+    fun `Nav · he hides from the place he knows and not from the real soldier`() {
+        val world = block(2.0)
+        val hidden = coveredPath(world, start, end, watcher)?.points
+        world.soldier.pos = Vec2(15.5, 30.5)
+        assertEquals(hidden, coveredPath(world, start, end, watcher)?.points)
+        // Seen from the south, the straight way along the north face is the hidden one.
+        assertEquals(listOf(start, end), coveredPath(world, start, end, Vec2(15.5, 14.0))?.points)
     }
 
     @Test
-    fun `Nav · a world copied in the middle of a search plays on the same`() {
-        val world = largeMap(foes = 12)
-        val fighting = searching(world)
-        for (foe in world.foes) fighting.ask(foe, corner)
-        val copies = mutableListOf(world)
-        while (world.foes.any(fighting::waits)) {
-            // Every copy goes on beside the others, so shared memory would show.
-            copies += world.copy()
-            val before = world.fingerprint()
-            assertEquals(before, copies.last().fingerprint())
-            for (copy in copies) Fighting.attach(copy).search(copy)
-            assertNotEquals(before, world.fingerprint(), "Progress belongs in the fingerprint")
-            assertEquals(1, copies.map { it.fingerprint() }.toSet().size)
-        }
-        assertTrue(copies.size > 3, "${copies.size}")
-    }
-
-    private fun fight(far: Foe? = null) = Rules.EMPTY.withFighting { _, foe -> Known(Fight.COMBAT, false, null, far = foe.id == far?.id) }
-
-    @Test
-    fun `Nav · the dead leave the queue and new cover starts the search again`() {
-        val world = largeMap(foes = 3)
-        val (dead, gone, second) = world.foes
-        val fighting = searching(world)
-        for (foe in world.foes) fighting.ask(foe, corner)
-        fighting.search(world)
-        dead.hp = 0.0
-        world.foes -= gone
-        // A new wall across his way: the answer must be the one for the map as it is now.
-        world.addCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 180.0, 50.0, 0.2))
-        repeat(60) { fight().step(world, Input()) }
-        assertTrue(world.foes.none(fighting::waits))
-        assertNull(fighting.pathOf(dead))
-        assertEquals(findPath(Grid(world.size, world.cover), second.pos, corner)?.points, fighting.pathOf(second))
-    }
-
-    @Test
-    fun `Nav · a far foe asks for no path`() {
-        val world = largeMap(foes = 2)
-        val (far, near) = world.foes
-        val fighting = searching(world)
-        for (foe in world.foes) fighting.ask(foe, corner)
-        fighting[far].holds = true
-        repeat(60) { fight(far).step(world, Input()) }
-        assertNull(fighting.pathOf(far))
-        assertFalse(fighting.waits(far) || fighting[far].holds)
-        assertNotNull(fighting.pathOf(near))
+    fun `Nav · low cover does not hide a running man, so he takes the short way`() {
+        val low = map(31.0, 40.0, CoverKind.SANDBAG_WALL to Shape.Box(7.0, 11.0, 17.0, 2.0))
+        assertEquals(listOf(start, end), coveredPath(low, start, end, watcher)?.points)
+        val none = map(31.0, 40.0)
+        assertEquals(listOf(start, end), coveredPath(none, start, end, watcher)?.points)
     }
 }

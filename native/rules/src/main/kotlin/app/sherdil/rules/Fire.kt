@@ -13,7 +13,12 @@ private const val CALM_INTERVALS = 1.5
 private const val MISS_NEAR = 0.5
 private const val MISS_FAR = 2.0
 
-internal fun recover(gun: Gun) {
+/** The soldier holds his fire when a civilian is this close to the line, which runs on this far behind the target. */
+private const val CIVILIAN_ROOM = 1.0
+private const val LINE_BEYOND = 3.0
+
+/** One tick of steadying, for a gun whose trigger nobody touches. */
+fun recover(gun: Gun) {
     if (gun.weapon.rpm == 0.0 || gun.bloom <= 0.0) return
     gun.bloomIdleTicks++
     // Compare whole ticks, so rounding never moves the start of recovery.
@@ -21,14 +26,21 @@ internal fun recover(gun: Gun) {
     gun.bloom = max(0.0, gun.bloom - gun.weapon.bloomRecovery * DT)
 }
 
-/** One tick of the trigger. It calls shot for each round that leaves, and stops when shot answers false. */
-internal fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
+/** A burst cut short still owes its whole pause, counted from its last round. Otherwise tapping would beat the authored rate. */
+private fun cutBurst(gun: Gun) {
+    if (gun.burstShots == 0) return
+    gun.burstShots = 0
+    gun.cooldown += gun.weapon.burstPause - 60 / gun.weapon.rpm
+}
+
+/** One tick of the trigger, which also steadies the gun. It calls shot for each round that leaves, and stops when shot answers false. */
+fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
     val weapon = gun.weapon
     recover(gun)
     gun.cooldown -= DT
     if (!held || weapon.rpm == 0.0) {
+        cutBurst(gun)
         gun.cooldown = max(0.0, gun.cooldown)
-        gun.burstShots = 0
         return 0
     }
     var fired = 0
@@ -54,30 +66,51 @@ private fun chooseMode(world: World, gun: Gun) {
     val mode = world.controls.mode ?: return
     if (mode == gun.mode || mode !in gun.weapon.modes) return
     gun.mode = mode
-    gun.burstShots = 0
-    gun.cooldown = 0.0
+    cutBurst(gun)
+}
+
+private fun civilianInLine(world: World, from: Vec2, to: Vec2): Boolean {
+    if (world.civilians.isEmpty()) return false
+    val metres = distance(from, to)
+    val end = if (metres == 0.0) to else to + (to - from) * (LINE_BEYOND / metres)
+    return world.civilians.any { distanceToLine(it.pos, from, end) <= CIVILIAN_ROOM + HAIR }
 }
 
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
 internal fun fire(world: World) {
     val soldier = world.soldier
+    soldier.holding = null
     soldier.gun?.let { chooseMode(world, it) }
     settle(world)
+    for (slot in Slot.entries) if (slot != soldier.hand) soldier[slot]?.let(::recover)
     val gun = soldier.gun ?: return
+    if (blindFire(world, gun)) return
     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
     else soldier.aim.target?.let(world::foe)?.takeIf {
         it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit
     }
-    val chance = if (foe == null) 0.0 else hitChance(world, soldier, foe, gun.weapon, gun.bloom)
-    if (foe == null || chance <= 0.0 || chance < gun.weapon.fireAt) {
+    val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
+    if (foe == null || aim <= 0.0 || aim < gun.weapon.fireAt) {
         trigger(gun, held = false)
         return
     }
+    if (civilianInLine(world, soldier.pos, foe.pos)) {
+        soldier.holding = Holding.CIVILIAN
+        trigger(gun, held = false)
+        return
+    }
+    // The two differ only for a man who peeks, so nobody else is looked at twice.
+    val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom) else aim
+    fireOn(world, gun, soldier, foe, chance)
+}
+
+/** Fires as fast as the gun allows. The shooter is the soldier, or a stand-in where he holds his gun out of cover. */
+internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: Double) {
     trigger(gun, held = true) {
         cancelReload(world)
         val wasLow = gun.low
         gun.rounds--
-        shootAt(world, soldier, gun.weapon, foe, chance, gun.serial)
+        shootAt(world, shooter, gun.weapon, foe, chance, gun.serial)
         if (gun.low && !wasLow && !gun.warned) {
             gun.warned = true
             world.events += Event.LowMagazine(gun.weapon, gun.rounds)

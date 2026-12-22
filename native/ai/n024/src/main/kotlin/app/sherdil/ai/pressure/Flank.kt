@@ -21,7 +21,7 @@ private const val FRONT_HALF_ANGLE = PI / 3
 private const val FLANK_METRES = 10.0
 
 /** Cover this close to a man is his to use. */
-private const val BESIDE = 1.5
+internal const val BESIDE = 1.5
 
 /** More than the width of any map, so it outweighs every walk. */
 private const val OPEN_METRES = 1e6
@@ -51,7 +51,7 @@ fun flankGoal(world: World, from: Vec2, known: Vec2, facing: Double): Vec2? {
 private fun isHidden(world: World, at: Vec2, watcher: Vec2) =
     world.cover.any { it.shape.metresTo(at) <= BESIDE } && !lineOfSight(world, watcher, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)
 
-private fun Shape.metresTo(at: Vec2) = when (this) {
+internal fun Shape.metresTo(at: Vec2) = when (this) {
     is Shape.Circle -> distance(at, Vec2(x, y)) - r
     is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
 }

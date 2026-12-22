@@ -1,6 +1,8 @@
 package app.sherdil.rules
 
 import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 operator fun Vec2.plus(other: Vec2) = Vec2(x + other.x, y + other.y)
@@ -13,6 +15,16 @@ internal const val HAIR = 1e-9
 val Vec2.length get() = sqrt(x * x + y * y)
 
 fun distance(a: Vec2, b: Vec2) = (b - a).length
+
+/** Metres from a point to the nearest place on the straight line between two others. */
+fun distanceToLine(point: Vec2, a: Vec2, b: Vec2): Double {
+    val line = b - a
+    val away = point - a
+    val square = line.x * line.x + line.y * line.y
+    if (square == 0.0) return away.length
+    val t = (away.x * line.x + away.y * line.y) / square
+    return distance(point, between(a, b, t.coerceIn(0.0, 1.0)))
+}
 
 /** The point a share t of the way from a to b. */
 fun between(a: Vec2, b: Vec2, t: Double) = Vec2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
@@ -63,3 +75,32 @@ fun Shape.fitsIn(size: Size) = when (this) {
     is Shape.Circle -> Vec2(x - r, y - r) in size && Vec2(x + r, y + r) in size
     is Shape.Box -> Vec2(x, y) in size && Vec2(x + w, y + h) in size
 }
+
+/**
+ * Where an endless line first meets the shape, in steps of dx and dy from the start. It is negative behind the start.
+ * A line that misses enters after it leaves.
+ */
+internal fun Shape.enter(from: Vec2, dx: Double, dy: Double): Double = when (this) {
+    is Shape.Circle -> {
+        val toX = x - from.x
+        val toY = y - from.y
+        val square = dx * dx + dy * dy
+        // The cross product avoids subtracting two long squared distances when the line only grazes.
+        val cross = toX * dy - toY * dx
+        val reach = r * r * square - cross * cross
+        when {
+            square == 0.0 -> endless(from in this)
+            reach < 0.0 -> endless(false)
+            else -> (toX * dx + toY * dy - sqrt(reach)) / square
+        }
+    }
+    is Shape.Box -> max(enterBand(x - from.x, x + w - from.x, dx), enterBand(y - from.y, y + h - from.y, dy))
+}
+
+internal fun Shape.leave(from: Vec2, dx: Double, dy: Double) = -enter(from, -dx, -dy)
+
+private fun enterBand(near: Double, far: Double, step: Double) =
+    if (step == 0.0) endless(near <= 0.0 && far >= 0.0) else min(near / step, far / step)
+
+/** A line that never enters is either inside all the way or never. */
+private fun endless(inside: Boolean) = if (inside) Double.NEGATIVE_INFINITY else Double.POSITIVE_INFINITY

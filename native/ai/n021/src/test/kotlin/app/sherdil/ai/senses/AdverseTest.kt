@@ -5,6 +5,8 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AdverseTest {
@@ -41,6 +43,69 @@ class AdverseTest {
                 assertTrue(leaves.events.none { it is Noticed }, "Foe $foeId told ${leaves.events}")
                 assertEquals(lastSeen, sense.lastSeen)
             }
+        }
+    }
+
+    @Test
+    fun `Fingerprint · reading any enemy's senses changes nothing`() {
+        val world = world(2)
+        fun readAll(moment: String) {
+            val before = world.fingerprint()
+            for (foe in world.foes) Senses.of(world)[foe].aware
+            assertEquals(before, world.fingerprint(), moment)
+        }
+        rules.step(world, Input())
+        readAll("after a step")
+        val late = world.addFoe(FoeKind.PEHREDAR, Vec2(60.0, 60.0))
+        readAll("for a foe who came after the step")
+        rules.with(Stage.END) { it.addFoe(FoeKind.SARDAR, Vec2(60.0, 20.0)) }.step(world, Input())
+        readAll("for a foe who came after hearing ran")
+
+        // What a later phase writes for a new foe counts, and it travels with a copy.
+        val before = world.fingerprint()
+        Senses.of(world)[late].noticeFactor = 2.0
+        assertNotEquals(before, world.fingerprint())
+        assertEquals(world.fingerprint(), world.copy().fingerprint())
+        assertEquals(2.0, Senses.of(world.copy())[late].noticeFactor)
+    }
+
+    @Test
+    fun `Senses · a far foe never looks but hears on the same tick`() {
+        val at = Vec2(20.0, 45.0)
+        val withNoise = Rules.BASE.with(Stage.NOISE) { if (it.tick == 20L) it.events += Event.Noise(1, at, 80.0) }.withSenses()
+        for (foeId in 2L..4L) {
+            val world = world(foeId)
+            val sense = Senses.of(world)[foeId]
+            repeat(10) { withNoise.step(world, Input()) }
+            assertTrue(sense.seesNow)
+            val seen = sense.lastSeenTick
+            sense.far = true
+            repeat(10) {
+                withNoise.step(world, Input())
+                assertFalse(sense.seesNow, "Foe $foeId still looks on tick ${world.tick}")
+            }
+            assertEquals(null, sense.heard)
+            withNoise.step(world, Input())
+            assertEquals(20L, assertNotNull(sense.heard).tick)
+            assertEquals(at, sense.heard?.at)
+            assertEquals(70.0, sense.aware)
+            assertEquals(seen, sense.lastSeenTick)
+        }
+    }
+
+    @Test
+    fun `Senses · a sleeping foe sees nothing and hears half as far`() {
+        for ((metres, wakes) in listOf(39.0 to true, 41.0 to false)) {
+            val world = World(seed = 1, size = Size(80.0, 80.0), soldier = Soldier(1, Vec2(20.0, 25.0), Player.HP), nextId = 2)
+            world.addFoe(FoeKind.BANDOOKCHI, Vec2(20.0, 20.0))
+            world.foes[0].heading = PI
+            val sense = Senses.of(world)[2]
+            sense.asleep = true
+            repeat(30) { rules.step(world, Input()) }
+            assertFalse(sense.seesNow)
+            assertEquals(0.0, sense.aware)
+            Rules.BASE.with(Stage.NOISE) { it.events += Event.Noise(1, Vec2(20.0, 20.0 + metres), 80.0) }.withSenses().step(world, Input())
+            assertEquals(wakes, sense.heard != null, "at $metres m")
         }
     }
 }

@@ -32,7 +32,7 @@ class VisionTest {
         for ((shooter, target) in listOf(5.0 to 2.0, 5.25 to 2.0, 4.1 to 1.1, 1.0 to -2.0)) {
             assertEquals(1.15, factor(shooter, target), "$shooter over $target")
         }
-        for ((shooter, target) in listOf(4.999 to 2.0, 2.0 to 7.0, 4.0 to 4.0)) assertEquals(1.0, factor(shooter, target), "$shooter over $target")
+        for ((shooter, target) in listOf(2.9999 to 0.0, 2.0 to 7.0, 4.0 to 4.0)) assertEquals(1.0, factor(shooter, target), "$shooter over $target")
     }
 
     @Test

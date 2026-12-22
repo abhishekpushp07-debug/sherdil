@@ -6,7 +6,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /** The numbers of docs/v2/ACCURACY.md that belong to no single weapon. */
-private object Accuracy {
+internal object Accuracy {
     /** What is left at the weapon's greatest range, and how far past it a lucky round still counts. */
     const val AT_MAX_RANGE = 0.35
     const val BEYOND_MAX = 0.15
@@ -46,15 +46,21 @@ fun moveFactor(weapon: Weapon, gait: Gait) = when (gait) {
 }
 
 /** How much of the target there is to hit: 1 in the open, less when he peeks, lies or crosses, 0 behind cover. */
-fun targetFactor(world: World, shooter: Body, target: Body): Double {
+fun targetFactor(world: World, shooter: Body, target: Body) = targetFactor(world, shooter, target, peeking = Accuracy.PEEKING)
+
+/** Without a number for peeking, a man who peeks counts for whatever else he does. */
+private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Double?): Double {
     if (!lineOfSight(world, shooter.pos, shooter.eyes, target.pos, target.eyes)) return 0.0
+    // Whatever hides the shooter from his target also stops his own shot. On a slope that can happen to a standing man too.
+    if (!lineOfSight(world, target.pos, target.eyes, shooter.pos, shooter.eyes)) return 0.0
+    if (shooter is Soldier && shelterFactor(world, shooter, target.pos) == 0.0) return 0.0
     if (target is Soldier) shelterFactor(world, target, shooter.pos)?.let { return it }
     val toShooter = shooter.pos - target.pos
     if (target is Foe) {
         if (target.posture == Posture.SHIELD && toShooter.length > 0.0 &&
             abs(turn(target.heading, headingOf(toShooter))) <= Accuracy.SHIELD_HALF_ANGLE
         ) return 0.0
-        if (target.posture == Posture.PEEK) return Accuracy.PEEKING
+        if (target.posture == Posture.PEEK && peeking != null) return peeking
     }
     if (target.stance == Stance.PRONE) return Accuracy.PRONE
     val going = target.velocity
@@ -71,12 +77,22 @@ internal val Soldier.actionAllowsAim get() = action == null || action is Action.
 fun hitChance(
     world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double = 0.0,
     gait: Gait = (shooter as? Soldier)?.gait ?: Gait.STILL,
+) = chance(world, shooter, target, weapon, bloom, gait, peeking = Accuracy.PEEKING)
+
+/** What decides whether his aim is good enough to fire. A man who peeks is worth a shot although half of them miss. */
+fun aimChance(
+    world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double = 0.0,
+    gait: Gait = (shooter as? Soldier)?.gait ?: Gait.STILL,
+) = chance(world, shooter, target, weapon, bloom, gait, peeking = null)
+
+private fun chance(
+    world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double, gait: Gait, peeking: Double?,
 ): Double {
     if (shooter is Soldier && !shooter.actionAllowsAim) return 0.0
     val high = heightFactor(world, shooter.pos, target.pos)
     val steady = moveFactor(weapon, gait) * rangeFactor(weapon, distance(shooter.pos, target.pos), high)
     if (steady <= 0.0) return 0.0
-    val seen = targetFactor(world, shooter, target)
+    val seen = targetFactor(world, shooter, target, peeking)
     if (seen <= 0.0) return 0.0
     val chance = weapon.accuracy * high * steady * shooter.stance.row.accuracy * (1 - bloom) * seen
     return chance.coerceIn(Accuracy.LEAST, Accuracy.MOST)
@@ -131,7 +147,15 @@ internal fun chooseTarget(world: World) {
     aim.target = bestTarget(world)
 }
 
-private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim
+/** He faces the man he aims at, so he can walk sideways or backwards. A roll, a climb, a sprint and a duck each have their own front. */
+internal fun faceTarget(world: World) {
+    val soldier = world.soldier
+    val target = soldier.aim.target?.let(world::foe) ?: return
+    if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    if (target.pos != soldier.pos) soldier.heading = headingOf(target.pos - soldier.pos)
+}
+
+private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && guard != Guard.DUCKED
 
 /** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
 internal fun settle(world: World) {

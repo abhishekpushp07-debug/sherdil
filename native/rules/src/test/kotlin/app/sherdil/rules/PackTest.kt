@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class PackTest {
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7)
@@ -183,5 +184,68 @@ class PackTest {
         assertNotEquals(vest, print { it.soldier.vest = Armour(ArmourLevel.TWO, 80.0) }, "gear level")
         val frag = print { it.lastControls = Input(dropPack = DropPack("frag", 1)) }
         assertNotEquals(frag, print { it.lastControls = Input(dropPack = DropPack("smoke", 1)) }, "item put down")
+    }
+
+    /** A soldier with pack 3 and this load, who then takes another pack from the ground. */
+    private fun changePack(level: Int, soldier: Soldier, vararg bag: Stack): World {
+        soldier.pack = 3
+        soldier.bag += bag
+        val world = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier, nextId = 100)
+        val pack = world.addItem("pack$level", Vec2(soldier.pos.x + 1.0, soldier.pos.y))
+        Rules.BASE.step(world, Input(take = pack))
+        assertEquals(level, soldier.pack)
+        assertEquals("pack3", world.items.first().itemId)
+        assertTrue(world.items.all { it.pos == soldier.pos }, "Everything falls at his feet")
+        return world
+    }
+
+    private fun World.fallen() = items.drop(1).map { it.itemId to it.count }
+
+    @Test
+    fun `Pack · a smaller pack drops the heaviest first`() {
+        fun load() = arrayOf(Stack("medkit", 2), Stack("frag", 4), Stack("firstaid", 2), Stack("dhaal", 1))
+        val first = changePack(1, soldier(Calibre.MM556 to 150), *load())
+        assertEquals(listOf("dhaal" to 1), first.fallen())
+        assertEquals(131.0, first.soldier.carriedWeight)
+        assertEquals(listOf(Event.Dropped("pack3", 1), Event.Picked("pack1", 1), Event.Dropped("dhaal", 1)), first.events.toList())
+        val second = changePack(1, soldier(Calibre.MM556 to 150), *load(), Stack("vest3", 1))
+        assertEquals(listOf("dhaal" to 1, "vest3" to 1), second.fallen())
+        assertEquals(131.0, second.soldier.carriedWeight)
+    }
+
+    @Test
+    fun `Pack · only as many fall as must`() {
+        val one = changePack(1, soldier(Calibre.MM556 to 150), Stack("medkit", 2), Stack("frag", 4), Stack("frag", 4), Stack("firstaid", 2))
+        assertEquals(listOf("medkit" to 1), one.fallen(), "151 points lose one medkit of two")
+        assertEquals(listOf("medkit" to 1, "frag" to 4, "frag" to 4, "firstaid" to 2), one.soldier.stacks())
+        val full = changePack(1, soldier(Calibre.MM556 to 150, Calibre.MM762 to 125))
+        assertEquals(emptyList(), full.fallen(), "Exactly 150 points fit")
+        val over = changePack(1, soldier(Calibre.MM556 to 150, Calibre.MM762 to 125, Calibre.MM9 to 1))
+        assertEquals(listOf("ammo_7.62_ball" to 1), over.fallen())
+        assertEquals(emptyList(), changePack(3, soldier(Calibre.MM556 to 150), Stack("dhaal", 1), Stack("mine", 4)).fallen())
+    }
+
+    @Test
+    fun `Pack · units of one thing fall as one pile and weightless things stay`() {
+        val bag = arrayOf(Stack("stone", 99), Stack("intel", 1), Stack("bandage", 5), Stack("bandage", 5), Stack("bandage", 2), Stack("key", 1))
+        val world = changePack(1, soldier(Calibre.MM556 to 150, Calibre.MM762 to 100), *bag)
+        assertEquals(listOf("bandage" to 5), world.fallen(), "159 points lose 5 bandages of 2 points")
+        assertEquals(listOf("stone" to 99, "intel" to 1, "bandage" to 5, "bandage" to 2, "key" to 1), world.soldier.stacks())
+    }
+
+    @Test
+    fun `Pack · rounds fall by their weight and are last only in a tie`() {
+        val heavy = changePack(1, soldier(Calibre.MM84 to 2, Calibre.MM556 to 150), Stack("medkit", 2), Stack("medkit", 1))
+        assertEquals(listOf("ammo_84mm_ball" to 1), heavy.fallen(), "A rocket weighs more than a medkit")
+        val tie = changePack(1, soldier(Calibre.MM40 to 4, Calibre.MM556 to 150, Calibre.MM9 to 120), Stack("c4", 1))
+        assertEquals(listOf("c4" to 1), tie.fallen())
+    }
+
+    @Test
+    fun `Pack · the first pack leaves nothing behind`() {
+        val soldier = soldier()
+        val world = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier, nextId = 100)
+        Rules.BASE.step(world, Input(take = world.addItem("pack2", soldier.pos)))
+        assertEquals(2 to emptyList<Item>(), soldier.pack to world.items.toList())
     }
 }

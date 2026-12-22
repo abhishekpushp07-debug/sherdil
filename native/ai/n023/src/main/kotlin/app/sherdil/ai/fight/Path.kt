@@ -1,7 +1,16 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.between
 import app.sherdil.rules.distance
+import app.sherdil.rules.forward
+import app.sherdil.rules.length
+import app.sherdil.rules.lineOfSight
+import app.sherdil.rules.minus
+import app.sherdil.rules.row
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -9,13 +18,46 @@ import kotlin.math.roundToInt
 
 /** A way to walk, from the first point to the last in straight legs. */
 class Path(val points: List<Vec2>) {
-    val metres get() = points.zipWithNext(::distance).sum()
+    val metres = points.zipWithNext(::distance).sum()
+
+    /** The place this many metres along the way. */
+    fun at(metres: Double): Vec2 {
+        var left = metres
+        for ((from, to) in points.zipWithNext()) {
+            val leg = distance(from, to)
+            if (left < leg) return between(from, to, left / leg)
+            left -= leg
+        }
+        return points.last()
+    }
 }
 
 /** The shortest way round the cover, or null when there is none. */
 fun findPath(grid: Grid, from: Vec2, to: Vec2): Path? = PathSearch().run {
     begin(grid, from, to)
-    advance(Int.MAX_VALUE)
+    advance(null, Int.MAX_VALUE)
+    path
+}
+
+/** The way that keeps a man out of sight of the threat, or the shortest one when hiding makes it half as long again. */
+fun coveredPath(world: World, from: Vec2, to: Vec2, threat: Vec2): Path? = PathSearch().run {
+    begin(gridOf(world), from, to, threat)
+    advance(world, Int.MAX_VALUE)
+    path
+}
+
+/** A man whose front a foe keeps out of: where he was last seen and which way he looked. */
+data class Avoid(val at: Vec2, val heading: Double) {
+    internal fun digest(into: Digest) = with(into) {
+        add(at)
+        add(heading)
+    }
+}
+
+/** The way that best keeps out of the front and the sight of someone, however long it is. */
+fun findPath(world: World, from: Vec2, to: Vec2, avoid: Avoid): Path? = PathSearch().run {
+    begin(gridOf(world), from, to, avoid = avoid)
+    advance(world, Int.MAX_VALUE)
     path
 }
 
@@ -26,11 +68,35 @@ private const val SLANTED = 99
 /** The way back from a cell where the search began. */
 private const val START: Byte = 8
 
-/** One A-star search that can stop after any node and go on later. It keeps its memory for the next search. */
+/** A covered way must be shorter than this many times the plain one. */
+private const val LONGEST_DETOUR = 1.5
+
+/** How many hidden metres one metre is worth in view, and in front of the man to avoid. */
+private const val IN_VIEW = 3
+private const val IN_FRONT = 6
+private const val FRONT_METRES = 25.0
+private const val COS_FRONT = 0.5
+
+/** One look costs the budget as much as this many nodes. The evidence of N023.04 has the measurement. */
+private const val LOOK = 2
+
+/** Beginning a search costs as much as this many nodes, even when the answer is known at once. */
+internal const val BEGINNING = 25
+
+/**
+ * One A-star search that can stop after any node and go on later. It keeps its memory for the next search.
+ * With a threat it first finds the shortest way, then counts how much of it the threat can see, then looks for a better hidden one.
+ * With someone to avoid it looks for the hidden way at once.
+ */
 internal class PathSearch {
+    private enum class Stage { SHORTEST, LOOKING, HIDDEN }
+
     private lateinit var grid: Grid
     private lateinit var from: Vec2
     private lateinit var to: Vec2
+    private var threat: Vec2? = null
+    private var avoid: Avoid? = null
+    private var starts = emptyList<Int>()
     private var goals = emptyList<Int>()
     private var goalCell = 0
 
@@ -41,10 +107,20 @@ internal class PathSearch {
     private var round = 0
     private var seen = IntArray(0)
     private var cost = IntArray(0)
+
+    /** The way so far, without what being seen adds to its cost. */
+    private var length = IntArray(0)
     private var cameBy = ByteArray(0)
     private val frontier = Frontier()
 
-    /** Nodes opened since the beginning. */
+    private var stage = Stage.SHORTEST
+    private var longest = Int.MAX_VALUE
+
+    /** Metres of the shortest way looked at, and how many of them the threat can see. */
+    private var looked = 0
+    private var inView = 0
+
+    /** Nodes opened so far, with the beginning and every look at their own price. */
     var spent = 0
         private set
     var finished = false
@@ -52,58 +128,139 @@ internal class PathSearch {
     var path: Path? = null
         private set
 
-    fun begin(grid: Grid, from: Vec2, to: Vec2) {
+    fun begin(grid: Grid, from: Vec2, to: Vec2, threat: Vec2? = null, avoid: Avoid? = null) {
         this.grid = grid
         this.from = from
         this.to = to
-        spent = 0
-        if (grid.clear(from, to)) return finish(Path(listOf(from, to)))
-        val starts = grid.cellsAround(from)
-        val ends = grid.cellsAround(to).filter { end -> starts.any { grid.area(it) == grid.area(end) } }
-        if (ends.isEmpty()) return finish(null)
-        goalCell = grid.cellAt(to)
-        goals = if (goalCell in ends) listOf(goalCell) else ends
-        leeway = if (goalCell in ends) 0 else 1
+        this.threat = threat
+        this.avoid = avoid
+        spent = BEGINNING
         finished = false
         path = null
+        findEnds()
+        when {
+            avoid != null && goals.isNotEmpty() -> openAll(Stage.HIDDEN, Int.MAX_VALUE)
+            grid.clear(from, to) -> found(Path(listOf(from, to)))
+            goals.isEmpty() -> finished = true
+            else -> openAll(Stage.SHORTEST, Int.MAX_VALUE)
+        }
+    }
+
+    private fun findEnds() {
+        val near = grid.cellsAround(from)
+        val far = grid.cellsAround(to)
+        starts = ends(from, near.filter { cell -> far.any { grid.area(it) == grid.area(cell) } })
+        goals = ends(to, far.filter { cell -> near.any { grid.area(it) == grid.area(cell) } })
+        goalCell = grid.cellAt(to)
+        leeway = if (goalCell in goals) 0 else 1
+    }
+
+    /** His own cell if it will do, or else its neighbours. */
+    private fun ends(at: Vec2, cells: List<Int>) = grid.cellAt(at).let { own -> if (own in cells) listOf(own) else cells }
+
+    private fun openAll(stage: Stage, longest: Int) {
+        this.stage = stage
+        this.longest = longest
         if (seen.size != grid.cells) {
             seen = IntArray(grid.cells)
             cost = IntArray(grid.cells)
+            length = IntArray(grid.cells)
             cameBy = ByteArray(grid.cells)
             round = 0
         }
         round++
         frontier.clear()
-        for (cell in starts) reach(cell, (distance(from, grid.centre(cell)) * STRAIGHT).roundToInt(), START)
-    }
-
-    private fun finish(found: Path?) {
-        path = found
-        finished = true
-    }
-
-    /** Goes on until this many nodes are spent since the beginning, or until it is finished. */
-    fun advance(until: Int) {
-        while (!finished && spent < until) {
-            if (frontier.isEmpty) return finish(null)
-            val cell = frontier.cell
-            val stale = frontier.cost != cost[cell]
-            frontier.removeFirst()
-            if (stale) continue
-            spent++
-            if (cell in goals) return finish(Path(corners(cell)))
-            for (way in 0 until 8) if (grid.leads(cell, way)) {
-                reach(grid.neighbour(cell, way), cost[cell] + if (way % 2 == 0) STRAIGHT else SLANTED, way.toByte())
-            }
+        for (cell in starts) {
+            val metres = (distance(from, grid.centre(cell)) * STRAIGHT).roundToInt()
+            reach(cell, metres, metres, START)
         }
     }
 
-    private fun reach(cell: Int, atCost: Int, way: Byte) {
+    /** The shortest way is known. Without a threat that is the answer. */
+    private fun found(shortest: Path) {
+        path = shortest
+        finished = threat == null
+        stage = Stage.LOOKING
+        looked = 0
+        inView = 0
+    }
+
+    /** Goes on until this much is spent since the beginning, or until it is finished. Only a search with a threat needs the world. */
+    fun advance(world: World?, until: Int) {
+        while (!finished) {
+            // Nothing is begun without room for a look, so the budget holds exactly.
+            if (spent + (if (stage == Stage.SHORTEST) 1 else 1 + LOOK) > until) return
+            if (stage == Stage.LOOKING) look(checkNotNull(world)) else open(world)
+        }
+    }
+
+    /** What each metre from this place costs. The higher price counts alone, so the front needs no look. */
+    private fun price(world: World, at: Vec2) = when {
+        avoid?.let { isAhead(it, at) } == true -> IN_FRONT
+        isSeen(world, at) -> IN_VIEW
+        else -> 1
+    }
+
+    /** The edges count as in front. */
+    private fun isAhead(avoid: Avoid, at: Vec2): Boolean {
+        val away = at - avoid.at
+        val look = forward(avoid.heading)
+        return away.length <= FRONT_METRES && away.x * look.x + away.y * look.y >= away.length * COS_FRONT - 1e-9
+    }
+
+    private fun isSeen(world: World, at: Vec2): Boolean {
+        spent += LOOK
+        return lineOfSight(world, checkNotNull(avoid?.at ?: threat), Stance.STAND.row.eyes, at, Stance.STAND.row.eyes)
+    }
+
+    /** Looks at the next metre of the shortest way. */
+    private fun look(world: World) {
+        val shortest = checkNotNull(path)
+        when {
+            // The last check is in metres. The ends of a path can be a little shorter than their cells, so the search may go a little further.
+            looked < shortest.metres -> if (isSeen(world, shortest.at((looked++).toDouble()))) inView++
+            inView == 0 || goals.isEmpty() -> finished = true
+            else -> openAll(Stage.HIDDEN, (shortest.metres * LONGEST_DETOUR * STRAIGHT).toInt() + 2 * SLANTED)
+        }
+    }
+
+    private fun open(world: World?) {
+        if (frontier.isEmpty) {
+            finished = true
+            return
+        }
+        val cell = frontier.cell
+        val stale = frontier.cost != cost[cell]
+        frontier.removeFirst()
+        if (stale) return
+        spent++
+        if (cell in goals) return reached(cell)
+        val price = if (stage == Stage.HIDDEN) price(checkNotNull(world), grid.centre(cell)) else 1
+        for (way in 0 until 8) if (grid.leads(cell, way)) {
+            val step = if (way % 2 == 0) STRAIGHT else SLANTED
+            reach(grid.neighbour(cell, way), cost[cell] + step * price, length[cell] + step, way.toByte())
+        }
+    }
+
+    private fun reached(goal: Int) {
+        val way = Path(corners(goal))
+        if (stage == Stage.SHORTEST) return found(way)
+        finished = true
+        val shortest = path
+        val better = shortest == null || way.metres < shortest.metres * LONGEST_DETOUR &&
+            cost[goal] < (shortest.metres + (IN_VIEW - 1) * inView) * STRAIGHT
+        if (better) path = way
+    }
+
+    private fun reach(cell: Int, atCost: Int, atLength: Int, way: Byte) {
         if (seen[cell] == round && cost[cell] <= atCost) return
+        val rest = atLeast(cell)
+        if (atLength + rest > longest) return
         seen[cell] = round
         cost[cell] = atCost
+        length[cell] = atLength
         cameBy[cell] = way
-        frontier.add(cell, atCost, atLeast(cell))
+        frontier.add(cell, atCost, rest)
     }
 
     /** The least that the rest of the way can cost. */
