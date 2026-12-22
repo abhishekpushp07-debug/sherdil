@@ -62,6 +62,24 @@ function missionId(key: string): boolean {
   return Number.isSafeInteger(id) && id > 0 && String(id) === key;
 }
 
+export function recordStars(save: Save, mission: number, stars: number): Save {
+  if (!count(mission) || mission === 0 || !count(stars) || stars > 3 || stars <= (save.stars[mission] ?? 0)) {
+    return { ...save };
+  }
+  return { ...save, stars: { ...save.stars, [mission]: stars } };
+}
+
+/** A time of zero records kills without replacing a winning time. */
+export function recordBest(save: Save, mission: number, time: number, kills: number): Save {
+  if (!count(mission) || mission === 0 || !seconds(time) || !count(kills)) return { ...save };
+  const previous = save.best[mission];
+  let bestSeconds = previous?.seconds ?? 0;
+  if (time > 0 && (bestSeconds === 0 || time < bestSeconds)) bestSeconds = time;
+  const bestKills = Math.max(previous?.kills ?? 0, kills);
+  if (previous?.seconds === bestSeconds && previous.kills === bestKills) return { ...save };
+  return { ...save, best: { ...save.best, [mission]: { seconds: bestSeconds, kills: bestKills } } };
+}
+
 function validStars(value: unknown): value is Save['stars'] {
   return record(value) && Object.entries(value).every(([id, stars]) =>
     missionId(id) && count(stars) && stars <= 3);

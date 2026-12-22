@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save } from '../../src/app/save.ts';
+import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
@@ -241,6 +241,28 @@ test('new profiles never share mutable progress, inventory or settings', () => {
   a.seen.push('tutorial');
   a.sound = false;
   assert.deepEqual(b, untouched);
+});
+
+test('save rule: stars', () => {
+  const empty = newSave();
+  const high = recordStars(empty, 1, 3);
+  const worse = recordStars(high, 1, 1);
+  assert.deepEqual(empty.stars, {});
+  assert.deepEqual(worse.stars, { 1: 3 });
+  assert.notEqual(worse, high);
+  assert.deepEqual(recordStars(high, Infinity, 3).stars, high.stars);
+  assert.deepEqual(recordStars(high, 2, 4).stars, high.stars);
+
+  const best = recordBest(high, 1, 45.5, 20);
+  assert.deepEqual(high.best, {});
+  const weaker = recordBest(best, 1, 60, 15);
+  assert.deepEqual(weaker.best, best.best);
+  assert.notEqual(weaker, best);
+  assert.deepEqual(recordBest(best, 1, 40.25, 18).best, { 1: { seconds: 40.25, kills: 20 } });
+  assert.deepEqual(recordBest(best, 1, 0, 23).best, { 1: { seconds: 45.5, kills: 23 } });
+  const untimed = recordBest(high, 2, 0, 5);
+  assert.deepEqual(recordBest(untimed, 2, 50, 4).best, { 2: { seconds: 50, kills: 5 } });
+  assert.deepEqual(recordBest(best, 1, NaN, 25).best, best.best);
 });
 
 const prototype = { stars: { 1: 0, 2: 3, 11: 2 }, blood: false, lang: 2 };

@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.13 [ASTRA] [T1] Add the migrate step chain (repaired)
 - [x] P016.14 [SOL] [T1] Build the migration test harness
 - [x] P016.26 [SOL] [T1] Distinguish reset from first launch in the save samples
-- [ ] P016.15 [SOL] [T1] Make sure stars never go down
+- [x] P016.15 [SOL] [T1] Make sure stars never go down
 - [ ] P016.16 [SOL] [T1] Keep coins from ever going negative
 - [ ] P016.17 [SOL] [T1] Never overwrite a medal date
 - [ ] P016.18 [SOL] [T1] Update totals when a mission ends
