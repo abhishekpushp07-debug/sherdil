@@ -253,4 +253,31 @@ class PackTest {
         Rules.BASE.step(world, Input(take = world.addItem("pack2", soldier.pos)))
         assertEquals(2 to emptyList<Item>(), soldier.pack to world.items.toList())
     }
+
+    /** What is left in the pack and what lies on the ground after one drop. */
+    private fun split(soldier: Soldier, itemId: String, count: Int): Pair<List<Int>, List<Int>> {
+        val calibre = itemRow(itemId)?.calibre
+        val world = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier, nextId = 100)
+        Rules.BASE.step(world, Input(dropPack = DropPack(itemId, count)))
+        val packed = if (calibre != null) listOf(soldier.ammo[calibre]) else soldier.bag.map { it.count }
+        return packed to world.items.map { it.count }
+    }
+
+    @Test
+    fun `Pack · part of a stack can be dropped`() {
+        fun rounds() = soldier(Calibre.MM556 to 90)
+        assertEquals(listOf(60) to listOf(30), split(rounds(), "ammo_5.56_ball", 30))
+        assertEquals(listOf(0) to listOf(90), split(rounds(), "ammo_5.56_ball", 91), "More than he has drops all")
+        assertEquals(listOf(0) to listOf(90), split(rounds(), "ammo_5.56_ball", Int.MAX_VALUE))
+
+        fun bag(vararg stacks: Stack) = soldier().also { it.bag += stacks }
+        assertEquals(listOf(3) to listOf(2), split(bag(Stack("bandage", 5)), "bandage", 2))
+        assertEquals(listOf(4) to listOf(3), split(bag(Stack("bandage", 5), Stack("bandage", 2)), "bandage", 3), "One pile from two stacks")
+        assertEquals(emptyList<Int>() to listOf(7), split(bag(Stack("bandage", 5), Stack("bandage", 2)), "bandage", 9))
+        assertEquals(listOf(1, 1) to listOf(3), split(bag(Stack("frag", 4), Stack("smoke", 1)), "frag", 3), "Only the thing he names")
+        for (count in listOf(0, -1, Int.MIN_VALUE)) {
+            assertEquals(listOf(5) to emptyList(), split(bag(Stack("bandage", 5)), "bandage", count))
+            assertEquals(listOf(90) to emptyList(), split(rounds(), "ammo_5.56_ball", count))
+        }
+    }
 }
