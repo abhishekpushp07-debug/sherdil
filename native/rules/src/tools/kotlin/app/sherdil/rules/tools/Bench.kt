@@ -23,6 +23,7 @@ fun main(args: Array<String>) {
         Rules.BASE.step(world, input)
         if (step >= 0) times[step] = System.nanoTime() - start
     }
+    check(world.tick == (WARM_UP + SAMPLES).toLong()) { "The run ended at tick ${world.tick}, so later samples are empty" }
     val slow = p99(times) / 1e6
     println("Crowd step p99: %.4f ms over %d warmed steps, limit %.4f ms".format(slow, SAMPLES, limit))
     if (slow >= limit) exitProcess(1)

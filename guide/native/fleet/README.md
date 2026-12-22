@@ -56,6 +56,18 @@ Other builds use the same wrapper: `native/rules/gradlew -p native/ai :n021:test
 | N026 | morale, surrender, tying, izzat; `Rules.withMorale()` |
 | N027 | difficulty, intensity, near and far foes; `Rules.withDirector()` |
 
+Agreed after the start, because the director (N027) sits above the other enemy phases and can only write to state that they own:
+
+| Phase | Provides for N027 |
+|---|---|
+| N021 | `Senses.of(world)[foe].far`, writable, copied and in the digest. A far foe skips sight and still hears on the same tick. |
+| N022 to N026 | Skip a foe whose `far` is true: no states, paths, guns or squad work. |
+| N023 | `tuned(kind, difficulty)`: a foe's reaction, skill and damage factor. It is the one place where difficulty applies. |
+| N024 | `Pressure.of(world).hold`. While it is true, no new flank, push or grenade starts. Running ones finish. |
+| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. `arrive(world, squad, at)` places it. Only the director calls it. |
+
+The clock asks for the player's input once for each tick that is really played: `GameClock.advance(nanos, { tick -> input })`.
+
 When you need something that is not merged yet, first fetch its branch and merge it into yours. If it does not exist, write against the signature above with a small fake in your test, and note the pocket as waiting for a rerun.
 
 ## One pocket at a time
