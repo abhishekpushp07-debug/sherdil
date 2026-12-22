@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P067.01 [SOL] [T1] Check the mission record
 - [x] P067.02 [SOL] [T1] Check the map is fair
 - [x] P067.03 [SOL] [T1] Test the goal rule here (repaired)
-- [ ] P067.04 [SOL] [T1] Test the weather here
+- [x] P067.04 [SOL] [T1] Test the weather here (repaired)
 - [ ] P067.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P067.06 [SOL] [T1] Test crates and radio times
 - [ ] P067.07 [SOL] [T1] Check the four strings
@@ -58,7 +58,7 @@ If stuck: Copy the mission and empty its waves; never change the shared record.
 ### P067.04  Test the weather here   [SOL] [T1]
 Goal:   A test proves the march of this mission use their written values.
 Read:   src/core/goals.ts, src/core/combat.ts
-Change: test/rules/mission-16.test.ts
+Change: test/rules/mission-06.test.ts, test/rules/mission-16.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m16: weather". 2. Assert march is on. 3. March: assert an enemy more than 120 px from the soldier moves south, not toward him.
 Check:  npm run test:one -- "m16: weather"
 Expect: 1 pass, 0 fail

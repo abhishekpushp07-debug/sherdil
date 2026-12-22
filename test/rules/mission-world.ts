@@ -9,6 +9,7 @@ import { STRINGS } from '../../src/core/data/strings.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { PLAYER } from '../../src/core/data/arsenal.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import type { EnemyKind, Input, MissionDef, PickupKind } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
@@ -238,4 +239,14 @@ export function assertBridgeGrace(mission: MissionDef): void {
   assert.equal(w.status, 'lost');
   assert.ok(w.goal.outside > goal.graceSeconds);
   assert.equal(w.goal.leaks, 0);
+}
+
+export function assertMarch(mission: MissionDef): void {
+  const w = worldWithoutWaves(mission);
+  assert.equal(w.m.modifiers.march, true);
+  const pos = { x: w.p.pos.x + 180, y: w.p.pos.y + 240 };
+  const enemy = spawn(w, 'sipahi', pos, 0, false);
+  updateEnemies(w);
+  assert.equal(enemy.pos.x, pos.x);
+  assert.ok(enemy.pos.y > pos.y);
 }
