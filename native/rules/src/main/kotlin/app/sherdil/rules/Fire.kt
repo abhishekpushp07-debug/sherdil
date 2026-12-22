@@ -1,7 +1,6 @@
 package app.sherdil.rules
 
 import kotlin.math.PI
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -9,13 +8,13 @@ private const val MOST_BLOOM = 0.6
 
 /** A gun steadies after this many shot intervals without a shot. */
 private const val CALM_INTERVALS = 1.5
-private const val LOW_MAGAZINE = 0.25
 
 /** A round that misses lands this far from the target, in metres. */
 private const val MISS_NEAR = 0.5
 private const val MISS_FAR = 2.0
 
-internal fun recover(gun: Gun) {
+/** One tick of steadying, for a gun whose trigger nobody touches. */
+fun recover(gun: Gun) {
     if (gun.weapon.rpm == 0.0 || gun.bloom <= 0.0) return
     gun.bloomIdleTicks++
     // Compare whole ticks, so rounding never moves the start of recovery.
@@ -23,14 +22,21 @@ internal fun recover(gun: Gun) {
     gun.bloom = max(0.0, gun.bloom - gun.weapon.bloomRecovery * DT)
 }
 
-/** One tick of the trigger. It calls shot for each round that leaves, and stops when shot answers false. */
-internal fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
+/** A burst cut short still owes its whole pause, counted from its last round. Otherwise tapping would beat the authored rate. */
+private fun cutBurst(gun: Gun) {
+    if (gun.burstShots == 0) return
+    gun.burstShots = 0
+    gun.cooldown += gun.weapon.burstPause - 60 / gun.weapon.rpm
+}
+
+/** One tick of the trigger, which also steadies the gun. It calls shot for each round that leaves, and stops when shot answers false. */
+fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
     val weapon = gun.weapon
     recover(gun)
     gun.cooldown -= DT
     if (!held || weapon.rpm == 0.0) {
+        cutBurst(gun)
         gun.cooldown = max(0.0, gun.cooldown)
-        gun.burstShots = 0
         return 0
     }
     var fired = 0
@@ -56,8 +62,7 @@ private fun chooseMode(world: World, gun: Gun) {
     val mode = world.controls.mode ?: return
     if (mode == gun.mode || mode !in gun.weapon.modes) return
     gun.mode = mode
-    gun.burstShots = 0
-    gun.cooldown = 0.0
+    cutBurst(gun)
 }
 
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
@@ -65,22 +70,34 @@ internal fun fire(world: World) {
     val soldier = world.soldier
     soldier.gun?.let { chooseMode(world, it) }
     settle(world)
+    for (slot in Slot.entries) if (slot != soldier.hand) soldier[slot]?.let(::recover)
     val gun = soldier.gun ?: return
+    if (blindFire(world, gun)) return
     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
     else soldier.aim.target?.let(world::foe)?.takeIf {
         it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit
     }
-    val chance = if (foe == null) 0.0 else hitChance(world, soldier, foe, gun.weapon, gun.bloom)
-    if (foe == null || chance <= 0.0 || chance < gun.weapon.fireAt) {
+    val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
+    if (foe == null || aim <= 0.0 || aim < gun.weapon.fireAt) {
         trigger(gun, held = false)
         return
     }
-    val low = floor(gun.weapon.magazine * LOW_MAGAZINE).toInt()
+    // The two differ only for a man who peeks, so nobody else is looked at twice.
+    val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom) else aim
+    fireOn(world, gun, soldier, foe, chance)
+}
+
+/** Fires as fast as the gun allows. The shooter is the soldier, or a stand-in where he holds his gun out of cover. */
+internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: Double) {
     trigger(gun, held = true) {
         cancelReload(world)
+        val wasLow = gun.low
         gun.rounds--
-        shootAt(world, soldier, gun.weapon, foe, chance)
-        if (gun.weapon.magazine > 1 && gun.rounds == low) world.events += Event.LowMagazine(gun.weapon, low)
+        shootAt(world, shooter, gun.weapon, foe, chance, gun.serial)
+        if (gun.low && !wasLow && !gun.warned) {
+            gun.warned = true
+            world.events += Event.LowMagazine(gun.weapon, gun.rounds)
+        }
         if (gun.rounds == 0) {
             gun.burstShots = 0
             world.events += Event.Dry(gun.weapon)
@@ -89,13 +106,15 @@ internal fun fire(world: World) {
     }
 }
 
-/** Sends one round. Every shot draws once for accuracy, and a miss draws twice more for where it lands. */
-fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double) {
+/** Sends one round. It draws once for accuracy, twice more for where a miss lands, and once for the head when it reaches him. */
+fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double, gun: Long? = null) {
     val from = shooter.pos
     val to = target.pos
     world.events += Event.Shot(shooter.id, weapon, from, to, target.id)
     world.events += Event.Noise(shooter.id, from, weapon.noise)
-    if (world.rng.next() >= chance) {
+    val damage = damageAt(weapon, distance(from, to), heightFactor(world, from, to))
+    // A round that has lost all its force falls short, however well it was aimed.
+    if (world.rng.next() >= chance || damage <= 0.0) {
         val angle = world.rng.next() * 2 * PI
         val at = to + forward(angle) * world.rng.between(MISS_NEAR, MISS_FAR)
         world.events += Event.Miss(shooter.id, weapon, target.id, at)
@@ -103,16 +122,14 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         return
     }
     val path = bulletPath(world, from, shooter.eyes, to, target.eyes, weapon.penetration)
+    // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
+    for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     if (path.stoppedAt != null) {
         val at = between(from, to, path.stoppedAt)
         world.events += Event.Miss(shooter.id, weapon, target.id, at)
         world.events += Event.Impact(at, path.crossed.last().kind.material)
         return
     }
-    val damage = weapon.damage * path.scale
-    target.hp = max(0.0, target.hp - damage)
-    world.events += Event.Hit(shooter.id, weapon, target.id, to, damage)
-    if (target.hp > 0.0) return
-    world.events += Event.Kill(shooter.id, weapon, target.id, to)
-    forget(world, target.id)
+    val head = world.rng.next() < headChance(shooter, weapon)
+    applyHit(world, Hit(target.id, damage, Cause.BULLET, from, shooter.id, weapon, gun, head, path.scale))
 }

@@ -1,0 +1,411 @@
+package app.sherdil.rules
+
+import app.sherdil.rules.scenarios.SCENARIOS
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LootTest {
+    @Test
+    fun `Loot · every design item has a row`() {
+        val design = Design.table("items").asJsonArray.map { it.asJsonObject }.map { row ->
+            val words = listOf("id", "kind", "tier").map { row.need(it).asString }
+            words to listOf(row.number("weight"), row.number("stack"))
+        }
+        assertEquals(77, design.size)
+        assertEquals(design, ITEM_ROWS.map { listOf(it.id, it.kind.id, it.tier.id) to listOf(it.weight, it.stack.toDouble()) })
+        for (row in ITEM_ROWS) assertEquals(row, itemRow(row.id), "${row.id} is found by its id")
+    }
+
+    @Test
+    fun `Loot · papers and keys weigh nothing and a wrong id has no row`() {
+        for ((id, kind) in listOf("intel" to ItemKind.INTEL, "key" to ItemKind.KEY)) {
+            val row = itemRow(id)
+            assertEquals(listOf(kind, 0.0, Tier.AAM, 1), listOf(row?.kind, row?.weight, row?.tier, row?.stack))
+        }
+        for (id in listOf("banana", "", "Bandage", "ammo_5.56", "ammo_9mm_ap")) assertNull(itemRow(id), id)
+    }
+
+    @Test
+    fun `Loot · every round knows its calibre and nothing else has one`() {
+        for (row in ITEM_ROWS) {
+            assertEquals(row.id.takeIf { row.kind == ItemKind.AMMO }?.split("_")?.get(1), row.calibre?.id, row.id)
+        }
+    }
+
+    private val range = SCENARIOS.getValue("range")()
+
+    private fun problems(vararg items: ScenarioItem) = range.copy(items = items.toList()).problems()
+
+    @Test
+    fun `Loot · a scenario with an unknown item is refused`() {
+        val here = Vec2(31.0, 110.0)
+        assertEquals(emptyList(), range.problems())
+        assertEquals(
+            listOf("Item 3 has the unknown id banana", "Item 4 needs a count of 1 or more"),
+            problems(ScenarioItem(3, "banana", here), ScenarioItem(4, "bandage", here, count = 0)),
+        )
+        assertEquals(1, problems(ScenarioItem(3, "bandage", here, count = -1)).size)
+        assertEquals(emptyList(), problems(ScenarioItem(3, "intel", here), ScenarioItem(4, "ammo_5.56_ball", here, count = 200)))
+    }
+
+    @Test
+    fun `Loot · one scenario item is never two guns`() {
+        val here = Vec2(31.0, 110.0)
+        assertEquals(emptyList(), problems(ScenarioItem(3, "ak", here)))
+        assertEquals(listOf("Item 3 is a weapon, so its count must be 1"), problems(ScenarioItem(3, "ak", here, count = 2)))
+    }
+
+    private val rules = Rules.BASE
+
+    /** The range without its foes, and with only these things on the ground. The soldier stands at 30, 110. */
+    private fun world(vararg items: ScenarioItem) = range.copy(items = items.toList(), foes = emptyList()).world(seed = 7)
+
+    private fun lying(id: Long, itemId: String, metresEast: Double, count: Int = 1) =
+        ScenarioItem(id, itemId, Vec2(30.0 + metresEast, 110.0), count)
+
+    private fun World.ground() = items.map { Triple(it.id, it.itemId, it.count) }
+
+    private fun World.stacks() = soldier.bag.map { it.itemId to it.count }
+
+    private fun World.picked() = events.filterIsInstance<Event.Picked>()
+
+    @Test
+    fun `Loot · a take reaches 2 metres`() {
+        val world = world(lying(3, "bandage", 1.9), lying(4, "bandage", 2.1))
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf("bandage" to 1), world.stacks())
+        assertEquals(listOf(Event.Picked("bandage", 1)), world.picked())
+        rules.step(world, Input())
+        rules.step(world, Input(take = 4))
+        assertEquals(listOf(Triple(4L, "bandage", 1)), world.ground())
+        assertEquals(emptyList(), world.picked())
+    }
+
+    @Test
+    fun `Loot · exactly 2 metres is in reach and a broken place is not`() {
+        fun taken(at: Vec2): Boolean {
+            val world = world(lying(3, "bandage", 1.0), lying(4, "ak", 1.0))
+            for (item in world.items) item.pos = at
+            rules.step(world, Input(take = 3))
+            rules.step(world, Input())
+            rules.step(world, Input(take = 4))
+            assertTrue(world.items.size in listOf(0, 2), "A gun and a bandage have the same reach")
+            return world.items.isEmpty()
+        }
+        assertEquals(listOf(true, false, false), listOf(Vec2(32.0, 110.0), Vec2(32.01, 110.0), Vec2(Double.NaN, 110.0)).map(::taken))
+    }
+
+    @Test
+    fun `Loot · a take puts rounds in the reserve and leaves the rest lying`() {
+        val world = world(lying(3, "ammo_5.56_ap", 1.5, count = 100))
+        rules.step(world, Input(take = 3))
+        assertEquals(134, world.soldier.ammo[Calibre.MM556], "44 rounds of 0.5 go into the 22.2 points that were free")
+        assertEquals(listOf(Triple(3L, "ammo_5.56_ap", 56)), world.ground())
+        assertEquals(Vec2(31.5, 110.0), world.items.single().pos)
+        assertEquals(listOf(Event.Picked("ammo_5.56_ap", 44)), world.picked())
+    }
+
+    @Test
+    fun `Loot · one press takes one thing and the next needs a release`() {
+        val world = world(lying(3, "bandage", 0.5), lying(4, "frag", 0.6), lying(5, "ak", 0.7), lying(6, "smg", 0.8))
+        for (id in listOf(3L, 3L, 4L, 5L, 6L)) rules.step(world, Input(take = id))
+        assertEquals(listOf(4L, 5L, 6L), world.items.map { it.id }, "The button slid to a neighbour")
+        rules.step(world, Input())
+        rules.step(world, Input(take = 5))
+        rules.step(world, Input(take = 6))
+        assertEquals(listOf(4L, 6L), world.items.map { it.id })
+        rules.step(world, Input())
+        rules.step(world, Input(take = 4))
+        assertEquals(listOf("bandage" to 1, "frag" to 1), world.stacks())
+    }
+
+    @Test
+    fun `Loot · a held press that was refused is not tried again`() {
+        val world = world(lying(3, "medkit", 0.5))
+        world.soldier.bag += Stack("dhaal", 1)
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf(Event.PackRefused("medkit", Refusal.HEAVY)), world.events.filterIsInstance<Event.PackRefused>())
+        world.soldier.bag.clear()
+        repeat(5) { rules.step(world, Input(take = 3)) }
+        assertEquals(emptyList(), world.stacks())
+    }
+
+    @Test
+    fun `Loot · a wrong id, a dead hand and a worn thing move nothing into the bag`() {
+        val things = arrayOf(lying(3, "bandage", 0.5), lying(4, "vest1", 0.5), lying(5, "helmet1", 0.5), lying(6, "pack1", 0.5), lying(7, "khukri", 0.5))
+        for (id in listOf(-1L, 0L, 4L, 5L, 6L, 7L, 999L, Long.MAX_VALUE)) {
+            val world = world(*things)
+            rules.step(world, Input(take = id))
+            assertEquals(emptyList(), world.stacks(), "$id")
+        }
+        val dead = world(*things)
+        rules.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.step(dead, Input(take = 3))
+        assertEquals(5, dead.items.size)
+    }
+
+    @Test
+    fun `Loot · nearest item in reach is offered`() {
+        val world = world(lying(3, "bandage", 1.5), lying(4, "bandage", 0.8), lying(5, "bandage", 2.5))
+        assertEquals(4L, offeredItem(world)?.id)
+        world.items.removeAll { it.id != 5L }
+        assertNull(offeredItem(world))
+        world.items.single().pos = Vec2(32.0, 110.0)
+        assertEquals(5L, offeredItem(world)?.id, "Exactly 2 metres is in reach")
+        world.items.single().pos = Vec2(Double.NaN, 110.0)
+        assertNull(offeredItem(world))
+    }
+
+    @Test
+    fun `Loot · rounds that walking over would take are not offered`() {
+        fun offer(itemId: String, metres: Double, change: Soldier.() -> Unit = {}) =
+            world(lying(3, itemId, metres), lying(4, "bandage", 1.9)).also { it.soldier.change() }.let(::offeredItem)?.itemId
+        assertEquals("bandage", offer("ammo_5.56_ball", 0.5))
+        assertEquals("bandage", offer("ammo_5.56_ap", 1.5), "He only has to walk one step further")
+        assertEquals("bandage", offer("ammo_5.56_ball", 0.5) { hand = Slot.KHUKRI }, "The gun on his back counts")
+        assertEquals("bandage", offer("ammo_9mm_ball", 0.5))
+        assertEquals("ammo_5.56_ball", offer("ammo_5.56_ball", 0.5) { pack = 3; ammo.add(Calibre.MM556, 60) }, "At the carry limit")
+        assertEquals("ammo_5.56_ball", offer("ammo_5.56_ball", 0.5) { bag += Stack("medkit", 2) }, "Too heavy")
+        assertEquals("ammo_7.62_ball", offer("ammo_7.62_ball", 0.5), "No gun of his fires it")
+        assertEquals("ammo_9mm_ball", offer("ammo_9mm_ball", 0.5) { this[Slot.SIDE] = null })
+    }
+
+    @Test
+    fun `Loot · equal distance goes to the lowest id and the offer changes nothing`() {
+        val world = world(lying(9, "frag", 1.0), lying(3, "smoke", -1.0), lying(5, "bandage", 1.0))
+        val before = world.fingerprint()
+        assertEquals(3L, offeredItem(world)?.id)
+        world.items.reverse()
+        assertEquals(3L, offeredItem(world)?.id)
+        world.items.reverse()
+        assertEquals(before, world.fingerprint())
+    }
+
+    @Test
+    fun `Loot · guns and gear are offered, a khukri never, and a dead man nothing`() {
+        for (id in listOf("ak", "pistol", "vest1", "helmet3", "pack2", "intel", "key")) assertEquals(id, offeredItem(world(lying(3, id, 1.0)))?.itemId)
+        val world = world(lying(3, "khukri", 0.5), lying(4, "bandage", 1.0))
+        assertEquals("bandage", offeredItem(world)?.itemId)
+        world.soldier.hp = 0.0
+        assertNull(offeredItem(world))
+    }
+
+    @Test
+    fun `Loot · a scenario gun comes loaded`() {
+        for (weapon in Weapon.entries - Weapon.KHUKRI) {
+            val world = world(lying(3, weapon.id, 1.0), lying(4, weapon.id, 9.0))
+            for (slot in listOf(Slot.LONG0, Slot.SIDE)) world.soldier[slot] = null
+            rules.step(world, Input(take = 3))
+            val gun = Slot.entries.firstNotNullOf { world.soldier[it] }
+            assertEquals(listOf(weapon, weapon.magazine, weapon.firstMode), listOf(gun.weapon, gun.rounds, gun.mode), weapon.id)
+            assertEquals(listOf(0.0, 0.0), listOf(gun.bloom, gun.cooldown), "${weapon.id} is ready to fire")
+            assertEquals(2, setOf(gun.serial, world.items.single().gun?.serial).size, "Two guns of one model are two guns")
+            assertTrue(gun.serial !in listOf(0L, 3L, 4L))
+        }
+        assertEquals(1, world(lying(3, "khukri", 1.0)).items.count { it.gun == null }, "A blade is no gun")
+    }
+
+    private fun World.trades() = events.filter { it is Event.Dropped || it is Event.Picked }
+
+    @Test
+    fun `Loot · a swap keeps the dropped gun whole`() {
+        val world = world(lying(3, "ak", 1.5), lying(4, "smg", 9.0))
+        val insas = world.soldier.gun!!.apply { rounds = 12; ammoType = "ap"; attachments = listOf("att_reddot"); mode = FireMode.SINGLE }
+        world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+        rules.step(world, Input(take = 3))
+        assertEquals(Weapon.AK, world.soldier.gun?.weapon)
+        val dropped = world.items.single { it.itemId == "insas" }
+        assertEquals(world.soldier.pos to 1, dropped.pos to dropped.count, "At his feet, not where the other gun lay")
+        fun whole(gun: Gun?) = listOf(gun?.serial, gun?.rounds, gun?.ammoType, gun?.attachments, gun?.mode)
+        val before = listOf(insas.serial, 12, "ap", listOf("att_reddot"), FireMode.SINGLE)
+        assertEquals(before, whole(dropped.gun))
+        assertEquals(listOf(Event.Dropped("insas", 1), Event.Picked("ak", 1)), world.trades())
+
+        rules.step(world, Input())
+        rules.step(world, Input(take = dropped.id))
+        assertEquals(before, whole(world.soldier.gun), "A second tap takes it back unchanged")
+        assertEquals(listOf(Event.Dropped("ak", 1), Event.Picked("insas", 1)), world.trades())
+    }
+
+    @Test
+    fun `Loot · an empty place takes a gun and nothing is dropped`() {
+        val world = world(lying(3, "ak", 1.5))
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf<Event>(Event.Picked("ak", 1)), world.trades())
+        rules.step(world, Input(drop = true))
+        assertEquals(listOf<Event>(Event.Dropped("insas", 1)), world.trades())
+        assertEquals(world.soldier.pos, world.items.single().pos)
+    }
+
+    @Test
+    fun `Loot · with the pistol in hand the first long gun makes room`() {
+        val world = world(lying(3, "ak", 1.5))
+        world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+        world.soldier.hand = Slot.SIDE
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf(Weapon.AK, Weapon.DMR, Weapon.PISTOL), listOf(Slot.LONG0, Slot.LONG1, Slot.SIDE).map { world.soldier[it]?.weapon })
+        assertEquals("insas", world.items.single().itemId)
+    }
+
+    @Test
+    fun `Loot · a belt reload past its middle keeps the gun in his hands`() {
+        fun taken(stage: ReloadStage, ticksLeft: Int): World {
+            val world = world(lying(3, "ak", 1.5))
+            world.soldier[Slot.LONG0] = world.newGun(Weapon.LMG, rounds = 10)
+            world.soldier[Slot.LONG1] = world.newGun(Weapon.DMR)
+            world.soldier.ammo.add(Calibre.MM762, 100)
+            world.soldier.action = Action.Reload(world.soldier.gun!!.serial, stage, ticksLeft)
+            rules.step(world, Input(take = 3))
+            assertEquals(100, world.soldier.ammo[Calibre.MM762])
+            return world
+        }
+        val late = taken(ReloadStage.MID, 60)
+        assertEquals(Weapon.LMG to listOf("ak"), late.soldier.gun?.weapon to late.items.map { it.itemId })
+        assertEquals(emptyList(), late.trades())
+        assertEquals(59, (late.soldier.action as? Action.Reload)?.ticksLeft)
+
+        val early = taken(ReloadStage.START, 150)
+        assertEquals(Weapon.AK to null, early.soldier.gun?.weapon to early.soldier.action)
+        assertEquals(listOf(Event.Dropped("lmg", 1), Event.Picked("ak", 1)), early.trades())
+        assertEquals(10, early.items.single().gun?.rounds)
+    }
+
+
+    @Test
+    fun `Loot · a bigger pack takes more`() {
+        for ((pack, left) in listOf(0 to 1, 1 to 0)) {
+            val world = world(lying(3, "dhaal", 0.5))
+            world.soldier.pack = pack
+            rules.step(world, Input(take = 3))
+            assertEquals(left, world.items.size, "Pack $pack")
+        }
+    }
+
+    @Test
+    fun `Loot · a weapon he cannot take now stays on the ground`() {
+        val world = world(lying(3, "ak", 0.5), lying(4, "khukri", 0.5))
+        val before = world.ground()
+        world.soldier.action = Action.Swap(Slot.SIDE, 20)
+        rules.step(world, Input(take = 3))
+        rules.step(world, Input())
+        rules.step(world, Input(take = 4))
+        assertEquals(before, world.ground())
+    }
+
+    @Test
+    fun `Loot · a dead man takes no gun`() {
+        val world = world(lying(3, "ak", 0.5))
+        rules.with(Stage.INPUT) { it.soldier.hp = 0.0 }.step(world, Input(take = 3))
+        assertEquals(listOf(3L), world.items.map { it.id })
+    }
+
+    private fun World.pieces() = items.map { it.itemId to it.left }
+
+    @Test
+    fun `Loot · worn gear swaps and keeps durability`() {
+        val world = world(lying(3, "vest3", 1.5), lying(4, "helmet2", 1.0))
+        world.soldier.vest = Armour(ArmourLevel.ONE, 40.0)
+        rules.step(world, Input(take = 3))
+        assertEquals(Armour(ArmourLevel.THREE, 240.0), world.soldier.vest)
+        assertEquals(listOf("helmet2" to null, "vest1" to 40.0), world.pieces())
+        assertEquals(world.soldier.pos, world.items.last().pos, "At his feet")
+        assertEquals(listOf(Event.Dropped("vest1", 1), Event.Picked("vest3", 1)), world.trades())
+        val old = world.items.last().id
+        rules.step(world, Input())
+        rules.step(world, Input(take = 4))
+        assertEquals(ArmourLevel.TWO.newHelmet(), world.soldier.helmet)
+        assertEquals(Armour(ArmourLevel.THREE, 240.0), world.soldier.vest, "A helmet leaves the vest alone")
+        assertEquals(listOf(Event.Picked("helmet2", 1)), world.trades(), "He wore no helmet, so none falls")
+        rules.step(world, Input())
+        rules.step(world, Input(take = old))
+        assertEquals(Armour(ArmourLevel.ONE, 40.0), world.soldier.vest, "Taken back as worn as it was")
+        assertEquals(listOf("vest3" to 240.0), world.pieces())
+    }
+
+    @Test
+    fun `Loot · the same level can be swapped and a worn out piece is not new`() {
+        val world = world()
+        world.soldier.helmet = Armour(ArmourLevel.TWO, 10.0)
+        world.soldier.bag += Stack("dhaal", 2)
+        val better = world.addItem("helmet2", world.soldier.pos, left = 90.0)
+        repeat(5) { rules.step(world, Input(take = better)) }
+        assertEquals(Armour(ArmourLevel.TWO, 90.0), world.soldier.helmet, "A full pack does not matter, and one press swaps once")
+        assertEquals(listOf("helmet2" to 10.0), world.pieces())
+        val broken = world.addItem("vest3", world.soldier.pos, left = 0.0)
+        rules.step(world, Input())
+        rules.step(world, Input(take = broken))
+        assertEquals(Armour(ArmourLevel.THREE, 0.0), world.soldier.vest)
+        assertEquals(listOf("dhaal" to 2), world.stacks())
+    }
+
+    @Test
+    fun `State · the durability of a piece on the ground is copied and fingerprinted`() {
+        fun print(left: Double?) = world().also { it.addItem("vest1", Vec2(1.0, 1.0), left = left) }.let { it.fingerprint() to it.copy().fingerprint() }
+        val prints = listOf(null, 0.0, 40.0).map(::print)
+        assertEquals(3, prints.toSet().size)
+        for ((original, copy) in prints) assertEquals(original, copy)
+    }
+
+    @Test
+    fun `Loot · walking over carried ammo takes it`() {
+        for (free in listOf(null, 5)) {
+            val world = world(lying(3, "ammo_5.56_ball", 4.0, count = 30))
+            // 45 points of rounds and this load leave exactly 5.
+            world.soldier.ammo.take(Calibre.MM9, 26)
+            if (free != null) world.soldier.bag += listOf(Stack("frag", 4), Stack("frag", 1))
+            var reachedAt: Long? = null
+            while (world.tick < 90 && world.soldier.ammo[Calibre.MM556] == 90) {
+                rules.step(world, Input(mx = 1.0))
+                if (reachedAt == null && distance(world.soldier.pos, Vec2(34.0, 110.0)) <= 1.0) reachedAt = world.tick
+            }
+            assertTrue(world.tick - reachedAt!! < 9, "Later than 9 ticks")
+            val taken = if (free == null) 30 else 10
+            assertEquals(90 + taken, world.soldier.ammo[Calibre.MM556])
+            assertEquals(listOf(Event.Picked("ammo_5.56_ball", taken)), world.picked())
+            assertEquals(if (free == null) emptyList() else listOf(Triple(3L, "ammo_5.56_ball", 20)), world.ground())
+            repeat(60) {
+                rules.step(world, Input())
+                assertEquals(emptyList(), world.events.filterIsInstance<Event.PackRefused>(), "Walking never complains")
+            }
+        }
+    }
+
+    @Test
+    fun `Loot · two piles underfoot share the room, and only within 1 metre`() {
+        val world = world(lying(3, "ammo_5.56_ap", 1.0, 40), lying(4, "ammo_9mm_ball", -0.5, 10), lying(5, "ammo_5.56_ball", 0.2, 40), lying(6, "ammo_5.56_ball", 1.01, 9))
+        world.soldier.pack = 1
+        rules.step(world, Input())
+        assertEquals(listOf(Triple(5L, "ammo_5.56_ball", 20), Triple(6L, "ammo_5.56_ball", 9)), world.ground())
+        assertEquals(listOf(150, 36), listOf(Calibre.MM556, Calibre.MM9).map { world.soldier.ammo[it] })
+    }
+
+    @Test
+    fun `Loot · a press on rounds underfoot takes them once and a dead man takes none`() {
+        val world = world(lying(3, "ammo_5.56_ball", 0.5, 30))
+        rules.step(world, Input(take = 3))
+        assertEquals(listOf(Event.Picked("ammo_5.56_ball", 30)), world.picked())
+        assertEquals(120, world.soldier.ammo[Calibre.MM556])
+        val dead = world(lying(3, "ammo_5.56_ball", 0.5, 30))
+        rules.with(Stage.DAMAGE) { it.soldier.hp = 0.0 }.step(dead, Input())
+        assertEquals(1, dead.items.size)
+    }
+
+    @Test
+    fun `Loot · nothing else is ever auto taken`() {
+        val ids = ITEM_ROWS.map { it.id } + "intel" + "key"
+        val world = world(*ids.mapIndexed { index, id -> lying(3L + index, id, 0.0) }.toTypedArray())
+        with(world.soldier) {
+            this[Slot.SIDE] = null
+            hand = Slot.KHUKRI
+            pack = 3
+            for (calibre in Calibre.entries) ammo.take(calibre, ammo[calibre])
+        }
+        repeat(30) { rules.step(world, Input(mx = if (it % 10 < 5) 0.3 else -0.3)) }
+        val carried = ids.filter { itemRow(it)?.calibre == Calibre.MM556 }
+        assertEquals(3, carried.size)
+        assertEquals(ids - carried.toSet(), world.items.map { it.itemId })
+        assertEquals(3, world.soldier.ammo[Calibre.MM556])
+        assertEquals(emptyList(), world.stacks())
+    }
+}
