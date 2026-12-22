@@ -23,6 +23,7 @@ import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { createEndlessController, endlessResult, endlessScore, startEndless, submitEndless, trackChange } from '../app/endless.ts';
+import { createShopController } from '../app/shop-controller.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
@@ -67,7 +68,7 @@ import { createI18n, readLang } from '../app/i18n.ts';
 import { LANG_NAMES, STRINGS, type Lang } from '../core/data/strings.ts';
 import { createWorld, starMarks, step } from '../core/sim.ts';
 import type { Input, World } from '../core/types.ts';
-import { PAL, box, camera, radioTopFor, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
+import { PAL, box, camera, radioTopFor, drawPreview, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { clock, missionClock } from '../render/status.ts';
 import { objectiveText } from '../render/field-objective.ts';
 import { hudHit } from '../render/hud.ts';
@@ -188,7 +189,8 @@ function setSound(on: boolean): void {
 let routeAnnounced = false;
 function routeSound(name: string): void {
   routeAnnounced = true;
-  if (name === 'locked') uiSound(liveSfx, 'locked');
+  if (name === 'buy') uiSound(liveSfx, 'buy');
+  else if (name === 'locked') uiSound(liveSfx, 'locked');
   else uiSound(liveSfx, 'tap');
 }
 
@@ -814,7 +816,7 @@ const home = createHomeController({
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
 });
-function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
+function room(id: 'medals' | 'daily' | 'records'): Controller {
   const layout = SCREENS.find(item => item.id === id)!;
   const back = { ...layout, elements: layout.elements.filter(item => item.content === 'menu.back') };
   return {
@@ -856,6 +858,7 @@ function changePreferences(next: Save): void {
   invalidate();
 }
 
+let pending = false;
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
@@ -867,7 +870,20 @@ const controllers: RouterState['controllers'] = {
   hud: idleController,
   win: idleController,
   endless: createEndlessController({ getSave: () => save, t: L, backdrop: mountain, net: offlineNet, invalidate }),
-  shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
+  shop: createShopController({
+    getSave: () => save, t: L, routeSound, invalidate, backdrop: mountain, dismiss: valley.dismiss,
+    write(next) {
+      const saved = profile.persistKit(next);
+      invalidate();
+      return { kind: saved ? 'ok' : 'failed' };
+    },
+    preview(ctx, bounds, look, tab, now) {
+      if (valley.preview(ctx, epilogue, bounds, look, tab, now)) return;
+      box(ctx, bounds.x, bounds.y, bounds.w, bounds.h, '#c6d9e0');
+      drawPreview(ctx, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2 + 20, look);
+    },
+  }),
+  medals: room('medals'), daily: room('daily'), records: room('records'),
   credits,
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
@@ -901,7 +917,6 @@ if (inspected) {
 let meter = meterNew();
 let loop = loopNew();
 // Static screens repaint on demand. Multiple events before a frame share one redraw.
-let pending = false;
 let snowTimer = 0;
 let homeTimer = 0;
 function invalidate(): void {
@@ -1307,6 +1322,17 @@ function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
   const now = performance.now();
   routeAnnounced = false;
+  if (top(route.stack) === 'shop') {
+    if (now - route.changedAt < FADE_MS) return;
+    // Tabs, grid cells and modal buttons share one authored shop panel.
+    const next = dispatch(route,'shop.touch',x,y,now);
+    if (route.stack !== next.stack) {
+      if (!routeAnnounced) uiSound(liveSfx,'tap');
+      route = { ...next, changedAt: now, pressed: null };
+      invalidate();
+    }
+    return;
+  }
   const next = tap(route, x, y, now);
   if (!routeAnnounced && next !== route && (next.pressed || next.stack !== route.stack)) uiSound(liveSfx, 'tap');
   if (top(route.stack) === 'credits' && top(next.stack) === 'win') return finishCredits();
@@ -1530,6 +1556,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (top(route.stack) !== 'settings' || resetGuard.back().kind === 'pop') {
       const next = dispatch(route, 'menu.back');
+      if (top(route.stack) === 'shop' && next === route) return;
       if (top(next.stack) === 'win') return finishCredits();
       if (top(route.stack) === 'credits' && top(next.stack) === 'credits') return;
       route = !inspected && top(next.stack) === 'title' ? undefined

@@ -29,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.23 [SOL] [T5] Fit shop text in three languages
 - [x] P080.31 [SOL] [T1] Publish the fitted kit only after verifying the save and backup
 - [x] P080.27 [SOL] [T1] Open and preview the live shop
+- [x] P080.32 [SOL] [T1] Connect shop input, durable gear, shared WebGL preview and one-shot sound cues
 - [ ] P080.24 [SOL] [T5] Walk through buying and wearing once
 - [ ] P080.25 [SOL] [T2] Phase gate: prove phase 80 is done
 
@@ -290,5 +291,14 @@ Read:   src/app/shop-controller.ts, test/app/shop-controller.test.ts
 Change: src/app/shop-controller.ts, test/app/shop-controller.test.ts
 Do:     Check individual tile, tab and back actions.
 Check:  npm run test:one -- "shop controller: opens and previews"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P080.32  Connect shop input, durable gear, shared WebGL preview and one-shot sound cues   [SOL] [T1]
+Goal:   Open the interactive shop from Chowki.
+Read:   src/web/main.ts
+Change: src/web/main.ts
+Do:     Check the live input route, WebGL preview, write callback and one-shot audio.
+Check:  LOOK: inspect the controller and its preview in a live browser.
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.
