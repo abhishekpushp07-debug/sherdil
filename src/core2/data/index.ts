@@ -4,6 +4,7 @@ export const CROUCH_TICKS2 = Math.ceil(0.25 / DT2);
 export const PRONE_TICKS2 = Math.ceil(0.6 / DT2);
 export const CLIMB_COST2 = 6;
 export const EXHAUSTION_TICKS2 = Math.ceil(1.5 / DT2);
+export const STAMINA_WEIGHT2 = { loadThreshold: 0.8, multiplier: 1.25 } as const;
 export const STICK2 = { walk: 0.15, run: 0.65, full: 0.95, doublePushTicks: 9 } as const;
 
 export const PLAYER2 = {

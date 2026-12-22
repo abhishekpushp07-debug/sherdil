@@ -1,16 +1,24 @@
-import { CLIMB_COST2, DT2, EXHAUSTION_TICKS2, PLAYER2 } from './data/index.ts';
+import { CLIMB_COST2, DT2, EXHAUSTION_TICKS2, PLAYER2, STAMINA_WEIGHT2 } from './data/index.ts';
 import type { Soldier, World2 } from './types.ts';
+
+function costMultiplier(soldier: Soldier): number {
+  const { loadThreshold, multiplier } = STAMINA_WEIGHT2;
+  const load = (soldier.load ?? 0) > loadThreshold ? multiplier : 1;
+  const weapon = (soldier.heavy ?? false) ? multiplier : 1;
+  return load * weapon;
+}
 
 function spend(soldier: Soldier, cost: number): void {
   const value = soldier.stamina ?? PLAYER2.stamina;
-  soldier.stamina = Math.max(0, value - cost);
+  soldier.stamina = Math.max(0, value - cost * costMultiplier(soldier));
   if (value > 0 && soldier.stamina === 0 && (soldier.lockTicks ?? 0) <= 0) {
     soldier.lockTicks = EXHAUSTION_TICKS2;
   }
 }
 
 export function canRoll(soldier: Soldier): boolean {
-  return (soldier.stamina ?? PLAYER2.stamina) >= PLAYER2.roll_cost && (soldier.lockTicks ?? 0) <= 0;
+  const cost = PLAYER2.roll_cost * costMultiplier(soldier);
+  return (soldier.stamina ?? PLAYER2.stamina) >= cost && (soldier.lockTicks ?? 0) <= 0;
 }
 
 export function spendRoll(soldier: Soldier): boolean {

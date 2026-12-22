@@ -1192,3 +1192,5 @@ S003.09 | missing file | was: the world initializer was omitted from Change | no
 S003.10 | missing file | was: the climbing stamina data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 6 stamina per second and add optional Soldier.action through the types register, preserving the original check.
 
 S003.11 | missing file | was: the exhaustion timing data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 1.5-second lock under rule 10, preserving the original check.
+
+S003.12 | missing file | was: the load and multiplier data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.8 boundary and 1.25 multiplier, with optional Soldier.load and Soldier.heavy fields added through the types register.

@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.26 [STD] [T1] Verify stamina and cooldown on a fresh spawn
 - [x] S003.10 [STD] [T1] Charge stamina for rolling and climbing (repaired)
 - [x] S003.11 [STD] [T1] Lock out an empty soldier (repaired)
-- [ ] S003.12 [STD] [T1] Charge more for weight
+- [x] S003.12 [STD] [T1] Charge more for weight (repaired)
 - [ ] S003.13 [MAX] [T1] Stop at round cover
 - [ ] S003.14 [MAX] [T1] Stop at box cover and walls
 - [ ] S003.15 [STD] [T1] Never tunnel through thin walls
@@ -139,7 +139,7 @@ Criteria: B6.2
 ### S003.12  Charge more for weight   [STD] [T1]
 Goal:   Load above 80 percent and a heavy weapon each raise stamina cost by a quarter.
 Read:   src/core2/stamina.ts, design2/weapons.json
-Change: src/core2/stamina.ts, src/core2/types.ts, test/core2/stamina.test.ts
+Change: src/core2/stamina.ts, src/core2/data/index.ts, test/core2/stamina.test.ts
 Do:     1. Write the test "stamina: heavy weapon and overload cost more": 1 s sprint costs 12, 15 with load 0.81, 15 with heavy, 18.75 with both; load 0.8 costs 12. 2. Add soldier.load (share of capacity, 0) and soldier.heavy (false). 3. Apply the multiplier to sprint, roll and climb.
 Check:  npm run test:one -- "stamina: heavy weapon and overload cost more"
 Expect: 1 pass, 0 fail

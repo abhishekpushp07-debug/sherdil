@@ -157,3 +157,46 @@ test('stamina: empty means no sprint for 1.5 s', async () => {
   step2(climb, sprint);
   assert.equal(climb.soldier.gait, 'sprint');
 });
+
+test('stamina: heavy weapon and overload cost more', async () => {
+  const { canRoll, spendRoll } = await import('../../src/core2/stamina.ts');
+  const sprint = { ...NEUTRAL, mx: 1, sprint: true };
+  const cases = [
+    { loadout: {}, sprintCost: 12, climbCost: 6, rollCost: 35 },
+    { loadout: { load: 0.8, heavy: false }, sprintCost: 12, climbCost: 6, rollCost: 35 },
+    { loadout: { load: 0.81 }, sprintCost: 15, climbCost: 7.5, rollCost: 43.75 },
+    { loadout: { heavy: true }, sprintCost: 15, climbCost: 7.5, rollCost: 43.75 },
+    { loadout: { load: 0.81, heavy: true }, sprintCost: 18.75, climbCost: 9.375, rollCost: 54.6875 },
+  ];
+
+  for (const { loadout, sprintCost, climbCost, rollCost } of cases) {
+    const world = createWorld2(SCENARIOS.range(), 7);
+    const { soldier } = world;
+    Object.assign(soldier, loadout);
+
+    for (let tick = 0; tick < 30; tick++) step2(world, sprint);
+    assert.ok(Math.abs((soldier.stamina ?? NaN) - (100 - sprintCost)) < 1e-10);
+    for (let tick = 0; tick < 30; tick++) step2(world, NEUTRAL);
+    assert.ok(Math.abs((soldier.stamina ?? NaN) - Math.min(100, 100 - sprintCost + 14)) < 1e-10);
+
+    soldier.stamina = 100;
+    soldier.action = 'climb';
+    for (let tick = 0; tick < 30; tick++) step2(world, NEUTRAL);
+    assert.ok(Math.abs((soldier.stamina ?? NaN) - (100 - climbCost)) < 1e-10);
+    soldier.action = 'none';
+
+    soldier.stamina = rollCost - 0.01;
+    const before = structuredClone(soldier);
+    assert.equal(canRoll(soldier), false);
+    assert.equal(spendRoll(soldier), false);
+    assert.deepEqual(soldier, before);
+    soldier.stamina = 100;
+    assert.equal(spendRoll(soldier), true);
+    assert.equal(soldier.stamina, 100 - rollCost);
+    soldier.stamina = rollCost;
+    assert.equal(canRoll(soldier), true);
+    assert.equal(spendRoll(soldier), true);
+    assert.equal(soldier.stamina, 0);
+    assert.equal(soldier.lockTicks, 45);
+  }
+});

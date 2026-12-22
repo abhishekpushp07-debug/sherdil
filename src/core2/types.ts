@@ -13,6 +13,8 @@ export type Soldier = Actor & {
   stamina?: number;
   lockTicks?: number;
   action?: 'none' | 'roll' | 'climb';
+  load?: number;
+  heavy?: boolean;
   lastFullTick?: number | null;
   tapArmed?: boolean;
   change?: { to: Stance; ticksLeft: number } | null;
