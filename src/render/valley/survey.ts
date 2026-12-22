@@ -1,3 +1,4 @@
+import { coldBreath } from './breath.ts';
 import { smooth } from './land-noise.ts';
 import type { SoldierLook } from '../draw.ts';
 import { makePlayerSoldier } from './soldier.ts';
@@ -68,6 +69,8 @@ export function surveyShot(image: HTMLImageElement, mission: MissionDef, reduced
   figure.root.rotation.y = -.62;
   stage.scene.add(figure.root);
   const head = figure.root.getObjectByName('head')!;
+  const breath = reduced || mission.modifiers.blizzard ? null : coldBreath(head);
+  if (breath) stage.scene.add(breath.mesh);
   function advance(seconds: number) {
     const t = stage.at(seconds);
     figure.pose(t,0,0,false);
@@ -78,6 +81,7 @@ export function surveyShot(image: HTMLImageElement, mission: MissionDef, reduced
     head.rotation.y += -.21 + .62*ridge - .13*trail;
     head.rotation.x += .13*ridge - .082*trail;
     head.rotation.z += .045*ridge;
+    breath?.update(t);
     return t < approachSeconds;
   }
   return { scene:stage.scene, camera:stage.camera, dispose:stage.dispose, figure, advance, mission, reduced };

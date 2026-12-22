@@ -103,3 +103,28 @@ test('brief gaze: the head checks the ridge once and settles without accumulatin
   shot.dispose();
   release(shot.scene);
 });
+
+test('brief breath: one exhale follows the scarf and leaves the resting frame clear', () => {
+  for (const reduced of [false,true]) {
+    const shot = surveyShot({} as HTMLImageElement,MISSIONS[0]!,reduced);
+    const head = shot.figure.root.getObjectByName('head')!;
+    const vapor = shot.scene.getObjectByName('Cold breath');
+    assert.equal(!!vapor,!reduced);
+    assert.equal(shot.advance(0),!reduced);
+    const pose = head.quaternion.clone(), view = shot.camera.matrixWorld.clone();
+    assert.ok(!vapor?.visible);
+    shot.advance(1.2);
+    if (vapor) {
+      assert.equal(vapor.visible,true);
+      assert.deepEqual(vapor.position,head.localToWorld(new Vector3(0,.066,-.135)));
+    }
+    shot.advance(4.2);
+    assert.ok(!vapor?.visible);
+    if (reduced) {
+      assert.ok(pose.equals(head.quaternion));
+      assert.deepEqual(view,shot.camera.matrixWorld);
+    }
+    shot.dispose();
+    release(shot.scene);
+  }
+});
