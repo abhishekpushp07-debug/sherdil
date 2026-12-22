@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Group, SkinnedMesh, Vector3 } from 'three';
 import { DT, PLAYER, SAATHI_SPEED } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { cast } from '../../src/render/valley/cast.ts';
 import { release } from '../../src/render/valley/release.ts';
@@ -86,4 +87,26 @@ test('saathi presence: role packs change the silhouette inside the shared skin b
   const budget = skins[0]!.geometry.index!.count;
   assert.ok(skins.slice(1).every(skin => skin.geometry.index!.count <= budget));
   release(group);
+});
+
+test('saathi presence: a volley turns toward a visible nearby contact only', () => {
+  function pivot(hidden: boolean): number {
+    const { world, ally, squad, actor } = rehearsal();
+    const before = actor.rotation.y;
+    const position = { x: ally.pos.x + 120, y: ally.pos.y };
+    spawn(world, 'sipahi', position, 0, false);
+    if (hidden) {
+      world.m = { ...world.m, modifiers: { ...world.m.modifiers, night: { vision: 50, flareEvery: 8, flareFor: 1 } } };
+    }
+    ally.cd = .45;
+    world.tick = 1;
+    const state = JSON.stringify(world);
+    squad.update(world);
+    assert.equal(JSON.stringify(world), state);
+    const change = actor.rotation.y - before;
+    release(squad.root);
+    return change;
+  }
+  assert.ok(Math.abs(pivot(false)) > .25);
+  assert.ok(Math.abs(pivot(true)) < .001);
 });

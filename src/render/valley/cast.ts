@@ -1,6 +1,8 @@
 import { Group, IcosahedronGeometry, MeshBasicMaterial, type Object3D } from 'three';
 import { vision } from '../../core/combat.ts';
-import type { EnemyKind, SaathiKind, Vec, World } from '../../core/types.ts';
+import { SAATHI } from '../../core/data/arsenal.ts';
+import { angleTo, dist2 } from '../../core/geom.ts';
+import type { EnemyKind, Saathi, SaathiKind, Vec, World } from '../../core/types.ts';
 import { BAND, type SoldierLook } from '../draw.ts';
 import { artilleryMotion } from './artillery-motion.ts';
 import { METRE, yaw } from './camera.ts';
@@ -64,6 +66,20 @@ export function cast(look?: SoldierLook, reducedMotion = false) {
     return current;
   }
 
+  function firingBearing(w: World, ally: Saathi, sight: number): number {
+    let reach = Math.min(sight, SAATHI[ally.kind].range) ** 2;
+    let contact: Vec | undefined;
+    for (const enemy of w.enemies) {
+      if (!ids.has(enemy.id)) continue;
+      const distance = dist2(ally.pos, enemy.pos);
+      if (distance > 0 && distance < reach) {
+        reach = distance;
+        contact = enemy.pos;
+      }
+    }
+    return contact ? angleTo(ally.pos, contact) : w.p.face;
+  }
+
   function update(w: World): void {
     const limit = vision(w);
     droneLights?.reset();
@@ -108,7 +124,10 @@ export function cast(look?: SoldierLook, reducedMotion = false) {
       const ally = w.saathi[i]!;
       // The squad checks again after .2 seconds when it has no target.
       const shotCooldown = ally.cd > .2 ? ally.cd : 0;
-      member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, w.p.face, shotCooldown, false, true, 'ally');
+      // Look towards nearby visible activity during a volley. Actual shots
+      // already belong to the world and can use a different target.
+      const face = shotCooldown ? firingBearing(w, ally, limit) : w.p.face;
+      member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, face, shotCooldown, false, true, 'ally');
     }
   }
   return { root, update };
