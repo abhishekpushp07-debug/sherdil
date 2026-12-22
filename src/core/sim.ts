@@ -75,6 +75,7 @@ export function step(w: World, input: Input): void {
   w.tick++;
   const t = seconds(w);
   const p = w.p;
+  // Quantise movement input for replays so recorded and live ticks use the same stick values.
   movePlayer(w, { ...stick(input.mx, input.my), pick: input.pick });
   p.gussa = Math.max(0, p.gussa - DT);
   p.goli = Math.max(0, p.goli - DT);
