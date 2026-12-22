@@ -1,6 +1,7 @@
 package app.sherdil.firstnight
 
 import app.sherdil.firstnight.Yard.play
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -153,7 +154,7 @@ class ObjectivesTest {
 
     @Test
     fun `Objectives · a push, a step, a hit, a wound or a release puts the fire back to the start`() {
-        val hit = Rule { it.events += Event.Hit(10, Weapon.AK, it.soldier.id, it.soldier.pos, 5.0) }
+        val hit = Rule { it.events += Event.Hit(10, it.soldier.id, it.soldier.pos, 5.0, Cause.BULLET, from = it.soldier.pos, Weapon.AK, gun = null, head = false) }
         val wound = Rule { it.soldier.hp -= 1.0 }
         val shove = Rule { it.soldier.velocity = Vec2(0.0, 1.0) }
         val disturbances = mapOf<String, (World) -> Unit>(

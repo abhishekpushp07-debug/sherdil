@@ -1,6 +1,7 @@
 package app.sherdil.ai.n027
 
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
@@ -268,8 +269,8 @@ class DirectorTest {
         checkNotNull(foe(id))
     }
 
-    /** N010 rebuilds this event, so the tests make it in one place. */
-    private fun hit(target: Long, damage: Double) = Event.Hit(99, Weapon.AK, target, north(0.0), damage)
+    private fun hit(target: Long, damage: Double) =
+        Event.Hit(99, target, north(0.0), damage, Cause.BULLET, from = north(20.0), Weapon.AK, gun = null, head = false)
 
     private val World.heat get() = Director.of(this).intensity
 

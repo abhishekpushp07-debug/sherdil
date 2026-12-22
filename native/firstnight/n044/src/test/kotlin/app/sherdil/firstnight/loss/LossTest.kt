@@ -362,7 +362,7 @@ class LossTest {
     @Test
     fun `Loss · a blast comes before an exposed side, and a fall or a blade has no reason`() {
         fun reason(cause: Cause, by: Long?) = rules { it.kill(cause, by, weapon = null, from = Vec2(10.0, 30.0)) }
-            .with(Stage.INPUT) { it.soldier.action = Action.Reload(ReloadStage.MID, 40) }
+            .with(Stage.INPUT) { it.soldier.action = Action.Reload(it.soldier.gun!!.serial, ReloadStage.MID, 40) }
         assertEquals(Reason.BLAST, reason(Cause.BLAST, WEST).play(yard().duckBehind()).fall.reason)
         assertEquals(Reason.EXPOSED_SIDE, reason(Cause.BULLET, WEST).play(yard().duckBehind()).fall.reason)
         assertNull(reason(Cause.BLADE, WEST).play(yard().duckBehind()).fall.reason)
@@ -389,7 +389,7 @@ class LossTest {
         world.soldier[Slot.LONG0] = world.newGun(weapon, rounds = 1)
         world.soldier.ammo.add(Calibre.BORE12, 10)
         val rules = rules {}
-            .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> Action.Reload(ReloadStage.MID, left) } }
+            .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> Action.Reload(it.soldier.gun!!.serial, ReloadStage.MID, left) } }
             .with(stage) { if (it.tick == 3L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
         repeat(4) { rules.step(world, input.copy(holdFire = true)) }
         return world.fall.reason
@@ -416,7 +416,7 @@ class LossTest {
     fun `Loss · a reload beside cover was not in the open`() {
         val world = yard().duckBehind()
         world.soldier.stance = Stance.STAND
-        world.soldier.action = Action.Reload(ReloadStage.START, 60)
+        world.soldier.action = Action.Reload(world.soldier.gun!!.serial, ReloadStage.START, 60)
         assertNull(rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(world).fall.reason)
     }
 
@@ -550,7 +550,7 @@ class LossTest {
         for (walls in listOf(hut, wall)) {
             fun world() = yard().also { world -> walls.forEach { world.addCover(CoverKind.HUT_WALL, it) } }
             fun shot(tick: Long, reloading: Boolean) = rules {}
-                .with(Stage.INPUT) { if (reloading) it.soldier.action = Action.Reload(ReloadStage.MID, 40) }
+                .with(Stage.INPUT) { if (reloading) it.soldier.action = Action.Reload(it.soldier.gun!!.serial, ReloadStage.MID, 40) }
                 .with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }
                 .play(world(), ticks = tick.toInt() + 1)
             assertNull(shot(100, reloading = false).fall.reason)
