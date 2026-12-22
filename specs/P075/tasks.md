@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.15 [SOL] [T1] Shrink buttons while pressed
 - [x] P075.16 [SOL] [T1] Animate the card pick (repaired)
 - [x] P075.17 [SOL] [T1] Count coins up on the result (repaired)
-- [ ] P075.18 [SOL] [T5] Match the blast to its row
+- [x] P075.18 [SOL] [T5] Match the blast to its row (repaired)
 - [ ] P075.19 [SOL] [T5] Match screen shake to its row
 - [ ] P075.20 [SOL] [T5] Match the hurt flash to its row
 - [ ] P075.21 [SOL] [T5] Show the level-up ring before cards
@@ -184,7 +184,7 @@ If stuck: coinsShown already exists, so do not add a second counter.
 ### P075.18  Match the blast to its row   [SOL] [T5]
 Goal:   The blast matches its animations.json row, and the Blast row is ticked.
 Read:   design/animations.json, src/render/fx.ts
-Change: src/render/fx.ts, docs/ANIMATIONS.md
+Change: src/render/fx.ts, test/app/fx.test.ts, docs/ANIMATIONS.md
 Do:     1. Compare boomPose with the Blast row in animations.json. 2. Fix any differing number, using age in seconds. 3. Tick the row.
 Check:  LOOK: npm run build, use a grenade in mission 2: an amber disc swells and fades around a shrinking core; then open docs/ANIMATIONS.md: the Blast row is ticked.
 Expect: the amber disc and white core, and a ticked row

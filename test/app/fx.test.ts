@@ -156,6 +156,14 @@ test('fx: blast grows and core shrinks', () => {
   assert.deepEqual(boomPose(0.2, 100), { disc: 75, core: 20, alpha: 0.5 });
   assert.deepEqual(boomPose(0.4, 100), { disc: 100, core: 0, alpha: 0 });
   assert.deepEqual(boomPose(1, 100), { disc: 100, core: 0, alpha: 0 });
+
+  const fx = fxNew();
+  fxStep(fx, [{ type: 'boom', pos: { x: 60, y: 90 }, r: 100, tag: 'grenade' }]);
+  assert.equal(fx.booms[0]?.age, 0);
+  for (let tick = 0; tick < 11; tick++) fxStep(fx, []);
+  assert.ok(fx.booms[0]!.age < 0.4);
+  fxStep(fx, []);
+  assert.deepEqual(fx.booms, []);
 });
 
 test('fx: shake depends on size', () => {

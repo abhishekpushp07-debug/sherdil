@@ -94,6 +94,7 @@ function strikePlane(blasts: readonly Readonly<Blast>[]): Plane | null {
 /** Feed one tick of game events into the effects. Pickup and level-up bursts use the soldier's position. */
 export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>, blasts?: readonly Readonly<Blast>[]): void {
   fx.fireAge += DT;
+  for (const b of fx.booms) b.age += DT;
   if (fx.pickup) {
     const ticks = Math.round(fx.pickup.age / DT) + 1;
     if (ticks >= 1 / DT) fx.pickup = null;
@@ -159,9 +160,8 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   }
   for (const d of fx.decals) d.age += DT;
   for (const s of fx.sparks) if (s.life > 0) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
-  for (const b of fx.booms) b.age += DT;
   fx.decals = fx.decals.filter((d) => d.age < STAIN_SECONDS).slice(-STAIN_CAP);
-  fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS);
+  fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS - Number.EPSILON);
   if (fx.booms.length > BOOM_CAP) fx.booms.splice(0, fx.booms.length - BOOM_CAP);
   fx.rails = fx.rails.filter((r) => r.age < RAIL_SECONDS);
   if (fx.rails.length > RAIL_CAP) fx.rails.splice(0, fx.rails.length - RAIL_CAP);

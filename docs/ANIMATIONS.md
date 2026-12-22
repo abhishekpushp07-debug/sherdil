@@ -14,7 +14,7 @@ On 22 December 2026 the median mean was **101.686 ms** and the median p99 was **
 | [ ] | Fire | Pending |
 | [ ] | Enemy hit | Pending |
 | [ ] | Enemy falls | Pending |
-| [ ] | Blast | Pending |
+| [x] | Blast | The Mission 2 grenade disc and core began at 36 and 28.8 px, measured 54 and 14.4 px at 0.2 s and cleared at 0.4 s. |
 | [ ] | Screen shake | Pending |
 | [ ] | Hurt flash | Pending |
 | [ ] | Level-up | Pending |

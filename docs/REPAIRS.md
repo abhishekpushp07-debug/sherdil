@@ -1062,3 +1062,5 @@ P075.14 | missing file | The report renderer in outcome.ts owns the animation cl
 P075.16 | missing file | The pose test and helper are in place. The cards are painted by card-face.ts and timed from main.ts.
 
 P075.17 | missing file | The tested coin counter is ready. Forward skip state from the live report through outcome.ts.
+
+P075.18 | missing file | Verify the first frame and boundary tick in the existing effects test.
