@@ -199,3 +199,13 @@ export function assertRescueCarrying(mission: MissionDef): void {
   step(w, { mx: 1, my: 0, pick: -1 });
   assert.ok(Math.abs(w.p.pos.x - x - PLAYER.speed * 0.6 * stormFactor * DT) < 1e-8);
 }
+
+export function assertBlizzard(mission: MissionDef, expected: NonNullable<MissionDef['modifiers']['blizzard']>): void {
+  const w = worldWithoutWaves({ ...mission, obstacles: [] });
+  assert.deepEqual(w.m.modifiers.blizzard, expected);
+  assert.equal(vision(w), expected.vision);
+  const { x, y } = w.p.pos;
+  for (let tick = 0; tick < 1 / DT; tick++) step(w, { mx: 1, my: 0, pick: -1 });
+  assert.ok(Math.abs(w.p.pos.x - x - PLAYER.speed * expected.playerSpeed) < 1e-8);
+  assert.equal(w.p.pos.y, y);
+}

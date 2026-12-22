@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P065.01 [SOL] [T1] Check the mission record
 - [x] P065.02 [SOL] [T1] Check the map is fair
 - [x] P065.03 [SOL] [T1] Test the goal rule here (repaired)
-- [ ] P065.04 [SOL] [T1] Test the weather here
+- [x] P065.04 [SOL] [T1] Test the weather here (repaired)
 - [ ] P065.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P065.06 [SOL] [T1] Test crates and radio times
 - [ ] P065.07 [SOL] [T1] Check the four strings
@@ -58,7 +58,7 @@ If stuck: Copy the mission and empty its waves; never change the shared record.
 ### P065.04  Test the weather here   [SOL] [T1]
 Goal:   A test proves the blizzard of this mission use their written values.
 Read:   src/core/goals.ts, src/core/combat.ts
-Change: test/rules/mission-14.test.ts
+Change: test/rules/mission-08.test.ts, test/rules/mission-14.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m14: weather". 2. Assert blizzard is playerSpeed 0.92, enemySpeed 0.75, vision 360. 3. Blizzard: assert vision(world) equals the blizzard vision value and the soldier covers less ground in 1 second than his speed.
 Check:  npm run test:one -- "m14: weather"
 Expect: 1 pass, 0 fail
