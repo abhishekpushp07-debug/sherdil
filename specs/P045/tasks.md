@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P045 Enemy: Bunker Wala: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P045.22 [SOL] [T1] Run the izzat check
 - [x] P045.23 [SOL] [T5] Regenerate its picture
 - [x] P045.24 [SOL] [T5] Write the as-built note
-- [ ] P045.25 [SOL] [T2] Phase gate: Enemy: Bunker Wala
+- [x] P045.25 [SOL] [T2] Phase gate: Enemy: Bunker Wala
 
 ### P045.01  Check Bunker Wala numbers against the design   [SOL] [T1]
 Goal:   A test proves the Bunker Wala's numbers in the code equal the design table.
@@ -252,3 +254,7 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+## Phase evidence
+
+`test/rules/enemy-bunker.test.ts` checks numbers, firing arc, damage reduction, immobility and campaign placement. The mission 3 capture and sprite show the extended direction cue. The 3D geometry suite checks both sandbag courses and the forward tip. Both 720 × 1280 camera fixtures showed the correct three health bars with 16 scene calls after removing obstacles for inspection. See docs/asbuilt/enemy-bunker.md for the idle timing limit.
