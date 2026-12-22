@@ -217,3 +217,23 @@ test('story music: chowki', () => {
   assert.equal(musicTrack, 'chowki');
   assert.ok(tracks.some(track => track.name === musicTrack));
 });
+
+test('story campaign: order', () => {
+  let save = newSave();
+  const walk = () => {
+    const sets: StorySet[] = [];
+    for (let mission = 1; mission <= 20; mission++) {
+      for (const kind of ['play', 'won'] as const) {
+        const set = setFor({ kind, mission }, save);
+        if (kind === 'play' && mission === 10) assert.equal(set, null);
+        if (set) {
+          sets.push(set);
+          save = markStory(save, set);
+        }
+      }
+    }
+    return sets;
+  };
+  assert.deepEqual(walk(), ['intro', 'end10', 'part2', 'end20']);
+  assert.deepEqual(walk(), []);
+});
