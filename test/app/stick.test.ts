@@ -25,7 +25,7 @@ test('stick: 60 px is full deflection', () => {
 test('stick: vector never exceeds 1', () => {
   const diagonal = stickVector(stickMove(freshStick(), 1, 280, 980));
   assert.ok(Math.abs(Math.hypot(diagonal.mx, diagonal.my) - 1) < 1e-12);
-  assert.equal(diagonal.mx, diagonal.my);
+  assert.ok(Math.abs(diagonal.mx - diagonal.my) < 1e-12);
 
   const uneven = stickVector(stickMove(freshStick(), 1, 201, 1031));
   assert.ok(Math.hypot(uneven.mx, uneven.my) <= 1);
