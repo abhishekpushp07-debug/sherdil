@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P015 Strings and language: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.23 [SOL] [T0] Clear the violations in app code
 - [x] P015.24 [SOL] [T5] See all three languages on screen
 - [x] P015.26 [SOL] [T5] Use minute clocks for long records
-- [ ] P015.25 [SOL] [T2] Phase gate: check the success list
+- [x] P015.25 [SOL] [T2] Phase gate: check the success list
 
 ### P015.01  Translate in the current language   [SOL] [T1]
 Goal:   One object answers every word request in the chosen language.
@@ -158,7 +160,7 @@ If stuck: Panel, icon and list descriptions are never shown as words, and later 
 ### P015.15  Check every screen key exists   [SOL] [T1]
 Goal:   Every text, button and settings row key on the screens exists in the string table.
 Read:   design/screens.json, src/core/data/strings.ts, test/app/i18n.test.ts
-Change: test/app/i18n.test.ts, src/core/data/strings.ts, design/screens.json, design/data.json
+Change: test/app/i18n.test.ts, src/core/data/strings.ts, design/data.json
 Do:     1. Write the test "i18n: every screen key is in the table": text, button and dotted list contents are found in STRINGS. 2. Expand story.N and mN.* to their numbered keys; skip "value:", "N / 6" and descriptions. 3. Add the missing keys with all three languages.
 Check:  npm run test:one -- "i18n: every screen key is in the table"
 Expect: 1 pass, 0 fail
@@ -262,3 +264,10 @@ Do:     Use clockText for all displayed menu record times. Keep centiseconds in 
 Check:  LOOK: after npm run build, open Records with 3605 seconds of play, plus 3661 seconds as a best in Endless.
 Expect: Lifetime shows 60:05 and chapter records show 61:01.
 If stuck: The existing formatPlayTime utility still supports hour-based exports. Preserve it for that use.
+
+## Phase evidence
+- createI18n announces changes synchronously. Chromium at 360 × 640 showed all three title languages after taps and after reload. Developer cycling also translated title, settings and pause without altering the saved choice.
+- The complete screen-key tests and node tools/text-fit.ts covered 366 labels, including the story and mission variants. Widening the HUD pause area cleared the two initial overflows without intersecting any element. Five Hindi samples at 24, 34 and 48 units showed joined letters and marks in Chromium with system Noto. Handset confirmation remains open.
+- The i18n tests cover fallback from the selected language to English, then to the key with one log per missing key.
+- clockText and P015.26 cover long menu times. Chromium showed 60:05 for 3605 seconds of lifetime play and 61:01 for a 3661-second Endless record. Detailed mission results preserve hundredths.
+- npm run check found no hardcoded player labels in src/app. The new checks cover literal draw arguments and Devanagari strings. This is a static check of direct calls.
