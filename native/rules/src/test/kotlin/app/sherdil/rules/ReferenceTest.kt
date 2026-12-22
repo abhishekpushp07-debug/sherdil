@@ -95,7 +95,7 @@ class ReferenceTest {
                 }
             }
         }
-        assertEquals(listOf(1920, 302, 100), listOf(moves, handled, unhurt))
+        assertEquals(listOf(1920, 296, 100), listOf(moves, handled, unhurt))
         assertTrue(kills >= 5, "Only $kills kills, so the fights prove little")
     }
 }

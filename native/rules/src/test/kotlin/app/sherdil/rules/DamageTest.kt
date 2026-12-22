@@ -432,4 +432,56 @@ class DamageTest {
         shootAt(missed, missed.soldier, Weapon.INSAS, missed.foes[0], chance = 0.0)
         assertEquals(120.0, missed.cover.single().hp, "A round that goes wide leaves it alone")
     }
+
+    @Test
+    fun `Damage · fire uses armour, range and cover`() {
+        /** The soldier and one bandookchi in a vest, in the open and this far apart. */
+        fun field(metres: Double, seed: Long = 7) = Scenario(
+            id = "field", size = Size(20.0, 200.0), soldier = Vec2(10.0, 190.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0, 190.0 - metres))),
+        ).world(seed)
+
+        /** Plays until the soldier's own fire first hits, and gives back that hit. */
+        fun firstHit(world: World): Event.Hit {
+            repeat(300) {
+                Rules.BASE.step(world, Input())
+                world.events.filterIsInstance<Event.Hit>().firstOrNull()?.let { return it }
+            }
+            error("He never hit")
+        }
+
+        val fights = (1L..60L).map { seed -> field(45.0, seed).let { it to firstHit(it) } }
+        val (body, wound) = fights.first { (_, hit) -> !hit.head }
+        assertEquals(81.1, body.foes[0].hp, 1e-9)
+        assertEquals(111.9, body.foes[0].vest?.left ?: 0.0, 1e-9)
+        assertEquals(18.9, wound.damage, 1e-9)
+        assertEquals(Triple(0L, Weapon.INSAS, body.soldier.gun?.serial), Triple(wound.who, wound.weapon, wound.gun))
+        assertEquals(Cause.BULLET to 45.0, wound.cause to wound.distance)
+
+        val (head, _) = fights.first { (_, hit) -> hit.head }
+        assertEquals(40.6, head.foes[0].hp, 1e-9, "27 counts as 59.4 on a bare head")
+        assertEquals(120.0, head.foes[0].vest?.left, "and passes the vest")
+
+        /** What one certain round does to him, as a share of what the vest lets through. */
+        fun force(world: World, weapon: Weapon = Weapon.INSAS): Double {
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            val hit = world.events.filterIsInstance<Event.Hit>().single()
+            return hit.damage / if (hit.head) HEAD_DAMAGE else 0.7
+        }
+        assertEquals(9.45, force(field(110.0)), 1e-9, "Far away it does less")
+        val screened = field(110.0).also { it.addCover(CoverKind.TIN_SHEET, Shape.Box(8.0, 100.0, 4.0, 0.1)) }
+        assertEquals(4.725, force(screened), 1e-9, "and through tin half of that")
+
+        val spent = field(127.0)
+        shootAt(spent, spent.soldier, Weapon.INSAS, spent.foes[0], chance = 1.0)
+        assertEquals(listOf("Shot", "Noise", "Miss", "Impact"), spent.events.map { it::class.simpleName }, "A round with nothing left falls short")
+        assertEquals(100.0, spent.foes[0].hp)
+
+        val hill = Scenario(
+            id = "hill", size = Size(20.0, 200.0), soldier = Vec2(10.0, 190.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(10.0, 190.0 - 45.0 * 1.15))),
+            zones = listOf(Zone(Shape.Box(0.0, 180.0, 20.0, 20.0), Surface.GROUND, ground = 5.0)),
+        ).world(seed = 7)
+        assertEquals(27.0, force(hill), 1e-9, "High ground carries full damage farther")
+    }
 }
