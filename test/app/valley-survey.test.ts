@@ -128,3 +128,21 @@ test('brief breath: one exhale follows the scarf and leaves the resting frame cl
     release(shot.scene);
   }
 });
+
+test('brief pass: the far peaks follow the pan without exposing a repeated edge', () => {
+  const shot = surveyLocation({} as HTMLImageElement,MISSIONS[0]!,false);
+  const sky = shot.scene.background;
+  assert.ok(sky instanceof Texture);
+  let left = 0, top = 0;
+  for (let i=0;i<=84;i++) {
+    shot.at(i/20);
+    const {x,y} = sky.offset;
+    assert.ok(x>=left && x+sky.repeat.x<=1);
+    assert.ok(y>=top && y+sky.repeat.y<=1);
+    left = x;
+    top = y;
+  }
+  assert.ok(left>.34 && top>.16);
+  shot.dispose();
+  release(shot.scene);
+});

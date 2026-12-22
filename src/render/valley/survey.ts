@@ -46,12 +46,18 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
   const plate = sky.scene.background;
   if (plate instanceof Texture) {
     // Preserve the pitch of the distant ridges in the wider briefing window.
-    plate.repeat.set(.74,.74*1.5/camera.aspect);
+    plate.repeat.set(.62,.62*1.5/camera.aspect);
     plate.offset.set(.2,1-plate.repeat.y);
   }
   function at(seconds: number) {
     const t = reduced ? approachSeconds : Math.min(approachSeconds,Math.max(0,seconds));
     lens.at(t);
+    if (plate instanceof Texture) {
+      // Use the sightline to pan the far skyline through the turn. Only the
+      // close ridges and cover have the additional translation parallax.
+      const axis = camera.matrixWorld.elements;
+      plate.offset.set(.20-.74*axis[8],.172-.91*axis[9]);
+    }
     cover.update(mission.start,camera.position);
     ground.breeze(t,!!modifiers.blizzard);
     ground.updateMist?.(t);
