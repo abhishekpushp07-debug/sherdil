@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, VIEW, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -207,4 +208,14 @@ test('bofors: damage is counted under its name', () => {
   assert.ok(damage > 0);
   assert.equal(world.stats.byWeapon.bofors, damage);
   assert.equal(world.stats.damageDealt, damage);
+});
+
+test('bofors: seconds to kill match', () => {
+  // The nominal design estimate uses one shell hit per trigger and excludes fuse time.
+  for (const [level, enemy, expected] of [[1, 'sipahi', 2.7], [8, 'bhaari', 3.5]] as const) {
+    const row = WEAPONS.bofors.levels[level - 1];
+    assert.ok(row);
+    const seconds = ENEMIES[enemy].hp / (row.damage / row.cooldown);
+    assert.equal(Math.round(seconds * 10) / 10, expected, `level ${level} against ${enemy}`);
+  }
 });
