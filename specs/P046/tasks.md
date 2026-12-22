@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P046.10 [SOL] [T5] Check its sprite
 - [x] P046.11 [SOL] [T1] Add its hit and fall rows
 - [x] P046.12 [SOL] [T1] Map its sounds
-- [ ] P046.13 [SOL] [T1] Write its first-sight line
+- [x] P046.13 [SOL] [T1] Write its first-sight line (repaired)
 - [ ] P046.14 [SOL] [T1] Test its tip on the lose screen
 - [ ] P046.15 [SOL] [T1] Count it in the save
 - [ ] P046.16 [SOL] [T1] Check the medals that count it
@@ -139,8 +139,8 @@ If stuck: Looping sounds need a stop condition in the row.
 ### P046.13  Write its first-sight line   [SOL] [T1]
 Goal:   The first time a player sees a Sniper Wala, one line tells him how to beat it.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/rules/design.test.ts
-Do:     1. Write the test "strings: tut.enemy.sniper has three languages". 2. Add tut.enemy.sniper in Hinglish, Hindi and English, 70 characters at most. 3. Base it on: Step off the line, or stand so a rock is between you.
+Change: test/rules/design.test.ts
+Do:     1. Write the test "strings: tut.enemy.sniper has three languages". 2. Check the live foe.sniper in Hinglish, Hindi and English, 70 characters at most. 3. Base it on: Step off the line, or stand so a rock is between you.
 Check:  npm run test:one -- "strings: tut.enemy.sniper"
 Expect: 1 pass, 0 fail
 If stuck: Strings do not change the rules: no golden test.
@@ -149,7 +149,7 @@ If stuck: Strings do not change the rules: no golden test.
 Goal:   A test proves that when the Sniper Wala did the most damage, the lose screen picks the tip for "sniper", the way this enemy hurts.
 Read:   src/app/results.ts, src/core/data/strings.ts
 Change: test/app/results.test.ts
-Do:     1. Write the test "results: sniper tip". 2. Build a hurtBy record with 40 under sniper and 0 under the other four sources. 3. Assert tipKey(hurtBy) from src/app/results.ts is "tip.sniper". 4. Assert the string tip.sniper has three non-empty languages.
+Do:     1. Write the test "results: sniper tip". 2. Build a hurtBy record with 40 under sniper and 0 under the other four sources. 3. Assert tipKey(hurtBy) from src/app/result-loss.ts is "tip.sniper". 4. Assert the string tip.sniper has three non-empty languages.
 Check:  npm run test:one -- "results: sniper tip"
 Expect: 1 pass, 0 fail
 If stuck: Tips are per damage source (touch, bullet, sniper, shell, rock), not per enemy: several enemies share one tip.
