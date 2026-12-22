@@ -14,8 +14,10 @@ const val FLASH_TICKS = 2
 data class Flash(val id: EventKey, val shot: Event.Shot)
 
 /**
- * What the events of earlier ticks still show on one actor.
- * Show it every completed tick once. Showing it the same tick again changes nothing.
+ * What earlier ticks still show on one actor.
+ *
+ * Call observe in the clock's onTick, once for every completed tick. The same tick again changes nothing. Each
+ * occupant, run and restored checkpoint needs a new Recent, and one that is shown an earlier tick fails.
  */
 class Recent(private val who: Long) {
     private var tick = 0L
@@ -26,9 +28,10 @@ class Recent(private val who: Long) {
     val sinceShot get() = shotTick?.let { tick - 1 - it }
     val sinceHurt get() = hurtTick?.let { tick - 1 - it }
 
+    private var gunInHand: Long? = null
     private val lit = mutableListOf<Flash>()
 
-    /** The flashes in view, oldest first. */
+    /** The flashes in view, oldest first. This is a live view, so copy it to keep it. */
     val flashes: List<Flash> get() = lit
 
     /** The gun he was reloading a tick ago and its rounds then. */
@@ -40,9 +43,15 @@ class Recent(private val who: Long) {
     fun contact(at: (ContactName) -> Point): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
 
     fun observe(world: World) {
+        check(world.tick >= tick) { "Tick ${world.tick} comes before tick $tick. A new run needs a new Recent" }
         if (world.tick == tick) return
         tick = world.tick
         lit.removeAll { tick - it.id.tick > FLASH_TICKS }
+        if (world.soldier.id == who) {
+            val held = world.soldier.gun?.serial
+            if (held != gunInHand) lit.clear()
+            gunInHand = held
+        }
         for ((id, event) in world.keyedEvents()) {
             if (event is Event.Shot && event.who == who) {
                 shotTick = id.tick

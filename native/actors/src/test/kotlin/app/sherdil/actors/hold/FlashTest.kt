@@ -54,6 +54,36 @@ class FlashTest {
     }
 
     @Test
+    fun `Flash · a frame that covers two ticks still shows every shot`() {
+        val world = duel()
+        val recent = Recent(world.soldier.id)
+        val fired = mutableSetOf<EventKey>()
+        val drawn = mutableSetOf<EventKey>()
+        repeat(60) {
+            Rules.BASE.step(world, Input())
+            recent.observe(world)
+            fired += world.keyedEvents().filter { it.event is Event.Shot }.map { it.key }
+            if (world.tick % 2 == 0L) drawn += recent.flashes.map { it.id }
+        }
+        assertTrue(fired.map { it.tick % 2 }.toSet().size == 2, "Shots fell on odd and on even ticks")
+        assertEquals(fired, drawn)
+    }
+
+    @Test
+    fun `Flash · a gun he lets go of takes its flash with it`() {
+        val world = duel()
+        val recent = Recent(world.soldier.id)
+        world.stepUntil {
+            recent.observe(this)
+            recent.flashes.isNotEmpty()
+        }
+        Rules.BASE.step(world, Input(drop = true))
+        recent.observe(world)
+        assertEquals(1, recent.sinceShot)
+        assertEquals(emptyList(), recent.flashes)
+    }
+
+    @Test
     fun `Flash · two rounds on one tick make two flashes`() {
         val world = duel()
         val twice = Rules.BASE.with(Stage.FIRE) {

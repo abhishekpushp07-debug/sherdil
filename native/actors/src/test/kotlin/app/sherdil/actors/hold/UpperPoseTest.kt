@@ -16,6 +16,7 @@ import app.sherdil.rules.ready
 import app.sherdil.rules.shootAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -175,5 +176,14 @@ class UpperPoseTest {
         Rules.BASE.step(world, HOLD)
         recent.observe(world)
         assertEquals(1, recent.sinceHurt)
+    }
+
+    @Test
+    fun `Pose · a memory of a later tick refuses an earlier world`() {
+        val world = duel()
+        val start = world.copy()
+        val recent = Recent(world.soldier.id)
+        world.play(5, rules = hitOnTick(4), recent = recent)
+        assertFailsWith<IllegalStateException> { recent.observe(start) }
     }
 }

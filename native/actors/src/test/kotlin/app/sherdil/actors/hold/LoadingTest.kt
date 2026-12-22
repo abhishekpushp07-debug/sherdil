@@ -39,6 +39,8 @@ class LoadingTest {
             val hands = world.reload()
             assertEquals(72, hands.size)
             assertEquals(listOf(1, 22, 58), listOf(START, MID, END).map { hands.firstTick(it) })
+            assertEquals(Loading(MID, 35 / 36.0), hands[56], "The last tick of a stage has almost all of it behind it")
+            assertEquals(Loading(END, 13 / 14.0), hands[70])
             assertNull(hands.last(), "The hands are free once the rounds are in")
             assertEquals(if (left == 0) 20 else 21, world.soldier.gun!!.rounds, "A round left inside stays in the chamber")
         }
