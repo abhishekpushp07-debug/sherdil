@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fireWeapons } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
-import { step } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { GameEvent, World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -88,4 +90,35 @@ test('sniper: waits with no target', () => {
     lines += rails(world).length;
   }
   assert.equal(lines, 1);
+});
+
+test('sniper: range and night limit', () => {
+  const day = sniperRange();
+  day.p.pos.x = 100;
+  const night = createWorld(missionById(5), 1999, { weapons: ['sniper'], passives: [], saathi: [] });
+  night.p.weapons.insas = 0;
+  night.p.weapons.sniper = 1;
+  night.goal.flare = 0;
+
+  for (const [world, limit, beyond] of [[day, 640, 641], [night, 250, 300]] as const) {
+    world.enemies = [];
+    const outside = placeDummy(world, beyond, 0);
+    // Isolate target acquisition from movement, waves and automatic flares.
+    for (let tick = 0; tick < 3 / DT; tick++) fireWeapons(world);
+    assert.equal(rails(world).length, 0);
+    assert.equal(outside.hp, outside.maxHp);
+
+    outside.pos.x = world.p.pos.x + limit;
+    world.p.cd.sniper = 0;
+    fireWeapons(world);
+    assert.equal(rails(world).length, 0, 'the target must be strictly inside the limit');
+
+    outside.pos.x = world.p.pos.x + beyond;
+    const inside = placeDummy(world, limit - 1, 0);
+    world.p.cd.sniper = 0;
+    fireWeapons(world);
+    assert.equal(rails(world).length, 1);
+    assert.equal(inside.maxHp - inside.hp, 48);
+    assert.equal(outside.maxHp - outside.hp, 48, 'a launched rail can also hit this target');
+  }
 });
