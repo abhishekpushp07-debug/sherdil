@@ -36,7 +36,6 @@ class LossTextTest {
         val report = lostPost("Signal hut", 250.0)
         assertNull(report.shooter)
         assertNull(report.cause)
-        assertNull(report.bearing)
         assertEquals("The post is lost", report.text(Language.ENGLISH).title)
         for (language in Language.entries) {
             val text = report.text(language)

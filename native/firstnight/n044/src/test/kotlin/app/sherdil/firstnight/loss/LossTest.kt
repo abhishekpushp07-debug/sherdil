@@ -285,7 +285,7 @@ class LossTest {
     @Test
     fun `Loss · after a right turn a western hit points behind and to the left`() {
         val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard())
-        fun bearing(degrees: Double) = world.lossReport(degrees * PI / 180)!!.bearing!! * 180 / PI
+        fun bearing(degrees: Double) = world.lossReport(degrees * PI / 180)!!.shooter!!.bearing!! * 180 / PI
 
         assertEquals(-90.0, bearing(0.0), 1e-9)
         assertEquals(-135.0, bearing(45.0), 1e-9)
@@ -299,24 +299,24 @@ class LossTest {
         val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard())
         val toShooter = Vec2(-1.0, 0.0)
         for (heading in listOf(0.3, 2.0, -2.5)) {
-            val report = world.lossReport(heading)!!
+            val bearing = world.lossReport(heading)!!.shooter!!.bearing!!
             val ahead = Vec2(sin(heading), -cos(heading))
             val right = Vec2(cos(heading), sin(heading))
-            assertEquals(toShooter.x * ahead.x + toShooter.y * ahead.y, cos(report.bearing!!), 1e-9)
-            assertEquals(toShooter.x * right.x + toShooter.y * right.y, sin(report.bearing!!), 1e-9)
+            assertEquals(toShooter.x * ahead.x + toShooter.y * ahead.y, cos(bearing), 1e-9)
+            assertEquals(toShooter.x * right.x + toShooter.y * right.y, sin(bearing), 1e-9)
         }
     }
 
     @Test
     fun `Loss · there is no bearing without a direction to give`() {
         val shot = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard())
-        assertNull(shot.lossReport(Double.NaN)!!.bearing)
-        assertNull(shot.lossReport(Double.POSITIVE_INFINITY)!!.bearing)
+        assertNull(shot.lossReport(Double.NaN)!!.shooter!!.bearing)
+        assertNull(shot.lossReport(Double.POSITIVE_INFINITY)!!.shooter!!.bearing)
 
         val touching = rules { it.soldier.hp = LAST_POINT; it.foe(WEST)!!.pos = it.soldier.pos; it.shootSoldier(WEST) }.play(yard())
-        assertNull(touching.lossReport(0.0)!!.bearing)
-        assertNull(rules { it.soldier.hp = 0.0 }.play(yard()).lossReport(0.0)!!.bearing)
-        assertNull(rules { it.fakePost.hp = 0.0 }.play(yard()).lossReport(0.0)!!.bearing)
+        assertNull(touching.lossReport(0.0)!!.shooter!!.bearing)
+        assertNull(rules { it.soldier.hp = 0.0 }.play(yard()).lossReport(0.0)!!.shooter)
+        assertNull(rules { it.fakePost.hp = 0.0 }.play(yard()).lossReport(0.0)!!.shooter)
     }
 
     @Test
@@ -526,7 +526,6 @@ class LossTest {
         val fall = world.lossReport(0.0)!!
         assertEquals(Cause.FALL, fall.cause)
         assertNull(fall.shooter)
-        assertNull(fall.bearing)
 
         for (end in listOf(rules { it.soldier.hp = 0.0 }, rules { it.fakePost.hp = 0.0 })) {
             val unknown = end.play(yard()).lossReport(0.0)!!
