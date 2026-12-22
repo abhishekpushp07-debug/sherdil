@@ -91,7 +91,7 @@ function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth) {
   const cut = tailor(r.bones, role === 'hero', role === 'ally');
   uniform(cut, r, role, cloth);
   fieldGear(cut, r, role, band, cloth);
-  weapon(cut, r);
+  weapon(cut, r, role === 'foe');
   const geometry = cut.geometry();
   patterns.set(key, geometry);
   geometry.addEventListener('dispose', () => patterns.delete(key));
