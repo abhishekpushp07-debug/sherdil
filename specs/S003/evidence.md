@@ -1,0 +1,1 @@
+S003.22 | WATCH: npm run watch -- stance 5 | out/watch/stance.mp4, out/watch/stance-sheet.png | Standing at 0.4 s, crouched at 0.8 s, prone at 2.2 s, standing again at 3.7 s. Reviewed each transition and ground contact across 150 frames. No pose pops or boots or knees below the ground line.

@@ -5,6 +5,7 @@ import { expectedLoadout, missionById } from '../core/data/missions.ts';
 import { tr } from '../core/data/strings.ts';
 import { createWorld, step } from '../core/sim.ts';
 import { fxNew, fxStep, fxWatch } from '../render/fx.ts';
+import { stanceScene } from '../render/field2/stance.ts';
 import { prepareValley } from './valley.ts';
 
 export type Frame = (tick: number) => { seed: number; tick: number };
@@ -73,4 +74,5 @@ const mission1: OpenScene = async (canvas, seed) => {
 export const scenes = new Map<string, OpenScene>([
   ['card', card],
   ['mission1', mission1],
+  ['stance', stanceScene],
 ]);
