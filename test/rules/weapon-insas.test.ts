@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateShots } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
@@ -153,4 +154,19 @@ test('insas: rate changes', () => {
   const damage = damageOfOneHit(0);
   assert.equal(damage, 9);
   assert.equal(damageOfOneHit(1), damage * 2);
+});
+
+test('insas: card text shows the change', () => {
+  const world = makeRange();
+  world.p.weapons.insas = 0;
+  const first = describe({ kind: 'weapon', id: 'insas', toLevel: 1 }, world);
+  assert.equal(first.textKey, 'card.insas');
+  assert.deepEqual(first.tag, { kind: 'new' });
+
+  world.p.weapons.insas = 7;
+  const upgrade = describe({ kind: 'weapon', id: 'insas', toLevel: 8 }, world);
+  assert.deepEqual(upgrade.numbers, [
+    { key: 'card.num.damage', from: 22, to: 24 },
+    { key: 'card.num.wait', from: 0.23, to: 0.2, unit: 's' },
+  ]);
 });
