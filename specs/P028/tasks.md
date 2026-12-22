@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.13 [SOL] [T1] Trigger first-sight enemy lines
 - [x] P028.14 [SOL] [T1] Queue two new kinds in turn
 - [x] P028.15 [SOL] [T1] Point at the first cards
-- [ ] P028.16 [SOL] [T1] Draw the prompt panel
+- [x] P028.16 [SOL] [T1] Draw the prompt panel
 - [ ] P028.17 [SOL] [T1] Draw the first cards arrow
 - [ ] P028.18 [SOL] [T5] Run the prompts during play
 - [ ] P028.19 [SOL] [T1] Keep seen prompts after a mission

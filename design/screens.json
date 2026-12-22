@@ -409,6 +409,14 @@
    {
     "kind": "panel",
     "x": 60,
+    "y": 970,
+    "w": 600,
+    "h": 100,
+    "content": "tutorial prompt"
+   },
+   {
+    "kind": "panel",
+    "x": 60,
     "y": 1090,
     "w": 600,
     "h": 76,
