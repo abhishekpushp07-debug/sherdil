@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
+import { failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
   const results = [
@@ -65,4 +65,13 @@ test('sweep args: save is off unless --save is given', () => {
   assert.throws(() => parseArgs(['--seeds', '0']), /positive integer/);
   assert.throws(() => parseArgs(['--seeds']), /positive integer/);
   assert.throws(() => parseArgs(['--saev']), /Unknown option/);
+});
+
+test('sweep rule wins: 2 of 10 fails and 3 of 10 passes', () => {
+  const row = { ...summarise(1, []), seeds: 10, wins: 2 };
+  const previous = { ...row, wins: 8 };
+  const passing = { ...row, id: 2, wins: 3 };
+  assert.deepEqual(failures([row, passing], diffRows([previous], [row, passing])), [
+    { id: 1, kind: 'wins', before: .8, after: .2, limit: .3 },
+  ]);
 });

@@ -141,3 +141,23 @@ export function parseArgs(argv: readonly string[]) {
   }
   return options;
 }
+
+export type Failure = {
+  id: number;
+  kind: 'wins' | 'time' | 'pace';
+  before: number | null;
+  after: number;
+  limit: number;
+};
+
+export function failures(rows: readonly Row[], diffs: readonly RowDiff[]): Failure[] {
+  const failed: Failure[] = [];
+  const byId = new Map(diffs.map(diff => [diff.id, diff]));
+  for (const row of rows) {
+    if (row.seeds === 0 || row.wins * 10 >= row.seeds * 3) continue;
+    const diff = byId.get(row.id);
+    const before = diff?.kind === 'diff' ? diff.before.wins / diff.before.seeds : null;
+    failed.push({ id: row.id, kind: 'wins', before, after: row.wins / row.seeds, limit: .3 });
+  }
+  return failed;
+}
