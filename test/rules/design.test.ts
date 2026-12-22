@@ -49,11 +49,15 @@ test('effects: sniper has a fire row', () => {
   assert.equal(fire.life, 0.18);
 });
 
-test('effects: grenade has a fire row', () => {
-  const fire = checkFire('grenade', 'disc');
-  assert.equal(fire.size, WEAPONS.grenade.levels[0]?.area);
-  assert.equal(fire.life, WEAPONS.grenade.fuse);
-});
+function checkWarningDisc(id: WeaponId): void {
+  const fire = checkFire(id, 'disc');
+  assert.equal(fire.colour, 'josh');
+  assert.equal(fire.size, WEAPONS[id].levels[0]?.area);
+  assert.equal(fire.life, WEAPONS[id].fuse);
+}
+
+test('effects: grenade has a fire row', () => checkWarningDisc('grenade'));
+test('effects: mortar has a fire row', () => checkWarningDisc('mortar'));
 
 function checkHit(id: string, blast: boolean): void {
   const hit = effects.hit.find(row => row.id === id);
