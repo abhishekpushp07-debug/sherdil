@@ -16,11 +16,11 @@ export type Fx = {
   blood: boolean; decals: Decal[]; sparks: Spark[]; nextSpark: number; booms: { x: number; y: number; r: number; age: number }[];
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number; wasShielded: boolean;
-  walk: { x: number; y: number; moving: boolean } | null;
+  walk: { x: number; y: number; moving: boolean } | null; fireAge: number;
 };
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], nextSpark: 0,
   sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
-  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null });
+  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null, fireAge: Infinity });
 
 function writeSpark(fx: Fx, x: number, y: number, vx: number, vy: number, life: number, r: number, color: string): void {
   const s = fx.sparks[fx.nextSpark]!;
@@ -87,6 +87,7 @@ function strikePlane(blasts: readonly Readonly<Blast>[]): Plane | null {
 
 /** Feed one tick of game events into the effects. Pickup and level-up bursts use the soldier's position. */
 export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>, blasts?: readonly Readonly<Blast>[]): void {
+  fx.fireAge += DT;
   if (fx.pickup) {
     const ticks = Math.round(fx.pickup.age / DT) + 1;
     if (ticks >= 1 / DT) fx.pickup = null;
@@ -121,6 +122,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
         fx.booms.push({ x: e.pos.x, y: e.pos.y, r: e.r, age: 0 });
         if (fx.shakeOn) fx.shake = Math.max(fx.shake, e.r > 100 ? BIG_BLAST_SHAKE : BLAST_SHAKE);
         break;
+      case 'fire': fx.fireAge = 0; break;
       case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
       case 'hurt':
         fx.hurt = HURT_SECONDS;

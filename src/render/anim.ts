@@ -14,3 +14,9 @@ export function cycle(t: number, period: number): number {
 export function walkBob(t: number, moving: boolean): number {
   return moving ? Math.sin(cycle(t, 0.35) * 2 * Math.PI) : 0;
 }
+
+const TWO_TICKS = 2 / 30;
+
+export function recoil(age: number): number {
+  return age >= 0 && age < TWO_TICKS ? 3 : 0;
+}
