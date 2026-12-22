@@ -21,7 +21,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
   const actors = cast();
   const effects = makeEffects();
   const cover = missionCover(world.m);
-  const landscape = makeLandscape(size.w / METRE, size.h / METRE);
+  const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles);
   const bridge = missionBridge(world.m, landscape);
   const tracks = footTracks(player.root, landscape, world.m, bridge);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh);
