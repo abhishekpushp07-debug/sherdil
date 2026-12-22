@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/sfx.json' with { type: 'json' };
-import { afterWin, canSkip, creditsRoll, endingNext, flagBands, flagPose, GROUND_Y, markPart2, part2Due, poleTop, replayPlan, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { afterWin, canSkip, creditsRoll, endingFor, endingNext, flagBands, flagPose, GROUND_Y, markPart2, part2Due, poleTop, replayPlan, soldierPoint, toneDue } from '../../src/app/endings.ts';
 import { newSave } from '../../src/app/save.ts';
 import { pop, push, replace, top } from '../../src/app/stack.ts';
 import { setFor } from '../../src/app/story.ts';
@@ -187,4 +187,12 @@ test('endings: replay returns to credits', () => {
 test('ads: never on flag, story or credits', () => {
   for (const id of ['flag', 'story', 'credits', 'tribute', 'title']) assert.equal(canShowAd(id), false, id);
   assert.equal(canShowAd('win'), true);
+});
+
+test('endings: only wins of 10 and 20 trigger', () => {
+  for (let id = 1; id <= 21; id++) {
+    const won = id === 10 ? 'flag' : id === 20 ? 'homecoming' : 'none';
+    assert.equal(endingFor(id, true).kind, won, `mission ${id} win`);
+    assert.equal(endingFor(id, false).kind, 'none', `mission ${id} loss`);
+  }
 });

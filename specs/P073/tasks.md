@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.21 [SOL] [T1] Block ads during the endings (repaired)
 - [x] P073.22 [SOL] [T1] Allow skip only after two seconds
 - [x] P073.23 [SOL] [T1] Apply the skip wait to cards and credits (repaired)
-- [ ] P073.24 [SOL] [T1] Test every ending trigger
+- [x] P073.24 [SOL] [T1] Test every ending trigger
 - [ ] P073.25 [SOL] [T2] Phase gate: the flag and the endings
 
 ### P073.01  Time the flag scene   [SOL] [T1]
