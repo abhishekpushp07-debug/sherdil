@@ -1,6 +1,7 @@
 package app.sherdil.trial
 
 import android.content.res.AssetManager
+import android.opengl.Matrix
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
@@ -33,6 +34,8 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
         .bufferType(IndexBuffer.Builder.IndexType.USHORT)
         .build(engine)
     private val entity = engine.entityManager.create()
+    private val transforms = engine.transformManager
+    private val model = FloatArray(16)
 
     init {
         val radius = 0.72f
@@ -62,6 +65,11 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
     private fun ByteBuffer.vertex(x: Float, y: Float, red: Int, green: Int, blue: Int) {
         putFloat(x).putFloat(y).putFloat(0f)
         put(red.toByte()).put(green.toByte()).put(blue.toByte()).put(255.toByte())
+    }
+
+    fun rotateClockwise(degrees: Float) {
+        Matrix.setRotateM(model, 0, -degrees, 0f, 0f, 1f)
+        transforms.setTransform(transforms.getInstance(entity), model)
     }
 
     fun destroy() {

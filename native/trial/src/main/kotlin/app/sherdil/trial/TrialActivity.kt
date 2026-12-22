@@ -106,6 +106,7 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
             choreographer.postFrameCallback(this)
         } else {
             choreographer.removeFrameCallback(this)
+            renderer.pause()
         }
     }
 
