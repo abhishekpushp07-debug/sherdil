@@ -10,6 +10,8 @@ This is the December 22, 2026 offline build for the 20-mission campaign and Endl
 | SHA-256 | `3016d2c72a11ba7e23134b13f30bfea0f719b0f32db7817d445de510bf7e7f49` |
 | Check environment | Linux, Node.js, Chromium with software WebGL 2 and a separate WebGL-disabled run |
 
+The [subsequent integrated review](review/2400/README.md) records a complete offline mission, recovery after two WebGL interruptions, a clean reproduction of the HTML and the supporting evidence for all 80 criteria.
+
 ## What was counted
 
 | Source | Count | Basis |

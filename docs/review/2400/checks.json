@@ -1,0 +1,93 @@
+{
+  "game_revision": "d27a0edde99055f2192583b3a29c1e8ea97130e0",
+  "sha256": "3016d2c72a11ba7e23134b13f30bfea0f719b0f32db7817d445de510bf7e7f49",
+  "environment": "Linux, Node.js 24.22.3, Chromium 156.0.8078.79",
+  "typecheck": "pass",
+  "architecture": "pass",
+  "campaign": {
+    "missions": 20,
+    "samples": 100,
+    "choices": 20,
+    "drawsPerView": 300
+  },
+  "commands": [
+    "node --test --test-concurrency=1",
+    "node --test --test-concurrency=2"
+  ],
+  "groups": [
+    {
+      "files": [
+        "test/app/pause-time.test.ts",
+        "test/app/pause.test.ts",
+        "test/app/save.test.ts",
+        "test/app/storage.test.ts",
+        "test/app/endless.test.ts"
+      ],
+      "tests": 79,
+      "pass": 79,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "files": [
+        "test/app/brief.test.ts",
+        "test/app/briefing.test.ts",
+        "test/app/comfort-radio.test.ts",
+        "test/app/comfort.test.ts",
+        "test/app/goal-label.test.ts",
+        "test/app/home.test.ts",
+        "test/app/hud-edge.test.ts",
+        "test/app/hud-goals.test.ts",
+        "test/app/hud-panels.test.ts",
+        "test/app/i18n.test.ts",
+        "test/app/landscape.test.ts",
+        "test/app/music.test.ts",
+        "test/app/navigation.test.ts",
+        "test/app/objects.test.ts",
+        "test/app/page.test.ts",
+        "test/app/perf.test.ts",
+        "test/app/progress.test.ts",
+        "test/app/records.test.ts",
+        "test/app/settings.test.ts",
+        "test/app/soldier-carrier.test.ts",
+        "test/app/soldier-face.test.ts",
+        "test/app/soldier-load.test.ts",
+        "test/app/soldier.test.ts",
+        "test/app/sound-events.test.ts",
+        "test/app/stick.test.ts",
+        "test/app/story.test.ts",
+        "test/app/tribute.test.ts",
+        "test/app/tutorial.test.ts",
+        "test/app/unlocks.test.ts",
+        "test/app/valley-camera.test.ts",
+        "test/app/valley-cast.test.ts",
+        "test/app/valley-cedar.test.ts",
+        "test/app/valley-distance.test.ts",
+        "test/app/valley-effects.test.ts",
+        "test/app/valley-foes.test.ts",
+        "test/app/valley-land-contact.test.ts",
+        "test/app/valley-movement.test.ts",
+        "test/app/valley-portrait.test.ts",
+        "test/app/valley-radio.test.ts",
+        "test/app/valley-release.test.ts",
+        "test/app/valley-rescue.test.ts",
+        "test/app/valley-saathi-presence.test.ts",
+        "test/app/valley-snowline.test.ts",
+        "test/app/valley-stance.test.ts",
+        "test/app/valley-survey.test.ts",
+        "test/app/valley-truck.test.ts",
+        "test/app/valley-turn.test.ts",
+        "test/app/valley-weather.test.ts",
+        "test/app/viewport.test.ts"
+      ],
+      "tests": 447,
+      "pass": 447,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  ]
+}

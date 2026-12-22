@@ -1,0 +1,21 @@
+Mission 1 won at tick 5400 matched
+Mission 2 won at tick 5193 matched
+Mission 3 won at tick 8274 matched
+Mission 4 lost at tick 4270 matched
+Mission 5 won at tick 7200 matched
+Mission 6 won at tick 6300 matched
+Mission 7 won at tick 7200 matched
+Mission 8 won at tick 9000 matched
+Mission 9 won at tick 10075 matched
+Mission 10 won at tick 12531 matched
+Mission 11 won at tick 7200 matched
+Mission 12 won at tick 7223 matched
+Mission 13 won at tick 4665 matched
+Mission 14 won at tick 17719 matched
+Mission 15 won at tick 8100 matched
+Mission 16 won at tick 8100 matched
+Mission 17 won at tick 4714 matched
+Mission 18 won at tick 9000 matched
+Mission 19 lost at tick 4288 matched
+Mission 20 won at tick 12719 matched
+{"missions":20,"samples":100,"choices":20,"drawsPerView":300}
