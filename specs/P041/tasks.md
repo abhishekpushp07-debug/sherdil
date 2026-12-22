@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P041.01 [SOL] [T1] Test the Gussa power
+- [x] P041.01 [SOL] [T1] Test the Gussa power (repaired)
 - [ ] P041.02 [SOL] [T1] Test the Goli ammo power
 - [ ] P041.03 [SOL] [T1] Test the Roshni light power
 - [ ] P041.04 [SOL] [T1] Test the Tiranga power
@@ -31,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 ### P041.01  Test the Gussa power   [SOL] [T1]
 Goal:   A test proves gussa lasts 10 seconds and doubles both fire rate and damage.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/combat.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "power gussa" that places that pick-up on the soldier and calls updatePickups. 2. Assert p.gussa equals 10 after pickup. 3. Fire weapons once and assert double damage and a cooldown that runs down twice as fast.
 Check:  npm run test:one -- "power gussa"
 Expect: 1 pass, 0 fail
