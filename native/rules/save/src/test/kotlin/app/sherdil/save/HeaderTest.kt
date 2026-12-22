@@ -45,6 +45,11 @@ class HeaderTest {
     }
 
     @Test
+    fun `Header · newer rules may name a difficulty this game has never heard of`() {
+        assertIs<Reading.TooNew>(records(rules = 8).read(saved.withText("COMMANDO", "COMMANDX").resealed()))
+    }
+
+    @Test
     fun `Header · a save from before the scenario was edited never opens in the new one`() {
         val moved = range().let { it.copy(foes = listOf(it.foes[0].copy(pos = Vec2(30.0, 94.0))) + it.foes.drop(1)) }
         assertIs<Reading.ScenarioChanged>(records(scenario = moved).read(saved))

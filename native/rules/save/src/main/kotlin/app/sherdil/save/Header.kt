@@ -34,8 +34,9 @@ internal fun SaveWriter.header(header: Header) {
     long(header.tick)
 }
 
-internal fun SaveReader.header(format: Int) =
-    Header(format, int(), text(), long(), long(), int(), choice(Difficulty.entries), long(), long()).also { finish("The header") }
+/** The caller has read the rules revision already, because only that says whether the rest can be understood. */
+internal fun SaveReader.header(format: Int, rules: Int) =
+    Header(format, rules, text(), long(), long(), int(), choice(Difficulty.entries), long(), long()).also { finish("The header") }
 
 /** Every fact in a scenario is part of its text, a field that somebody adds later too. */
 internal val Scenario.content get() = Digest().also { it.add(toString()) }.value

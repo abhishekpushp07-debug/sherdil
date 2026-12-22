@@ -82,8 +82,10 @@ class Records(
     private fun open(envelope: Envelope): Reading {
         require(envelope.format > 0) { "There never was a format ${envelope.format}" }
         if (envelope.format > FORMAT) return Reading.TooNew("Format ${envelope.format} is newer than $FORMAT")
-        val header = SaveReader(envelope.header).header(envelope.format)
-        if (header.rules > rules) return Reading.TooNew("Rules ${header.rules} are newer than $rules")
+        val from = SaveReader(envelope.header)
+        val revision = from.int()
+        if (revision > rules) return Reading.TooNew("Rules $revision are newer than $rules")
+        val header = from.header(envelope.format, revision)
         val place = place(header.scenario) ?: return Reading.Unsupported("There is no scenario ${header.scenario}")
         if (header.content != place.scenario.content) return Reading.ScenarioChanged(header)
         val world = SaveReader(migrate(envelope.format, envelope.payload)).world(header, place, codecs)
@@ -92,7 +94,11 @@ class Records(
     }
 
     companion object {
-        /** No record is larger. A store checks a file's size against this before it reads the file. */
+        /**
+         * No record of any format is ever larger, so this number is as permanent as the outer layout.
+         * A store checks a file's size against it before it reads the file. A larger file is too large to be ours,
+         * and even so only the player may have it moved.
+         */
         const val MAX_BYTES = 4 shl 20
 
         /** "SHRD" */
