@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P035 Weapon: Mortar: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P035.22 [SOL] [T5] Look at the range pictures
 - [x] P035.23 [SOL] [T5] Write the as-built note
 - [x] P035.24 [SOL] [T1] Run the izzat check on new text
-- [ ] P035.25 [SOL] [T2] Phase gate: Weapon: Mortar
+- [x] P035.25 [SOL] [T2] Phase gate: Weapon: Mortar
 
 ### P035.01  Check Mortar numbers against the design   [SOL] [T1]
 Goal:   A test proves all eight levels of the Mortar in the code equal the design table.
@@ -262,3 +264,10 @@ Do:     Use the same scale as the grenade to compare radii across both ranges.
 Check:  LOOK: node tools/shots.ts weapons then compare levels 1, 4 and 8.
 Expect: Every mark is in view, with visibly larger radii than the grenade.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/weapon-mortar.test.ts checks all eight levels, initial and maximum patterns, staggered fuses, range and upgrades.
+- docs/asbuilt/weapon-mortar.md records the actual single-target figures. At level one 10.67 matches 11. At level eight 52.08 for the first blast per volley matches 52, while the combined 208.33 exceeds the original tolerance. P097 owns the cumulative balance question.
+- The full range crop shows four larger warning discs. The design tests check the sound rows, effects, haptics, unlock, first hint and Izzat.
+- docs/BASELINE.md includes all three trials with 200 opponents. The best passed by 0.026 ms.
