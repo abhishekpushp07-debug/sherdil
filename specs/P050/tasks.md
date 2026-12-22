@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.03 [SOL] [T1] Test sandbag walking and speed cells
 - [x] P050.04 [SOL] [T1] Test sandbag fire cells
 - [x] P050.05 [SOL] [T1] Test post walking and speed cells
-- [ ] P050.06 [SOL] [T1] Test post fire cells
+- [x] P050.06 [SOL] [T1] Test post fire cells
 - [ ] P050.07 [SOL] [T1] Test truck walking and speed cells
 - [ ] P050.08 [SOL] [T1] Test truck fire cells
 - [ ] P050.09 [SOL] [T1] Test wire walking and speed cells
