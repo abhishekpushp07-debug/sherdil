@@ -75,21 +75,39 @@ async function askDaily(net: ClaimNet, sleep?: DailySleep): Promise<DailyNetResu
   }
 }
 
+function clearUnsent(save: Save): Save {
+  return save.daily.unsentDay === null ? save : { ...save, daily: { ...save.daily, unsentDay: null } };
+}
+
 export async function claimToday(save: Save, today: string, net: ClaimNet, sleep?: DailySleep): Promise<DailyClaim> {
   const status = statusFor(save.daily, today);
   if (status.kind !== 'ready') return { kind: 'refused', save, status };
 
   const answer = await askDaily(net, sleep);
-  if (answer.kind === 'offline') return claim(save, today);
+  if (answer.kind === 'offline') {
+    const result = claim(save, today);
+    return result.kind === 'paid'
+      ? { ...result, save: { ...result.save, daily: { ...result.save.daily, unsentDay: today } } }
+      : result;
+  }
+  const cleared = clearUnsent(save);
   if (answer.kind === 'already') {
-    const reconciled = { ...save, daily: { ...save.daily, lastDay: today } };
+    const reconciled = { ...cleared, daily: { ...cleared.daily, lastDay: today } };
     return { kind: 'refused', save: reconciled, status: statusFor(reconciled.daily, today) };
   }
   if (answer.kind === 'paid') {
     const day = DAILY_COINS.indexOf(answer.coins) + 1;
-    if (day > 0) return pay(save, today, { kind: 'ready', day, coins: answer.coins });
+    if (day > 0) return pay(cleared, today, { kind: 'ready', day, coins: answer.coins });
   }
-  return { kind: 'refused', save, status };
+  return { kind: 'refused', save: cleared, status };
+}
+
+export async function syncDaily(save: Save, today: string, net: ClaimNet, sleep?: DailySleep): Promise<Save> {
+  const { unsentDay } = save.daily;
+  if (unsentDay === null || unsentDay > today) return save;
+  if (unsentDay < today) return clearUnsent(save);
+  const answer = await askDaily(net, sleep);
+  return answer.kind === 'offline' ? save : clearUnsent(save);
 }
 
 export type SavedDailyClaim =

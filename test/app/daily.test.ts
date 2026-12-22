@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { buttonFor, createDailyController, dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
-import { claim, claimAndSave, claimToday, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
+import { claim, claimAndSave, claimToday, coinsForDay, DAILY_COINS, nextDay, statusFor, syncDaily } from '../../src/app/daily.ts';
 import { decodeSave, loadSave, newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -343,4 +343,36 @@ test('daily unsent: old saves load with null', () => {
   }
   const docs = readFileSync(new URL('../../docs/SAVE_FORMAT.md', import.meta.url), 'utf8');
   assert.match(docs, /unsentDay: string \| null/);
+});
+
+test('daily sync: reconnect adds no coins', async () => {
+  const today = '2026-12-22';
+  const offline = await claimToday(newSave(), today, offlineNet);
+  assert.equal(offline.kind, 'paid');
+  if (offline.kind !== 'paid') assert.fail('Offline claim not paid');
+  const paid = offline.save;
+  assert.equal(paid.coins, 100);
+  assert.equal(paid.daily.unsentDay, today);
+  assert.equal(await syncDaily(paid, today, offlineNet), paid);
+
+  for (const answer of [{ kind: 'paid', coins: 700 }, { kind: 'already' }] as const) {
+    const net = scriptedNet({ claimDaily: answer });
+    const synced = await syncDaily(paid, today, net);
+    assert.deepEqual(synced, { ...paid, daily: { ...paid.daily, unsentDay: null } });
+    assert.equal(net.calls.length, 1);
+    assert.equal(await syncDaily(synced, today, net), synced);
+    assert.equal(net.calls.length, 1);
+  }
+
+  const noRequest = scriptedNet({ claimDaily: { kind: 'paid', coins: 400 } });
+  assert.equal(await syncDaily(paid, '2026-12-21', noRequest), paid);
+  const expired = await syncDaily(paid, '2026-12-23', noRequest);
+  assert.deepEqual(expired, { ...paid, daily: { ...paid.daily, unsentDay: null } });
+  assert.equal(noRequest.calls.length, 0);
+  assert.equal(paid.daily.unsentDay, today);
+
+  for (const answer of [{ kind: 'paid', coins: 700 }, { kind: 'already' }] as const) {
+    const result = await claimToday(paid, '2026-12-23', scriptedNet({ claimDaily: answer }));
+    assert.equal(result.save.daily.unsentDay, null);
+  }
 });

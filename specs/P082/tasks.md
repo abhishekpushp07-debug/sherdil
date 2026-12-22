@@ -30,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.20 [ASTRA] [T1] Reconcile when the server says already claimed
 - [x] P082.21 [ASTRA] [T1] Remember an offline claim for later
 - [x] P082.32 [SOL] [T1] Verify saved profiles and resets with a pending reward date
-- [ ] P082.22 [ASTRA] [T1] Send today's offline claim on reconnect
+- [x] P082.22 [ASTRA] [T1] Send today's offline claim on reconnect
 - [ ] P082.23 [SOL] [T1] Use the online flow from the screen
 - [ ] P082.24 [SOL] [T5] Check the whole daily flow by hand
 - [ ] P082.25 [SOL] [T2] Phase gate: confirm phase 82 is complete
