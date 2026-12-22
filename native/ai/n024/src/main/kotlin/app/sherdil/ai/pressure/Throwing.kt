@@ -6,7 +6,6 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
-import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -14,7 +13,6 @@ import app.sherdil.rules.Rng
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
-import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 
@@ -63,7 +61,7 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
 private fun throwTarget(world: World, foe: Foe, ducked: Vec2): Vec2? = quarry(world, foe)?.takeIf { target ->
     val metres = distance(foe.pos, target)
     distance(target, ducked) <= SAME_PLACE && metres > LEAST_METRES && metres <= THROW_METRES &&
-        world.cover.none { it.kind.height == CoverHeight.WALL && crossing(foe.pos, target, it.shape) != null }
+        !buildingBetween(world, foe.pos, target)
 }
 
 /** When the soldier stays ducked too long, the nearest man with a grenade who knows the place throws it there. */
