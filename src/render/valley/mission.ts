@@ -11,6 +11,7 @@ import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
 import { rescueView } from './rescue.ts';
+import { supplyView } from './supply.ts';
 import { footTracks } from './tracks.ts';
 
 export function missionScene(image: HTMLImageElement, world: World) {
@@ -29,6 +30,8 @@ export function missionScene(image: HTMLImageElement, world: World) {
 
   const rescue = objective.kind === 'rescue' ? rescueView(player.root) : null;
   if (rescue) scene.add(rescue.root);
+  const supply = objective.kind === 'deliver' ? supplyView(objective) : null;
+  if (supply) scene.add(supply.root);
   function update(fx: Fx): void {
     const { p, goal, m } = world;
     const sight = vision(world);
@@ -41,6 +44,7 @@ export function missionScene(image: HTMLImageElement, world: World) {
     cover.update(p.pos, player.camera.position);
     actors.update(world);
     effects.update(world, fx);
+    supply?.update(world, sight);
     if (rescue && objective.kind === 'rescue') {
       const person = objective.casualties[Math.floor(goal.step / 2)];
       const carrying = p.carrying > 0;
