@@ -6,6 +6,7 @@ import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { Blast, EnemyKind, GameEvent, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
+import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
 import { crateBob, planePos, PLANE_OUTLINE, PLANE_SECONDS, tintAlpha } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
@@ -115,15 +116,7 @@ export function drawPickup(c: Ctx, kind: PickupKind, x: number, y: number, t: nu
   if (kind === 'josh') { turned(c, x, y, Math.PI / 4, () => box(c, -4, -4, 8, 8, PAL.josh, '#b9770e')); return; }
   const { lift, radius } = crateBob(t, x);
   disc(c, x, y + 6, radius, 'rgba(0,0,0,0.16)');
-  const yy = y - lift;
-  switch (kind) {
-    case 'dawai': box(c, x - 12, yy - 10, 24, 20, PAL.white, PAL.ink, 4); box(c, x - 3, yy - 7, 6, 14, PAL.red); box(c, x - 7, yy - 3, 14, 6, PAL.red); break;
-    case 'goli': box(c, x - 13, yy - 9, 26, 18, PAL.olive, PAL.oliveDark, 3); for (let i = -1; i <= 1; i++) box(c, x + i * 7 - 2, yy - 6, 4, 12, '#f1c40f', undefined, 2); break;
-    case 'hawai': disc(c, x, yy, 16, '#2d86c4', PAL.ink); line(c, x - 9, yy, x + 10, yy, PAL.white, 4); line(c, x + 1, yy - 9, x + 1, yy + 9, PAL.white, 3); line(c, x - 8, yy - 4, x - 8, yy + 4, PAL.white, 2.5); break;
-    case 'roshni': disc(c, x, yy, 16, '#f5d76e', PAL.ink); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; line(c, x + Math.cos(a) * 6, yy + Math.sin(a) * 6, x + Math.cos(a) * 12, yy + Math.sin(a) * 12, PAL.white, 2.5); } break;
-    case 'gussa': disc(c, x, yy, 16, PAL.red, PAL.ink); c.beginPath(); c.moveTo(x - 6, yy + 7); c.quadraticCurveTo(x - 10, yy - 4, x, yy - 11); c.quadraticCurveTo(x + 2, yy - 2, x + 7, yy - 5); c.quadraticCurveTo(x + 10, yy + 4, x + 5, yy + 8); c.closePath(); c.fillStyle = '#f9ca24'; c.fill(); break;
-    case 'tiranga': line(c, x - 9, yy - 16, x - 9, yy + 14, PAL.ink, 3); box(c, x - 8, yy - 16, 24, 6, PAL.saffron); box(c, x - 8, yy - 10, 24, 6, PAL.white); box(c, x - 8, yy - 4, 24, 6, PAL.flagGreen); disc(c, x + 4, yy - 7, 2.4, 'rgba(0,0,0,0)', PAL.navy, 1); break;
-  }
+  drawPickupIcon(c, kind, x, y - lift);
 }
 
 // ---- effects that only the screen cares about (the rules never read these) ----

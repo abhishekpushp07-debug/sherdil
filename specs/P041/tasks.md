@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.20 [SOL] [T1] Make crates bob with a moving shadow
 - [x] P041.21 [SOL] [T1] Compute the edge arrow position
 - [x] P041.22 [SOL] [T1] Choose which pick-ups get arrows (repaired)
+- [x] P041.28 [SOL] [T1] Share supply artwork between the map and the edge of the screen
 - [ ] P041.23 [SOL] [T5] Draw arrows toward crates off screen
 - [ ] P041.24 [SOL] [T5] Check all six powers in one played picture
 - [ ] P041.25 [SOL] [T2] Phase gate: powers on the field
@@ -271,4 +272,13 @@ Change: src/render/hudmath.ts, src/render/draw.ts, src/web/main.ts
 Do:     Share one outline and age the flight in the effects layer.
 Check:  npm run test:one -- "hud: plane path"
 Expect: The aircraft crosses the target center on time.
+If stuck: Keep the same indicators in both game views.
+
+### P041.28  Share supply artwork between the map and the edge of the screen   [SOL] [T1]
+Goal:   Keep each supply recognizable at both sizes.
+Read:   src/render/draw.ts, src/render/pickup-icon.ts
+Change: src/render/draw.ts, src/render/pickup-icon.ts
+Do:     Separate the crate outline from its height and shadow.
+Check:  node tools/peek.ts plane
+Expect: A pixel comparison of the original and extracted artwork is identical.
 If stuck: Keep the same indicators in both game views.
