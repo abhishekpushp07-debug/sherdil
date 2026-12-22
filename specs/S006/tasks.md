@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.27 [STD] [T1] Define base carry capacity and reserve weight
 - [x] S006.04 [STD] [T1] Weigh the carried rounds
 - [x] S006.28 [STD] [T1] Initialize independent weapon slots and magazines
-- [ ] S006.29 [STD] [T1] Verify the loaded default gun in the busy-hands fixture
+- [x] S006.29 [STD] [T1] Verify the loaded default gun in the busy-hands fixture
 - [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
 - [ ] S006.06 [STD] [T1] Spend rounds from the magazine
 - [ ] S006.07 [STD] [T1] Swap by weapon weight

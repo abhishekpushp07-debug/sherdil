@@ -12,7 +12,7 @@ test('fire: busy hands cannot fire', async () => {
   const world = createWorld2(scenario, 7);
   const { soldier } = world;
   const other = createWorld2(scenario, 7).soldier;
-  const defaultGun = { id: 'insas', mode: 'burst', bloom: 0, cooldown: 0 };
+  const defaultGun = { id: 'insas', mode: 'burst', bloom: 0, cooldown: 0, mag: 20 };
   const defaultAim = { target: null, settle: 0 };
   assert.deepEqual(soldier.gun, defaultGun);
   assert.deepEqual(soldier.aim, defaultAim);
@@ -41,6 +41,7 @@ test('fire: busy hands cannot fire', async () => {
 
   assert.ok(soldier.gun && soldier.aim);
   soldier.gun.bloom = 0.25;
+  soldier.gun.mag = 19;
   soldier.aim.settle = 1;
   assert.deepEqual(other.gun, defaultGun);
   assert.deepEqual(other.aim, defaultAim);
