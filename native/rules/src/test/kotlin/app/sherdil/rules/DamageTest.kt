@@ -792,4 +792,28 @@ class DamageTest {
             assertTrue(world.fingerprint() != log.play(village, rules).also(change).fingerprint(), what)
         }
     }
+
+    @Test
+    fun `Run · the result counts kills and health`() {
+        val row = Scenario(
+            id = "row", size = Size(40.0, 40.0), soldier = Vec2(20.0, 30.0),
+            foes = listOf(5L to 14.0, 6L to 20.0, 7L to 26.0).map { (id, x) -> ScenarioFoe(id, FoeKind.PEHREDAR, Vec2(x, 20.0)) },
+        )
+        val alone = row.run(seed = 7, Rules.BASE, idle, maxTicks = 900)
+        assertEquals(3 to 100.0, alone.kills to alone.hp)
+        assertEquals(0, row.run(seed = 7, Rules.BASE, idle, maxTicks = 5).kills)
+
+        // A foe's grenade takes one of his own, one takes a third of the soldier's health, and the soldier kills the rest.
+        fun blast(target: Long, by: Long) = Hit(target, damage = 60.0, cause = Cause.BLAST, from = Vec2(20.0, 20.0), by = by)
+        val mixed = Rules.BASE.with(Stage.DAMAGE) { world ->
+            if (world.tick < 2) applyHit(world, blast(target = 6, by = 5))
+            if (world.tick == 2L) applyHit(world, blast(target = 0, by = 5))
+        }
+        val shared = row.run(seed = 7, mixed, idle, maxTicks = 900)
+        assertEquals(2 to 70.0, shared.kills to shared.hp)
+
+        val careless = Rules.BASE.with(Stage.DAMAGE) { applyHit(it, blast(target = 0, by = 0)) }
+        val end = row.run(seed = 7, careless, script(0L to Input(holdFire = true)), maxTicks = 900)
+        assertEquals(Triple(Status.LOST, 0, 0.0), Triple(end.status, end.kills, end.hp), "His own death is no kill of his")
+    }
 }
