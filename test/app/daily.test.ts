@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { buttonFor, createDailyController, dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
 import { claim, claimAndSave, claimToday, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
-import { loadSave, newSave, type Save } from '../../src/app/save.ts';
+import { decodeSave, loadSave, newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { todayIst } from '../../src/platform/clock.ts';
@@ -70,7 +71,7 @@ test('daily claim: day 1 adds 100 coins', () => {
   assert.equal(result.day, 1);
   assert.equal(result.coins, 100);
   assert.deepEqual(result.save, {
-    ...before, coins: 135, daily: { lastDay: today, streakDay: 1, claims: 1 },
+    ...before, coins: 135, daily: { ...before.daily, lastDay: today, streakDay: 1, claims: 1 },
   });
   assert.notEqual(result.save, save);
   assert.notEqual(result.save.daily, save.daily);
@@ -111,7 +112,9 @@ test('daily persist: a reload shows the claim', () => {
     get: storage.get,
     set(key: string, value: string) { writes++; storage.set(key, value); },
   };
-  const save = { ...newSave(), coins: 10, daily: { lastDay: '2026-12-21', streakDay: 6, claims: 6 } };
+  const save = newSave();
+  save.coins = 10;
+  Object.assign(save.daily, { lastDay: '2026-12-21', streakDay: 6, claims: 6 });
   const seventh = claimAndSave(tracked, save, today, now);
   assert.equal(seventh.kind, 'paid');
   if (seventh.kind !== 'paid') assert.fail('Seventh claim was not saved');
@@ -125,7 +128,7 @@ test('daily persist: a reload shows the claim', () => {
   assert.equal(writes, beforeRefusal);
   assert.equal(save.coins, 10);
 
-  const nearingThirty = { ...seventh.save, daily: { lastDay: '2026-12-21', streakDay: 1, claims: 29 } };
+  const nearingThirty = { ...seventh.save, daily: { ...seventh.save.daily, lastDay: '2026-12-21', streakDay: 1, claims: 29 } };
   const thirtieth = claimAndSave(memoryStorage(), nearingThirty, today, now);
   assert.equal(thirtieth.kind, 'paid');
   if (thirtieth.kind !== 'paid') assert.fail('Thirtieth claim was not saved');
@@ -172,7 +175,8 @@ test('daily boxes: seven boxes stay inside the list', () => {
 });
 
 test('daily screen: shows each reward and keeps day 7 ticked until tomorrow', () => {
-  const save = { ...newSave(), daily: { lastDay: '2026-12-22', streakDay: 7, claims: 7 } };
+  const save = newSave();
+  Object.assign(save.daily, { lastDay: '2026-12-22', streakDay: 7, claims: 7 });
   const c = createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
   const labels: string[] = [];
   c.fillText = label => { labels.push(label); };
@@ -303,7 +307,9 @@ test('daily slow: falls back after the timeout', async () => {
 });
 
 test('daily already: no coins and today is marked', async () => {
-  const save = { ...newSave(), coins: 175, daily: { lastDay: '2026-12-21', streakDay: 3, claims: 3 } };
+  const save = newSave();
+  save.coins = 175;
+  Object.assign(save.daily, { lastDay: '2026-12-21', streakDay: 3, claims: 3 });
   const before = structuredClone(save);
   const today = '2026-12-22';
   const net = scriptedNet({ claimDaily: { kind: 'already' } });
@@ -316,4 +322,25 @@ test('daily already: no coins and today is marked', async () => {
   assert.deepEqual(save, before);
   assert.equal((await claimToday(reconciled.save, today, net)).kind, 'refused');
   assert.equal(net.calls.length, 1);
+});
+
+test('daily unsent: old saves load with null', () => {
+  const fresh = newSave();
+  assert.equal(fresh.daily.unsentDay, null);
+  const { unsentDay: _unsentDay, ...oldDaily } = fresh.daily;
+  const before = { ...fresh, daily: { ...oldDaily, lastDay: '2026-12-21', claims: 6, streakDay: 6 } };
+  const old = decodeSave(JSON.stringify(before));
+  assert.equal(old.kind, 'ok');
+  if (old.kind !== 'ok') assert.fail('Older v2 save did not load');
+  assert.equal(old.save.v, 2);
+  assert.deepEqual(old.save.daily, { ...before.daily, unsentDay: null });
+
+  for (const [unsentDay, expected] of [['2026-12-22', '2026-12-22'], ['2026-02-30', null], [42, null]]) {
+    const loaded = decodeSave(JSON.stringify({ ...fresh, daily: { ...fresh.daily, unsentDay } }));
+    assert.equal(loaded.kind, 'ok');
+    if (loaded.kind !== 'ok') assert.fail('Save did not load');
+    assert.equal(loaded.save.daily.unsentDay, expected);
+  }
+  const docs = readFileSync(new URL('../../docs/SAVE_FORMAT.md', import.meta.url), 'utf8');
+  assert.match(docs, /unsentDay: string \| null/);
 });

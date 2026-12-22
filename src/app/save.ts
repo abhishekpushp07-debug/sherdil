@@ -25,7 +25,7 @@ export type Save = {
   owned: { uniforms: string[]; guns: string[]; helmets: string[] };
   wearing: { uniform: string; gun: string; helmet: string };
   medals: Record<string, string>; // medal id -> ISO date earned
-  daily: { lastDay: string | null; streakDay: number; claims: number };
+  daily: { lastDay: string | null; streakDay: number; claims: number; unsentDay: string | null };
   seen: string[]; // tutorial lines and enemy introductions already shown
   cloudVersion: number; // last version the server confirmed
   updatedAt: string; // ISO time of the last write
@@ -49,7 +49,7 @@ export function newSave(nowIso = '1970-01-01T00:00:00.000Z'): Save {
     },
     owned: { uniforms: [freeEquipment.uniform], guns: [freeEquipment.gun], helmets: [freeEquipment.helmet] },
     wearing: { ...freeEquipment },
-    medals: {}, daily: { lastDay: null, streakDay: 0, claims: 0 }, seen: [],
+    medals: {}, daily: { lastDay: null, streakDay: 0, claims: 0, unsentDay: null }, seen: [],
     cloudVersion: 0, updatedAt: nowIso,
   };
 }
@@ -236,9 +236,17 @@ function readComfort(raw: unknown): Comfort {
   return result;
 }
 
+function readUnsentDay(value: unknown): string | null {
+  return typeof value === 'string' && day(value) ? value : null;
+}
+
 // Repair optional additions before comparing a complete profile with its backup.
 function readCurrent(fields: Record<string, unknown>): Save | null {
-  const current = { ...fields, comfort: readComfort(fields.comfort), marks: readMarks(fields.marks), shake: fields.shake !== false };
+  const rawDaily = fields.daily;
+  const daily = record(rawDaily) ? { ...rawDaily, unsentDay: readUnsentDay(rawDaily.unsentDay) } : rawDaily;
+  const current = {
+    ...fields, daily, comfort: readComfort(fields.comfort), marks: readMarks(fields.marks), shake: fields.shake !== false,
+  };
   return validCurrent(current) ? current : null;
 }
 
@@ -312,6 +320,7 @@ function validCurrent(s: Record<string, unknown> & Pick<Save, 'marks' | 'comfort
     && validEquipment(s.owned, s.wearing)
     && record(medals) && Object.entries(medals).every(([id, date]) => nonempty(id) && (day(date) || timestamp(date)))
     && record(daily) && (daily.lastDay === null || day(daily.lastDay))
+    && (daily.unsentDay === null || day(daily.unsentDay))
     && count(daily.streakDay) && count(daily.claims)
     && strings(s.seen) && count(s.cloudVersion) && timestamp(s.updatedAt);
 }
@@ -392,10 +401,11 @@ export function validate(raw: unknown, nowIso: string): Save {
     save.seen = [...new Set(lines)];
   }
   if (record(raw.daily)) {
-    const { lastDay, streakDay, claims } = raw.daily;
+    const { lastDay, streakDay, claims, unsentDay } = raw.daily;
     if (typeof lastDay === 'string') save.daily.lastDay = lastDay;
     if (nonNegative(streakDay)) save.daily.streakDay = Math.floor(streakDay);
     if (nonNegative(claims)) save.daily.claims = Math.floor(claims);
+    save.daily.unsentDay = readUnsentDay(unsentDay);
   }
   if (typeof raw.updatedAt === 'string') save.updatedAt = raw.updatedAt;
   return save;

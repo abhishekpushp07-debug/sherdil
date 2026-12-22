@@ -28,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.31 [SOL] [T1] Protect pending claims from repeated taps and show the response
 - [x] P082.19 [ASTRA] [T1] Treat a slow server as offline
 - [x] P082.20 [ASTRA] [T1] Reconcile when the server says already claimed
-- [ ] P082.21 [ASTRA] [T1] Remember an offline claim for later
+- [x] P082.21 [ASTRA] [T1] Remember an offline claim for later
 - [ ] P082.22 [ASTRA] [T1] Send today's offline claim on reconnect
 - [ ] P082.23 [SOL] [T1] Use the online flow from the screen
 - [ ] P082.24 [SOL] [T5] Check the whole daily flow by hand

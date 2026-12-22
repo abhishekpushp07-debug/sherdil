@@ -20,12 +20,14 @@ type Save = {
   owned: { uniforms: string[]; guns: string[]; helmets: string[] };
   wearing: { uniform: string; gun: string; helmet: string };
   medals: Record<string, string>;   // medal id -> ISO date earned
-  daily: { lastDay: string | null; streakDay: number; claims: number };
+  daily: { lastDay: string | null; streakDay: number; claims: number; unsentDay: string | null };
   seen: string[];                   // tutorial lines and enemy introductions already shown
   cloudVersion: number;             // last version the server confirmed
   updatedAt: string;                // ISO time of the last write
 };
 ```
+
+`daily.unsentDay` records the IST date of a locally paid reward awaiting sync. Older saves default it to `null`.
 
 ## Compatibility
 
