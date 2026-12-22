@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P038 The three passives: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.23 [SOL] [T1] Add passive number strings in three languages (repaired)
 - [x] P038.24 [SOL] [T5] Put the translated stat lines on cards
 - [x] P038.26 [SOL] [T1] Protect the updated passive wording and units
-- [ ] P038.25 [SOL] [T2] Phase gate: the three passives
+- [x] P038.25 [SOL] [T2] Phase gate: the three passives
 
 ### P038.01  Test every Jacket level against the table   [SOL] [T1]
 Goal:   A test proves that jacket levels 1 to 5 cut a fixed hit by 8 percent per level.
