@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P041.01 [SOL] [T1] Test the Gussa power (repaired)
-- [ ] P041.02 [SOL] [T1] Test the Goli ammo power
+- [x] P041.02 [SOL] [T1] Test the Goli ammo power (repaired)
 - [ ] P041.03 [SOL] [T1] Test the Roshni light power
 - [ ] P041.04 [SOL] [T1] Test the Tiranga power
 - [ ] P041.05 [SOL] [T1] Test the Hawai air strike
@@ -40,7 +40,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Put one tough
 ### P041.02  Test the Goli ammo power   [SOL] [T1]
 Goal:   A test proves goli lasts 6 seconds and speeds firing by one and a half without more damage.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/combat.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "power goli" that places that pick-up on the soldier and calls updatePickups. 2. Assert p.goli equals 6 after pickup. 3. Call fireWeapons once and assert damage unchanged and cooldown running 1.5 times faster.
 Check:  npm run test:one -- "power goli"
 Expect: 1 pass, 0 fail

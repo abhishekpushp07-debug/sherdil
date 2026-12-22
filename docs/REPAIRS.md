@@ -334,3 +334,5 @@ P040.14 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts
 P040.20 | missing file | was: src/core/types.ts, src/core/combat.ts, test/core.test.ts | now: src/core/types.ts, src/core/combat.ts, test/app/saathi-event.test.ts. Keep the volley event contract in one independent test file.
 
 P041.01 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
+
+P041.02 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.

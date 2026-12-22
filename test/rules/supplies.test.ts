@@ -36,3 +36,10 @@ test('power gussa', () => {
   assert.equal(world.p.gussa, 10);
   assertRifleEffect(world, 18, 2);
 });
+
+test('power goli', () => {
+  const world = fresh();
+  collectAtPlayer(world, 'goli');
+  assert.equal(world.p.goli, 6);
+  assertRifleEffect(world, 9, 1.5);
+});
