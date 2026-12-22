@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.11 [STD] [T1] Lock out an empty soldier (repaired)
 - [x] S003.12 [STD] [T1] Charge more for weight (repaired)
 - [x] S003.13 [MAX] [T1] Stop at round cover
-- [ ] S003.14 [MAX] [T1] Stop at box cover and walls
+- [x] S003.14 [MAX] [T1] Stop at box cover and walls
 - [ ] S003.15 [STD] [T1] Never tunnel through thin walls
 - [ ] S003.16 [STD] [T1] Stay steady in a corner
 - [ ] S003.17 [STD] [T1] Make footsteps heard

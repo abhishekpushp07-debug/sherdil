@@ -315,3 +315,45 @@ test('move: circles stop and slide', () => {
     assert.deepEqual(pos, stopped);
   }
 });
+
+test('move: boxes stop and slide', () => {
+  function atWall(x: number, y: number) {
+    const world = createWorld2(SCENARIOS.range(), 7);
+    world.soldier.pos = { x, y };
+    world.cover = [{
+      id: 1, kind: 'brick_wall', height: 'wall', material: 'stone', hp: 0,
+      shape: { kind: 'box', x: 20, y: 60, w: 20, h: 4 },
+    }];
+    return world;
+  }
+
+  for (const mx of [-1, 0, 1]) {
+    const world = atWall(30, 58);
+    const step = 4.2 / (30 * Math.sqrt(1 + mx * mx));
+    for (let tick = 1; tick <= 60; tick++) {
+      step2(world, { ...NEUTRAL, mx, my: 1 });
+      const { x, y } = world.soldier.pos;
+      assert.ok(Math.abs(x - (30 + tick * mx * step)) < 1e-10);
+      assert.ok(Math.abs(y - Math.min(58 + tick * step, 59.65)) < 1e-10);
+    }
+    step2(world, { ...NEUTRAL, my: -1 });
+    assert.ok(Math.abs(world.soldier.pos.y - (59.65 - 4.2 / 30)) < 1e-10);
+  }
+
+  const corner = atWall(19.7, 59.7);
+  step2(corner, NEUTRAL);
+  assert.deepEqual(corner.soldier.pos, { x: 19.7, y: 59.7 });
+  step2(corner, { ...NEUTRAL, mx: 1, my: 1 });
+  const offset = 0.35 / Math.SQRT2;
+  assert.ok(Math.abs(corner.soldier.pos.x - (20 - offset)) < 1e-10);
+  assert.ok(Math.abs(corner.soldier.pos.y - (60 - offset)) < 1e-10);
+
+  for (const [x, y, exitX, exitY] of [
+    [20.1, 62, 19.65, 62], [39.9, 62, 40.35, 62],
+    [30, 60, 30, 59.65], [30, 63.8, 30, 64.35],
+  ] as const) {
+    const world = atWall(x, y);
+    step2(world, NEUTRAL);
+    assert.deepEqual(world.soldier.pos, { x: exitX, y: exitY });
+  }
+});
