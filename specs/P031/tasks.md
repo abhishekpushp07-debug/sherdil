@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.18 [SOL] [T1] Write the first-time hint (repaired)
 - [x] P031.19 [SOL] [T1] Check damage is counted by weapon
 - [x] P031.20 [SOL] [T1] Check seconds-to-kill
+- [x] P031.27 [ASTRA] [T3] Avoid repeating enemy-definition lookups for every pair
 - [ ] P031.21 [ASTRA] [T5] Bench it in a crowd
 - [ ] P031.22 [SOL] [T5] Look at the range pictures
 - [ ] P031.23 [SOL] [T5] Write the as-built note
@@ -261,4 +262,13 @@ Change: tools/range.ts, test/app/range.test.ts
 Do:     Retain the aggregate programmatic measurement, isolate the nearest dummy in the command line and compare against actual HP deltas.
 Check:  npm run test:one -- "range: one target"
 Expect: Level eight excludes damage to the two additional targets.
+If stuck: Keep the same indicators in both game views.
+
+### P031.27  Avoid repeating enemy-definition lookups for every pair   [ASTRA] [T3]
+Goal:   Meet the 200-enemy step budget without changing the order of any separation.
+Read:   src/core/foes.ts
+Change: src/core/foes.ts
+Do:     Retain active positions by reference and cache only radii for this step. Compare positions with the prior revision on crowded maps.
+Check:  npm run test:golden
+Expect: Same mission outcomes, crowd position traces and pair order.
 If stuck: Keep the same indicators in both game views.

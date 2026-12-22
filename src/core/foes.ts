@@ -201,21 +201,32 @@ export function updateEnemies(w: World): void {
 
 /** Walking enemies push each other apart so they form a crowd, not a stack. */
 function separate(w: World): void {
-  const es = w.enemies;
-  for (let i = 0; i < es.length; i++) {
-    const a = es[i];
-    if (!a || a.hp <= 0 || ENEMIES[a.kind].speed === 0) continue;
-    for (let j = i + 1; j < es.length; j++) {
-      const b = es[j];
-      if (!b || b.hp <= 0 || ENEMIES[b.kind].speed === 0) continue;
-      const min = ENEMIES[a.kind].radius + ENEMIES[b.kind].radius;
-      const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y;
-      if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue;
+  if (w.enemies.length < 2) return;
+  // Read the definition once per actor. Keep the original order and live
+  // position references so a push still affects every subsequent pair.
+  const positions: Vec[] = [];
+  const radii: number[] = [];
+  for (const enemy of w.enemies) {
+    if (enemy.hp <= 0) continue;
+    const def = ENEMIES[enemy.kind];
+    if (!def.speed) continue;
+    positions.push(enemy.pos);
+    radii.push(def.radius);
+  }
+  for (let i = 0; i < positions.length; i++) {
+    const a = positions[i]!, radius = radii[i]!;
+    for (let j = i + 1; j < positions.length; j++) {
+      const b = positions[j]!;
+      const min = radius + radii[j]!;
+      const dx = b.x - a.x;
+      if (Math.abs(dx) >= min) continue;
+      const dy = b.y - a.y;
+      if (Math.abs(dy) >= min) continue;
       const dd = Math.sqrt(dx * dx + dy * dy);
       if (dd >= min || dd < 1e-6) continue;
       const push = (min - dd) / 2;
-      a.pos.x -= (dx / dd) * push; a.pos.y -= (dy / dd) * push;
-      b.pos.x += (dx / dd) * push; b.pos.y += (dy / dd) * push;
+      a.x -= (dx / dd) * push; a.y -= (dy / dd) * push;
+      b.x += (dx / dd) * push; b.y += (dy / dd) * push;
     }
   }
 }
