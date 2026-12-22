@@ -189,3 +189,12 @@ export function award(save: Save, facts: MedalFacts, today: string): MedalAward 
   }
   return { save: next, earned };
 }
+
+// Pass the save after ordinary mission totals and best stars have settled.
+export function settleMedals(save: Save, facts: RunFacts, today = facts.today): MedalAward {
+  return award(countRun(save, facts), facts, today);
+}
+
+export function awardClaim(save: Save, today: string): MedalAward {
+  return award(save, { kind: 'claim' }, today);
+}

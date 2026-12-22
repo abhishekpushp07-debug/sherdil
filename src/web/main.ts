@@ -23,6 +23,7 @@ import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { createEndlessController, endlessResult, endlessScore, startEndless, submitEndless, trackChange } from '../app/endless.ts';
+import { award, factsFromWorld, newTracker, settleMedals, track } from '../app/medals.ts';
 import { createShopController } from '../app/shop-controller.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
@@ -36,7 +37,7 @@ import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from 
 import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
 import packageMetadata from '../../package.json' with { type: 'json' };
-import { BACKUP_KEY, createSaver, exportText, recordMarks, importText, loadSave, SAVE_KEY, writeSave, type Save } from '../app/save.ts';
+import { BACKUP_KEY, createSaver, exportText, importText, loadSave, SAVE_KEY, writeSave, type Save } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { buzz } from '../platform/haptics.ts';
@@ -67,7 +68,7 @@ import { DT, VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, missionById } from '../core/data/missions.ts';
 import { createI18n, readLang } from '../app/i18n.ts';
 import { LANG_NAMES, STRINGS, type Lang } from '../core/data/strings.ts';
-import { createWorld, starMarks, step } from '../core/sim.ts';
+import { createWorld, step } from '../core/sim.ts';
 import type { Input, World } from '../core/types.ts';
 import { PAL, box, camera, radioTopFor, drawPreview, drawWorld, fxNew, fxStep, text, type Ctx, type Fx } from '../render/draw.ts';
 import { clock, missionClock } from '../render/status.ts';
@@ -363,6 +364,7 @@ function storyBeforePlay(mission: number): StorySet | null {
 }
 
 let runRecorded = false;
+let medalTracker = newTracker();
 function start(id: number): void {
   const endless = id === ENDLESS.id;
   if (endless && !endlessOpen(save)) return;
@@ -384,6 +386,7 @@ function start(id: number): void {
   lastEndlessTrack = null;
   recorder = createRecorder(id, next.seed, loadout);
   runRecorded = false;
+  medalTracker = newTracker();
   attempts = next.counts;
   fx = fxNew(save.blood);
   fxWatch(fx, world);
@@ -1127,7 +1130,10 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
   const input: Input = { mx, my, pick };
   const was = world.status;
   if (recorder) record(recorder, world, input);
+  // Combat runs before the goal can lift or set down a casualty this tick.
+  const carrying = world.p.carrying > 0;
   step(world, input);
+  medalTracker = track(medalTracker, world.events, carrying);
   for (const event of world.events) {
     const cue = soundFor(event);
     if (cue) playCue(liveSfx, cue.name, now, cue.pos, world.p.pos);
@@ -1258,10 +1264,12 @@ function finishRun(): void {
   const run = { ...summary, mission: summary.missionId };
   const settled = endMission(earnings.save, run, summary.byKind);
   Object.assign(save, tutSeen(tutorial, settled.save));
-  Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
+  const medals = settleMedals(save, factsFromWorld(world, medalTracker, systemClock().today()));
+  Object.assign(save, medals.save);
   const ending = afterWin(summary.missionId, summary.won, save);
   Object.assign(save, ending.save);
   persist();
+  if (medals.earned.length) uiSound(liveSfx, 'medal');
   if (summary.kind === 'endless') void submitEndless(offlineNet, summary.seconds);
   guidePending = false;
   screen = { at: 'result', summary, unlocked: newUnlocks(before, save), queue: settled.unlocked, outcome: report };
@@ -1319,6 +1327,12 @@ function leaveReplay(): void {
 
 function leaveTribute(): void {
   if (tributeStart === undefined || touch(tributeStart, performance.now()).kind !== 'replace') return;
+  const tribute = award(save, { kind: 'tribute' }, systemClock().today());
+  if (tribute.earned.length) {
+    Object.assign(save, tribute.save);
+    persist();
+    uiSound(liveSfx, 'medal');
+  }
   route = undefined;
   showNumbers = false;
   invalidate();

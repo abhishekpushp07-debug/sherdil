@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import table from '../../design/medals.json' with { type: 'json' };
 import { todayIst } from '../../src/platform/clock.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, seconds } from '../../src/core/sim.ts';
-import { award, check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
+import {
+  award, awardClaim, check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS,
+  newTracker, runFacts, settleMedals, track,
+} from '../../src/app/medals.ts';
 import { decodeSave, newSave, validate } from '../../src/app/save.ts';
 
 test('medals table: 46 unique ids and positive coins', () => {
@@ -372,4 +376,28 @@ test('medals pay: the same medal is never paid twice', () => {
   const full = { ...save, coins: Number.MAX_SAFE_INTEGER };
   assert.deepEqual(award(full, facts, today), { save: full, earned: [] });
   assert.deepEqual(award(save, facts, '2026-02-31'), { save, earned: [] });
+});
+
+test('medals wiring: run end counts then awards', () => {
+  const save = newSave(), today = '2026-05-06';
+  for (let i = 1; i <= 9; i++) save.marks[i] = { quick: true, healthy: true };
+  save.daily.claims = 7;
+  const facts = runFacts({ mission: 10, won: true, quick: true, healthy: true, today });
+  const result = settleMedals(save, facts);
+  assert.equal(save.marks[10], undefined);
+  assert.deepEqual(result.save.marks[10], { quick: true, healthy: true });
+  assert.equal(result.save.medals.tezi_10, today);
+  assert.equal(result.save.medals.sehatmand_10, today);
+  assert.equal(result.save.medals.roz_7, undefined);
+  assert.equal(settleMedals(result.save, facts).save, result.save);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /function start\([^]*?medalTracker = newTracker\(\)/);
+  assert.match(main, /const carrying = world\.p\.carrying > 0;\s+step\(world, input\);\s+medalTracker = track\(medalTracker, world\.events, carrying\)/);
+  const finish = main.slice(main.indexOf('function finishRun('), main.indexOf('function finishCredits('));
+  assert.match(finish, /endMission\([^]*?settleMedals\(save, factsFromWorld\(world, medalTracker, systemClock\(\)\.today\(\)\)\)[^]*?persist\(\)/);
+  assert.equal(finish.match(/\bpersist\(\)/g)?.length, 1);
+  assert.match(main, /function leaveTribute\([^]*?touch\([^]*?award\(save, \{ kind: 'tribute' \}[^]*?tribute\.earned\.length[^]*?uiSound\(liveSfx, 'medal'\)/);
+  const daily = awardClaim(result.save, today);
+  assert.deepEqual(daily.earned, ['roz_7']);
+  assert.equal(awardClaim(daily.save, today).save, daily.save);
 });

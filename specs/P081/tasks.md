@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.18 [SOL] [T1] Add the claim and tribute medals
 - [x] P081.19 [SOL] [T1] Add the three date medals by IST date
 - [x] P081.20 [ASTRA] [T1] Award medals and pay coins once
-- [ ] P081.21 [ASTRA] [T1] Call award at run end, claim and tribute
+- [x] P081.21 [ASTRA] [T1] Call award at run end, claim and tribute
 - [ ] P081.22 [SOL] [T1] Compute progress for each medal bar
 - [ ] P081.23 [SOL] [T5] Draw the two-column medal grid
 - [ ] P081.24 [SOL] [T5] Draw medal icons by code
