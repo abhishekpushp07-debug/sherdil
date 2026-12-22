@@ -483,6 +483,26 @@ class TakeCoverTest {
         assertEquals(setOf(nearer), targets(farther))
     }
 
+    @Test
+    fun `Cover · reload and swap work ducked`() {
+        val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 10.0)).play(Input(aad = true))
+        val gun = checkNotNull(world.soldier.gun)
+        gun.rounds = 3
+        fun stayDown(input: Input, ticks: Int) = (1..ticks).flatMap {
+            world.play(input)
+            assertEquals(Guard.DUCKED to 0.0, world.soldier.guard to world.chanceOnSoldier(), "Tick $it")
+            world.events.toList()
+        }
+        val reload = stayDown(Input(aad = true, reload = true), 1) + stayDown(Input(aad = true), reloadTicks(gun.weapon))
+        assertEquals(listOf<Event>(Event.ReloadStarted(gun.weapon), Event.ReloadMid(gun.weapon), Event.ReloadDone(gun.weapon)), reload)
+        assertTrue(gun.rounds >= gun.weapon.magazine)
+        assertEquals(emptyList(), stayDown(Input(aad = true, swap = Slot.SIDE), swapTicks(Weapon.PISTOL)))
+        assertEquals(Slot.SIDE, world.soldier.hand)
+
+        assertEquals(listOf(Handwork.RELOAD, Handwork.SWAP, Handwork.HEAL), Handwork.entries.filter { it.allowedDucked })
+        assertFalse(Handwork.THROW.allowedDucked)
+    }
+
     private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT).toInt()
 
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)

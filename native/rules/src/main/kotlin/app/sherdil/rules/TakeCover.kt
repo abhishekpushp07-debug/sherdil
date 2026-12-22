@@ -27,6 +27,9 @@ private const val HALF_ARC = PI / 3
 /** How a soldier uses cover: not at all, hidden behind it, or up to look and shoot. */
 enum class Guard { OPEN, DUCKED, PEEKING }
 
+/** What his hands can do, and whether he can do it without showing himself. Healing and throwing ask here once they exist. */
+enum class Handwork(val allowedDucked: Boolean) { RELOAD(true), SWAP(true), HEAL(true), THROW(false) }
+
 /** How the soldier uses the piece of cover he is behind. */
 data class Shelter(
     val cover: Long,
