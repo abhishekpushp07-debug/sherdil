@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P045.21 [SOL] [T1] Check its health table
 - [x] P045.22 [SOL] [T1] Run the izzat check
 - [x] P045.23 [SOL] [T5] Regenerate its picture
-- [ ] P045.24 [SOL] [T5] Write the as-built note
+- [x] P045.24 [SOL] [T5] Write the as-built note
 - [ ] P045.25 [SOL] [T2] Phase gate: Enemy: Bunker Wala
 
 ### P045.01  Check Bunker Wala numbers against the design   [SOL] [T1]
