@@ -196,3 +196,5 @@ P028.18 | missing file | was: src/web/main.ts | now: src/web/main.ts, test/app/t
 P028.22 | missing file | was: test/app/tutorial.test.ts | now: test/app/tutorial-words.test.ts. Test all first-use captions together in the independent language checks.
 
 P028.24 | wrong fact | Developer previews are gated by dev=1. Use ?dev=1&fresh=1 with a tab-local memory profile so testing never touches real progress.
+
+P029.21 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/second-chance.ts. Keep the view and translated offline states outside game simulation. The production button explains the second chance directly because no ad network is installed.

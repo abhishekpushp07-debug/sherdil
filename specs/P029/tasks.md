@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.19 [SOL] [T1] Send no thanks to the lose path
 - [x] P029.20 [SOL] [T1] Ignore a second tap on accept
 - [x] P029.26 [SOL] [T1] Label the offline second chance truthfully
-- [ ] P029.21 [SOL] [T5] Open the offer on first death
+- [x] P029.21 [SOL] [T5] Open the offer on first death (repaired)
 - [ ] P029.22 [SOL] [T5] Return to play after accepting
 - [ ] P029.23 [SOL] [T1] Finish the mission after refusing
 - [ ] P029.24 [SOL] [T1] Offer nothing on the second death
@@ -212,7 +212,7 @@ If stuck: The second tap must not restart the ad or refuse the offer.
 ### P029.21  Open the offer on first death   [SOL] [T5]
 Goal:   A death opens the offer panel instead of the lose screen.
 Read:   src/web/main.ts, src/app/revive.ts, src/render/revive.ts
-Change: src/web/main.ts
+Change: src/web/main.ts, src/web/second-chance.ts
 Do:     1. In dev only, using isDev, make key k set the soldier's hp to 0. 2. When the world is lost, ask shouldOffer with ads.isReady and open the revive screen if true. 3. Draw ring and buttons each frame and route taps to offerTap. 4. Hold endMission and the lose screen until the outcome is lose.
 Check:  LOOK: npm run build, open out/sher-choti.html?dev=1, start mission 1, press k; a panel with a shrinking ring appears.
 Expect: The offer with a five second ring shows instead of the lose screen.

@@ -1,3 +1,6 @@
+import { offerOutcome, offerStart, offerTap, offerTick, runRevive, shouldOffer } from '../app/revive.ts';
+import { fakeAds } from '../platform/ads.ts';
+import { drawChance, reviveLayout, type ReviveScreen } from './second-chance.ts';
 import { timeScale, tutSeen, tutStart, tutStep } from '../app/tutorial.ts';
 import { drawArrow, drawPrompt } from '../render/tutorial.ts';
 import { drawUnlock } from '../render/unlock.ts';
@@ -78,7 +81,7 @@ type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks; o
 type Screen =
   | { at: 'title' } | { at: 'missions' }
   | BriefScreen | Guide | Journal
-  | { at: 'play' } | { at: 'paused' } | ResultScreen;
+  | { at: 'play' } | { at: 'paused' } | ReviveScreen | ResultScreen;
 
 const dev = isDev(location.search);
 // A fresh developer run lives only in this tab. It cannot overwrite either real save slot.
@@ -86,6 +89,7 @@ const fresh = dev && new URLSearchParams(location.search).get('fresh') === '1';
 const storage = fresh ? { ...memoryStorage(), persistent: true } : safeStorage(window);
 const profile = openProfile(() => storage);
 const sessionSalt = installSalt();
+const ads = fakeAds();
 let attempts: Record<number, number> = {};
 const { save } = profile;
 let resetAcknowledged = false;
@@ -220,6 +224,10 @@ function openStory(set: StorySet, destination: () => void): void {
 
 let pauseState: PauseState = { kind: 'running' };
 function syncAvailability(): void {
+  if (screen.at === 'revive') {
+    screen.last = null;
+    if (!landscape && !pageAway && !surfaceLost) invalidate();
+  }
   if (pageAway || landscape || surfaceLost) {
     resetGuard.cancel();
     storyPointer = undefined;
@@ -476,12 +484,23 @@ function drawAward(result: ResultScreen, item: Unlock): void {
 
 function draw(now: number): void {
   buttons = [];
-  if ((screen.at === 'play' || screen.at === 'paused') && world) {
+  if ((screen.at === 'play' || screen.at === 'paused' || screen.at === 'revive') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
     const drawn3d = valley.play(c, world, fx, L, null, playing);
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
     if (!drawn3d) drawWorld(c, world, fx, L);
+    if (screen.at === 'revive') {
+      drawChance(c, screen, dev, L);
+      if (screen.offer.kind === 'waiting') {
+        for (const area of [reviveLayout.accept, reviveLayout.refuse]) {
+          const { x, y, w, h } = area;
+          buttons.push({ x, y, w, h, go: () => tapChance(x + w / 2, y + h / 2) });
+        }
+        if (!pageAway) invalidate();
+      }
+      return;
+    }
     if (playing && tutorial.active) {
       // The valley camera and lower pickup markers share the foot of the screen.
       const nearPrompt = !drawn3d && world.p.pos.y - camera(world).y > hintArea.y - 55;
@@ -872,6 +891,7 @@ function frame(now: number): void {
     if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();
     return;
   }
+  if (screen.at === 'revive') tickChance(now);
   if (screen.at === 'paused') updateCountdown(now);
   if (screen.at === 'play' && world) {
     if (world.status === 'choosing' && selection.kind === 'chosen') {
@@ -931,31 +951,84 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
   }
   if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events); playEvents(world.events, now); world.events = []; }
   if (was === 'playing' && world.status === 'playing' && heartbeat(world.p.hp < world.p.maxHp * 0.3, world.tick)) play('low');
-  if (world.status === 'won' || world.status === 'lost') {
-    if (recorder) {
-      recorder.log.end = world.tick;
-      try {
-        keepLastReplay(packLog(recorder.log));
-      } catch {
-        // A very long input gap can exceed the format. Still grant the result.
-        console.warn('Unable to keep this replay in memory.');
-      }
-    }
-    const summary = summarize(save, world);
-    const report = outcome(world, recorder?.log.seed ?? 0, summary);
-    const before = { stars: { ...save.stars } };
-    const run = { ...summary, mission: summary.missionId };
-    const settled = endMission(save, run, summary.byKind);
-    Object.assign(save, tutSeen(tutorial, settled.save));
-    Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
-    persist();
-    guidePending = false;
-    screen = { at: 'result', summary, unlocked: newUnlocks(before, save), queue: settled.unlocked, outcome: report };
-    recorder = null;
-    world = null;
-    return 'stop';
+  if (world.status !== 'won' && world.status !== 'lost') return 'go';
+  completeOrOffer(now);
+  return 'stop';
+}
+
+function completeOrOffer(now: number): void {
+  if (!world) return;
+  if (shouldOffer(world, ads.isReady())) {
+    resetInput();
+    setWind(null);
+    valley.muteFootsteps();
+    buttons = [];
+    const offer = offerStart();
+    screen = { at: 'revive', offer, last: now, frozen: offer.left };
+    invalidate();
+  } else finishRun();
+}
+
+function tickChance(now: number): void {
+  if (screen.at !== 'revive' || pageAway || screen.offer.kind !== 'waiting') return;
+  const elapsed = Math.max(0, now - (screen.last ?? now));
+  screen.last = now;
+  screen.offer = offerTick(screen.offer, elapsed / 1000);
+  if (screen.offer.kind === 'waiting') screen.frozen = screen.offer.left;
+  if (offerOutcome(screen.offer) === 'lose') finishRun();
+}
+
+function tapChance(x: number, y: number): void {
+  if (screen.at !== 'revive' || !world) return;
+  const current = screen;
+  tickChance(performance.now());
+  if (screen !== current || current.offer.kind !== 'waiting') return;
+  const choice = offerTap(current.offer, { x, y });
+  if (choice === current.offer) return;
+  current.offer = choice;
+  buttons = [];
+  focus = -1;
+  if (choice.kind === 'refused') finishRun();
+  if (choice.kind === 'playing') {
+    const stopped = world;
+    void runRevive(ads, stopped).then(answer => {
+      if (screen !== current || world !== stopped) return;
+      current.offer = answer;
+      if (offerOutcome(answer) === 'resume') {
+        screen = { at: 'play' };
+      } else finishRun();
+      invalidate();
+    });
   }
-  return 'go';
+  invalidate();
+}
+
+function finishRun(): void {
+  if (!world) return;
+  if (recorder) {
+    recorder.log.end = world.tick;
+    try {
+      keepLastReplay(packLog(recorder.log));
+    } catch {
+      // A very long input gap can exceed the format. Still grant the result.
+      console.warn('Unable to keep this replay in memory.');
+    }
+  }
+  const summary = summarize(save, world);
+  const report = outcome(world, recorder?.log.seed ?? 0, summary);
+  const before = { stars: { ...save.stars } };
+  const run = { ...summary, mission: summary.missionId };
+  const settled = endMission(save, run, summary.byKind);
+  Object.assign(save, tutSeen(tutorial, settled.save));
+  Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
+  persist();
+  guidePending = false;
+  screen = { at: 'result', summary, unlocked: newUnlocks(before, save), queue: settled.unlocked, outcome: report };
+  recorder = null;
+  world = null;
+  buttons = [];
+  focus = -1;
+  invalidate();
 }
 
 function leaveReplay(): void {
@@ -1054,6 +1127,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       const action = pauseHit(pauseState, x, y);
       if (action) return pauseAction(action);
     }
+    if (screen.at === 'revive') return tapChance(x, y);
     if (screen.at === 'play' && world && hudHit(x, y) === 'pause') {
       play('pickup');
       return pause();
@@ -1066,6 +1140,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
 });
 watchBack(window, () => {
   if (landscape || pageAway || surfaceLost) return;
+  if (!route && screen.at === 'revive') return tapChance(reviveLayout.refuse.x + 10, reviveLayout.refuse.y + 10);
   if (!route && (screen.at === 'play' || screen.at === 'paused')) return pauseBack();
   if (route && top(route.stack) === 'home' && !landscape && !pageAway && !surfaceLost) {
     home.ask(homeBack(home.asking));
@@ -1167,6 +1242,13 @@ addEventListener('keydown', (e) => {
   if (landscape || pageAway || surfaceLost || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (dev) {
     const key = e.key.toLowerCase();
+    if (key === 'k' && !route && screen.at === 'play' && world?.status === 'playing') {
+      recorder = null;
+      world.p.hp = 0;
+      world.status = 'lost';
+      completeOrOffer(performance.now());
+      return;
+    }
     if (key === 'e' || key === 'i') {
       saver.flush();
       if (!storage.persistent) return;
