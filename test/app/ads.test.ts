@@ -20,3 +20,16 @@ test('ads: rewarded gives a result', async () => {
     assert.deepEqual(await ads.showRewarded(), { kind: rewarded });
   }
 });
+
+test('ads: interstitial resolves', async () => {
+  const wait = () => Promise.resolve();
+  const ready = fakeAds(wait);
+  assert.equal(ready.interstitialsShown, 0);
+  assert.deepEqual(await ready.showInterstitial(), { kind: 'shown' });
+  assert.deepEqual(await ready.showInterstitial(), { kind: 'shown' });
+  assert.equal(ready.interstitialsShown, 2);
+
+  const offline = fakeAds(wait, { interstitial: 'unavailable' });
+  assert.deepEqual(await offline.showInterstitial(), { kind: 'unavailable' });
+  assert.equal(offline.interstitialsShown, 0);
+});
