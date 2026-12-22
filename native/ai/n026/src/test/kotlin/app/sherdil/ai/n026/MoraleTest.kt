@@ -12,6 +12,7 @@ import app.sherdil.rules.shootAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 
 class MoraleTest {
     private val below = FakeBelow()
@@ -82,5 +83,25 @@ class MoraleTest {
         Morale.of(world)[1]!!.morale = 5.0
         tick { kill(four[2]) }
         assertEquals(0.0, morale(1))
+    }
+
+    @Test
+    fun `Morale · a man without a squad is a squad of one`() {
+        val pair = squad(1, size = 2)
+        val loner = world.addFoe(FoeKind.PEHREDAR, Vec2(60.0, 30.0))
+        val dead = world.addFoe(FoeKind.PEHREDAR, Vec2(62.0, 30.0))
+        world.foe(dead)!!.hp = 0.0
+        tick()
+        assertEquals(1 to 100.0, Morale.of(world)[-loner - 1]?.let { it.size to it.morale })
+        assertNull(Morale.of(world)[-dead - 1])
+        tick { kill(loner) }
+        assertEquals(listOf<Double?>(20.0, 100.0), listOf(morale(-loner - 1), morale(1)))
+
+        // His new squad pays for him, not the one he left.
+        val last = world.addFoe(FoeKind.PEHREDAR, Vec2(64.0, 30.0))
+        tick()
+        below.squads = listOf(Roster(1, pair + last))
+        tick { kill(last) }
+        assertEquals(listOf<Double?>(100.0, 60.0), listOf(morale(-last - 1), morale(1)))
     }
 }

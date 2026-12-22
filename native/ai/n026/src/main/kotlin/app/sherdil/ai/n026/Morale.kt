@@ -6,6 +6,7 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.World
+import app.sherdil.rules.hostile
 import kotlin.math.max
 
 /** Every amount that moves morale. The Sardar's 40 and the two break points are authored, the rest are our choices. */
@@ -65,7 +66,13 @@ class Morale : Part {
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
-    internal fun enrol(roster: Roster) {
+    internal fun enrol(world: World, rosters: List<Roster>) {
+        rosters.forEach(::enrol)
+        val listed = rosters.flatMapTo(hashSetOf()) { it.men }
+        for (foe in world.foes) if (foe.hostile && foe.id !in listed) enrol(Roster(-foe.id - 1, listOf(foe.id)))
+    }
+
+    private fun enrol(roster: Roster) {
         if (roster.men.isNotEmpty()) squads.getOrPut(roster.id) { SquadNerve(roster.men.size) }
         for (man in roster.men) squadOf[man] = roster.id
     }
@@ -103,5 +110,5 @@ class Morale : Part {
 
 /** The whole game up to here, with squads that can lose their nerve. */
 fun Rules.withMorale(below: Below): Rules = this
-    .with(Stage.AI) { world -> below.squads(world).forEach(Morale.of(world)::enrol) }
+    .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
     .with(Stage.DAMAGE) { world -> Morale.of(world).weigh(world) }
