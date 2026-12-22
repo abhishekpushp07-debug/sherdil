@@ -56,6 +56,7 @@ export function createTitleController(t: (key: string) => string) {
   }
   function action(content: string, save?: Save) {
     if (content === 'settings.lang' && save) return { kind: 'language', save: toggle(save, 'lang') } as const;
+    if (content === 'menu.settings') return { kind: 'push', id: 'settings' } as const;
     if (content === 'menu.play') return { kind: 'play' } as const;
     return { kind: 'stay' } as const;
   }

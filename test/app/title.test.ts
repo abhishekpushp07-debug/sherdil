@@ -1,4 +1,5 @@
-import { newSave } from '../../src/app/save.ts';
+import { pop, push, top } from '../../src/app/stack.ts';
+import { createSaver, newSave } from '../../src/app/save.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTitleController, driftPos, flakes, titleWorld } from '../../src/app/title.ts';
@@ -71,4 +72,22 @@ test('title buttons: language', () => {
     save = result.save;
     assert.equal(save.lang, lang);
   }
+});
+
+test('title buttons: settings', () => {
+  const title = createTitleController(key => key);
+  const result = title.action('menu.settings');
+  assert.equal(result.kind, 'push');
+  const settings = push(['title'], result.id);
+  assert.equal(top(settings), 'settings');
+  assert.deepEqual(pop(settings), ['title']);
+  assert.deepEqual(pop(pop(settings)), ['title']);
+  const writes: number[] = [];
+  const saver = createSaver(save => { writes.push(save.lang); }, () => {});
+  const language = title.action('settings.lang', newSave());
+  assert.equal(language.kind, 'language');
+  saver.change(language.save);
+  saver.flush();
+  saver.flush();
+  assert.deepEqual(writes, [1]);
 });

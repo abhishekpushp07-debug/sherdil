@@ -397,7 +397,9 @@ function draw(now: number): void {
       save.sound = !save.sound; setSound(save.sound); saver.change(save);
     });
     button(L('menu.settings'), 480, 1100, 204, 100, () => {
-      route = { controllers, stack: push(['title'], 'settings'), changedAt: performance.now() };
+      const result = title.action('menu.settings');
+      if (result.kind !== 'push') return;
+      route = { controllers, stack: push(['title'], result.id), changedAt: performance.now() };
       controllers.settings?.enter();
       valley.dismiss();
     }, '#244239');

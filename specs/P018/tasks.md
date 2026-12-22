@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.13 [SOL] [T5] Keep the title words readable
 - [x] P018.14 [SOL] [T5] Wire the play button
 - [x] P018.15 [SOL] [T1] Wire the title language button
-- [ ] P018.16 [SOL] [T1] Wire the title settings button
+- [x] P018.16 [SOL] [T1] Wire the title settings button (repaired)
 - [ ] P018.17 [SOL] [T1] Add a one time audio unlock
 - [ ] P018.18 [SOL] [T1] Unlock sound on the first touch
 - [ ] P018.19 [ASTRA] [T1] List the screens that never show ads
@@ -166,7 +166,7 @@ If stuck: Apply the language to i18n after the toggle, as settings does, or word
 ### P018.16  Wire the title settings button   [SOL] [T1]
 Goal:   Settings opens from the title and back returns to the title, not the tribute.
 Read:   src/app/title.ts, src/app/screens.ts
-Change: src/app/title.ts, test/app/title.test.ts
+Change: src/app/title.ts, test/app/title.test.ts, src/web/main.ts
 Do:     1. Write the test "title buttons: settings" doing push settings and then pop. 2. Map menu.settings to a push of settings. 3. Assert the screen after pop is title, and that a second pop does not remove it. 4. Check that the save is written through the saver only once per tap.
 Check:  npm run test:one -- "title buttons: settings"
 Expect: 1 pass, 0 fail
