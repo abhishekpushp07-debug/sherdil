@@ -234,3 +234,25 @@ test('comfort: HUD kills use hindi digits alongside health, clock, counters and 
   assert.ok(seen.includes('3:00') && seen.includes('87 / 100'));
   assert.doesNotMatch(seen.join(''), /[०-९]/);
 });
+
+test('comfort: the 3D locator clears mirrored timers and keeps east on the right', async () => {
+  const { overlay } = await import('../../src/render/valley/overlay.ts');
+  const { valleyCamera, follow } = await import('../../src/render/valley/camera.ts');
+  const world = createWorld(missionById(1), 5, expectedLoadout(1));
+  world.p.gussa = 3;
+  spawn(world,'sipahi',{ x: world.p.pos.x + 130, y: world.p.pos.y },0,false);
+  const camera = valleyCamera();
+  for (const close of [false,true]) for (const leftPause of [false,true]) {
+    follow(camera,world.p.pos,Infinity,close);
+    const { c } = fakeCanvas();
+    const arcs: number[][] = [];
+    const arc = c.arc.bind(c);
+    c.arc = (x, y, r, a, b, ccw) => { arcs.push([x, y, r]); arc(x,y,r,a,b,ccw); };
+    overlay(c,camera,world,fxNew(false),tr(2),null,{ ...DEFAULT_COMFORT, leftPause });
+    const center = leftPause ? 643 : 77;
+    const timer = pauseBoxes(leftPause).timers;
+    assert.ok(center+58 < timer.x || center-58 > timer.x+timer.w);
+    assert.ok(arcs.some(([x,y,r]) => x === center && y === 242 && r === 58));
+    assert.ok(arcs.some(([x,y,r]) => x! > center && x! < center+54 && y === 242 && r === 4));
+  }
+});
