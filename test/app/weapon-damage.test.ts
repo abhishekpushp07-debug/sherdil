@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fireWeapons, updateShots } from '../../src/core/combat.ts';
+import { fireWeapons, updateBlasts, updateShots } from '../../src/core/combat.ts';
 import { WEAPONS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
@@ -29,5 +29,21 @@ test('stats: bullet damage counts for its weapon', () => {
     const damage = w.stats.damageDealt;
     assert.ok(damage > 0 && damage < WEAPONS[id].levels[0]!.damage, 'front armour applies first');
     assert.deepEqual(w.stats.byWeapon, { ...zero, [id]: damage });
+  }
+});
+
+test('stats: blast, rail and blade damage count', () => {
+  for (const id of ['grenade', 'mortar', 'bofors', 'sniper', 'bayonet'] as const) {
+    const w = fresh();
+    w.p.weapons.insas = 0;
+    w.p.weapons[id] = 1;
+    spawn(w, 'sipahi', { x: w.p.pos.x + 58, y: w.p.pos.y }, 0, false);
+    fireWeapons(w);
+    if (w.blasts.length) {
+      assert.deepEqual(w.stats.byWeapon, zero);
+      for (let tick = 0; tick < 90 && w.blasts.length; tick++) updateBlasts(w);
+    }
+    assert.equal(w.stats.damageDealt, WEAPONS[id].levels[0]!.damage, id);
+    assert.deepEqual(w.stats.byWeapon, { ...zero, [id]: w.stats.damageDealt });
   }
 });

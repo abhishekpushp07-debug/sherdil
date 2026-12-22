@@ -71,11 +71,11 @@ function toughest(list: readonly Enemy[], n: number): Enemy[] {
 }
 
 /** A straight instant shot that hurts everything on the line. */
-export function rail(w: World, a: Vec, target: Vec, range: number, damage: number): void {
+export function rail(w: World, a: Vec, target: Vec, range: number, damage: number, src?: WeaponId): void {
   const d = norm(target.x - a.x, target.y - a.y);
   const b = { x: a.x + d.x * range, y: a.y + d.y * range };
   for (const e of w.enemies) {
-    if (e.hp > 0 && segDist(e.pos, a, b) <= ENEMIES[e.kind].radius + 6) hurtEnemy(w, e, damage);
+    if (e.hp > 0 && segDist(e.pos, a, b) <= ENEMIES[e.kind].radius + 6) hurtEnemy(w, e, damage, src);
   }
   w.events.push({ type: 'rail', a: { x: a.x, y: a.y }, b, side: 'us' });
 }
@@ -112,7 +112,7 @@ function fire(w: World, def: WeaponDef, L: WeaponLevel, mul: number): boolean {
     }
     case 'rail': {
       const ts = toughest(inRange(w, p.pos, see), L.count);
-      for (const t of ts) rail(w, p.pos, t.pos, def.range, dmg);
+      for (const t of ts) rail(w, p.pos, t.pos, def.range, dmg, def.id);
       return ts.length > 0;
     }
     case 'lob': {
@@ -144,7 +144,7 @@ function fire(w: World, def: WeaponDef, L: WeaponLevel, mul: number): boolean {
         const a = p.orbit + (k * 2 * Math.PI) / L.count;
         const blade = { x: p.pos.x + Math.cos(a) * L.area, y: p.pos.y + Math.sin(a) * L.area };
         for (const e of w.enemies) {
-          if (e.hp > 0 && dist(blade, e.pos) <= BLADE_R + ENEMIES[e.kind].radius) { hurtEnemy(w, e, dmg); cut = true; }
+          if (e.hp > 0 && dist(blade, e.pos) <= BLADE_R + ENEMIES[e.kind].radius) { hurtEnemy(w, e, dmg, def.id); cut = true; }
         }
       }
       if (cut) w.events.push({ type: 'fire', weapon: 'bayonet' });   // the blades are silent until they touch someone
@@ -222,8 +222,9 @@ export function updateBlasts(w: World): void {
     if (b.fuse > 0) continue;
     w.events.push({ type: 'boom', pos: b.pos, r: b.r, tag: b.tag });
     if (b.side === 'us') {
+      const src = b.tag === 'grenade' || b.tag === 'mortar' || b.tag === 'bofors' ? b.tag : undefined;
       for (const e of w.enemies) {
-        if (e.hp > 0 && dist(b.pos, e.pos) <= b.r + ENEMIES[e.kind].radius) hurtEnemy(w, e, b.damage);
+        if (e.hp > 0 && dist(b.pos, e.pos) <= b.r + ENEMIES[e.kind].radius) hurtEnemy(w, e, b.damage, src);
       }
     } else if (dist(b.pos, w.p.pos) <= b.r) hurtPlayer(w, b.damage, 'shell');
   }

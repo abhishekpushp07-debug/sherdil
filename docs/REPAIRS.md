@@ -202,3 +202,5 @@ P029.21 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/se
 P030.10 | missing file | was: src/core/types.ts, src/core/sim.ts, test/core.test.ts | now: src/core/sim.ts, src/core/types.ts, test/app/weapon-damage.test.ts. Keep weapon damage checks next to the other run-stat tests and use the actual contributing sources.
 
 P030.11 | missing file | was: src/core/combat.ts, src/core/types.ts, test/core.test.ts | now: src/core/combat.ts, src/core/types.ts, test/app/weapon-damage.test.ts. Keep weapon damage checks next to the other run-stat tests and use the actual contributing sources.
+
+P030.12 | missing file | was: src/core/combat.ts, test/core.test.ts | now: src/core/combat.ts, test/app/weapon-damage.test.ts. Keep weapon damage checks next to the other run-stat tests and use the actual contributing sources.

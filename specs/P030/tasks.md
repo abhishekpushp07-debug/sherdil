@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.09 [SOL] [T1] Test the loss table for twenty missions
 - [x] P030.10 [ASTRA] [T1] Add damage per weapon to stats (repaired)
 - [x] P030.11 [ASTRA] [T1] Count rifle and LMG damage (repaired)
-- [ ] P030.12 [ASTRA] [T1] Count blast, rail and blade damage
+- [x] P030.12 [ASTRA] [T1] Count blast, rail and blade damage (repaired)
 - [ ] P030.13 [ASTRA] [T1] Leave helpers and air strikes out
 - [ ] P030.14 [ASTRA] [T3] Prove the golden file is unchanged
 - [ ] P030.15 [SOL] [T1] List the top weapons for results
@@ -130,7 +130,7 @@ If stuck: Do not change the order of any random number call.
 ### P030.12  Count blast, rail and blade damage   [ASTRA] [T1]
 Goal:   Grenade, mortar, Bofors, sniper and bayonet damage is recorded for each.
 Read:   src/core/combat.ts, src/core/types.ts
-Change: src/core/combat.ts, test/core.test.ts
+Change: src/core/combat.ts, test/app/weapon-damage.test.ts
 Do:     1. Write the test "stats: blast, rail and blade damage count". 2. Pass src from blast tags grenade, mortar and bofors. 3. Give rail an optional src and pass sniper from fire. 4. Pass bayonet in the orbit case.
 Check:  npm run test:one -- "stats: blast, rail"
 Expect: 1 pass, 0 fail.
