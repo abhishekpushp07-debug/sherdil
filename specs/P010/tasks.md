@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.15 [SOL] [T1] Work out today in India time
 - [x] P010.16 [SOL] [T1] Test the midnight and year edges
 - [x] P010.17 [SOL] [T1] Add the clock with monotonic time
-- [ ] P010.18 [SOL] [T1] Pick implementations in one place
+- [x] P010.18 [SOL] [T1] Pick implementations in one place
 - [ ] P010.19 [SOL] [T1] Make the platform work with nothing
 - [ ] P010.20 [SOL] [T1] Give tests one fake platform
 - [ ] P010.21 [ASTRA] [T1] Forbid phone access outside platform and render
