@@ -1,6 +1,7 @@
 package app.sherdil.firstnight.loss
 
 import app.sherdil.rules.Action
+import app.sherdil.rules.COVER_REACH
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverHeight
@@ -11,6 +12,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -19,6 +21,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.coverInReach
 import app.sherdil.rules.crossing
+import app.sherdil.rules.distance
 import app.sherdil.rules.guard
 import app.sherdil.rules.insideArc
 
@@ -168,6 +171,14 @@ private fun soldierFell(world: World): LossCause.SoldierFell {
 /** Low cover shelters him only when it is this close in front of him, as in the rules of sight. */
 private const val SHELTER_METRES = 1.5
 
+/** An exact edge counts as in reach, as it does in the rules of cover. */
+private const val ROUNDING = 1e-9
+
+private fun Shape.metresFrom(at: Vec2) = when (this) {
+    is Shape.Circle -> distance(at, Vec2(x, y)) - r
+    is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
+}
+
 private fun bulletReason(world: World, hit: FatalHit, at: Vec2, before: List<Event>): Reason? {
     // His body can be moved later in the tick, so he is judged where the round met him.
     val man = world.soldier.copy().also { it.pos = at }
@@ -179,9 +190,11 @@ private fun bulletReason(world: World, hit: FatalHit, at: Vec2, before: List<Eve
     val besideHim = cover.any { piece -> piece.metresAlongShot()?.let { it <= SHELTER_METRES } ?: false }
     val inTheOpen = world.watch.openTicks > 0 && !besideHim &&
         cover.none { it.kind.height != CoverHeight.LOW && it.metresAlongShot() != null }
+    // The rules keep him ducked when he walks away with the button held, so his cover must still be in reach.
+    val behindCover = man.guard == Guard.DUCKED &&
+        cover.any { it.id == man.shelter?.cover && it.shape.metresFrom(at) <= COVER_REACH + ROUNDING }
     return when {
-        man.guard == Guard.DUCKED && cover.any { it.id == man.shelter?.cover } && !besideHim &&
-            !insideArc(world, man, hit.origin) -> Reason.EXPOSED_SIDE
+        behindCover && !besideHim && !insideArc(world, man, hit.origin) -> Reason.EXPOSED_SIDE
         inTheOpen && man.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
         inTheOpen && world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         else -> null

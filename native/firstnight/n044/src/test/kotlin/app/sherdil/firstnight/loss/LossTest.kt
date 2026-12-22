@@ -7,6 +7,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Part
@@ -28,6 +29,7 @@ import app.sherdil.rules.applyHit
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
+import app.sherdil.rules.guard
 import app.sherdil.rules.plus
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
@@ -667,6 +669,30 @@ class LossTest {
         damageCover(world, wall, CoverKind.HUT_WALL.hp - 5.0)
         rules {}.with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }.play(world, ticks = 101)
         assertTrue(Event.CoverBroken(wall) in world.events)
+        assertNull(world.fall.reason)
+    }
+
+    @Test
+    fun `Loss · sandbags he ducked behind and then walked away from expose no side`() {
+        fun shotAfterWalking(ticks: Long): World {
+            val world = yard().duckBehind()
+            val rules = rules {}.with(Stage.AI) { if (it.tick == ticks) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+            // He keeps the button held and walks south, away from the sandbags.
+            while (world.status == Status.PLAYING) rules.step(world, Input(holdFire = true, aad = true, my = if (world.tick == 0L) 0.0 else 1.0))
+            return world
+        }
+        assertEquals(Reason.EXPOSED_SIDE, shotAfterWalking(3).fall.reason)
+        val away = shotAfterWalking(60)
+        assertTrue(away.soldier.pos.y > 32.0)
+        assertNull(away.fall.reason)
+    }
+
+    @Test
+    fun `Loss · a man who has risen to look over his cover exposes no side`() {
+        val world = yard().duckBehind()
+        val rules = rules {}.with(Stage.AI) { if (it.tick == 40L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+        while (world.status == Status.PLAYING) rules.step(world, Input(holdFire = true, aad = world.tick < 5))
+        assertEquals(Guard.PEEKING, world.soldier.guard)
         assertNull(world.fall.reason)
     }
 }
