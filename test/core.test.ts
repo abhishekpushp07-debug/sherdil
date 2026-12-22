@@ -10,9 +10,9 @@ import { applyChoice, rollChoices } from '../src/core/levelup.ts';
 import { rngNew, rnd } from '../src/core/rng.ts';
 import { fingerprint, runMission } from '../src/core/run.ts';
 import { createWorld, revive, stars, step } from '../src/core/sim.ts';
-import { addBlast, hurtEnemy, hurtPlayer, updateBlasts, updateShots } from '../src/core/combat.ts';
-import { spawn } from '../src/core/foes.ts';
-import type { Input, ObstacleKind, World } from '../src/core/types.ts';
+import { addBlast, fireWeapons, hurtEnemy, hurtPlayer, updateBlasts, updateShots } from '../src/core/combat.ts';
+import { spawn, updateEnemies } from '../src/core/foes.ts';
+import type { Input, Obstacle, ObstacleKind, Shot, World } from '../src/core/types.ts';
 
 const still: Input = { mx: 0, my: 0, pick: -1 };
 const fresh = (id: number, seed = 7): World => createWorld(missionById(id), seed, expectedLoadout(id));
@@ -361,3 +361,65 @@ function testSolidMove(prefix: string, kind: ObstacleKind): void {
 }
 
 testSolidMove('cover rock move', 'rock');
+
+function crossesCover(w: World, obstacle: Obstacle, side: 'them' | 'rock'): boolean {
+  const shot: Shot = {
+    side, pos: { x: obstacle.pos.x + obstacle.r + 30, y: obstacle.pos.y },
+    vel: { x: -300, y: 0 }, damage: 5, pierce: 0, life: 1, r: side === 'rock' ? 24 : 4, hit: [],
+  };
+  w.shots = [shot];
+  const farSide = obstacle.pos.x - obstacle.r - 10;
+  for (let tick = 0; tick < 15 && w.shots.length > 0 && shot.pos.x > farSide; tick++) updateShots(w);
+  if (w.shots.length === 0) return false;
+  assert.ok(shot.pos.x <= farSide);
+  return true;
+}
+
+function assertCoverage(actual: number, expected: 0 | 0.5 | 1): void {
+  if (expected === 0.5) assert.ok(actual >= 420 && actual <= 580, `got ${actual} of 1000`);
+  else assert.equal(actual, expected);
+}
+
+function testCoverFire(prefix: string, kind: ObstacleKind, coverage: 0 | 0.5 | 1, blocksRock: boolean): void {
+  const attempts = coverage === 0.5 ? 1000 : 1;
+
+  test(`${prefix}: enemy bullets`, () => {
+    const { w, obstacle } = arena(kind);
+    let stopped = 0;
+    for (let i = 0; i < attempts; i++) if (!crossesCover(w, obstacle, 'them')) stopped++;
+    assertCoverage(stopped, coverage);
+  });
+
+  test(`${prefix}: sniper`, () => {
+    const { w, obstacle } = arena(kind);
+    const sniper = spawn(w, 'sniper', { x: obstacle.pos.x + 90, y: obstacle.pos.y }, 0, false);
+    let hits = 0;
+    for (let i = 0; i < attempts; i++) {
+      w.events = [];
+      w.p.hp = w.p.maxHp;
+      sniper.aimAt = { ...w.p.pos };
+      sniper.aimT = DT;
+      updateEnemies(w);
+      assert.ok(w.events.some(({ type }) => type === 'rail'));
+      if (w.p.hp < w.p.maxHp) hits++;
+    }
+    assertCoverage(hits, coverage === 0.5 ? 0.5 : coverage === 1 ? 0 : 1);
+  });
+
+  test(`${prefix}: boulders`, () => {
+    const { w, obstacle } = arena(kind);
+    assert.equal(crossesCover(w, obstacle, 'rock'), !blocksRock);
+  });
+
+  test(`${prefix}: our fire`, () => {
+    const { w, obstacle } = arena(kind);
+    const enemy = spawn(w, 'sipahi', { x: obstacle.pos.x + 90, y: obstacle.pos.y }, 0, false);
+    const hp = enemy.hp;
+    fireWeapons(w);
+    assert.equal(w.shots.length, 1);
+    for (let tick = 0; tick < 30 && w.shots.length; tick++) updateShots(w);
+    assert.ok(enemy.hp < hp);
+  });
+}
+
+testCoverFire('cover rock fire', 'rock', 1, true);
