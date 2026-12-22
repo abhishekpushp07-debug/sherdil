@@ -11,7 +11,7 @@ function smooth(value: number) {
 
 export type TravelPose = {
   phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number;
-  reducedMotion?: boolean; watch?: number; brace?: number; twist?: number; lead?: number;
+  reducedMotion?: boolean; watch?: number; brace?: number; twist?: number; lead?: number; atEase?: number;
   support?: { x: number; z: number; turn: number; active: boolean; toe?: boolean };
 };
 
@@ -192,6 +192,11 @@ export function movement(r: Rig) {
       if (!carrying) {
         raise = 0.15 + lean + 0.008 * breath - (0.15 * travel.z + 0.025) * run;
         gaze = 0.23 * turn + (0.02 * Math.sin(timeSeconds * 0.94) - 0.008) * settled;
+      }
+      if (travel.atEase) {
+        // Ease the weapon and both elbows down together between volleys.
+        raise -= .40 * travel.atEase;
+        if (!travel.reducedMotion) gaze += .12 * travel.atEase * settled * Math.sin(timeSeconds * 1.14);
       }
       const support = Math.cos(phase - travel.stance * Math.PI);
       const weight = Math.sin(timeSeconds * 1.06);

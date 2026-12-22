@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Vector3 } from 'three';
 import { DT, PLAYER, SAATHI_SPEED } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -47,4 +48,24 @@ test('saathi presence: formation steps stay taller than full catch-up strides', 
     return samples / 60;
   }
   assert.ok(averageHeight(PLAYER.speed) > averageHeight(SAATHI_SPEED) + .025);
+});
+
+test('saathi presence: the at-ease pose lowers the weapon and keeps both grips', () => {
+  const { world, ally, squad, actor } = rehearsal();
+  const rifle = actor.getObjectByName('rifle')!;
+  const bore = () => new Vector3(0, 0, -1).transformDirection(rifle.matrixWorld).y;
+  actor.updateMatrixWorld(true);
+  const rest = bore();
+  assert.ok(rest < -.16);
+  for (const side of ['left', 'right']) {
+    const wrist = actor.getObjectByName(side + '.forearm')!;
+    const grip = actor.getObjectByName(side + '.grip')!;
+    assert.ok(wrist.localToWorld(new Vector3(0, -.308, 0)).distanceTo(grip.getWorldPosition(new Vector3())) < .001);
+  }
+  ally.cd = .45;
+  world.tick++;
+  squad.update(world);
+  actor.updateMatrixWorld(true);
+  assert.ok(bore() > rest + .10);
+  release(squad.root);
 });

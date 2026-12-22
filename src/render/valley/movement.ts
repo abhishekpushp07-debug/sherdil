@@ -90,7 +90,12 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       if (player && !braced) {
         root.rotation.y = playerHeading(player, gait, root.rotation.y, elapsed, since, moving, travelX, travelZ);
       } else if (player) gait.twist = 0;
-      if (turnMode === 'ally') gait.lead = lead;
+      if (turnMode === 'ally') {
+        gait.lead = lead;
+        const want = since > .42 ? 1 : 0;
+        const ease = gait.atEase ?? want;
+        gait.atEase = ease + clamp(want - ease, -8 * elapsed, 3 * elapsed);
+      }
       const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
       if ((player || turnMode === 'ally') && !reducedMotion) {
         // Express a single normal stride increment in the new local frame.
