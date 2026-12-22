@@ -420,3 +420,5 @@ P049.09 | wrong fact | Frame 6 now points offscreen. Frame 12 shows the shield a
 P049.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.boss. Validate all three shipped strings without duplicating the key.
 
 P049.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
+
+P049.21 | wrong fact | There are no arrival rows for boss. Placed health uses the published mission scale.

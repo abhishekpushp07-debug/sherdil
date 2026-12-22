@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.28 [SOL] [T1] Bound the Commander benchmark
 - [x] P049.19 [ASTRA] [T5] Bench two hundred of them
 - [x] P049.20 [SOL] [T1] Test its name is short enough
-- [ ] P049.21 [SOL] [T1] Check its health table
+- [x] P049.21 [SOL] [T1] Check its health table
 - [ ] P049.22 [SOL] [T1] Run the izzat check
 - [ ] P049.23 [SOL] [T5] Regenerate its picture
 - [ ] P049.24 [SOL] [T5] Write the as-built note
@@ -211,7 +211,7 @@ Expect: 1 pass, 0 fail
 If stuck: Count characters with the spread operator so Hindi marks are counted properly.
 
 ### P049.21  Check its health table   [SOL] [T1]
-Goal:   A test proves the health of the Boss Commander by minute equals the hpTable in design/data.json.
+Goal:   Check the published base health and the placed mission scale for every minute.
 Read:   src/core/foes.ts
 Change: test/rules/enemy-boss.test.ts
 Do:     1. Write the test "boss: health table". 2. For missions 10 and 20, minutes 0 to 6, compute the health the code would give. 3. Assert each equals base x scale.hp for placed ones.

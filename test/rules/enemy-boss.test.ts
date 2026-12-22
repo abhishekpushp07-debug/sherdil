@@ -9,11 +9,12 @@ import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/miss
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { bossShielded, spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
-import { createWorld } from '../../src/core/sim.ts';
-import type { EnemyDef, Vec, World } from '../../src/core/types.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
+import type { EnemyDef, MissionDef, Vec, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
+  missions: MissionDef[];
 };
 
 test('boss: numbers match design', () => {
@@ -214,4 +215,30 @@ test('boss: name is short', () => {
   assert.ok(names);
   assert.equal(names.length, 3);
   for (const name of names) assert.ok(name.length > 0 && [...name].length <= 16, name);
+});
+
+test('boss: health table', () => {
+  const publishedBoss = design.enemies.find(({ kind }) => kind === 'boss');
+  assert.ok(publishedBoss);
+  for (const id of [10, 20]) {
+    const publishedMission = design.missions.find((mission) => mission.id === id);
+    assert.ok(publishedMission, `missing published mission ${id}`);
+    const hp = Math.round(publishedBoss.hp * publishedMission.scale.hp);
+    const mission = missionById(id);
+    const placed = mission.placed.filter(({ kind }) => kind === 'boss' || kind === 'bunker');
+    // Keep campaign placements shielded and isolate them from wave arrivals and reinforcements.
+    const w = createWorld({ ...mission, placed, waves: [], maxAlive: placed.length }, 7, expectedLoadout(id));
+    w.p.weapons.insas = 0;
+    const boss = w.enemies.find(({ kind }) => kind === 'boss');
+    assert.ok(boss?.fixed);
+    assert.ok(bossShielded(w));
+
+    for (let minute = 0; minute <= 6; minute++) {
+      const tick = Math.round((60 * minute) / DT);
+      while (w.tick < tick && w.status === 'playing') step(w, { mx: 0, my: 0, pick: -1 });
+      assert.equal(w.tick, tick, `mission ${id} clock at minute ${minute}`);
+      assert.equal(boss.hp, hp, `mission ${id} health at minute ${minute}`);
+      assert.equal(boss.maxHp, hp, `mission ${id} maximum health at minute ${minute}`);
+    }
+  }
 });
