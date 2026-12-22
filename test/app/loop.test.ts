@@ -121,3 +121,7 @@ test('loop: speed scales banked time', () => {
   assert.equal(loopSpeed(start, -1), start);
   assert.equal(loopSpeed(start, Infinity), start);
 });
+
+test('loop: 60 Hz gives 30 ticks', () => {
+  assert.equal(oneSecond(loopNew(), 60).ticks, 30);
+});

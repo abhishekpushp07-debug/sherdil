@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.12 [SOL] [T1] Detect dev mode from the address
 - [x] P011.13 [SOL] [T1] Add speed control to the loop
 - [x] P011.14 [SOL] [T1] Map dev keys to speeds
-- [ ] P011.15 [SOL] [T1] Prove the tick count at 60 Hz
+- [x] P011.15 [SOL] [T1] Prove the tick count at 60 Hz
 - [ ] P011.16 [SOL] [T1] Prove the tick count at 144 Hz
 - [ ] P011.17 [SOL] [T1] Prove the tick count at 30 Hz
 - [ ] P011.18 [SOL] [T1] Prove a two second stall
