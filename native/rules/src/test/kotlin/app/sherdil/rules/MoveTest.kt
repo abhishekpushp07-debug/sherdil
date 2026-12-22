@@ -72,4 +72,13 @@ class MoveTest {
         assertPace(run, Gait.RUN, Input(mx = 0.5, my = 0.5))
         assertPace(0.0, Gait.STILL, Input(mx = 0.1, my = 0.1))
     }
+
+    @Test
+    fun `Move · crouch and prone speeds`() {
+        for ((stance, metres) in listOf(Stance.CROUCH to 1.3, Stance.PRONE to 0.6)) {
+            for (push in listOf(0.15, 0.4, 0.65, 1.0)) assertPace(metres, Gait.WALK, Input(mx = push), soldierIn(stance))
+            assertPace(metres, Gait.WALK, Input(mx = 0.6, my = -0.6), soldierIn(stance))
+            assertPace(0.0, Gait.STILL, Input(mx = 0.149), soldierIn(stance))
+        }
+    }
 }
