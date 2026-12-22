@@ -30,6 +30,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.15 [STD] [T1] Reload by himself on empty (repaired)
 - [x] S006.16 [STD] [T1] Warn at a quarter magazine (repaired)
 - [x] S006.17 [MAX] [T1] Draw the sidearm when dry
+- [x] S006.37 [STD] [T1] Keep optional drop controls in replays
 - [ ] S006.18 [STD] [T1] Drop a weapon on the ground
 - [ ] S006.19 [STD] [T1] Take a gun with one input
 - [ ] S006.20 [STD] [T1] Keep replays true to ammunition
@@ -379,4 +380,13 @@ Read:   src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts, test/c
 Change: src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts, test/core2/reload.test.ts
 Do:     1. Verify the default Jawan world, all four difficulty defaults, partial overrides and input/world copy independence. 2. Add required world difficulty and settings, preserving two-argument creation and accepting optional third-argument overrides. Auto sidearm defaults to off. 3. Update the existing typed world fixture. Reload behavior belongs to S006.15.
 Check:  npm run test:one -- "reload: world settings follow difficulty"
+Expect: 1 pass, 0 fail
+
+### S006.37  Keep optional drop controls in replays   [STD] [T1]
+Supplement before S006.18. No separate scorecard credit.
+Goal:   Replays preserve a drop press, hold and release without adding a neutral drop field to existing logs.
+Read:   src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Change: src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
+Do:     1. Test drop-only changes alongside mode, swap and reload through a sparse JSON round trip. 2. Add optional boolean Input2.drop with false treated as omission, preserving compile-time input coverage. Live drop should react only to a new press in S006.18.
+Check:  npm run test:one -- "replay: drop presses and releases keep sparse snapshots"
 Expect: 1 pass, 0 fail

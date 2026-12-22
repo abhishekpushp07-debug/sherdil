@@ -12,7 +12,7 @@ export type InputLog2 = {
   readonly entries: [tick: number, input: Input2][];
 };
 
-const optionalDefaults = { mode: null, swap: null, reload: false } as const satisfies Partial<Input2>;
+const optionalDefaults = { mode: null, swap: null, reload: false, drop: false } as const satisfies Partial<Input2>;
 type OptionalControl = keyof typeof optionalDefaults;
 type RequiredControls = Required<Omit<Input2, OptionalControl>>;
 const optionalFields = Object.keys(optionalDefaults) as OptionalControl[];

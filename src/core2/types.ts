@@ -93,6 +93,7 @@ export type Input2 = {
   mode?: FireMode2 | null;
   swap?: Slot2 | null;
   reload?: boolean;
+  drop?: boolean;
 };
 export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }

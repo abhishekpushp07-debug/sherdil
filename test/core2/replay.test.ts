@@ -317,3 +317,44 @@ test('replay: reload presses and releases keep sparse snapshots', async (t) => {
   assert.deepEqual(applied, [undefined, undefined, true, true, undefined, undefined, true, undefined]);
   assert.deepEqual(roundTrip, log);
 });
+
+test('replay: drop presses and releases keep sparse snapshots', async (t) => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const scenario = SCENARIOS.range();
+  const world = createWorld2(scenario, 7);
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  const controls: Input2 = { ...NEUTRAL, mode: 'single', swap: 'side', reload: true };
+  const press: Input2 = { ...controls, drop: true };
+  const inputs: Input2[] = [
+    NEUTRAL, { ...NEUTRAL, drop: false }, controls, press, press, { ...controls, drop: false }, controls,
+    { ...press, reload: false }, { ...NEUTRAL, drop: true }, NEUTRAL,
+  ];
+
+  for (const input of inputs) {
+    record2(log, world, input);
+    step2(world, input);
+  }
+  press.drop = false;
+  assert.equal(log.end, inputs.length);
+  assert.deepEqual(log.entries, [
+    [2, controls], [3, { ...controls, drop: true }], [5, controls],
+    [7, { ...NEUTRAL, mode: 'single', swap: 'side', drop: true }], [8, { ...NEUTRAL, drop: true }], [9, NEUTRAL],
+  ]);
+  assert.equal(Object.hasOwn(NEUTRAL, 'drop'), false);
+
+  const applied: Input2[] = [];
+  const move = SYSTEMS.find(({ name }) => name === 'move');
+  assert.ok(move);
+  const { run } = move;
+  t.mock.method(move, 'run', (state: World2, input: Input2) => {
+    applied.push({ ...input });
+    return run(state, input);
+  });
+  const roundTrip: InputLog2 = JSON.parse(JSON.stringify(log));
+  assert.deepEqual(playLog2(roundTrip, scenario), world);
+  assert.deepEqual(applied, [
+    NEUTRAL, NEUTRAL, controls, { ...controls, drop: true }, { ...controls, drop: true }, controls, controls,
+    { ...NEUTRAL, mode: 'single', swap: 'side', drop: true }, { ...NEUTRAL, drop: true }, NEUTRAL,
+  ]);
+  assert.deepEqual(roundTrip, log);
+});
