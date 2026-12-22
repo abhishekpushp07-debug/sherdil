@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -199,5 +200,30 @@ class VisionTest {
         assertEquals(emptyList(), world.visible)
         assertEquals(listOf(7L), step())
         assertEquals(null, world.soldier.aim.target)
+    }
+
+    @Test
+    fun `Vision · the sight ground hides two of four foes`() {
+        val ground = SCENARIOS.getValue("sight")()
+        assertEquals("sight", ground.id)
+        assertEquals(emptyList(), ground.problems())
+        assertEquals(setOf(CoverHeight.LOW, CoverHeight.HIGH, CoverHeight.WALL), ground.cover.map { it.kind?.height }.toSet())
+        fun seen(change: (World) -> Unit = {}): List<Long> {
+            val world = ground.world(seed = 7)
+            change(world)
+            Rules.BASE.step(world, Input(holdFire = true))
+            return world.visible
+        }
+        assertEquals(4, ground.foes.size)
+        assertEquals(listOf(6L, 7L), seen())
+        assertEquals(listOf(4L, 6L, 7L), seen { it.removeCover(1) }, "The boulder hides one")
+        assertEquals(listOf(5L, 6L, 7L), seen { it.removeCover(2) }, "The wall hides the other")
+        assertEquals(listOf(6L, 7L), seen { it.removeCover(3) }, "The low rock hides neither")
+
+        // The rock hides a fifth man only while he crouches close behind it.
+        for ((stance, extra) in listOf(Stance.CROUCH to 0, Stance.STAND to 1)) {
+            val count = seen { world -> checkNotNull(world.foe(world.addFoe(FoeKind.BANDOOKCHI, Vec2(26.0, 33.0)))).stance = stance }.size
+            assertEquals(2 + extra, count, "$stance")
+        }
     }
 }
