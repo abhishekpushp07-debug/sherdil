@@ -2,6 +2,9 @@ import { DEFAULT_COMFORT, type Comfort } from '../render/comfort.ts';
 import sunrise from '../../art/valley/summit.webp';
 import { summit } from '../render/valley/summit.ts';
 import sentry from '../../art/valley/chowki.webp';
+import type { Box } from '../app/screens.ts';
+import type { Look } from '../render/look.ts';
+import { fitting } from '../render/valley/fitting.ts';
 import { chowki } from '../render/valley/chowki.ts';
 import type { SoldierLook } from '../render/draw.ts';
 import restingSentry from '../../art/valley/portrait.webp';
@@ -43,6 +46,8 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
   let still: HTMLImageElement | undefined;
   let resting: HTMLImageElement | undefined;
 
+  let sample: ReturnType<typeof fitting> | undefined;
+  let sampleStart = 0;
   let quarters: ReturnType<typeof chowki> | undefined;
   let field: ReturnType<typeof missionScene> | undefined;
   let titleStart: number | undefined;
@@ -78,11 +83,12 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
 
   function dismiss(): void {
     muteFootsteps();
-    const view = field ?? portrait ?? quarters ?? crest;
+    const view = field ?? portrait ?? quarters ?? crest ?? sample;
     if (!view) return;
     view.dispose();
     release(view.scene);
     renderer?.renderLists.dispose();
+    sample = undefined;
     crest = undefined;
     portrait = undefined;
     quarters = undefined;
@@ -122,7 +128,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (renderer && available() && (!titleSettled || !portrait || sizeDirty)) {
-        if (field || quarters || crest) dismiss();
+        if (field || quarters || crest || sample) dismiss();
         portrait ??= establish(image, outfit?.());
         fit(renderer);
         titleStart ??= now;
@@ -176,6 +182,40 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     if (!resting.naturalWidth) return !resting.complete;
     c.drawImage(resting, 0, 0, 720, 640);
     return true;
+  }
+  function preview(c: Ctx, atlas: HTMLImageElement, bounds: Box, look: Look,
+    tab: Parameters<typeof fitting>[2], now: number): boolean {
+    if (!atlas.naturalWidth) return false;
+    try {
+      if (renderer === undefined) renderer = rendererFor(surface);
+      if (!renderer || !available()) return false;
+      if (!sample || !sample.matches(look,tab)) {
+        dismiss();
+        sample = fitting(atlas,look,tab);
+        sampleStart = now;
+      }
+      const t = display.reducedMotion() ? 1 : Math.max(0,Math.min(1,(now-sampleStart)/3500));
+      sample.inspect(3.5*(t+t*t-t*t*t));
+      // Render only a square in the shared context and copy it into the
+      // clipped card immediately. The next world frame owns the full surface.
+      fit(renderer);
+      const side = Math.min(420,surface.width);
+      renderer.setViewport(0,0,side,side);
+      renderer.setScissor(0,0,side,side);
+      renderer.setScissorTest(true);
+      try {
+        renderer.render(sample.scene,sample.camera);
+        c.drawImage(surface,0,surface.height-side,side,side,bounds.x,bounds.y,bounds.w,bounds.h);
+      } finally {
+        renderer.setScissorTest(false);
+        renderer.setViewport(0,0,surface.width,surface.height);
+      }
+      if (t < 1 && !document.hidden) invalidate();
+      return true;
+    } catch (error) {
+      disabled(error);
+      return false;
+    }
   }
   function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean, ringStep = 0,
     comfort: Readonly<Comfort> = DEFAULT_COMFORT): boolean {
@@ -239,5 +279,5 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
       return false;
     }
   }
-  return { layout, title, home, onPeak, play, switchView, available, dismiss, muteFootsteps, mode: () => viewMode };
+  return { layout, title, home, preview, onPeak, play, switchView, available, dismiss, muteFootsteps, mode: () => viewMode };
 }
