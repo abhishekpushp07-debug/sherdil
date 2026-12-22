@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.03 [STD] [T1] Point the gate at S phases
 - [x] S001.04 [STD] [T1] Run tests from core2 and app2
 - [x] S001.05 [STD] [T1] Teach which the new folders
-- [ ] S001.06 [STD] [T1] Close Plan 1 in one file
+- [x] S001.06 [STD] [T1] Close Plan 1 in one file
 - [ ] S001.07 [STD] [T1] Check ids in design tables
 - [ ] S001.08 [STD] [T1] Check that table references resolve
 - [ ] S001.09 [STD] [T1] Check number ranges in tables

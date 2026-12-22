@@ -3,6 +3,10 @@
 Plan 1 (specs/P001 to P100) built a survivor-arena: 78 phases were finished. The owner played it and asked for a different game. **Plan 1 is closed.** Phases P052 to P100 are superseded and must not be continued.
 Plan 2 is `specs/S001` to `specs/S100`: 100 phases of 25 pockets. Work only there. Read `AGENTS.md` first.
 
+## Takeover
+
+`specs/S001` to `specs/S100` is the only active plan. Run `node tools/next-pocket.ts` to read the next task. The [five design phases](../expedition/README.md) give the intended player experience and future checks. The one-time integration below was completed in `9e3fbe70` with the last patrol build at `86367761`.
+
 ## Before the first pocket
 This branch (`sherdil-2`) was cut from `codex/sherdil` at commit 6d7d0739 (22 December 2026). If `codex/sherdil` has newer commits, merge it into this branch once, before pocket S001.01; on a conflict in `AGENTS.md` or `.agents/skills/` keep this branch's version. After that, never merge Plan 1 work again.
 
