@@ -38,8 +38,10 @@ export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save;
     return { save: { ...save, endlessBest }, unlocked: [] };
   }
   if (!run.won || !missionIds.includes(run.mission)) return { save: { ...save }, unlocked: [] };
-  const stars = { ...save.stars, [run.mission]: Math.max(save.stars[run.mission] ?? 0, run.stars) };
-  const unlocked = rewardUnlocks(missionById(run.mission).reward);
+  const before = save.stars[run.mission] ?? 0;
+  const bestStars = Math.max(before, run.stars);
+  const stars = { ...save.stars, [run.mission]: bestStars };
+  const unlocked = before === 0 && bestStars > 0 ? rewardUnlocks(missionById(run.mission).reward) : [];
   return { save: recordBest({ ...save, stars }, run.mission, run.seconds, run.kills, true), unlocked };
 }
 

@@ -194,3 +194,14 @@ test('progress: first win of mission 1 unlocks lmg', () => {
   assert.equal(finish(11).save.coins, save.coins);
   assert.deepEqual(finish(99), { save, unlocked: [] });
 });
+
+test('progress: replaying a won mission unlocks nothing', () => {
+  for (const mission of [1, 9]) {
+    const first = applyResult(newSave(), runResult({ mission, won: true, stars: 1 }));
+    assert.ok(first.unlocked.length > 0);
+    const replay = applyResult(first.save, runResult({ mission, won: true, stars: 3 }));
+    assert.deepEqual(replay.unlocked, []);
+    assert.equal(replay.save.stars[mission], 3);
+    assert.equal(first.save.stars[mission], 1);
+  }
+});
