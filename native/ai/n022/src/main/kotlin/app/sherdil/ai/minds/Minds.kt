@@ -134,7 +134,9 @@ internal fun minds(walker: Walker) = Rule { world ->
 
 /** One tick of one man who is near and free to act. */
 private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
-    val back = world.tick - mind.thoughtTick > 1
+    // A gap means that he was far away until now. A man without any earlier tick may just have arrived instead.
+    val gap = world.tick - mind.thoughtTick > 1
+    val back = gap && mind.thoughtTick >= 0
     val free = back || !mind.taken
     val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
@@ -145,12 +147,12 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST
-    val change = reconsider(world, foe, mind, sense, news = sight || noise != null, missed = noise.takeIf { back })
+    val change = reconsider(world, foe, mind, sense, news = sight || noise != null, missed = noise.takeIf { gap })
     if (change != null) {
-        // His body follows on the next tick, so a later phase may already move him on this one.
         mind.enter(change.to)
         world.events += change
-    } else if (free) {
+    } else if (free && !back) {
+        // After a change, or a time far away, his body follows one tick later, so a later phase can take him first.
         act(world, foe, mind, walker)
     }
 }

@@ -373,6 +373,91 @@ class StatesTest {
     }
 
     @Test
+    fun `States · a warning runs on while another phase moves him and while his mind changes`() {
+        val world = field(Vec2(20.0, 20.0))
+        val rules = RULES.with(Stage.AI) { world.mind().taken = true }
+        world.play(1, warnedBy(world))
+        world.play(5, rules)
+        world.sense().aware = 70.0
+        world.sense().see(world, Vec2(5.0, 5.0))
+        assertEquals(emptyList(), world.play(9, rules).filterIsInstance<Acted>())
+        assertEquals(listOf<Event>(Acted(1, Act.THROW)), world.play(1, rules))
+    }
+
+    @Test
+    fun `States · a warning lasts to the nearest tick`() {
+        for ((seconds, ticks) in listOf(0.35 to 11, 0.55 to 17, 2.3 to 69)) {
+            val world = field(Vec2(20.0, 20.0))
+            startTell(world, world.foes[0], Act.RUSH, seconds)
+            assertEquals(emptyList(), world.play(ticks - 1))
+            assertEquals(listOf<Event>(Acted(1, Act.RUSH)), world.play())
+        }
+    }
+
+    @Test
+    fun `States · a newcomer who is taken in his first tick is left alone on the next`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.play(50)
+        world.addFoe(FoeKind.DHAAVA, Vec2(30.0, 30.0))
+        val foe = world.foes[1]
+        world.mind(foe).taken = true
+        world.mind(foe).pose = Pose.POINT
+        foe.velocity = Vec2(2.0, 0.0)
+        world.play()
+        assertEquals(Pose.POINT to Vec2(2.0, 0.0), world.mind(foe).pose to foe.velocity)
+    }
+
+    @Test
+    fun `States · the first tick back from far away changes only his mind`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.mind().enter(State.Lost(Vec2(5.0, 5.0)))
+        world.play()
+        world.sense().far = true
+        world.play(10)
+        world.sense().far = false
+        world.mind().pose = Pose.SIT
+        fun body() = listOf(world.foes[0].pos, world.foes[0].heading, world.mind().pose)
+        val before = body()
+        world.play()
+        assertEquals(before, body(), "A later phase could not take him in time")
+        world.play()
+        assertEquals(Pose.AIM, world.mind().pose)
+    }
+
+    @Test
+    fun `States · one tick far away is enough to miss a noise, and he does not hear it twice`() {
+        val world = field(Vec2(20.0, 20.0))
+        fun farFor(ticks: Int) {
+            world.sense().far = true
+            world.play(ticks)
+            world.sense().far = false
+        }
+        world.play(5)
+        farFor(1)
+        world.sense().hear(world, Vec2(5.0, 5.0), tick = world.tick - 1)
+        assertEquals(1, world.play().size)
+        world.mind().enter(State.Routine)
+        farFor(1)
+        assertEquals(emptyList(), world.play(5))
+    }
+
+    @Test
+    fun `States · a noise he missed does not turn him away from a fight`() {
+        for (state in listOf(State.Combat(Vec2(20.0, 10.0)), State.Lost(Vec2(20.0, 10.0)))) {
+            val world = field(Vec2(20.0, 20.0))
+            world.mind().enter(state)
+            world.play()
+            world.sense().far = true
+            world.play(3)
+            world.sense().hear(world, Vec2(5.0, 5.0), loud = 80.0)
+            world.play(3)
+            world.sense().far = false
+            assertEquals(emptyList(), world.play(3))
+            assertEquals(state, world.mind().state)
+        }
+    }
+
+    @Test
     fun `States · a man who arrives far away gets his mind only when he comes near`() {
         val world = field(Vec2(20.0, 20.0))
         world.play(10)
