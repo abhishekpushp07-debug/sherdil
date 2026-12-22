@@ -228,3 +228,4 @@ function checkKillMedal(id: string, how: RegExp, coins: number): void {
 test('medals: tez medals', () => checkKillMedal('tez_300', /\b300\s+runners?\b/i, 200));
 test('medals: bhaari medals', () => checkKillMedal('bhaari_100', /\b100\s+heavies\b/i, 200));
 test('medals: bunker medals', () => checkKillMedal('bunker_20', /\b20\s+bunkers?\b/i, 300));
+test('medals: sniper medals', () => checkKillMedal('sniper_50', /\b50\s+snipers?\b/i, 200));
