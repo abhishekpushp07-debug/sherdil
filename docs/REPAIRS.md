@@ -522,3 +522,5 @@ P053.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three
 P053.21 | missing file | Record the explicit no-data outcome in specs/P053/playtest.md. Revisit after three phone results.
 
 P053.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-02-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P054.05 | wrong fact | The first export bucket covers [0, 10) seconds, as specified by the 300-step check.
