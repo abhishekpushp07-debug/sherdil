@@ -35,8 +35,8 @@ class Sense {
     /** Scales the time he needs to notice. Infinity means he sees nothing. */
     var noticeFactor = 1.0
 
-    /** Scales the distance at which he hears. A sleeper hears half as far. */
-    var hearing = 1.0
+    /** A sleeper sees nothing and hears only half as far. */
+    var asleep = false
 
     /** A foe far from the action does not look, but he still hears. */
     var far = false
@@ -69,7 +69,7 @@ class Sense {
         it.aware = aware
         it.base = base
         it.noticeFactor = noticeFactor
-        it.hearing = hearing
+        it.asleep = asleep
         it.far = far
         it.seesNow = seesNow
         it.lastSeen = lastSeen
@@ -83,7 +83,7 @@ class Sense {
         add(aware)
         add(base)
         add(noticeFactor)
-        add(hearing)
+        add(asleep)
         add(far)
         add(seesNow)
         addOptional(lastSeen) { add(it) }

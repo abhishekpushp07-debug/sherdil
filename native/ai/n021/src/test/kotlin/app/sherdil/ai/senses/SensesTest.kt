@@ -4,6 +4,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.fingerprint
 import java.lang.reflect.Modifier
@@ -47,9 +48,24 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · stance and movement scale the time`() {
+        fun check(seconds: Double, stance: Stance, gait: Gait) =
+            assertEquals(seconds, noticeSeconds(10.0, 45.0, stance, gait), 1e-12, "$stance $gait")
+        check(0.4, Stance.STAND, Gait.STILL)
+        check(0.8, Stance.CROUCH, Gait.STILL)
+        check(1.6, Stance.PRONE, Gait.STILL)
+        check(0.32, Stance.STAND, Gait.WALK)
+        check(0.2, Stance.STAND, Gait.RUN)
+        check(0.12, Stance.STAND, Gait.SPRINT)
+        // Both factors count for a man who creeps.
+        check(0.64, Stance.CROUCH, Gait.WALK)
+        assertEquals(Double.POSITIVE_INFINITY, noticeSeconds(45.1, 45.0, Stance.STAND, Gait.SPRINT))
+    }
+
+    @Test
     fun `Senses · every field of a foe's memory is copied and fingerprinted`() {
         val examples = mapOf(
-            "aware" to 40.0, "base" to 10.0, "noticeFactor" to 2.0, "hearing" to 0.5, "far" to true, "seesNow" to true,
+            "aware" to 40.0, "base" to 10.0, "noticeFactor" to 2.0, "asleep" to true, "far" to true, "seesNow" to true,
             "lastSeen" to Vec2(3.0, 4.0), "lastSeenHeading" to 1.0, "lastSeenTick" to 5L, "unseenTicks" to 6,
             "heard" to Heard(Vec2(1.0, 2.0), 3, 14.0, 0.0),
         )

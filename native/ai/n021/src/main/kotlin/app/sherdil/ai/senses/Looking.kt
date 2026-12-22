@@ -1,5 +1,9 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.Gait
+import app.sherdil.rules.Stance
+import app.sherdil.rules.row
+
 /** Seconds to notice a man who stands still in the open, by straight lines between the design's points. */
 fun detectSeconds(metres: Double, range: Double): Double = with(Detect) {
     fun line(from: Double, fromSeconds: Double, to: Double, toSeconds: Double) =
@@ -11,3 +15,7 @@ fun detectSeconds(metres: Double, range: Double): Double = with(Detect) {
         else -> line(FAR_METRES, FAR_SECONDS, range, LIMIT_SECONDS)
     }
 }
+
+/** The same for a man in this stance who moves like this. */
+fun noticeSeconds(metres: Double, range: Double, stance: Stance, gait: Gait) =
+    detectSeconds(metres, range) * stance.row.notice * gait.notice
