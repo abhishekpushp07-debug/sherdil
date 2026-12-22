@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } from 'three';
 import { hash, noise, smooth } from './land-noise.ts';
-import { granite } from './land-grain.ts';
+import { grain, tile } from './land-grain.ts';
 
 // Staggered moraines carry the tree line up the valley's last bend.
 function moraine(x: number, z: number, ravine: number): number {
@@ -27,8 +27,13 @@ export function relief(x: number, z: number, width: number, depth: number): numb
   const crags = .16 * (noise(u * .35, z * .32) - .5) + .08 * (noise(u * .72, z * .75) - .5);
   const foot = Math.min(1, Math.max(0, shoulder) / 18);
   const crest = 1 - Math.abs(noise(u * .021 + 5, z * .018 + folds * .22) - .5) * 1.8;
-  const spurs = (3 + 11 * crest + 7 * folds) * foot * (.44 + ravine + crags);
-  const high = smooth((shoulder - 16) / 45) * (18 + 46 * crest) * (.48 + folds * .45 + crags);
+  // The distant mesh samples metres apart. Broad ribs follow the drainage across
+  // the slope, leaving fine broken stone to the material instead of the skyline.
+  const upper = smooth((shoulder - 13) / 35);
+  const rib = Math.abs(noise(u * .04 + 3, z * .122 + Math.abs(u) * .081 + folds * .22) - .46);
+  const spurs = (3 + 11 * crest + 7 * folds) * foot * (.44 + ravine + crags * (1.2 - upper));
+  const ramp = Math.min(71, Math.max(0, shoulder - 18));
+  const high = (.42 + .17 * crest + .12 * folds) * ramp + upper * (18 * rib - 4);
   return rise * (1 + folds * 2.2) + edge * (.4 + folds + spurs + high)
     + moraine(x - width / 2, z, ravine);
 }
@@ -59,21 +64,28 @@ export function ridges(width: number, depth: number): Mesh {
   geometry.computeVertexNormals();
   const normal = geometry.getAttribute('normal');
   const color = new Color(), snow = new Color(0xe5eff7), shade = new Color(0xa4bfdb);
+  const slate = new Color(0x363c48), ochre = new Color(0x796152);
   const colors = new Float32Array(pos.length);
   const uv = new Float32Array(pos.length / 3 * 2);
   for (let i = 0; i < pos.length / 3; i++) {
     const x = pos[i * 3]!, h = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!;
-    const grain = hash(i, 75), streak = noise(x * .15, z * .13);
+    const grit = hash(i, 75), streak = noise(x * .15, z * .13);
     const bed = .5 + .5 * Math.sin(h * 2.9 + x * .76 + z * .22 + streak * 8);
     // Snow catches on ledges. Less sticks to steep, wind-scoured faces,
     // even near the top. Vary the snow edge along the folded rock strata.
     const sunward = Math.max(0, normal.getY(i) * .71 - normal.getX(i) * .55 - normal.getZ(i) * .44);
-    const exposure = .14 * (streak - .5) + .075 * (grain - .5) + .052 * (bed - .5);
-    const deposit = normal.getY(i) + Math.min(.066, h * .0035) + exposure;
-    const cover = smooth((deposit - .645) * 5.1);
-    color.setHex(0x655f5b).multiplyScalar(.34 + bed * .48 + grain * .41);
+    const exposure = .14 * (streak - .5) + .075 * (grit - .5) + .052 * (bed - .5);
+    const alpine = smooth((h - 4) / 14);
+    const deposit = normal.getY(i) + Math.min(.066, h * .0035) + exposure * (1 + alpine);
+    const cover = smooth((deposit - .645 + .018 * alpine) * 5.8);
+    color.copy(slate).lerp(ochre, smooth((sunward + .17 * bed - .36) * 1.7));
+    color.multiplyScalar(.36 + bed * .71 + grit * .46);
     color.lerp(shade, cover).lerp(snow, cover * (.22 + .78 * sunward));
     color.multiplyScalar(.77 + .29 * streak);
+    const light = alpine * (sunward - .52);
+    color.r *= 1 + .62 * light;
+    color.g *= 1 + .34 * light;
+    color.b *= 1 - .22 * light;
     // On the high pass, warm the exposed snow and cool the lee of each spur.
     if (z < -32 && Math.abs(x - width / 2) < 31) {
       const pass = smooth((-z - 32) / 34) * smooth((31 - Math.abs(x - width / 2)) / 14);
@@ -84,12 +96,24 @@ export function ridges(width: number, depth: number): Mesh {
       color.b *= 1 - .48 * lee - .19 * glint;
     }
     color.toArray(colors, i * 3);
-    uv[i * 2] = (z + .2 * x) / 13;
-    uv[i * 2 + 1] = (.9 * h + Math.abs(x - width / 2) * .8) / 14;
+    // Combine elevation with distance across the slope to avoid stretching the stone.
+    // Keep the gravel in the central channel finer than the cracks on the walls.
+    const across = Math.abs(x - width / 2);
+    const run = across + 6 * Math.min(0, across - 15);
+    uv[i * 2] = (.86 * z + .69 * run) / 21;
+    uv[i * 2 + 1] = (.72 * h + .74 * run - .32 * z + streak) / 19;
   }
   geometry.setAttribute('color', new BufferAttribute(colors, 3));
   geometry.setAttribute('uv', new BufferAttribute(uv, 2));
-  const map = granite();
+  const map = grain(256, (u, v) => {
+    const warp = tile(u, v, 4) * .21 + tile(u, v, 16) * .056;
+    const bedding = tile(u + v, 3 * v + warp, 8);
+    const cracks = tile(3 * u + warp, v + warp, 8) + .22 * tile(u, v, 64);
+    const grit = tile(u, v, 128);
+    const fissure = smooth(1 - Math.abs(cracks - .55) * 8);
+    return .27 + .64 * bedding + .56 * grit - .65 * fissure;
+  });
+  map.anisotropy = 2;
   const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: .95, map, bumpMap: map, bumpScale: .55 }));
   mesh.name = 'Valley ridges';
   return mesh;

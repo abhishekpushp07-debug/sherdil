@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ridges } from '../../src/render/valley/land-relief.ts';
+import { relief, ridges } from '../../src/render/valley/land-relief.ts';
 
 test('snowline: snow rests on shelves and exposes steep cliffs in the opening valley', () => {
   const { geometry } = ridges(70, 90);
@@ -23,4 +23,22 @@ test('snowline: snow rests on shelves and exposes steep cliffs in the opening va
   }
   assert.ok(cliffs > 100 && bare > .8 * cliffs, `${bare} of ${cliffs} cliff samples exposed`);
   assert.ok(shelves > 100 && covered > .75 * shelves, `${covered} of ${shelves} shelf samples snow-covered`);
+});
+
+test('snowline: the high western ridge has broad shoulders without isolated spikes above the skyline', () => {
+  const height = (x: number, z: number) => relief(x, z, 70, 90);
+  let peaks = 0, tallest = 0, sharpest = 0;
+  for (let z = -188; z <= -70; z += 2) {
+    for (let x = -62; x < 18; x += 2) {
+      const y = height(x, z);
+      if (y < 20) continue;
+      if (y > 40) peaks++;
+      tallest = Math.max(tallest, y);
+      const neighbors = height(x - 2, z) + height(x + 2, z) + height(x, z - 2) + height(x, z + 2);
+      sharpest = Math.max(sharpest, Math.abs(y - neighbors / 4));
+    }
+  }
+  assert.ok(peaks > 180, 'preserve a distinct ridge in front of the painted distance');
+  assert.ok(sharpest < 5, `isolated height jump of ${sharpest} m at two-metre spacing`);
+  assert.ok(tallest < 70, 'leave the upper skyline visible');
 });
