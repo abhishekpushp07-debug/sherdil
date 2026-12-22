@@ -245,3 +245,22 @@ export function loadSave(storage: Pick<Storage, 'get'>, nowIso: string): LoadRes
   if (backup) return { kind: 'backup', save: validate(backup.value, nowIso) };
   return { kind: raw === null && copy === null ? 'fresh' : 'reset', save: newSave(nowIso) };
 }
+
+export type WriteResult = { kind: 'ok' } | { kind: 'failed' };
+
+export function writeSave(storage: Pick<Storage, 'get' | 'set'>, save: Save, nowIso: string): WriteResult {
+  const text = JSON.stringify({ ...save, updatedAt: nowIso });
+  if (decodeSave(text).kind !== 'ok') return { kind: 'failed' };
+  const raw = storage.get(SAVE_KEY), copy = storage.get(BACKUP_KEY);
+  const main = readSlot(raw);
+  if (main?.kind === 'newer' || readSlot(copy)?.kind === 'newer') return { kind: 'failed' };
+  // Only a complete save may displace the last known good backup.
+  if (raw !== null && main?.kind === 'valid') {
+    storage.set(BACKUP_KEY, raw);
+    if (storage.get(SAVE_KEY) !== raw || storage.get(BACKUP_KEY) !== raw) return { kind: 'failed' };
+  }
+  storage.set(SAVE_KEY, text);
+  if (storage.get(SAVE_KEY) !== text) return { kind: 'failed' };
+  save.updatedAt = nowIso;
+  return { kind: 'ok' };
+}

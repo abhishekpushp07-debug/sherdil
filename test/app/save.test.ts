@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, type Save } from '../../src/app/save.ts';
+import { BACKUP_KEY, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
@@ -74,6 +74,60 @@ test('save load: newer version', () => {
   assert.deepEqual(loadSave(storage, repairTime), reset);
   storage.remove(SAVE_KEY);
   assert.deepEqual(loadSave(storage, repairTime), reset);
+});
+
+test('save write: backup', () => {
+  const memory = memoryStorage();
+  const writes: string[] = [];
+  const storage = {
+    get: memory.get,
+    set(key: string, value: string) {
+      writes.push(key);
+      memory.set(key, value);
+    },
+  };
+  const save = newSave();
+  assert.deepEqual(writeSave(storage, save, repairTime), { kind: 'ok' });
+  assert.equal(save.updatedAt, repairTime);
+  const first = JSON.stringify(save);
+  assert.equal(storage.get(SAVE_KEY), first);
+  assert.equal(storage.get(BACKUP_KEY), null);
+
+  save.coins = 25;
+  const later = '2026-01-03T00:00:00.000Z';
+  assert.deepEqual(writeSave(storage, save, later), { kind: 'ok' });
+  assert.deepEqual(writes, [SAVE_KEY, BACKUP_KEY, SAVE_KEY]);
+  assert.equal(storage.get(BACKUP_KEY), first);
+  assert.equal(storage.get(SAVE_KEY), JSON.stringify({ ...save, updatedAt: later }));
+  for (const broken of ['{', '{"v":1,"coins":5}']) {
+    memory.set(SAVE_KEY, broken);
+    assert.deepEqual(writeSave(storage, save, later), { kind: 'ok' });
+    assert.equal(storage.get(BACKUP_KEY), first);
+  }
+
+  const future = ' { "v": 2 } ';
+  writes.length = 0;
+  assert.deepEqual(writeSave(storage, { ...save, coins: -1 }, repairTime), { kind: 'failed' });
+  assert.deepEqual(writes, []);
+  for (const [main, backup] of [[first, future], [future, first]] as const) {
+    memory.set(SAVE_KEY, main);
+    memory.set(BACKUP_KEY, backup);
+    assert.deepEqual(writeSave(storage, save, repairTime), { kind: 'failed' });
+    assert.equal(save.updatedAt, later);
+    assert.deepEqual(writes, []);
+  }
+
+  memory.set(SAVE_KEY, first);
+  const changed = {
+    get: memory.get,
+    set(key: string, value: string) {
+      memory.set(key, value);
+      if (key === BACKUP_KEY) memory.set(SAVE_KEY, future);
+    },
+  };
+  assert.deepEqual(writeSave(changed, save, repairTime), { kind: 'failed' });
+  assert.equal(memory.get(SAVE_KEY), future);
+  assert.equal(save.updatedAt, later);
 });
 
 test('save validate: flags', () => {
