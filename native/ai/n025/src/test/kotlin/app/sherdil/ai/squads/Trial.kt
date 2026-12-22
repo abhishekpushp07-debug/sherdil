@@ -5,10 +5,12 @@ import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Sense
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
@@ -20,7 +22,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.Zone
-import app.sherdil.rules.shootAt
+import app.sherdil.rules.applyHit
 
 /** The state of mind of each foe. The test sets it by hand, in place of the minds of N022. */
 class Heads : Part {
@@ -79,7 +81,7 @@ class Trial(val world: World) {
         .with(Stage.AI, FakeMinds::think)
         .withSquads(FakeMinds)
         .with(Stage.FIRE) { world ->
-            for ((tick, foe) in shots) if (tick == world.tick) shootAt(world, world.soldier, Weapon.INSAS, world.foe(foe)!!, chance = 1.0)
+            for ((tick, foe) in shots) if (tick == world.tick) applyHit(world, Hit(foe, damage = 20.0, Cause.BULLET, world.soldier.pos, by = 0, Weapon.INSAS))
             for ((tick, event) in others) if (tick == world.tick) world.events += event
         }
 
