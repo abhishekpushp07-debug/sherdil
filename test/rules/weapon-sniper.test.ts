@@ -139,3 +139,37 @@ test('sniper: the line hurts everything on it', () => {
   assert.equal(missed.hp, missed.maxHp);
   assert.equal(world.shots.length, 0);
 });
+
+test('sniper: rate changes', () => {
+  function triggers(powers: Partial<Pick<World['p'], 'gussa' | 'goli' | 'carrying'>>): number {
+    const world = sniperRange();
+    Object.assign(world.p, powers);
+    let count = 0;
+    for (let tick = 0; tick < 10 / DT; tick++) {
+      tickRange(world);
+      count += sniperTriggers(world);
+    }
+    return count;
+  }
+
+  const normal = triggers({});
+  assert.equal(normal, 5);
+  // Keep each power active throughout this rate measurement.
+  const cases = [[triggers({ gussa: 11 }), 2], [triggers({ goli: 11 }), 1.5], [triggers({ carrying: 1 }), 0.5]] as const;
+  for (const [count, rate] of cases) {
+    assert.ok(Math.abs(count - normal * rate) <= 1, `rate ${rate}, Count: ${count}`);
+  }
+
+  function damageOfOneHit(gussa: number): number {
+    const world = sniperRange();
+    world.enemies.length = 1;
+    world.p.gussa = gussa;
+    tickRange(world);
+    assert.equal(rails(world).length, 1);
+    const dummy = world.enemies[0]!;
+    return dummy.maxHp - dummy.hp;
+  }
+  const damage = damageOfOneHit(0);
+  assert.equal(damage, 48);
+  assert.equal(damageOfOneHit(1), damage * 2);
+});
