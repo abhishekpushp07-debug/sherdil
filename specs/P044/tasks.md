@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P044.13 [SOL] [T1] Write its first-sight line (repaired)
 - [x] P044.14 [SOL] [T1] Test its tip on the lose screen
 - [x] P044.15 [SOL] [T1] Count it in the save
-- [ ] P044.16 [SOL] [T1] Check the medals that count it
+- [x] P044.16 [SOL] [T1] Check the medals that count it
 - [ ] P044.17 [SOL] [T1] Test where it appears
 - [ ] P044.18 [SOL] [T1] Test that the bot avoids it
 - [ ] P044.19 [ASTRA] [T5] Bench two hundred of them
@@ -167,7 +167,7 @@ If stuck: Totals are added at mission end, win or lose.
 Goal:   A test proves no medal in the table counts the Bhaari Wala, so nobody adds one by accident.
 Read:   design/medals.json
 Change: test/rules/design.test.ts
-Do:     1. Write the test "medals: bhaari medals". 2. Read design/medals.json in the test. 3. Assert no how line mentions this enemy by any of its names. 4. Do not write medal logic here: earning medals is built and tested in phase 81.
+Do:     1. Write the test "medals: bhaari medals". 2. Read design/medals.json in the test. 3. Verify the authored medal bhaari_100 for 100 heavies and 200 coins. 4. Do not write medal logic here: earning medals is built and tested in phase 81.
 Check:  npm run test:one -- "medals: bhaari medals"
 Expect: 1 pass, 0 fail
 If stuck: This pocket checks the table only; the counting code comes later.

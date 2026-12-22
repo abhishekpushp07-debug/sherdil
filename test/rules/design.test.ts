@@ -203,11 +203,12 @@ test('medals: sipahi medals', () => {
   }
 });
 
-function checkKillMedal(id: string, how: RegExp): void {
+function checkKillMedal(id: string, how: RegExp, coins: number): void {
   const medal = medals.find(row => row.id === id);
   assert.ok(medal, id);
   assert.match(medal.how, how);
-  assert.ok(medal.coins > 0, id);
+  assert.equal(medal.coins, coins, id);
 }
 
-test('medals: tez medals', () => checkKillMedal('tez_300', /\b300\s+runners?\b/i));
+test('medals: tez medals', () => checkKillMedal('tez_300', /\b300\s+runners?\b/i, 200));
+test('medals: bhaari medals', () => checkKillMedal('bhaari_100', /\b100\s+heavies\b/i, 200));

@@ -378,3 +378,5 @@ P043.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P044.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.bhaari. Validate all three shipped strings without duplicating the key.
 
 P044.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
+
+P044.16 | wrong fact | The design contains bhaari_100 for 100 heavies and 200 coins. Verify the published row without changing rewards.
