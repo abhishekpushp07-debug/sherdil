@@ -62,7 +62,12 @@ export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig, 
     tube(b,steel,[0,0.083,-0.211],[0,0.083,-0.161],0.032);
     tube(b,black,[0,0.083,-0.166],[0,0.083,-0.157],0.025);
     tube(b,black,[0,0.031,-0.45],[0,0.031,-0.664],0.01);
-    for (let i = 0; i < 9; i++) pad(b,steel,[0,0.008,-0.394-0.024*i],[0.065,0.066,0.008]);
+    // Rounded flutes replace the nine square blocks. Spend the saved faces
+    // where the silhouette is visible above the player's glove.
+    for (let i = 0; i < 9; i++) {
+      const z = -.394 - .024 * i;
+      tube(b,0x3d4038,[0,.006,z+.004],[0,.006,z-.004],.035,8);
+    }
     for (const s of [-1,1]) {
       for (let i = 0; i < 3; i++) tube(b,steel,[s*0.021,-0.06,-0.351+0.015*i],[s*0.021,-0.137,-0.351+0.015*i],0.003);
       pad(b,black,[s*0.028,0.013,-0.299],[0.008,0.02,0.095]);
