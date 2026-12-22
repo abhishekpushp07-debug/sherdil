@@ -185,3 +185,20 @@ export function failures(rows: readonly Row[], diffs: readonly RowDiff[]): Failu
   }
   return failed;
 }
+
+export function spread(rows: readonly Row[]) {
+  const alternate = new Map(rows.filter(row => row.taste === 'weapons').map(row => [row.id, row]));
+  return rows.flatMap(row => {
+    if (row.taste !== 'saathi' || row.seeds === 0) return [];
+    const second = alternate.get(row.id);
+    if (!second || second.seeds === 0) return [];
+    const votes = second.wins * row.seeds - row.wins * second.seeds;
+    const total = second.seeds * row.seeds;
+    return [{
+      id: row.id,
+      winShare: votes / total,
+      seconds: second.seconds - row.seconds,
+      marked: Math.abs(votes) * 10 > total * 3,
+    }];
+  });
+}

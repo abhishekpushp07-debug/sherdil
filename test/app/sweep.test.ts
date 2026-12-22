@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { botWith } from '../../src/core/bot.ts';
-import { failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
+import { spread, failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
   const results = [
@@ -124,4 +124,13 @@ test('sweep second: rows are tagged with their taste', () => {
   const legacy = toJson([normal], 1).replace(/,\n\s+"taste": "saathi"/, '').replace(/"taste": "saathi",\n\s+/, '');
   assert.deepEqual(fromJson(legacy), { kind: 'ok', rows: [normal], seeds: 1 });
   assert.deepEqual(diffRows([normal], [alternate]), [{ kind: 'new', id: 1 }]);
+});
+
+test('sweep spread: the difference is weapons minus saathi', () => {
+  const primary = { ...summarise(1, []), seeds: 10, wins: 5, seconds: 100 };
+  const second = { ...primary, taste: 'weapons' as const, seeds: 4, wins: 3, seconds: 80 };
+  assert.deepEqual(spread([second, { ...primary, id: 2 }, primary]),
+    [{ id: 1, winShare: .25, seconds: -20, marked: false }]);
+  assert.equal(spread([primary, { ...second, wins: 0 }])[0]?.marked, true);
+  assert.equal(spread([{ ...primary, wins: 2 }, { ...second, wins: 2 }])[0]?.marked, false);
 });

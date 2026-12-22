@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { botWith } from '../src/core/bot.ts';
 import { MISSIONS } from '../src/core/data/missions.ts';
-import { diffRows, failures, formatTable, fromJson, parseArgs, runRow, toJson, type Row, type RowDiff } from './sweep-lib.ts';
+import { diffRows, failures, formatTable, fromJson, parseArgs, runRow, spread, toJson, type Row, type RowDiff } from './sweep-lib.ts';
 
 const baselinePath = new URL('./sweep-last.json', import.meta.url);
 
@@ -62,6 +62,13 @@ function main(): void {
   if (secondRows.length > 0) {
     console.log('Weapons-first pilot');
     console.log(formatTable(secondRows));
+    console.log('Spread (weapons minus saathi)    Wins (pp)   Seconds');
+    for (const difference of spread([...rows, ...secondRows])) {
+      const id = String(difference.id).padStart(2);
+      const wins = signed(Number((difference.winShare * 100).toFixed(1))).padStart(10);
+      const seconds = signed(difference.seconds).padStart(8);
+      console.log(`${id} ${wins} ${seconds}${difference.marked ? '  *' : ''}`);
+    }
   }
   const failed = failures(rows, diffs ?? []);
   for (const { id, kind, before, after, limit } of failed) {
