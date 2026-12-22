@@ -8,13 +8,14 @@ import { tutSeen, tutStart, tutStep } from '../../src/app/tutorial.ts';
 import { botInput } from '../../src/core/bot.ts';
 import { vision } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
+import { ENEMY_KINDS, SOLID } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { dist2 } from '../../src/core/geom.ts';
 import { fingerprint, runMission } from '../../src/core/run.ts';
 import { createWorld, seconds, stars, step } from '../../src/core/sim.ts';
 import type { EnemyKind, RunResult } from '../../src/core/types.ts';
-import { checkStrings } from '../../tools/validate-data.ts';
+import { checkStrings, loadDenyWords } from '../../tools/validate-data.ts';
 
 const REFERENCE_SEED = 1999;
 
@@ -105,4 +106,24 @@ export function checkMissionReference(id: number): void {
   const { result, world } = runMission(id, REFERENCE_SEED);
   assert.deepEqual(result, expected);
   assert.equal(fingerprint(world), reference.fingerprint);
+}
+
+export function checkMissionRespect(id: number, tips: readonly ReturnType<typeof tipKey>[]): void {
+  const mission = missionById(id);
+  const keys = [`m${id}.name`, `m${id}.brief`, ...mission.radio.map(line => line.key), ...tips];
+  const strings = Object.fromEntries(keys.map(key => [key, STRINGS[key]]));
+  assert.deepEqual(checkStrings(strings, loadDenyWords()), []);
+
+  for (const enemy of mission.placed) {
+    assert.ok(ENEMY_KINDS.includes(enemy.kind));
+    assert.deepEqual(Object.keys(enemy).sort(), ['facing', 'kind', 'pos', 'target']);
+  }
+  for (const obstacle of mission.obstacles) {
+    assert.ok(Object.hasOwn(SOLID, obstacle.kind));
+    assert.deepEqual(Object.keys(obstacle).sort(), ['kind', 'pos', 'r']);
+  }
+  for (const box of mission.boxes) {
+    assert.ok(box.kind === 'dawai' || box.kind === 'goli');
+    assert.deepEqual(Object.keys(box).sort(), ['kind', 'pos']);
+  }
 }
