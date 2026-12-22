@@ -1008,3 +1008,5 @@ P071.12 | missing file | was src/app/boards.ts, test/app/boards.test.ts. Now tes
 P071.14 | missing file | was test/app/results.test.ts. Now test/rules/mission-20-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P071.14 | wrong fact | Verify the current reference outcome via the live tip selector after the cover correction.
+
+P071.15 | missing file | was test/app/tutorial.test.ts. Now test/rules/mission-20-results.test.ts. Reuse mission fixtures and keep each named check independent.
