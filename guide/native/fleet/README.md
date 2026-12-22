@@ -70,7 +70,7 @@ Also agreed between the phases:
 
 | Phase | Provides | For |
 |---|---|---|
-| N010 | `applyHit` refuses everything the soldier does to a foe with `surrendered` set: gun, blade and blast. | N026 |
+| N010 | `applyHit` refuses the soldier's bullets and blade on a foe with `surrendered` set. His blast does hurt that man, as N010.17 and rule 8 of IZZAT2 say, and N026 makes it cost izzat. | N026 |
 | N023 | `coverScore(world, foe, threat, spot)`, public and pure. A writable `spot` for each foe, to which he runs and from which he fights. A writable `holds`: he keeps his spot, stays down 0.8 s between bursts and may fire blind at his last known place. | N025 |
 | N024 | One event for each explosion with thrower, place, radius and the tick it left the hand. A blast hit can be told from a gunshot. | N026 |
 | N026 | Works on far men too, because a squad can break anywhere. It moves a man who runs for an exit, so N027 leaves him alone. | N027 |
@@ -104,7 +104,7 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 - The least code that fully solves the pocket. Plain names. Few branches. No unused options, no speculative interfaces, no classes that only forward. Comments say why in a sentence of ordinary English.
 - A test name says what a player or a developer would notice. A test must fail when the behaviour is missing, broken or late.
 - The phone costs ₹15,000 and its processor is several times slower than this machine. The rules, the senses and the enemies together get 4 ms at p99 here in the crowd, and less is better. Do not allocate in inner loops without need.
-- Follow `docs/v2/IZZAT2.md`: no real place, person, unit, religion or country. Our soldier is never shown bleeding. Surrendered men and civilians are never harmed by his guns.
+- Follow `docs/v2/IZZAT2.md`: no real place, person, unit, religion or country. Our soldier is never shown bleeding. The soldier's bullets and blade never hurt a man who surrendered, and nothing of his ever hurts a civilian. A blast on a prisoner is possible and costs izzat.
 - Pictures for inspection come from plain Kotlin on the JVM and go to `build/`. Look at them yourself. Commit one only when a reviewer needs it, under 300 KB, in `guide/native/evidence/Claude/`.
 - Do not commit `native/rules/golden.txt`. When a rule changes on purpose, say so in the evidence, and the lead records it again after the merge.
 - Do not reformat or rename what another machine owns. Ask the lead through your evidence file, under **Requests**, with a failing example.
