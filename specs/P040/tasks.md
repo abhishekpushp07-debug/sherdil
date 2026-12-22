@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P040 Saathi: the four kinds: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -29,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.24 [ASTRA] [T1] Compare measured damage with the table
 - [x] P040.27 [SOL] [T1] Verify the gunner shot count at every squad level
 - [x] P040.28 [SOL] [T1] Preserve long replay coverage when the boss falls earlier
-- [ ] P040.25 [SOL] [T2] Phase gate: the four saathi kinds
+- [x] P040.25 [SOL] [T2] Phase gate: the four saathi kinds
 
 ### P040.01  Test rifleman damage and rounds   [SOL] [T1]
 Goal:   A test proves the rifleman deals 10 damage with 1 round per volley.
