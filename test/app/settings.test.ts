@@ -1,3 +1,5 @@
+import { createCreditsController } from '../../src/app/credits.ts';
+import { dispatch, type RouterState } from '../../src/app/router.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -154,4 +156,21 @@ test('settings info: line', () => {
   const { t } = createI18n(STRINGS, 2);
   assert.equal(infoLine('1.2.3', null, t), 'Version 1.2.3 · Guest');
   assert.equal(infoLine('1.2.3', 'abcd1234ef567890', t), 'Version 1.2.3 · Player abcd1234');
+});
+
+test('settings nav: credits', () => {
+  const save = { ...newSave(), coins: 42, sound: false };
+  const before = structuredClone(save);
+  const { t } = createI18n(STRINGS, save.lang);
+  const settings = createSettingsController({
+    getSave: () => save, t,
+    onAction: action => assert.fail(`Credits should not invoke a settings effect (${action})`),
+  });
+  const credits = createCreditsController({ t });
+  const state: RouterState = { stack: ['settings'], controllers: { settings, credits } };
+  const opened = dispatch(state, 'settings.credits');
+  assert.deepEqual(opened.stack, ['settings', 'credits']);
+  assert.equal(dispatch(opened, 'app.tribute'), opened);
+  assert.deepEqual(dispatch(opened, 'menu.back').stack, ['settings']);
+  assert.deepEqual(save, before);
 });

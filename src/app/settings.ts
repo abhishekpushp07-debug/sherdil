@@ -106,6 +106,7 @@ export function createSettingsController({
     action(content) {
       const action = actionFor(content);
       if (action === 'back') return { kind: 'pop' };
+      if (action === 'credits') return { kind: 'push', id: 'credits' };
       if (action === 'privacy') {
         showPrivacyNotice = !openLink(links.privacy);
         return { kind: 'stay' };
