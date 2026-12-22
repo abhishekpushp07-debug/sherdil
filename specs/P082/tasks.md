@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P082.01 [SOL] [T1] Load the seven-day reward table
-- [ ] P082.02 [SOL] [T1] Pin the IST day boundary with tests
+- [x] P082.02 [SOL] [T1] Pin the IST day boundary with tests
 - [ ] P082.03 [SOL] [T1] Describe today's claim status as a union
 - [ ] P082.04 [SOL] [T1] Move from day 7 back to day 1
 - [ ] P082.05 [SOL] [T1] Keep the row after missed days
