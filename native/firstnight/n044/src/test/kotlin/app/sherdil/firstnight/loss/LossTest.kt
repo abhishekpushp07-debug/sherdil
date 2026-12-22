@@ -597,4 +597,12 @@ class LossTest {
         assertEquals(Reason.EXPOSED_SIDE, report(wall = false).reason)
         assertNull(report(wall = true).reason)
     }
+
+    @Test
+    fun `Loss · the bearing is measured from where he was hit, even if his body is moved later that tick`() {
+        val world = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }
+            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.pos = Vec2(30.0, 40.0) }
+            .play(yard())
+        assertEquals(-PI / 2, world.lossReport(0.0)!!.shooter!!.bearing!!, 1e-9)
+    }
 }

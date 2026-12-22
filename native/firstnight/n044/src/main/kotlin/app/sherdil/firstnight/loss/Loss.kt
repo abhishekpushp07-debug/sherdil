@@ -160,7 +160,7 @@ private fun soldierFell(world: World): LossCause.SoldierFell {
         Cause.BULLET -> bulletReason(world, hit, before)
         Cause.FALL, Cause.BLADE -> null
     }
-    return LossCause.SoldierFell(soldier.pos, hit, reason)
+    return LossCause.SoldierFell(fatal.at, hit, reason)
 }
 
 private fun Cover.inReachOf(soldier: Soldier) = distance(nearestPoint(shape, soldier.pos), soldier.pos) <= COVER_REACH
