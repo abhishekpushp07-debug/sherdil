@@ -8,6 +8,7 @@ import { missionBridge } from './bridge.ts';
 import { METRE } from './camera.ts';
 import { cast, inSight } from './cast.ts';
 import { makeEffects } from './effects.ts';
+import { enemyHealth } from './enemy-health.ts';
 import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
@@ -25,11 +26,12 @@ export function missionScene(
   const player = playerView(reducedMotion, look);
   const actors = cast(look);
   const effects = makeEffects(player.flash);
+  const health = enemyHealth(world.m.maxAlive);
   const cover = missionCover(world.m);
   const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles);
   const bridge = missionBridge(world.m, landscape);
   const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant);
-  scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh);
+  scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh, health.mesh);
   if (bridge) scene.add(bridge);
   const breath = world.m.id === 1 && !reducedMotion && !world.m.modifiers.blizzard
     ? fieldBreath(player.root.getObjectByName('head')!, player.camera.position) : null;
@@ -51,6 +53,7 @@ export function missionScene(
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);
     actors.update(world);
+    health.update(world, player.camera, sight, !!fx.radio);
     effects.update(world, fx);
     supply?.update(world, sight);
     if (rescue && objective.kind === 'rescue') {

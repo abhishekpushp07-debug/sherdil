@@ -33,11 +33,11 @@ export function instances(name: string, geometry: BufferGeometry, material: Mate
   return {
     mesh,
     reset(): void { mesh.count = 0; },
-    put(x: number, y: number, z: number, sx: number, sy: number, sz: number, tint: ColorRepresentation, yaw = 0): void {
+    put(x: number, y: number, z: number, sx: number, sy: number, sz: number, tint: ColorRepresentation, yaw = 0, pitch = 0): void {
       if (mesh.count === capacity) return;
       transform.position.set(x, y, z);
       transform.scale.set(sx, sy, sz);
-      transform.rotation.y = yaw;
+      transform.rotation.set(pitch, yaw, 0, 'YXZ');
       transform.updateMatrix();
       const index = mesh.count++;
       mesh.setMatrixAt(index, transform.matrix);
