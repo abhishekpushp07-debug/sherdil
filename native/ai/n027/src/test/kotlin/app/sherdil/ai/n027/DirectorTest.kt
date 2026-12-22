@@ -131,7 +131,7 @@ class DirectorTest {
                 log.record(world, input)
                 Rules.BASE.step(world, input)
             }
-            // A replay only knows the authored scenario, the seed and the level.
+            // Besides the seed and the level in the log, a replay needs the same authored scenario.
             val again = camp(20).atLevel(log.seed, log.options.difficulty)
             assertEquals(world.fingerprint(), log.play(again, Rules.BASE).fingerprint())
         }
