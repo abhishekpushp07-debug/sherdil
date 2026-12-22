@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.17 [SOL] [T1] Test the commander arrives every five minutes (repaired)
 - [x] P072.18 [ASTRA] [T1] Let the commander arrive on a full field
 - [x] P072.19 [SOL] [T1] Test the wave interval tier table (repaired)
-- [ ] P072.20 [SOL] [T1] Test that power crates cycle
+- [x] P072.20 [SOL] [T1] Test that power crates cycle (repaired)
 - [ ] P072.21 [SOL] [T1] Write the endless baseline tool
 - [ ] P072.22 [SOL] [T5] Record the bot baseline in the docs
 - [ ] P072.23 [SOL] [T1] Choose the music track by run time
@@ -202,7 +202,7 @@ If stuck: Intervals are rounded to two decimals and never go below 0.25.
 ### P072.20  Test that power crates cycle   [SOL] [T1]
 Goal:   A test proves one crate drops each minute in a fixed four-step order.
 Read:   src/core/data/missions.ts, src/core/goals.ts
-Change: test/core.test.ts
+Change: test/rules/endless-wave.test.ts
 Do:     1. Write the test "endless: crates cycle every minute" in test/core.test.ts. 2. Assert drop i has t equal to 60 times (i plus 1), for all 60 drops. 3. Assert kinds repeat gussa, hawai, tiranga, roshni. 4. Call updateScript at 60 seconds and assert one gussa pick-up appears.
 Check:  npm run test:one -- "endless: crates cycle every minute"
 Expect: 1 pass, 0 fail

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENDLESS, expectedLoadout } from '../../src/core/data/missions.ts';
+import { updateScript } from '../../src/core/goals.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 
 test('endless: commander arrives every five minutes', () => {
@@ -37,4 +38,20 @@ test('endless: wave intervals follow the tiers', () => {
   const starts = ENDLESS.waves.filter(({ kind }) => kind !== 'sipahi' && kind !== 'boss')
     .map(({ kind, from }) => [kind, from]);
   assert.deepEqual(starts, [['tez', 60], ['bhaari', 120], ['sniper', 180], ['top', 240], ['drone', 300]]);
+});
+
+test('endless: crates cycle every minute', () => {
+  const cycle = ['gussa', 'hawai', 'tiranga', 'roshni'] as const;
+  assert.equal(ENDLESS.drops.length, 60);
+  for (const [i, drop] of ENDLESS.drops.entries()) {
+    assert.equal(drop.t, 60 * (i + 1));
+    assert.equal(drop.kind, cycle[i % cycle.length]);
+  }
+
+  const w = createWorld(ENDLESS, 7, expectedLoadout(ENDLESS.id));
+  const oldPickups = new Set(w.pickups);
+  updateScript(w, 60 - DT);
+  assert.equal(w.pickups.length, oldPickups.size);
+  updateScript(w, 60);
+  assert.deepEqual(w.pickups.filter(pickup => !oldPickups.has(pickup)).map(({ kind }) => kind), ['gussa']);
 });
