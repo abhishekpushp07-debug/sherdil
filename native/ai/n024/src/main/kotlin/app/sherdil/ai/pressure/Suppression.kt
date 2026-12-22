@@ -2,6 +2,7 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.rules.Body
 import app.sherdil.rules.Event
+import app.sherdil.rules.Gun
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
@@ -10,7 +11,9 @@ import app.sherdil.rules.between
 import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.turn
 import kotlin.math.min
 
 /** A round passing this close to a man is near him, in metres. */
@@ -20,6 +23,10 @@ private const val NEAR = 1.5
 private const val ROUND = 0.2
 private const val PINNED = 0.6
 private const val DRAIN_TICKS = 2L * TICKS_PER_SECOND
+
+/** The accuracy one round costs the soldier, and the most he can lose, as in Fire.kt. */
+private const val SHAKE = 0.05
+private const val MOST_BLOOM = 0.6
 
 /** A belt gun counts double. */
 private fun weight(weapon: Weapon) = if (weapon == Weapon.LMG) 2 else 1
@@ -36,18 +43,31 @@ fun suppression(world: World, who: Long): Double {
 
 fun pinned(world: World, who: Long) = suppression(world, who) >= PINNED
 
-/** Only rounds from the other side frighten a man. */
+/** Only rounds from the other side frighten a man. The soldier's aim shakes as well. */
 internal fun suppress(world: World) {
-    val soldier = world.soldier.id
+    val soldier = world.soldier
     for ((who, shot) in nearRounds(world)) {
-        if ((who == soldier) == (shot.who == soldier)) continue
+        if ((who == soldier.id) == (shot.who == soldier.id)) continue
         val value = min(1.0, suppression(world, who) + ROUND * weight(shot.weapon))
         Pressure.of(world).strains[who] = Strain(value, world.tick + 1)
+        if (who != soldier.id) continue
+        soldier.gun?.let { shake(it, SHAKE * weight(shot.weapon)) }
+        world.events += Suppressed(value, turn(soldier.heading, headingOf(shot.from - soldier.pos)))
     }
+}
+
+/** It fades as after his own shots. A gun with no rate of fire never recovers, so it does not shake. */
+private fun shake(gun: Gun, bloom: Double) {
+    if (gun.weapon.rpm == 0.0) return
+    gun.bloom = min(MOST_BLOOM, gun.bloom + bloom)
+    gun.bloomIdleTicks = 0
 }
 
 /** One round that passed close to one man. */
 data class NearRound(val who: Long, val shot: Event.Shot)
+
+/** The soldier felt a round pass. Strength is his suppression. Bearing is the shooter's from where he faces, positive to the right. */
+data class Suppressed(val strength: Double, val bearing: Double) : Event
 
 /** Every round of this tick beside every living man it passed, whoever fired it. */
 fun nearRounds(world: World): List<NearRound> {

@@ -4,7 +4,9 @@ import app.sherdil.rules.Body
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -145,5 +147,54 @@ class SuppressTest {
         assertLevels(0.6, after(Weapon.AK, Weapon.LMG), "One of each")
         assertLevels(1.0, after(Weapon.LMG, Weapon.LMG, Weapon.LMG), "Never above one")
         for (weapon in Weapon.entries) if (weapon != Weapon.LMG) assertLevels(0.2, after(weapon), "One round of the ${weapon.id}")
+    }
+
+    /** The bearing the soldier feels when a foe fires over him from this place. */
+    private fun bearing(facing: Double, from: Vec2): Double {
+        val world = field()
+        world.soldier.heading = facing
+        val shooter = world.man(from.x, from.y)
+        val target = world.man(100 - from.x, 100 - from.y)
+        Rules.BASE.with(Stage.FIRE) { shootAt(it, shooter, Weapon.AK, target, SURE) }.withPressure().step(world, Input(holdFire = true))
+        return world.events.filterIsInstance<Suppressed>().single().bearing
+    }
+
+    @Test
+    fun `Suppress · near fire blooms the soldier`() {
+        with(Crossfire()) {
+            val gun = world.soldier.gun!!
+            step { past(west) }
+            assertEquals(0.05, gun.bloom, 1e-12, "One round of the AK")
+            step { past(west, weapon = Weapon.LMG) }
+            assertEquals(0.15, gun.bloom, 1e-12, "One more of the machine gun, and nothing has recovered yet")
+            step { past(soldier, 3) }
+            assertEquals(0.15, gun.bloom, 1e-12, "His own rounds do not shake him")
+            assertEquals(false, world.events.any { it is Suppressed }, "Only what he feels darkens his screen")
+            step(30)
+            assertEquals(0.0, gun.bloom, "It recovers as it does after his own shots")
+
+            gun.bloom = 0.58
+            gun.bloomIdleTicks = 0
+            step { past(west) }
+            assertEquals(0.6, gun.bloom, 1e-12, "Never above the most his own fire can reach")
+
+            world.soldier.hand = Slot.KHUKRI
+            step { past(west) }
+            assertEquals(true, world.events.any { it is Suppressed }, "The screen darkens without a gun as well")
+        }
+        with(Crossfire()) {
+            step { past(west); past(west, weapon = Weapon.LMG) }
+            val strengths = world.events.filterIsInstance<Suppressed>().map { it.strength }
+            assertEquals(2, strengths.size)
+            assertEquals(0.2, strengths[0], 1e-12)
+            assertEquals(0.6, strengths[1], 1e-12)
+        }
+
+        val north = Vec2(50.0, 20.0)
+        val east = Vec2(80.0, 50.0)
+        for ((facing, from, expected) in listOf(
+            Triple(0.0, north, 0.0), Triple(0.0, east, 90.0), Triple(0.0, Vec2(20.0, 50.0), -90.0), Triple(90.0, east, 0.0),
+            Triple(-90.0, north, 90.0), Triple(350.0, north, 10.0), Triple(-170.0, Vec2(50.0, 80.0), -10.0),
+        )) assertEquals(degrees(expected), bearing(degrees(facing), from), 1e-9, "Facing $facing, fired on from $from")
     }
 }
