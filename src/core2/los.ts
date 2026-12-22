@@ -1,4 +1,5 @@
-import { COVER_HEIGHT } from './data/index.ts';
+import { dist } from '../core/geom.ts';
+import { COVER_HEIGHT, TARGET_COVER_DISTANCE } from './data/index.ts';
 import type { Shape, Vec2, World2 } from './types.ts';
 
 /** First contact along the closed segment, including tangency and starting inside. */
@@ -48,7 +49,9 @@ export function lineOfSight(world: World2, from: Vec2, eyeHeight: number, to: Ve
     const top = COVER_HEIGHT[height];
     if (lower > top) continue;
     const t = descending ? crossing(to, from, shape) : crossing(from, to, shape);
-    if (t === null || lower + rise * t > top) continue;
+    if (t === null) continue;
+    // A descending ray may clear the top but still end just behind eye-high cover.
+    if (lower + rise * t > top && (!descending || t * dist(from, to) > TARGET_COVER_DISTANCE)) continue;
     // Only the viewer can look out from inside a piece of cover.
     if (descending ? crossing(from, from, shape) === 0 : t === 0) continue;
     return false;

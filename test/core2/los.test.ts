@@ -104,3 +104,41 @@ test('los: a high boulder hides, a low rock seen over', async () => {
   world.cover.push(makeCover('boulder', middle, 4));
   assert.equal(visible(1.6, 0.3), false);
 });
+
+test('los: crouched behind low cover is unseen', async () => {
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const { EYE_HEIGHT } = await import('../../src/core2/data/index.ts');
+  const { lineOfSight } = await import('../../src/core2/los.ts');
+  const world = createWorld2(SCENARIOS.range(), 7);
+  const front = { x: 10, y: 14 }, side = { x: 20, y: 4 }, target = { x: 20, y: 14 };
+  const wall = { kind: 'box', x: 17, y: 10, w: 2.2, h: 8 } as const;
+  const { stand, crouch, prone } = EYE_HEIGHT;
+  world.cover = [makeCover('stone_wall_low', wall, 1)];
+  assert.equal(lineOfSight(world, front, stand, target, crouch), false);
+  assert.equal(lineOfSight(world, front, stand, target, prone), false);
+  assert.equal(lineOfSight(world, front, stand, target, stand), true);
+  assert.equal(lineOfSight(world, side, stand, target, crouch), true);
+  assert.equal(lineOfSight(world, target, crouch, front, stand), true);
+  assert.equal(lineOfSight(world, target, stand, front, crouch), true);
+
+  world.cover = [makeCover('stone_wall_high', wall, 1)];
+  assert.equal(lineOfSight(world, front, stand, target, stand), false);
+  assert.equal(lineOfSight(world, side, stand, target, stand), true);
+
+  for (const gap of [1.5, 1.500001]) {
+    const edge = target.x - gap;
+    for (const shape of [
+      { ...wall, x: edge - 2, w: 2 },
+      { kind: 'circle', x: edge - 1, y: target.y, r: 1 },
+    ] as const) {
+      world.cover = [makeCover('rock', shape, 1)];
+      assert.equal(lineOfSight(world, front, stand, target, crouch), gap > 1.5);
+      assert.equal(lineOfSight(world, front, stand, target, crouch + 0.001), true);
+    }
+  }
+
+  // The wall is 1.2 m away on the x axis, but 2 m along this diagonal.
+  world.cover = [makeCover('stone_wall_low', { ...wall, w: 1.8 }, 1)];
+  assert.equal(lineOfSight(world, { x: 14, y: 6 }, stand, target, crouch), true);
+  assert.equal(lineOfSight(world, { x: 18, y: 14 }, stand, target, crouch), true);
+});

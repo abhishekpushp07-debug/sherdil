@@ -1200,3 +1200,5 @@ S003.15 | missing file | was: the collision substep data file was omitted from C
 S003.16 | missing file | was: the movement threshold data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 1 mm still threshold under rule 10, preserving the original check.
 
 S003.17 | missing file | was: stride data and the shared shape containment helper were omitted from Change | now: allow src/core2/data/index.ts to hold stride lengths, export containment from src/core2/scenario.ts for zone checks, and add the optional stride field and step event through the types register.
+
+S004.08 | missing file | was: the data table was read-only despite the new 1.5 m threshold | now: allow src/core2/data/index.ts to hold the specified target-side cover distance under rule 10, preserving the original check.

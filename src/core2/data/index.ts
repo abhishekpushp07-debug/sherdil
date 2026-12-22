@@ -55,6 +55,7 @@ export type CoverHeight = 'low' | 'high' | 'wall';
 export type CoverMaterial = 'wood' | 'tin' | 'sandbag' | 'stone' | 'ice' | 'earth' | 'thinwall' | 'steel';
 
 export const COVER_HEIGHT = { low: 1, high: 2.2, wall: 3 } as const satisfies Record<CoverHeight, number>;
+export const TARGET_COVER_DISTANCE = 1.5;
 export const EYE_HEIGHT = { stand: 1.6, crouch: 1, prone: 0.3 } as const;
 
 /** Eye height in metres above the ground beneath the actor. */

@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.05 [STD] [T1] Name the eye and cover heights
 - [x] S004.06 [MAX] [T1] Cross rays with cover shapes
 - [x] S004.07 [MAX] [T1] Trace sight over cover by height
-- [ ] S004.08 [MAX] [T1] Hide a crouched man behind low cover
+- [x] S004.08 [MAX] [T1] Hide a crouched man behind low cover (repaired)
 - [ ] S004.09 [MAX] [T1] See over cover from high ground
 - [ ] S004.10 [STD] [T1] Reward shooting from above
 - [ ] S004.11 [MAX] [T1] Stop bullets at stone and sandbags
@@ -98,7 +98,7 @@ If stuck: Ignore cover that contains the viewer: he looks out from his own rock.
 ### S004.08  Hide a crouched man behind low cover   [MAX] [T1]
 Goal:   Cover close before a target hides him when it is as tall as his eyes, and a side view still sees him.
 Read:   src/core2/los.ts, src/core2/data/index.ts
-Change: src/core2/los.ts, test/core2/los.test.ts
+Change: src/core2/los.ts, src/core2/data/index.ts, test/core2/los.test.ts
 Do:     1. Write the test "los: crouched behind low cover is unseen": target 0.8 m behind a low wall: hidden crouched and prone, seen standing; behind stone_wall_high standing: hidden in front, seen from the side. 2. Extra rule: cover within 1.5 m of the target (along the ray) hides him when his eye height is at most the cover height. 3. Without this the downward ray would see a crouched man.
 Check:  npm run test:one -- "los: crouched behind low cover is unseen"
 Expect: 1 pass, 0 fail
