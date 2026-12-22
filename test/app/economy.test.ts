@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coinsForRun, endlessCoins, firstStarBonus, killCoins, lossCoins, settle, winCoins } from '../../src/app/economy.ts';
-import { newSave } from '../../src/app/save.ts';
+import { newSave, recordStars } from '../../src/app/save.ts';
 import { ENDLESS, missionById, MISSIONS } from '../../src/core/data/missions.ts';
 
 test('economy: a win pays by stars', () => {
@@ -108,4 +108,21 @@ test('economy: settle adds run coins and star bonus', () => {
   assert.equal(settle(before, missionById(1), false, 3, 280).starBonus, 0);
   assert.equal(settle(before, ENDLESS, true, 3, 280).earned, 28);
   assert.equal(settle({ ...before, coins: -30 }, ENDLESS, false, 0, 0).save.coins, 0);
+});
+
+test('economy: a first win pays the bonus reward once', () => {
+  const mission = missionById(11);
+  const before = newSave();
+  const first = settle(before, mission, true, 1, 0);
+  assert.equal(first.missionBonus, 400);
+  assert.equal(first.earned, 850);
+  assert.equal(first.save.coins, 850);
+
+  const recorded = recordStars(first.save, mission.id, 1);
+  const replay = settle(recorded, mission, true, 1, 0);
+  assert.equal(replay.missionBonus, 0);
+  assert.equal(replay.earned, 400);
+  assert.equal(replay.save.coins, 1250);
+  assert.equal(settle(before, mission, false, 0, 0).missionBonus, 0);
+  assert.equal(settle(before, mission, true, 0, 0).missionBonus, 0);
 });

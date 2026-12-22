@@ -38,16 +38,20 @@ export function firstStarBonus(previousStars: number, stars: number): number {
   return Math.max(0, after - before) * 50;
 }
 
-export function settle(saveBefore: Save, mission: Pick<MissionDef, 'id' | 'coins'>, won: boolean, stars: number, kills: number): {
+export function settle(saveBefore: Save, mission: Pick<MissionDef, 'id' | 'coins' | 'reward'>, won: boolean, stars: number, kills: number): {
   save: Save;
   earned: number;
   runCoins: number;
   starBonus: number;
+  missionBonus: number;
 } {
   const runCoins = coinsForRun(mission, won, stars, kills);
-  const starBonus = won && mission.id !== ENDLESS.id ? firstStarBonus(saveBefore.stars[mission.id] ?? 0, stars) : 0;
-  const earned = runCoins + starBonus;
+  const previousStars = saveBefore.stars[mission.id] ?? 0;
+  const starBonus = won && mission.id !== ENDLESS.id ? firstStarBonus(previousStars, stars) : 0;
+  const reward = mission.reward;
+  const missionBonus = starBonus > 0 && previousStars === 0 && reward.kind === 'coins' ? nonnegativeCoins(reward.amount) : 0;
+  const earned = runCoins + starBonus + missionBonus;
   const coins = Number.isSafeInteger(saveBefore.coins) ? Math.max(0, saveBefore.coins) : 0;
   const balance = coins === saveBefore.coins ? saveBefore : { ...saveBefore, coins };
-  return { save: addCoins(balance, earned), earned, runCoins, starBonus };
+  return { save: addCoins(balance, earned), earned, runCoins, starBonus, missionBonus };
 }
