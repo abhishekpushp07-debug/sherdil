@@ -1,5 +1,6 @@
-import { watchPage } from '../platform/page.ts';
-import { loopFrame, loopNew, loopPause, loopResume } from '../app/loop.ts';
+import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
+import { isDev, watchPage } from '../platform/page.ts';
+import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
@@ -131,7 +132,8 @@ function preview(id: number, from: BriefScreen['from'] = { at: 'missions' }): vo
 
 function start(id: number): void {
   resetInput();
-  loop = loopNew();
+  loop = loopSpeed(loopNew(), loop.speed);
+  if (dev) meter = meterNew();
   const next = startSeed(attempts, id, sessionSalt);
   const loadout = equipmentFor(save);
   world = createWorld(missionById(id), next.seed, loadout);
@@ -410,6 +412,8 @@ function draw(now: number): void {
   }
 }
 
+const dev = isDev(location.search);
+let meter = meterNew();
 let loop = loopNew();
 // Static screens repaint on demand. Multiple events before a frame share one redraw.
 let pending = false;
@@ -426,8 +430,12 @@ function frame(now: number): void {
     for (let tick = 0; tick < frameTime.ticks; tick++) {
       if (playTick(now) === 'stop') break;
     }
-  } else if (!loop.paused) loop = loopNew();
+  } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
   draw(now);
+  if (dev) {
+    meter = meterFrame(meter, now);
+    drawMeter(c, meter);
+  }
   const btn = buttons[focus];
   if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
   if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0)) invalidate();
@@ -487,6 +495,13 @@ canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
+  if (dev) {
+    const speed = speedForKey(e.key);
+    if (speed !== null) {
+      loop = loopSpeed(loop, speed);
+      return;
+    }
+  }
   if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
     if ((screen.at === 'brief' || screen.at === 'guide' || screen.at === 'records') && e.key === 'Escape') {
       screen = screen.at === 'records' ? leaveJournal(screen) : screen.from;
