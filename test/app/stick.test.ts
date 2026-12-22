@@ -46,3 +46,10 @@ test('stick: re-centres past 90 px', () => {
   const diagonal = stickMove(freshStick(), 1, 320, 1060);
   assert.deepEqual(diagonal, { kind: 'on', id: 1, ox: 266, oy: 988, x: 320, y: 1060 });
 });
+
+test('stick: second finger is ignored', () => {
+  const first = Object.freeze(stickMove(freshStick(), 1, 230, 900));
+  assert.equal(stickDown(first, 2, 600, 1050), first);
+  assert.equal(stickMove(first, 2, 660, 1080), first);
+  assert.deepEqual(stickVector(first), { mx: 0.5, my: 0 });
+});
