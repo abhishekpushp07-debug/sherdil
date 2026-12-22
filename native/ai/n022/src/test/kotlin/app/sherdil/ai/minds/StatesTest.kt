@@ -64,7 +64,7 @@ class StatesTest {
             world.mind().state = from
             world.sense().aware = aware
             world.sense().hear(world, Vec2(5.0, 5.0))
-            world.sense().see(world, Vec2(6.0, 6.0), tick = 0, now = true)
+            world.sense().see(world, Vec2(6.0, 6.0), tick = 0, now = aware >= 100.0)
             val changes = world.play().filterIsInstance<Changed>()
             val state = world.mind().state
             assertEquals(if (state == from) emptyList() else listOf(from to state), changes.map { it.from to it.to })
@@ -108,6 +108,38 @@ class StatesTest {
             changes.filter { it.who == world.foes[0].id }.map { it.to to it.why },
         )
         assertEquals(State.Routine, world.mind(world.foes[1]).state, "The man who looks the other way knows nothing")
+    }
+
+    @Test
+    fun `States · a slow kind takes half as long again to be sure`() {
+        // Counted from the first tick he sees him, because an unaware man looks only on every third tick.
+        fun ticksToFight(factor: Double): Int {
+            val world = field(Vec2(20.0, 40.0), soldier = Vec2(20.0, 10.0))
+            world.sense().noticeFactor = factor
+            var seen = 0
+            while (world.mind().state !is State.Combat && seen < 300) {
+                world.play(1, Rules.BASE.withMinds())
+                if (world.sense().lastSeen != null) seen++
+            }
+            return seen
+        }
+        assertEquals(1.2 * 30, ticksToFight(1.0).toDouble(), 1.0)
+        assertEquals(1.8 * 30, ticksToFight(1.5).toDouble(), 1.0)
+    }
+
+    @Test
+    fun `States · the dead and the surrendered come to rest`() {
+        for (stop in listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })) {
+            val world = field(Vec2(20.0, 20.0))
+            world.foes[0].velocity = Vec2(1.4, 0.0)
+            stop(world.foes[0])
+            world.sense().far = true
+            world.play()
+            assertEquals(Vec2(1.4, 0.0), world.foes[0].velocity, "A far man belongs to the director")
+            world.sense().far = false
+            world.play()
+            assertEquals(Vec2(0.0, 0.0), world.foes[0].velocity)
+        }
     }
 
     @Test

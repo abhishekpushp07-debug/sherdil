@@ -97,8 +97,11 @@ internal fun minds(walker: Walker) = Rule { world ->
         when {
             sense.far -> {}
             foe.hostile -> live(world, foe, minds.own(foe), sense, walker)
-            // Whatever he announced will not happen any more.
-            else -> minds[foe].pending = null
+            else -> {
+                // Whatever he announced will not happen any more, and he walks no farther.
+                minds[foe].pending = null
+                foe.velocity = AT_REST
+            }
         }
     }
 }

@@ -74,13 +74,11 @@ internal fun changeOf(who: Long, from: State, sense: Sense, missed: Heard?): Cha
     if (aware < Notice.SUSPICIOUS.aware) return null
     if (aware >= Notice.SEEN.aware && sense.seesNow && seen != null) return Changed(who, from, State.Combat(seen), Why.CONFIRMED)
 
-    val heard = sense.heard
-    val byEar = heard != null && heard.tick > (sense.lastSeenTick ?: -1)
-    val spot = (if (byEar) heard?.at else seen) ?: return null
+    val spot = sense.clue ?: return null
     val to = when {
         aware >= Notice.ALERT.aware && from !is State.Alert -> State.Alert(spot)
         from == State.Routine -> State.Suspicious(spot)
         else -> return null
     }
-    return Changed(who, from, to, if (byEar) Why.HEARD else Why.SAW)
+    return Changed(who, from, to, if (spot === seen) Why.SAW else Why.HEARD)
 }
