@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createI18n, readLang } from '../../src/app/i18n.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -76,4 +77,28 @@ test('i18n: chosen language survives a restart', () => {
   assert.equal(after.t('menu.play'), 'Play');
   assert.equal(readLang(1), 1);
   for (const junk of [null, undefined, '2', -1, 3, 1.5, NaN, {}, []]) assert.equal(readLang(junk), 0);
+});
+
+type DesignScreen = { id: string; elements: { kind: string; content: string }[] };
+const SCREEN_KEY = /^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+$/;
+const SCREEN_VALUE = /^value:[a-z][A-Za-z0-9]*$/;
+
+function readDesignScreens(): DesignScreen[] {
+  return JSON.parse(readFileSync(new URL('../../design/screens.json', import.meta.url), 'utf8')) as DesignScreen[];
+}
+
+function unkeyedWords(ids: readonly string[]): string[] {
+  const screens = readDesignScreens();
+  return ids.flatMap((id) => {
+    const screen = screens.find((item) => item.id === id);
+    if (!screen) return [`Missing screen: ${id}`];
+    return screen.elements
+      .filter(({ kind, content }) => (kind === 'text' || kind === 'button')
+        && !SCREEN_KEY.test(content) && !SCREEN_VALUE.test(content) && content !== 'N / 6')
+      .map(({ content }) => `${id}: ${content}`);
+  });
+}
+
+test('i18n: menu screens use keys', () => {
+  assert.deepEqual(unkeyedWords(['title', 'story', 'home', 'missions', 'brief']), []);
 });

@@ -7,6 +7,7 @@ type Row = readonly [string, string, string];
 export const STRINGS: Record<string, Row> = {
   'app.title': ['Sherdil', 'शेरदिल', 'Sherdil'],
   'app.operation': ['Operation Tilak', 'ऑपरेशन तिलक', 'Operation Tilak'],
+  'title.op': ['OPERATION TILAK', 'ऑपरेशन तिलक', 'OPERATION TILAK'],
   'screen.turn': ['Phone seedha karo', 'फ़ोन सीधा करो', 'Turn your phone upright'],
   'save.reset': ['Save nahi khula. Nayi shuruaat.', 'सेव नहीं खुला। नई शुरुआत।', 'Save unreadable. Starting fresh.'],
   'save.recovered': ['Backup se save mil gaya.', 'बैकअप से सेव मिल गया।', 'Progress restored from backup.'],
@@ -124,6 +125,7 @@ export const STRINGS: Record<string, Row> = {
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
 
+  'story.next': ['Aage', 'आगे', 'Next'],
   'story.1': ['Phoolghati. Garmi ki chhuttiyan. Hari ghaas par bachche patang uda rahe the.', 'फूलघाटी। गर्मी की छुट्टियाँ। हरी घास पर बच्चे पतंग उड़ा रहे थे।', 'Phoolghati. Summer holidays. Children were flying kites on the green meadow.'],
   'story.2': ['Us dopahar jungle se hathiyaarband aatanki utre. Phoolghati phir kabhi waisi nahi rahi.', 'उस दोपहर जंगल से हथियारबंद आतंकी उतरे। फूलघाटी फिर कभी वैसी नहीं रही।', 'That afternoon armed terrorists came down from the forest. Phoolghati was never the same again.'],
   'story.3': ['Desh ki aankhen ghaati par thi. Usi raat barf ke raste ghuspaithiye Sher Choti par chadh gaye.', 'देश की आँखें घाटी पर थीं। उसी रात बर्फ़ के रास्ते घुसपैठिए शेर चोटी पर चढ़ गए।', 'The country was looking at the valley. That same night intruders climbed the snow route and took Sher Choti.'],
