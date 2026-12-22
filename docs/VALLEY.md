@@ -144,3 +144,17 @@ The rifle ally in the Mission 5 patrol provides the reference path for V006.01â€
 | Longest flight with both boots raised | 2 ticks | 2 ticks |
 
 The ally plants the sole, rolls over the toes and turns the shoulders before the hips. At catch-up speed, the curved run improved from 6.6 to 0.6 cm of mean sole movement. During extreme repeated reversals peak toe movement increased from 15.8 to 20.0 cm, while peak overall step travel decreased from 79.8 to 67.9 cm. The measures use a level ground plane. Uneven snow and abrupt direction changes can still produce slip.
+
+## Summit ceremony
+
+After Mission 10, the soldier climbs to the other three members of the patrol. The mast rises from 3 to 4.5 seconds. The flag opens over the next two seconds. Snow clears, and the final card is readable from 8 seconds until dismissed. The sequence can also be reached through Credits after a win.
+
+| Change | Evidence | Limits |
+| --- | --- | --- |
+| V006.08 | The squad climbs an original 3D snow ridge. The clear sunrise behind it is an original generated landscape in `art/valley/summit.webp`. | Distant mountains are a single fixed plate. |
+| V006.09 | Four low-ready rifle poses and a separate glove reach use the two-link elbow solver in `summit-arms.ts`. | Only the lead soldier operates the mast. |
+| V006.10 | The flying edge folds in depth with perspective compensation. The mast remains upright. The wheel has 24 spokes. | This is a constrained fabric animation. |
+| V006.11 | `test/app/summit-contact.test.ts` verifies wrist connection and mast contact during the grip at 60 Hz. | Contact uses points on the glove. |
+| V006.12 | Reprojecting the foot markers onto the triangulated ridge reduced maximum sole penetration from 144.6 to 10.7 mm. The final step plants without dragging the lead toe. | Snow grain and the slope model differ by up to about 8 mm. |
+| V006.13 | The existing WebGL canvas renders the ceremony and releases the prior mission. The game showed the climb, grip and unfolding flag during a browser win check. | These are desktop checks. |
+| V006.14 | A fallback uses 56 rendered poses at 10 fps with one ridge image. The pose sequence and background occupy roughly 221 KiB together. | Only the lead soldier moves in this version. The supporting soldiers use the default uniform. |
