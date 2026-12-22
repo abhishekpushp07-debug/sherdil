@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { botMove } from '../../src/core/bot.ts';
 import { hurtEnemy, updateBlasts } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
@@ -170,4 +171,12 @@ test('top: appears in the right missions', () => {
     .filter((mission) => mission.waves.some(({ kind }) => kind === 'top') || mission.placed.some(({ kind }) => kind === 'top'))
     .map(({ id }) => id);
   assert.deepEqual(appearances, [7, 10, 11, 13, 17, 18, 20]);
+});
+
+test('top: the bot reacts', () => {
+  const w = fresh();
+  w.p.pos = { x: w.m.size.w / 2, y: w.m.size.h / 2 };
+  fireGun(w);
+  w.p.pos.x += 35;
+  assert.ok(botMove(w).x > 0);
 });
