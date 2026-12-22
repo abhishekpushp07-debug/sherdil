@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
+import type { InputLog2 } from '../../src/core2/replay.ts';
 import { range } from '../../src/core2/scenarios/range.ts';
 import { step2 } from '../../src/core2/step.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
@@ -206,4 +207,58 @@ test('fire: modes differ in rounds and bloom', async () => {
     assert.equal(gun.cooldown, 0);
     assert.equal(gun.bloom, 0);
   }
+});
+
+test('fire: the mode changes only to a listed one', async () => {
+  const { setFireMode } = await import('../../src/core2/fire.ts');
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const scenario = range();
+  const world = createWorld2(scenario, 7);
+  const { soldier } = world;
+  const safe = { ...NEUTRAL, holdFire: true };
+  const auto = { ...safe, mode: 'auto' } as const;
+  const single = { ...safe, mode: 'single' } as const;
+  const burst = { ...safe, mode: 'burst' } as const;
+  const neutral = { ...safe, mode: null };
+
+  const insas = soldier.gun;
+  assert.ok(insas);
+  insas.burstShots = 2;
+  insas.cooldown = 0.2;
+  const before = { ...insas };
+  for (const input of [auto, neutral, safe, burst]) {
+    setFireMode(world, input);
+    assert.deepEqual(insas, before);
+  }
+
+  const ak = { ...insas, id: 'ak' as const };
+  soldier.gun = ak;
+  step2(world, auto);
+  assert.equal(soldier.gun.mode, 'auto');
+  assert.equal(soldier.gun.cooldown, 0);
+  assert.equal(soldier.gun.burstShots, 0);
+  soldier.gun.cooldown = 0.3;
+  step2(world, single);
+  assert.equal(soldier.gun.mode, 'single');
+  assert.equal(soldier.gun.cooldown, 0);
+  step2(world, burst);
+  assert.equal(soldier.gun.mode, 'burst');
+  assert.equal(soldier.gun.shotsFired ?? 0, 0);
+
+  soldier.gun = null;
+  step2(world, auto);
+  assert.equal(soldier.gun, null);
+
+  const recorded = createWorld2(scenario, 7);
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  for (const [input, mode] of [
+    [auto, 'burst'], [single, 'single'], [single, 'single'], [neutral, 'single'], [burst, 'burst'],
+  ] as const) {
+    record2(log, recorded, input);
+    step2(recorded, input);
+    assert.equal(recorded.soldier.gun?.mode, mode);
+  }
+  assert.equal(recorded.soldier.gun?.shotsFired ?? 0, 0);
+  assert.deepEqual(log.entries, [[0, auto], [1, single], [3, safe], [4, burst]]);
+  assert.deepEqual(playLog2(JSON.parse(JSON.stringify(log)), scenario), recorded);
 });

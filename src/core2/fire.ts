@@ -1,12 +1,20 @@
 import { BLOOM2, DT2 } from './data/index.ts';
-import { WEAPONS2 } from './data/weapons.ts';
+import { fireModes2, WEAPONS2 } from './data/weapons.ts';
 import { handsBusy } from './move.ts';
-import type { Soldier, World2 } from './types.ts';
+import type { Input2, Soldier, World2 } from './types.ts';
 
 type Gun = NonNullable<Soldier['gun']>;
 
 export function canFire(soldier: Soldier): boolean {
   return soldier.gun != null && !handsBusy(soldier) && (soldier.action ?? 'none') === 'none';
+}
+
+export function setFireMode({ soldier }: World2, { mode }: Input2): void {
+  const { gun } = soldier;
+  if (!gun || mode == null || mode === gun.mode || !fireModes2(gun.id).includes(mode)) return;
+  gun.mode = mode;
+  gun.burstShots = 0;
+  gun.cooldown = 0;
 }
 
 export function shoot(gun: Gun): void {
