@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.05 [ASTRA] [T1] Name the saathi walking speed and test it (repaired)
 - [x] P039.06 [SOL] [T1] Test that blasts cannot harm saathi (repaired)
 - [x] P039.07 [SOL] [T1] Test that bullets and rocks pass through saathi (repaired)
-- [ ] P039.08 [SOL] [T1] Test squad level adds a quarter each
+- [x] P039.08 [SOL] [T1] Test squad level adds a quarter each (repaired)
 - [ ] P039.09 [SOL] [T1] Test the squad level cap of 5
 - [ ] P039.10 [SOL] [T1] Test the card flow add then upgrade
 - [ ] P039.11 [SOL] [T1] Add the saathi card description function
@@ -94,7 +94,7 @@ If stuck: Copy the mission with no obstacles, or a shot may break on cover befor
 ### P039.08  Test squad level adds a quarter each   [SOL] [T1]
 Goal:   A test proves that squad level 3 hits one and a half times as hard as level 1.
 Read:   test/core.test.ts, src/core/combat.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad level scales by a quarter" with one rifleman and one strong enemy nearby. 2. Set saathiLevel to 1, then 3, then 5, each in a fresh world, and call updateSaathi once. 3. Read the fired shot damage and assert 10, 15 and 20.
 Check:  npm run test:one -- "squad level scales"
 Expect: 1 pass, 0 fail

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { addBlast, updateBlasts, updateSaathi, updateShots } from '../../src/core/combat.ts';
 import { SAATHI_ORDER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { SaathiKind, World } from '../../src/core/types.ts';
@@ -118,4 +119,16 @@ test('squad unhurt by shots', () => {
   ]);
   assert.deepEqual(world.saathi, before);
   assert.equal(world.stats.damageTaken, 0);
+});
+
+test('squad level scales by a quarter', () => {
+  for (const [level, damage] of [[1, 10], [3, 15], [5, 20]] as const) {
+    const world = fresh(['rifle']);
+    applyChoice(world, { kind: 'saathi', add: 'rifle', toLevel: 1 });
+    world.saathiLevel = level;
+    spawn(world, 'bhaari', { x: world.p.pos.x + 120, y: world.p.pos.y }, Math.PI, false);
+    updateSaathi(world);
+    assert.equal(world.shots.length, 1);
+    assert.equal(world.shots[0]?.damage, damage, `squad level ${level}`);
+  }
 });
