@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
+import { edgeArrow } from '../../src/render/hud-edge.ts';
 import { playerView } from '../../src/render/valley/movement.ts';
 import { follow, projectGoal, screenPoint, valleyCamera, yaw } from '../../src/render/valley/camera.ts';
 
@@ -101,4 +103,93 @@ test('valley camera: running from the first tick keeps the muzzle and toes insid
       }
     }
   }
+});
+
+test('valley camera: close tracking holds a north-facing portrait at every arrival tick', () => {
+  const c = valleyCamera();
+  const lens = c.projectionMatrix.toArray();
+  for (const pos of [p, { x: 0, y: 0 }, { x: 460, y: 13980 }]) {
+    follow(c, pos, undefined, true);
+    const still = c.matrixWorld.toArray();
+    assert.ok(c.position.y > 1 && c.position.y < 1.5);
+    const north = c.getWorldDirection(new Vector3());
+    assert.ok(north.z < -.99 && north.x === 0);
+    for (const tick of [0, 1, 15, 45, 60, 60]) {
+      follow(c, pos, tick, true);
+      assert.deepEqual(c.matrixWorld.toArray(), still);
+      assert.deepEqual(c.projectionMatrix.toArray(), lens);
+      const foot = screenPoint(c, pos)!, head = screenPoint(c, pos, 1.82)!;
+      const size = (foot.y - head.y) / 1280;
+      assert.ok(size > .36 && size < .43);
+      assert.ok(Math.abs(foot.x - 360) < .001 && foot.y < 980 && head.y > 164);
+    }
+    // Leaving the close view must recover both the opening dolly and the chase.
+    const standard = valleyCamera();
+    for (const tick of [0, 18, 45, undefined]) {
+      follow(c, pos, tick, false);
+      follow(standard, pos, tick);
+      assert.deepEqual(c.matrixWorld.toArray(), standard.matrixWorld.toArray());
+    }
+  }
+});
+
+test('valley camera: the close frustum contains the moving boots, helmet and recoiling muzzle', () => {
+  for (let i = 0; i < 16; i++) {
+    const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+    const view = playerView();
+    const angle = i * Math.PI / 8, mx = Math.cos(angle), my = Math.sin(angle);
+    spawn(w, 'bhaari', { x: w.p.pos.x + 340 * mx, y: w.p.pos.y + 340 * my }, 0, false);
+    view.update(w);
+    let fired = false;
+    for (let tick = 1; tick <= 30; tick++) {
+      step(w, { mx, my, pick: -1 });
+      view.update(w);
+      follow(view.camera, w.p.pos, tick, true);
+      const check = (name: string, y: number, z: number) => {
+        const point = view.root.getObjectByName(name)!.localToWorld(new Vector3(0, y, z)).project(view.camera);
+        assert.ok(Math.abs(point.x) < 1 && Math.abs(point.z) < 1);
+        assert.ok(point.y > -.6 && point.y < .74);
+      };
+      check('head', .3, 0);
+      check('rifle', 0, -.862);
+      if (view.flash?.visible) {
+        check('INSAS flash', 0, -.254);
+        fired = true;
+      }
+      for (const side of ['left', 'right']) {
+        check(side + '.foot', -.08, -.216);
+        check(side + '.foot', -.08, .08);
+      }
+    }
+    assert.ok(fired);
+  }
+});
+
+test('valley camera: close goal markers stay on their side at the edges and behind the eye', () => {
+  const c = valleyCamera(), world = createWorld(missionById(2), 7, expectedLoadout(2));
+  world.p.pos = { ...p };
+  follow(c, p, 0, true);
+  const player = screenPoint(c, p)!;
+  const bearing = (x: number, y: number) => {
+    const point = projectGoal(c, p, { x: p.x + x, y: p.y + y }, 1024);
+    return edgeArrow(point, { world, player, radioTop: 1024 });
+  };
+  assert.deepEqual(projectGoal(c, p, p, 1024), player);
+  assert.equal(bearing(0, 0), null);
+  for (const sign of [-1, 1]) {
+    const visible = { x: p.x + sign * 26, y: p.y };
+    assert.deepEqual(projectGoal(c, p, visible, 1024), screenPoint(c, visible));
+    assert.equal(bearing(sign * 26, 0), null);
+    const edge = bearing(sign * 27, 0);
+    assert.ok(edge && Math.sign(edge.x - player.x) === sign);
+    assert.ok(Math.abs(edge.y - player.y) < .001);
+    for (const behind of [85, 500]) {
+      assert.equal(screenPoint(c, { x: p.x, y: p.y + behind }), null);
+      const cue = bearing(sign * 56, behind);
+      assert.ok(cue && Math.sign(cue.x - player.x) === sign);
+      assert.ok(cue.y > player.y && cue.y <= 1024 - 38);
+    }
+  }
+  assert.ok(bearing(0, 28)!.y > player.y);
+  assert.ok(bearing(0, -10000)!.y < player.y);
 });

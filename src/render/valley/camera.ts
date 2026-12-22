@@ -12,9 +12,13 @@ export function valleyCamera(): PerspectiveCamera {
 const chaseHeight = 4.65, chaseDistance = 10.1, chasePitch = -Math.PI / 19;
 const footAngle = Math.atan2(chaseHeight, chaseDistance) + chasePitch;
 
-export function follow(camera: PerspectiveCamera, pos: Vec, arrivalTick = Infinity): void {
+export function follow(camera: PerspectiveCamera, pos: Vec, arrivalTick = Infinity, closeView = false): void {
   const t = arrivalTick * DT / 1.5;
-  if (t < 1) {
+  if (closeView) {
+    // Keep a broadside muzzle flash in frame and the nearest boot above the radio.
+    camera.position.set(pos.x / METRE, 1.2, pos.y / METRE + 4.25);
+    camera.rotation.set(-.04, 0, 0, 'XYZ');
+  } else if (t < 1) {
     // Dolly up and back, holding the boots at the same screen height as the chase view.
     const close = 1 - t * t * (3 - 2 * t);
     const height = chaseHeight - (chaseHeight - 0.9) * close;
