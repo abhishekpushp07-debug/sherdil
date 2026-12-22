@@ -319,6 +319,10 @@ class FlankTest {
         assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 20.0)), 200).size, "Thirty metres is in range")
         assertEquals(emptyList(), throwsAt(grenadiers(Vec2(50.0, 19.9)), 200), "Farther is not")
 
+        fun behind(kind: CoverKind) = throwsAt(grenadiers(far, near), 200) { if (it == 0L) piece(kind, 52.0, 35.0, 58.0, 35.3) }.map { it.first }
+        assertEquals(listOf(first), behind(CoverKind.HUT_WALL), "The nearest is in a hut, so the next one throws")
+        assertEquals(listOf(second), behind(CoverKind.STONE_WALL_HIGH), "He throws over anything lower")
+
         fun none(why: String, world: World = grenadiers(near), creep: IntRange = IntRange.EMPTY, ducked: World.(Long) -> Unit = {}) =
             assertEquals(emptyList(), throwsAt(world, 400, creep, ducked), why)
         none("Dead", ducked = { foes[0].hp = 0.0 })
