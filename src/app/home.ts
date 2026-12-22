@@ -81,6 +81,19 @@ export function faceAt(seconds: number): number {
   return elapsed * (2 * Math.PI / period);
 }
 
+export type HomePress =
+  | { readonly kind: 'stay' }
+  | { readonly kind: 'push'; readonly id: HomeAction }
+  | { readonly kind: 'locked'; readonly line: 'home.endless.locked'; readonly sound: 'locked' };
+
+export function homePress(action: HomeAction | null, view: Pick<HomeView, 'endlessOpen'>): HomePress {
+  if (action === null) return { kind: 'stay' };
+  if (action === 'endless' && !view.endlessOpen) {
+    return { kind: 'locked', line: 'home.endless.locked', sound: 'locked' };
+  }
+  return { kind: 'push', id: action };
+}
+
 export const RESULT_EXIT = 'home';
 
 type HomeOptions = {

@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P020.16 [SOL] [T5] Draw the two badges
 - [x] P020.17 [SOL] [T5] Send missions to the mission list
 - [x] P020.18 [SOL] [T5] Open the screens not yet built
-- [ ] P020.19 [SOL] [T1] Handle the Endless button
+- [x] P020.19 [SOL] [T1] Handle the Endless button
 - [ ] P020.20 [SOL] [T5] Open endless and settings
 - [ ] P020.21 [SOL] [T1] Ask before leaving on back
 - [ ] P020.22 [SOL] [T1] Leave the app on yes

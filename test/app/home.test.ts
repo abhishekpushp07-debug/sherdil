@@ -1,10 +1,11 @@
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { readFileSync } from 'node:fs';
 import { afterResult } from '../../src/app/story.ts';
 import { createHomeController, RESULT_EXIT } from '../../src/app/home.ts';
 import { PLAY_DESTINATION } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionFor, faceAt, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
+import { actionFor, faceAt, homePress, homeBars, homeView, markMedalsSeen, starBar, uniformLook } from '../../src/app/home.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
@@ -143,4 +144,15 @@ test('home nav: four screens', () => {
   }
   assert.deepEqual(fixture.save.seen, ['medal:found']);
   assert.equal(fixture.writes, 1);
+});
+
+test('home press: endless', () => {
+  const save = newSave();
+  assert.deepEqual(homePress('endless', homeView(save, TODAY)), {
+    kind: 'locked', line: 'home.endless.locked', sound: 'locked',
+  });
+  assert.deepEqual(homePress('endless', homeView({ ...save, stars: { 10: 1 } }, TODAY)), { kind: 'push', id: 'endless' });
+  const line = STRINGS['home.endless.locked'];
+  assert.equal(line?.length, 3);
+  assert.ok(line?.every(text => text.trim()));
 });
