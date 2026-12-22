@@ -1,5 +1,6 @@
+import { DT, WEAPON_IDS } from '../src/core/data/arsenal.ts';
 import { createWorld, step } from '../src/core/sim.ts';
-import type { MissionDef, Placed, World } from '../src/core/types.ts';
+import type { MissionDef, Placed, WeaponId, World } from '../src/core/types.ts';
 
 const start = { x: 500, y: 500 };
 const range: MissionDef = {
@@ -41,4 +42,15 @@ export function tickRange(w: World): void {
   step(w, { mx: 0, my: 0, pick: -1 });
   // Restore the marks after the normal enemy movement, keeping the damage recorded by step.
   pinDummies(w);
+}
+
+export function measureWeapon(weapon: WeaponId, level: number): number {
+  const w = makeRange();
+  for (const id of WEAPON_IDS) w.p.weapons[id] = 0;
+  w.p.weapons[weapon] = level;
+
+  const seconds = 60;
+  const ticks = Math.round(seconds / DT);
+  for (let tick = 0; tick < ticks; tick++) tickRange(w);
+  return w.stats.damageDealt / seconds;
 }

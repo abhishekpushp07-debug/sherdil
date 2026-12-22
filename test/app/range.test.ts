@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeRange, tickRange } from '../../tools/range.ts';
+import { makeRange, measureWeapon, tickRange } from '../../tools/range.ts';
 
 test('range: dummies stay in place', () => {
   const w = makeRange();
@@ -26,4 +26,11 @@ test('range: dummies stay in place', () => {
   assert.equal(w.p.xp, 0);
   assert.equal(w.stats.kills, 0);
   assert.ok(w.stats.damageDealt > 0);
+});
+
+test('range: level 8 beats level 1', () => {
+  const starting = measureWeapon('insas', 1);
+  const upgraded = measureWeapon('insas', 8);
+  assert.ok(starting > 0);
+  assert.ok(upgraded > starting, `Expected ${upgraded} to exceed ${starting}`);
 });
