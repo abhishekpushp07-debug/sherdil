@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeRange, measureWeapon, tickRange } from '../../tools/range.ts';
+import { makeRange, measureWeapon, runRange, tickRange } from '../../tools/range.ts';
 
 test('range: dummies stay in place', () => {
   const w = makeRange();
@@ -59,4 +59,15 @@ test('range: radial damage keeps stationary misses distinct from one spoke', () 
     assert.ok(Math.abs(aligned - table) <= table * .15);
     if (level === 1) assert.ok(actual < aligned);
   }
+});
+
+test('range: stacked blasts preserve both total and first damage', () => {
+  const low = runRange('grenade', 1, 'one');
+  assert.equal(low.total, low.first);
+  assert.equal(low.firstCount, low.blasts);
+  const high = runRange('grenade', 8, 'one');
+  assert.equal(high.total, high.first * 3);
+  assert.equal(high.firstCount * 3, high.blasts);
+  assert.equal(high.first, high.firstCount * 84 / 60);
+  assert.equal(measureWeapon('grenade', 8, 'one'), high.total);
 });

@@ -44,7 +44,9 @@ export function tickRange(w: World): void {
   pinDummies(w);
 }
 
-export function measureWeapon(weapon: WeaponId, level: number, targets: 'one' | 'all' | 'rotating' = 'all'): number {
+type Targets = 'one' | 'all' | 'rotating';
+
+export function runRange(weapon: WeaponId, level: number, targets: Targets) {
   const w = makeRange();
   // The weapon tables describe one target. Keep the original three-target
   // measurement available for group damage and piercing comparisons.
@@ -55,11 +57,25 @@ export function measureWeapon(weapon: WeaponId, level: number, targets: 'one' | 
   for (const id of WEAPON_IDS) w.p.weapons[id] = 0;
   w.p.weapons[weapon] = level;
 
+  let firstBlast = 0, firstCount = 0, blasts = 0;
+  let waiting = false;
   const seconds = 60;
   const ticks = Math.round(seconds / DT);
   for (let tick = 0; tick < ticks; tick++) {
     if (targets !== 'rotating') {
       tickRange(w);
+      // One target can receive several staggered hits from the same trigger.
+      // Measure the first impact separately while keeping the full result.
+      if (targets === 'one') for (const event of w.events) {
+        if (event.type === 'fire' && event.weapon === weapon) waiting = true;
+        if (event.type !== 'boom' || event.tag !== weapon) continue;
+        blasts++;
+        if (!waiting) continue;
+        firstCount++;
+        const dummy = w.enemies[0]!;
+        firstBlast += dummy.maxHp - dummy.hp;
+        waiting = false;
+      }
       continue;
     }
     // Follow one spoke at the same 70 px radius. The mark moves continuously
@@ -71,14 +87,21 @@ export function measureWeapon(weapon: WeaponId, level: number, targets: 'one' | 
     dummy.hp = dummy.maxHp;
     step(w, { mx: 0, my: 0, pick: -1 });
   }
-  return w.stats.damageDealt / seconds;
+  return { total: w.stats.damageDealt / seconds, first: firstBlast / seconds, firstCount, blasts };
+}
+
+export function measureWeapon(weapon: WeaponId, level: number, targets: Targets = 'all'): number {
+  return runRange(weapon, level, targets).total;
 }
 
 function printMeasurement(weapon: WeaponId, level: number): void {
-  const fixed = measureWeapon(weapon, level, 'one').toFixed(2);
+  const result = runRange(weapon, level, 'one');
+  const fixed = result.total.toFixed(2);
   if (WEAPONS[weapon].pattern === 'radial') {
     const rotating = measureWeapon(weapon, level, 'rotating').toFixed(2);
     console.log(`${weapon} level ${level} fixed ${fixed} DPS, rotating ${rotating} DPS`);
+  } else if (result.blasts) {
+    console.log(`${weapon} level ${level} total ${fixed} DPS, first blast ${result.first.toFixed(2)} DPS (${result.firstCount} of ${result.blasts})`);
   } else console.log(`${weapon} level ${level} ${fixed} DPS`);
 }
 

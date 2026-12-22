@@ -9,6 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.05 [SOL] [T1] Test range and the night limit
 - [x] P034.06 [SOL] [T1] Test that the blast stays where it was thrown
 - [x] P034.07 [SOL] [T1] Test Gussa, Goli and carrying
+- [x] P034.26 [SOL] [T1] Distinguish one blast from all impacts on one mark
 - [ ] P034.08 [SOL] [T5] Measure real damage per second
 - [ ] P034.09 [SOL] [T5] Draw the card icon
 - [ ] P034.10 [SOL] [T5] Draw the small slot icon
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P034.26  Distinguish one blast from all impacts on one mark   [SOL] [T1]
+Goal:   Preserve delivered damage and measure the first blast of every sequence independently.
+Read:   tools/range.ts, test/app/range.test.ts
+Change: tools/range.ts, test/app/range.test.ts
+Do:     Count real events and health changes on a single fixed target at both ranks. Keep every subsequent hit in the full damage total.
+Check:  npm run test:one -- "range: stacked blasts"
+Expect: The timed first blast matches a single hit and the full figure accounts for all three hits.
+If stuck: Keep the same indicators in both game views.
