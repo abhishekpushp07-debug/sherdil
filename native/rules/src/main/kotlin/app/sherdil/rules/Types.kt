@@ -30,10 +30,26 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     /** Metres per second over the last tick, set by whatever moved this body. */
     var velocity = Vec2(0.0, 0.0)
 
+    /** Null when he wears none, or when it is broken. */
+    var vest: Armour? = null
+    var helmet: Armour? = null
+
+    operator fun get(piece: ArmourPiece) = when (piece) {
+        ArmourPiece.VEST -> vest
+        ArmourPiece.HELMET -> helmet
+    }
+
+    operator fun set(piece: ArmourPiece, armour: Armour?) = when (piece) {
+        ArmourPiece.VEST -> vest = armour
+        ArmourPiece.HELMET -> helmet = armour
+    }
+
     protected fun copyBody(from: Body) {
         heading = from.heading
         stance = from.stance
         velocity = from.velocity
+        vest = from.vest
+        helmet = from.helmet
     }
 
     protected fun digestBody(into: Digest) = with(into) {
@@ -43,6 +59,8 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
         add(heading)
         add(stance)
         add(velocity)
+        addOptional(vest) { it.digest(this) }
+        addOptional(helmet) { it.digest(this) }
     }
 }
 
@@ -196,6 +214,11 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
     var aiming = false
     var surrendered = false
 
+    init {
+        vest = kind.vest?.newVest()
+        helmet = kind.helmet?.newHelmet()
+    }
+
     fun copy() = Foe(id, kind, pos, hp, routine).also {
         it.copyBody(this)
         it.posture = posture
@@ -303,9 +326,18 @@ interface Event {
 
     data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
     data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long) : Event
-    data class Hit(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2, val damage: Double) : Event
+
+    /** Someone was hurt. The damage is the health he really lost, and nobody is named for a fall. */
+    data class Hit(
+        val who: Long?, val target: Long, val at: Vec2, val damage: Double,
+        val cause: Cause, val from: Vec2, val weapon: Weapon?, val gun: Long?, val head: Boolean,
+    ) : Event {
+        val distance get() = distance(from, at)
+    }
+
+    data class ArmourBroken(val who: Long, val piece: ArmourPiece) : Event
     data class Miss(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2) : Event
-    data class Kill(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2) : Event
+    data class Kill(val who: Long?, val weapon: Weapon?, val target: Long, val at: Vec2) : Event
 
     /** Where a round struck. No material means open ground. */
     data class Impact(val at: Vec2, val material: CoverMaterial?) : Event
