@@ -163,3 +163,8 @@ After Mission 10, the soldier climbs to the other three members of the patrol. T
 
 - V006.15 ends the flat boot track behind the lead soldier, where a strip previously projected out over the ridge. The new terrain test samples the compacted trail and verifies a drop of at least 80 cm at the back edge. The fallback ridge uses a fresh render from the same camera.
 - V006.16 varies the depth, speed, drift and start point of each flake using a repeatable hash. Snow fades away from the hoist before it rises. The live render was reviewed at 0, 3.7 and 7.1 seconds with a 960 × 1140 crop of the in-game panel.
+
+### Motion in the live field
+
+- V006.17 keeps the 16 Josh flecks in the existing 3D impact batch. The arc rises behind the soldier, and small gold centers fall off across the view ray. The camera test covers ten clock samples in three views. A Mission 1 WebGL check showed a clear ring before the cards, including when the camera was close to the arriving soldier.
+- V006.18 synchronizes light and fog with the flare. Mission 5 WebGL samples of the same region measured brightness 60.02 at night, 89.2 during ignition, 118.03 at full illumination and 92.26 as the light faded. The simulation's sight change remains immediate.
