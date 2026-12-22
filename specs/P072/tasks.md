@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.09 [SOL] [T1] Build the endless result view
 - [x] P072.10 [SOL] [T5] Show the endless result screen (repaired)
 - [x] P072.11 [SOL] [T5] Wire the endless result buttons
-- [ ] P072.12 [SOL] [T1] Keep the best endless time
+- [x] P072.12 [SOL] [T1] Keep the best endless time
 - [ ] P072.13 [SOL] [T1] Save the run once at its end
 - [ ] P072.14 [SOL] [T1] Pay one coin per two seconds
 - [ ] P072.15 [SOL] [T1] Send scores to both endless boards

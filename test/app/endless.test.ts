@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
-import { endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
+import { endMission, endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { summarize } from '../../src/app/summary.ts';
@@ -87,4 +87,15 @@ test('endless: result view marks a new best', () => {
   assert.deepEqual(endlessResult(save, 102.9), { seconds: 102, bestSeconds: 102, newBest: true, coins: 51 });
   assert.deepEqual(endlessResult(save, 101), { seconds: 101, bestSeconds: 101, newBest: false, coins: 50 });
   assert.deepEqual(endlessResult(save, 99), { seconds: 99, bestSeconds: 101, newBest: false, coins: 49 });
+});
+
+test('endless: best time never goes down', () => {
+  const save = newSave();
+  const run = { mission: 21, won: false, stars: 0, seconds: 200, kills: 0 };
+  const first = endMission(save, run, save.totals.byKind).save;
+  const replay = endMission(first, { ...run, seconds: 100 }, save.totals.byKind).save;
+  assert.equal(first.endlessBest, 200);
+  assert.equal(replay.endlessBest, 200);
+  assert.equal(replay.totals.runs, 2);
+  assert.ok(!Object.hasOwn(replay.stars, 21));
 });
