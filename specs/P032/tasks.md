@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.20 [SOL] [T1] Check seconds-to-kill
 - [x] P032.21 [ASTRA] [T5] Bench it in a crowd
 - [x] P032.27 [SOL] [T1] Show each ring before the first collision
-- [ ] P032.22 [SOL] [T5] Look at the range pictures
+- [x] P032.22 [SOL] [T5] Look at the range pictures
 - [ ] P032.23 [SOL] [T5] Write the as-built note
 - [ ] P032.24 [SOL] [T1] Run the izzat check on new text
 - [ ] P032.25 [SOL] [T2] Phase gate: Weapon: LMG
