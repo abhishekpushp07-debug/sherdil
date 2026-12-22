@@ -180,7 +180,7 @@ stills.onload = stills.onerror = epilogue.onload = epilogue.onerror = invalidate
 epilogue.src = epilogueArt;
 stills.src = prologueArt;
 const campaign = new Image();
-campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'result' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief', 'daily'].includes(top(route.stack)))) invalidate(); };
+campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'result' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief', 'daily', 'records'].includes(top(route.stack)))) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
 let soundMemory: SoundMemory;
@@ -865,7 +865,7 @@ function changePreferences(next: Save): void {
 let pending = false;
 let kitSheet: HTMLImageElement | undefined;
 const recordsBoard = createRecordsController({
-  getSave: () => save, t: L, net: offlineNet, storage, now: wallTimeMs, invalidate, routeSound, backdrop: mountain,
+  getSave: () => save, t: L, net: offlineNet, storage, now: wallTimeMs, invalidate, routeSound, campaign, backdrop: mountain,
   writeName: profile.persistName,
 });
 const controllers: RouterState['controllers'] = {

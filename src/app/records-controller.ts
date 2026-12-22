@@ -20,6 +20,7 @@ type RecordsOptions = {
   writeName?(name: string): boolean;
   ask?: Parameters<typeof editRecordName>[2];
   backdrop?: HTMLImageElement;
+  campaign?: HTMLImageElement;
 };
 
 type RecordsController = Controller & {
@@ -36,7 +37,7 @@ const keyboardScroll: Readonly<Record<string, number | undefined>> = {
 };
 
 export function createRecordsController({
-  getSave, t, net, storage, now, invalidate, routeSound, backdrop, writeName, ask,
+  getSave, t, net, storage, now, invalidate, routeSound, backdrop, campaign, writeName, ask,
 }: RecordsOptions): RecordsController {
   const loader = boardLoader(net, storage);
   let state = recordsScreenNew();
@@ -150,7 +151,7 @@ export function createRecordsController({
       const view = loader.view;
       const value = ownValue(save, state.tab, state.choices[state.tab]);
       drawRecordsScreen(ctx, state, view, ownRow(view.rows, save.name, value), t, {
-        numbers: save.comfort.numbers, focus, ...(backdrop && { backdrop }), ...(notice && { notice }),
+        numbers: save.comfort.numbers, focus, ...(campaign && { campaign }), ...(backdrop && { backdrop }), ...(notice && { notice }),
       });
     },
   };

@@ -39,6 +39,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.37 [SOL] [T1] Use the platform calendar for record dates and cached fetch times
 - [x] P083.36 [SOL] [T1] Release records drags when the screen is obscured
 - [x] P083.38 [SOL] [T1] Keep wheel, touch and keyboard on the same leaderboard rows
+- [x] P083.39 [SOL] [T1] Show the selected Kashmir landscape on an empty board
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -380,5 +381,14 @@ Read:   src/app/records-controller.ts, src/web/main.ts, test/app/records-control
 Change: src/app/records-controller.ts, src/web/main.ts, test/app/records-controller.test.ts
 Do:     Keep wheel, touch and keyboard on the same leaderboard rows.
 Check:  npm run test:one -- "records controller: wheel"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.39  Show the selected Kashmir landscape on an empty board   [SOL] [T1]
+Goal:   Give the offline board the matching mission panorama.
+Read:   src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.ts
+Change: src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.ts
+Do:     Show the selected Kashmir landscape on an empty board.
+Check:  LOOK: Check the built leaderboard with a cached list and an empty tab.
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.

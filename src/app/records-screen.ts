@@ -2,6 +2,7 @@ import { clamp } from '../core/geom.ts';
 import { todayIst } from '../platform/clock.ts';
 import { askText } from '../platform/index.ts';
 import type { PagePointer } from '../platform/page.ts';
+import { drawLocation } from '../render/missions.ts';
 import { formatNumber } from '../render/comfort.ts';
 import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, type Ctx } from '../render/primitives.ts';
@@ -20,6 +21,7 @@ export type RecordsScreenState = Readonly<{
 }>;
 export type RecordsScreenOptions = Readonly<{
   backdrop?: HTMLImageElement;
+  campaign?: HTMLImageElement;
   numbers?: 'latin' | 'hindi';
   notice?: string;
   focus?: number;
@@ -256,6 +258,12 @@ export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: Board
   }
   drawPicker(c, state, t);
   drawRows(c, state, view, t, options.numbers ?? 'latin');
+  if (!view.rows.length && options.campaign) {
+    const { x, y, w } = RECORD_LIST_BOX;
+    const pick = state.choices[state.tab];
+    const scene = state.tab === 'stars' ? 10 : typeof pick === 'number' ? pick : 1;
+    drawLocation(c, options.campaign, scene, x + 20, y + 176, w - 40, 304);
+  }
   drawOwn(c, own, state.tab, t, options.numbers ?? 'latin', options.notice);
   const focus = recordsFocusBoxes(state)[options.focus ?? -1];
   if (focus) box(c, focus.x + 4, focus.y + 4, focus.w - 8, focus.h - 8, 'transparent', '#fff2c6', 7);
