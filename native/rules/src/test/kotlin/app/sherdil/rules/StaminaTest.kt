@@ -46,7 +46,8 @@ class StaminaTest {
         assertTrue(payForRoll(world))
         assertEquals(100.0 - cost, soldier.stamina)
         soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        assertEquals(65.0, world.play(Input(), 15), "He pays once and does not rest while he rolls")
+        assertEquals(65.0, world.play(Input(), 8), "He pays once and does not rest while he rolls")
+        assertEquals(65.0, world.play(sprint, 7), "Holding sprint while he rolls costs nothing more")
 
         soldier.action = Action.Climb(ticksLeft = 30)
         assertEquals(59.0, world.play(Input(), 30), 1e-9)

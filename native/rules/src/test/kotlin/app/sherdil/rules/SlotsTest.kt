@@ -76,6 +76,17 @@ class SlotsTest {
         }
         val named = listOf(Weapon.PISTOL, Weapon.KHUKRI, Weapon.INSAS, Weapon.LMG, Weapon.ROCKET)
         assertEquals(listOf(12, 12, 18, 26, 27), named.map(::swapTicks))
+
+        // The gun he draws sets the time, not the one he puts away.
+        val world = duel()
+        putGun(world.soldier, world.newGun(Weapon.LMG))
+        for ((slot, ticks) in listOf(Slot.LONG1 to 26, Slot.SIDE to 12, Slot.LONG0 to 18, Slot.KHUKRI to 12)) {
+            val took = (1..60).first {
+                world.play(Input(holdFire = true, swap = slot.takeIf { _ -> it == 1 }))
+                world.soldier.hand == slot
+            }
+            assertEquals(ticks, took, "$slot")
+        }
     }
 
     @Test

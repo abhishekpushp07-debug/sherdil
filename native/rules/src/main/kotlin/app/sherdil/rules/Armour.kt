@@ -15,10 +15,13 @@ enum class ArmourLevel(val share: Double, val vestDurability: Double, val helmet
 
 enum class ArmourPiece { VEST, HELMET }
 
+/** Repeated subtraction leaves specks this small where there should be nothing. Health and armour below it are gone. */
+internal const val DUST = 1e-9
+
 /** One worn piece and the durability it has left. It never changes: a hit replaces it, so copies can share it. */
 data class Armour(val level: ArmourLevel, val left: Double) {
-    /** The same piece after it took this much, or null when that broke it. Rounding dust does not hold it together. */
-    fun after(absorbed: Double) = copy(left = left - absorbed).takeIf { it.left >= 1e-9 }
+    /** The same piece after it took this much, or null when that broke it. */
+    fun after(absorbed: Double) = copy(left = left - absorbed).takeIf { it.left >= DUST }
 
     /** Whether a piece this good when new could be in this state. A value that is not a number never is. */
     internal fun fits(new: Double) = left > 0.0 && left <= new
