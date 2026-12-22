@@ -1,15 +1,17 @@
 import { VIEW } from '../core/data/arsenal.ts';
+import { cardName } from '../render/collection.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, text, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { clockText, numberText } from './format.ts';
-import { endlessOpen } from './progress.ts';
+import { endlessOpen, loadoutForSave } from './progress.ts';
 import type { Controller } from './router.ts';
 import type { Save } from './save.ts';
 import { SCREENS } from './screens.ts';
 
 const layout = SCREENS.find(screen => screen.id === 'endless')!;
 const recordPanel = layout.elements.find(element => element.kind === 'panel')!;
+const offerPanel = layout.elements.find(element => element.kind === 'list')!;
 const labels = { ...layout, elements: layout.elements.filter(element => element.kind === 'text' || element.content === 'menu.back') };
 const playButton = { ...layout, elements: layout.elements.filter(element => element.content === 'menu.play') };
 const muted = '#c1d4d9';
@@ -19,6 +21,15 @@ export function lobbyView(save: Pick<Save, 'endlessBest'>, rank: number | null) 
     bestTime: Number.isFinite(save.endlessBest) && save.endlessBest > 0 ? clockText(save.endlessBest) : '–',
     rank: rank !== null && Number.isSafeInteger(rank) && rank > 0 ? numberText(rank) : '–',
   };
+}
+
+export function offerList(save: Pick<Save, 'stars'>): string[] {
+  const { weapons, passives, saathi } = loadoutForSave(save);
+  return [
+    ...weapons.map(id => `card.${id}`),
+    ...passives.map(id => `card.${id}`),
+    ...saathi.map(id => `card.saathi.${id}`),
+  ];
 }
 
 type LobbyOptions = {
@@ -36,9 +47,31 @@ function drawBackdrop(c: Ctx, image: HTMLImageElement | undefined): void {
   const shade = c.createLinearGradient(0, 0, 0, height);
   shade.addColorStop(0, '#0b1d29cf');
   shade.addColorStop(0.45, '#0b1d2980');
-  shade.addColorStop(1, NIGHT);
+  shade.addColorStop(0.96, NIGHT);
   c.fillStyle = shade;
-  c.fillRect(0, 0, VIEW.w, height);
+  c.fillRect(0, 0, VIEW.w, height + 1);
+}
+
+function drawOffer(c: Ctx, save: Save, t: LobbyOptions['t']): void {
+  const { x, y, w, h } = offerPanel;
+  const items = offerList(save);
+  const columns = items.length > 3 ? 2 : 1;
+  const gap = 10;
+  const width = (w - 48 - gap * (columns - 1)) / columns;
+  const rowHeight = Math.min(56, (h - 88) / Math.ceil(items.length / columns));
+  const listHeight = 88 + rowHeight * Math.ceil(items.length / columns);
+  box(c, x, y, w, listHeight, '#132b38', '#3d5a65', 14);
+  text(c, t('endless.offer'), x + 24, y + 38, 26, GOLD, 'left', true);
+  for (const [index, key] of items.entries()) {
+    const left = x + 24 + (width + gap) * (index % columns);
+    const top = y + 62 + rowHeight * Math.floor(index / columns);
+    box(c, left, top, width, rowHeight - 6, '#1a3947', undefined, 8);
+    c.font = '500 24px system-ui, "Noto Sans Devanagari", sans-serif';
+    c.fillStyle = PAPER;
+    c.textBaseline = 'middle';
+    c.textAlign = 'left';
+    c.fillText(cardName(t(key)), left + 12, top + (rowHeight - 6) / 2, width - 24);
+  }
 }
 
 export function createEndlessController({ getSave, t, backdrop }: LobbyOptions): Controller {
@@ -62,6 +95,7 @@ export function createEndlessController({ getSave, t, backdrop }: LobbyOptions):
         text(c, t(key), center, y + 70, 24, muted, 'center', true);
         text(c, i ? rank : bestTime, center, y + 136, 52, GOLD, 'center', true);
       }
+      drawOffer(c, save, t);
       drawScreen(c, labels, t, { heading: 'menu.endless', palette: {
         text: PAPER, button: '#173340', buttonEdge: '#527280', row: NIGHT, rowEdge: '#527280',
       } });

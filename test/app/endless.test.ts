@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lobbyView } from '../../src/app/endless.ts';
+import { createEndlessController, lobbyView, offerList } from '../../src/app/endless.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { VIEW } from '../../src/core/data/arsenal.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
+import { cardName } from '../../src/render/collection.ts';
+import type { Ctx } from '../../src/render/primitives.ts';
 
 test('endless: lobby shows best time and empty rank', () => {
   const save = newSave();
@@ -25,4 +27,28 @@ test('endless: lobby screen keys exist', () => {
   for (const { x, y, w, h } of lobby.elements) {
     assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= VIEW.w && y + h <= VIEW.h);
   }
+});
+
+test('endless: lobby lists the unlocked loadout', () => {
+  let save = newSave();
+  const labels: string[] = [];
+  const noop = () => {};
+  const canvas = {
+    beginPath: noop, moveTo: noop, lineTo: noop, rect: noop, roundRect: noop, stroke: noop, fill: noop,
+    fillText: (label: string) => labels.push(label),
+    measureText: (label: string) => ({ width: label.length * 10 }),
+  } as unknown as Ctx;
+  const lobby = createEndlessController({ getSave: () => save, t: key => STRINGS[key]?.[2] ?? key });
+  lobby.draw?.(canvas, 0);
+  assert.deepEqual(offerList(save), ['card.insas']);
+  assert.ok(labels.includes(cardName(STRINGS['card.insas']![2])));
+  assert.ok(!labels.includes(cardName(STRINGS['card.saathi.rifle']![2])));
+
+  save = { ...save, stars: Object.fromEntries(Array.from({ length: 20 }, (_, index) => [index + 1, 3])) };
+  labels.length = 0;
+  lobby.draw?.(canvas, 0);
+  const unlocked = offerList(save);
+  assert.equal(unlocked.length, 14);
+  assert.ok(unlocked.includes('card.jacket') && unlocked.includes('card.saathi.medic'));
+  for (const key of unlocked) assert.ok(labels.includes(cardName(STRINGS[key]![2])), key);
 });

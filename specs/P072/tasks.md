@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.01 [SOL] [T1] Build the lobby view from the save
 - [x] P072.02 [SOL] [T1] Check the lobby screen list and strings (repaired)
 - [x] P072.03 [SOL] [T5] Draw the lobby screen
-- [ ] P072.04 [SOL] [T1] List what the cards can offer
+- [x] P072.04 [SOL] [T1] List what the cards can offer
 - [ ] P072.05 [SOL] [T1] Gate Endless Mode on mission 10
 - [ ] P072.06 [SOL] [T5] Lock the home button until mission 10
 - [ ] P072.07 [SOL] [T1] Start a run with the mission 21 record
