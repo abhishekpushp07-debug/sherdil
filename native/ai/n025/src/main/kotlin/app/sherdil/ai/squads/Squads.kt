@@ -114,7 +114,14 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** The squad of this foe. A man who appeared after this tick's AI stage has none until the next tick. */
     operator fun get(foe: Foe): Squad? = byFoe[foe.id]
 
-    private fun add(squad: Squad) {
+    /** Squads whose time has come and who are not in the world yet, in the order they should arrive. */
+    val due: List<DueSquad> get() = waiting.map { it.due }
+    internal val waiting = mutableListOf<Waiting>()
+
+    /** The next id for a squad. The ids of squads that are still on their way are taken too. */
+    internal fun freeId() = maxOf(if (byId.isEmpty()) 0 else byId.lastKey(), waiting.maxOfOrNull { it.due.id } ?: 0) + 1
+
+    internal fun add(squad: Squad) {
         byId[squad.id] = squad
         for (member in squad.members) byFoe[member.id] = squad
     }
@@ -122,7 +129,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** A man nobody planned for forms his own squad. */
     internal fun enlist(world: World) {
         for (foe in world.foes.filter { it.id !in byFoe }.sortedBy { it.id }) {
-            add(Squad(if (byId.isEmpty()) 1 else byId.lastKey() + 1, listOf(Member(foe.id, foe.kind.squad))))
+            add(Squad(freeId(), listOf(Member(foe.id, foe.kind.squad))))
         }
     }
 
@@ -130,6 +137,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
         all.forEach { copy.add(it.copy()) }
         copy.nextMessage = nextMessage
         copy.messages += messages
+        copy.waiting += waiting
         copy.aired = aired
     }
 
@@ -138,6 +146,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
         addAll(all) { it.digest(this) }
         add(nextMessage)
         addAll(messages) { it.digest(this) }
+        addAll(waiting) { it.digest(this) }
         add(aired)
     }
 
@@ -146,6 +155,9 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
 
         /** The squads the rules keep. Before the first tick of a world without a plan this only shows what they will be. */
         fun of(world: World): Squads = world.parts[NAME] as Squads? ?: build(world, SquadPlan())
+
+        /** The squads a rule changes. They are kept from here on. */
+        internal fun own(world: World) = of(world).also { world.parts[NAME] = it }
 
         internal fun build(world: World, plan: SquadPlan) = Squads(plan).also { squads ->
             for (squad in plan.squads) {
@@ -165,8 +177,7 @@ internal fun activeFoes(world: World): Map<Long, Foe> {
 /** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
 fun Rules.withSquads(minds: FoeMinds = NoMinds): Rules = this
     .with(Stage.AI) { world ->
-        val squads = Squads.of(world)
-        world.parts[Squads.NAME] = squads
+        val squads = Squads.own(world)
         squads.enlist(world)
         squads.giveJobs(world)
     }

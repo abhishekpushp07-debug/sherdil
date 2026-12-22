@@ -22,7 +22,7 @@ class BeltTest {
         val world = alone()
         world.arm(Weapon.LMG, rounds = 0)
         repeat(completed) { Rules.BASE.step(world, Input(reload = it == 0)) }
-        assertEquals(LOADING, upperPose(world.soldier))
+        assertEquals(LOADING, upperPose(world.soldier, sinceShot = null, sinceHurt = null))
         Rules.BASE.step(world, Input(swap = Slot.SIDE))
         return world
     }
@@ -33,7 +33,7 @@ class BeltTest {
         val world = swapAfter(completed = 90)
         assertIs<Action.Swap>(world.soldier.action)
         assertNull(loading(world.soldier))
-        assertEquals(SWAPPING, upperPose(world.soldier))
+        assertEquals(SWAPPING, upperPose(world.soldier, sinceShot = null, sinceHurt = null))
         assertEquals(0 to 100, world.soldier.gun!!.rounds to world.soldier.ammo[Calibre.MM762])
     }
 
@@ -43,12 +43,12 @@ class BeltTest {
         val hands = loading(world.soldier)
         assertEquals(88, assertIs<Action.Reload>(world.soldier.action).ticksLeft)
         assertEquals(ReloadStage.MID, hands?.stage)
-        assertEquals(LOADING, upperPose(world.soldier))
+        assertEquals(LOADING, upperPose(world.soldier, sinceShot = null, sinceHurt = null))
 
         assertEquals(88, world.stepUntil { soldier.action == null }, "The refused wish cost no time and is not kept")
         assertEquals(100, world.soldier.gun!!.rounds)
         assertNull(loading(world.soldier))
-        assertEquals(IDLE, upperPose(world.soldier))
+        assertEquals(IDLE, upperPose(world.soldier, sinceShot = null, sinceHurt = null))
         assertEquals(Slot.LONG0, world.soldier.hand)
     }
 }

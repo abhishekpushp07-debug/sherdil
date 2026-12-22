@@ -18,7 +18,7 @@ class TypesTest {
             foes = listOf(foe), items = listOf(item), cover = listOf(cover), zones = listOf(zone),
         )
         world.controls = input
-        world.events += Event.Lost
+        world.events += Event.Lost()
 
         assertEquals(0, world.tick)
         assertEquals(Status.PLAYING, world.status)
@@ -26,7 +26,7 @@ class TypesTest {
         assertEquals(CoverHeight.LOW to CoverMaterial.SANDBAG, cover.kind.height to cover.kind.material)
         assertEquals(1.5, world.zones[0].ground)
         assertEquals(foe.id, world.controls.tap)
-        assertEquals(listOf<Event>(Event.Lost), world.events)
+        assertEquals(listOf<Event>(Event.Lost()), world.events)
 
         val other = World(seed = 7, size = Size(60.0, 120.0), soldier = Soldier(0, Vec2(1.0, 1.0), 100.0), nextId = 1)
         assertNotSame(world.events, other.events)

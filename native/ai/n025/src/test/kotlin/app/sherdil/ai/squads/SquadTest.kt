@@ -79,10 +79,10 @@ class SquadTest {
                 ScenarioCover(CoverKind.TREE, Shape.Circle(59.0, 20.0, 0.5)),
             ),
         )
-        fun edge(id: Long, x: Double, y: Double) = Entry(id, Vec2(x, y), EntryKind.EDGE)
-        fun problems(vararg entries: Entry) = SquadPlan(entries = entries.toList()).problems(scenario)
+        fun edge(id: Long, x: Double, y: Double) = EntryPoint(id, Vec2(x, y), EntryKind.EDGE)
+        fun problems(vararg entries: EntryPoint) = SquadPlan(entries = entries.toList()).problems(scenario)
 
-        val good = arrayOf(edge(1, 58.0, 30.0), Entry(2, Vec2(30.0, 20.0), EntryKind.DOOR), Entry(3, Vec2(20.0, 15.0), EntryKind.VEHICLE))
+        val good = arrayOf(edge(1, 58.0, 30.0), EntryPoint(2, Vec2(30.0, 20.0), EntryKind.DOOR), EntryPoint(3, Vec2(20.0, 15.0), EntryKind.VEHICLE))
         assertEquals(emptyList(), problems(*good))
         assertEquals(emptyList(), problems())
         // Two metres from any side is still the edge, and the least bit more is not.
@@ -98,7 +98,7 @@ class SquadTest {
                 "Entry 8 is outside the map", "Entry 9 is an edge entry more than 2 m from the border", "Entry 9 is inside cover",
             ),
             problems(
-                Entry(5, Vec2(12.0, 11.0), EntryKind.DOOR), edge(6, 59.0, 20.0), Entry(5, Vec2(60.5, 20.0), EntryKind.VEHICLE),
+                EntryPoint(5, Vec2(12.0, 11.0), EntryKind.DOOR), edge(6, 59.0, 20.0), EntryPoint(5, Vec2(60.5, 20.0), EntryKind.VEHICLE),
                 edge(8, Double.NaN, 1.0), edge(9, 11.0, 11.0),
             ),
         )

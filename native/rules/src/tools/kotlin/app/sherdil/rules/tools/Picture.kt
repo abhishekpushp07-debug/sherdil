@@ -150,7 +150,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
             line(end, target, Ink.BULLET, 2f, 8f)
             cross(end, Ink.BULLET)
         }
-        val passed = path.crossed.size - if (path.blocked) 1 else 0
+        val passed = path.crossed.size - if (path.stoppedBy != null) 1 else 0
         label(end, "class $penetration, passes $passed, damage x${path.scale}", Ink.BULLET)
     }
 
