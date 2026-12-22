@@ -1,0 +1,138 @@
+package app.sherdil.ai.senses
+
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Part
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+
+/**
+ * A sound a foe remembers. Blur is how many metres the place may be off, and 0 means he knows it exactly. A blurred
+ * place can lie inside a wall, so coming within blur of it is near enough.
+ */
+data class Heard(val at: Vec2, val tick: Long, val radius: Double, val blur: Double)
+
+/** How sure a foe is, by the awareness that takes him there. */
+enum class Notice(val aware: Double) { SUSPICIOUS(35.0), ALERT(70.0), SEEN(100.0) }
+
+/** A foe became this sure. The place is where he believes the soldier is, which may be wrong. */
+data class Noticed(val foe: Long, val level: Notice, val at: Vec2) : Event
+
+/** This foe is no longer a threat the player should be warned of. */
+data class Forgot(val foe: Long) : Event
+
+/** What one foe knows about the soldier. Every place in here is one he saw or heard, never the true one. */
+class Sense {
+    /** From 0, knowing nothing, to 100, fully noticed. */
+    var aware = 0.0
+
+    /** Awareness never drains below this. A foe who was alarmed once stays more watchful. */
+    var base = 0.0
+
+    /** Scales the time he needs to notice. Infinity means he sees nothing. */
+    var noticeFactor = 1.0
+
+    /** A sleeper sees nothing and hears only half as far. */
+    var asleep = false
+
+    /** A foe far from the action does not look, but he still hears. */
+    var far = false
+
+    var seesNow = false
+        internal set
+
+    /** Where the soldier was at the last look that found him, which way he faced, and the tick of that look. */
+    var lastSeen: Vec2? = null
+        internal set
+    var lastSeenHeading: Double? = null
+        internal set
+    var lastSeenTick: Long? = null
+        internal set
+
+    /** Ticks since he last saw or heard anything. */
+    var unseenTicks = 0
+        internal set
+
+    /**
+     * The last sound worth following. A shout writes the place that the man who shouts believes in, then calls raise.
+     * It never writes the soldier's true place.
+     */
+    var heard: Heard? = null
+
+    /** Where someone who hunts the soldier should go first. */
+    val clue: Vec2? get() = lastSeen ?: heard?.at
+
+    internal fun copy() = Sense().also {
+        it.aware = aware
+        it.base = base
+        it.noticeFactor = noticeFactor
+        it.asleep = asleep
+        it.far = far
+        it.seesNow = seesNow
+        it.lastSeen = lastSeen
+        it.lastSeenHeading = lastSeenHeading
+        it.lastSeenTick = lastSeenTick
+        it.unseenTicks = unseenTicks
+        it.heard = heard
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(aware)
+        add(base)
+        add(noticeFactor)
+        add(asleep)
+        add(far)
+        add(seesNow)
+        addOptional(lastSeen) { add(it) }
+        addOptional(lastSeenHeading) { add(it) }
+        addOptional(lastSeenTick) { add(it) }
+        add(unseenTicks)
+        addOptional(heard) {
+            add(it.at)
+            add(it.tick)
+            add(it.radius)
+            add(it.blur)
+        }
+    }
+
+    /** One number for everything in here, so a memory can be compared with an empty one. */
+    internal val mark get() = Digest().also(::digest).value
+}
+
+/** What every foe knows. Later phases ask here and never look at the soldier themselves. */
+class Senses : Part {
+    private val byFoe = sortedMapOf<Long, Sense>()
+
+    operator fun get(foe: Foe) = get(foe.id)
+
+    operator fun get(id: Long): Sense = byFoe.getOrPut(id) { Sense() }
+
+    /** The foes the player should be warned of, by id, lowest first. */
+    val threats: List<Long> get() = TODO("N021.29")
+
+    override fun copy() = Senses().also { for ((id, sense) in byFoe) it.byFoe[id] = sense.copy() }
+
+    /** Asking about a foe may give him an empty memory. That is not a change, so empty ones are left out. */
+    override fun digest(into: Digest) = into.addAll(byFoe.entries.filter { it.value.mark != EMPTY }) { (id, sense) ->
+        add(id)
+        sense.digest(this)
+    }
+
+    companion object {
+        private const val NAME = "n021"
+        private val EMPTY = Sense().mark
+
+        fun of(world: World) = world.parts.getOrPut(NAME) { Senses() } as Senses
+    }
+}
+
+/** Makes a foe at least this sure of a place he saw, heard or was told about. It never makes him less sure. */
+fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
+    TODO("N021.09")
+}
+
+/** Adds eyes and ears to every foe. */
+fun Rules.withSenses(): Rules = with(Stage.SENSES) { Senses.of(it) }
