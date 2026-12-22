@@ -81,6 +81,7 @@ export function floor(width: number, depth: number): Mesh {
 export function scatter(width: number, depth: number): Mesh {
   const pos: number[] = [], colors: number[] = [], indices: number[] = [];
   const color = new Color();
+  const cap = new Color(), frost = new Color(0xbac8d0);
   const count = Math.min(2700, Math.ceil((width + 6) * (depth + 6) * 1.8));
   for (let i = 0; i < count; i++) {
     const x = hash(i, 123) * (width + 6) - 3;
@@ -91,13 +92,17 @@ export function scatter(width: number, depth: number): Mesh {
     if (hash(i, 412) < .2 + .4 * exposed) {
       const r = .05 + hash(i, 29) ** 3 * .15;
       color.setHex(hash(i, 21) > .5 ? 0x615447 : 0x4e5559).multiplyScalar(.72 + hash(i, 13));
+      const snow = .53 * (1 - exposed) * (.48 + .52 * hash(i, 87));
       for (let k = 0; k < 5; k++) {
         const a = k * Math.PI * .4 + i;
         const dx = Math.sin(a) * r, dz = Math.cos(a) * r;
         const ledge = .26 + .48 * hash(i, k);
         pos.push(x + dx, y - .012, z + dz * .74,
           x + dx * ledge - .13 * r, y + r * (.43 + .34 * hash(k, i)), z + dz * ledge * .69);
-        colors.push(color.r * .22, color.g * .22, color.b * .22, color.r, color.g, color.b);
+        // Uneven mineral colour shows through the dust on the lee side.
+        const dust = snow * smooth(.32 + .78 * (dx + .34 * dz) / r);
+        cap.copy(color).multiplyScalar(.82 + .28 * hash(i, k + 97)).lerp(frost, dust);
+        colors.push(color.r * .22, color.g * .22, color.b * .22, cap.r, cap.g, cap.b);
         const j = start + k * 2, m = start + (k + 1) % 5 * 2;
         indices.push(j, m, j + 1, m, m + 1, j + 1);
       }

@@ -24,3 +24,16 @@ test('valley stones: soften the light without moving the scatter silhouettes', (
     material.dispose();
   }
 });
+
+test('valley stones: weathering varies over an exposed cap and leaves the foot dark', () => {
+  const { geometry, material } = scatter(28, 36);
+  assert.ok(material instanceof MeshStandardMaterial);
+  const color = geometry.getAttribute('color');
+  const crown = [1, 3, 5, 7, 9].map(i => color.getY(i));
+  assert.ok(Math.max(...crown) - Math.min(...crown) > .045);
+  for (const i of [0, 2, 4, 6, 8]) {
+    assert.ok(color.getY(i) < Math.min(...crown));
+  }
+  geometry.dispose();
+  material.dispose();
+});
