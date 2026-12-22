@@ -246,12 +246,17 @@ class SightTest {
         // A long wall lies in several cells, but a round goes through it once.
         val long = field(piece(CoverKind.CRATE, Shape.Box(10.0, 8.0, 30.0, 2.0)))
         assertEquals(Trace(null, 0.5, listOf(1)), trace(bulletPath(long, Vec2(1.0, 9.0), 1.0, Vec2(55.0, 9.0), 1.0, 1)))
-        // This line leaves a column so close to a corner that rounding once put it in the wrong row.
-        val corner = field(piece(CoverKind.BRICK_WALL, Shape.Box(20.0, 10.0, 0.5, 0.6)))
-        val from = Vec2(26.9, 4.7)
-        val to = Vec2(6.199999999999999, 20.6)
-        assertEquals(false, lineOfSightByHand(corner, from, STAND, to, STAND))
-        assertEquals(false, lineOfSight(corner, from, STAND, to, STAND))
+        // Each of these lines leaves a column so close to a corner that rounding once put it in the wrong row.
+        for ((shape, from, to) in listOf(
+            Triple(Shape.Box(20.0, 10.0, 0.5, 0.6), Vec2(26.9, 4.7), Vec2(6.199999999999999, 20.6)),
+            Triple(Shape.Box(10.0, 10.0, 1.0, 0.5), Vec2(8.8, 21.8), Vec2(10.6, 4.1)),
+            Triple(Shape.Box(10.0, 10.0, 0.3, 0.2), Vec2(1.6, 18.4), Vec2(16.3, 3.7)),
+        )) {
+            val corner = field(piece(CoverKind.BRICK_WALL, shape))
+            val byHand = lineOfSightByHand(corner, from, STAND, to, STAND) to lineOfSightByHand(corner, to, STAND, from, STAND)
+            assertTrue(byHand != true to true, "$shape is not in the way, so it proves nothing")
+            assertEquals(byHand, bothWays(corner, from, STAND, to, STAND), "$shape")
+        }
         // The grid saves work only if it leaves out what is far from the line.
         val far = field(piece(CoverKind.BRICK_WALL, Shape.Circle(4.0, 46.0, 1.0)))
         assertEquals(emptyList(), far.grid.along(Vec2(1.0, 1.0), Vec2(55.0, 55.0)))
