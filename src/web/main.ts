@@ -1,4 +1,4 @@
-import { BACKUP_KEY, createSaver, exportText, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
+import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { tap, type RouterState } from '../app/router.ts';
@@ -20,7 +20,7 @@ import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
 import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
-import { recordResult, unlocked, wonIds } from '../app/progress.ts';
+import { unlocked, wonIds } from '../app/progress.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, MISSIONS, missionById } from '../core/data/missions.ts';
 import { createI18n, readLang } from '../app/i18n.ts';
@@ -612,7 +612,7 @@ function playTick(now: number): 'go' | 'stop' {
     }
     const summary = summarize(save, world);
     const before = { stars: { ...save.stars } };
-    recordResult(save, summary);
+    Object.assign(save, finishMission(save, summary, summary.byKind));
     persist();
     guidePending = false;
     screen = { at: 'result', summary, unlocked: newUnlocks(before, save) };

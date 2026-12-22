@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.22 [SOL] [T1] Add the two save notice strings (repaired)
 - [x] P016.27 [ASTRA] [T1] Verify that repaired saves can be written again
 - [x] P016.23 [ASTRA] [T5] Port the game to the new save (repaired)
-- [ ] P016.24 [SOL] [T5] Save at the end of each mission
+- [x] P016.24 [SOL] [T5] Save at the end of each mission
 - [ ] P016.25 [SOL] [T2] Phase gate: the save system
 
 ### P016.01  Define the Save type from the format document   [SOL] [T5]

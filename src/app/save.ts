@@ -1,3 +1,4 @@
+import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import type { EnemyKind, RunResult, Stats } from '../core/types.ts';
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import shop from '../../design/shop.json' with { type: 'json' };
@@ -63,18 +64,18 @@ function missionId(key: string): boolean {
 }
 
 export function recordStars(save: Save, mission: number, stars: number): Save {
-  if (!count(mission) || mission === 0 || !count(stars) || stars > 3 || stars <= (save.stars[mission] ?? 0)) {
+  if (!count(mission) || mission === 0 || !count(stars) || stars > 3 || stars <= (save.stars[mission] ?? -1)) {
     return { ...save };
   }
   return { ...save, stars: { ...save.stars, [mission]: stars } };
 }
 
-/** A time of zero records kills without replacing a winning time. */
-export function recordBest(save: Save, mission: number, time: number, kills: number): Save {
+/** A time of zero is untimed unless the caller identifies it as a win. */
+export function recordBest(save: Save, mission: number, time: number, kills: number, won = time > 0): Save {
   if (!count(mission) || mission === 0 || !seconds(time) || !count(kills)) return { ...save };
   const previous = save.best[mission];
   let bestSeconds = previous?.seconds ?? 0;
-  if (time > 0 && (bestSeconds === 0 || time < bestSeconds)) bestSeconds = time;
+  if (won && (bestSeconds === 0 || time < bestSeconds)) bestSeconds = time;
   const bestKills = Math.max(previous?.kills ?? 0, kills);
   if (previous?.seconds === bestSeconds && previous.kills === bestKills) return { ...save };
   return { ...save, best: { ...save.best, [mission]: { seconds: bestSeconds, kills: bestKills } } };
@@ -114,6 +115,21 @@ export function applyTotals(
     byKind: counts,
   };
   return validTotals(totals) ? { ...save, totals } : save;
+}
+
+/** Settle one finished run. The caller invokes this once when the world ends. */
+export function finishMission(
+  save: Save, result: Readonly<Pick<RunResult, 'won' | 'stars' | 'seconds' | 'kills'> & { missionId: number }>,
+  byKind: Readonly<Stats['byKind']>,
+): Save {
+  const { missionId, won, stars, seconds, kills } = result;
+  const endless = missionId === ENDLESS.id;
+  if (!endless && !MISSIONS.some(mission => mission.id === missionId)) return save;
+  const settled = applyTotals(save, result, byKind);
+  if (settled === save) return save;
+  if (endless) return { ...settled, endlessBest: Math.max(save.endlessBest, seconds) };
+  const best = recordBest(settled, missionId, seconds, kills, won);
+  return won ? recordStars(best, missionId, stars) : best;
 }
 
 function validStars(value: unknown): value is Save['stars'] {

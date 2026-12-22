@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal, applyTotals, exportText, importText } from '../../src/app/save.ts';
+import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal, applyTotals, exportText, importText, finishMission } from '../../src/app/save.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
+import { recordResult } from '../../src/app/progress.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
@@ -323,6 +324,41 @@ test('save totals: mission end', () => {
   assert.equal(applyTotals(played, loss, { ...empty, boss: -1 }), played);
   const full = { ...played, totals: { ...played.totals, runs: Number.MAX_SAFE_INTEGER } };
   assert.equal(applyTotals(full, loss, empty), full);
+});
+
+test('save end: applies once', () => {
+  const initial = addCoins(newSave(), 35);
+  const expected = structuredClone(initial);
+  let current = initial;
+  const results = [
+    { missionId: 1, won: true, stars: 3, seconds: 95.25, kills: 7 },
+    { missionId: 2, won: false, stars: 0, seconds: 33, kills: 5 },
+    { missionId: 1, won: false, stars: 2, seconds: 12, kills: 10 },
+    { missionId: 1, won: true, stars: 1, seconds: 96, kills: 5 },
+    { missionId: 1, won: true, stars: 2, seconds: 88, kills: 9 },
+    { missionId: 2, won: true, stars: 0, seconds: 0, kills: 2 },
+    { missionId: 1, won: true, stars: 1, seconds: 0, kills: 1 },
+    { missionId: 21, won: false, stars: 3, seconds: 300, kills: 16 },
+    { missionId: 21, won: true, stars: 3, seconds: 270, kills: 24 },
+  ];
+  for (const [index, result] of results.entries()) {
+    const byKind = { ...initial.totals.byKind, sipahi: result.kills - 1, boss: 1 };
+    const before = structuredClone(current);
+    const settled = finishMission(current, result, byKind);
+    recordResult(expected, { ...result, byKind });
+    assert.notEqual(settled, current);
+    assert.deepEqual(settled, expected);
+    assert.deepEqual(current, before);
+    assert.equal(settled.totals.runs, index + 1);
+    current = settled;
+  }
+
+  const unknown = { missionId: 999, won: true, stars: 3, seconds: 10, kills: 0 };
+  assert.equal(finishMission(current, unknown, initial.totals.byKind), current);
+  assert.equal(current.coins, 35);
+  assert.equal(current.endlessBest, 300);
+  assert.equal(current.stars[21], undefined);
+  assert.equal(current.best[21], undefined);
 });
 
 const prototype = { stars: { 1: 0, 2: 3, 11: 2 }, blood: false, lang: 2 };
