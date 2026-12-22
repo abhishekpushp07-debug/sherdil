@@ -153,4 +153,36 @@ class SightTest {
             assertEquals(above == 3.0, lineOfSight(world, from, STAND, to, CROUCH), "$above metres above $low")
         }
     }
+
+    @Test
+    fun `Los · stone and sandbags stop every round`() {
+        val from = Vec2(10.0, 10.0)
+        val to = Vec2(20.0, 10.0)
+        fun wall(kind: CoverKind, x: Double, id: Long) = piece(kind, Shape.Box(x, 9.0, 1.0, 2.0), id)
+        val classes = (Weapon.entries.map { it.penetration } + 4).toSet()
+        assertEquals((0..4).toSet(), classes)
+        val solid = CoverKind.entries.filter { it.material == CoverMaterial.STONE || it.material == CoverMaterial.SANDBAG }
+        assertEquals(6, solid.size)
+        for (kind in solid) for (penetration in classes) {
+            val top = kind.height.metres
+            val world = field(wall(kind, 15.0, 8))
+            val stopped = bulletPath(world, from, top, to, top, penetration)
+            assertEquals(Trace(0.5, 0.0, listOf(8)), trace(stopped), "Class $penetration against $kind")
+            assertEquals(Trace(null, 1.0, emptyList()), trace(bulletPath(world, from, top + 0.1, to, top + 0.1, penetration)))
+        }
+
+        // It stops at the first solid piece it meets, whatever order they were built in.
+        val row = field(
+            wall(CoverKind.BRICK_WALL, 18.0, 5), wall(CoverKind.SANDBAG_WALL, 15.0, 9),
+            wall(CoverKind.CRATE, 12.0, 7), wall(CoverKind.BRICK_WALL, 15.0, 4),
+        )
+        assertEquals(Trace(0.5, 0.0, listOf(7, 4)), trace(bulletPath(row, from, 1.0, to, 1.0, 4)))
+        assertEquals(Trace(0.1, 0.0, listOf(5)), trace(bulletPath(row, to, 1.0, from, 1.0, 4)))
+
+        // Sandbags that shelter a crouched man stop the round too, until the shooter is high enough.
+        for ((ground, blocked) in listOf(0.0 to true, 3.0 to false)) {
+            val world = field(wall(CoverKind.SANDBAG_WALL, 18.0, 1), zones = listOf(Zone(Shape.Circle(10.0, 10.0, 1.0), Surface.GROUND, ground)))
+            assertEquals(blocked, bulletPath(world, from, STAND, to, CROUCH, 4).blocked)
+        }
+    }
 }
