@@ -63,6 +63,24 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · the newest clue wins unless he sees the soldier now`() {
+        val seen = Vec2(1.0, 1.0)
+        val sound = Vec2(9.0, 9.0)
+        fun clue(seenTick: Long?, heardTick: Long?, seesNow: Boolean = false) = Sense().also {
+            it.seesNow = seesNow
+            it.lastSeen = seenTick?.let { seen }
+            it.lastSeenTick = seenTick
+            it.heard = heardTick?.let { tick -> Heard(sound, tick, 14.0, 0.0) }
+        }.clue
+        assertEquals(null, clue(seenTick = null, heardTick = null))
+        assertEquals(seen, clue(seenTick = 5, heardTick = null))
+        assertEquals(sound, clue(seenTick = null, heardTick = 5))
+        assertEquals(seen, clue(seenTick = 5, heardTick = 5))
+        assertEquals(sound, clue(seenTick = 5, heardTick = 6))
+        assertEquals(seen, clue(seenTick = 5, heardTick = 6, seesNow = true))
+    }
+
+    @Test
     fun `Senses · every field of a foe's memory is copied and fingerprinted`() {
         val examples = mapOf(
             "aware" to 40.0, "base" to 10.0, "noticeFactor" to 2.0, "asleep" to true, "far" to true, "seesNow" to true,
