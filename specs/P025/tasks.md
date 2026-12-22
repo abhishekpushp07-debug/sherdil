@@ -27,6 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.21 [SOL] [T1] Set the music level while paused (repaired)
 - [x] P025.22 [ASTRA] [T5] Freeze effects while paused
 - [x] P025.23 [SOL] [T1] Test a full pause round trip
+- [x] P025.28 [SOL] [T1] Mirror the restart prompt and button translations
 - [ ] P025.24 [SOL] [T2] Run all pause tests together
 - [ ] P025.25 [SOL] [T2] Phase gate: pause
 
@@ -271,4 +272,13 @@ Change: src/render/field-header.ts, src/web/main.ts
 Do:     Share the field pause button above the upgrade dimmer and test it before a card tap.
 Check:  LOOK: interrupt an offer by touch in Chromium and compare the offer after the countdown.
 Expect: The same cards return without spending an upgrade.
+If stuck: Keep the same indicators in both game views.
+
+### P025.28  Mirror the restart prompt and button translations   [SOL] [T1]
+Goal:   The design and production keys match in all three languages.
+Read:   design/data.json
+Change: design/data.json
+Do:     Include the newly translated pause labels.
+Check:  node --test test/app/strings.test.ts
+Expect: All translation checks pass.
 If stuck: Keep the same indicators in both game views.
