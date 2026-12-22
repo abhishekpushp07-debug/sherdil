@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.06 [SOL] [T1] Record the longest Endless run
 - [x] P027.07 [SOL] [T1] List won missions and total stars
 - [x] P027.08 [SOL] [T1] Build the loadout from the save
-- [ ] P027.09 [SOL] [T1] Start missions with the saved loadout
+- [x] P027.09 [SOL] [T1] Start missions with the saved loadout (repaired)
 - [ ] P027.10 [SOL] [T1] Report mission unlocks on first win
 - [ ] P027.11 [SOL] [T1] Unlock nothing on a replay
 - [ ] P027.12 [SOL] [T1] Report star unlocks
@@ -103,7 +103,7 @@ If stuck: Do not copy the reward table into app code; the core function already 
 ### P027.09  Start missions with the saved loadout   [SOL] [T1]
 Goal:   main.ts starts every mission with loadoutForSave of the current save.
 Read:   src/web/main.ts, src/app/progress.ts
-Change: src/web/main.ts, test/app/progress.test.ts
+Change: src/web/main.ts, test/app/progress.test.ts, src/app/unlocks.ts
 Do:     1. Write the test "progress: main starts with the saved loadout" that reads src/web/main.ts as text. 2. Assert the text contains loadoutForSave( and contains neither loadoutFor( nor expectedLoadout(. 3. Find the createWorld call in main.ts and pass loadoutForSave(save). 4. Leave tools/ unchanged, because the sim uses expectedLoadout on purpose.
 Check:  npm run test:one -- "progress: main starts with"
 Expect: 1 pass, 0 fail.

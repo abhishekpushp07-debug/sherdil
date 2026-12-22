@@ -1,12 +1,12 @@
-import { ENDLESS, loadoutFor, STAR_UNLOCKS } from '../core/data/missions.ts';
+import { ENDLESS, STAR_UNLOCKS } from '../core/data/missions.ts';
 import type { Loadout, Reward } from '../core/types.ts';
-import { totalStars, unlocked, wonIds } from './progress.ts';
+import { loadoutForSave, totalStars, unlocked } from './progress.ts';
 import type { Save } from './save.ts';
 
 type Progress = Pick<Save, 'stars'>;
 
 export function equipmentFor(save: Progress): Loadout {
-  return loadoutFor(wonIds(save), totalStars(save));
+  return loadoutForSave(save);
 }
 
 type Milestone = { stars: number; remaining: number; reward: Reward };

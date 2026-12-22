@@ -41,7 +41,8 @@ import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
-import { equipmentFor, newUnlocks, type Unlocks } from '../app/unlocks.ts';
+import { loadoutForSave } from '../app/progress.ts';
+import { newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { createMissionsController } from '../app/missions.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, missionById } from '../core/data/missions.ts';
@@ -301,7 +302,7 @@ function start(id: number): void {
   pauseState = { kind: 'running' };
   cardViews = [];
   if (dev) meter = meterNew();
-  const loadout = equipmentFor(save);
+  const loadout = loadoutForSave(save);
   world = createWorld(missionById(id), next.seed, loadout);
   recorder = createRecorder(id, next.seed, loadout);
   attempts = next.counts;
@@ -683,7 +684,7 @@ if (inspected) {
   route = { stack: [inspected.id], controllers };
   controllers[inspected.id]?.enter();
 } else if (sampleResult === 'won' || sampleResult === 'lost') {
-  const sample = createWorld(missionById(1), 42, equipmentFor(save));
+  const sample = createWorld(missionById(1), 42, loadoutForSave(save));
   sample.status = sampleResult;
   const won = sampleResult === 'won';
   sample.tick = won ? 5400 : 3510;

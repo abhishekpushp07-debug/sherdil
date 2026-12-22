@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyResult, loadoutForSave, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
@@ -6,6 +7,14 @@ import { ENDLESS } from '../../src/core/data/missions.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
 const byKind = { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 };
+
+test('progress: main starts with the saved loadout', () => {
+  const source = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(source, /const loadout = loadoutForSave\(save\)/);
+  assert.match(source, /createWorld\(missionById\(id\), next.seed, loadout\)/);
+  assert.match(source, /createRecorder\(id, next.seed, loadout\)/);
+  assert.doesNotMatch(source, /\b(?:loadoutFor|expectedLoadout)\(/);
+});
 
 function blankProgress() {
   return {
