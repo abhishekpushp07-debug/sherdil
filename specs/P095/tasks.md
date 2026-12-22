@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P095.04 [SOL] [T1] Print the table in fixed columns
 - [x] P095.05 [SOL] [T1] Read and write the saved table
 - [x] P095.06 [SOL] [T1] Compare with the last saved table
-- [ ] P095.07 [SOL] [T1] Sweep all missions from one command
+- [x] P095.07 [SOL] [T1] Sweep all missions from one command
 - [ ] P095.08 [SOL] [T1] Save a new table only when asked
 - [ ] P095.09 [SOL] [T1] Fail a mission won under 3 of 10
 - [ ] P095.10 [SOL] [T1] Fail a time move over 25 percent
