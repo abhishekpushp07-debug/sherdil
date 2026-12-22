@@ -1,4 +1,5 @@
-import { drawNumbers, drawScreen } from '../app/drawScreen.ts';
+import { clockText } from '../app/format.ts';
+import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { tap, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS } from '../app/stack.ts';
@@ -65,6 +66,11 @@ syncLanguage();
 const i18n = createI18n(STRINGS, readLang(save.lang), key => console.warn('Missing translation', key));
 const L = i18n.t;
 i18n.onChange(lang => {
+  if (inspected) {
+    document.documentElement.lang = ['hi-Latn', 'hi', 'en'][lang]!;
+    invalidate();
+    return;
+  }
   save.lang = lang;
   syncLanguage();
   persist();
@@ -524,7 +530,18 @@ function frame(now: number): void {
     const press = inspector.pressed;
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     c.globalAlpha = fadeAlpha(elapsed);
-    drawScreen(c, inspected, content => content, {
+    const samples = {
+      clock: clockText(180), goal: L('goal.survive'), tip: L('tut.move'), cardText: L('card.insas'),
+      shopAction: L('menu.shop'), info: 'v0.1.0', consent: L('settings.privacy'),
+    };
+    drawScreen(c, inspected, content => {
+      if (content === 'N / 6') return '1 / 6';
+      if (content === 'dim panel') return '';
+      if (content === 'sound / music toggles') return L('settings.sound') + '  ·  ' + L('settings.music');
+      const key = content === 'story.N' ? 'story.1' : content.replace(/^mN\./, 'm1.');
+      // The design also describes non-text items such as the map and radio inset.
+      return Object.hasOwn(STRINGS, key) || key.startsWith('value:') ? labelFor(key, L, samples) : content;
+    }, {
       inspect: true,
       ...(press && { pressed: { content: press.content, elapsedMs: now - press.at } }),
     });
@@ -605,7 +622,9 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
 });
 addEventListener('keydown', (e) => {
   if (inspector) {
-    if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'n') {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key.toLowerCase() === 'l') i18n.setLang(((i18n.lang + 1) % 3) as Lang);
+    if (e.key.toLowerCase() === 'n') {
       showNumbers = !showNumbers;
       invalidate();
     }
