@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { updateBlasts } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
@@ -63,4 +64,33 @@ test('drone: brain one', () => {
   }
   assert.ok(drone.pos.x < rock.pos.x - rock.r);
   assert.ok(Math.abs(start.x - drone.pos.x - ENEMIES.drone.speed) < 1e-8);
+});
+
+test('drone: brain two', () => {
+  const w = fresh();
+  const pos = { x: w.p.pos.x + 64, y: w.p.pos.y };
+  const drone = spawn(w, 'drone', pos, 0, false);
+  updateEnemies(w);
+  assert.deepEqual(drone.pos, pos);
+  assert.deepEqual(w.blasts, [{
+    side: 'them', pos, r: 64, damage: 16, fuse: 0.8, total: 0.8, tag: 'drone',
+  }]);
+
+  updateBlasts(w);
+  for (let i = 1; i < stepsIn(0.8); i++) {
+    updateEnemies(w);
+    updateBlasts(w);
+    assert.deepEqual(drone.pos, pos);
+    assert.equal(w.events.length, 0);
+  }
+  updateEnemies(w);
+  updateBlasts(w);
+  assert.equal(w.blasts.length, 0);
+  assert.equal(w.events.filter(({ type }) => type === 'boom').length, 1);
+  assert.equal(w.stats.hurtBy.shell, 16 * w.m.scale.dmg);
+
+  updateEnemies(w);
+  assert.equal(w.enemies.length, 0);
+  assert.equal(w.stats.kills, 0);
+  assert.deepEqual(w.pickups, []);
 });
