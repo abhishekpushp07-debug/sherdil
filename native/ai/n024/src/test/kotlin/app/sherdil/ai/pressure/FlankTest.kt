@@ -268,10 +268,16 @@ class FlankTest {
         assertEquals(1, duckedTicks(creeping), "Farther is another place")
         creeping.hold(30, east = 1.0)
         assertEquals(31, duckedTicks(creeping))
+        assertEquals(31, duckedTicks(creeping.copy()), "A copy keeps the count")
 
         assertEquals(0, duckedTicks(field().also { it.hold(100) }), "There is nothing to duck behind")
-        val prone = field().also { it.soldier.stance = Stance.PRONE; it.hold(100, button = false) }
-        assertEquals(0, duckedTicks(prone), "Lying in the open is not cover")
+        for (stance in listOf(Stance.CROUCH, Stance.PRONE)) {
+            fun low(world: World) = duckedTicks(world.also { it.soldier.stance = stance; it.hold(100, button = false) })
+            assertEquals(100, low(sandbags()), "$stance beside cover is as safe as ducked")
+            assertEquals(0, low(field()), "$stance in the open is not")
+            assertEquals(0, low(field().also { it.piece(CoverKind.SANDBAG_WALL, 45.0, 48.0, 55.0, 48.4) }), "$stance with cover 1.6 metres away")
+        }
+        assertEquals(0, duckedTicks(sandbags().also { it.hold(100, button = false) }), "Standing beside cover")
     }
 
     /**

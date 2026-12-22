@@ -2,6 +2,7 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Guard
+import app.sherdil.rules.Stance
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -27,7 +28,9 @@ fun duckedTicks(world: World): Long = Pressure.of(world).spell?.let { world.tick
 internal fun countDucked(world: World) {
     val pressure = Pressure.of(world)
     val soldier = world.soldier
-    val down = soldier.guard == Guard.DUCKED
+    // Low beside cover he is as safe as with the button held, so he may not escape what follows either.
+    val down = soldier.guard == Guard.DUCKED ||
+        soldier.stance != Stance.STAND && world.cover.any { it.shape.metresTo(soldier.pos) <= BESIDE }
     val spell = pressure.spell?.takeIf { distance(it.at, soldier.pos) <= SAME_PLACE }
     pressure.spell = if (down) spell?.copy(lastDown = world.tick) ?: Spell(soldier.pos, since = world.tick, lastDown = world.tick)
     else spell?.takeIf { world.tick - it.lastDown <= PEEK_TICKS }
