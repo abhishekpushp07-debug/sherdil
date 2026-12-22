@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { titleWorld } from '../../src/app/title.ts';
+import { driftPos, titleWorld } from '../../src/app/title.ts';
 
 test('title scene: no enemies', () => {
   const world = titleWorld();
@@ -12,4 +12,20 @@ test('title scene: no enemies', () => {
   assert.deepEqual(world.enemies, []);
   assert.deepEqual(world.shots, []);
   assert.deepEqual(world.blasts, []);
+});
+
+test('title drift: slow', () => {
+  const start = Object.freeze({ x: 700, y: 940 });
+  const period = 64;
+  const step = 1 / 8;
+  assert.deepEqual(driftPos(0, start), start);
+  assert.deepEqual(driftPos(period, start), start);
+  assert.notDeepEqual(driftPos(period / 4, start), start);
+  let before = driftPos(0, start);
+  for (let time = step; time <= period; time += step) {
+    const after = driftPos(time, start);
+    assert.ok(Math.hypot(after.x - start.x, after.y - start.y) <= 300);
+    assert.ok(Math.hypot(after.x - before.x, after.y - before.y) <= 20 * step);
+    before = after;
+  }
 });
