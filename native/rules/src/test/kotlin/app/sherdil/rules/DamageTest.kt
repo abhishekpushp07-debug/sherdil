@@ -869,4 +869,41 @@ class DamageTest {
         assertEquals(Event.Lost(death), world.events.last())
         assertEquals(death, world.death)
     }
+
+    @Test
+    fun `Damage · a lethal hit beats a heal in the same tick`() {
+        val lethal = Hit(target = 0, damage = 80.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK)
+        /** One tick for a soldier with this much health, who bandages himself and may be hit in that same tick. */
+        fun tick(hp: Double, hit: Hit? = null): World {
+            val world = duel()
+            world.soldier.hp = hp
+            Rules.BASE
+                .with(Stage.ITEMS) { heal(it.soldier, amount = 15.0, limit = 75.0) }
+                .with(Stage.DAMAGE) { if (hit != null) applyHit(it, hit) }
+                .step(world, Input())
+            return world
+        }
+        // At the standard difficulty the hit costs 40. The heal would have carried him through it, and comes too late.
+        val dead = tick(hp = 30.0, lethal)
+        assertEquals(0.0 to Status.LOST, dead.soldier.hp to dead.status)
+        assertEquals(1, dead.events.count { it is Event.Lost })
+
+        val hurt = tick(hp = 41.0, lethal)
+        assertEquals(16.0 to Status.PLAYING, hurt.soldier.hp to hurt.status, "One more point and he lives to be bandaged")
+        assertEquals(listOf(45.0, 75.0, 75.0, 90.0), listOf(30.0, 70.0, 75.0, 90.0).map { tick(it).soldier.hp }, "Never past the limit, and never down to it")
+    }
+
+    @Test
+    fun `Damage · only a sound heal does anything`() {
+        val world = duel(hp = 20.0)
+        val foe = world.foes[0]
+        heal(foe, amount = 30.0, limit = 80.0)
+        assertEquals(50.0, foe.hp, "A foe is healed by the same rule")
+        for (bad in listOf(0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY)) heal(foe, bad, limit = 80.0)
+        heal(foe, amount = 5.0, limit = Double.NaN)
+        assertEquals(50.0, foe.hp)
+        applyHit(world, shot)
+        heal(foe, amount = 30.0, limit = 80.0)
+        assertEquals(0.0, foe.hp, "The dead stay dead")
+    }
 }
