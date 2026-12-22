@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.07 [SOL] [T1] Skip the set with a one second hold
 - [x] P019.08 [SOL] [T1] Keep a hold from also counting as tap
 - [x] P019.09 [SOL] [T1] Send finger events to the story
-- [ ] P019.10 [SOL] [T5] Draw the still picture in its panel
+- [x] P019.10 [SOL] [T5] Draw the still picture in its panel (repaired)
 - [ ] P019.11 [SOL] [T5] Show the line and card counter
 - [ ] P019.12 [SOL] [T5] Add next button and skip hint
 - [ ] P019.13 [SOL] [T1] Work out the cross fade amount
@@ -112,7 +112,7 @@ If stuck: The router only passes button taps, so these are extra functions on th
 ### P019.10  Draw the still picture in its panel   [SOL] [T5]
 Goal:   The intro preview shows each picture in its panel, and tapping or holding works there.
 Read:   src/app/story.ts, src/render/stills.ts, src/app/screens.ts
-Change: src/app/story.ts, src/web/main.ts
+Change: src/app/story.ts, src/web/main.ts, src/render/storyPicture.ts
 Do:     1. Give the story controller a draw function that moves to x 40, y 160 and calls drawStill. 2. Register it in main.ts, and make ?dev=1&screen=story open the intro. 3. Forward pointer down, up, cancel and frame time to it; space or Enter counts as a short tap.
 Check:  LOOK: ?dev=1&screen=story after npm run build: card one fills the panel, a tap shows card two, a one second hold leaves.
 Expect: picture in the panel, tap advances, hold skips

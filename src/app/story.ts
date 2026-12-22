@@ -1,3 +1,6 @@
+import { drawStoryPicture, type StoryArt } from '../render/storyPicture.ts';
+import { text, line } from '../render/primitives.ts';
+import { GOLD, PAPER } from '../render/cover.ts';
 import type { StillKey } from '../render/stills.ts';
 import type { Controller } from './router.ts';
 import type { Save } from './save.ts';
@@ -84,7 +87,9 @@ export type StoryController = Controller & {
   tick(nowMs: number): void;
 };
 
-export function createStoryController(set: StorySet, onDone?: (set: StorySet, nowMs: number) => void): StoryController {
+export function createStoryController(set: StorySet, onDone?: (set: StorySet, nowMs: number) => void,
+  view?: { t: (key: string) => string; art: StoryArt },
+): StoryController {
   let state: StoryState = startStory(set);
   function update(nextState: StoryState, nowMs: number): void {
     if (nextState === state) return;
@@ -93,6 +98,17 @@ export function createStoryController(set: StorySet, onDone?: (set: StorySet, no
   }
 
   return {
+    draw(c) {
+      if (!view || state.kind !== 'card') return;
+      text(c, view.t('menu.story'), 360, 81, 34, PAPER, 'center', true);
+      line(c, 65, 81, 211, 81, '#a48c63', 1.5);
+      line(c, 509, 81, 655, 81, '#a48c63', 1.5);
+      c.save();
+      c.translate(40, 160);
+      drawStoryPicture(c, state.key, view.art);
+      c.restore();
+      line(c, 40, 681, 680, 681, GOLD, 2);
+    },
     get state() { return state; },
     start(nextSet) { state = startStory(nextSet); },
     enter() {},

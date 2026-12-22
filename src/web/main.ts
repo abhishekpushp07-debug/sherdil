@@ -1,3 +1,5 @@
+import { createStoryController } from '../app/story.ts';
+import epilogueArt from '../../art/valley/epilogue.webp';
 import { startupText } from '../app/startup.ts';
 import { createTitleController } from '../app/title.ts';
 import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from '../app/tribute.ts';
@@ -128,7 +130,9 @@ function layout(): void {
 }
 let screen: Screen = { at: 'title' };
 const stills = new Image();
-stills.onload = stills.onerror = () => { if (screen.at === 'story') invalidate(); };
+const epilogue = new Image();
+stills.onload = stills.onerror = epilogue.onload = epilogue.onerror = invalidate;
+epilogue.src = epilogueArt;
 stills.src = prologueArt;
 const campaign = new Image();
 campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief' || (route && top(route.stack) === 'settings')) invalidate(); };
@@ -164,6 +168,8 @@ let autoPaused = false;
 function syncAvailability(): void {
   if (pageAway || landscape || surfaceLost) {
     resetGuard.cancel();
+    storyPointer = undefined;
+    storyCards.cancel(performance.now());
     if (screen.at === 'play') {
       autoPaused = true;
       pause();
@@ -540,10 +546,17 @@ const resetGuard = createResetGuard(() => {
   invalidate();
 });
 applySettings(null, preferences, settingsHooks);
+let storyPointer: number | undefined;
+const storyCards = createStoryController('intro', () => {
+  storyPointer = undefined;
+  route = undefined;
+  invalidate();
+}, { t: L, art: { intro: stills, campaign: epilogue } });
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
+  story: storyCards,
   credits: createCreditsController({ t: L, getPressed }),
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
@@ -602,6 +615,7 @@ function frame(now: number): void {
     c.restore();
     return;
   }
+  if (route && top(route.stack) === 'story') storyCards.tick(now);
   if (route) {
     const id = top(route.stack);
     const layout = SCREENS.find(item => item.id === id)!;
@@ -645,6 +659,7 @@ function frame(now: number): void {
       resetGuard.draw(c, L);
       if (resetGuard.active) invalidate();
     }
+    if (id === 'story' && storyCards.state.kind === 'card' && storyCards.state.pressedAt !== null) invalidate();
     if (showNumbers) drawNumbers(c, layout);
     c.restore();
     if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();
@@ -723,6 +738,19 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveTribute();
     return;
   }
+  if (route && top(route.stack) === 'story') {
+    if (event.kind === 'down' && storyPointer === undefined
+        && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) {
+      storyPointer = event.id;
+      storyCards.down(performance.now());
+    } else if (event.id === storyPointer && (event.kind === 'up' || event.kind === 'cancel')) {
+      storyPointer = undefined;
+      if (event.kind === 'up') storyCards.up(performance.now());
+      else storyCards.cancel(performance.now());
+    }
+    invalidate();
+    return;
+  }
   if (route && top(route.stack) === 'settings') {
     const now = performance.now();
     if (route.changedAt === undefined || now - route.changedAt < FADE_MS) return;
@@ -750,6 +778,15 @@ addEventListener('keydown', (e) => {
   unlockAudio();
   if (route && top(route.stack) === 'tribute') {
     if (!e.repeat && !landscape && !pageAway && !surfaceLost && (e.key === 'Enter' || e.key === ' ')) leaveTribute();
+    return;
+  }
+  if (route && top(route.stack) === 'story' && (e.key === ' ' || e.key === 'Enter')) {
+    if (!e.repeat && !landscape && !pageAway && !surfaceLost && storyPointer === undefined) {
+      const time = performance.now();
+      storyCards.down(time);
+      storyCards.up(time);
+      invalidate();
+    }
     return;
   }
   if (route && (e.key === 'Escape' || e.key === 'GoBack') && !e.repeat) {
