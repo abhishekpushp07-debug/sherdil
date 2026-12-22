@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, Color } from 'three';
-import type { Parts } from './object-geometry.ts';
+import { BufferAttribute, BufferGeometry, Color, PlaneGeometry } from 'three';
+import { grain, part, type Paint, type Parts } from './object-geometry.ts';
 
 // Axle offset, radius and colour of the band leading to this ring.
 // The shoulder turns over a steel rim with a recessed dish and exposed cap.
@@ -43,4 +43,33 @@ export function wheel(parts: Parts, side: number, z: number, r: number) {
   geometry.setAttribute('normal',new BufferAttribute(new Float32Array(normal),3));
   geometry.setAttribute('color',new BufferAttribute(new Float32Array(colour),3));
   parts.push(geometry);
+}
+
+// Follow the tyre crown with a rolled steel lip and a little clearance
+// for jounce. All dimensions are fractions of the obstacle radius.
+export function guard(parts: Parts, side: number, z: number, r: number, paint: Paint) {
+  const arch = new PlaneGeometry(1,1,3,6);
+  const pos = arch.getAttribute('position');
+  const lip = [[.39,.275],[.508,.273],[.535,.258],[.535,.233]] as const;
+  for (let i = 0; i < pos.count; i++) {
+    const [x,d] = lip[i%4]!, a = (Math.floor(i/4) - 3)*.397;
+    pos.setXYZ(i,side*x*r,(.215+Math.cos(a)*d)*r,(z+side*Math.sin(a)*d)*r);
+  }
+  arch.computeVertexNormals();
+  part(parts,arch,paint);
+
+  // Windblown snow caught at the sidewalls. Bury the perimeter slightly
+  // in the terrain so those edges do not lift off the ground.
+  const bank = new PlaneGeometry(1,1,3,2);
+  const points = bank.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    const col = i%4, row = Math.floor(i/4)-1;
+    const spread = grain(i,z,side,4);
+    const packed = row === 0 && (col === 1 || col === 2);
+    const x = .275+.1*col;
+    points.setXYZ(i, side*x*r, (packed ? .023+spread*.022 : -.008)*r,
+      (z+side*row*(.16+.04*spread))*r);
+  }
+  bank.computeVertexNormals();
+  part(parts,bank,'#a9b7bd');
 }

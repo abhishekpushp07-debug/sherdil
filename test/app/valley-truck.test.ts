@@ -5,14 +5,14 @@ import { release } from '../../src/render/valley/release.ts';
 
 test('truck: four loaded tyres flatten at the snow and surround inset steel rims', () => {
   const truck = makeTruck(1,2);
-  const pos = truck.geometry.getAttribute('position');
+  const pos = truck.geometry.getAttribute('position'), colour = truck.geometry.getAttribute('color');
   assert.equal(truck.children.length,0);
   assert.ok(pos.count/3 <= 2200);
   for (const side of [-1,1]) for (const center of [-.60,.53]) {
     let front = 0, back = 0, rim = 0, dish = 0;
     for (let i = 0; i < pos.count; i++) {
       const x = side*pos.getX(i)/.96, y = pos.getY(i), z = pos.getZ(i)/.96-center;
-      if (x < .34 || x > .55 || Math.abs(z) > .22) continue;
+      if (x < .34 || x > .55 || Math.abs(z) > .22 || colour.getZ(i) > .26) continue;
       assert.ok(y >= -.001);
       if (y < .001 && x > .445) {
         front = Math.max(front,z);
@@ -24,6 +24,26 @@ test('truck: four loaded tyres flatten at the snow and surround inset steel rims
     }
     assert.ok(front > .043 && back > .043);
     assert.ok(rim > .51 && dish > .48 && dish < rim-.01);
+  }
+  release(truck);
+});
+
+test('truck: wheel arches, packed snow and a cab step meet the chassis on each side', () => {
+  const truck = makeTruck(1,7);
+  const pos = truck.geometry.getAttribute('position'), colour = truck.geometry.getAttribute('color');
+  assert.ok(pos.count/3 <= 2200);
+  for (const side of [-1,1]) {
+    let step = false;
+    const arches = new Set<number>(), snow = new Set<number>();
+    for (let i = 0; i < pos.count; i++) {
+      const x = side*pos.getX(i)/.96, y = pos.getY(i), z = pos.getZ(i)/.96;
+      if (x > .49 && Math.abs(z+.175) < .2 && y > .18 && y < .31) step = true;
+      if (x > .50 && y > .445 && y < .5) arches.add(Math.sign(z));
+      if (x > .46 && y > .01 && y < .05 && colour.getZ(i) > .26) snow.add(Math.sign(z));
+    }
+    assert.ok(step);
+    assert.deepEqual([...arches].sort(),[-1,1]);
+    assert.deepEqual([...snow].sort(),[-1,1]);
   }
   release(truck);
 });

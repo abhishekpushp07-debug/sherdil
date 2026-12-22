@@ -1,7 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, MathUtils, PlaneGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { block, grain, link, object, part, type Paint, type Parts } from './object-geometry.ts';
-import { wheel } from './truck-tyres.ts';
+import { guard, wheel } from './truck-tyres.ts';
 
 export { makePost } from './outpost.ts';
 
@@ -44,14 +44,20 @@ export function makeTruck(radius: number, seed: number) {
   };
   block(parts, [0.86 * r, 0.16 * r, 1.66 * r], [0, 0.24 * r, 0], '#242725');
   for (const side of [-1, 1]) {
-    for (const z of [-.60,.53]) wheel(parts,side,z,r);
+    for (const z of [-.60,.53]) {
+      wheel(parts,side,z,r);
+      guard(parts,side,z,r,weathered);
+    }
+    block(parts,[.128*r,.038*r,.355*r],[side*.47*r,.222*r,-.143*r],'#423e34');
+    block(parts,[.088*r,.162*r,.26*r],[side*.447*r,.235*r,.158*r],weathered);
   }
 
+  block(parts,[.84*r,.15*r,.44*r],[0,.377*r,-.24*r],weathered);
   const rounded = (w: number, h: number, d: number, y: number, z: number): void => {
     part(parts, new RoundedBoxGeometry(w * r, h * r, d * r, 1, 0.040 * r).translate(0, y * r, z * r), weathered);
   };
   rounded(0.91, 0.27, 0.42, 0.445, -0.64);
-  const cab = new RoundedBoxGeometry(0.86 * r, 0.48 * r, 0.43 * r, 2, 0.045 * r);
+  const cab = new RoundedBoxGeometry(0.86 * r, 0.48 * r, 0.43 * r, 1, 0.045 * r);
   const cabVertices = cab.getAttribute('position');
   for (let i = 0; i < cabVertices.count; i++) {
     const high = (cabVertices.getY(i) / r + 0.24) / 0.48;
