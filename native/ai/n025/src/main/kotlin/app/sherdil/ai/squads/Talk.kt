@@ -51,6 +51,7 @@ private class Talk(private val world: World, private val squads: Squads, private
 
     private fun shout(foe: Foe, member: Member, squad: Squad, contact: Contact) {
         member.contact = contact
+        squad.learn(contact)
         world.events += Shout(foe.id, squad.id, foe.pos, contact)
         world.events += Event.Noise(foe.id, foe.pos, SquadTable.SHOUT_METRES)
         for (mate in squad.members) {

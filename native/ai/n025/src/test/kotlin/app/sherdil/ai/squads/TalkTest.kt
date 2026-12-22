@@ -10,6 +10,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Zone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class TalkTest {
     private fun shouters(trial: Trial) = trial.all<Shout>().map { (tick, shout) -> tick to shout.who }
@@ -149,5 +150,38 @@ class TalkTest {
         assertEquals(true, hears(rise(90.0, 80.0, 40.0, 40.0, 5.0)))
         assertEquals(true, hears(rise(80.0, 80.0, 21.0, 40.0, 5.0)))
         assertEquals(false, hears(rise(80.0, 80.0, 28.0, 40.0, 5.0)))
+    }
+
+    @Test
+    fun `Squad · nothing is shared without shout or radio`() {
+        // Man 1 shouts. Man 2 is 40 m off, man 3 is a rifleman of another squad at 10 m, and man 4 is in earshot.
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 140.0, 100.0), man(3, 100.0, 110.0), man(4, 110.0, 100.0)), listOf(1, 2, 4), listOf(3))
+        val (own, other) = trial.squads.all.toList()
+
+        // Being alarmed is not telling: a suspicion says nothing to anybody.
+        trial.notices(1, 150.0, 280.0, Notice.SUSPICIOUS)
+        trial.step()
+        assertNull(own.lastKnown)
+
+        trial.notices(1, 150.0, 280.0)
+        trial.step()
+        val contact = Contact(Vec2(150.0, 280.0), seen = 1, message = 1)
+        // The soldier runs on in full view for 30 s. Without a new shout the squad still has the old place.
+        repeat(900) {
+            trial.world.soldier.pos = Vec2(150.0 + it / 30.0, 280.0)
+            trial.saw(1, trial.world.tick)
+            trial.step()
+            assertEquals(contact, own.lastKnown)
+            assertEquals(listOf(contact, null, null, contact), (1L..4L).map { id -> trial.member(id).contact })
+            assertNull(other.lastKnown)
+        }
+        assertEquals(listOf(Alarm.ROUTINE, Alarm.ROUTINE), listOf(trial.alarm(2), trial.alarm(3)))
+        assertEquals(listOf(4L), trial.all<Told>().map { it.second.receiver })
+
+        // The next shout replaces it, also when there is nobody near enough to hear.
+        trial.notices(2, 175.0, 270.0)
+        trial.step()
+        assertEquals(Contact(Vec2(175.0, 270.0), seen = 902, message = 2), own.lastKnown)
+        assertEquals(contact, trial.member(1).contact)
     }
 }

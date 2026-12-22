@@ -50,6 +50,11 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
     var combatTicks = 0
         internal set
 
+    /** Only a shout or a radio report comes through here. Older news never replaces newer news. */
+    internal fun learn(contact: Contact) {
+        if (contact.seen > (lastKnown?.seen ?: -1)) lastKnown = contact
+    }
+
     /** The most alarmed man sets the mood. A squad with nobody left to fight is calm. */
     internal fun settleMood(highest: Alarm) {
         val now = when {
