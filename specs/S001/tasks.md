@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.20 [MAX] [T1] Render sound cues to WAV
 - [x] S001.21 [STD] [T5] Add the hear command
 - [x] S001.22 [STD] [T1] Index the design files
-- [ ] S001.23 [MAX] [T1] Bring AGENTS.md in line with the new tools
+- [x] S001.23 [MAX] [T1] Bring AGENTS.md in line with the new tools
 - [ ] S001.24 [STD] [T1] Guard core2 in the constitution
 - [ ] S001.25 [STD] [T2] Phase gate: Naya plan, naye auzaar
 

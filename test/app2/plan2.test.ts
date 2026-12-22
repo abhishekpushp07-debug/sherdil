@@ -37,3 +37,27 @@ test('plan2: README indexes every design file', () => {
     .filter(path => !indexed.includes(path));
   assert.deepEqual([...missingDocs, ...missingTables].sort(), [], 'Files missing from the design index');
 });
+
+test('plan2: AGENTS names modes and checks', () => {
+  const agents = readFileSync('AGENTS.md', 'utf8');
+  const labels = [...agents.matchAll(/^\| `([^\s`]+)/gm)].map(match => match[1]);
+  for (const label of ['MAX', 'STD', 'YOU', 'SEE:', 'WATCH:', 'HEAR:']) {
+    assert.ok(labels.includes(label), `Missing AGENTS.md label ${label}`);
+  }
+  for (const path of ['specs/S001', 'src/core2']) {
+    assert.ok(agents.includes('`' + path + '`'), `Missing AGENTS.md path ${path}`);
+  }
+
+  const commands = agents.split(/^## Commands\s*$/m)[1]?.split(/^## /m)[0];
+  assert.ok(commands, 'Missing AGENTS.md commands');
+  const scripts: Record<string, unknown> = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
+  for (const command of [
+    'typecheck', 'test:one -- "<name>"', 'build', 'gate', 'validate2', 'score',
+    'see -- <scene>', 'watch -- <scenario> <seconds>', 'hear -- <cue>',
+  ]) {
+    assert.ok(commands.includes('`npm run ' + command + '`'), `Missing AGENTS.md command ${command}`);
+    const name = command.split(' ')[0]!;
+    const script = scripts[name];
+    assert.ok(typeof script === 'string' && script.trim(), `Missing package.json script ${name}`);
+  }
+});
