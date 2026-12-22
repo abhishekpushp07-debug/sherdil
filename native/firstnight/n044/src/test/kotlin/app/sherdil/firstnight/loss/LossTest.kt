@@ -72,7 +72,7 @@ private fun Rules.play(world: World, ticks: Int = 10) = world.also {
 private fun World.shootSoldier(by: Long, weapon: Weapon = Weapon.AK, chance: Double = 1.0) =
     shootAt(this, foe(by)!!, weapon, soldier, chance)
 
-private val WEST_HIT = FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.AK, origin = Vec2(10.0, 30.0), distance = 20.0)
+private val WEST_HIT = FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.AK, origin = Vec2(10.0, 30.0), distance = 20.0, seen = true)
 
 private val BURNT_HUT = Post(HUT, "Signal hut", hp = 0.0, maxHp = 250.0)
 
@@ -147,7 +147,7 @@ class LossTest {
             it.shootSoldier(WEST)
             it.shootSoldier(NORTH, Weapon.PISTOL)
         }
-        val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, origin = Vec2(30.0, 18.0), distance = 12.0)
+        val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, origin = Vec2(30.0, 18.0), distance = 12.0, seen = true)
         assertEquals(north, westFirst.play(yard()).fatalHit)
     }
 
@@ -182,7 +182,7 @@ class LossTest {
             it.soldier.hp = 0.0
             it.events += Event.Kill(WEST, Weapon.KHUKRI, it.soldier.id, it.soldier.pos)
         }.play(yard())
-        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.KHUKRI, origin = null, distance = null), blade.fatalHit)
+        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.KHUKRI, origin = null, distance = null, seen = true), blade.fatalHit)
 
         val unknown = rules {
             it.shootSoldier(WEST)
@@ -217,7 +217,7 @@ class LossTest {
             it.soldier.hp = 0.0
             it.events += Event.Kill(WEST, Weapon.UBGL, it.soldier.id, it.soldier.pos)
         }.play(yard())
-        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.UBGL, origin = null, distance = null), world.fatalHit)
+        assertEquals(FatalHit(WEST, FoeKind.BANDOOKCHI, Weapon.UBGL, origin = null, distance = null, seen = true), world.fatalHit)
     }
 
     @Test
@@ -459,5 +459,61 @@ class LossTest {
         world.soldier[Slot.LONG0] = world.newGun(Weapon.LMG, rounds = 1)
         world.soldier.ammo.add(Calibre.MM762, 100)
         assertEquals(Reason.RELOADING_IN_THE_OPEN, shotOn(100, world, Input(reload = true)).fall.reason)
+    }
+
+    @Test
+    fun `Loss · a man he could see is named with his distance and bearing`() {
+        val report = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(yard()).lossReport(0.0)!!
+        assertEquals(Damage.BULLET, report.damage)
+        assertEquals(Shooter(FoeKind.BANDOOKCHI, distance = 20.0, bearing = -PI / 2), report.shooter)
+    }
+
+    @Test
+    fun `Loss · a hidden man stays hidden and only the kind of damage is told`() {
+        // His round comes through the thin wall, and he steps into the open afterwards.
+        val world = yard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 25.0, 0.3, 10.0)) }
+        rules {
+            it.soldier.hp = 10.0
+            it.shootSoldier(WEST)
+            it.foe(WEST)!!.pos = Vec2(28.0, 30.0)
+            it.visible += WEST
+        }.play(world)
+        val report = world.lossReport(0.0)!!
+        assertEquals(Damage.BULLET, report.damage)
+        assertNull(report.shooter)
+        assertEquals(WEST_HIT.copy(seen = false), world.fatalHit)
+    }
+
+    @Test
+    fun `Loss · a man who dies or leaves on the same tick is still the one he saw`() {
+        val fallen = rules {
+            it.foe(WEST)!!.hp = 1.0
+            it.soldier.hp = 20.0
+            shootAt(it, it.soldier, Weapon.INSAS, it.foe(WEST)!!, chance = 1.0)
+            it.shootSoldier(WEST)
+        }.play(yard())
+        assertEquals(WEST_HIT, fallen.fatalHit)
+
+        val gone = rules { it.soldier.hp = 20.0; it.shootSoldier(WEST); it.foes.clear() }.play(yard())
+        assertEquals(WEST_HIT, gone.fatalHit)
+        assertEquals(FoeKind.BANDOOKCHI, gone.lossReport(0.0)!!.shooter!!.kind)
+    }
+
+    @Test
+    fun `Loss · every weapon has its kind of damage, and a burnt hut or an unknown end has none`() {
+        fun report(weapon: Weapon) = rules {
+            it.soldier.hp = 0.0
+            it.events += Event.Kill(WEST, weapon, it.soldier.id, it.soldier.pos)
+        }.play(yard()).lossReport(0.0)!!
+        assertEquals(Damage.BLADE, report(Weapon.KHUKRI).damage)
+        assertEquals(Damage.BLAST, report(Weapon.ROCKET).damage)
+        assertEquals(Damage.BULLET, report(Weapon.SHOTGUN).damage)
+        assertEquals(Shooter(FoeKind.BANDOOKCHI, distance = null, bearing = null), report(Weapon.KHUKRI).shooter)
+
+        for (end in listOf(rules { it.soldier.hp = 0.0 }, rules { it.fakePost.hp = 0.0 })) {
+            val unknown = end.play(yard()).lossReport(0.0)!!
+            assertNull(unknown.damage)
+            assertNull(unknown.shooter)
+        }
     }
 }

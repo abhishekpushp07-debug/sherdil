@@ -4,6 +4,7 @@ import app.sherdil.rules.Action
 import app.sherdil.rules.Cover
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
@@ -32,16 +33,21 @@ sealed interface Cause {
 }
 
 /**
- * What killed the soldier. The kind is null when the shooter is no longer in the world. The origin is where the fatal
+ * What killed the soldier. The kind is null when the shooter only arrived on that tick. The origin is where the fatal
  * round was fired from, and the distance is in metres. Both are null when no such shot was recorded, as with a blade.
  */
-data class FatalHit(val actor: Long, val kind: FoeKind?, val weapon: Weapon, val origin: Vec2?, val distance: Double?) {
+data class FatalHit(
+    val actor: Long, val kind: FoeKind?, val weapon: Weapon, val origin: Vec2?, val distance: Double?,
+    /** Whether the soldier could see him just before the round was fired. */
+    val seen: Boolean,
+) {
     internal fun digest(into: Digest) = with(into) {
         add(actor)
         add(kind)
         add(weapon)
         addOptional(origin) { add(it) }
         addOptional(distance) { add(it) }
+        add(seen)
     }
 }
 
@@ -90,11 +96,16 @@ private class LossWatch : Part {
     /** Ticks in a row without cover in reach. */
     var openTicks = 0
 
-    /** Taken again on every tick before anyone fires, so copies and fingerprints leave it out. */
+    // These three are taken again on every tick before anyone fires, because cover can break and men can fall or leave
+    // later in it. Copies and fingerprints leave them out.
     var near = emptyList<Cover>()
+    var foes = emptyList<Foe>()
+    var visible = emptyList<Long>()
 
     fun look(world: World) {
         near = world.cover.filter { distance(nearestPoint(it.shape, world.soldier.pos), world.soldier.pos) <= COVER_REACH }
+        foes = world.foes.toList()
+        visible = world.visible.toList()
         openTicks = if (near.isEmpty()) openTicks + 1 else 0
     }
 
@@ -124,16 +135,19 @@ private fun soldierFell(world: World): Cause.SoldierFell {
     val before = world.events.take(end)
     val shot = before.filterIsInstance<Event.Shot>()
         .lastOrNull { it.who == kill.who && it.weapon == kill.weapon && it.target == kill.target }
-    val kind = world.foe(kill.who)?.kind
-    val hit = FatalHit(kill.who, kind, kill.weapon, shot?.from, shot?.let { distance(it.from, kill.at) })
+    val watch = world.watch
+    val hit = FatalHit(
+        kill.who, watch.foes.find { it.id == kill.who }?.kind, kill.weapon,
+        shot?.from, shot?.let { distance(it.from, kill.at) }, seen = kill.who in watch.visible,
+    )
 
-    val cover = world.watch.near.filter { Event.CoverBroken(it.id) !in before }
+    val cover = watch.near.filter { Event.CoverBroken(it.id) !in before }
     val reason = when {
         kill.weapon.type == WeaponClass.LAUNCHER -> Reason.BLAST
         soldier.ducked && hit.origin != null && cover.isNotEmpty() &&
             cover.none { insideArc(it.shape, soldier.pos, hit.origin) } -> Reason.EXPOSED_SIDE
         cover.isEmpty() && reloading(world, after = world.events.drop(end)) -> Reason.RELOADING_IN_THE_OPEN
-        world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
+        watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         else -> null
     }
     return Cause.SoldierFell(soldier.pos, hit, reason)
