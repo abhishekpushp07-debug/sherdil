@@ -1,24 +1,27 @@
 import type { EnemyKind } from '../core/types.ts';
 import type { Lang } from '../core/data/strings.ts';
 
+export const SAVE_KEY = 'sher-choti-save-v1';
+export const BACKUP_KEY = `${SAVE_KEY}-bak`;
+
 export type Save = {
   v: 1;
-  playerId: string | null;
-  lang: Lang;
+  playerId: string | null; // server id once signed in
+  lang: Lang; // Hinglish, Hindi, English
   blood: boolean; sound: boolean; music: boolean; vibrate: boolean;
   birthYear: number | null; adsPersonal: boolean;
-  stars: Record<number, number>;
+  stars: Record<number, number>; // mission id -> best 0..3
   best: Record<number, { seconds: number; kills: number }>;
-  endlessBest: number;
+  endlessBest: number; // seconds
   coins: number;
   totals: { runs: number; wins: number; kills: number; seconds: number; byKind: Record<EnemyKind, number> };
   owned: { uniforms: string[]; guns: string[]; helmets: string[] };
   wearing: { uniform: string; gun: string; helmet: string };
-  medals: Record<string, string>;
+  medals: Record<string, string>; // medal id -> ISO date earned
   daily: { lastDay: string | null; streakDay: number; claims: number };
-  seen: string[];
-  cloudVersion: number;
-  updatedAt: string;
+  seen: string[]; // tutorial lines and enemy introductions already shown
+  cloudVersion: number; // last version the server confirmed
+  updatedAt: string; // ISO time of the last write
 };
 
 export function newSave(): Save {

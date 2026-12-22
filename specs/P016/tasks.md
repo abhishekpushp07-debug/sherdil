@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P016.01 [SOL] [T5] Define the Save type from the format document
+- [x] P016.01 [SOL] [T5] Define the Save type from the format document
 - [ ] P016.02 [SOL] [T1] Add newSave with safe starting values
 - [ ] P016.03 [SOL] [T1] Validate the shape, language and switches
 - [ ] P016.04 [SOL] [T1] Validate coins, endless best and other numbers
