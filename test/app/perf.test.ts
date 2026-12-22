@@ -8,6 +8,7 @@ import { step } from '../../src/core/sim.ts';
 import { fxNew, fxStep, fxWatch, setFxLimits, stainAlpha } from '../../src/render/fx.ts';
 import { planCache } from '../../src/render/plan.ts';
 import { fakeCanvas } from './fake-canvas.ts';
+import { chooseTier, QUALITY } from '../../src/app/quality.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -117,6 +118,18 @@ test('particle cap: a large blast stays at the limit', () => {
   fxStep(fx, hits);
   assert.equal(fx.sparks.length, 0);
   assert.equal(fx.booms.length, 1);
+});
+
+test('quality choose: 8 ms is high, 14 is middle, 22 is low', () => {
+  assert.equal(chooseTier(8), 'high');
+  assert.equal(chooseTier(14), 'middle');
+  assert.equal(chooseTier(22), 'low');
+  assert.equal(chooseTier(11), 'middle');
+  assert.equal(chooseTier(17), 'low');
+  assert.equal(chooseTier(), 'high');
+  assert.equal(chooseTier(Number.NaN), 'high');
+  assert.ok(QUALITY.low.renderScale < QUALITY.middle.renderScale && QUALITY.middle.renderScale < QUALITY.high.renderScale);
+  assert.equal(QUALITY.high.renderScale, 1);
 });
 
 test('memory lists: 18000 ticks of effects stay within limits', () => {
