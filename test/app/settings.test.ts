@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
-import { newSave, type Save } from '../../src/app/save.ts';
+import { decodeSave, newSave, type Save } from '../../src/app/save.ts';
 import { hitTest, SCREENS } from '../../src/app/screens.ts';
-import { actionFor, start, tick, release, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, resetProgress, start, tick, release, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { fxNew, fxStep, PAL, type Ctx } from '../../src/render/draw.ts';
 
@@ -216,4 +216,30 @@ test('settings hold: 3 s', () => {
   assert.deepEqual(release(start(500), 3500), { ...cancelled, fired: true }, 'threshold between frames');
   assert.deepEqual(tick(start(500), 499), cancelled);
   assert.deepEqual(tick(held, Infinity), cancelled);
+});
+
+test('settings reset: keeps prefs', () => {
+  const now = '2025-06-01T11:22:33.000Z';
+  const prefs = {
+    lang: 2, blood: false, sound: false, music: false, vibrate: false,
+    playerId: 'test-player', birthYear: 1988, adsPersonal: true, cloudVersion: 9,
+  } as const;
+  const initial = newSave();
+  const full = {
+    ...initial, ...prefs, stars: { 1: 3 }, best: { 1: { seconds: 180, kills: 14 } }, endlessBest: 32, coins: 77,
+    totals: { runs: 2, wins: 1, seconds: 212, kills: 15, byKind: { ...initial.totals.byKind, sipahi: 15 } },
+    owned: {
+      uniforms: [...initial.owned.uniforms, 'uniform'], guns: [...initial.owned.guns, 'gun'],
+      helmets: [...initial.owned.helmets, 'helmet'],
+    },
+    wearing: { uniform: 'uniform', gun: 'gun', helmet: 'helmet' },
+    medals: { first: '2025-05-30' }, daily: { lastDay: '2025-05-31', streakDay: 2, claims: 2 }, seen: ['intro'],
+  };
+  const before = structuredClone(full);
+  const reset = resetProgress(full, now);
+  assert.deepEqual(reset, { ...newSave(now), ...prefs });
+  assert.deepEqual(decodeSave(JSON.stringify(reset)), { kind: 'ok', save: reset });
+  assert.deepEqual(full, before);
+  assert.notEqual(reset.owned.uniforms, full.owned.uniforms);
+  assert.notEqual(reset.totals.byKind, full.totals.byKind);
 });

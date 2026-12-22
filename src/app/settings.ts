@@ -6,7 +6,7 @@ import type { Fx } from '../render/draw.ts';
 import { PAL } from '../render/primitives.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import type { Command, Controller } from './router.ts';
-import type { Save } from './save.ts';
+import { newSave, type Save } from './save.ts';
 import { SCREENS, type ScreenDef } from './screens.ts';
 
 export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back' | 'reset';
@@ -167,4 +167,9 @@ export function tick(hold: ResetHold, nowMs: number, inside = true): HoldResult 
 // The release can be the first sample at the threshold, between animation frames.
 export function release(hold: ResetHold, nowMs: number, inside = true): HoldResult {
   return { hold: null, fraction: 0, fired: tick(hold, nowMs, inside).fired };
+}
+
+export function resetProgress(save: Save, nowIso: string): Save {
+  const { lang, blood, sound, music, vibrate, playerId, birthYear, adsPersonal, cloudVersion } = save;
+  return { ...newSave(nowIso), lang, blood, sound, music, vibrate, playerId, birthYear, adsPersonal, cloudVersion };
 }
