@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import medals from '../../design/medals.json' with { type: 'json' };
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { newSave } from '../../src/app/save.ts';
-import { drawMedalsScreen, medalCellBox, medalFamily, MEDALS_LIST_BOX, MEDALS_SCROLL_MAX, medalsBackHit,
+import { medalAt, medalTap, drawMedalsScreen, medalCellBox, medalFamily, MEDALS_LIST_BOX, MEDALS_SCROLL_MAX, medalsBackHit,
   medalsPointer, medalsScrollNew, scrollMedals } from '../../src/app/medals-screen.ts';
 import { drawMedalIcon } from '../../src/render/medal-icon.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -75,4 +75,20 @@ test('medals screen: seven drawn badge shapes fit their cells', () => {
     assert.ok(marks.some(mark => mark.colour === '#bacbd0'));
   }
   assert.equal(pictures.size, 7);
+});
+
+test('medals inspect: taps follow scrolled cards but a swipe cannot open one', () => {
+  assert.equal(medalAt(380, 1170, MEDALS_SCROLL_MAX), 'shraddhanjali');
+  assert.equal(medalAt(360, 1170, MEDALS_SCROLL_MAX), null);
+  assert.equal(medalAt(220, 234, 0), null);
+  assert.equal(medalAt(200, 1199, MEDALS_SCROLL_MAX), null);
+  const up = { id: 3, kind: 'up' as const, x: 115, y: 180 };
+  const start = medalsPointer(medalsScrollNew(), { ...up, kind: 'down' });
+  assert.equal(medalTap(start, up), 'pehli_jeet');
+  assert.equal(medalTap(start, { ...up, kind: 'cancel' }), null);
+  assert.equal(medalTap(start, { ...up, id: 2 }), null);
+  assert.equal(medalTap(start, { ...up, x: 160 }), null);
+  const moved = medalsPointer(start, { ...up, kind: 'move', y: 138 });
+  const returned = medalsPointer(moved, { ...up, kind: 'move' });
+  assert.equal(medalTap(returned, up), null);
 });

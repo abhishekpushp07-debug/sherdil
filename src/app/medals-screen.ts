@@ -27,7 +27,7 @@ const cold = '#c4d3dc';
 const deep = '#102535';
 
 export type MedalProgress = Readonly<{ have: number; need: number }>;
-export type MedalScrollState = Readonly<{ offset: number; drag: Readonly<{ id: number; y: number }> | null }>;
+export type MedalScrollState = Readonly<{ offset: number; drag: Readonly<{ id: number; y: number; x: number; origin: number; card: MedalId | null }> | null }>;
 export type MedalScreenOptions = Readonly<{
   scroll?: number;
   backdrop?: HTMLImageElement;
@@ -59,12 +59,14 @@ export function medalsBackHit(x: number, y: number): boolean {
 export function medalsPointer(state: MedalScrollState, event: PagePointer): MedalScrollState {
   const { kind, id, x, y } = event;
   if (kind === 'down') {
-    return !state.drag && contains(MEDALS_LIST_BOX, x, y) ? { ...state, drag: { id, y } } : state;
+    return !state.drag && contains(MEDALS_LIST_BOX, x, y) ? { ...state, drag: { id, x, y, origin: y, card: medalAt(x, y, state.offset) } } : state;
   }
   if (!state.drag || state.drag.id !== id) return state;
   if (kind === 'cancel') return { ...state, drag: null };
   const offset = bounded(state.offset + state.drag.y - y);
-  return { offset, drag: kind === 'up' ? null : { id, y } };
+  const { origin, x: start, card } = state.drag;
+  const moved = Math.hypot(x - start, y - origin) > 14;
+  return { offset, drag: kind === 'up' ? null : { ...state.drag, y, card: moved ? null : card } };
 }
 
 export function medalCellBox(index: number, offset = 0): Box {
@@ -178,4 +180,20 @@ export function drawMedalsScreen(c: Ctx, profile: Profile, t: Label, options: Me
   box(c, back.x, back.y, back.w, back.h, deep, '#67808a', 9);
   fitted(c, t('menu.back'), { x: back.x + 10, y: back.y + 5, w: back.w - 20, h: back.h - 10 }, 26, PAPER, 'center');
   c.restore();
+}
+
+// Select by the same boxes used by the clipped list. A cancelled swipe
+// cannot become a tap even if it finishes on its starting row.
+export function medalAt(x: number, y: number, offset: number): MedalId | null {
+  if (!contains(MEDALS_LIST_BOX, x, y)) return null;
+  const index = Math.floor((y - MEDALS_LIST_BOX.y + bounded(offset)) / stride) * 2
+    + Number(x >= MEDALS_LIST_BOX.x + MEDALS_LIST_BOX.w / 2);
+  return contains(medalCellBox(index, offset), x, y) ? MEDALS[index]?.id ?? null : null;
+}
+
+export function medalTap(state: MedalScrollState, event: PagePointer): MedalId | null {
+  const held = state.drag;
+  if (!held || !held.card || held.id !== event.id || event.kind !== 'up') return null;
+  if (Math.hypot(event.x - held.x, event.y - held.origin) > 14) return null;
+  return medalAt(event.x, event.y, state.offset) === held.card ? held.card : null;
 }
