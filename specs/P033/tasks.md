@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P033.01 [SOL] [T1] Check Sniper numbers against the design
+- [x] P033.01 [SOL] [T1] Check Sniper numbers against the design
 - [ ] P033.02 [SOL] [T1] Test the level 1 firing pattern
 - [ ] P033.03 [SOL] [T1] Test the level 8 firing pattern
 - [ ] P033.04 [SOL] [T1] Test that it waits when nothing is near
