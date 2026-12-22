@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEAD, FULL, LEASH, STICK_OFF, releaseAll, stickDown, stickEvent, stickMove, stickUp, stickVector } from '../../src/app/stick.ts';
+import {
+  DEAD, FULL, LEASH, STICK_OFF, releaseAll, stickDown, stickEvent, stickMove, stickUp, stickVector,
+  type Stick, type StickEvent,
+} from '../../src/app/stick.ts';
 
 const freshStick = () => stickDown(STICK_OFF, 1, 200, 900);
 
@@ -102,4 +105,28 @@ test('stick: left and right sides behave alike', () => {
   const vertical = { mx: 0, my: -40 / FULL };
   assert.deepEqual(stickVector(stickMove(left, 1, 100, 860)), vertical);
   assert.deepEqual(stickVector(stickMove(right, 2, 620, 860)), vertical);
+});
+
+test('stick: synthetic gesture ends clean', () => {
+  const events: readonly StickEvent[] = [
+    { kind: 'down', id: 1, x: 200, y: 900 },
+    { kind: 'move', id: 1, x: 207, y: 900 },
+    { kind: 'move', id: 1, x: 350, y: 900 },
+    { kind: 'move', id: 1, x: 230, y: 900 },
+    { kind: 'down', id: 2, x: 600, y: 1050 },
+    { kind: 'move', id: 2, x: 680, y: 1050 },
+    { kind: 'up', id: 1, x: 230, y: 900 },
+  ];
+  const observed: ReturnType<typeof stickVector>[] = [];
+  const final = events.reduce<Stick>((stick, event) => {
+    const next = stickEvent(stick, event);
+    observed.push(stickVector(next));
+    return next;
+  }, STICK_OFF);
+
+  assert.deepEqual(observed, [
+    { mx: 0, my: 0 }, { mx: 0, my: 0 }, { mx: 1, my: 0 },
+    { mx: -0.5, my: 0 }, { mx: -0.5, my: 0 }, { mx: -0.5, my: 0 }, { mx: 0, my: 0 },
+  ]);
+  assert.equal(final, STICK_OFF);
 });
