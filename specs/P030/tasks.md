@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.04 [SOL] [T1] Combine into coinsForRun
 - [x] P030.05 [SOL] [T1] Keep coins from going negative
 - [x] P030.06 [SOL] [T1] Pay only new stars
-- [ ] P030.07 [SOL] [T1] Pay for an Endless run
+- [x] P030.07 [SOL] [T1] Pay for an Endless run
 - [ ] P030.08 [SOL] [T1] Test the win table for twenty missions
 - [ ] P030.09 [SOL] [T1] Test the loss table for twenty missions
 - [ ] P030.10 [ASTRA] [T1] Add damage per weapon to stats

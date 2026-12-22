@@ -1,3 +1,4 @@
+import { ENDLESS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
 import type { MissionDef } from '../core/types.ts';
 
@@ -18,10 +19,15 @@ export function lossCoins(mission: Pick<MissionDef, 'coins'>): number {
   return nonnegativeCoins(Math.round(mission.coins * 0.2));
 }
 
-export function coinsForRun(mission: Pick<MissionDef, 'coins'>, won: boolean, stars: number, kills: number): number {
+export function coinsForRun(mission: Pick<MissionDef, 'id' | 'coins'>, won: boolean, stars: number, kills: number): number {
+  if (mission.id === ENDLESS.id) return endlessCoins(kills);
   if (!Number.isFinite(mission.coins) || !Number.isFinite(kills) || (won && !Number.isFinite(stars))) return 0;
   const base = won ? winCoins(mission, stars) : lossCoins(mission);
   return nonnegativeCoins(base + killCoins(kills));
+}
+
+export function endlessCoins(kills: number): number {
+  return killCoins(kills);
 }
 
 export function firstStarBonus(previousStars: number, stars: number): number {
