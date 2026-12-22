@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P047.01 [SOL] [T1] Check Top Wala numbers against the design
-- [ ] P047.02 [SOL] [T1] Test its health when it arrives
+- [x] P047.02 [SOL] [T1] Test its health when it arrives
 - [ ] P047.03 [SOL] [T1] Test: it drops a shell on where the soldier
 - [ ] P047.04 [SOL] [T1] Test: it hurts only inside the circle
 - [ ] P047.05 [SOL] [T1] Test its third rule
