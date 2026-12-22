@@ -26,12 +26,20 @@ test('design: every enemy in the code is in design/data.json with the same healt
   for (const k of ENEMY_KINDS) assert.equal(design.enemies.find((e) => e.kind === k)?.hp, ENEMIES[k].hp, k);
 });
 
-test('effects: insas has a fire row', () => {
-  const fire = effects.fire.find(row => row.id === 'insas');
+function checkStreak(id: string) {
+  const fire = effects.fire.find(row => row.id === id);
   assert.ok(fire);
   assert.equal(fire.kind, 'streak');
   assert.ok(Object.hasOwn(PAL, fire.colour));
   assert.ok(fire.size > 0 && fire.life > 0);
+  return fire;
+}
+
+test('effects: insas has a fire row', () => { checkStreak('insas'); });
+
+test('effects: lmg has a fire row', () => {
+  const lmg = checkStreak('lmg');
+  assert.deepEqual(lmg, { ...checkStreak('insas'), id: 'lmg' });
 });
 
 test('effects: insas has a hit row', () => {
