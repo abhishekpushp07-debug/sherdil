@@ -16,6 +16,16 @@ export const PLAYER2 = {
   swap: [0.4, 0.9],
 } as const;
 
+export const NOISE2 = { walk: 6, run: 14, sprint: 20, crouch: 2.5, prone: 1 } as const;
+
+export const SURFACE_NOISE = { ground: 1, snow: 1.2, wood: 1.5, grass: 0.8 } as const;
+
+export const STANCE2 = {
+  stand: { speed: PLAYER2.run, noise: NOISE2.run, sight: 1, accuracy: 1, noticeTime: 1 },
+  crouch: { speed: PLAYER2.crouch, noise: NOISE2.crouch, sight: 0.75, accuracy: 1.15, noticeTime: 2 },
+  prone: { speed: PLAYER2.prone, noise: NOISE2.prone, sight: 0.5, accuracy: 1.3, noticeTime: 4 },
+} as const;
+
 export const FOE_HP = {
   pehredar: 80,
   bandookchi: 100,

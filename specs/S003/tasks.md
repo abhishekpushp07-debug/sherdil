@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
-- [ ] S003.01 [STD] [T1] Give each stance its numbers
+- [x] S003.01 [STD] [T1] Give each stance its numbers
 - [ ] S003.02 [MAX] [T1] Pick walk or run from the stick
 - [ ] S003.03 [STD] [T1] Move slowly crouched and prone
 - [ ] S003.04 [STD] [T1] Sprint at six metres a second
