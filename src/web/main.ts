@@ -1,12 +1,13 @@
 import { drawTurnCard } from '../app/turnCard.ts';
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
 import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
-import { blockGestures, isDev, readScreen, watchContext, watchPage, watchSize } from '../platform/page.ts';
+import { blockGestures, isDev, readScreen, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
-import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick } from '../app/controls.ts';
+import { createControls, movement, setMovementKey } from '../app/controls.ts';
+import { FULL, releaseAll, stickEvent, stickVector, type Stick } from '../app/stick.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
@@ -91,11 +92,20 @@ let world: World | null = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
 let fx: Fx = fxNew(save.blood);
 let controls = createControls();
+let stick: Stick = releaseAll();
+
+function visibleStick() {
+  if (stick.kind === 'off') return null;
+  const { ox, oy } = stick;
+  const { mx, my } = stickVector(stick);
+  return { origin: { x: ox, y: oy }, handle: { x: ox + mx * FULL, y: oy + my * FULL } };
+}
 let pick = -1;
 let guidePending = false;
 
 function resetInput(): void {
-  const id = controls.stick?.pointerId;
+  const id = stick.kind === 'on' ? stick.id : undefined;
+  stick = releaseAll();
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   controls = createControls();
   pick = -1;
@@ -276,10 +286,11 @@ function draw(now: number): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
-    const drawn3d = valley.play(c, world, fx, L, controls.stick, playing);
+    const thumb = visibleStick();
+    const drawn3d = valley.play(c, world, fx, L, thumb, playing);
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
-    if (!drawn3d) drawWorld(c, world, fx, L, controls.stick);
+    if (!drawn3d) drawWorld(c, world, fx, L, thumb);
     if (screen.at === 'paused') {
       box(c, 0, 0, VIEW.w, VIEW.h, '#071522d9');
       text(c, L('pause.title'), 360, 220, 54, PAPER, 'center', true);
@@ -492,7 +503,8 @@ function frame(now: number): void {
 
 function playTick(now: number): 'go' | 'stop' {
   if (!world) return 'stop';
-  const { x: mx, y: my } = movement(controls);
+  const keyboard = movement(controls);
+  const { mx, my } = stick.kind === 'on' ? stickVector(stick) : { mx: keyboard.x, my: keyboard.y };
   const input: Input = { mx, my, pick };
   const was = world.status;
   if (recorder) record(recorder, world, input);
@@ -522,26 +534,16 @@ function playTick(now: number): 'go' | 'stop' {
   return 'go';
 }
 
-canvas.addEventListener('pointerdown', (e) => {
-  if (landscape || pageAway || surfaceLost || e.button !== 0) return;
-  const p = toLogical(view, e.clientX, e.clientY);
-  if (!p || p.x < 0 || p.y < 0 || p.x > VIEW.w || p.y > VIEW.h) return;
-  const hit = buttons.find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
-  if (hit) { activate(hit); return; }
-  if (screen.at === 'play' && world?.status === 'playing' && !controls.stick) {
-    canvas.setPointerCapture(e.pointerId);
-    controls = startStick(controls, e.pointerId, p);
+watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
+  if (landscape || pageAway || surfaceLost) return;
+  if (event.kind === 'down') {
+    const { x, y } = event;
+    if (x < 0 || y < 0 || x > VIEW.w || y > VIEW.h) return;
+    const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    if (hit) { activate(hit); return; }
   }
+  if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
-canvas.addEventListener('pointermove', (e) => {
-  if (controls.stick?.pointerId !== e.pointerId) return;
-  const p = toLogical(view, e.clientX, e.clientY);
-  if (p) controls = moveStick(controls, e.pointerId, p);
-});
-const release = (e: PointerEvent): void => { controls = releaseStick(controls, e.pointerId); };
-canvas.addEventListener('pointerup', release);
-canvas.addEventListener('pointercancel', release);
-canvas.addEventListener('lostpointercapture', release);
 addEventListener('keydown', (e) => {
   if (landscape || pageAway || surfaceLost || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (dev) {
