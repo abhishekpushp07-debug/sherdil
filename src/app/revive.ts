@@ -45,3 +45,12 @@ export async function runRevive(ads: Ads, world: World): Promise<Extract<Offer, 
   }
   return earned && revive(world) ? { kind: 'accepted' } : { kind: 'refused' };
 }
+
+export function offerOutcome(offer: Offer): 'wait' | 'resume' | 'lose' {
+  switch (offer.kind) {
+    case 'accepted': return 'resume';
+    case 'refused': return 'lose';
+    case 'waiting':
+    case 'playing': return 'wait';
+  }
+}

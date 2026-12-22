@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { offerStart, offerTap, offerTick, runRevive, shouldOffer, type Offer } from '../../src/app/revive.ts';
+import { offerOutcome, offerStart, offerTap, offerTick, runRevive, shouldOffer, type Offer } from '../../src/app/revive.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
@@ -99,4 +99,13 @@ test('revive offer: the ring stops while the ad plays', () => {
   const playing = offerTap(offerTick(offerStart(), 4.9), accept);
   assert.equal(playing.kind, 'playing');
   assert.equal(offerTick(playing, 10), playing);
+});
+
+test('revive offer: no thanks goes to lose', () => {
+  const waiting = offerStart();
+  assert.equal(offerOutcome(waiting), 'wait');
+  assert.equal(offerOutcome(offerTap(waiting, accept)), 'wait');
+  assert.equal(offerOutcome(offerTap(waiting, decline)), 'lose');
+  assert.equal(offerOutcome(offerTick(offerStart(), 5)), 'lose');
+  assert.equal(offerOutcome({ kind: 'accepted' }), 'resume');
 });
