@@ -88,6 +88,28 @@ test('valley cast keeps aim steady while ally and foe feet follow sideways or ba
     assert.ok(contacts >= 10);
     assert.ok(slip / contacts < 0.024, `mean planted-foot drift ${slip / contacts} m`);
   }
+  assert.equal(actors[1]!.getObjectByName('uniform')?.visible, true);
   assert.equal(sniper.aimAt, aim);
   assert.equal(sniper.face, Math.PI / 2);
+});
+
+test('valley cast: reassigned foot soldiers shed their old silhouette', () => {
+  const w = world(1), crowd = cast();
+  const actor = (kind: 'sipahi' | 'sniper') => {
+    w.enemies.length = 0;
+    const e = spawn(w, kind, { x: 600, y: 940 }, 0, false);
+    w.tick++;
+    crowd.update(w);
+    const root = crowd.root.getObjectByName('foe-' + e.id)!;
+    const current = root.getObjectByName('uniform')!;
+    assert.ok(current.visible);
+    return { root, current };
+  };
+  const ordinary = actor('sipahi');
+  const ranged = actor('sniper');
+  assert.equal(ordinary.root, ranged.root);
+  assert.notEqual(ordinary.current, ranged.current);
+  assert.equal(ordinary.current.visible, false);
+  assert.equal(actor('sipahi').current, ordinary.current);
+  assert.equal(ranged.current.visible, false);
 });

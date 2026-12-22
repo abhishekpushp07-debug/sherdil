@@ -8,7 +8,7 @@ import { makeSaathi, makeSoldier } from './soldier.ts';
 import { makeMachine } from './objects.ts';
 
 type Role = SaathiKind | 'foe' | 'heavy' | 'bunker' | 'top' | 'drone';
-type Member = { root: Object3D; role: Role; motion?: ReturnType<typeof performer> };
+type Member = { root: Object3D; role: Role; issue?: (kind: EnemyKind) => void; motion?: ReturnType<typeof performer> };
 
 function roleFor(kind: EnemyKind): Role {
   if (kind === 'top' || kind === 'bunker' || kind === 'drone') return kind;
@@ -37,13 +37,14 @@ export function cast(look?: SoldierLook) {
     if (role === 'bunker' || role === 'top' || role === 'drone') return { root: makeMachine(role), role };
     const soldier = role === 'foe' || role === 'heavy' ? makeSoldier(role) : makeSaathi(BAND[role],look);
     const motion = performer(soldier, (id * 0.137) % 2);
-    return { root: motion.root, role, motion };
+    return { root: motion.root, role, motion, issue: soldier.issue };
   }
 
-  function member(id: number, role: Role): Member {
+  function member(id: number, role: Role, kind?: EnemyKind): Member {
     let current = active.get(id);
     if (!current) {
       current = acquire(role, id);
+      if (kind) current.issue?.(kind);
       current.root.visible = true;
       current.root.name = (id < 0 ? 'ally' : role) + '-' + id;
       if (!current.root.parent) root.add(current.root);
@@ -67,7 +68,7 @@ export function cast(look?: SoldierLook) {
     }
     for (const e of w.enemies) {
       if (!ids.has(e.id)) continue;
-      const actor = member(e.id, roleFor(e.kind));
+      const actor = member(e.id, roleFor(e.kind), e.kind);
       if (actor.motion) {
         const aim = e.aimAt;
         const face = aim && (aim.x !== e.pos.x || aim.y !== e.pos.y)
