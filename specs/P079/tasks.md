@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.08 [SOL] [T1] Scale HUD text to 115 percent (repaired)
 - [x] P079.09 [SOL] [T5] Make room for the larger HUD text (repaired)
 - [x] P079.10 [SOL] [T1] Mirror the pause button for left hands
-- [ ] P079.11 [SOL] [T1] Draw and touch the mirrored pause button
+- [x] P079.11 [SOL] [T1] Draw and touch the mirrored pause button (repaired)
 - [ ] P079.12 [SOL] [T1] Write the contrast calculation
 - [ ] P079.13 [SOL] [T1] List every HUD text colour pair
 - [ ] P079.14 [SOL] [T1] Fix the colour pairs that fail contrast
@@ -121,7 +121,7 @@ If stuck: The timer list sits on the left today, so it must move right or they o
 ### P079.11  Draw and touch the mirrored pause button   [SOL] [T1]
 Goal:   With left pause on, the button appears on the left and works there.
 Read:   src/render/hud.ts, src/web/main.ts, src/render/comfort.ts
-Change: src/render/hud.ts, src/web/main.ts, test/app/comfort.test.ts
+Change: src/render/draw.ts, src/render/field-header.ts, src/render/field-panels.ts, src/render/hud-edge.ts, src/render/hud.ts, src/render/navigation.ts, src/render/valley/overlay.ts, src/web/main.ts, test/app/comfort.test.ts
 Do:     1. Write the test "comfort: a left touch pauses when mirrored". 2. Draw the pause button and timer list in drawHud from pauseBoxes(comfort.leftPause). 3. Give hudHit a leftPause argument using the same boxes, and pass the saved value from main.ts. 4. Check the old place no longer pauses when mirrored, and keep the health bar clear.
 Check:  npm run test:one -- "comfort: a left touch"
 Expect: 1 pass, 0 fail

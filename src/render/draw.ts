@@ -475,7 +475,7 @@ export function drawWorld(
   if (showHud) {
     const radioTop = radioTopFor(w.p.pos.y - cam.y, fx.radio !== null);
     if (stick) drawStick(c, stick, radioTop);
-    for (const arrow of arrowList(w, radioTop)) drawHudArrow(c, arrow);
+    for (const arrow of arrowList(w, radioTop, undefined, comfort.leftPause)) drawHudArrow(c, arrow);
     drawHud(c, w, fx, lang, radioTop, comfort);
   }
 }

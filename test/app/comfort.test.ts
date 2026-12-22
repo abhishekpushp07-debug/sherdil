@@ -8,7 +8,8 @@ import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { DEFAULT_COMFORT, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
-import { drawHud, hudSize } from '../../src/render/hud.ts';
+import { drawHud, hudHit, hudSize } from '../../src/render/hud.ts';
+import { screenCue } from '../../src/render/navigation.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('comfort: defaults change nothing', () => {
@@ -124,4 +125,28 @@ test('comfort: left pause mirrors the box', () => {
     assert.equal(mirrorX(mirrorX(x, w, true), w, true), x);
     assert.equal(mirrorX(x, w, false), x);
   }
+});
+
+test('comfort: a left touch pauses when mirrored', () => {
+  const { pause, timers } = pauseBoxes(true);
+  const right = pauseBoxes(false);
+  assert.equal(hudHit(pause.x + 10, pause.y + 10, true), 'pause');
+  assert.equal(hudHit(right.pause.x + 10, right.pause.y + 10, true), null);
+  assert.equal(hudHit(pause.x + 10, pause.y + 10), null);
+  assert.equal(hudHit(right.pause.x + 10, right.pause.y + 10), 'pause');
+
+  const world = createWorld(missionById(10), 71, expectedLoadout(10));
+  world.p.gussa = 5;
+  const { c, marks } = fakeCanvas();
+  drawHud(c, world, fxNew(false), tr(2), null, { ...DEFAULT_COMFORT, leftPause: true });
+  const contains = (target: { x: number; y: number; w: number; h: number }) =>
+    marks.some(mark => mark.mode === 'fill' && mark.path.some(shape => shape.kind === 'box'
+      && shape.x === target.x && shape.y === target.y && shape.w === target.w && shape.h === target.h));
+  assert.ok(contains(pause) && contains(timers));
+  assert.ok(!contains(right.pause) && !contains(right.timers));
+  assert.ok(marks.some(mark => mark.mode === 'fill' && mark.path.some(shape =>
+    shape.kind === 'box' && shape.w === 253 && shape.y === 43 && shape.x + mark.transform.e >= pause.x + pause.w)));
+
+  const cue = screenCue(world, { x: 0, y: 0 }, { x: 360, y: 340 }, { x: -250, y: 340 }, null, Infinity, true);
+  assert.ok(cue && cue.x > timers.x + timers.w);
 });

@@ -8,7 +8,7 @@ import { destination, type Destination } from './destination.ts';
 import { camera, edgeCue, screenCue, type Cue } from './navigation.ts';
 
 type ArrowProjection = { player: Vec; point(pos: Vec): Vec };
-type FieldPlacement = { world: World; player: Vec; radioTop: number | null };
+type FieldPlacement = { world: World; player: Vec; radioTop: number | null; leftPause?: boolean };
 type GoalSymbol = Destination['kind'] | 'target';
 type ArrowKind = { kind: 'goal'; symbol: GoalSymbol } | { kind: 'crate' | 'medical'; pickup: Supply };
 export type HudArrow = Cue & ArrowKind;
@@ -19,7 +19,7 @@ const edgeBounds = { x: 30, y: 180, w: 660, h: 890 };
 export const summitClearance = 202;
 
 export function edgeArrow(screenPoint: Vec, field?: FieldPlacement): Cue | null {
-  return field ? screenCue(field.world, origin, field.player, screenPoint, field.radioTop, edgeBounds.y + edgeBounds.h)
+  return field ? screenCue(field.world, origin, field.player, screenPoint, field.radioTop, edgeBounds.y + edgeBounds.h, field.leftPause)
     : edgeCue(centre, screenPoint, origin, edgeBounds, 0);
 }
 
@@ -28,12 +28,12 @@ export function crateTargets(pickups: readonly Pickup[], soldier: Vec): Pickup[]
     .sort((a, b) => dist2(a.pos, soldier) - dist2(b.pos, soldier)).slice(0, 4);
 }
 
-export function arrowList(w: World, radioTop: number | null = null, projection?: ArrowProjection): HudArrow[] {
+export function arrowList(w: World, radioTop: number | null = null, projection?: ArrowProjection, leftPause = false): HudArrow[] {
   if (w.status !== 'playing') return [];
   const { pos: player } = w.p;
   const cam = projection ? origin : camera(w);
   const toScreen = projection?.point ?? (({ x, y }: Vec) => ({ x: x - cam.x, y: y - cam.y }));
-  const field = { world: w, player: projection?.player ?? toScreen(player), radioTop };
+  const field = { world: w, player: projection?.player ?? toScreen(player), radioTop, leftPause };
   const sightSq = vision(w) ** 2;
   const arrows: HudArrow[] = [];
   const add = (pos: Vec, kind: ArrowKind) => {

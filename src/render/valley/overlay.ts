@@ -42,7 +42,7 @@ export function overlay(c: Ctx, camera: PerspectiveCamera, w: World, fx: Fx, lan
   const sight = vision(w);
   const arrows = arrowList(w, radioTop, {
     player, point: pos => projectGoal(camera, w.p.pos, pos, radioTop ?? 1172, sight),
-  });
+  }, comfort.leftPause);
   const showLocator = !arrows.some(arrow => arrow.kind === 'goal' && nearLocator(arrow));
   if (showLocator) locator(c, w);
   if (stick) drawStick(c, stick, radioTop);

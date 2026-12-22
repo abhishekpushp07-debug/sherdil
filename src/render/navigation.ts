@@ -75,7 +75,12 @@ export function fieldCue(w: World, cam: Vec, goal: Vec, radio: number | boolean 
 }
 
 export function screenCue(w: World, cam: Vec, origin: Vec, goal: Vec, radio: number | boolean | null,
-  maxY = Infinity): Cue | null {
+  maxY = Infinity, leftPause = false): Cue | null {
+  if (leftPause) {
+    const axis = 2 * cam.x + VIEW.w;
+    const cue = screenCue(w, cam, { x: axis - origin.x, y: origin.y }, { x: axis - goal.x, y: goal.y }, radio, maxY);
+    return cue && { ...cue, x: VIEW.w - cue.x, angle: Math.atan2(Math.sin(cue.angle), -Math.cos(cue.angle)) };
+  }
   if (w.status !== 'playing') return null;
   const radioTop = radio === true ? RADIO_TOP : typeof radio === 'number' ? radio : null;
   const bottom = Math.min(radioTop ?? field.y + field.h, maxY + radius);

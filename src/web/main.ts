@@ -613,7 +613,7 @@ function draw(now: number): void {
       const chosen = selection.kind === 'chosen' ? selection.index : pick;
       const elapsed = selection.kind === 'chosen' ? selection.elapsed : Infinity;
       drawCards(c, cardViews, L, chosen, reducedMotion?.matches ? 0 : elapsed);
-      drawPauseButton(c);
+      drawPauseButton(c, save.comfort.leftPause);
       if (selection.kind === 'idle' && pick < 0) {
         if (tutorial.cardArrow) {
           const still = reducedMotion?.matches;
@@ -1390,7 +1390,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       if (action) return pauseAction(action);
     }
     if (screen.at === 'revive') return tapChance(x, y);
-    if (screen.at === 'play' && world && hudHit(x, y) === 'pause') {
+    if (screen.at === 'play' && world && hudHit(x, y, save.comfort.leftPause) === 'pause') {
       uiSound(liveSfx, 'tap');
       return pause();
     }

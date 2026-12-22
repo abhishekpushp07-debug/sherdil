@@ -3,7 +3,7 @@ import { joshNeed } from '../core/data/arsenal.ts';
 import { clamp } from '../core/geom.ts';
 import type { Objective, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
-import { DEFAULT_COMFORT, hudSize, type Comfort } from './comfort.ts';
+import { DEFAULT_COMFORT, hudSize, mirrorX, pauseBoxes, type Comfort } from './comfort.ts';
 import { AMBER, EDGE, MUTED } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
@@ -58,10 +58,10 @@ function drawVitals(c: Ctx, { p, tick }: World, lang: Localize, big: boolean): v
   bar(c, 88, joshFraction(p.xp, p.level), AMBER);
 }
 
-export const PAUSE_BUTTON = { x: 604, y: 8, w: 102, h: 90 } as const;
+export const PAUSE_BUTTON = pauseBoxes(false).pause;
 
 export function drawHeader(c: Ctx, w: World, lang: Localize, comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
-  const { bigText } = comfort;
+  const { bigText, leftPause } = comfort;
   // Keep the vital signs and both objective labels over shade in snow and in tactical view.
   const scrim = c.createLinearGradient(0, 0, 0, 183);
   scrim.addColorStop(0, '#101a17f5');
@@ -71,22 +71,30 @@ export function drawHeader(c: Ctx, w: World, lang: Localize, comfort: Readonly<C
   c.fillStyle = scrim;
   c.fillRect(0, 0, 720, 183);
   line(c, 20, 106, 699, 106, '#c3d0bc42', 1.5);
+  c.save();
+  if (leftPause) c.translate(mirrorX(20, 253, true) - 20, 0);
   drawVitals(c, w, lang, bigText);
-  line(c, 294, 17, 294, 89, EDGE, 1.5);
+  c.restore();
+  const vitalsDivider = mirrorX(294, 0, leftPause);
+  line(c, vitalsDivider, 17, vitalsDivider, 89, EDGE, 1.5);
   const time = missionClock(w);
   const digits = clock(time.seconds);
-  text(c, lang(time.kind === 'remaining' ? 'pause.remaining' : 'brief.time'), 385, 28, hudSize(22, bigText), MUTED, 'center', true);
-  text(c, digits, 385, 70, hudSize(digits.length <= 5 ? 42 : 30, bigText), PAPER, 'center', true);
-  line(c, 475, 17, 475, 89, EDGE, 1.5);
+  const clockX = mirrorX(385, 0, leftPause);
+  text(c, lang(time.kind === 'remaining' ? 'pause.remaining' : 'brief.time'), clockX, 28, hudSize(22, bigText), MUTED, 'center', true);
+  text(c, digits, clockX, 70, hudSize(digits.length <= 5 ? 42 : 30, bigText), PAPER, 'center', true);
+  const killsDivider = mirrorX(475, 0, leftPause);
+  line(c, killsDivider, 17, killsDivider, 89, EDGE, 1.5);
   const kills = String(w.stats.kills);
-  text(c, lang('hud.kills'), 578, 28, hudSize(22, bigText), MUTED, 'right', true);
-  text(c, kills, 578, 70, hudSize(kills.length < 5 ? 36 : 26, bigText), PAPER, 'right', true);
+  const killsX = mirrorX(578, 0, leftPause);
+  const align = leftPause ? 'left' : 'right';
+  text(c, lang('hud.kills'), killsX, 28, hudSize(22, bigText), MUTED, align, true);
+  text(c, kills, killsX, 70, hudSize(kills.length < 5 ? 36 : 26, bigText), PAPER, align, true);
 
-  if (w.status === 'playing') drawPauseButton(c);
+  if (w.status === 'playing') drawPauseButton(c, leftPause);
 }
 
-export function drawPauseButton(c: Ctx): void {
-  const { x, y, w: width, h } = PAUSE_BUTTON;
+export function drawPauseButton(c: Ctx, left = false): void {
+  const { x, y, w: width, h } = pauseBoxes(left).pause;
   box(c, x, y, width, h, '#25352cbd', EDGE, 10);
   for (const offset of [-14, 5]) box(c, x + width / 2 + offset, y + h / 2 - 17, 9, 34, PAPER, undefined, 2);
 }

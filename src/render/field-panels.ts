@@ -2,7 +2,7 @@ import type { Fx } from './draw.ts';
 import { MAX_WEAPON_SLOTS, POWERS, WEAPON_IDS } from '../core/data/arsenal.ts';
 import type { Player, World } from '../core/types.ts';
 import { PAPER } from './cover.ts';
-import { DEFAULT_COMFORT, hudSize, type Comfort } from './comfort.ts';
+import { DEFAULT_COMFORT, hudSize, pauseBoxes, type Comfort } from './comfort.ts';
 import { AMBER, EDGE, PANEL } from './field-ink.ts';
 import { box, disc, line, text, type Ctx } from './primitives.ts';
 
@@ -71,22 +71,24 @@ function powerIcon(c: Ctx, key: TimedPower, x: number, y: number): void {
 
 export function drawPowers(c: Ctx, w: World, lang: Localize, comfort: Readonly<Comfort> = DEFAULT_COMFORT): void {
   const { bigText } = comfort;
+  const { x, y: top, w: width, h: height } = pauseBoxes(comfort.leftPause).timers;
   c.save();
-  let y = 179;
+  let y: number = top;
   for (const { key, seconds, colour, share } of powerRows(w.p)) {
-    const mid = y + 25;
+    const mid = y + height / 2;
     const blink = seconds <= 2 && Math.floor(w.tick / 8) % 2 === 1;
-    box(c, 491, y, 218, 50, PANEL, blink ? colour : EDGE, 8);
-    disc(c, 517, mid, 17, SHADE);
-    powerIcon(c, key, 517, mid);
-    text(c, lang(`hud.power.${key}`), 542, mid - 3, hudSize(26, bigText), PAPER, 'left', true);
-    box(c, 542, y + 39, 109, 4, SHADE, undefined, 2);
-    box(c, 542, y + 39, 109 * share, 4, '#fff', undefined, 2);
+    box(c, x, y, width, height, PANEL, blink ? colour : EDGE, 8);
+    disc(c, x + 26, mid, 17, SHADE);
+    powerIcon(c, key, x + 26, mid);
+    const labelX = x + 51;
+    text(c, lang(`hud.power.${key}`), labelX, mid - 3, hudSize(26, bigText), PAPER, 'left', true);
+    box(c, labelX, y + 39, 109, 4, SHADE, undefined, 2);
+    box(c, labelX, y + 39, 109 * share, 4, '#fff', undefined, 2);
 
-    const timerX = 681;
+    const timerX = x + 190;
     disc(c, timerX, mid, 18, SHADE, EDGE, 2);
     text(c, `${seconds}`, timerX, mid, hudSize(23, bigText), colour, 'center', true);
-    y += 56;
+    y += height + 6;
   }
   c.restore();
 }
