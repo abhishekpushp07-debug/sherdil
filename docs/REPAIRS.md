@@ -186,3 +186,5 @@ P027.22 | missing file | was: test/app/progress.test.ts | now: test/app/progress
 P027.23 | missing file | was: test/app/progress.test.ts | now: test/app/progress-sweep.test.ts. Keep complete campaign sweeps separate from the single-mission progression fixtures.
 
 P027.24 | missing file | was: test/app/progress.test.ts | now: test/app/progress-sweep.test.ts. Keep complete campaign sweeps separate from the single-mission progression fixtures.
+
+P028.11 | missing file | was: src/core/data/strings.ts, test/app/tutorial.test.ts | now: src/core/data/strings.ts, test/app/tutorial-words.test.ts. Keep translation coverage independent of prompt timing.

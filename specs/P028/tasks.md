@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.08 [SOL] [T1] Trigger the josh line
 - [x] P028.09 [SOL] [T1] Trigger the cover line
 - [x] P028.10 [SOL] [T1] Trigger the red warning line
-- [ ] P028.11 [SOL] [T1] Add the first four enemy lines
+- [x] P028.11 [SOL] [T1] Add the first four enemy lines (repaired)
 - [ ] P028.12 [SOL] [T1] Add the other four enemy lines
 - [ ] P028.13 [SOL] [T1] Trigger first-sight enemy lines
 - [ ] P028.14 [SOL] [T1] Queue two new kinds in turn
@@ -121,7 +121,7 @@ If stuck: A replaced prompt counts as seen, so do not add it back.
 ### P028.11  Add the first four enemy lines   [SOL] [T1]
 Goal:   Four enemy kinds have a first-sight line in three languages.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/tutorial.test.ts
+Change: src/core/data/strings.ts, test/app/tutorial-words.test.ts
 Do:     1. Write the test "tutorial: the first four enemy lines have three languages". 2. Add foe.sipahi saying walk away and let the gun work, foe.tez saying keep moving. 3. Add foe.bhaari saying lead him away from the crowd, foe.bunker saying attack from behind. 4. Keep each under 60 characters.
 Check:  npm run test:one -- "tutorial: the first four"
 Expect: 1 pass, 0 fail.

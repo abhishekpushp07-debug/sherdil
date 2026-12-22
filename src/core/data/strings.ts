@@ -270,6 +270,10 @@ export const STRINGS: Record<string, Row> = {
   'tut.josh': ['Narangi josh uthao. Bar bhara to nayi power.', 'नारंगी जोश उठाओ। बार भरा तो नई पावर।', 'Pick up the orange josh. Fill the bar for a new power.'],
   'tut.cover': ['Patthar ke peeche unki goli nahi lagti. Tumhari goli sab paar karti hai.', 'पत्थर के पीछे उनकी गोली नहीं लगती। तुम्हारी गोली सब पार करती है।', 'Behind a rock their bullets cannot reach you. Yours pass over everything.'],
   'tut.red': ['Laal ghera ya laal line dikhe to hat jao.', 'लाल घेरा या लाल लाइन दिखे तो हट जाओ।', 'Step away from any red circle or red line.'],
+  'foe.sipahi': ['Aam Sipahi. Peeche hato, goli khud chalegi.', 'आम सिपाही। पीछे हटें, गोली अपने आप चलेगी।', 'Foot Soldier. Back away and let auto-fire work.'],
+  'foe.tez': ['Tez Wala. Chalte raho.', 'तेज़ वाला। चलते रहें।', 'Runner. Keep moving.'],
+  'foe.bhaari': ['Bhaari Wala. Use baaki dushmanon se door le jao.', 'भारी वाला। उसे बाकी दुश्मनों से दूर ले जाएँ।', 'Heavy. Draw it away from the other enemies.'],
+  'foe.bunker': ['Bunker Wala. Ghoom kar peeche se vaar karo.', 'बंकर वाला। घूमकर पीछे से वार करें।', 'Bunker. Circle around to fire from behind.'],
 
   'm1.name': ['Chowki Bachao', 'चौकी बचाओ', 'Save the Post'], 'm1.brief': ['Neeche wali chowki par hamla. 3 minute bache raho.', 'नीचे वाली चौकी पर हमला। 3 मिनट बचे रहो।', 'The lower post is under attack. Survive 3 minutes.'],
   'm1.start': ['Chowki par hamla! Ghera mat banne dena.', 'चौकी पर हमला! घेरा मत बनने देना।', 'Post under attack! Do not let them ring you.'], 'm1.mid': ['Aadha waqt nikal gaya. Tike raho.', 'आधा वक़्त निकल गया। टिके रहो।', 'Halfway. Hold on.'],

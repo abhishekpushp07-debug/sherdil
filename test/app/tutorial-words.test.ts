@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { STRINGS } from '../../src/core/data/strings.ts';
+
+function checkWords(key: string, maxLength = Infinity): void {
+  const lines = STRINGS[key];
+  assert.ok(lines, key);
+  assert.equal(lines.length, 3, key);
+  for (const line of lines) {
+    assert.ok(line.trim(), key);
+    assert.ok(line.length <= maxLength, `${key}: ${line}`);
+  }
+}
+
+test('tutorial: the first four enemy lines have three languages', () => {
+  for (const kind of ['sipahi', 'tez', 'bhaari', 'bunker']) checkWords(`foe.${kind}`, 59);
+});
