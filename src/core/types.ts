@@ -212,6 +212,7 @@ export type HurtBy = 'touch' | 'bullet' | 'sniper' | 'shell' | 'rock';
 export type Stats = {
   hurtBy: Record<HurtBy, number>; kills: number; byKind: Record<EnemyKind, number>;
   damageTaken: number; damageDealt: number; joshCollected: number;
+  /** Damage credited to player weapons for the result screen only. */
   byWeapon: Record<WeaponId, number>;
 };
 /** Script state with elapsed seconds for shells, flares, and rocks, plus indices for the next drop and radio line. */

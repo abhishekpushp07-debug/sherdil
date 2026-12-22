@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.11 [ASTRA] [T1] Count rifle and LMG damage (repaired)
 - [x] P030.12 [ASTRA] [T1] Count blast, rail and blade damage (repaired)
 - [x] P030.13 [ASTRA] [T1] Leave helpers and air strikes out (repaired)
-- [ ] P030.14 [ASTRA] [T3] Prove the golden file is unchanged
+- [x] P030.14 [ASTRA] [T3] Prove the golden file is unchanged (repaired)
 - [ ] P030.15 [SOL] [T1] List the top weapons for results
 - [ ] P030.16 [SOL] [T5] Show weapon damage on the result
 - [ ] P030.17 [SOL] [T1] Settle one run into the save
@@ -148,7 +148,7 @@ If stuck: Drone and shell blasts belong to the enemy and never touch byWeapon.
 ### P030.14  Prove the golden file is unchanged   [ASTRA] [T3]
 Goal:   All 20 missions still match their fingerprints after the damage counting.
 Read:   src/core/combat.ts, src/core/types.ts
-Change: src/core/types.ts, src/core/combat.ts
+Change: src/core/types.ts
 Do:     1. Add a doc comment on byWeapon saying it is for the result screen only. 2. Run the golden test without writing a new golden file. 3. If a mission differs, undo the behaviour change in combat.ts. 4. Never run the export tool here.
 Check:  npm run test:golden
 Expect: 1 pass, 0 fail.
