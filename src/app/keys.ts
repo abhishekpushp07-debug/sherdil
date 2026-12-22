@@ -30,3 +30,11 @@ export function padVector(axes: readonly number[]): { x: number; y: number } {
   const divisor = Math.max(1, magnitude);
   return { x: x / divisor || 0, y: y / divisor || 0 };
 }
+
+type MoveVector = { x: number; y: number };
+
+export function moveFrom(touch: MoveVector | null, keys: MoveVector, pad: MoveVector): MoveVector {
+  if (touch !== null) return touch;
+  if (keys.x !== 0 || keys.y !== 0) return keys;
+  return pad;
+}

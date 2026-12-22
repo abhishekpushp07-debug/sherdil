@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clearKeys, keyVector, padVector } from '../../src/app/keys.ts';
+import { clearKeys, keyVector, moveFrom, padVector } from '../../src/app/keys.ts';
 
 test('keys: arrows and WASD give a vector', () => {
   assert.deepEqual(keyVector(new Set(['ArrowRight'])), { x: 1, y: 0 });
@@ -36,4 +36,15 @@ test('keys: gamepad stick has a dead zone', () => {
   const large = padVector([Number.MAX_VALUE, -Number.MAX_VALUE]);
   assert.ok(large.x > 0 && large.y < 0);
   assert.ok(Math.abs(Math.hypot(large.x, large.y) - 1) < 1e-12);
+});
+
+test('keys: touch beats keys beats gamepad', () => {
+  const touch = { x: 0.25, y: 0.5 };
+  const keys = { x: 0, y: -1 };
+  const pad = { x: -0.5, y: 0.2 };
+  const neutral = { x: 0, y: 0 };
+  assert.deepEqual(moveFrom(touch, keys, pad), touch);
+  assert.deepEqual(moveFrom(null, keys, pad), keys);
+  assert.deepEqual(moveFrom(null, neutral, pad), pad);
+  assert.deepEqual(moveFrom(neutral, keys, pad), neutral);
 });
