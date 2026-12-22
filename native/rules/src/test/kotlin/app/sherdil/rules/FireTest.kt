@@ -150,4 +150,48 @@ class FireTest {
         }
         assertEquals(Slot.SIDE, stowed.soldier.hand)
     }
+
+    /** Ticks of settling until he is ready. The target is set by hand, so nothing but the settling is at work. */
+    private fun World.ticksToReady() = (1..99).first { settle(this); soldier.ready }
+
+    @Test
+    fun `Fire · settle delays the first shot`() {
+        for ((weapon, ticks) in listOf(
+            Weapon.PISTOL to 6, Weapon.SMG to 7, Weapon.SHOTGUN to 8, Weapon.INSAS to 11, Weapon.AK to 12, Weapon.CARBINE to 8,
+            Weapon.LMG to 18, Weapon.DMR to 23, Weapon.SNIPER to 48, Weapon.UBGL to 15, Weapon.ROCKET to 27,
+        )) {
+            val world = lane()
+            world.soldier[Slot.LONG0] = world.newGun(weapon)
+            world.soldier.aim.target = 5
+            assertEquals(ticks, world.ticksToReady(), weapon.id)
+        }
+        assertEquals(11, lane().shots(20).first())
+        assertEquals(6, lane().apply { soldier.hand = Slot.SIDE }.shots(20).first())
+    }
+
+    @Test
+    fun `Fire · looking away or losing his hands starts the settling again`() {
+        val world = lane()
+        val soldier = world.soldier
+        fun settled() = world.apply { soldier.aim.target = 5 }.ticksToReady()
+        assertEquals(11, settled())
+        settle(world)
+        assertTrue(soldier.ready, "He stays ready on the same target")
+        val interruptions: Map<String, () -> Unit> = mapOf(
+            "another target" to { soldier.aim.target = 6; settle(world) },
+            "no target" to { soldier.aim.target = null; settle(world) },
+            "a roll" to { soldier.action = Action.Roll(0.0, 1); settle(world); soldier.action = null },
+            "a change of stance" to { soldier.change = StanceChange(Stance.CROUCH, 1); settle(world); soldier.change = null },
+            "a sprint" to { soldier.gait = Gait.SPRINT; settle(world); soldier.gait = Gait.STILL },
+        )
+        for ((name, interrupt) in interruptions) {
+            interrupt()
+            assertFalse(soldier.ready, name)
+            assertEquals(11, settled(), "After $name")
+        }
+        soldier.aim.target = 6
+        assertFalse(soldier.ready, "A new target is never ready before its settling")
+        repeat(5) { settle(world) }
+        assertEquals(11, settled(), "Back to the first target half way through the second")
+    }
 }
