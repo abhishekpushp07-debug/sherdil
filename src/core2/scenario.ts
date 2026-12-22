@@ -14,14 +14,18 @@ export type Scenario2 = {
 };
 
 function onMap({ x, y }: Vec2, { w, h }: Scenario2['size']): boolean {
-  return Number.isFinite(w) && Number.isFinite(h) && x >= 0 && y >= 0 && x <= w && y <= h;
+  return x >= 0 && y >= 0 && x <= w && y <= h;
+}
+
+function positiveFinite(value: number): boolean {
+  return Number.isFinite(value) && value > 0;
 }
 
 // x and y locate the top-left corner of a box or the centre of a circle.
 function coverProblem({ id, shape }: Cover, size: Scenario2['size']): string | undefined {
   const { x, y } = shape;
   const dimensions = shape.kind === 'circle' ? [shape.r] : [shape.w, shape.h];
-  if (dimensions.some((value) => !Number.isFinite(value) || value < 0)) {
+  if (!dimensions.every(positiveFinite)) {
     return `Cover ${id} has invalid dimensions`;
   }
   const first = shape.kind === 'circle' ? { x: x - shape.r, y: y - shape.r } : { x, y };
@@ -33,11 +37,13 @@ function coverProblem({ id, shape }: Cover, size: Scenario2['size']): string | u
 function contains(shape: Shape, point: Vec2): boolean {
   const dx = point.x - shape.x;
   const dy = point.y - shape.y;
-  if (shape.kind === 'circle') return Math.hypot(dx, dy) <= shape.r;
+  if (shape.kind === 'circle') return dx * dx + dy * dy <= shape.r * shape.r;
   return dx >= 0 && dy >= 0 && dx <= shape.w && dy <= shape.h;
 }
 
 export function checkScenario(s: Scenario2): string[] {
+  if (!positiveFinite(s.size.w) || !positiveFinite(s.size.h)) return ['Map has invalid dimensions'];
+
   const problems: string[] = [];
   const ids = new Set<number>();
   for (const { id } of [...s.cover, ...s.items, ...s.foes]) {
@@ -45,11 +51,13 @@ export function checkScenario(s: Scenario2): string[] {
     ids.add(id);
   }
 
+  const soldierOnMap = onMap(s.soldier, s.size);
+  if (!soldierOnMap) problems.push('Soldier starts outside the map');
   let startCover: Cover | undefined;
   for (const cover of s.cover) {
     const problem = coverProblem(cover, s.size);
     if (problem) problems.push(problem);
-    else if (!startCover && contains(cover.shape, s.soldier)) startCover = cover;
+    else if (soldierOnMap && !startCover && contains(cover.shape, s.soldier)) startCover = cover;
   }
   for (const item of s.items) {
     if (!onMap(item.pos, s.size)) problems.push(`Item ${item.id} is outside the map`);

@@ -54,6 +54,7 @@ Do:     1. Write the test "scenario: cover outside the map is refused": on a 20x
 Check:  npm run test:one -- "scenario: cover outside the map is refused"
 Expect: 1 pass, 0 fail
 If stuck: Keep Scenario2 plain data, so a scenario file is one constant.
+Note: Circle containment uses squared distance. Map and cover dimensions must be finite and positive, and the soldier must start within the map.
 
 ### S002.04  Add the range scenario   [STD] [T1]
 Goal:   The register names "range", a valid scenario with three foes at 15, 45 and 90 metres.
