@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P061.07 [SOL] [T1] Check the four strings
 - [x] P061.08 [SOL] [T1] Test the brief for this mission
 - [x] P061.09 [SOL] [T1] Test the stars here (repaired)
-- [ ] P061.10 [SOL] [T1] Test the reward on first win
+- [x] P061.10 [SOL] [T1] Test the reward on first win (repaired)
 - [ ] P061.11 [SOL] [T1] Test the coins paid
 - [ ] P061.12 [SOL] [T1] Test which record board it posts to
 - [ ] P061.13 [SOL] [T1] Choose its music
@@ -112,7 +112,7 @@ If stuck: On fixed-clock missions the second star is kills, not time.
 ### P061.10  Test the reward on first win   [SOL] [T1]
 Goal:   A test proves the first win of mission 10 opens its reward once.
 Read:   src/app/progress.ts, src/core/data/missions.ts
-Change: test/app/progress.test.ts
+Change: test/rules/mission-10-results.test.ts
 Do:     1. Write the test "progress: m10 reward". 2. Apply a winning result to a save that has won missions 1 to 9. 3. Assert the unlocked list holds this reward; apply again and assert the list is empty.
 Check:  npm run test:one -- "progress: m10 reward"
 Expect: 1 pass, 0 fail
