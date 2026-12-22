@@ -36,11 +36,13 @@ class IsolationTest {
     @Test
     fun `World · two runs side by side stay apart`() {
         val range = SCENARIOS.getValue("range")()
-        fun solo(seed: Long) = range.run(seed, Rules.BASE, randomPilot(seed), maxTicks = 300).fingerprint
+        val rules = Rules.BASE.with(Stage.AI) { it.foes[0].heading += it.rng.next() }
+        // The solo runs come first, so state that leaks between worlds cannot hide in both.
+        val solo = listOf(3L, 4L).associateWith { range.run(it, rules, randomPilot(it), maxTicks = 300).fingerprint }
         val worlds = listOf(3L, 4L).map { it to range.world(it) }
         val pilots = listOf(randomPilot(3), randomPilot(4))
-        repeat(300) { for ((index, pair) in worlds.withIndex()) Rules.BASE.step(pair.second, pilots[index](pair.second)) }
-        for ((seed, world) in worlds) assertEquals(solo(seed), world.fingerprint(), "seed $seed")
+        repeat(300) { for ((index, pair) in worlds.withIndex()) rules.step(pair.second, pilots[index](pair.second)) }
+        for ((seed, world) in worlds) assertEquals(solo[seed], world.fingerprint(), "seed $seed")
         assertEquals(2, worlds.map { it.second.fingerprint() }.toSet().size)
     }
 }
