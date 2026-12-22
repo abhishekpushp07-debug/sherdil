@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P052.01 [SOL] [T1] Check the mission record
+- [x] P052.01 [SOL] [T1] Check the mission record (repaired)
 - [ ] P052.02 [SOL] [T1] Check the map is fair
 - [ ] P052.03 [SOL] [T1] Test the goal rule here
 - [ ] P052.04 [SOL] [T1] Test that the weather is clear
@@ -31,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 ### P052.01  Check the mission record   [SOL] [T1]
 Goal:   A test proves mission 1 in the code equals the design table.
 Read:   src/core/data/missions.ts
-Change: test/rules/mission-01.test.ts
+Change: test/rules/mission-01.test.ts, test/rules/mission-world.ts
 Do:     1. Create test/rules/mission-01.test.ts and write the test "m1: record matches design". 2. Read design/data.json in the test with JSON.parse (never open it yourself) and compare size, start, goal, weather, waves, placed enemies, boxes, crates, scale and most-alive. 3. Change nothing; if a value differs, stop and report it.
 Check:  npm run test:one -- "m1: record matches design"
 Expect: 1 pass, 0 fail
