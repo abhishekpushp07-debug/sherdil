@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.10 [SOL] [T5] Draw the small slot icon
 - [x] P031.11 [SOL] [T1] Check its cards level by level
 - [x] P031.12 [SOL] [T1] Describe the firing effect as data
-- [ ] P031.13 [SOL] [T1] Describe the hit effect as data
+- [x] P031.13 [SOL] [T1] Describe the hit effect as data
 - [ ] P031.14 [SOL] [T1] Map the firing sound
 - [ ] P031.15 [SOL] [T1] Map the impact sound
 - [ ] P031.16 [SOL] [T1] Decide the vibration

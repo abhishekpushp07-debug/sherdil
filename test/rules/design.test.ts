@@ -23,3 +23,8 @@ test('effects: insas has a fire row', () => {
   assert.ok(Object.hasOwn(PAL, fire.colour));
   assert.ok(fire.size > 0 && fire.life > 0);
 });
+
+test('effects: insas has a hit row', () => {
+  const hit = effects.hit.find(row => row.id === 'insas');
+  assert.deepEqual(hit, { id: 'insas', flash: 'white', flashFrames: 2, push: 2, blast: false });
+});

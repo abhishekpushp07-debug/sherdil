@@ -2,6 +2,8 @@
  "fire": [
   { "id": "insas", "kind": "streak", "colour": "josh", "size": 5, "life": 0.034 }
  ],
- "hit": [],
+ "hit": [
+  { "id": "insas", "flash": "white", "flashFrames": 2, "push": 2, "blast": false }
+ ],
  "fall": []
 }
