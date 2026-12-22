@@ -1,4 +1,5 @@
 import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
+import type { EnemyKind } from '../../core/types.ts';
 import type { SoldierLook } from '../draw.ts';
 import { type Cloth, fabric, fieldCloth, fieldGear, snowFabric } from './soldier-gear.ts';
 import { tailor, type Tailor } from './soldier-mesh.ts';
@@ -84,14 +85,14 @@ const patterns = new Map<string | number, BufferGeometry>();
 const surfaces = new Map<boolean, MeshStandardMaterial>();
 let weave: ReturnType<typeof fabric> | undefined;
 
-function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth) {
-  const key = cloth ? `${band ?? role}/${cloth.body}/${cloth.olive}/${cloth.web}` : band ?? role;
+function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, scope = false) {
+  const key = cloth ? `${band ?? role}/${scope}/${cloth.body}/${cloth.olive}/${cloth.web}` : band ?? role;
   const existing = patterns.get(key);
   if (existing) return existing;
   const cut = tailor(r.bones, role === 'hero', role === 'ally');
   uniform(cut, r, role, cloth);
   fieldGear(cut, r, role, band, cloth);
-  weapon(cut, r, role === 'foe');
+  weapon(cut, r, role === 'foe' && !scope, scope);
   const geometry = cut.geometry();
   patterns.set(key, geometry);
   geometry.addEventListener('dispose', () => patterns.delete(key));
@@ -118,9 +119,30 @@ function soldier(role: Role, band?: number, look?: SoldierLook) {
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
   r.root.add(mesh);
   mesh.bind(new Skeleton(r.bones));
+  // A pooled foot soldier can reappear in a different role. Keep the skeleton
+  // and borrow one shared, bind-space skin per silhouette. Release traverses
+  // inactive skins too, so switching jobs cannot orphan GPU buffers.
+  let active = mesh;
+  let scoped: SkinnedMesh | undefined;
+  function issue(kind: EnemyKind) {
+    if (role !== 'foe') return;
+    if (kind === 'sniper' && !scoped) {
+      const moss = { body: 0x495543, olive: 0x333d30, canvas: 0x484f3e, web: 0x615e49 };
+      scoped = new SkinnedMesh(pattern(rig(false), 'foe', undefined, moss, true), mesh.material);
+      scoped.castShadow = scoped.receiveShadow = true;
+      scoped.boundingSphere = new Sphere(new Vector3(0, .93, 0), 1.55);
+      scoped.bind(mesh.skeleton, mesh.bindMatrix);
+      r.root.add(scoped);
+    }
+    active.visible = false;
+    active.name = '';
+    active = kind === 'sniper' ? scoped! : mesh;
+    active.visible = true;
+    active.name = 'uniform';
+  }
   const pose = movement(r);
   pose(0, 0, 0, false);
-  return { root: r.root, pose, dispose: () => mesh.skeleton.dispose() };
+  return { root: r.root, pose, issue, dispose: () => mesh.skeleton.dispose() };
 }
 
 export function makeSoldier(role: Role) {

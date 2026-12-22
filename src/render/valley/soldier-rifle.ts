@@ -36,22 +36,26 @@ export function muzzleFlash() {
   return flash;
 }
 
-export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig, compact = false) {
+export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig, compact = false, scope = false) {
   const black = 0x202124, steel = 0x393b3b, stock = 0x474438;
   pad(b, black, [0,-0.013,0],[0.047,0.117,0.019],true);
   tube(b,stock,[0,-0.026,0],[0,-0.005,-0.184],0.028);
   tube(b,stock,[0,0.01,0],[0,0.01,-0.175],0.024);
   pad(b,steel,[0,0,-0.263],[0.055,0.076,0.262]);
   tube(b,black,[0,-0.12,-0.201],[0,0,-0.236],0.023);
-  const muzzle = compact ? -.696 : MUZZLE_Z;
-  tube(b,steel,[0,0,-0.387],[0,0,compact ? -.67 : -.83],0.012);
+  const muzzle = compact ? -.696 : scope ? -1.17 : MUZZLE_Z;
+  tube(b,steel,[0,0,-0.387],[0,0,muzzle + .026],0.012);
   pad(b,stock,[0,0.006,-0.495],[0.061,0.06,0.222],true);
   pad(b,black,[0,-0.078,-0.336],[0.042,0.122,0.072]);
   tube(b,black,[0,-0.125,-0.336],[0,-0.201,-0.362],0.029);
   tube(b,black,[0,0,muzzle+.062],[0,0,muzzle],0.02);
   pad(b,steel,[0,0.041,compact ? -.592 : -.666],[0.019,0.085,0.023]);
   pad(b,black,[0,0.055,-0.247],[0.034,0.033,0.107]);
-  if (!compact) tube(b,black,[0,0.083,-0.18],[0,0.083,-0.321],0.026);
+  if (scope) {
+    tube(b,black,[0,.088,-.129],[0,.088,-.482],.031);
+    tube(b,steel,[0,.088,-.414],[0,.088,-.505],.045);
+    pad(b,stock,[0,.003,-.68],[.048,.052,.19],true);
+  } else if (!compact) tube(b,black,[0,0.083,-0.18],[0,0.083,-0.321],0.026);
   if (detail) {
     tube(b,steel,[0,0.083,-0.308],[0,0.083,-0.353],0.035);
     tube(b,0x263e44,[0,0.083,-0.351],[0,0.083,-0.356],0.025);

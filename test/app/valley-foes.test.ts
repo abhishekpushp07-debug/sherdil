@@ -40,3 +40,25 @@ test('valley: short rifle reads differently in silhouette without shifting eithe
     }
   }
 });
+
+test('valley: reissued marksman skin keeps the original skeleton and one visible mesh', () => {
+  const figure = makeSoldier('foe');
+  const base = uniform(figure);
+  figure.pose(.8, 1, 0, false);
+  figure.root.position.set(22, 0, 31);
+  figure.root.updateMatrixWorld(true);
+  figure.issue('sniper');
+  const scoped = uniform(figure);
+  assert.ok(front(figure) > 1.15);
+  assert.equal(base.skeleton, scoped.skeleton);
+  assert.equal(base.visible, false);
+  assert.equal(scoped.visible, true);
+  const other = makeSoldier('foe');
+  other.issue('sniper');
+  assert.equal(uniform(other).geometry, scoped.geometry);
+  assert.notEqual(uniform(other).skeleton, scoped.skeleton);
+  figure.issue('sipahi');
+  assert.equal(uniform(figure), base);
+  assert.equal(scoped.visible, false);
+  assert.equal(base.visible, true);
+});
