@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -40,6 +42,21 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
+}
+
+// Audit the actual packaged variants only on request, independently of ordinary unit tests.
+val auditOfflineApks = tasks.register("auditOfflineApks") { group = "verification" }
+androidComponents.onVariants { variant ->
+    val suffix = variant.name.replaceFirstChar { it.uppercase() }
+    val apks = variant.artifacts.get(SingleArtifact.APK)
+    val audit = tasks.register<JavaExec>("audit${suffix}OfflineApk") {
+        inputs.dir(apks)
+        classpath = tasks.named<Test>("test${suffix}UnitTest").get().classpath
+        mainClass.set("app.sherdil.game.OfflineApkKt")
+        val sdk = androidComponents.sdkComponents.sdkDirectory.get().asFile
+        args(sdk.resolve("build-tools/${android.buildToolsVersion}/aapt2"), variant.applicationId.get(), apks.get().asFile)
+    }
+    auditOfflineApks.configure { dependsOn(audit) }
 }
 
 // Report resolved inputs so Studio and the command line can be compared.
