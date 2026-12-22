@@ -12,3 +12,7 @@ export function planePos(center: Readonly<Vec>, angle: number, age: number): Vec
   const distance = 1200 * (age / PLANE_SECONDS - 0.5);
   return { x: center.x + Math.cos(angle) * distance, y: center.y + Math.sin(angle) * distance };
 }
+
+export function tintAlpha(secondsLeft: number): number {
+  return Math.max(0, Math.min(2, secondsLeft)) * 0.06;
+}

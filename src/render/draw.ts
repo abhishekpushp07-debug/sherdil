@@ -7,7 +7,7 @@ import { vision } from '../core/combat.ts';
 import type { Blast, EnemyKind, GameEvent, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
 import { drawHud } from './hud.ts';
-import { planePos, PLANE_OUTLINE, PLANE_SECONDS } from './hudmath.ts';
+import { planePos, PLANE_OUTLINE, PLANE_SECONDS, tintAlpha } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
 import { arrowList } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
@@ -348,7 +348,10 @@ export function drawWorld(
     const dark = w.m.modifiers.night && w.goal.flare <= 0 && p.reveal <= 0;
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, dark ? PAL.night : 'rgba(235,242,247,0.93)');
     c.fillStyle = g; c.fillRect(-20, -20, VIEW.w + 40, VIEW.h + 40);
-  } else if (w.m.modifiers.night) box(c, -20, -20, VIEW.w + 40, VIEW.h + 40, 'rgba(255,240,200,0.10)'); // a flare is up
+  } else if (w.m.modifiers.night) {
+    const warmth = tintAlpha(Math.max(w.goal.flare, p.reveal));
+    box(c, -20, -20, VIEW.w + 40, VIEW.h + 40, `rgba(255,240,200,${warmth})`);
+  }
   if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) { const x = (hash(i, 3) * 900 + w.tick * (6 + hash(i, 5) * 5)) % 900 - 90, y = (hash(i, 9) * 1400 + w.tick * (9 + hash(i, 4) * 6)) % 1400 - 60; line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2); }
   c.restore();
   if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
