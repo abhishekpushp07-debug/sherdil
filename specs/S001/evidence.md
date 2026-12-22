@@ -17,3 +17,6 @@
 - The S001.21 playback confirms the audible WAV `out/hear/music-chowki.wav`.
 
 - First gate attempt stopped during `npm test` with 2,092 of 2,096 passing. Two headless checks read the target list before Chrome published its page. Two inherited wiring checks assumed simulation had only a single untimed path. S001.26 and S001.27 cover these failures before the gate is rerun.
+- S001.26 `capture: waits for a page within the startup deadline` passed. The deterministic test covers empty and non-page target lists, eventual page discovery, and expiry without a page.
+- S001.27 medal and replay wiring checks passed together. Six isolated mutations were rejected, covering missing normal and measured steps, replay recording and carrying order, the stress branch, and final-tick persistence.
+- The second `npm run gate` ended with `GATE PASSED: 6 of 6 checks`. Typecheck and constitution passed, and the build wrote `out/sherdil.html` (4115 KB). The test runs passed 2,097 of 2,097 in `npm test`, 15 of 15 in the separate app2 suite, 1,374 of 1,374 in `npm run test:app`, and 2 of 2 in the selector suite.
