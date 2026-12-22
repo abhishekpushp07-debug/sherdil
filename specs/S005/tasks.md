@@ -7,7 +7,8 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.03 [STD] [T1] Cut hit chance with range (repaired)
 - [x] S005.04 [STD] [T1] Raise chance by lying low (repaired)
 - [x] S005.05 [STD] [T1] Cut chance on hidden targets (repaired)
-- [ ] S005.06 [MAX] [T1] Join the terms into one chance
+- [x] S005.06 [MAX] [T1] Join the terms into one chance (repaired)
+- [ ] S005.26 [STD] [T1] Track resolved soldier velocity for aim
 - [ ] S005.07 [STD] [T1] Give the soldier a gun in hand
 - [ ] S005.08 [MAX] [T1] Grow and recover bloom
 - [ ] S005.09 [STD] [T1] Settle before the first shot
@@ -80,7 +81,7 @@ Criteria: D7.1
 ### S005.06  Join the terms into one chance   [MAX] [T1]
 Goal:   hitChance multiplies the documented terms, clamps to 0.02 to 0.95, and adds 15% from height.
 Read:   src/core2/aim.ts, src/core2/vision.ts, docs/v2/ACCURACY.md
-Change: src/core2/aim.ts, test/core2/aim.test.ts
+Change: src/core2/aim.ts, src/core2/data/index.ts, test/core2/aim.test.ts
 Do:     1. Write the test "aim: hit chance is the documented formula": INSAS crouched still at 45 m gives 0.851; with height 0.95; out of range or hidden gives 0. 2. hitChance = acc x range x stance x move x (1 - bloom) x target, clamped 0.02..0.95; 0 when range or target is 0. 3. heightFactor (vision.ts) multiplies acc and the range boost. 4. Assert a 77.5 m case with and without height.
 Check:  npm run test:one -- "aim: hit chance is the documented formula"
 Expect: 1 pass, 0 fail
@@ -265,3 +266,12 @@ Do:     1. For each success line in spec.md, name the test, capture or file that
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.
+
+### S005.26  Track resolved soldier velocity for aim   [STD] [T1]
+Goal:   A foe aiming at the moving soldier uses his actual velocity in metres per second.
+Read:   src/core2/move.ts, src/core2/aim.ts, src/core2/types.ts
+Change: src/core2/move.ts, test/core2/aim.test.ts
+Do:     1. Write the test "aim: moving target uses resolved velocity". Step a soldier across a foe's view, stop, then push into a wall. Check soldier.vel and the live targetFactor(world, foe, soldier) after each step, keeping the sight ray clear. 2. Set soldier.vel from the final displacement divided by DT2 on every movement tick, including stops and blocked input. 3. A crossing run must reduce the factor to 0.8, and a stop or fully blocked push must restore 1.
+Check:  npm run test:one -- "aim: moving target uses resolved velocity"
+Expect: 1 pass, 0 fail
+If stuck: Copy the starting coordinates before movement mutates pos and include every substep in the displacement.

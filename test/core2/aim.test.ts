@@ -112,3 +112,58 @@ test('aim: target state sets the factor', async () => {
   soldier.vel = { x: 0, y: -2 };
   assert.equal(targetFactor(world, foe, soldier), 0.8);
 });
+
+test('aim: hit chance is the documented formula', async () => {
+  const { hitChance } = await import('../../src/core2/aim.ts');
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const world = createWorld2({ ...range(), size: { w: 200, h: 120 }, cover: [] }, 7);
+  const { soldier } = world;
+  const foe = world.foes[0]!;
+  const { insas } = WEAPONS2;
+  soldier.pos = { x: 10, y: 20 };
+  soldier.gait = 'still';
+  soldier.stance = 'crouch';
+  foe.pos = { x: 55, y: 20 };
+  const hill = { shape: { kind: 'circle', ...soldier.pos, r: 2 }, surface: 'ground', ground: 3 } as const;
+  const chance = (bloom = 0) => hitChance(world, soldier, foe, insas, bloom);
+  const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-12);
+
+  close(chance(), 0.851);
+  world.zones = [hill];
+  assert.equal(chance(), 0.95);
+  soldier.stance = 'stand';
+  close(chance(), 0.74 * 1.15); // Height improves accuracy even inside both optimal ranges.
+
+  foe.pos.x = 87.5;
+  const boostedRange = 1 - 0.65 * (77.5 - 51.75) / (126.5 - 51.75);
+  close(chance(), 0.74 * 1.15 * boostedRange);
+  world.zones = [];
+  close(chance(), 0.74 * 0.675);
+  soldier.stance = 'crouch';
+  soldier.gait = 'walk';
+  foe.posture = 'peek';
+  close(chance(0.2), 0.74 * 0.675 * 1.15 * insas.move * 0.8 * 0.5);
+  assert.equal(chance(0.999), 0.02);
+  soldier.gait = 'sprint';
+  assert.equal(chance(), 0);
+
+  soldier.gait = 'still';
+  for (const action of ['roll', 'climb'] as const) {
+    soldier.action = action;
+    assert.equal(chance(), 0);
+  }
+  soldier.action = 'none';
+  soldier.stance = 'stand';
+  foe.posture = 'open';
+  foe.pos.x = 140;
+  assert.equal(chance(), 0);
+  world.zones = [hill];
+  close(chance(), 0.74 * 1.15 * 0.35);
+  world.zones = [];
+  foe.pos.x = 55;
+  world.cover = [makeCover('brick_wall', { kind: 'box', x: 30, y: 19, w: 1, h: 2 }, 10)];
+  assert.equal(chance(), 0);
+  assert.equal(hitChance(world, foe, soldier, insas), 0);
+  world.cover = [];
+  close(hitChance(world, foe, soldier, insas), 0.74);
+});

@@ -1218,3 +1218,5 @@ S005.03 | missing file | was: no data file was listed for the range tail and cut
 S005.04 | missing file | was: no data file was listed for the running accuracy multiplier | now: allow src/core2/data/index.ts to hold the documented 0.5 multiplier under rule 10.
 
 S005.05 | missing file | was: no data file was listed for the target factors and angle and speed thresholds | now: allow src/core2/data/index.ts to hold the specified factors and thresholds under rule 10, and add optional actor velocity through the types register.
+
+S005.06 | missing file | was: the shared aim table was omitted from Change | now: allow src/core2/data/index.ts to hold the documented 0.02 and 0.95 hit-chance limits under rule 10, preserving the original check.

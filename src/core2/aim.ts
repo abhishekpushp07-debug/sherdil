@@ -1,7 +1,8 @@
-import { angleDiff } from '../core/geom.ts';
-import { AIM_RANGE2, AIM_RUN_FACTOR2, AIM_TARGET2, eyeOf, STANCE2 } from './data/index.ts';
+import { angleDiff, clamp, dist } from '../core/geom.ts';
+import { AIM_CHANCE2, AIM_RANGE2, AIM_RUN_FACTOR2, AIM_TARGET2, eyeOf, STANCE2 } from './data/index.ts';
 import { lineOfSight } from './los.ts';
 import type { Foe, Soldier, Stance, World2 } from './types.ts';
+import { heightFactor } from './vision.ts';
 
 export function rangeFactor(weapon: { r_opt: number; r_max: number }, metres: number, boost = 1): number {
   const { tail, cutoffExtension } = AIM_RANGE2;
@@ -46,4 +47,20 @@ export function targetFactor(world: World2, shooter: Soldier | Foe, target: Sold
   const across = Math.abs(dx * vel.y - dy * vel.x);
   const along = Math.abs(dx * vel.x + dy * vel.y);
   return across > along * crossSlope ? crossing : exposed;
+}
+
+export function hitChance(
+  world: World2, shooter: Soldier | Foe, target: Soldier | Foe,
+  weapon: { acc: number; r_opt: number; r_max: number; move: number }, bloom = 0,
+): number {
+  if ('action' in shooter && shooter.action && shooter.action !== 'none') return 0;
+  const move = moveFactor(weapon, 'gait' in shooter ? shooter.gait : undefined);
+  if (!move) return 0;
+  const height = heightFactor(world, shooter.pos, target.pos);
+  const range = rangeFactor(weapon, dist(shooter.pos, target.pos), height);
+  if (!range) return 0;
+  const exposure = targetFactor(world, shooter, target);
+  if (!exposure) return 0;
+  const chance = weapon.acc * height * range * stanceFactor(shooter.stance) * move * (1 - bloom) * exposure;
+  return clamp(chance, AIM_CHANCE2.min, AIM_CHANCE2.max);
 }
