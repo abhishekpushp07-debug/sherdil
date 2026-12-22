@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.21 [ASTRA] [T5] Bench it in a crowd
 - [x] P033.22 [SOL] [T5] Look at the range pictures
 - [x] P033.23 [SOL] [T5] Write the as-built note
-- [ ] P033.24 [SOL] [T1] Run the izzat check on new text
+- [x] P033.24 [SOL] [T1] Run the izzat check on new text
 - [ ] P033.25 [SOL] [T2] Phase gate: Weapon: Sniper
 
 ### P033.01  Check Sniper numbers against the design   [SOL] [T1]

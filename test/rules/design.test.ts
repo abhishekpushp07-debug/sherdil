@@ -113,3 +113,4 @@ function checkWeaponStrings(id: string): void {
 
 test('izzat: insas strings are clean', () => checkWeaponStrings('insas'));
 test('izzat: lmg strings are clean', () => checkWeaponStrings('lmg'));
+test('izzat: sniper strings are clean', () => checkWeaponStrings('sniper'));
