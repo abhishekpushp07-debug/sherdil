@@ -1,5 +1,5 @@
 import { COVER_KINDS } from './data/index.ts';
-import type { Cover, Foe, Item, Shape, Vec2, World2 } from './types.ts';
+import type { Cover, Foe, Item, Light2, Shape, Vec2, Weather2, World2 } from './types.ts';
 
 type Routine = { k: 'stand' } | { k: 'patrol'; points: Vec2[] };
 type ScenarioFoe = Pick<Foe, 'id' | 'kind' | 'pos'> & { routine: Routine };
@@ -13,6 +13,8 @@ export type Scenario2 = {
   items: Item[];
   foes: ScenarioFoe[];
   objectives: { k: 'reach'; pos: Vec2; r: number }[];
+  weather?: Weather2;
+  lights?: Light2[];
 };
 
 export function explicitScenarioIds(s: Scenario2): number[] {

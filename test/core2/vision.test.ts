@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Scenario2 } from '../../src/core2/scenario.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import type { Zone } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
@@ -56,4 +57,53 @@ test('vision: new worlds have independent environment defaults', () => {
   assert.equal(second.weather, 'clear');
   assert.deepEqual(second.lights, []);
   assert.deepEqual(createWorld2(scenario, 7), second);
+});
+
+test('vision: a world carries weather and lamps', () => {
+  const base = SCENARIOS.range();
+  const lamp = { pos: { x: 20, y: 30 } };
+  const lights = [lamp];
+  const scenario: Scenario2 = { ...base, weather: 'fog', lights };
+  const first = createWorld2(scenario, 7);
+  const second = createWorld2(scenario, 7);
+  const originalLights = [{ pos: { x: 20, y: 30 } }];
+  assert.equal(first.weather, 'fog');
+  assert.equal(second.weather, 'fog');
+  assert.deepEqual(first.lights, originalLights);
+  assert.deepEqual(second.lights, originalLights);
+
+  const [lit] = first.lights;
+  const [repeatLamp] = second.lights;
+  assert.ok(lit && repeatLamp);
+  assert.notEqual(first.lights, lights);
+  assert.notEqual(first.lights, second.lights);
+  assert.notEqual(lit, lamp);
+  assert.notEqual(lit, repeatLamp);
+  assert.notEqual(lit.pos, lamp.pos);
+  assert.notEqual(lit.pos, repeatLamp.pos);
+
+  first.weather = 'night';
+  lit.pos.x = 25;
+  first.lights.push({ pos: { x: 50, y: 60 } });
+  assert.equal(scenario.weather, 'fog');
+  assert.deepEqual(lights, originalLights);
+  assert.equal(second.weather, 'fog');
+  assert.deepEqual(second.lights, originalLights);
+
+  const edited = structuredClone(first);
+  scenario.weather = 'storm';
+  lamp.pos.y = 45;
+  lights.push({ pos: { x: 55, y: 75 } });
+  assert.deepEqual(first, edited);
+  assert.equal(second.weather, 'fog');
+  assert.deepEqual(second.lights, originalLights);
+  const updated = createWorld2(scenario, 7);
+  assert.equal(updated.weather, 'storm');
+  assert.deepEqual(updated.lights, lights);
+
+  const defaults = createWorld2(base, 7);
+  assert.equal(defaults.weather, 'clear');
+  assert.deepEqual(defaults.lights, []);
+  assert.equal(createWorld2({ ...base, lights }, 7).weather, 'clear');
+  assert.deepEqual(createWorld2({ ...base, weather: 'dusk' }, 7).lights, []);
 });
