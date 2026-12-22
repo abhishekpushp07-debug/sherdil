@@ -34,17 +34,17 @@ export function approachCamera({start}: Pick<MissionDef,'start'>) {
 // hidden objectives or live input. The map remains the complete route guide.
 export function surveyLocation(image: HTMLImageElement, mission: MissionDef, reduced: boolean) {
   const {size,obstacles,modifiers} = mission;
-  const sky = atmosphere(image,!modifiers.night);
+  const lens = approachCamera(mission);
+  const {camera} = lens;
+  const sky = atmosphere(image,!modifiers.night,camera.aspect);
+  const plate = sky.scene.background;
   const ground = makeLandscape(size.w/METRE,size.h/METRE,obstacles,modifiers,{reducedMotion:reduced});
   const bridge = missionBridge(mission,ground);
   const cover = missionCover(mission);
   sky.scene.add(ground,cover.root);
   if (bridge) sky.scene.add(bridge);
-  const lens = approachCamera(mission);
-  const {camera} = lens;
   const sight = Math.min(modifiers.blizzard?.vision ?? Infinity,modifiers.night?.vision ?? Infinity);
   sky.light(mission.start,sight,!!modifiers.night,0,!!modifiers.blizzard);
-  const plate = sky.scene.background;
   if (plate instanceof Texture) {
     // Preserve the pitch of the distant ridges in the wider briefing window.
     plate.repeat.set(.62,.62*1.5/camera.aspect);

@@ -43,7 +43,7 @@ function daySky(image: HTMLImageElement, plate: Texture) {
 }
 
 // A fixed distant skyline. Every foreground surface is depth-tested geometry.
-export function atmosphere(image: HTMLImageElement, portrait: boolean) {
+export function atmosphere(image: HTMLImageElement, portrait: boolean, aspect = 9/16) {
   const scene = new Scene();
   const plate = new Texture(image);
   let day: HTMLCanvasElement | null | undefined;
@@ -92,7 +92,7 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     scene.background = afterDusk ? night : limited ? haze : plate;
     const clearNight = afterDusk && !blizzard && !portrait;
     if (clearNight && !pass) {
-      pass = moonlitPass(plate, night);
+      pass = moonlitPass(plate, night, aspect);
       scene.add(pass.mesh);
     }
     if (pass) {

@@ -172,3 +172,19 @@ test('brief footing: the boots meet the local face and keep their contact as the
     release(shot.scene);
   }
 });
+
+test('brief moon: stars and moon remain circular in a landscape inset during the turn', () => {
+  const shot = surveyLocation({} as HTMLImageElement,MISSIONS[4]!,false);
+  const moon = shot.scene.getObjectByName('Moonlit pass');
+  assert.ok(moon instanceof Mesh);
+  const uniforms = moon.material.uniforms;
+  assert.equal(uniforms.skyWidth.value/1280,shot.camera.aspect);
+  const ridge = uniforms.ridge.value;
+  assert.equal(ridge.offset,uniforms.offset.value);
+  shot.at(0);
+  const left = ridge.offset.x;
+  shot.at(4.2);
+  assert.ok(ridge.offset.x-left>.3);
+  shot.dispose();
+  release(shot.scene);
+});
