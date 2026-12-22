@@ -29,10 +29,10 @@ export function flareLight(w: World): number {
   return night ? 1 - flareShade(w.goal.flare, night.flareFor) : 0;
 }
 
-export function streak(i: number, tick: number): { x: number; y: number } {
+export function streak(i: number, seconds: number): { x: number; y: number } {
   return {
-    x: (hash(i, 3) * 900 + tick * (6 + hash(i, 5) * 5)) % 900 - 90,
-    y: (hash(i, 9) * 1400 + tick * (9 + hash(i, 4) * 6)) % 1400 - 60,
+    x: (hash(i, 3) * 900 + seconds * (180 + hash(i, 5) * 150)) % 900 - 90,
+    y: (hash(i, 9) * 1400 + seconds * (270 + hash(i, 4) * 180)) % 1400 - 60,
   };
 }
 

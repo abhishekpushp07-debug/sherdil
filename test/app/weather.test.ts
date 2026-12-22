@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { darkness, streak, warnFill } from '../../src/render/weather.ts';
@@ -28,7 +29,7 @@ test('weather: darkness picks night, storm or flare', () => {
 
 test('weather: snow streaks move down and right', () => {
   const speeds = [0, 1].map(i => {
-    const before = streak(i, 0), after = streak(i, 1);
+    const before = streak(i, 0), after = streak(i, DT);
     const dx = after.x - before.x, dy = after.y - before.y;
     assert.ok(dx >= 6 && dx <= 11);
     assert.ok(dy >= 9 && dy <= 15);
@@ -37,7 +38,7 @@ test('weather: snow streaks move down and right', () => {
   assert.notDeepEqual(speeds[0], speeds[1]);
 
   for (let i = 0; i < 70; i++) {
-    const { x, y } = streak(i, 1800);
+    const { x, y } = streak(i, 60);
     assert.ok(x >= -90 && x < 810 && y >= -60 && y < 1340);
   }
   assert.match(draw, /\bstreak\(/);

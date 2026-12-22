@@ -385,7 +385,7 @@ export function drawWorld(
     box(c, -20, -20, VIEW.w + 40, VIEW.h + 40, `rgba(255,240,200,${warmth})`);
   }
   if (w.m.modifiers.blizzard) for (let i = 0; i < 70; i++) {
-    const { x, y } = streak(i, w.tick);
+    const { x, y } = streak(i, t);
     line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2);
   }
   c.restore();

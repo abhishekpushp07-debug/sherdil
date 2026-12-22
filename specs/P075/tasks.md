@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.10 [SOL] [T5] Fill warning circles as fuses burn (repaired)
 - [x] P075.11 [SOL] [T5] Draw the sniper line to spec (repaired)
 - [x] P075.12 [SOL] [T5] Fade the flare in and out
-- [ ] P075.13 [SOL] [T5] Move blizzard streaks by seconds
+- [x] P075.13 [SOL] [T5] Move blizzard streaks by seconds
 - [ ] P075.14 [SOL] [T5] Pop the result stars one by one
 - [ ] P075.15 [SOL] [T1] Shrink buttons while pressed
 - [ ] P075.16 [SOL] [T1] Animate the card pick
