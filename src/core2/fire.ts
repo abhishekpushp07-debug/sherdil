@@ -158,8 +158,9 @@ export function runGun(world: World2, input: Input2, threshold: number): void {
   // A tapped target can remain selected while hidden. Never fire at a substitute.
   const foe = soldier.hp > 0 && ready(world)
     ? world.foes.find(f => f.id === aim?.target) : undefined;
+  // Only the zero-threshold range diagnostic pins a target beyond automatic acquisition.
   const chance = foe && foe.hp > 0 && !foe.surrendered && world.visible.includes(foe.id)
-    && dist(soldier.pos, foe.pos) <= sightLimit(gun)
+    && (threshold === 0 || dist(soldier.pos, foe.pos) <= sightLimit(gun))
     ? hitChance(world, soldier, foe, WEAPONS2[gun.id], gun.bloom) : 0;
   if (!foe || chance <= 0 || chance < threshold) {
     cadence(gun, false);
