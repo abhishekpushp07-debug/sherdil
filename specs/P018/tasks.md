@@ -29,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.23 [SOL] [T5] Record the cold start baseline
 - [x] P018.24 [SOL] [T1] Prove the launch order
 - [x] P018.26 [SOL] [T5] Keep Devanagari clusters together on the masthead
-- [ ] P018.25 [SOL] [T2] Phase gate: tribute and title
+- [x] P018.25 [SOL] [T2] Phase gate: tribute and title
 
 ### P018.01  Time the three second tribute minimum   [SOL] [T1]
 Goal:   A pure rule says whether the tribute may be left, given the time since it opened.
