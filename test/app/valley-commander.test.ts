@@ -19,15 +19,21 @@ function uniform(root: Object3D) {
   return mesh;
 }
 
-function hasRussetCap(mesh: SkinnedMesh) {
+function dress(mesh: SkinnedMesh) {
   const head = mesh.skeleton.bones.findIndex(bone => bone.name === 'head');
+  const chest = mesh.skeleton.bones.findIndex(bone => bone.name === 'chest');
   const skin = mesh.geometry.getAttribute('skinIndex'), pos = mesh.geometry.getAttribute('position');
   const color = mesh.geometry.getAttribute('color');
+  const details = new Set<string>();
   for (let i = 0; i < pos.count; i++) {
-    if (skin.getX(i) !== head || pos.getY(i) < 1.75) continue;
-    if (color.getX(i) > .25 && color.getX(i) > color.getY(i)*3) return true;
+    const r = color.getX(i), g = color.getY(i), b = color.getZ(i);
+    if (skin.getX(i) === head && pos.getY(i) > 1.75 && r > .25 && r > g*3) details.add('russet cap');
+    if (skin.getX(i) === chest && pos.getY(i) > 1.55 && r > .45 && g > .25 && b < g*.5) {
+      if (pos.getX(i) < -.15) details.add('left bar');
+      if (pos.getX(i) > .15) details.add('right bar');
+    }
   }
-  return false;
+  return details;
 }
 
 test('valley: reusing a Commander rig restores the regular heavy kit and keeps one visible skin', () => {
@@ -39,14 +45,14 @@ test('valley: reusing a Commander rig restores the regular heavy kit and keeps o
   const root = actors.root.getObjectByName('heavy-' + boss.id)!;
   const commander = uniform(root);
   assert.ok(commander.geometry.index!.count / 3 <= 3672);
-  assert.ok(hasRussetCap(commander));
+  assert.deepEqual(dress(commander), new Set(['russet cap', 'left bar', 'right bar']));
   boss.hp = 0;
   const regular = spawn(world, 'bhaari', boss.pos, 0, false);
   actors.update(world);
   assert.equal(actors.root.getObjectByName('heavy-' + regular.id), root);
   const heavy = uniform(root);
   assert.ok(heavy.geometry !== commander.geometry);
-  assert.ok(!hasRussetCap(heavy));
+  assert.equal(dress(heavy).size, 0);
   assert.equal(heavy.material, commander.material);
   assert.equal(heavy.skeleton, commander.skeleton);
   assert.equal(root.scale.x, 1);

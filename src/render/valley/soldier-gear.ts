@@ -315,6 +315,14 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth:
       loft(upperArm,0x4d545e,[[-.121,.117,.143,0,s*.038],[-.059,.126,.144,0,s*.035],
         [.015,.118,.126,0,s*.032],[.06,.082,.089,0,s*.02],[.075,0,0]],.85,true,10);
       loft(upperArm,0x2b313a,[[-.125,.118,.144,0,s*.038],[-.113,.12,.146,0,s*.037]],.78,false,10);
+      if (commander) {
+        // The forward arm lifts its plate a little higher under the vest tab.
+        const x = s*.213, y = s < 0 ? .508 : .495, z = s < 0 ? -.144 : -.113;
+        loft(r.chest,0x353234,[[.416,0,0,0,x],[y-.054,.068,.085,z+.093,x],
+          [y-.014,.074,.085,z+.087,x],[y-.004,.07,.076,z+.091,x],[y,0,0,z+.091,x]],.49,false,10,true);
+        tape(r.chest,0xdfb263,[[x,y-.043,z],[x,y-.016,z],
+          [x,y-.002,z+.013],[x,y+.003,z+.063]],[.111,0,0]);
+      }
     }
     else if (band !== undefined) {
       // Replace the shoulder patch with a soft woven sleeve, sharing the atlas.
