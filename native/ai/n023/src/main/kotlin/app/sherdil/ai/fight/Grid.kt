@@ -34,6 +34,9 @@ class Grid(private val size: Size, cover: List<Cover>) {
     /** One bit for each way out of a cell. */
     private val exits = ByteArray(cells)
 
+    /** Cells with the same number are joined by some way. Zero marks a closed cell. */
+    private val areas = IntArray(cells)
+
     init {
         for (piece in pieces) piece.eachCellNear { cell -> if (piece.touches(centre(cell), centre(cell))) open[cell] = false }
         for (cell in 0 until cells) exits[cell] = (0 until 8).sumOf { way -> if (allows(cell % columns, cell / columns, way)) 1 shl way else 0 }.toByte()
@@ -41,6 +44,21 @@ class Grid(private val size: Size, cover: List<Cover>) {
         for (piece in pieces) piece.eachCellNear { cell ->
             for (way in 0 until 8) if (leads(cell, way) && piece.touches(centre(cell), centre(neighbour(cell, way)))) {
                 exits[cell] = (exits[cell].toInt() and (1 shl way).inv()).toByte()
+            }
+        }
+        var area = 0
+        val waiting = IntArray(cells)
+        for (first in 0 until cells) {
+            if (!open[first] || areas[first] != 0) continue
+            areas[first] = ++area
+            waiting[0] = first
+            var count = 1
+            while (count > 0) {
+                val cell = waiting[--count]
+                for (way in 0 until 8) if (leads(cell, way) && areas[neighbour(cell, way)] == 0) {
+                    areas[neighbour(cell, way)] = area
+                    waiting[count++] = neighbour(cell, way)
+                }
             }
         }
     }
@@ -56,6 +74,22 @@ class Grid(private val size: Size, cover: List<Cover>) {
     internal fun neighbour(cell: Int, way: Int) = cell + STEP_Y[way] * columns + STEP_X[way]
 
     internal fun centre(cell: Int) = Vec2(cell % columns + 0.5, cell / columns + 0.5)
+
+    internal fun joined(a: Int, b: Int) = areas[a] == areas[b]
+
+    internal fun cellAt(at: Vec2) = min(rows - 1, at.y.toInt()) * columns + min(columns - 1, at.x.toInt())
+
+    /** The cells a man at this place can step to, his own and the eight round it. None if no man can stand there. */
+    internal fun cellsAround(at: Vec2): List<Int> {
+        if (!clear(at, at)) return emptyList()
+        val middle = cellAt(at)
+        return buildList {
+            for (row in middle / columns - 1..middle / columns + 1) for (column in middle % columns - 1..middle % columns + 1) {
+                val cell = row * columns + column
+                if (isOpen(column, row) && clear(at, centre(cell))) add(cell)
+            }
+        }
+    }
 
     private fun onMap(at: Vec2) = at.x >= ROOM && at.y >= ROOM && at.x <= size.w - ROOM && at.y <= size.h - ROOM
 
