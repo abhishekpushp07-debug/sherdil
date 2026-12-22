@@ -12,6 +12,7 @@ type EnemyHit = { seen: number; hp: number; tick: number; dx: number; dy: number
 type Fall = { kind: EnemyKind; pos: Readonly<Vec>; age: number };
 type Decal = { x: number; y: number; r: number; age: number; seed: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; r: number };
+type EffectLimits = Readonly<{ maxDecals?: number; maxSparks?: number }>;
 type PowerPickup = Exclude<PickupKind, 'josh'>;
 export type PickupLabel = { key: `power.${PowerPickup}`; age: number; colour: string };
 export type Plane = { center: Vec; angle: number; age: number };
@@ -20,14 +21,21 @@ export type Fx = {
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number; wasShielded: boolean;
   walk: { x: number; y: number; moving: boolean } | null; fireAge: number;
-  enemyHits: Map<number, EnemyHit>; falls: Fall[]; maxDecals: number;
+  enemyHits: Map<number, EnemyHit>; falls: Fall[]; maxDecals: number; maxSparks: number;
 };
-export const fxNew = (blood = true, limits: { maxDecals?: number } = {}): Fx => ({
-  blood, decals: [], maxDecals: effectLimit(limits.maxDecals, STAIN_CAP), nextSpark: 0,
-  sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
-  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null, fireAge: Infinity, enemyHits: new Map(), falls: [] });
+const emptySpark = (): Spark => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 });
+export function fxNew(blood = true, limits: EffectLimits = {}): Fx {
+  const maxSparks = effectLimit(limits.maxSparks, SPARK_CAP);
+  return {
+    blood, decals: [], maxDecals: effectLimit(limits.maxDecals, STAIN_CAP), maxSparks, nextSpark: 0,
+    sparks: Array.from({ length: maxSparks }, emptySpark),
+    booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0,
+    wasShielded: false, walk: null, fireAge: Infinity, enemyHits: new Map(), falls: [],
+  };
+}
 
 function writeSpark(fx: Fx, x: number, y: number, vx: number, vy: number, life: number, r: number, color: string): void {
+  if (!fx.maxSparks) return;
   const s = fx.sparks[fx.nextSpark]!;
   fx.nextSpark = (fx.nextSpark + 1) % fx.sparks.length;
   s.x = x;
@@ -55,6 +63,7 @@ export const BLOOD: Readonly<Record<EnemyKind, BloodRecipe | null>> = {
 
 const FALL_CAP = 40;
 const STAIN_CAP = 220;
+const SPARK_CAP = 300;
 const STAIN_SECONDS = 25;
 const BOOM_SECONDS = 0.4;
 const BOOM_CAP = 60;
@@ -73,6 +82,24 @@ const PICKUP_COLOURS: Record<PowerPickup, string> = {
 
 function effectLimit(value: number | undefined, highest: number): number {
   return value === undefined || !Number.isFinite(value) ? highest : clamp(Math.floor(value), 0, highest);
+}
+
+/** Refit the particle pool only when changing quality, keeping its newest entries. */
+export function setFxLimits(fx: Fx, limits: EffectLimits): void {
+  if (limits.maxDecals !== undefined) {
+    fx.maxDecals = effectLimit(limits.maxDecals, STAIN_CAP);
+    if (fx.decals.length > fx.maxDecals) fx.decals.splice(0, fx.decals.length - fx.maxDecals);
+  }
+  if (limits.maxSparks === undefined) return;
+  const size = effectLimit(limits.maxSparks, SPARK_CAP);
+  const before = fx.sparks;
+  if (size === before.length) return;
+  const keep = Math.min(size, before.length);
+  const begin = fx.nextSpark + before.length - keep;
+  fx.sparks = Array.from({ length: size }, (_, index) => index < keep
+    ? before[(begin + index) % before.length]! : emptySpark());
+  fx.maxSparks = size;
+  fx.nextSpark = size ? keep % size : 0;
 }
 
 function burstRing(fx: Fx, pos: Readonly<Vec>, count: number, colour: string): void {

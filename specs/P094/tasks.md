@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.04 [SOL] [T1] Show the speed overlay on the phone
 - [x] P094.05 [SOL] [T1] Make a 200 enemy test scene
 - [x] P094.13 [SOL] [T1] Cap the decals (repaired)
-- [ ] P094.14 [SOL] [T1] Cap the particles
+- [x] P094.14 [SOL] [T1] Cap the particles (repaired)
 - [ ] P094.20 [SOL] [T5] Write the battery and heat test steps
 - [ ] P094.22 [SOL] [T1] Keep effect lists from growing forever
 - [ ] P094.15 [SOL] [T1] Define three quality tiers
@@ -153,7 +153,7 @@ If stuck: Removing from the front one at a time each tick costs more than one sl
 ### P094.14  Cap the particles   [SOL] [T1]
 Goal:   Sparks and smoke never pass the limit, even in a large blast.
 Read:   src/render/draw.ts
-Change: src/render/draw.ts, test/app/perf.test.ts
+Change: src/render/fx.ts, test/app/perf.test.ts
 Do:     1. Write the test "particle cap: a large blast stays at the limit". 2. Add maxSparks to the Fx state, with a default of 300. 3. Drop the oldest sparks when new ones would pass it. 4. Never drop hit warnings, because they are not particles.
 Check:  npm run test:one -- "particle cap"
 Expect: 1 pass, 0 fail

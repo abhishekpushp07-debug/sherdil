@@ -5,7 +5,7 @@ import { addSample, overlayText, perfFrame, perfNew, summary, timed, type PerfWi
 import { stressScene, stressTick } from '../../src/app/stress.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { step } from '../../src/core/sim.ts';
-import { fxNew, fxStep, stainAlpha } from '../../src/render/fx.ts';
+import { fxNew, fxStep, setFxLimits, stainAlpha } from '../../src/render/fx.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -93,4 +93,26 @@ test('decal cap: the oldest stain is dropped at the limit', () => {
   const none = fxNew(true, { maxDecals: 0 });
   fxStep(none, [stain(1)]);
   assert.equal(none.decals.length, 0);
+});
+
+test('particle cap: a large blast stays at the limit', () => {
+  const fx = fxNew(false, { maxSparks: 14 });
+  const hits = Array.from({ length: 50 }, (_, index) => ({
+    type: 'kill', kind: 'tez', pos: { x: 100 * index, y: 5 },
+  } as const));
+  fxStep(fx, [{ type: 'boom', pos: { x: 1, y: 3 }, r: 150, tag: 'shell' }, ...hits]);
+  assert.equal(fxNew().maxSparks, 300);
+  assert.equal(fx.sparks.length, 14);
+  assert.ok(fx.sparks.every(spark => spark.life > 0 && spark.x > 4695));
+  assert.equal(fx.booms.length, 1);
+  setFxLimits(fx, { maxSparks: 4 });
+  assert.equal(fx.sparks.length, 4);
+  assert.ok(fx.sparks.every(spark => spark.life > 0 && spark.x > 4895));
+  setFxLimits(fx, { maxSparks: 9 });
+  assert.equal(fx.sparks.length, 9);
+  assert.equal(fx.sparks.filter(spark => spark.life > 0).length, 4);
+  setFxLimits(fx, { maxDecals: 0, maxSparks: 0 });
+  fxStep(fx, hits);
+  assert.equal(fx.sparks.length, 0);
+  assert.equal(fx.booms.length, 1);
 });

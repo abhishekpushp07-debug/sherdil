@@ -1164,3 +1164,5 @@ P083.23 | missing file | Use the dedicated controller or screen test to verify t
 P083.24 | missing file | Persist through the board logic, leaving drawing free of side effects.
 
 P094.13 | missing file | Use the live rendering and input modules. Exercise the affected path separately from physical phone measurements.
+
+P094.14 | missing file | Use the live rendering and input modules. Exercise the affected path separately from physical phone measurements.
