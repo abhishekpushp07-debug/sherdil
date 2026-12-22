@@ -1,8 +1,8 @@
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { jobs, parallel } from './sweep-worker.ts';
-import { diffRows, failures, formatTable, fromJson, parseArgs, spread, toJson, type Row, type RowDiff } from './sweep-lib.ts';
+import { jobs, parallel, play } from './sweep-worker.ts';
+import { diffRows, failures, formatTable, fromJson, parseArgs, sameRows, spread, toJson, type Row, type RowDiff } from './sweep-lib.ts';
 
 const baselinePath = new URL('./sweep-last.json', import.meta.url);
 
@@ -50,10 +50,18 @@ function saveTable(rows: readonly Row[], seeds: number): void {
 }
 
 async function main(): Promise<void> {
-  const { seeds, second, save, force } = parseArgs(process.argv.slice(2));
-  const oldRows = readTable();
+  const { seeds, second, save, force, verify } = parseArgs(process.argv.slice(2));
+  const oldRows = verify ? undefined : readTable();
   const start = performance.now();
-  const results = await parallel(jobs(seeds,second));
+  const list = jobs(seeds,second);
+  const results = await parallel(list);
+  // Verification compares implementations only. It neither loads nor changes
+  // the approved balance table. Ordinary sweeps always enforce the win rules.
+  if (verify) {
+    if (!sameRows(results,list.map(play))) throw new Error('parallel sweep differs from serial');
+    console.log('parallel matches serial');
+    return;
+  }
   const rows = results.filter(row => row.taste === 'saathi');
   const secondRows = results.filter(row => row.taste === 'weapons');
   const diffs = oldRows ? diffRows(oldRows, rows) : undefined;

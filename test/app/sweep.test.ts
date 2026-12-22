@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { botWith } from '../../src/core/bot.ts';
 import { cardOdds, neverOffered } from '../../tools/card-odds.ts';
-import { spread, failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
+import { sameRows, spread, failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
   const results = [
@@ -157,4 +157,17 @@ test('card never: a card with zero share is listed', () => {
   };
   assert.deepEqual(neverOffered(loadout, [first, later]), ['passive:helmet']);
   assert.deepEqual(neverOffered(loadout, [first, { ...later, shares: { ...later.shares, 'passive:helmet': .2 } }]), []);
+});
+
+test('sweep same: identical row lists compare equal', () => {
+  const a = summarise(12,[]);
+  const b = summarise(12,[],'weapons');
+  const c = summarise(1,[]);
+  const rows = [a,b,c];
+  assert.ok(sameRows(rows,[c,b,{...a}]));
+  assert.deepEqual(rows,[a,b,c]);
+  assert.ok(!sameRows(rows,[a,b]));
+  assert.ok(!sameRows(rows,[a,c,{...b, pace: .001}]));
+  assert.ok(!sameRows(rows,[a,c,a]));
+  assert.throws(() => parseArgs(['--verify','--force-save']),/read-only/);
 });

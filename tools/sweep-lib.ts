@@ -129,7 +129,7 @@ export function diffRows(oldRows: readonly Row[], newRows: readonly Row[]): RowD
 }
 
 export function parseArgs(argv: readonly string[]) {
-  const options = { seeds: 10, second: 4, save: false, force: false };
+  const options: { seeds:number; second:number; save:boolean; force:boolean; verify?:boolean } = { seeds: 10, second: 4, save: false, force: false };
   for (let index = 0; index < argv.length; index++) {
     switch (argv[index]) {
       case '--seeds':
@@ -146,11 +146,13 @@ export function parseArgs(argv: readonly string[]) {
         }
         break;
       }
+      case '--verify': options.verify = true; break;
       case '--save': options.save = true; break;
       case '--force-save': options.force = true; break;
       default: throw new Error(`Unknown option: ${argv[index]}`);
     }
   }
+  if (options.verify && (options.save || options.force)) throw new Error('--verify is read-only');
   return options;
 }
 
@@ -200,5 +202,18 @@ export function spread(rows: readonly Row[]) {
       seconds: second.seconds - row.seconds,
       marked: Math.abs(votes) * 10 > total * 3,
     }];
+  });
+}
+
+export function sameRows(a: readonly Row[], b: readonly Row[]): boolean {
+  if (a.length !== b.length) return false;
+  function ordered(rows: readonly Row[]) {
+    return [...rows].sort((x,y) => x.id-y.id || x.taste.localeCompare(y.taste));
+  }
+  const other = ordered(b);
+  return ordered(a).every((x,i) => {
+    const y = other[i]!;
+    return x.id === y.id && x.taste === y.taste && x.seeds === y.seeds && x.wins === y.wins
+      && x.seconds === y.seconds && x.kills === y.kills && x.level === y.level && x.pace === y.pace;
   });
 }
