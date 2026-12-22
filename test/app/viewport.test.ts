@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fit, ratio } from '../../src/app/viewport.ts';
+import { backing, fit, ratio } from '../../src/app/viewport.ts';
 
 test('viewport: fits a 360 by 640 screen', () => {
   assert.deepEqual(fit(360, 640), { scale: 0.5, x: 0, y: 0 });
@@ -17,4 +17,12 @@ test('viewport: ratio is capped at 2', () => {
   assert.equal(ratio(3.5), 2);
   assert.equal(ratio(0.75), 0.75);
   for (const invalid of [undefined, 0, -1, NaN, Infinity]) assert.equal(ratio(invalid), 1);
+});
+
+test('viewport: backing size follows the ratio', () => {
+  assert.deepEqual(backing(360, 800, 3), { width: 720, height: 1600, scale: 1, x: 0, y: 160 });
+  const fractional = backing(321.32, 639.6, 1.5);
+  assert.equal(fractional.width, 482);
+  assert.equal(fractional.height, 959);
+  assert.equal(fractional.scale, 482 / 720);
 });
