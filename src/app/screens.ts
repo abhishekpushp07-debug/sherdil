@@ -83,3 +83,12 @@ export function loadScreens(data: unknown): ScreenLoad {
 const shipped = loadScreens(screenData);
 if (shipped.kind === 'error') throw new Error(`design/screens.json: ${shipped.message}`);
 export const SCREENS = shipped.screens;
+
+export function hitTest(screen: ScreenDef, x: number, y: number): string | null {
+  for (let i = screen.elements.length - 1; i >= 0; i--) {
+    const element = screen.elements[i];
+    if (!element || (element.kind !== 'button' && element.kind !== 'list')) continue;
+    if (x >= element.x && x <= element.x + element.w && y >= element.y && y <= element.y + element.h) return element.content;
+  }
+  return null;
+}

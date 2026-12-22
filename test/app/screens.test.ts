@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadScreens, SCREENS } from '../../src/app/screens.ts';
+import { hitTest, loadScreens, SCREENS, type ScreenDef } from '../../src/app/screens.ts';
 
 const element = { kind: 'panel', x: 20, y: 60, w: 320, h: 200, content: 'Valley view' };
 const screen = { id: 'title', title: 'Sherdil', how: 'Open the mission list from the title.', elements: [element] };
@@ -38,4 +38,22 @@ test('screens: the shipped list loads', () => {
   assert.ok(title?.elements.some(item => item.kind === 'text' && item.content === 'app.title'));
   assert.ok(SCREENS.some(definition => definition.id === 'hud'));
   assert.ok(SCREENS.some(definition => definition.id === 'settings'));
+});
+
+test('screens: a touch inside a button returns its id', () => {
+  const page: ScreenDef = {
+    ...screen,
+    elements: [
+      { ...element, kind: 'button', content: 'lower' },
+      { ...element, kind: 'button', x: 60, content: 'upper' },
+      { ...element, kind: 'text', content: 'overlaid label' },
+      { ...element, y: 300, kind: 'list', content: 'missions' },
+      { ...element, y: 560, kind: 'text', content: 'standalone text' },
+    ],
+  };
+  assert.equal(hitTest(page, 30, 80), 'lower');
+  assert.equal(hitTest(page, 120, 100), 'upper');
+  assert.equal(hitTest(page, 120, 330), 'missions');
+  assert.equal(hitTest(page, 120, 600), null);
+  assert.equal(hitTest(page, 10, 650), null);
 });
