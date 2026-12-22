@@ -11,24 +11,26 @@ const edge = 0xafa079, seam = 0x3e3c30, dark = 0x282923, rubber = 0x272622;
 const weathered = { olive: 0x797b59, canvas: 0x97875e, web: 0x9d9068 };
 const plain = { olive: 0x545840, canvas: 0x68674e, web: 0x726b4f };
 
-export type Cloth = { olive: number; canvas: number; web: number; body?: number; snow?: boolean; helmet?: HelmetId };
+export type Cloth = { olive: number; canvas: number; web: number; body?: number; snow?: boolean; helmet?: HelmetId; finish?: number };
 
-// Dye the individual fabrics before sewing. Skin, leather, rifle, buckles and
+// Dye the individual fabrics before sewing. Skin, leather, buckles and
 // the saathi identification bands keep their original colours.
 export function fieldCloth(look: SoldierLook | undefined, detail: boolean): Cloth | undefined {
   if (!look) return;
   const body = new Color(look.body), trim = new Color(look.dark);
   const cloth = detail ? weathered : plain, helmet = look.helmet ?? 'standard';
+  const gun = look.gun ? new Color(look.gun).getHex() : 0x22262b;
+  const finish = gun === 0x22262b ? undefined : gun;
   if (body.getHex() === 0x4f6b3a && trim.getHex() === 0x34482a) {
-    return helmet === 'standard' ? undefined : { ...cloth, helmet };
+    return helmet === 'standard' && finish === undefined ? undefined : { ...cloth, helmet, finish };
   }
   // The two parade trims are brighter than the fabric. Use them on webbing only.
   if (trim.r > body.r) {
-    return { ...cloth, helmet, web: trim.lerp(new Color(cloth.web),.42).getHex() };
+    return { ...cloth, helmet, finish, web: trim.lerp(new Color(cloth.web),.42).getHex() };
   }
   const snow = Math.min(body.r,body.g,body.b) > .6;
   const canvas = body.clone().lerp(trim,.37);
-  return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow, helmet };
+  return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow, helmet, finish };
 }
 
 function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number, commander = false) {

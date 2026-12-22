@@ -89,7 +89,7 @@ let weave: ReturnType<typeof fabric> | undefined;
 type SpecialKit = 'scope' | 'runner' | 'commander';
 
 function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' | SpecialKit = 'field') {
-  const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}/${cloth.helmet ?? 'standard'}`
+  const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}/${cloth.helmet ?? 'standard'}/${cloth.finish}`
     : kit === 'field' ? band ?? role : kit;
   const existing = patterns.get(key);
   if (existing) return existing;
@@ -97,7 +97,7 @@ function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' 
   uniform(cut, r, role, cloth);
   fieldGear(cut, r, role, band, cloth, kit === 'commander');
   if (kit === 'runner') runnerGear(cut, r);
-  else weapon(cut, r, role === 'foe' && kit === 'field', kit === 'scope');
+  else weapon(cut, r, role === 'foe' && kit === 'field', kit === 'scope', cloth?.finish);
   if (role === 'heavy') {
     cut.tube(r.rifle, 0x282c2f, [0,0,-.545], [0,0,-.726], .046, 8);
     cut.pad(r.rifle, 0x383c3b, [0,-.101,-.36], [.133,.164,.131]);

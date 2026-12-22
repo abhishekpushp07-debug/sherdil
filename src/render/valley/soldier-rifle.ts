@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import type { Tailor } from './soldier-mesh.ts';
 import type { Rig } from './soldier.ts';
 
@@ -36,8 +36,13 @@ export function muzzleFlash() {
   return flash;
 }
 
-export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }: Rig, compact = false, scope = false) {
-  const black = 0x202124, steel = 0x393b3b, stock = 0x474438;
+export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }: Rig, compact = false, scope = false, finish?: number) {
+  // The receiver and enamelled handguard carry the wearer's finish. Leave
+  // the ocular glass, controls, rubber, hard edges and gloves undyed.
+  const black = 0x202124;
+  const coat = (base: number, coverage: number) => finish === undefined ? base
+    : new Color(base).lerp(new Color(finish), coverage).getHex();
+  const steel = coat(0x393b3b, .62), stock = coat(0x474438, .81), ribs = coat(0x3d4038, .54);
   pad(b, black, [0,-0.013,0],[0.047,0.117,0.019],true);
   tube(b,stock,[0,-0.026,0],[0,-0.005,-0.184],0.028);
   tube(b,stock,[0,0.01,0],[0,0.01,-0.175],0.024);
@@ -72,7 +77,7 @@ export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }
     // where the silhouette is visible above the player's glove.
     for (let i = 0; i < 9; i++) {
       const z = -.394 - .024 * i;
-      tube(b,0x3d4038,[0,.006,z+.004],[0,.006,z-.004],.035,8);
+      tube(b,ribs,[0,.006,z+.004],[0,.006,z-.004],.035,8);
     }
     for (const s of [-1,1]) {
       for (let i = 0; i < 3; i++) tube(b,steel,[s*0.021,-0.06,-0.351+0.015*i],[s*0.021,-0.137,-0.351+0.015*i],0.003);
@@ -83,7 +88,7 @@ export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }
   for (const { grip, side } of limbs) {
     pad(grip,0x36352e,[0,0,0],[0.091,0.09,0.085],true);
     if (!detail) continue;
-    pad(grip,stock,[side*0.032,-0.002,0],[0.051,0.074,0.068],true);
+    pad(grip,0x474438,[side*0.032,-0.002,0],[0.051,0.074,0.068],true);
     for (let i = 0; i < 4; i++) {
       const y = 0.031-0.019*i;
       tube(grip,0x292921,[-0.027,y,-0.039],[0.029,y,-0.038],0.011);
