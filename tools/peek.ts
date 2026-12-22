@@ -26,7 +26,7 @@ function squadLevelCards(world: World) {
   ];
 }
 
-if (process.argv[2] === 'cover') {
+if (process.argv[2] === 'cover' || process.argv[2] === 'cover-circles') {
   const canvas = createCanvas(936, 160);
   const c = canvas.getContext('2d') as unknown as Ctx;
   for (const top of [0]) {
@@ -34,6 +34,10 @@ if (process.argv[2] === 'cover') {
     (['rock', 'sandbag', 'post', 'truck', 'wire', 'ice'] as const).forEach((kind, i) => {
       const x = 78 + i * 156, y = top + 78;
       drawObstacle(c, kind, x, y, 55);
+      if (process.argv[2] === 'cover-circles') {
+        c.beginPath(); c.arc(x, y, 55, 0, Math.PI * 2);
+        c.strokeStyle = PAL.red; c.lineWidth = 1.5; c.stroke();
+      }
     });
   }
   mkdirSync('out', { recursive: true });

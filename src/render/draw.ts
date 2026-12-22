@@ -133,9 +133,32 @@ export function drawObstacle(c: Ctx, kind: ObstacleKind, x: number, y: number, r
       disc(c, x - r * 0.25, y - r * 0.3, r * 0.42, PAL.rockLight); disc(c, x + r * 0.2, y - r * 0.55, r * 0.3, PAL.snow);
       break;
     }
-    case 'sandbag': for (const [dx, dy] of [[-0.45, -0.3], [0.45, -0.3], [0, 0.35], [-0.5, 0.45], [0.5, 0.45]] as const) { c.beginPath(); c.ellipse(x + dx * r, y + dy * r, r * 0.55, r * 0.34, 0, 0, Math.PI * 2); c.fillStyle = PAL.bag; c.fill(); c.lineWidth = 1.5; c.strokeStyle = PAL.bagDark; c.stroke(); } break;
-    case 'post': box(c, x - r, y - r, r * 2, r * 2, PAL.snowDeep, PAL.wood, 4); box(c, x - r, y - r, r * 2, 9, PAL.wood); box(c, x - r, y - r, 9, r * 2, PAL.wood); box(c, x + r - 9, y - r, 9, r * 1.1, PAL.wood); box(c, x - r * 0.2, y + r - 9, r * 1.2, 9, PAL.wood); disc(c, x + r * 0.3, y + r * 0.2, r * 0.3, PAL.burnt); break;
-    case 'truck': box(c, x - r, y - r * 0.55, r * 2, r * 1.1, PAL.burnt, PAL.ink, 5); box(c, x + r * 0.35, y - r * 0.45, r * 0.5, r * 0.9, '#3d3632', undefined, 3); for (const [dx, dy] of [[-0.6, -0.62], [0.6, -0.62], [-0.6, 0.62], [0.6, 0.62]] as const) box(c, x + dx * r - 8, y + dy * r - 5, 16, 10, PAL.ink, undefined, 3); disc(c, x - r * 0.3, y, r * 0.22, '#544a44'); break;
+    case 'sandbag':
+      for (const [dx, dy, width] of [[0, -.64, .53], [-.45, -.26, .49], [.45, -.26, .49],
+        [-.44, .21, .51], [.44, .21, .51], [0, .64, .59]] as const) {
+        c.beginPath();
+        c.ellipse(x + dx * r, y + dy * r, r * width, r * .33, 0, 0, Math.PI * 2);
+        c.fillStyle = PAL.bag; c.fill(); c.lineWidth = 1.5; c.strokeStyle = PAL.bagDark; c.stroke();
+      }
+      break;
+    case 'post': {
+      const a = r * .83;
+      box(c, x - a, y - a, a * 2, a * 2, PAL.snowDeep, PAL.wood, a * .47);
+      box(c, x - a * .76, y - a, a * 1.52, a * .25, PAL.wood, undefined, 3);
+      box(c, x - a, y - a * .76, a * .25, a * 1.52, PAL.wood, undefined, 3);
+      box(c, x + a * .75, y - a * .76, a * .25, a, PAL.wood, undefined, 3);
+      box(c, x - a * .25, y + a * .75, a, a * .25, PAL.wood, undefined, 3);
+      disc(c, x + a * .27, y + a * .17, a * .31, PAL.burnt);
+      break;
+    }
+    case 'truck':
+      box(c, x - r * .93, y - r * .6, r * 1.86, r * 1.2, PAL.burnt, PAL.ink, r * .29);
+      box(c, x + r * .29, y - r * .51, r * .55, r * 1.02, '#3d3632', undefined, r * .17);
+      for (const dx of [-.51, .51]) for (const dy of [-.62, .62]) {
+        box(c, x + (dx - .19) * r, y + (dy - .13) * r, .38 * r, .26 * r, PAL.ink, undefined, r * .07);
+      }
+      disc(c, x - r * .3, y, r * .22, '#544a44');
+      break;
     case 'wire': for (let i = -1; i <= 1; i++) { line(c, x + i * r * 0.7 - 6, y - 7, x + i * r * 0.7 + 6, y + 7, PAL.wood, 3); line(c, x + i * r * 0.7 + 6, y - 7, x + i * r * 0.7 - 6, y + 7, PAL.wood, 3); } c.beginPath(); for (let i = 0; i <= 16; i++) { const px = x - r + (i / 16) * r * 2, py = y + (i % 2 === 0 ? -5 : 5); if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); } c.lineWidth = 1.5; c.strokeStyle = '#6d7780'; c.stroke(); break;
     case 'ice': c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); c.fillStyle = PAL.ice; c.fill(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.stroke(); line(c, x - r * 0.4, y - r * 0.2, x - r * 0.1, y - r * 0.45, PAL.white, 3); break;
   }
