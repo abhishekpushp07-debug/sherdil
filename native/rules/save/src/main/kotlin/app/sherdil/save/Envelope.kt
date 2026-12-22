@@ -13,15 +13,21 @@ internal class Envelope(val format: Int, val header: ByteArray, val payload: Byt
         raw(header)
         raw(payload)
         done()
-    }
+    }.also { check(it.size <= Records.MAX_BYTES) { "The record is too large to be read again" } }
 
     companion object {
+        /** Four whole numbers. It is a Long, so no sum of lengths overflows. */
+        private const val OUTSIDE = 16L
+
         fun open(magic: Int, bytes: ByteArray): Envelope {
+            require(bytes.size <= Records.MAX_BYTES) { "The record is too large" }
             val from = SaveReader(bytes)
             require(from.int() == magic) { "This is another kind of file" }
             val format = from.int()
             val header = from.int()
             val payload = from.int()
+            // Neither length may claim memory before the bytes are known to be there.
+            require(header >= 0 && payload >= 0 && OUTSIDE + header + payload == bytes.size.toLong()) { "The lengths do not match the file" }
             return Envelope(format, from.raw(header), from.raw(payload))
         }
     }
