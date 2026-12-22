@@ -33,6 +33,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.22 [ASTRA] [T1] Send today's offline claim on reconnect
 - [x] P082.23 [SOL] [T1] Use the online flow from the screen
 - [x] P082.33 [SOL] [T1] Preserve raw legacy profiles alongside the pending-day default
+- [x] P082.34 [SOL] [T1] Use the in-game kit terminology in transaction notes
 - [ ] P082.24 [SOL] [T5] Check the whole daily flow by hand
 - [ ] P082.25 [SOL] [T2] Phase gate: confirm phase 82 is complete
 
@@ -331,4 +332,13 @@ Change: test/app/save.test.ts
 Do:     Check the old samples against the expected profile and original disk text.
 Check:  npm run test:one -- "save samples: all"
 Expect: One group passes
+If stuck: Keep the same indicators in both game views.
+
+### P082.34  Use the in-game kit terminology in transaction notes   [SOL] [T1]
+Goal:   Describe shop and daily state updates in the allowed gameplay vocabulary.
+Read:   src/platform/storage.ts, src/web/main.ts
+Change: src/platform/storage.ts, src/web/main.ts
+Do:     Clarify the stale response comments, then recheck the source rules.
+Check:  node tools/constitution-check.ts
+Expect: Constitution checks pass
 If stuck: Keep the same indicators in both game views.

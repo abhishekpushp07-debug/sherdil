@@ -1759,7 +1759,7 @@ async function reconnectDaily(): Promise<void> {
   const before = { ...save, daily: { ...save.daily }, medals: { ...save.medals } };
   try {
     const next = await syncDaily(before, systemClock().today(), offlineNet);
-    // Acknowledgement is bookkeeping only. A newer purchase, reward or
+    // Acknowledgement is bookkeeping only. A later kit change, reward or
     // imported save takes precedence over an older answer.
     if (next !== before && profile.persistDaily(before, next)) invalidate();
   } finally {

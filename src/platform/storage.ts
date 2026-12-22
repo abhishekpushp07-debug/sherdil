@@ -154,7 +154,7 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     return true;
   }
 
-  // A response can cross a shop purchase, a reset, or a second claim.
+  // A response can cross a kit change, a reset, or a second claim.
   // Commit just the wallet if it still matches the request's original snapshot.
   function persistDaily(before: DailyWallet, reward: DailyWallet): boolean {
     if (save.playerId !== before.playerId || save.playerId !== reward.playerId || save.coins !== before.coins ||
