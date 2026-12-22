@@ -4,10 +4,18 @@ import kotlin.math.ceil
 
 val ROLL_TICKS = ceil(Player.ROLL_SECONDS * TICKS_PER_SECOND).toInt()
 
-/** Starts a roll that way, or refuses and answers false. */
+/** After a roll he can neither fire nor roll again for this long. */
+val RECOVER_TICKS = ceil(0.3 * TICKS_PER_SECOND).toInt()
+
+/** Starts a roll that way, or refuses, spends nothing and answers false. */
 fun startRoll(world: World, heading: Double): Boolean {
     val soldier = world.soldier
-    if (soldier.hp <= 0.0 || soldier.action is Action.Roll) return false
+    val action = soldier.action
+    if (soldier.hp <= 0.0 || action is Action.Roll || action is Action.Recover || action is Action.Climb) return false
+    if (!payForRoll(world)) {
+        world.events += Event.Tired
+        return false
+    }
     soldier.shelter?.let { leaveCover(world, it) }
     soldier.action = Action.Roll(heading, ROLL_TICKS)
     return true
@@ -36,14 +44,15 @@ internal fun moveRoll(world: World) {
     soldier.heading = roll.heading
 }
 
-/** Counts at the end of the tick, so all of its ticks count as rolling. Then he gets up. */
+/** Counts at the end of the tick, so each tick of the roll and of the rest after it counts in full. */
 internal fun advanceRoll(world: World) {
     val soldier = world.soldier
-    val roll = soldier.action as? Action.Roll ?: return
-    if (roll.ticksLeft > 1) {
-        soldier.action = roll.copy(ticksLeft = roll.ticksLeft - 1)
-        return
+    val action = soldier.action
+    if (action is Action.Recover) soldier.action = if (action.ticksLeft > 1) Action.Recover(action.ticksLeft - 1) else null
+    if (action !is Action.Roll) return
+    if (action.ticksLeft > 1) soldier.action = action.copy(ticksLeft = action.ticksLeft - 1)
+    else {
+        soldier.action = Action.Recover(RECOVER_TICKS)
+        soldier.change = StanceChange(Stance.STAND, CROUCH_TICKS)
     }
-    soldier.action = null
-    soldier.change = StanceChange(Stance.STAND, CROUCH_TICKS)
 }

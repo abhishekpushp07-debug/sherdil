@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RollTest {
@@ -47,5 +48,40 @@ class RollTest {
         assertNear(Vec2(33.5, 30.0), prone.play(Input(mx = 1.0, roll = true), ticks = 15).soldier.pos)
         val tried = world(CoverKind.CRATE to Shape.Box(31.0, 30.5, 1.0, 1.0)).play(Input(mx = 1.0, roll = true, aad = true), ticks = 10)
         assertEquals(Guard.OPEN, tried.soldier.guard, "He does not stop at cover on the way")
+    }
+
+    @Test
+    fun `Roll · costs 35 stamina and recovers`() {
+        val roll = Input(mx = 1.0, roll = true)
+        val world = world(foe = Vec2(40.0, 25.0))
+        // He has been aiming, so only the roll keeps him from shooting.
+        world.play(Input(holdFire = true), ticks = 30)
+        world.play(roll)
+        assertEquals(65.0, world.soldier.stamina, 1e-9)
+        world.play(Input(), ticks = 14)
+        assertEquals(65.0, world.soldier.stamina, 1e-9, "He gets no breath back while he rolls")
+
+        val at = world.soldier.pos
+        repeat(9) {
+            assertFalse(startRoll(world, 0.0), "Tick $it after the roll")
+            world.play(Input(my = 0.5, roll = it % 2 == 0))
+            assertTrue(world.events.none { event -> event is Event.Shot || event == Event.Tired })
+            assertNull(world.soldier.aim.settledOn, "He cannot even steady his gun yet")
+        }
+        assertTrue(world.soldier.pos.y > at.y + 0.3, "He can walk")
+        assertEquals(at.x, world.soldier.pos.x)
+        assertEquals(65.0 + 9 * Player.REFILL / 30, world.soldier.stamina, 1e-9)
+        assertEquals(Stance.STAND, world.soldier.stance)
+        assertTrue(world.copy().play(Input()).play(Input(roll = true)).soldier.action is Action.Roll, "Now he can roll again")
+        assertTrue((1..30).any { world.play(Input()).events.any { event -> event is Event.Shot } })
+
+        val tired = world().also { it.soldier.stamina = 34.9 }
+        tired.play(roll)
+        assertEquals(1, tired.events.count { it == Event.Tired })
+        assertFalse(tired.soldier.action is Action.Roll)
+        assertTrue(tired.soldier.stamina >= 34.9, "A refusal costs nothing")
+        tired.play(roll)
+        assertEquals(0, tired.events.count { it == Event.Tired }, "A held button complains once")
+        assertTrue(world().also { it.soldier.stamina = 35.0 }.play(roll).soldier.action is Action.Roll)
     }
 }
