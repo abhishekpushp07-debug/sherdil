@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.19 [SOL] [T1] Make vibration fully optional (repaired)
 - [x] P079.20 [SOL] [T1] Format numbers in the chosen style (repaired)
 - [x] P079.21 [SOL] [T1] Show numbers in that style everywhere (repaired)
-- [ ] P079.22 [SOL] [T1] Add the comfort words in three languages
+- [x] P079.22 [SOL] [T1] Add the comfort words in three languages (repaired)
 - [ ] P079.23 [SOL] [T1] Add the comfort section to settings
 - [ ] P079.24 [SOL] [T1] Bind the rows and test they apply
 - [ ] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
@@ -220,7 +220,7 @@ If stuck: Mission ids used by the code must never be turned into text with Hindi
 ### P079.22  Add the comfort words in three languages   [SOL] [T1]
 Goal:   Every comfort label and choice has Hinglish, Hindi and English text.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/comfort.test.ts
+Change: design/data.json, src/core/data/strings.ts, test/app/comfort-options.test.ts
 Do:     1. Write the test "comfort: words in three languages" for every new key, with labels under 24 characters. 2. Add settings.comfort and keys for less shake, larger text, left pause, skip hold and numbers. 3. Add keys for short, normal, long, English digits and Hindi digits. 4. Write each as Hinglish, Hindi, English.
 Check:  npm run test:one -- "comfort: words in three"
 Expect: 1 pass, 0 fail

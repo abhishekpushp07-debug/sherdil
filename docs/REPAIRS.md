@@ -1110,3 +1110,5 @@ P079.19 | missing file | The web haptics adapter is also used by the browser, gu
 P079.20 | missing file | Keep the checks in the owning rendering module and the preferences fixture.
 
 P079.21 | missing file | Header, objectives, boss bar, power timers, radio and rifle cards are drawn by separate render modules.
+
+P079.22 | missing file | Mirror the new strings without touching recorded mission runs.

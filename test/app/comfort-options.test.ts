@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { press, release, startStory, tick as tickStory } from '../../src/app/story.ts';
 import { heartbeat } from '../../src/audio/sfx.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { buzz } from '../../src/platform/haptics.ts';
 import { fxNew, fxStep, hurtAlpha } from '../../src/render/fx.ts';
 import { formatNumber, skipProgress, skipSeconds } from '../../src/render/comfort.ts';
@@ -79,4 +80,17 @@ test('comfort: 125000 shows as 1,25,000', () => {
   assert.equal(formatNumber(12345, 'latin'), '12,345');
   assert.equal(formatNumber(-1790468.5, 'hindi'), '-१७,९०,४६८.५');
   assert.equal(formatNumber('1,25,000', 'hindi'), '१,२५,०००');
+});
+
+test('comfort: words in three languages', () => {
+  const keys = ['settings.comfort', 'comfort.lessShake', 'comfort.bigText', 'comfort.leftPause',
+    'comfort.holdSkip', 'comfort.numbers', 'comfort.short', 'comfort.normal', 'comfort.long',
+    'comfort.latin', 'comfort.hindi'];
+  for (const key of keys) {
+    const row = STRINGS[key];
+    assert.ok(row, key);
+    assert.equal(row.length, 3, key);
+    for (const label of row) assert.ok(label.trim().length > 0 && label.length < 24, `${key}: ${label}`);
+    assert.match(row[1], /\p{Script=Devanagari}/u, key);
+  }
 });
