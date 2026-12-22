@@ -4,6 +4,7 @@ import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 
 class PackTest {
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7)
@@ -170,5 +171,15 @@ class PackTest {
         assertEquals(1 to refused("painkiller", Refusal.HEAVY), take(soldier, "painkiller", 1))
         for (id in listOf("intel", "key", "stone")) assertEquals(0 to emptyList(), take(soldier, id, 1), id)
         assertEquals(165.0, soldier.carriedWeight)
+    }
+
+    @Test
+    fun `State · wear, gear level and the item put down each change the fingerprint`() {
+        fun print(change: (World) -> Unit) = world().also(change).fingerprint()
+        val vest = print { it.soldier.vest = Armour(ArmourLevel.ONE, 80.0) }
+        assertNotEquals(vest, print { it.soldier.vest = Armour(ArmourLevel.ONE, 79.0) }, "durability left")
+        assertNotEquals(vest, print { it.soldier.vest = Armour(ArmourLevel.TWO, 80.0) }, "gear level")
+        val frag = print { it.lastControls = Input(dropPack = DropPack("frag", 1)) }
+        assertNotEquals(frag, print { it.lastControls = Input(dropPack = DropPack("smoke", 1)) }, "item put down")
     }
 }
