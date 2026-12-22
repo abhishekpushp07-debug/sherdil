@@ -1,7 +1,3 @@
-import { formatCoins } from '../app/economy.ts';
-import { shortName, topWeapons } from '../app/results.ts';
-import type { World } from '../core/types.ts';
-import { drawStatRows } from '../render/result.ts';
 import { clockText, numberText } from '../app/format.ts';
 import type { MissionBrief } from '../app/briefing.ts';
 import type { ResultSummary } from '../app/summary.ts';
@@ -64,15 +60,4 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
     rewards: rewards.length ? L('reward.unlocked') + ' ' + rewards.join('  ·  ') : '',
     best: L(recordLabel) + '  ·  ' + best,
   }, run.missionId, atlas);
-}
-
-export function endlessStats(world: World, earned: number) {
-  return { earned, weapons: topWeapons(world.stats.byWeapon) };
-}
-
-export function drawEndlessStats(c: Ctx, stats: ReturnType<typeof endlessStats>, L: Label): void {
-  drawStatRows(c, { x: 36, y: 748, w: 648, h: 170 },
-    [{ label: L('reward.coins'), value: formatCoins(stats.earned) }],
-    { title: L('card.num.damage'), rows: stats.weapons.map(({ key, value }) =>
-      ({ label: shortName(L(key)), value: numberText(value) })) });
 }

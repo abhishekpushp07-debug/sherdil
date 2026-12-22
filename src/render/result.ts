@@ -1,6 +1,9 @@
 import { formatCoins } from '../app/economy.ts';
-import { GOLD, PAPER } from './cover.ts';
-import { disc, line, PAL, text, type Ctx } from './primitives.ts';
+import type { endlessResult } from '../app/endless.ts';
+import { clockText } from '../app/format.ts';
+import { GOLD, NIGHT, PAPER } from './cover.ts';
+import { drawLocation } from './missions.ts';
+import { box, disc, line, PAL, text, type Ctx } from './primitives.ts';
 
 type Area = { x: number; y: number; w: number; h: number };
 type Damage = { title: string; rows: readonly Row[] };
@@ -121,6 +124,27 @@ export function drawCoins(c: Ctx, area: Area, label: string, amount: number): vo
   fit(c, label, x + 80, at, w * .44, 29, PAPER);
   fit(c, formatCoins(amount), x + w - 24, at, w * .34, 48, GOLD, 'right', true);
   c.restore();
+}
+
+export function drawEndlessResult(c: Ctx, view: ReturnType<typeof endlessResult>, t: (key: string) => string,
+  atlas: HTMLImageElement): void {
+  box(c, 0, 0, 720, 1280, NIGHT);
+  if (drawLocation(c, atlas, 20, 0, 0, 720, 476)) {
+    const shade = c.createLinearGradient(0, 0, 0, 476);
+    shade.addColorStop(0, '#0b1d2994');
+    shade.addColorStop(.5, '#0b1d29b8');
+    shade.addColorStop(.96, NIGHT);
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 720, 477);
+  }
+  text(c, t('menu.endless'), 360, 182, 48, PAPER, 'center', true);
+  text(c, t('result.time'), 360, 322, 29, '#c8dadd', 'center', true);
+  text(c, clockText(view.seconds), 360, 412, 98, GOLD, 'center', true);
+  if (view.newBest) text(c, t('result.improved'), 360, 510, 28, GOLD, 'center', true);
+  drawStatRows(c, { x: 70, y: 556, w: 580, h: 109 }, [
+    { label: t('endless.best'), value: view.bestSeconds > 0 ? clockText(view.bestSeconds) : '–' },
+  ]);
+  drawCoins(c, { x: 70, y: 702, w: 580, h: 114 }, t('reward.coins'), view.coins);
 }
 
 function tipLines(c: Ctx, copy: string, width: number, size: number): string[] {

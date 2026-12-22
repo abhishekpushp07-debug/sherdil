@@ -1024,3 +1024,5 @@ P071.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-2
 P072.02 | missing file | The five screen boxes already fit. Mirror the three localized lobby labels in the existing design data export.
 
 P072.08 | missing file | Use the shared score for the saved run summary as well as the Endless controller.
+
+P072.10 | missing file | The report renderer owns the recap buttons and the final layout, reusing the existing Endless view.

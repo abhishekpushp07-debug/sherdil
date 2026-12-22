@@ -14,7 +14,7 @@ import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
-import { createEndlessController, startEndless } from '../app/endless.ts';
+import { createEndlessController, endlessResult, startEndless } from '../app/endless.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
@@ -70,7 +70,8 @@ import campaignArt from '../../art/valley/missions.webp';
 import { briefingView } from '../render/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import prologueArt from '../../art/valley/prologue.webp';
-import { drawEndlessStats, drawReport, endlessStats, goalLabel } from './report.ts';
+import { drawEndlessResult } from '../render/result.ts';
+import { drawReport, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
 import type { WeatherCueState } from '../audio/weather-cues.ts';
 import { heartbeat, play, playEvents, playWeather, setSound, setWind, unlockAudio } from './audio.ts';
@@ -81,7 +82,7 @@ const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
 type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
-type ResultScreen = { at: 'result'; stats?: ReturnType<typeof endlessStats>; summary: ResultSummary; unlocked: Unlocks; outcome: Outcome | null; queue: readonly Unlock[] };
+type ResultScreen = { at: 'result'; endless?: ReturnType<typeof endlessResult>; summary: ResultSummary; unlocked: Unlocks; outcome: Outcome | null; queue: readonly Unlock[] };
 type Screen =
   | { at: 'title' } | { at: 'missions' }
   | BriefScreen | Guide | Journal
@@ -675,8 +676,8 @@ function draw(now: number): void {
         if (result.outcome.double === 'pending') text(c, '…', 490, 1160, 36, GOLD, 'center', true);
       }
     } else {
-      drawReport(c, result.summary, L, result.unlocked, campaign);
-      if (result.stats) drawEndlessStats(c, result.stats, L);
+      if (result.endless) drawEndlessResult(c, result.endless, L, campaign);
+      else drawReport(c, result.summary, L, result.unlocked, campaign);
       button(L('result.again'), 70, 954, 580, 96, again);
       button(L('menu.home'), 70, 1120, 280, 94, toHome, '#294558');
       button(L('records.title'), 370, 1120, 280, 94, records, '#294558');
@@ -1076,6 +1077,7 @@ function finishRun(): void {
     }
   }
   const summary = summarize(save, world);
+  const endless = summary.kind === 'endless' ? endlessResult(save, summary.seconds) : undefined;
   const payment = settle(save, world.m, summary.won, summary.stars, summary.kills);
   const report = outcome(world, recorder?.log.seed ?? 0, summary, payment);
   const before = { stars: { ...save.stars } };
@@ -1086,7 +1088,7 @@ function finishRun(): void {
   persist();
   guidePending = false;
   screen = { at: 'result', summary, unlocked: newUnlocks(before, save), queue: settled.unlocked, outcome: report };
-  if (summary.kind === 'endless') screen.stats = endlessStats(world, payment.earned);
+  if (endless) screen.endless = endless;
   recorder = null;
   world = null;
   buttons = [];

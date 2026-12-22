@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.07 [SOL] [T1] Start a run with the mission 21 record
 - [x] P072.08 [SOL] [T1] Score a run in whole seconds (repaired)
 - [x] P072.09 [SOL] [T1] Build the endless result view
-- [ ] P072.10 [SOL] [T5] Show the endless result screen
+- [x] P072.10 [SOL] [T5] Show the endless result screen (repaired)
 - [ ] P072.11 [SOL] [T5] Wire the endless result buttons
 - [ ] P072.12 [SOL] [T1] Keep the best endless time
 - [ ] P072.13 [SOL] [T1] Save the run once at its end
@@ -112,7 +112,7 @@ If stuck: endlessCoins pays by kills; this mode's spec pays by time, so do not u
 ### P072.10  Show the endless result screen   [SOL] [T5]
 Goal:   Dying in Endless shows time survived, best time and coins instead of the mission result.
 Read:   src/web/main.ts, src/app/endless.ts, src/render/result.ts
-Change: src/app/endless.ts, src/web/main.ts, src/render/result.ts
+Change: src/render/result.ts, src/web/main.ts, src/web/report.ts
 Do:     1. In the lost branch of main.ts, pick the endless variant when mission id is 21. 2. Draw time, best and coins from endlessResult, using the save from before this run. 3. Show the new-best line only when the flag is true, and no mission tip.
 Check:  LOOK: npm run build, ?dev=1&screen=endless, Play, press k, let the revive ring end: time, best and coins show.
 Expect: time, best and coins, with no mission tip about stars
