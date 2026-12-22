@@ -17,7 +17,7 @@ class CaptureTest {
     @Test
     fun `Capture · the game plays on while a save is written, and none of that gets into the save`() {
         val live = fullWorld()
-        val before = live.copy()
+        val before = fullWorld()
         val capture = assertIs<Capture>(records().capture(live, attempt = 1, step = 1))
 
         // The writer asks for the place before it writes anything, and waits there until the game has moved on.
