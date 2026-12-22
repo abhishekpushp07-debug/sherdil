@@ -424,3 +424,84 @@ test('fire: goli roko stops all fire', async () => {
   assert.equal(gun.shotsFired, 2);
   assert.equal(gun.burstShots, 1);
 });
+
+test('fire: seeded dice hit, miss and kill', async () => {
+  const { rnd, rngNew } = await import('../../src/core/rng.ts');
+  const { hitChance, pickTarget } = await import('../../src/core2/aim.ts');
+  const { WEAPONS2 } = await import('../../src/core2/data/weapons.ts');
+  const scenario = range();
+  const lane = { ...scenario, cover: [], foes: [scenario.foes[0]!] };
+  const weapon = WEAPONS2.insas;
+
+  function play(seed: number) {
+    const world = createWorld2(lane, seed);
+    const expected = rngNew(seed);
+    const { soldier } = world;
+    const foe = world.foes[0]!;
+    const gun = soldier.gun!;
+    const trace = [];
+    let kills = 0;
+    for (let tick = 0; tick < 120; tick++) {
+      const health = foe.hp;
+      const chance = hitChance(world, soldier, foe, weapon, gun.bloom);
+      step2(world, { ...NEUTRAL, tap: foe.id });
+      if (!world.events.some(e => e.type === 'shot')) {
+        assert.deepEqual(world.rng, expected);
+        assert.equal(foe.hp, health);
+        assert.deepEqual(world.events, []);
+        continue;
+      }
+      assert.ok(health > 0);
+      const hit = rnd(expected) < chance;
+      const result = world.events[1];
+      assert.ok(result && (result.type === 'hit' || result.type === 'miss'));
+      assert.equal(result.type, hit ? 'hit' : 'miss');
+      assert.equal(result.target, foe.id);
+      assert.notEqual(result.at, foe.pos);
+      if (result.type === 'hit') {
+        assert.deepEqual(result.at, foe.pos);
+        assert.equal(result.damage, weapon.dmg);
+        assert.equal(foe.hp, Math.max(0, health - weapon.dmg));
+      } else {
+        const angle = rnd(expected) * 2 * Math.PI;
+        const radius = 0.5 + rnd(expected) * 1.5;
+        const dx = result.at.x - foe.pos.x, dy = result.at.y - foe.pos.y;
+        assert.ok(dx * dx + dy * dy >= 0.25 && dx * dx + dy * dy <= 4);
+        assert.ok(Math.abs(dx - radius * Math.cos(angle)) < 1e-12);
+        assert.ok(Math.abs(dy - radius * Math.sin(angle)) < 1e-12);
+        assert.equal(foe.hp, health);
+      }
+      assert.deepEqual(world.rng, expected);
+      trace.push({ tick: world.tick, result, hp: foe.hp });
+      if (foe.hp === 0) {
+        assert.deepEqual(world.events.map(e => e.type), ['shot', 'hit', 'kill']);
+        assert.equal(soldier.aim?.target, null);
+        assert.equal(soldier.tapped, null);
+        assert.equal(pickTarget(world), null);
+        kills++;
+      } else assert.equal(world.events.length, 2);
+    }
+    assert.equal(kills, 1);
+    assert.equal(gun.shotsFired, trace.length);
+    return trace;
+  }
+
+  const replay = play(1);
+  assert.deepEqual(play(1), replay);
+  assert.ok(replay.some(e => e.result.type === 'miss'));
+  assert.notDeepEqual(play(4), replay);
+
+  // The first roll for this seed hits before bloom grows, but misses after.
+  const world = createWorld2(lane, 2);
+  const foe = world.foes[0]!;
+  const gun = world.soldier.gun!;
+  const roll = rnd(rngNew(2));
+  assert.ok(roll < weapon.acc && roll > weapon.acc * (1 - weapon.bloom));
+  for (let i = 0; i < 11; i++) step2(world, { ...NEUTRAL, holdFire: true, tap: foe.id });
+  foe.hp = 1;
+  gun.cooldown = -0.25;
+  step2(world, NEUTRAL);
+  assert.deepEqual(world.events.map(e => e.type), ['shot', 'hit', 'kill']);
+  assert.equal(gun.shotsFired, 1);
+  assert.equal(foe.hp, 0);
+});

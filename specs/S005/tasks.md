@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.13 [STD] [T1] Tap to set the target (repaired)
 - [x] S005.14 [MAX] [T1] Fire by himself when ready
 - [x] S005.15 [STD] [T1] Hold all fire on goli roko
-- [ ] S005.16 [MAX] [T1] Roll seeded dice for hits
+- [x] S005.16 [MAX] [T1] Roll seeded dice for hits (repaired)
 - [ ] S005.17 [STD] [T1] Let cover take the shot
 - [ ] S005.18 [STD] [T1] Make every shot audible
 - [ ] S005.19 [MAX] [T1] Measure hit rate and kill time
@@ -182,7 +182,7 @@ Criteria: D10.2
 ### S005.16  Roll seeded dice for hits   [MAX] [T1]
 Goal:   Each shot is a seeded hit or miss; hits lower health, and at zero health the foe is dropped with one kill.
 Read:   src/core2/fire.ts, src/core/rng.ts, src/core2/types.ts
-Change: src/core2/fire.ts, src/core2/types.ts, src/core2/aim.ts, test/core2/fire.test.ts
+Change: src/core2/fire.ts, src/core2/data/index.ts, src/core2/aim.ts, test/core2/fire.test.ts
 Do:     1. Write the test "fire: seeded dice hit, miss and kill": same seed, same results; a miss carries a point near the target; hp 0 emits one kill and aim drops the foe. 2. rnd(world.rng) < chance gives {type:"hit"} and hp minus dmg; else {type:"miss", at} 0.5 to 2 m off. 3. A foe with hp 0 or less is dead: aim ignores him. No extra flag. 4. Phase 7 replaces the plain subtraction.
 Check:  npm run test:one -- "fire: seeded dice hit, miss and kill"
 Expect: 1 pass, 0 fail

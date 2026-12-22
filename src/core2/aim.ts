@@ -128,3 +128,16 @@ export function updateTarget(world: World2, { tap }: Input2): void {
 
   aim.target = pickTarget(world);
 }
+
+export function forgetDeadFoe({ soldier, visible }: World2, id: Foe['id']): void {
+  const { aim } = soldier;
+  if (aim?.target === id) {
+    aim.target = null;
+    aim.settle = 0;
+    delete aim.settleTarget;
+    delete aim.settleWeapon;
+  }
+  if (soldier.tapped?.id === id) soldier.tapped = null;
+  const index = visible.indexOf(id);
+  if (index >= 0) visible.splice(index, 1);
+}

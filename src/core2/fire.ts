@@ -1,9 +1,10 @@
 import { dist } from '../core/geom.ts';
-import { hitChance, sightLimit } from './aim.ts';
-import { BLOOM2, DT2 } from './data/index.ts';
+import { rnd, rndRange } from '../core/rng.ts';
+import { forgetDeadFoe, hitChance, sightLimit } from './aim.ts';
+import { BLOOM2, DT2, MISS_RADIUS } from './data/index.ts';
 import { fireModes2, WEAPONS2 } from './data/weapons.ts';
 import { handsBusy } from './move.ts';
-import type { Input2, Soldier, World2 } from './types.ts';
+import type { Foe, Input2, Soldier, World2 } from './types.ts';
 
 type Gun = NonNullable<Soldier['gun']>;
 
@@ -38,7 +39,7 @@ export function recover(gun: Gun): void {
 }
 
 /** Advance one trigger tick, including recovery. Cooldown is in seconds. */
-export function cadence(gun: Gun, held = true): number {
+export function cadence(gun: Gun, held = true, afterShot?: () => boolean): number {
   const { rpm, burst } = WEAPONS2[gun.id];
   recover(gun);
   gun.cooldown -= DT2;
@@ -60,6 +61,7 @@ export function cadence(gun: Gun, held = true): number {
     } else {
       gun.cooldown += 60 / rpm;
     }
+    if (afterShot && !afterShot()) break;
   }
   gun.cooldown = Math.max(0, gun.cooldown);
   return rounds;
@@ -97,6 +99,27 @@ export function ready({ soldier }: World2): boolean {
     && gun.id === aim.settleWeapon && aim.settle === 0 && canFire(soldier));
 }
 
+function resolveShot(world: World2, gun: Gun, foe: Foe, chance: number): void {
+  const { events, rng, soldier } = world;
+  const weapon = gun.id, target = foe.id;
+  events.push({ type: 'shot', weapon, from: { ...soldier.pos }, to: { ...foe.pos }, target });
+  // A shot always draws for accuracy. Only a miss draws angle, then distance.
+  if (rnd(rng) < chance) {
+    const damage = WEAPONS2[weapon].dmg;
+    foe.hp = Math.max(0, foe.hp - damage);
+    events.push({ type: 'hit', weapon, target, at: { ...foe.pos }, damage });
+    if (foe.hp === 0) {
+      events.push({ type: 'kill', weapon, target, at: { ...foe.pos } });
+      forgetDeadFoe(world, target);
+    }
+  } else {
+    const angle = rnd(rng) * 2 * Math.PI;
+    const radius = rndRange(rng, MISS_RADIUS.min, MISS_RADIUS.max);
+    const at = { x: foe.pos.x + radius * Math.cos(angle), y: foe.pos.y + radius * Math.sin(angle) };
+    events.push({ type: 'miss', weapon, target, at });
+  }
+}
+
 export function runGun(world: World2, input: Input2, threshold: number): void {
   setFireMode(world, input);
   updateSettle(world);
@@ -114,11 +137,14 @@ export function runGun(world: World2, input: Input2, threshold: number): void {
   const chance = foe && foe.hp > 0 && !foe.surrendered && world.visible.includes(foe.id)
     && dist(soldier.pos, foe.pos) <= sightLimit(gun)
     ? hitChance(world, soldier, foe, WEAPONS2[gun.id], gun.bloom) : 0;
-  const rounds = cadence(gun, chance > 0 && chance >= threshold);
-  if (!foe) return;
-  for (let i = 0; i < rounds; i++) {
-    world.events.push({ type: 'shot', weapon: gun.id, from: { ...soldier.pos }, to: { ...foe.pos }, target: foe.id });
+  if (!foe || chance <= 0 || chance < threshold) {
+    cadence(gun, false);
+    return;
   }
+  cadence(gun, true, () => {
+    resolveShot(world, gun, foe, chance);
+    return foe.hp > 0;
+  });
 }
 
 export function fire(world: World2, input: Input2): void {

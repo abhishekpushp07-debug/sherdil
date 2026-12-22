@@ -1224,3 +1224,5 @@ S005.06 | missing file | was: the shared aim table was omitted from Change | now
 S005.08 | missing file | was: the shared data table was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.6 bloom cap and 1.5 interval delay under rule 10 and add an optional idle tick counter through the types register, preserving the original check.
 
 S005.13 | missing file | was: no data file was listed for the target occlusion timeout | now: allow src/core2/data/index.ts to hold the specified 2 s timeout under rule 10, with the optional soldier tap state added through the types register.
+
+S005.16 | missing file | was: the shared data table was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.5–2 m miss radius under rule 10 and add hit, miss and kill through the event register, preserving the original check.
