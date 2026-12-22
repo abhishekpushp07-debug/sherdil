@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P058.10 [SOL] [T1] Test the reward on first win (repaired)
 - [x] P058.11 [SOL] [T1] Test the coins paid (repaired)
 - [x] P058.12 [SOL] [T1] Test which record board it posts to (repaired)
-- [ ] P058.13 [SOL] [T1] Choose its music
+- [x] P058.13 [SOL] [T1] Choose its music
 - [ ] P058.14 [SOL] [T1] Test the lose-screen tip here
 - [ ] P058.15 [SOL] [T1] Check first-time lines fire here
 - [ ] P058.16 [SOL] [T1] Test the reference run
