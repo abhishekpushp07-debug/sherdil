@@ -1,7 +1,7 @@
 import table from '../../design/medals.json' with { type: 'json' };
 import { MISSIONS } from '../core/data/missions.ts';
 import { recordMarks, type Save } from './save.ts';
-import type { EnemyKind, HurtBy, RunResult, SaathiKind, WeaponId } from '../core/types.ts';
+import type { EnemyKind, GameEvent, HurtBy, RunResult, SaathiKind, WeaponId } from '../core/types.ts';
 
 export const MEDAL_IDS = [
   'pehli_jeet', 'sher_choti', 'tilak', 'taare_15', 'taare_30', 'taare_45', 'taare_60',
@@ -67,4 +67,20 @@ export function medalMissions(save: Pick<Save, 'marks'>) {
 export function countRun(save: Save, facts: MedalFacts): Save {
   if (facts.kind !== 'run' || !facts.won || !MISSIONS.some(m => m.id === facts.mission)) return save;
   return recordMarks(save, facts.mission, { win: true, quick: facts.quick, healthy: facts.healthy });
+}
+
+export type MedalTracker = Pick<RunFacts, 'carryHits' | 'roshniPickups'>;
+
+export function newTracker(): MedalTracker {
+  return { carryHits: 0, roshniPickups: 0 };
+}
+
+export function track(tracker: MedalTracker, events: readonly GameEvent[], carrying: boolean): MedalTracker {
+  let { carryHits, roshniPickups } = tracker;
+  for (const event of events) {
+    if (carrying && event.type === 'hurt') carryHits++;
+    if (event.type === 'pickup' && event.kind === 'roshni') roshniPickups++;
+  }
+  return carryHits === tracker.carryHits && roshniPickups === tracker.roshniPickups
+    ? tracker : { carryHits, roshniPickups };
 }

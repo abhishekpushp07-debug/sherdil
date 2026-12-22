@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import table from '../../design/medals.json' with { type: 'json' };
-import { countRun, MEDAL_IDS, medalMissions, MEDALS, runFacts } from '../../src/app/medals.ts';
+import { countRun, MEDAL_IDS, medalMissions, MEDALS, newTracker, runFacts, track } from '../../src/app/medals.ts';
 import { decodeSave, newSave, validate } from '../../src/app/save.ts';
 
 test('medals table: 46 unique ids and positive coins', () => {
@@ -48,4 +48,18 @@ test('medals count: the same mission is recorded only once', () => {
   assert.deepEqual(countRun(save, { ...win, mission: 21 }), before);
   assert.deepEqual(countRun(save, { kind: 'claim' }), before);
   assert.deepEqual(countRun(save, { kind: 'tribute' }), before);
+});
+
+test('medals tracker: a hurt counts only while carrying', () => {
+  const start = newTracker();
+  const events = [
+    { type: 'hurt', amount: 11 }, { type: 'pickup', kind: 'dawai' },
+    { type: 'hurt', amount: 3 }, { type: 'pickup', kind: 'roshni' },
+  ] as const;
+  const free = track(start, events, false);
+  assert.deepEqual(free, { carryHits: 0, roshniPickups: 1 });
+  assert.deepEqual(track(free, events, true), { carryHits: 2, roshniPickups: 2 });
+  assert.deepEqual(free, { carryHits: 0, roshniPickups: 1 });
+  assert.deepEqual(start, { carryHits: 0, roshniPickups: 0 });
+  assert.equal(track(start, [], true), start);
 });
