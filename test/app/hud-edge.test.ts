@@ -91,3 +91,19 @@ test('hud: arrows by target kind', () => {
   w.status = 'choosing';
   assert.deepEqual(arrowList(w), []);
 });
+
+test('hud: shield directs the player to living bunkers before the Commander', () => {
+  for (const id of [10, 20]) {
+    const w = world(id);
+    const bunkers = w.enemies.filter(e => e.kind === 'bunker');
+    const commander = w.enemies.find(e => e.kind === 'boss')!;
+    assert.ok(bunkers.length >= 2);
+    while (bunkers.length > 0) {
+      const positions = goalTargets(w);
+      assert.equal(positions.length, bunkers.length);
+      for (const b of bunkers) assert.ok(positions.some(p => p.x === b.pos.x && p.y === b.pos.y));
+      bunkers.pop()!.hp = 0;
+    }
+    assert.deepEqual(goalTargets(w), [commander.pos]);
+  }
+});

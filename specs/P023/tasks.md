@@ -28,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.22 [SOL] [T1] Send every HUD word through i18n
 - [x] P023.23 [SOL] [T5] Check nothing sits under the thumb
 - [x] P023.28 [SOL] [T1] Separate rescue progress from casualty order
+- [x] P023.29 [SOL] [T1] Guide the player toward the remaining shield bunkers
 - [ ] P023.24 [SOL] [T1] Run all HUD tests together
 - [ ] P023.25 [SOL] [T2] Phase gate: HUD
 
@@ -280,5 +281,14 @@ Read:   src/render/field-goals.ts, src/render/field-objective.ts, test/app/hud-g
 Change: src/render/field-goals.ts, src/render/field-objective.ts, test/app/hud-goals.test.ts
 Do:     Keep the action on the left, number returned on the right and lift progress while lifting.
 Check:  npm run test:one -- "hud: compact rescue"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P023.29  Guide the player toward the remaining shield bunkers   [SOL] [T1]
+Goal:   Goal markers point to the active objective during the Commander fight.
+Read:   src/render/hud-edge.ts, test/app/hud-edge.test.ts
+Change: src/render/hud-edge.ts, test/app/hud-edge.test.ts
+Do:     Check the unmarked shield bunkers on each mountain, leaving sight limits intact.
+Check:  npm run test:one -- "hud: shield directs"
 Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.

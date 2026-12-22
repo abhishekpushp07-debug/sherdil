@@ -1,3 +1,4 @@
+import { bossShielded } from '../core/foes.ts';
 import { vision } from '../core/combat.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { dist2 } from '../core/geom.ts';
@@ -65,10 +66,12 @@ export function goalTargets(w: World): Vec[] {
       return [{ x: x + width / 2, y: y + h / 2 }];
     }
     case 'destroy':
-    case 'boss':
-      return w.enemies.filter(({ target, hp }) => target && hp > 0)
+    case 'boss': {
+      const shielded = objective.kind === 'boss' && bossShielded(w);
+      return w.enemies.filter(({ target, hp, kind }) => hp > 0 && (shielded ? kind === 'bunker' : target))
         .sort((a, b) => dist2(a.pos, w.p.pos) - dist2(b.pos, w.p.pos) || a.id - b.id)
         .slice(0, 3).map(({ pos }) => ({ ...pos }));
+    }
     default: {
       const next = destination(w);
       return next ? [next.pos] : [];
