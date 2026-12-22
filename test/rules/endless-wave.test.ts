@@ -22,3 +22,19 @@ test('endless: commander arrives every five minutes', () => {
   assert.equal((second - first) * DT, 300, arrivals.join(', '));
   assert.equal((third - second) * DT, 300, arrivals.join(', '));
 });
+
+test('endless: wave intervals follow the tiers', () => {
+  const main = ENDLESS.waves.filter(({ kind }) => kind === 'sipahi');
+  assert.equal(main.length, 41);
+  for (const [tier, wave] of main.entries()) {
+    assert.equal(wave.from, tier * 30);
+    assert.equal(wave.batch, tier < 12 ? 2 : 3);
+    assert.ok(wave.every >= 0.25 && wave.every <= (main[tier - 1]?.every ?? 1));
+    if (tier > 0) assert.equal(main[tier - 1]!.to, wave.from);
+  }
+  assert.deepEqual([0, 10, 20, 40].map(tier => main[tier]?.every), [1, 0.7, 0.4, 0.25]);
+
+  const starts = ENDLESS.waves.filter(({ kind }) => kind !== 'sipahi' && kind !== 'boss')
+    .map(({ kind, from }) => [kind, from]);
+  assert.deepEqual(starts, [['tez', 60], ['bhaari', 120], ['sniper', 180], ['top', 240], ['drone', 300]]);
+});

@@ -1032,3 +1032,5 @@ P072.14 | missing file | Send the settled seconds through the existing one-time 
 P072.16 | missing file | Group pure Endless wave checks in test/rules/endless-wave.test.ts to isolate them from full core tests.
 
 P072.17 | missing file | Group pure Endless wave checks in test/rules/endless-wave.test.ts to isolate them from full core tests.
+
+P072.19 | missing file | Group pure Endless wave checks in test/rules/endless-wave.test.ts to isolate them from full core tests.

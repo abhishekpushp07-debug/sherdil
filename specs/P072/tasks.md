@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.16 [SOL] [T1] Survive offline board calls and show rank (repaired)
 - [x] P072.17 [SOL] [T1] Test the commander arrives every five minutes (repaired)
 - [x] P072.18 [ASTRA] [T1] Let the commander arrive on a full field
-- [ ] P072.19 [SOL] [T1] Test the wave interval tier table
+- [x] P072.19 [SOL] [T1] Test the wave interval tier table (repaired)
 - [ ] P072.20 [SOL] [T1] Test that power crates cycle
 - [ ] P072.21 [SOL] [T1] Write the endless baseline tool
 - [ ] P072.22 [SOL] [T5] Record the bot baseline in the docs
@@ -193,7 +193,7 @@ If stuck: Top up the enemy list and health every tick so the field stays full.
 ### P072.19  Test the wave interval tier table   [SOL] [T1]
 Goal:   A test proves each 30-second tier spawns faster and other kinds start on time.
 Read:   src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/endless-wave.test.ts
 Do:     1. Write the test "endless: wave intervals follow the tiers" in test/core.test.ts. 2. Assert tiers 0, 10, 20 and 40 use intervals 1, 0.7, 0.4 and 0.25. 3. Assert batch is 2 below tier 12 and 3 from tier 12. 4. Assert tez, bhaari, sniper, top and drone start at 60, 120, 180, 240 and 300.
 Check:  npm run test:one -- "endless: wave intervals follow the tiers"
 Expect: 1 pass, 0 fail
