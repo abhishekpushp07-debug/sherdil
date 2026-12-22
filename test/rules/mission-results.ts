@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { coinsForRun } from '../../src/app/economy.ts';
 import { applyResult, type Unlock } from '../../src/app/progress.ts';
 import { tipKey } from '../../src/app/result-loss.ts';
@@ -10,9 +11,9 @@ import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { dist2 } from '../../src/core/geom.ts';
-import { runMission } from '../../src/core/run.ts';
+import { fingerprint, runMission } from '../../src/core/run.ts';
 import { createWorld, seconds, stars, step } from '../../src/core/sim.ts';
-import type { EnemyKind } from '../../src/core/types.ts';
+import type { EnemyKind, RunResult } from '../../src/core/types.ts';
 import { checkStrings } from '../../tools/validate-data.ts';
 
 const REFERENCE_SEED = 1999;
@@ -91,4 +92,17 @@ export function checkMissionIntroductions(id: number, expected: readonly EnemyKi
   assert.deepEqual(shown.sort(), prompts);
   const persisted = tutSeen(tutorial, save);
   assert.deepEqual(persisted.seen.filter(key => key.startsWith('foe.')).sort(), prompts);
+}
+
+export function checkMissionReference(id: number): void {
+  const data = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
+    runs: Record<number, { results: readonly RunResult[]; fingerprint: string }>;
+  };
+  const reference = data.runs[id];
+  assert.ok(reference, `missing export for mission ${id}`);
+  const expected = reference.results.find(result => result.seed === REFERENCE_SEED);
+  assert.ok(expected, `missing seed ${REFERENCE_SEED} for mission ${id}`);
+  const { result, world } = runMission(id, REFERENCE_SEED);
+  assert.deepEqual(result, expected);
+  assert.equal(fingerprint(world), reference.fingerprint);
 }
