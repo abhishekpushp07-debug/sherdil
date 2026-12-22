@@ -197,10 +197,24 @@ export function checkRewards(missions: readonly MissionDef[], unlocks: typeof ST
   return problems;
 }
 
+export function checkStrings(strings: Readonly<Record<string, unknown>>): Problem[] {
+  return checkRows('strings', Object.entries(strings), ([key]) => key, ([, row], report) => {
+    if (!Array.isArray(row)) {
+      report('expected an array of 3 language entries');
+      return;
+    }
+    const texts: readonly unknown[] = row;
+    if (texts.length !== 3) report(`expected 3 language entries, found ${texts.length}`);
+    for (const [index, text] of texts.entries()) {
+      if (typeof text !== 'string' || text.trim() === '') report(`language ${index + 1} must contain non-empty text`);
+    }
+  });
+}
+
 export function validateAll(): Problem[] {
   return [
     ...checkWeapons(WEAPONS), ...checkEnemies(ENEMIES), ...checkMissions([...MISSIONS, ENDLESS]),
-    ...checkUnlocks(STAR_UNLOCKS, MISSIONS), ...checkRewards(MISSIONS),
+    ...checkUnlocks(STAR_UNLOCKS, MISSIONS), ...checkRewards(MISSIONS), ...checkStrings(STRINGS),
   ];
 }
 

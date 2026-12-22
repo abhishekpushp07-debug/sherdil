@@ -5,7 +5,7 @@ import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { MissionDef, WeaponDef, WeaponLevel } from '../../src/core/types.ts';
-import { checkEnemies, checkMissions, checkRewards, checkUnlocks, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
+import { checkEnemies, checkMissions, checkRewards, checkStrings, checkUnlocks, checkWeapons, formatProblem, validateAll, type Problem } from '../../tools/validate-data.ts';
 
 test('validate: star unlocks are reachable', () => {
   const missions = [...MISSIONS, ENDLESS];
@@ -61,6 +61,22 @@ test('validate: star rewards and coin rewards', () => {
   assert.match(problems[1]!.message, /positive coin reward, found 0 coins/);
   assert.match(problems[2]!.message, /expected weapon sniper, found weapon mortar/);
   assert.match(problems[3]!.message, /unexpected reward weapon sniper/);
+});
+
+test('validate: strings have three texts', () => {
+  assert.deepEqual(checkStrings(STRINGS), []);
+  const problems = checkStrings({
+    ...STRINGS,
+    'test.short': ['One', 'दो'],
+    'test.blank': ['One', ' \t\n ', 'Three'],
+    'test.notText': ['One', 2, 'Three'],
+    'test.notRow': null,
+  });
+  assert.deepEqual(problems.map((problem) => problem.id), ['test.short', 'test.blank', 'test.notText', 'test.notRow']);
+  assert.match(problems[0]!.message, /expected 3 language entries, found 2/);
+  assert.match(problems[1]!.message, /language 2 must contain non-empty text/);
+  assert.match(problems[2]!.message, /language 2 must contain non-empty text/);
+  assert.match(problems[3]!.message, /expected an array of 3 language entries/);
 });
 
 test('validate: clean data has no problems', () => {
