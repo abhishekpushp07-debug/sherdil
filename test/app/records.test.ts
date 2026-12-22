@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
-import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownRow, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
+import { type BoardResult, offlineNet, scriptedNet } from '../../src/platform/net.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardLoader, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownRow, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -263,4 +263,33 @@ test('records rank: a matching name and value gives the place', () => {
   assert.deepEqual(ownRow(rows, 'Fauji', null), { place: null, name: 'Fauji', value: null });
   assert.deepEqual(ownRow(rows, 'Fauji', 0), { place: null, name: 'Fauji', value: 0 });
   assert.equal(ownRow(rows, 'Scout', 315).place, null);
+});
+
+test('records stale: an older answer is dropped', async () => {
+  const pending: ((reply: BoardResult) => void)[] = [];
+  const net = { board: () => new Promise<BoardResult>(resolve => pending.push(resolve)) };
+  const store = memoryStorage(), loader = boardLoader(net, store);
+  const time = boardQuery('time', 3, ''), kills = boardQuery('kills', 1, '');
+  const old = [{ place: 1, name: 'Fauji', value: 10 }];
+  const latest = [{ place: 2, name: 'Scout', value: 30 }];
+  writeCache(store, time, old, 1);
+  const first = loader.open(time, 2);
+  assert.deepEqual(loader.view, { source: 'cached', rows: old, time: 1 });
+  const second = loader.open(kills, 3);
+  assert.deepEqual(loader.view, { source: 'loading', rows: [], time: null });
+  const third = loader.open(time, 4);
+  assert.equal(pending.length, 3);
+  pending[2]!({ kind: 'ok', rows: latest });
+  await third;
+  pending[0]!({ kind: 'ok', rows: old });
+  pending[1]!({ kind: 'ok', rows: [] });
+  await Promise.all([first, second]);
+  assert.deepEqual(loader.view, { source: 'fresh', rows: latest, time: 4 });
+  assert.deepEqual(readCache(store, time), { rows: latest, time: 4 });
+  const closing = loader.open(kills, 5);
+  loader.close();
+  pending[3]!({ kind: 'ok', rows: old });
+  await closing;
+  assert.deepEqual(loader.view, { source: 'none', rows: [], time: null });
+  assert.equal(readCache(store, kills), undefined);
 });

@@ -173,12 +173,13 @@ function fallback(storage: BoardStorage, query: BoardQuery, empty: 'none' | 'loa
 
 export async function loadBoard(
   query: BoardQuery, net: Pick<Net, 'board'>, storage: BoardStorage, now: number,
+  active?: () => boolean,
 ): Promise<BoardView> {
   try {
     const answer = await net.board({ ...query, limit: 50 });
     const rows = answer.kind === 'ok' && publicRows(answer.rows);
     if (rows) {
-      writeCache(storage, query, rows, now);
+      if (!active || active()) writeCache(storage, query, rows, now);
       return { source: 'fresh', rows, time: now };
     }
   } catch { /* A rejected transport is equivalent to an offline result. */ }
@@ -208,4 +209,24 @@ export function ownValue(
 export function ownRow(rows: readonly BoardRow[], name: string, value: number | null) {
   const match = value === null ? undefined : rows.find(row => row.name === name && row.value === value);
   return { name, value, place: match?.place ?? null };
+}
+
+// A newer tab or a closed screen invalidates both the pending paint and
+// its cache write. This also covers revisiting the same board mid-request.
+export function boardLoader(net: Pick<Net, 'board'>, storage: BoardStorage) {
+  let serial = 0;
+  let view: BoardView = { source: 'none', rows: [], time: null };
+  return {
+    get view(): BoardView { return view; },
+    async open(query: BoardQuery, now: number): Promise<void> {
+      const request = ++serial;
+      view = fallback(storage, query, 'loading');
+      const answer = await loadBoard(query, net, storage, now, () => request === serial);
+      if (request === serial) view = answer;
+    },
+    close(): void {
+      serial++;
+      view = { source: 'none', rows: [], time: null };
+    },
+  };
 }

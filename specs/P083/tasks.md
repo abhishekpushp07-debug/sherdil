@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.15 [SOL] [T5] Draw rank, name and value rows (repaired)
 - [x] P083.16 [SOL] [T5] Pin the player's own row (repaired)
 - [x] P083.17 [SOL] [T1] Show the offline note with its time (repaired)
-- [ ] P083.18 [SOL] [T1] Refresh on open and ignore late answers
+- [x] P083.18 [SOL] [T1] Refresh on open and ignore late answers
 - [ ] P083.19 [SOL] [T5] Make tabs and arrows respond
 - [ ] P083.20 [SOL] [T5] Wire home, Back and reopen
 - [ ] P083.21 [SOL] [T1] Accept names of 3 to 16 characters
