@@ -1,3 +1,5 @@
+import { drawTribute, touch, TRIBUTE_MS, tributeController } from '../app/tribute.ts';
+import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
@@ -505,6 +507,10 @@ const dev = isDev(location.search);
 const fontSample = dev && new URLSearchParams(location.search).get('font') === '1';
 const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : null;
 const inspected = inspectedId ? SCREENS.find(item => item.id === inspectedId) : undefined;
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const mountain = new Image();
+mountain.src = dawn;
+let tributeStart: number | undefined;
 let showNumbers = false;
 let route: RouterState | undefined;
 function getPressed(nowMs: number) {
@@ -531,6 +537,7 @@ applySettings(null, preferences, settingsHooks);
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
+  tribute: tributeController,
   credits: createCreditsController({ t: L, getPressed }),
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
@@ -595,7 +602,11 @@ function frame(now: number): void {
     const press = route.pressed;
     box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
     c.globalAlpha = fadeAlpha(elapsed);
-    if (draw) draw(c, now);
+    if (id === 'tribute') {
+      tributeStart ??= now;
+      drawTribute(c, tributeStart, now, L, mountain, !!reducedMotion?.matches);
+      if (!pageAway && (!reducedMotion?.matches || now - tributeStart < TRIBUTE_MS)) invalidate();
+    } else if (draw) draw(c, now);
     else {
       const samples = {
         clock: clockText(180), goal: L('goal.survive'), tip: L('tut.move'), cardText: L('card.insas'),
@@ -676,8 +687,19 @@ function playTick(now: number): 'go' | 'stop' {
   return 'go';
 }
 
+function leaveTribute(): void {
+  if (tributeStart === undefined || touch(tributeStart, performance.now()).kind !== 'replace') return;
+  route = undefined;
+  showNumbers = false;
+  invalidate();
+}
+
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (landscape || pageAway || surfaceLost) return;
+  if (route && top(route.stack) === 'tribute') {
+    if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveTribute();
+    return;
+  }
   if (route && top(route.stack) === 'settings') {
     const now = performance.now();
     if (route.changedAt === undefined || now - route.changedAt < FADE_MS) return;
@@ -702,6 +724,10 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 addEventListener('keydown', (e) => {
+  if (route && top(route.stack) === 'tribute') {
+    if (!e.repeat && !landscape && !pageAway && !surfaceLost && (e.key === 'Enter' || e.key === ' ')) leaveTribute();
+    return;
+  }
   if (route && (e.key === 'Escape' || e.key === 'GoBack') && !e.repeat) {
     e.preventDefault();
     if (top(route.stack) !== 'settings' || resetGuard.back().kind === 'pop') {

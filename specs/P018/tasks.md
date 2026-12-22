@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.01 [SOL] [T1] Time the three second tribute minimum
 - [x] P018.02 [SOL] [T1] Leave the tribute only on a fresh touch
 - [x] P018.03 [SOL] [T1] Draw the diya lamp by code
-- [ ] P018.04 [SOL] [T5] Draw the tribute screen
+- [x] P018.04 [SOL] [T5] Draw the tribute screen
 - [ ] P018.05 [SOL] [T5] Open every launch on the tribute
 - [ ] P018.06 [SOL] [T5] Add the lamp to the credits screen
 - [ ] P018.07 [SOL] [T0] Fit the tribute and fiction lines
