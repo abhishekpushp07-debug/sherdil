@@ -1,8 +1,12 @@
-# Save format (version 1)
+# Save format (version 2)
 
 ```ts
 type Save = {
-  v: 1;
+  v: 2;
+  comfort: {
+    lessShake: boolean; bigText: boolean; leftPause: boolean;
+    holdSkip: 'short' | 'normal' | 'long'; numbers: 'latin' | 'hindi';
+  };
   playerId: string | null;          // server id once signed in
   lang: 0 | 1 | 2;                  // Hinglish, Hindi, English
   blood: boolean; sound: boolean; music: boolean; vibrate: boolean; shake: boolean;
@@ -22,6 +26,10 @@ type Save = {
   updatedAt: string;                // ISO time of the last write
 };
 ```
+
+## Compatibility
+
+Version 2 keeps both existing storage keys. Version 1 gains a private copy of the comfort defaults. All three switches start off, skip duration starts at normal and digits start at latin. Prototype saves pass through version 1 first. Migration in memory leaves the original text intact until the next normal write. A version above 2 in either slot blocks writes.
 
 ## Rules
 - Key: `sher-choti-save-v1`. Browser: `localStorage`. Android: Capacitor Preferences, which survives clearing the web view.

@@ -6,10 +6,11 @@ import { memoryStorage } from '../../src/platform/storage.ts';
 import { recordResult } from '../../src/app/progress.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
-test('fresh v1 profiles contain all defaults and no personal details', () => {
+test('fresh v2 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
   assert.deepEqual(save, {
-    v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
+    v: 2, comfort: { lessShake: false, bigText: false, leftPause: false, holdSkip: 'normal', numbers: 'latin' },
+    playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
     birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,
@@ -82,8 +83,8 @@ test('save load: backup', () => {
 test('save load: newer version', () => {
   const storage = memoryStorage();
   const original = JSON.stringify(newSave());
-  const future = ' { "v": 2, "future": [1, 2] } ';
-  for (const [main, backup] of [[future, original], [original, future], ['{', '{"v":1.5}']] as const) {
+  const future = ' { "v": 3, "future": [1, 2] } ';
+  for (const [main, backup] of [[future, original], [original, future], ['{', '{"v":2.5}']] as const) {
     storage.set(SAVE_KEY, main);
     storage.set(BACKUP_KEY, backup);
     assert.deepEqual(loadSave(storage, repairTime), { kind: 'newer' });
@@ -127,7 +128,7 @@ test('save write: backup', () => {
     assert.equal(storage.get(BACKUP_KEY), first);
   }
 
-  const future = ' { "v": 2 } ';
+  const future = ' { "v": 3 } ';
   writes.length = 0;
   assert.deepEqual(writeSave(storage, { ...save, coins: -1 }, repairTime), { kind: 'failed' });
   assert.deepEqual(writes, []);
@@ -242,7 +243,7 @@ test('save samples: all load', () => {
     assert.deepEqual(loaded.save.stars, sample.expected.stars, sample.name);
     assert.equal(loaded.save.coins, sample.expected.coins, sample.name);
     assert.equal(storage.get(SAVE_KEY), raw, sample.name);
-    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, { marks: {}, shake: true, ...sample.raw });
+    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, { marks: {}, shake: true, ...sample.raw, v: 2, comfort: newSave().comfort });
   }
 });
 
@@ -480,7 +481,7 @@ test('save export: round trip', () => {
 
   for (const bad of [
     'junk', 'null', '[]', '{}', '{"v":1,"coins":42}', '{"v":0,"stars":{}}',
-    JSON.stringify({ ...save, v: 2 }), JSON.stringify({ ...save, lang: 7 }),
+    JSON.stringify({ ...save, v: 3 }), JSON.stringify({ ...save, lang: 7 }),
     JSON.stringify({ ...unversioned, wearing: undefined }),
   ]) assert.deepEqual(importText(bad, repairTime), { kind: 'bad' });
 });
@@ -490,12 +491,12 @@ test('decode separates absent, corrupt, legacy and newer records', () => {
   for (const raw of ['', '{', 'null', '[]', '42', '{}', '{"v":"2"}', '{"v":-1}', '{"v":1.5}']) {
     assert.deepEqual(decodeSave(raw), { kind: 'invalid' });
   }
-  assert.deepEqual(decodeSave('{"v":2}'), { kind: 'future' });
+  assert.deepEqual(decodeSave('{"v":3}'), { kind: 'future' });
   assert.deepEqual(decodeSave(JSON.stringify(prototype)), { kind: 'ok', save: migrate(prototype) });
   assert.deepEqual(decodeSave(JSON.stringify({ ...prototype, v: 0 })), { kind: 'ok', save: migrate(prototype) });
 });
 
-test('decode preserves populated v1 profiles including fractional times and leap days', () => {
+test('decode preserves populated profiles including fractional times and leap days', () => {
   const save = newSave();
   save.playerId = 'id';
   save.lang = 1;
@@ -523,11 +524,11 @@ test('decode preserves populated v1 profiles including fractional times and leap
   }
 });
 
-test('missing fields and malformed v1 values never reach the UI', () => {
+test('missing fields and malformed save values never reach the UI', () => {
   const save = newSave();
   for (const key of Object.keys(save)) {
     const decoded = decodeSave(JSON.stringify({ ...save, [key]: undefined }));
-    if (key === 'marks' || key === 'shake') assert.deepEqual(decoded, { kind: 'ok', save });
+    if (key === 'marks' || key === 'shake' || key === 'comfort') assert.deepEqual(decoded, { kind: 'ok', save });
     else assert.equal(decoded.kind, 'invalid', key);
   }
   for (const bad of [
@@ -548,14 +549,14 @@ test('missing fields and malformed v1 values never reach the UI', () => {
   assert.equal(decodeSave(huge).kind, 'invalid');
 });
 
-test('save migrate: v1 identity', () => {
+test('save migrate: v2 identity', () => {
   const full = { ...newSave(), coins: 120, stars: { 3: 2 }, seen: ['intro'] };
   const { v, ...unversioned } = full;
-  assert.equal(v, 1);
+  assert.equal(v, 2);
   assert.deepEqual(migrate(full), full);
   assert.deepEqual(migrate(unversioned), full);
   assert.ok(!('v' in unversioned));
-  assert.equal(migrate({ ...full, v: 2 }), null);
+  assert.equal(migrate({ ...full, v: 3 }), null);
   const storage = memoryStorage();
   storage.set(SAVE_KEY, JSON.stringify(unversioned));
   storage.set(BACKUP_KEY, JSON.stringify(newSave()));
@@ -622,4 +623,28 @@ test('save load: repaired profile is writable', () => {
   assert.deepEqual(save.medals, { old: '2025-03-03' });
   assert.deepEqual(save.seen, ['guide.basic']);
   assert.deepEqual(decodeSave(storage.get(SAVE_KEY)), { kind: 'ok', save });
+});
+
+test('save migrate: v1 gains default comfort', () => {
+  const { comfort, ...legacy } = newSave();
+  legacy.stars[4] = 3;
+  legacy.owned.helmets.push('net');
+  legacy.wearing.helmet = 'net';
+  legacy.coins = 749;
+  legacy.shake = false;
+  const before = { ...legacy, v: 1 };
+  const text = JSON.stringify(before);
+  const save = migrate(before);
+  assert.deepEqual(save, { ...legacy, v: 2, comfort });
+  assert.deepEqual(importText(text, repairTime), { kind: 'ok', save });
+  assert.equal(JSON.stringify(before), text);
+  const storage = memoryStorage();
+  storage.set(SAVE_KEY, text);
+  assert.deepEqual(loadSave(storage, repairTime), { kind: 'ok', save });
+  assert.ok(save);
+  save.comfort.bigText = true;
+  assert.equal(newSave().comfort.bigText, false);
+  assert.deepEqual(writeSave(storage, save, repairTime), { kind: 'ok' });
+  assert.equal(storage.get(BACKUP_KEY), text);
+  assert.deepEqual(loadSave(storage, repairTime), { kind: 'ok', save: { ...save, updatedAt: repairTime } });
 });

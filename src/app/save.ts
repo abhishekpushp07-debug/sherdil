@@ -1,3 +1,4 @@
+import { DEFAULT_COMFORT, type Comfort } from '../render/comfort.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import type { EnemyKind, RunResult, Stats } from '../core/types.ts';
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
@@ -9,7 +10,8 @@ export const SAVE_KEY = 'sher-choti-save-v1';
 export const BACKUP_KEY = `${SAVE_KEY}-bak`;
 
 export type Save = {
-  v: 1;
+  v: 2;
+  comfort: Comfort;
   playerId: string | null; // server id once signed in
   lang: Lang; // Hinglish, Hindi, English
   blood: boolean; sound: boolean; music: boolean; vibrate: boolean; shake: boolean;
@@ -38,7 +40,8 @@ const freeEquipment: Save['wearing'] = {
 // Callers without a recorded write keep the prototype's epoch timestamp.
 export function newSave(nowIso = '1970-01-01T00:00:00.000Z'): Save {
   return {
-    v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
+    v: 2, comfort: { ...DEFAULT_COMFORT },
+    playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
     birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,
@@ -211,30 +214,47 @@ function fromPrototype(value: Record<string, unknown>): Save | null {
 }
 
 type Step = (fields: Record<string, unknown>) => Record<string, unknown> | null;
-const steps: Readonly<Partial<Record<number, Step>>> = { 0: fromPrototype };
+const steps: Readonly<Partial<Record<number, Step>>> = {
+  0: fields => {
+    const prototype = fromPrototype(fields);
+    if (!prototype) return null;
+    const { comfort: _, ...legacy } = prototype;
+    return { ...legacy, v: 1 };
+  },
+  1: fields => ({ ...fields, v: 2, comfort: { ...DEFAULT_COMFORT } }),
+};
 
-// Repair optional v1 additions before comparing a complete profile with its backup.
-function readV1(fields: Record<string, unknown>): Save | null {
-  const current = { ...fields, marks: readMarks(fields.marks), shake: fields.shake !== false };
-  return validV1(current) ? current : null;
+function readComfort(raw: unknown): Comfort {
+  if (record(raw) && typeof raw.lessShake === 'boolean' && typeof raw.bigText === 'boolean'
+      && typeof raw.leftPause === 'boolean' && (raw.numbers === 'latin' || raw.numbers === 'hindi')
+      && (raw.holdSkip === 'short' || raw.holdSkip === 'normal' || raw.holdSkip === 'long')) {
+    return { lessShake: raw.lessShake, bigText: raw.bigText, leftPause: raw.leftPause, numbers: raw.numbers, holdSkip: raw.holdSkip };
+  }
+  return { ...DEFAULT_COMFORT };
+}
+
+// Repair optional additions before comparing a complete profile with its backup.
+function readCurrent(fields: Record<string, unknown>): Save | null {
+  const current = { ...fields, comfort: readComfort(fields.comfort), marks: readMarks(fields.marks), shake: fields.shake !== false };
+  return validCurrent(current) ? current : null;
 }
 
 export function migrate(value: unknown): Save | null {
   if (!record(value)) return null;
   if (!('v' in value)) {
     // A complete profile can lack its marker. Keep its equipment, medals and timestamps.
-    const current = readV1({ ...value, v: 1 });
+    const current = readCurrent({ ...value, v: 2 });
     if (current) return current;
   }
   const start = 'v' in value ? value.v : 0;
-  if (!count(start) || start > 1) return null;
+  if (!count(start) || start > 2) return null;
   let fields = value;
-  for (let version = start; version < 1; version++) {
+  for (let version = start; version < 2; version++) {
     const next = steps[version]?.(fields);
     if (!next || next.v !== version + 1) return null;
     fields = next;
   }
-  return readV1(fields);
+  return readCurrent(fields);
 }
 
 function seconds(value: unknown): boolean {
@@ -278,9 +298,9 @@ function validEquipment(owned: unknown, wearing: unknown): boolean {
     && strings(owned.helmets) && nonempty(wearing.helmet) && owned.helmets.includes(wearing.helmet);
 }
 
-function validV1(s: Record<string, unknown> & Pick<Save, 'marks'>): s is Save {
+function validCurrent(s: Record<string, unknown> & Pick<Save, 'marks' | 'comfort'>): s is Save {
   const { best, medals, daily, birthYear } = s;
-  return s.v === 1 && (s.playerId === null || nonempty(s.playerId)) && language(s.lang)
+  return s.v === 2 && (s.playerId === null || nonempty(s.playerId)) && language(s.lang)
     && [s.blood, s.sound, s.music, s.vibrate, s.shake, s.adsPersonal].every(v => typeof v === 'boolean')
     && (birthYear === null || (count(birthYear) && birthYear >= 1000 && birthYear <= 9999))
     && validStars(s.stars) && record(best) && Object.entries(best).every(([id, run]) =>
@@ -300,8 +320,8 @@ export function decodeSave(raw: string | null): Decoded {
   let value: unknown;
   try { value = JSON.parse(raw); } catch { return { kind: 'invalid' }; }
   if (!record(value)) return { kind: 'invalid' };
-  if (typeof value.v === 'number' && Number.isInteger(value.v) && value.v > 1) return { kind: 'future' };
-  // Raw decoding is strict. Only the loader may repair a missing v1 marker.
+  if (typeof value.v === 'number' && Number.isInteger(value.v) && value.v > 2) return { kind: 'future' };
+  // Raw decoding is strict. Only the loader may repair a missing profile marker.
   const save = 'v' in value ? migrate(value) : fromPrototype(value);
   return save ? { kind: 'ok', save } : { kind: 'invalid' };
 }
@@ -319,6 +339,7 @@ export function validate(raw: unknown, nowIso: string): Save {
   const save = newSave(nowIso);
   if (!record(raw)) return save;
 
+  if (raw.v !== 1 && raw.v !== 0) save.comfort = readComfort(raw.comfort);
   if (language(raw.lang)) save.lang = raw.lang;
   for (const flag of ['blood', 'sound', 'music', 'vibrate', 'shake', 'adsPersonal'] as const) {
     const value = raw[flag];
@@ -434,8 +455,8 @@ function readSlot(raw: string | null): Slot | undefined {
   let value: unknown;
   try { value = JSON.parse(raw); } catch { return; }
   if (!record(value)) return;
-  if (typeof value.v === 'number' && value.v > 1) return { kind: 'newer' };
-  if ('v' in value && value.v !== 0 && value.v !== 1) return;
+  if (typeof value.v === 'number' && value.v > 2) return { kind: 'newer' };
+  if ('v' in value && value.v !== 0 && value.v !== 1 && value.v !== 2) return;
   const save = migrate(value);
   if (save) return { kind: 'valid', save };
   if (Object.keys(value).some(key => key !== 'v' && Object.hasOwn(saveShape, key))) {

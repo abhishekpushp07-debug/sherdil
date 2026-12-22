@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P079.01 [SOL] [T1] Define the comfort settings and defaults
-- [ ] P079.02 [ASTRA] [T1] Add comfort to the save as version 2
+- [x] P079.02 [ASTRA] [T1] Add comfort to the save as version 2 (repaired)
 - [ ] P079.03 [SOL] [T1] Repair bad comfort values on load
 - [ ] P079.04 [SOL] [T1] Give danger circles a dashed outline
 - [ ] P079.05 [SOL] [T1] Give sniper aim lines the same cue
@@ -40,7 +40,7 @@ If stuck: Vibration already has its own field in the save, so do not add it agai
 ### P079.02  Add comfort to the save as version 2   [ASTRA] [T1]
 Goal:   An old save loads with all progress kept and default comfort choices added.
 Read:   src/app/save.ts, docs/SAVE_FORMAT.md, src/render/comfort.ts
-Change: src/app/save.ts, test/app/save.test.ts, docs/SAVE_FORMAT.md
+Change: docs/SAVE_FORMAT.md, src/app/save.ts, test/app/save.test.ts, test/app/storage.test.ts
 Do:     1. Write the test "save migrate: v1 gains default comfort". 2. Add comfort to the Save type and newSave, and set the version to 2. 3. Add the migrate step 1 to 2, treat only versions above 2 as newer, and raise old newer-version tests to 3. 4. Update the format document to match.
 Check:  npm run test:one -- "save migrate: v1 gains"
 Expect: 1 pass, 0 fail

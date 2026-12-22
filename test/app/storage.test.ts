@@ -7,7 +7,7 @@ import { browserStorage, memoryStorage, openProfile, safeStorage } from '../../s
 const key = 'sher-choti-save-v1', bak = key + '-bak';
 const current = JSON.stringify({ ...newSave(), coins: 15 });
 const old = JSON.stringify({ blood: false, lang: 2, stars: { 1: 3 } });
-const future = '{"v":2}';
+const future = '{"v":3}';
 
 function memory(primary?: string, backup?: string) {
   const data = new Map<string, string>();
@@ -190,7 +190,7 @@ test('blocked storage or reads cannot prevent opening the game', () => {
   }
 });
 
-test('first write stamps v1, later writes rotate the exact previous primary', () => {
+test('first write stamps v2, later writes rotate the exact previous primary', () => {
   const store = memory();
   const profile = openProfile(() => store);
   const { save, persist } = profile;
@@ -318,7 +318,7 @@ test('profiles keep recoverable data and protect both slots during repair', () =
   assert.deepEqual(history.writes, [key]);
   assert.deepEqual(openProfile(() => history).save, profile.save);
 
-  const newer = memory(current, '{"v":1.5}');
+  const newer = memory(current, '{"v":2.5}');
   const guarded = openProfile(() => newer);
   assert.equal(guarded.status, 'future');
   assert.equal(guarded.persist(), false);
