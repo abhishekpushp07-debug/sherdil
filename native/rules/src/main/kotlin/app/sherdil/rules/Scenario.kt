@@ -1,11 +1,19 @@
 package app.sherdil.rules
 
-data class ScenarioCover(val kind: CoverKind, val shape: Shape, val id: Long? = null)
+/** Cover is named by its id in design2/cover.json, so a map file can hold a name the game does not know. */
+data class ScenarioCover(val kindId: String, val shape: Shape, val id: Long? = null) {
+    constructor(kind: CoverKind, shape: Shape, id: Long? = null) : this(kind.id, shape, id)
+
+    val kind get() = CoverKind.entries.find { it.id == kindId }
+}
 
 /** An itemId that names a weapon is a loaded gun. */
 data class ScenarioItem(val id: Long, val itemId: String, val pos: Vec2, val count: Int = 1)
 
 data class ScenarioFoe(val id: Long, val kind: FoeKind, val pos: Vec2, val routine: Routine = Routine.Stand)
+
+/** What the soldier wears at the start. Each piece is new. */
+data class Kit(val vest: ArmourLevel? = null, val helmet: ArmourLevel? = null)
 
 /** One authored starting position. It is plain data, and a world built from it shares nothing mutable with it. */
 data class Scenario(
@@ -18,6 +26,7 @@ data class Scenario(
     val zones: List<Zone> = emptyList(),
     val weather: Weather = Weather.CLEAR,
     val lamps: List<Vec2> = emptyList(),
+    val kit: Kit = Kit(),
 ) {
     private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id }
 
@@ -31,13 +40,22 @@ data class Scenario(
             if (soldier !in map) add("Soldier starts outside the map")
             cover.forEachIndexed { index, piece ->
                 val label = piece.id ?: "#${index + 1}"
+                if (piece.kind == null) add("Cover $label has unknown kind ${piece.kindId}")
                 when {
                     !piece.shape.isSolid() -> add("Cover $label has invalid dimensions")
                     !piece.shape.fitsIn(map) -> add("Cover $label is outside the map")
                     soldier in piece.shape -> add("Soldier starts inside cover $label")
                 }
+                for (foe in foes) if (foe.pos in piece.shape) add("Foe ${foe.id} starts inside cover $label")
             }
-            for (item in items) if (item.pos !in map) add("Item ${item.id} is outside the map")
+            for (item in items) {
+                if (item.pos !in map) add("Item ${item.id} is outside the map")
+                val row = itemRow(item.itemId)
+                if (row == null) add("Item ${item.id} has the unknown id ${item.itemId}")
+                // A weapon on the ground is one real gun with its own rounds, so a second one needs its own item.
+                if (item.count < 1) add("Item ${item.id} needs a count of 1 or more")
+                else if (row?.kind == ItemKind.WEAPON && item.count > 1) add("Item ${item.id} is a weapon, so its count must be 1")
+            }
             for (foe in foes) {
                 if (foe.pos !in map) add("Foe ${foe.id} is outside the map")
                 if (foe.routine is Routine.Patrol && foe.routine.points.any { it !in map }) {
@@ -55,7 +73,7 @@ data class Scenario(
         val problems = problems()
         require(problems.isEmpty()) { "Invalid scenario $id: ${problems.joinToString()}" }
         var nextId = maxOf(SOLDIER_ID, placedIds.maxOrNull() ?: SOLDIER_ID) + 1
-        val cover = cover.map { Cover(it.id ?: nextId++, it.kind, it.shape, it.kind.hp) }
+        val cover = cover.map { checkNotNull(it.kind).let { kind -> Cover(it.id ?: nextId++, kind, it.shape, kind.hp) } }
         val items = items.map { item ->
             val gun = Weapon.entries.find { it.id == item.itemId && it.firstMode != null }?.let { Gun(nextId++, it) }
             Item(item.id, item.itemId, item.pos, item.count, gun)
@@ -65,6 +83,8 @@ data class Scenario(
         man[Slot.SIDE] = Gun(nextId++, Weapon.PISTOL)
         man.ammo.add(Calibre.MM556, 90)
         man.ammo.add(Calibre.MM9, 26)
+        man.vest = kit.vest?.newVest()
+        man.helmet = kit.helmet?.newHelmet()
         return World(
             seed = seed,
             size = size,

@@ -249,6 +249,26 @@ class AimTest {
     }
 
     @Test
+    fun `Aim · hard cover that protects a ducked soldier stops his own shot past its edge`() {
+        // The post is so narrow that both lines pass beside it, yet it protects 60 degrees to either side.
+        fun factors(guard: Guard, foe: Vec2): Pair<Double, Double> {
+            val world = Scenario(
+                id = "post", size = Size(60.0, 60.0), soldier = Vec2(30.0, 30.0),
+                cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(29.9, 29.0, 0.2, 0.4), id = 1)),
+                foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, foe)),
+            ).world(seed = 7)
+            world.soldier.stance = if (guard == Guard.DUCKED) Stance.CROUCH else Stance.STAND
+            world.soldier.shelter = if (guard == Guard.OPEN) null else Shelter(cover = 1, heading = 0.0, guard)
+            return targetFactor(world, world.soldier, world.foes[0]) to targetFactor(world, world.foes[0], world.soldier)
+        }
+        val ahead = Vec2(40.0, 20.0)
+        assertEquals(0.0 to 0.0, factors(Guard.DUCKED, ahead))
+        assertEquals(1.0 to 1.0, factors(Guard.PEEKING, ahead))
+        assertEquals(1.0 to 1.0, factors(Guard.OPEN, ahead))
+        assertEquals(1.0 to 1.0, factors(Guard.DUCKED, Vec2(40.0, 30.0)), "A foe on the flank and the soldier can hit each other")
+    }
+
+    @Test
     fun `Aim · a soldier running across is harder for a foe to hit too`() {
         val world = duel()
         fun factor() = targetFactor(world, world.foes[0], world.soldier)

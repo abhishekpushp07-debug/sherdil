@@ -92,7 +92,7 @@ internal fun fire(world: World) {
     }
 }
 
-/** Sends one round. Every shot draws once for accuracy, and a miss draws twice more for where it lands. */
+/** Sends one round. It draws once for accuracy, twice more for where a miss lands, and once for the head when it reaches him. */
 fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double) {
     val from = shooter.pos
     val to = target.pos
@@ -112,9 +112,10 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         world.events += Event.Impact(at, path.crossed.last().kind.material)
         return
     }
+    val head = world.rng.next() < headChance(shooter, weapon)
     val damage = weapon.damage * path.scale
     target.hp = max(0.0, target.hp - damage)
-    world.events += Event.Hit(shooter.id, weapon, target.id, to, damage)
+    world.events += Event.Hit(shooter.id, target.id, to, damage, Cause.BULLET, from, weapon, gun = null, head)
     if (target.hp > 0.0) return
     world.events += Event.Kill(shooter.id, weapon, target.id, to)
     forget(world, target.id)
