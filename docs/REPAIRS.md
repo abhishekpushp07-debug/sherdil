@@ -622,3 +622,5 @@ P057.15 | missing file | was test/app/tutorial.test.ts. Now test/rules/mission-0
 P057.16 | missing file | was test/rules/mission-06.test.ts. Now test/rules/mission-06-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P057.16 | wrong fact | Keep the full export comparison after intentional contact and weapon corrections.
+
+P057.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three samples and record all three p99 values.
