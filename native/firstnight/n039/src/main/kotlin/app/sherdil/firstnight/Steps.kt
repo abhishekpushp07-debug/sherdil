@@ -1,0 +1,105 @@
+package app.sherdil.firstnight
+
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.ScenarioItem
+import app.sherdil.rules.Shape
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.contains
+
+enum class StepKind(val id: String) {
+    REACH("reach"),
+    PLANT("plant"),
+    DEFEND("defend"),
+    COLLECT("collect"),
+    MARK("mark"),
+    RESCUE("rescue"),
+    ESCORT("escort"),
+    DESTROY("destroy"),
+    KILL("kill"),
+    EXTRACT("extract"),
+    DEFUSE("defuse"),
+    SURVIVE("survive");
+
+    companion object {
+        fun of(id: String) = requireNotNull(entries.find { it.id == id }) { "Unknown step kind $id" }
+    }
+}
+
+/** A marked place for one device. The heading points the device at whoever comes. */
+data class Spot(val id: Long, val at: Vec2, val heading: Double)
+
+/**
+ * Men who come together. Ticks count from the start of the attack.
+ * They wait at the first place until they advance, then go for the goal.
+ */
+data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2)
+
+/** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof. */
+data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box)
+
+/** One thing to do. The id is the key of its words. */
+sealed interface Step {
+    val id: String
+    val kind: StepKind
+
+    data class Reach(override val id: String, val at: Vec2) : Step {
+        override val kind get() = StepKind.REACH
+    }
+
+    data class Plant(override val id: String, val spots: List<Spot>, val seconds: Int) : Step {
+        override val kind get() = StepKind.PLANT
+    }
+
+    data class Defend(override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int) : Step {
+        override val kind get() = StepKind.DEFEND
+    }
+
+    /** The radio lies where the scout falls. */
+    data class Collect(override val id: String, val radio: Long, val scout: Long) : Step {
+        override val kind get() = StepKind.COLLECT
+    }
+
+    data class Mark(override val id: String, val fire: Long, val at: Vec2) : Step {
+        override val kind get() = StepKind.MARK
+    }
+
+    /** A step of a later operation. It can be authored, but nothing plays it yet. */
+    data class Planned(override val id: String, override val kind: StepKind) : Step
+}
+
+internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
+
+private val LENGTHS = 3..6
+
+/** A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later. */
+data class Mission(val scenario: Scenario, val steps: List<Step>) {
+    /** Everyone he can meet, from the first tick to the last. */
+    val roster = scenario.foes + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { it.men }
+
+    /** The scenario with everything that is added later, so all ids and places are checked and reserved together. */
+    private val whole = scenario.copy(
+        foes = roster,
+        items = scenario.items + steps.flatMap { step ->
+            when (step) {
+                is Step.Plant -> step.spots.map { ScenarioItem(it.id, "spot", it.at) }
+                is Step.Collect -> listOf(ScenarioItem(step.radio, "radio", scenario.soldier))
+                is Step.Mark -> listOf(ScenarioItem(step.fire, "fire", step.at))
+                else -> emptyList()
+            }
+        },
+    )
+
+    /** Everything that stops this mission from being played, in words an author can act on. */
+    fun problems(): List<String> = whole.problems() + buildList {
+        if (steps.size !in LENGTHS) add("A mission has ${LENGTHS.first} to ${LENGTHS.last} steps, not ${steps.size}")
+        steps.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Step $it is there twice") }
+        for (step in steps) when (step) {
+            is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
+            is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
+            is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
+            else -> {}
+        }
+    }
+}
