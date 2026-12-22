@@ -21,6 +21,8 @@ class UnitsTest {
             all += (if (it.itemId.startsWith("ammo_")) it.itemId.split("_")[1] else it.itemId) to it.count
             it.gun?.let { gun -> all += gun.weapon.calibre!!.id to gun.rounds }
         }
+        soldier.vest?.let { all += "vest${it.level.ordinal + 1}" to 1 }
+        soldier.helmet?.let { all += "helmet${it.level.ordinal + 1}" to 1 }
         for (it in soldier.bag) all += it.itemId to it.count
         for (it in Calibre.entries) all += it.id to soldier.ammo[it]
         for (slot in Slot.entries) soldier[slot]?.let { all += listOf(it.weapon.id to 1, it.weapon.calibre!!.id to it.rounds) }
@@ -31,7 +33,7 @@ class UnitsTest {
 
     @Test
     fun `Loot · no unit appears or vanishes in 40 random runs`() {
-        val ids = listOf("ak", "smg", "pistol", "ammo_5.56_ap", "ammo_9mm_ball", "ammo_7.62_ball", "medkit", "bandage", "stone", "intel", "dhaal", "frag")
+        val ids = listOf("ak", "smg", "pistol", "ammo_5.56_ap", "ammo_9mm_ball", "ammo_7.62_ball", "medkit", "bandage", "stone", "intel", "dhaal", "frag", "vest1", "vest3", "helmet2")
         var moved = 0
         for (seed in 1L..40) {
             val world = world(*ids.mapIndexed { i, id -> lying(3L + i, id, i * 0.15, if (id.startsWith("ammo")) 90 else if (id == "stone") 120 else 1) }.toTypedArray())

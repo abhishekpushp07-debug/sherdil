@@ -299,4 +299,51 @@ class LootTest {
         rules.with(Stage.INPUT) { it.soldier.hp = 0.0 }.step(world, Input(take = 3))
         assertEquals(listOf(3L), world.items.map { it.id })
     }
+
+    private fun World.pieces() = items.map { it.itemId to it.left }
+
+    @Test
+    fun `Loot · worn gear swaps and keeps durability`() {
+        val world = world(lying(3, "vest3", 1.5), lying(4, "helmet2", 1.0))
+        world.soldier.vest = Armour(ArmourLevel.ONE, 40.0)
+        rules.step(world, Input(take = 3))
+        assertEquals(Armour(ArmourLevel.THREE, 240.0), world.soldier.vest)
+        assertEquals(listOf("helmet2" to null, "vest1" to 40.0), world.pieces())
+        assertEquals(world.soldier.pos, world.items.last().pos, "At his feet")
+        assertEquals(listOf(Event.Dropped("vest1", 1), Event.Picked("vest3", 1)), world.trades())
+        val old = world.items.last().id
+        rules.step(world, Input())
+        rules.step(world, Input(take = 4))
+        assertEquals(ArmourLevel.TWO.newHelmet(), world.soldier.helmet)
+        assertEquals(Armour(ArmourLevel.THREE, 240.0), world.soldier.vest, "A helmet leaves the vest alone")
+        assertEquals(listOf(Event.Picked("helmet2", 1)), world.trades(), "He wore no helmet, so none falls")
+        rules.step(world, Input())
+        rules.step(world, Input(take = old))
+        assertEquals(Armour(ArmourLevel.ONE, 40.0), world.soldier.vest, "Taken back as worn as it was")
+        assertEquals(listOf("vest3" to 240.0), world.pieces())
+    }
+
+    @Test
+    fun `Loot · the same level can be swapped and a worn out piece is not new`() {
+        val world = world()
+        world.soldier.helmet = Armour(ArmourLevel.TWO, 10.0)
+        world.soldier.bag += Stack("dhaal", 2)
+        val better = world.addItem("helmet2", world.soldier.pos, left = 90.0)
+        repeat(5) { rules.step(world, Input(take = better)) }
+        assertEquals(Armour(ArmourLevel.TWO, 90.0), world.soldier.helmet, "A full pack does not matter, and one press swaps once")
+        assertEquals(listOf("helmet2" to 10.0), world.pieces())
+        val broken = world.addItem("vest3", world.soldier.pos, left = 0.0)
+        rules.step(world, Input())
+        rules.step(world, Input(take = broken))
+        assertEquals(Armour(ArmourLevel.THREE, 0.0), world.soldier.vest)
+        assertEquals(listOf("dhaal" to 2), world.stacks())
+    }
+
+    @Test
+    fun `State · the durability of a piece on the ground is copied and fingerprinted`() {
+        fun print(left: Double?) = world().also { it.addItem("vest1", Vec2(1.0, 1.0), left = left) }.let { it.fingerprint() to it.copy().fingerprint() }
+        val prints = listOf(null, 0.0, 40.0).map(::print)
+        assertEquals(3, prints.toSet().size)
+        for ((original, copy) in prints) assertEquals(original, copy)
+    }
 }

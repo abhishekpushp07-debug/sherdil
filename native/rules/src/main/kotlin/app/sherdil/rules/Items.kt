@@ -140,8 +140,33 @@ internal fun takeItem(world: World) {
     val item = world.items.find { it.id == wanted } ?: return
     val row = itemRow(item.itemId) ?: return
     if (world.soldier.hp <= 0.0 || !world.soldier.near(item, REACH)) return
-    if (row.kind == ItemKind.WEAPON || row.wear != null) return
-    takeIntoPack(world, item)
+    when {
+        row.kind == ItemKind.WEAPON -> {}
+        row.wear != null -> wear(world, item, row)
+        else -> takeIntoPack(world, item)
+    }
+}
+
+/** Puts something at the soldier's feet as a new thing on the ground. */
+internal fun putDown(world: World, itemId: String, count: Int = 1, gun: Gun? = null, left: Double? = null) {
+    world.addItem(itemId, world.soldier.pos, count, gun, left)
+    world.events += Event.Dropped(itemId, count)
+}
+
+/** Puts a piece on. Whatever was in its place falls at his feet as worn as it was. */
+private fun wear(world: World, item: Item, row: ItemRow) {
+    val soldier = world.soldier
+    val old = when (row.wear) {
+        Wear.VEST -> soldier.vest
+        Wear.HELMET -> soldier.helmet
+        else -> return
+    }
+    world.items -= item
+    if (old != null) putDown(world, "${row.wear.id}${old.level.ordinal + 1}", left = old.left)
+    val level = ArmourLevel.entries[row.level - 1]
+    if (row.wear == Wear.VEST) soldier.vest = Armour(level, item.left ?: level.vestDurability)
+    else soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+    world.events += Event.Picked(item.itemId, 1)
 }
 
 /** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
