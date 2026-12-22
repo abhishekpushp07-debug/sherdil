@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.04 [ASTRA] [T3] Record the golden file again
 - [x] P009.05 [SOL] [T1] Record stick changes only
 - [x] P009.06 [SOL] [T1] Record card picks
-- [ ] P009.07 [SOL] [T1] Play back stick movement
+- [x] P009.07 [SOL] [T1] Play back stick movement
 - [ ] P009.08 [SOL] [T1] Play back card picks
 - [ ] P009.09 [SOL] [T1] Play a whole log to its end
 - [ ] P009.10 [SOL] [T1] Prove mission 1 replays exactly

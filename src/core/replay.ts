@@ -42,3 +42,20 @@ export function record(recorder: Recorder, world: World, input: Input): void {
   recorder.mx = mx;
   recorder.my = my;
 }
+
+type ReplayPlayer = { readonly log: InputLog; cursor: number; mx: number; my: number };
+
+export function createPlayer(log: InputLog): ReplayPlayer {
+  return { log, cursor: 0, mx: 0, my: 0 };
+}
+
+export function nextInput(player: ReplayPlayer, world: World): Input {
+  for (;;) {
+    const entry = player.log.entries[player.cursor];
+    if (!entry || entry[0] > world.tick || entry[3] >= 0) break;
+    player.mx = entry[1];
+    player.my = entry[2];
+    player.cursor++;
+  }
+  return { mx: player.mx, my: player.my, pick: -1 };
+}
