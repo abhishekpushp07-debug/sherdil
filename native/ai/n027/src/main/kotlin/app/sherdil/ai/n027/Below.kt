@@ -22,7 +22,16 @@ interface Below {
 }
 
 /** A squad that may come in at any of these entries. The one nearest its caller is best. */
-data class DueSquad(val id: Long, val caller: Vec2, val entries: List<Vec2>, val men: Int) {
+data class DueSquad(
+    val id: Long,
+    val caller: Vec2,
+    val entries: List<Vec2>,
+    val men: Int,
+    /** The tick from which it was ready to arrive. */
+    val since: Long,
+    /** Help that may wait while the fight is hot. The story's own squads never wait for that. */
+    val optional: Boolean = true,
+) {
     init {
         require(men in 1..MOST_MEN) { "Squad $id has $men men, not 1 to $MOST_MEN" }
     }

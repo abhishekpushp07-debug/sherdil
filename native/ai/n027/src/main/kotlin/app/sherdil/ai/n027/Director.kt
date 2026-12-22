@@ -17,6 +17,7 @@ fun Rules.withDirector(below: Below): Rules = this
 private fun bringIn(world: World, below: Below) {
     // Arriving takes a squad off the list, so walk through a copy.
     for (squad in below.due(world).toList()) {
+        if (!mayArrive(world, squad)) continue
         val spots = fairEntry(world, squad) ?: continue
         below.arrive(world, squad, spots)
         world.events += Arrived(squad.id, spots.first())

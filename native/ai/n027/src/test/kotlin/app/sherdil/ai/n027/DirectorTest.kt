@@ -199,7 +199,7 @@ class DirectorTest {
         val wall = CoverKind.BRICK_WALL to Shape.Box(195.0, 260.0, 10.0, 1.0)
         val seen = north(60.0)
         val hidden = Vec2(200.0, 270.0)
-        fun squad(vararg entries: Vec2, men: Int = 1, caller: Vec2 = seen) = DueSquad(id = 40, caller, entries.toList(), men)
+        fun squad(vararg entries: Vec2, men: Int = 1, caller: Vec2 = seen) = DueSquad(id = 40, caller, entries.toList(), men, since = 0)
 
         assertEquals(listOf(hidden), fairEntry(field(wall), squad(seen, hidden)), "The nearer entry is in plain sight")
         assertNull(fairEntry(field(wall), squad(seen, north(20.0))))
@@ -224,17 +224,17 @@ class DirectorTest {
         // The wall hides the entry and only some of the ground round it.
         val narrow = field(CoverKind.BRICK_WALL to Shape.Box(199.0, 266.0, 2.0, 1.0))
         assertTrue(fairPoint(narrow, entry) && !fairPoint(narrow, Vec2(202.0, 270.0)))
-        val spots = assertNotNull(fairEntry(narrow, DueSquad(1, entry, listOf(entry), men = 3)))
+        val spots = assertNotNull(fairEntry(narrow, DueSquad(1, entry, listOf(entry), men = 3, since = 0)))
         assertEquals(3, spots.size)
         assertTrue(spots.all { fairPoint(narrow, it) })
-        val next = fairEntry(narrow, DueSquad(1, entry, listOf(entry, north(180.0)), men = 9))
+        val next = fairEntry(narrow, DueSquad(1, entry, listOf(entry, north(180.0)), men = 9, since = 0))
         assertEquals(north(180.0), next?.first(), "Nine do not fit there, so all use the next entry")
 
         val cut = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0), CoverKind.FENCE to Shape.Box(150.0, 271.0, 100.0, 0.4))
-        assertTrue(assertNotNull(fairEntry(cut, DueSquad(1, entry, listOf(entry), men = 6))).all { it.y < 271.0 }, "Nobody lands beyond the fence")
+        assertTrue(assertNotNull(fairEntry(cut, DueSquad(1, entry, listOf(entry), men = 6, since = 0))).all { it.y < 271.0 }, "Nobody lands beyond the fence")
 
         val wide = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0))
-        Fake.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5) }
+        Fake.of(wide).due += List(2) { DueSquad(it.toLong(), entry, listOf(entry), men = 5, since = 0) }
         Rules.BASE.withDirector(FakeBelow).step(wide, Input())
         assertEquals(10, wide.foes.size)
         for (man in wide.foes) {
@@ -247,7 +247,7 @@ class DirectorTest {
     fun `Director · a wall that breaks this tick no longer hides an arrival`() {
         val world = field(CoverKind.HUT_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
         val entry = Vec2(200.0, 270.0)
-        Fake.of(world).due += DueSquad(1, entry, listOf(entry), men = 1)
+        Fake.of(world).due += DueSquad(1, entry, listOf(entry), men = 1, since = 0)
         val breaking = Rules.BASE.with(Stage.DAMAGE) { damageCover(it, it.cover[0].id, 1_000.0) }.withDirector(FakeBelow)
         breaking.step(world, Input())
         assertTrue(world.foes.isEmpty() && world.events.none { it is Arrived })
@@ -345,6 +345,42 @@ class DirectorTest {
             listOf(Mood.CALM, Mood.CALM, Mood.TENSE, Mood.TENSE, Mood.HOT, Mood.HOT),
             listOf(0.0, 25.0, 25.1, 59.9, 60.0, 100.0).map(::mood),
         )
+    }
+
+    /** Plays the real rules while the heat stays where the test wants it. */
+    private fun World.playAt(intensity: Double, seconds: Double) = repeat((seconds * 30).roundToInt()) {
+        Director.of(this).intensity = intensity
+        Rules.BASE.withDirector(FakeBelow).step(this, Input())
+    }
+
+    @Test
+    fun `Director · optional help waits out the peak`() {
+        val hidden = Vec2(200.0, 270.0)
+        fun waiting(vararg squads: DueSquad) = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0)).also { Fake.of(it).due += squads }
+        fun squad(id: Long, since: Long = 0, optional: Boolean = true, entry: Vec2 = hidden) =
+            DueSquad(id, entry, listOf(entry), men = 1, since, optional)
+
+        val optional = waiting(squad(1))
+        optional.playAt(70.0, 5.0)
+        assertEquals(0, optional.foes.size)
+        optional.playAt(59.0, 1.0)
+        assertEquals(1, optional.foes.size, "He comes within a second of the drop")
+
+        val story = waiting(squad(1), squad(2, optional = false))
+        story.playAt(70.0, 1.0)
+        assertEquals(listOf(1L), Fake.of(story).due.map { it.id }, "A story squad does not wait")
+
+        val long = waiting(squad(1), squad(2, since = 300))
+        long.playAt(100.0, 30.0)
+        assertEquals(0, long.foes.size)
+        long.playAt(100.0, 0.1)
+        assertEquals(listOf(2L), Fake.of(long).due.map { it.id }, "Each squad waits at most 30 s of its own")
+        long.playAt(100.0, 10.0)
+        assertEquals(2, long.foes.size)
+
+        val seen = waiting(squad(1, entry = north(60.0)), squad(2, optional = false, entry = north(60.0)))
+        seen.playAt(70.0, 40.0)
+        assertEquals(0, seen.foes.size, "Nothing makes an entry in sight fair")
     }
 
     private companion object {

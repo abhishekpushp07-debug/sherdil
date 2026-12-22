@@ -57,7 +57,7 @@ class EntryRun {
         var tooNear = 0
         var inSight = 0
         repeat(600) { tick ->
-            if (tick % 150 == 20) due += DueSquad(tick.toLong(), Vec2(bait.x + rng.between(-5.0, 5.0), bait.y + rng.between(-5.0, 5.0)), entries, 1 + rng.below(5))
+            if (tick % 150 == 20) due += DueSquad(tick.toLong(), Vec2(bait.x + rng.between(-5.0, 5.0), bait.y + rng.between(-5.0, 5.0)), entries, 1 + rng.below(5), since = world.tick)
             val before = world.foes.size
             rules.step(world, pilot(world))
             val soldier = world.soldier.pos

@@ -24,6 +24,9 @@ object Heat {
 
     const val CALM_UP_TO = 25.0
     const val HOT_FROM = 60.0
+
+    /** Help that may wait comes after this long, however hot the fight is. */
+    const val LONGEST_WAIT_TICKS = 30 * TICKS_PER_SECOND
 }
 
 enum class Mood { CALM, TENSE, HOT }
@@ -71,3 +74,7 @@ internal fun feel(world: World, below: Below) {
     val drained = if (world.tick - director.lastFight > Heat.QUIET_TICKS) hurt - Heat.DRAIN * DT else hurt
     director.intensity = max(drained, risen).coerceIn(0.0, Heat.MOST)
 }
+
+/** Whether the heat lets a squad come. Where it may come in is another question, which this never answers. */
+internal fun mayArrive(world: World, squad: DueSquad) = !squad.optional ||
+    mood(Director.of(world).intensity) != Mood.HOT || world.tick - squad.since >= Heat.LONGEST_WAIT_TICKS
