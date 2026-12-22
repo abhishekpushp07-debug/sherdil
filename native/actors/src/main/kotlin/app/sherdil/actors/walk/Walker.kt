@@ -39,7 +39,9 @@ private const val SHUFFLE = 0.4
 private const val HOME_TICKS = 6
 
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
-class Walker(val id: Long, private val build: Build = Build(), private val seed: Long = 0) {
+class Walker(val id: Long, private val build: Build = Build(), seed: Long = 0) {
+    private val habits = Habits(id, seed)
+
     /** Steps covered since the start. It grows only with ground really covered. */
     var phase = 0.0
         private set
@@ -350,7 +352,7 @@ class Walker(val id: Long, private val build: Build = Build(), private val seed:
         val lean = Vec2(leanX.at, leanY.at) - drift * 1.1
         return Plan(
             root, drift + right(hips.at) * (sway + shift.at), ground.at + stride.hips + bob, hips.at, chest.at, head.at, lean,
-            0.0, stride.arms, stride.elbow, left.foot, right.foot,
+            habits.breath(tick) * 0.05, stride.arms, stride.elbow, left.foot, right.foot,
         )
     }
 
