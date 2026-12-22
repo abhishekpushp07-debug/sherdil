@@ -1,11 +1,14 @@
 // node tools/bench-squad.ts
-import { SAATHI_ORDER, SAATHI_SLOTS } from '../src/core/data/arsenal.ts';
+import { createCanvas } from '@napi-rs/canvas';
+import { SAATHI_ORDER, SAATHI_SLOTS, VIEW } from '../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../src/core/data/missions.ts';
+import { tr } from '../src/core/data/strings.ts';
 import { spawn } from '../src/core/foes.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { World } from '../src/core/types.ts';
+import { drawWorld, fxNew, fxStep, type Ctx } from '../src/render/draw.ts';
 
-const enemies = 120, ticks = 900;
+const enemies = 120, ticks = 900, frames = 300;
 const mission = { ...missionById(20), maxAlive: enemies };
 const left = { mx: -1, my: 0, pick: 0 }, right = { ...left, mx: 1 };
 
@@ -57,7 +60,42 @@ function rules(samples: number) {
   return { alone: alone / samples, together: together / samples };
 }
 
+function drawing() {
+  const w = field(true), squad = w.saathi, empty: World['saathi'] = [];
+  const ctx = createCanvas(VIEW.w, VIEW.h).getContext('2d');
+  const fx = fxNew(), language = tr(2);
+  function frame(saathi: World['saathi']): number {
+    w.saathi = saathi;
+    ctx.reset();
+    const start = performance.now();
+    drawWorld(ctx as unknown as Ctx, w, fx, language);
+    ctx.getImageData(0, 0, 1, 1); // Finish pending paint without encoding a screenshot.
+    return performance.now() - start;
+  }
+  let alone = 0, together = 0;
+  for (let i = -30; i < frames; i++) {
+    // Both frames see the same enemies, effects and projectiles. Only the
+    // companions change. Simulation, refills and resets are outside the timer.
+    w.saathi = squad;
+    ruleTime(w, 4);
+    fxStep(fx, w.events);
+    prepare(w, 4);
+    const squadFirst = i % 2 === 0;
+    const first = frame(squadFirst ? squad : empty);
+    const second = frame(squadFirst ? empty : squad);
+    if (i < 0) continue;
+    alone += squadFirst ? second : first;
+    together += squadFirst ? first : second;
+  }
+  return { alone: alone / frames, together: together / frames };
+}
+
 rules(60);
 const sim = rules(ticks);
 console.log(`Rules (mission 20, ${enemies} enemies, ${ticks} ticks each): 0 saathi ${sim.alone.toFixed(3)} ms/tick, 4 saathi ${sim.together.toFixed(3)} ms/tick`);
 if (sim.together > 2) process.exitCode = 1;
+
+const draw = drawing();
+const added = draw.together - draw.alone;
+console.log(`drawWorld (${VIEW.w}×${VIEW.h}, ${frames} frames each): 0 saathi ${draw.alone.toFixed(3)} ms/frame, 4 saathi ${draw.together.toFixed(3)} ms/frame, difference ${added.toFixed(3)} ms/frame`);
+if (added > 2) process.exitCode = 1;
