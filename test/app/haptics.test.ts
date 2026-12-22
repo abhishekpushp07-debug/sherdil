@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { noHaptics, type Buzz, type Haptics } from '../../src/platform/haptics.ts';
+import { noHaptics, webHaptics, type Buzz, type Haptics } from '../../src/platform/haptics.ts';
 
 const moments: readonly Buzz[] = ['tap', 'hurt', 'boom'];
 
@@ -10,4 +10,11 @@ test('haptics: silent version does nothing', () => {
     assert.equal(haptics.setEnabled(enabled), undefined);
     for (const moment of moments) assert.equal(haptics.buzz(moment), undefined);
   }
+});
+
+test('haptics: vibrate sends a length', () => {
+  const lengths: number[] = [];
+  const haptics = webHaptics((length) => { lengths.push(length); });
+  for (const moment of moments) haptics.buzz(moment);
+  assert.deepEqual(lengths, [10, 40, 70]);
 });
