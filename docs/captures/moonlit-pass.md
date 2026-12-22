@@ -41,3 +41,5 @@ V006.05 compares the same 258 frames of the initial patrol with revision `9b3a49
 All 19 INSAS shots matched the simulated bearing within 0.001°. Each soldier still has ten consecutive flat-contact pairs with more than 75 mm of slip. These measurements use a reference plane. A toe pivot and a flat sole are measured separately.
 
 V006.06 rebuilt the sound against the updated contacts. The capture passes every weather step to `playWeather`, including the flare at tick 960. This keeps the illumination and onset of the sound aligned at 2.000 s. There are 30 contact cues in this interval and 81 sound starts in all. Decoded peak level is −1.6 dBFS.
+
+V006.07 verified the [encoded patrol](patrol-media.json). Both streams begin at zero and end at 8.600 s. All 258 decoded frames are distinct. The cloud file `Sherdil-Patrol-Night.mp4` contains 720 × 1280 H.264 at 30 frames per second and mono AAC at 48 kHz. Its SHA-256 is `3532f57eedecd0b9647e97d05c4f78ecc6e447a03cce037c1487bc7192caf0f7`. The offline game does not include the movie.
