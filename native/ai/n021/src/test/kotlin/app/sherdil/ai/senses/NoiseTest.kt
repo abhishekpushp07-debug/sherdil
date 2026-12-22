@@ -1,13 +1,20 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.Action
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.Event
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
+import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class NoiseTest {
     /** The noise line of the design page. */
@@ -63,6 +70,47 @@ class NoiseTest {
             Sound.entries.associateWith { it.radius },
         )
         assertEquals(listOf(least, least, 11.0, most, most), listOf(0.0, 8.0, 11.0, 15.0, 40.0).map(::containerRadius))
+    }
+
+    /** Every noise of these steps with the tick that made it. */
+    private fun noises(world: World, ticks: Int, input: Input = Input()): List<Pair<Long, Event.Noise>> = buildList {
+        repeat(ticks) {
+            GAME.step(world, input)
+            world.events.filterIsInstance<Event.Noise>().mapTo(this) { world.tick to it }
+        }
+    }
+
+    @Test
+    fun `Noise · a reload is heard once, where it began`() {
+        val world = duel(30.0)
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS, rounds = 5)
+        world.soldier.ammo.add(Calibre.MM556, 60)
+        val reload = Input(mx = 0.4, reload = true, holdFire = true)
+        val (first) = noises(world, 1, reload)
+        assertEquals(1L to Event.Noise(world.soldier.id, world.soldier.pos, 5.0), first)
+        assertEquals(emptyList(), noises(world, 90, reload))
+        assertEquals(20, world.soldier.gun?.rounds)
+    }
+
+    @Test
+    fun `Noise · a roll is heard once, where it began`() {
+        val world = duel(30.0).also { it.foes[0].heading = 0.0 }
+        assertEquals(emptyList(), noises(world, 1))
+        world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
+        val roll = Event.Noise(world.soldier.id, SOLDIER_AT, 14.0)
+        assertEquals(listOf(2L to roll), noises(world, 1))
+
+        // A copy in the middle of a roll knows that this one was already heard, and so does the fingerprint.
+        val copy = world.copy()
+        assertEquals(emptyList(), noises(copy, 5))
+        val fresh = world.copy()
+        fresh.parts.remove("n021")
+        assertNotEquals(world.fingerprint(), fresh.also { Senses.of(it) }.fingerprint())
+
+        world.soldier.action = null
+        assertEquals(emptyList(), noises(world, 5))
+        world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
+        assertEquals(listOf(8L to roll), noises(world, 5))
     }
 }
 
