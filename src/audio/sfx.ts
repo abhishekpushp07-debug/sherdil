@@ -117,10 +117,11 @@ export type SfxState = {
   readonly makeContext: () => AudioContext | null;
   context: AudioContext | null;
   attempted: boolean;
+  times: PlayTimes;
 };
 
 export function sfxNew(makeContext: () => AudioContext | null): SfxState {
-  return { makeContext, context: null, attempted: false };
+  return { makeContext, context: null, attempted: false, times: {} };
 }
 
 function getContext(state: SfxState): AudioContext | null {
@@ -138,12 +139,16 @@ function isSfxName(name: string): name is SfxName {
   return Object.hasOwn(RECIPES, name);
 }
 
-export function play(state: SfxState, name: string): boolean {
+export function play(state: SfxState, name: string, nowMs: number): boolean {
   if (!isSfxName(name)) return false;
+  const limit = allow(state.times, name, nowMs);
+  if (!limit.allowed) return false;
   const context = getContext(state);
   if (!context || context.state !== 'running') return false;
   try {
-    return playRecipe(context, RECIPES[name]);
+    if (!playRecipe(context, RECIPES[name])) return false;
+    state.times = limit.times;
+    return true;
   } catch {
     return false;
   }

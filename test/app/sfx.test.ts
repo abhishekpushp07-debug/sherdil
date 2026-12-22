@@ -77,23 +77,23 @@ test('sfx: no context and unknown name stay silent', () => {
   const { context, oscillators } = fakeAudio();
   let factories = 0;
   const state = sfxNew(() => { factories++; return context; });
-  assert.equal(play(state, '__proto__'), false);
-  assert.equal(play(state, 'not-a-recipe'), false);
+  assert.equal(play(state, '__proto__', 0), false);
+  assert.equal(play(state, 'not-a-recipe', 0), false);
   assert.equal(factories, 0);
   assert.deepEqual(oscillators, []);
-  assert.equal(play(state, 'tap'), true);
+  assert.equal(play(state, 'tap', 0), true);
   assert.equal(factories, 1);
   assert.equal(oscillators.length, 1);
 
-  assert.equal(play(sfxNew(() => null), 'fire'), false);
+  assert.equal(play(sfxNew(() => null), 'fire', 0), false);
   let unavailable = 0;
   const absent = sfxNew(() => { unavailable++; throw new Error('Audio unavailable'); });
-  assert.equal(play(absent, 'fire'), false);
-  assert.equal(play(absent, 'boom'), false);
+  assert.equal(play(absent, 'fire', 0), false);
+  assert.equal(play(absent, 'boom', 0), false);
   assert.equal(unavailable, 1);
 
   const broken = sfxNew(() => ({ ...context, createGain() { throw new Error('Audio unavailable'); } }));
-  assert.equal(play(broken, 'fire'), false);
+  assert.equal(play(broken, 'fire', 0), false);
   assert.deepEqual(oscillators.at(-1)?.starts, []);
 });
 
@@ -110,4 +110,15 @@ test('sfx: throttle stops a sound over its limit', () => {
   assert.deepEqual(input.locked, [0, 100, 200, 300]);
   assert.equal(allow(accepted.times, 'locked', NaN).allowed, false);
   assert.equal(allow(accepted.times, 'locked', 400).allowed, false);
+});
+
+test('sfx: play drops the fifteenth shot in one second', () => {
+  const { context, gains, oscillators } = fakeAudio();
+  const state = sfxNew(() => context);
+  for (let i = 0; i < 14; i++) assert.equal(play(state, 'fire', i * 60), true);
+  assert.equal(play(state, 'fire', 840), false);
+  assert.equal(oscillators.length, 14);
+  assert.equal(gains.length, 14);
+  assert.equal(play(state, 'fire', 1000), true);
+  assert.equal(oscillators.length, 15);
 });
