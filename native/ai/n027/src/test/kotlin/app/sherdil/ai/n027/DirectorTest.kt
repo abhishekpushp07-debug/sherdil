@@ -569,7 +569,7 @@ class DirectorTest {
     @Test
     fun `Director · full minds are capped at twenty four`() {
         val world = field()
-        fun full() = world.foes.filter { !world.isFar(it) }.map { it.id }
+        fun full() = world.foes.filter { !world.isFar(it) && Fake.of(world).threats[it.id] != Threat.OUT }.map { it.id }
         // Sixty men on rays from the soldier, each a little farther off than the one before.
         val men = List(60) { world.stand(Vec2(200.0, 200.0) + forward(it.toDouble()) * (10.0 + it)) }
         fun threaten(threat: Threat, vararg places: Int) = places.forEach { Fake.of(world).threats[men[it].id] = threat }
