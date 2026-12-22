@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P027 Progress and unlocks: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.22 [SOL] [T1] Replay Part 2 at one star (repaired)
 - [x] P027.23 [SOL] [T1] Replay the campaign at three stars (repaired)
 - [x] P027.24 [SOL] [T1] Prove stars never go down (repaired)
-- [ ] P027.25 [SOL] [T2] Phase gate: converge phase 27
+- [x] P027.25 [SOL] [T2] Phase gate: converge phase 27
 
 ### P027.01  Start applyResult as a pure function   [SOL] [T1]
 Goal:   applyResult returns a new save and an empty unlock list without touching the old save.
@@ -272,3 +274,11 @@ Do:     Follow the mission settlement call through both legal function names whi
 Check:  npm run test:one -- "brief: app records marks"
 Expect: One check still enforces the mark write between settlement and persistence.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- The one-star and three-star campaign sweeps check ordered first wins and milestone unlocks across every mission. Mission 9 gives two saathi. At one star per win the only new item in the second part is Dawai at mission 14. Losing every mission and then winning every mission at one star preserved the three-star save and its loadout.
+- The game and replay share the saved loadout, starting with INSAS alone. Campaign and Endless availability derive from progress. A direct briefing and an incomplete import both respect Mission 10. Existing briefing objectives and hazards still pass with the required star.
+- endMission derives unlocks against the previous save, records totals once, and withholds popups on a rejected result. Marks and the save flush remain together. An actual Chromium run through Mission 1 saved one run with 397 kills and three stars. Its one LMG popup blocked taps on Next. After OK, three tones accompanied three stars. Next then opened the supplies briefing and Mission 2 started with an empty XP bar.
+- The developer sample cycled LMG then Grenade in all three languages. Touch and Enter each advanced exactly one item. Empty space left the popup active. The medal sweep ended at 1319 Hz and all underlying buttons stayed idle until the queue emptied. The multilingual and rendering tests cover all reward kinds.
+- The pre-gate suite reported 687 passes with no skips or failures, including the integrated soldier and stance tests. No change to campaign award data or coin settlement.
