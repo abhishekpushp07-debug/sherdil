@@ -55,6 +55,7 @@ test('cards: number labels exist', () => {
 
 test('cards: three cards are written with names, tags and actual values', () => {
   const w = createWorld(missionById(1), 4, loadoutFor([], 0));
+  w.p.hp = 80;
   const views = [
     describe({ kind: 'weapon', id: 'insas', toLevel: 2 }, w),
     describe({ kind: 'passive', id: 'helmet', toLevel: 1 }, w),
@@ -70,7 +71,7 @@ test('cards: three cards are written with names, tags and actual values', () => 
     assert.ok(drawn.includes(t('card.title')));
     assert.ok(drawn.includes(t('card.new')));
     assert.ok(drawn.includes(t('hud.level') + ' 2'));
-    assert.ok(drawn.includes('+0'));
+    assert.ok(drawn.includes('+20'));
     for (const view of views) {
       assert.ok(drawn.includes(t(view.nameKey)));
       for (const row of view.numbers) assert.ok(drawn.includes(numberLine(row, t)));

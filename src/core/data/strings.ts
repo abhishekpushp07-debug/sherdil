@@ -222,6 +222,9 @@ export const STRINGS: Record<string, Row> = {
   'card.num.maxhp': ['Kul sehat', 'कुल सेहत', 'Max health'],
   'card.num.regen': ['Sehat bhare', 'सेहत भरे', 'Recovery'],
   'card.num.heal': ['Sehat mile', 'सेहत मिले', 'Heal'],
+  'card.recover': ['Sehat wapas paao', 'सेहत वापस पाएँ', 'Restore health'],
+  'card.full': ['Sehat poori hai', 'सेहत पूरी है', 'Full health'],
+  'card.unlock': ['Taare kamao, naye saamaan kholo', 'सितारे कमाएँ और नए साधन खोलें', 'Earn stars to unlock more equipment'],
   'card.num.power': ['Taaqat', 'ताक़त', 'Power'],
 
   'enemy.sipahi': ['Aam Sipahi', 'आम सिपाही', 'Foot Soldier'], 'enemy.tez': ['Tez Wala', 'तेज़ वाला', 'Runner'], 'enemy.bhaari': ['Bhaari Wala', 'भारी वाला', 'Heavy'],

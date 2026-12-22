@@ -24,6 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.20 [SOL] [T1] Play levelup when cards open
 - [x] P024.21 [SOL] [T1] Test describe on every possible card (repaired)
 - [x] P024.26 [SOL] [T1] Only offer distinct actions that can benefit the player
+- [x] P024.27 [SOL] [T1] Show capped recovery and the full-health return action
 - [ ] P024.22 [SOL] [T5] Read the cards in all languages
 - [ ] P024.23 [SOL] [T1] Check many level-ups in a row
 - [ ] P024.24 [SOL] [T2] Run all card tests together
@@ -260,5 +261,14 @@ Read:   src/app/cards.ts, src/web/main.ts, test/app/cards.test.ts
 Change: src/app/cards.ts, src/web/main.ts, test/app/cards.test.ts
 Do:     Hide trailing duplicate heals and zero-benefit healing. Keep one way back when nothing else remains. Preserve all simulation indices.
 Check:  npm run test:one -- "cards: padding"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P024.27  Show capped recovery and the full-health return action   [SOL] [T1]
+Goal:   Show true healing at the cap, a clear resume action if every item has reached its limit, and an unlock hint on the first offer.
+Read:   src/core/data/strings.ts, src/app/card-face.ts, test/app/cards.test.ts
+Change: src/core/data/strings.ts, src/app/card-face.ts, test/app/cards.test.ts
+Do:     Localise the card explanation and display the health gain instead of the uncapped amount.
+Check:  npm run test:one -- "cards: three cards are written"
 Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.

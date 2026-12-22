@@ -13,7 +13,8 @@ function tagLabel(v: CardView, t: Translate): string {
     case 'level': return t('hud.level') + ' ' + v.tag.level;
     case 'heal': {
       const heal = v.numbers[0]!;
-      return '+' + (heal.to - (heal.from ?? 0));
+      const amount = heal.to - (heal.from ?? 0);
+      return amount ? '+' + amount : t('pause.resume');
     }
   }
 }
@@ -59,11 +60,17 @@ export function drawCards(c: Ctx, views: readonly CardView[], t: Translate, sele
     text(c, n, 188, y + 35, font, PAPER, 'left', true);
     box(c, 515, y + 14, 127, 40, v.tag.kind === 'new' ? '#9e412b' : '#275d48', undefined, 7);
     text(c, tagLabel(v, t), 578, y + 35, 23, PAPER, 'center', true);
-    const description = t(v.textKey).replace(/^[^:]+:\s*/, '');
+    const heal = v.tag.kind === 'heal' ? v.numbers[0] : undefined;
+    const description = heal ? t(heal.from === heal.to ? 'card.full' : 'card.recover') : t(v.textKey).replace(/^[^:]+:\s*/, '');
     const body = fitText((s, px) => width(c, s, px, false), description, 452, 25);
     body.lines.forEach((s, j) => text(c, s, 188, y + (body.lines.length === 1 ? 80 : 69 + j * 26), body.size, '#c1d6df'));
     line(c, 80, y + 116, 640, y + 116, '#355161', 1.5);
-    stats(c, v.numbers.map(row => numberLine(row, t)), y);
+    if (heal && heal.from === heal.to) stats(c, [t('card.num.heal') + ' ' + heal.to], y);
+    else stats(c, v.numbers.map(row => numberLine(row, t)), y);
     c.restore();
+  }
+  if (views.length < 3 && views.some(v => v.icon !== 'heal')) {
+    const y = cardBoxes()[views.length - 1]!.y + 248;
+    text(c, t('card.unlock'), 360, y, 24, PAPER, 'center', true);
   }
 }
