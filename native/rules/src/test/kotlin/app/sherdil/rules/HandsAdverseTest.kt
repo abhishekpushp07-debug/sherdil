@@ -349,6 +349,20 @@ class HandsAdverseTest {
     }
 
     @Test
+    fun `Reload · a belt can be given up at exactly half and never one tick later`() {
+        for ((done, given) in listOf(90 to true, 91 to false, 179 to false)) {
+            val world = field()
+            val lmg = world.hold(Slot.LONG0, Weapon.LMG, 10)
+            world.play(1, Input(reload = true))
+            world.play(done - 1)
+            assertEquals(180 - done, assertNotNull(world.soldier.action).ticksLeft)
+            assertEquals(given, cancelReload(world), "After $done ticks")
+            world.play(180 - done)
+            assertEquals(if (given) 10 else 100, lmg.rounds, "After $done ticks")
+        }
+    }
+
+    @Test
     fun `Slots · a held swap happens once and a second wish waits for the first`() {
         val world = field()
         world.hold(Slot.SIDE, Weapon.PISTOL)
@@ -626,5 +640,117 @@ class HandsAdverseTest {
         world.play(1)
         assertIs<Action.Reload>(world.soldier.action)
         assertNotEquals(Slot.SIDE, world.soldier.hand)
+    }
+
+    @Test
+    fun `Slots · a dead soldier drops, takes, draws and reloads nothing`() {
+        val asks = listOf(Input(drop = true), Input(swap = Slot.SIDE), Input(reload = true), Input(take = 0))
+        for (ask in asks) for (reloading in listOf(false, true)) {
+            val world = field()
+            val gun = world.hold(Slot.SIDE, Weapon.PISTOL)
+            world.hold(Slot.LONG0, Weapon.INSAS, 3)
+            val lying = world.lay(Weapon.AK, 5)
+            if (reloading) world.play(1, Input(reload = true))
+            val before = world.soldier.action
+            world.soldier.hp = 0.0
+            val input = if (ask.take != null) Input(take = world.itemOf(lying)) else ask
+            val events = world.play(1, input)
+            assertEquals(Slot.LONG0, world.soldier.hand, "$ask")
+            assertEquals(gun.serial, world.soldier[Slot.SIDE]?.serial)
+            assertNull(world.soldier[Slot.LONG1])
+            assertEquals(1, world.items.size)
+            assertFalse(world.soldier.action is Action.Swap, "A dead man began to draw after $ask")
+            if (before == null) assertNull(world.soldier.action, "A dead man began to ${world.soldier.action} after $ask")
+            assertTrue(events.none { it is Event.ReloadStarted || it is Event.ReloadCancelled }, "$ask gave $events")
+        }
+    }
+
+    // Rulings on held buttons, borrowed reloads and the warning
+
+    @Test
+    fun `Slots · the last kill draws no pistol for a foe who gave up or is out of sight`() {
+        for (hidden in listOf(true, false)) {
+            var kills = 0
+            for (seed in 0..9) {
+                val world = dryDuel(second = Vec2(33.0, 52.0), first = 1.0)
+                if (hidden) world.addCover(CoverKind.HUT_WALL, Shape.Box(32.2, 54.0, 3.0, 0.3)) else world.foes[1].surrendered = true
+                repeat(seed) { world.rng.next() }
+                if (world.untilDry().none { it is Event.Kill }) continue
+                kills++
+                assertNull(world.soldier.action, "Hidden $hidden")
+                world.play(1)
+                assertIs<Action.Reload>(world.soldier.action)
+            }
+            assertTrue(kills >= 3, "Kills: $kills")
+        }
+    }
+
+    // The ground, called directly
+
+    @Test
+    fun `Slots · a refused take answers no and leaves the reload, the hands and the ground alone`() {
+        val world = field()
+        world.hold(Slot.LONG1, Weapon.AK, 8)
+        world.hold(Slot.LONG0, Weapon.INSAS, 3)
+        world.play(1, Input(reload = true))
+        val far = world.itemOf(world.lay(Weapon.DMR, away = REACH + 1e-6))
+        val bandage = world.addItem("bandage", world.soldier.pos)
+        val gone = Item(9_999, Weapon.DMR.id, world.soldier.pos, 1, world.newGun(Weapon.DMR))
+        val twinId = Item(bandage, Weapon.DMR.id, world.soldier.pos, 1, world.newGun(Weapon.DMR))
+        val calm = world.fingerprint()
+        for (item in world.items.toList() + gone + twinId) assertFalse(takeGun(world, item), "Item ${item.id}, far $far")
+        assertEquals(calm, world.fingerprint())
+        assertTrue(world.events.none { it is Event.ReloadCancelled })
+
+        val exact = world.itemOf(world.lay(Weapon.DMR, away = REACH))
+        world.soldier.hp = 0.0
+        assertFalse(takeGun(world, world.items.first { it.id == exact }))
+        assertFalse(dropGun(world))
+        assertIs<Action.Reload>(world.soldier.action)
+        world.soldier.hp = 1.0
+        assertTrue(takeGun(world, world.items.first { it.id == exact }), "Exactly within reach")
+        assertNull(world.soldier.action)
+        assertEquals(1, world.events.count { it is Event.ReloadCancelled })
+    }
+
+    @Test
+    fun `Slots · a second take of one item and a drop from bare hands do nothing`() {
+        val world = field()
+        val item = world.items.apply { world.lay(Weapon.AK, 4) }.single()
+        assertTrue(takeGun(world, item))
+        val calm = world.fingerprint()
+        assertFalse(takeGun(world, item), "He took one gun twice")
+        assertFalse(dropGun(world), "He dropped the khukri")
+        assertEquals(calm, world.fingerprint())
+
+        world.soldier.hand = Slot.LONG0
+        world.hold(Slot.SIDE, Weapon.PISTOL, 2)
+        world.soldier.hand = Slot.LONG0
+        assertTrue(dropGun(world))
+        assertEquals(Slot.SIDE, world.soldier.hand)
+        assertTrue(dropGun(world))
+        assertFalse(dropGun(world))
+        assertEquals(Slot.KHUKRI, world.soldier.hand)
+        assertEquals(listOf(4, 2), world.items.map { it.gun?.rounds })
+        assertEquals(2, world.items.map { it.id }.distinct().size)
+    }
+
+    @Test
+    fun `Slots · a direct drop or trade is refused during a swap and on a locked belt`() {
+        for (locked in listOf(true, false)) {
+            val world = field()
+            world.hold(Slot.SIDE, Weapon.PISTOL)
+            world.hold(Slot.LONG1, Weapon.AK)
+            world.hold(Slot.LONG0, Weapon.LMG, 10)
+            val lying = world.itemOf(world.lay(Weapon.DMR))
+            if (locked) {
+                world.play(1, Input(reload = true))
+                world.play(91)
+            } else world.play(3, Input(swap = Slot.SIDE))
+            val calm = world.fingerprint()
+            assertFalse(dropGun(world), "Locked $locked")
+            assertFalse(takeGun(world, world.items.first { it.id == lying }), "Locked $locked")
+            assertEquals(calm, world.fingerprint())
+        }
     }
 }
