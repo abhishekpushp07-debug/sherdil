@@ -7,7 +7,7 @@ const edge = 0xafa079, seam = 0x3e3c30, dark = 0x282923, rubber = 0x272622;
 const weathered = { olive: 0x797b59, canvas: 0x97875e, web: 0x9d9068 };
 const plain = { olive: 0x545840, canvas: 0x68674e, web: 0x726b4f };
 
-function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role) {
+function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role, band?: number) {
   const { olive, canvas, web } = detail ? weathered : plain;
   // High collar, wrapped lower face and anti-glare goggles.
   loft(head, seam, [[-0.06,0.114,0.102],[-0.01,0.098,0.108],[0.048,0.1,0.111],[0.056,0,0]],0.93,true);
@@ -49,7 +49,11 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
     [0.203,0.12,0.146],[0.235,0.111,0.136],[0.26,0.095,0.118],[0.281,0.071,0.087],
     [0.296,0.037,0.045],[0.299,0,0]],0.93,true,12);
   loft(head,dark,[[0.149,0.119,0.145,-0.002],[0.157,0.124,0.151,-0.004],[0.166,0.121,0.152,-0.004]],1,false,detail ? 32 : 8);
-  loft(head,role === 'ally' ? 0xbcad7d : web,[[0.18,0.129,0.158],[0.207,0.128,0.156]],1,false,detail ? 32 : 8,detail ? 'band' : false);
+  if (band !== undefined) {
+    // The helmet wrap stays visible from behind the rolled bedding.
+    loft(head,band,[[.163,.122,.153],[.172,.132,.162],[.219,.131,.16],
+      [.226,.116,.148]],1,false,8,'band');
+  } else loft(head,role === 'ally' ? 0xbcad7d : web,[[0.18,0.129,0.158],[0.207,0.128,0.156]],1,false,detail ? 32 : 8,detail ? 'band' : false);
   if (!detail) return;
   pad(head,seam,[0,0.195,-0.15],[0.054,0.049,0.019]);
   pad(head,dark,[0,0.192,0.148],[0.092,0.039,0.034]);
@@ -219,14 +223,18 @@ function winterBoot({ loft, tape, tread, tube }: Tailor, foot: Rig['limbs'][numb
   }
 }
 
-export function fieldGear(cut: Tailor, r: Rig, role: Role) {
-  helmet(cut, r, role);
+export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number) {
+  helmet(cut, r, role, band);
   pack(cut, r, role);
   const { loft, pad, tube, tape, detail } = cut;
   const { olive, canvas, web } = detail ? weathered : plain;
   for (const { side: s, upperArm, forearm, thigh, shin, foot } of r.limbs) {
     if (role === 'heavy') pad(upperArm,0x393e44,[s*0.063,-0.054,0],[0.139,0.227,0.224],true);
-    else pad(upperArm,role === 'foe' ? 0x663726 : olive,[s*0.076,-0.107,0],[0.045,0.146,0.132],true);
+    else if (band !== undefined) {
+      // Replace the shoulder patch with a soft woven sleeve, sharing the atlas.
+      loft(upperArm,band,[[-.179,.089,.095],[-.119,.105,.109],
+        [-.055,.095,.1]],1,false,8,'band');
+    } else pad(upperArm,role === 'foe' ? 0x663726 : olive,[s*0.076,-0.107,0],[0.045,0.146,0.132],true);
     pad(thigh,olive,[s*0.091,-0.233,0],[0.068,0.183,0.181],true);
     pad(thigh,canvas,[s*0.114,-0.174,0],[0.039,0.065,0.177],true);
     pad(shin,seam,[0,-0.021,-0.076],[0.14,0.155,0.058],true);

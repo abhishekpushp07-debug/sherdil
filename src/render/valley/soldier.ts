@@ -79,30 +79,31 @@ function uniform({ loft, detail }: Tailor, { hips, chest, head, limbs }: Rig, ro
   }
 }
 
-const patterns = new Map<Role, BufferGeometry>();
+const patterns = new Map<Role | number, BufferGeometry>();
 let material: MeshStandardMaterial | undefined;
 
-function pattern(r: Rig, role: Role) {
-  const existing = patterns.get(role);
+function pattern(r: Rig, role: Role, band?: number) {
+  const key = band ?? role;
+  const existing = patterns.get(key);
   if (existing) return existing;
   const cut = tailor(r.bones, role === 'hero');
   uniform(cut, r, role);
-  fieldGear(cut, r, role);
+  fieldGear(cut, r, role, band);
   weapon(cut, r);
   const geometry = cut.geometry();
-  patterns.set(role, geometry);
-  geometry.addEventListener('dispose', () => patterns.delete(role));
+  patterns.set(key, geometry);
+  geometry.addEventListener('dispose', () => patterns.delete(key));
   return geometry;
 }
 
-export function makeSoldier(role: Role) {
+function soldier(role: Role, band?: number) {
   const r = rig(role === 'hero');
   if (!material) {
     const map = fabric();
     material = new MeshStandardMaterial({ vertexColors: true, map, bumpMap: map, bumpScale: .00052, roughness: .86 });
     material.addEventListener('dispose', () => { material = undefined; });
   }
-  const mesh = new SkinnedMesh(pattern(r, role), material);
+  const mesh = new SkinnedMesh(pattern(r, role, band), material);
   mesh.name = 'uniform';
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.93, 0), 1.22);
@@ -111,4 +112,12 @@ export function makeSoldier(role: Role) {
   const pose = movement(r);
   pose(0, 0, 0, false);
   return { root: r.root, pose, dispose: () => mesh.skeleton.dispose() };
+}
+
+export function makeSoldier(role: Role) {
+  return soldier(role);
+}
+
+export function makeSaathi(colour: string) {
+  return soldier('ally', Number.parseInt(colour.slice(1),16));
 }

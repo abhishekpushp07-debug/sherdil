@@ -1,12 +1,13 @@
 import { Group, type Object3D } from 'three';
 import { vision } from '../../core/combat.ts';
-import type { EnemyKind, Vec, World } from '../../core/types.ts';
+import type { EnemyKind, SaathiKind, Vec, World } from '../../core/types.ts';
+import { BAND } from '../draw.ts';
 import { METRE, yaw } from './camera.ts';
 import { performer } from './movement.ts';
-import { makeSoldier } from './soldier.ts';
+import { makeSaathi, makeSoldier } from './soldier.ts';
 import { makeMachine } from './objects.ts';
 
-type Role = 'ally' | 'foe' | 'heavy' | 'bunker' | 'top' | 'drone';
+type Role = SaathiKind | 'foe' | 'heavy' | 'bunker' | 'top' | 'drone';
 type Member = { root: Object3D; role: Role; motion?: ReturnType<typeof performer> };
 
 function roleFor(kind: EnemyKind): Role {
@@ -34,7 +35,8 @@ export function cast() {
       return member;
     }
     if (role === 'bunker' || role === 'top' || role === 'drone') return { root: makeMachine(role), role };
-    const motion = performer(makeSoldier(role), (id * 0.137) % 2);
+    const soldier = role === 'foe' || role === 'heavy' ? makeSoldier(role) : makeSaathi(BAND[role]);
+    const motion = performer(soldier, (id * 0.137) % 2);
     return { root: motion.root, role, motion };
   }
 
@@ -43,7 +45,7 @@ export function cast() {
     if (!current) {
       current = acquire(role, id);
       current.root.visible = true;
-      current.root.name = role + '-' + id;
+      current.root.name = (id < 0 ? 'ally' : role) + '-' + id;
       if (!current.root.parent) root.add(current.root);
       active.set(id, current);
     }
@@ -56,7 +58,9 @@ export function cast() {
     for (const e of w.enemies) if (e.hp > 0 && inSight(w, e.pos, limit)) ids.add(e.id);
     for (let i = 0; i < w.saathi.length; i++) ids.add(-i - 1);
     for (const [id, actor] of active) {
-      if (ids.has(id)) continue;
+      // Slots can move, but the band belongs to the saathi. Pool by kind.
+      if (ids.has(id) && (id >= 0 || actor.role === w.saathi[-id-1]!.kind)) continue;
+      if (id < 0) actor.root.name = '';
       actor.root.visible = false;
       idle.push(actor);
       active.delete(id);
@@ -77,7 +81,7 @@ export function cast() {
     }
     for (let i = 0; i < w.saathi.length; i++) {
       const ally = w.saathi[i]!;
-      member(-i - 1, 'ally').motion!.place(w.tick, ally.pos, w.p.face, ally.cd, false, true, 'aim');
+      member(-i - 1, ally.kind).motion!.place(w.tick, ally.pos, w.p.face, ally.cd, false, true, 'aim');
     }
   }
   return { root, update };
