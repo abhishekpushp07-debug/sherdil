@@ -118,6 +118,7 @@ test('progress: bhaari kills are added to totals', () => checkKillTotals('bhaari
 test('progress: bunker kills are added to totals', () => checkKillTotals('bunker'));
 test('progress: sniper kills are added to totals', () => checkKillTotals('sniper'));
 test('progress: top kills are added to totals', () => checkKillTotals('top'));
+test('progress: drone kills are added to totals', () => checkKillTotals('drone'));
 
 test('progress: popups leave the queue one at a time in order', () => {
   const queue: readonly Unlock[] = Object.freeze([{ kind: 'saathi', id: 'gunner' }, { kind: 'saathi', id: 'medic' }]);
