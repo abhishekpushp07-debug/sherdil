@@ -1,12 +1,19 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weather
+import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import java.lang.reflect.Modifier
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -35,9 +42,99 @@ class SensesTest {
     }
 
     @Test
+    fun `Senses · detect time follows the distance curve`() {
+        fun check(range: Double, vararg points: Pair<Double, Double>) {
+            for ((metres, seconds) in points) assertEquals(seconds, detectSeconds(metres, range), 1e-12, "$metres m of $range m")
+        }
+        check(45.0, 0.0 to 0.2, 5.0 to 0.3, 10.0 to 0.4, 20.0 to 0.8, 30.0 to 1.2, 37.5 to 2.1, 45.0 to 3.0)
+        // The last line always ends at the foe's own range.
+        check(35.0, 30.0 to 1.2, 32.5 to 2.1, 35.0 to 3.0)
+        check(220.0, 30.0 to 1.2, 125.0 to 2.1, 220.0 to 3.0)
+        for (range in listOf(35.0, 45.0, 220.0)) assertEquals(Double.POSITIVE_INFINITY, detectSeconds(range + 0.001, range))
+    }
+
+    @Test
+    fun `Senses · stance and movement scale the time`() {
+        fun check(seconds: Double, stance: Stance, gait: Gait) =
+            assertEquals(seconds, noticeSeconds(10.0, 45.0, stance, gait), 1e-12, "$stance $gait")
+        check(0.4, Stance.STAND, Gait.STILL)
+        check(0.8, Stance.CROUCH, Gait.STILL)
+        check(1.6, Stance.PRONE, Gait.STILL)
+        check(0.32, Stance.STAND, Gait.WALK)
+        check(0.2, Stance.STAND, Gait.RUN)
+        check(0.12, Stance.STAND, Gait.SPRINT)
+        // Both factors count for a man who creeps.
+        check(0.64, Stance.CROUCH, Gait.WALK)
+        assertEquals(Double.POSITIVE_INFINITY, noticeSeconds(45.1, 45.0, Stance.STAND, Gait.SPRINT))
+    }
+
+    @Test
+    fun `Senses · walls cone and night stop the fill`() {
+        fun check(seconds: Double, world: World, case: String) =
+            assertEquals(seconds, noticeTime(world, world.foes[0]), 1e-12, case)
+        fun behind(kind: CoverKind) = listOf(Cover(50, kind, Shape.Box(45.0, 249.0, 10.0, 0.4), kind.hp))
+        fun looking(degreesOff: Double) = duel(20.0).also { it.foes[0].heading += degreesOff * PI / 180 }
+        val never = Double.POSITIVE_INFINITY
+
+        check(0.8, duel(20.0), "in the open")
+        check(never, duel(20.0, cover = behind(CoverKind.HUT_WALL)), "behind a wall")
+        check(never, duel(20.0, cover = behind(CoverKind.STONE_WALL_HIGH)), "behind high cover")
+        check(0.8, duel(20.0, cover = behind(CoverKind.SANDBAG_WALL)), "standing behind low cover")
+        check(never, duel(20.0, cover = behind(CoverKind.SANDBAG_WALL)).also { it.soldier.stance = Stance.CROUCH }, "crouched behind low cover")
+        check(0.8, looking(50.0), "at the edge of his view")
+        check(never, looking(60.0), "outside his view")
+        check(never, looking(-60.0), "outside his view on the other side")
+        check(1.2, duel(30.0), "30 m by day")
+        check(never, duel(30.0, weather = Weather.NIGHT), "30 m by night")
+        check(1.2, duel(30.0, weather = Weather.NIGHT, lamps = listOf(Vec2(55.0, 250.0))), "beside a lamp at night")
+        check(never, duel(30.0, weather = Weather.NIGHT, lamps = listOf(Vec2(50.0, 220.0))), "the lamp is beside the foe")
+
+        val slow = duel(20.0)
+        Senses.of(slow)[1].noticeFactor = 2.0
+        check(1.6, slow, "a foe who needs twice as long")
+        Senses.of(slow)[1].noticeFactor = never
+        check(never, slow, "a foe who sees nothing")
+    }
+
+    @Test
+    fun `Senses · the soldier gait changes the notice time`() {
+        val times = mapOf(Gait.STILL to 1.2, Gait.WALK to 0.96, Gait.RUN to 0.6, Gait.SPRINT to 0.36)
+        for ((gait, seconds) in times) {
+            val world = duel(30.0).also { it.soldier.gait = gait }
+            assertEquals(seconds, noticeTime(world, world.foes[0]), 1e-12, "$gait")
+        }
+
+        // The gait comes from the player's own stick. One step sideways hardly changes the distance.
+        val world = duel(30.0)
+        val sticks = listOf(Input(mx = 0.4) to 0.96, Input(mx = 0.8) to 0.6, Input(mx = 1.0, sprint = true) to 0.36, Input() to 1.2)
+        for ((input, seconds) in sticks) {
+            Rules.BASE.step(world, input)
+            assertEquals(seconds, noticeTime(world, world.foes[0]), 0.001, "$input")
+        }
+    }
+
+    @Test
+    fun `Senses · the newest clue wins unless he sees the soldier now`() {
+        val seen = Vec2(1.0, 1.0)
+        val sound = Vec2(9.0, 9.0)
+        fun clue(seenTick: Long?, heardTick: Long?, seesNow: Boolean = false) = Sense().also {
+            it.seesNow = seesNow
+            it.lastSeen = seenTick?.let { seen }
+            it.lastSeenTick = seenTick
+            it.heard = heardTick?.let { tick -> Heard(sound, tick, 14.0, 0.0) }
+        }.clue
+        assertEquals(null, clue(seenTick = null, heardTick = null))
+        assertEquals(seen, clue(seenTick = 5, heardTick = null))
+        assertEquals(sound, clue(seenTick = null, heardTick = 5))
+        assertEquals(seen, clue(seenTick = 5, heardTick = 5))
+        assertEquals(sound, clue(seenTick = 5, heardTick = 6))
+        assertEquals(seen, clue(seenTick = 5, heardTick = 6, seesNow = true))
+    }
+
+    @Test
     fun `Senses · every field of a foe's memory is copied and fingerprinted`() {
         val examples = mapOf(
-            "aware" to 40.0, "base" to 10.0, "noticeFactor" to 2.0, "hearing" to 0.5, "far" to true, "seesNow" to true,
+            "aware" to 40.0, "base" to 10.0, "noticeFactor" to 2.0, "asleep" to true, "far" to true, "seesNow" to true,
             "lastSeen" to Vec2(3.0, 4.0), "lastSeenHeading" to 1.0, "lastSeenTick" to 5L, "unseenTicks" to 6,
             "heard" to Heard(Vec2(1.0, 2.0), 3, 14.0, 0.0),
         )

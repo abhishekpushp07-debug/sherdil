@@ -35,8 +35,8 @@ class Sense {
     /** Scales the time he needs to notice. Infinity means he sees nothing. */
     var noticeFactor = 1.0
 
-    /** Scales the distance at which he hears. A sleeper hears half as far. */
-    var hearing = 1.0
+    /** A sleeper sees nothing and hears only half as far. */
+    var asleep = false
 
     /** A foe far from the action does not look, but he still hears. */
     var far = false
@@ -56,17 +56,23 @@ class Sense {
     var unseenTicks = 0
         internal set
 
+    /**
+     * The last sound worth following. A shout writes the place that the man who shouts believes in, then calls raise.
+     * It never writes the soldier's true place.
+     */
     var heard: Heard? = null
-        internal set
 
-    /** Where someone who hunts the soldier should go first. */
-    val clue: Vec2? get() = lastSeen ?: heard?.at
+    /** Where someone who hunts the soldier should go first: where he saw him, or a sound that came later. */
+    val clue: Vec2? get() {
+        val sound = heard ?: return lastSeen
+        return if (!seesNow && sound.tick > (lastSeenTick ?: -1)) sound.at else lastSeen
+    }
 
     internal fun copy() = Sense().also {
         it.aware = aware
         it.base = base
         it.noticeFactor = noticeFactor
-        it.hearing = hearing
+        it.asleep = asleep
         it.far = far
         it.seesNow = seesNow
         it.lastSeen = lastSeen
@@ -80,7 +86,7 @@ class Sense {
         add(aware)
         add(base)
         add(noticeFactor)
-        add(hearing)
+        add(asleep)
         add(far)
         add(seesNow)
         addOptional(lastSeen) { add(it) }
@@ -122,6 +128,10 @@ class Senses : Part {
         private const val NAME = "n021"
         private val EMPTY = Sense().mark
 
+        /**
+         * The first call in a world that has never been stepped adds the part, and the fingerprint counts it. Compare
+         * fingerprints only after a step.
+         */
         fun of(world: World) = world.parts.getOrPut(NAME) { Senses() } as Senses
     }
 }
