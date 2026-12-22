@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { Color, FogExp2, Texture, Vector3 } from 'three';
 import { MISSIONS } from '../../src/core/data/missions.ts';
 import { METRE } from '../../src/render/valley/camera.ts';
 import { release } from '../../src/render/valley/release.ts';
@@ -45,5 +45,26 @@ test('brief terrain: landmarks occupy their actual map positions and the crossin
     assert.equal(JSON.stringify(m),original);
     view.dispose();
     release(view.scene);
+  }
+});
+
+test('brief sky: day, moonlight and both whiteouts follow the selected mission', () => {
+  for (const id of [1,5,8,18]) {
+    const m = MISSIONS[id-1]!;
+    const v = surveyLocation({} as HTMLImageElement,m,true);
+    const bg = v.scene.background;
+    assert.ok(v.scene.fog instanceof FogExp2);
+    assert.equal(!!v.scene.getObjectByName('Moonlit pass'),id===5);
+    if (id===1) {
+      assert.ok(bg instanceof Texture);
+      assert.ok(Math.abs(bg.repeat.x*1.5/bg.repeat.y-v.camera.aspect)<1e-6);
+      assert.ok(bg.offset.x+bg.repeat.x<=1 && bg.offset.y>=0);
+    } else {
+      assert.ok(bg instanceof Color);
+      assert.ok(v.scene.fog.density>.02);
+      assert.ok(v.scene.fog.color.equals(bg));
+    }
+    v.dispose();
+    release(v.scene);
   }
 });

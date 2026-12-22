@@ -2,7 +2,7 @@ import { atmosphere } from './atmosphere.ts';
 import { missionCover } from './cover.ts';
 import { missionBridge } from './bridge.ts';
 import { makeLandscape } from './landscape.ts';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Texture } from 'three';
 import type { MissionDef } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 
@@ -37,6 +37,14 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
   if (bridge) sky.scene.add(bridge);
   const lens = approachCamera(mission);
   const {camera} = lens;
+  const sight = Math.min(modifiers.blizzard?.vision ?? Infinity,modifiers.night?.vision ?? Infinity);
+  sky.light(mission.start,sight,!!modifiers.night,0,!!modifiers.blizzard);
+  const plate = sky.scene.background;
+  if (plate instanceof Texture) {
+    // Preserve the pitch of the distant ridges in the wider briefing window.
+    plate.repeat.set(.74,.74*1.5/camera.aspect);
+    plate.offset.set(.2,1-plate.repeat.y);
+  }
   function at(seconds: number) {
     const t = reduced ? approachSeconds : Math.min(approachSeconds,Math.max(0,seconds));
     lens.at(t);
