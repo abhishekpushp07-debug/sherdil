@@ -147,3 +147,38 @@ test('grenade: the blast stays where thrown', () => {
   assert.equal(witness.maxHp - witness.hp, 26);
   assert.equal(world.p.hp, playerHp, 'the nearby soldier takes no damage from his blast');
 });
+
+test('grenade: rate changes', () => {
+  function triggers(powers: Partial<Pick<World['p'], 'gussa' | 'goli' | 'carrying'>>): number {
+    const world = grenadeRange();
+    Object.assign(world.p, powers);
+    let count = 0;
+    for (let tick = 0; tick < 10 / DT; tick++) {
+      tickRange(world);
+      count += grenadeTriggers(world);
+    }
+    return count;
+  }
+
+  const normal = triggers({});
+  assert.equal(normal, 4);
+  // Keep each power active throughout this rate measurement.
+  const cases = [[triggers({ gussa: 11 }), 2], [triggers({ goli: 11 }), 1.5], [triggers({ carrying: 1 }), 0.5]] as const;
+  for (const [count, rate] of cases) {
+    assert.ok(Math.abs(count - normal * rate) <= 1, `rate ${rate}, Count: ${count}`);
+  }
+
+  function damageOfOneHit(gussa: number): number {
+    const world = grenadeRange();
+    world.enemies.length = 1;
+    world.p.gussa = gussa;
+    fireWeapons(world);
+    assert.equal(world.blasts.length, 1);
+    for (let tick = 0; tick < 30 && world.blasts.length > 0; tick++) updateBlasts(world);
+    const dummy = world.enemies[0]!;
+    return dummy.maxHp - dummy.hp;
+  }
+  const damage = damageOfOneHit(0);
+  assert.equal(damage, 26);
+  assert.equal(damageOfOneHit(1), damage * 2);
+});

@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.04 [SOL] [T1] Test that it waits when nothing is near
 - [x] P034.05 [SOL] [T1] Test range and the night limit
 - [x] P034.06 [SOL] [T1] Test that the blast stays where it was thrown
-- [ ] P034.07 [SOL] [T1] Test Gussa, Goli and carrying
+- [x] P034.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P034.08 [SOL] [T5] Measure real damage per second
 - [ ] P034.09 [SOL] [T5] Draw the card icon
 - [ ] P034.10 [SOL] [T5] Draw the small slot icon
