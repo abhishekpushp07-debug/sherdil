@@ -353,4 +353,40 @@ class DamageTest {
             assertEquals(damageAt(Weapon.INSAS, metres) / 27.0, chanceAt(metres) / chanceAt(45.0), 1e-9, "Both fade alike at $metres m")
         }
     }
+
+    /** A duel with one piece of cover right in front of a foe who crouches behind it. */
+    private fun behind(kind: CoverKind): World {
+        val world = duel()
+        world.foes[0].stance = Stance.CROUCH
+        world.addCover(kind, Shape.Box(9.0, 5.5, 2.0, 0.5))
+        return world
+    }
+
+    @Test
+    fun `Damage · thin cover halves damage by class`() {
+        /** The health one certain body hit costs the foe behind this cover. */
+        fun lost(weapon: Weapon, kind: CoverKind): Double {
+            val world = behind(kind)
+            do {
+                world.foes[0].hp = 1000.0
+                world.events.clear()
+                shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            } while (world.events.any { it is Event.Hit && it.head })
+            return 1000.0 - world.foes[0].hp
+        }
+        assertEquals(13.5, lost(Weapon.INSAS, CoverKind.CRATE), "Class 1 goes through wood")
+        assertEquals(13.5, lost(Weapon.INSAS, CoverKind.TIN_SHEET))
+        assertEquals(0.0, lost(Weapon.INSAS, CoverKind.HUT_WALL), "but not through a thin wall")
+        assertEquals(17.0, lost(Weapon.AK, CoverKind.HUT_WALL), "Class 2 does")
+        assertEquals(0.0, lost(Weapon.AK, CoverKind.WRECK))
+        assertEquals(110.0, lost(Weapon.SNIPER, CoverKind.WRECK), "Class 3 goes through steel")
+        assertEquals(0.0, lost(Weapon.SNIPER, CoverKind.STONE_WALL_LOW), "Nothing goes through stone")
+        assertEquals(0.0, lost(Weapon.PISTOL, CoverKind.CRATE), "A pistol stops in wood")
+
+        val world = behind(CoverKind.FENCE)
+        world.addCover(CoverKind.FENCE, Shape.Box(9.0, 6.2, 2.0, 0.1))
+        world.foes[0].vest = ArmourLevel.ONE.newVest()
+        applyHit(world, shot.copy(damage = 100.0, scale = bulletPath(world, shot.from, 1.6, world.foes[0].pos, 1.0, penetration = 1).scale))
+        assertEquals(982.5, world.foes[0].hp, "Two fences leave a quarter, and the vest takes its share of that")
+    }
 }
