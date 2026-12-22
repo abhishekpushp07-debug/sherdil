@@ -35,7 +35,7 @@ class HonestyTest {
     fun `Honesty · a foe acts the same wherever an unseen silent soldier stands`() {
         val here = Vec2(5.0, 5.0)
         val states = listOf(State.Routine, State.Suspicious(here), State.Alert(here), State.Combat(here), State.Lost(here))
-        val (near, away) = listOf(Vec2(20.0, 30.0), Vec2(59.0, 1.0)).map { soldier ->
+        val (near, away) = listOf(Vec2(20.0, 30.0), Vec2(59.0, 59.0)).map { soldier ->
             val world = field(*Array(states.size) { Vec2(10.0 + 8 * it, 20.0) }, soldier = soldier)
             world.foes.forEachIndexed { index, foe -> world.mind(foe).state = states[index] }
             List(1800) {
