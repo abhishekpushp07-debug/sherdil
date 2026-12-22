@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fakeAds } from '../../src/platform/ads.ts';
+import { canShowAd, fakeAds, NO_AD_SCREENS } from '../../src/platform/ads.ts';
 
 test('ads: fake waits before resolving', async () => {
   const delays: number[] = [];
@@ -71,4 +71,12 @@ test('ads: busy means not ready', async () => {
   nextWait().resolve();
   assert.deepEqual(await retry, { kind: 'earned' });
   assert.equal(ads.isReady(), true);
+});
+
+test('ads: banned screens', () => {
+  assert.deepEqual(NO_AD_SCREENS, ['tribute', 'title', 'story', 'flag']);
+  assert.ok(Object.isFrozen(NO_AD_SCREENS));
+  for (const id of [...NO_AD_SCREENS, ' Title ', '', '   ']) assert.equal(canShowAd(id), false, id);
+  assert.equal(Reflect.apply(canShowAd, null, []), false);
+  assert.equal(canShowAd('win'), true);
 });

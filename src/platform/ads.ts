@@ -1,3 +1,11 @@
+export const NO_AD_SCREENS: readonly string[] = Object.freeze(['tribute', 'title', 'story', 'flag']);
+
+export function canShowAd(screenId: string): boolean {
+  if (typeof screenId !== 'string') return false;
+  const id = screenId.trim().toLowerCase();
+  return id.length > 0 && !NO_AD_SCREENS.includes(id);
+}
+
 export type RewardedResult = { kind: 'earned' } | { kind: 'closed' } | { kind: 'unavailable' };
 export type InterstitialResult = { kind: 'shown' } | { kind: 'unavailable' };
 
