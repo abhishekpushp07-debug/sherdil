@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.14 [SOL] [T1] Add the weapon medals
 - [x] P081.15 [SOL] [T1] Add the squad medals
 - [x] P081.16 [SOL] [T1] Add the mission challenge medals
-- [ ] P081.17 [SOL] [T1] Add the Endless time medals
+- [x] P081.17 [SOL] [T1] Add the Endless time medals
 - [ ] P081.18 [SOL] [T1] Add the claim and tribute medals
 - [ ] P081.19 [SOL] [T1] Add the three date medals by IST date
 - [ ] P081.20 [ASTRA] [T1] Award medals and pay coins once

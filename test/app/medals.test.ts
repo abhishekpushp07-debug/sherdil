@@ -280,3 +280,13 @@ for (const [id, missions, fault] of [
     assert.ok(!check(save, runFacts({ mission: 21, won: true })).includes(id));
   });
 }
+
+for (const [id, target] of [['endless_5', 300], ['endless_10', 600], ['endless_20', 1200]] as const) {
+  test(`medals endless: ${id} earned`, () => {
+    assert.ok(check(newSave(), runFacts({ mission: 21, seconds: target })).includes(id));
+  });
+  test(`medals endless: ${id} not yet`, () => {
+    assert.ok(!check(newSave(), runFacts({ mission: 21, seconds: target - 1/30 })).includes(id));
+    assert.ok(!check(newSave(), runFacts({ mission: 20, seconds: target })).includes(id));
+  });
+}

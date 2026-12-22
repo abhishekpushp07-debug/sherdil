@@ -1,6 +1,6 @@
 import table from '../../design/medals.json' with { type: 'json' };
 import { MAX_WEAPON_LEVEL, WEAPON_IDS } from '../core/data/arsenal.ts';
-import { MISSIONS } from '../core/data/missions.ts';
+import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import { seconds, starFlags, stars } from '../core/sim.ts';
 import { totalStars } from './progress.ts';
 import { recordMarks, type Save } from './save.ts';
@@ -115,6 +115,7 @@ function counting(need: number, read: Counter['read'], when: MedalFacts['kind'] 
   return rule;
 }
 
+const survived = (seconds: number) => onRun(f => f.mission === ENDLESS.id && f.seconds >= seconds);
 const careerKills = (need: number) => counting(need, save => save.totals.kills);
 const byKind = (kind: EnemyKind, need: number) => counting(need, save => save.totals.byKind[kind]);
 
@@ -148,6 +149,7 @@ const rules: Partial<Record<MedalId, Rule>> = {
     && MISSIONS.some(m => m.id === f.mission && m.objective.kind === 'climb')),
   andhere_ka_raja: onRun(f => f.won && f.mission === 5 && f.roshniPickups === 0),
   ghere_se_bahar: onRun(f => f.won && f.mission === 7 && f.hurtBy.shell === 0),
+  endless_5: survived(300), endless_10: survived(600), endless_20: survived(1200),
 };
 
 function squadMedals(facts: MedalFacts): MedalId[] {
