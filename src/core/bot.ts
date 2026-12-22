@@ -121,26 +121,34 @@ export function botMove(w: World): Vec {
   return norm(fx, fy);
 }
 
-function taste(c: Choice): number {
+export type Taste = 'saathi' | 'weapons';
+
+function taste(c: Choice, style: Taste): number {
   switch (c.kind) {
     case 'saathi': return c.add ? 100 : 74;
     case 'weapon': {
       const fresh = { insas: 0, bayonet: 92, lmg: 88, grenade: 84, mortar: 82, bofors: 70, sniper: 60 }[c.id];
-      return c.toLevel === 1 ? fresh : 76 + (c.id === 'insas' ? 3 : 0) - c.toLevel * 0.1;
+      // Only a new weapon changes priority. The order within that group stays fixed.
+      if (c.toLevel === 1) return style === 'weapons' ? 101 + fresh : fresh;
+      return 76 + (c.id === 'insas' ? 3 : 0) - c.toLevel * 0.1;
     }
     case 'passive': return { jacket: 75, dawai: 73, helmet: 66 }[c.id];
     case 'heal': return 5;
   }
 }
 
-export function botPick(w: World): number {
+export function botPick(w: World, style: Taste = 'saathi'): number {
   let best = 0, bestScore = -1;
-  w.choices.forEach((c, i) => { const s = taste(c); if (s > bestScore) { bestScore = s; best = i; } });
+  w.choices.forEach((c, i) => { const s = taste(c, style); if (s > bestScore) { bestScore = s; best = i; } });
   return best;
 }
 
-export function botInput(w: World): Input {
-  if (w.status === 'choosing') return { mx: 0, my: 0, pick: botPick(w) };
-  const m = botMove(w);
-  return { mx: m.x, my: m.y, pick: -1 };
+export function botWith(style: Taste): (w: World) => Input {
+  return (w) => {
+    if (w.status === 'choosing') return { mx: 0, my: 0, pick: botPick(w, style) };
+    const m = botMove(w);
+    return { mx: m.x, my: m.y, pick: -1 };
+  };
 }
+
+export const botInput = botWith('saathi');

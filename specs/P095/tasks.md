@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P095.10 [SOL] [T1] Fail a time move over 25 percent
 - [x] P095.11 [SOL] [T1] Fail a level pace move over 20 percent
 - [x] P095.12 [SOL] [T1] Exit with an error on any failure
-- [ ] P095.13 [ASTRA] [T1] Give the bot a weapons-first taste
+- [x] P095.13 [ASTRA] [T1] Give the bot a weapons-first taste
 - [ ] P095.14 [SOL] [T1] Measure the second taste in the sweep
 - [ ] P095.15 [SOL] [T1] Print the spread between the two tastes
 - [ ] P095.16 [SOL] [T1] Simulate the card offers

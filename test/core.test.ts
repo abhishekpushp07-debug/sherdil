@@ -8,6 +8,7 @@ import { MISSIONS, expectedLoadout, loadoutFor, missionById } from '../src/core/
 import { angleDiff, dist, segDist } from '../src/core/geom.ts';
 import { applyChoice, rollChoices } from '../src/core/levelup.ts';
 import { rngNew, rnd } from '../src/core/rng.ts';
+import { botInput, botPick, botWith } from '../src/core/bot.ts';
 import { fingerprint, runMission } from '../src/core/run.ts';
 import { createWorld, revive, stars, step } from '../src/core/sim.ts';
 import { addBlast, fireWeapons, hurtEnemy, hurtPlayer, updateBlasts, updateShots } from '../src/core/combat.ts';
@@ -589,4 +590,19 @@ test('endless: commander arrives on a full field', () => {
   assert.equal(w.tick, through);
   assert.ok(arrival * DT >= 300 && arrival * DT <= 320);
   assert.equal(w.enemies.filter(e => e.kind === 'boss' && e.hp > 0).length, 1);
+});
+
+test('bot taste: weapons first picks a new weapon over a saathi', () => {
+  const w = fresh(1);
+  w.status = 'choosing';
+  const weapons = botWith('weapons');
+  const recruit = botWith('saathi');
+  for (const id of WEAPON_IDS) {
+    w.choices = [{ kind: 'saathi', add: 'rifle', toLevel: 1 }, { kind: 'weapon', id, toLevel: 1 }];
+    assert.equal(botPick(w), 0);
+    assert.equal(weapons(w).pick, 1);
+    assert.deepEqual(recruit(w), botInput(w));
+  }
+  const golden = JSON.parse(readFileSync(new URL('./golden.json', import.meta.url), 'utf8'));
+  assert.equal(fingerprint(runMission(1, 1999).world), golden['1']);
 });
