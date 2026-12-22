@@ -809,6 +809,12 @@ function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
   const now = performance.now();
   const next = tap(route, x, y, now);
+  if (next !== route && top(route.stack) === 'brief' && next.pressed?.content === 'brief.hazards') {
+    route = undefined;
+    preview(briefing.id);
+    invalidate();
+    return;
+  }
   if (top(route.stack) === 'brief' && top(next.stack) === 'hud') {
     route = undefined;
     start(briefing.id);
@@ -909,9 +915,9 @@ addEventListener('keydown', (e) => {
     }
   }
   if (route && top(route.stack) === 'brief' && !landscape && !pageAway && !surfaceLost &&
-      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'Enter' || e.key === ' ')) {
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && ['Enter', ' ', 'i', 'I'].includes(e.key)) {
     e.preventDefault();
-    tapRoute(530, 1175);
+    tapRoute(e.key.toLowerCase() === 'i' ? 310 : 530, 1175);
     return;
   }
   if (route && top(route.stack) === 'missions' && !landscape && !pageAway && !surfaceLost &&

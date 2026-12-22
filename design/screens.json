@@ -321,6 +321,14 @@
    },
    {
     "kind": "button",
+    "x": 252,
+    "y": 1130,
+    "w": 116,
+    "h": 90,
+    "content": "brief.hazards"
+   },
+   {
+    "kind": "button",
     "x": 380,
     "y": 1120,
     "w": 300,

@@ -3,7 +3,7 @@ import { planCache } from '../render/plan.ts';
 import { missionById } from '../core/data/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawLocation } from '../render/missions.ts';
-import { box, line, text } from '../render/primitives.ts';
+import { box, disc, line, text } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import type { Controller } from './router.ts';
 import { SCREENS } from './screens.ts';
@@ -142,6 +142,13 @@ export function createBriefController(options: BriefOptions) {
         if (button.kind !== 'button') continue;
         const primary = button.content === 'menu.play';
         const { x, y, w, h } = button;
+        if (button.content === 'brief.hazards') {
+          const mid = x + w / 2;
+          disc(c, mid, y + 26, 18, NIGHT, GOLD, 3);
+          text(c, 'i', mid, y + 26, 26, GOLD, 'center', true);
+          text(c, t(button.content), mid, y + 68, 22, PAPER, 'center', true);
+          continue;
+        }
         box(c, x, y, w, h, primary ? GOLD : '#173543', primary ? '#ffdb9c' : '#406173', 11);
         text(c, t(button.content), x + w / 2, y + h / 2, primary ? 36 : 28, primary ? NIGHT : PAPER, 'center', true);
       }

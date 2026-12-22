@@ -27,6 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.21 [SOL] [T1] Test star text for every mission kind
 - [x] P022.22 [SOL] [T5] Check text fit in three languages
 - [x] P022.23 [SOL] [T5] Check the map plan by eye
+- [x] P022.28 [SOL] [T5] Preserve access to hazards and field guide
 - [ ] P022.24 [SOL] [T2] Run all brief tests together
 - [ ] P022.25 [SOL] [T2] Phase gate: mission brief
 
@@ -272,3 +273,12 @@ Do:     Export the new goals, bests and earned-reward keys.
 Check:  node --input-type=module -e "import {STRINGS} from './src/core/data/strings.ts';import assert from 'node:assert/strict';import data from './design/data.json' with {type:'json'};assert.deepEqual(STRINGS,data.strings);"
 Expect: all labels match
 If stuck: Keep the original keys and punctuation.
+
+### P022.28  Preserve access to hazards and field guide   [SOL] [T5]
+Goal:   The campaign briefing preserves access to the hazard sheet and illustrated lessons.
+Read:   design/screens.json, src/app/brief.ts, src/web/main.ts
+Change: design/screens.json, src/app/brief.ts, src/web/main.ts
+Do:     Place the hazard shortcut between Back and Play and accept the i key for it.
+Check:  LOOK: in Chromium open the details for mission 6, open the guide and return to the list, then use the keyboard and play.
+Expect: The selected bridge, its hazards and the guide are accessible. Play still starts mission 6.
+If stuck: Keep one shared source of lesson and hazard text.
