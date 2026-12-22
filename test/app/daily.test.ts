@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
+import { buttonFor, dailyBoxes, dailyPulse, drawDailyScreen } from '../../src/app/daily-screen.ts';
 import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
 import { loadSave, newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
@@ -201,4 +201,13 @@ test('daily pulse: only the ready box draws above the others', () => {
   drawDailyScreen(c, save, '2026-12-23', t, 500);
   assert.deepEqual(labels.filter(label => label.startsWith('Day ')),
     ['Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 1']);
+});
+
+test('daily button: claimed status disables collect', () => {
+  const ready = { kind: 'ready', day: 1, coins: 100 } as const;
+  assert.deepEqual(buttonFor(ready, false), { label: 'daily.collect', enabled: true });
+  assert.deepEqual(buttonFor(ready, true), { label: 'daily.collect', enabled: false });
+  assert.deepEqual(buttonFor({ kind: 'claimed', day: 1 }, false), { label: 'daily.done', enabled: false });
+  assert.deepEqual(buttonFor({ kind: 'clockBack', lastDay: '2026-12-22' }, false),
+    { label: 'daily.clock', enabled: false });
 });

@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.27 [SOL] [T1] Verify all daily status translations against the offline data export
 - [x] P082.12 [SOL] [T5] Draw the screen from the design list (repaired)
 - [x] P082.13 [SOL] [T5] Make today's box pulse (repaired)
-- [ ] P082.14 [SOL] [T1] Choose the button's state from status
+- [x] P082.14 [SOL] [T1] Choose the button's state from status
 - [ ] P082.15 [SOL] [T5] Claim when the button is tapped
 - [ ] P082.16 [SOL] [T1] Badge the home button when unclaimed
 - [ ] P082.17 [ASTRA] [T1] Give the server claim a typed result

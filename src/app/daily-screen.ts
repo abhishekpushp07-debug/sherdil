@@ -2,7 +2,7 @@ import { formatNumber } from '../render/comfort.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
 import { settingsBackdrop } from '../render/settings.ts';
-import { coinsForDay, DAILY_COINS, statusFor } from './daily.ts';
+import { coinsForDay, DAILY_COINS, statusFor, type DailyStatus } from './daily.ts';
 import { drawScreen } from './drawScreen.ts';
 import type { Save } from './save.ts';
 import { SCREENS, type Box } from './screens.ts';
@@ -19,11 +19,25 @@ export function dailyBoxes({ x, y, w, h }: Box): Box[] {
 
 const screen = SCREENS.find(item => item.id === 'daily');
 const list = screen?.elements.find(item => item.kind === 'list');
-if (!screen || !list) throw new Error('Missing the daily reward layout');
+const collect = screen?.elements.find(item => item.content === 'daily.collect');
+if (!screen || !list || !collect) throw new Error('Missing the daily reward layout');
 const boxes = dailyBoxes(list);
+const layout = { ...screen, elements: screen.elements.filter(item => item !== collect) };
+const collectLayout = { ...screen, elements: [collect] };
+const palette = { text: PAPER, button: NIGHT, buttonEdge: '#c19d68', row: NIGHT, rowEdge: '#4f6f80' };
+const disabledPalette = { ...palette, button: '#1b2d37', buttonEdge: '#4b6674' };
 
 type Label = (key: string) => string;
-type DailyViewOptions = { backdrop?: HTMLImageElement; reducedMotion?: boolean };
+type DailyViewOptions = { backdrop?: HTMLImageElement; reducedMotion?: boolean; busy?: boolean };
+type DailyButton = { label: 'daily.collect' | 'daily.done' | 'daily.clock'; enabled: boolean };
+
+export function buttonFor(status: DailyStatus, busy: boolean): DailyButton {
+  switch (status.kind) {
+    case 'ready': return { label: 'daily.collect', enabled: !busy };
+    case 'claimed': return { label: 'daily.done', enabled: false };
+    case 'clockBack': return { label: 'daily.clock', enabled: false };
+  }
+}
 
 export function dailyPulse(nowMs: number): number {
   if (!Number.isFinite(nowMs)) return 1;
@@ -42,17 +56,16 @@ function drawDay(c: Ctx, { x, y, w, h }: Box, day: number, claimed: boolean, sav
 }
 
 export function drawDailyScreen(c: Ctx, save: Save, today: string, t: Label, nowMs = 0,
-  { backdrop, reducedMotion = false }: DailyViewOptions = {},
+  { backdrop, reducedMotion = false, busy = false }: DailyViewOptions = {},
 ): void {
   const status = statusFor(save.daily, today);
   const claimed = status.kind === 'ready' ? status.day - 1
     : status.kind === 'claimed' ? status.day : save.daily.streakDay;
   const ready = status.kind === 'ready' ? status.day : 0;
   settingsBackdrop(c, backdrop);
-  drawScreen(c, screen!, t, {
-    heading: 'menu.daily',
-    palette: { text: PAPER, button: NIGHT, buttonEdge: '#c19d68', row: NIGHT, rowEdge: '#4f6f80' },
-  });
+  drawScreen(c, layout, t, { heading: 'menu.daily', palette });
+  const button = buttonFor(status, busy);
+  drawScreen(c, collectLayout, () => t(button.label), { palette: button.enabled ? palette : disabledPalette });
   for (const [index, bounds] of boxes.entries()) {
     if (index + 1 !== ready) drawDay(c, bounds, index + 1, index < claimed, save, t);
   }
