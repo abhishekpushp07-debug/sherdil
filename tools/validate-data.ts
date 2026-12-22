@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { MAX_WEAPON_LEVEL, WEAPONS } from '../src/core/data/arsenal.ts';
+import { MAX_WEAPON_LEVEL, VIEW, WEAPONS } from '../src/core/data/arsenal.ts';
 import { ENEMIES } from '../src/core/data/enemies.ts';
 import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../src/core/data/missions.ts';
 import { STRINGS } from '../src/core/data/strings.ts';
@@ -307,6 +307,34 @@ function checkShop(file: string, data: unknown): Problem[] {
   });
 }
 
+const SCREEN_KINDS = new Set(['text', 'icon', 'button', 'panel', 'bar', 'list']);
+
+function checkScreens(file: string, data: unknown): Problem[] {
+  const seen = new Set<string>();
+  return checkDesignRows(file, data, (row, report) => {
+    checkUnique(row, 'id', seen, report);
+    if (!Array.isArray(row.elements)) {
+      report('elements must be a list');
+      return;
+    }
+    const elements: readonly unknown[] = row.elements;
+    for (const [index, element] of elements.entries()) {
+      const label = `element ${index + 1}`;
+      if (!isDesignRow(element)) {
+        report(`${label} must be an object`);
+        continue;
+      }
+      const { kind, x, y, w, h } = element;
+      if (typeof kind !== 'string' || !SCREEN_KINDS.has(kind)) report(`${label} has an unsupported kind`);
+      if (!finiteNumber(x) || !finiteNumber(y) || !finiteNumber(w) || !finiteNumber(h)) {
+        report(`${label} box must have finite coordinates and size`);
+      } else if (x < 0 || y < 0 || w < 0 || h < 0 || x + w > VIEW.w || y + h > VIEW.h) {
+        report(`${label} box (${x}, ${y}, ${w}, ${h}) lies outside ${VIEW.w} by ${VIEW.h}`);
+      }
+    }
+  });
+}
+
 export function checkDesign(file: string, data: unknown): Problem[] {
   switch (basename(file)) {
     case 'animations.json':
@@ -333,6 +361,8 @@ export function checkDesign(file: string, data: unknown): Problem[] {
     }
     case 'shop.json':
       return checkShop(file, data);
+    case 'screens.json':
+      return checkScreens(file, data);
     default:
       return [{ table: file, id: 'file', message: 'no validation rules for this design file' }];
   }

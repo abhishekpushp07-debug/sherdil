@@ -170,6 +170,32 @@ test('validate: rewards and shop are sound', () => {
   }
 });
 
+test('validate: screen boxes are on screen', () => {
+  const screens = designList('screens.json');
+  assert.deepEqual(checkDesign('screens.json', screens), []);
+  const screen = screens[0];
+  assert.ok(screen && typeof screen === 'object' && 'elements' in screen && Array.isArray(screen.elements));
+  const sourceElements: readonly unknown[] = screen.elements;
+  const element = sourceElements[0];
+  assert.ok(element && typeof element === 'object');
+  const edge = { ...element, kind: 'panel', x: 700, y: 1260, w: 20, h: 20 };
+  const elements = [
+    edge, { ...edge, w: 21 }, { ...edge, h: 21 }, { ...edge, x: -1 },
+    { ...edge, h: -1 }, { ...edge, kind: 'overlay' }, { ...edge, y: null },
+  ];
+  const broken = [...patchDesignRow(screens, 0, { elements }), { ...screen, elements: null }];
+  const problems = checkDesign('screens.json', broken);
+  assert.deepEqual(problems.map((problem) => problem.id), [1, 1, 1, 1, 1, 1, screens.length + 1, screens.length + 1]);
+  assert.match(problems[0]!.message, /element 2 box .* outside 720 by 1280/);
+  assert.match(problems[1]!.message, /element 3 box .* outside 720 by 1280/);
+  assert.match(problems[2]!.message, /element 4 box .* outside 720 by 1280/);
+  assert.match(problems[3]!.message, /element 5 box .* outside 720 by 1280/);
+  assert.match(problems[4]!.message, /element 6 has an unsupported kind/);
+  assert.match(problems[5]!.message, /element 7 box must have finite coordinates and size/);
+  assert.match(problems[6]!.message, /id .* repeats/);
+  assert.match(problems[7]!.message, /elements must be a list/);
+});
+
 test('validate: clean data has no problems', () => {
   assert.deepEqual(validateAll(), []);
 
