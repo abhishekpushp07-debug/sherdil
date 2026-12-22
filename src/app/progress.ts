@@ -37,6 +37,15 @@ export function popupNext(queue: readonly Unlock[]): { item: Unlock; rest: reado
   return item ? { item, rest: queue.slice(1) } : null;
 }
 
+export function unlockKey(item: Unlock): string {
+  switch (item.kind) {
+    case 'weapon':
+    case 'passive': return `card.${item.id}`;
+    case 'saathi': return `card.saathi.${item.id}`;
+    case 'mode': return 'menu.endless';
+  }
+}
+
 type MissionResult = Readonly<Pick<RunResult, 'mission' | 'won' | 'stars' | 'seconds' | 'kills'>>;
 
 export function applyResult(save: Save, run: MissionResult): { save: Save; unlocked: Unlock[] } {

@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.27 [SOL] [T1] Protect the save flush ordering through the progression change
 - [x] P027.16 [SOL] [T1] Save progress when a mission ends
 - [x] P027.17 [SOL] [T1] Queue the unlock popups
-- [ ] P027.18 [SOL] [T1] Give each unlock its words
+- [x] P027.18 [SOL] [T1] Give each unlock its words
 - [ ] P027.19 [SOL] [T1] Draw the unlock popup
 - [ ] P027.20 [SOL] [T5] Show popups over the win screen
 - [ ] P027.21 [SOL] [T1] Replay the campaign at one star

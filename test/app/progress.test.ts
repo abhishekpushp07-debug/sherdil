@@ -2,9 +2,10 @@ import { homeView } from '../../src/app/home.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, endMission, endlessOpen, loadoutForSave, missionOpen, partTwoOpen, popupNext, recordResult, totalStars, unlocked, wonIds, type Unlock } from '../../src/app/progress.ts';
+import { applyResult, endMission, endlessOpen, loadoutForSave, missionOpen, partTwoOpen, popupNext, recordResult, totalStars, unlocked, unlockKey, wonIds, type Unlock } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
-import { ENDLESS } from '../../src/core/data/missions.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
+import { ENDLESS, MISSIONS, STAR_UNLOCKS } from '../../src/core/data/missions.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
 const byKind = { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 };
@@ -112,6 +113,24 @@ test('progress: popups leave the queue one at a time in order', () => {
   assert.deepEqual(second, { item: queue[1], rest: [] });
   assert.ok(second);
   assert.equal(popupNext(second.rest), null);
+});
+
+test('progress: every unlock has words in three languages', () => {
+  const check = (item: Unlock, expected: string): void => {
+    const key = unlockKey(item);
+    assert.equal(key, expected);
+    const lines = STRINGS[key];
+    assert.equal(lines?.length, 3, key);
+    for (const line of lines ?? []) assert.ok(line.trim(), key);
+  };
+  for (const { reward } of [...MISSIONS, ...STAR_UNLOCKS]) {
+    if (reward.kind === 'coins') continue;
+    if (reward.kind === 'saathi') {
+      for (const id of reward.kinds) check({ kind: 'saathi', id }, `card.saathi.${id}`);
+    } else {
+      check(reward, reward.kind === 'mode' ? 'menu.endless' : `card.${reward.id}`);
+    }
+  }
 });
 
 test('progress: apply returns a new save and leaves the old one', () => {
