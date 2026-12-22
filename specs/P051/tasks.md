@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P051 Night, storm, shells and rocks: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P051.23 [SOL] [T1] Cue sounds for boulders and wind
 - [x] P051.24 [SOL] [T1] Play the weather sounds in game
 - [x] P051.26 [SOL] [T1] Trace the live weather cue boundary
-- [ ] P051.25 [SOL] [T2] Phase gate: weather
+- [x] P051.25 [SOL] [T2] Phase gate: weather
 
 ### P051.01  Test that night limits weapon aiming   [SOL] [T1]
 Goal:   A test proves no gun fires at an enemy farther than the night vision radius.
@@ -262,3 +264,10 @@ Do:     Run four authored weather scripts in isolation and verify no duplicates 
 Check:  npm run test:one -- "cues: real scripts"
 Expect: Each script emits the expected cues once
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/weather.test.ts covers weapon and companion sight, the flare clock, Roshni, wind, shelling, falling rocks and march. Boulders hit once and break on rock, post or truck. The 15 relocated checks keep these fixtures together.
+- test/app/weather.test.ts checks the tactical gradient states, streak motion and warning growth. At 360 × 640 the mission 5 clear and outer radii were 137.5 and 287.5 logical px. Mission 8 used 165 and 345. Two frames each contained 70 white strokes moving down and right at different speeds. A staged warning stayed visible in snow.
+- A Mission 9 capture showed both rolling rocks with a 24 × 12 radius oval placed 14 px lower. The 3D weather suite covers flare response and snow. The WebGL blast ring test checks fuse growth and edge contrast.
+- test/app/weather-cues.test.ts verifies cue identity, same-tick suppression and the sound graph, including simultaneous Roshni and scripted illumination. A further test ran the actual step loop with combat spawns disabled for missions 5, 7, 8 and 9. Each weather event arrived once.
