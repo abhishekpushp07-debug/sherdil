@@ -29,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.23 [SOL] [T1] Check many level-ups in a row (repaired)
 - [x] P024.28 [SOL] [T1] Mirror names, recovery text and stat labels
 - [x] P024.29 [SOL] [T1] Keep both choice tones audible under heavy fire
-- [ ] P024.24 [SOL] [T2] Run all card tests together
+- [x] P024.24 [SOL] [T2] Run all card tests together
 - [ ] P024.25 [SOL] [T2] Phase gate: level-up cards
 
 ### P024.01  Prove the world freezes during cards   [SOL] [T1]
