@@ -29,7 +29,6 @@ import { drawMedalDetail, drawMedalsScreen, medalTap, medalsPointer, medalsScrol
 import { type MedalId, MEDAL_IDS, award, awardClaim, factsFromWorld, medalProgress, newTracker, settleMedals, track } from '../app/medals.ts';
 import { createRecordsController } from '../app/records-controller.ts';
 import { createShopController } from '../app/shop-controller.ts';
-import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock, watchIstDay } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
@@ -833,19 +832,6 @@ const home = createHomeController({
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
 });
-function room(id: 'records'): Controller {
-  const layout = SCREENS.find(item => item.id === id)!;
-  const back = { ...layout, elements: layout.elements.filter(item => item.content === 'menu.back') };
-  return {
-    enter() {}, leave() {},
-    action: content => content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' },
-    draw(ctx) {
-      text(ctx, L('menu.' + id), 360, 72, 40, PAPER, 'center', true);
-      drawRoom(ctx, id, save, L, epilogue);
-      drawScreen(ctx, back, L);
-    },
-  };
-}
 
 const missionList = createMissionsController(() => save, L, campaign, routeSound, () => !!reducedMotion?.matches);
 let missionFocus = -1;

@@ -34,6 +34,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.31 [SOL] [T1] Verify saved display names before publishing them
 - [x] P083.32 [SOL] [T1] Wire record name edits to the guarded profile
 - [x] P083.34 [SOL] [T1] Carry all board labels and name feedback into the offline export
+- [x] P083.35 [SOL] [T1] Retire the last placeholder after the three live controllers take over
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -330,5 +331,14 @@ Read:   design/data.json
 Change: design/data.json
 Do:     Carry all board labels and name feedback into the offline export.
 Check:  npm run validate
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.35  Retire the last placeholder after the three live controllers take over   [SOL] [T1]
+Goal:   The completed board replaces the old placeholder controller.
+Read:   src/web/main.ts
+Change: src/web/main.ts
+Do:     Retire the last placeholder after the three live controllers take over.
+Check:  npm run typecheck
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.
