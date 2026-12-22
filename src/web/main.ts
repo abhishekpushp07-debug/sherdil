@@ -1,3 +1,4 @@
+import { fxWatch } from '../render/fx.ts';
 import { replayPlan, afterWin, endingNext, markPart2, part2Due } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
 import climbSource from '../../art/valley/climb.webp';
@@ -346,6 +347,7 @@ function start(id: number): void {
   runRecorded = false;
   attempts = next.counts;
   fx = fxNew(save.blood);
+  fxWatch(fx, world);
   applyShake(fx, save.shake);
   screen = { at: 'play' };
   buttons = [];
@@ -1021,6 +1023,12 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
   step(world, input);
   weatherAudio = playWeather(world, weatherAudio);
   tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : realStep);
+  // The card sound has its own voice. Feed the complete event batch to
+  // the visual effects once before clearing that voice from the audio batch.
+  if (was === 'playing') {
+    fxStep(fx, world.events, world.p.pos, world.blasts);
+    fxWatch(fx, world);
+  }
   if (world.status !== was) {
     resetInput();
     const sound = cardSounds(was, world.status);
@@ -1030,7 +1038,10 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
     if (current.status === 'choosing') cardsOpenedAt = now;
     cardViews = current.status === 'choosing' ? choiceViews(current) : [];
   }
-  if (world.status === 'playing' || world.status === 'won' || world.status === 'lost') { fxStep(fx, world.events, world.p.pos, world.blasts); playEvents(world.events, now); world.events = []; }
+  if (world.events.length) {
+    playEvents(world.events, now);
+    world.events = [];
+  }
   if (was === 'playing' && world.status === 'playing' && heartbeat(world.p.hp < world.p.maxHp * 0.3, world.tick)) play('low');
   if (world.status !== 'won' && world.status !== 'lost') return 'go';
   completeOrOffer(now);

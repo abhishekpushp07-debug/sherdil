@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
-import { BLOOD, boomPose, drawBursts, drawHurt, drawStains, fxNew, fxStep, hurtAlpha, setBlood, stainAlpha } from '../../src/render/fx.ts';
+import { BLOOD, boomPose, drawBursts, drawHurt, drawStains, fxNew, fxStep, fxWatch, hurtAlpha, setBlood, stainAlpha } from '../../src/render/fx.ts';
 import { PAL, type Ctx } from '../../src/render/paint.ts';
 
 const kill = (kind: EnemyKind = 'sipahi'): GameEvent => ({ type: 'kill', kind, pos: { x: 60, y: 90 } });
@@ -240,4 +242,35 @@ test('fx: level-up ring has 16 sparks', () => {
   const withoutPosition = fxNew();
   fxStep(withoutPosition, [{ type: 'levelup', level: 2 }]);
   assert.ok(withoutPosition.sparks.every(({ life }) => life <= 0));
+});
+
+test('fx: shield fall bursts 24 sparks', () => {
+  const shell = readFileSync('src/web/main.ts', 'utf8');
+  assert.match(shell, /fxStep\(fx, world\.events[^;]+;\s*fxWatch\(fx, world\)/);
+  const w = createWorld(missionById(10), 7, expectedLoadout(10));
+  const fx = fxNew();
+  const boss = w.enemies.find(({ kind }) => kind === 'boss');
+  const bunkers = w.enemies.filter(({ kind }) => kind === 'bunker');
+  assert.ok(boss && bunkers.length >= 2);
+  const live = () => fx.sparks.filter(({ life }) => life > 0);
+
+  fxWatch(fx, w);
+  assert.equal(live().length, 0);
+  bunkers[0]!.hp = 0;
+  fxWatch(fx, w);
+  assert.equal(live().length, 0);
+  for (const bunker of bunkers) bunker.hp = 0;
+  fxWatch(fx, w);
+  const sparks = live();
+  assert.equal(sparks.length, 24);
+  assert.ok(sparks.every(({ x, y, color }) => color === '#555' && Math.abs(Math.hypot(x - boss.pos.x, y - boss.pos.y) - 13) < 1e-8));
+  fxWatch(fx, w);
+  assert.equal(live().length, 24);
+
+  const noBoss = createWorld(missionById(3), 7, expectedLoadout(3));
+  const silent = fxNew();
+  fxWatch(silent, noBoss);
+  noBoss.enemies = [];
+  fxWatch(silent, noBoss);
+  assert.ok(silent.sparks.every(({ life }) => life <= 0));
 });

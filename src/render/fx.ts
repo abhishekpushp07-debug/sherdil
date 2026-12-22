@@ -1,7 +1,8 @@
 import { clamp } from '../core/geom.ts';
 import { DT, POWERS, VIEW } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
-import type { Blast, EnemyKind, GameEvent, PickupKind, Vec } from '../core/types.ts';
+import { bossShielded } from '../core/foes.ts';
+import type { Blast, EnemyKind, GameEvent, PickupKind, Vec, World } from '../core/types.ts';
 import { PLANE_SECONDS } from './hudmath.ts';
 import { disc, hash, line, PAL, type Ctx } from './paint.ts';
 
@@ -14,11 +15,11 @@ export type Plane = { center: Vec; angle: number; age: number };
 export type Fx = {
   blood: boolean; decals: Decal[]; sparks: Spark[]; nextSpark: number; booms: { x: number; y: number; r: number; age: number }[];
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
-  radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number;
+  radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number; wasShielded: boolean;
 };
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], nextSpark: 0,
   sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
-  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
+  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false });
 
 function writeSpark(fx: Fx, x: number, y: number, vx: number, vy: number, life: number, r: number, color: string): void {
   const s = fx.sparks[fx.nextSpark]!;
@@ -52,6 +53,7 @@ const BOOM_SECONDS = 0.4;
 const BLAST_SHAKE = 5;
 const BIG_BLAST_SHAKE = 9;
 const HIT_SHAKE = 4;
+const METAL_SPARK = '#555';
 const HURT_SECONDS = 0.35;
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
@@ -107,7 +109,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
           const angle = hash(fx.n, i) * Math.PI * 2;
           const speed = blood ? 40 + hash(i, fx.n) * 110 : 90;
           writeSpark(fx, e.pos.x, e.pos.y, Math.cos(angle) * speed, Math.sin(angle) * speed,
-            blood ? .35 : .3, blood ? 2.6 : 2.5, blood ? PAL.blood : '#555');
+            blood ? .35 : .3, blood ? 2.6 : 2.5, blood ? PAL.blood : METAL_SPARK);
         }
         fx.n++;
         break;
@@ -144,6 +146,13 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   fx.rails = fx.rails.filter((r) => r.age < 0.18);
   fx.shake = fx.shakeOn ? fx.shake * 0.85 : 0;
   fx.hurt = Math.max(0, fx.hurt - DT);
+}
+
+export function fxWatch(fx: Fx, w: World): void {
+  const boss = w.enemies.find(({ kind, hp }) => kind === 'boss' && hp > 0);
+  const shielded = boss !== undefined && bossShielded(w);
+  if (boss && fx.wasShielded && !shielded) burstRing(fx, boss.pos, 24, METAL_SPARK);
+  fx.wasShielded = shielded;
 }
 
 export function stainAlpha(age: number): number {
