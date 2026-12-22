@@ -339,7 +339,7 @@ export function drawWorld(
       line(c, x, y, x + Math.cos(a) * 560, y + Math.sin(a) * 560, 'rgba(214,48,49,0.75)', 2.5);
       c.setLineDash([]);
     }
-    const hit = fx.enemyHits.get(e);
+    const hit = fx.enemyHits.get(e.id);
     const push = hit ? hitPush((w.tick - hit.tick) * DT) : 0;
     drawEnemy(c, e.kind, e.pos.x - cam.x + push * (hit?.dx ?? 0), e.pos.y - cam.y + push * (hit?.dy ?? 0),
       e.face, e.hp / e.maxHp, e.aimT > 0, e.kind === 'boss' && shielded, push > 0);

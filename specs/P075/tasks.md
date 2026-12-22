@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.22 [SOL] [T5] Match the boss shield to its row (repaired)
 - [x] P075.23 [ASTRA] [T1] Check every animation ignores frame rate
 - [x] P075.24 [ASTRA] [T5] Measure draw time after and compare
+- [x] P075.26 [SOL] [T1] Bound the hit history and keep snapshots comparable
 - [ ] P075.25 [SOL] [T2] Phase gate: small animations
 
 ### P075.01  Write a draw-time measuring tool   [ASTRA] [T1]
@@ -252,3 +253,20 @@ Do:     1. Walk each success line in spec.md and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line without a pointer is missing work, so add a new pocket line for it.
+
+## Verification
+
+- All eighteen named motions plus coin count have individual observations in docs/ANIMATIONS.md. P075.21 uses a controlled Mission 1 Josh pickup in Chromium with and without WebGL. The mission stayed on tick four through ring expansion and card reveal. Premature taps and keys did not choose a card.
+- P075.03 and .23 compare native loop timing and animation values across 30, 60 and 144 Hz. The display advances ring effects for 300 ms without advancing the world.
+- P075.01–.02 and .24 record matched 300-frame tests and the initial overrun. The final median mean is within the 10% budget, with considerable run-to-run variation.
+- Gameplay remains independent of drawing. The effects fingerprint test exercises fxStep and fxWatch and compares the same input stream over 90 seconds. The constitution check keeps rendering out of the simulation.
+- Several cards needed scope updates because the Web report, card face and 3D view have separate renderers. See docs/REPAIRS.md. The sniper check uses the authored Mission 5 wave.
+
+### P075.26  Bound the hit history and keep snapshots comparable   [SOL] [T1]
+Goal:   A render snapshot can be cloned without retaining dead enemies.
+Read:   src/render/draw.ts, src/render/fx.ts, test/app/fx.test.ts
+Change: src/render/draw.ts, src/render/fx.ts, test/app/fx.test.ts
+Do:     Key the hit history by enemy ID, expire unseen entries each tick and compare cloned states.
+Check:  npm run test:one -- "fx: live hits can be cloned and expire"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

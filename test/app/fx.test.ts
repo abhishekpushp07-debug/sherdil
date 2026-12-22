@@ -352,3 +352,21 @@ test('fx: effects never change the fingerprint', () => {
   }
   assert.equal(run(true), run(false));
 });
+
+test('fx: live hits can be cloned and expire', () => {
+  const world = createWorld(missionById(10), 1999, expectedLoadout(10));
+  const fx = fxNew();
+  fxWatch(fx, world);
+  const enemy = world.enemies[0]!;
+  enemy.hp--;
+  world.tick++;
+  fxWatch(fx, world);
+  const snapshot = structuredClone(fx);
+  assert.deepEqual(snapshot, fx);
+  assert.equal(snapshot.enemyHits.get(enemy.id)?.tick, world.tick);
+  world.tick++;
+  world.enemies = [];
+  fxWatch(fx, world);
+  assert.equal(fx.enemyHits.size, 0);
+  assert.ok(snapshot.enemyHits.size > 0);
+});
