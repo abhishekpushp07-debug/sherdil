@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resultView, starCues, starsShown, statRows } from '../../src/app/results.ts';
+import { coinsShown, resultView, starCues, starsShown, statRows } from '../../src/app/results.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
 const won: Readonly<RunResult> = {
@@ -37,4 +37,15 @@ test('results: win stats show kills, time and health lost', () => {
     { key: 'result.time', value: '1:05' },
     { key: 'result.hurt', value: '27' },
   ]);
+});
+
+test('results: coins count up and stop at the total', () => {
+  assert.equal(coinsShown(100, 2, -1), 0);
+  assert.equal(coinsShown(100, 2, 0.8), 0);
+  assert.equal(coinsShown(100, 2, 1.3), 50);
+  assert.equal(coinsShown(100, 2, 1.8), 100);
+  assert.equal(coinsShown(100, 2, 10), 100);
+  assert.equal(coinsShown(55, 0, 0.5), 27);
+  assert.equal(coinsShown(55.9, 0, 10), 55);
+  assert.equal(coinsShown(-1, 0, 10), 0);
 });

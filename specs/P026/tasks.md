@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.04 [SOL] [T1] Draw the three stars (repaired)
 - [x] P026.05 [SOL] [T1] List the stats on a win
 - [x] P026.06 [SOL] [T1] Add the stat label words (repaired)
-- [ ] P026.07 [SOL] [T1] Count the coins up
+- [x] P026.07 [SOL] [T1] Count the coins up
 - [ ] P026.08 [SOL] [T1] Draw the stats and coins
 - [ ] P026.09 [SOL] [T1] Name the reward on the win screen
 - [ ] P026.10 [SOL] [T1] Choose the buttons on a win

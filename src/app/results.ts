@@ -45,3 +45,11 @@ export function statRows(view: ResultView): readonly StatRow[] {
     { key: 'result.hurt', value: numberText(view.damageTaken) },
   ];
 }
+
+export function coinsShown(total: number, stars: number, elapsedSeconds: number): number {
+  const countSeconds = elapsedSeconds - starCount(stars) * STAR_SECONDS;
+  if (!Number.isFinite(total) || total < 1 || !(countSeconds > 0)) return 0;
+  const coins = Math.floor(total);
+  if (countSeconds >= 1 - TIME_EPSILON) return coins;
+  return Math.floor(coins * countSeconds + TIME_EPSILON);
+}
