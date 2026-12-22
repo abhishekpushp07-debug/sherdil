@@ -482,3 +482,28 @@ test('core has no unseeded luck', () => {
     assert.deepEqual(issues, [], file);
   }
 });
+
+function sipahiTravelOnSurface(w: World, obstacle: Obstacle): { on: number; off: number } {
+  const inside = { ...obstacle.pos };
+  const outside = { x: inside.x + obstacle.r + 30, y: inside.y };
+  const on = spawn(w, 'sipahi', inside, 0, false);
+  const off = spawn(w, 'sipahi', outside, 0, false);
+  updateEnemies(w);
+  assert.equal(on.pos.y, inside.y);
+  assert.equal(off.pos.y, outside.y);
+  return { on: inside.x - on.pos.x, off: outside.x - off.pos.x };
+}
+
+test('wire slows enemies', () => {
+  for (const overlapping of [false, true]) {
+    const { w, obstacle } = arena('wire');
+    if (overlapping) {
+      const extra = { ...obstacle, pos: { x: obstacle.pos.x + 5, y: obstacle.pos.y } };
+      w.m = { ...w.m, obstacles: [obstacle, extra] };
+    }
+
+    const { on, off } = sipahiTravelOnSurface(w, obstacle);
+    assert.ok(Math.abs(off - ENEMIES.sipahi.speed * DT) < 1e-8);
+    assert.ok(Math.abs(on - off / 2) < 1e-8, `overlapping wires: ${overlapping}`);
+  }
+});
