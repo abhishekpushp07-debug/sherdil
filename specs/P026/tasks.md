@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.07 [SOL] [T1] Count the coins up
 - [x] P026.08 [SOL] [T1] Draw the stats and coins (repaired)
 - [x] P026.09 [SOL] [T1] Name the reward on the win screen
-- [ ] P026.10 [SOL] [T1] Choose the buttons on a win
+- [x] P026.10 [SOL] [T1] Choose the buttons on a win (repaired)
 - [ ] P026.11 [SOL] [T1] Name the win buttons in the screen list
 - [ ] P026.12 [SOL] [T1] Turn a tap into a result action
 - [ ] P026.13 [SOL] [T1] Add the double coins hook
@@ -112,7 +112,7 @@ If stuck: Mission 9 gives two saathi, so the result must allow two keys.
 ### P026.10  Choose the buttons on a win   [SOL] [T1]
 Goal:   The won screen offers again, next, home and double coins, with next hidden on mission 20.
 Read:   src/app/results.ts
-Change: src/app/results.ts, test/app/results.test.ts
+Change: src/app/result-buttons.ts, test/app/result-buttons.test.ts
 Do:     1. Write the test "results: won buttons change with the mission". 2. Add ButtonId as the union again, next, home, double. 3. Add buttonsFor(view, hasDoubleHook) returning the ids to show in screen order. 4. Leave out next for mission 20.
 Check:  npm run test:one -- "results: won buttons"
 Expect: 1 pass, 0 fail.
