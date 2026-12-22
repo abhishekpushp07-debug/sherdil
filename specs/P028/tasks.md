@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.11 [SOL] [T1] Add the first four enemy lines (repaired)
 - [x] P028.12 [SOL] [T1] Add the other four enemy lines (repaired)
 - [x] P028.13 [SOL] [T1] Trigger first-sight enemy lines
-- [ ] P028.14 [SOL] [T1] Queue two new kinds in turn
+- [x] P028.14 [SOL] [T1] Queue two new kinds in turn
 - [ ] P028.15 [SOL] [T1] Point at the first cards
 - [ ] P028.16 [SOL] [T1] Draw the prompt panel
 - [ ] P028.17 [SOL] [T1] Draw the first cards arrow

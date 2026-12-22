@@ -15,7 +15,7 @@ test('tutorial: nothing shows when no trigger is true', () => {
   const world = tutorialWorld(2);
   const start = tutStart([]);
   const next = tutStep(start, world, false, 0);
-  assert.deepEqual(next, { active: null, age: 0, movedSeconds: 0, seen: [] });
+  assert.deepEqual(next, { active: null, age: 0, gap: 0, movedSeconds: 0, seen: [] });
 });
 
 test('tutorial: a seen prompt never shows again', () => {
@@ -188,4 +188,29 @@ test('tutorial: a new enemy kind in view shows its line', () => {
   assert.equal(tutStep(start, world, false, 0).active, null);
   drone.pos.x = x + 150;
   assert.equal(tutStep(start, world, false, 0).active, 'foe.drone');
+});
+
+test('tutorial: two new kinds show one after another', () => {
+  const world = tutorialWorld(2);
+  const { x, y } = world.p.pos;
+  const tez = spawn(world, 'tez', { x: x + 100, y }, 0, false);
+  spawn(world, 'sipahi', { x: x + 100, y }, 0, false);
+  const first = tutStep(tutStart([]), world, false, 0);
+  assert.equal(first.active, 'foe.sipahi');
+  assert.deepEqual(first.seen, ['foe.sipahi']);
+  const ended = tutStep(first, world, false, 4);
+  assert.equal(ended.active, null);
+  const waiting = tutStep(ended, world, false, 1.99);
+  assert.equal(waiting.active, null);
+
+  tez.hp = 0;
+  const absent = tutStep(waiting, world, false, 0.01);
+  assert.equal(absent.active, null);
+  spawn(world, 'tez', { x: x + 100, y }, 0, false);
+  const second = tutStep(absent, world, false, 0);
+  assert.equal(second.active, 'foe.tez');
+  assert.deepEqual(second.seen, ['foe.sipahi', 'foe.tez']);
+
+  world.blasts.push({ side: 'them', pos: { x, y }, r: 80, damage: 1, fuse: 2, total: 2, tag: 'shell' });
+  assert.equal(tutStep(waiting, world, false, 0).active, 'tut.red');
 });

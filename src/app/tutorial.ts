@@ -9,6 +9,7 @@ export type PromptId = 'tut.move' | 'tut.josh' | 'tut.cover' | 'tut.red' | `foe.
 export type TutState = Readonly<{
   seen: readonly string[];
   movedSeconds: number;
+  gap: number;
 }> & (
   | Readonly<{ active: null; age: 0 }>
   | Readonly<{ active: PromptId; age: number; seconds: number; start: PromptStart; done: PromptTrigger['done'] }>
@@ -47,6 +48,8 @@ const defaultTriggers: readonly PromptTrigger[] = [
 ];
 
 const foePrompts = (Object.keys(ENEMIES) as EnemyKind[]).map(kind => ({ kind, id: `foe.${kind}` as const, seconds: 4 }));
+const promptGap = 2;
+const timeEpsilon = 1e-9;
 
 function nearbyFoePrompts(world: Readonly<World>, seen: readonly string[]): readonly (typeof foePrompts[number])[] {
   if (world.enemies.length === 0 || foePrompts.every(({ id }) => seen.includes(id))) return [];
@@ -59,7 +62,7 @@ function nearbyFoePrompts(world: Readonly<World>, seen: readonly string[]): read
 }
 
 export function tutStart(seen: readonly string[]): TutState {
-  return { active: null, age: 0, movedSeconds: 0, seen: [...new Set(seen)] };
+  return { active: null, age: 0, gap: 0, movedSeconds: 0, seen: [...new Set(seen)] };
 }
 
 export function tutSeen(state: TutState, save: Save): Save {
@@ -69,7 +72,7 @@ export function tutSeen(state: TutState, save: Save): Save {
 function showPrompt(state: TutState, world: Readonly<World>, trigger: Prompt, movedSeconds: number): TutState {
   const { kills, joshCollected } = world.stats;
   return {
-    ...state, active: trigger.id, age: 0, seconds: trigger.seconds, movedSeconds,
+    ...state, active: trigger.id, age: 0, seconds: trigger.seconds, gap: 0, movedSeconds,
     seen: [...state.seen, trigger.id],
     start: { kills, joshCollected, movedSeconds }, done: trigger.done,
   };
@@ -85,20 +88,24 @@ export function tutStep(
   if (world.status !== 'playing') return state;
   const elapsed = Number.isFinite(dt) && dt > 0 ? dt : 0;
   const movedSeconds = state.movedSeconds + (moved ? elapsed : 0);
+  if (!state.seen.includes('tut.red')) {
+    const warning = triggers.find(({ id }) => id === 'tut.red');
+    if (warning?.when(world)) return showPrompt(state, world, warning, movedSeconds);
+  }
   if (state.active !== null) {
-    if (state.active !== 'tut.red' && !state.seen.includes('tut.red')) {
-      const warning = triggers.find(({ id }) => id === 'tut.red');
-      if (warning?.when(world)) return showPrompt(state, world, warning, movedSeconds);
-    }
     const { seconds, start, done, ...previous } = state;
     const age = state.age + elapsed;
-    if (age >= seconds || done?.(world, start, movedSeconds)) {
-      return { ...previous, active: null, age: 0, movedSeconds };
+    if (age + timeEpsilon >= seconds || done?.(world, start, movedSeconds)) {
+      return { ...previous, active: null, age: 0, gap: promptGap, movedSeconds };
     }
     return elapsed > 0 ? { ...state, age, movedSeconds } : state;
   }
-  const next = triggers.find(({ id, when }) => !state.seen.includes(id) && when(world))
-    ?? (triggers === defaultTriggers ? nearbyFoePrompts(world, state.seen)[0] : undefined);
-  if (next) return showPrompt(state, world, next, movedSeconds);
-  return movedSeconds === state.movedSeconds ? state : { ...state, movedSeconds };
+  const remainingGap = state.gap - elapsed;
+  const gap = remainingGap > timeEpsilon ? remainingGap : 0;
+  if (gap === 0) {
+    const next = triggers.find(({ id, when }) => id !== 'tut.red' && !state.seen.includes(id) && when(world))
+      ?? (triggers === defaultTriggers ? nearbyFoePrompts(world, state.seen)[0] : undefined);
+    if (next) return showPrompt(state, world, next, movedSeconds);
+  }
+  return gap === state.gap && movedSeconds === state.movedSeconds ? state : { ...state, gap, movedSeconds };
 }
