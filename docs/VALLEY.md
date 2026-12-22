@@ -158,3 +158,8 @@ After Mission 10, the soldier climbs to the other three members of the patrol. T
 | V006.12 | Reprojecting the foot markers onto the triangulated ridge reduced maximum sole penetration from 144.6 to 10.7 mm. The final step plants without dragging the lead toe. | Snow grain and the slope model differ by up to about 8 mm. |
 | V006.13 | The existing WebGL canvas renders the ceremony and releases the prior mission. The game showed the climb, grip and unfolding flag during a browser win check. | These are desktop checks. |
 | V006.14 | A fallback uses 56 rendered poses at 10 fps with one ridge image. The pose sequence and background occupy roughly 221 KiB together. | Only the lead soldier moves in this version. The supporting soldiers use the default uniform. |
+
+### Summit polish
+
+- V006.15 ends the flat boot track behind the lead soldier, where a strip previously projected out over the ridge. The new terrain test samples the compacted trail and verifies a drop of at least 80 cm at the back edge. The fallback ridge uses a fresh render from the same camera.
+- V006.16 varies the depth, speed, drift and start point of each flake using a repeatable hash. Snow fades away from the hoist before it rises. The live render was reviewed at 0, 3.7 and 7.1 seconds with a 960 × 1140 crop of the in-game panel.
