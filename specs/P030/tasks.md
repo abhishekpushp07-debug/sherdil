@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.07 [SOL] [T1] Pay for an Endless run
 - [x] P030.08 [SOL] [T1] Test the win table for twenty missions
 - [x] P030.09 [SOL] [T1] Test the loss table for twenty missions
-- [ ] P030.10 [ASTRA] [T1] Add damage per weapon to stats
+- [x] P030.10 [ASTRA] [T1] Add damage per weapon to stats (repaired)
 - [ ] P030.11 [ASTRA] [T1] Count rifle and LMG damage
 - [ ] P030.12 [ASTRA] [T1] Count blast, rail and blade damage
 - [ ] P030.13 [ASTRA] [T1] Leave helpers and air strikes out
@@ -112,7 +112,7 @@ If stuck: Check mission ids run from 1 to 20 before indexing the table.
 ### P030.10  Add damage per weapon to stats   [ASTRA] [T1]
 Goal:   Every new world starts with zero damage recorded for each weapon.
 Read:   src/core/types.ts, src/core/sim.ts
-Change: src/core/types.ts, src/core/sim.ts, test/core.test.ts
+Change: src/core/sim.ts, src/core/types.ts, test/app/weapon-damage.test.ts
 Do:     1. Write the test "stats: a new world has zero damage per weapon". 2. Add byWeapon, a record from WeaponId to number, to Stats. 3. Set all seven weapons to 0 in createWorld. 4. Leave fingerprint unchanged.
 Check:  npm run test:one -- "stats: a new world"
 Expect: 1 pass, 0 fail.

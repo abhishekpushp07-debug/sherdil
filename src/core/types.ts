@@ -209,7 +209,11 @@ export type Goal = { step: number; hold: number; outside: number; leaks: number;
 /** The source of damage taken by the player. */
 export type HurtBy = 'touch' | 'bullet' | 'sniper' | 'shell' | 'rock';
 /** Mission totals for kills, damage in HP, and Josh collected. */
-export type Stats = { hurtBy: Record<HurtBy, number>; kills: number; byKind: Record<EnemyKind, number>; damageTaken: number; damageDealt: number; joshCollected: number };
+export type Stats = {
+  hurtBy: Record<HurtBy, number>; kills: number; byKind: Record<EnemyKind, number>;
+  damageTaken: number; damageDealt: number; joshCollected: number;
+  byWeapon: Record<WeaponId, number>;
+};
 /** Script state with elapsed seconds for shells, flares, and rocks, plus indices for the next drop and radio line. */
 export type Timers = { shell: number; flare: number; rock: number; drop: number; radio: number };
 

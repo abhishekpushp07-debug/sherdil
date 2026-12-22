@@ -25,7 +25,12 @@ export function createWorld(m: MissionDef, seed: number, loadout: Loadout): Worl
     pickups: m.boxes.map((b) => ({ kind: b.kind, pos: { x: b.pos.x, y: b.pos.y }, value: 0 })),
     goal: { step: 0, hold: 0, outside: 0, leaks: 0, flare: 0 },
     status: 'playing', choices: [], events: [], nextId: 1,
-    stats: { hurtBy: { touch: 0, bullet: 0, sniper: 0, shell: 0, rock: 0 }, kills: 0, byKind: { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 }, damageTaken: 0, damageDealt: 0, joshCollected: 0 },
+    stats: {
+      hurtBy: { touch: 0, bullet: 0, sniper: 0, shell: 0, rock: 0 }, kills: 0,
+      byKind: { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0 },
+      damageTaken: 0, damageDealt: 0, joshCollected: 0,
+      byWeapon: { insas: 0, lmg: 0, sniper: 0, grenade: 0, mortar: 0, bofors: 0, bayonet: 0 },
+    },
     acc: [], timers: { shell: 0, flare: 0, rock: 0, drop: 0, radio: 0 },
   };
   for (const pl of m.placed) spawn(w, pl.kind, pl.pos, pl.facing, pl.target);
