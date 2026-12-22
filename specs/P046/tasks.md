@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P046.19 [ASTRA] [T5] Bench two hundred of them
 - [x] P046.20 [SOL] [T1] Test its name is short enough
 - [x] P046.21 [SOL] [T1] Check its health table
-- [ ] P046.22 [SOL] [T1] Run the izzat check
+- [x] P046.22 [SOL] [T1] Run the izzat check
 - [ ] P046.23 [SOL] [T5] Regenerate its picture
 - [ ] P046.24 [SOL] [T5] Write the as-built note
 - [ ] P046.25 [SOL] [T2] Phase gate: Enemy: Sniper Wala
