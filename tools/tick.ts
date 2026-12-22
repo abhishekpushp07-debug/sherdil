@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 type TickResult = { ok: true; text: string } | { ok: false; reason: string };
 
 export function tick(text: string, id: string): TickResult {
-  const rows = [...text.matchAll(/^- \[([ xX])\] (P\d{3}\.\d{2})(?=\s|$)/gm)];
+  const rows = [...text.matchAll(/^- \[([ xX])\] (S\d{3}\.\d{2})(?=\s|$)/gm)];
   const target = rows.find((row) => row[2] === id);
   if (!target) return { ok: false, reason: `Unknown pocket ${id}` };
   if (target[1] !== ' ') return { ok: false, reason: `Pocket ${id} is already ticked` };
@@ -34,8 +34,8 @@ function refuse(reason: string): void {
 
 function main(): void {
   const [, , id, specs = 'specs'] = process.argv;
-  if (!id || !/^P\d{3}\.\d{2}$/.test(id)) {
-    refuse('Use node tools/tick.ts P000.00 [specs folder]');
+  if (!id || !/^S\d{3}\.\d{2}$/.test(id)) {
+    refuse('Use node tools/tick.ts S000.00 [specs folder]');
     return;
   }
 

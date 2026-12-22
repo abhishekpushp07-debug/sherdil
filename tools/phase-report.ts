@@ -5,9 +5,9 @@ export function report(tasksText: string, blockedText: string) {
   const done: string[] = [];
   const open: string[] = [];
   const blocked: string[] = [];
-  const blockedIds = new Set(blockedText.match(/\bP\d{3}\.\d{2}\b/g) ?? []);
+  const blockedIds = new Set(blockedText.match(/\bS\d{3}\.\d{2}\b/g) ?? []);
 
-  for (const [, mark, id] of tasksText.matchAll(/^- \[([ xX])\] (P\d{3}\.\d{2})(?=\s|$)/gm)) {
+  for (const [, mark, id] of tasksText.matchAll(/^- \[([ xX])\] (S\d{3}\.\d{2})(?=\s|$)/gm)) {
     if (!id) continue;
     if (mark !== ' ') done.push(id);
     else if (blockedIds.has(id)) blocked.push(id);
@@ -17,7 +17,7 @@ export function report(tasksText: string, blockedText: string) {
   const doneIds = new Set(done);
   const checks = new Map<string, number>();
   for (const block of tasksText.split(/(?=^#{1,6}[ \t])/m)) {
-    const id = /^###[ \t]+(P\d{3}\.\d{2})(?=\s|$)/.exec(block)?.[1];
+    const id = /^###[ \t]+(S\d{3}\.\d{2})(?=\s|$)/.exec(block)?.[1];
     if (!id || !doneIds.has(id)) continue;
     const command = /^Check:[ \t]*(.*)$/m.exec(block)?.[1]?.trim();
     if (!command) continue;
@@ -28,8 +28,8 @@ export function report(tasksText: string, blockedText: string) {
 }
 
 function main(phase?: string): void {
-  if (!phase || !/^P\d{3}$/.test(phase)) {
-    console.error('Usage: node tools/phase-report.ts P001');
+  if (!phase || !/^S\d{3}$/.test(phase)) {
+    console.error('Usage: node tools/phase-report.ts S001');
     process.exitCode = 1;
     return;
   }
