@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { weatherCues } from '../../src/audio/weather-cues.ts';
 import { addBlast, updateBlasts } from '../../src/core/combat.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
 import { playEvents, playWeather } from '../../src/web/audio.ts';
 
@@ -118,4 +118,22 @@ test('cues: played once in game', t => {
 
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\bstep\(world, input\);\s+weatherAudio = playWeather\(/);
+});
+
+test('cues: real scripts reach the observer once after a complete tick', () => {
+  for (const [mission, end, expected] of [
+    [5, 966, ['flare']], [7, 110, ['warn', 'warn']], [8, 65, ['wind']], [9, 65, ['boulder']],
+  ] as const) {
+    const w = createWorld({ ...missionById(mission), waves: [], placed: [] }, 1999, expectedLoadout(mission));
+    const heard: string[] = [];
+    let previous: ReturnType<typeof weatherCues>['state'] | undefined;
+    for (let tick = 1; tick <= end; tick++) {
+      step(w, { mx: 0, my: 0, pick: -1 });
+      assert.equal(w.tick, tick);
+      const { cues, state } = weatherCues(w, previous);
+      heard.push(...cues);
+      previous = state;
+    }
+    assert.deepEqual(heard, expected, 'mission ' + mission);
+  }
 });

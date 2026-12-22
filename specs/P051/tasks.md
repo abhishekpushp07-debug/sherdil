@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P051.22 [SOL] [T1] Cue sounds for flares and red circles
 - [x] P051.23 [SOL] [T1] Cue sounds for boulders and wind
 - [x] P051.24 [SOL] [T1] Play the weather sounds in game
+- [x] P051.26 [SOL] [T1] Trace the live weather cue boundary
 - [ ] P051.25 [SOL] [T2] Phase gate: weather
 
 ### P051.01  Test that night limits weapon aiming   [SOL] [T1]
@@ -252,3 +253,12 @@ Do:     1. Walk each success line in spec.md and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line without a pointer is missing work, so add a new pocket line for it.
+
+### P051.26  Trace the live weather cue boundary   [SOL] [T1]
+Goal:   Check that the weather observer hears events after the full simulation step.
+Read:   test/app/weather-cues.test.ts
+Change: test/app/weather-cues.test.ts
+Do:     Run four authored weather scripts in isolation and verify no duplicates on the next step.
+Check:  npm run test:one -- "cues: real scripts"
+Expect: Each script emits the expected cues once
+If stuck: Keep the same indicators in both game views.
