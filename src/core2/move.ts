@@ -1,4 +1,4 @@
-import { DT2, PLAYER2, SOLDIER_RADIUS, STICK2 } from './data/index.ts';
+import { DT2, PLAYER2, SOLDIER_RADIUS, STANCE2, STICK2 } from './data/index.ts';
 import type { Input2, World2 } from './types.ts';
 
 function clampSoldierAxis(position: number, size: number): number {
@@ -8,9 +8,14 @@ function clampSoldierAxis(position: number, size: number): number {
 
 export function move({ soldier, size }: World2, { mx, my }: Input2): void {
   const push = Math.sqrt(mx * mx + my * my);
-  soldier.gait = push < STICK2.walk ? 'still' : push < STICK2.run ? 'walk' : 'run';
-  const scale = soldier.gait === 'still' ? 0 : PLAYER2[soldier.gait] * DT2 / push;
+  const { stance } = soldier;
+  soldier.gait = push < STICK2.walk ? 'still' : stance === 'stand' && push >= STICK2.run ? 'run' : 'walk';
+  let scale = 0;
+  if (soldier.gait !== 'still') {
+    const speed = stance === 'stand' ? PLAYER2[soldier.gait] : STANCE2[stance].speed;
+    scale = speed * DT2 / push;
+    soldier.facing = Math.atan2(my, mx);
+  }
   soldier.pos.x = clampSoldierAxis(soldier.pos.x + mx * scale, size.w);
   soldier.pos.y = clampSoldierAxis(soldier.pos.y + my * scale, size.h);
-  if (soldier.gait !== 'still') soldier.facing = Math.atan2(my, mx);
 }

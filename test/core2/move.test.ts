@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { NEUTRAL } from '../../src/core2/bot2.ts';
+import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
+import { step2 } from '../../src/core2/step.ts';
+import { createWorld2 } from '../../src/core2/world.ts';
 
 test('move: stances differ in four ways', async () => {
   const { STANCE2, NOISE2, SURFACE_NOISE } = await import('../../src/core2/data/index.ts');
@@ -29,4 +33,37 @@ test('move: stances differ in four ways', async () => {
   assert.ok(file('docs/v2/ACCURACY.md').includes(
     `stance = ${stand.accuracy.toFixed(2)} standing, ${crouch.accuracy.toFixed(2)} crouched, ${prone.accuracy.toFixed(2)} prone.`,
   ));
+});
+
+test('move: crouch and prone speeds', () => {
+  const pushes = [
+    { mx: 0.16, my: 0, dx: 1, dy: 0, facing: 0 },
+    { mx: 1, my: 1, dx: Math.SQRT1_2, dy: Math.SQRT1_2, facing: Math.PI / 4 },
+  ];
+  for (const [stance, speed] of [['crouch', 1.3], ['prone', 0.6]] as const) {
+    for (const { mx, my, dx, dy, facing } of pushes) {
+      const world = createWorld2(SCENARIOS.range(), 7);
+      world.soldier.stance = stance;
+      world.soldier.facing = Math.PI;
+      const start = { ...world.soldier.pos };
+      const input = { ...NEUTRAL, mx, my, sprint: true };
+      for (let tick = 0; tick < 30; tick++) {
+        step2(world, input);
+        assert.equal(world.soldier.gait, 'walk');
+      }
+      assert.equal(world.tick, 30);
+      assert.equal(world.soldier.stance, stance);
+      assert.equal(world.soldier.facing, facing);
+      assert.ok(Math.abs(world.soldier.pos.x - start.x - dx * speed) < 0.001);
+      assert.ok(Math.abs(world.soldier.pos.y - start.y - dy * speed) < 0.001);
+
+      const stopped = { ...world.soldier.pos };
+      for (const idleY of [0, -0.02, -0.14]) {
+        step2(world, { ...NEUTRAL, my: idleY });
+        assert.equal(world.soldier.gait, 'still');
+        assert.deepEqual(world.soldier.pos, stopped);
+        assert.equal(world.soldier.facing, facing);
+      }
+    }
+  }
 });
