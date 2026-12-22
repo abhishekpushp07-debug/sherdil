@@ -1,6 +1,8 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.range
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -58,5 +60,21 @@ class SlotsTest {
             assertTrue(takeGun(finder, finder.items.first { it.id == item }))
             assertSame(found, finder.soldier[places.last()], "The ground obeys the same places")
         }
+    }
+
+    @Test
+    fun `Slots · swap time follows weight`() {
+        val swap = Design.table("player").asJsonObject.need("swap").asJsonArray.map { it.asBigDecimal }
+        val weights = Design.table("weapons").asJsonArray.associate { it.asJsonObject.need("id").asString to it.asJsonObject.need("weight").asBigDecimal }
+        val light = weights.getValue("pistol")
+        val span = weights.getValue("rocket") - light
+        for (weapon in Weapon.entries) {
+            // Multiplied through by the span of weights, so nothing is divided before the last step.
+            val over = (weights.getValue(weapon.id) - light).max(BigDecimal.ZERO)
+            val ticks = (swap[0] * span + (swap[1] - swap[0]) * over) * TICKS_PER_SECOND.toBigDecimal()
+            assertEquals(ticks.divide(span, 0, RoundingMode.CEILING).toInt(), swapTicks(weapon), weapon.id)
+        }
+        val named = listOf(Weapon.PISTOL, Weapon.KHUKRI, Weapon.INSAS, Weapon.LMG, Weapon.ROCKET)
+        assertEquals(listOf(12, 12, 18, 26, 27), named.map(::swapTicks))
     }
 }
