@@ -45,7 +45,10 @@ export function createFlag(play: (name: 'tiranga') => void, options: Options = {
       drawFlagScene(c, atRest ? 8 : elapsed, art, options.live);
       line(c, 40, 921, 680, 921, GOLD, 2);
       if (!options.t) return;
-      if (atRest) drawScreen(c, caption, options.t);
+      text(c, options.t('m10.name'), 360, 81, 34, PAPER, 'center', true);
+      line(c, 65, 81, 211, 81, '#a48c63', 1.5);
+      line(c, 509, 81, 655, 81, '#a48c63', 1.5);
+      if (atRest) drawScreen(c, caption, options.t, { heading: 'story.end1' });
       if (!canSkip(elapsed)) return;
       const label = options.t(atRest ? 'story.next' : 'menu.skip');
       if (atRest) box(c, 193, 1134, 334, 88, GOLD, undefined, 13);

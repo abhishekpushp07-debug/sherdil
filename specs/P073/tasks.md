@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.22 [SOL] [T1] Allow skip only after two seconds
 - [x] P073.23 [SOL] [T1] Apply the skip wait to cards and credits (repaired)
 - [x] P073.24 [SOL] [T1] Test every ending trigger
+- [x] P073.26 [SOL] [T5] Give the summit scene a heading and legible ending type
 - [ ] P073.25 [SOL] [T2] Phase gate: the flag and the endings
 
 ### P073.01  Time the flag scene   [SOL] [T1]
@@ -252,3 +253,12 @@ Do:     1. Walk each success line in spec.md and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line without a pointer is missing work, so add a new pocket line for it.
+
+### P073.26  Give the summit scene a heading and legible ending type   [SOL] [T5]
+Goal:   Match the story heading, with room for the full line in all three languages.
+Read:   src/app/flag.ts
+Change: src/app/flag.ts
+Do:     Use the mission title and the existing story caption box, leaving its top well below the flag.
+Check:  LOOK: From Credits replay the summit in English, Hindi and Hinglish.
+Expect: No letters cross the picture, the button or the screen edge.
+If stuck: Keep the same indicators in both game views.
