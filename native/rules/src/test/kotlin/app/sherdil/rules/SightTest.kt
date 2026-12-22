@@ -123,6 +123,9 @@ class SightTest {
             assertEquals(gap > 1.5, lineOfSight(world, front, STAND, target, CROUCH), "$shape")
             assertEquals(true, lineOfSight(world, front, STAND, target, CROUCH + 0.001), "$shape")
         }
+        // 16.1 less 14.6 rounds to a hair more than a metre and a half, yet the map says he is sheltered.
+        val rounded = field(piece(CoverKind.ROCK, Shape.Box(14.1, 13.0, 0.5, 2.0)))
+        assertEquals(false, lineOfSight(rounded, Vec2(11.1, 14.0), STAND, Vec2(16.1, 14.0), CROUCH))
         // This wall is 1.2 metres west of him but 2 metres away along the diagonal line.
         val slanted = field(piece(CoverKind.STONE_WALL_LOW, Shape.Box(17.0, 10.0, 1.8, 8.0)))
         assertEquals(true, lineOfSight(slanted, Vec2(14.0, 6.0), STAND, target, CROUCH))

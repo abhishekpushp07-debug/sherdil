@@ -6,9 +6,6 @@ import kotlin.math.min
 
 private const val CELL = 10.0
 
-/** A piece this close to a cell belongs to it too, so rounding on a border or a corner never loses the piece. */
-private const val HAIR = 1e-9
-
 private fun cell(metres: Double) = floor(metres / CELL).toInt()
 
 /** Finds the few pieces near a line. It is thrown away whenever a piece comes or goes. */
@@ -27,6 +24,7 @@ internal class CoverGrid(pieces: List<Cover>) {
         for (piece in pieces) {
             val entry = Entry(piece)
             val (left, top, right, bottom) = piece.shape.bounds
+            // The margin keeps a piece on a border or a corner from being lost to rounding.
             for (column in cell(left - HAIR)..cell(right + HAIR)) for (row in cell(top - HAIR)..cell(bottom + HAIR)) {
                 cells.getOrPut(key(column, row)) { ArrayList(2) } += entry
             }
