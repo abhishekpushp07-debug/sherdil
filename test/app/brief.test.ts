@@ -1,5 +1,5 @@
 import type { Ctx } from '../../src/render/primitives.ts';
-import { createBriefController, ticks } from '../../src/app/brief.ts';
+import { createBriefController, rewardPanel, ticks } from '../../src/app/brief.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -237,4 +237,14 @@ test('brief: ticks follow stars and marks', () => {
   save.marks[5].quick = true;
   assert.deepEqual(ticks(save, 5), [true, true, true]);
   assert.equal(save.stars[5], 2);
+});
+
+test('brief: reward panel lines', () => {
+  const save = newSave();
+  const m = missionById(1);
+  const english = tr(2);
+  assert.deepEqual(rewardPanel(m, save, english), [rewardLine(m, 0, english)]);
+  save.stars[1] = 1;
+  save.best[1] = { kills: 124, seconds: 180 };
+  assert.deepEqual(rewardPanel(m, save, english), [english('brief.earned'), english('brief.best.kills') + ' 124']);
 });

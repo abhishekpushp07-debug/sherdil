@@ -120,6 +120,10 @@ export function createBriefController(options: BriefOptions) {
         }
         text(c, goalText(goal, t), 114, y, 26, earned[i] ? GOLD : PAPER, 'left', true);
       });
+      const [reward, best] = rewardPanel(mission, profile, t);
+      box(c, 40, 1010, 640, 70, '#17332f', '#34584a', 10);
+      text(c, reward!, 360, best ? 1030 : 1045, 25, GOLD, 'center', true);
+      if (best) text(c, best, 360, 1061, 22, PAPER, 'center');
     },
   } satisfies Controller & { readonly id: number };
 }
@@ -128,4 +132,10 @@ export function ticks(save: Pick<Save, 'stars' | 'marks'>, id: number): [boolean
   const marks = save.marks[id];
   const win = (save.stars[id] ?? 0) > 0;
   return [win, win && !!marks?.quick, win && !!marks?.healthy];
+}
+
+export function rewardPanel(m: MissionDef, save: Pick<Save, 'stars' | 'best'>, t: Translate): string[] {
+  const reward = rewardLine(m, save.stars[m.id] ?? 0, t);
+  const best = bestLine(m, save, t);
+  return best ? [reward, best] : [reward];
 }
