@@ -394,4 +394,42 @@ class DamageTest {
         applyHit(world, shot.copy(damage = 100.0, scale = bulletPath(world, shot.from, 1.6, world.foes[0].pos, 1.0, penetration = 1).scale))
         assertEquals(982.5, world.foes[0].hp, "Two fences leave a quarter, and the vest takes its share of that")
     }
+
+    @Test
+    fun `Damage · a crate is shot to pieces`() {
+        val world = behind(CoverKind.CRATE)
+        val crate = world.cover.single()
+        fun shoot(weapon: Weapon): Pair<Double, List<String?>> {
+            world.foes[0].hp = 1000.0
+            world.events.clear()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            assertEquals(emptyList(), world.events.filter { it is Event.Hit && it.head }, "This seed has body hits only")
+            return 1000.0 - world.foes[0].hp to world.events.map { it::class.simpleName }
+        }
+        val through = listOf("Shot", "Noise", "Hit")
+
+        assertEquals(0.0 to listOf("Shot", "Noise", "Miss", "Impact"), shoot(Weapon.PISTOL))
+        assertEquals(96.0, crate.hp, "A round that stops in the wood wears it too")
+        for (left in listOf(69.0, 42.0, 15.0)) {
+            assertEquals(13.5 to through, shoot(Weapon.INSAS))
+            assertEquals(left, crate.hp)
+        }
+        assertEquals(13.5 to listOf("Shot", "Noise", "CoverBroken", "Hit"), shoot(Weapon.INSAS), "The round that breaks it was still slowed")
+        assertEquals(emptyList(), world.cover)
+        assertEquals(27.0 to through, shoot(Weapon.INSAS))
+
+        val far = behind(CoverKind.HUT_WALL)
+        far.addCover(CoverKind.FENCE, Shape.Box(9.0, 9.0, 2.0, 0.1))
+        far.soldier.stance = Stance.CROUCH
+        shootAt(far, far.soldier, Weapon.INSAS, far.foes[0], chance = 1.0)
+        assertEquals(listOf(223.0, 53.0), far.cover.map { it.hp }, "Every piece it meets takes the whole round")
+
+        val stone = behind(CoverKind.STONE_WALL_LOW)
+        shootAt(stone, stone.soldier, Weapon.SNIPER, stone.foes[0], chance = 1.0)
+        assertEquals(0.0 to null, stone.cover.single().hp to stone.problem(), "Stone never changes")
+
+        val missed = behind(CoverKind.CRATE)
+        shootAt(missed, missed.soldier, Weapon.INSAS, missed.foes[0], chance = 0.0)
+        assertEquals(120.0, missed.cover.single().hp, "A round that goes wide leaves it alone")
+    }
 }

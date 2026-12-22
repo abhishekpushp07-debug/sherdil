@@ -103,6 +103,8 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         return
     }
     val path = bulletPath(world, from, shooter.eyes, to, target.eyes, weapon.penetration)
+    // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
+    for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     if (path.stoppedAt != null) {
         val at = between(from, to, path.stoppedAt)
         world.events += Event.Miss(shooter.id, weapon, target.id, at)
