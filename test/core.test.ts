@@ -1,5 +1,6 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DT, MAX_WEAPON_LEVEL, PASSIVES, SAATHI_ORDER, WEAPONS, WEAPON_IDS, joshNeed } from '../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../src/core/data/enemies.ts';
@@ -311,4 +312,19 @@ test('revive: damage returns after three seconds', () => {
   hurtPlayer(w, 1, 'bullet');
   assert.ok(w.p.hp < before);
   assert.ok(w.stats.hurtBy.bullet > 0);
+});
+
+test('revive: the bot run never revives', () => {
+  for (const seed of [1, 7, 42]) {
+    const { world } = runMission(7, seed);
+    assert.equal(world.revived, false, `Mission 7 seed ${seed}`);
+  }
+  const loss = runMission(7, 7, 0, (w) => w.status === 'choosing' ? { ...still, pick: 0 } : still);
+  assert.equal(loss.world.status, 'lost');
+  assert.equal(loss.world.p.hp, 0);
+  assert.equal(loss.world.revived, false);
+  for (const file of ['run.ts', 'bot.ts']) {
+    const source = readFileSync(new URL(`../src/core/${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /\brevive\s*\(/, file);
+  }
 });
