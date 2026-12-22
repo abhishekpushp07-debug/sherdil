@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P021 Mission list: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P021.22 [SOL] [T1] Test star display on a played save
 - [x] P021.23 [SOL] [T1] Refresh tiles after returning from play
 - [x] P021.24 [SOL] [T1] Run all mission list tests together
-- [ ] P021.25 [SOL] [T2] Phase gate: mission list
+- [x] P021.25 [SOL] [T2] Phase gate: mission list
 
 ### P021.01  Add the two mission blocks   [SOL] [T1]
 Goal:   A pure function returns ten Part 1 mission ids and ten Part 2 mission ids, in order, without Endless.
@@ -252,3 +254,10 @@ Do:     1. Walk the success list in the spec and point at the code or test that 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not edit earlier lines in the tasks file; only append new ones below the last pocket.
+
+## Phase evidence
+
+- The tile-box tests checked all twenty positions against headings, bar, buttons and one another. The English, Hindi and Hinglish renders fit without scrolling and use the existing landscape atlas.
+- A fresh save had one open tile. The part-two test blocks all ten later missions without a Mission 10 win. The played-save test checks filled and empty stars, locks and the 6 / 60 total. Re-entering reads the current profile and clears any shake.
+- Chromium entered the first briefing, then the Mission 1 snow map. Locked tile feedback stayed on the board and used the design sound. During the motion check only the selected tile changed, the frame at 300 ms matched its starting state, and the reduced-motion trial stayed still.
+- The grouped mission tests reported 17 passes and 0 failures. P021.10 also removed the legacy tile geometry from the renderer so drawing and touch checks use the same boxes.
