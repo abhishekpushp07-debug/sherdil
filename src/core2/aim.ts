@@ -1,5 +1,8 @@
 import { angleDiff, clamp, dist } from '../core/geom.ts';
-import { AIM_CHANCE2, AIM_RANGE2, AIM_RUN_FACTOR2, AIM_TARGET2, eyeOf, STANCE2 } from './data/index.ts';
+import {
+  AIM_CHANCE2, AIM_RANGE2, AIM_RUN_FACTOR2, AIM_TARGET2, eyeOf, SIGHT_LIMIT, STANCE2, TARGET_BAND_METRES,
+} from './data/index.ts';
+import { WEAPONS2 } from './data/weapons.ts';
 import { lineOfSight } from './los.ts';
 import type { Foe, Soldier, Stance, World2 } from './types.ts';
 import { heightFactor } from './vision.ts';
@@ -63,4 +66,35 @@ export function hitChance(
   if (!exposure) return 0;
   const chance = weapon.acc * height * range * stanceFactor(shooter.stance) * move * (1 - bloom) * exposure;
   return clamp(chance, AIM_CHANCE2.min, AIM_CHANCE2.max);
+}
+
+export function sightLimit(gun: NonNullable<Soldier['gun']>): number {
+  return SIGHT_LIMIT[WEAPONS2[gun.id].sight];
+}
+
+function higherThreat(world: World2, a: Foe, b: Foe): boolean {
+  if (a.aiming !== b.aiming) return a.aiming;
+  const { soldier } = world;
+  const current = soldier.aim?.target;
+  if (a.id === current || b.id === current) return a.id === current;
+  const bandA = Math.floor(dist(soldier.pos, a.pos) / TARGET_BAND_METRES);
+  const bandB = Math.floor(dist(soldier.pos, b.pos) / TARGET_BAND_METRES);
+  if (bandA !== bandB) return bandA < bandB;
+  const exposure = targetFactor(world, soldier, a) - targetFactor(world, soldier, b);
+  return exposure === 0 ? a.id < b.id : exposure > 0;
+}
+
+export function pickTarget(world: World2): Foe['id'] | null {
+  const { soldier, visible } = world;
+  const { gun } = soldier;
+  if (!gun || !visible.length || soldier.hp <= 0) return null;
+  const limit = sightLimit(gun);
+  let best: Foe | null = null;
+  for (const foe of world.foes) {
+    if (foe.hp <= 0 || foe.surrendered || !visible.includes(foe.id)) continue;
+    if (dist(soldier.pos, foe.pos) > limit) continue;
+    if (hitChance(world, soldier, foe, WEAPONS2[gun.id], gun.bloom) <= 0) continue;
+    if (!best || higherThreat(world, foe, best)) best = foe;
+  }
+  return best?.id ?? null;
 }

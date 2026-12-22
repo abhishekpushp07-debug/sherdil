@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.09 [STD] [T1] Settle before the first shot
 - [x] S005.10 [MAX] [T1] Fire single, burst and auto
 - [x] S005.11 [STD] [T1] Change fire mode from input
-- [ ] S005.12 [MAX] [T1] Choose the target by threat
+- [x] S005.12 [MAX] [T1] Choose the target by threat
 - [ ] S005.13 [STD] [T1] Tap to set the target
 - [ ] S005.14 [MAX] [T1] Fire by himself when ready
 - [ ] S005.15 [STD] [T1] Hold all fire on goli roko
