@@ -758,6 +758,22 @@ class HandsAdverseTest {
     }
 
     @Test
+    fun `Slots · the last round that kills still draws the sidearm when another foe is in view`() {
+        var kills = 0
+        for (seed in 0..9) {
+            val world = dryDuel(second = Vec2(33.0, 52.0), first = 1.0)
+            repeat(seed) { world.rng.next() }
+            val events = world.untilDry()
+            if (events.none { it is Event.Kill }) continue
+            kills++
+            assertEquals(1, world.visible.size)
+            assertTrue(world.play(14).none { it is Event.ReloadStarted }, "He reloads a rifle in front of a foe with a loaded pistol at his side")
+            assertEquals(Slot.SIDE, world.soldier.hand)
+        }
+        assertTrue(kills >= 3, "Kills: $kills")
+    }
+
+    @Test
     fun `Slots · a dead soldier drops, takes, draws and reloads nothing`() {
         val asks = listOf(Input(drop = true), Input(swap = Slot.SIDE), Input(reload = true), Input(take = 0))
         for (ask in asks) for (reloading in listOf(false, true)) {
@@ -882,6 +898,18 @@ class HandsAdverseTest {
             }
             assertTrue(kills >= 3, "Kills: $kills")
         }
+    }
+
+    @Test
+    fun `Slots · an exchanged gun lands at his feet, not where the new one lay`() {
+        val world = field()
+        val old = world.hold(Slot.LONG0, Weapon.INSAS, 3)
+        world.hold(Slot.LONG1, Weapon.AK, 8)
+        world.soldier.hand = Slot.LONG0
+        val lying = world.lay(Weapon.DMR, 6, away = 1.9)
+        world.play(1, Input(take = world.itemOf(lying)))
+        assertEquals(old.serial, world.items.single().gun?.serial)
+        assertEquals(world.soldier.pos, world.items.single().pos)
     }
 
     // The ground, called directly
