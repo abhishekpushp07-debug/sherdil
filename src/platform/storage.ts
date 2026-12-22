@@ -15,11 +15,36 @@ export function memoryStorage(): Storage {
   };
 }
 
-export function browserStorage(store: Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>): Storage {
+export function browserStorage(
+  store: Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>,
+): Storage & { readonly persistent: boolean } {
+  const memory = memoryStorage();
+  let persistent = true;
   return {
-    get: key => store.getItem(key),
-    set: (key, value) => store.setItem(key, value),
-    remove: key => store.removeItem(key),
+    get persistent() { return persistent; },
+    get(key) {
+      if (persistent) {
+        try {
+          const value = store.getItem(key);
+          if (value === null) memory.remove(key);
+          else memory.set(key, value);
+          return value;
+        } catch { persistent = false; }
+      }
+      return memory.get(key);
+    },
+    set(key, value) {
+      memory.set(key, value);
+      if (persistent) {
+        try { store.setItem(key, value); } catch { persistent = false; }
+      }
+    },
+    remove(key) {
+      memory.remove(key);
+      if (persistent) {
+        try { store.removeItem(key); } catch { persistent = false; }
+      }
+    },
   };
 }
 

@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P010.01 [SOL] [T1] Define storage with a memory version
 - [x] P010.02 [SOL] [T1] Add the browser storage version
-- [ ] P010.03 [SOL] [T1] Fall back to memory when storage fails
+- [x] P010.03 [SOL] [T1] Fall back to memory when storage fails
 - [ ] P010.04 [SOL] [T1] Make the prototype use platform storage
 - [ ] P010.05 [SOL] [T1] Define haptics with a silent version
 - [ ] P010.06 [SOL] [T1] Add the vibrate version

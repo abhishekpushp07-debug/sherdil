@@ -67,6 +67,38 @@ test('storage: browser writes through', () => {
   ]);
 });
 
+test('storage: falls back when the store throws', () => {
+  for (const operation of ['get', 'set', 'remove'] as const) {
+    const native = memoryStorage();
+    native.set('profile', 'stored');
+    let failing = false;
+    const fail = (name: string) => {
+      if (failing && name === operation) throw new Error('storage denied');
+    };
+    const storage = browserStorage({
+      getItem(name) { fail('get'); return native.get(name); },
+      setItem(name, value) { fail('set'); native.set(name, value); },
+      removeItem(name) { fail('remove'); native.remove(name); },
+    });
+    assert.equal(storage.persistent, true);
+    assert.equal(storage.get('profile'), 'stored');
+    storage.set('backup', 'previous');
+    failing = true;
+    if (operation === 'get') assert.equal(storage.get('profile'), 'stored');
+    if (operation === 'set') storage.set('profile', 'session value');
+    if (operation === 'remove') storage.remove('profile');
+    assert.equal(storage.persistent, false);
+    failing = false;
+    const expected = operation === 'remove' ? null : operation === 'set' ? 'session value' : 'stored';
+    assert.equal(storage.get('profile'), expected);
+    assert.equal(storage.get('backup'), 'previous');
+    assert.equal(native.get('profile'), 'stored');
+    storage.set('new', 'memory only');
+    assert.equal(storage.get('new'), 'memory only');
+    assert.equal(native.get('new'), null);
+  }
+});
+
 test('opening an empty, current or prototype profile never writes', () => {
   for (const [store, coins, stars] of [
     [memory(), 0, {}], [memory(current, old), 15, {}], [memory(old), 0, { 1: 3 }],
