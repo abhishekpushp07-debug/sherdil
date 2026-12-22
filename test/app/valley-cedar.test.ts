@@ -69,3 +69,19 @@ test('cedar: each old limb meets the trunk and the spray twists toward the tip',
   assert.ok(limbs > 60 && twisted > limbs/2);
   release(trees);
 });
+
+test('cedar: filtered edges retain needle colours without filling the transparent gaps', () => {
+  const trees = pines(28,36,[]);
+  const { width, height, data } = trees.material.map!.image as { data: Uint8Array; width: number; height: number };
+  let fringe = 0, opaque = 0;
+  for (let x = 19; x < width-1; x++) for (let y = 1; y < height-1; y++) {
+    const i = 4*(y*width+x);
+    if (data[i+3]) opaque++;
+    else if (data[i+7] || data[i-1]) {
+      fringe++;
+      assert.ok(data[i+1]! > 0);
+    }
+  }
+  assert.ok(fringe > 500 && opaque < 8700);
+  release(trees);
+});

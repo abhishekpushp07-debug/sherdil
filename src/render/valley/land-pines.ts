@@ -87,6 +87,26 @@ function needles(): DataTexture {
         stroke(x,y-1,0,1,0,hash(i,panel+71) > .53 ? 0x95694a : 0x76533b);
       }
     }
+    // Fine hanging shoots beyond the last tuft of snow.
+    const end = stem(1);
+    stroke(start+96,end,9,-4,0,0x344535);
+    for (let j = 0; j < 4; j++) {
+      stroke(start+96+j*2,end-j,2,-3-4*hash(panel,j),0,j%2 ? 0x4e684e : 0x273f31);
+    }
+  }
+  // Mipmaps average colours even from transparent neighbours. Carry the
+  // edge colour out by one texel while keeping those pixels transparent.
+  for (let y = 1; y < 127; y++) for (let x = 19; x < 255; x++) {
+    const i = (x+y*256)*4;
+    if (data[i+3]) continue;
+    const row = 256*4;
+    const source = data[i+7] ? i+4 : data[i-1] ? i-4 :
+      data[i+row+3] ? i+row : data[i-row+3] ? i-row : -1;
+    if (source >= 0) {
+      data[i] = data[source]!;
+      data[i+1] = data[source+1]!;
+      data[i+2] = data[source+2]!;
+    }
   }
   const map = new DataTexture(data, 256, 128);
   map.colorSpace = SRGBColorSpace;
