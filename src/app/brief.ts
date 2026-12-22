@@ -90,7 +90,12 @@ export function createBriefController(options: BriefOptions) {
     },
     get id() { return mission.id; },
     leave() {},
-    action() { return { kind: 'stay' }; },
+    action(content: string) {
+      const selected = briefAction(content, mission.id);
+      if (selected?.kind === 'start') return { kind: 'push', id: 'hud' };
+      if (selected?.kind === 'back') return { kind: 'pop' };
+      return { kind: 'stay' };
+    },
     draw(c) {
       const key = 'm' + mission.id;
       if (options.atlas) drawLocation(c, options.atlas, mission.id, 0, 0, 720, 760);
@@ -124,6 +129,13 @@ export function createBriefController(options: BriefOptions) {
       box(c, 40, 1010, 640, 70, '#17332f', '#34584a', 10);
       text(c, reward!, 360, best ? 1030 : 1045, 25, GOLD, 'center', true);
       if (best) text(c, best, 360, 1061, 22, PAPER, 'center');
+      for (const button of layout.elements) {
+        if (button.kind !== 'button') continue;
+        const primary = button.content === 'menu.play';
+        const { x, y, w, h } = button;
+        box(c, x, y, w, h, primary ? GOLD : '#173543', primary ? '#ffdb9c' : '#406173', 11);
+        text(c, t(button.content), x + w / 2, y + h / 2, primary ? 36 : 28, primary ? NIGHT : PAPER, 'center', true);
+      }
     },
   } satisfies Controller & { readonly id: number };
 }
@@ -138,4 +150,10 @@ export function rewardPanel(m: MissionDef, save: Pick<Save, 'stars' | 'best'>, t
   const reward = rewardLine(m, save.stars[m.id] ?? 0, t);
   const best = bestLine(m, save, t);
   return best ? [reward, best] : [reward];
+}
+
+export function briefAction(content: string, mission: number) {
+  if (content === 'menu.play') return { kind: 'start', mission } as const;
+  if (content === 'menu.back' || content === 'Escape' || content === 'GoBack') return { kind: 'back' } as const;
+  return null;
 }

@@ -1,5 +1,5 @@
 import type { Ctx } from '../../src/render/primitives.ts';
-import { createBriefController, rewardPanel, ticks } from '../../src/app/brief.ts';
+import { briefAction, createBriefController, rewardPanel, ticks } from '../../src/app/brief.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -247,4 +247,14 @@ test('brief: reward panel lines', () => {
   save.stars[1] = 1;
   save.best[1] = { kills: 124, seconds: 180 };
   assert.deepEqual(rewardPanel(m, save, english), [english('brief.earned'), english('brief.best.kills') + ' 124']);
+});
+
+test('brief: play and back give actions', () => {
+  assert.deepEqual(briefAction('menu.play', 11), { kind: 'start', mission: 11 });
+  for (const key of ['menu.back', 'GoBack', 'Escape']) assert.deepEqual(briefAction(key, 11), { kind: 'back' });
+  assert.equal(briefAction('m11.name', 11), null);
+  const controller = createBriefController({ selected: () => 11, getSave: newSave, t: tr(2) });
+  controller.enter();
+  assert.deepEqual(controller.action('menu.play'), { kind: 'push', id: 'hud' });
+  assert.deepEqual(controller.action('menu.back'), { kind: 'pop' });
 });
