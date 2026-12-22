@@ -8,6 +8,7 @@ import { DT, WEAPONS } from '../../core/data/arsenal.ts';
 import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
 import type { Fx } from '../draw.ts';
+import { warnFill } from '../weather.ts';
 import { planePos, PLANE_OUTLINE } from '../hudmath.ts';
 import { instances, METRES, seen, visibleLine } from './effect-pool.ts';
 import type { Sight } from './effect-pool.ts';
@@ -122,7 +123,7 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
       const radius = blast.r * METRES;
       const tint = blast.side === 'us' ? FRIENDLY : HOSTILE;
       hazards.put(x * METRES, 0.1, y * METRES, radius, 1, radius, tint);
-      const growth = radius * clamp(1 - blast.fuse / blast.total, 0, 1);
+      const growth = radius * warnFill(blast);
       if (growth > 0) charge.put(x * METRES, 0.085, y * METRES, growth, 1, growth, tint);
     }
     for (const enemy of world.enemies) {

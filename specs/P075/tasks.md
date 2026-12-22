@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.07 [SOL] [T5] Shrink and fade a falling enemy
 - [x] P075.08 [SOL] [T5] Confirm josh diamonds fly in
 - [x] P075.09 [SOL] [T5] Bob power crates over a round shadow
-- [ ] P075.10 [SOL] [T5] Fill warning circles as fuses burn
+- [x] P075.10 [SOL] [T5] Fill warning circles as fuses burn (repaired)
 - [ ] P075.11 [SOL] [T5] Draw the sniper line to spec
 - [ ] P075.12 [SOL] [T5] Fade the flare in and out
 - [ ] P075.13 [SOL] [T5] Move blizzard streaks by seconds
@@ -112,7 +112,7 @@ If stuck: The existing bob may move the shadow too; separate them.
 ### P075.10  Fill warning circles as fuses burn   [SOL] [T5]
 Goal:   Each warning circle keeps a fixed outline while its filled disc grows to the edge, and its row is ticked.
 Read:   design/animations.json, src/render/weather.ts, src/render/draw.ts
-Change: src/render/weather.ts, src/render/draw.ts, docs/ANIMATIONS.md
+Change: src/render/draw.ts, src/render/valley/effect-combat.ts, docs/ANIMATIONS.md
 Do:     1. Compare the circle drawing with the Warning circle row. 2. Keep warnFill as the only source of the disc radius. 3. Fix any difference and tick the row.
 Check:  LOOK: npm run build, stand near a shell in mission 7: the red fill reaches the ring as it bursts; then open docs/ANIMATIONS.md: the Warning circle row is ticked.
 Expect: a fixed ring with a growing fill, and a ticked row

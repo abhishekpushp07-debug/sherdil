@@ -21,7 +21,7 @@ On 22 December 2026 the median mean was **101.686 ms** and the median p99 was **
 | [ ] | Card pick | Pending |
 | [x] | Josh | A nearby diamond moved 42 px in three ticks in Mission 1, matching 420 px per second. |
 | [ ] | Crate | Pending |
-| [ ] | Warning circle | Pending |
+| [x] | Warning circle | A Mission 7 fuse grew from zero to 38.13 to 74.53 px inside a fixed 78 px rim. |
 | [ ] | Sniper line | Pending |
 | [ ] | Flare | Pending |
 | [ ] | Blizzard | Pending |
