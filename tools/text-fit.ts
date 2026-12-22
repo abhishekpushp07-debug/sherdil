@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { fitText } from '../src/app/fitText.ts';
+import { STILL_KEYS } from '../src/render/stills.ts';
 
 type Measure = Parameters<typeof fitText>[0];
 const lineHeight = 1.3;
@@ -23,8 +24,8 @@ export function overflows(
 }
 
 function screenKeys(content: string, keys: readonly string[]): readonly string[] {
+  if (content === 'story.N') return STILL_KEYS;
   if (keys.includes(content)) return [content];
-  if (content === 'story.N') return keys.filter(key => /^story\.(?:\d+|p2\.\d+|end[12])$/.test(key));
   if (content.startsWith('mN.')) return keys.filter(key => key.replace(/^m\d+\./, 'mN.') === content);
   return [];
 }
@@ -41,12 +42,14 @@ async function main(): Promise<void> {
   const families = `system-ui, ${JSON.stringify(devanagari)}, "Noto Sans", "Inter", sans-serif`;
   const keys = Object.keys(STRINGS);
   const issues: string[] = [];
+  const storyKeys = new Set<string>();
   let checked = 0;
   for (const screen of SCREENS) {
     for (const [index, element] of screen.elements.entries()) {
-      const bold = element.kind === 'button';
+      const storyLine = element.content === 'story.N';
+      const bold = storyLine || element.kind === 'button';
       // Same nominal sizes and horizontal padding as drawScreen, including inspector labels.
-      const size = bold ? 30 : element.kind === 'text' ? 28 : 22;
+      const size = storyLine ? 40 : bold ? 30 : element.kind === 'text' ? 28 : 22;
       const width = element.w - 2 * Math.min(12, element.w / 8);
       for (const key of screenKeys(element.content, keys)) {
         const row = STRINGS[key];
@@ -62,10 +65,13 @@ async function main(): Promise<void> {
             issues.push(`${screen.id} element ${index + 1}, ${languages[lang]}, ${key}, ${fitted.size.toFixed(2)}px`);
           }
         }
+        if (element.content === 'story.N') storyKeys.add(key);
       }
     }
   }
   console.log(`checked ${checked} strings`);
+  console.log(`${storyKeys.size} story keys checked`);
+  if (storyKeys.size !== STILL_KEYS.length) issues.push(`story.N: expected to check ${STILL_KEYS.length} story keys`);
   if (issues.length === 0) console.log('0 overflows');
   else {
     console.log(issues.join('\n'));
