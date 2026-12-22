@@ -17,6 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.12 [SOL] [T5] Draw the screen from the design list (repaired)
 - [x] P082.13 [SOL] [T5] Make today's box pulse (repaired)
 - [x] P082.14 [SOL] [T1] Choose the button's state from status
+- [x] P082.26 [SOL] [T1] Verify the daily wallet on disk before publishing the reward
 - [ ] P082.15 [SOL] [T5] Claim when the button is tapped
 - [ ] P082.16 [SOL] [T1] Badge the home button when unclaimed
 - [ ] P082.17 [ASTRA] [T1] Give the server claim a typed result
@@ -260,5 +261,14 @@ Read:   design/data.json
 Change: design/data.json
 Do:     Verify the daily day, collect and error rows in all languages against the data export.
 Check:  npm run validate
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P082.26  Verify the daily wallet on disk before publishing the reward   [SOL] [T1]
+Goal:   Prevent a late claim from replacing an updated wallet.
+Read:   src/platform/storage.ts, test/app/storage.test.ts
+Change: src/platform/storage.ts, test/app/storage.test.ts
+Do:     Verify both save slots, old balances and current player before publishing the claim.
+Check:  npm run test:one -- "storage: daily wallet"
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.

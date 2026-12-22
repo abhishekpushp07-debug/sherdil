@@ -58,7 +58,14 @@ type NativeProfileStore = Pick<NativeStorage, 'getItem' | 'setItem'>;
 type Store = Pick<Storage, 'get' | 'set'> & { readonly persistent?: boolean };
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
 type Kit = Pick<Save, 'owned' | 'wearing' | 'coins'>;
-type Profile = { persistKit(kit: Kit): boolean; readonly save: Save; readonly status: Status; persist(intent?: 'confirmed-reset'): boolean };
+type DailyWallet = Pick<Save, 'playerId' | 'daily' | 'medals' | 'coins'>;
+type Profile = {
+  readonly save: Save;
+  readonly status: Status;
+  persist(intent?: 'confirmed-reset'): boolean;
+  persistKit(kit: Kit): boolean;
+  persistDaily(before: DailyWallet, reward: DailyWallet): boolean;
+};
 
 // null is an empty slot. An unreadable slot may contain progress and must be protected.
 function read(store: Store | undefined, name: string): string | null | undefined {
@@ -94,7 +101,7 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     return false;
   }
 
-  function persist(intent?: 'confirmed-reset', kit?: Kit): boolean {
+  function persist(intent?: 'confirmed-reset', kit?: Kit, reward?: DailyWallet): boolean {
     if (!store || status === 'future' || raw === undefined || backup === undefined || !matches(raw, backup)) return false;
     const next = { ...save, stars: { ...save.stars }, medals: { ...save.medals } };
     // Hold the candidate inventory aside until the original and backup
@@ -103,6 +110,11 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
       next.owned = kit.owned;
       next.wearing = kit.wearing;
       next.coins = kit.coins;
+    }
+    if (reward) {
+      next.daily = { ...reward.daily };
+      next.coins = reward.coins;
+      Object.assign(next.medals, reward.medals);
     }
     if (intent !== 'confirmed-reset') {
       Object.assign(next.medals, medals);
@@ -142,5 +154,14 @@ export function openProfile(getStorage: () => Store | NativeProfileStore): Profi
     return true;
   }
 
-  return { save, get status() { return status; }, persist, persistKit: kit => persist(undefined,kit) };
+  // A response can cross a shop purchase, a reset, or a second claim.
+  // Commit just the wallet if it still matches the request's original snapshot.
+  function persistDaily(before: DailyWallet, reward: DailyWallet): boolean {
+    if (save.playerId !== before.playerId || save.playerId !== reward.playerId || save.coins !== before.coins ||
+        JSON.stringify(save.daily) !== JSON.stringify(before.daily) ||
+        JSON.stringify(save.medals) !== JSON.stringify(before.medals)) return false;
+    return persist(undefined, undefined, reward);
+  }
+
+  return { save, get status() { return status; }, persist, persistDaily, persistKit: kit => persist(undefined,kit) };
 }

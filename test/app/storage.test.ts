@@ -381,3 +381,40 @@ test('storage: fitting room commits only the chosen kit and publishes after a du
   assert.equal(profile.persistKit(offer),false);
   assert.equal(disk.getItem(key),future);
 });
+
+test('storage: daily wallet stays intact on write failure, stale response and replay', () => {
+  const original = { ...newSave(), coins: 110, stars: { 5: 2 } };
+  const disk = memory(JSON.stringify(original));
+  const profile = openProfile(() => disk);
+  const reward = structuredClone(original);
+  reward.coins += 700;
+  reward.daily.lastDay = '2026-12-22';
+  reward.daily.streakDay = reward.daily.claims = 7;
+  reward.medals.roz_7 = '2026-12-22';
+  const write = disk.setItem;
+  disk.setItem = (slot, value) => {
+    if (slot === key) throw new Error('full');
+    write(slot, value);
+  };
+  assert.equal(profile.persistDaily(original, reward), false);
+  assert.deepEqual(profile.save, original);
+  assert.equal(disk.getItem(key), JSON.stringify(original));
+  disk.setItem = write;
+  profile.save.music = false;
+  profile.save.coins = 10;
+  assert.equal(profile.persistDaily(original, reward), false);
+  profile.save.coins = original.coins;
+  assert.equal(profile.persistDaily(original, reward), true);
+  assert.equal(profile.persistDaily(original, reward), false);
+  const saved = openProfile(() => disk).save;
+  assert.equal(saved.music, false);
+  assert.deepEqual(saved.medals, reward.medals);
+  assert.deepEqual(saved.daily, reward.daily);
+  assert.equal(saved.coins, reward.coins);
+  assert.equal(saved.stars[5], 2);
+  const replay = structuredClone(saved);
+  replay.coins += 700;
+  disk.data.set(key, future);
+  assert.equal(profile.persistDaily(saved, replay), false);
+  assert.equal(disk.getItem(key), future);
+});
