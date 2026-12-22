@@ -8,7 +8,7 @@ import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
-import type { EnemyDef } from '../../src/core/types.ts';
+import type { EnemyDef, Vec, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
@@ -111,4 +111,23 @@ test('bunker: falls and is counted', () => {
   assert.equal(w.stats.byKind.bunker, 1);
   assert.deepEqual(w.pickups, [{ kind: 'josh', pos, value: 20 }]);
   assert.deepEqual(w.events, [{ type: 'kill', kind: 'bunker', pos }]);
+});
+
+function assertInMap(w: World, { x, y }: Vec): void {
+  assert.ok(x >= 0 && x <= w.m.size.w && y >= 0 && y <= w.m.size.h, `outside map at (${x}, ${y})`);
+}
+
+test('bunker: obstacles', () => {
+  const w = fresh();
+  const pos = { x: w.p.pos.x + 90, y: w.p.pos.y };
+  w.m = { ...w.m, obstacles: [
+    { kind: 'rock', pos: { x: pos.x + 45, y: pos.y }, r: 30 },
+    { kind: 'wire', pos: { x: pos.x, y: pos.y + 18 }, r: 30 },
+  ] };
+  const bunker = spawn(w, 'bunker', pos, 0, false);
+  for (let i = 0; i < 2 / DT; i++) {
+    updateEnemies(w);
+    assert.deepEqual(bunker.pos, pos);
+    assertInMap(w, bunker.pos);
+  }
 });
