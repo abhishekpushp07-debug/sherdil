@@ -12,7 +12,11 @@ import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { PAL } from '../../src/render/primitives.ts';
 
-const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as { weapons: { id: string; levels: unknown[] }[]; enemies: { kind: string; hp: number }[] };
+const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
+  weapons: { id: string; levels: unknown[] }[];
+  enemies: { kind: string; hp: number }[];
+  strings: Record<string, string[]>;
+};
 
 test('design: every weapon in the code is in design/data.json with the same levels', () => {
   for (const id of WEAPON_IDS) assert.deepEqual(design.weapons.find((w) => w.id === id)?.levels, WEAPONS[id].levels, id);
@@ -55,4 +59,12 @@ test('unlocks: insas row', () => {
   const text = STRINGS['card.insas'];
   assert.equal(text?.length, 3);
   assert.ok(text?.every(line => line.trim().length > 0));
+});
+
+test('strings: tut.weapon.insas has three languages', () => {
+  const key = 'tut.weapon.insas';
+  const hint = STRINGS[key];
+  assert.equal(hint?.length, 3);
+  assert.ok(hint?.every(line => line.trim().length > 0 && line.length <= 60));
+  assert.deepEqual(design.strings[key], hint);
 });
