@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { botMove } from '../../src/core/bot.ts';
 import { hurtEnemy } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
@@ -163,4 +164,10 @@ test('sipahi: appears in the right missions', () => {
     .filter((mission) => mission.waves.some(({ kind }) => kind === 'sipahi') || mission.placed.some(({ kind }) => kind === 'sipahi'))
     .map(({ id }) => id);
   assert.deepEqual(appearances, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+});
+
+test('sipahi: the bot reacts', () => {
+  const w = fresh();
+  spawn(w, 'sipahi', { x: w.p.pos.x + 60, y: w.p.pos.y }, 0, false);
+  assert.ok(botMove(w).x < 0);
 });
