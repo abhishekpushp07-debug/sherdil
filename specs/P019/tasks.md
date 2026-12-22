@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P019 Story cards: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.22 [SOL] [T1] Test the story words against the rules
 - [x] P019.23 [SOL] [T5] Look through all eleven pictures
 - [x] P019.24 [SOL] [T1] Prove when each set is shown
+- [x] P019.27 [SOL] [T1] Check for story cards before consuming a mission attempt
 - [ ] P019.25 [SOL] [T2] Phase gate: story cards
 
 ### P019.01  List the four story card sets   [SOL] [T1]
@@ -262,3 +265,20 @@ Do:     Supply a live save getter to the credits controller and keep both labels
 Check:  node --input-type=module -e "import {STRINGS} from './src/core/data/strings.ts';import assert from 'node:assert/strict';import data from './design/data.json' with {type:'json'};assert.deepEqual(STRINGS,data.strings);"
 Expect: zero exit and no differences
 If stuck: Keep the existing story.next key.
+
+## Phase evidence
+
+- `story sets: sizes` maps six opening pictures, three before Mission 11 and one after each chapter. `story campaign: order` walked 20 play and win events twice. `story flow: endings` checks losses and repeat wins. Chromium reached Mission 11 by reading and by skipping.
+- A fresh profile acquired the intro mark only at the sixth tap. Reload preserved the shortcut. The controller ignored late releases, advanced on a tap and returned only once on a one-second hold.
+- The replay check followed the credits button through eleven pictures in each language, then held to skip. Both exits returned to credits and left local storage byte-identical. The caption bounds were checked in Chromium. The fit tool checked 375 strings, including all eleven story keys, with zero overflow.
+- The dated picture review in `docs/IZZAT.md` and the Unicode word test cover the ten rules. The story requests the chowki track. Music playback remains a later phase.
+- Three card repairs account for the atlas selection, scheduling of transitions and the missing result helper file. P019.26 synchronized the new strings and attached the save getter to credits.
+
+### P019.27  Check for story cards before consuming a mission attempt   [SOL] [T1]
+Goal:   Attempt numbering remains inside start and runs only after any required scenes.
+Read:   src/web/main.ts, test/app/seed.test.ts
+Change: src/web/main.ts
+Do:     Share the pre-play query between title and mission entry. Retain the single startSeed call inside start and preserve the existing seed contract.
+Check:  npm run test:one -- "seed: the app starts with a new seed"
+Expect: 1 pass, 0 fail
+If stuck: Keep scene selection separate from session seed generation.

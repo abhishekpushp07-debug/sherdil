@@ -220,8 +220,12 @@ function preview(id: number, from: BriefScreen['from'] = { at: 'missions' }): vo
   if (info) screen = { at: 'brief', info, from };
 }
 
+function storyBeforePlay(mission: number): StorySet | null {
+  return setFor({ kind: 'play', mission }, save);
+}
+
 function start(id: number): void {
-  const set = setFor({ kind: 'play', mission: id }, save);
+  const set = storyBeforePlay(id);
   if (set) return openStory(set, () => start(id));
   saver.flush();
   resetInput();
@@ -389,7 +393,7 @@ function draw(now: number): void {
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
     title.draw(c, reducedMotion?.matches ? 0 : now / 1000, valley.title(c, now));
-    const intro = setFor({ kind: 'play', mission: 1 }, save);
+    const intro = storyBeforePlay(1);
     const returning = !intro;
     const width = returning ? 272 : 418;
     const missions = (): void => { screen = { at: 'missions' }; };
