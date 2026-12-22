@@ -13,9 +13,10 @@ import kotlin.test.assertTrue
 class MoveEdgeTest {
     private val rules = Rules.BASE
 
-    private fun field(at: Vec2, vararg shapes: Shape, metres: Double = 20.0) = World(
+    private fun field(at: Vec2, vararg shapes: Shape, metres: Double = 20.0, zones: List<Zone> = emptyList()) = World(
         seed = 7, size = Size(metres, metres), soldier = Soldier(0, at, 100.0), nextId = 100,
         cover = shapes.mapIndexed { index, shape -> Cover(index + 1L, CoverKind.STONE_WALL_HIGH, shape, 0.0) },
+        zones = zones,
     )
 
     @Test
@@ -221,5 +222,30 @@ class MoveEdgeTest {
                 assertTrue(passes(cover, side, 0, x, sprint), "$metres m, cover $index, side $side, from $x, sprint $sprint")
             }
         }
+    }
+
+    @Test
+    fun `Move · he counts as bumped only while something is in his way`() {
+        // His edge is 0.35 m from his middle, so 0.2 m of open ground lies between him and the wall.
+        val world = field(Vec2(10.0, 9.55), Shape.Box(5.0, 8.0, 10.0, 1.0))
+        fun bumps(input: Input, ticks: Int) = List(ticks) {
+            rules.step(world, input)
+            world.soldier.bumped
+        }
+        assertEquals(listOf(false, true, true), bumps(Input(my = -1.0), 3), "Running into the wall")
+        assertEquals(listOf(true, true), bumps(Input(mx = 0.8, my = -0.6), 2), "Sliding along it")
+        assertEquals(listOf(false, false), bumps(Input(mx = 1.0), 2), "Running beside it")
+        bumps(Input(my = -1.0), 1)
+        assertEquals(listOf(false), bumps(Input(), 1), "Letting go")
+    }
+
+    @Test
+    fun `Move · the step that lands on snow sounds like snow`() {
+        // Walking, his first 0.75 m stride ends on tick 11 at 0.807 m. The snow begins at 0.8 m.
+        val world = field(Vec2(10.0, 10.8), zones = listOf(Zone(Shape.Box(0.0, 0.0, 20.0, 10.0), Surface.SNOW, 0.0)))
+        repeat(11) { rules.step(world, Input(my = -0.4)) }
+        val step = world.events.filterIsInstance<Event.Step>().single()
+        assertEquals(Surface.SNOW, step.surface)
+        assertEquals(7.2, step.radius, 1e-9)
     }
 }
