@@ -1,0 +1,80 @@
+# Claude fleet: one brief for twenty machines
+
+Each machine owns the phases in its row and nothing else. The lead session judges every branch, merges it into `claude/sherdil-native` and writes the ledger.
+
+| Machine | Phases | Branch | Own files |
+|---|---|---|---|
+| M01 | N006 | `claude/sherdil-n006` | rules: `Move.kt`, `Stamina.kt` |
+| M02 | N007 | `claude/sherdil-n007` | rules: `Sight.kt`, `Cover.kt`, `Terrain.kt`, tools `Picture.kt` |
+| M03 | N008 | `claude/sherdil-n008` | rules: `Aim.kt`, `Fire.kt`, tools `Range.kt` |
+| M04 | N009 | `claude/sherdil-n009` | rules: `Hands.kt`, `Weapons.kt` |
+| M05 | N010 | `claude/sherdil-n010` | rules: `Damage.kt`, `Armour.kt` |
+| M06 | N011 | `claude/sherdil-n011` | rules: `Items.kt`, `Pack.kt` |
+| M07 | N012 | `claude/sherdil-n012` | rules: `TakeCover.kt`, `Roll.kt` |
+| M08 | N018 | `claude/sherdil-n018` | `native/actors/`, package `rig`, and the software renderer in `src/tools` |
+| M09 | N019 | `claude/sherdil-n019` | `native/actors/`, package `walk` |
+| M10 | N020 | `claude/sherdil-n020` | `native/actors/`, package `hold` |
+| M11 | N021 | `claude/sherdil-n021` | `native/ai/n021/` |
+| M12 | N022 | `claude/sherdil-n022` | `native/ai/n022/` |
+| M13 | N023 | `claude/sherdil-n023` | `native/ai/n023/` |
+| M14 | N024 | `claude/sherdil-n024` | `native/ai/n024/` |
+| M15 | N025 | `claude/sherdil-n025` | `native/ai/n025/` |
+| M16 | N026 | `claude/sherdil-n026` | `native/ai/n026/` |
+| M17 | N027 | `claude/sherdil-n027` | `native/ai/n027/` |
+| M18 | N034 | `claude/sherdil-n034` | `native/rules/save/`, `native/checkpoint-adapter/` |
+| M19 | N039 N041 N043 | `claude/sherdil-n039` | `native/firstnight/n039/`, `n041/`, `n043/` |
+| M20 | N044 N045 N046 | `claude/sherdil-n044` | `native/firstnight/n044/`, `n045/`, `n046/` |
+
+## Start
+
+```sh
+mkdir -p ~/.gradle/init.d && cp native/rules/setup/mirror.gradle.kts ~/.gradle/init.d/
+export LC_ALL=C.UTF-8
+cd native/rules && ./gradlew test --tests '*StepTest'
+```
+
+Other builds use the same wrapper: `native/rules/gradlew -p native/ai :n021:test`. Read `native/rules/README.md`, your phase file in `guide/native/phases/`, and its linked `specs/Sxxx/tasks.md` one pocket at a time. The `src/core2` TypeScript is reference only.
+
+## How the game fits together
+
+- `Rules.BASE` holds the rules by stage. A module adds its own: `fun Rules.withSenses(): Rules = with(Stage.SENSES) { ... }`. Each AI phase starts from the one before it, so `Rules.BASE.withDirector()` is the whole game.
+- A module keeps its state in one `Part` in `World.parts`, under its phase name. The part owns its copy and its digest. It never adds fields to rules classes. Events are its own `data class` types that implement `Event`.
+- Rules phases may add fields to `Soldier`, `Foe`, `Input` or `Event`. Add the field, its copy line and its digest line. `StateGuardTest` names whatever is missing.
+- x is east, y is south, heading is clockwise from north, all in metres, radians and 30 ticks a second. Use `StrictMath` for sine, cosine and arctangent, and draw only from `world.rng`. Nothing reads a clock or `Random`.
+- **Enemies never cheat.** Only `n021` reads where the soldier is. Later phases ask it what a foe sees, last saw or heard. The fair-entry rule of the director is the one exception, because it protects the player.
+- Publish your public signatures within your first few pockets, even when some bodies are `TODO`, and push. The next phase builds on them.
+
+| Phase | Public surface the others rely on |
+|---|---|
+| N010 | `applyHit(world, hit)`: the only way anyone loses health |
+| N012 | `Soldier.guard` (open, ducked or peeking), `insideArc(world, body, from)` for both sides, `startRoll(world, heading)` |
+| N021 | `Senses.of(world)[foe]` with `aware`, `base`, `seesNow`, `lastSeen`, `heard`; `Rules.withSenses()` |
+| N022 | `Minds.of(world)[foe]` with `state` and `pose`; `walkTo(world, foe, to, speed)`; `Rules.withMinds()` |
+| N023 | grid, `findPath`, `coverSpots`, a foe's gun and burst; `Rules.withFighting()` |
+| N024 | suppression, flank goals, grenades; `Rules.withPressure()` |
+| N025 | `Squads.of(world)`, orders, shouts, radio calls, entry points; `Rules.withSquads()` |
+| N026 | morale, surrender, tying, izzat; `Rules.withMorale()` |
+| N027 | difficulty, intensity, near and far foes; `Rules.withDirector()` |
+
+When you need something that is not merged yet, first fetch its branch and merge it into yours. If it does not exist, write against the signature above with a small fake in your test, and note the pocket as waiting for a rerun.
+
+## One pocket at a time
+
+1. Three agents work on each machine: a **builder**, a **breaker** and a **reviewer**. The builder writes the failing test, sees it fail for the right reason, then writes the least code that passes. The breaker writes the adverse case and breaks the production code to see the proof fail. The reviewer reads the diff cold, against the acceptance line, and reruns the check. While one pocket is in review, the builder starts the next.
+2. Run only the check that the pocket names. Run the whole module once every five pockets, and before a push.
+3. Commit as `N021.07: Fill awareness while in view`. Push after every pocket or two. Every ten pockets run `git fetch origin claude/sherdil-native && git merge --no-edit FETCH_HEAD`.
+4. Keep one file, `guide/native/evidence/Claude/<phase>.md`, with one table row for each pocket: ID, commit, command and real result, the break you made and what caught it, reviewer verdict. Say plainly when a pocket waits for a phone, a person, Filament on a device, or another phase. Never write to `guide/native/ledger/`.
+5. After three failed tries write down the failure and move to the next pocket that does not depend on it. When nothing in your phases can move, improve the weakest proof you have, then finish.
+6. A wrong card is repaired, not guessed around. Log the ID, the reason and the new check in your evidence file. Never change a number in `design2/` to make a check pass.
+
+## Quality
+
+- The least code that fully solves the pocket. Plain names. Few branches. No unused options, no speculative interfaces, no classes that only forward. Comments say why in a sentence of ordinary English.
+- A test name says what a player or a developer would notice. A test must fail when the behaviour is missing, broken or late.
+- The phone costs ₹15,000 and its processor is several times slower than this machine. The rules, the senses and the enemies together get 4 ms at p99 here in the crowd, and less is better. Do not allocate in inner loops without need.
+- Follow `docs/v2/IZZAT2.md`: no real place, person, unit, religion or country. Our soldier is never shown bleeding. Surrendered men and civilians are never harmed by his guns.
+- Pictures for inspection come from plain Kotlin on the JVM and go to `build/`. Look at them yourself. Commit one only when a reviewer needs it, under 300 KB, in `guide/native/evidence/Claude/`.
+- Do not commit `native/rules/golden.txt`. When a rule changes on purpose, say so in the evidence, and the lead records it again after the merge.
+- Do not reformat or rename what another machine owns. Ask the lead through your evidence file, under **Requests**, with a failing example.
+- Push only to your own branch. No pull requests, no force pushes, no changes to `main`, `sherdil-2`, `claude/sherdil-native` or any `codex/` branch. Never ask for or store keys or personal details.
+- N051 and later stay closed until the owner has played N050 and said yes.
