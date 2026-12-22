@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { newSave } from '../../src/app/save.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { drawRecordsScreen, editRecordName, offlineNote, recordsPointer, recordsScreenNew, recordsScroll, recordsTap } from '../../src/app/records-screen.ts';
 import { fakeCanvas } from './fake-canvas.ts';
@@ -121,4 +122,20 @@ test('records screen: name prompt rejects invalid text', () => {
     kind: 'refused', reason: 'notAllowed', notice: 'This name is not allowed.',
   });
   assert.deepEqual(editRecordName(current, t, () => '  Hill  Watch  '), { kind: 'accepted', name: 'Hill Watch' });
+});
+
+test('records screen: personal history fills an empty board without simulating a rank', () => {
+  const { c } = fakeCanvas(), local = newSave(), words: string[] = [];
+  local.stars[2] = 2;
+  local.best[2] = { seconds: 94.5, kills: 71 };
+  const self = { name: 'Fauji', value: 94.5, place: null };
+  const blank = { source: 'none' as const, rows: [], time: null };
+  c.fillText = value => words.push(value);
+  const state = recordsScreenNew();
+  drawRecordsScreen(c, state, blank, self, tr(2), { local });
+  assert.ok(words.includes('1:34.5') && words.includes('2 / 3') && words.includes('71'));
+  assert.ok(words.includes('No records yet') && words.includes('—'));
+  words.length = 0;
+  drawRecordsScreen(c, state, { source: 'fresh', rows: [{ name: 'Fauji', place: 1, value: 94.5 }], time: 1 }, self, tr(2), { local });
+  assert.ok(!words.includes('2 / 3') && !words.includes('71'));
 });

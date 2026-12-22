@@ -1,3 +1,4 @@
+import type { Save } from './save.ts';
 import { clamp } from '../core/geom.ts';
 import { todayIst } from '../platform/clock.ts';
 import { askText } from '../platform/index.ts';
@@ -8,7 +9,8 @@ import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { fitText } from './fitText.ts';
-import { BOARD_TABS, checkPlayerName, formatValue, newChoices, step, type BoardChoice, type BoardTab, type BoardView, type ownRow } from './records.ts';
+import { totalStars } from './progress.ts';
+import { formatBoardTime, BOARD_TABS, checkPlayerName, formatValue, newChoices, step, type BoardChoice, type BoardTab, type BoardView, type ownRow } from './records.ts';
 import { SCREENS, type Box } from './screens.ts';
 
 type Label = (key: string) => string;
@@ -22,6 +24,7 @@ export type RecordsScreenState = Readonly<{
 export type RecordsScreenOptions = Readonly<{
   backdrop?: HTMLImageElement;
   campaign?: HTMLImageElement;
+  local?: Pick<Save, 'best' | 'stars' | 'totals' | 'endlessBest'>;
   numbers?: 'latin' | 'hindi';
   notice?: string;
   focus?: number;
@@ -235,6 +238,30 @@ function drawRows(c: Ctx, state: RecordsScreenState, view: BoardView, t: Label, 
   }
 }
 
+function localSummary(c: Ctx, state: RecordsScreenState, profile: NonNullable<RecordsScreenOptions['local']>,
+  t: Label, numbers: NumberStyle): void {
+  const { x, y, w } = RECORD_LIST_BOX;
+  const mission = state.choices[state.tab];
+  const stats = typeof mission === 'number' && mission > 0 ? profile.best[mission] : undefined;
+  const completed = typeof mission === 'number' && (profile.stars[mission] ?? 0) > 0;
+  const rows = typeof mission === 'number' && mission > 0 ? [
+    [t('records.stars'), String(profile.stars[mission] ?? 0) + ' / 3'],
+    [t('records.fastest'), completed && stats?.seconds ? formatBoardTime(stats.seconds) : '—'],
+    [t('records.tab.kills'), stats ? String(stats.kills) : '—'],
+  ] : [
+    [t('records.bestTime'), profile.endlessBest ? formatBoardTime(profile.endlessBest) : '—'],
+    [t('records.wins'), String(profile.totals.wins)],
+    [t('records.stars'), totalStars(profile) + ' / 60'],
+  ];
+  label(c, t('records.yourRow'), { x: x + 25, y: y + 498, w: w - 50, h: 62 }, 30, gold);
+  rows.forEach(([name, value], i) => {
+    const top = y + 570 + 74 * i;
+    line(c, x + 32, top, x + w - 32, top, '#3b5666', 1);
+    label(c, name!, { x: x + 40, y: top, w: w - 308, h: 70 }, 26, muted, 'left');
+    label(c, formatNumber(value!, numbers), { x: x + w - 270, y: top, w: 230, h: 70 }, 28, PAPER, 'right');
+  });
+}
+
 function drawOwn(c: Ctx, own: OwnRecord, tab: BoardTab, t: Label, numbers: NumberStyle, notice?: string): void {
   const { x, y, w, h } = RECORD_OWN_BOX;
   box(c, x, y, w, h, '#293e44', '#b99662', 10);
@@ -264,6 +291,7 @@ export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: Board
     const scene = state.tab === 'stars' ? 10 : typeof pick === 'number' ? pick : 1;
     drawLocation(c, options.campaign, scene, x + 20, y + 176, w - 40, 304);
   }
+  if (!view.rows.length && options.local) localSummary(c, state, options.local, t, options.numbers ?? 'latin');
   drawOwn(c, own, state.tab, t, options.numbers ?? 'latin', options.notice);
   const focus = recordsFocusBoxes(state)[options.focus ?? -1];
   if (focus) box(c, focus.x + 4, focus.y + 4, focus.w - 8, focus.h - 8, 'transparent', '#fff2c6', 7);

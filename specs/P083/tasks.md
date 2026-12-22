@@ -40,6 +40,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.36 [SOL] [T1] Release records drags when the screen is obscured
 - [x] P083.38 [SOL] [T1] Keep wheel, touch and keyboard on the same leaderboard rows
 - [x] P083.39 [SOL] [T1] Show the selected Kashmir landscape on an empty board
+- [x] P083.40 [SOL] [T1] Fill empty boards with personal mission and career results
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -390,5 +391,14 @@ Read:   src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.t
 Change: src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.ts
 Do:     Show the selected Kashmir landscape on an empty board.
 Check:  LOOK: Check the built leaderboard with a cached list and an empty tab.
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.40  Fill empty boards with personal mission and career results   [SOL] [T1]
+Goal:   Use the player’s real results when the local board has no opponents.
+Read:   src/app/records-controller.ts, src/app/records-screen.ts, test/app/records-screen.test.ts
+Change: src/app/records-controller.ts, src/app/records-screen.ts, test/app/records-screen.test.ts
+Do:     Fill empty boards with personal mission and career results.
+Check:  npm run test:one -- "records screen: personal history"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.

@@ -151,7 +151,7 @@ export function createRecordsController({
       const view = loader.view;
       const value = ownValue(save, state.tab, state.choices[state.tab]);
       drawRecordsScreen(ctx, state, view, ownRow(view.rows, save.name, value), t, {
-        numbers: save.comfort.numbers, focus, ...(campaign && { campaign }), ...(backdrop && { backdrop }), ...(notice && { notice }),
+        local: save, numbers: save.comfort.numbers, focus, ...(campaign && { campaign }), ...(backdrop && { backdrop }), ...(notice && { notice }),
       });
     },
   };
