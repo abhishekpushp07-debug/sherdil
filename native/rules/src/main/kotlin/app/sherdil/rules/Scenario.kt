@@ -61,6 +61,7 @@ data class Scenario(
             items = items.map { Item(it.id, it.itemId, it.pos, it.count) },
             cover = cover,
             zones = zones,
+            scenarioId = id,
         )
     }
 

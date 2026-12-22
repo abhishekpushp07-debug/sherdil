@@ -19,6 +19,19 @@ enum class Stance { STAND, CROUCH, PRONE }
 class Soldier(val id: Long, var pos: Vec2, var hp: Double) {
     var heading = 0.0
     var stance = Stance.STAND
+
+    fun copy() = Soldier(id, pos, hp).also {
+        it.heading = heading
+        it.stance = stance
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        add(pos)
+        add(hp)
+        add(heading)
+        add(stance)
+    }
 }
 
 enum class Posture { OPEN, PEEK, SHIELD }
@@ -34,13 +47,61 @@ class Foe(val id: Long, val kind: FoeKind, var pos: Vec2, var hp: Double, val ro
     var posture = Posture.OPEN
     var aiming = false
     var surrendered = false
+
+    fun copy() = Foe(id, kind, pos, hp, routine).also {
+        it.heading = heading
+        it.stance = stance
+        it.posture = posture
+        it.aiming = aiming
+        it.surrendered = surrendered
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        add(kind)
+        add(pos)
+        add(hp)
+        add(heading)
+        add(stance)
+        add(posture)
+        add(aiming)
+        add(surrendered)
+        when (routine) {
+            Routine.Stand -> add(0)
+            is Routine.Patrol -> addAll(routine.points) { add(it) }
+        }
+    }
 }
 
-class Civilian(val id: Long, var pos: Vec2)
+class Civilian(val id: Long, var pos: Vec2) {
+    fun copy() = Civilian(id, pos)
 
-class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int)
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        add(pos)
+    }
+}
 
-class Cover(val id: Long, val kind: CoverKind, val shape: Shape, var hp: Double)
+class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int) {
+    fun copy() = Item(id, itemId, pos, count)
+
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        add(itemId)
+        add(pos)
+        add(count)
+    }
+}
+
+class Cover(val id: Long, val kind: CoverKind, val shape: Shape, var hp: Double) {
+    fun copy() = Cover(id, kind, shape, hp)
+
+    /** The shape never changes, so the id and the health say everything. */
+    internal fun digest(into: Digest) = with(into) {
+        add(id)
+        add(hp)
+    }
+}
 
 enum class Surface { GROUND, SNOW, WOOD, GRASS }
 

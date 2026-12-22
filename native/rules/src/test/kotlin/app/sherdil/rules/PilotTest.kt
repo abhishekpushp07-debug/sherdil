@@ -1,0 +1,96 @@
+package app.sherdil.rules
+
+import app.sherdil.rules.scenarios.SCENARIOS
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PilotTest {
+    private val range = SCENARIOS.getValue("range")()
+    private val rules = Rules.BASE
+
+    @Test
+    fun `Bot · do-nothing returns a neutral input`() {
+        val world = range.world(seed = 7)
+        val before = world.fingerprint()
+        assertEquals(Input(mx = 0.0, my = 0.0, sprint = false, stance = null, holdFire = false, tap = null), idle(world))
+        assertEquals(before, world.fingerprint())
+    }
+
+    @Test
+    fun `Bot · a script holds input until the next entry`() {
+        val world = range.world(seed = 7)
+        val east = Input(mx = 1.0, holdFire = true)
+        val south = Input(my = 1.0)
+        val pilot = script(30L to Input(my = -1.0), 5L to east, 30L to south)
+        fun at(tick: Long) = pilot(world.also { it.tick = tick })
+        assertEquals(Input(), at(0))
+        assertEquals(Input(), at(4))
+        assertEquals(east, at(5))
+        assertEquals(east, at(29))
+        assertEquals(south, at(30), "The later of two entries at one tick wins")
+        assertEquals(south, at(500))
+        assertEquals(east, at(29), "A script has no memory")
+        assertEquals(Input(), script()(world))
+    }
+
+    @Test
+    fun `Run · stops at the tick limit or a lost run`() {
+        val limited = range.run(seed = 7, rules, idle, maxTicks = 40)
+        assertEquals(Status.PLAYING to 40L, limited.status to limited.ticks)
+        assertEquals(limited.world.fingerprint(), limited.fingerprint)
+        val doomed = rules.with(Stage.DAMAGE) { if (it.tick == 9L) it.soldier.hp = 0.0 }
+        val lost = range.run(seed = 7, doomed, idle, maxTicks = 40)
+        assertEquals(Status.LOST to 10L, lost.status to lost.ticks)
+        val won = range.run(seed = 7, rules.with(Stage.OBJECTIVES) { it.status = Status.WON }, idle, maxTicks = 40)
+        assertEquals(Status.WON to 1L, won.status to won.ticks)
+        assertEquals(0, range.run(seed = 7, rules, idle, maxTicks = 0).ticks)
+        assertFailsWith<IllegalArgumentException> { range.run(seed = 7, rules, idle, maxTicks = -1) }
+    }
+
+    @Test
+    fun `Bot · random bot is seeded and keeps the world valid`() {
+        fun inputs(seed: Long): List<Input> {
+            val world = range.world(seed = 7)
+            val pilot = randomPilot(seed)
+            return List(900) {
+                val draws = world.rng.copy()
+                val input = pilot(world)
+                assertEquals(draws.next(), world.rng.copy().next(), "A pilot must not use the world's own draws")
+                assertTrue(input.tap == null || world.foes.any { it.id == input.tap })
+                rules.step(world, input)
+                assertNull(world.problem())
+                input
+            }
+        }
+        val first = inputs(8)
+        assertEquals(first, inputs(8))
+        assertNotEquals(first, inputs(9))
+        val fields = Input::class.java.declaredFields.filter { !it.isSynthetic }.onEach { it.isAccessible = true }
+        assertTrue(fields.size >= 6)
+        for (field in fields) assertTrue(first.map(field::get).toSet().size >= 2, "${field.name} never changes")
+    }
+
+    @Test
+    fun `World · a broken world is named`() {
+        val breaks: List<Pair<String, (World) -> Unit>> = listOf(
+            "Soldier is outside the map" to { it.soldier.pos = Vec2(-0.1, 1.0) },
+            "Soldier is outside the map" to { it.soldier.pos = Vec2(Double.NaN, 1.0) },
+            "Soldier has impossible health" to { it.soldier.hp = -1.0 },
+            "Foe 5 has impossible health" to { it.foes[0].hp = Double.NaN },
+            "Foe 5 is outside the map" to { it.foes[0].pos = Vec2(61.0, 1.0) },
+            "Foe 5 has no heading" to { it.foes[0].heading = Double.POSITIVE_INFINITY },
+            "Soldier has no heading" to { it.soldier.heading = Double.NaN },
+            "Item 3 is outside the map" to { it.items[0].pos = Vec2(1.0, 121.0) },
+            "Item 3 has a negative count" to { it.items[0].count = -1 },
+            "Cover 2 has impossible health" to { it.cover[1].hp = -1.0 },
+            "Civilian 90 is outside the map" to { it.civilians += Civilian(90, Vec2(-1.0, 1.0)) },
+            "Id 5 is used twice" to { it.civilians += Civilian(5, Vec2(1.0, 1.0)) },
+        )
+        assertNull(range.world(seed = 7).problem())
+        for ((problem, damage) in breaks) assertEquals(problem, range.world(seed = 7).also(damage).problem())
+    }
+}
