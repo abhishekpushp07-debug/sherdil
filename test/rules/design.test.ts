@@ -58,6 +58,7 @@ function checkWarningDisc(id: WeaponId): void {
 
 test('effects: grenade has a fire row', () => checkWarningDisc('grenade'));
 test('effects: mortar has a fire row', () => checkWarningDisc('mortar'));
+test('effects: bofors has a fire row', () => checkWarningDisc('bofors'));
 
 function checkHit(id: string, blast: boolean): void {
   const hit = effects.hit.find(row => row.id === id);
