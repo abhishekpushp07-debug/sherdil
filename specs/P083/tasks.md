@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.01 [SOL] [T1] Define the four tabs and their missions
 - [x] P083.02 [SOL] [T1] Build the server key for a board
 - [x] P083.03 [SOL] [T1] Format board times
-- [ ] P083.04 [SOL] [T1] Format kill and star values
+- [x] P083.04 [SOL] [T1] Format kill and star values
 - [ ] P083.05 [ASTRA] [T1] Type the board fetch and its fake
 - [ ] P083.06 [SOL] [T1] Cache the last list with its time
 - [ ] P083.07 [SOL] [T1] Load a board and fill the cache

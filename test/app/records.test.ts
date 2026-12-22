@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -151,4 +151,12 @@ test('records query: the week starts on Monday in IST', () => {
 test('records time: 0, 59.96, 75.4 and 3600 seconds', () => {
   assert.deepEqual([0, 59.96, 75.4, 3600].map(formatBoardTime), ['0:00.0', '1:00.0', '1:15.4', '60:00.0']);
   assert.equal(formatBoardTime('75.4'), '1:15.4');
+});
+
+test('records kills: 999, 1000 and 123456 are grouped', () => {
+  assert.deepEqual([999, 1000, 123456, 123456789].map(formatKills), ['999', '1,000', '1,23,456', '12,34,56,789']);
+  assert.equal(formatValue('kills', '123456'), '1,23,456');
+  assert.equal(formatValue('stars', '45'), '45/60');
+  assert.equal(formatValue('endless', '77'), '1:17.0');
+  assert.equal(formatValue('time', 5), '0:05.0');
 });

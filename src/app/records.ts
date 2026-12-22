@@ -92,3 +92,17 @@ export function formatBoardTime(seconds: number | string): string {
   const sec = String(Math.floor(tenths % 600 / 10)).padStart(2, '0');
   return `${Math.floor(tenths / 600)}:${sec}.${tenths % 10}`;
 }
+
+export function formatKills(value: number | string): string {
+  const count = Number(value);
+  if (!Number.isSafeInteger(count) || count < 0) return '–';
+  let text = String(count);
+  for (let i = text.length - 3; i > 0; i -= 2) text = text.slice(0, i) + ',' + text.slice(i);
+  return text;
+}
+
+export function formatValue(tab: BoardTab, value: number | string): string {
+  if (tab === 'kills') return formatKills(value);
+  if (tab === 'stars') return `${Number(value)}/${MISSIONS.length * 3}`;
+  return formatBoardTime(value);
+}
