@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isOpen, missionBlocks, starRow, tileBox } from '../../src/app/missions.ts';
+import { isOpen, missionBlocks, starRow, tileBox, tileView } from '../../src/app/missions.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS, type Box } from '../../src/app/screens.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
@@ -67,4 +67,15 @@ test('missions: star row shows filled and empty', () => {
   assert.equal(starRow(1.8), '★☆☆');
   assert.equal(starRow(NaN), '☆☆☆');
   assert.equal(starRow(Infinity), '★★★');
+});
+
+test('missions: tile view shows stars or lock', () => {
+  const save = newSave();
+  assert.deepEqual(tileView(save, 1), { kind: 'open', id: 1, nameKey: 'm1.name', stars: '☆☆☆', box: tileBox(1) });
+  assert.deepEqual(tileView({ ...save, stars: { 1: 1, 2: 2 } }, 2), {
+    kind: 'open', id: 2, nameKey: 'm2.name', stars: '★★☆', box: tileBox(2),
+  });
+  assert.deepEqual(tileView({ ...save, stars: { 12: 1, 13: 3 } }, 13), {
+    kind: 'locked', id: 13, nameKey: 'm13.name', box: tileBox(13),
+  });
 });

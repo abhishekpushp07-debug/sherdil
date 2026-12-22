@@ -1,6 +1,7 @@
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
 import { unlocked } from './progress.ts';
+import type { Save } from './save.ts';
 import type { Box } from './screens.ts';
 
 function idsFor(part: 1 | 2): readonly number[] {
@@ -29,4 +30,21 @@ export function isOpen(stars: Readonly<Record<number, number>>, id: number): boo
 export function starRow(n: number): string {
   const filled = Number.isNaN(n) ? 0 : clamp(Math.floor(n), 0, 3);
   return '★'.repeat(filled) + '☆'.repeat(3 - filled);
+}
+
+type TileDetails = {
+  readonly id: number;
+  readonly nameKey: `m${number}.name`;
+  readonly box: Box;
+};
+
+export type TileView = TileDetails & (
+  | { readonly kind: 'open'; readonly stars: string }
+  | { readonly kind: 'locked' }
+);
+
+export function tileView(save: Pick<Save, 'stars'>, id: number): TileView {
+  const tile: TileDetails = { id, nameKey: `m${id}.name`, box: tileBox(id) };
+  if (!isOpen(save.stars, id)) return { ...tile, kind: 'locked' };
+  return { ...tile, kind: 'open', stars: starRow(save.stars[id] ?? 0) };
 }
