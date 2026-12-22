@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { updateBlasts } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
@@ -58,4 +59,21 @@ test('top: brain one', () => {
   assert.deepEqual(w.blasts, [{
     side: 'them', pos: w.p.pos, r: 70, damage: 20, fuse: 1.5, total: 1.5, tag: 'shell',
   }]);
+});
+
+test('top: brain two', () => {
+  for (const [distance, damage] of [[70, 20], [71, 0]] as const) {
+    const w = fresh();
+    fireGun(w);
+    const hp = w.p.hp;
+    const ticks = Math.round(1.5 / DT);
+    for (let i = 0; i < ticks - 1; i++) updateBlasts(w);
+    assert.equal(w.p.hp, hp);
+    w.p.pos.x += distance;
+    updateBlasts(w);
+    assert.equal(w.blasts.length, 0);
+    assert.equal(w.events.filter(({ type }) => type === 'boom').length, 1);
+    assert.equal(w.stats.hurtBy.shell, damage * w.m.scale.dmg);
+    assert.equal(w.p.hp, hp - damage * w.m.scale.dmg);
+  }
 });
