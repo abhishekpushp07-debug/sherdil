@@ -64,6 +64,8 @@ test('flag: one long tone', t => {
 });
 
 test('flag: saffron on top and upright', () => {
+  const source = readFileSync('src/render/flag.ts', 'utf8');
+  assert.ok(source.includes('flagBands(') && !source.includes('rotate('));
   for (const time of [0, 3, 4.4, 4.5]) assert.deepEqual(flagBands(time), []);
   for (const [time, width, bandHeight] of [[5.5, 117, 26], [6.5, 234, 52], [9, 234, 52]] as const) {
     assert.deepEqual(flagBands(time), [
