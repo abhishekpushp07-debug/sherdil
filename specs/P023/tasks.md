@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.04 [SOL] [T1] Draw josh bar and level (repaired)
 - [x] P023.05 [SOL] [T1] Show the clock the right way (repaired)
 - [x] P023.06 [SOL] [T1] Draw the kill counter (repaired)
-- [ ] P023.07 [SOL] [T1] Write goal text for survive and deliver
+- [x] P023.07 [SOL] [T1] Write goal text for survive and deliver (repaired)
 - [ ] P023.08 [SOL] [T1] Write goal text for destroy and rescue
 - [ ] P023.09 [SOL] [T1] Write goal text for hold, climb, boss
 - [ ] P023.10 [SOL] [T5] Draw the goal line
@@ -85,7 +85,7 @@ If stuck: Right alignment must use the box right edge at x 700, not the left edg
 ### P023.07  Write goal text for survive and deliver   [SOL] [T1]
 Goal:   The goal line shows time left for survive and stop number with unloading percent for deliver.
 Read:   src/render/hud.ts, src/core/types.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-goals.ts, test/app/hud-goals.test.ts, src/render/hud.ts
 Do:     1. Write the test "hud: goal text shows live numbers". 2. Add goalText(world, t) switching on the objective kind. 3. Survive: goal.survive plus seconds left as m:ss. 4. Deliver: goal.deliver, stop number of total, and hold percent when above zero.
 Check:  npm run test:one -- "hud: goal text shows"
 Expect: 1 pass, 0 fail

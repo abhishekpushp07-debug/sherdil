@@ -1,0 +1,25 @@
+import { clamp } from '../core/geom.ts';
+import { seconds } from '../core/sim.ts';
+import type { World } from '../core/types.ts';
+import { hudClock } from './field-header.ts';
+import { objectiveStatus } from './status.ts';
+
+function progressPercent(remaining: number, total: number): number {
+  return total > 0 ? Math.floor(clamp((total - remaining) / total, 0, 1) * 100) : 0;
+}
+
+export function goalText(world: World, t: (key: string) => string): string {
+  const status = objectiveStatus(world);
+  const objective = world.m.objective;
+  switch (status.kind) {
+    case 'survive': return `${t('goal.survive')} ${hudClock(objective, seconds(world))}`;
+    case 'endless': return t('menu.endless');
+    case 'deliver': {
+      const line = `${t('goal.deliver')} ${status.stop ?? status.total}/${status.total}`;
+      if (status.stop === null || objective.kind !== 'deliver') return line;
+      const progress = progressPercent(status.holdSeconds, objective.holdSeconds);
+      return progress > 0 ? `${line} · ${progress}%` : line;
+    }
+    default: return t(`goal.${status.kind}`);
+  }
+}
