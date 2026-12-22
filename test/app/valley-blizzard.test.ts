@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Color, DirectionalLight, FogExp2, HemisphereLight } from 'three';
+import { Color, DirectionalLight, FogExp2, HemisphereLight, Mesh, MeshLambertMaterial } from 'three';
+import { missionById } from '../../src/core/data/missions.ts';
 import { atmosphere } from '../../src/render/valley/atmosphere.ts';
+import { makeLandscape } from '../../src/render/valley/landscape.ts';
+import { release } from '../../src/render/valley/release.ts';
 
 test('valley blizzard: cools the daylight and preserves sight falloff and flare colour', () => {
   const weather = atmosphere({ width: 1536, height: 1024 } as HTMLImageElement, false);
@@ -35,4 +38,14 @@ test('valley blizzard: cools the daylight and preserves sight falloff and flare 
   assert.equal(fog.density, .83 / (14 + 560 / 20));
   assert.equal(scene.children.length, objects);
   weather.dispose();
+});
+
+test('valley blizzard: removes coverage speckles from storm pines only', () => {
+  for (const id of [1, 8, 18]) {
+    const valley = makeLandscape(34, 38, [], missionById(id).modifiers);
+    const pines = valley.getObjectByName('Valley pines');
+    assert.ok(pines instanceof Mesh && pines.material instanceof MeshLambertMaterial);
+    assert.equal(pines.material.alphaToCoverage, id === 1);
+    release(valley);
+  }
 });

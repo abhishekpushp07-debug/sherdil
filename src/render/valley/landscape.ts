@@ -22,6 +22,23 @@ vFogDepth *= mix(1., .29, smoothstep(.05, 5.5, altitude));
   };
 }
 
+// Thin the distant haze above the valley floor. Leave the playable foreground
+// at its existing fog depth and keep this adjustment off actors and cues.
+function stormHaze(material: Material) {
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = function (shader, renderer) {
+    previous.call(this, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>',
+      `#include <fog_vertex>
+#ifdef USE_FOG
+float altitude = cameraPosition.y + dot(viewMatrix[1].xyz, mvPosition.xyz);
+float basin = 1. - smoothstep(.8, 7., altitude);
+float distant = smoothstep(26., 62., vFogDepth);
+vFogDepth *= 1. + distant * mix(-.24, .18, basin);
+#endif`);
+  };
+}
+
 /** Static scenery in metres. The mission occupies 0..width on X and 0..depth on Z. */
 export function makeLandscape(width: number, depth: number, obstacles: readonly Obstacle[] = [],
   weather?: MissionDef['modifiers'], saddleMist?: { reducedMotion: boolean }) {
@@ -37,13 +54,14 @@ export function makeLandscape(width: number, depth: number, obstacles: readonly 
     ? makeValleyMist(width, depth, saddleMist.reducedMotion) : undefined;
   if (mist) land.add(mist.mesh);
   const breeze = canopy(trees.material);
-  if (weather?.night) {
-    // Partial alpha coverage leaves bright pinholes against the dark sky.
-    trees.material.alphaToCoverage = false;
-    if (!weather.blizzard) {
-      highPass(walls.material);
-      highPass(trees.material);
-    }
+  // Partial alpha coverage leaves bright pinholes in fogged tree crowns.
+  if (weather?.night || weather?.blizzard) trees.material.alphaToCoverage = false;
+  if (weather?.blizzard) {
+    stormHaze(walls.material);
+    stormHaze(trees.material);
+  } else if (weather?.night) {
+    highPass(walls.material);
+    highPass(trees.material);
   }
   return Object.assign(land, { breeze, updateMist: mist?.update });
 }
