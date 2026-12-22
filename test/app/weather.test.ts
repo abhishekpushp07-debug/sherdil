@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { darkness, streak } from '../../src/render/weather.ts';
+import { darkness, streak, warnFill } from '../../src/render/weather.ts';
 
 const draw = readFileSync(new URL('../../src/render/draw.ts', import.meta.url), 'utf8');
 const fresh = (id: number) => createWorld(missionById(id), 7, expectedLoadout(id));
@@ -41,4 +41,12 @@ test('weather: snow streaks move down and right', () => {
     assert.ok(x >= -90 && x < 810 && y >= -60 && y < 1340);
   }
   assert.match(draw, /\bstreak\(/);
+});
+
+test('weather: warning fill grows from zero to full', () => {
+  for (const [fuse, fraction] of [[5, 0], [4, 0], [3, 0.25], [2, 0.5], [1, 0.75], [0, 1], [-1, 1]] as const) {
+    assert.equal(warnFill({ fuse, total: 4 }), fraction);
+  }
+  assert.equal(warnFill({ fuse: 0, total: 0 }), 0);
+  assert.match(draw, /\bwarnFill\(/);
 });

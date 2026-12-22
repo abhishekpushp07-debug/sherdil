@@ -1,6 +1,6 @@
 import { vision } from '../core/combat.ts';
-import { dist2 } from '../core/geom.ts';
-import type { Enemy, World } from '../core/types.ts';
+import { clamp, dist2 } from '../core/geom.ts';
+import type { Blast, Enemy, World } from '../core/types.ts';
 import { hash } from './primitives.ts';
 
 export function isHidden(w: World, enemy: Pick<Enemy, 'kind' | 'pos'>, sight = vision(w)): boolean {
@@ -23,4 +23,8 @@ export function streak(i: number, tick: number): { x: number; y: number } {
     x: (hash(i, 3) * 900 + tick * (6 + hash(i, 5) * 5)) % 900 - 90,
     y: (hash(i, 9) * 1400 + tick * (9 + hash(i, 4) * 6)) % 1400 - 60,
   };
+}
+
+export function warnFill({ fuse, total }: Pick<Blast, 'fuse' | 'total'>): number {
+  return total > 0 ? clamp(1 - fuse / total, 0, 1) : 0;
 }
