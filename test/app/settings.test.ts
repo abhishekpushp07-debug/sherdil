@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
 import { newSave, type Save } from '../../src/app/save.ts';
-import { SCREENS } from '../../src/app/screens.ts';
+import { hitTest, SCREENS } from '../../src/app/screens.ts';
 import { actionFor, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { fxNew, fxStep, PAL, type Ctx } from '../../src/render/draw.ts';
@@ -28,7 +28,7 @@ test('settings actions: every row', () => {
   assert.ok(screen);
   const tappable = screen.elements.filter(({ kind }) => kind === 'list' || kind === 'button');
   assert.deepEqual(tappable.map(({ content }) => actionFor(content)),
-    ['sound', 'music', 'vibrate', 'blood', 'lang', 'privacy', 'credits', 'back']);
+    ['sound', 'music', 'vibrate', 'blood', 'lang', 'privacy', 'credits', 'back', 'reset']);
   assert.ok(tappable.some(({ content }) => content === 'settings.credits'));
   assert.equal(actionFor('value:info'), null);
 });
@@ -172,5 +172,22 @@ test('settings nav: credits', () => {
   assert.deepEqual(opened.stack, ['settings', 'credits']);
   assert.equal(dispatch(opened, 'app.tribute'), opened);
   assert.deepEqual(dispatch(opened, 'menu.back').stack, ['settings']);
+  assert.deepEqual(save, before);
+});
+
+test('settings reset button: tap', () => {
+  const screen = SCREENS.find(({ id }) => id === 'settings')!;
+  const button = screen.elements.find(({ content }) => content === 'settings.reset');
+  assert.deepEqual(button, { kind: 'button', x: 440, y: 1200, w: 260, h: 60, content: 'settings.reset' });
+  const target = hitTest(screen, 570, 1230);
+  assert.equal(target, 'settings.reset');
+  assert.equal(actionFor(target), 'reset');
+  assert.equal(hitTest(screen, 100, 1230), 'menu.back');
+  const save = { ...newSave(), coins: 77 };
+  const before = structuredClone(save);
+  const controller = createSettingsController({
+    getSave: () => save, t: key => key, onAction: () => assert.fail('tap must not forward reset'),
+  });
+  assert.deepEqual(controller.action(target), { kind: 'stay' });
   assert.deepEqual(save, before);
 });

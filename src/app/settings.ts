@@ -9,7 +9,7 @@ import type { Command, Controller } from './router.ts';
 import type { Save } from './save.ts';
 import { SCREENS, type ScreenDef } from './screens.ts';
 
-export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back';
+export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back' | 'reset';
 
 export function actionFor(content: string): SettingsAction | null {
   switch (content) {
@@ -21,6 +21,7 @@ export function actionFor(content: string): SettingsAction | null {
     case 'settings.privacy': return 'privacy';
     case 'settings.credits': return 'credits';
     case 'menu.back': return 'back';
+    case 'settings.reset': return 'reset';
     default: return null;
   }
 }
@@ -29,7 +30,7 @@ export function rowLabel(action: SettingsAction, save: Save, t: (key: string) =>
   if (action === 'back') return t('menu.back');
   const name = t(`settings.${action}`);
   switch (action) {
-    case 'privacy': case 'credits': return name;
+    case 'privacy': case 'credits': case 'reset': return name;
     case 'lang': return `${name}: ${LANG_NAMES[save.lang]}`;
     default: return `${name}: ${t(save[action] ? 'settings.on' : 'settings.off')}`;
   }
@@ -80,7 +81,7 @@ type SettingsOptions = {
   changeSave?(save: Save): void;
   hooks?: SettingsHooks;
   version?: string;
-  onAction?(action: Exclude<SettingsAction, 'back'>): Command | void;
+  onAction?(action: Exclude<SettingsAction, 'back' | 'reset'>): Command | void;
   getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
 };
 
@@ -111,7 +112,7 @@ export function createSettingsController({
         showPrivacyNotice = !openLink(links.privacy);
         return { kind: 'stay' };
       }
-      if (!action) return { kind: 'stay' };
+      if (!action || action === 'reset') return { kind: 'stay' };
       if (changeSave) {
         const before = getSave();
         const save = toggle(before, action);

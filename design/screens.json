@@ -986,6 +986,14 @@
     "w": 160,
     "h": 60,
     "content": "menu.back"
+   },
+   {
+    "kind": "button",
+    "x": 440,
+    "y": 1200,
+    "w": 260,
+    "h": 60,
+    "content": "settings.reset"
    }
   ]
  },
