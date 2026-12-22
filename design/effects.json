@@ -15,7 +15,10 @@
   { "id": "grenade", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
   { "id": "mortar", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
   { "id": "bofors", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
-  { "id": "bayonet", "flash": "white", "flashFrames": 2, "push": 2, "blast": false }
+  { "id": "bayonet", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },
+  { "enemy": "sipahi", "flash": "white", "flashFrames": 2 }
  ],
- "fall": []
+ "fall": [
+  { "enemy": "sipahi", "kind": "shrink-fade", "life": 0.25, "blood": true }
+ ]
 }

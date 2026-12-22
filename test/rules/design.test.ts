@@ -79,6 +79,15 @@ test('effects: mortar has a hit row', () => checkHit('mortar', true));
 test('effects: bofors has a hit row', () => checkHit('bofors', true));
 test('effects: bayonet has a hit row', () => checkHit('bayonet', false));
 
+test('effects: sipahi rows', () => {
+  assert.deepEqual(effects.hit.find(row => 'enemy' in row && row.enemy === 'sipahi'), {
+    enemy: 'sipahi', flash: 'white', flashFrames: 2,
+  });
+  assert.deepEqual(effects.fall.find(row => row.enemy === 'sipahi'), {
+    enemy: 'sipahi', kind: 'shrink-fade', life: 0.25, blood: true,
+  });
+});
+
 function checkSound(weapon: string, event: string, expected: string): void {
   const row = soundMap.find(item => item.weapon === weapon && item.event === event);
   assert.equal(row?.sound, expected);
