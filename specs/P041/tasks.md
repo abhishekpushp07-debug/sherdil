@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.02 [SOL] [T1] Test the Goli ammo power (repaired)
 - [x] P041.03 [SOL] [T1] Test the Roshni light power (repaired)
 - [x] P041.04 [SOL] [T1] Test the Tiranga power (repaired)
-- [ ] P041.05 [SOL] [T1] Test the Hawai air strike
+- [x] P041.05 [SOL] [T1] Test the Hawai air strike (repaired)
 - [ ] P041.06 [SOL] [T1] Test the Dawai medical box
 - [ ] P041.07 [SOL] [T1] Test that timed powers run out
 - [ ] P041.08 [SOL] [T1] Test where a dropped crate lands
@@ -67,7 +67,7 @@ If stuck: Compare the move with a second world without tiranga, using the same s
 ### P041.05  Test the Hawai air strike   [SOL] [T1]
 Goal:   A test proves the air strike makes nine blasts in one line through the soldier toward the nearest enemy.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "power hawai" that places that pick-up on the soldier and calls updatePickups. 2. Place one enemy straight to the east, then pick up. 3. Assert nine us blasts, 120 apart, all at the soldier height. 4. Assert radius 120 and damage 220 for each.
 Check:  npm run test:one -- "power hawai"
 Expect: 1 pass, 0 fail

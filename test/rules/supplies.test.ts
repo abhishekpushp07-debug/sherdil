@@ -80,3 +80,21 @@ test('power tiranga', () => {
   assert.ok(distance > 0);
   assert.ok(Math.abs(boosted.p.pos.x - start - 1.15 * distance) < 1e-9);
 });
+
+test('power hawai', () => {
+  const world = fresh();
+  const { x, y } = world.p.pos;
+  spawn(world, 'bhaari', { x, y: y - 300 }, 0, false);
+  spawn(world, 'sipahi', { x: x + 100, y }, Math.PI, false);
+
+  collectAtPlayer(world, 'hawai');
+  assert.equal(world.blasts.length, 9);
+  for (const [index, blast] of world.blasts.entries()) {
+    const offset = index - 4;
+    assert.equal(blast.side, 'us');
+    assert.equal(blast.tag, 'hawai');
+    assert.deepEqual(blast.pos, { x: x + offset * 120, y });
+    assert.equal(blast.r, 120);
+    assert.equal(blast.damage, 220);
+  }
+});
