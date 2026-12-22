@@ -118,6 +118,12 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
   }
 }
 
+// Reuse each turn in both coils and across every wire patch.
+const wireTurn = Array.from({ length: 12 }, (_, i) => {
+  const a = i * Math.PI / 6;
+  return { x: -.2 * Math.cos(a), y: .42 * Math.sin(a) + .085 * Math.cos(a) };
+});
+
 function contactShadow(c: Ctx, x: number, y: number, r: number): void {
   disc(c, x + 5, y + 7, r, 'rgba(0,0,0,0.15)');
 }
@@ -159,8 +165,32 @@ export function drawObstacle(c: Ctx, kind: ObstacleKind, x: number, y: number, r
       }
       disc(c, x - r * .3, y, r * .22, '#544a44');
       break;
-    case 'wire': for (let i = -1; i <= 1; i++) { line(c, x + i * r * 0.7 - 6, y - 7, x + i * r * 0.7 + 6, y + 7, PAL.wood, 3); line(c, x + i * r * 0.7 + 6, y - 7, x + i * r * 0.7 - 6, y + 7, PAL.wood, 3); } c.beginPath(); for (let i = 0; i <= 16; i++) { const px = x - r + (i / 16) * r * 2, py = y + (i % 2 === 0 ? -5 : 5); if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); } c.lineWidth = 1.5; c.strokeStyle = '#6d7780'; c.stroke(); break;
-    case 'ice': c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); c.fillStyle = PAL.ice; c.fill(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.stroke(); line(c, x - r * 0.4, y - r * 0.2, x - r * 0.1, y - r * 0.45, PAL.white, 3); break;
+    case 'wire':
+      for (const dx of [-.7, 0, .7]) {
+        const at = x + dx * r;
+        for (const sign of [-1, 1]) line(c, at - 5, y - 8 * sign, at + 5, y + 8 * sign, PAL.wood, 3.5);
+      }
+      for (const sign of [-1, 1]) {
+        c.beginPath();
+        for (let i = 0; i <= 72; i++) {
+          const turn = wireTurn[i % 12]!;
+          const xx = x + r * (.8 * (i / 36 - 1) + turn.x);
+          const yy = y + r * (sign * .26 + turn.y);
+          if (i) c.lineTo(xx, yy); else c.moveTo(xx, yy);
+        }
+        c.strokeStyle = PAL.ink; c.lineWidth = 3.5; c.stroke();
+        c.strokeStyle = PAL.rockLight; c.lineWidth = 1.5; c.stroke();
+      }
+      break;
+    case 'ice':
+      c.beginPath(); c.ellipse(x, y, r, r * .9, 0, 0, Math.PI * 2);
+      c.fillStyle = PAL.ice; c.fill(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.stroke();
+      line(c, x - r * .4, y - r * .2, x - r * .1, y - r * .45, PAL.white, 3);
+      for (const side of [-1, 1]) {
+        const at = x + r * side * (.17 + .18 * hash(seed, side)), top = y + r * (side > 0 ? -.1 : .45);
+        line(c, at - r * .18, top, at + r * .15, top - r * .23, PAL.white, 2.4);
+      }
+      break;
   }
 }
 

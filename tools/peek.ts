@@ -27,10 +27,10 @@ function squadLevelCards(world: World) {
 }
 
 if (process.argv[2] === 'cover' || process.argv[2] === 'cover-circles') {
-  const canvas = createCanvas(936, 160);
+  const canvas = createCanvas(936, 320);
   const c = canvas.getContext('2d') as unknown as Ctx;
-  for (const top of [0]) {
-    box(c, 0, top, 936, 160, PAL.snow);
+  for (const top of [0, 160]) {
+    box(c, 0, top, 936, 160, top ? PAL.voidBlue : PAL.snow);
     (['rock', 'sandbag', 'post', 'truck', 'wire', 'ice'] as const).forEach((kind, i) => {
       const x = 78 + i * 156, y = top + 78;
       drawObstacle(c, kind, x, y, 55);
