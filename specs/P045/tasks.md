@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P045.01 [SOL] [T1] Check Bunker Wala numbers against the design
 - [x] P045.02 [SOL] [T1] Test its health when it arrives
-- [ ] P045.03 [SOL] [T1] Test: it fires only inside its arc and range
+- [x] P045.03 [SOL] [T1] Test: it fires only inside its arc and range
 - [ ] P045.04 [SOL] [T1] Test: it takes one tenth damage while the soldier
 - [ ] P045.05 [SOL] [T1] Test its third rule
 - [ ] P045.06 [SOL] [T1] Test what it leaves behind

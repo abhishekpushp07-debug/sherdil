@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { EnemyDef } from '../../src/core/types.ts';
 
@@ -36,5 +37,31 @@ test('bunker: health on arrival', () => {
       assert.equal(bunker.hp, hp, `mission ${id}`);
       assert.equal(bunker.maxHp, hp, `mission ${id} maximum health`);
     }
+  }
+});
+
+function fresh() {
+  const mission = missionById(1);
+  return createWorld({ ...mission, boxes: [], obstacles: [], placed: [], waves: [] }, 7, expectedLoadout(1));
+}
+
+test('bunker: brain one', () => {
+  for (const [angle, range, expected] of [
+    [0, 300, 4],
+    [Math.PI, 300, 0],
+    [0, 430, 4],
+    [0, 431, 0],
+    [0.86, 300, 4],
+    [0.88, 300, 0],
+  ] as const) {
+    const w = fresh();
+    const pos = { ...w.p.pos };
+    w.p.pos = { x: pos.x + Math.cos(angle) * range, y: pos.y + Math.sin(angle) * range };
+    const bunker = spawn(w, 'bunker', pos, 0, false);
+    bunker.cd = 0;
+    updateEnemies(w);
+
+    assert.equal(w.shots.length, expected, `angle ${angle}, range ${range}`);
+    assert.ok(w.shots.every(({ side }) => side === 'them'));
   }
 });
