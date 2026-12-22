@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.21 [SOL] [T1] Loop the wind during blizzard missions (repaired)
 - [x] P076.22 [SOL] [T1] Beat the low-health warning once a second
 - [x] P076.23 [SOL] [T1] Prove every sound has a way to play
-- [ ] P076.24 [SOL] [T5] Make a listen page for forty sounds
+- [x] P076.24 [SOL] [T5] Make a listen page for forty sounds
 - [ ] P076.25 [SOL] [T2] Phase gate: prove phase 076 is done
 
 ### P076.01  Load the forty sound recipes   [SOL] [T1]
