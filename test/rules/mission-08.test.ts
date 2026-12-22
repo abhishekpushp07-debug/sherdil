@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, assertSurvivalClock, worldWithoutWaves } from './mission-world.ts';
+import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertSurvivalClock, worldWithoutWaves } from './mission-world.ts';
 import assert from 'node:assert/strict';
 import { vision } from '../../src/core/combat.ts';
 import { DT, PLAYER } from '../../src/core/data/arsenal.ts';
@@ -23,3 +23,5 @@ test('m8: weather', () => {
   assert.ok(Math.abs(w.p.pos.x - x - PLAYER.speed * 0.75) < 1e-8);
   assert.equal(w.p.pos.y, y);
 });
+
+test('m8: first arrivals', () => assertFirstArrivals(mission));

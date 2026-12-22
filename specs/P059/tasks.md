@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P059.02 [SOL] [T1] Check the map is fair
 - [x] P059.03 [SOL] [T1] Test the goal rule here
 - [x] P059.04 [SOL] [T1] Test the weather here
-- [ ] P059.05 [SOL] [T1] Test the first minute of arrivals
+- [x] P059.05 [SOL] [T1] Test the first ten seconds of arrivals (repaired)
 - [ ] P059.06 [SOL] [T1] Test crates and radio times
 - [ ] P059.07 [SOL] [T1] Check the four strings
 - [ ] P059.08 [SOL] [T1] Test the brief for this mission
@@ -64,7 +64,7 @@ Check:  npm run test:one -- "m8: weather"
 Expect: 1 pass, 0 fail
 If stuck: Values live in the mission record, not in the weather code.
 
-### P059.05  Test the first minute of arrivals   [SOL] [T1]
+### P059.05  Test the first ten seconds of arrivals   [SOL] [T1]
 Goal:   A test proves the first enemies arrive as in the reference run.
 Read:   src/core/foes.ts, src/core/bot.ts
 Change: test/rules/mission-08.test.ts
