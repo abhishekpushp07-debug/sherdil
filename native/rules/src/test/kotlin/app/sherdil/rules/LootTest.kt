@@ -3,6 +3,7 @@ package app.sherdil.rules
 import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -333,10 +334,10 @@ class LootTest {
         repeat(5) { rules.step(world, Input(take = better)) }
         assertEquals(Armour(ArmourLevel.TWO, 90.0), world.soldier.helmet, "A full pack does not matter, and one press swaps once")
         assertEquals(listOf("helmet2" to 10.0), world.pieces())
-        val broken = world.addItem("vest3", world.soldier.pos, left = 0.0)
+        val broken = world.addItem("vest3", world.soldier.pos, left = 1.0)
         rules.step(world, Input())
         rules.step(world, Input(take = broken))
-        assertEquals(Armour(ArmourLevel.THREE, 0.0), world.soldier.vest)
+        assertEquals(Armour(ArmourLevel.THREE, 1.0), world.soldier.vest)
         assertEquals(listOf("dhaal" to 2), world.stacks())
     }
 
@@ -567,5 +568,14 @@ class LootTest {
         val far = world(lying(3, "vest3", 2.1))
         rules.step(far, Input(take = 3))
         for (world in listOf(dead, far)) assertEquals(null to 1, world.soldier.vest to world.items.size)
+    }
+
+    @Test
+    fun `Loot · armour on the ground is never broken, better than new or no number`() {
+        for (left in listOf(0.0, -5.0, 121.0, Double.NaN)) {
+            val world = world().also { it.addItem("vest1", it.soldier.pos, left = left) }
+            assertNotNull(world.problem(), "$left")
+        }
+        assertNull(world().also { it.addItem("vest1", it.soldier.pos, left = 120.0) }.problem())
     }
 }

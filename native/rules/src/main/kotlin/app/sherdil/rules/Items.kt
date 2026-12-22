@@ -18,6 +18,13 @@ data class ItemRow(
 ) {
     /** The same weight in whole tenths. Sums and comparisons use this, so a full pack is exactly full. */
     val tenths = StrictMath.round(weight * 10).toInt()
+
+    /** What a new vest or helmet can take before it breaks. Nothing else wears out. */
+    val durability: Double? get() = when (wear) {
+        Wear.VEST -> ArmourLevel.entries[level - 1].vestDurability
+        Wear.HELMET -> ArmourLevel.entries[level - 1].helmetDurability
+        else -> null
+    }
 }
 
 // Guns and rounds take their weight and their limit from the tables that already hold them.
