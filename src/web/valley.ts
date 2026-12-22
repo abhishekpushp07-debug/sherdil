@@ -14,7 +14,7 @@ import { overlay } from '../render/valley/overlay.ts';
 import { establish } from '../render/valley/portrait.ts';
 import type { Ctx } from '../render/primitives.ts';
 import dawn from '../../art/valley/dawn.webp';
-import { playFootstep, stopFootsteps } from './audio.ts';
+import { playFootstep, stopFootsteps } from './mixer.ts';
 
 export const fieldViews = ['valley', 'close', 'tactical'] as const;
 type FieldView = typeof fieldViews[number];
