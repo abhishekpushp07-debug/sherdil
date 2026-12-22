@@ -773,7 +773,7 @@
     "y": 1170,
     "w": 280,
     "h": 90,
-    "content": "buy / wear"
+    "content": "value:shopAction"
    }
   ]
  },
@@ -890,7 +890,7 @@
     "y": 840,
     "w": 400,
     "h": 110,
-    "content": "collect"
+    "content": "daily.collect"
    },
    {
     "kind": "button",
@@ -969,7 +969,7 @@
     "y": 780,
     "w": 600,
     "h": 80,
-    "content": "tribute and credits"
+    "content": "settings.credits"
    },
    {
     "kind": "text",
@@ -977,7 +977,7 @@
     "y": 1140,
     "w": 600,
     "h": 40,
-    "content": "version, player id"
+    "content": "value:info"
    },
    {
     "kind": "button",
@@ -1000,7 +1000,7 @@
     "y": 160,
     "w": 600,
     "h": 80,
-    "content": "what we store, in three lines"
+    "content": "value:consent"
    },
    {
     "kind": "list",
@@ -1024,7 +1024,7 @@
     "y": 780,
     "w": 400,
     "h": 100,
-    "content": "agree and play"
+    "content": "consent.agree"
    },
    {
     "kind": "button",
@@ -1032,7 +1032,7 @@
     "y": 910,
     "w": 300,
     "h": 60,
-    "content": "read the policy"
+    "content": "consent.policy"
    }
   ]
  },
@@ -1141,7 +1141,7 @@
     "y": 760,
     "w": 600,
     "h": 200,
-    "content": "credits"
+    "content": "credits.respect"
    },
    {
     "kind": "button",

@@ -106,3 +106,8 @@ test('i18n: menu screens use keys', () => {
 test('i18n: battle screens use keys', () => {
   assert.deepEqual(unkeyedWords(['hud', 'cards', 'pause', 'revive', 'win', 'lose', 'unlock']), []);
 });
+
+test('i18n: other screens use keys', () => {
+  assert.equal(readDesignScreens()[0]?.id, 'tribute');
+  assert.deepEqual(unkeyedWords(['shop', 'medals', 'records', 'daily', 'settings', 'consent', 'endless', 'flag', 'credits', 'tribute']), []);
+});

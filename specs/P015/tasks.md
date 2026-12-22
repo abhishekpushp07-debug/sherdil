@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.11 [SOL] [T1] Label screen elements from keys
 - [x] P015.12 [SOL] [T1] Move menu screen words into keys
 - [x] P015.13 [SOL] [T1] Move battle screen words into keys
-- [ ] P015.14 [SOL] [T1] Move remaining screen words into keys
+- [x] P015.14 [SOL] [T1] Move remaining screen words into keys
 - [ ] P015.15 [SOL] [T1] Check every screen key exists
 - [ ] P015.16 [SOL] [T1] Forbid plural tricks in strings
 - [ ] P015.17 [SOL] [T5] Show a Devanagari font sample

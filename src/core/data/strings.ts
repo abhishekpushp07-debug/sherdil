@@ -126,6 +126,7 @@ export const STRINGS: Record<string, Row> = {
   'view.valley': ['3D mein dekho', '3D में देखें', 'Switch to 3D view'],
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
+  'credits.respect': ['Izzat ke saath banaya', 'सम्मान के साथ बनाया गया', 'Made with respect'],
 
   'story.next': ['Aage', 'आगे', 'Next'],
   'story.1': ['Phoolghati. Garmi ki chhuttiyan. Hari ghaas par bachche patang uda rahe the.', 'फूलघाटी। गर्मी की छुट्टियाँ। हरी घास पर बच्चे पतंग उड़ा रहे थे।', 'Phoolghati. Summer holidays. Children were flying kites on the green meadow.'],
@@ -143,6 +144,7 @@ export const STRINGS: Record<string, Row> = {
   'menu.play': ['Khelo', 'खेलो', 'Play'], 'menu.missions': ['Mission', 'मिशन', 'Missions'], 'menu.endless': ['Endless Mode', 'एंडलेस मोड', 'Endless Mode'],
   'menu.shop': ['Dukaan', 'दुकान', 'Shop'], 'menu.medals': ['Medal', 'मेडल', 'Medals'], 'menu.records': ['Record Board', 'रिकॉर्ड बोर्ड', 'Leaderboard'],
   'menu.daily': ['Roz Ka Inaam', 'रोज़ का इनाम', 'Daily Reward'], 'menu.settings': ['Settings', 'सेटिंग', 'Settings'], 'menu.back': ['Wapas', 'वापस', 'Back'],
+  'daily.collect': ['Inaam lo', 'इनाम लें', 'Collect'],
   'menu.part1': ['Hissa 1: Sher Choti', 'हिस्सा 1: शेर चोटी', 'Part 1: Sher Choti'], 'menu.part2': ['Hissa 2: Sarhad Paar', 'हिस्सा 2: सरहद पार', 'Part 2: Across the Border'],
   'menu.locked': ['Pichhla mission jeeto', 'पिछला मिशन जीतो', 'Win the previous mission'], 'menu.tap': ['Shuru karne ke liye chhuo', 'शुरू करने के लिए छुओ', 'Tap to start'],
   'menu.ok': ['Theek hai', 'ठीक है', 'OK'],
@@ -189,6 +191,9 @@ export const STRINGS: Record<string, Row> = {
 
   'settings.blood': ['Khoon dikhao', 'ख़ून दिखाओ', 'Show blood'], 'settings.sound': ['Awaaz', 'आवाज़', 'Sound'], 'settings.music': ['Sangeet', 'संगीत', 'Music'],
   'settings.vibrate': ['Vibration', 'वाइब्रेशन', 'Vibration'], 'settings.lang': ['Bhasha', 'भाषा', 'Language'], 'settings.privacy': ['Privacy', 'प्राइवेसी', 'Privacy'],
+  'settings.credits': ['Shraddhanjali aur credits', 'श्रद्धांजलि और श्रेय', 'Tribute and credits'],
+  'consent.agree': ['Sahmat ho kar khelo', 'सहमत होकर खेलें', 'Agree and play'],
+  'consent.policy': ['Policy padho', 'नीति पढ़ें', 'Read the policy'],
 
   'tut.move': ['Ungli ghumao, fauji chalega. Goli apne aap chalti hai.', 'उँगली घुमाओ, फौजी चलेगा। गोली अपने आप चलती है।', 'Drag your thumb to move. The gun fires by itself.'],
   'tut.josh': ['Narangi josh uthao. Bar bhara to nayi power.', 'नारंगी जोश उठाओ। बार भरा तो नई पावर।', 'Pick up the orange josh. Fill the bar for a new power.'],
