@@ -15,7 +15,7 @@ import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
-import { createEndlessController, endlessResult, startEndless, submitEndless } from '../app/endless.ts';
+import { createEndlessController, endlessResult, endlessScore, startEndless, submitEndless, trackChange } from '../app/endless.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
@@ -168,6 +168,7 @@ campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'result'
 campaign.src = campaignArt;
 let world: World | null = null;
 let weatherAudio: WeatherCueState | undefined;
+let lastEndlessTrack: ReturnType<typeof trackChange> = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
 let fx: Fx = fxNew(save.blood);
 const held = clearKeys();
@@ -334,6 +335,7 @@ function start(id: number): void {
   const loadout = loadoutForSave(save);
   world = endless ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout);
   weatherAudio = undefined;
+  lastEndlessTrack = null;
   recorder = createRecorder(id, next.seed, loadout);
   runRecorded = false;
   attempts = next.counts;
@@ -939,6 +941,10 @@ function frame(now: number): void {
       // One fixed step consumes more wall time during the first warning.
       const realStep = loop.speed > 0 ? DT / (scale * loop.speed) : 0;
       if (playTick(now, realStep) === 'stop') break;
+    }
+    if (ticks > 0 && world?.m.id === ENDLESS.id && screen.at === 'play') {
+      const change = trackChange(lastEndlessTrack, endlessScore(world), world.enemies.some(enemy => enemy.kind === 'boss' && enemy.hp > 0));
+      if (change) lastEndlessTrack = change;
     }
   } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
   draw(now);

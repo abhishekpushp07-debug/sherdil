@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import music from '../../design/music.json' with { type: 'json' };
 import {
-  createEndlessController, endlessResult, endlessScore, endlessTrack, lobbyView, offerList, startEndless, submitEndless, weeklyRank,
+  createEndlessController, endlessResult, endlessScore, endlessTrack, lobbyView, offerList, startEndless, submitEndless, trackChange, weeklyRank,
 } from '../../src/app/endless.ts';
 import { endMission, endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { recordNow } from '../../src/app/revive.ts';
@@ -148,4 +148,16 @@ test('endless: music changes with time', () => {
   const tracks = [endlessTrack(0, false), endlessTrack(179, false), endlessTrack(180, false), endlessTrack(1, true), endlessTrack(600, true)];
   assert.deepEqual(tracks, ['ladai', 'ladai', 'sarhad', 'commander', 'commander']);
   for (const track of tracks) assert.ok(music.some(row => row.name === track));
+});
+
+test('endless: track changes are reported once', () => {
+  assert.equal(trackChange(null, 0, false), 'ladai');
+  assert.equal(trackChange('ladai', 179, false), null);
+  assert.equal(trackChange('ladai', 180, false), 'sarhad');
+  assert.equal(trackChange('sarhad', 181, false), null);
+  assert.equal(trackChange('sarhad', 420, true), 'commander');
+  assert.equal(trackChange('commander', 421, true), null);
+  assert.equal(trackChange('commander', 422, false), 'sarhad');
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\btrackChange\(lastEndlessTrack, endlessScore\(world\),/);
 });

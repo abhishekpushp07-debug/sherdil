@@ -165,3 +165,8 @@ export function endlessTrack(seconds: number, bossAlive: boolean): 'ladai' | 'sa
   if (bossAlive) return 'commander';
   return seconds < 180 ? 'ladai' : 'sarhad';
 }
+
+export function trackChange(last: ReturnType<typeof endlessTrack> | null, seconds: number, bossAlive: boolean) {
+  const next = endlessTrack(seconds, bossAlive);
+  return last === next ? null : next;
+}

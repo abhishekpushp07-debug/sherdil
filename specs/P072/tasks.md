@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.21 [SOL] [T1] Write the endless baseline tool
 - [x] P072.22 [SOL] [T5] Record the bot baseline in the docs
 - [x] P072.23 [SOL] [T1] Choose the music track by run time
-- [ ] P072.24 [SOL] [T1] Hand the chosen track to the player
+- [x] P072.24 [SOL] [T1] Hand the chosen track to the player
 - [ ] P072.25 [SOL] [T2] Phase gate: Endless Mode
 
 ### P072.01  Build the lobby view from the save   [SOL] [T1]
