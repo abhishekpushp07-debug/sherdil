@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.02 [SOL] [T1] Test every Helmet level against the table (repaired)
 - [x] P038.03 [SOL] [T1] Test every Dawai level against the table (repaired)
 - [x] P038.04 [SOL] [T1] Test that passives stop at level 5 (repaired)
-- [ ] P038.05 [SOL] [T1] Add a pure function for passive card numbers
+- [x] P038.05 [SOL] [T1] Add a pure function for passive card numbers
 - [ ] P038.06 [SOL] [T1] Show current and next number on passive cards
 - [ ] P038.07 [SOL] [T5] Draw passive card numbers on the card screen
 - [ ] P038.08 [SOL] [T5] Draw the jacket icon by code

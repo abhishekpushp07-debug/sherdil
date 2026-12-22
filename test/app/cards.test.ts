@@ -1,5 +1,5 @@
 import { joshNeed } from '../../src/core/data/arsenal.ts';
-import { checkLevelUp } from '../../src/core/levelup.ts';
+import { applyChoice, checkLevelUp } from '../../src/core/levelup.ts';
 import { chooseCard, tickCards } from '../../src/app/card-selection.ts';
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
@@ -54,6 +54,18 @@ test('cards: number labels exist', () => {
     assert.equal(row?.length, 3, key);
     assert.ok(row?.every(label => label.trim().length > 0), key);
   }
+});
+
+test('cards: passive totals', () => {
+  const world = createWorld(missionById(1), 9, loadoutFor([], 0));
+  applyChoice(world, { kind: 'passive', id: 'jacket', toLevel: 1 });
+  applyChoice(world, { kind: 'passive', id: 'dawai', toLevel: 4 });
+  applyChoice(world, { kind: 'passive', id: 'helmet', toLevel: 1 });
+  applyChoice(world, { kind: 'passive', id: 'helmet', toLevel: 2 });
+
+  assert.equal(describe({ kind: 'passive', id: 'jacket', toLevel: 2 }, world).numbers[0]?.to, 16);
+  assert.equal(describe({ kind: 'passive', id: 'helmet', toLevel: 3 }, world).numbers[0]?.to, 160);
+  assert.equal(describe({ kind: 'passive', id: 'dawai', toLevel: 5 }, world).numbers[0]?.to, 2);
 });
 
 test('cards: three cards are written with names, tags and actual values', () => {
