@@ -1,3 +1,4 @@
+import { disc, text } from '../render/primitives.ts';
 import { clamp } from '../core/geom.ts';
 import { homeBar, homeButton } from '../render/home.ts';
 import { numberText } from './format.ts';
@@ -131,6 +132,13 @@ export function createHomeController(options: HomeOptions) {
         if (item.kind === 'button') {
           const scale = pressed?.content === key ? pressScale(pressed.elapsedMs) : 1;
           homeButton(c, item, key, options.t(key), key === 'menu.endless' && !view.endlessOpen, scale);
+          const count = key === 'menu.medals' ? view.medalBadge : 0;
+          if (count || (key === 'menu.daily' && view.dailyBadge)) {
+            const x = item.x + item.w - 5, y = item.y + 6, r = count ? 19 : 10;
+            disc(c, x, y, r + 2, '#ffdf9a');
+            disc(c, x, y, r, '#b53e20');
+            if (count) text(c, count > 9 ? '9+' : String(count), x, y + 1, 22, '#ffffff', 'center', true);
+          }
         }
       }
     },
