@@ -10,6 +10,7 @@ export const SFX: Readonly<Record<string, Tone>> = {
   tap: { wave: 'sine', from: 500, to: 700, secs: 0.05, gain: 0.08 },
   low: { wave: 'sine', from: 90, to: 80, secs: 0.25, gain: 0.15 },
   levelup: { wave: 'triangle', from: 440, to: 1320, secs: 0.4, gain: 0.18 },
+  card: { wave: 'triangle', from: 660, to: 880, secs: 0.1, gain: 0.12 },
   end: { wave: 'triangle', from: 330, to: 660, secs: 0.9, gain: 0.2 },
 };
 
