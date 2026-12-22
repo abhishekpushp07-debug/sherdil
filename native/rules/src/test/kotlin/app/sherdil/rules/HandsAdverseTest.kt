@@ -828,6 +828,45 @@ class HandsAdverseTest {
     }
 
     @Test
+    fun `Reload · a shell loaded and fired again does not repeat the warning until a reload is done`() {
+        val world = field(foes = arrayOf(Vec2(30.0, 55.0)))
+        world.foes.single().hp = 1e6
+        val gun = world.hold(Slot.LONG0, Weapon.SHOTGUN, 2)
+        fun warnings(events: List<Event>) = events.count { it is Event.LowMagazine }
+        fun shoot(): List<Event> = buildList {
+            repeat(120) {
+                addAll(world.play(1))
+                if (any { it is Event.Shot }) return@buildList
+            }
+            error("No shot")
+        }
+        assertEquals(1, warnings(shoot()))
+        repeat(3) { round ->
+            world.play(1, Input(holdFire = true, reload = true))
+            while (gun.rounds < 2) world.play(1, Input(holdFire = true))
+            assertIs<Action.Reload>(world.soldier.action)
+            val events = shoot()
+            assertTrue(events.any { it is Event.ReloadCancelled })
+            assertEquals(1, gun.rounds)
+            assertEquals(0, warnings(events), "Warned again on interrupted reload $round")
+        }
+        // The warning belongs to the gun, so dropping it and taking it back does not renew it.
+        world.play(1, Input(holdFire = true, reload = true))
+        while (gun.rounds < 2) world.play(1, Input(holdFire = true))
+        world.play(1, Input(drop = true))
+        world.play(1, Input(take = world.items.single().id))
+        world.play(9, Input(swap = Slot.LONG0))
+        assertEquals(0, warnings(world.play(12) + shoot()))
+
+        world.play(1, Input(holdFire = true, reload = true))
+        world.play(200, Input(holdFire = true))
+        assertEquals(5, gun.rounds)
+        var again = 0
+        while (gun.rounds > 0) again += warnings(world.play(1))
+        assertEquals(1, again, "A finished reload renews the warning")
+    }
+
+    @Test
     fun `Slots · the last kill draws no pistol for a foe who gave up or is out of sight`() {
         for (hidden in listOf(true, false)) {
             var kills = 0
