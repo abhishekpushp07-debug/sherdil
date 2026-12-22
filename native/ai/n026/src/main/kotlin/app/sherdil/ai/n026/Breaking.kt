@@ -26,6 +26,8 @@ private const val AT_EXIT = 1.0
 /** A man gives up only to a soldier who is this near. */
 private const val CORNERED = 20.0
 
+private val STILL = Vec2(0.0, 0.0)
+
 /** A man on the run, with his ways out in the order he prefers them. */
 internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
     val to get() = ways[way]
@@ -89,6 +91,7 @@ private fun Morale.giveUp(world: World, below: Below, foe: Foe) {
     foe.surrendered = true
     gaveUpAt[foe.id] = world.tick
     foe.aiming = false
+    foe.velocity = STILL
     below.stopFighting(world, foe)
     below.disarm(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
     lookAway(world, foe)
@@ -112,7 +115,10 @@ internal fun Morale.runAway(world: World, below: Below) {
             else if (cornered(world, foe)) {
                 giveUp(world, below, foe)
                 continue
-            } else flight.turnBack(world.tick)
+            } else {
+                foe.velocity = STILL
+                flight.turnBack(world.tick)
+            }
         }
         if (distance(foe.pos, flight.to) <= AT_EXIT) escape(world, foe)
     }

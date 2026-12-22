@@ -806,4 +806,28 @@ class MoraleTest {
         assertEquals(0, shots(59, Input(tie = true)))
         assertEquals(true, shots(30, Input()) > 0)
     }
+
+    @Test
+    fun `Morale · a man with his hands up or no way out stands still`() {
+        val still = Vec2(0.0, 0.0)
+        val men = squad(1, size = 4)
+        val (near, stuck, third) = men
+        world.foe(near)!!.pos = Vec2(50.0, 40.0)
+        world.foe(third)!!.hp = 90.0
+        world.foe(stuck)!!.hp = 10.0
+        below.exits = listOf(Vec2(50.0, 1.0))
+        tick()
+        shakeTo(30.0, 1, men)
+        tick()
+        assertEquals(true, world.foe(stuck)!!.velocity != still && world.foe(third)!!.velocity != still)
+
+        below.blocked += below.exits
+        tick()
+        assertEquals(listOf(still, still), listOf(stuck, third).map { world.foe(it)!!.velocity })
+
+        world.foe(near)!!.velocity = Vec2(0.0, 3.0)
+        shakeTo(15.0, 1, men)
+        assertEquals(near, surrendered().first())
+        assertEquals(still, world.foe(near)!!.velocity)
+    }
 }
