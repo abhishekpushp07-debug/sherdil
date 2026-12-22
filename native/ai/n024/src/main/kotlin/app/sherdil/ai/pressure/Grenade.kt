@@ -62,10 +62,15 @@ data class Beep(val at: Vec2) : Event
 data class Exploded(val by: Long, val at: Vec2, val radius: Double, val thrownTick: Long) : Event
 
 /** Throws a grenade at a place. It lands close by, on the map and outside every piece of cover. */
-fun throwGrenade(world: World, by: Long, from: Vec2, target: Vec2) {
-    val grenade = Grenade(by, from, scatter(world, target), world.tick)
+fun throwGrenade(world: World, by: Long, from: Vec2, target: Vec2) =
+    release(world, Grenade(by, from, scatter(world, target), world.tick))
+
+/** A grenade falls at someone's feet, with the same fuse and the same warning. */
+internal fun dropGrenade(world: World, by: Long, at: Vec2) = release(world, Grenade(by, at, at, world.tick))
+
+private fun release(world: World, grenade: Grenade) {
     Pressure.of(world).live += grenade
-    world.events += Danger(by, grenade.landing, Frag.RADIUS, world.tick)
+    world.events += Danger(grenade.by, grenade.landing, Frag.RADIUS, grenade.thrownTick)
 }
 
 /** Where someone stood is always free, so the target itself will do when nothing else is found. */

@@ -464,6 +464,20 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · blind fire warns once about the magazine and names the gun`() {
+        val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 10.0)).play(Input(aad = true))
+        val gun = checkNotNull(world.soldier.gun)
+        world.foes[0].hp = 1e6
+        val events = world.eventsOf(Input(aad = true, blind = true), ticks = 600).takeWhile { it !is Event.ReloadStarted }
+        assertEquals(gun.weapon.magazine, events.count { it is Event.Shot })
+        assertEquals(1, events.count { it is Event.LowMagazine })
+        assertEquals(1, events.count { it == Event.Dry(gun.weapon) })
+        val hits = events.filterIsInstance<Event.Hit>()
+        assertTrue(hits.isNotEmpty())
+        assertEquals(setOf<Long?>(gun.serial), hits.map { it.gun }.toSet())
+    }
+
+    @Test
     fun `Cover · blind fire goes to the last target, then to the nearest`() {
         val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 8.0))
         val nearer = world.addFoe(FoeKind.BANDOOKCHI, Vec2(28.0, 18.0))
@@ -519,6 +533,15 @@ class TakeCoverTest {
         assertEquals(Guard.OPEN to Stance.STAND, walker.soldier.guard to walker.soldier.stance)
         assertEquals(walker.copy().also { it.soldier.shelter = null }.chanceOnSoldier(), walker.chanceOnSoldier())
         assertTrue(walker.chanceOnSoldier() > 0.2, "Nothing protects him any more")
+
+        // The held button does not carry the wall with him.
+        val held = behind().play(duck)
+        assertEquals(0.0, held.chanceOnSoldier())
+        val walk = held.eventsOf(duck.copy(my = 1.0), ticks = 180)
+        assertTrue(held.soldier.pos.y > 36.8, "He walked ${held.soldier.pos.y - 29} m")
+        assertEquals(Guard.OPEN, held.soldier.guard)
+        assertEquals(listOf<Event>(Event.LeftCover), walk.filter { it == Event.LeftCover || it == Event.Ducked || it == Event.Peeked })
+        assertTrue(held.chanceOnSoldier() > 0.2, "Nothing stops a round from the north")
 
         // From a crouch he gets up in the usual time, unless that is how he came.
         for ((came, leaves) in listOf(Stance.STAND to Stance.STAND, Stance.CROUCH to Stance.CROUCH, Stance.PRONE to Stance.CROUCH)) {

@@ -259,9 +259,8 @@ internal fun blindFire(world: World, gun: Gun): Boolean {
         }
     }
     // The gun asks for the same standing chance as ever. Only the rounds go wide.
-    val standing = chance(target ?: return false)
-    if (standing < gun.weapon.fireAt) return false
-    fireOn(world, gun, risen, target, standing * BLIND)
+    if (target == null || aimChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait) < gun.weapon.fireAt) return false
+    fireOn(world, gun, risen, target, chance(target) * BLIND)
     return true
 }
 
