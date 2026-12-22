@@ -106,6 +106,7 @@ export function drawTile(c: Ctx, view: TileView, t: Translate, atlas?: HTMLImage
 
 const layout = SCREENS.find(screen => screen.id === 'missions')!;
 const back = { ...layout, elements: layout.elements.filter(e => e.content === 'menu.back') };
+const starBar = layout.elements.find(e => e.content === 'stars')!;
 const headings = layout.elements.filter(e => e.kind === 'text');
 
 export function createMissionsController(
@@ -116,6 +117,7 @@ export function createMissionsController(
   let chosen: number | null = null;
   let views: TileView[] = [];
   let totals: number[] = [];
+  let total = starTotal({});
   return {
     enter() {
       chosen = null;
@@ -123,6 +125,7 @@ export function createMissionsController(
       const save = getSave();
       views = BLOCKS.flatMap(group => group.map(id => tileView(save, id)));
       totals = BLOCKS.map(group => chapterTotal(group, save.stars));
+      total = starTotal(save.stars);
     },
     leave() { shake = null; },
     get moving() { return shake !== null; },
@@ -144,6 +147,9 @@ export function createMissionsController(
     draw(c, now) {
       if (shake && (now - shake.at >= SHAKE_MS || reduced())) shake = null;
       drawScreen(c, back, t);
+      box(c, starBar.x, starBar.y, starBar.w, starBar.h, '#203c4a', undefined, 9);
+      text(c, '★', starBar.x + 31, 20, 24, GOLD, 'center');
+      text(c, total.earned + ' / ' + total.max, starBar.x + 107, 20, 24, PAPER, 'center', true);
       headings.forEach((heading, i) => chapter(c, t(heading.content), heading.y + heading.h / 2, totals[i] ?? 0));
       for (const view of views) {
         if (shake && view.id === shake.id) {

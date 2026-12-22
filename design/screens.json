@@ -225,6 +225,14 @@
   "how": "Two blocks of ten. A mission opens when the one before it is won. Each tile shows name and stars.",
   "elements": [
    {
+    "kind": "bar",
+    "x": 520,
+    "y": 4,
+    "w": 180,
+    "h": 32,
+    "content": "stars"
+   },
+   {
     "kind": "text",
     "x": 60,
     "y": 40,
