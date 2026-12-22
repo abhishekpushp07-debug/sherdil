@@ -158,6 +158,24 @@ test('watch: wind repeats every two seconds in blizzard', () => {
   }
 });
 
+test('watch: low beat under thirty percent', () => {
+  const w = fresh();
+  const memory = watchNew(w);
+  w.p.maxHp = 200;
+  const hear = (tick: number, hp: number) => { w.tick = tick; w.p.hp = hp; return watch(memory, w); };
+  assert.deepEqual(hear(29, 59), []);
+  assert.deepEqual(hear(30, 59), [{ name: 'low' }]);
+  assert.deepEqual(hear(30, 59), []);
+  assert.deepEqual(hear(31, 59), []);
+  assert.deepEqual(hear(60, 60), []);
+  assert.deepEqual(hear(90, 59), [{ name: 'low' }]);
+  assert.deepEqual(hear(120, 0), []);
+  w.status = 'lost';
+  assert.deepEqual(hear(150, 1), []);
+  w.status = 'won';
+  assert.deepEqual(hear(180, 1), []);
+});
+
 test('watch: leak and shield sound once', () => {
   const w = createWorld(missionById(10), 1999, expectedLoadout(10));
   const memory = watchNew(w);

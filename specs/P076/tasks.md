@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.19 [SOL] [T1] Sound the buttons, stars and coins (repaired)
 - [x] P076.20 [SOL] [T1] Loop the drone hum when it is close
 - [x] P076.21 [SOL] [T1] Loop the wind during blizzard missions (repaired)
-- [ ] P076.22 [SOL] [T1] Beat the low-health warning once a second
+- [x] P076.22 [SOL] [T1] Beat the low-health warning once a second
 - [ ] P076.23 [SOL] [T1] Prove every sound has a way to play
 - [ ] P076.24 [SOL] [T5] Make a listen page for forty sounds
 - [ ] P076.25 [SOL] [T2] Phase gate: prove phase 076 is done

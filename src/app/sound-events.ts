@@ -1,4 +1,4 @@
-import { pickupSound, saathiSound, type SfxName } from '../audio/sfx.ts';
+import { heartbeat, pickupSound, saathiSound, type SfxName } from '../audio/sfx.ts';
 import { windDue } from '../audio/weather-cues.ts';
 import { DT } from '../core/data/arsenal.ts';
 import { bossShielded } from '../core/foes.ts';
@@ -160,6 +160,7 @@ function watchProgress(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]
     const hum = droneCue(w);
     if (hum) cues.push(hum);
     if (w.m.modifiers.blizzard && (w.tick === 1 || windDue(w.tick))) cues.push({ name: 'wind' });
+    if (heartbeat(p.hp > 0 && p.hp < p.maxHp * 0.3, w.tick)) cues.push({ name: 'low' });
   }
 
   const moved = p.pos.x !== memory.position.x || p.pos.y !== memory.position.y;
