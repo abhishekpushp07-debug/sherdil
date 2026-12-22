@@ -4,7 +4,7 @@ import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { DEFAULT_COMFORT } from '../../src/render/comfort.ts';
+import { DEFAULT_COMFORT, shakeOffset } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
@@ -62,5 +62,12 @@ test('comfort: aim line is dashed and thickens', () => {
     assert.ok(ray?.kind === 'line');
     assert.ok(Math.abs(Math.hypot(ray.to[0] - ray.from[0], ray.to[1] - ray.from[1]) - attack.range) < 1e-8);
     assert.ok(marks.slice(marks.indexOf(aim) + 1).some(mark => mark.mode === 'stroke' && mark.dash.length === 0));
+  }
+});
+
+test('comfort: less shake cuts movement', () => {
+  for (const strength of [0, 4, 5, 9]) {
+    assert.equal(shakeOffset(strength, true), 0);
+    assert.equal(shakeOffset(strength, false), strength);
   }
 });

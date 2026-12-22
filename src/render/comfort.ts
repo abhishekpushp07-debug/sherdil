@@ -13,3 +13,7 @@ export const DEFAULT_COMFORT: Readonly<Comfort> = Object.freeze({
   holdSkip: 'normal',
   numbers: 'latin',
 });
+
+export function shakeOffset(shake: number, less: boolean): number {
+  return less ? 0 : shake;
+}

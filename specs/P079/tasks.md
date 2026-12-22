@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.03 [SOL] [T1] Repair bad comfort values on load
 - [x] P079.04 [SOL] [T1] Give danger circles a dashed outline
 - [x] P079.05 [SOL] [T1] Give sniper aim lines the same cue
-- [ ] P079.06 [SOL] [T1] Calm the screen shake when asked
+- [x] P079.06 [SOL] [T1] Calm the screen shake when asked
 - [ ] P079.07 [SOL] [T1] Hand comfort choices to the frame drawing
 - [ ] P079.08 [SOL] [T1] Scale HUD text to 115 percent
 - [ ] P079.09 [SOL] [T5] Make room for the larger HUD text
