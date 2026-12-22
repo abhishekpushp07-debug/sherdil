@@ -62,12 +62,23 @@ test('results: win stats show kills, time and health lost', () => {
 test('results: coins count up and stop at the total', () => {
   assert.equal(coinsShown(100, 2, -1), 0);
   assert.equal(coinsShown(100, 2, 0.8), 0);
-  assert.equal(coinsShown(100, 2, 1.3), 50);
-  assert.equal(coinsShown(100, 2, 1.8), 100);
+  assert.equal(coinsShown(100, 2, 1.2), 50);
+  assert.equal(coinsShown(100, 2, 1.6), 100);
   assert.equal(coinsShown(100, 2, 10), 100);
-  assert.equal(coinsShown(55, 0, 0.5), 27);
+  assert.equal(coinsShown(55, 0, 0.4), 27);
   assert.equal(coinsShown(55.9, 0, 10), 55);
   assert.equal(coinsShown(-1, 0, 10), 0);
+});
+
+test('results: coin count takes 0.8 s and a tap skips it', () => {
+  const coins = 1250;
+  const lastStar = 1.2;
+  assert.equal(coinsShown(coins, 3, lastStar - 0.001), 0);
+  assert.equal(coinsShown(coins, 3, lastStar + 0.4), 625);
+  assert.equal(coinsShown(coins, 3, lastStar + 0.799), 1248);
+  assert.equal(coinsShown(coins, 3, lastStar + 0.8), coins);
+  assert.equal(coinsShown(coins, 3, 0, true), coins);
+  assert.equal(coinsShown(-1, 3, 0, true), 0);
 });
 
 test('results: reward line shows only on a first win', () => {

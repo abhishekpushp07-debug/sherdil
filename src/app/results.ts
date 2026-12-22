@@ -18,6 +18,7 @@ export function resultView({ mission, seconds, kills, damageTaken, won, stars }:
 }
 
 const STAR_SECONDS = 0.4;
+const COIN_SECONDS = 0.8;
 const TIME_EPSILON = 1e-9;
 
 function starCount(stars: number): number {
@@ -49,12 +50,14 @@ export function statRows(view: ResultView): readonly StatRow[] {
   ];
 }
 
-export function coinsShown(total: number, stars: number, elapsedSeconds: number): number {
-  const countSeconds = elapsedSeconds - starCount(stars) * STAR_SECONDS;
-  if (!Number.isFinite(total) || total < 1 || !(countSeconds > 0)) return 0;
+export function coinsShown(total: number, stars: number, elapsedSeconds: number, skipped = false): number {
+  if (!Number.isFinite(total) || total < 1) return 0;
   const coins = Math.floor(total);
-  if (countSeconds >= 1 - TIME_EPSILON) return coins;
-  return Math.floor(coins * countSeconds + TIME_EPSILON);
+  if (skipped) return coins;
+  const countSeconds = elapsedSeconds - starCount(stars) * STAR_SECONDS;
+  if (!(countSeconds > 0)) return 0;
+  if (countSeconds >= COIN_SECONDS - TIME_EPSILON) return coins;
+  return Math.floor(coins * countSeconds / COIN_SECONDS + TIME_EPSILON);
 }
 
 export function rewardLine(reward: Reward, alreadyWon: boolean): readonly string[] | null {
