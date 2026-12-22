@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { soundFor, watch, watchNew } from '../../src/app/sound-events.ts';
+import { EVENT_SOUND_NAMES, soundFor, UI_SOUND_NAMES, WATCH_SOUND_NAMES, watch, watchNew } from '../../src/app/sound-events.ts';
+import { SFX_NAMES, sfxNew, uiSound } from '../../src/audio/sfx.ts';
+import { WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { addBlast } from '../../src/core/combat.ts';
-import { spawn } from '../../src/core/foes.ts';
+import { addBlast, hurtEnemy, updateShots } from '../../src/core/combat.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
+import { updatePickups, updateScript } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { GameEvent } from '../../src/core/types.ts';
+import { fakeAudio } from './fake-audio.ts';
 
 test('events: hurt, levelup, flare, radio, goal and end map', () => {
   const events: GameEvent[] = [
@@ -204,6 +208,86 @@ test('watch: leak and shield sound once', () => {
   const normal = watchNew(other);
   other.enemies = [];
   assert.deepEqual(watch(normal, other), []);
+});
+
+test('events: all forty names are reachable', () => {
+  const pos = { x: 140, y: 80 };
+  const events: GameEvent[] = [
+    { type: 'hurt', amount: 5 }, { type: 'levelup', level: 2 }, { type: 'flare' },
+    { type: 'radio', key: 'm5.mid' }, { type: 'goal', step: 1 },
+    { type: 'end', won: true }, { type: 'end', won: false },
+    { type: 'rail', a: pos, b: { x: 180, y: 80 }, side: 'us' },
+    { type: 'boom', tag: 'grenade', pos, r: 20 }, { type: 'boom', tag: 'bofors', pos, r: 121 },
+  ];
+  for (const weapon of WEAPON_IDS) events.push({ type: 'fire', weapon });
+  for (const kind of ENEMY_KINDS) events.push({ type: 'kill', kind, pos });
+  const eventNames = new Set(events.map(event => soundFor(event)?.name).filter(name => name !== undefined));
+
+  const storm = fresh(8);
+  storm.status = 'choosing';
+  const stormMemory = watchNew(storm);
+  storm.status = 'playing';
+  storm.tick = 60;
+  storm.p.pos.x++;
+  const { x, y } = storm.p.pos;
+  const supplies = ['gussa', 'tiranga', 'josh', 'hawai', 'dawai', 'roshni'] as const;
+  storm.pickups = supplies.map(kind => ({ kind, pos: { x, y }, value: 1 }));
+  updatePickups(storm);
+  storm.p.hp = 1;
+  spawn(storm, 'sniper', { x: x + 180, y }, Math.PI, false).cd = 0;
+  spawn(storm, 'bunker', { x: x + 200, y }, Math.PI, false).cd = 0;
+  spawn(storm, 'drone', { x: x + 220, y }, Math.PI, false);
+  updateEnemies(storm);
+  const observed = watch(stormMemory, storm);
+
+  const mountain = fresh(9);
+  const mountainMemory = watchNew(mountain);
+  const { rockfall } = mountain.m.modifiers;
+  assert.ok(rockfall);
+  mountain.timers.rock = rockfall.every;
+  mountain.tick++;
+  updateScript(mountain, 1);
+  observed.push(...watch(mountainMemory, mountain));
+  const stone = mountain.shots.find(shot => shot.side === 'rock');
+  const barrier = mountain.m.obstacles.find(obstacle => obstacle.kind === 'rock');
+  assert.ok(stone && barrier);
+  stone.pos = { ...barrier.pos };
+  mountain.tick++;
+  updateShots(mountain);
+  observed.push(...watch(mountainMemory, mountain));
+
+  const shelling = fresh(7);
+  const shellingMemory = watchNew(shelling);
+  const shell = shelling.m.modifiers.shelling;
+  assert.ok(shell);
+  shelling.timers.shell = shell.every;
+  shelling.tick++;
+  updateScript(shelling, 1);
+  observed.push(...watch(shellingMemory, shelling));
+
+  const bridge = fresh(6);
+  const bridgeMemory = watchNew(bridge);
+  spawn(bridge, 'sipahi', { x: bridge.p.pos.x, y: bridge.m.size.h - 30 }, Math.PI / 2, false);
+  bridge.tick++;
+  updateEnemies(bridge);
+  observed.push(...watch(bridgeMemory, bridge));
+
+  const command = createWorld(missionById(10), 7, expectedLoadout(10));
+  const commandMemory = watchNew(command);
+  for (const enemy of command.enemies) if (enemy.kind === 'bunker') hurtEnemy(command, enemy, 1e6);
+  command.tick++;
+  observed.push(...watch(commandMemory, command));
+  const watchNames = new Set(observed.map(cue => cue.name));
+
+  const { context } = fakeAudio();
+  const state = sfxNew(() => context);
+  for (const name of UI_SOUND_NAMES) assert.equal(uiSound(state, name, name === 'star' ? 2 : undefined), true);
+  const uiNames = Object.keys(state.times);
+
+  assert.deepEqual([...eventNames].sort(), [...EVENT_SOUND_NAMES].sort());
+  assert.deepEqual([...watchNames].sort(), [...WATCH_SOUND_NAMES].sort());
+  assert.deepEqual(uiNames.sort(), [...UI_SOUND_NAMES].sort());
+  assert.deepEqual([...new Set([...eventNames, ...watchNames, ...uiNames])].sort(), [...SFX_NAMES].sort());
 });
 
 test('events: main uses the new engine', async () => {

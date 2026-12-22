@@ -1,4 +1,4 @@
-import { heartbeat, pickupSound, saathiSound, type SfxName } from '../audio/sfx.ts';
+import { heartbeat, pickupSound, saathiSound, type SfxName, type UiSound } from '../audio/sfx.ts';
 import { windDue } from '../audio/weather-cues.ts';
 import { DT } from '../core/data/arsenal.ts';
 import { bossShielded } from '../core/foes.ts';
@@ -6,6 +6,21 @@ import { dist2 } from '../core/geom.ts';
 import type { Blast, Enemy, GameEvent, Shot, Status, Vec, WeaponId, World } from '../core/types.ts';
 
 export type SoundCue = { readonly name: SfxName; readonly pos?: Readonly<Vec> };
+
+export const EVENT_SOUND_NAMES = [
+  'blade', 'boom', 'boom_big', 'fire', 'fire_lmg', 'flare', 'goal', 'hurt',
+  'kill', 'kill_big', 'levelup', 'lob', 'lose', 'radio', 'rail', 'win',
+] as const satisfies readonly SfxName[];
+
+export const WATCH_SOUND_NAMES = [
+  'aim', 'boulder', 'card', 'crack', 'drone', 'flare', 'gussa', 'josh',
+  'leak', 'low', 'mg', 'pickup', 'plane', 'shield', 'step_snow', 'tiranga',
+  'warn', 'whistle', 'wind',
+] as const satisfies readonly SfxName[];
+
+export const UI_SOUND_NAMES = [
+  'buy', 'coin', 'locked', 'medal', 'star', 'tap',
+] as const satisfies readonly UiSound[];
 
 function weaponCue(weapon: WeaponId): SoundCue | null {
   switch (weapon) {
