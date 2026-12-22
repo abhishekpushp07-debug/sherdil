@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.15 [SOL] [T5] Draw the pause button (repaired)
 - [x] P023.16 [SOL] [T1] Keep pause taps from moving the soldier
 - [x] P023.17 [SOL] [T1] Point to off-screen goals (repaired)
-- [ ] P023.18 [SOL] [T1] Place arrows on the screen edge
+- [x] P023.18 [SOL] [T1] Place arrows on the screen edge (repaired)
 - [ ] P023.19 [SOL] [T1] Draw arrows for goal and boxes
 - [ ] P023.20 [SOL] [T1] Show the boss health bar
 - [ ] P023.21 [SOL] [T1] Beat a heart at low health
@@ -185,7 +185,7 @@ If stuck: Rescue alternates between the wounded soldier and the base, depending 
 ### P023.18  Place arrows on the screen edge   [SOL] [T1]
 Goal:   A pure function gives an edge position and angle for any point outside the view, and nothing inside it.
 Read:   src/render/hud.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/hud-edge.ts, src/render/navigation.ts, test/app/hud-edge.test.ts
 Do:     1. Write the test "hud: arrow only for off-screen points". 2. Add edgeArrow(screenPoint) returning x, y and angle, or null. 3. Clamp arrows to x 30 to 690 and y 180 to 1070. 4. Test all four sides and one corner.
 Check:  npm run test:one -- "hud: arrow only"
 Expect: 1 pass, 0 fail

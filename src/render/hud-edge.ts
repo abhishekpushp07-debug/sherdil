@@ -1,6 +1,16 @@
+import { VIEW } from '../core/data/arsenal.ts';
 import { dist2 } from '../core/geom.ts';
 import type { Vec, World } from '../core/types.ts';
 import { destination } from './destination.ts';
+import { edgeCue, type Cue } from './navigation.ts';
+
+const origin = { x: 0, y: 0 };
+const centre = { x: VIEW.w / 2, y: VIEW.h / 2 };
+const edgeBounds = { x: 30, y: 180, w: 660, h: 890 };
+
+export function edgeArrow(screenPoint: Vec): Cue | null {
+  return edgeCue(centre, screenPoint, origin, edgeBounds, 0);
+}
 
 export function goalTargets(w: World): Vec[] {
   if (w.status !== 'playing') return [];

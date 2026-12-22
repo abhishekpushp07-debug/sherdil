@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { goalTargets } from '../../src/render/hud-edge.ts';
+import { edgeArrow, goalTargets } from '../../src/render/hud-edge.ts';
 
 const world = (id: number) => createWorld(missionById(id), 42, expectedLoadout(id));
 
@@ -46,4 +46,15 @@ test('hud: goal targets by kind', () => {
     w.status = 'lost';
     assert.deepEqual(goalTargets(w), []);
   }
+});
+
+test('hud: arrow only for off-screen points', () => {
+  for (const point of [{ x: 0, y: 0 }, { x: 720, y: 1280 }, { x: 360, y: 80 }, { x: 42, y: 643 }]) {
+    assert.equal(edgeArrow(point), null);
+  }
+  assert.deepEqual(edgeArrow({ x: -1, y: 640 }), { x: 30, y: 640, angle: Math.PI });
+  assert.deepEqual(edgeArrow({ x: 721, y: 640 }), { x: 690, y: 640, angle: 0 });
+  assert.deepEqual(edgeArrow({ x: 360, y: -1 }), { x: 360, y: 180, angle: -Math.PI / 2 });
+  assert.deepEqual(edgeArrow({ x: 360, y: 1281 }), { x: 360, y: 1070, angle: Math.PI / 2 });
+  assert.deepEqual(edgeArrow({ x: 1020, y: -280 }), { x: 690, y: 180, angle: Math.atan2(-460, 330) });
 });

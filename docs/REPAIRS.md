@@ -86,3 +86,5 @@ P023.14 | missing file | was: src/render/hud.ts, src/core/data/strings.ts, test/
 P023.15 | missing file | was: src/render/hud.ts | now: src/render/hud.ts, design/screens.json. Preserve the larger live pause button and match the design coordinates to the playable header.
 
 P023.17 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/hud-edge.ts, test/app/hud-edge.test.ts, src/render/hud.ts. Follow the live split HUD and keep focused checks with their renderer.
+
+P023.18 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/hud-edge.ts, src/render/navigation.ts, test/app/hud-edge.test.ts. Follow the live split HUD and keep focused checks with their renderer.
