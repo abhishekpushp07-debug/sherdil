@@ -10,15 +10,22 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.Weather
+import app.sherdil.rules.World
+import app.sherdil.rules.Zone
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.lineOfSight
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -112,6 +119,56 @@ class DirectorTest {
             scenario(boxedIn, boxedIn).worldAtLevel(1, Options(Difficulty.SHERDIL))
         }
         assertTrue("closet" in failure.message.orEmpty())
+    }
+
+    /** The soldier stands at 200, 200 on open ground, with whatever cover the test needs. */
+    private fun field(vararg cover: Pair<CoverKind, Shape>, weather: Weather = Weather.CLEAR) = Scenario(
+        "field", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0), cover = cover.map { ScenarioCover(it.first, it.second) }, weather = weather,
+    ).world(seed = 7)
+
+    private fun north(metres: Double) = Vec2(200.0, 200.0 - metres)
+
+    @Test
+    fun `Director · entry needs distance and no sight`() {
+        val authored = Design.section("view", "entry")
+        assertEquals(authored.number("min_m"), Entry.MIN_METRES)
+        assertEquals(authored.number("sight_m"), Entry.SIGHT_METRES)
+
+        // Whatever the soldier does and whatever the weather, the answers stay the same.
+        fun check(world: World, expected: Map<Vec2, Boolean>) {
+            for (heading in 0..3) for (stance in Stance.entries) {
+                world.soldier.heading = heading * PI / 2
+                world.soldier.stance = stance
+                for ((point, fair) in expected) assertEquals(fair, fairPoint(world, point), "$point, heading $heading, $stance")
+            }
+        }
+        for (weather in Weather.entries) {
+            check(
+                field(weather = weather),
+                mapOf(
+                    north(0.0) to false, north(24.0) to false, north(60.0) to false, north(149.0) to false,
+                    north(150.0) to false, north(151.0) to true, north(200.0) to true, north(200.5) to false,
+                    Vec2(200.0, Double.NaN) to false,
+                ),
+            )
+            val behindWall = mapOf(north(24.0) to false, north(25.0) to true, north(26.0) to true, north(60.0) to true, Vec2(200.0, 260.0) to false)
+            check(field(CoverKind.STONE_WALL_HIGH to Shape.Box(150.0, 180.0, 100.0, 1.0), weather = weather), behindWall)
+        }
+        check(field(CoverKind.SANDBAG_WALL to Shape.Box(150.0, 180.0, 100.0, 1.0)), mapOf(north(60.0) to false))
+
+        val boulder = field(CoverKind.BOULDER to Shape.Circle(200.0, 100.0, 5.0), CoverKind.BOULDER to Shape.Circle(200.0, 20.0, 5.0))
+        check(boulder, mapOf(north(95.0) to false, north(100.0) to false, north(180.0) to false, north(106.0) to true))
+        // Low cover on a bank hides a man from someone a little higher, yet he looks out over it.
+        val bank = Scenario(
+            "bank", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 175.4, 100.0, 1.0))),
+            zones = listOf(
+                Zone(Shape.Box(100.0, 180.0, 200.0, 50.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(150.0, 175.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
+            ),
+        ).world(seed = 7)
+        assertFalse(lineOfSight(bank, bank.soldier.pos, 1.6, north(26.0), 1.6))
+        check(bank, mapOf(north(26.0) to false))
     }
 
     private companion object {
