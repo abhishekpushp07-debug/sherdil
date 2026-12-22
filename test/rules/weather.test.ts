@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fireWeapons, updateSaathi, vision } from '../../src/core/combat.ts';
 import { DT, PLAYER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
-import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { expectedLoadout, MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { dist } from '../../src/core/geom.ts';
 import { updateScript } from '../../src/core/goals.ts';
@@ -141,4 +141,31 @@ test('weather: storm vision takes the smaller limit', () => {
   assert.equal(vision(w), 250);
   w.goal.flare = 1;
   assert.equal(vision(w), 280);
+});
+
+function firstVolley(w: World): void {
+  const shelling = w.m.modifiers.shelling;
+  assert.ok(shelling);
+  const deadline = Math.round(shelling.every / DT) + 1;
+  while (w.tick < deadline && w.blasts.length === 0) scriptTick(w);
+  assert.ok(w.blasts.length > 0, `mission ${w.m.id}: missing volley`);
+}
+
+test('weather: shelling matches each mission table', () => {
+  const shelled = MISSIONS.filter(({ modifiers }) => modifiers.shelling);
+  assert.ok(shelled.length > 0);
+  for (const { id, modifiers } of shelled) {
+    const shelling = modifiers.shelling;
+    assert.ok(shelling);
+    const w = fresh(id);
+    firstVolley(w);
+    assert.equal(w.blasts.length, shelling.count, `mission ${id}`);
+    for (const blast of w.blasts) {
+      assert.equal(blast.side, 'them');
+      assert.equal(blast.tag, 'shell');
+      assert.equal(blast.r, shelling.radius);
+      assert.equal(blast.damage, shelling.damage);
+      assert.equal(blast.fuse, shelling.fuse);
+    }
+  }
 });
