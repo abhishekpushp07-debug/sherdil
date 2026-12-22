@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pop, push, replace, top, type Stack } from '../../src/app/stack.ts';
+import { FADE_MS, fadeAlpha, pop, push, replace, top, type Stack } from '../../src/app/stack.ts';
 
 test('stack: push puts a screen on top', () => {
   const home: Stack = Object.freeze(['home']);
@@ -25,4 +25,13 @@ test('stack: pop never empties', () => {
   assert.deepEqual(pop(stack), ['home', 'shop']);
   assert.deepEqual(replace(stack, 'settings'), ['home', 'shop', 'settings']);
   assert.deepEqual(stack, ['home', 'shop', 'details']);
+});
+
+test('stack: fade finishes at 120 ms', () => {
+  assert.equal(FADE_MS, 120);
+  assert.equal(fadeAlpha(-20), 0);
+  assert.equal(fadeAlpha(0), 0);
+  assert.equal(fadeAlpha(60), 0.5);
+  assert.equal(fadeAlpha(120), 1);
+  assert.equal(fadeAlpha(300), 1);
 });

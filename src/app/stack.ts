@@ -23,3 +23,10 @@ export function replace(stack: Stack, id: ScreenId): Stack {
   rest.pop();
   return [first, ...rest, id];
 }
+
+export const FADE_MS = 120;
+
+export function fadeAlpha(elapsedMs: number): number {
+  if (!(elapsedMs > 0)) return 0;
+  return Math.min(1, elapsedMs / FADE_MS);
+}
