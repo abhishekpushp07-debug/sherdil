@@ -1,4 +1,6 @@
 import table from '../../design/medals.json' with { type: 'json' };
+import { MISSIONS } from '../core/data/missions.ts';
+import type { Save } from './save.ts';
 import type { EnemyKind, HurtBy, RunResult, SaathiKind, WeaponId } from '../core/types.ts';
 
 export const MEDAL_IDS = [
@@ -48,4 +50,16 @@ export function runFacts(overrides: Overrides = {}): RunFacts {
     hurtBy: { touch: 0, bullet: 0, sniper: 0, shell: 0, rock: 0, ...overrides.hurtBy },
     weapons: { insas: 1, lmg: 0, sniper: 0, grenade: 0, mortar: 0, bofors: 0, bayonet: 0, ...overrides.weapons },
   };
+}
+
+// Marks already retain both goals across wins. Count only story missions,
+// never infer a goal from an older save's undifferentiated star total.
+export function medalMissions(save: Pick<Save, 'marks'>) {
+  const quickMissions: number[] = [], healthyMissions: number[] = [];
+  for (const { id } of MISSIONS) {
+    const marks = save.marks[id];
+    if (marks?.quick) quickMissions.push(id);
+    if (marks?.healthy) healthyMissions.push(id);
+  }
+  return { quickMissions, healthyMissions };
 }

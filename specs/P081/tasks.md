@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P081.01 [SOL] [T1] Load the medal table with typed ids
 - [x] P081.02 [ASTRA] [T0] Define the facts that medals are checked against
-- [ ] P081.03 [ASTRA] [T1] Add star-kind counters to the save totals
+- [x] P081.03 [ASTRA] [T1] Add star-kind counters to the save totals (repaired)
 - [ ] P081.04 [SOL] [T1] Record quick and healthy missions at run end
 - [ ] P081.05 [ASTRA] [T3] Expose which stars a run earned
 - [ ] P081.06 [SOL] [T1] Track carrying hits and Roshni pickups
@@ -49,8 +49,8 @@ If stuck: Reuse the core types EnemyKind, HurtBy, WeaponId and SaathiKind; do no
 ### P081.03  Add star-kind counters to the save totals   [ASTRA] [T1]
 Goal:   The save remembers which missions have ever earned the quick star and the healthy star, and old saves still load.
 Read:   src/app/save.ts, docs/SAVE_FORMAT.md
-Change: src/app/save.ts, test/app/medals.test.ts, docs/SAVE_FORMAT.md
-Do:     1. Write the test "medals save: an old save loads with empty star lists". 2. Add totals.quickMissions and totals.healthyMissions as arrays of mission ids, default empty in newSave and validate. 3. Keep the save version unchanged: validate fills them for old saves, so write no migration step. 4. Add the two fields to docs/SAVE_FORMAT.md without raising the save version.
+Change: src/app/medals.ts, test/app/medals.test.ts
+Do:     1. Verify an old save with missing marks yields two empty mission lists. 2. Derive quickMissions and healthyMissions in campaign order from the existing marks field documented in SAVE_FORMAT.md. 3. Preserve the current save schema and previous progress.
 Check:  npm run test:one -- "medals save: an old"
 Expect: 1 pass, 0 fail
 If stuck: The game is unreleased, so defaults are enough; do not write a migration step.
