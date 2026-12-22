@@ -80,6 +80,7 @@ export function floor(width: number, depth: number): Mesh {
 
 export function scatter(width: number, depth: number): Mesh {
   const pos: number[] = [], colors: number[] = [], indices: number[] = [];
+  const pebbles: number[] = [];
   const color = new Color();
   const cap = new Color(), frost = new Color(0xbac8d0);
   const count = Math.min(2700, Math.ceil((width + 6) * (depth + 6) * 1.8));
@@ -103,6 +104,7 @@ export function scatter(width: number, depth: number): Mesh {
         const dust = snow * smooth(.32 + .78 * (dx + .34 * dz) / r);
         cap.copy(color).multiplyScalar(.82 + .28 * hash(i, k + 97)).lerp(frost, dust);
         colors.push(color.r * .22, color.g * .22, color.b * .22, cap.r, cap.g, cap.b);
+        pebbles.push(1, 1);
         const j = start + k * 2, m = start + (k + 1) % 5 * 2;
         indices.push(j, m, j + 1, m, m + 1, j + 1);
       }
@@ -118,6 +120,7 @@ export function scatter(width: number, depth: number): Mesh {
         pos.push(bx - dz * .012, y, bz + dx * .012, bx + dz * .012, y, bz - dx * .012,
           bx + r * dx * 1.25 - .035, y + .045 + hash(k, i) * .132, bz + r * dz * 1.25);
         colors.push(.07, .045, .02, .07, .045, .02, color.r, color.g, color.b);
+        pebbles.push(0, 0, 0);
         indices.push(base, base + 1, base + 2);
       }
     }
@@ -125,11 +128,41 @@ export function scatter(width: number, depth: number): Mesh {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+  geometry.setAttribute('pebble', new BufferAttribute(new Uint8Array(pebbles), 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   // Pebbles share vertices across their weathered edges. Grass blades still
   // shade as individual faces because they do not share any vertices.
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, side: DoubleSide }));
+  const material = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float pebble;\nvarying vec4 vPebble;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPebble = vec4(position, pebble);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
+      #include <common>
+      varying vec4 vPebble;
+      float mineral(vec2 p) {
+        p = fract(p * vec2(.1031, .1030));
+        p += dot(p, p.yx + 33.33);
+        return fract(p.x * p.y);
+      }
+    `).replace('#include <color_fragment>', `
+      #include <color_fragment>
+      if (vPebble.w > .5) {
+        vec2 grain = (vPebble.xz + vPebble.y * vec2(-.54, 1.)) * vec2(54., 85.);
+        float weight = 1. - smoothstep(.45, 1.35, max(length(dFdx(grain)), length(dFdy(grain))));
+        if (weight > 0.) {
+          vec2 cell = floor(grain);
+          vec2 f = smoothstep(0., 1., fract(grain));
+          float fleck = mix(mix(mineral(cell), mineral(cell + vec2(1., 0.)), f.x),
+                            mix(mineral(cell + vec2(0., 1.)), mineral(cell + 1.), f.x), f.y);
+          float mica = smoothstep(.71, .96, fleck);
+          diffuseColor.rgb *= mix(1., .88 + .21 * fleck + .12 * mica, weight);
+        }
+      }
+    `);
+  };
+  const mesh = new Mesh(geometry, material);
   mesh.name = 'Scree and grass';
   return mesh;
 }

@@ -37,3 +37,21 @@ test('valley stones: weathering varies over an exposed cap and leaves the foot d
   geometry.dispose();
   material.dispose();
 });
+
+test('valley stones: mineral detail is limited to pebbles in the shared mesh', () => {
+  const { geometry, material } = scatter(28, 36);
+  assert.ok(material instanceof MeshStandardMaterial);
+  const mask = geometry.getAttribute('pebble');
+  assert.ok(mask?.array instanceof Uint8Array);
+  assert.equal(mask.count, geometry.getAttribute('position').count);
+  assert.ok(mask.array.includes(0) && mask.array.includes(1));
+  const index = geometry.index!;
+  for (let i = 0; i < index.count; i += 3) {
+    const value = mask.getX(index.getX(i));
+    assert.equal(mask.getX(index.getX(i + 1)), value);
+    assert.equal(mask.getX(index.getX(i + 2)), value);
+  }
+  assert.equal(material.map, null);
+  geometry.dispose();
+  material.dispose();
+});
