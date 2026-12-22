@@ -45,3 +45,13 @@ The simulation budget requires a whole-run p99 below 4 ms. With `--check`, a res
 On 2026-12-22 the offline P018 build at `f8de046` ran in Chromium 156.0.8078.79 on Linux x86-64 in the cloud workspace. Five fresh private contexts at 360 × 640 received the built HTML as a local Playwright response. Navigation to the first tribute draw took 783, 1253, 894, 817 and 834 ms. The median was **834 ms** against a budget of **2000 ms**. The release run logged no timing line.
 
 These measurements include local delivery through the test harness. They exclude the three-second tribute hold and the 3D title load. Phone measurements follow the Android phase.
+
+## Weapon crowd checks on 2026-12-22
+
+Each row uses three 60-second runs of Mission 8 in Node 24.22.3 on the cloud AMD EPYC 7763, with the level-eight weapon selected, only sipahi and a limit of 200. The mean and peak counts come from the run with the lowest p99. Timings cover the rules after warm-up. They exclude rendering and phone performance.
+
+| Weapon | Peak enemies | Mean ms | p99 ms | All three p99 values in ms |
+| --- | ---: | ---: | ---: | --- |
+| INSAS | 200 | 0.501 | 2.658 | 2.658, 2.790, 2.908 |
+
+Before P031.27, p99 was 23.647, 14.968 and 29.905 ms. A CPU profile of the same crowd concentrated samples in enemy updates and separation. Reading each moving actor's radius once per step retained the pair order. Every enemy position and health value, plus the final world, matched the previous implementation for 1,890 steps with one enemy type and 290 steps with six types. Both reached 200 enemies.

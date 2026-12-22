@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.19 [SOL] [T1] Check damage is counted by weapon
 - [x] P031.20 [SOL] [T1] Check seconds-to-kill
 - [x] P031.27 [ASTRA] [T3] Avoid repeating enemy-definition lookups for every pair
-- [ ] P031.21 [ASTRA] [T5] Bench it in a crowd
+- [x] P031.21 [ASTRA] [T5] Bench it in a crowd
 - [ ] P031.22 [SOL] [T5] Look at the range pictures
 - [ ] P031.23 [SOL] [T5] Write the as-built note
 - [ ] P031.24 [SOL] [T1] Run the izzat check on new text
