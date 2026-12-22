@@ -28,7 +28,7 @@ class ContactTest {
         return List(ticks) {
             rules.step(this, input(tick))
             val draws = List(3) {
-                recent.observe(this)
+                recent.observe(this, POUCH)
                 recent.contact { feet() }
             }
             assertEquals(1, draws.toSet().size, "A paused redraw at tick $tick")
@@ -74,12 +74,12 @@ class ContactTest {
         val world = loadedWith(Weapon.SHOTGUN, 0)
         val recent = Recent(world.soldier.id)
         world.stepUntil(Input(mx = 0.5, reload = true)) {
-            recent.observe(this)
+            recent.observe(this, POUCH)
             soldier.gun!!.rounds == 2
         }
         val contact = recent.contact { name -> if (name == SHELL_FEED) world.feet() else error("Asked for $name") }
         assertEquals(Contact(SHELL_FEED, 33, world.feet()), contact)
-        assertNull(Recent(who = 99).also { it.observe(world) }.contact { world.feet() }, "Somebody else")
+        assertNull(Recent(who = 99).also { it.observe(world, POUCH) }.contact { world.feet() }, "Somebody else")
     }
 
     @Test

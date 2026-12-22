@@ -5,7 +5,6 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.*
 import app.sherdil.rules.WeaponClass
 import kotlin.math.abs
-import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -14,8 +13,6 @@ import kotlin.test.assertTrue
 
 /** How far in front of the firing grip a point is. */
 private val Point.ahead get() = -z
-
-private fun gap(a: Point, b: Point) = sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z))
 
 class SocketsTest {
     private val guns = Weapon.entries - KHUKRI
