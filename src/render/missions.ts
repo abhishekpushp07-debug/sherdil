@@ -11,19 +11,20 @@ export function locationFrame(id: number) {
   return { x: left + 4, y: rows[row]! + 4, w: 388, h: rows[row + 1]! - rows[row]! - 8 };
 }
 
-function location(c: Ctx, atlas: HTMLImageElement, id: number, x: number, y: number, w: number, h: number) {
+export function drawLocation(c: Ctx, atlas: HTMLImageElement, id: number, x: number, y: number, w: number, h: number): boolean {
   const frame = locationFrame(id);
-  if (!frame || !atlas.naturalWidth || !atlas.naturalHeight) return;
+  if (!frame || frame.x + frame.w > atlas.naturalWidth || frame.y + frame.h > atlas.naturalHeight) return false;
   const scale = Math.max(w / frame.w, h / frame.h);
   const sw = w / scale, sh = h / scale;
   c.drawImage(atlas, frame.x + (frame.w - sw) / 2, frame.y + (frame.h - sh) / 2, sw, sh, x, y, w, h);
+  return true;
 }
 
 export function briefingView(c: Ctx, atlas: HTMLImageElement, id: number): void {
   box(c, 0, 0, 720, 1280, NIGHT);
   c.save();
   c.imageSmoothingQuality = 'high';
-  location(c, atlas, id, 0, 0, 720, 325);
+  drawLocation(c, atlas, id, 0, 0, 720, 325);
   const shade = c.createLinearGradient(0, 0, 0, 325);
   shade.addColorStop(0, '#05132064');
   shade.addColorStop(.36, '#0513209e');
@@ -50,7 +51,7 @@ export function missionTile(c: Ctx, id: number, name: string, lock: string, star
   box(c, x, y, w, h, '#112735', undefined, 10);
   c.clip();
   c.globalAlpha = open ? 1 : .58;
-  location(c, atlas, id, x + 127, y, 199, h);
+  drawLocation(c, atlas, id, x + 127, y, 199, h);
   c.globalAlpha = 1;
   const shade = c.createLinearGradient(x, y, x + w, y);
   shade.addColorStop(0, open ? '#1c3b4b' : '#152d3b');

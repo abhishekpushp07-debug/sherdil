@@ -428,7 +428,7 @@ function draw(now: number): void {
   } else if (screen.at === 'result') {
     const result = screen;
     const { missionId, won } = result.summary;
-    drawReport(c, screen.summary, L, screen.unlocked);
+    drawReport(c, screen.summary, L, screen.unlocked, campaign);
     if (won && missionId === 10) wrap(L('story.end1'), 360, 750, 626, 23, '#cfd8e3');
     if (won && missionId === 20) wrap(L('story.end2'), 360, 750, 626, 23, '#cfd8e3');
     if (profile.status === 'future' || profile.status === 'unavailable') {

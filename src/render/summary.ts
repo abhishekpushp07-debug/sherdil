@@ -1,5 +1,6 @@
 import { GOLD, NIGHT, PAPER } from './cover.ts';
-import { box, line, text, type Ctx } from './draw.ts';
+import { drawLocation } from './missions.ts';
+import { box, line, text, type Ctx } from './primitives.ts';
 
 type Report = {
   title: string; headline: string; success: boolean; score: string;
@@ -9,11 +10,26 @@ type Report = {
   comparison: { label: string; value: string } | null;
 };
 
-export function drawSummary(c: Ctx, report: Report): void {
+export function drawSummary(c: Ctx, report: Report, missionId = 0, atlas?: HTMLImageElement): void {
   box(c, 0, 0, 720, 1280, NIGHT);
-  text(c, report.title, 360, 53, 25, '#afcbd5', 'center', true);
+  c.save();
+  c.imageSmoothingQuality = 'high';
+  const headerHeight = 308;
+  const illustrated = atlas && drawLocation(c, atlas, missionId, 0, 0, 720, headerHeight);
+  const shade = c.createLinearGradient(0, 0, 0, headerHeight);
+  shade.addColorStop(0, illustrated ? '#07152191' : '#183140');
+  shade.addColorStop(0.38, illustrated ? '#081825aa' : '#132936');
+  shade.addColorStop(0.72, illustrated ? '#0b1d29da' : '#0e212e');
+  shade.addColorStop(1, NIGHT);
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 720, headerHeight);
+  c.shadowColor = '#06121b';
+  c.shadowBlur = 9;
+  c.shadowOffsetY = 2;
+  text(c, report.title, 360, 53, 25, '#d0e3eb', 'center', true);
   text(c, report.headline, 360, 123, 48, report.success ? PAPER : '#ff9d83', 'center', true);
   text(c, report.score, 360, 218, 80, GOLD, 'center', true);
+  c.restore();
 
   report.stats.forEach(({ label, value }, i) => {
     const x = 36 + i * 220;

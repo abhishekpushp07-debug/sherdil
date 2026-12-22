@@ -18,7 +18,7 @@ export function goalLabel(criterion: Criterion, L: Label): string {
   }
 }
 
-export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unlocks): void {
+export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unlocks, atlas?: HTMLImageElement): void {
   const rewards = [
     ...unlocked.weapons.map(id => cardName(L('card.' + id))),
     ...unlocked.passives.map(id => cardName(L('card.' + id))),
@@ -59,5 +59,5 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
     })) ?? [],
     rewards: rewards.length ? L('reward.unlocked') + ' ' + rewards.join('  ·  ') : '',
     best: L(recordLabel) + '  ·  ' + best,
-  });
+  }, run.missionId, atlas);
 }
