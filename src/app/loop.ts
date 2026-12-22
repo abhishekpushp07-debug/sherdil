@@ -15,6 +15,7 @@ export function loopNew(): Loop {
   return { bank: 0, last: null, paused: false, speed: 1 };
 }
 
+// Render interpolation is off. Drawing the latest completed tick keeps rendering simple.
 export function loopFrame(loop: Loop, nowMs: number): { loop: Loop; ticks: number } {
   if (loop.last === null || loop.paused) return { loop: { ...loop, last: nowMs }, ticks: 0 };
   const last = Math.max(nowMs, loop.last);

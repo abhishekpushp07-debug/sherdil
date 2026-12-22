@@ -62,6 +62,8 @@ The composition functions live in `src/platform/index.ts`. The prototype uses th
 A Chromium run with a fresh profile at 360 × 640 completed Mission 1 in the tactical view using scripted keyboard inputs. The result showed three stars, 397 kills and the new LMG. After reload the mission list and briefing retained all three stars, the best kill count was 397 and the save was byte-for-byte unchanged. The separate 3D checks covered the opening animation, reduced motion and movement in Mission 1.
 
 ## What happens in one frame
+Render interpolation is off. Drawing the latest completed tick keeps the loop simple and makes the scene match the current game state.
+
 1. The browser calls the loop with the time. Time since the last frame is added to a bank (at most 0.1 s).
 2. While the bank holds 1/30 s: read the stick, call `step`, feed the events to effects and sound, clear the events.
 3. Draw the world once, then the HUD, then any overlay (cards, pause).
