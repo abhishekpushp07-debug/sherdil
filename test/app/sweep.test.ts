@@ -75,3 +75,19 @@ test('sweep rule wins: 2 of 10 fails and 3 of 10 passes', () => {
     { id: 1, kind: 'wins', before: .8, after: .2, limit: .3 },
   ]);
 });
+
+test('sweep rule time: 25 percent passes and 26 percent fails', () => {
+  const row = { ...summarise(1, []), seeds: 10, wins: 6, seconds: 100 };
+  for (const seconds of [125, 75]) {
+    const changed = { ...row, seconds };
+    assert.deepEqual(failures([changed], diffRows([row], [changed])), []);
+  }
+  for (const seconds of [126, 74]) {
+    const changed = { ...row, seconds };
+    assert.deepEqual(failures([changed], diffRows([row], [changed])),
+      [{ id: 1, kind: 'time', before: 100, after: seconds, limit: 25 }]);
+    assert.deepEqual(failures([changed], diffRows([{ ...row, seeds: 8 }], [changed])), []);
+    assert.deepEqual(failures([changed], diffRows([{ ...row, seconds: 0 }], [changed])), []);
+    assert.deepEqual(failures([changed], diffRows([], [changed])), []);
+  }
+});

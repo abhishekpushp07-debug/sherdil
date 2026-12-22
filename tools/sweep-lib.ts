@@ -159,5 +159,11 @@ export function failures(rows: readonly Row[], diffs: readonly RowDiff[]): Failu
     const before = diff?.kind === 'diff' ? diff.before.wins / diff.before.seeds : null;
     failed.push({ id: row.id, kind: 'wins', before, after: row.wins / row.seeds, limit: .3 });
   }
+  for (const diff of diffs) {
+    if (diff.kind !== 'diff' || diff.before.seeds !== diff.after.seeds) continue;
+    if (diff.secondsPercent !== null && Math.abs(diff.secondsPercent) > 25) {
+      failed.push({ id: diff.id, kind: 'time', before: diff.before.seconds, after: diff.after.seconds, limit: 25 });
+    }
+  }
   return failed;
 }
