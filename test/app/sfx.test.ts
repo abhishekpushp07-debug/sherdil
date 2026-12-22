@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { allow, loudness, play, playRecipe, RECIPES, setVolume, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
+import { allow, loudness, play, playRecipe, RECIPES, setSoundOn, setVolume, SFX_NAMES, sfxNew, type PlayTimes } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -161,4 +161,23 @@ test('sfx: zero volume makes no nodes', () => {
   setVolume(state, 'sfx', NaN);
   assert.equal(play(state, 'boom', 0), false);
   assert.deepEqual([oscillators.length, gains.length, buffers.length, players.length], [1, 1, 0, 0]);
+});
+
+test('sfx: the sound switch mutes and unmutes', () => {
+  const { context, gains, oscillators, players } = fakeAudio();
+  let factories = 0;
+  const state = sfxNew(() => { factories++; return context; });
+  setSoundOn(state, false);
+  assert.equal(state.sfx, 0);
+  assert.equal(play(state, 'fire', 0), false);
+  assert.equal(play(state, 'boom', 0), false);
+  assert.deepEqual([factories, gains.length, oscillators.length, players.length], [0, 0, 0, 0]);
+
+  setSoundOn(state, true);
+  assert.equal(state.sfx, 1);
+  assert.equal(play(state, 'fire', 0), true);
+  assert.equal(play(state, 'boom', 0), true);
+  setSoundOn(state, false);
+  assert.equal(play(state, 'tap', 100), false);
+  assert.deepEqual([factories, gains.length, oscillators.length, players.length], [1, 2, 1, 1]);
 });

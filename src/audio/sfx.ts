@@ -130,6 +130,10 @@ export function setVolume(state: SfxState, which: 'master' | 'sfx', value: numbe
   state[which] = Number.isNaN(value) ? 0 : Math.min(1, Math.max(0, value));
 }
 
+export function setSoundOn(state: SfxState, on: boolean): void {
+  setVolume(state, 'sfx', on ? 1 : 0);
+}
+
 function getContext(state: SfxState): AudioContext | null {
   if (state.attempted) return state.context;
   state.attempted = true;
