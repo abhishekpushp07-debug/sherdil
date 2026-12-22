@@ -181,3 +181,8 @@ export function fadeAlpha(elapsed: number): number {
   const t = Math.min(1, Math.max(0, elapsed / STORY_FADE_MS));
   return t * t * (3 - 2 * t);
 }
+
+export function afterResult<T>(result: { missionId: number; won: boolean }, save: Save, destination: T): T | StorySet {
+  if (!result.won) return destination;
+  return setFor({ kind: 'won', mission: result.missionId }, save) ?? destination;
+}

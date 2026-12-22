@@ -47,3 +47,5 @@ P018.12 | missing file | was: four files including the masthead placement in 8d2
 P019.10 | missing file | was: src/app/story.ts, src/web/main.ts | now: src/app/story.ts, src/web/main.ts, src/render/storyPicture.ts. Select a cinematic atlas panel for each key. Keep drawStill as a decoding fallback.
 
 P019.14 | missing file | was: src/app/story.ts | now: src/app/story.ts, src/web/main.ts. Schedule only active transitions and honor the page motion setting.
+
+P019.17 | missing file | was: src/web/main.ts, test/app/story.test.ts | now: src/web/main.ts, test/app/story.test.ts, src/app/story.ts. The step defining afterResult needs the module named in the instructions.

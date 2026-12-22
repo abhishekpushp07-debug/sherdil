@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.14 [SOL] [T5] Cross fade between cards (repaired)
 - [x] P019.15 [SOL] [T5] Play the intro before the first mission
 - [x] P019.16 [SOL] [T5] Play part two before mission 11
-- [ ] P019.17 [SOL] [T1] Play an ending after missions 10 and 20
+- [x] P019.17 [SOL] [T1] Play an ending after missions 10 and 20 (repaired)
 - [ ] P019.18 [SOL] [T5] Add the replay button to credits
 - [ ] P019.19 [SOL] [T1] Replay the whole story from credits
 - [ ] P019.20 [SOL] [T1] Ask for the chowki music track
@@ -175,7 +175,7 @@ If stuck: Starting again after the story must not ask for the same set and loop.
 ### P019.17  Play an ending after missions 10 and 20   [SOL] [T1]
 Goal:   A rule sends the first win of mission 10 or 20 through its ending card, and main.ts uses it.
 Read:   src/web/main.ts, src/app/story.ts
-Change: src/web/main.ts, test/app/story.test.ts
+Change: src/web/main.ts, test/app/story.test.ts, src/app/story.ts
 Do:     1. Write the test "story flow: endings": win 10 twice; also read main.ts and expect the text "afterResult(". 2. Add afterResult(result, save, destination) to story.ts, returning the ending set or the destination. 3. Call it in main.ts when the player leaves the result screen. 4. Show the card, mark it, then go to the destination.
 Check:  npm run test:one -- "story flow: endings"
 Expect: 1 pass, 0 fail

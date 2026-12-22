@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { cardText, cancel, fadeAlpha, STORY_FADE_MS, createStoryController, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
+import { afterResult, cardText, cancel, fadeAlpha, STORY_FADE_MS, createStoryController, markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
   type StoryCard, type StorySet, type StoryState } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
@@ -170,4 +171,17 @@ test('story flow: mission 11', () => {
   }
   assert.deepEqual(starts, [11]);
   assert.equal(setFor({ kind: 'play', mission: chosen }, save), null);
+});
+
+test('story flow: endings', () => {
+  const go = () => {};
+  const save = newSave();
+  for (const [missionId, ending] of [[10, 'end10'], [20, 'end20']] as const) {
+    const result = { missionId, won: true };
+    assert.equal(afterResult(result, save, go), ending);
+    assert.equal(afterResult(result, markStory(save, ending), go), go);
+    assert.equal(afterResult({ missionId, won: false }, save, go), go);
+  }
+  assert.equal(afterResult({ missionId: 9, won: true }, save, go), go);
+  assert.match(readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8'), /afterResult\(/);
 });

@@ -1,4 +1,4 @@
-import { createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
+import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
 import epilogueArt from '../../art/valley/epilogue.webp';
 import { startupText } from '../app/startup.ts';
 import { createTitleController } from '../app/title.ts';
@@ -246,7 +246,9 @@ function activate(btn: Btn): void {
   focus = -1;
   buttons = [];
   play('pickup');
-  btn.go();
+  const step = screen.at === 'result' ? afterResult(screen.summary, save, btn.go) : btn.go;
+  if (typeof step === 'function') step();
+  else openStory(step, btn.go);
   invalidate();
 }
 
@@ -495,8 +497,6 @@ function draw(now: number): void {
     const result = screen;
     const { missionId, won } = result.summary;
     drawReport(c, screen.summary, L, screen.unlocked, campaign);
-    if (won && missionId === 10) wrap(L('story.end1'), 360, 750, 626, 23, '#cfd8e3');
-    if (won && missionId === 20) wrap(L('story.end2'), 360, 750, 626, 23, '#cfd8e3');
     if (profile.status === 'future' || profile.status === 'unavailable') {
       text(c, L(profile.status === 'future' ? 'save.update' : `save.${profile.status}`), 360, 854, 22, GOLD, 'center');
     }
