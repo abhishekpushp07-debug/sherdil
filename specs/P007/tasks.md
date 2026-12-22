@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.13 [SOL] [T1] Make an over-budget run fail
 - [x] P007.14 [ASTRA] [T1] Add a crowded stress case
 - [x] P007.15 [SOL] [T5] Run all budget cases at once
-- [ ] P007.16 [ASTRA] [T1] Build a dummy practice range
+- [x] P007.16 [ASTRA] [T1] Build a dummy practice range
 - [ ] P007.17 [SOL] [T1] Measure one weapon at one level
 - [ ] P007.18 [SOL] [T1] Print damage per second from the command line
 - [ ] P007.19 [SOL] [T5] Record the weapon range table
