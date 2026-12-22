@@ -41,6 +41,8 @@ type LobbyOptions = {
   getSave(): Save;
   t(key: string): string;
   backdrop?: HTMLImageElement;
+  net?: Pick<Net, 'topScores'>;
+  invalidate?(): void;
 };
 
 function drawBackdrop(c: Ctx, image: HTMLImageElement | undefined): void {
@@ -80,10 +82,20 @@ function drawOffer(c: Ctx, save: Save, t: LobbyOptions['t']): number {
   return y + listHeight;
 }
 
-export function createEndlessController({ getSave, t, backdrop }: LobbyOptions): Controller {
+export function createEndlessController({ getSave, t, backdrop, net, invalidate }: LobbyOptions): Controller {
+  let rank: number | null = null;
+  let visit = 0;
   return {
-    enter() {},
-    leave() {},
+    enter() {
+      rank = null;
+      const entered = ++visit;
+      if (net) void weeklyRank(net).then(next => {
+        if (entered !== visit) return;
+        rank = next;
+        invalidate?.();
+      });
+    },
+    leave() { visit++; },
     action(content) {
       if (content === 'menu.back') return { kind: 'pop' };
       if (content === 'menu.play' && endlessOpen(getSave())) return { kind: 'push', id: 'hud' };
@@ -92,7 +104,7 @@ export function createEndlessController({ getSave, t, backdrop }: LobbyOptions):
     draw(c) {
       const save = getSave();
       const enabled = endlessOpen(save);
-      const { bestTime, rank } = lobbyView(save, null);
+      const view = lobbyView(save, rank);
       const { x, y, w, h } = recordPanel;
       drawBackdrop(c, backdrop);
       box(c, x, y, w, h, '#0b1d29f0', '#77929c', 16);
@@ -100,7 +112,7 @@ export function createEndlessController({ getSave, t, backdrop }: LobbyOptions):
       for (const [i, key] of ['endless.best', 'endless.rank'].entries()) {
         const center = x + w * (i ? 0.75 : 0.25);
         text(c, t(key), center, y + 70, 24, muted, 'center', true);
-        text(c, i ? rank : bestTime, center, y + 136, 52, GOLD, 'center', true);
+        text(c, i ? view.rank : view.bestTime, center, y + 136, 52, GOLD, 'center', true);
       }
       const offerBottom = drawOffer(c, save, t);
       text(c, t(enabled ? 'brief.endless' : 'home.endless.locked'), VIEW.w / 2,
@@ -137,4 +149,14 @@ export function endlessResult(save: Pick<Save, 'endlessBest'>, seconds: number) 
 export async function submitEndless(net: Pick<Net, 'submitScore'>, seconds: number): Promise<void> {
   const boards = ['endless', 'endless_week'] as const;
   await Promise.allSettled(boards.map(async board => net.submitScore(board, ENDLESS.id, seconds)));
+}
+
+export async function weeklyRank(net: Pick<Net, 'topScores'>): Promise<number | null> {
+  try {
+    await net.topScores('endless_week', ENDLESS.id);
+  } catch {
+    // The lobby still has the locally saved personal best.
+  }
+  // An anonymous public list does not identify this player.
+  return null;
 }

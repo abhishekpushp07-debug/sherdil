@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.13 [SOL] [T1] Save the run once at its end
 - [x] P072.14 [SOL] [T1] Pay one coin per two seconds (repaired)
 - [x] P072.15 [SOL] [T1] Send scores to both endless boards
-- [ ] P072.16 [SOL] [T1] Survive offline board calls and show rank
+- [x] P072.16 [SOL] [T1] Survive offline board calls and show rank (repaired)
 - [ ] P072.17 [SOL] [T1] Test the commander arrives every five minutes
 - [ ] P072.18 [ASTRA] [T1] Let the commander arrive on a full field
 - [ ] P072.19 [SOL] [T1] Test the wave interval tier table
@@ -166,7 +166,7 @@ If stuck: The server rejects values above 7200 seconds, so send the real number 
 ### P072.16  Survive offline board calls and show rank   [SOL] [T1]
 Goal:   The lobby asks for the weekly board and shows a dash when offline or refused.
 Read:   src/app/endless.ts, src/platform/net.ts, test/app/endless.test.ts
-Change: src/app/endless.ts, test/app/endless.test.ts
+Change: src/app/endless.ts, src/web/main.ts, test/app/endless.test.ts
 Do:     1. Write the test "endless: offline boards show a dash" using offlineNet, a refusal and a throw. 2. Add weeklyRank(net): call topScores for endless_week and return null for every failure. 3. On lobby enter pass its answer to lobbyView and redraw. 4. Return null on ok too, since the player's own row is found in phase 83.
 Check:  npm run test:one -- "endless: offline boards show a dash"
 Expect: 1 pass, 0 fail

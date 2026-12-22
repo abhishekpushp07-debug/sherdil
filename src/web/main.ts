@@ -775,7 +775,7 @@ const controllers: RouterState['controllers'] = {
   missions: missionList,
   brief: briefing,
   hud: idleController,
-  endless: createEndlessController({ getSave: () => save, t: L, backdrop: mountain }),
+  endless: createEndlessController({ getSave: () => save, t: L, backdrop: mountain, net: offlineNet, invalidate }),
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
   settings: createSettingsController({

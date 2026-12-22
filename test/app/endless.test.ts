@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless, submitEndless } from '../../src/app/endless.ts';
+import {
+  createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless, submitEndless, weeklyRank,
+} from '../../src/app/endless.ts';
 import { endMission, endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { recordNow } from '../../src/app/revive.ts';
 import { newSave } from '../../src/app/save.ts';
@@ -11,7 +13,7 @@ import { VIEW } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { scriptedNet } from '../../src/platform/net.ts';
+import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
 import { cardName } from '../../src/render/collection.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
@@ -120,4 +122,23 @@ test('endless: run submits all-time and weekly', async () => {
   ]);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\brunRecorded = true;[^]*?\bsubmitEndless\(offlineNet, summary\.seconds\)/);
+});
+
+test('endless: offline boards show a dash', async () => {
+  const refused = scriptedNet({ topScores: { kind: 'refused', reason: 'denied' } });
+  const publicBoard = scriptedNet({ topScores: { kind: 'ok', data: [{ place: 1, name: 'A', value: 45 }] } });
+  const thrown = { topScores() { throw new Error('unavailable'); } };
+  for (const net of [offlineNet, refused, thrown, publicBoard]) {
+    assert.equal(lobbyView(newSave(), await weeklyRank(net)).rank, '–');
+  }
+  const request = { name: 'topScores', args: ['endless_week', 21] };
+  assert.deepEqual(refused.calls, [request]);
+  assert.deepEqual(publicBoard.calls, [request]);
+  let draws = 0;
+  const lobby = createEndlessController({ getSave: newSave, t: key => key, net: publicBoard, invalidate: () => draws++ });
+  lobby.enter();
+  lobby.leave();
+  lobby.enter();
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(draws, 1);
 });
