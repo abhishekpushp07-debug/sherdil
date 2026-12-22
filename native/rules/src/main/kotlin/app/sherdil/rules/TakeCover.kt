@@ -1,0 +1,198 @@
+package app.sherdil.rules
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+/** How far a piece of cover may be from the soldier's centre to its edge for him to use it, in metres. */
+const val COVER_REACH = 0.8
+
+/** Sums of metres or radians this close are the same, so an exact edge counts wherever it lies on the map. */
+private const val ROUNDING = 1e-9
+
+/** The time to rise and to duck. */
+val PEEK_TICKS = ceil(0.2 * TICKS_PER_SECOND).toInt()
+val DUCK_TICKS = ceil(0.15 * TICKS_PER_SECOND).toInt()
+
+/** How far he steps out past high cover, in metres. */
+private const val STEP_ASIDE = 0.6
+private val SIDES = intArrayOf(0, 1, -1)
+
+/** Cover protects this far to either side of its front, in radians. */
+private const val HALF_ARC = PI / 3
+
+/** How a soldier uses cover: not at all, hidden behind it, or up to look and shoot. */
+enum class Guard { OPEN, DUCKED, PEEKING }
+
+/** How the soldier uses the piece of cover he is behind. */
+data class Shelter(
+    val cover: Long,
+    /** From him to the piece. This side is protected, wherever he looks. */
+    val heading: Double,
+    val guard: Guard,
+    /** How long he has been rising or ducking. */
+    val ticks: Int = 0,
+    /** The last foe he aimed at. */
+    val mark: Long? = null,
+    /** Which way he steps out past high cover: 1 to the right of the heading, -1 to the left, 0 not at all. */
+    val side: Int = 0,
+    /** How far he has stepped out so far. */
+    val lean: Vec2 = Vec2(0.0, 0.0),
+) {
+    internal fun digest(into: Digest) = with(into) {
+        add(cover)
+        add(heading)
+        add(guard)
+        add(ticks)
+        addOptional(mark) { add(it) }
+        add(side)
+        add(lean)
+    }
+}
+
+val Soldier.guard get() = shelter?.guard ?: Guard.OPEN
+
+/** A piece of cover close enough to use, and the direction to its nearest point, one metre long. */
+class Reach(val piece: Cover, val front: Vec2)
+
+/** The nearest piece whose edge is within reach. The lowest id wins a tie. */
+fun coverInReach(world: World, at: Vec2): Reach? {
+    var best: Cover? = null
+    var least = 0.0
+    val reach = COVER_REACH + ROUNDING
+    // Lines along two sides of the square around him cross every cell of the grid that the square touches.
+    for (side in -1..1 step 2) {
+        val y = at.y + side * reach
+        for (piece in world.grid.along(Vec2(at.x - reach, y), Vec2(at.x + reach, y))) {
+            val gap = distance(at, piece.shape.nearest(at))
+            if (gap > reach) continue
+            if (best == null || gap < least - ROUNDING || gap <= least + ROUNDING && piece.id < best.id) {
+                best = piece
+                least = gap
+            }
+        }
+    }
+    val shape = best?.shape ?: return null
+    val towards = (if (at in shape) shape.middle else shape.nearest(at)) - at
+    val length = towards.length
+    // Exactly in the middle every direction is as good. Dividing keeps a front along an axis exact.
+    return Reach(best, if (length > 0.0) Vec2(towards.x / length, towards.y / length) else forward(0.0))
+}
+
+private val Shape.middle get() = when (this) {
+    is Shape.Circle -> Vec2(x, y)
+    is Shape.Box -> Vec2(x + w / 2, y + h / 2)
+}
+
+/** The closest place in or on the shape. */
+private fun Shape.nearest(to: Vec2) = when (this) {
+    is Shape.Circle -> if (to in this) to else between(middle, to, r / distance(middle, to))
+    is Shape.Box -> Vec2(to.x.coerceIn(x, x + w), to.y.coerceIn(y, y + h))
+}
+
+/** Holding the button ducks him behind whatever is in reach, and letting go raises him. The cover then decides his stance. */
+internal fun takeCover(world: World) {
+    val soldier = world.soldier
+    val held = world.controls.aad
+    val old = soldier.shelter
+    val shelter = if (old == null) {
+        val reach = (if (held) coverInReach(world, soldier.pos) else null) ?: return
+        Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED, mark = soldier.aim.target)
+    } else old.after(held).copy(mark = soldier.aim.target ?: old.mark)
+    val ducked = shelter.guard == Guard.DUCKED
+    if (old?.guard != shelter.guard) world.events += if (ducked) Event.Ducked else Event.Peeked
+    soldier.shelter = shelter
+    soldier.change = null
+    soldier.stance = if (ducked) Stance.CROUCH else Stance.STAND
+    if (ducked) soldier.heading = shelter.heading
+}
+
+/** One more tick with the button held or not. He stays as he is until the change is complete, and a new wish counts from zero. */
+private fun Shelter.after(held: Boolean): Shelter {
+    val wish = if (held) Guard.DUCKED else Guard.PEEKING
+    return when {
+        wish == guard -> copy(ticks = 0)
+        ticks + 1 < changeTicks(wish) -> copy(ticks = ticks + 1)
+        else -> copy(guard = wish, ticks = 0)
+    }
+}
+
+private fun changeTicks(to: Guard) = if (to == Guard.PEEKING) PEEK_TICKS else DUCK_TICKS
+
+/** Takes him out past the edge of high cover while he is up, and back again while he ducks. */
+internal fun stepAside(world: World) {
+    val soldier = world.soldier
+    val shelter = soldier.shelter ?: return
+    val up = !world.controls.aad
+    val side = if (!up) 0 else if (shelter.side != 0) shelter.side else clearSide(world, shelter)
+    val left = shelter.aside(side) - shelter.lean
+    if (left.length < ROUNDING && side == shelter.side) return
+    val pace = STEP_ASIDE / changeTicks(if (up) Guard.PEEKING else Guard.DUCKED)
+    val step = if (left.length > pace) left * (pace / left.length) else left
+    val moved = slide(world, soldier.pos, step).end - soldier.pos
+    soldier.pos += moved
+    soldier.velocity += moved * TICKS_PER_SECOND.toDouble()
+    // When something blocks the way back, his place is where he stands now.
+    val stuck = !up && distance(moved, step) > ROUNDING
+    soldier.shelter = shelter.copy(side = side, lean = if (stuck) Vec2(0.0, 0.0) else shelter.lean + moved)
+}
+
+private fun Shelter.aside(side: Int): Vec2 {
+    val front = forward(heading)
+    return Vec2(-front.y, front.x) * (side * STEP_ASIDE)
+}
+
+/** The side of high cover from which he sees his last target, or else the nearest foe. 0 when no step helps. */
+private fun clearSide(world: World, shelter: Shelter): Int {
+    val piece = world.cover.find { it.id == shelter.cover } ?: return 0
+    if (piece.kind.height == CoverHeight.LOW) return 0
+    val mark = shelter.mark?.let(world::foe)?.takeIf { it.hostile }
+    return sideThatSees(world, shelter, mark) ?: sideThatSees(world, shelter, nearestHostile(world)) ?: 0
+}
+
+/** Staying where he is comes first. */
+private fun sideThatSees(world: World, shelter: Shelter, foe: Foe?): Int? {
+    if (foe == null) return null
+    val soldier = world.soldier
+    val home = soldier.pos - shelter.lean
+    for (side in SIDES) {
+        val standing = Soldier(soldier.id, slide(world, home, shelter.aside(side)).end, soldier.hp)
+        if (canSee(world, standing, foe)) return side
+    }
+    return null
+}
+
+private fun nearestHostile(world: World): Foe? {
+    var nearest: Foe? = null
+    var least = Double.MAX_VALUE
+    for (foe in world.foes) {
+        val metres = distance(world.soldier.pos, foe.pos)
+        if (metres >= least || !foe.hostile) continue
+        nearest = foe
+        least = metres
+    }
+    return nearest
+}
+
+/** Bullets never come through or round the edge of these. */
+private val CoverMaterial.hard get() = when (this) {
+    CoverMaterial.STONE, CoverMaterial.SANDBAG, CoverMaterial.EARTH, CoverMaterial.STEEL -> true
+    CoverMaterial.WOOD, CoverMaterial.TIN, CoverMaterial.ICE, CoverMaterial.THINWALL -> false
+}
+
+/** The target factor that his cover decides, or null when it leaves him as he would be in the open. */
+internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? {
+    val shelter = soldier.shelter?.takeIf { insideArc(world, soldier, from) } ?: return null
+    val piece = world.cover.find { it.id == shelter.cover } ?: return null
+    return if (shelter.guard == Guard.DUCKED && piece.kind.material.hard) 0.0 else null
+}
+
+/** Whether someone at this place faces the front of the cover or shield that this body is using. */
+fun insideArc(world: World, body: Body, from: Vec2): Boolean {
+    val toShooter = from - body.pos
+    if (toShooter.length == 0.0) return false
+    val front = when (body) {
+        is Soldier -> body.shelter?.heading
+        is Foe -> if (body.posture == Posture.SHIELD) body.heading else coverInReach(world, body.pos)?.let { headingOf(it.front) }
+    } ?: return false
+    return abs(turn(front, headingOf(toShooter))) <= HALF_ARC + ROUNDING
+}
