@@ -7,9 +7,9 @@ export function masthead(c: Ctx, title: string, operation: string): void {
   shade.addColorStop(0, '#04131fee');
   shade.addColorStop(0.12, '#0916269c');
   shade.addColorStop(0.25, '#0c172200');
-  shade.addColorStop(0.43, '#08152100');
-  shade.addColorStop(0.58, '#071521e8');
-  shade.addColorStop(0.76, '#071521');
+  shade.addColorStop(0.50, '#08152100');
+  shade.addColorStop(0.71, '#071521e8');
+  shade.addColorStop(0.83, '#071521');
   shade.addColorStop(1, '#091a28');
   c.fillStyle = shade;
   c.fillRect(0, 0, 720, 1280);
@@ -31,7 +31,7 @@ export function masthead(c: Ctx, title: string, operation: string): void {
   c.restore();
 
   c.save();
-  c.translate(360, 716);
+  c.translate(360, 897);
   line(c, -96, 0, -20, 0, '#ebbf7fbe', 2);
   line(c, 20, 0, 96, 0, '#ebbf7fbe', 2);
   c.fillStyle = GOLD;

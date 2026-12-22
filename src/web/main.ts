@@ -1,3 +1,4 @@
+import { createTitleController } from '../app/title.ts';
 import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from '../app/tribute.ts';
 import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
@@ -42,7 +43,7 @@ import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
 import campaignArt from '../../art/valley/missions.webp';
 import { briefingView, chapter, missionTile } from '../render/missions.ts';
-import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
+import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawPrologue } from '../render/prologue.ts';
 import prologueArt from '../../art/valley/prologue.webp';
 import { drawReport, goalLabel } from './report.ts';
@@ -88,6 +89,7 @@ function syncLanguage(): void {
 syncLanguage();
 const i18n = createI18n(STRINGS, readLang(save.lang), key => console.warn('Missing translation', key));
 const L = i18n.t;
+const title = createTitleController(L);
 i18n.onChange(lang => {
   if (inspected) {
     document.documentElement.lang = ['hi-Latn', 'hi', 'en'][lang]!;
@@ -374,7 +376,7 @@ function draw(now: number): void {
   if (screen.at !== 'title' && !world) valley.dismiss();
   box(c, 0, 0, VIEW.w, VIEW.h, '#1c2733');
   if (screen.at === 'title') {
-    if (!valley.title(c, L('app.title'), L('app.operation'), now)) drawCover(c, L('app.title'), L('app.operation'));
+    title.draw(c, reducedMotion?.matches ? 0 : now / 1000, valley.title(c, now));
     const returning = save.seen.includes('story.intro') || save.totals.runs > 0 || wonIds(save).length > 0;
     const width = returning ? 272 : 418;
     const story = (): void => { screen = { at: 'story', line: 1 }; };
@@ -558,6 +560,7 @@ let meter = meterNew();
 let loop = loopNew();
 // Static screens repaint on demand. Multiple events before a frame share one redraw.
 let pending = false;
+let snowTimer = 0;
 function invalidate(): void {
   if (pending) return;
   pending = true;
@@ -654,6 +657,12 @@ function frame(now: number): void {
   const btn = buttons[focus];
   if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
   c.restore();
+  if (screen.at === 'title' && !pageAway && !reducedMotion?.matches && !snowTimer) {
+    snowTimer = window.setTimeout(() => {
+      snowTimer = 0;
+      if (screen.at === 'title' && !route && !pageAway) invalidate();
+    }, 50);
+  }
   if (screen.at === 'play' && (world?.status === 'playing' || pick >= 0)) invalidate();
 }
 

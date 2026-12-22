@@ -35,3 +35,5 @@ P016.23 | missing file | was: persistence is local to src/web/main.ts | now: int
 P017.01 | missing file | was: src/core/data/strings.ts, test/app/settings.test.ts | now: include design/data.json so the new settings labels appear in the exported design.
 
 P018.06 | missing file | was: src/app/credits.ts | now: src/app/credits.ts, src/web/main.ts. Refresh the lamp after the screen stops fading.
+
+P018.12 | missing file | was: src/app/title.ts, src/web/main.ts | now: src/app/title.ts, src/web/main.ts, src/web/valley.ts, src/render/valley/masthead.ts. Keep the 3D pass beneath snow without drawing a settled 3D frame repeatedly. Use the HUD-free map when WebGL is unavailable.

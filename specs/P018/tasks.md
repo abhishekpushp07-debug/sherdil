@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.09 [SOL] [T1] Let world drawing hide the HUD
 - [x] P018.10 [SOL] [T1] Drift the title camera slowly
 - [x] P018.11 [SOL] [T1] Make falling snow from time alone
-- [ ] P018.12 [SOL] [T5] Draw the snowy scene behind the title
+- [x] P018.12 [SOL] [T5] Draw the snowy scene behind the title (repaired)
 - [ ] P018.13 [SOL] [T5] Keep the title words readable
 - [ ] P018.14 [SOL] [T5] Wire the play button
 - [ ] P018.15 [SOL] [T1] Wire the title language button
@@ -130,7 +130,7 @@ If stuck: The remainder of a negative number is negative in JavaScript, so keep 
 ### P018.12  Draw the snowy scene behind the title   [SOL] [T5]
 Goal:   The title shows the drifting map with falling snow behind its words and buttons.
 Read:   src/app/title.ts, src/render/draw.ts, src/app/screens.ts
-Change: src/app/title.ts, src/web/main.ts
+Change: src/app/title.ts, src/web/main.ts, src/web/valley.ts, src/render/valley/masthead.ts
 Do:     1. Add the title controller and a background draw using drawWorld with showHud false. 2. Draw the flakes over the map as small white discs, then the design elements on top. 3. Register it in main.ts in place of the prototype title drawing.
 Check:  LOOK: after npm run build open out/sher-choti.html and pass the tribute; snow falls over the map behind the title words and buttons.
 Expect: moving snow, no enemies, title on top

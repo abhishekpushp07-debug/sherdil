@@ -6,7 +6,6 @@ import { release } from '../render/valley/release.ts';
 import { missionScene } from '../render/valley/mission.ts';
 import { overlay } from '../render/valley/overlay.ts';
 import { establish } from '../render/valley/portrait.ts';
-import { masthead } from '../render/valley/masthead.ts';
 import type { Ctx } from '../render/primitives.ts';
 import dawn from '../../art/valley/dawn.webp';
 import { playFootstep, stopFootsteps } from './audio.ts';
@@ -77,6 +76,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     invalidate();
   });
   surface.addEventListener('webglcontextrestored', () => {
+    sizeDirty = true;
     drawnTick = -1;
     invalidate();
   });
@@ -95,11 +95,11 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     if (tactical) muteFootsteps();
     drawnTick = -1;
   }
-  function title(c: Ctx, name: string, operation: string, now: number): boolean {
+  function title(c: Ctx, now: number): boolean {
     if (!image.naturalWidth) return false;
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
-      if (renderer && available()) {
+      if (renderer && available() && (!titleSettled || !portrait || sizeDirty)) {
         if (field) dismiss();
         portrait ??= establish(image);
         fit(renderer);
@@ -114,9 +114,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       disabled(error);
     }
     if (available()) c.clearRect(0, 0, 720, 1280);
-    else c.drawImage(image, 435, 0, 878, 1024, 0, 0, 720, 840);
-    masthead(c, name, operation);
-    return true;
+    return available();
   }
   function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean): boolean {
     if (!playing) muteFootsteps();

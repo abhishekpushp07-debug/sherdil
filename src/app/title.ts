@@ -2,7 +2,9 @@ import { VIEW } from '../core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../core/data/missions.ts';
 import { createWorld } from '../core/sim.ts';
 import type { Vec, World } from '../core/types.ts';
-import { hash } from '../render/primitives.ts';
+import { drawWorld, fxNew } from '../render/draw.ts';
+import { masthead } from '../render/valley/masthead.ts';
+import { disc, hash, type Ctx } from '../render/primitives.ts';
 
 export function titleWorld(): World {
   return createWorld(missionById(1), 1, loadoutFor([], 0));
@@ -24,4 +26,22 @@ export function flakes(seconds: number): (Vec & { size: number })[] {
       size: 1.25 + 2.25 * hash(index, 4),
     };
   });
+}
+
+export function createTitleController(t: (key: string) => string) {
+  let fallback: World | undefined;
+  const fx = fxNew(false);
+
+  function draw(c: Ctx, seconds: number, portrait: boolean): void {
+    if (!portrait) {
+      fallback ??= titleWorld();
+      fallback.p.pos = driftPos(seconds, fallback.m.start);
+      drawWorld(c, fallback, fx, t, null, false);
+    }
+    for (const { x, y, size } of flakes(seconds)) {
+      disc(c, x, y, size * .72, size > 2.7 ? '#fcfdffac' : '#d6e8fb88');
+    }
+    masthead(c, t('app.title'), t('app.operation'));
+  }
+  return { draw };
 }
