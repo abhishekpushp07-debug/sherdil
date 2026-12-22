@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P032 Weapon: LMG: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.22 [SOL] [T5] Look at the range pictures
 - [x] P032.23 [SOL] [T5] Write the as-built note
 - [x] P032.24 [SOL] [T1] Run the izzat check on new text
-- [ ] P032.25 [SOL] [T2] Phase gate: Weapon: LMG
+- [x] P032.25 [SOL] [T2] Phase gate: Weapon: LMG
 
 ### P032.01  Check LMG numbers against the design   [SOL] [T1]
 Goal:   A test proves all eight levels of the LMG in the code equal the design table.
@@ -272,3 +274,10 @@ Do:     Capture the first rotating burst while all rounds still exist.
 Check:  LOOK: run node tools/shots.ts weapons and inspect all three sample levels.
 Expect: Five, nine and fourteen streaks are present.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/weapon-lmg.test.ts checks eight rows, trigger and flight rules, rotation, count, piercing, power modifiers, card changes and recorded damage.
+- docs/asbuilt/weapon-lmg.md records fixed and rotating results. The rotating single-target comparison meets the one-hit-per-burst table. The original level-one fixed-target check missed its threshold. P032.08 documents why the reference depends on movement.
+- The design tests verify the sound, effects, vibration, unlock, localized hint and text review. The card and compact icon and three levels of ring images were inspected.
+- docs/BASELINE.md contains the three runs with a peak of 200. None exceeded the p99 simulation budget.
