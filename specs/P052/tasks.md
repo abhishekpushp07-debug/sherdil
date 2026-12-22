@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P052.01 [SOL] [T1] Check the mission record (repaired)
-- [ ] P052.02 [SOL] [T1] Check the map is fair
+- [x] P052.02 [SOL] [T1] Check the map is fair (repaired)
 - [ ] P052.03 [SOL] [T1] Test the goal rule here
 - [ ] P052.04 [SOL] [T1] Test that the weather is clear
 - [ ] P052.05 [SOL] [T1] Test the first minute of arrivals
@@ -40,7 +40,7 @@ If stuck: Obstacles are generated from the seed 1999 x mission id; compare the g
 ### P052.02  Check the map is fair   [SOL] [T1]
 Goal:   A test proves nothing blocks the start, the goal or a box on the Chowki Bachao map.
 Read:   src/core/data/missions.ts
-Change: test/rules/mission-01.test.ts
+Change: test/rules/mission-01.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m1: map is fair". 2. Assert no solid obstacle is within 150 px of the start, any goal point, any box or any placed enemy. 3. Assert every obstacle and box lies inside the map.
 Check:  npm run test:one -- "m1: map is fair"
 Expect: 1 pass, 0 fail
