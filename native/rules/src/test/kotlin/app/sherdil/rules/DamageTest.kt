@@ -3,6 +3,7 @@ package app.sherdil.rules
 import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DamageTest {
     /** The gear table keeps its numbers inside sentences, such as "absorbs 40%; durability 170". */
@@ -573,5 +574,48 @@ class DamageTest {
         assertEquals(deaths.size + 1, (prints + byHand.fingerprint()).toSet().size)
         Rules.BASE.step(byHand, Input())
         assertEquals(listOf<Event>(Event.Lost(death = null)), byHand.events, "Nobody is blamed when no hit did it")
+    }
+
+    /** A duel in which these civilians stand about as well. */
+    private fun duelNear(vararg civilians: Vec2) = Scenario(
+        id = "village", size = Size(20.0, 20.0), soldier = Vec2(10.0, 15.0),
+        foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 5.0))),
+        civilians = civilians.mapIndexed { index, at -> ScenarioCivilian(20L + index, at) },
+    ).world(seed = 7).also { it.foes[0].hp = 1000.0 }
+
+    /** The shots the soldier fires in three seconds. */
+    private fun World.shotsFired(input: Input = Input()) = (1..90).sumOf {
+        Rules.BASE.step(this, input)
+        events.count { event -> event is Event.Shot }
+    }
+
+    @Test
+    fun `Damage · aim skips surrendered and civilians`() {
+        val world = duelNear(Vec2(4.0, 8.0))
+        assertEquals(listOf(20L to Vec2(4.0, 8.0)), world.civilians.map { it.id to it.pos })
+        world.foes[0].surrendered = true
+        for (tap in listOf(null, 5L, 20L)) {
+            assertEquals(0 to null, world.shotsFired(Input(tap = tap)) to world.soldier.aim.target, "Tapped $tap")
+        }
+        world.foes[0].surrendered = false
+        assertTrue(world.shotsFired(Input(tap = 5)) > 0, "The same man under arms is shot at")
+        world.foes[0].surrendered = true
+        assertEquals(0, world.shotsFired(Input(tap = 5)), "He stops at once when the man gives up")
+    }
+
+    @Test
+    fun `Damage · a misplaced civilian is refused`() {
+        val village = Scenario(
+            id = "village", size = Size(20.0, 20.0), soldier = Vec2(10.0, 15.0),
+            cover = listOf(ScenarioCover(CoverKind.CRATE, Shape.Box(1.0, 1.0, 2.0, 2.0), id = 1)),
+            foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 5.0))),
+        )
+        fun problems(id: Long, at: Vec2) = village.copy(civilians = listOf(ScenarioCivilian(id, at))).problems()
+        assertEquals(emptyList(), problems(20, Vec2(4.0, 8.0)))
+        assertEquals(listOf("Civilian 20 is outside the map"), problems(20, Vec2(21.0, 8.0)))
+        assertEquals(listOf("Civilian 20 starts inside cover 1"), problems(20, Vec2(2.0, 2.0)))
+        assertEquals(listOf("Duplicate id 5"), problems(5, Vec2(4.0, 8.0)))
+        assertEquals(listOf("Id 0 belongs to the soldier"), problems(0, Vec2(4.0, 8.0)))
+        assertEquals(null, village.copy(civilians = listOf(ScenarioCivilian(50, Vec2(4.0, 8.0)))).world(seed = 7).problem(), "New ids start after his")
     }
 }
