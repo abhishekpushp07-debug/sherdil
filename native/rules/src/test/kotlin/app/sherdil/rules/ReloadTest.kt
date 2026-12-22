@@ -298,4 +298,60 @@ class ReloadTest {
             assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), world.play(Input(reload = true)))
         }
     }
+
+    private fun List<Event>.warnings() = filterIsInstance<Event.LowMagazine>()
+
+    @Test
+    fun `Reload · low magazine warns once`() {
+        val world = armed(Weapon.INSAS, rounds = 20, reserve = 40)
+        val gun = world.soldier.gun!!
+        for (magazine in 1..2) {
+            while (gun.rounds > 0) {
+                val before = gun.rounds
+                val expected = if (before == 6) listOf(Event.LowMagazine(Weapon.INSAS, 5)) else emptyList()
+                val warned = world.play().warnings()
+                if (gun.rounds < before) assertEquals(expected, warned, "Magazine $magazine, from $before") else assertTrue(warned.isEmpty())
+            }
+            repeat(72) { world.play(if (it == 0) reloading else Input()) }
+            assertEquals(20, gun.rounds)
+        }
+
+        val late = armed(Weapon.INSAS, rounds = 5, reserve = 0)
+        repeat(90) { assertTrue(late.play().warnings().isEmpty(), "He starts at the line and never crosses it") }
+        assertEquals(0, late.soldier.gun!!.rounds)
+    }
+
+    @Test
+    fun `Reload · shells fired as they are loaded do not repeat the warning`() {
+        val world = armed(Weapon.SHOTGUN, rounds = 2, reserve = 30)
+        val gun = world.soldier.gun!!
+        fun shoot() = buildList {
+            do addAll(world.play()) while (none { it is Event.Shot })
+        }
+        assertEquals(listOf(Event.LowMagazine(Weapon.SHOTGUN, 1)), shoot().warnings())
+        repeat(4) {
+            world.play(reloading)
+            while (gun.rounds < 2) world.play(Input(holdFire = true))
+            val events = shoot()
+            assertTrue(Event.ReloadCancelled(Weapon.SHOTGUN) in events)
+            assertEquals(1, gun.rounds)
+            assertTrue(events.warnings().isEmpty())
+        }
+        world.play(reloading)
+        while (world.soldier.action != null) world.play(Input(holdFire = true))
+        assertEquals(5, gun.rounds)
+        val last = buildList { while (gun.rounds > 0) addAll(world.play()) }
+        assertEquals(1, last.warnings().size, "A finished reload renews it")
+    }
+
+    @Test
+    fun `Reload · a quarter of the magazine is low, but one round alone is not`() {
+        val lines = Weapon.entries.filter { it.firstMode != null }.associateWith { weapon -> (0..weapon.magazine).lastOrNull { Gun(1, weapon, it).low } }
+        val expected = mapOf(
+            Weapon.PISTOL to 3, Weapon.SMG to 8, Weapon.SHOTGUN to 1, Weapon.INSAS to 5, Weapon.AK to 7, Weapon.CARBINE to 7,
+            Weapon.LMG to 25, Weapon.DMR to 2, Weapon.SNIPER to 1, Weapon.UBGL to null, Weapon.ROCKET to null,
+        )
+        assertEquals(expected, lines)
+        assertTrue(Gun(1, Weapon.INSAS, 0).low)
+    }
 }

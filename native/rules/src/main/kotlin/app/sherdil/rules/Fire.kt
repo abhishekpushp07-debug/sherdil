@@ -1,7 +1,6 @@
 package app.sherdil.rules
 
 import kotlin.math.PI
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -9,7 +8,6 @@ private const val MOST_BLOOM = 0.6
 
 /** A gun steadies after this many shot intervals without a shot. */
 private const val CALM_INTERVALS = 1.5
-private const val LOW_MAGAZINE = 0.25
 
 /** A round that misses lands this far from the target, in metres. */
 private const val MISS_NEAR = 0.5
@@ -75,12 +73,15 @@ internal fun fire(world: World) {
         trigger(gun, held = false)
         return
     }
-    val low = floor(gun.weapon.magazine * LOW_MAGAZINE).toInt()
     trigger(gun, held = true) {
         cancelReload(world)
+        val wasLow = gun.low
         gun.rounds--
         shootAt(world, soldier, gun.weapon, foe, chance)
-        if (gun.weapon.magazine > 1 && gun.rounds == low) world.events += Event.LowMagazine(gun.weapon, low)
+        if (gun.low && !wasLow && !gun.warned) {
+            gun.warned = true
+            world.events += Event.LowMagazine(gun.weapon, gun.rounds)
+        }
         if (gun.rounds == 0) {
             gun.burstShots = 0
             world.events += Event.Dry(gun.weapon)
