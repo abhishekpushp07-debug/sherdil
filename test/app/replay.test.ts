@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newLog } from '../../src/core/replay.ts';
+import { stick } from '../../src/core/stick.ts';
 import type { PassiveId, SaathiKind, WeaponId } from '../../src/core/types.ts';
 
 test('replay: a new log is empty', () => {
@@ -21,4 +22,16 @@ test('replay: a new log is empty', () => {
   assert.deepEqual(log.loadout, { weapons: ['insas'], passives: [], saathi: [] });
   assert.throws(() => newLog(2, Infinity, loadout), /seed/);
   assert.throws(() => newLog(NaN, 1999, loadout), /mission/);
+});
+
+test('replay: stick steps', () => {
+  assert.deepEqual(stick(3, 0), { mx: 1, my: 0 });
+  assert.deepEqual(stick(1, 1), { mx: 0.6875, my: 0.6875 });
+  assert.deepEqual(stick(3, 4), { mx: 0.625, my: 0.8125 });
+  assert.deepEqual(stick(0.03, 0), { mx: 0, my: 0 });
+  assert.deepEqual(stick(-0.22, -0.03), { mx: -0.25, my: 0 });
+  assert.deepEqual(stick(-0, -0), { mx: 0, my: 0 });
+  assert.deepEqual(stick(Number.MAX_VALUE, -Number.MAX_VALUE), { mx: 0.6875, my: -0.6875 });
+  assert.deepEqual(stick(Infinity, 1), { mx: 0, my: 0 });
+  assert.deepEqual(stick(1, NaN), { mx: 0, my: 0 });
 });
