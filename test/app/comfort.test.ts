@@ -6,7 +6,7 @@ import { tr } from '../../src/core/data/strings.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import { DEFAULT_COMFORT, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
+import { blend, contrast, DEFAULT_COMFORT, mirrorX, pauseBoxes, shakeOffset } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
 import { drawHud, hudHit, hudSize } from '../../src/render/hud.ts';
 import { screenCue } from '../../src/render/navigation.ts';
@@ -95,6 +95,17 @@ test('comfort: drawWorld accepts comfort', () => {
   drawWorld(c, world, fx, key => key, null, false, undefined, calm);
   const hurt = c.getImageData(50, 50, 1, 1).data;
   assert.ok(hurt[0]! - hurt[1]! > previous[0]! - previous[1]!);
+});
+
+test('comfort: contrast black on white is 21', () => {
+  assert.equal(contrast('#000000', '#ffffff'), 21);
+  assert.equal(contrast('#fff', '#000'), 21);
+  assert.equal(contrast('#fff', '#ffffff'), 1);
+  assert.equal(contrast('#347850', '#eac366'), contrast('#eac366', '#347850'));
+  assert.equal(blend('#000', 0.5, '#fff'), '#808080');
+  assert.equal(blend('#cf5731', 0, '#e7eef1'), '#e7eef1');
+  assert.equal(blend('#cf5731', 1, '#e7eef1'), '#cf5731');
+  assert.ok(Math.abs(contrast('#777777', '#ffffff') - 4.4781) < 0.0001);
 });
 
 test('comfort: big text is 1.15 times', () => {
