@@ -13,6 +13,7 @@ import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
 import { rescueView } from './rescue.ts';
+import { spentCases } from './spent-cases.ts';
 import { supplyView } from './supply.ts';
 import { footTracks, type FootSurface } from './tracks.ts';
 
@@ -26,6 +27,8 @@ export function missionScene(
   const player = playerView(reducedMotion, look);
   const actors = cast(look, reducedMotion);
   const effects = makeEffects(player.flash);
+  const brass = player.flash && spentCases(player.root, player.flash);
+  if (brass) scene.add(brass.mesh);
   const health = enemyHealth(world.m.maxAlive);
   const cover = missionCover(world.m);
   const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles, world.m.modifiers);
@@ -49,6 +52,7 @@ export function missionScene(
     landscape.breeze(world.tick * DT, !!m.modifiers.blizzard);
     bridge?.updateWater(world.tick);
     player.update(world, closeView);
+    brass?.update(world.tick);
     breath?.update(world.tick);
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);

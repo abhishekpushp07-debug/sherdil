@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Matrix4, Vector3 } from 'three';
+import { Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { DT } from '../../src/core/data/arsenal.ts';
+import { fireWeapons } from '../../src/core/combat.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld } from '../../src/core/sim.ts';
+import { fxNew } from '../../src/render/draw.ts';
+import { missionScene } from '../../src/render/valley/mission.ts';
 import { spentCases } from '../../src/render/valley/spent-cases.ts';
 import { release } from '../../src/render/valley/release.ts';
 
@@ -42,4 +48,38 @@ test('valley brass: casing leaves the moving receiver, tumbles in world space an
   assert.equal(pool.mesh.count, 0);
   assert.equal(pool.mesh.visible, false);
   release(pool.mesh);
+});
+
+test('valley brass: empty polls stay quiet, a drained INSAS shot ejects once and reduced motion omits the pool', () => {
+  const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+  const fx = fxNew(false);
+  const sky = { width: 1536, height: 1024 } as HTMLImageElement;
+  const view = missionScene(sky, w);
+  fireWeapons(w);
+  view.update(fx, true);
+  const mesh = view.scene.getObjectByName('Spent brass');
+  assert.ok(mesh instanceof InstancedMesh);
+  assert.equal(mesh.count, 0);
+  spawn(w, 'sipahi', { x: w.p.pos.x, y: w.p.pos.y - 200 }, 0, false);
+  w.tick++;
+  w.p.cd.insas = 0;
+  fireWeapons(w);
+  assert.ok(w.events.some(event => event.type === 'fire' && event.weapon === 'insas'));
+  w.events.length = 0;
+  view.update(fx, true);
+  assert.equal(mesh.count, 1);
+  const snapshot = mesh.instanceMatrix.array.slice();
+  view.update(fx, false);
+  assert.equal(mesh.count, 1);
+  assert.deepEqual(mesh.instanceMatrix.array, snapshot);
+  let freed = 0;
+  mesh.addEventListener('dispose', () => freed++);
+  view.dispose();
+  release(view.scene);
+  assert.equal(freed, 1);
+  const still = missionScene(sky, w, undefined, true);
+  still.update(fx);
+  assert.equal(still.scene.getObjectByName('Spent brass'), undefined);
+  still.dispose();
+  release(still.scene);
 });
