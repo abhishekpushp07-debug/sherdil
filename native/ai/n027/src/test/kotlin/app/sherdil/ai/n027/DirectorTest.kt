@@ -20,6 +20,7 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
+import app.sherdil.rules.TAPPED_HIDDEN_TICKS
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weather
@@ -613,6 +614,39 @@ class DirectorTest {
         turned.foes.reverse()
         sortFoes(turned, FakeBelow)
         assertEquals(turned.foes.map { it.id }.sorted().take(24), turned.foes.filter { !turned.isFar(it) }.map { it.id }.sorted())
+    }
+
+    @Test
+    fun `Director · a targeted far man is full`() {
+        val world = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
+        val hidden = world.stand(Vec2(200.0, 350.0))
+        val shown = world.stand(north(150.0))
+        val thinks = mutableListOf<List<Long>>()
+        val rules = Rules.BASE.with(Stage.AI) { now -> thinks += now.foes.filter { !now.isFar(it) }.map { it.id } }.withDirector(FakeBelow)
+        fun play(input: Input): List<Long> {
+            rules.step(world, input)
+            return thinks.last()
+        }
+        assertEquals(emptyList(), play(Input()))
+        assertEquals(listOf(hidden.id), play(Input(tap = hidden.id)), "He thinks in the tick of the tap")
+        assertEquals(emptyList(), play(Input()), "The tap on a man he cannot see did not last")
+
+        assertEquals(listOf(shown.id), play(Input(tap = shown.id)))
+        assertEquals(shown.id, world.soldier.aim.tapped)
+        assertEquals(listOf(shown.id), play(Input()), "He stays the soldier's choice")
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(150.0, 100.0, 100.0, 1.0))
+        repeat(TAPPED_HIDDEN_TICKS + 1) { play(Input()) }
+        assertEquals(emptyList(), play(Input()), "The choice ran out")
+
+        // The aim alone counts as well, and a target comes before any number of nearer fighters.
+        val fighters = world.threaten(Threat.FIGHTING, 30)
+        world.soldier.aim.target = hidden.id
+        sortFoes(world, FakeBelow)
+        assertFalse(world.isFar(hidden))
+        assertEquals(23, fighters.count { !world.isFar(it) })
+        hidden.surrendered = true
+        sortFoes(world, FakeBelow)
+        assertEquals(24, fighters.count { !world.isFar(it) }, "A prisoner takes no place, even under a tap")
     }
 
     private companion object {
