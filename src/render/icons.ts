@@ -215,9 +215,17 @@ function bayonetSlot(c: Ctx, size: number): void {
   line(c, 39, 62, 59, 62, light, stroke);
 }
 
-function jacket(c: Ctx): void {
+function jacket(c: Ctx, size: number): void {
+  const small = size > 0 && size <= 40;
+  const stroke = small ? slotStroke(size) : 2.2;
   shape(c, [[27, 23], [39, 19], [44, 28], [56, 28], [61, 19], [73, 23], [77, 43],
-    [71, 50], [75, 78], [67, 83], [33, 83], [25, 78], [29, 50], [23, 43]], '#59634b');
+    [71, 50], [75, 78], [67, 83], [33, 83], [25, 78], [29, 50], [23, 43]], '#59634b', brass, stroke);
+  if (small) {
+    line(c, 34, 32, 39, 44, light, stroke);
+    line(c, 66, 32, 61, 44, light, stroke);
+    shape(c, [[37, 55], [63, 55], [63, 71], [37, 71]], '#727054', brass, stroke);
+    return;
+  }
   shape(c, [[30, 51], [40, 43], [60, 43], [70, 51], [66, 74], [34, 74]], '#3c4b42');
   line(c, 30, 30, 35, 43, light, 2.4);
   line(c, 70, 30, 65, 43, light, 2.4);
@@ -300,7 +308,7 @@ function heal(c: Ctx): void {
   disc(c, 77, 63, 2.6, navy);
 }
 
-const art: Record<IconId, (c: Ctx) => void> = {
+const art: Record<IconId, (c: Ctx, size: number) => void> = {
   insas, lmg, sniper, grenade, mortar, bofors, bayonet, jacket, helmet, dawai,
   rifle: c => saathi(c, '#ffffff'), marksman: c => saathi(c, '#f1c40f'),
   gunner: c => saathi(c, '#e67e22'), medic: c => saathi(c, '#e74c3c'),
@@ -318,6 +326,6 @@ export function drawIcon(c: Ctx, id: IconId, x: number, y: number, size: number)
   plate(c);
   const slot = size > 0 && size <= 40 ? slotArt[id] : undefined;
   if (slot) slot(c, size);
-  else art[id](c);
+  else art[id](c, size);
   c.restore();
 }
