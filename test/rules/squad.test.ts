@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SAATHI_ORDER } from '../../src/core/data/arsenal.ts';
+import { updateSaathi } from '../../src/core/combat.ts';
+import { SAATHI_ORDER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -46,4 +47,23 @@ test('squad offers only unlocked kinds', () => {
   }
   assert.ok(sawUpgrade, 'a one-member squad can still upgrade');
   assert.deepEqual(world.saathi.map(({ kind }) => kind), ['rifle']);
+});
+
+function slotGap(world: World, index: number): number {
+  const slot = SAATHI_SLOTS[index]!;
+  const { pos } = world.saathi[index]!;
+  return Math.hypot(pos.x - world.p.pos.x - slot.x, pos.y - world.p.pos.y - slot.y);
+}
+
+test('squad slots', () => {
+  const world = fresh();
+  for (const kind of SAATHI_ORDER) world.saathi.push({ kind, pos: { ...world.p.pos }, cd: 0 });
+  for (let tick = 0; tick < 30; tick++) updateSaathi(world);
+
+  assert.equal(world.saathi.length, 4);
+  for (let index = 0; index < world.saathi.length; index++) {
+    assert.ok(slotGap(world, index) <= 2, `slot ${index + 1}`);
+  }
+  const positions = new Set(world.saathi.map(({ pos: { x, y } }) => `${x},${y}`));
+  assert.equal(positions.size, world.saathi.length);
 });

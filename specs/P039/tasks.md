@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P039.01 [SOL] [T1] Test the saathi join order (repaired)
 - [x] P039.02 [SOL] [T1] Test that locked saathi are never offered (repaired)
-- [ ] P039.03 [SOL] [T1] Test the four saathi slot positions
+- [x] P039.03 [SOL] [T1] Test the four saathi slot positions (repaired)
 - [ ] P039.04 [SOL] [T1] Test saathi catch up when far behind
 - [ ] P039.05 [ASTRA] [T1] Name the saathi walking speed and test it
 - [ ] P039.06 [SOL] [T1] Test that blasts cannot harm saathi
@@ -49,7 +49,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Build the wor
 ### P039.03  Test the four saathi slot positions   [SOL] [T1]
 Goal:   A test proves that after standing still each saathi sits at its own slot beside the soldier.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad slots" with four saathi pushed at the soldier position. 2. Call updateSaathi 30 times with no enemies. 3. Assert saathi number i stands within 2 pixels of the soldier plus SAATHI_SLOTS[i]. 4. Assert no two saathi share a place.
 Check:  npm run test:one -- "squad slots"
 Expect: 1 pass, 0 fail
