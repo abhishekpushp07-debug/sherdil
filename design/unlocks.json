@@ -1,1 +1,3 @@
-[]
+[
+ { "id": "insas", "icon": "insas", "title": "INSAS", "textKey": "card.insas" }
+]

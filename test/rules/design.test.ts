@@ -6,8 +6,10 @@ import effects from '../../design/effects.json' with { type: 'json' };
 import haptics from '../../design/haptics.json' with { type: 'json' };
 import soundMap from '../../design/sound-map.json' with { type: 'json' };
 import sounds from '../../design/sfx.json' with { type: 'json' };
+import unlocks from '../../design/unlocks.json' with { type: 'json' };
 import { WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import { PAL } from '../../src/render/primitives.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as { weapons: { id: string; levels: unknown[] }[]; enemies: { kind: string; hp: number }[] };
@@ -45,4 +47,12 @@ test('sound map: insas impact', () => {
 
 test('haptics: insas row', () => {
   assert.equal(haptics.find(row => row.weapon === 'insas')?.vibration, 'none');
+});
+
+test('unlocks: insas row', () => {
+  const unlock = unlocks.find(row => row.id === 'insas');
+  assert.deepEqual(unlock, { id: 'insas', icon: 'insas', title: WEAPONS.insas.name, textKey: 'card.insas' });
+  const text = STRINGS['card.insas'];
+  assert.equal(text?.length, 3);
+  assert.ok(text?.every(line => line.trim().length > 0));
 });
