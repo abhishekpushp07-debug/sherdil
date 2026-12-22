@@ -1,7 +1,7 @@
 import { BLOOM2, DT2 } from './data/index.ts';
 import { WEAPONS2 } from './data/weapons.ts';
 import { handsBusy } from './move.ts';
-import type { Soldier } from './types.ts';
+import type { Soldier, World2 } from './types.ts';
 
 type Gun = NonNullable<Soldier['gun']>;
 
@@ -23,4 +23,36 @@ export function recover(gun: Gun): void {
   // Compare whole ticks before converting the per-second recovery rate.
   if (gun.bloomIdleTicks * rpm < BLOOM2.delayIntervals * 60 / DT2) return;
   gun.bloom = Math.max(0, gun.bloom - recover * DT2);
+}
+
+function settleTicks(gun: Gun): number {
+  return Math.ceil(WEAPONS2[gun.id].settle / DT2);
+}
+
+export function updateSettle({ soldier, tick }: World2): void {
+  const { aim, gun } = soldier;
+  if (!aim) return;
+
+  const { target } = aim;
+  const alreadyUpdated = aim.settleTick === tick;
+  aim.settleTick = tick;
+  if (!gun || target === null || !canFire(soldier)) {
+    aim.settle = gun && target !== null ? settleTicks(gun) : 0;
+    delete aim.settleTarget;
+    delete aim.settleWeapon;
+    return;
+  }
+
+  if (aim.settleTarget !== target || aim.settleWeapon !== gun.id) {
+    aim.settleTarget = target;
+    aim.settleWeapon = gun.id;
+    aim.settle = settleTicks(gun);
+  }
+  if (!alreadyUpdated && aim.settle > 0) aim.settle -= 1;
+}
+
+export function ready({ soldier }: World2): boolean {
+  const { aim, gun } = soldier;
+  return Boolean(aim && gun && aim.target !== null && aim.target === aim.settleTarget
+    && gun.id === aim.settleWeapon && aim.settle === 0 && canFire(soldier));
 }

@@ -32,7 +32,13 @@ export type Soldier = Actor & {
   stepDistance?: number;
   coverBumped?: boolean;
   gun?: { id: WeaponId2; mode: FireMode2; bloom: number; cooldown: number; bloomIdleTicks?: number } | null;
-  aim?: { target: Foe['id'] | null; settle: number };
+  aim?: {
+    target: Foe['id'] | null;
+    settle: number;
+    settleTarget?: Foe['id'];
+    settleWeapon?: WeaponId2;
+    settleTick?: number;
+  };
 };
 export type Foe = Actor & {
   kind: string;

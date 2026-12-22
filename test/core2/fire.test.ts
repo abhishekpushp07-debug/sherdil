@@ -92,3 +92,59 @@ test('fire: bloom grows while firing and recovers after', async () => {
     assert.deepEqual(gun, { ...base, id });
   }
 });
+
+test('fire: settle delays the first shot', async () => {
+  const { ready, updateSettle } = await import('../../src/core2/fire.ts');
+  const world = createWorld2(range(), 7);
+  const { soldier } = world;
+  const { aim } = soldier;
+  const [first, second] = world.foes;
+  assert.ok(aim && first && second);
+
+  const tick = (expected: boolean) => {
+    updateSettle(world);
+    const remaining = aim.settle;
+    assert.equal(ready(world), expected);
+    assert.equal(ready(world), expected);
+    assert.equal(aim.settle, remaining);
+    updateSettle(world);
+    assert.equal(aim.settle, remaining);
+    step2(world, NEUTRAL);
+  };
+  const expectReadyAfter = (steps: number) => {
+    assert.equal(ready(world), false);
+    for (let step = 1; step <= steps; step++) tick(step === steps);
+    assert.equal(ready(world), true);
+  };
+
+  assert.equal(ready(world), false);
+  aim.target = first.id;
+  expectReadyAfter(11);
+  aim.target = second.id;
+  tick(false);
+  tick(false);
+  aim.target = first.id;
+  expectReadyAfter(11);
+
+  aim.target = null;
+  tick(false);
+  assert.equal(aim.settle, 0);
+  aim.target = first.id;
+  expectReadyAfter(11);
+
+  soldier.gun = { id: 'pistol', mode: 'single', bloom: 0, cooldown: 0 };
+  expectReadyAfter(6);
+
+  soldier.action = 'roll';
+  tick(false);
+  tick(false);
+  assert.equal(aim.settle, 6);
+  soldier.action = 'none';
+  expectReadyAfter(6);
+
+  soldier.gun = null;
+  tick(false);
+  assert.equal(aim.settle, 0);
+  soldier.gun = { id: 'pistol', mode: 'single', bloom: 0, cooldown: 0 };
+  expectReadyAfter(6);
+});
