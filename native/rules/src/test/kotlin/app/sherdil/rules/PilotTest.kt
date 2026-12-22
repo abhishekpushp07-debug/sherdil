@@ -126,4 +126,26 @@ class PilotTest {
         assertTrue(events.any { it is Event.Kill && it.weapon == Weapon.PISTOL })
         assertEquals(Slot.SIDE, world.soldier.hand)
     }
+
+    @Test
+    fun `Bot · an empty rifle gives way to the pistol, which is loaded exactly once`() {
+        // Thirteen rounds in reserve fill the pistol once and then everything is spent, so the fight has an end.
+        for (inside in listOf(0, 5)) {
+            val world = duel(Options(autoReload = false))
+            val soldier = world.soldier
+            soldier.gun!!.rounds = 0
+            soldier.ammo.take(Calibre.MM556, 90)
+            soldier.ammo.take(Calibre.MM9, 13)
+            soldier[Slot.SIDE]!!.rounds = inside
+            val hands = mutableListOf(soldier.hand)
+            val events = (1..600).flatMap { _ ->
+                world.play(fighter(world)).also { if (soldier.hand != hands.last()) hands += soldier.hand }
+            }
+            assertEquals(listOf(Slot.LONG0, Slot.SIDE), hands, "He draws once")
+            val reloads = events.filter { it is Event.ReloadStarted || it is Event.ReloadDone || it is Event.ReloadCancelled }
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.PISTOL), Event.ReloadDone(Weapon.PISTOL)), reloads)
+            assertEquals(inside + 13, events.count { it is Event.Shot && it.weapon == Weapon.PISTOL })
+            assertEquals(0, world.allRounds(Calibre.MM9))
+        }
+    }
 }
