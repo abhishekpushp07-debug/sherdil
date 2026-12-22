@@ -1,5 +1,6 @@
 export const DT2 = 1 / 30;
 export const SOLDIER_RADIUS = 0.35;
+export const MAX_MOVE_STEP2 = 0.1;
 export const CROUCH_TICKS2 = Math.ceil(0.25 / DT2);
 export const PRONE_TICKS2 = Math.ceil(0.6 / DT2);
 export const CLIMB_COST2 = 6;

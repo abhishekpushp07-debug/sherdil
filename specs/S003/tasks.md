@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.12 [STD] [T1] Charge more for weight (repaired)
 - [x] S003.13 [MAX] [T1] Stop at round cover
 - [x] S003.14 [MAX] [T1] Stop at box cover and walls
-- [ ] S003.15 [STD] [T1] Never tunnel through thin walls
+- [x] S003.15 [STD] [T1] Never tunnel through thin walls (repaired)
 - [ ] S003.16 [STD] [T1] Stay steady in a corner
 - [ ] S003.17 [STD] [T1] Make footsteps heard
 - [ ] S003.18 [STD] [T1] Announce stance and tiredness
@@ -167,7 +167,7 @@ If stuck: Corners must push diagonally, not snap to one axis.
 ### S003.15  Never tunnel through thin walls   [STD] [T1]
 Goal:   A sprinting soldier never passes a 0.1 metre wall from any angle.
 Read:   src/core2/move.ts
-Change: src/core2/move.ts, test/core2/move.test.ts
+Change: src/core2/move.ts, src/core2/data/index.ts, test/core2/move.test.ts
 Do:     1. Write the test "move: sprint never passes a thin wall": for 72 headings, 2 s of sprint inside a square of 0.1 m walls stays inside. 2. Split each tick movement into substeps of at most 0.1 m. 3. Resolve collisions after every substep.
 Check:  npm run test:one -- "move: sprint never passes a thin wall"
 Expect: 1 pass, 0 fail

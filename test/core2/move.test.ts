@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import { step2 } from '../../src/core2/step.ts';
+import type { Cover } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
 test('move: stances differ in four ways', async () => {
@@ -356,4 +357,79 @@ test('move: boxes stop and slide', () => {
     step2(world, NEUTRAL);
     assert.deepEqual(world.soldier.pos, { x: exitX, y: exitY });
   }
+});
+
+test('move: sprint never passes a thin wall', () => {
+  const start = { x: 30, y: 70 };
+  const left = 25;
+  const top = 65;
+  const right = 35;
+  const bottom = 75;
+  const thin = 0.1;
+  const tolerance = 1e-10;
+  const walls = [
+    { x: left - thin, y: top - thin, w: thin, h: bottom - top + 2 * thin },
+    { x: right, y: top - thin, w: thin, h: bottom - top + 2 * thin },
+    { x: left, y: top - thin, w: right - left, h: thin },
+    { x: left, y: bottom, w: right - left, h: thin },
+  ].map((shape, index): Cover => ({
+    id: index + 1, kind: 'hut_wall', height: 'wall', material: 'thinwall', hp: 250,
+    shape: { ...shape, kind: 'box' },
+  }));
+  const arena = { ...SCENARIOS.range(), soldier: start, cover: walls, items: [], foes: [] };
+
+  const free = createWorld2(arena, 7);
+  free.cover.push({
+    id: 5, kind: 'rock', height: 'high', material: 'stone', hp: 100,
+    shape: { kind: 'circle', x: 20, y: 60, r: 1 },
+  });
+  const visits = free.cover.map((piece) => {
+    const { shape } = piece;
+    const record = { count: 0 };
+    Object.defineProperty(piece, 'shape', { get: () => { record.count++; return shape; } });
+    return record;
+  });
+  const pos = free.soldier.pos;
+  let x = pos.x;
+  const distances: number[] = [];
+  Object.defineProperty(pos, 'x', {
+    get: () => x,
+    set: (next: number) => { distances.push(next - x); x = next; },
+  });
+  step2(free, { ...NEUTRAL, mx: 1, sprint: true });
+  assert.ok(distances.length >= 2);
+  assert.ok(distances.every((distance) => distance > 0 && distance <= thin + tolerance));
+  assert.ok(visits.every(({ count }) => count === distances.length));
+  assert.ok(Math.abs(x - start.x - 0.2) < tolerance);
+  assert.equal(pos.y, start.y);
+  assert.equal(free.soldier.facing, 0);
+
+  for (let heading = 0; heading < 72; heading++) {
+    const world = createWorld2(arena, 7);
+    const theta = heading * 2 * Math.PI / 72;
+    const input = { ...NEUTRAL, mx: Math.cos(theta), my: Math.sin(theta), sprint: true };
+    for (let tick = 1; tick <= 60; tick++) {
+      step2(world, input);
+      assert.equal(world.soldier.gait, 'sprint');
+      const { x, y } = world.soldier.pos;
+      assert.ok(x >= left + 0.35 - tolerance && x <= right - 0.35 + tolerance
+        && y >= top + 0.35 - tolerance && y <= bottom - 0.35 + tolerance, `Heading ${heading}, tick ${tick}`);
+      if (tick === 1) {
+        assert.ok(Math.abs(x - start.x - input.mx * 0.2) < tolerance);
+        assert.ok(Math.abs(y - start.y - input.my * 0.2) < tolerance);
+      }
+    }
+    const { x, y } = world.soldier.pos;
+    const horizontal = Math.min(x - left, right - x);
+    const vertical = Math.min(y - top, bottom - y);
+    assert.ok(Math.abs(Math.min(horizontal, vertical) - 0.35) < tolerance, `No wall contact at heading ${heading}`);
+    if (heading % 18 === 9) assert.ok(Math.abs(Math.max(horizontal, vertical) - 0.35) < tolerance);
+    assert.equal(world.tick, 60);
+  }
+
+  const overlap = createWorld2(arena, 7);
+  overlap.soldier.pos.x = left + 0.1;
+  step2(overlap, NEUTRAL);
+  assert.ok(Math.abs(overlap.soldier.pos.x - left - 0.35) < tolerance);
+  assert.equal(overlap.soldier.pos.y, start.y);
 });
