@@ -51,6 +51,8 @@ fun targetFactor(world: World, shooter: Body, target: Body) = targetFactor(world
 /** Without a number for peeking, a man who peeks counts for whatever else he does. */
 private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Double?): Double {
     if (!lineOfSight(world, shooter.pos, shooter.eyes, target.pos, target.eyes)) return 0.0
+    // Cover that hides the shooter from his target also stops his own shot. On a slope that can happen to a standing man too.
+    if (!lineOfSight(world, target.pos, target.eyes, shooter.pos, shooter.eyes)) return 0.0
     val toShooter = shooter.pos - target.pos
     if (target is Foe) {
         if (target.posture == Posture.SHIELD && toShooter.length > 0.0 &&

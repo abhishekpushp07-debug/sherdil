@@ -98,4 +98,15 @@ class FireTest {
         assertTrue(shots(70.0, change = crossing) > 0)
         assertEquals(0, shots(78.0, change = crossing))
     }
+
+    @Test
+    fun `Fire · he watches from behind a wall and fires when he rises`() {
+        val world = lane()
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(19.0, 99.0, 2.0, 0.4))
+        world.soldier.stance = Stance.CROUCH
+        assertEquals(emptyList(), world.shots(40))
+        assertEquals(listOf(5L), world.visible)
+        val shots = world.shots(40) { Input(stance = Stance.STAND) }
+        assertEquals(CROUCH_TICKS + 10, shots.firstOrNull())
+    }
 }
