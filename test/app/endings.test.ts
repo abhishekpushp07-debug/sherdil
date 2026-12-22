@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canSkip, flagPose, soldierPoint } from '../../src/app/endings.ts';
+import recipes from '../../design/sfx.json' with { type: 'json' };
+import { canSkip, flagBands, flagPose, GROUND_Y, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { play, SFX } from '../../src/web/audio.ts';
 
 test('flag: unfold takes two seconds', () => {
   assert.deepEqual(flagPose(-1), { walk: 0, pole: 0, cloth: 0, done: false });
@@ -25,4 +27,72 @@ test('flag: soldier walks to the top', () => {
   const summit = soldierPoint(3);
   assert.deepEqual(summit, { x: 320, y: 560 });
   for (const time of [3.1, 4.5, 6.5, 8, 9]) assert.deepEqual(soldierPoint(time), summit);
+});
+
+test('flag: one long tone', t => {
+  const crossings = [];
+  for (let i = 1; i <= 80; i++) if (toneDue((i - 1) / 10, i / 10)) crossings.push(i / 10);
+  assert.deepEqual(crossings, [4.5]);
+  assert.equal(toneDue(4.4, 4.7), true);
+  assert.equal(toneDue(4.7, 4.5), false);
+  assert.equal(toneDue(4.5, 4.5), false);
+
+  const recipe = recipes.find(({ name }) => name === 'tiranga');
+  assert.ok(recipe);
+  const { wave, from, to, secs, gain } = recipe;
+  assert.deepEqual(SFX.tiranga, { wave, from, to, secs, gain });
+  const node = { connect() {}, disconnect() {} };
+  const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+  let starts = 0;
+  const context = {
+    state: 'running', currentTime: 0, destination: {},
+    createDynamicsCompressor: () => ({ ...node, threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} }),
+    createGain: () => ({ ...node, gain: { ...param } }),
+    createOscillator: () => ({ ...node, frequency: { ...param }, start() { starts++; }, stop() {} }),
+  };
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
+  Object.defineProperty(globalThis, 'AudioContext', { configurable: true, value: function () { return context; } });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'AudioContext', original);
+    else Reflect.deleteProperty(globalThis, 'AudioContext');
+  });
+  play('tiranga');
+  assert.equal(starts, 1);
+});
+
+test('flag: saffron on top and upright', () => {
+  for (const time of [0, 3, 4.4, 4.5]) assert.deepEqual(flagBands(time), []);
+  for (const [time, width, bandHeight] of [[5.5, 117, 26], [6.5, 234, 52], [9, 234, 52]] as const) {
+    assert.deepEqual(flagBands(time), [
+      { colour: 'saffron', x: 360, y: 238, w: width, h: bandHeight },
+      { colour: 'white', x: 360, y: 238 + bandHeight, w: width, h: bandHeight },
+      { colour: 'green', x: 360, y: 238 + 2 * bandHeight, w: width, h: bandHeight },
+    ]);
+    assert.equal(width / (3 * bandHeight), 3 / 2);
+  }
+  for (let tick = 46; tick <= 80; tick++) {
+    const [saffron, white, green] = flagBands(tick / 10);
+    assert.ok(saffron && white && green);
+    assert.ok(saffron.y < white.y && white.y < green.y);
+    assert.equal(saffron.x, 360);
+    assert.equal(white.x, saffron.x);
+    assert.equal(green.x, saffron.x);
+  }
+});
+
+test('flag: cloth never touches the ground', () => {
+  assert.equal(GROUND_Y, 560);
+  assert.equal(poleTop(3), GROUND_Y);
+  assert.equal(poleTop(3.75), 399);
+  assert.equal(poleTop(4.5), 238);
+  assert.equal(poleTop(8), 238);
+  for (let tick = 0; tick <= 80; tick++) {
+    const time = tick / 10;
+    for (const band of flagBands(time)) {
+      assert.equal(poleTop(time), 238);
+      assert.ok(band.y >= poleTop(time));
+      assert.ok(band.y + band.h < GROUND_Y);
+      assert.ok(band.y + band.h < 960);
+    }
+  }
 });
