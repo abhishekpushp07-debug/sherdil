@@ -788,6 +788,7 @@ const flag = createFlag(play, {
   },
 });
 
+const credits = createCreditsController({ t: L, getPressed, getSave: () => save });
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
@@ -799,7 +800,7 @@ const controllers: RouterState['controllers'] = {
   hud: idleController,
   endless: createEndlessController({ getSave: () => save, t: L, backdrop: mountain, net: offlineNet, invalidate }),
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
-  credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
+  credits,
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
     getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
@@ -872,6 +873,10 @@ function frame(now: number): void {
     return;
   }
   if (route && top(route.stack) === 'story') storyCards.tick(now);
+  if (route && top(route.stack) === 'credits') {
+    const roll = credits.tick((now - (route.changedAt ?? now)) / 1000);
+    if (roll && !pageAway) invalidate();
+  }
   if (!route && screen.at === 'missions') {
     route = { controllers, stack: ['home', 'missions'], changedAt: now };
     screen = { at: 'title' };
