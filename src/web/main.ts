@@ -18,7 +18,8 @@ import { PAUSE_BUTTON } from '../render/field-header.ts';
 import { drawLesson } from '../render/training.ts';
 import { drawLegend, drawPin, drawTerrain } from '../render/map.ts';
 import { drawConditions, drawIntel } from '../render/briefing.ts';
-import { chapter, missionTile } from '../render/missions.ts';
+import campaignArt from '../../art/valley/missions.webp';
+import { briefingView, chapter, missionTile } from '../render/missions.ts';
 import { drawCover, GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawPrologue } from '../render/prologue.ts';
 import prologueArt from '../../art/valley/prologue.webp';
@@ -55,6 +56,9 @@ let screen: Screen = { at: 'title' };
 const stills = new Image();
 stills.onload = stills.onerror = () => { if (screen.at === 'story') invalidate(); };
 stills.src = prologueArt;
+const campaign = new Image();
+campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief') invalidate(); };
+campaign.src = campaignArt;
 let world: World | null = null;
 let fx: Fx = fxNew(save.blood);
 let controls = createControls();
@@ -314,7 +318,7 @@ function draw(): void {
     chapter(c, L('menu.part2'), 611, chapterStars(2));
     for (const m of MISSIONS) {
       const open = unlocked(save, m.id);
-      const tile = missionTile(c, m.id, L(`m${m.id}.name`), L('menu.locked'), open ? save.stars[m.id] ?? 0 : null);
+      const tile = missionTile(c, m.id, L(`m${m.id}.name`), L('menu.locked'), open ? save.stars[m.id] ?? 0 : null, campaign);
       if (open) buttons.push({ ...tile, go: () => preview(m.id) });
     }
     button(L('menu.back'), 28, 1164, 240, 90, () => { screen = { at: 'title' }; }, '#294558');
@@ -329,11 +333,16 @@ function draw(): void {
   } else if (screen.at === 'brief') {
     const briefing = screen;
     const { mission } = screen.info;
-    box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
+    briefingView(c, campaign, mission.id);
+    c.save();
+    c.shadowColor = NIGHT;
+    c.shadowBlur = 7;
+    c.shadowOffsetY = 2;
     const marker = mission.id === ENDLESS.id ? L('app.operation') : L('brief.mission') + ' ' + String(mission.id).padStart(2, '0');
     text(c, marker, 40, 60, 25, GOLD, 'left', true);
     text(c, L(`m${mission.id}.name`), 360, 130, 46, PAPER, 'center', true);
     wrap(L(`m${mission.id}.brief`), 360, 210, 632, 25, '#c5d7df');
+    c.restore();
     const map = fitMap(mission.size, { x: 56, y: 351, w: 232, h: 344 });
     if (map) {
       drawTerrain(c, mission, map);
