@@ -28,4 +28,16 @@ class World(
 
     /** What happened during the last completed tick, in order. */
     val events = mutableListOf<Event>()
+
+    fun addFoe(kind: FoeKind, pos: Vec2, routine: Routine = Routine.Stand): Long {
+        val id = nextId++
+        foes += Foe(id, kind, pos, kind.hp, routine)
+        return id
+    }
+
+    fun addItem(itemId: String, pos: Vec2, count: Int = 1): Long {
+        val id = nextId++
+        items += Item(id, itemId, pos, count)
+        return id
+    }
 }
