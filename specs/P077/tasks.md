@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.13 [SOL] [T1] Start and stop the music clock
 - [x] P077.14 [ASTRA] [T1] Cross-fade between tracks in 1.5 seconds (repaired)
 - [x] P077.15 [SOL] [T1] Lower the music while cards are up
-- [ ] P077.16 [SOL] [T1] Choose the track for every screen
+- [x] P077.16 [SOL] [T1] Choose the track for every screen
 - [ ] P077.17 [SOL] [T1] Choose the track for every mission
 - [ ] P077.18 [ASTRA] [T1] Switch to the boss track on shield drop
 - [ ] P077.19 [SOL] [T1] Speed up the pluck when the boss weakens

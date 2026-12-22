@@ -1,0 +1,14 @@
+import type { TrackName } from '../audio/music.ts';
+
+export type ScreenTrack = TrackName | 'mission' | 'silence';
+
+const screenTracks: Readonly<Record<string, ScreenTrack>> = {
+  tribute: 'silence', title: 'chowki', story: 'chowki', home: 'chowki', missions: 'chowki', brief: 'chowki',
+  hud: 'mission', cards: 'mission', pause: 'mission', revive: 'chowki', win: 'jeet', lose: 'silence',
+  unlock: 'chowki', shop: 'chowki', medals: 'chowki', records: 'chowki', daily: 'chowki', settings: 'chowki',
+  consent: 'chowki', endless: 'chowki', flag: 'jeet', credits: 'chowki',
+};
+
+export function trackForScreen(screenId: string): ScreenTrack {
+  return Object.hasOwn(screenTracks, screenId) ? screenTracks[screenId]! : 'silence';
+}
