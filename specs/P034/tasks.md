@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P034.14 [SOL] [T1] Map the firing sound
 - [x] P034.15 [SOL] [T1] Map the impact sound
 - [x] P034.16 [SOL] [T1] Decide the vibration
-- [ ] P034.17 [SOL] [T1] Write the unlock popup row
+- [x] P034.17 [SOL] [T1] Write the unlock popup row
 - [ ] P034.18 [SOL] [T1] Write the first-time hint
 - [ ] P034.19 [SOL] [T1] Check damage is counted by weapon
 - [ ] P034.20 [SOL] [T1] Check seconds-to-kill
