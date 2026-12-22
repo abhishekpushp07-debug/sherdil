@@ -59,17 +59,22 @@ class Director : Part {
     /** The last tick lived by each far foe who is behind the others, by id. */
     internal val lived = sortedMapOf<Long, Long>()
 
+    /** Whoever was hit in the last tick, by id. */
+    internal val wounded = sortedSetOf<Long>()
+
     override fun copy() = Director().also {
         it.intensity = intensity
         it.lastFight = lastFight
         it.easedAt = easedAt
         it.lived += lived
+        it.wounded += wounded
     }
 
     override fun digest(into: Digest) = with(into) {
         add(intensity)
         add(lastFight)
         addOptional(easedAt) { add(it) }
+        addAll(wounded) { add(it) }
         addAll(lived.entries) { (id, tick) ->
             add(id)
             add(tick)
