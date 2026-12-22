@@ -22,12 +22,20 @@ export function ceremonialArms(root: Object3D, lead: boolean) {
     const grasp = lead ? smooth((time - 3.16) / .29) * smooth((4.97 - time) / .47) : 0;
     if (grasp) {
       // The top is higher than the glove before contact begins.
-      contact.set(0, .96 + .52 * smooth((time - 3.44) / .92), .016);
+      // The pole sits between the tips of the glove ridges and the thumb.
+      contact.set(-.061, .96 + .52 * smooth((time - 3.44) / .92), .056);
       chest.worldToLocal(contact);
     }
     for (const { side, upper, lower, glove, hold } of hands) {
       end.copy(hold).applyQuaternion(rifle.quaternion).add(rifle.position);
-      if (grasp && side === 1) end.lerp(contact, grasp);
+      if (lead && side === 1) {
+        glove.quaternion.identity();
+        if (grasp) {
+          end.lerp(contact, grasp);
+          // Keep the fingers stacked along the mast as the shoulders breathe.
+          glove.quaternion.slerp(rifle.getWorldQuaternion(q).invert(), grasp);
+        }
+      }
       direction.subVectors(end, upper.position);
       const d = Math.min(.614, direction.length());
       direction.normalize();
