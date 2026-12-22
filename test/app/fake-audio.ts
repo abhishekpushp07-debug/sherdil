@@ -44,13 +44,18 @@ export function fakeAudio(currentTime = 4, initialState: AudioContextState = 'ru
   const players: ReturnType<typeof playerNode>[] = [];
   const filters: ReturnType<typeof filterNode>[] = [];
   const destination = {};
-  const lifecycle = { resumes: 0 };
+  const lifecycle = { resumes: 0, suspends: 0 };
   const context = {
     currentTime, destination, sampleRate: 48_000, state: initialState,
     async resume() {
       lifecycle.resumes++;
       await Promise.resolve();
       context.state = 'running';
+    },
+    async suspend() {
+      lifecycle.suspends++;
+      await Promise.resolve();
+      context.state = 'suspended';
     },
     createBuffer(channels: number, length: number, rate: number) {
       const buffer = audioBuffer(channels, length, rate);

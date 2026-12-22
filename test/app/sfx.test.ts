@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import design from '../../design/sfx.json' with { type: 'json' };
-import { allow, loudness, play, playRecipe, RECIPES, setSoundOn, setVolume, SFX_NAMES, sfxNew, unlock, type PlayTimes } from '../../src/audio/sfx.ts';
+import { allow, loudness, play, playRecipe, RECIPES, setHidden, setSoundOn, setVolume, SFX_NAMES, sfxNew, unlock, type PlayTimes } from '../../src/audio/sfx.ts';
 import { fakeAudio } from './fake-audio.ts';
 
 test('sfx: table has forty recipes', () => {
@@ -201,4 +201,33 @@ test('sfx: unlock resumes a sleeping context once', async () => {
   await unlock(sfxNew(() => alreadyRunning.context));
   assert.equal(alreadyRunning.lifecycle.resumes, 0);
   await unlock(sfxNew(() => null));
+});
+
+test('sfx: hidden suspends and visible resumes', async () => {
+  const { context, lifecycle, oscillators } = fakeAudio();
+  let factories = 0;
+  const state = sfxNew(() => { factories++; return context; });
+  await setHidden(state, true);
+  assert.equal(play(state, 'fire', 0), false);
+  await setHidden(state, false);
+  assert.equal(factories, 0);
+
+  assert.equal(play(state, 'tap', 0), true);
+  await setHidden(state, true);
+  await setHidden(state, false);
+  assert.equal(context.state, 'suspended');
+  assert.equal(lifecycle.resumes, 0);
+  assert.equal(play(state, 'fire', 100), false);
+  assert.equal(oscillators.length, 1);
+
+  await unlock(state);
+  const hidden = setHidden(state, true);
+  const stillHidden = setHidden(state, true);
+  assert.equal(play(state, 'fire', 200), false);
+  const visible = setHidden(state, false);
+  await Promise.all([hidden, stillHidden, visible]);
+  assert.equal(factories, 1);
+  assert.deepEqual(lifecycle, { resumes: 2, suspends: 2 });
+  assert.equal(context.state, 'running');
+  assert.equal(play(state, 'fire', 200), true);
 });

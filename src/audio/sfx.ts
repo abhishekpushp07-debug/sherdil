@@ -113,18 +113,23 @@ export function playRecipe(context: BaseAudioContext, recipe: Recipe, volume = 1
   return true;
 }
 
+type ContextTarget = 'running' | 'suspended';
+
 export type SfxState = {
   readonly makeContext: () => AudioContext | null;
   context: AudioContext | null;
   attempted: boolean;
-  resumePending: Promise<void> | null;
+  hidden: boolean;
+  unlocked: boolean;
+  transition: { target: ContextTarget; done: Promise<void> } | null;
   times: PlayTimes;
   master: number;
   sfx: number;
 };
 
 export function sfxNew(makeContext: () => AudioContext | null): SfxState {
-  return { makeContext, context: null, attempted: false, resumePending: null, times: {}, master: 1, sfx: 1 };
+  return { makeContext, context: null, attempted: false, hidden: false, unlocked: false, transition: null,
+    times: {}, master: 1, sfx: 1 };
 }
 
 export function setVolume(state: SfxState, which: 'master' | 'sfx', value: number): void {
@@ -146,17 +151,36 @@ function getContext(state: SfxState): AudioContext | null {
   return state.context;
 }
 
-export function unlock(state: SfxState): Promise<void> {
-  const context = getContext(state);
-  if (state.resumePending) return state.resumePending;
-  if (context?.state !== 'suspended') return Promise.resolve();
+function setContextState(state: SfxState, target: ContextTarget): Promise<void> {
+  const { context, transition } = state;
+  if (!context || context.state === 'closed') return Promise.resolve();
+  if (transition?.target === target) return transition.done;
+  if (!transition && context.state === target) return Promise.resolve();
   try {
-    // The browser needs resume to start in the gesture handler.
-    state.resumePending = context.resume().catch(() => {}).finally(() => { state.resumePending = null; });
-    return state.resumePending;
+    // A pending request can still change context.state. Queue its new target
+    // through Web Audio even if the current value already matches.
+    const request = target === 'running' ? context.resume() : context.suspend();
+    const done = request.catch(() => {}).finally(() => {
+      if (state.transition?.done === done) state.transition = null;
+    });
+    state.transition = { target, done };
+    return done;
   } catch {
     return Promise.resolve();
   }
+}
+
+export function unlock(state: SfxState): Promise<void> {
+  getContext(state);
+  state.unlocked = true;
+  // The browser needs the first resume to start in the gesture handler.
+  return setContextState(state, state.hidden ? 'suspended' : 'running');
+}
+
+export function setHidden(state: SfxState, hidden: boolean): Promise<void> {
+  state.hidden = hidden;
+  if (!hidden && !state.unlocked) return Promise.resolve();
+  return setContextState(state, hidden ? 'suspended' : 'running');
 }
 
 function isSfxName(name: string): name is SfxName {
@@ -166,7 +190,7 @@ function isSfxName(name: string): name is SfxName {
 export function play(
   state: SfxState, name: string, nowMs: number, position?: Readonly<Vec>, listener?: Readonly<Vec>,
 ): boolean {
-  if (!isSfxName(name)) return false;
+  if (state.hidden || !isSfxName(name)) return false;
   const attenuation = position && listener ? loudness(Math.hypot(position.x - listener.x, position.y - listener.y)) : 1;
   const volume = state.master * state.sfx * attenuation;
   if (volume === 0) return false;
