@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.14 [SOL] [T1] Map dev keys to speeds
 - [x] P011.15 [SOL] [T1] Prove the tick count at 60 Hz
 - [x] P011.16 [SOL] [T1] Prove the tick count at 144 Hz
-- [ ] P011.17 [SOL] [T1] Prove the tick count at 30 Hz
+- [x] P011.17 [SOL] [T1] Prove the tick count at 30 Hz
 - [ ] P011.18 [SOL] [T1] Prove a two second stall
 - [ ] P011.19 [SOL] [T5] Move one tick into its own function
 - [ ] P011.20 [SOL] [T5] Run the prototype on the new loop

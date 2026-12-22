@@ -129,3 +129,7 @@ test('loop: 60 Hz gives 30 ticks', () => {
 test('loop: 144 Hz gives 30 ticks', () => {
   assert.equal(oneSecond(loopNew(), 144).ticks, 30);
 });
+
+test('loop: 30 Hz gives 30 ticks', () => {
+  assert.equal(oneSecond(loopNew(), 30).ticks, 30);
+});
