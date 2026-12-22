@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { drawPause, pauseAreas, pauseHit, pauseToggleBoxes } from '../../src/app/pause-view.ts';
+import { pauseStep } from '../../src/app/pause.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
@@ -67,4 +68,23 @@ test('pause: taps map to buttons', () => {
   assert.deepEqual(pauseToggleBoxes(), {
     sound: { x: 160, y: 830, w: 200, h: 50 }, music: { x: 360, y: 830, w: 200, h: 50 },
   });
+});
+
+test('pause: restart asks once', () => {
+  const paused = { kind: 'paused' } as const;
+  assert.equal(pauseHit(paused, 360, 655), 'restart');
+  const confirm = pauseStep(paused, 'restart');
+  assert.equal(confirm.kind, 'confirm');
+  assert.deepEqual(pauseAreas(confirm).map(({ action }) => action), ['no', 'yes']);
+  assert.equal(pauseHit(confirm, 360, 545), 'no');
+  assert.equal(pauseHit(confirm, 360, 655), null);
+  assert.equal(pauseHit(confirm, 360, 765), 'yes');
+  assert.equal(pauseHit(confirm, 200, 850), null);
+  assert.deepEqual(pauseStep(confirm, 'no'), paused);
+  assert.equal(pauseHit(paused, 360, 765), 'leave');
+
+  const { ctx, labels } = drawingSpy();
+  const t = tr(2);
+  drawPause(ctx, confirm, toggles, t);
+  assert.deepEqual(labels, [t('pause.ask'), t('pause.yes'), t('pause.no')]);
 });

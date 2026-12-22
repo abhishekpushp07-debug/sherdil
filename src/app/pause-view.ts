@@ -6,7 +6,7 @@ import { SCREENS, type Box, type Element, type ScreenDef } from './screens.ts';
 
 type Translate = (key: string) => string;
 export type PauseToggles = { readonly sound: boolean; readonly music: boolean };
-export type PauseAction = 'resume' | 'restart' | 'leave' | keyof PauseToggles;
+export type PauseAction = 'resume' | 'restart' | 'leave' | 'yes' | 'no' | keyof PauseToggles;
 type PauseArea = { readonly action: PauseAction; readonly box: Box };
 
 const design = SCREENS.find(({ id }) => id === 'pause');
@@ -31,6 +31,9 @@ const leave = element('pause.leave');
 const row = element('sound / music toggles');
 const secondary = section(title, restart, leave);
 const primary = section(resume);
+const confirmTitle = { ...title, content: 'pause.ask' };
+const confirmSecondary = section(confirmTitle, { ...leave, content: 'pause.yes' });
+const confirmPrimary = section({ ...resume, content: 'pause.no' });
 
 const toggleBoxes = {
   sound: { x: row.x, y: row.y, w: row.w / 2, h: row.h },
@@ -47,8 +50,10 @@ function area(action: PauseAction, { x, y, w, h }: Box): PauseArea {
 
 const pausedAreas = [area('resume', resume), area('restart', restart), area('leave', leave),
   area('sound', toggleBoxes.sound), area('music', toggleBoxes.music)];
+const confirmAreas = [area('no', resume), area('yes', leave)];
 
 export function pauseAreas(state: PauseState): readonly PauseArea[] {
+  if (state.kind === 'confirm') return confirmAreas;
   return state.kind === 'paused' ? pausedAreas : [];
 }
 
@@ -72,7 +77,7 @@ function toggleLabel(action: keyof PauseToggles): Element {
 const toggleLabels = section(toggleLabel('sound'), toggleLabel('music'));
 
 export function drawPause(c: Ctx, state: PauseState, toggles: PauseToggles, t: Translate): void {
-  if (state.kind === 'running' || state.kind === 'confirm') return;
+  if (state.kind === 'running') return;
   c.save();
   c.fillStyle = state.kind === 'countdown' ? '#07111c40' : '#07111ca0';
   c.fillRect(0, 0, VIEW.w, VIEW.h);
@@ -81,15 +86,20 @@ export function drawPause(c: Ctx, state: PauseState, toggles: PauseToggles, t: T
     if (number !== null) text(c, String(number), VIEW.w / 2, VIEW.h / 2, 160, '#fff', 'center', true);
   } else {
     box(c, panel.x, panel.y, panel.w, panel.h, '#102330f5', '#6e83928c', 22);
-    drawScreen(c, secondary, t, { palette, heading: title.content });
-    drawScreen(c, primary, t, { palette: primaryPalette });
-    for (const { x, y, w, h } of Object.values(toggleBoxes)) {
-      box(c, x + 3, y, w - 6, h, palette.row, palette.rowEdge, 10);
+    if (state.kind === 'confirm') {
+      drawScreen(c, confirmSecondary, t, { palette, heading: confirmTitle.content });
+      drawScreen(c, confirmPrimary, t, { palette: primaryPalette });
+    } else {
+      drawScreen(c, secondary, t, { palette, heading: title.content });
+      drawScreen(c, primary, t, { palette: primaryPalette });
+      for (const { x, y, w, h } of Object.values(toggleBoxes)) {
+        box(c, x + 3, y, w - 6, h, palette.row, palette.rowEdge, 10);
+      }
+      drawScreen(c, toggleLabels, key => {
+        const on = key === 'settings.sound' ? toggles.sound : toggles.music;
+        return `${t(key)} · ${t(on ? 'settings.on' : 'settings.off')}`;
+      }, { palette });
     }
-    drawScreen(c, toggleLabels, key => {
-      const on = key === 'settings.sound' ? toggles.sound : toggles.music;
-      return `${t(key)} · ${t(on ? 'settings.on' : 'settings.off')}`;
-    }, { palette });
   }
   c.restore();
 }

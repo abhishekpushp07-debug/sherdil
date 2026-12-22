@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.13 [ASTRA] [T5] Pause when the app goes away
 - [x] P025.14 [SOL] [T1] Keep cards safe under pause
 - [x] P025.27 [SOL] [T1] Make pause reachable by touch while choosing
-- [ ] P025.15 [SOL] [T1] Ask once before restart
+- [x] P025.15 [SOL] [T1] Ask once before restart (repaired)
 - [ ] P025.16 [SOL] [T5] Restart the mission on yes
 - [ ] P025.17 [SOL] [T5] Leave the mission with no rewards
 - [ ] P025.18 [SOL] [T1] Toggle sound inside pause
@@ -159,7 +159,7 @@ If stuck: The rules keep the choices in the world, so never roll new ones on res
 ### P025.15  Ask once before restart   [SOL] [T1]
 Goal:   Restart moves to a yes or no question, and No returns to paused.
 Read:   src/app/pause.ts, design/screens.json
-Change: src/app/pause.ts, test/app/pause.test.ts
+Change: src/app/pause-view.ts, test/app/pause-view.test.ts
 Do:     1. Write the test "pause: restart asks once": No sits at the resume box, and taps give yes or no only in confirm. 2. Restart moves to confirm; no returns to paused. 3. Draw the question pause.ask with yes and no buttons inside the same panel as before. 4. Have pauseHit return yes or no only in confirm.
 Check:  npm run test:one -- "pause: restart asks once"
 Expect: 1 pass, 0 fail
