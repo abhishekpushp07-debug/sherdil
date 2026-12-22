@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.16 [SOL] [T1] Forbid plural tricks in strings
 - [x] P015.17 [SOL] [T5] Show a Devanagari font sample (repaired)
 - [x] P015.18 [SOL] [T1] Decide whether a string overflows
-- [ ] P015.19 [SOL] [T1] Measure every screen in three languages
+- [x] P015.19 [SOL] [T1] Measure every screen in three languages
 - [ ] P015.20 [SOL] [T1] Fix every reported overflow
 - [ ] P015.21 [ASTRA] [T1] Flag words written in app code
 - [ ] P015.22 [SOL] [T1] Allow technical names
