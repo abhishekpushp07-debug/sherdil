@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P011 The game loop: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.22 [SOL] [T5] Wire the counter and dev keys
 - [x] P011.23 [SOL] [T1] Lock the old timing in a test
 - [x] P011.24 [SOL] [T5] Play one whole mission on the new loop
-- [ ] P011.25 [SOL] [T2] Phase gate: check the success list
+- [x] P011.25 [SOL] [T2] Phase gate: check the success list
 
 ### P011.01  Start the loop file and run app tests   [SOL] [T1]
 Goal:   The loop file exists with an empty new loop, proven by a named app test.
@@ -252,3 +254,10 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If a success line has no code or test behind it, add a new line instead of ticking it.
+
+## Phase evidence
+
+- `test/app/loop.test.ts` checks exactly 30 ticks per second at all three refresh rates and compares 600 uneven frames with the earlier loop. A two-second gap advances three ticks, then the next 16 ms advances none.
+- Pausing twice and resuming once preserves the clock. In Chromium a ten-second tab switch generated blur and focus. The display held at 2:58 on return and advanced to 2:57 over the next simulated second. A manually paused game stayed paused across loss of focus.
+- In developer mode only, the meter read 60 fps with scripted 60 Hz frames. Slow, fast and normal seconds showed 3:00, 2:56 and 2:55. The same keys without developer mode produced the normal 2:59, 2:58 and 2:57.
+- In the tactical view the full seeded Mission 1 run with 11 card taps reproduced the previous three stars, 397 kills and LMG. Chromium scheduled 28 oscillator and 114 buffer starts. Retry reset time and XP. Speaker output and handset speed were not measured.
