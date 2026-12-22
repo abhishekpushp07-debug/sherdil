@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.15 [SOL] [T5] Draw four saathi icons by code
 - [x] P040.16 [SOL] [T5] Place saathi icons on their cards
 - [x] P040.17 [SOL] [T1] Return saathi card numbers from the table
-- [ ] P040.18 [SOL] [T1] Add saathi number strings in three languages
+- [x] P040.18 [SOL] [T1] Add saathi number strings in three languages
 - [ ] P040.19 [SOL] [T5] Show saathi numbers on add cards
 - [ ] P040.20 [ASTRA] [T1] Emit an event when a saathi fires
 - [ ] P040.21 [SOL] [T1] Map each saathi to a sound recipe

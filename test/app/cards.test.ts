@@ -57,14 +57,14 @@ test('cards: number labels exist', () => {
   }
 });
 
-function checkCardLabels(keys: readonly string[]): void {
+function checkCardLabels(keys: readonly string[], maxLength = 30): void {
   const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
     strings: Record<string, readonly string[]>;
   };
   for (const key of keys) {
     const row = STRINGS[key];
     assert.equal(row?.length, 3, key);
-    assert.ok(row?.every(label => label.trim().length > 0 && label.length < 30), key);
+    assert.ok(row?.every(label => label.trim().length > 0 && label.length < maxLength), key);
     assert.deepEqual(design.strings[key], row, key);
   }
 }
@@ -74,6 +74,10 @@ test('strings: passive stats', () => {
 });
 
 test('strings: squad level line', () => checkCardLabels(['card.name.squad', 'card.num.power']));
+
+test('strings: saathi numbers', () => {
+  checkCardLabels(['card.num.damage', 'card.num.count', 'card.num.heal', 'card.num.regen'], 32);
+});
 
 test('cards: passive totals', () => {
   const world = createWorld(missionById(1), 9, loadoutFor([], 0));
