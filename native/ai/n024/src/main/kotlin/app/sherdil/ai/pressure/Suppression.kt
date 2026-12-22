@@ -2,6 +2,7 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.rules.Body
 import app.sherdil.rules.Event
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.between
@@ -9,9 +10,37 @@ import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
 import app.sherdil.rules.minus
+import kotlin.math.min
 
 /** A round passing this close to a man is near him, in metres. */
 private const val NEAR = 1.5
+
+/** What one round adds, and the value from which a man stays down. */
+private const val ROUND = 0.2
+private const val PINNED = 0.6
+private const val DRAIN_TICKS = 2L * TICKS_PER_SECOND
+
+/** How suppressed a man was after the last near round, and the first tick after it. */
+internal data class Strain(val value: Double, val since: Long)
+
+/** From 0 for a calm man to 1. It is empty two seconds after the last near round. */
+fun suppression(world: World, who: Long): Double {
+    val strain = Pressure.of(world).strains[who] ?: return 0.0
+    val age = (world.tick - strain.since).coerceIn(0L, DRAIN_TICKS)
+    return strain.value * (DRAIN_TICKS - age) / DRAIN_TICKS
+}
+
+fun pinned(world: World, who: Long) = suppression(world, who) >= PINNED
+
+/** Only rounds from the other side frighten a man. */
+internal fun suppress(world: World) {
+    val soldier = world.soldier.id
+    for ((who, shot) in nearRounds(world)) {
+        if ((who == soldier) == (shot.who == soldier)) continue
+        val value = min(1.0, suppression(world, who) + ROUND)
+        Pressure.of(world).strains[who] = Strain(value, world.tick + 1)
+    }
+}
 
 /** One round that passed close to one man. */
 data class NearRound(val who: Long, val shot: Event.Shot)
