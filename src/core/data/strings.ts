@@ -140,6 +140,8 @@ export const STRINGS: Record<string, Row> = {
   'app.tribute': ['Ye khel un jawano aur un begunaah logon ko yaad karke banaya hai jo wapas nahi aaye.', 'यह खेल उन जवानों और उन बेगुनाह लोगों को याद करके बनाया है जो वापस नहीं आए।', 'This game is made in memory of the soldiers and the innocent people who did not come home.'],
   'app.fiction': ['Ye kahani kaalpanik hai. Naam, jagah aur ghatnayein banayi hui hain.', 'यह कहानी काल्पनिक है। नाम, जगह और घटनाएँ बनाई हुई हैं।', 'This story is fiction. Names, places and events are invented.'],
   'credits.respect': ['Izzat ke saath banaya', 'सम्मान के साथ बनाया गया', 'Made with respect'],
+  'credits.replayFlag': ['Tiranga phir dekho', 'तिरंगा फिर देखें', 'Replay flag'],
+  'credits.replayHomecoming': ['Ghar wapsi phir dekho', 'घर वापसी फिर देखें', 'Replay homecoming'],
 
   'story.skip': ['Chhodne ke liye dabaayein', 'छोड़ने के लिए दबाए रखें', 'Hold to skip'],
   'story.next': ['Aage', 'आगे', 'Next'],
