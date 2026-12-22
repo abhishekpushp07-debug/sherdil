@@ -14,7 +14,7 @@ import { STILL_KEYS, drawStill } from '../src/render/stills.ts';
 import { ICON_IDS, drawIcon } from '../src/render/icons.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { MissionDef, ObstacleKind, PickupKind, WeaponId } from '../src/core/types.ts';
-import { PAL, box, drawEnemy, drawObstacle, drawPickup, drawPreview, drawSoldier, drawWorld, fxNew, fxStep, type Ctx } from '../src/render/draw.ts';
+import { PAL, box, drawEnemy, drawObstacle, drawPickup, drawPreview, drawSoldier, drawWorld, fxNew, fxStep, text, type Ctx } from '../src/render/draw.ts';
 import { lookFor } from '../src/render/look.ts';
 import { camera } from '../src/render/navigation.ts';
 import { drawPlan } from '../src/render/plan.ts';
@@ -93,9 +93,9 @@ function sprite(name: string, drawIt: (c: Ctx) => void, size = 200, k = 3): void
 const lookSize = 200;
 const defaultWearing = { uniform: 'jungle', gun: 'steel', helmet: 'standard' };
 const lookGroups = [
-  { category: 'uniforms', slot: 'uniform', items: shop.uniforms },
-  { category: 'guns', slot: 'gun', items: shop.guns },
-  { category: 'helmets', slot: 'helmet', items: shop.helmets },
+  { category: 'uniforms', label: 'Uniforms', slot: 'uniform', items: shop.uniforms },
+  { category: 'guns', label: 'Rifle finishes', slot: 'gun', items: shop.guns },
+  { category: 'helmets', label: 'Helmets', slot: 'helmet', items: shop.helmets },
 ] as const;
 
 function lookShot(name: string, wearing: Parameters<typeof lookFor>[0]): Canvas {
@@ -108,6 +108,33 @@ function lookShot(name: string, wearing: Parameters<typeof lookFor>[0]): Canvas 
   drawPreview(c, 0, 0, lookFor(wearing));
   savePng(cv, name);
   return cv;
+}
+
+type LookSheetRow = Readonly<{ label: string; tiles: readonly { id: string; image: Canvas }[] }>;
+
+function lookSheet(rows: readonly LookSheetRow[]): void {
+  const margin = 38, gap = 16, labelHeight = 36, rowHeight = 294, headerHeight = 100;
+  const rowWidth = (count: number) => count * (lookSize + gap) - gap;
+  const width = 2 * margin + Math.max(...rows.map(row => rowWidth(row.tiles.length)));
+  const height = headerHeight + rows.length * rowHeight + 12;
+  const cv = createCanvas(width, height);
+  const c = ctxOf(cv), native = cv.getContext('2d');
+  box(c, 0, 0, width, height, '#0f202d');
+  text(c, 'Tactical looks', margin, 52, 46, '#f5e2ba', 'left', true);
+  for (const [index, row] of rows.entries()) {
+    const y = headerHeight + index * rowHeight;
+    box(c, margin, y, width - 2 * margin, 1, '#395368');
+    text(c, row.label, margin, y + 22, 25, '#f5e2ba', 'left', true);
+    text(c, String(row.tiles.length), width - margin, y + 22, 22, '#b8c9d3', 'right');
+    const startX = Math.floor((width - rowWidth(row.tiles.length)) / 2);
+    for (const [tileIndex, tile] of row.tiles.entries()) {
+      const x = startX + tileIndex * (lookSize + gap);
+      native.drawImage(tile.image, x, y + 46);
+      box(c, x, y + 46 + lookSize, lookSize, labelHeight, '#182e3e');
+      text(c, tile.id, x + lookSize / 2, y + 46 + lookSize + labelHeight / 2, 21, '#eff4f6', 'center', true);
+    }
+  }
+  savePng(cv, 'look_sheet');
 }
 
 /** What one weapon looks like in use: the soldier in a ring of dummies, sampled during its first action. */
@@ -207,10 +234,13 @@ if (only === 'looks') {
   if (total !== 26 || lookGroups.some(({ items }) => new Set(items.map(({ id }) => id)).size !== items.length)) {
     throw new Error('Expected 26 distinct shop pictures across the three categories');
   }
-  for (const { category, slot, items } of lookGroups) {
-    for (const { id } of items) lookShot(`look_${category}_${id}`, { ...defaultWearing, [slot]: id });
-  }
+  const rows = lookGroups.map(({ category, label, slot, items }) => ({
+    label,
+    tiles: items.map(({ id }) => ({ id, image: lookShot(`look_${category}_${id}`, { ...defaultWearing, [slot]: id }) })),
+  }));
+  lookSheet(rows);
   console.log(`${total} look pictures written`);
+  console.log('out/fig/look_sheet.png');
 }
 // A tall "poster" frame for the covers: mission 10, late in the fight.
 if (only === 'all' || only === 'cover') {
