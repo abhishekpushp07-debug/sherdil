@@ -17,5 +17,8 @@
  { "enemy": "tez", "event": "fall", "sound": "kill" },
  { "enemy": "bhaari", "event": "fall", "sound": "kill_big" },
  { "enemy": "bunker", "event": "burst", "sound": "mg" },
- { "enemy": "bunker", "event": "fall", "sound": "kill_big" }
+ { "enemy": "bunker", "event": "fall", "sound": "kill_big" },
+ { "enemy": "sniper", "event": "lock", "sound": "aim" },
+ { "enemy": "sniper", "event": "shot", "sound": "rail" },
+ { "enemy": "sniper", "event": "fall", "sound": "kill" }
 ]

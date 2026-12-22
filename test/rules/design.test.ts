@@ -126,6 +126,11 @@ test('sound map: bunker', () => {
   checkSound('bunker', 'burst', 'mg', 'enemy');
   checkSound('bunker', 'fall', 'kill_big', 'enemy');
 });
+test('sound map: sniper', () => {
+  checkSound('sniper', 'lock', 'aim', 'enemy');
+  checkSound('sniper', 'shot', 'rail', 'enemy');
+  checkSound('sniper', 'fall', 'kill', 'enemy');
+});
 
 function checkVibration(weapon: string, expected: string): void {
   assert.equal(haptics.find(row => row.weapon === weapon)?.vibration, expected);
