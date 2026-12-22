@@ -114,16 +114,20 @@ function sniperSlot(c: Ctx, size: number): void {
   line(c, 59, 35, 64, 35, brass, Math.max(stroke, 7));
 }
 
+function grenadeBody(c: Ctx, width: number): void {
+  c.beginPath(); c.moveTo(39, 40); c.bezierCurveTo(29, 49, 27, 68, 36, 78);
+  c.bezierCurveTo(43, 88, 57, 88, 65, 78); c.bezierCurveTo(74, 67, 72, 49, 63, 40);
+  c.quadraticCurveTo(50, 34, 39, 40); c.closePath();
+  c.fillStyle = '#56604b'; c.fill(); c.strokeStyle = brass; c.lineWidth = width; c.stroke();
+}
+
 function grenade(c: Ctx): void {
   c.translate(0, -5);
   tilt(c, .22);
   disc(c, 66, 28, 5.5, navy, light, 2);
   box(c, 42, 26, 19, 13, steel, brass, 3);
   line(c, 50, 27, 60, 27, light, 2);
-  c.beginPath(); c.moveTo(39, 40); c.bezierCurveTo(29, 49, 27, 68, 36, 78);
-  c.bezierCurveTo(43, 88, 57, 88, 65, 78); c.bezierCurveTo(74, 67, 72, 49, 63, 40);
-  c.quadraticCurveTo(50, 34, 39, 40); c.closePath();
-  c.fillStyle = '#56604b'; c.fill(); c.strokeStyle = brass; c.lineWidth = 2.5; c.stroke();
+  grenadeBody(c, 2.5);
   c.beginPath(); c.moveTo(63, 30); c.lineTo(68, 40); c.lineTo(72, 55);
   c.strokeStyle = light; c.lineWidth = 3; c.stroke();
   for (const x of [43, 57]) {
@@ -134,6 +138,17 @@ function grenade(c: Ctx): void {
     c.beginPath(); c.moveTo(34, y); c.quadraticCurveTo(50, y + 6, 67, y);
     c.strokeStyle = brass; c.lineWidth = 1.7; c.stroke();
   }
+}
+
+function grenadeSlot(c: Ctx, size: number): void {
+  c.translate(0, -5);
+  tilt(c, .22);
+  const stroke = slotStroke(size);
+  disc(c, 66, 28, 6, navy, light, stroke);
+  shape(c, [[42, 26], [61, 26], [61, 39], [42, 39]], steel, brass, stroke);
+  grenadeBody(c, stroke);
+  c.beginPath(); c.moveTo(37, 60); c.quadraticCurveTo(51, 67, 66, 60);
+  c.strokeStyle = brass; c.lineWidth = stroke; c.stroke();
 }
 
 function mortar(c: Ctx): void {
@@ -267,7 +282,9 @@ const art: Record<IconId, (c: Ctx) => void> = {
   squad, heal,
 };
 
-const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = { insas: insasSlot, lmg: lmgSlot, sniper: sniperSlot };
+const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = {
+  insas: insasSlot, lmg: lmgSlot, sniper: sniperSlot, grenade: grenadeSlot,
+};
 
 /** Draw one icon with its top-left corner at (x, y). All measurements are relative to `size`. */
 export function drawIcon(c: Ctx, id: IconId, x: number, y: number, size: number): void {
