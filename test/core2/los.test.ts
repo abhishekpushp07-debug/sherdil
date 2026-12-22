@@ -215,3 +215,37 @@ test('los: stone and sandbags stop every round', async () => {
     assert.equal(path.blocked, !lineOfSight(world, from, 1.6, to, 1));
   }
 });
+
+test('los: wood halves a round, thin wall needs class two', async () => {
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const { bulletPath } = await import('../../src/core2/los.ts');
+  const world = createWorld2({ ...SCENARIOS.range(), cover: [], items: [], foes: [] }, 7);
+  const from = { x: 10, y: 10 };
+  const to = { x: 30, y: 10 };
+  const wall = (x: number) => ({ kind: 'box', x, y: 9, w: 1, h: 2 } as const);
+  const nearCrate = makeCover('crate', wall(12), 8);
+  const thinWall = makeCover('hut_wall', wall(16), 4);
+  const stone = makeCover('brick_wall', wall(20), 3);
+  const farCrate = makeCover('crate', { kind: 'circle', x: 24, y: 10, r: 1 }, 2);
+  const forward = (pen: number) => bulletPath(world, from, 1, to, 1, pen);
+
+  const clear = { blocked: false, scale: 1, crossed: [] };
+  assert.deepEqual(forward(1), clear);
+  world.cover = [nearCrate];
+  assert.deepEqual(forward(1), { blocked: false, scale: 0.5, crossed: [8] });
+  assert.deepEqual(bulletPath(world, from, 1.5, to, 1.5, 1), clear);
+  world.cover = [thinWall];
+  assert.deepEqual(forward(1), { blocked: true, scale: 0, crossed: [4] });
+  assert.deepEqual(forward(2), { blocked: false, scale: 0.5, crossed: [4] });
+
+  world.cover = [farCrate, nearCrate];
+  assert.deepEqual(forward(1), { blocked: false, scale: 0.25, crossed: [8, 2] });
+  world.cover = [thinWall, nearCrate];
+  assert.deepEqual(forward(2), { blocked: false, scale: 0.25, crossed: [8, 4] });
+  world.cover = [farCrate, stone, thinWall, nearCrate];
+  const before = structuredClone(world);
+  assert.deepEqual(forward(1), { blocked: true, scale: 0, crossed: [8, 4] });
+  assert.deepEqual(forward(2), { blocked: true, scale: 0, crossed: [8, 4, 3] });
+  assert.deepEqual(bulletPath(world, to, 1, from, 1, 2), { blocked: true, scale: 0, crossed: [2, 3] });
+  assert.deepEqual(world, before);
+});

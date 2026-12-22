@@ -87,6 +87,7 @@ export type CoverKind = keyof typeof COVER_KINDS;
 
 // The base game classes end at 3. The later ammunition bonus adds one class.
 export const MAX_PEN_CLASS = 4;
+export const COVER_PENETRATION_SCALE = 0.5;
 export const MATERIAL_CLASS = {
   wood: 1,
   tin: 1,

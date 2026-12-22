@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.09 [MAX] [T1] See over cover from high ground (repaired)
 - [x] S004.10 [STD] [T1] Reward shooting from above
 - [x] S004.11 [MAX] [T1] Stop bullets at stone and sandbags
-- [ ] S004.12 [STD] [T1] Let rounds through thin cover
+- [x] S004.12 [STD] [T1] Let rounds through thin cover (repaired)
 - [ ] S004.13 [MAX] [T1] Look up cover by grid
 - [ ] S004.14 [STD] [T4] Time sight for sixty foes
 - [ ] S004.15 [STD] [T1] Carry weather and lamps in the world
@@ -137,7 +137,7 @@ Criteria: D8.3
 ### S004.12  Let rounds through thin cover   [STD] [T1]
 Goal:   Each penetrable cover crossed halves a bullet, and too weak a class stops it.
 Read:   src/core2/los.ts, src/core2/cover.ts
-Change: src/core2/los.ts, test/core2/los.test.ts
+Change: src/core2/los.ts, src/core2/data/index.ts, test/core2/los.test.ts
 Do:     1. Write the test "los: wood halves a round, thin wall needs class two": class 1 through a crate scale 0.5; through hut_wall blocked; class 2 scale 0.5; two crates 0.25. 2. Apply penetrates() per crossed cover and multiply 0.5. 3. List crossed ids in order so damage can break them.
 Check:  npm run test:one -- "los: wood halves a round, thin wall needs class two"
 Expect: 1 pass, 0 fail

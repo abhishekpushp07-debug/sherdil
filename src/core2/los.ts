@@ -1,6 +1,6 @@
 import { dist } from '../core/geom.ts';
 import { penetrates } from './cover.ts';
-import { COVER_HEIGHT, TARGET_COVER_DISTANCE, TARGET_COVER_RISE } from './data/index.ts';
+import { COVER_HEIGHT, COVER_PENETRATION_SCALE, TARGET_COVER_DISTANCE, TARGET_COVER_RISE } from './data/index.ts';
 import { shapeContains } from './scenario.ts';
 import type { Cover, Shape, Vec2, World2 } from './types.ts';
 
@@ -91,9 +91,11 @@ export function bulletPath(world: World2, from: Vec2, fromHeight: number, to: Ve
   obstructed(world, from, fromHeight, to, toHeight, hits);
   hits.sort((a, b) => a.t - b.t || a.piece.id - b.piece.id);
   const crossed: number[] = [];
+  let scale = 1;
   for (const { piece } of hits) {
     crossed.push(piece.id);
     if (!penetrates(piece.material, pen)) return { blocked: true, scale: 0, crossed };
+    scale *= COVER_PENETRATION_SCALE;
   }
-  return { blocked: false, scale: 1, crossed };
+  return { blocked: false, scale, crossed };
 }
