@@ -785,7 +785,7 @@ if (inspected) {
   const summary = summarize(save, sample);
   const queue: Unlock[] = won && new URLSearchParams(location.search).get('unlock') === '1'
     ? [{ kind: 'weapon', id: 'lmg' }, { kind: 'weapon', id: 'grenade' }] : [];
-  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), queue, outcome: outcome(sample, 42, summary, won ? 1250 : 0, true) };
+  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), queue, outcome: outcome(sample, 42, summary, { earned: won ? 1250 : 0, missionBonus: 0 }, true) };
 } else if (!fontSample) {
   route = { stack: [START_SCREEN], controllers };
   controllers[START_SCREEN]?.enter();
@@ -1060,7 +1060,7 @@ function finishRun(): void {
   }
   const summary = summarize(save, world);
   const payment = settle(save, world.m, summary.won, summary.stars, summary.kills);
-  const report = outcome(world, recorder?.log.seed ?? 0, summary, payment.earned);
+  const report = outcome(world, recorder?.log.seed ?? 0, summary, payment);
   const before = { stars: { ...save.stars } };
   const run = { ...summary, mission: summary.missionId };
   const settled = endMission(payment.save, run, summary.byKind);

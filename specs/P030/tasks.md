@@ -30,6 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.24 [SOL] [T5] Use the number format on screens (repaired)
 - [x] P030.28 [SOL] [T1] Show the kill-only payout and top damage in Endless
 - [x] P030.29 [SOL] [T1] Match reported earnings to credited amounts near the wallet limit
+- [x] P030.30 [SOL] [T1] Show a separate first-win mission bonus
 - [ ] P030.25 [SOL] [T2] Phase gate: converge phase 30
 
 ### P030.01  Pay coins for a win by stars   [SOL] [T1]
@@ -291,4 +292,13 @@ Change: src/app/economy.ts, test/app/economy.test.ts, src/web/main.ts
 Do:     Give no credit on unsafe addition and hide a double that cannot be credited.
 Check:  npm run test:one -- "economy: full wallets"
 Expect: Intact balances, no phantom coins, no false double.
+If stuck: Keep the same indicators in both game views.
+
+### P030.30  Show a separate first-win mission bonus   [SOL] [T1]
+Goal:   Explain the larger payments on later missions without duplicating wallet logic.
+Read:   src/web/main.ts, src/web/outcome.ts
+Change: src/web/main.ts, src/web/outcome.ts
+Do:     Pass the actual credited bonuses to the report and remove the mission bonus on a replay.
+Check:  LOOK: complete Mission 11 twice with a developer profile.
+Expect: Only the first result displays the 400-coin mission bonus.
 If stuck: Keep the same indicators in both game views.

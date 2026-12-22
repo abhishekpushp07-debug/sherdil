@@ -1,4 +1,4 @@
-import { formatCoins } from '../app/economy.ts';
+import { formatCoins, type settle } from '../app/economy.ts';
 import { numberText } from '../app/format.ts';
 import { howFar, tipKey } from '../app/result-loss.ts';
 import { coinsShown, newBest, newStarBonus, resultView, rewardLine, shortName, topWeapons, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
@@ -18,6 +18,7 @@ type Button = (label: string, x: number, y: number, w: number, h: number, go: ()
 export type Outcome = {
   view: ResultView;
   earned: number;
+  missionBonus: number;
   double: 'ready' | 'pending' | 'paid' | 'off';
   weapons: ReturnType<typeof topWeapons>;
   reward: readonly string[] | null;
@@ -28,12 +29,14 @@ export type Outcome = {
   bonus: ReturnType<typeof newStarBonus>;
 };
 
-export function outcome(world: World, seed: number, summary: ResultSummary, earned = 0, sample = false): Outcome | null {
+export function outcome(world: World, seed: number, summary: ResultSummary,
+  payment: Pick<ReturnType<typeof settle>, 'earned' | 'missionBonus'>, sample = false): Outcome | null {
+  const { earned, missionBonus } = payment;
   if (summary.kind === 'endless') return null;
   const run = { ...result(world, seed), seconds: summary.seconds };
   return {
     double: !sample && run.won && earned > 0 ? 'ready' : 'off',
-    earned, weapons: topWeapons(world.stats.byWeapon),
+    earned, missionBonus, weapons: topWeapons(world.stats.byWeapon),
     view: resultView(run, earned), best: newBest(summary.before, run),
     bonus: newStarBonus(summary.before.stars, run.stars),
     reward: run.won ? rewardLine(world.m.reward, summary.before.stars > 0) : null,
@@ -91,8 +94,10 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     const amount = coinsShown(view.coins, view.stars, elapsed);
     drawCoins(c, coins, (state.double === 'paid' ? '2× ' : '') + L('reward.coins'), amount);
     const { count, coins: bonus } = state.bonus;
-    if (count) text(c, L('result.newstars') + '   ' + count + '   ·   +' + formatCoins(bonus),
+    if (count && state.earned) text(c, L('result.newstars') + '   ' + count + '   ·   +' + formatCoins(bonus),
       360, coins.y + coins.h - 21, 24, GOLD, 'center', true);
+    if (state.missionBonus) text(c, L('brief.mission') + '   +' + formatCoins(state.missionBonus),
+      360, coins.y + coins.h + 28, 24, GOLD, 'center', true);
     if (reward?.length) text(c, L('reward.unlocked') + ' ' + reward.map(L).join('  ·  '),
       360, coins.y + coins.h + (count ? 28 : -22), 24, PAPER, 'center', true);
     animating = filled < view.stars || amount < view.coins;
