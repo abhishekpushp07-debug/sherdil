@@ -1,3 +1,4 @@
+import { starsPopping } from '../render/anim.ts';
 import { formatCoins, type settle } from '../app/economy.ts';
 import { numberText } from '../app/format.ts';
 import { howFar, tipKey } from '../app/result-loss.ts';
@@ -88,7 +89,7 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     const filled = starsShown(view.stars, elapsed);
     if (!reduced) for (const cue of starCues(state.shown, filled)) playStar(cue.step);
     state.shown = filled;
-    drawStars(c, area('three stars'), filled);
+    drawStars(c, area('three stars'), view.stars, elapsed);
     drawStatRows(c, area('kills, time, health lost'), rows, damage);
     const coins = area('coins earned; reward.unlocked');
     const amount = coinsShown(view.coins, view.stars, elapsed);
@@ -100,7 +101,7 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
       360, coins.y + coins.h + 28, 24, GOLD, 'center', true);
     if (reward?.length) text(c, L('reward.unlocked') + ' ' + reward.map(L).join('  ·  '),
       360, coins.y + coins.h + (count ? 28 : -22), 24, PAPER, 'center', true);
-    animating = filled < view.stars || amount < view.coins;
+    animating = starsPopping(elapsed, view.stars) || amount < view.coins;
   } else if (state.loss) {
     if (state.earned) drawCoins(c, { x: 110, y: 1040, w: 500, h: 110 }, L('reward.coins'), state.earned);
     rows[2] = { label: L('result.far'), value: state.loss.progress + '%', marker: undefined };

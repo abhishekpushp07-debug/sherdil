@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.11 [SOL] [T5] Draw the sniper line to spec (repaired)
 - [x] P075.12 [SOL] [T5] Fade the flare in and out
 - [x] P075.13 [SOL] [T5] Move blizzard streaks by seconds
-- [ ] P075.14 [SOL] [T5] Pop the result stars one by one
+- [x] P075.14 [SOL] [T5] Pop the result stars one by one (repaired)
 - [ ] P075.15 [SOL] [T1] Shrink buttons while pressed
 - [ ] P075.16 [SOL] [T1] Animate the card pick
 - [ ] P075.17 [SOL] [T1] Count coins up on the result
@@ -148,7 +148,7 @@ If stuck: Multiply the old per-tick speeds by 30.
 ### P075.14  Pop the result stars one by one   [SOL] [T5]
 Goal:   Each earned result star visibly swells past full size as it appears.
 Read:   src/render/result.ts, src/web/main.ts, src/render/anim.ts
-Change: src/render/anim.ts, src/render/result.ts, src/web/main.ts
+Change: src/render/anim.ts, src/render/result.ts, src/web/outcome.ts
 Do:     1. Add starPop(t, index) in anim.ts: scale 0 to 1.2 to 1 over 0.3 s, starting 0.4 s apart from 0.4 s. 2. Give drawStars in result.ts the elapsed seconds and scale each filled star by starPop. 3. Pass the result screen's elapsed time to drawStars in main.ts. 4. Draw unearned stars as still outlines.
 Check:  LOOK: npm run build, open out/sher-choti.html?result=won: the stars appear in turn, each swelling then settling.
 Expect: stars popping in turn

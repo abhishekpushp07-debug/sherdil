@@ -1056,3 +1056,5 @@ P075.10 | missing file | Use the shared warnFill fraction in the tactical view a
 P075.11 | missing file | Both views now use RAIL_SECONDS. Check the live 3D rail pool too.
 
 P075.11 | wrong fact | Mission 4 has no sniper wave. Mission 5 does.
+
+P075.14 | missing file | The report renderer in outcome.ts owns the animation clock.

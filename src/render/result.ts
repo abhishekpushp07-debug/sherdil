@@ -1,6 +1,7 @@
 import { formatCoins } from '../app/economy.ts';
 import type { endlessResult } from '../app/endless.ts';
 import { clockText } from '../app/format.ts';
+import { starPop } from './anim.ts';
 import { GOLD, NIGHT, PAPER } from './cover.ts';
 import { drawLocation } from './missions.ts';
 import { box, disc, line, PAL, text, type Ctx } from './primitives.ts';
@@ -43,11 +44,15 @@ function star(c: Ctx, x: number, y: number, r: number, filled: boolean): void {
   }
 }
 
-export function drawStars(c: Ctx, { x, y, w, h }: Area, filled: number): void {
+export function drawStars(c: Ctx, { x, y, w, h }: Area, filled: number, elapsed = Infinity): void {
   const column = w / 3;
   const radius = Math.min(column * .39, h * .42);
   c.save();
-  for (let i = 0; i < 3; i++) star(c, x + (i + .5) * column, y + h * .52, radius, i < filled);
+  for (let i = 0; i < 3; i++) {
+    const earned = i < filled;
+    const scale = earned ? starPop(elapsed, i) : 1;
+    if (scale > 0) star(c, x + (i + .5) * column, y + h * .52, radius * scale, earned);
+  }
   c.restore();
 }
 

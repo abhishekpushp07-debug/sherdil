@@ -43,3 +43,17 @@ export function flareShade(flareLeft: number, flareFor: number): number {
   const fade = progress(flareLeft, 0.6);
   return 1 - Math.min(rise, fade);
 }
+
+const STAR_INTERVAL = 0.4;
+const STAR_POP_SECONDS = 0.3;
+
+export function starPop(t: number, index: number): number {
+  const half = STAR_POP_SECONDS / 2;
+  const elapsed = t - STAR_INTERVAL * (index + 1);
+  if (elapsed <= half) return 1.2 * progress(elapsed, half);
+  return 1.2 - 0.2 * progress(elapsed - half, half);
+}
+
+export function starsPopping(t: number, count: number): boolean {
+  return count > 0 && t < STAR_INTERVAL * count + STAR_POP_SECONDS;
+}
