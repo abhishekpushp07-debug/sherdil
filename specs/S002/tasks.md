@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.03 [STD] [T1] Check scenarios before use
 - [x] S002.04 [STD] [T1] Add the range scenario
 - [x] S002.05 [STD] [T1] Create a world from a scenario
-- [ ] S002.06 [MAX] [T1] Fix the order of systems
+- [x] S002.06 [MAX] [T1] Fix the order of systems
 - [ ] S002.07 [STD] [T1] Clear events and end the run
 - [ ] S002.08 [STD] [T1] Walk the soldier with the stick
 - [ ] S002.09 [STD] [T1] Ignore a bad stick value

@@ -11,6 +11,7 @@ These files are the design. The tables in `design2/*.json` hold the same numbers
 | SCORE.md | scorecard status and evidence entries |
 | CHECKS.md | the check kinds: test, SEE, WATCH, HEAR, YOU |
 | FILEPLAN.md | which phase creates which file |
+| ORDER.md | the order of systems within a simulation tick |
 | ACCURACY.md | the one rule for hit chance and auto-fire |
 | WEAPONS.md, weapon-*.md | 12 weapons |
 | GEAR.md | ammunition types, attachments, throwables, gear, medicine, the soldier |
