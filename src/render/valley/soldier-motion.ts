@@ -11,7 +11,7 @@ function smooth(value: number) {
 
 export type TravelPose = {
   phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number;
-  reducedMotion?: boolean; watch?: number;
+  reducedMotion?: boolean; watch?: number; brace?: number;
 };
 
 // Glance across the pass, settle, then make a shorter check the other way.
@@ -150,7 +150,7 @@ export function movement(r: Rig) {
     chest.position.y = 0.105 + breath * 0.004;
     const pitch = -0.04 - 0.008 * breath + 0.045 * kick - (carrying ? 0.1 : 0);
 
-    let raise = 0, gaze = 0;
+    let raise = 0, gaze = 0, bow = 0;
     if (travel) {
       // Use the same ankle solver through the last step. The left boot leads at rest.
       const settled = 1 - smooth(travel.blend);
@@ -171,6 +171,14 @@ export function movement(r: Rig) {
       chest.rotation.set(pitch + 0.15 * travel.z * run - lean,
         (0.092 * stride - 0.045 * travel.x) * run * (carrying ? 1 : 0.5) - turn,
         (-0.034 * support - 0.085 * travel.x) * run + (0.013 + 0.012 * weight) * settled + .019 * shoulder);
+      if (travel.brace) {
+        // Sit back on bent knees. Yield to a new stride without moving either ankle target.
+        const brace = smooth(travel.brace);
+        hips.position.x += .052 * brace * settled;
+        hips.position.y -= brace * (.25 - .16 * run);
+        hips.position.z += brace * (.238 - .208 * run);
+        bow = brace * (.41 - .23 * run);
+      }
       (plant ??= travelLegs(r))(travel, run, settled, drive);
     } else {
       hips.position.set(-0.024 * swing * run, height, 0);
@@ -191,6 +199,13 @@ export function movement(r: Rig) {
 
     head.rotation.set(-0.8 * chest.rotation.x + 0.01 * breath + .045 * Math.abs(scan),
       -0.77 * chest.rotation.y + gaze + .32 * scan, -0.65 * chest.rotation.z + .018 * scan);
+    if (bow) {
+      // Hinge at the waist and tuck the chin. Counter the local pitch at the
+      // shoulder so the weapon and both solved arms retain their aim together.
+      chest.rotateX(-bow);
+      head.rotateX(-.4 * bow);
+      raise += bow;
+    }
     rifle.position.y = rifleY;
     aim(run, kick, carrying);
     if (raise !== 0) {

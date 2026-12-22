@@ -23,22 +23,29 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
   }
   function place(
     tick: number, pos: Vec, face: number, cd: number, carrying = false,
-    travelGait = false, turnMode: 'travel' | 'aim' = 'travel', lookout?: 'quiet' | 'fire',
+    travelGait = false, turnMode: 'travel' | 'aim' = 'travel', lookout?: 'quiet' | 'fire', brace = 0,
   ): void {
-    if (tick === last) return;
+    // A loss or revival can change the stance without advancing simulation time.
+    if (tick === last && (gait?.brace ?? 0) === brace) return;
+    const braced = brace === 1;
+    if (braced) {
+      run = travelSpeed = 0;
+      lastFire = -100;
+      lastAlert = tick;
+    }
     const x = pos.x / METRE, z = pos.y / METRE;
     const dx = x - root.position.x, dz = z - root.position.z;
     const elapsed = last < 0 ? 0 : (tick - last) * DT;
     const distance = Math.hypot(dx, dz);
-    const moving = elapsed > 0 && distance > 0.001;
+    const moving = !braced && elapsed > 0 && distance > 0.001;
     const speed = moving ? Math.min(1, distance * METRE / (elapsed * PLAYER.speed)) : 0;
     // A 100 ms retry polls for targets. Only a real shot starts recoil.
-    if (cd > 0.1 && cd > cooldown) lastFire = tick;
+    if (!braced && cd > 0.1 && cd > cooldown) lastFire = tick;
     const since = (tick - lastFire) * DT;
     const recoil = Math.max(0, 1 - since / 0.16);
     const direction = travelGait && turnMode === 'travel' && moving && since > 0.35 ? Math.atan2(dz, dx) : face;
     const turn = yaw(direction) - root.rotation.y;
-    root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (elapsed ? Math.min(1, 20 * elapsed) : 1);
+    root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (elapsed && !braced ? Math.min(1, 20 * elapsed) : 1);
     root.position.set(x, 0, z);
     const response = Math.min(1, elapsed * 14);
     run += (speed - run) * response;
@@ -59,7 +66,8 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       // Cross-steps have less reach than a forward stride with a rolling toe.
       if (moving) gait.stance = 0.53 - (0.275 - 0.045 * Math.max(0, -gait.z)) * run;
       gait.blend = travelSpeed > 0 ? Math.min(1, run / travelSpeed) : 0;
-      if (lookout && !reducedMotion) {
+      gait.brace = brace;
+      if (lookout && !reducedMotion && !brace) {
         // A retry at 0.1 is quiet. Any weapon firing, even without INSAS recoil,
         // draws the gaze straight back and delays the next glance.
         if (moving || carrying || cd > .1 || lookout === 'fire') lastAlert = tick;
@@ -95,10 +103,13 @@ export function playerView(reducedMotion = false) {
     }
     return active;
   }
-  function update({ m, p, tick, events }: World): void {
+  function update({ m, p, tick, events, status, revived, safe }: World): void {
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined);
     const lookout = m.id === 1 ? (!reducedMotion && shot(p, events) ? 'fire' : 'quiet') : undefined;
-    player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout);
+    // Rise during the first half-second of the three-second protection window.
+    const brace = status === 'lost' && p.hp <= 0 ? 1
+      : revived && !reducedMotion && safe > 2.5 ? (safe - 2.5) * 2 : 0;
+    player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout, brace);
   }
   return { root: player.root, camera, update };
 }

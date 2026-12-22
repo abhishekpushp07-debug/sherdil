@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { fireWeapons } from '../../src/core/combat.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { createWorld, step } from '../../src/core/sim.ts';
+import { createWorld, revive, step } from '../../src/core/sim.ts';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
 import { performer, playerView } from '../../src/render/valley/movement.ts';
 import { rescueView } from '../../src/render/valley/rescue.ts';
@@ -214,4 +214,68 @@ test('valley lookout: drained secondary shots interrupt a glance without mistaki
     }
     assert.ok(gaze() < -.15, 'a long reload must not suppress the next quiet glance');
   }
+});
+
+test('valley stance: a health defeat plants both boots mid-stride and the revive eases up without losing aim', () => {
+  const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+  const player = playerView();
+  const point = (name: string, y = 0, z = 0) => player.root.getObjectByName(name)!.localToWorld(new Vector3(0, y, z));
+  const facing = (name: string) => point(name, 0, -1).sub(point(name));
+  const advance = (my: number) => {
+    step(w, { mx: 0, my, pick: -1 });
+    player.update(w);
+  };
+  player.update(w);
+  for (let i = 0; i < 10; i++) advance(-1);
+  w.p.hp = 0;
+  advance(-1);
+  assert.equal(w.status, 'lost');
+  const left = point('left.foot'), right = point('right.foot');
+  const barrel = facing('rifle');
+  let height = point('hips').y;
+  assert.ok(height > .55 && height < .69 && facing('head').y < -.4);
+  assert.ok(barrel.z < -.99 && Math.abs(barrel.y) < .04);
+  function planted() {
+    assert.ok(point('left.foot').distanceTo(left) < 1e-8);
+    assert.ok(point('right.foot').distanceTo(right) < 1e-8);
+    assert.ok(facing('rifle').angleTo(barrel) < .01);
+    for (const side of ['left', 'right']) {
+      assert.ok(Math.abs(point(side + '.foot', -.08).y) < 1e-8);
+      const shin = point(side + '.shin').sub(point(side + '.foot'));
+      assert.ok(Math.atan2(-shin.z, shin.y) < .8, 'keep the knee over the planted boot');
+      assert.ok(point(side + '.forearm', -.308).distanceTo(point(side + '.grip')) < .001);
+    }
+  }
+  const before = structuredClone(w);
+  player.update(w);
+  assert.deepEqual(w, before);
+  planted();
+  assert.ok(revive(w));
+  player.update(w);
+  assert.equal(point('hips').y, height);
+  for (let i = 0; i < 15; i++) {
+    advance(0);
+    planted();
+    const next = point('hips').y;
+    assert.ok(next > height && next - height < .033);
+    height = next;
+  }
+  assert.ok(height > .89 && Math.abs(facing('head').y) < .05);
+});
+
+test('valley stance: reduced motion changes the held pose at once on same-tick defeat and revival', () => {
+  const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+  const player = playerView(true);
+  const hips = player.root.getObjectByName('hips')!;
+  player.update(w);
+  const standing = hips.position.y;
+  w.status = 'lost';
+  player.update(w);
+  assert.equal(hips.position.y, standing);
+  w.p.hp = 0;
+  player.update(w);
+  assert.ok(hips.position.y < .69);
+  assert.ok(revive(w));
+  player.update(w);
+  assert.equal(hips.position.y, standing);
 });
