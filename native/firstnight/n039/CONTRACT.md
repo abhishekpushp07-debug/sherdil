@@ -53,7 +53,7 @@ A device kills through `applyHit`, so the rules send `Event.Kill` with the soldi
 | Stand-in | Lives in | Replaced by |
 |---|---|---|
 | Foes who walk to their orders, look and shoot | test fixtures of `n039`, never in the game | `Rules.withDirector()`, N027 |
-| Protected side of cover | `Death.kt` | N012 `insideArc` |
+| The cause of a death | `loss/Loss.kt` of N044. `Night` only adds what it alone knows, such as the burnt hut. | nothing |
 
 ## What Codex needs to provide
 

@@ -1,10 +1,13 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -79,6 +82,14 @@ internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
 
 private val LENGTHS = 3..6
 
+/** What the guard of a half abandoned post has left: one rifle and 60 rounds. The bare scenario gives more. */
+private fun dress(man: Soldier) {
+    man[Slot.SIDE] = null
+    for (calibre in Calibre.entries) man.ammo.take(calibre, man.ammo[calibre])
+    man.ammo.add(Calibre.MM556, 40)
+    addToBag(man, "bandage", 2)
+}
+
 /** A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later. */
 data class Mission(val scenario: Scenario, val steps: List<Step>) {
     /** Everyone he can meet, from the first tick to the last. */
@@ -132,7 +143,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
         world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
         world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
         world.parts[Night.NAME] = Night(this)
-        addToBag(world.soldier, "bandage", 2)
+        dress(world.soldier)
         return world
     }
 }

@@ -1,14 +1,23 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.Input
+import app.sherdil.rules.Player
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.between
+import app.sherdil.rules.carriedWeight
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.itemRow
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.row
@@ -127,5 +136,72 @@ class Chowki7Test {
             }
             assertTrue(covered.metres() >= 3.0, "Spot ${spot.id} covers only ${covered.metres()} m of the way")
         }
+    }
+
+    private val armoury = Shape.Box(49.5, 92.0, 9.0, 8.0)
+
+    private fun item(id: String) = map.items.filter { it.itemId == id }
+
+    @Test
+    fun `Chowki7 · 26 loot items`() {
+        assertEquals(26, map.items.size)
+        assertEquals(26, map.items.map { it.id }.toSet().size)
+        for ((id, count) in mapOf("vest1" to 1, "helmet1" to 1, "claymore" to 2, "pistol" to 1, "bandage" to 1, "ammo_5.56_ball" to 2)) {
+            assertEquals(count, item(id).count { it.pos in armoury }, "In the armoury: $id")
+        }
+        assertEquals(2, item("claymore").size)
+        assertTrue(distance(item("att_suppressor").single().pos, Vec2(110.0, 117.0)) < 4.0, "The suppressor lies under the tank")
+        for (item in map.items) {
+            walk(map.soldier, item.pos)
+            assertTrue(map.cover.all { metresTo(it.shape, item.pos) > 0.0 }, "Item ${item.id} lies inside cover")
+        }
+    }
+
+    @Test
+    fun `Chowki7 · he starts with 20 and 40 rounds, two bandages, the khukri and no device`() {
+        val man = world.soldier
+        assertEquals(Weapon.INSAS to 20, man.gun?.weapon to man.gun?.rounds)
+        assertEquals(Slot.LONG0, man.hand)
+        assertEquals(listOf(null, null), listOf(man[Slot.LONG1], man[Slot.SIDE]))
+        assertEquals(mapOf(Calibre.MM556 to 40), Calibre.entries.associateWith { man.ammo[it] }.filterValues { it > 0 })
+        assertEquals(listOf("bandage" to 2), man.bag.map { it.itemId to it.count })
+        assertEquals(listOf(null, null, 0), listOf(man.vest, man.helmet, man.pack))
+    }
+
+    @Test
+    fun `Chowki7 · rounds are short in his own calibre and enough in all of them`() {
+        val enemyCost = 157.0
+        fun lying(calibre: Calibre) = map.items.sumOf { item ->
+            if (itemRow(item.itemId)?.calibre == calibre) item.count
+            else Weapon.entries.find { it.id == item.itemId && it.calibre == calibre }?.magazine ?: 0
+        }
+        assertEquals(0.69, (60 + lying(Calibre.MM556)) / enemyCost, 0.01)
+        assertEquals(2.17, (60 + Calibre.entries.sumOf { lying(it) }) / enemyCost, 0.01)
+    }
+
+    @Test
+    fun `Chowki7 · with the pack from the trench he can carry everything the armoury holds`() {
+        val pack = item("pack1").first()
+        val detour = walk(map.soldier, pack.pos).metres() + walk(pack.pos, ARMOURY).metres() - walk(map.soldier, ARMOURY).metres()
+        assertTrue(detour < 5.0, "The pack lies $detour m off the way")
+
+        val run = mission.start(1)
+        run.foes.clear()
+        for (item in listOf(pack) + map.items.filter { it.pos in armoury }) {
+            run.soldier.pos = item.pos
+            Rules.BASE.step(run, Input(take = item.id))
+            assertFalse(run.events.any { it is Event.PackRefused }, "${item.itemId} did not fit")
+            Rules.BASE.step(run, Input())
+        }
+        assertEquals(2, run.soldier.devices)
+        assertTrue(run.soldier.carriedWeight <= 150.0)
+    }
+
+    @Test
+    fun `Chowki7 · the cache under the tank costs time`() {
+        val cache = item("att_suppressor").first().pos
+        val spot = plant.spots[0].at
+        val detour = walk(ARMOURY, cache).metres() + walk(cache, spot).metres() - walk(ARMOURY, spot).metres()
+        assertTrue(detour / Player.RUN >= 10.0, "It costs only ${detour / Player.RUN} s of the minute")
     }
 }

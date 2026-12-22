@@ -5,6 +5,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Surface
@@ -84,6 +85,44 @@ private val COVER = WALLS + listOf(
     ScenarioCover(CoverKind.ROCK, Shape.Box(33.0, 102.0, 2.5, 1.4), 222),
 )
 
+private fun loot(id: Long, itemId: String, x: Double, y: Double, count: Int = 1) = ScenarioItem(id, itemId, Vec2(x, y), count)
+
+/** A quick run to the armoury finds what the night needs. The rest costs time, and more of it farther out. */
+private val LOOT = listOf(
+    loot(300, "pack1", 74.0, 113.8),
+    // The armoury.
+    loot(301, "vest1", 51.0, 94.0),
+    loot(302, "helmet1", 51.0, 95.2),
+    loot(303, DEVICE, 54.0, 98.8),
+    loot(304, DEVICE, 55.5, 98.8),
+    loot(305, "pistol", 57.2, 98.5),
+    loot(306, "bandage", 52.5, 93.2, 2),
+    loot(307, "ammo_5.56_ball", 51.0, 98.0, 24),
+    loot(308, "ammo_5.56_ball", 52.2, 98.8, 24),
+    loot(309, "ammo_9mm_ball", 56.8, 97.0, 30),
+    // Hidden under the water tank.
+    loot(310, "att_suppressor", 112.5, 119.4),
+    loot(311, "ammo_9mm_subsonic", 108.0, 119.4, 25),
+    // The trench and the signal room.
+    loot(312, "chai", 84.0, 113.8),
+    loot(313, "ammo_7.62_ball", 95.0, 113.8, 30),
+    loot(314, "firstaid", 82.2, 97.8),
+    loot(315, "frag", 86.0, 94.0),
+    // A rifle lost on the way up, with the rounds for it spread over the hill.
+    loot(316, "ak", 102.0, 103.8),
+    loot(317, "ammo_7.62_ball", 103.5, 103.8, 30),
+    // Along the snowbank and behind the armoury.
+    loot(318, "frag", 63.0, 105.0),
+    loot(319, "ammo_9mm_ball", 61.5, 105.0, 20),
+    loot(320, "chai", 47.8, 91.0),
+    // Far out.
+    loot(321, "bandage", 34.0, 104.2),
+    loot(322, "ammo_7.62_ball", 20.8, 111.8, 30),
+    loot(323, "smoke", 36.5, 102.5),
+    loot(324, "ammo_7.62_ball", 120.0, 133.2, 24),
+    loot(325, "painkiller", 77.5, 149.2),
+)
+
 private const val SHELF = 4.0
 private const val LIP = 120.0
 private const val TERRACE_METRES = 3.0
@@ -123,6 +162,7 @@ fun chowki7() = Mission(
         size = SIZE,
         soldier = Vec2(80.0, 138.0),
         cover = COVER,
+        items = LOOT,
         zones = ZONES,
         weather = Weather.NIGHT,
         lamps = listOf(Vec2(60.0, 93.0), Vec2(84.0, 91.5)),
