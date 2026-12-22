@@ -34,11 +34,11 @@ import { drawTribute, touch, START_SCREEN, TRIBUTE_MS, tributeController } from 
 import dawn from '../../art/valley/dawn.webp';
 import { createCreditsController } from '../app/credits.ts';
 import packageMetadata from '../../package.json' with { type: 'json' };
-import { BACKUP_KEY, createSaver, exportText, recordMarks, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
+import { BACKUP_KEY, createSaver, exportText, recordMarks, importText, loadSave, SAVE_KEY, writeSave, type Save } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { buzz } from '../platform/haptics.ts';
-import { applyBlood, applyShake, applySettings, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
+import { applyBlood, applyShake, applySettings, createComfortController, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
 import { dispatch, tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS, pop, push, top } from '../app/stack.ts';
@@ -849,6 +849,13 @@ const flag = createFlag(play, {
 });
 
 const credits = createCreditsController({ t: L, getPressed, getSave: () => save });
+
+function changePreferences(next: Save): void {
+  Object.assign(preferences, next);
+  if (preferences === save) saver.change(save);
+  invalidate();
+}
+
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
@@ -865,11 +872,10 @@ const controllers: RouterState['controllers'] = {
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
     getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
-    changeSave(next) {
-      Object.assign(preferences, next);
-      if (preferences === save) saver.change(save);
-      invalidate();
-    },
+    changeSave: changePreferences,
+  }),
+  comfort: createComfortController({
+    getSave: () => preferences, t: L, campaign, getPressed, changeSave: changePreferences,
   }),
 };
 if (inspected) {

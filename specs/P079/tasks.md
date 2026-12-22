@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.21 [SOL] [T1] Show numbers in that style everywhere (repaired)
 - [x] P079.22 [SOL] [T1] Add the comfort words in three languages (repaired)
 - [x] P079.23 [SOL] [T1] Add the comfort section to settings (repaired)
-- [ ] P079.24 [SOL] [T1] Bind the rows and test they apply
+- [x] P079.24 [SOL] [T1] Bind the rows and test they apply (repaired)
 - [ ] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
 
 ### P079.01  Define the comfort settings and defaults   [SOL] [T1]
@@ -238,7 +238,7 @@ If stuck: The older test fails if any settings button lacks an action.
 ### P079.24  Bind the rows and test they apply   [SOL] [T1]
 Goal:   The game opens the comfort screen, and each row changes, saves and reloads.
 Read:   src/app/settings.ts, src/web/main.ts, src/app/save.ts
-Change: src/app/settings.ts, src/web/main.ts, test/app/comfort.test.ts
+Change: src/app/settings.ts, src/web/main.ts, test/app/comfort-options.test.ts
 Do:     1. Write the test "comfort: each row writes the save", with a reload, also checking main.ts registers the comfort screen. 2. Add toggleComfort(save, row) returning a new save with the next value. 3. Register the comfort controller in main.ts, showing each row with its value. 4. Save through the saver after each change.
 Check:  npm run test:one -- "comfort: each row writes"
 Expect: 1 pass, 0 fail

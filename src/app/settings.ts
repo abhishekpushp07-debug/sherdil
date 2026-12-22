@@ -2,6 +2,7 @@ import type { PagePointer } from '../platform/page.ts';
 import links from '../../design/links.json' with { type: 'json' };
 import { VIEW } from '../core/data/arsenal.ts';
 import { LANG_NAMES, type Lang } from '../core/data/strings.ts';
+import type { Comfort } from '../render/comfort.ts';
 import { openLink } from '../platform/link.ts';
 import { setBlood, type Fx } from '../render/fx.ts';
 import { box, type Ctx } from '../render/primitives.ts';
@@ -50,6 +51,19 @@ export function toggle(save: Save, action: SettingsAction): Save {
     case 'lang': return { ...save, lang: ((save.lang + 1) % LANG_NAMES.length) as Lang };
     default: return save;
   }
+}
+
+const nextHold = { short: 'normal', normal: 'long', long: 'short' } as const;
+type ComfortRow = keyof Comfort;
+
+export function toggleComfort(save: Save, row: ComfortRow): Save {
+  const comfort = { ...save.comfort };
+  switch (row) {
+    case 'holdSkip': comfort.holdSkip = nextHold[comfort.holdSkip]; break;
+    case 'numbers': comfort.numbers = comfort.numbers === 'latin' ? 'hindi' : 'latin'; break;
+    default: comfort[row] = !comfort[row];
+  }
+  return { ...save, comfort };
 }
 
 export type SettingsHooks = {
@@ -155,6 +169,42 @@ export function createSettingsController({
       }
       drawScreen(c, showPrivacyNotice ? withNotice : screen, label,
         { palette, heading: 'menu.settings', ...(pressed && { pressed }) });
+    },
+  };
+}
+
+const comfortRows = new Map<string, ComfortRow>([
+  ['comfort.lessShake', 'lessShake'], ['comfort.bigText', 'bigText'], ['comfort.leftPause', 'leftPause'],
+  ['comfort.holdSkip', 'holdSkip'], ['comfort.numbers', 'numbers'],
+]);
+
+type ComfortOptions = Pick<SettingsOptions, 'getSave' | 't' | 'campaign' | 'getPressed'> & {
+  changeSave(save: Save): void;
+};
+
+export function createComfortController({ getSave, t, changeSave, campaign, getPressed }: ComfortOptions): Controller {
+  const screen = SCREENS.find(({ id }) => id === 'comfort');
+  if (!screen) throw new Error('Missing comfort screen in design/screens.json');
+  return {
+    enter() {},
+    leave() {},
+    action(content) {
+      if (content === 'menu.back') return { kind: 'pop' };
+      const row = comfortRows.get(content);
+      if (row) changeSave(toggleComfort(getSave(), row));
+      return { kind: 'stay' };
+    },
+    draw(c, nowMs) {
+      settingsBackdrop(c, campaign);
+      const { comfort } = getSave();
+      const lists: Record<string, { columns: number; rows: string[] }> = {};
+      for (const [content, row] of comfortRows) {
+        const value = comfort[row];
+        const label = typeof value === 'boolean' ? t(value ? 'settings.on' : 'settings.off') : t(`comfort.${value}`);
+        lists[content] = { columns: 1, rows: [`${t(content)} · ${label}`] };
+      }
+      const pressed = getPressed?.(nowMs);
+      drawScreen(c, screen, t, { lists, palette, heading: 'settings.comfort', ...(pressed && { pressed }) });
     },
   };
 }

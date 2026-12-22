@@ -1114,3 +1114,5 @@ P079.21 | missing file | Header, objectives, boss bar, power timers, radio and r
 P079.22 | missing file | Mirror the new strings without touching recorded mission runs.
 
 P079.23 | missing file | Update ordered route and screen fixtures for the new settings page.
+
+P079.24 | missing file | Bind the existing save callback in the browser controller and exercise disk reload in comfort-options.test.ts.
