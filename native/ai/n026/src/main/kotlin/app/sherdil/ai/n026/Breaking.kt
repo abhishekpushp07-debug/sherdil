@@ -26,6 +26,15 @@ private const val AT_EXIT = 1.0
 /** A man gives up only to a soldier who is this near. */
 private const val CORNERED = 20.0
 
+/** The soldier watches a prisoner from this near. Left alone this long, a man finds his courage again. */
+private const val WATCHED = 15.0
+private const val ALONE_TICKS = 40 * TICKS_PER_SECOND
+
+private val STILL = Vec2(0.0, 0.0)
+
+/** When he raised his hands, the gun he dropped, and for how many ticks nobody has watched him. */
+internal data class Prisoner(val since: Long, val dropped: Long?, val alone: Int = 0)
+
 /** A man on the run, with his ways out in the order he prefers them. */
 internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
     val to get() = ways[way]
@@ -87,13 +96,33 @@ private fun cornered(world: World, foe: Foe): Boolean {
 private fun Morale.giveUp(world: World, below: Below, foe: Foe) {
     fleeing -= foe.id
     foe.surrendered = true
-    gaveUpAt[foe.id] = world.tick
     foe.aiming = false
+    foe.velocity = STILL
     below.stopFighting(world, foe)
-    below.disarm(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
+    val dropped = below.disarm(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
+    prisoners[foe.id] = Prisoner(world.tick, dropped)
     lookAway(world, foe)
     world.events += Surrendered(foe.id)
     charge(world, foe)
+}
+
+/** A prisoner nobody watches takes his own gun back, if it still lies there. */
+internal fun Morale.watch(world: World, below: Below) {
+    val soldier = world.soldier
+    for ((man, prisoner) in prisoners.toList()) {
+        val foe = world.foe(man)?.takeIf { it.surrendered && it.hp > 0.0 } ?: continue
+        if (prisoner.dropped == null || prisoner.since == world.tick) continue
+        val watched = distance(soldier.pos, foe.pos) <= WATCHED && lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)
+        val alone = if (watched) 0 else prisoner.alone + 1
+        prisoners[man] = prisoner.copy(alone = alone)
+        if (alone < ALONE_TICKS) continue
+        val item = world.items.find { it.id == prisoner.dropped } ?: continue
+        prisoners -= man
+        world.items -= item
+        foe.surrendered = false
+        below.rejoin(world, foe, item.gun!!)
+        world.events += TookUpArms(man)
+    }
 }
 
 internal fun Morale.runAway(world: World, below: Below) {
@@ -112,7 +141,10 @@ internal fun Morale.runAway(world: World, below: Below) {
             else if (cornered(world, foe)) {
                 giveUp(world, below, foe)
                 continue
-            } else flight.turnBack(world.tick)
+            } else {
+                foe.velocity = STILL
+                flight.turnBack(world.tick)
+            }
         }
         if (distance(foe.pos, flight.to) <= AT_EXIT) escape(world, foe)
     }

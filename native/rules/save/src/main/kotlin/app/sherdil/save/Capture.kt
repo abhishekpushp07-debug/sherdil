@@ -12,8 +12,12 @@ class Capture internal constructor(internal val world: World, val attempt: Long,
 
 enum class Mode { CAMPAIGN, PRACTICE, ROYALE }
 
-/** Decides when one attempt saves: in the campaign, at a change of step, and never on Sherdil. */
+/** Decides when one attempt saves: once at every change of step, and only in the campaign. */
 class StepSaves(private val records: Records, private val mode: Mode, private val attempt: Long, private var step: Int) {
     /** Call it from the clock's onTick, after every tick. Null means that this tick has nothing to save. */
-    fun afterTick(world: World, step: Int): Captured? = TODO("N034.07")
+    fun afterTick(world: World, step: Int): Captured? {
+        if (mode != Mode.CAMPAIGN || step == this.step) return null
+        this.step = step
+        return records.capture(world, attempt, step)
+    }
 }

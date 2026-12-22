@@ -124,6 +124,8 @@ class World(
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"
             if (item.count < 0) return "Item ${item.id} has a negative count"
+            val new = itemRow(item.itemId)?.durability ?: 0.0
+            if (item.left != null && !(item.left > 0.0 && item.left <= new)) return "Item ${item.id} has impossible durability"
         }
         for (piece in cover) if (!piece.hp.isFinite() || piece.hp < 0.0) return "Cover ${piece.id} has impossible health"
 
