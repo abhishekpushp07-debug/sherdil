@@ -274,6 +274,10 @@ export const STRINGS: Record<string, Row> = {
   'foe.tez': ['Tez Wala. Chalte raho.', 'तेज़ वाला। चलते रहें।', 'Runner. Keep moving.'],
   'foe.bhaari': ['Bhaari Wala. Use baaki dushmanon se door le jao.', 'भारी वाला। उसे बाकी दुश्मनों से दूर ले जाएँ।', 'Heavy. Draw it away from the other enemies.'],
   'foe.bunker': ['Bunker Wala. Ghoom kar peeche se vaar karo.', 'बंकर वाला। घूमकर पीछे से वार करें।', 'Bunker. Circle around to fire from behind.'],
+  'foe.sniper': ['Sniper Wala. Laal line se hat jao.', 'स्नाइपर वाला। लाल लाइन से हट जाएँ।', 'Sniper. Move off the red line.'],
+  'foe.top': ['Top Wala. Laal ghere se bahar niklo.', 'तोप वाला। लाल घेरे से बाहर निकलें।', 'Gun Crew. Move out of the red circle.'],
+  'foe.drone': ['Drone. Jaldi girao ya door hat jao.', 'ड्रोन। जल्दी गिराएँ या दूर हट जाएँ।', 'Drone. Shoot it early or move away.'],
+  'foe.boss': ['Boss Commander. Bunker hon to pehle unhe girao.', 'बॉस कमांडर। बंकर हों तो पहले उन्हें गिराएँ।', 'Boss Commander. Clear any bunkers first.'],
 
   'm1.name': ['Chowki Bachao', 'चौकी बचाओ', 'Save the Post'], 'm1.brief': ['Neeche wali chowki par hamla. 3 minute bache raho.', 'नीचे वाली चौकी पर हमला। 3 मिनट बचे रहो।', 'The lower post is under attack. Survive 3 minutes.'],
   'm1.start': ['Chowki par hamla! Ghera mat banne dena.', 'चौकी पर हमला! घेरा मत बनने देना।', 'Post under attack! Do not let them ring you.'], 'm1.mid': ['Aadha waqt nikal gaya. Tike raho.', 'आधा वक़्त निकल गया। टिके रहो।', 'Halfway. Hold on.'],

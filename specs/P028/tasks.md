@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.09 [SOL] [T1] Trigger the cover line
 - [x] P028.10 [SOL] [T1] Trigger the red warning line
 - [x] P028.11 [SOL] [T1] Add the first four enemy lines (repaired)
-- [ ] P028.12 [SOL] [T1] Add the other four enemy lines
+- [x] P028.12 [SOL] [T1] Add the other four enemy lines (repaired)
 - [ ] P028.13 [SOL] [T1] Trigger first-sight enemy lines
 - [ ] P028.14 [SOL] [T1] Queue two new kinds in turn
 - [ ] P028.15 [SOL] [T1] Point at the first cards
@@ -130,7 +130,7 @@ If stuck: Use the enemy names already in the enemy strings and no real names.
 ### P028.12  Add the other four enemy lines   [SOL] [T1]
 Goal:   All eight enemy kinds have a first-sight line in three languages.
 Read:   src/core/data/strings.ts, src/core/data/enemies.ts
-Change: src/core/data/strings.ts, test/app/tutorial.test.ts
+Change: src/core/data/strings.ts, test/app/tutorial-words.test.ts
 Do:     1. Write the test "tutorial: every enemy kind has a counter line". 2. Add foe.sniper saying step off the red line, foe.top saying leave the circle. 3. Add foe.drone saying shoot it early or step away, foe.boss saying bunkers first. 4. Loop over ENEMY_KINDS in the test.
 Check:  npm run test:one -- "tutorial: every enemy kind"
 Expect: 1 pass, 0 fail.

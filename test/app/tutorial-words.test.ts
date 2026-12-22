@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 
 function checkWords(key: string, maxLength = Infinity): void {
@@ -14,4 +15,8 @@ function checkWords(key: string, maxLength = Infinity): void {
 
 test('tutorial: the first four enemy lines have three languages', () => {
   for (const kind of ['sipahi', 'tez', 'bhaari', 'bunker']) checkWords(`foe.${kind}`, 59);
+});
+
+test('tutorial: every enemy kind has a counter line', () => {
+  for (const kind of ENEMY_KINDS) checkWords(`foe.${kind}`, 59);
 });
