@@ -18,6 +18,7 @@ import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
+import java.util.TreeMap
 
 /** How close to the marker he must come. */
 private const val ARRIVAL_METRES = 3.0
@@ -37,6 +38,11 @@ sealed interface NightEvent : Event {
 
     data class DevicePlaced(val spot: Long) : NightEvent
     data class DeviceFired(val spot: Long, val caught: List<Long>) : NightEvent
+
+    data class Entered(val foe: Long) : NightEvent
+
+    /** The post is lost although the soldier still stands. */
+    data object HutBurnt : NightEvent
 
     /** He saw the scout's radio before he could take it. */
     data object ClueSeen : NightEvent
@@ -63,6 +69,12 @@ class Night(val mission: Mission) : Part {
     /** In the order of the spots in the plant step. */
     internal val spots = MutableList(plant.spots.size) { SpotState.EMPTY }
     val ready get() = SpotState.EMPTY !in spots
+
+    /** Men beside the hut, summed over the ticks of the attack. */
+    internal var hutLoss = 0
+
+    /** Where each man who has come is sent. It says nothing about the soldier. A man who has fallen keeps his entry, so he never comes back. */
+    internal val orders = TreeMap<Long, Vec2>()
     var postHeld = false
         internal set
     var radioAt: Vec2? = null
@@ -99,6 +111,8 @@ class Night(val mission: Mission) : Part {
         it.arrived = arrived
         it.pressure = pressure
         spots.forEachIndexed { index, spot -> it.spots[index] = spot }
+        it.hutLoss = hutLoss
+        it.orders.putAll(orders)
         it.postHeld = postHeld
         it.radioAt = radioAt
         it.clueSeen = clueSeen
@@ -114,6 +128,11 @@ class Night(val mission: Mission) : Part {
         addOptional(arrived) { add(it) }
         addOptional(pressure) { add(it) }
         addAll(spots) { add(it) }
+        add(hutLoss)
+        addAll(orders.entries) { (foe, goal) ->
+            add(foe)
+            add(goal)
+        }
         add(postHeld)
         addOptional(radioAt) { add(it) }
         add(clueSeen)
@@ -143,6 +162,8 @@ private fun playMission(world: World) {
     night.finishHold(world)
     if (before === night.reach && distance(world.soldier.pos, night.reach.at) <= ARRIVAL_METRES) night.arrived = world.tick
     if (night.step === night.plant && (night.ready || world.tick - night.arrived!! >= ticks(night.plant.seconds))) night.pressure = world.tick
+    if (night.step === night.defend) night.attack(world)
+    if (world.status != Status.PLAYING) return
     night.health = world.soldier.hp
     if (night.step === before) return
     world.events += NightEvent.StepDone(checkNotNull(before).id)
@@ -189,10 +210,14 @@ private fun Night.disturbed(world: World): Boolean {
         soldier.hp < health || world.events.any { it is Event.Hit && it.target == soldier.id }
 }
 
-/** He takes the radio by letting go of the button beside it. Before the post is safe the button only shows him the clue. */
+/**
+ * The radio lies where the scout fell, or where he stands when the post is safe.
+ * He takes the radio by letting go of the button beside it. Before the post is safe the button only shows him the clue.
+ */
 private fun Night.takeRadio(world: World) {
     val scout = world.foe(collect.scout)
-    if (radioAt == null && scout != null && (scout.hp <= 0.0 || step === collect)) radioAt = scout.pos
+    if (radioAt == null && scout != null && scout.hp <= 0.0) radioAt = scout.pos
+    if (radioAt == null && step === collect) radioAt = scout?.pos ?: mission.roster.first { it.id == collect.scout }.pos
     val at = radioAt ?: return
     if (distance(world.soldier.pos, at) > REACH) return
     val pressed = world.controls.take == collect.radio

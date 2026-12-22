@@ -330,4 +330,132 @@ class ObjectivesTest {
             assertEquals(health, world.soldier.hp to world.foes.map { it.hp }, name)
         }
     }
+
+    /** The attack begins with this tick. He is in the hut, where he sees none of the entries, and both devices are spent. */
+    private fun attacked(change: World.(Night) -> Unit = {}) = Yard.world {
+        it.arrived = 0
+        it.pressure = 0
+        it.spots.fill(SpotState.SPENT)
+        it.floor = Floor.ROOM
+        soldier.pos = Vec2(48.0, 48.0)
+        change(it)
+    }
+
+    private val quiet = Input(holdFire = true)
+
+    @Test
+    fun `Objectives · hut burns, three probes`() {
+        val world = attacked()
+        val night = Night.of(world)
+        val entered = mutableMapOf<Long, Long>()
+        val advanced = mutableMapOf<Long, Long>()
+        repeat(6301) {
+            assertEquals("defend", night.step?.id)
+            world.play(1, quiet)
+            for (event in world.events) if (event is NightEvent.Entered) entered[event.foe] = world.tick - 1
+            for (probe in Yard.PROBES) for (man in probe.men) if (night.orders[man.id] == probe.goal) advanced.putIfAbsent(man.id, world.tick - 1)
+        }
+        assertEquals(mapOf(10L to 0L, 12L to 0L, 11L to 2100L), entered)
+        assertEquals(mapOf(10L to 0L, 11L to 2100L, 12L to 4200L), advanced)
+        assertEquals("collect", night.step?.id)
+        assertEquals(100.0, night.hutHealth)
+
+        val burning = attacked()
+        burning.play(1, quiet)
+        burning.foe(10)!!.pos = Vec2(50.0, 57.0)
+        burning.play(749, quiet)
+        assertEquals(Status.PLAYING, burning.status)
+        burning.play(1, quiet)
+        assertEquals(Status.LOST, burning.status)
+        assertContains(burning.events, NightEvent.HutBurnt)
+        assertFalse(Event.Lost in burning.events, "The soldier still stands")
+    }
+
+    @Test
+    fun `Objectives · only armed men beside the hut burn it, and only during the attack`() {
+        fun health(place: Vec2, change: World.(Night) -> Unit = {}): Double {
+            val world = attacked { for (probe in Yard.PROBES) for (man in probe.men) it.orders[man.id] = man.pos }
+            world.foes += Foe(10, FoeKind.BANDOOKCHI, place, hp = 100.0, Routine.Stand)
+            world.foes += Foe(11, FoeKind.BANDOOKCHI, place, hp = 100.0, Routine.Stand)
+            world.change(Night.of(world))
+            world.play(30, quiet)
+            return Night.of(world).hutHealth
+        }
+        val beside = Vec2(43.0, 50.0)
+        assertEquals(92.0, health(beside), "Two men cost it 8 a second")
+        assertEquals(100.0, health(Vec2(42.99, 50.0)))
+        assertEquals(100.0, health(beside) { foes.forEach { it.surrendered = true } })
+        assertEquals(100.0, health(beside) { foes.forEach { it.hp = 0.0 } })
+        assertEquals(100.0, health(beside) { it.pressure = null; it.spots.fill(SpotState.EMPTY) })
+        assertEquals(100.0, health(beside) { it.postHeld = true })
+    }
+
+    @Test
+    fun `Objectives · the hut is lost even when the clock runs out on the same tick`() {
+        val world = attacked()
+        world.play(6300, quiet)
+        world.foe(10)!!.pos = Vec2(50.0, 57.0)
+        Night.of(world).hutLoss = 749
+        world.play(1, quiet)
+        assertEquals(Status.LOST, world.status)
+        assertEquals("defend", Night.of(world).step?.id)
+    }
+
+    @Test
+    fun `Objectives · with a spot still open the clock waits at zero`() {
+        val world = attacked {
+            it.spots[0] = SpotState.EMPTY
+            Kit.of(this).add(DEVICE)
+        }
+        world.play(6400, quiet)
+        assertEquals("defend", Night.of(world).step?.id)
+        world.foe(10)!!.pos = Vec2(50.0, 57.0)
+        world.soldier.pos = Yard.SPOTS[0].at
+        world.play(60, quiet.copy(take = Yard.SPOTS[0].id))
+        assertEquals("collect", Night.of(world).step?.id)
+        assertTrue(Night.of(world).hutHealth < 100.0, "The hut is in danger while the clock waits")
+    }
+
+    @Test
+    fun `Objectives · nobody appears near the soldier or in front of his eyes`() {
+        fun enters(place: Vec2, change: World.() -> Unit = {}) = attacked { soldier.pos = place; it.floor = Floor.OUTSIDE; change() }
+            .also { it.play(1, quiet) }.foe(10) != null
+        assertFalse(enters(Vec2(50.0, 74.01)), "Within 25 m")
+        assertFalse(enters(Vec2(20.0, 60.0)), "In clear sight")
+        val wall = Shape.Box(40.0, 96.0, 20.0, 1.0)
+        assertTrue(enters(Vec2(50.0, 74.0)) { addCover(CoverKind.BRICK_WALL, wall) })
+        assertFalse(enters(Vec2(50.0, 74.01)) { addCover(CoverKind.BRICK_WALL, wall) }, "Within 25 m behind a wall")
+    }
+
+    @Test
+    fun `Objectives · a watched group comes another way after 10 s, and the west group not before it advances`() {
+        fun arrivals(place: Vec2, ticks: Int): Map<Long, Pair<Long, Vec2>> {
+            val world = attacked { it.floor = Floor.OUTSIDE; soldier.pos = place }
+            val men = mutableMapOf<Long, Pair<Long, Vec2>>()
+            repeat(ticks) {
+                world.play(1, quiet)
+                for (event in world.events) if (event is NightEvent.Entered) men[event.foe] = world.tick - 1 to world.foe(event.foe)!!.pos
+                world.foes.clear() // They have walked on.
+            }
+            return men
+        }
+        // The hut hides the west entry from here, but not the south one.
+        assertEquals(300L to Vec2(1.0, 50.0), arrivals(Vec2(70.0, 50.0), 400)[10])
+        // From here he sees only the west entry.
+        val west = arrivals(Vec2(47.5, 46.5), 4300)
+        assertEquals(4200L to Vec2(50.0, 99.0), west[Yard.SCOUT])
+    }
+
+    @Test
+    fun `Objectives · a man who falls early never comes back, and nobody comes after the post is safe`() {
+        val world = attacked()
+        world.play(1, quiet)
+        world.foes.clear()
+        world.play(1000, quiet)
+        assertEquals(emptyList(), world.foes)
+        Night.of(world).postHeld = true
+        world.play(2000, quiet)
+        assertEquals(emptyList(), world.foes)
+        assertEquals(Vec2(1.0, 50.0), Night.of(world).radioAt, "The radio is never lost")
+    }
 }
