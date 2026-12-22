@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.08 [SOL] [T1] Fall back to the cache when offline
 - [x] P083.09 [SOL] [T1] Add the record screen words (repaired)
 - [x] P083.10 [SOL] [T1] Step through the picker choices
-- [ ] P083.11 [SOL] [T1] Read the player's own value from the save
+- [x] P083.11 [SOL] [T1] Read the player's own value from the save
 - [ ] P083.12 [SOL] [T1] Find the player's rank in the list
 - [ ] P083.13 [SOL] [T5] Draw the four tabs
 - [ ] P083.14 [SOL] [T5] Draw the mission picker

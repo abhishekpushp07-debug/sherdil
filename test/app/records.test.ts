@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, readCache, step, writeCache } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, ownValue, readCache, step, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -234,4 +234,21 @@ test('records picker: next wraps to the first mission', () => {
   choices.stars = step('stars', 0, -1);
   assert.deepEqual(choices, { time: 20, kills: 5, endless: 'all', stars: 0 });
   assert.equal(newChoices().time, 2);
+});
+
+test('records own: an unwon mission has no time', () => {
+  const save = newSave();
+  save.best[2] = { seconds: 75.4, kills: 9 };
+  assert.equal(ownValue(save, 'time', 2), null);
+  assert.equal(ownValue(save, 'kills', 1), null);
+  save.best[1] = { seconds: 0, kills: 0 };
+  assert.equal(ownValue(save, 'kills', 1), 0);
+  save.best[1].kills = 126;
+  save.stars = { 1: 2, 2: 3, 21: 3 };
+  save.endlessBest = 302;
+  assert.equal(ownValue(save, 'time', 2), 75.4);
+  assert.equal(ownValue(save, 'kills', 1), 126);
+  assert.equal(ownValue(save, 'endless', 'week'), null);
+  assert.equal(ownValue(save, 'endless', 'all'), 302);
+  assert.equal(ownValue(save, 'stars', 0), 5);
 });

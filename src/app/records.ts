@@ -193,3 +193,14 @@ export function step(tab: BoardTab, choice: BoardChoice, direction: 1 | -1): Boa
   const choices = BOARD_CHOICES[tab], index = choices.indexOf(choice);
   return choices[index < 0 ? 0 : (index + direction + choices.length) % choices.length]!;
 }
+
+export function ownValue(
+  save: Pick<Save, 'stars' | 'best' | 'endlessBest'>, tab: BoardTab, choice: BoardChoice,
+): number | null {
+  if (tab === 'stars') return totalStars(save);
+  if (tab === 'endless') return choice === 'all' ? save.endlessBest || null : null;
+  if (typeof choice !== 'number') return null;
+  const best = save.best[choice];
+  if (tab === 'kills') return best?.kills ?? null;
+  return (save.stars[choice] ?? 0) > 0 ? best?.seconds || null : null;
+}
