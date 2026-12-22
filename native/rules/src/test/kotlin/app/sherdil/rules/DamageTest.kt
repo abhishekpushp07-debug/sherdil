@@ -472,6 +472,7 @@ class DamageTest {
         assertEquals(9.45, force(field(110.0)), 1e-9, "Far away it does less")
         val screened = field(110.0).also { it.addCover(CoverKind.TIN_SHEET, Shape.Box(8.0, 100.0, 4.0, 0.1)) }
         assertEquals(4.725, force(screened), 1e-9, "and through tin half of that")
+        assertEquals(73.0, screened.cover.single().hp, "The tin takes the whole round, however far it flew")
 
         val spent = field(127.0)
         shootAt(spent, spent.soldier, Weapon.INSAS, spent.foes[0], chance = 1.0)
