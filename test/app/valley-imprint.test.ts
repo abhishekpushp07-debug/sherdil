@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Matrix4, Vector3 } from 'three';
+import { DataTexture, Matrix4, Mesh, Vector3 } from 'three';
 import { bootContact } from '../../src/render/valley/boot-contact.ts';
+import { bootImpression } from '../../src/render/valley/boot-impression.ts';
 import { release } from '../../src/render/valley/release.ts';
 
 test('boot imprint: contact follows the snowy side of a sloping seam', () => {
@@ -39,4 +40,21 @@ test('boot imprint: the low edge shades more strongly on a banked sole', () => {
   }
   assert.ok(lifted > 0 && near > 2 * lifted);
   release(layer.mesh);
+});
+
+test('boot imprint: heel and forefoot chevrons compress snow inside a feathered two-triangle stamp', () => {
+  const { geometry, material } = bootImpression();
+  assert.equal(geometry.getIndex()?.count, 6);
+  const map = material.map;
+  assert.ok(map instanceof DataTexture && material.transparent && !material.depthWrite);
+  const { width, height, data } = map.image as { width: number; height: number; data: Uint8Array };
+  function pixel(u: number, v: number): readonly number[] {
+    const i = 4 * (Math.floor(v * height) * width + Math.floor(u * width));
+    return Array.from(data.slice(i, i + 4));
+  }
+  const fore = pixel(.5, .64), heel = pixel(.5, .23), arch = pixel(.5, .39);
+  assert.ok(fore[3]! > arch[3]! + 45 && heel[3]! > arch[3]! + 45);
+  assert.ok(fore[0]! < arch[0]! && heel[0]! < arch[0]!);
+  assert.equal(pixel(.015, .015)[3], 0);
+  release(new Mesh(geometry, material));
 });

@@ -1,53 +1,15 @@
 import {
-  Box3, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh,
-  MeshStandardMaterial, PlaneGeometry, Vector3, type Group,
+  Box3, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Vector3, type Group,
 } from 'three';
 import type { MissionDef } from '../../core/types.ts';
 import { bootContact } from './boot-contact.ts';
+import { bootImpression } from './boot-impression.ts';
 import { METRE } from './camera.ts';
 import { footPowder, powderTrail } from './powder.ts';
 
 const trailCapacity = 28;
 const soleRadius = 0.175;
 export type FootSurface = 'snow' | 'timber';
-
-function soleGeometry(): BufferGeometry {
-  // Toe at -Z, with a slightly narrower heel. The outer rim blends into the snow.
-  const outline = [
-    [-0.033, -0.142], [-0.057, -0.118], [-0.064, -0.071], [-0.060, -0.023],
-    [-0.046, 0.026], [-0.046, 0.087], [-0.031, 0.124], [0.025, 0.128], [0.046, 0.106],
-    [0.052, 0.052], [0.044, 0.015], [0.059, -0.043], [0.065, -0.103], [0.043, -0.137],
-  ] as const;
-  const position: number[] = [], color: number[] = [], faces: number[] = [];
-  for (const [scale, y, tint, alpha] of [
-    [1.16, 0.001, 0xc3d5df, 0], [1.04, 0.007, 0xe4eff5, 0.72],
-    [0.87, 0.003, 0x839aaf, 0.59], [0.43, 0.002, 0x597489, 0.63],
-  ] as const) {
-    const shade = new Color(tint);
-    for (const [x, z] of outline) {
-      position.push(x * scale, y, z * scale);
-      color.push(shade.r, shade.g, shade.b, alpha);
-    }
-  }
-  const n = outline.length;
-  for (let ring = 0; ring < 3; ring++) {
-    for (let i = 0; i < n; i++) {
-      const a = ring * n + i, b = ring * n + (i + 1) % n;
-      faces.push(a, b, a + n, b, b + n, a + n);
-    }
-  }
-  const center = position.length / 3;
-  const shade = new Color(0x698193);
-  position.push(0, 0.002, -0.012);
-  color.push(shade.r, shade.g, shade.b, 0.58);
-  for (let i = 0; i < n; i++) faces.push(3 * n + i, 3 * n + (i + 1) % n, center);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
-  geometry.setAttribute('color', new BufferAttribute(new Float32Array(color), 4));
-  geometry.setIndex(faces);
-  geometry.computeVertexNormals();
-  return geometry;
-}
 
 function overDeck(deck: Box3 | null, x: number, z: number, padding = 0): boolean {
   return deck !== null && x > deck.min.x - padding && x < deck.max.x + padding
@@ -95,10 +57,8 @@ export function footTracks(hero: Group, land: Group, mission: MissionDef, bridge
   const timber = deck ? new Box3().setFromObject(deck) : null;
   const snowAt = snowHeight(land, mission);
   const heightAt = (x: number, z: number) => overDeck(timber, x, z, soleRadius) ? undefined : snowAt(x, z);
-  const mesh = new InstancedMesh(soleGeometry(), new MeshStandardMaterial({
-    vertexColors: true, transparent: true, depthWrite: false, roughness: 1,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  }), trailCapacity);
+  const impression = bootImpression();
+  const mesh = new InstancedMesh(impression.geometry, impression.material, trailCapacity);
   mesh.name = 'Player boot impressions';
   mesh.count = 0;
   mesh.frustumCulled = false;
