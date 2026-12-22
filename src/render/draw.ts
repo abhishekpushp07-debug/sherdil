@@ -9,6 +9,7 @@ import { camera, radioTopFor } from './navigation.ts';
 import { crateBob, fallPose, hitPush, recoil, walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
+import { DEFAULT_LOOK, type Look } from './look.ts';
 import { planePos, PLANE_OUTLINE, tintAlpha } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
 import { arrowList, summitClearance } from './hud-edge.ts';
@@ -29,18 +30,18 @@ function turned(c: Ctx, x: number, y: number, a: number, f: () => void): void {
 }
 
 // ---- sprites (all drawn facing +x, then rotated) ----
-export type SoldierLook = { readonly body: string; readonly dark: string };
+export type SoldierLook = Pick<Look, 'body' | 'dark'> & Partial<Omit<Look, 'body' | 'dark'>>;
 
 export function gearOf(player: Pick<World['p'], 'passives'>) {
   return { jacket: player.passives.jacket > 0, helmet: player.passives.helmet > 0 };
 }
 
 export function drawSoldier(
-  c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look?: SoldierLook,
+  c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look: Partial<Look> = DEFAULT_LOOK,
   gear?: ReturnType<typeof gearOf>, bob = 0, kick = 0,
 ): void {
-  const body = look?.body ?? PAL.olive;
-  const dark = look?.dark ?? PAL.oliveDark;
+  const body = look.body ?? DEFAULT_LOOK.body;
+  const dark = look.dark ?? DEFAULT_LOOK.dark;
   disc(c, x + 2, y + 4, PLAYER.r, 'rgba(0,0,0,0.18)');
   turned(c, x, y + bob, face, () => {
     box(c, -13, -7, 8, 14, dark, undefined, 2);      // pack

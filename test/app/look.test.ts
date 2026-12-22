@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
+import { PLAYER } from '../../src/core/data/arsenal.ts';
+import { drawSoldier } from '../../src/render/draw.ts';
 import { DEFAULT_LOOK, gunColour, lookFor, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
+import { fakeCanvas } from './fake-canvas.ts';
 
 test('look: default is jungle, steel and standard', () => {
   assert.deepEqual(DEFAULT_LOOK, {
@@ -39,4 +42,19 @@ test('look: unknown ids fall back to default', () => {
     body: '#DDE3E8', dark: '#9AA6B2', gun: DEFAULT_LOOK.gun, helmet: 'gold', patch: false,
   });
   assert.deepEqual(lookFor({ uniform: 'bad', gun: 'bad', helmet: 'bad' }), DEFAULT_LOOK);
+});
+
+test('look: drawSoldier fills with look colours', () => {
+  const { c, marks } = fakeCanvas();
+  const look = { body: '#B59A6A', dark: '#7D6A45' };
+  drawSoldier(c, 40, 50, 0, null, true, look);
+  const fills = marks.filter(mark => mark.mode === 'fill');
+  assert.ok(fills.some(({ colour, path }) => colour === look.body.toLowerCase()
+    && path.some(shape => shape.kind === 'arc' && shape.r === PLAYER.r)));
+  assert.ok(fills.some(({ colour, path }) => colour === look.dark.toLowerCase()
+    && path.some(shape => shape.kind === 'box' && shape.w === 8 && shape.h === 14)));
+  assert.ok(fills.some(({ colour, path }) => colour === look.dark.toLowerCase()
+    && path.some(shape => shape.kind === 'arc' && shape.r === 8.5)));
+  assert.ok(fills.some(({ colour, path }) => colour === PAL.red
+    && path.some(shape => shape.kind === 'box' && shape.w === 3 && shape.h === 8)));
 });
