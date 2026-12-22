@@ -54,3 +54,17 @@ The 20-second sample uses the P016 build at `341e926`. The title lasts four seco
 Chromium rendered the 540 × 960 pictures with software WebGL, scripted controls and a returning test profile. The 600 frames play at 30 frames per second. This rate does not measure device performance. The audio uses the game's own footstep and combat buffers timed to a replay of those frames. Wind under the title and at scene cuts was mixed for the preview. The 48 kHz mono AAC track peaks at −2.7 dBFS after decoding.
 
 The [quality rubric](QUALITY.md) describes the remaining device, visual and human checks. No review scores have been assigned.
+
+## Chowki and campaign update
+
+In the P020 build at `766b3e8`, the tribute precedes the title. The title camera and the WebGL layer stop moving after the opening shot. A separate canvas draws falling snow. The story keeps the original six opening stills and adds five later ones with a hand-drawn, animated Tiranga at the summit. The credits offer a replay of scenes that the player has seen.
+
+| Change | Evidence | Remaining limit |
+| --- | --- | --- |
+| V002.21 | Three small joints let the lower pack and pouches lag the stride. Fourteen matched frames and the rig tests covered normal motion, carrying and the resting pose. | Hand-authored motion still needs human review. |
+| V002.22 | Each of 532 campaign boulders stayed inside its collision radius. Each rock uses 149 triangles. Matched missions 3 and 4 kept the same draw counts. | Their collision shapes remain simple. |
+| V002.23–25 | The title has a rendered fallback. The eleven story scenes passed the review in IZZAT.md. | The fallback does not render live geometry. |
+| V003.01–03 | The chowki soldier turns once in eight seconds. The live view uses three draws including the shadow and background. The hero kept both feet on the ground and both hands on the rifle across 73 sampled poses. | The WebGL view changes with the uniform. The still on devices without WebGL wears olive. |
+| V003.04–05 | The four home rooms read local progress. The mission list, settings, new-medal state and Endless lock were exercised in Chromium. | These are summaries. Spending, claiming and server rankings come later. |
+
+The eight-second chowki clip is a silent capture of 192 game frames at 720 × 1280, using a seeded returning profile, a controlled clock and software WebGL. The 24 fps playback is independent of device performance. The sample follows the full turn and uses the P020 game for every frame.
