@@ -31,6 +31,7 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.randomPilot
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -301,6 +302,49 @@ class DirectorTest {
         Director.of(copy).intensity = 55.0
         assertEquals(100.0, world.heat, "A copy has a director of its own")
         assertNotEquals(world.fingerprint(), copy.fingerprint())
+    }
+
+    /** Only the director's own feeling and the clock, one tick at a time. */
+    private fun World.feelFor(seconds: Double) = repeat((seconds * 30).roundToInt()) {
+        feel(this, FakeBelow)
+        Rules.EMPTY.step(this, Input())
+    }
+
+    @Test
+    fun `Director · intensity drains after quiet`() {
+        val world = field()
+        val fighter = world.threaten(Threat.FIGHTING)[0]
+        world.feelFor(1.0)
+        Director.of(world).intensity = 100.0
+        Fake.of(world).threats[fighter.id] = Threat.ALERT
+        world.feelFor(4.9)
+        assertEquals(100.0, world.heat)
+        world.feelFor(1.1)
+        assertEquals(95.0, world.heat, 0.2, "After five seconds it falls by 5 a second")
+        val copy = world.copy()
+        world.feelFor(15.0)
+        assertTrue(world.heat <= 25.0, "Calm by 21 s, not ${world.heat}")
+        assertEquals(Mood.CALM, mood(world.heat))
+        world.feelFor(20.0)
+        assertEquals(0.0, world.heat)
+
+        Fake.of(copy).threats[fighter.id] = Threat.FIGHTING
+        val before = copy.heat
+        copy.feelFor(1.0)
+        Fake.of(copy).threats[fighter.id] = Threat.CALM
+        copy.feelFor(4.9)
+        assertEquals(before, copy.heat, "A new fight stops the drain and starts the five seconds again")
+        copy.feelFor(1.0)
+        assertTrue(copy.heat < before)
+        copy.events += hit(copy.soldier.id, 1.0)
+        val hurt = copy.heat + 1
+        copy.feelFor(4.9)
+        assertEquals(hurt, copy.heat, 1e-9, "So does harm from someone unseen")
+
+        assertEquals(
+            listOf(Mood.CALM, Mood.CALM, Mood.TENSE, Mood.TENSE, Mood.HOT, Mood.HOT),
+            listOf(0.0, 25.0, 25.1, 59.9, 60.0, 100.0).map(::mood),
+        )
     }
 
     private companion object {
