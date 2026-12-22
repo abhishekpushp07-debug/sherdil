@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.12 [SOL] [T5] Show a shrinking bar on each timer (repaired)
 - [x] P041.13 [SOL] [T5] Add a burst effect when a crate is taken (repaired)
 - [x] P041.14 [SOL] [T5] Show the power name when picked up (repaired)
-- [ ] P041.15 [SOL] [T1] Choose a sound for each pick-up
+- [x] P041.15 [SOL] [T1] Choose a sound for each pick-up
 - [ ] P041.16 [SOL] [T1] Play the right pick-up sound in game
 - [ ] P041.17 [SOL] [T1] Compute the air strike plane position
 - [ ] P041.18 [SOL] [T5] Draw the plane shadow over the strike
