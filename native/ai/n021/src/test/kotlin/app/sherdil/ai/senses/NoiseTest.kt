@@ -89,7 +89,8 @@ class NoiseTest {
         val (first) = noises(world, 1, reload)
         assertEquals(1L to Event.Noise(world.soldier.id, world.soldier.pos, 5.0), first)
         assertEquals(emptyList(), noises(world, 90, reload))
-        assertEquals(20, world.soldier.gun?.rounds)
+        // It finished: 20 in the magazine and the one that stayed in the chamber.
+        assertEquals(21, world.soldier.gun?.rounds)
     }
 
     @Test
