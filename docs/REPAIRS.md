@@ -250,3 +250,5 @@ P037.07 | wrong fact | was: expect continuous rate ratios to within one contact 
 P037.08 | wrong fact | was: assume a stationary target is always touching a moving blade | now: Run node tools/range.ts bayonet 1 and node tools/range.ts bayonet 8. Record fixed-target damage and the continuous-contact measurement against 24 and 100 separately. Report the original fixed-target discrepancy for P097 without retuning.
 
 P037.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep translated text in the checked design snapshot.
+
+P038.01 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Keep the new checks in a focused suite beside the other rule tests.

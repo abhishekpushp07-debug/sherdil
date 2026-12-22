@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P038.01 [SOL] [T1] Test every Jacket level against the table
+- [x] P038.01 [SOL] [T1] Test every Jacket level against the table (repaired)
 - [ ] P038.02 [SOL] [T1] Test every Helmet level against the table
 - [ ] P038.03 [SOL] [T1] Test every Dawai level against the table
 - [ ] P038.04 [SOL] [T1] Test that passives stop at level 5
@@ -31,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 ### P038.01  Test every Jacket level against the table   [SOL] [T1]
 Goal:   A test proves that jacket levels 1 to 5 cut a fixed hit by 8 percent per level.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "passive jacket levels match the table" for levels 1 to 5. 2. Set jacket to each level, call hurtPlayer with 100 damage and mission damage scale 1. 3. Assert damage taken equals 100 times one minus 0.08 times the level.
 Check:  npm run test:one -- "passive jacket levels"
 Expect: 1 pass, 0 fail
