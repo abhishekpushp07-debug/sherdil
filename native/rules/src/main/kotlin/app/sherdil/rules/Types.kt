@@ -74,7 +74,10 @@ sealed interface Action {
     val ticksLeft: Int
 
     data class Swap(val to: Slot, override val ticksLeft: Int) : Action
-    data class Reload(val stage: ReloadStage, override val ticksLeft: Int) : Action
+
+    /** The serial names the gun he is loading, so a reload never carries over to another one. */
+    data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
+
     data class Roll(val heading: Double, override val ticksLeft: Int) : Action
     data class Climb(override val ticksLeft: Int) : Action
 }
@@ -152,6 +155,14 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     /** What stopped him from shooting this tick, so the player can be told. */
     var holding: Holding? = null
 
+    /** The level of the pack on his back. Zero is no pack. */
+    var pack = 0
+        set(level) {
+            require(level in 0..3) { "There is no pack of level $level" }
+            field = level
+        }
+    val bag = mutableListOf<Stack>()
+
     /** The gun in his hand. The khukri is always with him and is not a gun. */
     val gun: Gun? get() = this[hand]
 
@@ -180,6 +191,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         it.ammo = ammo.copy()
         it.aim = aim.copy()
         it.holding = holding
+        it.pack = pack
+        bag.mapTo(it.bag) { stack -> stack.copy() }
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -198,7 +211,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         addOptional(action) {
             when (it) {
                 is Action.Swap -> { add(0); add(it.to) }
-                is Action.Reload -> { add(1); add(it.stage) }
+                is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
                 is Action.Roll -> { add(2); add(it.heading) }
                 is Action.Climb -> add(3)
             }
@@ -210,6 +223,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         ammo.digest(this)
         aim.digest(this)
         add(holding)
+        add(pack)
+        addAll(bag) { it.digest(this) }
     }
 }
 
@@ -264,9 +279,12 @@ class Civilian(val id: Long, var pos: Vec2) {
     }
 }
 
-/** A thing on the ground. A gun keeps its rounds and its serial there. */
-class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null) {
-    fun copy() = Item(id, itemId, pos, count, gun?.copy())
+/**
+ * A thing on the ground. A gun keeps its rounds and its serial there.
+ * A vest or a helmet that was worn keeps the durability it has left. Null means it is new.
+ */
+class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null, val left: Double? = null) {
+    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left)
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
@@ -274,6 +292,7 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
         add(pos)
         add(count)
         addOptional(gun) { it.digest(this) }
+        addOptional(left) { add(it) }
     }
 }
 
@@ -299,6 +318,9 @@ data class Zone(val shape: Shape, val surface: Surface, val ground: Double) {
     }
 }
 
+/** Units to put down from the bag or the reserve. */
+data class DropPack(val itemId: String, val count: Int)
+
 /** One tick of player intent. mx points east, my points south, each from -1 to 1. */
 data class Input(
     val mx: Double = 0.0,
@@ -312,11 +334,14 @@ data class Input(
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
+    /** Held to tie a man who has given up. */
+    val tie: Boolean = false,
     /** Held to stay behind cover. Letting go rises to look and shoot. */
     val aad: Boolean = false,
     val blind: Boolean = false,
     val roll: Boolean = false,
     val climb: Boolean = false,
+    val dropPack: DropPack? = null,
 ) {
     internal fun digest(into: Digest) = with(into) {
         add(mx)
@@ -330,10 +355,15 @@ data class Input(
         add(reload)
         add(drop)
         addOptional(take) { add(it) }
+        add(tie)
         add(aad)
         add(blind)
         add(roll)
         add(climb)
+        addOptional(dropPack) {
+            add(it.itemId)
+            add(it.count)
+        }
     }
 }
 
@@ -344,6 +374,8 @@ interface Event {
 
     data class StanceChanged(val from: Stance, val to: Stance) : Event
     data object Tired : Event
+    data object Ducked : Event
+    data object Peeked : Event
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
     data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
@@ -389,6 +421,10 @@ interface Event {
     data class ReloadMid(val weapon: Weapon) : Event
     data class ReloadDone(val weapon: Weapon) : Event
     data class ReloadCancelled(val weapon: Weapon) : Event
+
+    data class Picked(val itemId: String, val count: Int) : Event
+    data class Dropped(val itemId: String, val count: Int) : Event
+    data class PackRefused(val itemId: String, val reason: Refusal) : Event
 }
 
 /** Light and air decide how far anyone sees. The factor scales sight in the open. */

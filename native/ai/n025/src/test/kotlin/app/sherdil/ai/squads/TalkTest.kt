@@ -1,0 +1,210 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Noticed
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Surface
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Zone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class TalkTest {
+    private fun shouters(trial: Trial) = trial.all<Shout>().map { (tick, shout) -> tick to shout.who }
+
+    @Test
+    fun `Squad · an alerted man shouts once`() {
+        val trial = Trial(field(man(2, 100.0, 100.0), man(1, 200.0, 100.0), man(3, 100.0, 200.0)), listOf(1, 2), listOf(3))
+        trial.step(3)
+        trial.notices(1, 150.0, 90.0, Notice.SUSPICIOUS)
+        trial.step(3)
+        assertEquals(emptyList(), trial.all<Shout>())
+        assertEquals(emptyList(), trial.all<Event.Noise>())
+
+        trial.notices(1, 151.0, 91.0, Notice.ALERT)
+        trial.step()
+        val contact = Contact(Vec2(151.0, 91.0), seen = 6, message = 1)
+        assertEquals(listOf(6L to Shout(who = 1, squad = 1, at = Vec2(200.0, 100.0), contact)), trial.all<Shout>())
+        assertEquals(listOf(6L to Event.Noise(who = 1, at = Vec2(200.0, 100.0), radius = 25.0)), trial.all<Event.Noise>())
+
+        // Staying alert, starting to fight and losing sight are the same alarm, also in a copy taken in the middle.
+        for (run in listOf(trial.copy(), trial)) {
+            run.step(10)
+            run.notices(1, 152.0, 91.0)
+            run.step(10)
+            run.think(1, Alarm.LOST)
+            run.step(10)
+            run.notices(1, 153.0, 91.0)
+            run.step(10)
+            assertEquals(if (run === trial) 1 else 0, run.all<Shout>().size)
+        }
+
+        // Once he has calmed down, a new alarm is news again.
+        trial.think(1, Alarm.ROUTINE)
+        trial.step()
+        trial.notices(1, 160.0, 91.0)
+        trial.step()
+        assertEquals(listOf(6L to 1L, 48L to 1L), shouters(trial))
+        assertEquals(2, trial.all<Shout>().last().second.contact.message)
+
+        // Two men in one tick give two shouts, in id order.
+        val pair = Trial(field(man(9, 100.0, 100.0), man(4, 101.0, 100.0)), listOf(9, 4))
+        pair.notices(9, 150.0, 90.0)
+        pair.notices(4, 150.0, 90.0, Notice.ALERT)
+        pair.step(5)
+        assertEquals(listOf(0L to 4L, 0L to 9L), shouters(pair))
+
+        // Shot dead in the tick of his alarm, dead before it, surrendered, or far from everything: he says nothing.
+        val silent = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0), man(3, 120.0, 100.0), man(4, 130.0, 100.0), man(5, 140.0, 100.0)))
+        for (id in 1L..5L) silent.notices(id, 150.0, 90.0)
+        silent.world.foe(1)!!.hp = 1.0
+        silent.shots += 0L to 1L
+        silent.world.foe(2)!!.hp = 0.0
+        silent.world.foe(3)!!.surrendered = true
+        silent.sense(4).far = true
+        silent.step(5)
+        assertEquals(1, silent.all<Event.Kill>().size)
+        assertEquals(listOf(0L to 5L), shouters(silent))
+    }
+
+    @Test
+    fun `Squad · a shout alerts mates within twenty five metres`() {
+        // Man 1 shouts. The next four can hear him, and the others are too far, dead, surrendered, far from the fight or strangers.
+        val trial = Trial(
+            field(
+                man(1, 100.0, 100.0), man(2, 124.0, 100.0), man(3, 125.0, 100.0), man(4, 115.0, 120.0), man(5, 100.0, 90.0),
+                man(6, 126.0, 100.0), man(7, 100.0, 125.01), man(8, 100.0, 105.0), man(9, 105.0, 100.0), man(10, 95.0, 100.0), man(11, 100.0, 101.0),
+            ),
+            (1L..10L).toList(), listOf(11),
+        )
+        trial.world.foe(8)!!.hp = 0.0
+        trial.world.foe(9)!!.surrendered = true
+        trial.sense(10).far = true
+        // A glimpse in this very tick does not count as knowing, so man 5 is told too.
+        trial.saw(5, 0)
+        trial.sense(5).aware = 20.0
+        trial.notices(1, 150.0, 90.0)
+        trial.step()
+        val contact = Contact(Vec2(150.0, 90.0), seen = 0, message = 1)
+        assertEquals((2L..5L).map { 0L to Told(contact, sender = 1, receiver = it, squad = 1, tick = 0) }, trial.all<Told>())
+        assertEquals((1L..5L).toList(), (1L..11L).filter { trial.member(it).contact == contact })
+        trial.step()
+        assertEquals((2L..5L).toList(), (2L..11L).filter { trial.alarm(it) == Alarm.ALERT })
+        assertEquals(setOf(70.0), (2L..5L).map { trial.sense(it).aware }.toSet())
+
+        // Nobody passes the shout on, so the man at 26 m, who is 2 m from a woken one, hears nothing. Nor does he later by walking up.
+        trial.step(30)
+        trial.world.foe(6)!!.pos = Vec2(110.0, 100.0)
+        trial.step(30)
+        assertEquals(1, trial.all<Shout>().size)
+        assertEquals(Alarm.ROUTINE, trial.alarm(6))
+        // A woken man who then sees the soldier for himself does shout.
+        trial.notices(2, 155.0, 95.0, Notice.ALERT)
+        trial.step()
+        assertEquals(1, trial.all<Shout>().size)
+        trial.notices(2, 155.0, 95.0)
+        trial.step()
+        assertEquals(listOf(0L to 1L, 63L to 2L), shouters(trial))
+
+        // Whoever already fights keeps his own newer sighting and stays in the fight. Older knowledge gives way.
+        val busy = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0), man(3, 110.0, 100.0)), listOf(1, 2, 3))
+        busy.step(9)
+        for ((id, tick) in listOf(2L to 10L, 3L to 5L)) {
+            busy.think(id, Alarm.COMBAT)
+            busy.sense(id).aware = 100.0
+            busy.saw(id, tick)
+        }
+        busy.notices(1, 150.0, 90.0)
+        busy.step(2)
+        assertEquals(listOf(3L), busy.all<Told>().map { it.second.receiver })
+        assertEquals(listOf(Alarm.COMBAT, Alarm.COMBAT), listOf(busy.alarm(2), busy.alarm(3)))
+        assertEquals(100.0, busy.sense(3).aware)
+
+        // A vague sound, however fresh, gives way to a clear sighting.
+        val vague = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+        vague.step(10)
+        vague.think(2, Alarm.ALERT)
+        vague.sense(2).aware = 80.0
+        vague.heard(2, 170.0, 60.0, tick = 10)
+        vague.notices(1, 150.0, 90.0)
+        vague.step()
+        assertEquals(Contact(Vec2(150.0, 90.0), seen = 10, message = 1), vague.member(2).contact)
+    }
+
+    @Test
+    fun `Squad · only high ground stops a shout`() {
+        fun hears(zones: List<Zone> = emptyList(), cover: List<ScenarioCover> = emptyList()): Boolean {
+            // Both ways round must agree.
+            val answers = listOf(1L to 2L, 2L to 1L).map { (from, to) ->
+                val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0), zones = zones).copy(cover = cover), listOf(1, 2))
+                trial.notices(from, 150.0, 90.0)
+                trial.step()
+                trial.member(to).contact != null
+            }
+            assertEquals(1, answers.toSet().size)
+            return answers[0]
+        }
+        fun rise(x: Double, y: Double, w: Double, h: Double, metres: Double) = listOf(Zone(Shape.Box(x, y, w, h), Surface.GROUND, metres))
+
+        assertEquals(true, hears())
+        assertEquals(true, hears(cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(105.0, 80.0, 1.0, 40.0)))))
+        // A ridge one metre wide, next to one of them. Then a bank lower than their eyes, and a hill beside the line.
+        assertEquals(false, hears(rise(101.0, 80.0, 1.0, 40.0, 5.0)))
+        assertEquals(true, hears(rise(101.0, 80.0, 1.0, 40.0, 1.5)))
+        assertEquals(true, hears(rise(101.0, 101.0, 8.0, 40.0, 5.0)))
+        // Both on top, then one at the edge of the high ground and the other below, then one hidden far behind the edge.
+        assertEquals(true, hears(rise(90.0, 80.0, 40.0, 40.0, 5.0)))
+        assertEquals(true, hears(rise(80.0, 80.0, 21.0, 40.0, 5.0)))
+        assertEquals(false, hears(rise(80.0, 80.0, 28.0, 40.0, 5.0)))
+    }
+
+    @Test
+    fun `Squad · nothing is shared without shout or radio`() {
+        // Man 1 shouts. Man 2 is 40 m off, man 3 is a rifleman of another squad at 10 m, and man 4 is in earshot.
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 140.0, 100.0), man(3, 100.0, 110.0), man(4, 110.0, 100.0)), listOf(1, 2, 4), listOf(3))
+        val (own, other) = trial.squads.all.toList()
+
+        // Being alarmed is not telling: a suspicion says nothing to anybody.
+        trial.notices(1, 150.0, 280.0, Notice.SUSPICIOUS)
+        trial.step()
+        assertNull(own.lastKnown)
+
+        trial.notices(1, 150.0, 280.0)
+        trial.step()
+        val contact = Contact(Vec2(150.0, 280.0), seen = 1, message = 1)
+        // The soldier runs on in full view for 30 s. Without a new shout the squad still has the old place.
+        repeat(900) {
+            trial.world.soldier.pos = Vec2(150.0 + it / 30.0, 280.0)
+            trial.saw(1, trial.world.tick)
+            trial.step()
+            assertEquals(contact, own.lastKnown)
+            assertEquals(listOf(contact, null, null, contact), (1L..4L).map { id -> trial.member(id).contact })
+            assertNull(other.lastKnown)
+        }
+        assertEquals(listOf(Alarm.ROUTINE, Alarm.ROUTINE), listOf(trial.alarm(2), trial.alarm(3)))
+        assertEquals(listOf(4L), trial.all<Told>().map { it.second.receiver })
+
+        // The next shout replaces it, also when there is nobody near enough to hear.
+        trial.notices(2, 175.0, 270.0)
+        trial.step()
+        assertEquals(Contact(Vec2(175.0, 270.0), seen = 902, message = 2), own.lastKnown)
+        assertEquals(contact, trial.member(1).contact)
+    }
+
+    @Test
+    fun `Squad · news does not run down a line of men`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 120.0, 100.0), man(3, 140.0, 100.0)), listOf(1, 2, 3))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(30)
+        // The senses report every man they make alert, also this one, who was only told.
+        assertEquals(listOf(2L, 2L), trial.all<Noticed>().map { it.second.foe }.filter { it != 1L })
+        assertEquals(listOf(0L to 1L), shouters(trial))
+        assertEquals(listOf(2L), trial.all<Told>().map { it.second.receiver })
+        assertEquals(listOf(Alarm.ALERT, Alarm.ROUTINE), listOf(trial.alarm(2), trial.alarm(3)))
+        assertNull(trial.member(3).contact)
+    }
+}
