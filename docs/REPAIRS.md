@@ -1226,3 +1226,5 @@ S005.08 | missing file | was: the shared data table was omitted from Change | no
 S005.13 | missing file | was: no data file was listed for the target occlusion timeout | now: allow src/core2/data/index.ts to hold the specified 2 s timeout under rule 10, with the optional soldier tap state added through the types register.
 
 S005.16 | missing file | was: the shared data table was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 0.5–2 m miss radius under rule 10 and add hit, miss and kill through the event register, preserving the original check.
+
+S006.05 | missing file | was: no shared data file was listed for the 34 weight threshold | now: allow src/core2/data/index.ts to hold the threshold under rule 10; S006.28 already completed the world and type initialization.

@@ -167,3 +167,4 @@ export const STARTING_AMMO2 = {
 } as const satisfies Record<Cal, number>;
 
 export const BASE_CARRY_CAPACITY2 = 75;
+export const HEAVY_WEAPON_WEIGHT2 = 34;

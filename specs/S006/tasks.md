@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.04 [STD] [T1] Weigh the carried rounds
 - [x] S006.28 [STD] [T1] Initialize independent weapon slots and magazines
 - [x] S006.29 [STD] [T1] Verify the loaded default gun in the busy-hands fixture
-- [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
+- [x] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri (repaired)
 - [ ] S006.06 [STD] [T1] Spend rounds from the magazine
 - [ ] S006.07 [STD] [T1] Swap by weapon weight
 - [ ] S006.08 [STD] [T1] Swap weapons with one input
@@ -75,7 +75,7 @@ Criteria: D3.3
 ### S006.05  Carry two long guns, sidearm, khukri   [STD] [T1]
 Goal:   The soldier has two long slots, one sidearm and the khukri, and refuses the wrong kind.
 Read:   design2/player.json, src/core2/data/weapons.ts, src/core2/types.ts, src/core2/world.ts
-Change: src/core2/slots.ts, src/core2/types.ts, src/core2/world.ts, test/core2/slots.test.ts
+Change: src/core2/slots.ts, src/core2/data/index.ts, test/core2/slots.test.ts
 Do:     1. Write the test "slots: two long, one sidearm, one khukri": starts with INSAS in hand, pistol sidearm; third long gun refused; pistol only in sidearm; khukri selectable; MMG sets heavy. 2. soldier.gun stays the gun in hand. Add soldier.hand (long0, long1, side, khukri) and soldier.stowed for the other slots. 3. Guns gain mag; createWorld2 starts with INSAS in hand and a pistol in the sidearm slot. 4. Export putGun(soldier, gun) and set soldier.heavy when any carried gun weighs 34 or more.
 Check:  npm run test:one -- "slots: two long, one sidearm, one khukri"
 Expect: 1 pass, 0 fail

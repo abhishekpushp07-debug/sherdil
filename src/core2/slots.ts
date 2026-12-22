@@ -1,5 +1,6 @@
+import { HEAVY_WEAPON_WEIGHT2 } from './data/index.ts';
 import { defaultFireMode2, WEAPONS2, type WeaponId2 } from './data/weapons.ts';
-import type { Gun2, Soldier } from './types.ts';
+import type { Gun2, Slot2, Soldier } from './types.ts';
 
 function loadedGun(id: Exclude<WeaponId2, 'khukri'>): Gun2 {
   const mode = defaultFireMode2(id);
@@ -14,4 +15,40 @@ export function startingSlots(): Required<Pick<Soldier, 'hand' | 'gun' | 'stowed
     // The khukri is always present, but never occupies a firearm record.
     stowed: { long0: null, long1: null, side: loadedGun('pistol'), khukri: null },
   };
+}
+
+const longSlots = ['long0', 'long1'] as const;
+const sideSlots = ['side'] as const;
+
+/** Store a copy of a firearm in an empty slot that accepts its class. */
+export function putGun(soldier: Soldier, gun: Gun2): boolean {
+  const { hand, stowed } = soldier;
+  if (!hand || !stowed || !Object.hasOwn(WEAPONS2, gun.id)) return false;
+  const { cls, weight } = WEAPONS2[gun.id];
+  const carried = [soldier.gun, stowed.long0, stowed.long1, stowed.side];
+  if (cls === 'melee' || carried.includes(gun)) return false;
+
+  const candidates = cls === 'pistol' ? sideSlots : longSlots;
+  const slot = candidates.find((candidate) => (candidate === hand ? soldier.gun : stowed[candidate]) == null);
+  if (!slot) return false;
+
+  if (slot === hand) soldier.gun = { ...gun };
+  else stowed[slot] = { ...gun };
+  soldier.heavy = weight >= HEAVY_WEAPON_WEIGHT2
+    || carried.some((item) => item != null && WEAPONS2[item.id].weight >= HEAVY_WEAPON_WEIGHT2);
+  return true;
+}
+
+/** Move slot contents when a selection is committed. Swap timing is handled separately. */
+export function selectSlot(soldier: Soldier, slot: Slot2): boolean {
+  const { hand, stowed, gun } = soldier;
+  if (!hand || !stowed || hand === slot) return false;
+
+  const next = stowed[slot];
+  if (slot !== 'khukri' && !next) return false;
+  if (hand !== 'khukri') stowed[hand] = gun ?? null;
+  stowed[slot] = null;
+  soldier.hand = slot;
+  soldier.gun = next;
+  return true;
 }
