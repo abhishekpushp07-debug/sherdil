@@ -221,6 +221,8 @@ function preview(id: number, from: BriefScreen['from'] = { at: 'missions' }): vo
 }
 
 function start(id: number): void {
+  const set = setFor({ kind: 'play', mission: id }, save);
+  if (set) return openStory(set, () => start(id));
   saver.flush();
   resetInput();
   loop = loopSpeed(loopNew(), loop.speed);

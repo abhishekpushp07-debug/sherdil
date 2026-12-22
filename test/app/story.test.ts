@@ -154,3 +154,20 @@ test('story flow: after intro', () => {
   controller.up(700);
   assert.deepEqual(events, ['intro', 'missions']);
 });
+
+test('story flow: mission 11', () => {
+  let save = markStory(newSave(), 'intro');
+  const chosen = 11;
+  const set = setFor({ kind: 'play', mission: chosen }, save);
+  assert.equal(set, 'part2');
+  const controller = createStoryController(set, name => { save = markStory(save, name); });
+  const starts: number[] = [];
+  controller.start(set, () => starts.push(chosen));
+  for (const time of [0, 250, 500]) {
+    assert.deepEqual(starts, []);
+    controller.down(time);
+    controller.up(time + 20);
+  }
+  assert.deepEqual(starts, [11]);
+  assert.equal(setFor({ kind: 'play', mission: chosen }, save), null);
+});
