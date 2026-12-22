@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.16 [ASTRA] [T1] Pick the tier from the first five seconds
 - [x] P094.17 [SOL] [T1] Show and force the tier in debug
 - [x] P094.08 [SOL] [T1] Decide when the ground cache is stale (repaired)
-- [ ] P094.11 [SOL] [T1] Know what is on screen
+- [x] P094.11 [SOL] [T1] Know what is on screen (repaired)
 - [ ] P094.12 [ASTRA] [T5] Skip drawing what is off screen
 
 ## Outstanding measurements and tuning
@@ -127,7 +127,7 @@ If stuck: Shadows that stick out past the box get cut unless the canvas has padd
 ### P094.11  Know what is on screen   [SOL] [T1]
 Goal:   A pure function says whether a thing with a radius can be seen by the camera.
 Read:   src/render/draw.ts
-Change: src/render/cache.ts, test/app/perf.test.ts
+Change: src/render/cache.ts, test/app/overhead-cache.test.ts
 Do:     1. Write the test "visible: a circle touching the edge counts as seen". 2. Add visible(pos, r, cam, view). 3. Use a margin of 40 pixels. 4. Cover one point that is far outside on each of the four sides of the view.
 Check:  npm run test:one -- "visible: a circle"
 Expect: 1 pass, 0 fail
