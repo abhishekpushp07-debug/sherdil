@@ -1,5 +1,8 @@
 package app.sherdil.rules
 
+import kotlin.math.max
+import kotlin.math.min
+
 /** The way a hit hurts. It decides what protects against it. */
 enum class Cause { BULLET, BLAST, FALL, BLADE }
 
@@ -27,5 +30,23 @@ data class Hit(
 
 /** The only way anyone loses health. A hit on someone dead or gone, or with no real damage, changes nothing. */
 fun applyHit(world: World, hit: Hit) {
-    TODO("N010.04 takes the first hit")
+    val target = if (hit.target == world.soldier.id) world.soldier else world.foe(hit.target) ?: return
+    val force = hit.damage * hit.scale
+    // The damage is checked as well, because two negative numbers make a positive force.
+    if (target.hp <= 0.0 || !positive(hit.damage) || !positive(force)) return
+    // Blasts and blades strike the body. Nothing worn softens a fall, and a vest does not cover the head.
+    val worn = if (hit.cause == Cause.FALL || hit.head) null else target.vest
+    val absorbed = if (worn == null) 0.0 else min(worn.left, force * worn.level.share)
+    val before = target.hp
+    target.hp = max(0.0, before - (force - absorbed))
+    world.events += Event.Hit(
+        hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
+    )
+    if (worn != null) {
+        target.vest = worn.after(absorbed)
+        if (target.vest == null) world.events += Event.ArmourBroken(target.id, ArmourPiece.VEST)
+    }
+    if (target.hp > 0.0) return
+    world.events += Event.Kill(hit.by, hit.weapon, target.id, target.pos)
+    forget(world, target.id)
 }
