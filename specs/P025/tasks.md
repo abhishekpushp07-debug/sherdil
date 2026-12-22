@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.05 [SOL] [T1] Add the pause strings (repaired)
 - [x] P025.06 [SOL] [T1] Point the design list at string keys (repaired)
 - [x] P025.07 [SOL] [T1] Draw the pause panel (repaired)
-- [ ] P025.08 [SOL] [T1] Draw the countdown number
+- [x] P025.08 [SOL] [T1] Draw the countdown number (repaired)
 - [ ] P025.09 [SOL] [T1] Find the tapped pause button
 - [ ] P025.10 [SOL] [T5] Open pause from the HUD button
 - [ ] P025.11 [SOL] [T5] Resume through the countdown
@@ -94,7 +94,7 @@ If stuck: Take every word through the language function, including the title, or
 ### P025.08  Draw the countdown number   [SOL] [T1]
 Goal:   A large 3, 2 or 1 shows in the middle of the screen during the countdown.
 Read:   src/app/pause.ts
-Change: src/app/pause.ts, test/app/pause.test.ts
+Change: src/app/pause-view.ts, test/app/pause-view.test.ts
 Do:     1. Write the test "pause: countdown writes the number": it writes 3 then 1 and no button words. 2. In drawPause, handle the countdown kind. 3. Draw the number from countdownNumber in very large white text at the centre. 4. Keep the world visible with only a light dim.
 Check:  npm run test:one -- "pause: countdown writes"
 Expect: 1 pass, 0 fail

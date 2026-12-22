@@ -1,7 +1,7 @@
 import { VIEW } from '../core/data/arsenal.ts';
-import { box, type Ctx } from '../render/primitives.ts';
+import { box, text, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
-import type { PauseState } from './pause.ts';
+import { countdownNumber, type PauseState } from './pause.ts';
 import { SCREENS, type Element, type ScreenDef } from './screens.ts';
 
 type Translate = (key: string) => string;
@@ -35,12 +35,17 @@ const palette = {
 const primaryPalette = { ...palette, text: '#142630', button: '#f0c88b', buttonEdge: '#ffdfad' };
 
 export function drawPause(c: Ctx, state: PauseState, _toggles: PauseToggles, t: Translate): void {
-  if (state.kind !== 'paused') return;
+  if (state.kind === 'running' || state.kind === 'confirm') return;
   c.save();
-  c.fillStyle = '#07111ca0';
+  c.fillStyle = state.kind === 'countdown' ? '#07111c40' : '#07111ca0';
   c.fillRect(0, 0, VIEW.w, VIEW.h);
-  box(c, panel.x, panel.y, panel.w, panel.h, '#102330f5', '#6e83928c', 22);
-  drawScreen(c, secondary, t, { palette, heading: title.content });
-  drawScreen(c, primary, t, { palette: primaryPalette });
+  if (state.kind === 'countdown') {
+    const number = countdownNumber(state);
+    if (number !== null) text(c, String(number), VIEW.w / 2, VIEW.h / 2, 160, '#fff', 'center', true);
+  } else {
+    box(c, panel.x, panel.y, panel.w, panel.h, '#102330f5', '#6e83928c', 22);
+    drawScreen(c, secondary, t, { palette, heading: title.content });
+    drawScreen(c, primary, t, { palette: primaryPalette });
+  }
   c.restore();
 }

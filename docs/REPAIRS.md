@@ -128,3 +128,5 @@ P025.05 | missing file | was: src/core/data/strings.ts, test/app/pause.test.ts |
 P025.06 | missing file | was: design/screens.json, test/app/pause.test.ts | now: test/app/pause-view.test.ts. Keep countdown timing and the translated pause controls separate from the pure state machine.
 
 P025.07 | missing file | was: src/app/pause.ts, test/app/pause.test.ts | now: src/app/pause-view.ts, test/app/pause-view.test.ts. Keep countdown timing and the translated pause controls separate from the pure state machine.
+
+P025.08 | missing file | was: src/app/pause.ts, test/app/pause.test.ts | now: src/app/pause-view.ts, test/app/pause-view.test.ts. Keep countdown timing and the translated pause controls separate from the pure state machine.

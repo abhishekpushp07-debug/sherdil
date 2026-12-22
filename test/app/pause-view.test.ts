@@ -44,3 +44,11 @@ test('pause: panel writes title and buttons', () => {
   }
   assert.ok((ctx.getImageData(0, 0, 1, 1).data[3] ?? 0) > 0);
 });
+
+test('pause: countdown writes the number', () => {
+  const { ctx, labels } = drawingSpy();
+  const t = tr(2);
+  drawPause(ctx, { kind: 'countdown', seconds: 3 }, toggles, t);
+  drawPause(ctx, { kind: 'countdown', seconds: 0.6 }, toggles, t);
+  assert.deepEqual(labels, ['3', '1']);
+});
