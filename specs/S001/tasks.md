@@ -26,6 +26,8 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.22 [STD] [T1] Index the design files
 - [x] S001.23 [MAX] [T1] Bring AGENTS.md in line with the new tools
 - [x] S001.24 [STD] [T1] Guard core2 in the constitution
+- [x] S001.26 [MAX] [T1] Wait for Chrome to publish the capture tab
+- [ ] S001.27 [STD] [T1] Verify replay and medal order through both simulation paths
 - [ ] S001.25 [STD] [T2] Phase gate: Naya plan, naye auzaar
 
 ### S001.01  Walk specs S001 to S100 for next pocket   [STD] [T1]
@@ -252,3 +254,25 @@ Do:     1. For each success line in spec.md, name the test, capture or file that
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A criterion is met only when every part of its sentence is true. When in doubt, mark it partial and say what is missing.
+
+## Convergence work from the first phase gate
+
+The two checks below precede the final gate in the checklist. They repair failures in the original work and do not count as additional guide pockets.
+
+### S001.26  Wait for Chrome to publish the capture tab   [MAX] [T1]
+Goal:   The capture and sound commands can connect if Chrome publishes its debugging endpoint before the first page.
+Read:   tools/chrome.ts, test/app2/capture.test.ts
+Change: tools/chrome.ts, test/app2/capture.test.ts
+Do:     1. Write a deterministic test "capture: waits for a page within the startup deadline" with an empty target list, a non-page target, and eventually a valid page. Prove there is a finite failure path for a missing page. 2. Bound the whole discovery wait, avoid busy polling, and preserve errors on failed discovery. 3. Do not change checks, real render timings, profile isolation, or accepted pixels.
+Check:  npm run test:one -- "capture: waits for a page within the startup deadline"
+Expect: 1 pass, 0 fail. The subsequent full gate must also pass the capture and audio tests.
+If stuck: Chrome can be listening while /json/list still lacks a page. Use deterministic responses and a bounded timeout.
+
+### S001.27  Verify replay and medal order through both simulation paths   [STD] [T1]
+Goal:   The two inherited wiring tests verify the order and branch conditions of real playTick and finishRun.
+Read:   src/web/main.ts, test/app/medals.test.ts, test/app/replay.test.ts
+Change: test/app/medals.test.ts, test/app/replay.test.ts
+Do:     1. Scope the checks to the relevant functions. Verify carrying is read before recording and recording precedes both normal and measured simulation steps. 2. Check that stress uses stressTick while medal progress uses the events after stepping. 3. Verify that the final tick is saved before the packed replay is kept. Keep existing assertions about progression and persistence. No runtime edits, skipped checks or loose wildcards.
+Check:  node --test --test-name-pattern="^(medals wiring: run end counts then awards|replay: the prototype records its runs)$" test/app/medals.test.ts test/app/replay.test.ts
+Expect: 2 pass, 0 fail. Removing either simulation step or moving the record call past a step must fail.
+If stuck: Match compacted whitespace and the actual short statement sequence, including the measured branch.

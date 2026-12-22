@@ -5,6 +5,7 @@ import { constants, accessSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { createServer } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export type Size = { width: number; height: number };
 type Page = {
@@ -26,12 +27,26 @@ function executable(): string {
   throw new Error('Chrome not found. Set CHROME to the browser executable.');
 }
 
+export async function discoverPage(origin: string, timeoutMs = 10000): Promise<string> {
+  // DevTools can start listening before Chrome publishes the initial about:blank page.
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    for (;;) {
+      const response = await fetch(`${origin}/json/list`, { signal });
+      if (!response.ok) throw new Error(`Chrome /json/list: HTTP ${response.status}`);
+      const tabs = await response.json() as { type: string; webSocketDebuggerUrl?: string }[];
+      const url = tabs.find(t => t.type === 'page' && t.webSocketDebuggerUrl)?.webSocketDebuggerUrl;
+      if (url) return url;
+      await delay(50, undefined, { signal });
+    }
+  } catch (error) {
+    if (signal.aborted) throw new Error('Chrome did not open a page before the startup deadline', { cause: error });
+    throw error;
+  }
+}
+
 async function connect(origin: string) {
-  const response = await fetch(`${origin}/json/list`, { signal: AbortSignal.timeout(10000) });
-  const tabs = await response.json() as { type: string; webSocketDebuggerUrl: string }[];
-  const tab = tabs.find(t => t.type === 'page');
-  if (!tab) throw new Error('Chrome did not open a page');
-  const socket = new WebSocket(tab.webSocketDebuggerUrl);
+  const socket = new WebSocket(await discoverPage(origin));
   await once(socket, 'open', { signal: AbortSignal.timeout(10000) });
   let sequence = 0;
   const pending = new Map<number, (result: unknown, error?: string) => void>();

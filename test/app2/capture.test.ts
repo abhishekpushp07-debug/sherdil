@@ -1,11 +1,38 @@
 import { buildSync } from 'esbuild';
 import { strict as assert } from 'node:assert';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { withChrome } from '../../tools/chrome.ts';
+import { discoverPage, withChrome } from '../../tools/chrome.ts';
 import { capture } from '../../tools/see.ts';
+
+test('capture: waits for a page within the startup deadline', { timeout: 15_000 }, async t => {
+  const page = 'ws://127.0.0.1/devtools/page/1';
+  const replies = [
+    [],
+    [{ type: 'service_worker', webSocketDebuggerUrl: 'ws://127.0.0.1/worker' }],
+    [{ type: 'page', webSocketDebuggerUrl: page }],
+  ];
+  let requests = 0, status = 200;
+  const server = createServer((req, res) => {
+    if (req.url !== '/json/list') res.writeHead(404).end();
+    else res.writeHead(status).end(JSON.stringify(replies[requests++] ?? []));
+  });
+  t.after(() => { server.close(); });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const origin = `http://127.0.0.1:${address.port}`;
+  assert.equal(await discoverPage(origin), page);
+  assert.equal(requests, 3);
+  await assert.rejects(discoverPage(origin, 100), /Chrome did not open a page/);
+  status = 503;
+  await assert.rejects(discoverPage(origin), /503/);
+});
 
 test('capture: chrome reads a page value', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'sherdil-page-'));
