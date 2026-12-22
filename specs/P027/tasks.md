@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.09 [SOL] [T1] Start missions with the saved loadout (repaired)
 - [x] P027.10 [SOL] [T1] Report mission unlocks on first win
 - [x] P027.11 [SOL] [T1] Unlock nothing on a replay
-- [ ] P027.12 [SOL] [T1] Report star unlocks
+- [x] P027.12 [SOL] [T1] Report star unlocks
 - [ ] P027.13 [SOL] [T1] Add the mission and part two gates
 - [ ] P027.14 [SOL] [T1] Add the Endless gate
 - [ ] P027.15 [SOL] [T1] Use the gates in menus

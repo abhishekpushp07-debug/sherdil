@@ -205,3 +205,29 @@ test('progress: replaying a won mission unlocks nothing', () => {
     assert.equal(first.save.stars[mission], 1);
   }
 });
+
+test('progress: crossing six stars unlocks sniper once', () => {
+  const save = newSave();
+  save.stars = { 1: 2, 2: 2, 3: 1 };
+  const stronger = runResult({ mission: 3, won: true, stars: 2 });
+  const crossed = applyResult(save, stronger);
+  assert.deepEqual(crossed.unlocked, [{ kind: 'weapon', id: 'sniper' }]);
+  assert.deepEqual(applyResult(crossed.save, stronger).unlocked, []);
+  assert.equal(totalStars(save), 5);
+
+  const firstWin = newSave();
+  firstWin.stars = { 2: 3, 3: 2 };
+  assert.deepEqual(applyResult(firstWin, runResult({ won: true, stars: 1 })).unlocked, [
+    { kind: 'weapon', id: 'lmg' }, { kind: 'weapon', id: 'sniper' },
+  ]);
+
+  const nineStars = newSave();
+  nineStars.stars = { 1: 3, 2: 2, 3: 2, 4: 2 };
+  const tenStars = applyResult(nineStars, runResult({ mission: 4, won: true, stars: 3 }));
+  assert.deepEqual(tenStars.unlocked, [{ kind: 'passive', id: 'helmet' }]);
+
+  const thirteenStars = newSave();
+  thirteenStars.stars = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 1 };
+  const fourteenStars = applyResult(thirteenStars, runResult({ mission: 5, won: true, stars: 2 }));
+  assert.deepEqual(fourteenStars.unlocked, [{ kind: 'passive', id: 'dawai' }]);
+});

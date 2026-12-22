@@ -1,4 +1,4 @@
-import { ENDLESS, loadoutFor, missionById, MISSIONS } from '../core/data/missions.ts';
+import { ENDLESS, loadoutFor, missionById, MISSIONS, STAR_UNLOCKS } from '../core/data/missions.ts';
 import type { EnemyKind, Loadout, Reward, RunResult, SaathiKind, Stats } from '../core/types.ts';
 import { recordBest, type Save } from './save.ts';
 
@@ -42,7 +42,15 @@ export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save;
   const bestStars = Math.max(before, run.stars);
   const stars = { ...save.stars, [run.mission]: bestStars };
   const unlocked = before === 0 && bestStars > 0 ? rewardUnlocks(missionById(run.mission).reward) : [];
-  return { save: recordBest({ ...save, stars }, run.mission, run.seconds, run.kills, true), unlocked };
+  const next = recordBest({ ...save, stars }, run.mission, run.seconds, run.kills, true);
+  if (bestStars > before) {
+    const previousTotal = totalStars(save);
+    const nextTotal = totalStars(next);
+    for (const { stars: threshold, reward } of STAR_UNLOCKS) {
+      if (previousTotal < threshold && threshold <= nextTotal) unlocked.push(...rewardUnlocks(reward));
+    }
+  }
+  return { save: next, unlocked };
 }
 
 export function unlocked(save: StarProgress, id: number): boolean {
