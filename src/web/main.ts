@@ -1,11 +1,11 @@
 import { drawMeter, meterFrame, meterNew, speedForKey } from '../app/devOverlay.ts';
-import { backing, fit } from '../app/viewport.ts';
+import { backing, fit, toLogical } from '../app/viewport.ts';
 import { isDev, readScreen, watchPage, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
-import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick, toView } from '../app/controls.ts';
+import { createControls, moveStick, movement, releaseStick, setMovementKey, startStick } from '../app/controls.ts';
 import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
@@ -491,8 +491,8 @@ function playTick(now: number): 'go' | 'stop' {
 
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
-  const p = toView(e, canvas.getBoundingClientRect(), VIEW);
-  if (!p) return;
+  const p = toLogical(view, e.clientX, e.clientY);
+  if (!p || p.x < 0 || p.y < 0 || p.x > VIEW.w || p.y > VIEW.h) return;
   const hit = buttons.find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
   if (hit) { activate(hit); return; }
   if (screen.at === 'play' && world?.status === 'playing' && !controls.stick) {
@@ -502,7 +502,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (controls.stick?.pointerId !== e.pointerId) return;
-  const p = toView(e, canvas.getBoundingClientRect(), VIEW, true);
+  const p = toLogical(view, e.clientX, e.clientY);
   if (p) controls = moveStick(controls, e.pointerId, p);
 });
 const release = (e: PointerEvent): void => { controls = releaseStick(controls, e.pointerId); };
