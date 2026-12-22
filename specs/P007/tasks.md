@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P007.01 [SOL] [T1] Read bench arguments
 - [x] P007.02 [SOL] [T1] Work out mean and p99
-- [ ] P007.03 [ASTRA] [T1] Time every tick with the bot playing
+- [x] P007.03 [ASTRA] [T1] Time every tick with the bot playing
 - [ ] P007.04 [SOL] [T1] Keep going until the seconds are done
 - [ ] P007.05 [SOL] [T1] Add a stay-alive option for long runs
 - [ ] P007.06 [SOL] [T1] Skip the warm-up ticks

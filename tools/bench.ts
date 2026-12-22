@@ -41,9 +41,10 @@ export function percentile(xs: readonly number[], p: number): number {
   return s[Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1))]!;
 }
 
-/** One time in ms for every tick in which the game was being played. Seed 1999, the test player at the stick. */
 /** Set by benchRun: the most enemies alive at once in the last run, so a reader can see the load was real. */
 export let mostAlive = 0;
+
+/** Time each playing step in milliseconds, excluding bot decisions and card picks. */
 export function benchRun(a: BenchArgs): number[] {
   const base = missionById(a.mission);
   const m: MissionDef = a.only === null ? base
@@ -56,10 +57,13 @@ export function benchRun(a: BenchArgs): number[] {
   const last = Math.round(a.seconds / DT);
   while ((w.status === 'playing' || w.status === 'choosing') && w.tick < last) {
     const input = botInput(w);
-    const playing = w.status === 'playing';
-    const t0 = performance.now();
-    step(w, input);
-    if (playing) times.push(performance.now() - t0);
+    if (w.status === 'playing') {
+      const t0 = performance.now();
+      step(w, input);
+      times.push(performance.now() - t0);
+    } else {
+      step(w, input);
+    }
     if (w.enemies.length > mostAlive) mostAlive = w.enemies.length;
   }
   return times;

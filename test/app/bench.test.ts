@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mean, parseArgs, percentile } from '../../tools/bench.ts';
+import { DT } from '../../src/core/data/arsenal.ts';
+import { benchRun, mean, parseArgs, percentile } from '../../tools/bench.ts';
 
 test('bench: args are parsed', () => {
   const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200 };
@@ -21,4 +22,14 @@ test('bench: p99 of one to a hundred', () => {
   assert.equal(mean([1, 2, 3]), 2);
   assert.equal(mean([]), 0);
   assert.equal(percentile([], 99), 0);
+});
+
+test('bench: one time per tick', t => {
+  const args = parseArgs(['1', '60']);
+  let reads = 0;
+  t.mock.method(performance, 'now', () => ++reads / 4);
+  const times = benchRun(args);
+  assert.equal(times.length, Math.round(args.seconds / DT));
+  assert.ok(times.every(ms => ms === 0.25));
+  assert.equal(reads, 2 * times.length, 'card picks must not read the timer');
 });
