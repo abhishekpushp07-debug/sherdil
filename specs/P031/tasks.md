@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P031 Weapon: INSAS: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -29,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.22 [SOL] [T5] Look at the range pictures
 - [x] P031.23 [SOL] [T5] Write the as-built note
 - [x] P031.24 [SOL] [T1] Run the izzat check on new text
-- [ ] P031.25 [SOL] [T2] Phase gate: Weapon: INSAS
+- [x] P031.25 [SOL] [T2] Phase gate: Weapon: INSAS
 
 ### P031.01  Check INSAS numbers against the design   [SOL] [T1]
 Goal:   A test proves all eight levels of the INSAS in the code equal the design table.
@@ -282,3 +284,10 @@ Do:     Sample aimed fire before the first impact. Keep other weapon patterns un
 Check:  LOOK: run node tools/shots.ts weapons and inspect the first, fourth and eighth INSAS frames.
 Expect: All three ranks show their current bursts.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- All eight rows, trigger events, pierce capacity, range, upgrades and damage totals are checked in test/rules/weapon-insas.test.ts.
+- The one-target measurements in docs/asbuilt/weapon-insas.md fall within tolerance. test/app/range.test.ts independently sums the closest dummy's health changes.
+- The two icon sizes were inspected. The design suite verifies the effects, sound, silent impacts, haptics, unlock and three hint translations. The Izzat test also screens the existing strings.
+- The best 200-enemy simulation p99 was 2.658 ms after the pair-loop improvement. All three timings and the comparison method are in docs/BASELINE.md.
