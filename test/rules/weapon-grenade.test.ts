@@ -198,3 +198,16 @@ test('grenade: card text shows the change', () => {
     { key: 'card.num.area', from: 106, to: 112 },
   ]);
 });
+
+test('grenade: damage is counted under its name', () => {
+  const world = grenadeRange(8);
+  let damage = 0;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    // The fixture restores dummy health before each tick, so damage from earlier blasts is excluded.
+    tickRange(world);
+    for (const dummy of world.enemies) damage += dummy.maxHp - dummy.hp;
+  }
+  assert.ok(damage > 0);
+  assert.equal(world.stats.byWeapon.grenade, damage);
+  assert.equal(world.stats.damageDealt, damage);
+});
