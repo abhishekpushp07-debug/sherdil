@@ -55,3 +55,44 @@ export function formatTable(rows: readonly Row[]): string {
   }
   return lines.join('\n');
 }
+
+type SavedTable = { kind: 'ok'; rows: Row[]; seeds: number } | { kind: 'bad'; reason: string };
+
+export function toJson(rows: readonly Row[], seeds: number): string {
+  return JSON.stringify({ version: 1, seeds, rows }, null, 2) + '\n';
+}
+
+function isTableRow(value: unknown, seeds: number): value is Row {
+  if (typeof value !== 'object' || value === null) return false;
+  const row = value as Record<string, unknown>;
+  const { id, wins, seconds, kills, level, pace } = row;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0
+    && typeof wins === 'number' && Number.isSafeInteger(wins) && wins >= 0 && wins <= seeds
+    && row.seeds === seeds
+    && typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0
+    && typeof kills === 'number' && Number.isSafeInteger(kills) && kills >= 0
+    && typeof level === 'number' && Number.isSafeInteger(level) && level >= 0
+    && typeof pace === 'number' && Number.isFinite(pace) && pace >= 0;
+}
+
+export function fromJson(text: string): SavedTable {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { kind: 'bad', reason: 'Invalid JSON' };
+  }
+  if (typeof value !== 'object' || value === null) return { kind: 'bad', reason: 'Expected a table object' };
+  const { version, seeds, rows } = value as Record<string, unknown>;
+  if (version !== 1) return { kind: 'bad', reason: 'Unsupported table version' };
+  if (typeof seeds !== 'number' || !Number.isSafeInteger(seeds) || seeds < 1) {
+    return { kind: 'bad', reason: 'Invalid seed count' };
+  }
+  if (!Array.isArray(rows) || !rows.every(row => isTableRow(row, seeds))) {
+    return { kind: 'bad', reason: 'Invalid mission rows' };
+  }
+  if (new Set(rows.map(row => row.id)).size !== rows.length) {
+    return { kind: 'bad', reason: 'Duplicate mission IDs' };
+  }
+  return { kind: 'ok', rows, seeds };
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatTable, runRow, summarise } from '../../tools/sweep-lib.ts';
+import { formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
   const results = [
@@ -37,4 +37,14 @@ test('sweep table: a row prints id, name and wins over seeds', () => {
   assert.match(first!, /1\s+Chowki Bachao\s+1\/1\s+113\s+5\s+2\s+0\.53$/);
   assert.equal(first!.indexOf('1/1'), second!.indexOf('0/1'));
   assert.equal(first!.length, second!.length);
+});
+
+test('sweep file: a saved table reads back equal', () => {
+  const rows = [summarise(1, [{ won: true, seconds: 70, kills: 28, level: 4 }])];
+  const serialized = toJson(rows, 1);
+  assert.deepEqual(fromJson(serialized), { kind: 'ok', rows, seeds: 1 });
+  assert.equal(fromJson('not JSON').kind, 'bad');
+  assert.equal(fromJson(serialized.replace('"version": 1', '"version": 2')).kind, 'bad');
+  assert.equal(fromJson(toJson([rows[0]!, rows[0]!], 1)).kind, 'bad');
+  assert.equal(fromJson(toJson([{ ...rows[0]!, wins: 4 }], 1)).kind, 'bad');
 });

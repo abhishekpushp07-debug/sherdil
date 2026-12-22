@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P095.02 [SOL] [T1] Add level pace to each row
 - [x] P095.03 [SOL] [T1] Run one mission over N seeds
 - [x] P095.04 [SOL] [T1] Print the table in fixed columns
-- [ ] P095.05 [SOL] [T1] Read and write the saved table
+- [x] P095.05 [SOL] [T1] Read and write the saved table
 - [ ] P095.06 [SOL] [T1] Compare with the last saved table
 - [ ] P095.07 [SOL] [T1] Sweep all missions from one command
 - [ ] P095.08 [SOL] [T1] Save a new table only when asked
