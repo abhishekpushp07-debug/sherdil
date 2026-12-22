@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import {
-  checkMissionCoins, checkMissionReward, checkMissionStars,
+  checkMissionCoins, checkMissionReward, checkMissionStars, checkMissionTip,
 } from './mission-results.ts';
 
 test('m3: stars', () => checkMissionStars(3));
 test('progress: m3 reward', () => checkMissionReward(3, [{ kind: 'weapon', id: 'mortar' }]));
 test('economy: m3 coins', () => checkMissionCoins(3, [160, 200, 240, 280], 32));
+test('results: m3 tip', () => checkMissionTip(3, 'tip.none'));
