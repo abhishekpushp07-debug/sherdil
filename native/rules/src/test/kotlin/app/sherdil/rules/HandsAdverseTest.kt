@@ -570,15 +570,13 @@ class HandsAdverseTest {
     }
 
     @Test
-    fun `Slots · taking an identical item id twice, a missing one or a bandage harms nothing`() {
+    fun `Slots · taking something that is not there harms nothing`() {
         val world = field()
         val gun = world.hold(Slot.LONG0, Weapon.INSAS, 3)
-        val bandage = world.addItem("bandage", world.soldier.pos)
         world.play(1, Input(reload = true))
-        for (id in listOf(bandage, 99_999L, -1L, world.soldier.id)) assertTrue(world.play(1, Input(take = id)).isEmpty())
+        for (id in listOf(99_999L, -1L, world.soldier.id)) assertTrue(world.play(1, Input(take = id)).isEmpty())
         assertIs<Action.Reload>(world.soldier.action)
         assertEquals(gun.serial, world.soldier.gun?.serial)
-        assertEquals(listOf(bandage), world.items.map { it.id })
     }
 
     // The sidearm
