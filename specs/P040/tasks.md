@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.03 [SOL] [T1] Test sniper saathi damage and rounds (repaired)
 - [x] P040.04 [SOL] [T1] Test sniper saathi delay and range (repaired)
 - [x] P040.05 [SOL] [T1] Test LMG saathi damage and rounds (repaired)
-- [ ] P040.06 [SOL] [T1] Test LMG saathi delay and range
+- [x] P040.06 [SOL] [T1] Test LMG saathi delay and range (repaired)
 - [ ] P040.07 [SOL] [T1] Test medic damage and rounds
 - [ ] P040.08 [SOL] [T1] Test medic delay and range
 - [ ] P040.09 [SOL] [T1] Test the sniper saathi picks the toughest
@@ -76,7 +76,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Place the sol
 ### P040.06  Test LMG saathi delay and range   [SOL] [T1]
 Goal:   A test proves the LMG saathi waits 0.7 seconds between volleys and reaches 320 pixels.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/saathi.test.ts
 Do:     1. Write the test "saathi gunner delay and range" with a single LMG saathi. 2. Set the saathi position to soldier plus SAATHI_SLOTS[0], so it does not walk before firing. 3. Put an enemy 315 pixels from the saathi and assert it fires, then check cd equals 0.7. 4. In a fresh world put the enemy 325 pixels away and assert nothing fires. 5. Assert the idle delay is 0.2 seconds there.
 Check:  npm run test:one -- "saathi gunner delay"
 Expect: 1 pass, 0 fail

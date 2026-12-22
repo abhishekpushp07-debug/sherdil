@@ -312,3 +312,5 @@ P040.03 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts
 P040.04 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.
 
 P040.05 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.
+
+P040.06 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.

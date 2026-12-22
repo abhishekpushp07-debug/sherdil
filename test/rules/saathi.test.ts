@@ -64,3 +64,7 @@ test('saathi gunner damage and rounds', () => {
   updateSaathi(world);
   assert.deepEqual(world.shots.map(({ damage }) => damage), [7, 7, 7]);
 });
+
+test('saathi gunner delay and range', () => {
+  assertRangeAndDelay('gunner', 315, 325, 0.7, 3);
+});
