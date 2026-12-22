@@ -57,6 +57,8 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
     items: scenario.items.map((item) => ({ ...item, pos: { ...item.pos } })),
     cover,
     zones: [],
+    weather: 'clear',
+    lights: [],
     objectives: scenario.objectives.map((objective) => ({ ...objective, pos: { ...objective.pos } })),
     events: [],
     status: 'playing',

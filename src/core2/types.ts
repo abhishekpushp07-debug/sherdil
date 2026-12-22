@@ -42,6 +42,8 @@ export type Cover = {
   shape: Shape;
 };
 export type Zone = { shape: Shape; surface: 'ground' | 'snow' | 'wood' | 'grass'; ground: number };
+export type Weather2 = 'clear' | 'dusk' | 'night' | 'fog' | 'blizzard' | 'storm';
+export type Light2 = { pos: Vec2 };
 
 export type Input2 = {
   mx: number; my: number;
@@ -71,6 +73,8 @@ export type World2 = {
   items: Item[];
   cover: Cover[];
   zones: Zone[];
+  weather: Weather2;
+  lights: Light2[];
   objectives?: { k: 'reach'; pos: Vec2; r: number }[];
   events: Event2[];
   status: 'playing' | 'won' | 'lost';

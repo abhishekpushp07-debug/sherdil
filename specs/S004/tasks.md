@@ -18,6 +18,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S004.12 [STD] [T1] Let rounds through thin cover (repaired)
 - [x] S004.13 [MAX] [T1] Look up cover by grid (repaired)
 - [x] S004.14 [STD] [T4] Time sight for sixty foes
+- [x] S004.29 [STD] [T1] Initialize clear weather and independent lamps
 - [ ] S004.15 [STD] [T1] Carry weather and lamps in the world
 - [ ] S004.16 [STD] [T1] Give every foe kind its eyes
 - [ ] S004.17 [STD] [T1] Set sight range by weather
@@ -28,6 +29,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [ ] S004.22 [MAX] [T5] Draw cones and blocked rays
 - [ ] S004.23 [STD] [T1] Let the test player hide
 - [ ] S004.24 [STD] [T3] Re-record golden runs on purpose
+- [ ] S004.28 [STD] [T4] Measure blocked and clear sight in the crowd
 - [ ] S004.25 [STD] [T2] Phase gate: Nazar ki rekha aur aad
 
 ### S004.01  Put the cover kinds in data   [STD] [T1]
@@ -282,3 +284,21 @@ Do:     1. Check that all 150 crowd cover placements contain only their existing
 Check:  npm run test:one -- "bench: crowd placements use cover kinds"
 Expect: 1 pass, 0 fail
 If stuck: The benchmark workload should keep the same geometry and number of entities.
+
+### S004.28  Measure blocked and clear sight in the crowd   [STD] [T4]
+Goal:   The sixty sight calls per timed crowd tick include real obstructed and visible traces.
+Read:   tools/bench2.ts, src/core2/los.ts
+Change: tools/bench2.ts
+Do:     1. Mix the stances of timed foe observers so some sight lines pass over the low sandbags and others meet them. 2. Preserve the seeded crowd layout, live movement and collision checks, 300 warm-up ticks, 3000 timed ticks, 60 sight lines per timed tick and the 4 ms budget. 3. Print visible and blocked line counts and require both to be nonzero.
+Check:  npm run bench2
+Expect: sight lines 60 a step, visible and blocked counts above 0, bumps above 0 and p99 below 4 ms
+If stuck: Keep cover geometry and actor counts unchanged. Change only the observer stance mix in the benchmark.
+
+### S004.29  Initialize clear weather and independent lamps   [STD] [T1]
+Goal:   Every new world has required weather and a fresh light array before scenario overrides are introduced.
+Read:   design2/weather.json, src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts
+Change: src/core2/types.ts, src/core2/world.ts, test/core2/types.test.ts, test/core2/vision.test.ts
+Do:     1. Write the test "vision: new worlds have independent environment defaults" for clear weather and independent empty light arrays. 2. Give World2 required weather using the six design IDs, and required lights with positions. 3. Set the defaults in createWorld2 and update the existing typed world fixture without weakening its assertions.
+Check:  npm run test:one -- "vision: new worlds have independent environment defaults"
+Expect: 1 pass, 0 fail
+If stuck: Scenario overrides and copies arrive in S004.15.

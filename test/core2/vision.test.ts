@@ -38,3 +38,22 @@ test('vision: three metres up gives fifteen percent', async () => {
   assert.equal(heightFactor(world, soldier.pos, outside), 1.15);
   assert.equal(heightFactor(world, outside, soldier.pos), 1);
 });
+
+test('vision: new worlds have independent environment defaults', () => {
+  const scenario = SCENARIOS.range();
+  const first = createWorld2(scenario, 7);
+  const second = createWorld2(scenario, 7);
+  assert.equal(first.weather, 'clear');
+  assert.equal(second.weather, 'clear');
+  assert.equal(first.lights.length, 0);
+  assert.equal(second.lights.length, 0);
+  assert.notEqual(first.lights, second.lights);
+
+  first.weather = 'storm';
+  first.lights.push({ pos: { x: 4, y: 5 } });
+  assert.equal(first.weather, 'storm');
+  assert.equal(first.lights.length, 1);
+  assert.equal(second.weather, 'clear');
+  assert.deepEqual(second.lights, []);
+  assert.deepEqual(createWorld2(scenario, 7), second);
+});
