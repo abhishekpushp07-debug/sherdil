@@ -89,7 +89,7 @@ let weave: ReturnType<typeof fabric> | undefined;
 type SpecialKit = 'scope' | 'runner' | 'commander';
 
 function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' | SpecialKit = 'field') {
-  const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}/${cloth.helmet ?? 'standard'}/${cloth.finish}`
+  const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}/${cloth.helmet ?? 'standard'}/${cloth.finish}/${!!cloth.patch}`
     : kit === 'field' ? band ?? role : kit;
   const existing = patterns.get(key);
   if (existing) return existing;

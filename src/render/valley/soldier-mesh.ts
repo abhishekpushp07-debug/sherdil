@@ -112,7 +112,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
   }
 
-  function pad(bone: Bone, tint: number, [x,y,z]: Point, [width,height,depth]: Point, soft = false) {
+  function pad(bone: Bone, tint: number, [x,y,z]: Point, [width,height,depth]: Point, soft = false, slices?: number) {
     const w = width / 2, h = height / 2, d = depth / 2;
     if (crowd && !soft) {
       // Square buckles, webbing ends and rigid equipment need only six faces.
@@ -134,7 +134,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
     // Round the loaded centre of each pocket. Tight rolled edges catch light at the flap.
     bind(bone, tint);
-    const count = soft ? (Math.max(w,h,d) > .14 ? 16 : 12) : 8;
+    const count = slices ?? (soft ? (Math.max(w,h,d) > .14 ? 16 : 12) : 8);
     const edge = Math.min(h, w, d) * (soft ? .66 : .24);
     const rim = edge / h;
     const profile = soft ? [-1, -1 + rim*.42, -.73 + rim*.62, .73 - rim*.62, 1 - rim*.42, 1]
@@ -220,6 +220,26 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
   }
 
+  // Three short embroidered tabs on the outer left sleeve. The backing
+  // panel pays for these faces so even a full squad retains its skin budget.
+  function shoulderTab(bone: Bone) {
+    const width = detail ? .044 : .037;
+    const columns = detail ? [-1, -.46, .46, 1] : [-1, 1];
+    for (const [i, tint] of [0xff9933, 0xffffff, 0x138808].entries()) {
+      bind(bone, tint);
+      const start = positions.length/3, top = -.078 - i*.021;
+      for (const dy of [0, -.018]) {
+        const y = top + dy;
+        const x = detail ? -.101 : -.107 + Math.abs(y+.119)*.15;
+        for (const t of columns) {
+          const end = Math.abs(t) === 1;
+          vertex(x + (detail && end ? .002 : 0), y, width*t, end && detail ? .71 : 1, 0, 0);
+        }
+      }
+      stitch(start,columns.length-1);
+    }
+  }
+
   // Conformal webbing. The path runs along the strap, the vector spans its full width.
   // Rolled selvages catch the light beside the slightly recessed stitching.
   function tape(bone: Bone, tint: number, path: Point[], across: Point, cord = false) {
@@ -282,7 +302,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     }
     return result;
   }
-  return { loft, pad, tube, lathe, tape, lens, tread, geometry, detail };
+  return { loft, pad, shoulderTab, tube, lathe, tape, lens, tread, geometry, detail };
 }
 
 export type Tailor = ReturnType<typeof tailor>;

@@ -11,7 +11,7 @@ const edge = 0xafa079, seam = 0x3e3c30, dark = 0x282923, rubber = 0x272622;
 const weathered = { olive: 0x797b59, canvas: 0x97875e, web: 0x9d9068 };
 const plain = { olive: 0x545840, canvas: 0x68674e, web: 0x726b4f };
 
-export type Cloth = { olive: number; canvas: number; web: number; body?: number; snow?: boolean; helmet?: HelmetId; finish?: number };
+export type Cloth = { olive: number; canvas: number; web: number; body?: number; snow?: boolean; helmet?: HelmetId; finish?: number; patch?: boolean };
 
 // Dye the individual fabrics before sewing. Skin, leather, buckles and
 // the saathi identification bands keep their original colours.
@@ -20,17 +20,17 @@ export function fieldCloth(look: SoldierLook | undefined, detail: boolean): Clot
   const body = new Color(look.body), trim = new Color(look.dark);
   const cloth = detail ? weathered : plain, helmet = look.helmet ?? 'standard';
   const gun = look.gun ? new Color(look.gun).getHex() : 0x22262b;
-  const finish = gun === 0x22262b ? undefined : gun;
+  const kit = { helmet, patch: !!look.patch, ...(gun === 0x22262b ? {} : { finish: gun }) };
   if (body.getHex() === 0x4f6b3a && trim.getHex() === 0x34482a) {
-    return helmet === 'standard' && finish === undefined ? undefined : { ...cloth, helmet, finish };
+    return helmet === 'standard' && !kit.patch && kit.finish === undefined ? undefined : { ...cloth, ...kit };
   }
   // The two parade trims are brighter than the fabric. Use them on webbing only.
   if (trim.r > body.r) {
-    return { ...cloth, helmet, finish, web: trim.lerp(new Color(cloth.web),.42).getHex() };
+    return { ...cloth, ...kit, web: trim.lerp(new Color(cloth.web),.42).getHex() };
   }
   const snow = Math.min(body.r,body.g,body.b) > .6;
   const canvas = body.clone().lerp(trim,.37);
-  return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow, helmet, finish };
+  return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow, ...kit };
 }
 
 function helmet(cut: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number, commander = false) {
@@ -309,6 +309,7 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth:
   const { loft, pad, tube, tape, detail } = cut;
   const { olive, canvas, web } = cloth;
   for (const { side: s, upperArm, forearm, thigh, shin, foot } of r.limbs) {
+    const tab = cloth.patch && s < 0;
     if (role === 'heavy') {
       // Overlapping plates follow the upper arm rather than the vest.
       loft(upperArm,0x393e44,[[-.184,.091,.1,0,s*.042],[-.169,.113,.134,0,s*.04],
@@ -328,7 +329,7 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth:
     else if (band !== undefined) {
       // Replace the shoulder patch with a soft woven sleeve, sharing the atlas.
       loft(upperArm,band,[[-.179,.089,.095],[-.119,.105,.109],
-        [-.055,.095,.1]],1,false,8,'band');
+        [-.055,.095,.1]],1,false,tab ? 6 : 8,'band');
     } else if (role === 'foe') {
       const dye = cloth.body ?? 0x84543b;
       loft(upperArm,dye,[[-.192,.075,.085],[-.158,.088,.095],[-.079,.104,.108],
@@ -336,7 +337,8 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth:
       loft(upperArm,cloth.web,[[-.186,.083,.092],[-.171,.09,.097]],.92,false,10,true);
       tape(upperArm,cloth.web,[[s*.073,-.022,-.06],[s*.093,-.032,-.034],
         [s*.101,-.036,.02],[s*.079,-.041,.065]],[0,-s*.013,0]);
-    } else pad(upperArm,olive,[s*.076,-.107,0],[.045,.146,.132],true);
+    } else pad(upperArm,olive,[s*.076,-.107,0],[.045,.146,.132],true,tab ? 10 : undefined);
+    if (tab) cut.shoulderTab(upperArm);
     pad(thigh,olive,[s*0.091,-0.233,0],[0.068,0.183,0.181],true);
     pad(thigh,canvas,[s*0.114,-0.174,0],[0.039,0.065,0.177],true);
     pad(shin,seam,[0,-0.021,-0.076],[0.14,0.155,0.058],true);
