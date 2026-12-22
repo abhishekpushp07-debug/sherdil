@@ -1,7 +1,22 @@
 import { decodeSave, newSave, type Save } from '../app/save.ts';
 
+export type Storage = {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  remove(key: string): void;
+};
+
+export function memoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get: key => values.get(key) ?? null,
+    set(key, value) { values.set(key, value); },
+    remove(key) { values.delete(key); },
+  };
+}
+
 const key = 'sher-choti-save-v1', bak = key + '-bak';
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
+type Store = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
 type Profile = { readonly save: Save; readonly status: Status; persist(): boolean };
 

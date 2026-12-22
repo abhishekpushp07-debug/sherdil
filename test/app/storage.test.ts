@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { openProfile } from '../../src/platform/storage.ts';
+import { memoryStorage, openProfile } from '../../src/platform/storage.ts';
 
 const key = 'sher-choti-save-v1', bak = key + '-bak';
 const current = JSON.stringify({ ...newSave(), coins: 15 });
@@ -22,6 +22,21 @@ function memory(primary?: string, backup?: string) {
     },
   };
 }
+
+test('storage: memory keeps a value', () => {
+  const storage = memoryStorage();
+  assert.equal(storage.get('profile'), null);
+  storage.set('profile', '');
+  assert.equal(storage.get('profile'), '');
+  storage.set('profile', 'new value');
+  storage.set('backup', 'previous value');
+  assert.equal(storage.get('profile'), 'new value');
+  assert.equal(memoryStorage().get('profile'), null);
+  storage.remove('profile');
+  storage.remove('profile');
+  assert.equal(storage.get('profile'), null);
+  assert.equal(storage.get('backup'), 'previous value');
+});
 
 test('opening an empty, current or prototype profile never writes', () => {
   for (const [store, coins, stars] of [
