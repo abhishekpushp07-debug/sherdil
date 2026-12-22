@@ -47,7 +47,7 @@ fun cancelReload(world: World): Boolean {
 
 /**
  * Clears his hands for something else, and gives up a reload to do it. True when they are idle now.
- * A swap, a drop, a take and a roll all ask here first. A belt past its middle answers false, and so does any other action.
+ * Ask it last, once everything else allows the action, because the reload is gone once it answers. A belt past its middle answers false, and so does any other action.
  */
 fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
@@ -126,20 +126,23 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
     return true
 }
 
-/** With the option on, a long gun that has just run dry gives way to a loaded pistol while a target is in sight. */
+/** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is still someone to shoot. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
-    val asked = world.controls.holdFire || world.controls.swap != null || world.controls.reload
-    if (!world.options.autoSidearm || asked || soldier.hand == Slot.SIDE || soldier.action != null) return
+    if (!world.options.autoSidearm || world.controls.holdFire || world.controls.reload) return
     val gun = soldier.gun ?: return
-    if (gun.rounds > 0 || (soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
-    val target = soldier.aim.target?.let(world::foe) ?: return
-    if (target.hostile && target.id in world.visible && Event.Dry(gun.weapon) in world.events) startSwap(world, Slot.SIDE)
+    if (soldier.hand == Slot.SIDE || soldier.action != null || Event.Dry(gun.weapon) !in world.events) return
+    if ((soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
+    // The last round may have killed his target, so look again.
+    if (bestTarget(world) != null) startSwap(world, Slot.SIDE)
 }
 
 // The ground
 
-/** Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now. */
+/**
+ * Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now.
+ * The next gun is in his hand at once, so call it once for each press or he drops them all.
+ */
 fun dropGun(world: World): Boolean {
     val soldier = world.soldier
     val gun = soldier.gun ?: return false
@@ -152,8 +155,10 @@ fun dropGun(world: World): Boolean {
 }
 
 /**
- * Takes a gun within reach from the ground, into an empty place that fits it or in exchange for one he carries.
+ * Takes a gun within reach from the ground, into an empty place that fits it. With none empty he gives up the gun in his
+ * hand, or the first that fits if he holds something else, and it lands at his feet.
  * False when it is not a gun, is not there, is too far away or his hands are busy.
+ * This changes world.items, so find the item first and never call it from a loop over them.
  */
 fun takeGun(world: World, item: Item): Boolean {
     val soldier = world.soldier

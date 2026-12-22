@@ -151,4 +151,199 @@ class SlotsTest {
             assertTrue(draw < reloadTicks(gun), "${gun.id} in play")
         }
     }
+
+    /** Plays to the tick in which the rifle fires its last round. Both options are on unless said otherwise. */
+    private fun ranDry(input: Input = Input(), options: Options = Options(autoSidearm = true), setUp: (World) -> Unit = {}): World {
+        val world = duel(options).also(setUp)
+        world.soldier.gun!!.rounds = 1
+        do world.play(input) while (world.events.none { it is Event.Dry } && world.tick < 200)
+        assertTrue(world.events.any { it is Event.Dry })
+        return world
+    }
+
+    /** The same, when that last round kills the foe ahead. */
+    private fun lastRoundKills(setUp: (World) -> Unit = {}): World = (0..20).firstNotNullOf { skipped ->
+        ranDry { world ->
+            world.foes[0].hp = 1.0
+            repeat(skipped) { world.rng.next() }
+            setUp(world)
+        }.takeIf { world -> world.events.any { it is Event.Kill } }
+    }
+
+    private fun World.assertDraws(why: String) {
+        assertEquals<Action?>(Action.Swap(Slot.SIDE, 12), soldier.action, why)
+        assertTrue((1..12).flatMap { play() }.none { it is Event.ReloadStarted }, "The pistol comes before the reload")
+        assertEquals(Slot.SIDE, soldier.hand, why)
+    }
+
+    private fun World.assertStays(why: String) {
+        assertNull(soldier.action, why)
+        repeat(30) { play() }
+        assertEquals(Slot.LONG0, soldier.hand, why)
+    }
+
+    @Test
+    fun `Slots · dry gun draws the sidearm only by rule`() {
+        val drawn = ranDry()
+        drawn.assertDraws("A foe is in sight")
+        repeat(200) { drawn.play() }
+        assertEquals(Slot.SIDE, drawn.soldier.hand, "It never goes back by itself")
+
+        ranDry { it.foes[0].pos = Vec2(30.0, 1.0) }.assertDraws("A foe in sight counts even beyond the pistol's 30 metres")
+        lastRoundKills { it.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)) }.assertDraws("The last round killed one foe and another is in sight")
+        ranDry(Input(swap = Slot.LONG0)).assertDraws("He asks for the gun he already holds")
+        ranDry(Input(swap = Slot.LONG1)).assertDraws("A held button that swaps nothing is no choice")
+        ranDry(Input(reload = true)) { it.soldier.ammo.take(Calibre.MM556, 90) }.assertStays("He asks for a reload, even one he has no rounds for")
+
+        ranDry(options = Options(autoSidearm = false)).assertStays("The setting is off")
+        lastRoundKills().assertStays("The last round killed the only foe")
+        ranDry { it.soldier[Slot.SIDE]!!.rounds = 0 }.assertStays("The pistol is empty")
+        ranDry { it.soldier[Slot.SIDE] = null }.assertStays("There is no pistol")
+    }
+
+    @Test
+    fun `Slots · the last kill of the only foe reloads the rifle`() {
+        val world = lastRoundKills()
+        assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), world.play())
+    }
+
+    @Test
+    fun `Slots · an empty rifle he chose stays in his hand`() {
+        val world = duel(Options(autoReload = false, autoSidearm = true))
+        world.soldier.gun!!.rounds = 0
+        repeat(60) { world.play() }
+        assertEquals(Slot.LONG0, world.soldier.hand)
+    }
+
+    private val drop = Input(holdFire = true, drop = true)
+    private val calm = Input(holdFire = true)
+
+    @Test
+    fun `Slots · a dropped gun keeps its rounds`() {
+        val world = duel()
+        val soldier = world.soldier
+        val rifle = soldier.gun!!
+        rifle.rounds = 7
+        repeat(20) { world.play(drop) }
+        val item = world.items.single()
+        assertSame(rifle, item.gun)
+        assertEquals(listOf("insas", 7, soldier.pos), listOf(item.itemId, rifle.rounds, item.pos))
+        assertNull(soldier[Slot.LONG0])
+        assertEquals(Slot.SIDE, soldier.hand, "The pistol is next, and one press drops one gun")
+
+        repeat(2) {
+            world.play(calm)
+            world.play(drop)
+            assertEquals(Slot.KHUKRI, soldier.hand)
+        }
+        assertEquals(listOf(Weapon.INSAS, Weapon.PISTOL), world.items.map { it.gun?.weapon }, "The khukri cannot be dropped")
+        assertFalse(dropGun(world))
+        assertEquals(97 to 39, world.allRounds(Calibre.MM556) to world.allRounds(Calibre.MM9))
+    }
+
+    @Test
+    fun `Slots · a drop gives up a reload but never a swap or a locked belt`() {
+        val reloading = duel().also { it.soldier.gun!!.rounds = 7 }
+        repeat(40) { reloading.play(Input(holdFire = true, reload = true)) }
+        assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), reloading.play(drop))
+        assertEquals(7 to 90, reloading.items.single().gun!!.rounds to reloading.soldier.ammo[Calibre.MM556])
+
+        val swapping = duel()
+        swapping.play(Input(holdFire = true, swap = Slot.SIDE))
+        assertFalse(dropGun(swapping))
+
+        val belt = armed(Weapon.LMG, rounds = 7, reserve = 150)
+        repeat(91) { belt.play(Input(holdFire = true, reload = true)) }
+        assertFalse(dropGun(belt))
+        assertTrue(belt.soldier.action is Action.Reload)
+        assertTrue(swapping.items.isEmpty() && belt.items.isEmpty())
+    }
+
+    @Test
+    fun `Slots · a dead man drops nothing`() {
+        val world = duel().also { it.soldier.hp = 0.0 }
+        assertFalse(dropGun(world))
+        assertEquals(Weapon.INSAS, world.soldier.gun?.weapon)
+        assertTrue(world.items.isEmpty())
+    }
+
+    /** Lays a gun this many metres to the east of him. */
+    private fun World.lay(weapon: Weapon, rounds: Int, away: Double = 1.5): Item {
+        val id = addItem(weapon.id, Vec2(soldier.pos.x + away, soldier.pos.y), gun = newGun(weapon, rounds))
+        return items.first { it.id == id }
+    }
+
+    @Test
+    fun `Slots · take a gun mid-fight`() {
+        // Whichever long gun he holds is the one he gives up. With another weapon in hand it is the first.
+        for ((hand, given) in listOf(Slot.LONG0 to Slot.LONG0, Slot.LONG1 to Slot.LONG1, Slot.SIDE to Slot.LONG0, Slot.KHUKRI to Slot.LONG0)) {
+            val world = duel()
+            val soldier = world.soldier
+            putGun(soldier, world.newGun(Weapon.CARBINE, rounds = 9))
+            soldier.hand = hand
+            val old = soldier[given]!!
+            old.rounds = 4
+            val item = world.lay(Weapon.AK, rounds = 11)
+
+            world.play(calm.copy(take = item.id))
+            assertSame(item.gun, soldier[given], "With $hand in hand")
+            assertEquals(11, soldier[given]!!.rounds)
+            assertEquals(hand, soldier.hand)
+            assertNull(soldier.action, "It takes one tick")
+            val dropped = world.items.single()
+            assertSame(old, dropped.gun)
+            assertEquals(listOf("insas".takeIf { given == Slot.LONG0 } ?: "carbine", 4, soldier.pos), listOf(dropped.itemId, old.rounds, dropped.pos))
+        }
+    }
+
+    @Test
+    fun `Slots · a gun is taken only from the ground within two metres`() {
+        val world = duel()
+        val soldier = world.soldier
+        val far = world.lay(Weapon.AK, 11, away = 3.0)
+        world.play(calm.copy(take = far.id))
+        assertNull(soldier[Slot.LONG1])
+
+        val near = world.lay(Weapon.AK, 11, away = 2.0)
+        world.play(calm.copy(take = near.id))
+        assertSame(near.gun, soldier[Slot.LONG1], "An empty place takes it and he gives nothing up")
+        assertEquals(listOf(far), world.items)
+
+        val before = world.fingerprint()
+        assertFalse(takeGun(world, near), "It is already his")
+        assertFalse(takeGun(world, Item(99, "ak", soldier.pos, 1, world.soldier[Slot.LONG1])), "It was never there")
+        assertEquals(before, world.fingerprint())
+        world.addItem("bandage", soldier.pos)
+        assertFalse(takeGun(world, world.items.last()), "A bandage is no gun")
+    }
+
+    @Test
+    fun `Slots · a refused take keeps a reload, and only a trade of that gun gives it up`() {
+        fun reloading(weapon: Weapon, ticks: Int) = armed(weapon, rounds = 7, reserve = 150).also { world ->
+            putGun(world.soldier, world.newGun(Weapon.CARBINE))
+            repeat(ticks) { world.play(Input(holdFire = true, reload = true)) }
+        }
+        val refused = reloading(Weapon.INSAS, 40)
+        assertFalse(takeGun(refused, refused.lay(Weapon.AK, 11, away = 3.0)))
+        assertTrue(refused.soldier.action is Action.Reload)
+        assertTrue(takeGun(refused, refused.lay(Weapon.PISTOL, 5)))
+        assertTrue(refused.soldier.action is Action.Reload, "A pistol goes to his side and the rifle loads on")
+        assertTrue(takeGun(refused, refused.lay(Weapon.AK, 11)))
+        assertNull(refused.soldier.action)
+        assertEquals(157, refused.allRounds(Calibre.MM556) - 30, "The carbine's 30 come on top")
+
+        val belt = reloading(Weapon.LMG, 91)
+        assertFalse(takeGun(belt, belt.lay(Weapon.AK, 11)))
+        assertEquals(1, belt.items.size)
+        val swapping = duel()
+        swapping.play(calm.copy(swap = Slot.SIDE))
+        assertFalse(takeGun(swapping, swapping.lay(Weapon.AK, 11)))
+    }
+
+    @Test
+    fun `Slots · a dead man takes nothing`() {
+        val world = duel().also { it.soldier.hp = 0.0 }
+        assertFalse(takeGun(world, world.lay(Weapon.AK, 11)))
+        assertEquals(1, world.items.size)
+    }
 }

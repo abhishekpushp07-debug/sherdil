@@ -128,7 +128,8 @@ class World(
         for (piece in cover) if (!piece.hp.isFinite() || piece.hp < 0.0) return "Cover ${piece.id} has impossible health"
 
         val seen = hashSetOf(soldier.id)
-        for (id in foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id }) {
+        val guns = Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }
+        for (id in foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + guns.map { it.serial }) {
             if (!seen.add(id)) return "Id $id is used twice"
         }
         return null

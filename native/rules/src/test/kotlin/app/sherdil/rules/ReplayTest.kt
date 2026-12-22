@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -175,5 +176,73 @@ class ReplayTest {
         rules.step(world, Input())
         log.record(world, Input(mx = 1.0))
         assertEquals(1, log.end)
+    }
+
+    @Test
+    fun `Replay · swaps and reloads replay the same`() {
+        // The dropped rifle is the first new thing in the world, so it gets the next free id both times.
+        val rifle = range.world(seed = 7).nextId
+        val plan = listOf(
+            0L to Input(mode = FireMode.SINGLE), 40L to Input(reload = true), 41L to Input(), 120L to Input(swap = Slot.SIDE), 121L to Input(),
+            150L to Input(swap = Slot.LONG0), 151L to Input(), 180L to Input(drop = true), 181L to Input(), 200L to Input(take = rifle), 201L to Input(),
+        )
+        fun play(plan: List<Pair<Long, Input>>, log: InputLog? = null, change: (World) -> Unit = {}): Pair<World, List<Event>> {
+            val world = range.world(seed = 7).also(change)
+            val pilot = script(*plan.toTypedArray())
+            val events = mutableListOf<Event>()
+            repeat(240) {
+                val input = pilot(world)
+                log?.record(world, input)
+                rules.step(world, input)
+                events += world.events
+            }
+            return world to events
+        }
+        val log = InputLog(range.id, seed = 7)
+        val (world, events) = play(plan, log)
+        assertEquals(plan, log.entries, "Every one of the five controls is kept")
+        assertEquals(FireMode.SINGLE, world.soldier[Slot.LONG0]?.mode)
+        assertTrue(events.containsAll(listOf(Event.ReloadStarted(Weapon.INSAS), Event.ReloadDone(Weapon.INSAS))))
+        assertTrue(events.any { it is Event.Shot && it.weapon == Weapon.PISTOL })
+        assertEquals(rifle + 1, world.nextId, "He dropped the rifle and took it back")
+        assertTrue(world.items.none { it.gun != null })
+        assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
+
+        assertNotEquals(world.fingerprint(), play(plan) { it.soldier.gun!!.rounds-- }.first.fingerprint(), "One round less in the gun")
+        assertNotEquals(world.fingerprint(), play(plan) { it.soldier.ammo.take(Calibre.MM9, 1) }.first.fingerprint(), "One round less in reserve")
+        for (gone in plan.filter { it.second != Input() }) {
+            assertNotEquals(world.fingerprint(), play(plan - gone).first.fingerprint(), "Without ${gone.second}")
+        }
+    }
+
+    @Test
+    fun `Fingerprint · every control, option, action and calibre counts`() {
+        fun differ(what: String, count: Int, worlds: List<World>) {
+            val all = worlds + range.world(seed = 7)
+            assertEquals(count, worlds.size, "A new field of $what needs an example here")
+            assertEquals(all.size, all.map { it.fingerprint() }.toSet().size, what)
+            for (world in worlds) assertEquals(world.fingerprint(), world.copy().fingerprint(), "$what in a copy")
+        }
+        fun fields(type: Class<*>) = type.declaredFields.count { !Modifier.isStatic(it.modifiers) }
+
+        val inputs = listOf(
+            Input(mx = 0.5), Input(my = 0.5), Input(sprint = true), Input(stance = Stance.PRONE), Input(holdFire = true), Input(tap = 5),
+            Input(mode = FireMode.BURST), Input(swap = Slot.SIDE), Input(reload = true), Input(drop = true), Input(take = 5),
+        )
+        differ("Input", fields(Input::class.java), inputs.map { input -> range.world(seed = 7).also { it.lastControls = input } })
+
+        val options = listOf(Options(Difficulty.RANGROOT), Options(autoReload = false), Options(autoSidearm = true))
+        differ("Options", fields(Options::class.java), options.map { range.world(seed = 7, it) })
+
+        val actions = listOf(
+            Action.Swap(Slot.SIDE, 5), Action.Swap(Slot.KHUKRI, 5), Action.Swap(Slot.SIDE, 6),
+            Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
+            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Climb(5), Action.Climb(6),
+        )
+        // One plain example of each kind, and one more for each of its fields.
+        val kinds = listOf(Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java)
+        differ("Action", kinds.sumOf { 1 + fields(it) }, actions.map { action -> range.world(seed = 7).also { it.soldier.action = action } })
+
+        differ("Reserve", 7, Calibre.entries.map { calibre -> range.world(seed = 7).also { it.soldier.ammo.add(calibre, 1) } })
     }
 }
