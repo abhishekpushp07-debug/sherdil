@@ -143,3 +143,24 @@ test('top: obstacles', () => {
   }
   assert.ok(Math.abs(dist(start, slowed.pos) - ENEMIES.top.speed / 2) < 1e-8);
 });
+
+test('top: crowd', () => {
+  const w = fresh();
+  w.tick = 1;
+  const { x, y } = w.p.pos;
+  const crowd = Array.from({ length: 20 }, (_, i) => {
+    const angle = i * 2 * Math.PI / 20;
+    return spawn(w, 'top', { x: x + 500 + 6 * Math.cos(angle), y: y + 6 * Math.sin(angle) }, 0, false);
+  });
+
+  for (let i = 0; i < 2 / DT; i++) {
+    updateEnemies(w);
+    for (const e of crowd) assertInMap(w, e.pos);
+  }
+  assert.equal(w.enemies.length, crowd.length);
+  for (const [i, e] of crowd.entries()) {
+    for (const other of crowd.slice(i + 1)) {
+      assert.ok(dist(e.pos, other.pos) >= ENEMIES.top.radius, `overlap between ${e.id} and ${other.id}`);
+    }
+  }
+});
