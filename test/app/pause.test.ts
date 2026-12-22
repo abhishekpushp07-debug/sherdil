@@ -49,3 +49,12 @@ test('pause: countdown shows 3 2 1 then runs', () => {
   assert.equal(worldRuns(state), true);
   assert.equal(tickCountdown(state, 99), state);
 });
+
+test('pause: back key opens then resumes and dismisses confirmation', () => {
+  const first = pauseStep({ kind: 'running' }, 'back');
+  assert.deepEqual(first, { kind: 'paused' });
+  const second = pauseStep(first, 'back');
+  assert.deepEqual(second, { kind: 'countdown', seconds: 3 });
+  assert.deepEqual(pauseStep(second, 'back'), first);
+  assert.deepEqual(pauseStep({ kind: 'confirm' }, 'back'), first);
+});

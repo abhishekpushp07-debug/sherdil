@@ -218,6 +218,16 @@ function syncAvailability(): void {
   } else if (autoPaused && screen.at === 'paused') resume();
 }
 
+function pauseBack(): void {
+  const next = pauseStep(pauseState, 'back');
+  if (next.kind === 'countdown') return resume();
+  if (screen.at === 'play') return pause();
+  pauseState = next;
+  focus = -1;
+  buttons = [];
+  invalidate();
+}
+
 function pause(): void {
   if (screen.at !== 'play') return;
   resetInput();
@@ -949,6 +959,8 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 watchBack(window, () => {
+  if (landscape || pageAway || surfaceLost) return;
+  if (!route && (screen.at === 'play' || screen.at === 'paused')) return pauseBack();
   if (route && top(route.stack) === 'home' && !landscape && !pageAway && !surfaceLost) {
     home.ask(homeBack(home.asking));
     invalidate();
@@ -956,6 +968,10 @@ watchBack(window, () => {
 });
 addEventListener('keydown', (e) => {
   unlockAudio();
+  if ((e.key === 'Escape' || e.key === 'GoBack') && (screen.at === 'play' || screen.at === 'paused')) {
+    e.preventDefault();
+    return;
+  }
   if (route && top(route.stack) === 'home' && (home.asking || e.key === 'Escape' || e.key === 'GoBack')) {
     e.preventDefault();
     return;
@@ -1075,8 +1091,7 @@ addEventListener('keydown', (e) => {
       focus = -1;
       buttons = [];
       invalidate();
-    } else if (screen.at === 'paused') resume();
-    else pause();
+    } else if (screen.at === 'paused' || screen.at === 'play') pauseBack();
     return;
   }
   if (screen.at !== 'play') return;

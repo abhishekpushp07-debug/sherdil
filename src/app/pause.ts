@@ -8,9 +8,10 @@ export function worldRuns(state: PauseState): boolean {
   return state.kind === 'running';
 }
 
-export type PauseEvent = 'open' | 'resume' | 'restart' | 'yes' | 'no';
+export type PauseEvent = 'back' | 'open' | 'resume' | 'restart' | 'yes' | 'no';
 
 export function pauseStep(state: PauseState, event: PauseEvent): PauseState {
+  if (event === 'back') return state.kind === 'paused' ? { kind: 'countdown', seconds: 3 } : { kind: 'paused' };
   switch (state.kind) {
     case 'running':
     case 'countdown':
