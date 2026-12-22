@@ -39,3 +39,13 @@ test('drawScreen: draws panel and text', () => {
     { kind: 'text', value: 'Localized title', x: 110, y: 60, bold: false, align: 'center' },
   ]);
 });
+
+test('drawScreen: draws a button', () => {
+  const { ctx, calls } = recordingContext();
+  drawScreen(ctx, screen({ kind: 'button', content: 'continue', x: 80, y: 600, w: 240, h: 72 }), () => 'Continue');
+  assert.deepEqual(calls, [
+    { kind: 'box', bounds: [80, 600, 240, 72] },
+    { kind: 'edge', bounds: [80, 600, 240, 72] },
+    { kind: 'text', value: 'Continue', x: 200, y: 636, bold: true, align: 'center' },
+  ]);
+});

@@ -11,6 +11,9 @@ export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) =
         text(c, label(content), x + w / 2, y + h / 2, 28, PAL.white, 'center');
         break;
       case 'button':
+        box(c, x, y, w, h, '#2c4b57', PAL.ink, 12);
+        text(c, label(content), x + w / 2, y + h / 2, 30, PAL.white, 'center', true);
+        break;
       case 'bar':
       case 'icon':
       case 'list':
