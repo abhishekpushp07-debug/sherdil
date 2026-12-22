@@ -65,13 +65,14 @@ function passiveNumber(id: PassiveId, player: Player, next: number): CardNumber 
 const squadPower = (level: number): number => 100 + 25 * (level - 1);
 
 function saathiNumbers(kind: SaathiKind, level: number): CardNumber[] {
-  const { damage, cooldown, range, heal } = SAATHI[kind];
+  const { damage, cooldown, range, heal, shots } = SAATHI[kind];
   const power = squadPower(level);
-  const rows: CardNumber[] = [
-    { key: 'card.num.damage', to: damage * power / 100 },
+  const rows: CardNumber[] = [{ key: 'card.num.damage', to: damage * power / 100 }];
+  if (shots > 1) rows.push({ key: 'card.num.count', to: shots });
+  rows.push(
     { key: 'card.num.wait', to: cooldown, unit: 's' },
     { key: 'card.num.range', to: range },
-  ];
+  );
   if (heal > 0) rows.push({ key: 'card.num.regen', to: heal * power / 100, unit: '/s' });
   return rows;
 }

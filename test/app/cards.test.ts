@@ -148,6 +148,21 @@ test('cards: saathi add and squad', () => {
   assert.deepEqual(squad.numbers, [{ key: 'card.num.power', from: 125, to: 150, unit: '%' }]);
 });
 
+test('cards: saathi rounds and heal', () => {
+  const world = createWorld(missionById(1), 9, loadoutFor([], 0));
+  const gunner = describe({ kind: 'saathi', add: 'gunner', toLevel: 1 }, world);
+  assert.equal(gunner.numbers.find(row => row.key === 'card.num.damage')?.to, 7);
+  assert.equal(gunner.numbers.find(row => row.key === 'card.num.count')?.to, 3);
+
+  applyChoice(world, { kind: 'saathi', add: null, toLevel: 3 });
+  const medic = describe({ kind: 'saathi', add: 'medic', toLevel: 1 }, world);
+  assert.equal(medic.numbers.find(row => row.key === 'card.num.damage')?.to, 9);
+  assert.equal(medic.numbers.find(row => row.key === 'card.num.regen')?.to, 1.8);
+  assert.ok(!medic.numbers.some(row => row.key === 'card.num.count'));
+  const strongerGunner = describe({ kind: 'saathi', add: 'gunner', toLevel: 1 }, world);
+  assert.equal(strongerGunner.numbers.find(row => row.key === 'card.num.count')?.to, 3);
+});
+
 test('cards: three cards are written with names, tags and actual values', () => {
   const w = createWorld(missionById(1), 4, loadoutFor([], 0));
   w.p.hp = 80;
