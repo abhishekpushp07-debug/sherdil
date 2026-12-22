@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P046.06 [SOL] [T1] Test what it leaves behind
 - [x] P046.07 [SOL] [T1] Test it against rocks and wire
 - [x] P046.08 [SOL] [T1] Test the crowd rule
-- [ ] P046.09 [SOL] [T5] Make it readable without colour
+- [x] P046.09 [SOL] [T5] Make it readable without colour (repaired)
 - [ ] P046.10 [SOL] [T5] Check its sprite
 - [ ] P046.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P046.12 [SOL] [T1] Map its sounds
@@ -103,9 +103,9 @@ If stuck: Separation moves each of a pair by half the overlap per tick; two enem
 ### P046.09  Make it readable without colour   [SOL] [T5]
 Goal:   A player who cannot tell red from green can still see what the Sniper Wala is and what it is about to do.
 Read:   src/render/draw.ts, design/animations.json
-Change: src/render/draw.ts
+Change: src/render/draw.ts, src/render/primitives.ts
 Do:     1. Find where the aim line is drawn in drawWorld. 2. Draw it at least 2.5 px wide and dashed while aiming, solid on the shot. 3. Change only drawing code in drawEnemy or drawWorld; the rules own the timing.
-Check:  LOOK: run node tools/shots.ts frames 28 5, open out/fig/frame_m5_14.jpg; the sniper line is dashed and at least 2.5 px wide
+Check:  LOOK: run node tools/shots.ts frames 28 5, open out/fig/frame_m5_27.jpg; the sniper line is dashed and at least 2.5 px wide
 Expect: The sniper line is dashed and at least 2.5 px wide
 If stuck: Shape first, colour second: the cue must survive a grey screenshot.
 

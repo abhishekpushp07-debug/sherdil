@@ -390,3 +390,6 @@ P045.14 | wrong fact | The tip selector is in result-loss.ts and retains the sam
 P045.19 | wrong fact | The card title said 200. The goal, command and expected result all specify 12 bunkers.
 
 P045.21 | wrong fact | There are no arrival rows for bunker. Placed health uses the published mission scale.
+
+P046.09 | missing file | was: src/render/draw.ts | now: src/render/draw.ts, src/render/primitives.ts. The cap needs a named dark green palette entry for the unmarked-gear colour check.
+P046.09 | wrong fact | Frame 14 has no active lock in this replay. Frame 27 has the daylight lock.
