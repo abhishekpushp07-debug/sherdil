@@ -45,3 +45,15 @@ test('lmg: level 1 pattern', () => {
     assert.equal(shot.pierce, 0);
   }
 });
+
+test('lmg: level 8 pattern', () => {
+  const world = lmgRange(8);
+  tickRange(world);
+  assert.equal(lmgTriggers(world), 1);
+  assertEvenRing(world.shots, 14);
+  for (const shot of world.shots) {
+    assert.equal(shot.src, 'lmg');
+    assert.equal(shot.damage, 15);
+    assert.equal(shot.pierce, 2);
+  }
+});
