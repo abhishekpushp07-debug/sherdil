@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.06 [SOL] [T1] Test that the line hurts everything on it
 - [x] P033.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [x] P033.08 [SOL] [T5] Measure real damage per second
-- [ ] P033.09 [SOL] [T5] Draw the card icon
+- [x] P033.09 [SOL] [T5] Draw the card icon
 - [ ] P033.10 [SOL] [T5] Draw the small slot icon
 - [ ] P033.11 [SOL] [T1] Check its cards level by level
 - [ ] P033.12 [SOL] [T1] Describe the firing effect as data
