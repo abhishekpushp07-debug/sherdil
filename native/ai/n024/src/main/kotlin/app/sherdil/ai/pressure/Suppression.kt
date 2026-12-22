@@ -14,6 +14,7 @@ import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
+import kotlin.math.PI
 import kotlin.math.min
 
 /** A round passing this close to a man is near him, in metres. */
@@ -22,7 +23,7 @@ private const val NEAR = 1.5
 /** What one round adds, and the value from which a man stays down. */
 private const val ROUND = 0.2
 private const val PINNED = 0.6
-private const val DRAIN_TICKS = 2L * TICKS_PER_SECOND
+private const val DRAIN_SECONDS = 2.0
 
 /** The accuracy one round costs the soldier, and the most he can lose, as in Fire.kt. */
 private const val SHAKE = 0.05
@@ -37,9 +38,11 @@ internal data class Strain(val value: Double, val since: Long)
 /** From 0 for a calm man to 1. It is empty two seconds after the last near round. */
 fun suppression(world: World, who: Long): Double {
     val strain = Pressure.of(world).strains[who] ?: return 0.0
-    val age = (world.tick - strain.since).coerceIn(0L, DRAIN_TICKS)
-    return strain.value * (DRAIN_TICKS - age) / DRAIN_TICKS
+    return strain.value * fade((world.tick - strain.since).toDouble() / TICKS_PER_SECOND)
 }
+
+/** What is left of a fright after some seconds. */
+private fun fade(seconds: Double) = 1 - (seconds / DRAIN_SECONDS).coerceIn(0.0, 1.0)
 
 fun pinned(world: World, who: Long) = suppression(world, who) >= PINNED
 
@@ -109,4 +112,15 @@ private fun metresToLine(point: Vec2, from: Vec2, to: Vec2): Double {
     val square = line.x * line.x + line.y * line.y
     if (square == 0.0) return distance(point, from)
     return distance(point, between(from, to, ((way.x * line.x + way.y * line.y) / square).coerceIn(0.0, 1.0)))
+}
+
+/** How dark each edge of the screen is, from 0 to 1. */
+data class EdgeShade(val top: Double, val right: Double, val bottom: Double, val left: Double)
+
+/** The edge towards the shooter darkens most. Strength and bearing are those of Suppressed, and age is the seconds since then. */
+fun edgeShade(strength: Double, bearing: Double, age: Double): EdgeShade {
+    val dark = strength.coerceIn(0.0, 1.0) * fade(age)
+    val side = Math.floorMod(StrictMath.round(bearing / (PI / 2)), 4)
+    fun shade(edge: Int) = dark * if (edge == side) 0.6 else 0.2
+    return EdgeShade(top = shade(0), right = shade(1), bottom = shade(2), left = shade(3))
 }

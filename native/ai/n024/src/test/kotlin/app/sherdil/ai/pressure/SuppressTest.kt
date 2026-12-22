@@ -203,4 +203,24 @@ class SuppressTest {
             Triple(-90.0, north, 90.0), Triple(350.0, north, 10.0), Triple(-170.0, Vec2(50.0, 80.0), -10.0),
         )) assertEquals(degrees(expected), bearing(degrees(facing), from), 1e-9, "Facing $facing, fired on from $from")
     }
+
+    @Test
+    fun `Suppress · the screen edge darkens and clears`() {
+        fun sides(strength: Double, bearing: Double, age: Double) = edgeShade(strength, bearing, age).run { listOf(top, right, bottom, left) }
+        fun assertSides(expected: List<Double>, actual: List<Double>, message: String) =
+            expected.zip(actual).forEach { (want, got) -> assertEquals(want, got, 1e-12, "$message gave $actual") }
+
+        for ((bearing, darkest) in listOf(0.0 to 0, 90.0 to 1, 180.0 to 2, -180.0 to 2, -90.0 to 3, 44.0 to 0, 46.0 to 1, -46.0 to 3, -136.0 to 2)) {
+            assertSides(List(4) { if (it == darkest) 0.6 else 0.2 }, sides(1.0, degrees(bearing), 0.0), "Fire from $bearing degrees")
+        }
+        // Halfway between two sides, one of them still wins.
+        for (corner in listOf(45.0, 135.0, -45.0, -135.0)) assertEquals(1, sides(1.0, degrees(corner), 0.0).count { it > 0.5 }, "$corner")
+
+        assertSides(listOf(0.15, 0.05, 0.05, 0.05), sides(0.5, 0.0, 1.0), "Half strength after one second")
+        val clear = List(4) { 0.0 }
+        assertEquals(clear, sides(1.0, 0.0, 2.0), "Clear after two seconds")
+        assertEquals(clear, sides(1.0, 0.0, 9.0), "And it stays clear")
+        assertEquals(clear, sides(0.0, 0.0, 0.0), "No strength")
+        assertSides(sides(1.0, 0.0, 0.0), sides(2.0, 0.0, -1.0), "Never darker than full strength at once")
+    }
 }
