@@ -224,3 +224,24 @@ test('revive: refused unless health reached zero', () => {
   w.p.hp = -1;
   assert.ok(revive(w));
 });
+
+test('revive: near walkers are pushed away', () => {
+  const w = fallen();
+  const { x, y } = w.p.pos;
+  const overlap = spawn(w, 'sipahi', { x, y }, 0, false);
+  const boundary = spawn(w, 'tez', { x: x - 200, y }, 0, false);
+  w.tick = 1;
+  const moving = spawn(w, 'sniper', { x: x + 60, y: y + 80 }, 0, false);
+  moving.aimAt = { x, y };
+  moving.aimT = 0.8;
+  const drone = spawn(w, 'drone', { x, y: y + 20 }, 0, false);
+  drone.aimT = 0.3;
+
+  assert.ok(revive(w));
+  assert.deepEqual(overlap.pos, { x, y: y - 150 });
+  assert.deepEqual(boundary.pos, { x: x - 350, y });
+  assert.deepEqual(moving.pos, { x: x + 150, y: y + 200 });
+  assert.equal(moving.aimAt, null);
+  assert.equal(moving.aimT, 0);
+  assert.equal(drone.aimT, 0.3, 'the fuse of an existing blast keeps counting down');
+});

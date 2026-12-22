@@ -37,6 +37,20 @@ export function revive(w: World): boolean {
   w.p.hp = w.p.maxHp * 0.6;
   w.status = 'playing';
   w.revived = true;
+  for (const e of w.enemies) {
+    const { speed, attack } = ENEMIES[e.kind];
+    if (speed <= 0 || (e.fixed && (attack.kind === 'shell' || attack.kind === 'snipe'))) continue;
+    const d = dist(e.pos, w.p.pos);
+    if (d > 200) continue;
+    const dx = d === 0 ? 0 : (e.pos.x - w.p.pos.x) / d;
+    const dy = d === 0 ? -1 : (e.pos.y - w.p.pos.y) / d;
+    e.pos.x += 150 * dx;
+    e.pos.y += 150 * dy;
+    if (e.aimAt) {
+      e.aimAt = null;
+      e.aimT = 0;
+    }
+  }
   return true;
 }
 
