@@ -1,11 +1,13 @@
+import type { Controller } from './router.ts';
+import { drawScreen } from './drawScreen.ts';
 import { box, line, text, type Ctx } from '../render/primitives.ts';
 import { GOLD, PAPER } from '../render/cover.ts';
-import { drawLocation } from '../render/missions.ts';
+import { chapter, drawLocation } from '../render/missions.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
 import { unlocked } from './progress.ts';
 import type { Save } from './save.ts';
-import type { Box } from './screens.ts';
+import { SCREENS, type Box } from './screens.ts';
 
 function idsFor(part: 1 | 2): readonly number[] {
   return Object.freeze(MISSIONS.filter(m => m.part === part && m.id !== ENDLESS.id).map(m => m.id));
@@ -100,4 +102,32 @@ export function drawTile(c: Ctx, view: TileView, t: Translate, atlas?: HTMLImage
   }
   c.restore();
   box(c, x, y, w, h, 'transparent', open ? '#b3945d' : '#294454', 11);
+}
+
+const layout = SCREENS.find(screen => screen.id === 'missions')!;
+const back = { ...layout, elements: layout.elements.filter(e => e.content === 'menu.back') };
+const headings = layout.elements.filter(e => e.kind === 'text');
+
+export function createMissionsController(
+  getSave: () => Pick<Save, 'stars'>, t: Translate, atlas?: HTMLImageElement,
+) {
+  let views: TileView[] = [];
+  let totals: number[] = [];
+  return {
+    enter() {
+      const save = getSave();
+      views = BLOCKS.flatMap(group => group.map(id => tileView(save, id)));
+      totals = BLOCKS.map(group => group.reduce((sum, id) => sum + clamp(save.stars[id] ?? 0, 0, 3), 0));
+    },
+    leave() {},
+    get views() { return views; },
+    action(content: string) {
+      return content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' };
+    },
+    draw(c, _now) {
+      drawScreen(c, back, t);
+      headings.forEach((heading, i) => chapter(c, t(heading.content), heading.y + heading.h / 2, totals[i] ?? 0));
+      for (const view of views) drawTile(c, view, t, atlas);
+    },
+  } satisfies Controller & { readonly views: readonly TileView[] };
 }

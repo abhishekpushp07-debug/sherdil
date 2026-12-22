@@ -1,6 +1,6 @@
 import { createCanvas } from '@napi-rs/canvas';
 import type { Ctx } from '../../src/render/primitives.ts';
-import { drawTile } from '../../src/app/missions.ts';
+import { createMissionsController, drawTile } from '../../src/app/missions.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isOpen, missionBlocks, starRow, tileBox, tileView } from '../../src/app/missions.ts';
@@ -100,4 +100,18 @@ test('missions: locked tile writes', () => {
   const { c, lines } = recording();
   drawTile(c, tileView(newSave(), 2), key => key);
   assert.deepEqual(lines, ['02', 'm2.name', 'menu.locked']);
+});
+
+test('missions: controller draws twenty', () => {
+  let reads = 0;
+  const board = createMissionsController(() => { reads++; return newSave(); }, k => k);
+  board.enter();
+  const { c, lines } = recording();
+  board.draw(c, 100);
+  assert.deepEqual(lines.filter(line => /^m\d+\.name$/.test(line)),
+    Array.from({ length: 20 }, (_, i) => 'm' + (i + 1) + '.name'));
+  board.draw(c, 200);
+  assert.equal(reads, 1);
+  assert.equal(board.views.filter(tile => tile.kind === 'open').length, 1);
+  assert.deepEqual(board.action('menu.back'), { kind: 'pop' });
 });
