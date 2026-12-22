@@ -126,7 +126,7 @@ const stills = new Image();
 stills.onload = stills.onerror = () => { if (screen.at === 'story') invalidate(); };
 stills.src = prologueArt;
 const campaign = new Image();
-campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief') invalidate(); };
+campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief' || (route && top(route.stack) === 'settings')) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
@@ -533,7 +533,7 @@ const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   credits: createCreditsController({ t: L, getPressed }),
   settings: createSettingsController({
-    version: packageMetadata.version,
+    version: packageMetadata.version, campaign,
     getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
     changeSave(next) {
       Object.assign(preferences, next);

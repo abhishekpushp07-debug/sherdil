@@ -5,10 +5,11 @@ import { LANG_NAMES, type Lang } from '../core/data/strings.ts';
 import { openLink } from '../platform/link.ts';
 import type { Fx } from '../render/draw.ts';
 import { box, PAL, type Ctx } from '../render/primitives.ts';
+import { settingsBackdrop, settingsRow } from '../render/settings.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import type { Command, Controller } from './router.ts';
 import { newSave, type Save } from './save.ts';
-import { hitTest, SCREENS, type ScreenDef } from './screens.ts';
+import { hitTest, pressScale, SCREENS, type ScreenDef } from './screens.ts';
 
 export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back' | 'reset';
 
@@ -82,23 +83,25 @@ type SettingsOptions = {
   changeSave?(save: Save): void;
   hooks?: SettingsHooks;
   version?: string;
+  campaign?: HTMLImageElement;
   onAction?(action: Exclude<SettingsAction, 'back' | 'reset'>): Command | void;
   getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
 };
 
 const palette = {
-  text: '#fff4de', button: '#29352c', buttonEdge: '#bc9e6f', row: '#24372e', rowEdge: '#54675b',
+  text: '#fff4de', button: '#172e3b', buttonEdge: '#c09961', row: '#172f40', rowEdge: '#456074',
 };
 
 export function createSettingsController({
-  getSave, t, changeSave, hooks = {}, onAction, getPressed, version,
+  getSave, t, changeSave, hooks = {}, onAction, getPressed, version, campaign,
 }: SettingsOptions): Controller {
   const screen = SCREENS.find(({ id }) => id === 'settings');
   if (!screen) throw new Error('Missing settings screen in design/screens.json');
   const rows = screen.elements.filter(({ kind }) => kind === 'list');
+  const notice = { kind: 'text', content: 'settings.privacy.soon', x: 60, y: 879, w: 600, h: 54 } as const;
   const withNotice: ScreenDef = {
     ...screen,
-    elements: [...screen.elements, { kind: 'text', content: 'settings.privacy.soon', x: 60, y: 879, w: 600, h: 54 }],
+    elements: [...screen.elements, notice],
   };
   let showPrivacyNotice = false;
 
@@ -126,11 +129,7 @@ export function createSettingsController({
       return onAction?.(action) ?? { kind: 'stay' };
     },
     draw(c, nowMs) {
-      const shade = c.createLinearGradient(0, 0, 0, VIEW.h);
-      shade.addColorStop(0, '#1a2922');
-      shade.addColorStop(1, '#101a17');
-      c.fillStyle = shade;
-      c.fillRect(0, 0, VIEW.w, VIEW.h);
+      settingsBackdrop(c, campaign, showPrivacyNotice ? notice : undefined);
 
       const save = getSave();
       const label = (content: string) => {
@@ -139,10 +138,16 @@ export function createSettingsController({
         if (content === 'value:info') return version ? infoLine(version, save.playerId, t) : '';
         return t(content);
       };
-      const lists = Object.fromEntries(rows.map(({ content }) => [content, { columns: 1, rows: [label(content)] }]));
       const pressed = getPressed?.(nowMs);
+      for (const row of rows) {
+        const action = actionFor(row.content);
+        if (action === 'sound' || action === 'music' || action === 'blood' || action === 'vibrate' || action === 'lang') {
+          const scale = pressed?.content === row.content ? pressScale(pressed.elapsedMs) : 1;
+          settingsRow(c, row, action, rowLabel(action, save, t), action !== 'lang' && save[action], scale);
+        }
+      }
       drawScreen(c, showPrivacyNotice ? withNotice : screen, label,
-        { lists, palette, heading: 'menu.settings', ...(pressed && { pressed }) });
+        { palette, heading: 'menu.settings', ...(pressed && { pressed }) });
     },
   };
 }
