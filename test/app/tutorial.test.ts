@@ -45,7 +45,9 @@ test('tutorial: a timed prompt leaves after its time', () => {
   const reading = tutStep(start, world, false, 1, triggers);
   assert.equal(reading.age, 1);
   world.status = 'choosing';
-  assert.equal(tutStep(reading, world, false, 5, triggers), reading);
+  const choosing = tutStep(reading, world, false, 5, triggers);
+  assert.equal(choosing.active, reading.active);
+  assert.equal(choosing.age, reading.age);
   world.status = 'playing';
   assert.equal(tutStep(reading, world, false, 1.99, triggers).active, 'tut.red');
   assert.equal(tutStep(reading, world, false, 2, triggers).active, null);

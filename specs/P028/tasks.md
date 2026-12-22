@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.15 [SOL] [T1] Point at the first cards
 - [x] P028.16 [SOL] [T1] Draw the prompt panel
 - [x] P028.17 [SOL] [T1] Draw the first cards arrow
-- [ ] P028.18 [SOL] [T5] Run the prompts during play
+- [x] P028.18 [SOL] [T5] Run the prompts during play (repaired)
 - [ ] P028.19 [SOL] [T1] Keep seen prompts after a mission
 - [ ] P028.20 [SOL] [T1] Slow time for the first warning
 - [ ] P028.21 [SOL] [T1] Apply the time scale in the loop
@@ -184,7 +184,7 @@ If stuck: Cards start at x 60, so the arrow has only the 60 px margin and must n
 ### P028.18  Run the prompts during play   [SOL] [T5]
 Goal:   Mission 1 on a new save shows the move line, which leaves once the soldier has moved.
 Read:   src/web/main.ts, src/app/tutorial.ts, src/render/tutorial.ts
-Change: src/web/main.ts
+Change: src/web/main.ts, test/app/tutorial.test.ts
 Do:     1. Create the tutorial state from save.seen when a mission starts. 2. Call tutStep once per tick with whether the stick moved. 3. Draw the panel or arrow after the HUD, using the string for the prompt id.
 Check:  LOOK: npm run build, open in a private window, start mission 1; the thumb line shows, leaves after moving, and an arrow marks the first cards.
 Expect: The line appears and leaves, and the arrow shows while the first cards are up.

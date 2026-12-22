@@ -1,3 +1,5 @@
+import { tutStart, tutStep } from '../app/tutorial.ts';
+import { drawArrow, drawPrompt } from '../render/tutorial.ts';
 import { drawUnlock } from '../render/unlock.ts';
 import { drawOutcome, outcome, type Outcome } from './outcome.ts';
 import { drawPauseButton } from '../render/field-header.ts';
@@ -45,7 +47,7 @@ import { summarize, type ResultSummary } from '../app/summary.ts';
 import { endMission, loadoutForSave, popupNext, unlockKey, type Unlock } from '../app/progress.ts';
 import { newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { createMissionsController } from '../app/missions.ts';
-import { VIEW } from '../core/data/arsenal.ts';
+import { DT, VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS, missionById } from '../core/data/missions.ts';
 import { createI18n, readLang } from '../app/i18n.ts';
 import { LANG_NAMES, STRINGS, type Lang } from '../core/data/strings.ts';
@@ -161,6 +163,9 @@ let pick = -1;
 let cardViews: CardView[] = [];
 let selection: CardSelection = { kind: 'idle' };
 let cardsOpenedAt = 0;
+let tutorial = tutStart(save.seen);
+let arrowTimer = 0;
+const hintArea = SCREENS.find(s => s.id === 'hud')!.elements.find(e => e.content === 'tutorial prompt')!;
 let choiceAt = 0;
 let cardScale = 1;
 
@@ -303,6 +308,7 @@ function start(id: number): void {
   pauseState = { kind: 'running' };
   cardViews = [];
   if (dev) meter = meterNew();
+  tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
   world = createWorld(missionById(id), next.seed, loadout);
   recorder = createRecorder(id, next.seed, loadout);
@@ -465,6 +471,12 @@ function draw(now: number): void {
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
     if (!drawn3d) drawWorld(c, world, fx, L);
+    if (playing && tutorial.active) {
+      // The valley camera and lower pickup markers share the foot of the screen.
+      const nearPrompt = !drawn3d && world.p.pos.y - camera(world).y > hintArea.y - 55;
+      const area = drawn3d ? { ...hintArea, y: 315 } : nearPrompt ? { ...hintArea, y: 695 } : hintArea;
+      drawPrompt(c, area, L(tutorial.active));
+    }
     if (playing && stick.kind === 'on') {
       // The valley view keeps the boots above the lower radio panel.
       const playerY = drawn3d ? 0 : world.p.pos.y - camera(world).y;
@@ -489,6 +501,16 @@ function draw(now: number): void {
       drawCards(c, cardViews, L, selection.kind === 'chosen' ? selection.index : -1, cardScale);
       drawPauseButton(c);
       if (selection.kind === 'idle' && pick < 0) {
+        if (tutorial.cardArrow) {
+          const still = reducedMotion?.matches;
+          drawArrow(c, cardBoxes()[cardViews[1] ? 1 : 0], still ? 0 : (now - cardsOpenedAt) / 1000);
+          if (!still && !pageAway && !arrowTimer) {
+            arrowTimer = window.setTimeout(() => {
+              arrowTimer = 0;
+              if (screen.at === 'play' && tutorial.cardArrow && !pageAway && !document.hidden) invalidate();
+            }, 50);
+          }
+        }
         for (const i of [0, 1, 2] as const) {
           if (cardViews[i]) buttons.push({ ...cardBoxes()[i], go: () => selectUpgrade(i) });
         }
@@ -884,6 +906,7 @@ function playTick(now: number): 'go' | 'stop' {
   const was = world.status;
   if (recorder) record(recorder, world, input);
   step(world, input);
+  tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : DT);
   if (world.status !== was) {
     resetInput();
     const sound = cardSounds(was, world.status);
