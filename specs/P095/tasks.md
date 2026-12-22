@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P095 Automated playtests: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P095.22 [SOL] [T5] Keep the sweep for gates only
 - [x] P095.23 [SOL] [T5] Write how to read the balance report
 - [x] P095.24 [SOL] [T5] Save the first baseline table
-- [ ] P095.25 [SOL] [T2] Phase gate: converge and tick the success list
+- [x] P095.25 [SOL] [T2] Phase gate: converge and tick the success list
 
 ### P095.01  Summarise one mission's runs   [SOL] [T1]
 Goal:   A pure function turns a list of run results into wins, median seconds, median kills and median level.
@@ -252,3 +254,10 @@ Do:     1. Walk each success line in specs/P095/spec.md and name the test, file 
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: A success line with no test, file or owner answer behind it is missing work, not a pass.
+
+## Verification
+
+- tools/sweep.ts prints 20 recruitment rows, 20 comparison rows and the spread. The 15 checks in test/app/sweep.test.ts cover the win, time and level pace boundaries, malformed tables, the two pilot tastes, offers and row comparison. The default bot still matches the original seed 1999 fingerprint.
+- The worker and serial comparison matched over 20 missions with one recruitment seed and four weapon seeds. The first full baseline had 10 recruitment seeds and 4 weapon seeds per mission. All 20 missions cleared 3 of 10, with no balance edits. tools/sweep-last.json and docs/BALANCE.md hold that first table.
+- The complete first run met the 180-second target at 148.5 seconds on the four-CPU builder. The first repeat, with concurrent WebGL rendering and testing, issued the time warning at 307.9 seconds. Every saved row had zero differences. The weapons-first and spread tables were identical.
+- The sweep remains a manual balance check. The default per-pocket checks never launch the full sweep.
