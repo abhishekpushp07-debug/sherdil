@@ -1,12 +1,14 @@
 // npm run test:one -- "<start of a test name>"  -> runs only the tests whose name matches. The cheapest real check.
 import { spawnSync } from 'node:child_process';
 import { existsSync, globSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Test files whose text holds the name: only these are started, so one test costs one file. */
-export function filesFor(name: string): string[] {
-  const all = ['test/core.test.ts', 'test/golden.test.ts', ...globSync('test/{rules,app,slow}/**/*.test.ts')];
-  return all.filter((f) => existsSync(f) && readFileSync(f, 'utf8').includes(name));
+export function filesFor(name: string, root = '.'): string[] {
+  const all = ['test/core.test.ts', 'test/golden.test.ts', 'test/golden2.test.ts',
+    ...globSync('test/{rules,app,slow,core2,app2}/**/*.test.ts', { cwd: root })];
+  return all.filter((f) => existsSync(join(root, f)) && readFileSync(join(root, f), 'utf8').includes(name));
 }
 
 function main(): void {
