@@ -1,8 +1,15 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.ai.senses.Heard
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -84,5 +91,96 @@ class WaitsTest {
         assertEquals(State.Suspicious(spot), world.mind().state)
         world.foes[0].pos = Vec2(21.0, 20.0)
         assertEquals(whole - 90, world.nextChange()?.first)
+    }
+
+    /** A man in a fight who saw the soldier at the spot on his last tick and has lost sight of him now. */
+    private fun fighting(at: Vec2 = Vec2(20.0, 30.0)): World {
+        val world = field(at)
+        world.sense().aware = 100.0
+        world.sense().see(world, spot, now = true)
+        world.play()
+        assertEquals(State.Combat(spot), world.mind().state)
+        world.sense().see(world, spot, tick = 0, now = false)
+        return world
+    }
+
+    @Test
+    fun `States · a lost foe keeps the old position`() {
+        val world = fighting()
+        // The soldier slips away and shoots from somewhere else, but only sight tells a fighting man where he is.
+        world.sense().hear(world, Vec2(40.0, 20.0), loud = 80.0)
+        assertEquals(emptyList(), world.play(29))
+        assertEquals(listOf<Event>(Changed(1, State.Combat(spot), State.Lost(spot), Why.LOST_SIGHT)), world.play())
+        world.sense().hear(world, Vec2(40.0, 20.0), loud = 80.0)
+
+        val seen = world.copy()
+        assertEquals(emptyList(), world.play(179))
+        assertEquals(listOf<Event>(Changed(1, State.Lost(spot), State.Alert(spot), Why.SLIPPED_AWAY)), world.play())
+
+        val new = Vec2(22.0, 20.0)
+        seen.play(177)
+        seen.sense().see(seen, new, now = true)
+        assertEquals(listOf<Event>(Changed(1, State.Lost(spot), State.Combat(new), Why.SAW)), seen.play())
+        seen.sense().see(seen, spot, now = true)
+        assertEquals(emptyList(), seen.play())
+        assertEquals(State.Combat(spot), seen.mind().state, "While he sees him he knows where he is")
+    }
+
+    @Test
+    fun `States · short gaps in sight do not add up`() {
+        val world = fighting()
+        repeat(20) {
+            assertEquals(emptyList(), world.play(27))
+            world.sense().see(world, spot, now = true)
+            assertEquals(emptyList(), world.play())
+            world.sense().see(world, spot, now = false)
+        }
+    }
+
+    @Test
+    fun `States · time far away does not count as time without sight`() {
+        val world = fighting()
+        world.play(30 + 150)
+        world.sense().far = true
+        world.play(900)
+        world.sense().far = false
+        assertEquals(emptyList(), world.play(29))
+        assertEquals(State.Alert(spot), world.play().filterIsInstance<Changed>().single().to)
+    }
+
+    @Test
+    fun `States · he turns to the man he fights and walks to where he lost him`() {
+        val world = fighting(at = Vec2(20.0, 10.0))
+        val foe = world.foes[0]
+        val start = foe.pos
+        world.play()
+        assertEquals(PI / 30, abs(foe.heading), 1e-9, "Nobody turns at once")
+        world.play(29)
+        assertEquals(29 * PI / 30, abs(foe.heading), 1e-9)
+        assertEquals(start, foe.pos, "In a fight his feet belong to the fighting rules")
+        world.play(60)
+        assertEquals(1.8 * 2, distance(start, foe.pos), 0.1)
+        assertEquals(Pose.AIM, world.mind().pose)
+    }
+
+    @Test
+    fun `States · he does not push against a wall that hides the place`() {
+        val world = fighting(at = Vec2(20.0, 10.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 10.6, 10.0, 0.4))
+        world.play(30 + 100)
+        val tick = List(60) { world.play(); world.mind().progress }
+        assertEquals(1, tick.toSet().size, "He goes on trying")
+    }
+
+    @Test
+    fun `States · with real eyes he follows a man who hides to where he saw him last`() {
+        val world = field(Vec2(20.0, 30.0), soldier = spot)
+        val rules = Rules.BASE.withMinds()
+        world.play(60, rules)
+        assertEquals(State.Combat(spot), world.mind().state)
+        world.soldier.pos = Vec2(50.0, 55.0)
+        val changes = world.play(300, rules).filterIsInstance<Changed>()
+        assertEquals(listOf(State.Lost(spot) to Why.LOST_SIGHT, State.Alert(spot) to Why.SLIPPED_AWAY), changes.map { it.to to it.why })
+        assertTrue(distance(world.foes[0].pos, spot) < 1.0)
     }
 }

@@ -56,7 +56,7 @@ internal fun State.digest(into: Digest) = with(into) {
 }
 
 /** Why a foe changed his mind, for a log that a person can read. */
-enum class Why { HEARD, SAW, CONFIRMED, NOTHING_THERE }
+enum class Why { HEARD, SAW, CONFIRMED, NOTHING_THERE, LOST_SIGHT, SLIPPED_AWAY }
 
 /** Every change of state is reported exactly once. */
 data class Changed(val who: Long, val from: State, val to: State, val why: Why) : Event
@@ -71,6 +71,10 @@ private const val LOOK_METRES = 1.5
 private const val LOOK_LEAST = 8.0
 private const val LOOK_MOST = 12.0
 
+/** He fights on for a second without seeing his man, then presses him where he saw him last for six. */
+private const val UNSEEN_TICKS = 1 * TICKS_PER_SECOND
+private const val LOST_TICKS = 6 * TICKS_PER_SECOND
+
 /**
  * One tick of thought. News is something he saw or heard since his last tick. A missed noise reached him while he was
  * far away, and counts as if he heard it now, because his awareness has drained since.
@@ -78,6 +82,8 @@ private const val LOOK_MOST = 12.0
 internal fun reconsider(world: World, foe: Foe, mind: Mind, sense: Sense, news: Boolean, missed: Heard?): Changed? =
     rise(foe.id, mind.state, sense, news, missed) ?: when (val state = mind.state) {
         is State.Suspicious -> suspect(world, foe, mind, state, sense, news)
+        is State.Combat -> fight(foe, mind, state, sense)
+        is State.Lost -> if (mind.waits { LOST_TICKS }) null else Changed(foe.id, state, State.Alert(state.lastKnown), Why.SLIPPED_AWAY)
         else -> null
     }
 
@@ -118,6 +124,17 @@ private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious,
     if (distance(foe.pos, state.spot) <= max(LOOK_METRES, state.blur)) mind.there = true
     if (!mind.there || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
     return Changed(foe.id, state, State.Routine, Why.NOTHING_THERE)
+}
+
+/** Only his eyes tell a fighting man where the other one is. */
+private fun fight(foe: Foe, mind: Mind, state: State.Combat, sense: Sense): Changed? {
+    val seen = sense.lastSeen
+    if (sense.seesNow && seen != null) {
+        if (seen != state.lastKnown) mind.state = State.Combat(seen)
+        mind.ticksLeft = null
+        return null
+    }
+    return if (mind.waits { UNSEEN_TICKS }) null else Changed(foe.id, state, State.Lost(state.lastKnown), Why.LOST_SIGHT)
 }
 
 /** A chance wait between so many seconds, in ticks. */

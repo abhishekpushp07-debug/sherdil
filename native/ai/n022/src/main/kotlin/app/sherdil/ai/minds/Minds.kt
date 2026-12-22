@@ -10,7 +10,9 @@ import app.sherdil.rules.Rule
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.World
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
 
 /** What the body shows. The renderer draws it. */
 enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT }
@@ -149,14 +151,25 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
         mind.enter(change.to)
         world.events += change
     } else if (free) {
-        act(mind)
+        act(world, foe, mind, walker)
     }
 }
 
+/** Metres per second with the weapon up. */
+private const val SEARCH_SPEED = 1.8
+
 /** What he does about what he believes. */
-private fun act(mind: Mind) {
-    mind.pose = when (mind.state) {
-        State.Routine, is State.Suspicious -> Pose.STAND
-        is State.Alert, is State.Combat, is State.Lost -> Pose.AIM
+private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
+    when (val state = mind.state) {
+        State.Routine, is State.Suspicious -> mind.pose = Pose.STAND
+        is State.Alert -> mind.pose = Pose.AIM
+        is State.Combat -> {
+            mind.pose = Pose.AIM
+            if (state.lastKnown != foe.pos) face(foe, headingOf(state.lastKnown - foe.pos))
+        }
+        is State.Lost -> {
+            mind.pose = Pose.AIM
+            if (!mind.there) mind.there = walker(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
+        }
     }
 }
