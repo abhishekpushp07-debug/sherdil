@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.03 [SOL] [T1] Add labels for the changing numbers
 - [x] P024.04 [SOL] [T1] Describe the frame of a card (repaired)
 - [x] P024.05 [SOL] [T1] Add weapon numbers to the card (repaired)
-- [ ] P024.06 [SOL] [T1] Add passive numbers to the card
+- [x] P024.06 [SOL] [T1] Add passive numbers to the card (repaired)
 - [ ] P024.07 [SOL] [T1] Add saathi card numbers
 - [ ] P024.08 [SOL] [T1] Add the heal card numbers
 - [ ] P024.09 [SOL] [T1] Turn a number row into text
@@ -76,7 +76,7 @@ If stuck: Some steps change only one value because of rounding, but none may sho
 ### P024.06  Add passive numbers to the card   [SOL] [T1]
 Goal:   A passive card shows the total effect before and after the pick.
 Read:   src/app/cards.ts, src/core/data/arsenal.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/cards.ts, test/app/card-values.test.ts
 Do:     1. Write the test "cards: passive numbers for every level": jacket level 1 reads 8 percent. 2. Jacket shows damage blocked as perLevel times level times 100; helmet current maximum health plus 20; dawai health per second. 3. Round to one decimal and loop over all three passives and levels 1 to 5.
 Check:  npm run test:one -- "cards: passive numbers"
 Expect: 1 pass, 0 fail

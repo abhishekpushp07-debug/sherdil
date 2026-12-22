@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describe } from '../../src/app/cards.ts';
-import { MAX_WEAPON_LEVEL, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
+import { MAX_WEAPON_LEVEL, PASSIVES, PASSIVE_IDS, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
@@ -61,6 +61,24 @@ test('cards: weapon numbers for every level', () => {
         assert.deepEqual([row.from, row.to], expected.get(row.key), message);
         expected.delete(row.key);
       }
+    }
+  }
+});
+
+test('cards: passive numbers for every level', () => {
+  const world = worldForCards();
+  const expected = {
+    jacket: { key: 'card.num.guard', values: [0, 8, 16, 24, 32, 40], unit: '%' },
+    helmet: { key: 'card.num.maxhp', values: [117, 137, 157, 177, 197, 217] },
+    dawai: { key: 'card.num.regen', values: [0, 0.4, 0.8, 1.2, 1.6, 2] },
+  };
+  for (const id of PASSIVE_IDS) {
+    const { values, ...label } = expected[id];
+    for (let level = 1; level <= PASSIVES[id].maxLevel; level++) {
+      world.p.passives[id] = level - 1;
+      world.p.maxHp = 117 + 20 * (level - 1);
+      const rows = describe({ kind: 'passive', id, toLevel: level }, world).numbers;
+      assert.deepEqual(rows, [{ ...label, from: values[level - 1], to: values[level] }]);
     }
   }
 });

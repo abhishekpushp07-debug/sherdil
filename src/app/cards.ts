@@ -1,6 +1,6 @@
-import { WEAPONS } from '../core/data/arsenal.ts';
+import { PASSIVES, WEAPONS } from '../core/data/arsenal.ts';
 import { must } from '../core/geom.ts';
-import type { Choice, PassiveId, SaathiKind, WeaponId, World } from '../core/types.ts';
+import type { Choice, PassiveId, Player, SaathiKind, WeaponId, World } from '../core/types.ts';
 
 type Metric = 'damage' | 'wait' | 'count' | 'area' | 'pierce' | 'range' | 'guard' | 'maxhp' | 'regen' | 'heal' | 'power';
 
@@ -46,6 +46,21 @@ function weaponNumbers(id: WeaponId, current: number, next: number): CardNumber[
   return rows;
 }
 
+const tenth = (n: number): number => Math.round(n * 10) / 10;
+
+function passiveNumber(id: PassiveId, player: Player, next: number): CardNumber {
+  const { perLevel } = PASSIVES[id];
+  const current = player.passives[id];
+  switch (id) {
+    case 'jacket':
+      return { key: 'card.num.guard', from: tenth(perLevel * current * 100), to: tenth(perLevel * next * 100), unit: '%' };
+    case 'helmet':
+      return { key: 'card.num.maxhp', from: tenth(player.maxHp), to: tenth(player.maxHp + perLevel) };
+    case 'dawai':
+      return { key: 'card.num.regen', from: tenth(perLevel * current), to: tenth(perLevel * next) };
+  }
+}
+
 export function describe(choice: Choice, world: World): CardView {
   switch (choice.kind) {
     case 'weapon':
@@ -56,7 +71,7 @@ export function describe(choice: Choice, world: World): CardView {
     case 'passive':
       return {
         icon: choice.id, nameKey: `card.name.${choice.id}`, tag: upgradeTag(choice.toLevel),
-        textKey: `card.${choice.id}`, numbers: [],
+        textKey: `card.${choice.id}`, numbers: [passiveNumber(choice.id, world.p, choice.toLevel)],
       };
     case 'saathi':
       if (choice.add) return {
