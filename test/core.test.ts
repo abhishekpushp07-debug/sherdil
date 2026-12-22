@@ -428,3 +428,4 @@ testCoverFire('cover sandbag fire', 'sandbag', 0.5, false);
 testSolidMove('cover post move', 'post');
 testCoverFire('cover post fire', 'post', 1, true);
 testSolidMove('cover truck move', 'truck');
+testCoverFire('cover truck fire', 'truck', 1, true);
