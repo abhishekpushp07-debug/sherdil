@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P006 Data validation: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P006.22 [SOL] [T1] Check the sound recipes
 - [x] P006.23 [SOL] [T1] Wire the validator as npm run validate
 - [x] P006.24 [SOL] [T1] Make which-tests ask for validation (repaired)
-- [ ] P006.25 [SOL] [T2] Phase gate: converge phase 6
+- [x] P006.25 [SOL] [T2] Phase gate: converge phase 6
 
 ### P006.01  Make test:one run only the named test   [SOL] [T1]
 Goal:   A test proves that npm run test:one finds a named app test and runs only it.
@@ -252,3 +254,9 @@ Do:     1. Walk the success list in spec.md and point at the code or test for ea
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not mark it Converged while any success line still has nothing to point at.
+
+## Phase evidence
+
+- `npm run validate` reported `data ok` for weapons, enemies, missions, campaign and star rewards, translations, exclusions and all eight design files. Shop IDs are unique within each inventory category.
+- The corruption tests in `test/app/validate.test.ts` check item-specific errors, missing language text and Unicode whole-word exclusions. The list is confined to the development tools.
+- The selector test covers data, design, the exclusion list and an unrelated file. Running `npm run which -- design/music.json` selected the fast suite and the validation command.
