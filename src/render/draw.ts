@@ -10,7 +10,7 @@ import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
 import { crateBob, planePos, PLANE_OUTLINE, PLANE_SECONDS, tintAlpha } from './hudmath.ts';
 export { drawHud as hud } from './hud.ts';
-import { arrowList } from './hud-edge.ts';
+import { arrowList, summitClearance } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
 import { darkness, isHidden, streak, warnFill } from './weather.ts';
@@ -350,7 +350,18 @@ function goalMarks(c: Ctx, w: World, cam: Vec, t: number): void {
     o.casualties.forEach((s, i) => { if (i * 2 >= w.goal.step) { ring(s.x, s.y, STOP_R, i * 2 === w.goal.step ? w.goal.hold / o.liftSeconds : 0, PAL.red); drawSoldier(c, s.x - cam.x, s.y - cam.y, 0.4, BAND.rifle, false); } });
   }
   if (o.kind === 'hold') { const z = o.zone; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeStyle = w.goal.outside > 0 && Math.floor(t * 6) % 2 === 0 ? PAL.red : PAL.green; c.strokeRect(z.x - cam.x, z.y - cam.y, z.w, z.h); c.setLineDash([]); }
-  if (o.kind === 'climb') { line(c, -cam.x, o.summitY - cam.y, w.m.size.w - cam.x, o.summitY - cam.y, PAL.green, 5); drawPickup(c, 'tiranga', w.m.size.w / 2 - cam.x, o.summitY - 40 - cam.y, 0); }
+  if (o.kind === 'climb') {
+    const y = o.summitY - cam.y;
+    line(c, -cam.x, y, w.m.size.w - cam.x, y, PAL.green, 5);
+    // Match the two peaks on the approach cue. The summit is a boundary,
+    // never a collectible or a flag on the ground.
+    if (y >= summitClearance) for (let x = (w.m.size.w / 2) % 160 - cam.x; x < VIEW.w + 25; x += 160) {
+      line(c, x - 19, y, x - 8, y - 13, PAL.green, 4);
+      line(c, x - 8, y - 13, x - 3, y - 8, PAL.green, 4);
+      line(c, x - 3, y - 8, x + 5, y - 17, PAL.green, 4);
+      line(c, x + 5, y - 17, x + 20, y, PAL.green, 4);
+    }
+  }
 }
 
 /** Draw one whole frame of the game at 720 x 1280. */

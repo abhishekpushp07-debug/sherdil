@@ -19,6 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P060.14 [SOL] [T1] Test the lose-screen tip here (repaired)
 - [x] P060.15 [SOL] [T1] Check first-time lines fire here (repaired)
 - [x] P060.16 [SOL] [T1] Test the reference run (repaired)
+- [x] P060.27 [SOL] [T1] Keep the summit visible through the overhead approach
 - [ ] P060.17 [ASTRA] [T5] Bench the whole mission
 - [ ] P060.18 [SOL] [T5] Look at three pictures of the run
 - [ ] P060.19 [YOU] [T5] Ask the owner to play it
@@ -261,4 +262,13 @@ Change: src/core/data/strings.ts, design/data.json
 Do:     Shorten the radio line. Compare the runtime and published strings.
 Check:  node ../scratch/check-title.mjs
 Expect: Complete parity
+If stuck: Keep the same indicators in both game views.
+
+### P060.27  Keep the summit visible through the overhead approach   [SOL] [T1]
+Goal:   Prevent a false flag pickup and a hidden goal behind the header on both climbs.
+Read:   src/render/draw.ts, src/render/hud-edge.ts, test/app/summit-line.test.ts
+Change: src/render/draw.ts, src/render/hud-edge.ts, test/app/summit-line.test.ts
+Do:     Show the approach badge until the boundary clears the HUD. Mark it with peaks. Verify both climbs.
+Check:  npm run test:one -- "summit: keep the approach visible"
+Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.

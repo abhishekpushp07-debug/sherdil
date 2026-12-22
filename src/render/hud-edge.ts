@@ -16,6 +16,7 @@ export type HudArrow = Cue & ArrowKind;
 const origin = { x: 0, y: 0 };
 const centre = { x: VIEW.w / 2, y: VIEW.h / 2 };
 const edgeBounds = { x: 30, y: 180, w: 660, h: 890 };
+export const summitClearance = 202;
 
 export function edgeArrow(screenPoint: Vec, field?: FieldPlacement): Cue | null {
   return field ? screenCue(field.world, origin, field.player, screenPoint, field.radioTop, edgeBounds.y + edgeBounds.h)
@@ -36,7 +37,11 @@ export function arrowList(w: World, radioTop: number | null = null, projection?:
   const sightSq = vision(w) ** 2;
   const arrows: HudArrow[] = [];
   const add = (pos: Vec, kind: ArrowKind) => {
-    const cue = edgeArrow(toScreen(pos), field);
+    const point = toScreen(pos);
+    // In the overhead climb, keep pointing north until the ridge emerges
+    // from the status panel. The projected 3D line has its own perspective.
+    const hidden = !projection && kind.kind === 'goal' && kind.symbol === 'summit' && point.y < summitClearance;
+    const cue = edgeArrow(hidden ? { x: point.x, y: -1 } : point, field);
     // Keep complete badges apart so items in the same direction share one marker.
     if (cue && arrows.every(arrow => dist2(arrow, cue) >= 78 ** 2)) arrows.push({ ...cue, ...kind });
   };
