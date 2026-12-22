@@ -1,3 +1,5 @@
+import type { SoldierLook } from '../draw.ts';
+import { makePlayerSoldier } from './soldier.ts';
 import { atmosphere } from './atmosphere.ts';
 import { missionCover } from './cover.ts';
 import { missionBridge } from './bridge.ts';
@@ -55,4 +57,19 @@ export function surveyLocation(image: HTMLImageElement, mission: MissionDef, red
     return t;
   }
   return { ...sky, camera, at, bridge, cover };
+}
+
+export function surveyShot(image: HTMLImageElement, mission: MissionDef, reduced: boolean, look?: SoldierLook) {
+  const stage = surveyLocation(image,mission,reduced);
+  const figure = makePlayerSoldier(look);
+  const {start} = mission;
+  figure.root.position.set(start.x/METRE,0,start.y/METRE);
+  figure.root.rotation.y = -.62;
+  stage.scene.add(figure.root);
+  function advance(seconds: number) {
+    const t = stage.at(seconds);
+    figure.pose(t,0,0,false);
+    return t < approachSeconds;
+  }
+  return { scene:stage.scene, camera:stage.camera, dispose:stage.dispose, figure, advance, mission, reduced };
 }

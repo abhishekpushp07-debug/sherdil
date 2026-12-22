@@ -1,10 +1,11 @@
+import { lookFor } from '../../src/render/look.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Color, FogExp2, Texture, Vector3 } from 'three';
 import { MISSIONS } from '../../src/core/data/missions.ts';
 import { METRE } from '../../src/render/valley/camera.ts';
 import { release } from '../../src/render/valley/release.ts';
-import { approachCamera, approachSeconds, surveyLocation } from '../../src/render/valley/survey.ts';
+import { approachCamera, approachSeconds, surveyLocation, surveyShot } from '../../src/render/valley/survey.ts';
 
 test('brief camera: each entry sweep clears cover, the helmet and the view controls', () => {
   for (const m of MISSIONS) {
@@ -67,4 +68,23 @@ test('brief sky: day, moonlight and both whiteouts follow the selected mission',
     v.dispose();
     release(v.scene);
   }
+});
+
+test('brief kit: the fitted hero retains one skin at the actual start throughout the shot', () => {
+  const m = MISSIONS[5]!;
+  const look = lookFor({ uniform:'snow', gun:'gold', helmet:'goggles' });
+  const shot = surveyShot({} as HTMLImageElement,m,false,look);
+  const start = new Vector3(m.start.x/METRE,0,m.start.y/METRE);
+  const {root} = shot.figure;
+  assert.equal(root.parent,shot.scene);
+  assert.equal(shot.scene.getObjectsByProperty('name','uniform').length,1);
+  const skin = root.getObjectByName('uniform');
+  assert.ok(skin);
+  for (const seconds of [0,1.8,3.5,4.2,20]) {
+    assert.equal(shot.advance(seconds),seconds<4.2);
+    assert.deepEqual(root.position,start);
+    assert.equal(root.getObjectByName('uniform'),skin);
+  }
+  shot.dispose();
+  release(shot.scene);
 });
