@@ -197,3 +197,31 @@ for (const id of ['sehatmand_10', 'tezi_10', 'teen_taare_10'] as const) {
     assert.ok(!check(countRun(save, repeat), repeat).includes(id));
   });
 }
+
+test('medals weapon: insas_8 earned', () => {
+  assert.ok(check(newSave(), runFacts({ weapons: { insas: 8 } })).includes('insas_8'));
+});
+
+test('medals weapon: insas_8 not yet', () => {
+  assert.ok(!check(newSave(), runFacts({ weapons: { insas: 7, lmg: 8 } })).includes('insas_8'));
+});
+
+test('medals weapon: teen_ustaad earned', () => {
+  const weapons = { bayonet: 8, sniper: 8, grenade: 8 };
+  assert.ok(check(newSave(), runFacts({ weapons })).includes('teen_ustaad'));
+});
+
+test('medals weapon: teen_ustaad not yet', () => {
+  const weapons = { insas: 8, lmg: 8, mortar: 7 };
+  assert.ok(!check(newSave(), runFacts({ weapons })).includes('teen_ustaad'));
+});
+
+test('medals weapon: sirf_insas earned', () => {
+  assert.ok(check(newSave(), runFacts({ won: true })).includes('sirf_insas'));
+});
+
+test('medals weapon: sirf_insas not yet', () => {
+  const other = runFacts({ won: true, weapons: { bayonet: 1 } });
+  assert.ok(!check(newSave(), other).includes('sirf_insas'));
+  assert.ok(!check(newSave(), runFacts()).includes('sirf_insas'));
+});

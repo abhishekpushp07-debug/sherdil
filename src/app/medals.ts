@@ -1,4 +1,5 @@
 import table from '../../design/medals.json' with { type: 'json' };
+import { MAX_WEAPON_LEVEL, WEAPON_IDS } from '../core/data/arsenal.ts';
 import { MISSIONS } from '../core/data/missions.ts';
 import { seconds, starFlags, stars } from '../core/sim.ts';
 import { totalStars } from './progress.ts';
@@ -133,6 +134,9 @@ const rules: Partial<Record<MedalId, Rule>> = {
   sehatmand_10: counting(10, save => medalMissions(save).healthyMissions.length),
   tezi_10: counting(10, save => medalMissions(save).quickMissions.length),
   teen_taare_10: counting(10, save => MISSIONS.filter(m => save.stars[m.id] === 3).length),
+  insas_8: onRun(f => f.weapons.insas === MAX_WEAPON_LEVEL),
+  teen_ustaad: onRun(f => WEAPON_IDS.filter(id => f.weapons[id] === MAX_WEAPON_LEVEL).length >= 3),
+  sirf_insas: onRun(f => f.won && WEAPON_IDS.every(id => id === 'insas' || f.weapons[id] === 0)),
   do_kandhe: onRun(f => f.won && f.mission === 14),
 };
 
