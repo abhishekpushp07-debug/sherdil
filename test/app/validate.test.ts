@@ -102,3 +102,20 @@ test('validate: waves have from below to', () => {
     'wave 1 from', 'wave 2 every', 'wave 3 batch',
   ]);
 });
+
+test('validate: drops are sorted by time', () => {
+  assert.deepEqual(checkMissions([...MISSIONS, ENDLESS]), []);
+  const mission = MISSIONS[0]!;
+  const drop = mission.drops[0]!;
+  assert.deepEqual(checkMissions([{ ...mission, drops: [drop, drop] }]), []);
+
+  const problems = checkMissions([{
+    ...mission,
+    drops: [{ ...drop, t: -1 }, drop, { ...drop, t: drop.t - 1 }],
+    radio: [...mission.radio].reverse(),
+  }]);
+  assert.deepEqual(problems.map((p) => p.id), [mission.id, mission.id, mission.id]);
+  assert.deepEqual(problems.map((p) => p.message.split(' ').slice(0, 3).join(' ')), [
+    'drop 1 time', 'drop 3 time', 'radio 2 time',
+  ]);
+});

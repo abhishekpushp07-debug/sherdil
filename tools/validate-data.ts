@@ -4,10 +4,11 @@ import { ENDLESS, MISSIONS } from '../src/core/data/missions.ts';
 import type { EnemyDef, EnemyKind, MissionDef, WeaponDef, WeaponId } from '../src/core/types.ts';
 
 export type Problem = { table: string; id: string | number; message: string };
+type Report = (message: string) => void;
 
 function checkRows<Row>(
   table: string, rows: readonly Row[], identify: (row: Row) => Problem['id'],
-  check: (row: Row, report: (message: string) => void) => void,
+  check: (row: Row, report: Report) => void,
 ): Problem[] {
   const problems: Problem[] = [];
   for (const row of rows) {
@@ -54,6 +55,15 @@ function insideMap(point: MissionDef['start'], size: MissionDef['size']): boolea
   return point.x >= 0 && point.x <= size.w && point.y >= 0 && point.y <= size.h;
 }
 
+function checkTimes(entries: readonly { readonly t: number }[], kind: 'drop' | 'radio', report: Report): void {
+  for (const [index, entry] of entries.entries()) {
+    const name = `${kind} ${index + 1}`;
+    if (kind === 'drop' && entry.t < 0) report(`${name} time must be non-negative, found ${entry.t}`);
+    const previous = entries[index - 1];
+    if (previous && entry.t < previous.t) report(`${name} time ${entry.t} is before ${previous.t}`);
+  }
+}
+
 export function checkMissions(missions: readonly MissionDef[]): Problem[] {
   return checkRows('missions', missions, (mission) => mission.id, (mission, report) => {
     const checkPoint = (name: string, point: MissionDef['start']): void => {
@@ -69,6 +79,8 @@ export function checkMissions(missions: readonly MissionDef[]): Problem[] {
       if (!(wave.every > 0)) report(`${name} every must be positive, found ${wave.every}`);
       if (!(wave.batch >= 1)) report(`${name} batch must be at least one, found ${wave.batch}`);
     }
+    checkTimes(mission.drops, 'drop', report);
+    checkTimes(mission.radio, 'radio', report);
   });
 }
 
