@@ -1,3 +1,18 @@
+# Sherdil · active Android work
+
+Follow [the native guide](guide/native/README.md), [the integration contract](guide/native/CONTRACT.md) and [the evidence rules](guide/native/QUEUE.md). These take precedence over the historical section below. The only active implementation sequence is **N001 through N150**. K is planning only. Preserve the original books, PDFs, web source and S/P records.
+
+1. Check branch, remote, local edits and any active work first. From the repository root run `python3 -B guide/native/queue.py --all`. Choose an eligible pocket owned by your team in [owners.csv](guide/native/owners.csv). Use separate checkouts of `codex/sherdil-native` and `claude/sherdil-native` based on `sherdil-2`. Codex reviews integration. Never force push or change main.
+2. Read the selected N pocket and the smallest necessary design or code excerpts. Make one isolated, reversible change. Write a failing test first when applicable, run the stated check and record what actually happened. Repair weak checks before implementing. After repeated failures retain the example and move to another eligible pocket.
+3. Build a fully native offline Android game in Kotlin with Filament. No WebView or JavaScript runtime. Preserve [dignity](docs/v2/IZZAT2.md) and the [physical phone requirement](docs/v2/PHONE.md). Keep sensitive data, private notes and credentials out of this repository.
+4. Accept work once, with evidence. Only the actual owner can give the play decision at N050.23. Keep signed distribution, personal and professional decisions with the indicated people. Never infer an approval or a score.
+
+## Historical browser edition
+
+Everything below this line documents the archived S series. Its queue, merge, paths, scripts, numeric targets and stop rules do not govern N work.
+
+---
+
 # Sherdil 2.0: rules for the coding agent
 
 You are rebuilding this game into a single-player tactical shooter: a story campaign (Kahani, 20 operations) and a single-player royale (Akela Sher). The owner played the old survivor-arena and asked for a different game. The soldier still fires by himself; the player decides where he stands, what covers him, which gun and rounds he holds, whom he targets, and when to hold fire. A mistake must be able to kill him.

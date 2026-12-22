@@ -1,5 +1,21 @@
 # Sherdil
 
+## Native Android edition
+
+Start with the [native Kotlin and Filament guide](guide/native/README.md) or the [illustrated field guide](guide/native/Sherdil-Native.pdf). The first playable goal is **Pehli Raat at Chowki 7**, a single-player expedition through a fictional Kashmir-inspired valley on a ₹15,000 Android phone. Hardware and playtest results must come from the game.
+
+| Work | Assignment |
+|---|---|
+| [Planning](guide/native/planning.csv) | 500 decisions, separate from implementation |
+| [Codex](guide/native/CODEX.md) | 75 phases, 2,250 pockets, starting at N001.01 |
+| [Claude](guide/native/CLAUDE.md) | 75 phases, 2,250 pockets, starting at N002.01 · [Claude handoff](guide/native/CLAUDE_HANDOFF.md) |
+
+Run `python3 -B guide/native/queue.py --all` to see eligible work. Follow the [evidence rules](guide/native/QUEUE.md).
+
+## Archived browser prototype
+
+The rest of this page describes the earlier game. Its commands and completion records apply only to that version.
+
 Ek akela fauji, barf ka pahad, chaaro taraf se dushman. 20 mission + Endless Mode. Kahani kaalpanik hai (Operation Tilak).
 
 Sherdil is a survival game for phones. A perspective 3D camera follows an animated soldier through a fictional, Kashmir-inspired valley. The WebGL 2 view and the overhead alternative use the same missions, controls and local saves. The game and synthesized audio run from one offline HTML file.

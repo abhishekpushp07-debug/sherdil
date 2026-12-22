@@ -1,0 +1,361 @@
+criterion,reference_requirement,native_pockets,native_status
+A1.1,Items lie in the world as visible models and are picked up with one tap within 2 m.,N011.07 N011.08 N011.24 N028.18,Unverified
+A1.2,At least 40 distinct item ids exist in the loot table.,N073.01 N073.24,Unverified
+A1.3,Ammo for a carried weapon is picked up by walking over it; no other item ever is.,N011.14 N011.15 N011.24,Unverified
+A1.4,A dropped item stays where it fell and can be picked up again.,N011.16 N011.24,Unverified
+A2.1,At least 5 container kinds open with a 0.6 to 1.5 s hold.,N073.04 N073.05 N073.20,Unverified
+A2.2,Opening makes a noise that enemies inside the container kind's radius hear.,N073.06 N073.21,Unverified
+A2.3,"A container shows its contents as cards: one tap per item, or take all.",N073.07 N073.18 N073.19,Unverified
+A2.4,An opened container looks open and stays empty for the rest of the match.,N073.08 N073.17,Unverified
+A3.1,"Every item has one of 4 tiers (aam, achha, durlabh, khaas) shown by colour and by shape.",N068.01 N068.04 N068.05 N068.06 N068.09,Unverified
+A3.2,"Loot tables by place tier give measurably more rare items in riskier places (10,000-roll test).",N073.03 N073.24,Unverified
+A3.3,"Khaas items come only from airdrops, bosses and secrets.",N073.02,Unverified
+A3.4,A rare pick-up plays its own sound and a 1 s highlight.,N068.19 N068.20 N068.21 N068.22,Unverified
+A4.1,Every item has a weight; carried weight cannot exceed backpack capacity.,N011.04 N011.06,Unverified
+A4.2,"The inventory opens in under 0.2 s, does not pause Royale, and slows the soldier to a walk.",N032.21,Unverified
+A4.3,Items stack with per-item limits; part of a stack can be dropped.,N011.05 N011.17,Unverified
+A4.4,Above 80% capacity stamina drains 25% faster and the HUD shows it.,N011.18 N032.20,Unverified
+A5.1,"Capacity is 75 with no pack and 150, 200, 270 for pack levels 1 to 3.",N011.03,Unverified
+A5.2,"Swapping to a smaller pack drops the overflow on the ground, heaviest first.",N011.13,Unverified
+A5.3,The pack level is visible on the soldier model.,N028.07,Unverified
+A5.4,A test proves the capacity sums for all 4 states.,N011.03,Unverified
+A6.1,At least 10 attachments can be found.,N064.18,Unverified
+A6.2,Picking one that fits the weapon in hand offers a one-tap attach.,N064.19 N064.20 N064.24,Unverified
+A6.3,Attachments stay on a dropped weapon and show on its model.,N064.17 N064.21,Unverified
+A6.4,An attachment that fits nothing carried is marked so on its pick-up card.,N064.19,Unverified
+A7.1,A helicopter drops a crate on a smoke marker announced 20 s before.,N137.17 N137.20,Unverified
+A7.2,The crate holds only durlabh and khaas items from its own table.,N137.18,Unverified
+A7.3,At least one enemy squad moves to contest the crate.,N137.19,Unverified
+A7.4,A flare gun calls one extra drop where it is fired.,N072.11 N072.12 N072.17 N137.21,Unverified
+A8.1,"A dead enemy drops his weapon with the rounds left in it, plus ammo of its calibre.",N073.09,Unverified
+A8.2,"Special enemies drop their signature item (radio, scope, shield).",N073.10,Unverified
+A8.3,A body is looted through the same card as a container.,N073.11 N073.19 N073.23,Unverified
+A8.4,"Bodies stay as loot points for the whole match, up to a cap of 40.",N073.11,Unverified
+A9.1,"In Akela Sher, loot places and contents come from the seed: two seeds differ, one seed repeats.",N136.07,Unverified
+A9.2,"In Kahani, key items are fixed and side loot is re-rolled per attempt.",N073.12,Unverified
+A9.3,A firearm is always reachable within 60 m of any landing point (500-seed test).,N135.08,Unverified
+A9.4,The end screen lists what was found and never used.,N143.01 N143.05,Unverified
+A10.1,Walking over ammo to having it takes 0.3 s or less.,N011.14 N011.20,Unverified
+A10.2,Swapping the weapon in hand for one on the ground is one tap and drops the old one there.,N011.10 N011.24,Unverified
+A10.3,An arrow marks ground items that are better than what is carried.,N073.13 N073.20,Unverified
+A10.4,Every loot action is in thumb reach in landscape and on the open Fold.,N033.09 N033.10,Unverified
+B1.1,"Bandage, first-aid kit and medkit heal different amounts and take 4, 6 and 8 s.",N070.02 N070.03 N070.24,Unverified
+B1.2,"Healing is cancelled by sprinting, firing or being hit, and shows a progress ring.",N070.04 N070.05 N070.20,Unverified
+B1.3,Bandage and first-aid cannot heal above 75.,N070.02 N070.03,Unverified
+B1.4,"A boost item (chai, painkiller) gives slow regeneration and +6% speed for 60 s.",N070.08 N070.09 N070.10,Unverified
+B2.1,"Vest levels 1 to 3 absorb 30, 40 and 55% of body damage.",N010.04,Unverified
+B2.2,Helmet levels 1 to 3 reduce head damage and break at 0 durability.,N010.06,Unverified
+B2.3,Durability falls by the damage absorbed and is shown on the HUD.,N010.05 N010.21,Unverified
+B2.4,A used vest on the ground shows its remaining durability before pick-up.,N068.03 N068.04 N068.08 N068.09,Unverified
+B3.1,A ballistic shield can be carried and raised with one button.,N069.01 N069.02 N069.14 N069.15 N069.18 N069.23,Unverified
+B3.2,"Raised, it blocks bullets in a 120 degree front arc and loses durability.",N069.03 N069.04 N069.16,Unverified
+B3.3,"Raised, only the pistol or SMG can fire and speed drops 40%.",N069.06 N069.07 N069.20,Unverified
+B3.4,Explosions and shots from behind ignore it.,N069.13,Unverified
+B4.1,A storm wall closes in phases; the next safe circle is on the map before the wall moves.,N137.01 N137.03 N137.08 N137.10,Unverified
+B4.2,"Storm damage per second rises by phase, from 1 to 10.",N137.04,Unverified
+B4.3,Vision falls inside the storm for the player and for enemies.,N137.05,Unverified
+B4.4,Enemies also walk to the safe circle and take storm damage.,N137.06 N137.07,Unverified
+B5.1,A shelling area is marked on the map 10 s before the first shell.,N137.12,Unverified
+B5.2,Each shell shows a ground warning 1.5 s before it lands.,N137.13,Unverified
+B5.3,Being indoors or under hard cover protects from all but a direct hit.,N137.14,Unverified
+B5.4,Shelling also kills enemies and breaks soft cover.,N137.15,Unverified
+B6.1,"Sprinting, rolling and climbing spend stamina; walking and standing refill it.",N006.09 N006.10,Unverified
+B6.2,At 0 stamina the soldier cannot sprint or roll for 1.5 s.,N006.11,Unverified
+B6.3,Heavy weapons and an overweight pack raise the cost.,N006.12,Unverified
+B6.4,"High-altitude and blizzard missions lower the refill rate, as data.",N088.03,Unverified
+B7.1,"Clear, fog, night and blizzard each set vision range by data.",N007.17,Unverified
+B7.2,"In cold missions, standing by a fire or indoors stops cold damage.",N088.07 N088.19,Unverified
+B7.3,Deep snow slows the soldier and leaves footprints enemies follow for 20 s.,N087.06 N087.07 N087.18,Unverified
+B7.4,Weather can change once mid-mission on a schedule.,N088.04 N088.16 N088.18,Unverified
+B8.1,"Mines, tripwires and alarm cans exist.",N089.01 N089.02 N089.05,Unverified
+B8.2,A trap is visible within 4 m when crouch-walking and within 1.5 m otherwise.,N089.03 N089.14 N089.15,Unverified
+B8.3,A seen mine can be disarmed in 2 s and kept.,N089.04 N089.19 N089.21,Unverified
+B8.4,Enemies avoid their own traps but set off the player's.,N089.06 N089.13 N089.22,Unverified
+B9.1,"At 0 health with an adrenaline shot the soldier is downed, not dead, and can crawl.",N070.12 N070.19,Unverified
+B9.2,Self-revive takes 6 s and is cancelled by a hit.,N070.13 N070.21,Unverified
+B9.3,"Without the shot, death is final for that attempt.",N070.14 N070.18,Unverified
+B9.4,Only one self-revive is allowed per mission.,N070.14,Unverified
+B10.1,"The death screen names the killer, his weapon, the distance and the direction on a small map.",N039.17 N039.18,Unverified
+B10.2,"It states one cause in plain words chosen by rule (open ground, flanked, reloading, storm, grenade).",N039.16 N039.18,Unverified
+B10.3,Kahani resumes from the last checkpoint with the gear held then.,N091.15,Unverified
+B10.4,No enemy appears inside the player's view or within 25 m of him.,N027.03 N027.04 N027.05,Unverified
+C1.1,"Each enemy has a vision cone (angle, range) blocked by walls and high cover.",N021.05 N021.22,Unverified
+C1.2,A per-enemy awareness meter fills with time in view; detection is never instant beyond 6 m.,N021.02 N021.07 N021.08 N021.09 N021.10 N021.20,Unverified
+C1.3,"The fill rate depends on distance, light, stance and movement, as data.",N021.01 N021.02 N021.03 N021.05 N021.06 N021.11 N021.20,Unverified
+C1.4,"A HUD eye shows three states: hidden, being noticed, seen.",N032.06,Unverified
+C2.1,"Every action has a noise radius: steps by speed and surface, shots by weapon, blasts.",N021.13 N021.14 N021.15 N021.21,Unverified
+C2.2,"Enemies in the radius investigate where the noise was, not where the player now is.",N021.16 N021.17 N021.18 N021.21,Unverified
+C2.3,A suppressor cuts a shot's radius to 25%.,N064.08,Unverified
+C2.4,The HUD shows the player's current noise as a ring.,N032.07,Unverified
+C3.1,"Stand, crouch and prone differ in speed, noise, visibility and accuracy.",N006.01 N006.02 N006.03,Unverified
+C3.2,"Prone and still in grass or snow, the soldier is unseen beyond 8 m.",N071.07 N071.22,Unverified
+C3.3,Stance changes take 0.25 s (crouch) and 0.6 s (prone) and are animated.,N006.06 N006.07 N006.21 N006.22,Unverified
+C3.4,Low cover hides a crouched soldier; high cover hides a standing one.,N007.08,Unverified
+C4.1,Night halves enemy vision range; lamps and fires restore it nearby.,N071.02 N071.16 N071.17,Unverified
+C4.2,Lamps can be shot out or switched off.,N071.03 N071.04 N071.17 N071.20 N071.21,Unverified
+C4.3,Night-vision goggles see in the dark and white out near fires and flares.,N071.05 N071.22,Unverified
+C4.4,A flare lights 30 m for 20 s for both sides.,N067.12 N067.19,Unverified
+C5.1,Bushes and tall grass hide a crouched or prone soldier from beyond 6 m.,N071.06 N071.16 N071.18,Unverified
+C5.2,A snow cloak cuts detection range 40% on snow only.,N071.08,Unverified
+C5.3,"Moving inside a bush shakes it, seen and heard.",N071.09 N071.18 N071.20,Unverified
+C5.4,Enemies also hide in bushes and ambush.,N076.20,Unverified
+C6.1,"Suppressors fit the pistol, SMG, DMR and sniper rifle.",N064.08,Unverified
+C6.2,Subsonic ammo with a suppressor is unheard beyond 8 m.,N065.08,Unverified
+C6.3,A suppressed kill that nobody sees raises no alarm.,N071.12 N071.23,Unverified
+C6.4,A suppressor lowers range by 10%.,N064.08,Unverified
+C7.1,An unaware enemy within 1.5 m behind can be killed silently with one button.,N053.02 N053.03 N053.11 N053.13 N053.21,Unverified
+C7.2,A frontal swing is a normal melee hit that elite enemies can block.,N053.06 N053.07,Unverified
+C7.3,"A takedown takes 1.2 s, has 3 animations, and leaves the soldier exposed.",N053.03 N053.04 N053.05 N053.15,Unverified
+C7.4,Bodies can be dragged and hidden.,N071.14 N071.15 N071.19 N071.21 N071.23,Unverified
+C8.1,A thrown stone or firecracker lures enemies in its radius to the spot.,N067.09 N067.14 N067.24,Unverified
+C8.2,A lured enemy leaves his post for 8 to 12 s and then returns.,N067.10 N067.20,Unverified
+C8.3,The same trick on the same enemy within 60 s makes him alert instead.,N067.11,Unverified
+C8.4,Enemy radios and generators can be sabotaged as lures.,N071.10 N071.11,Unverified
+C9.1,An alerted enemy shouts; squadmates within 25 m become alert.,N025.03 N025.05 N025.20,Unverified
+C9.2,After 8 s of combat a radio man calls a squad that arrives from off-screen in 40 to 60 s.,N025.14 N025.15 N025.17 N025.18 N025.19 N025.21 N025.22,Unverified
+C9.3,Killing the radio man or using a jammer prevents the call.,N072.06 N072.21,Unverified
+C9.4,A mission can count alarms for its grade.,N143.03,Unverified
+C10.1,Enemies who see a body become alert and search in pairs.,N071.13,Unverified
+C10.2,A search starts at the last-known position and spreads to nearby cover and bushes.,N022.16 N022.17 N022.18 N022.21,Unverified
+C10.3,After 30 to 45 s without contact they return to routine at a higher alert level.,N022.06 N022.19 N022.21,Unverified
+C10.4,"Searching is visible: torches, calls, pointing.",N022.17 N022.20 N022.23,Unverified
+D1.1,At least 12 weapons in 8 classes are in the game.,N063.20,Unverified
+D1.2,"Each class is best at its own range band, proven by a time-to-kill table test.",N054.04 N055.04 N056.04 N057.04 N058.04 N059.04 N060.04 N061.04 N062.04,Unverified
+D1.3,"Two long weapons, one sidearm and the khukri can be carried.",N009.05,Unverified
+D1.4,"Every weapon has a 3D model, an icon, sounds and a reload animation.",N054.13 N054.19 N055.13 N055.19 N056.13 N056.19 N057.13 N057.19 N058.13 N058.19 N059.13 N059.19 N060.13 N060.19 N061.13 N061.19 N062.13 N062.19 N063.20 N063.21,Unverified
+D2.1,"Each weapon has its own fire sound, kick, tracer and muzzle flash.",N054.15 N054.17 N055.15 N055.17 N056.15 N056.17 N057.15 N057.17 N058.15 N058.17 N059.15 N059.17 N060.15 N060.17 N061.15 N061.17 N062.15 N062.17,Unverified
+D2.2,"Guns of one class differ by 20% or more in at least two of rate of fire, magazine size, reload time and damage.",N057.01 N058.01 N059.01,Unverified
+D2.3,"Handling (aim settle time, movement penalty) is data per weapon.",N054.01 N055.01 N056.01 N057.01 N058.01 N059.01 N060.01 N061.01 N062.01,Unverified
+D2.4,Astra tells 8 fire sounds apart in a blind audio check.,N145.05 N145.09,Unverified
+D3.1,"Seven calibres exist: 9 mm, 5.56, 7.62, 12-bore, .338, 40 mm, 84 mm.",N009.01,Unverified
+D3.2,A weapon accepts only its own calibre.,N009.02,Unverified
+D3.3,Ammo is carried as rounds with weight.,N009.03 N009.04,Unverified
+D3.4,The HUD shows rounds in the magazine and in reserve for the weapon in hand.,N032.03,Unverified
+D4.1,"Armour-piercing, subsonic, tracer, incendiary shell and slug exist.",N065.01,Unverified
+D4.2,"Each changes at least two numbers (damage to armour, noise, range, burn).",N065.05 N065.06 N065.07 N065.09 N065.10 N065.11 N065.12 N065.13 N065.21 N065.22 N065.23,Unverified
+D4.3,"The player chooses which type to load, per weapon.",N065.02 N065.03 N065.04 N065.18 N065.19 N065.20 N065.24,Unverified
+D4.4,Enemy armour and shields respond to armour-piercing rounds as the data says (test).,N065.05 N065.14 N065.15 N065.16 N065.17,Unverified
+D5.1,Reload takes the weapon's time and is cancelled by rolling or swapping.,N009.10 N009.11,Unverified
+D5.2,Reloading a magazine weapon with a round chambered keeps +1 where the weapon allows.,N009.12,Unverified
+D5.3,The shotgun and bolt rifle load round by round and can fire mid-reload.,N009.13,Unverified
+D5.4,Auto-reload on empty can be turned off; a warning shows at 25% of the magazine.,N009.15 N009.16 N009.22,Unverified
+D6.1,"2x, 4x and 8x scopes extend effective range and target distance by data.",N064.04 N064.05 N064.06 N064.07,Unverified
+D6.2,"Suppressor, compensator, grips and magazines each change named numbers (one test each).",N064.03 N064.08 N064.09 N064.10 N064.11 N064.12 N064.13 N064.14,Unverified
+D6.3,A slot table says what fits each weapon.,N064.01 N064.02 N064.16,Unverified
+D6.4,"Attachments change the weapon's picture, and its sound where relevant.",N064.21 N064.22,Unverified
+D7.1,"Hit chance per shot comes from one documented formula: range, stance, movement, bloom, target state.",N008.03 N008.05 N008.06,Unverified
+D7.2,"Standing still, crouching and lying each raise it; moving lowers it; sprinting stops fire.",N008.04 N008.07,Unverified
+D7.3,Sustained fire grows bloom; pausing recovers it.,N008.08,Unverified
+D7.4,The reticle on screen is drawn at the size of the current hit-chance band.,N032.08,Unverified
+D8.1,"Damage and accuracy fall with distance, per weapon.",N010.09,Unverified
+D8.2,"Wood, tin and thin walls can be shot through at reduced damage, by calibre.",N010.10,Unverified
+D8.3,Stone and sandbags stop every bullet.,N007.11,Unverified
+D8.4,Head hits do more damage; their chance rises when still and scoped.,N010.06 N010.08,Unverified
+D9.1,Swapping takes 0.4 to 0.9 s by weapon weight.,N009.07 N009.08,Unverified
+D9.2,Drawing the sidearm is always faster than reloading a long gun (test).,N009.09,Unverified
+D9.3,Dropping and picking weapons in a fight needs no menu.,N009.18 N009.19,Unverified
+D9.4,The soldier model shows both slung weapons.,N028.06,Unverified
+D10.1,The soldier fires by himself at a visible enemy in range once ready and the hit chance passes the weapon's threshold.,N008.14,Unverified
+D10.2,"A ""goli roko"" toggle stops all firing for stealth.",N008.15,Unverified
+D10.3,Tapping an enemy makes him the target until he is dead or hidden.,N008.13,Unverified
+D10.4,"Single, burst and auto modes exist where the weapon has them and change ammo use and bloom.",N008.02 N008.10 N008.11,Unverified
+E1.1,Low and high cover objects are data with height and material.,N007.01 N007.03,Unverified
+E1.2,"Against cover, the Aad button ducks the soldier out of the front arc.",N012.03 N012.04,Unverified
+E1.3,Enemies cannot hit a ducked soldier through hard cover from the front.,N012.05,Unverified
+E1.4,Shots from outside the arc hit normally.,N012.06,Unverified
+E2.1,Releasing Aad peeks and fires; pressing it ducks again.,N012.08 N012.09 N012.22,Unverified
+E2.2,"While ducked the soldier can reload, heal and swap.",N012.12,Unverified
+E2.3,Peeking exposes the upper body only: enemy hit chance is halved.,N012.10,Unverified
+E2.4,Blind fire from cover is possible at 30% accuracy.,N012.11,Unverified
+E3.1,A roll moves 3.5 m in 0.5 s in the stick direction.,N012.14,Unverified
+E3.2,During a roll 70% of bullets miss and a sniper's lock breaks.,N012.17 N012.18,Unverified
+E3.3,It costs 35 stamina and has 0.3 s of recovery.,N012.15,Unverified
+E3.4,Rolling into cover ends ducked.,N012.20 N012.22,Unverified
+E4.1,"Frag, smoke, stun and fire bottle exist.",N066.01 N066.06 N066.08 N066.14 N066.24 N067.01,Unverified
+E4.2,"A throw is aimed by dragging, with an arc preview and a bounce.",N066.02 N066.03 N066.04 N066.15 N066.16 N066.17,Unverified
+E4.3,A frag can be cooked up to 3 s; enemies run from grenades they see.,N066.05 N066.09 N066.20,Unverified
+E4.4,Smoke blocks vision both ways for 15 s; stun blinds for 4 s.,N066.10 N066.11 N066.12 N066.13 N066.19 N066.21,Unverified
+E5.1,The khukri does 60 damage at 1.6 m with 0.5 s recovery.,N053.06,Unverified
+E5.2,A rifle-butt shove staggers when the magazine is empty.,N053.08,Unverified
+E5.3,Enemies in melee range use their own melee attack.,N053.09,Unverified
+E5.4,A bayonet raises rifle melee to 75.,N064.15,Unverified
+E6.1,Mounted machine-guns can be used by both sides and overheat.,N089.10 N089.11 N089.12 N089.13 N089.16,Unverified
+E6.2,C4 can be placed on marked targets and set off from a distance.,N067.04 N067.05 N067.06 N067.16 N067.17,Unverified
+E6.3,Explosive barrels and fuel cans chain-react.,N089.07 N089.16 N089.17 N089.21,Unverified
+E6.4,A claymore faces one way and is triggered by enemies only.,N067.07 N067.15 N067.21,Unverified
+E7.1,"Wooden cover, crates, lamps, windows and doors break with damage.",N087.08 N087.11 N087.19 N087.21,Unverified
+E7.2,Breaking cover exposes whoever hid behind it.,N087.08 N087.20 N087.23,Unverified
+E7.3,"A door can be opened quietly, kicked loudly or blown.",N087.09 N087.10 N087.11 N087.21 N087.22 N087.23,Unverified
+E7.4,"Sandbags and stone never break, and look it.",N087.08 N087.19,Unverified
+E8.1,Height gives +15% accuracy and range against lower targets.,N007.10 N008.06,Unverified
+E8.2,Shots from behind or beside an enemy in cover do full damage.,N023.19,Unverified
+E8.3,Enemies under fire from two directions lose morale faster.,N026.03 N026.20,Unverified
+E8.4,The result screen counts flank kills and height kills.,N143.01 N143.05,Unverified
+E9.1,"Sustained fire near an enemy raises his suppression: accuracy down, he stays ducked.",N024.14 N024.16 N024.18,Unverified
+E9.2,"Enemy machine-guns do the same to the player: bloom up, screen-edge effect.",N024.14 N024.18 N024.19 N024.20,Unverified
+E9.3,Suppression decays in 2 s without fire.,N024.15 N024.23,Unverified
+E9.4,A suppressed enemy turns slower and is easier to flank (test).,N024.17,Unverified
+E10.1,"The default target follows a documented threat rule: aiming at you, nearest, exposed.",N008.12,Unverified
+E10.2,Tap sets a target; double-tap marks him for allies.,N033.13 N033.14 N086.13 N086.14 N086.17 N086.23,Unverified
+E10.3,"An enemy about to do something deadly (grenade arm up, sniper lock) is highlighted.",N077.14 N079.14,Unverified
+E10.4,The soldier never fires at surrendered enemies or civilians.,N010.16 N010.17,Unverified
+F1.1,"At least 10 archetypes with different weapons, health and behaviour.",N074.01 N075.01 N076.01 N077.01 N078.01 N079.01 N080.01 N081.01 N082.01 N083.01 N084.01 N085.01,Unverified
+F1.2,Each is recognisable by silhouette and gear at play distance.,N074.12 N075.12 N076.12 N077.12 N078.12 N079.12 N080.12 N081.12 N082.12 N083.12 N084.12 N085.12,Unverified
+F1.3,Each has one clear weakness the player can use.,N074.04 N075.04 N076.04 N077.04 N078.04 N079.04 N080.04 N081.04 N082.04 N083.04 N084.04 N085.04,Unverified
+F1.4,After Act 1 every mission mixes 3 or more archetypes.,N119.03 N120.03 N121.03 N122.03 N123.03 N124.03 N125.03 N126.03 N127.03 N128.03 N129.03 N130.03 N131.03 N132.03 N133.03 N134.03,Unverified
+F2.1,Riflemen move from cover to cover and are never in the open over 2 s in combat.,N023.01 N023.02 N023.04 N023.06 N023.07 N023.08 N023.09 N023.11 N023.12 N023.20,Unverified
+F2.2,Rushers flank by a path outside the player's front arc.,N024.01 N024.02 N024.03 N024.04 N024.05 N024.22,Unverified
+F2.3,Wounded enemies fall back to heal or regroup.,N024.06 N024.07 N024.23,Unverified
+F2.4,Enemies throw grenades at a player who stays ducked over 6 s.,N024.08 N024.09 N024.10 N024.11 N024.12 N024.13 N024.23,Unverified
+F3.1,Squads have roles and keep 4 to 8 m spacing.,N025.01 N025.04 N025.08 N025.09 N025.13 N025.23,Unverified
+F3.2,One group suppresses while another moves.,N025.10 N025.11 N025.12 N025.23,Unverified
+F3.3,A squad shares the player's last-known position only by shout or radio.,N025.06 N025.07 N025.20,Unverified
+F3.4,"Losing the officer lowers the squad's coordination, as data.",N084.20,Unverified
+F4.1,"Every lethal attack has a warning of 0.6 s or more: sniper glint, grenade beep, mortar circle.",N077.03 N079.03 N082.03 N083.03,Unverified
+F4.2,An enemy's first shot waits a reaction time set by difficulty.,N023.15 N023.21,Unverified
+F4.3,Enemy damage and accuracy are data per difficulty.,N023.14 N023.16 N023.20 N023.21,Unverified
+F4.4,No enemy shoots through hard cover or without line of sight.,N023.17 N023.18,Unverified
+F5.1,"Squad morale falls with losses, flanks and the officer's death.",N026.01 N026.02 N026.04 N026.05 N026.06 N026.20,Unverified
+F5.2,"Broken enemies flee, or drop weapons and raise hands.",N026.07 N026.08 N026.09 N026.10 N026.21 N026.22 N026.23,Unverified
+F5.3,A surrendered enemy can be tied for an intel reward and is never auto-targeted.,N026.09 N026.11 N026.12 N026.13 N026.14 N026.18 N026.19 N026.21,Unverified
+F5.4,Harming a surrendered enemy costs izzat and the grade.,N026.15 N026.16 N026.17 N026.18 N026.19,Unverified
+F6.1,Five bosses with unique mechanics exist.,N118.05 N122.05 N126.05 N128.05 N134.05,Unverified
+F6.2,Each has 2 or more phases with a visible change.,N092.02 N092.03 N092.05 N092.06 N092.07,Unverified
+F6.3,Each can be beaten by 2 or more different approaches.,N118.18 N122.18 N126.18 N128.18 N134.18,Unverified
+F6.4,Each has an intro shot and a defeat moment.,N092.08 N092.09 N092.10 N092.11,Unverified
+F7.1,"Four difficulty levels change enemy reaction, accuracy, damage and numbers by data.",N027.01 N027.02 N027.19 N027.20,Unverified
+F7.2,On the two lower levels the director eases pressure when health stays under 30%.,N027.09,Unverified
+F7.3,The top level has permadeath in Akela Sher.,N138.13,Unverified
+F7.4,Difficulty can be changed between missions and is shown on records.,N027.21 N027.22 N027.23,Unverified
+F8.1,"Enemies say short lines at each state change: heard, saw, lost, reloading, grenade, fleeing.",N074.10 N075.10 N076.10 N077.10 N078.10 N079.10 N080.10 N081.10 N082.10 N083.10 N084.10 N085.10,Unverified
+F8.2,"Lines are text bubbles with a voice tone, in neutral words: no religion, nation or slur.",N074.10 N075.10 N076.10 N077.10 N078.10 N079.10 N080.10 N081.10 N082.10 N083.10 N084.10 N085.10,Unverified
+F8.3,Barks reveal information the player can use.,N074.11 N075.11 N076.11 N077.11 N078.11 N079.11 N080.11 N081.11 N082.11 N083.11 N084.11 N085.11,Unverified
+F8.4,"Idle enemies chat, warm their hands, patrol and sleep.",N022.10 N022.11 N022.12 N022.13 N022.14 N022.22,Unverified
+F9.1,"Reinforcements enter from map edges, doors or vehicles, never from thin air in view.",N025.02 N025.16 N025.17 N025.22,Unverified
+F9.2,Placed enemies have routines tied to places.,N022.08 N022.10 N022.11 N022.14,Unverified
+F9.3,A cap keeps active AI inside the time budget; far AI is simulated coarsely.,N027.11 N027.12 N027.14 N027.15 N027.16,Unverified
+F9.4,Royale squads are placed by seed with none within 60 m of the landing point.,N135.07,Unverified
+F10.1,"Enemies use grenades, smoke and flares from their own counts.",N077.20,Unverified
+F10.2,Drones scout and mark the player and can be shot down.,N083.20,Unverified
+F10.3,Mortar crews fire at last-known positions.,N082.20,Unverified
+F10.4,An alerted enemy near a weapon rack takes a better weapon.,N075.20,Unverified
+G1.1,Missions are data: a chain of 3 to 6 steps from 12 step kinds.,N039.01 N091.01 N091.09 N091.24,Unverified
+G1.2,The HUD shows the current step and the distance to it.,N032.10 N091.19,Unverified
+G1.3,A chain can branch on what the player did.,N091.07,Unverified
+G1.4,Fail conditions are explicit and shown before and during play.,N091.01 N091.08 N091.20 N091.23,Unverified
+G2.1,Every mission has 3 optional goals.,N091.13,Unverified
+G2.2,They are shown before play and tracked during it.,N091.11 N091.20 N091.22 N091.23,Unverified
+G2.3,Each gives its own reward.,N091.12,Unverified
+G2.4,At least one per mission needs a different style of play.,N091.13 N115.11 N116.11 N117.11 N118.12 N119.11 N120.11 N121.11 N122.12 N123.11 N124.11 N125.11 N126.12 N127.10 N128.13 N129.11 N130.11 N131.11 N132.10 N133.11 N134.12,Unverified
+G3.1,Every mission has one scripted big moment.,N115.12 N116.12 N117.12 N118.13 N119.12 N120.12 N121.12 N122.13 N123.12 N124.12 N125.12 N126.13 N127.11 N128.14 N129.12 N130.12 N131.12 N132.11 N133.12 N134.13,Unverified
+G3.2,"It is triggered by play, not by a timer alone.",N115.13 N116.13 N117.13 N118.14 N119.13 N120.13 N121.13 N122.14 N123.13 N124.13 N125.13 N126.14 N127.12 N128.14 N129.13 N130.13 N131.13 N132.12 N133.13 N134.14,Unverified
+G3.3,The camera makes sure the player sees it.,N146.18,Unverified
+G3.4,It changes the play space afterwards.,N115.12 N116.12 N117.12 N118.13 N119.12 N120.12 N121.12 N122.13 N123.12 N124.12 N125.12 N126.13 N127.11 N128.14 N129.12 N130.12 N131.12 N132.11 N133.12 N134.13,Unverified
+G4.1,No two of the 20 missions have the same step kinds in the same order.,N115.01 N116.01 N117.01 N118.01 N119.01 N120.01 N121.01 N122.01 N123.01 N124.01 N125.01 N126.01 N127.01 N128.01 N129.01 N130.01 N131.01 N132.01 N133.01 N134.01,Unverified
+G4.2,Each mission introduces at least one new thing.,N115.15 N116.15 N117.15 N118.16 N119.15 N120.15 N121.15 N122.16 N123.15 N124.15 N125.15 N126.16 N127.14 N128.16 N129.15 N130.15 N131.15 N132.14 N133.15 N134.16,Unverified
+G4.3,The test player finishes each in 8 to 15 minutes.,N115.21 N116.21 N117.21 N118.21 N119.21 N120.21 N121.21 N122.21 N123.21 N124.21 N125.21 N126.21 N127.20 N128.21 N129.21 N130.21 N131.21 N132.20 N133.21 N134.21,Unverified
+G4.4,"Day, night and three weather kinds are all used.",N088.02 N088.10 N088.11 N088.12 N088.13 N088.14 N088.15,Unverified
+G5.1,"A seeded match on a large map: landing choice, loot, 60 enemies in squads, storm, airdrops.",N136.04 N136.13 N137.24,Unverified
+G5.2,"""Dushman bache"" counts down as they die by any cause.",N138.07,Unverified
+G5.3,The match ends in a final-circle fight.,N138.09,Unverified
+G5.4,A daily seed gives everyone the same match.,N138.14 N138.15,Unverified
+G6.1,The last two circles are too small to hide in forever.,N138.01 N138.04,Unverified
+G6.2,The last squad is always an elite one.,N138.05 N138.06,Unverified
+G6.3,Music and storm sound rise by phase.,N138.12,Unverified
+G6.4,Median match length for the test player is 9 to 15 minutes.,N138.22,Unverified
+G7.1,A win plays a flag-raising moment against the mission's own backdrop.,N146.21 N146.23,Unverified
+G7.2,The last kill is replayed in slow motion.,N146.20 N146.23,Unverified
+G7.3,"The result shows a rank out of 61, or a grade from S to D.",N146.19,Unverified
+G7.4,"A share picture is made on the device, with no network.",N146.22,Unverified
+G8.1,"The result lists kills by weapon, accuracy, head hits, silent kills, damage taken, distance and time.",N143.01 N143.05,Unverified
+G8.2,A small map shows the player's path and where each fight happened.,N143.04 N143.05,Unverified
+G8.3,Personal bests are kept per mission and mode.,N143.06,Unverified
+G8.4,A lifetime statistics screen exists.,N143.07 N143.08,Unverified
+G9.1,Kahani saves a checkpoint at each step.,N091.14,Unverified
+G9.2,Leaving and returning resumes at the checkpoint.,N091.16,Unverified
+G9.3,Akela Sher has no checkpoints.,N144.24,Unverified
+G9.4,A mission can be replayed from the start for a better grade.,N091.18,Unverified
+G10.1,"Akela Sher differs by seed in landing, loot, squads and circles.",N136.09,Unverified
+G10.2,"In Kahani, side loot, patrol timings and optional goals vary per attempt.",N144.21 N144.23,Unverified
+G10.3,"Unlocks open new approaches: rope shortcuts, suppressed routes.",N072.04 N072.14 N072.22 N072.23,Unverified
+G10.4,"Challenge modifiers (khukri only, no healing, night) can be applied.",N144.19 N144.20 N144.22,Unverified
+H1.1,Twelve ranks from Sipahi to Subedar Major are earned by XP from every mode.,N141.02 N141.04,Unverified
+H1.2,"XP comes from objectives, stealth, accuracy and survival, not from kills alone.",N141.02 N141.04,Unverified
+H1.3,Each rank unlocks something stated in advance.,N141.01 N141.05,Unverified
+H1.4,Rank shows on the soldier's sleeve and on the record board.,N141.06 N141.07,Unverified
+H2.1,"Twenty-four skills in 3 branches: bachav, vaar, chhaya.",N141.08 N141.23,Unverified
+H2.2,Each changes a number in the rules by data and has a test.,N141.09 N141.10 N141.11 N141.12 N141.13 N141.14 N141.15 N141.16 N141.17 N141.18 N141.19 N141.20 N141.21,Unverified
+H2.3,One point per rank; skills can be re-chosen free between missions.,N141.08 N141.23 N141.24,Unverified
+H2.4,No skill removes a core risk.,N141.22,Unverified
+H3.1,Each weapon has 5 mastery levels earned by use.,N142.01 N142.03,Unverified
+H3.2,Mastery gives handling perks of 10% at most and a mark on the weapon.,N142.02 N142.04 N142.05,Unverified
+H3.3,Progress is shown after every match.,N142.06 N142.24,Unverified
+H3.4,Mastery never changes damage or ammo.,N142.02,Unverified
+H4.1,"At least 60 medals across survival, combat, stealth, story and Akela Sher.",N143.09,Unverified
+H4.2,Each has a counter the player can see.,N143.10 N143.12,Unverified
+H4.3,Earning one shows a toast and is logged with its date.,N143.10 N143.12 N143.17,Unverified
+H4.4,Hidden medals exist for secrets.,N143.09 N143.12,Unverified
+H5.1,Three daily and three weekly tasks come from a pool of 40 or more.,N143.13 N143.14 N143.16,Unverified
+H5.2,"They reset at midnight and on Monday, India time.",N143.14,Unverified
+H5.3,They can be done in either main mode.,N143.13 N143.15,Unverified
+H5.4,Rewards are coins and XP only.,N143.13 N143.15,Unverified
+H6.1,Local best lists per mission and for Akela Sher.,N143.06 N143.23,Unverified
+H6.2,The daily seed has its own board.,N138.17 N138.18,Unverified
+H6.3,Server boards accept only runs whose replay re-simulates to the same result.,N143.18 N143.19 N143.20 N143.24,Unverified
+H6.4,Boards work offline and sync later.,N143.21 N143.22 N143.23,Unverified
+H7.1,Coins come from play only.,N142.09 N142.10,Unverified
+H7.2,"Coins buy looks, Kahani loadout items and attachment unlocks, never an Akela Sher advantage.",N142.07 N142.12 N142.13 N142.14,Unverified
+H7.3,A player can afford one meaningful thing per 3 matches (simulation test).,N142.16 N142.17,Unverified
+H7.4,There is no real-money purchase in this plan.,N142.11,Unverified
+H8.1,"Uniforms, helmet covers, weapon wraps and flags can be changed.",N142.18 N142.19 N142.22 N142.23,Unverified
+H8.2,A look never changes hit boxes or visibility rules.,N142.20,Unverified
+H8.3,The 26 looks of the current build carry over.,N142.08,Unverified
+H8.4,The home screen shows the soldier as dressed.,N142.21,Unverified
+H9.1,"At least 60 letters, tags, maps and tapes are hidden across the missions.",N140.16 N140.20 N140.21,Unverified
+H9.2,Each opens a short story page.,N140.17 N140.18 N140.19 N140.24,Unverified
+H9.3,Some reveal caches or shortcuts on the map.,N140.20,Unverified
+H9.4,"A journal shows found and missing, by mission.",N140.23 N140.24,Unverified
+H10.1,"Kahani, Akela Sher, Morcha and Abhyas modes exist.",N144.02 N144.13 N144.16,Unverified
+H10.2,Each has its own records.,N144.03 N144.16,Unverified
+H10.3,Abhyas has a firing range with every owned weapon and moving targets.,N144.10 N144.11 N144.12,Unverified
+H10.4,Modes unlock in a stated order within the first hour.,N144.01,Unverified
+I1.1,"A 90-second opening film of 16 or more shots, with motion in every shot.",N052.01 N052.20 N052.23,Unverified
+I1.2,A Skip button is visible from the first frame and works in under 0.7 s.,N051.18 N051.19 N051.20,Unverified
+I1.3,Captions in 3 languages; sound and music are timed to the shots.,N051.13 N051.14 N051.16 N051.17 N052.01 N052.04 N052.05 N052.06,Unverified
+I1.4,"It follows the izzat rules: fictional names, the attack shown by shadow and aftermath only.",N052.11 N052.12 N052.13 N052.14 N052.21 N052.23,Unverified
+I2.1,Each of the 5 acts opens with a 20 to 30 s film.,N139.02 N139.03 N139.04 N139.05 N139.06 N139.07 N139.08 N139.09 N139.10 N139.11 N139.16 N139.22 N139.23,Unverified
+I2.2,"There are 2 endings, decided by the player's izzat and a last choice.",N139.12 N139.13 N139.14 N139.15 N139.17 N139.18 N139.19 N139.24,Unverified
+I2.3,Films can be replayed from the journal.,N051.23,Unverified
+I2.4,In-mission scenes of 8 s or less mark the big moments.,N139.20,Unverified
+I3.1,Five named characters with distinct voices speak on the radio.,N140.03 N140.04 N140.07 N140.08 N140.09 N140.10,Unverified
+I3.2,"Radio lines react to what the player does: stealth, alarms, low health.",N140.05 N140.06,Unverified
+I3.3,One character's story pays off in Act 3 and one in Act 5.,N140.11,Unverified
+I3.4,The villain is seen or heard in every act.,N140.07,Unverified
+I4.1,"Places tell what happened through objects: the fair ground, shoes, kites, a school.",N140.14 N140.15,Unverified
+I4.2,Rescued people give lines that change an objective or reveal a cache.,N086.09 N086.21 N086.23,Unverified
+I4.3,Intel found early changes a later mission (data flag).,N140.22,Unverified
+I4.4,The soldier's own short lines mark key moments and can be turned off.,N140.12 N140.13,Unverified
+I5.1,"On stereo, the direction and distance of shots and steps can be told.",N145.02 N145.03 N145.04 N145.07 N145.08 N145.11 N145.15 N145.24,Unverified
+I5.2,"Each weapon, surface and enemy state has its own sound.",N145.05 N145.06 N145.07 N145.10 N145.11 N145.12 N145.13 N145.14 N145.15 N145.16 N145.17 N145.18 N145.23 N145.24,Unverified
+I5.3,"Music has calm, tense, combat and victory layers that follow the AI state.",N145.19 N145.20 N145.21 N145.24,Unverified
+I5.4,"Sound survives pause, fold and unfold, and app switch.",N145.22,Unverified
+I6.1,"The soldier has move, crouch, prone, roll, reload, heal, throw, melee and hit animations.",N146.02 N146.03 N146.04 N146.05 N146.06,Unverified
+I6.2,Enemies react to hits by direction and have 6 or more falls.,N146.07 N146.08 N146.09 N146.10,Unverified
+I6.3,"Muzzle flash, tracers, impacts by surface, dust, snow puffs, enemy blood, smoke and fire are present.",N146.11 N146.12 N146.13 N146.14 N146.24,Unverified
+I6.4,"Camera kick, hit markers and a low-health look exist, with a reduce-motion setting.",N146.15 N146.16 N146.17,Unverified
+I7.1,"Birds, wind in trees, drifting snow, smoke and flags move in every outdoor scene.",N090.06 N090.07 N090.08 N090.09 N090.10 N090.11 N090.24,Unverified
+I7.2,Unaware enemies follow routines the player can watch and use.,N090.19 N090.20 N090.21,Unverified
+I7.3,"Far events happen without the player: a helicopter, distant shelling, a convoy.",N090.03 N090.04 N090.14 N090.15 N090.16 N090.17,Unverified
+I7.4,"The world reacts: birds fly up at shots, lamps swing, doors bang.",N090.05 N090.11 N090.12 N090.13 N090.18,Unverified
+I8.1,"Health, armour, ammo, stance, noise and visibility are readable on a 640 x 320 px landscape screen.",N032.16,Unverified
+I8.2,Nothing covers the soldier or his target.,N032.15,Unverified
+I8.3,Every icon can show a text label.,N147.12,Unverified
+I8.4,The HUD can be hidden and returns by itself in combat.,N147.13,Unverified
+I9.1,The game fills the screen in landscape and on the open Fold (aspect 0.75 to 2.4) with a layout for each; held upright it asks for a turn.,N013.03 N013.10 N013.15 N013.23,Unverified
+I9.2,Every action is in thumb reach in each layout; nothing important sits on the fold crease.,N013.06 N013.07,Unverified
+I9.3,Rotating or unfolding in play keeps the game running and re-lays the HUD in under 0.3 s.,N013.11 N013.12 N150.05 N150.06 N150.11,Unverified
+I9.4,Keyboard and gamepad work.,N033.17,Unverified
+I10.1,"Thirty frames a second on the reference low phone in the heaviest scene, measured.",N148.07 N148.11,Unverified
+I10.2,Menu in under 5 s from launch; mission start in under 3 s.,N148.08 N148.09 N148.11,Unverified
+I10.3,"A boot camp teaches move, loot, cover, stealth and heal in under 4 minutes.",N144.04 N144.05 N144.06 N144.07 N144.08 N144.09,Unverified
+I10.4,No crash in a 60-minute automated run.,N002.24 N148.24,Unverified

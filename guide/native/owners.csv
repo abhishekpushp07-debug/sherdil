@@ -1,0 +1,151 @@
+phase,owner,title,requires,scope
+N001,Codex,Offline Android foundation,,"native/ Gradle, native/app/ and native/trial/"
+N002,Claude,Kotlin world and deterministic clock,,native/rules/
+N003,Codex,Native tests and evidence tools,N001.30 N002.30,native/tools/ and Android test targets
+N004,Codex,Art conversion and glTF import,N001.30,native/features/n004/
+N005,Codex,The budget phone trial,N001.30 N004.30,native/features/n005/
+N006,Claude,Movement posture and stamina,N002.30 N003.30,native/rules/
+N007,Claude,Sight lines and cover,N006.30,native/rules/
+N008,Claude,Aim and permission to fire,N007.30,native/rules/
+N009,Claude,Ammunition and reloads,N008.30,native/rules/
+N010,Claude,Damage and survival,N009.30,native/rules/
+N011,Claude,Loot and equipment,N010.30,native/rules/
+N012,Claude,Peeking rolling and climbing,N011.30,native/rules/
+N013,Codex,Landscape and open Fold layouts,N001.30,native/features/n013/
+N014,Codex,Shared terrain and elevation,N004.30 N007.30,native/terrain/
+N015,Codex,Snow peaks and mountain geology,N014.30,native/terrain/
+N016,Codex,Deodars and valley ecology,N015.30,native/terrain/
+N017,Codex,Dusk and practical lighting,N016.30,native/terrain/
+N018,Claude,Human proportions and the soldier rig,N004.30 N006.30,native/actors/
+N019,Claude,Weight contact and locomotion,N018.30 N012.30 N014.30,native/actors/
+N020,Claude,Weapon handling and hit reactions,N019.30 N009.30,native/actors/
+N021,Claude,Perception and sound,N007.30 N012.30 N014.30,native/ai/n021/
+N022,Claude,Routines and alert states,N021.30,native/ai/n022/
+N023,Claude,Cover and counterfire,N022.30 N020.30,native/ai/n023/
+N024,Claude,Pressure and flanking,N023.30,native/ai/n024/
+N025,Claude,Squad communication,N024.30,native/ai/n025/
+N026,Claude,Morale surrender and dignity,N025.30,native/ai/n026/
+N027,Claude,The encounter director,N026.30,native/ai/n027/
+N028,Codex,The integrated 3D field,N003.30 N005.30 N013.30 N017.30 N020.30 N027.30,native/features/n028/
+N029,Codex,Rotating shoulder camera,N028.30,native/features/n029/
+N030,Codex,Character detail and draw budgets,N028.30,native/features/n030/
+N031,Codex,Directional combat audio,N028.30,native/features/n031/
+N032,Codex,The field HUD,N029.30 N031.30,native/features/n032/
+N033,Codex,Touch and aiming controls,N032.30,native/features/n033/
+N034,Claude,Checkpoint persistence,N012.30 N027.30,native/rules/save/ and native/checkpoint-adapter/
+N035,Codex,Android lifecycle and surface recovery,N028.30 N034.30,native/features/n035/
+N036,Codex,Home and first practice,N033.30 N035.30,native/features/n036/
+N037,Codex,Control comfort and accessibility,N033.30,native/features/n037/
+N038,Codex,Three languages and typography,N032.30,native/features/n038/
+N039,Claude,Pehli Raat at Chowki 7,N030.30 N036.30 N037.30 N038.30,native/firstnight/n039/
+N040,Codex,Routes through the post,N039.30,native/firstnight/n040/
+N041,Claude,First contact and preparation,N040.30,native/firstnight/n041/
+N042,Codex,The flare and the western flank,N041.30,native/firstnight/n042/
+N043,Claude,The radio and the rooftop,N042.30,native/firstnight/n043/
+N044,Claude,Loss explanations and fair retries,N043.30,native/firstnight/n044/
+N045,Claude,Pacing and scarcity,N043.30 N044.30,native/firstnight/n045/
+N046,Claude,Combat replay integrity,N045.30,native/firstnight/n046/
+N047,Codex,Sustained budget handset trials,N046.30,native/features/n047/
+N048,Codex,Independent player trials,N046.30,native/features/n048/
+N049,Codex,First mission candidate,N047.30 N048.30,native/features/n049/
+N050,Codex,The owner play decision,N049.30,native/features/n050/
+N051,Codex,The native film timeline,N050.30,native/features/n051/
+N052,Codex,The opening film,N051.30,native/features/n052/
+N053,Claude,Khukri and melee,N050.30,native/gear/n053/
+N054,Claude,9 mm pistol,N053.30,native/gear/n054/
+N055,Codex,9 mm carbine,N053.30,native/gear/n055/
+N056,Claude,12 bore pump,N053.30,native/gear/n056/
+N057,Codex,INSAS 5.56,N053.30,native/gear/n057/
+N058,Claude,AK 7.62,N053.30,native/gear/n058/
+N059,Codex,Commando carbine,N053.30,native/gear/n059/
+N060,Claude,Belt fed MMG,N053.30,native/gear/n060/
+N061,Codex,Nishanchi rifle,N053.30,native/gear/n061/
+N062,Claude,Sher Nazar,N053.30,native/gear/n062/
+N063,Codex,UBGL and 84 mm,N053.30,native/gear/n063/
+N064,Claude,Weapon attachments,N054.30 N055.30 N056.30 N057.30 N058.30 N059.30 N060.30 N061.30 N062.30 N063.30,native/gear/n064/
+N065,Claude,Special ammunition,N064.30,native/gear/n065/
+N066,Codex,Smoke flash and grenades,N053.30,native/gear/n066/
+N067,Claude,Area effects and tools,N066.30,native/gear/n067/
+N068,Codex,Armour helmets and packs,N053.30,native/gear/n068/
+N069,Claude,Portable shield,N068.30,native/gear/n069/
+N070,Claude,Healing and recovery,N068.30,native/gear/n070/
+N071,Codex,Concealment gear,N068.30,native/gear/n071/
+N072,Codex,Field tools,N053.30,native/gear/n072/
+N073,Claude,Containers and loot tables,N065.30 N067.30 N069.30 N070.30 N071.30 N072.30,native/gear/n073/
+N074,Claude,Pehredar,N073.30,native/ai/n074/
+N075,Claude,Bandookchi,N074.30,native/ai/n075/
+N076,Claude,Dhaava,N074.30,native/ai/n076/
+N077,Codex,Gola baaz,N074.30,native/ai/n077/
+N078,Codex,Machine gunner,N074.30,native/ai/n078/
+N079,Claude,Nishanchi,N074.30,native/ai/n079/
+N080,Codex,Shield bearer,N074.30,native/ai/n080/
+N081,Claude,Radio operator,N074.30,native/ai/n081/
+N082,Codex,Artillery crew,N074.30,native/ai/n082/
+N083,Claude,Drone operator,N074.30,native/ai/n083/
+N084,Codex,Sardar,N074.30,native/ai/n084/
+N085,Claude,Bhaari,N074.30,native/ai/n085/
+N086,Claude,Villagers hostages and companions,N075.30 N076.30 N077.30 N078.30 N079.30 N080.30 N081.30 N082.30 N083.30 N084.30 N085.30,native/features/n086/
+N087,Codex,Map construction,N050.30,native/features/n087/
+N088,Codex,Weather and time of day,N087.30,native/features/n088/
+N089,Claude,Environmental hazards,N088.30 N067.30,native/features/n089/
+N090,Codex,A living world,N088.30,native/features/n090/
+N091,Claude,Mission objectives,N086.30 N087.30,native/features/n091/
+N092,Claude,Bosses and vehicles,N091.30 N089.30 N090.30,native/features/n092/
+N093,Codex,Campaign route validation,N092.30,native/features/n093/
+N094,Claude,Rescue navigation,N093.30,native/features/n094/
+N095,Claude,Objective recovery paths,N094.30,native/features/n095/
+N096,Claude,Squads under load,N093.30,native/ai/n096/
+N097,Codex,Streaming and memory limits,N093.30,native/features/n097/
+N098,Claude,Cliffs bridges and traversal,N097.30,native/features/n098/
+N099,Codex,River and lake crossings,N098.30,native/features/n099/
+N100,Claude,Snow tracks and disturbed ground,N098.30,native/features/n100/
+N101,Codex,Whiteout navigation,N100.30,native/features/n101/
+N102,Codex,Interiors and low light,N097.30,native/features/n102/
+N103,Codex,Forest acoustics and routes,N097.30,native/features/n103/
+N104,Claude,Companion and civilian dignity,N094.30,native/features/n104/
+N105,Claude,Foot placement on broken ground,N098.30,native/actors/
+N106,Claude,Recovery and equipment motion,N105.30,native/actors/
+N107,Codex,Distant silhouettes,N096.30 N101.30,native/features/n107/
+N108,Codex,One hand control options,N095.30,native/features/n108/
+N109,Codex,Radio and subtitle timing,N052.30 N092.30,native/features/n109/
+N110,Claude,Expedition continuity,N109.30,native/features/n110/
+N111,Claude,Inventory and checkpoint migration,N095.30 N110.30,native/features/n111/
+N112,Codex,Music and transitions,N109.30,native/features/n112/
+N113,Codex,Shader and asset variants,N099.30 N101.30 N102.30 N103.30 N106.30 N107.30,native/features/n113/
+N114,Claude,Mission admission tools,N104.30 N108.30 N111.30 N112.30 N113.30,native/features/n114/
+N115,Codex,Pehli Raat,N114.30,native/operations/op01/
+N116,Claude,Gaon Ki Talaash,N115.30,native/operations/op02/
+N117,Codex,Rasad Ka Raasta,N116.30,native/operations/op03/
+N118,Claude,Baaz Ki Nazar,N117.30,native/operations/op04/
+N119,Codex,Raat Ka Shikar,N118.30,native/operations/op05/
+N120,Claude,Pul Par Kabza,N119.30,native/operations/op06/
+N121,Codex,Bandhak Bachao,N120.30,native/operations/op07/
+N122,Claude,Lohaa,N121.30,native/operations/op08/
+N123,Codex,Chadhai,N122.30,native/operations/op09/
+N124,Claude,Top Wala Morcha,N123.30,native/operations/op10/
+N125,Codex,Safed Andhera,N124.30,native/operations/op11/
+N126,Claude,Saaya,N125.30,native/operations/op12/
+N127,Codex,Us Paar,N126.30,native/operations/op13/
+N128,Claude,Barood Ki Gufa,N127.30,native/operations/op14/
+N129,Codex,Andheri Ghaati,N128.30,native/operations/op15/
+N130,Claude,Aakhri Pul,N129.30,native/operations/op16/
+N131,Codex,Top Ka Jawab,N130.30,native/operations/op17/
+N132,Claude,Bunker Dar Bunker,N131.30,native/operations/op18/
+N133,Codex,Aakhri Raat,N132.30,native/operations/op19/
+N134,Claude,Sargana,N133.30,native/operations/op20/
+N135,Codex,The large valley,N114.30,native/solo/n135/
+N136,Claude,Landing loot and squads,N135.30,native/solo/n136/
+N137,Claude,Storm and supply drops,N136.30,native/solo/n137/
+N138,Codex,The last circle,N137.30,native/solo/n138/
+N139,Codex,Five chapters and two endings,N134.30,native/features/n139/
+N140,Claude,People radio and letters,N139.30,native/features/n140/
+N141,Claude,Rank and skills,N134.30 N138.30,native/features/n141/
+N142,Codex,Mastery and appearance,N141.30,native/features/n142/
+N143,Claude,Records medals and challenges,N141.30,native/features/n143/
+N144,Claude,Training and difficulty,N142.30 N143.30,native/features/n144/
+N145,Codex,The final sound mix,N140.30 N144.30,native/features/n145/
+N146,Codex,Motion impact and victory,N145.30,native/features/n146/
+N147,Codex,Readability and access,N146.30,native/features/n147/
+N148,Codex,Frame pacing and memory,N147.30,native/features/n148/
+N149,Codex,Full campaign and solo review,N148.30,native/features/n149/
+N150,Codex,Android release readiness,N149.30,native/features/n150/

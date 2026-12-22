@@ -1,0 +1,36 @@
+id,team,task,requires_actual_owner
+N050.11,Codex,Record evidence • Owner plays the mission three times,yes
+N050.12,Codex,Record evidence • Owner answers every question of the form,yes
+N050.23,Codex,Capture the owner’s decision for this build,yes
+N052.24,Codex,Record evidence • Owner watches the opening film,yes
+N115.23,Codex,Record evidence • Integrate • Ask the owner to play it,yes
+N116.23,Claude,Record evidence • Ask the owner to play it,yes
+N117.23,Codex,Record evidence • Ask the owner to play it,yes
+N118.23,Claude,Record evidence • Ask the owner to play it,yes
+N119.23,Codex,Record evidence • Ask the owner to play it,yes
+N120.23,Claude,Record evidence • Ask the owner to play it,yes
+N121.23,Codex,Record evidence • Ask the owner to play it,yes
+N122.23,Claude,Record evidence • Ask the owner to play it,yes
+N123.23,Codex,Record evidence • Ask the owner to play it,yes
+N124.23,Claude,Record evidence • Ask the owner to play it,yes
+N125.23,Codex,Record evidence • Ask the owner to play it,yes
+N126.23,Claude,Record evidence • Ask the owner to play it,yes
+N127.23,Codex,Record evidence • Ask the owner to play it,yes
+N128.23,Claude,Record evidence • Ask the owner to play it,yes
+N129.23,Codex,Record evidence • Ask the owner to play it,yes
+N130.23,Claude,Record evidence • Ask the owner to play it,yes
+N131.23,Codex,Record evidence • Ask the owner to play it,yes
+N132.23,Claude,Record evidence • Ask the owner to play it,yes
+N133.23,Codex,Record evidence • Ask the owner to play it,yes
+N134.23,Claude,Record evidence • Ask the owner to play it,yes
+N139.24,Codex,Record evidence • Owner watches both endings,yes
+N143.24,Claude,Record the owner review of local records,yes
+N148.11,Codex,Record evidence • Measure speed on the owner's phone,yes
+N149.17,Codex,Record evidence • Owner plays operations one to five and royale,yes
+N149.19,Codex,Record evidence • Owner plays operations six to twenty,yes
+N149.23,Codex,Record evidence • Owner judges what only he can,yes
+N150.11,Codex,Record evidence • Owner tests on the Fold,yes
+N150.12,Codex,Record evidence • Owner tests on an ordinary phone,yes
+N150.21,Codex,Record evidence • Get a lawyer to look,yes
+N150.23,Codex,Record evidence • owner controlled signing,yes
+N150.24,Codex,Record evidence • authorised internal distribution,yes
