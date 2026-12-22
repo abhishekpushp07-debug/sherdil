@@ -3,6 +3,7 @@ package app.sherdil.ai.squads
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
 import app.sherdil.rules.Body
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -48,6 +49,7 @@ private class Talk(private val world: World, private val squads: Squads, private
 
     fun run() {
         interrupt()
+        // This reads what the senses noticed before anybody is told, because telling a man makes them notice too.
         listen().forEach { it() }
         deliver()
         transmit()
@@ -111,11 +113,13 @@ private class Talk(private val world: World, private val squads: Squads, private
             val home = checkNotNull(squads[from])
             world.events += Radio(sender, home.id, from.pos, report, RadioStage.DONE)
             squads.aired = maxOf(squads.aired, report.seen)
+            // Every radio hears it before anybody shouts, or the first shout would keep the next man from passing it on.
+            val relays = mutableListOf<Pair<Foe, Squad>>()
             for (squad in squads.all) for (member in squad.members) {
                 val foe = active[member.id]?.takeIf { it.kind.hasRadio && it !== from } ?: continue
-                if (!tell(foe, member, squad, report, sender) || squad === home) continue
-                shout(foe, squad, report.copy(message = squads.nextMessage++), relays = report.message)
+                if (tell(foe, member, squad, report, sender) && squad !== home) relays += foe to squad
             }
+            for ((foe, squad) in relays) shout(foe, squad, report.copy(message = squads.nextMessage++), relays = report.message)
         }
     }
 
@@ -145,7 +149,7 @@ private class Talk(private val world: World, private val squads: Squads, private
         member.contact = contact
         squad.learn(contact)
         if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
-        minds.raise(world, foe, contact.place)
+        raise(world, foe, Notice.ALERT, contact.place)
         world.events += Told(contact, sender, foe.id, squad.id, world.tick)
         return true
     }
