@@ -21,3 +21,5 @@ P012.20 | missing file | was: src/web/main.ts, src/render/draw.ts | now: include
 P012.21 | wrong fact | was: cancel the 2D contextlost event to request restoration | now: test that the event is uncanceled. Canceling a Canvas 2D loss opts out of automatic restoration. See [the HTML Canvas specification](https://html.spec.whatwg.org/multipage/canvas.html#context-lost). The WebGL layer still cancels webglcontextlost.
 
 P015.07 | missing file | was: src/web/main.ts | now: src/web/report.ts contains drawReport and the displayed result values.
+
+P015.15 | missing file | was: test/app/i18n.test.ts, src/core/data/strings.ts, design/screens.json | now: include design/data.json so every added screen key is also available in the exported design table.

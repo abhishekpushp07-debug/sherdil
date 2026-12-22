@@ -111,3 +111,19 @@ test('i18n: other screens use keys', () => {
   assert.equal(readDesignScreens()[0]?.id, 'tribute');
   assert.deepEqual(unkeyedWords(['shop', 'medals', 'records', 'daily', 'settings', 'consent', 'endless', 'flag', 'credits', 'tribute']), []);
 });
+
+function expandedKeys(content: string): string[] {
+  if (SCREEN_VALUE.test(content) || content === 'N / 6') return [];
+  if (content === 'story.N') return Array.from({ length: 6 }, (_, i) => `story.${i + 1}`);
+  if (content.startsWith('mN.')) return Array.from({ length: 21 }, (_, i) => `m${i + 1}${content.slice(2)}`);
+  return [content];
+}
+
+test('i18n: every screen key is in the table', () => {
+  const missing = readDesignScreens().flatMap(({ id, elements }) => elements
+    .filter(({ kind, content }) => kind === 'text' || kind === 'button' || (kind === 'list' && SCREEN_KEY.test(content)))
+    .flatMap(({ content }) => expandedKeys(content))
+    .filter((key) => !Object.hasOwn(STRINGS, key))
+    .map((key) => `${id}: ${key}`));
+  assert.deepEqual(missing, []);
+});

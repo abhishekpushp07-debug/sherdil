@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.12 [SOL] [T1] Move menu screen words into keys
 - [x] P015.13 [SOL] [T1] Move battle screen words into keys
 - [x] P015.14 [SOL] [T1] Move remaining screen words into keys
-- [ ] P015.15 [SOL] [T1] Check every screen key exists
+- [x] P015.15 [SOL] [T1] Check every screen key exists (repaired)
 - [ ] P015.16 [SOL] [T1] Forbid plural tricks in strings
 - [ ] P015.17 [SOL] [T5] Show a Devanagari font sample
 - [ ] P015.18 [SOL] [T1] Decide whether a string overflows
@@ -157,7 +157,7 @@ If stuck: Panel, icon and list descriptions are never shown as words, and later 
 ### P015.15  Check every screen key exists   [SOL] [T1]
 Goal:   Every text, button and settings row key on the screens exists in the string table.
 Read:   design/screens.json, src/core/data/strings.ts, test/app/i18n.test.ts
-Change: test/app/i18n.test.ts, src/core/data/strings.ts, design/screens.json
+Change: test/app/i18n.test.ts, src/core/data/strings.ts, design/screens.json, design/data.json
 Do:     1. Write the test "i18n: every screen key is in the table": text, button and dotted list contents are found in STRINGS. 2. Expand story.N and mN.* to their numbered keys; skip "value:", "N / 6" and descriptions. 3. Add the missing keys with all three languages.
 Check:  npm run test:one -- "i18n: every screen key is in the table"
 Expect: 1 pass, 0 fail
