@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P017.01 [SOL] [T1] Add the settings screen strings
+- [x] P017.01 [SOL] [T1] Add the settings screen strings (repaired)
 - [ ] P017.02 [SOL] [T1] Turn design rows into settings actions
 - [ ] P017.03 [SOL] [T1] Show each switch state in its label
 - [ ] P017.04 [SOL] [T5] Draw the settings screen from the design
@@ -31,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 ### P017.01  Add the settings screen strings   [SOL] [T1]
 Goal:   Every word the settings and credits screens need exists in three languages.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/settings.test.ts
+Change: src/core/data/strings.ts, test/app/settings.test.ts, design/data.json
 Do:     1. Write the test "settings strings: three languages": every key named below has three non-empty lines. 2. Add keys settings.on, settings.off, settings.credits, settings.reset, settings.reset.ask, menu.yes and menu.no. 3. Add keys settings.version, settings.player, settings.guest, settings.privacy.soon and credits.respect (Made with respect). 4. Skip any key that already exists, and leave every other row as it is.
 Check:  npm run test:one -- "settings strings: three languages"
 Expect: 1 pass, 0 fail

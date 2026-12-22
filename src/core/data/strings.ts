@@ -193,6 +193,12 @@ export const STRINGS: Record<string, Row> = {
   'settings.blood': ['Khoon dikhao', 'ख़ून दिखाओ', 'Show blood'], 'settings.sound': ['Awaaz', 'आवाज़', 'Sound'], 'settings.music': ['Sangeet', 'संगीत', 'Music'],
   'settings.vibrate': ['Vibration', 'वाइब्रेशन', 'Vibration'], 'settings.lang': ['Bhasha', 'भाषा', 'Language'], 'settings.privacy': ['Privacy', 'प्राइवेसी', 'Privacy'],
   'settings.credits': ['Shraddhanjali aur credits', 'श्रद्धांजलि और श्रेय', 'Tribute and credits'],
+  'settings.reset': ['Progress mitaao', 'प्रगति मिटाएँ', 'Reset progress'],
+  'settings.reset.ask': ['Kya aap progress mitaana chahte hain?', 'क्या आप अपनी प्रगति मिटाना चाहते हैं?', 'Reset your progress?'],
+  'menu.yes': ['Haan', 'हाँ', 'Yes'], 'menu.no': ['Nahi', 'नहीं', 'No'],
+  'settings.version': ['Version', 'संस्करण', 'Version'], 'settings.player': ['Khiladi', 'खिलाड़ी', 'Player'],
+  'settings.guest': ['Mehmaan', 'मेहमान', 'Guest'],
+  'settings.privacy.soon': ['Privacy policy jald aayegi.', 'गोपनीयता नीति जल्द उपलब्ध होगी।', 'Privacy policy coming soon.'],
   'consent.agree': ['Sahmat ho kar khelo', 'सहमत होकर खेलें', 'Agree and play'],
   'consent.policy': ['Policy padho', 'नीति पढ़ें', 'Read the policy'],
 

@@ -31,3 +31,5 @@ P016.13 | wrong fact | was: no earlier versions need migration | now: the unvers
 P016.22 | missing file | was: src/core/data/strings.ts, test/app/save.test.ts | now: include design/data.json to keep the exported save.update notice in sync.
 
 P016.23 | missing file | was: persistence is local to src/web/main.ts | now: integrate the shared loader and writer in src/platform/storage.ts and check them in test/app/storage.test.ts. Preserve the live stale-tab checks.
+
+P017.01 | missing file | was: src/core/data/strings.ts, test/app/settings.test.ts | now: include design/data.json so the new settings labels appear in the exported design.
