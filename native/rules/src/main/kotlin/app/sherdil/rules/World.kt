@@ -16,12 +16,12 @@ class World(
     civilians: List<Civilian> = emptyList(),
     items: List<Item> = emptyList(),
     cover: List<Cover> = emptyList(),
-    val zones: List<Zone> = emptyList(),
+    zones: List<Zone> = emptyList(),
     val scenarioId: String? = null,
     val options: Options = Options(),
     val weather: Weather = Weather.CLEAR,
-    val lamps: List<Vec2> = emptyList(),
-    val terrain: Terrain = ZoneTerrain(zones),
+    lamps: List<Vec2> = emptyList(),
+    val terrain: Terrain = ZoneTerrain(zones.toList()),
 ) {
     /** Completed ticks. */
     var tick = 0L
@@ -32,6 +32,8 @@ class World(
     val foes = foes.toMutableList()
     val civilians = civilians.toMutableList()
     val items = items.toMutableList()
+    val zones = zones.toList()
+    val lamps = lamps.toList()
     private val pieces = cover.toMutableList()
 
     /** Change it only through breakCover and addCover, so sight never uses a piece that is gone. */
