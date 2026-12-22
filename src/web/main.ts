@@ -23,6 +23,7 @@ import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { createEndlessController, endlessResult, endlessScore, startEndless, submitEndless, trackChange } from '../app/endless.ts';
+import { syncDaily } from '../app/daily.ts';
 import { createDailyController } from '../app/daily-screen.ts';
 import { drawMedalDetail, drawMedalsScreen, medalTap, medalsPointer, medalsScrollNew, scrollMedals, MEDALS_SCROLL_MAX } from '../app/medals-screen.ts';
 import { type MedalId, MEDAL_IDS, award, awardClaim, factsFromWorld, medalProgress, newTracker, settleMedals, track } from '../app/medals.ts';
@@ -919,12 +920,12 @@ const controllers: RouterState['controllers'] = {
     },
   },
   daily: createDailyController({
-    getSave: () => save, t: L, today: systemClock().today, backdrop: campaign,
+    net: offlineNet, getSave: () => save, t: L, today: systemClock().today, backdrop: campaign,
     invalidate: () => { if (!pageAway) invalidate(); },
     reducedMotion: () => !!reducedMotion?.matches,
-    write(next, today) {
-      const result = awardClaim(next, today);
-      if (!profile.persistDaily(save, result.save)) return { kind: 'failed' };
+    write(next, today, before, paid) {
+      const result = paid ? awardClaim(next, today) : { save: next, earned: [] };
+      if (!profile.persistDaily(before, result.save)) return { kind: 'failed' };
       if (result.earned.length) uiSound(liveSfx, 'medal');
       return { kind: 'ok' };
     },
@@ -1750,6 +1751,23 @@ watchContext(canvas, () => {
 blockGestures(canvas);
 watchSize(window, layout);
 layout();
+
+let syncingDaily = false;
+async function reconnectDaily(): Promise<void> {
+  if (syncingDaily || !save.daily.unsentDay || profile.status === 'future') return;
+  syncingDaily = true;
+  const before = { ...save, daily: { ...save.daily }, medals: { ...save.medals } };
+  try {
+    const next = await syncDaily(before, systemClock().today(), offlineNet);
+    // Acknowledgement is bookkeeping only. A newer purchase, reward or
+    // imported save takes precedence over an older answer.
+    if (next !== before && profile.persistDaily(before, next)) invalidate();
+  } finally {
+    syncingDaily = false;
+  }
+}
+void reconnectDaily();
+window.addEventListener('online', reconnectDaily);
 
 const calendar = watchIstDay(() => {
   if (!route) return;

@@ -376,3 +376,13 @@ test('daily sync: reconnect adds no coins', async () => {
     assert.equal(result.save.daily.unsentDay, null);
   }
 });
+
+test('daily wiring: screen claims online and startup plus reconnect synchronize pending days', () => {
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  const screen = readFileSync(new URL('../../src/app/daily-screen.ts', import.meta.url), 'utf8');
+  assert.match(screen, /await claimToday\(before, day, net\)/);
+  assert.match(main, /daily: createDailyController\(\{\s+net: offlineNet/);
+  assert.match(main, /paid \? awardClaim\(next, today\)[^]*?persistDaily\(before, result\.save\)/);
+  assert.match(main, /await syncDaily\(before, systemClock\(\)\.today\(\), offlineNet\)/);
+  assert.match(main, /void reconnectDaily\(\);\s+window\.addEventListener\('online', reconnectDaily\)/);
+});
