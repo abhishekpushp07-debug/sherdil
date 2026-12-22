@@ -23,27 +23,34 @@ function glazing(x: number, y: number): number {
   return reflection + ice * .4 + .07 * speck;
 }
 
-function snowCap(parts: Parts, side: number, slope: number, seed: number): void {
-  const snow = new BoxGeometry(.78, .056, 1.252, 5, 1, 5);
+// A continuous snow sheet over the ridge. Roll the last two rows back
+// under the drifts on all four sides, right into the roof timbers.
+function snowCap(parts: Parts, seed: number): void {
+  const slope = [[0,1.398],[.072,1.378],[.21,1.308],[.374,1.211],
+    [.534,1.118],[.665,1.04],[.708,1.009],[.729,.966],[.686,.913]] as const;
+  const gable = [[0,0],[.229,0],[.44,0],[.618,.006],[.649,.039],[.622,.084]] as const;
+  const snow = new PlaneGeometry(1,1,16,10);
   const positions = snow.getAttribute('position');
-  const phase = grain(0, side, 6, seed) * Math.PI * 2;
+  const phase = grain(0,1,6,seed)*Math.PI*2;
   for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
-    const rim = Math.max(0, (side * x - .23) / .16);
-    const scallop = .5 + .5 * Math.sin(9 * z + phase);
-    const ripples = Math.sin(11 * z + 7 * x + phase) * .009 + Math.sin(11 * x - 4 * z) * .008;
-    const drift = y > 0 ? .011 + ripples : 0;
-    const ends = Math.max(0, (Math.abs(z) - .38) / .246);
-    const recession = ends * (.007 + .012 * Math.sin(13 * x + phase));
-    positions.setXYZ(i, x + side * rim * (.004 + .018 * scallop),
-      y + drift - rim * (.007 + .011 * scallop), z - Math.sign(z) * recession);
+    const u = i%17-8, v = Math.floor(i/17)-5;
+    const [width,height] = slope[Math.abs(u)]!, [end,drop] = gable[Math.abs(v)]!;
+    const x = Math.sign(u)*width, z = Math.sign(v)*end;
+    const drift = Math.sin(13*z + 9*x + phase)*.012 + Math.sin(13*x - 4*z)*.009;
+    const rim = Math.max(0,Math.abs(u)-5)/3;
+    const edge = Math.max(0,Math.abs(v)-2)/3;
+    // Bring the return inside the rake board even at a crest of blown snow.
+    const turn = Math.abs(v) === 5;
+    const top = turn ? 1.296 - .55*width : height + drift - drop*(1-rim*.76);
+    positions.setXYZ(i, turn ? x*.93 : x + Math.sign(x)*rim*drift,top,
+      turn ? Math.sign(v)*.595 : z + Math.sign(z)*edge*(drift-.016*rim));
   }
   snow.computeVertexNormals();
   const paint: Paint = (out, x, _y, z, up) => {
-    const shade = up > .45 ? .92 + .07 * Math.sin(8 * z + 4 * x + phase) : .21;
+    const shade = .2 + .72*Math.max(0,up) + .08*Math.sin(8*z + 4*x + phase);
     out.copy(PACKED).lerp(FROST, shade);
   };
-  part(parts, snow.rotateZ(slope).translate(.35 * side, 1.142, 0), paint);
+  part(parts,snow,paint);
 }
 
 // A timber post with a stone plinth, open shutters and a snow-loaded roof.
@@ -68,6 +75,7 @@ export function makePost(radius: number, seed: number) {
     out.multiplyScalar((.51 + .21 * grain(x, y, z, seed)) * (up > .7 ? 1.4 : 1));
   };
   foundation(rough,seed);
+  snowCap(rough,seed);
   block(parts, [1.15, .85, .98], [0, .425, 0], '#352a25');
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
@@ -91,7 +99,6 @@ export function makePost(radius: number, seed: number) {
     beam(.81, .062, 1.266, 1.072, 0, '#413633');
     beam(.815, .022, 1.268, 1.111, 0, '#566269');
     for (const z of [-.57, -.25, .08, .38, .576]) beam(.787, .068, .05, 1.013, z, wood);
-    snowCap(rough, side, slope, seed);
     for (let i = 0; i < 4; i++) {
       block(upright, [.05, .123 + i * .073, .048], [side * (.45 - i * .102), .935 + i * .036, .528], frame);
     }

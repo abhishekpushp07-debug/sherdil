@@ -49,3 +49,20 @@ test('outpost: rough-cut fieldstone meets the timber sill in irregular courses',
   }
   assert.ok(joints.size > 20 && bevels > 20);
 });
+
+test('outpost: settled snow bridges the ridge and curls over the gable', () => {
+  for (const seed of [1,7,16]) {
+    const post = makePost(1,seed);
+    const pos = post.geometry.getAttribute('position'), tint = post.geometry.getAttribute('color');
+    const ridge = new Set<number>();
+    let lip = false;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      assert.ok(Math.hypot(x,z) <= 1);
+      if (y < .88 || tint.getZ(i) < .54) continue;
+      if (Math.abs(x) < .001 && y > 1.35) ridge.add(Math.round(z * 100));
+      if (z > .635 && Math.abs(x) > .28) lip = true;
+    }
+    assert.ok(ridge.size >= 5 && lip);
+  }
+});
