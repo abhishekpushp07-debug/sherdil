@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P015.01 [SOL] [T1] Translate in the current language
 - [x] P015.02 [SOL] [T1] Fall back to English then the key
-- [ ] P015.03 [SOL] [T1] Log a missing key once
+- [x] P015.03 [SOL] [T1] Log a missing key once
 - [ ] P015.04 [SOL] [T1] Require all three languages
 - [ ] P015.05 [SOL] [T1] Format seconds as minutes and seconds
 - [ ] P015.06 [SOL] [T1] Format large numbers

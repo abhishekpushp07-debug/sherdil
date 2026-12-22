@@ -26,3 +26,15 @@ test('i18n: falls back to English', () => {
   missing.setLang(2);
   assert.equal(missing.t('menu.play'), 'menu.play');
 });
+
+test('i18n: missing key returns key and logs once', () => {
+  const reported: string[] = [];
+  const table = { 'menu.play': ['Khelo', '', 'Play'] };
+  const i18n = createI18n(table, 1, (key) => { reported.push(key); });
+  assert.equal(i18n.t('menu.play'), 'Play');
+  assert.equal(i18n.t('no.such'), 'no.such');
+  i18n.setLang(2);
+  assert.equal(i18n.t('no.such'), 'no.such');
+  assert.equal(i18n.t('toString'), 'toString');
+  assert.deepEqual(reported, ['no.such', 'toString']);
+});

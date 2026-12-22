@@ -8,13 +8,20 @@ export type I18n = {
   setLang(lang: Lang): void;
 };
 
-export function createI18n(table: Table, initial: Lang, _logMissing?: (key: string) => void): I18n {
+export function createI18n(table: Table, initial: Lang, logMissing?: (key: string) => void): I18n {
   let current = initial;
+  const reported = new Set<string>();
   return {
     get lang() { return current; },
     t(key) {
       const row = Object.hasOwn(table, key) ? table[key] : undefined;
-      return row?.[current] || row?.[2] || key;
+      const text = row?.[current] || row?.[2];
+      if (text) return text;
+      if (logMissing && !reported.has(key)) {
+        reported.add(key);
+        logMissing(key);
+      }
+      return key;
     },
     setLang(lang) { current = lang; },
   };
