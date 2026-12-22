@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.18 [SOL] [T1] Add saathi number strings in three languages
 - [x] P040.19 [SOL] [T5] Show saathi numbers on add cards
 - [x] P040.20 [ASTRA] [T1] Emit an event when a saathi fires (repaired)
-- [ ] P040.21 [SOL] [T1] Map each saathi to a sound recipe
+- [x] P040.21 [SOL] [T1] Map each saathi to a sound recipe
 - [ ] P040.22 [SOL] [T1] Play saathi sounds in the game
 - [ ] P040.23 [SOL] [T1] Add a saathi mode to the range tool
 - [ ] P040.24 [ASTRA] [T1] Compare measured damage with the table
