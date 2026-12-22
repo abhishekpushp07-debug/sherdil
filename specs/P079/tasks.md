@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P079.01 [SOL] [T1] Define the comfort settings and defaults
+- [x] P079.01 [SOL] [T1] Define the comfort settings and defaults
 - [ ] P079.02 [ASTRA] [T1] Add comfort to the save as version 2
 - [ ] P079.03 [SOL] [T1] Repair bad comfort values on load
 - [ ] P079.04 [SOL] [T1] Give danger circles a dashed outline
