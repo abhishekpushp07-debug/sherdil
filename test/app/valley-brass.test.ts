@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Group, Matrix4, Vector3 } from 'three';
+import { DT } from '../../src/core/data/arsenal.ts';
+import { spentCases } from '../../src/render/valley/spent-cases.ts';
+import { release } from '../../src/render/valley/release.ts';
+
+test('valley brass: casing leaves the moving receiver, tumbles in world space and drops under gravity', () => {
+  const actor = new Group(), rifle = new Group(), flash = new Group();
+  actor.add(rifle);
+  rifle.add(flash);
+  rifle.position.set(.2, 1.4, -.15);
+  rifle.rotation.y = Math.PI / 2;
+  const pool = spentCases(actor, flash);
+  const matrix = new Matrix4();
+  const center = () => {
+    pool.mesh.getMatrixAt(0, matrix);
+    return new Vector3().setFromMatrixPosition(matrix);
+  };
+  flash.visible = false;
+  pool.update(10);
+  assert.equal(pool.mesh.visible, false);
+  actor.position.x += 3 * DT;
+  flash.visible = true;
+  pool.update(11);
+  const origin = center();
+  assert.ok(origin.distanceTo(rifle.localToWorld(new Vector3(.04, .014, -.29))) < .001);
+  const first = matrix.clone();
+  pool.update(11);
+  assert.equal(pool.mesh.count, 1);
+  assert.ok(center().equals(origin));
+  flash.visible = false;
+  actor.position.set(5, 0, 7);
+  rifle.rotation.y = -2;
+  pool.update(12);
+  const next = center();
+  assert.ok(next.z < origin.z - .05 && next.x > origin.x + .06 && next.y > origin.y);
+  assert.ok(!matrix.clone().setPosition(0, 0, 0).equals(first.setPosition(0, 0, 0)));
+  pool.update(13);
+  assert.ok(Math.abs(center().y - 2 * next.y + origin.y + 9.81 * DT ** 2) < 1e-6);
+  pool.update(50);
+  assert.equal(pool.mesh.count, 0);
+  assert.equal(pool.mesh.visible, false);
+  release(pool.mesh);
+});
