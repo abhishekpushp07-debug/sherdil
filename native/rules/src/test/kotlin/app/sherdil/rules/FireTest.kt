@@ -52,7 +52,7 @@ class FireTest {
             Busy("a swap", { it.action = Action.Swap(Slot.SIDE, 5) }),
             Busy("a roll", { it.action = Action.Roll(0.0, 5) }),
             Busy("a climb", { it.action = Action.Climb(5) }),
-            Busy("a new magazine", { it.action = Action.Reload(ReloadStage.START, 5) }),
+            Busy("a new magazine", { it.action = Action.Reload(checkNotNull(it.gun).serial, ReloadStage.START, 5) }),
             Busy("a khukri", { it.hand = Slot.KHUKRI }),
         )) {
             val world = lane()

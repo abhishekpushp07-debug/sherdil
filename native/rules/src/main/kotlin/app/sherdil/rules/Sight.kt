@@ -51,6 +51,8 @@ private fun crossBox(from: Vec2, to: Vec2, box: Shape.Box): Double? {
     return if (hits && enter <= exit) enter else null
 }
 
+private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
+
 private class Contact(val t: Double, val piece: Cover)
 
 /** Stops at the first piece in the way, or collects them all for a bullet. Heights are above the ground at each end. */
@@ -71,7 +73,7 @@ private fun obstructed(
             // The far face can stand on higher ground, or meet a line that comes down behind the piece.
             val far = crossing(to, from, piece.shape) ?: continue
             val top = height + terrain.height(between(to, from, far))
-            val sheltered = target <= top && ground - farGround < HIGH_GROUND && far * distance(from, to) <= SHELTER_METRES
+            val sheltered = target <= top && !towers(ground, farGround) && far * distance(from, to) <= SHELTER_METRES + HAIR
             if (!sheltered && target + (eye - target) * far > top) continue
         }
         if (contacts == null) return true
@@ -111,12 +113,12 @@ fun bulletPath(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight:
 val Body.eyes get() = stance.row.eyes
 
 fun heightFactor(world: World, from: Vec2, to: Vec2) =
-    if (world.terrain.height(from) - world.terrain.height(to) >= HIGH_GROUND) HIGH_GROUND_FACTOR else 1.0
+    if (towers(world.terrain.height(from), world.terrain.height(to))) HIGH_GROUND_FACTOR else 1.0
 
 /** Metres at which this viewer can see something at a place. A lamp beside it makes night as good as day. */
 fun visionRange(world: World, viewer: Body, at: Vec2): Double {
     val dark = world.weather == Weather.DUSK || world.weather == Weather.NIGHT
-    val lit = dark && world.lamps.any { distance(it, at) <= LAMP_METRES }
+    val lit = dark && world.lamps.any { distance(it, at) <= LAMP_METRES + HAIR }
     val sight = if (viewer is Foe) viewer.kind.sight else SOLDIER_SIGHT
     return sight * (if (lit) Weather.CLEAR else world.weather).sight
 }
