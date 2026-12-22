@@ -1144,3 +1144,5 @@ P082.13 | missing file | Animate from the main scene clock and test the ready pu
 P082.15 | missing file | Use the verified storage adapter through the main controller, with its own repeat-tap test.
 
 P082.17 | missing file | Update the existing claim fixture to the typed daily reply.
+
+P083.09 | missing file | Check localization in records-screen.test.ts.

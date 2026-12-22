@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.06 [SOL] [T1] Cache the last list with its time
 - [x] P083.07 [SOL] [T1] Load a board and fill the cache
 - [x] P083.08 [SOL] [T1] Fall back to the cache when offline
-- [ ] P083.09 [SOL] [T1] Add the record screen words
+- [x] P083.09 [SOL] [T1] Add the record screen words (repaired)
 - [ ] P083.10 [SOL] [T1] Step through the picker choices
 - [ ] P083.11 [SOL] [T1] Read the player's own value from the save
 - [ ] P083.12 [SOL] [T1] Find the player's rank in the list
@@ -104,7 +104,7 @@ If stuck: A failed fetch must never overwrite a good cache.
 ### P083.09  Add the record screen words   [SOL] [T1]
 Goal:   All new record screen words exist in three languages.
 Read:   src/core/data/strings.ts
-Change: src/core/data/strings.ts, test/app/records.test.ts
+Change: src/core/data/strings.ts, test/app/records-screen.test.ts
 Do:     1. Write the test "records words: every new key has three languages". 2. Add four tab names, week, all-time, your row, loading, no records yet and offline list from. 3. Add name edit, name too short or long, and name not allowed. 4. Write each as Hinglish, Hindi and English, keeping tab names to one short word.
 Check:  npm run test:one -- "records words: every new key"
 Expect: 1 pass, 0 fail
