@@ -985,12 +985,20 @@
     "y": 540,
     "w": 600,
     "h": 90,
+    "content": "settings.shake"
+   },
+   {
+    "kind": "list",
+    "x": 60,
+    "y": 640,
+    "w": 600,
+    "h": 90,
     "content": "settings.lang"
    },
    {
     "kind": "button",
     "x": 60,
-    "y": 680,
+    "y": 760,
     "w": 600,
     "h": 80,
     "content": "settings.privacy"
@@ -998,7 +1006,7 @@
    {
     "kind": "button",
     "x": 60,
-    "y": 780,
+    "y": 860,
     "w": 600,
     "h": 80,
     "content": "settings.credits"

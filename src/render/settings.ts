@@ -39,7 +39,7 @@ export function settingsBackdrop(c: Ctx, campaign?: HTMLImageElement, notice?: B
   c.restore();
 }
 
-type Row = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang';
+type Row = 'sound' | 'music' | 'vibrate' | 'blood' | 'shake' | 'lang';
 
 function emblem(c: Ctx, action: Row): void {
   c.strokeStyle = c.fillStyle = brass;
@@ -71,6 +71,13 @@ function emblem(c: Ctx, action: Row): void {
       c.moveTo(0,-18); c.bezierCurveTo(-4,-10,-13,-2,-13,5);
       c.bezierCurveTo(-13,22,13,22,13,5); c.bezierCurveTo(13,-2,4,-10,0,-18); c.stroke();
       c.beginPath(); c.arc(0, 5, 6, 1.8, 3); c.stroke();
+      break;
+    case 'shake':
+      box(c, -11, -9, 22, 18, 'transparent', brass, 3);
+      for (const side of [-1,1]) {
+        line(c, side*16, -6, side*21, 0, brass, 3);
+        line(c, side*21, 0, side*16, 6, brass, 3);
+      }
       break;
     case 'lang':
       c.arc(0,0,17,0,Math.PI*2); c.stroke();

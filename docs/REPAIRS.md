@@ -1048,3 +1048,5 @@ P073.23 | missing file | Test timed card presses in the dedicated story suite.
 P074.09 | missing file | Pause needs the switch and a frozen WebGL frame must refresh as soon as blood is cleared.
 
 P074.13 | missing file | Guard the actual drawing transform. The localized labels are already in both data tables.
+
+P074.15 | missing file | The fifth row also needs the settings renderer. Web input is covered in P074.27.

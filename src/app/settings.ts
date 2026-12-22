@@ -11,7 +11,7 @@ import type { Command, Controller } from './router.ts';
 import { newSave, type Save } from './save.ts';
 import { hitTest, pressScale, SCREENS, type ScreenDef } from './screens.ts';
 
-export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'lang' | 'privacy' | 'credits' | 'back' | 'reset';
+export type SettingsAction = 'sound' | 'music' | 'vibrate' | 'blood' | 'shake' | 'lang' | 'privacy' | 'credits' | 'back' | 'reset';
 
 export function actionFor(content: string): SettingsAction | null {
   switch (content) {
@@ -19,6 +19,7 @@ export function actionFor(content: string): SettingsAction | null {
     case 'settings.music': return 'music';
     case 'settings.vibrate': return 'vibrate';
     case 'settings.blood': return 'blood';
+    case 'settings.shake': return 'shake';
     case 'settings.lang': return 'lang';
     case 'settings.privacy': return 'privacy';
     case 'settings.credits': return 'credits';
@@ -43,7 +44,8 @@ export function toggle(save: Save, action: SettingsAction): Save {
     case 'sound':
     case 'music':
     case 'vibrate':
-    case 'blood': return { ...save, [action]: !save[action] };
+    case 'blood':
+    case 'shake': return { ...save, [action]: !save[action] };
     case 'lang': return { ...save, lang: ((save.lang + 1) % LANG_NAMES.length) as Lang };
     default: return save;
   }
@@ -53,6 +55,7 @@ export type SettingsHooks = {
   setSound?(on: boolean): void;
   setVibrate?(on: boolean): void;
   setBlood?(on: boolean): void;
+  setShake?(on: boolean): void;
   setLang?(lang: Lang): void;
   buzz?(): void;
 };
@@ -61,12 +64,18 @@ export function applySettings(before: Save | null, save: Save, hooks: SettingsHo
   if (before?.sound !== save.sound) hooks.setSound?.(save.sound);
   if (before?.vibrate !== save.vibrate) hooks.setVibrate?.(save.vibrate);
   if (before?.blood !== save.blood) hooks.setBlood?.(save.blood);
+  if (before?.shake !== save.shake) hooks.setShake?.(save.shake);
   if (before?.lang !== save.lang) hooks.setLang?.(save.lang);
   if (before?.vibrate === false && save.vibrate) hooks.buzz?.();
 }
 
 export function applyBlood(fx: Fx, on: boolean): void {
   setBlood(fx, on);
+}
+
+export function applyShake(fx: Fx, on: boolean): void {
+  fx.shakeOn = on;
+  if (!on) fx.shake = 0;
 }
 
 export function infoLine(version: string, playerId: string | null, t: (key: string) => string): string {
@@ -95,7 +104,7 @@ export function createSettingsController({
   const screen = SCREENS.find(({ id }) => id === 'settings');
   if (!screen) throw new Error('Missing settings screen in design/screens.json');
   const rows = screen.elements.filter(({ kind }) => kind === 'list');
-  const notice = { kind: 'text', content: 'settings.privacy.soon', x: 60, y: 879, w: 600, h: 54 } as const;
+  const notice = { kind: 'text', content: 'settings.privacy.soon', x: 60, y: 959, w: 600, h: 54 } as const;
   const withNotice: ScreenDef = {
     ...screen,
     elements: [...screen.elements, notice],
@@ -138,7 +147,7 @@ export function createSettingsController({
       const pressed = getPressed?.(nowMs);
       for (const row of rows) {
         const action = actionFor(row.content);
-        if (action === 'sound' || action === 'music' || action === 'blood' || action === 'vibrate' || action === 'lang') {
+        if (action === 'sound' || action === 'music' || action === 'blood' || action === 'shake' || action === 'vibrate' || action === 'lang') {
           const scale = pressed?.content === row.content ? pressScale(pressed.elapsedMs) : 1;
           settingsRow(c, row, action, rowLabel(action, save, t), action !== 'lang' && save[action], scale);
         }
@@ -173,8 +182,8 @@ export function release(hold: ResetHold, nowMs: number, inside = true): HoldResu
 }
 
 export function resetProgress(save: Save, nowIso: string): Save {
-  const { lang, blood, sound, music, vibrate, playerId, birthYear, adsPersonal, cloudVersion } = save;
-  return { ...newSave(nowIso), lang, blood, sound, music, vibrate, playerId, birthYear, adsPersonal, cloudVersion };
+  const { lang, blood, sound, music, vibrate, shake, playerId, birthYear, adsPersonal, cloudVersion } = save;
+  return { ...newSave(nowIso), lang, blood, sound, music, vibrate, shake, playerId, birthYear, adsPersonal, cloudVersion };
 }
 
 const confirmation: ScreenDef = {

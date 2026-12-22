@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.12 [SOL] [T1] Pose the blast disc and core
 - [x] P074.13 [SOL] [T1] Shake the screen by blast size (repaired)
 - [x] P074.14 [ASTRA] [T1] Add a shake comfort field to the save
-- [ ] P074.15 [SOL] [T5] Add the shake switch to settings
+- [x] P074.15 [SOL] [T5] Add the shake switch to settings (repaired)
 - [ ] P074.16 [SOL] [T1] Time the hurt flash
 - [ ] P074.17 [ASTRA] [T1] Reuse sparks from a fixed pool
 - [ ] P074.18 [SOL] [T1] Burst a ring at level up
@@ -157,7 +157,7 @@ If stuck: Keep version 1; a repaired default needs no migration step.
 ### P074.15  Add the shake switch to settings   [SOL] [T5]
 Goal:   Settings has a shake switch, and turning it off keeps the screen perfectly still.
 Read:   design/screens.json, src/app/settings.ts, src/web/main.ts
-Change: design/screens.json, src/app/settings.ts, src/web/main.ts
+Change: design/screens.json, src/app/settings.ts, src/render/settings.ts
 Do:     1. Add one toggle row with content settings.shake; move only what it would overlap. 2. Add its action in settings.ts and save it like the other toggles. 3. In main.ts set fx.shakeOn from save.shake at run start and after the toggle.
 Check:  LOOK: npm run build, turn shake off and take a hit: the screen does not move.
 Expect: a still screen with the red glow still showing
