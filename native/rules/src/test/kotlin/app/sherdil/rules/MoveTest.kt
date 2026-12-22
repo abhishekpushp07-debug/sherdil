@@ -1,0 +1,40 @@
+package app.sherdil.rules
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class MoveTest {
+    private val player = Design.table("player").asJsonObject
+    private val senses = Design.table("senses").asJsonObject
+
+    /** The number that follows a word in one of the written senses rules. */
+    private fun sense(rule: String, words: String): Double {
+        val match = Regex("""\b$words x?(\d+(?:\.\d+)?)""").find(senses.need(rule).asString)
+        return requireNotNull(match) { "No number after '$words' in $rule" }.groupValues[1].toDouble()
+    }
+
+    @Test
+    fun `Move · stances differ in four ways`() {
+        fun numbers(row: StanceRow) = listOf(row.speed, row.noise, row.sight, row.notice, row.accuracy)
+        // Accuracy comes from docs/v2/ACCURACY.md, which has no table.
+        val wanted = mapOf(
+            Stance.STAND to listOf(player.number("run"), sense("noise", "run"), 1.0, 1.0, 1.0),
+            Stance.CROUCH to listOf(player.number("crouch"), sense("noise", "crouch-walk"), 0.75, 2.0, 1.15),
+            Stance.PRONE to listOf(player.number("prone"), sense("noise", "prone"), 0.5, 4.0, 1.3),
+        )
+        for (stance in Stance.entries) assertEquals(wanted[stance], numbers(stance.row), "Speed, noise, sight, notice and accuracy for $stance")
+        assertEquals(listOf(4.2, 1.3, 0.6), Stance.entries.map { it.row.speed })
+        assertEquals(listOf(14.0, 2.5, 1.0), Stance.entries.map { it.row.noise })
+
+        val upright = mapOf(Gait.STILL to 0.0, Gait.WALK to sense("noise", "(?<!-)walk"), Gait.RUN to sense("noise", "run"), Gait.SPRINT to sense("noise", "sprint"))
+        for (gait in Gait.entries) assertEquals(upright[gait], Steps.noise(Stance.STAND, gait), "Standing, $gait")
+        // Low down he only ever walks.
+        assertEquals(2.5, Steps.noise(Stance.CROUCH, Gait.WALK))
+        assertEquals(1.0, Steps.noise(Stance.PRONE, Gait.WALK))
+        val surfaces = mapOf(
+            Surface.GROUND to 1.0, Surface.SNOW to sense("noise", "snow"),
+            Surface.WOOD to sense("noise", "wood floor"), Surface.GRASS to sense("noise", "grass"),
+        )
+        for (surface in Surface.entries) assertEquals(surfaces[surface], surface.loudness, "$surface")
+    }
+}
