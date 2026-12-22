@@ -79,3 +79,32 @@ test('one instanced forest frames both banks while the whole playable lane stays
   });
   assert.ok(draws <= 4);
 });
+
+test('distant spurs overlap from opposite banks while keeping the high pass visible', () => {
+  const land = makeLandscape(70, 90);
+  const mesh = land.getObjectByName('Valley ridges');
+  assert.ok(mesh instanceof Mesh);
+  const pos = mesh.geometry.getAttribute('position');
+  let left = 0, right = 0, far = 0, pass = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) - 35, z = pos.getZ(i), h = pos.getY(i);
+    if (z < -120 && z > -160 && x > -9 && x < -3) far = Math.max(far, h);
+    if (z > -35 || z < -115) continue;
+    if (z > -75 && x > -9 && x < -3) left = Math.max(left, h);
+    if (z < -75 && x > 3 && x < 9) right = Math.max(right, h);
+    if (Math.abs(x) < 2.5) pass = Math.max(pass, h);
+  }
+  assert.ok(left > 7 && right > 9 && far > 10);
+  assert.ok(pass > 5 && pass < Math.min(left, right));
+
+  const trees = land.getObjectByName('Valley pines');
+  assert.ok(trees instanceof InstancedMesh);
+  const matrix = new Matrix4(), base = new Vector3();
+  let highPines = 0;
+  for (let i = 0; i < trees.count; i++) {
+    trees.getMatrixAt(i, matrix);
+    base.setFromMatrixPosition(matrix);
+    if (base.z < -85 && Math.abs(base.x - 35) < 10 && base.y > 5) highPines++;
+  }
+  assert.ok(highPines > 3);
+});

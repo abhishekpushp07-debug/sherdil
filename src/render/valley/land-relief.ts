@@ -2,6 +2,16 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } fr
 import { hash, noise, smooth } from './land-noise.ts';
 import { granite } from './land-grain.ts';
 
+// Staggered moraines carry the tree line up the valley's last bend.
+function moraine(x: number, z: number, ravine: number): number {
+  if (z > -18 || z < -176 || Math.abs(x) > 29) return 0;
+  const cut = 9 * (noise(x * .17, z * .12) - .5);
+  const left = smooth((12 - x) / 23) * smooth(1 - Math.abs(z + 61 + .68 * x + cut) / 15);
+  const right = smooth((x + 15) / 25) * smooth(1 - Math.abs(z + 101 + .47 * x - cut) / 15);
+  const far = smooth((15 - x) / 28) * smooth(1 - Math.abs(z + 143 + .46 * x + cut) / 17);
+  return smooth((29 - Math.abs(x)) / 17) * (left * 4.5 + right * 8 + far * 11) * (.83 + .65 * ravine);
+}
+
 // North of the mission the valley curves inwards, leaving a saddle against the far skyline.
 export function relief(x: number, z: number, width: number, depth: number): number {
   const bend = smooth(-z / 58);
@@ -19,7 +29,8 @@ export function relief(x: number, z: number, width: number, depth: number): numb
   const crest = 1 - Math.abs(noise(u * .021 + 5, z * .018 + folds * .22) - .5) * 1.8;
   const spurs = (3 + 11 * crest + 7 * folds) * foot * (.44 + ravine + crags);
   const high = smooth((shoulder - 16) / 45) * (18 + 46 * crest) * (.48 + folds * .45 + crags);
-  return rise * (1 + folds * 2.2) + edge * (.4 + folds + spurs + high);
+  return rise * (1 + folds * 2.2) + edge * (.4 + folds + spurs + high)
+    + moraine(x - width / 2, z, ravine);
 }
 
 export function ridges(width: number, depth: number): Mesh {
@@ -63,6 +74,15 @@ export function ridges(width: number, depth: number): Mesh {
     color.setHex(0x655f5b).multiplyScalar(.34 + bed * .48 + grain * .41);
     color.lerp(shade, cover).lerp(snow, cover * (.22 + .78 * sunward));
     color.multiplyScalar(.77 + .29 * streak);
+    // On the high pass, warm the exposed snow and cool the lee of each spur.
+    if (z < -32 && Math.abs(x - width / 2) < 31) {
+      const pass = smooth((-z - 32) / 34) * smooth((31 - Math.abs(x - width / 2)) / 14);
+      const lee = pass * smooth((.82 - sunward) * 1.75);
+      const glint = pass * cover * smooth((sunward - .57) * 3);
+      color.r *= 1 - .81 * lee + .48 * glint;
+      color.g *= 1 - .69 * lee + .06 * glint;
+      color.b *= 1 - .48 * lee - .19 * glint;
+    }
     color.toArray(colors, i * 3);
     uv[i * 2] = (z + .2 * x) / 13;
     uv[i * 2 + 1] = (.9 * h + Math.abs(x - width / 2) * .8) / 14;
