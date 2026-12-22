@@ -168,3 +168,28 @@ test('boss: obstacles', () => {
   }
   assert.ok(Math.abs(dist(start, slowed.pos) - ENEMIES.boss.speed / 2) < 1e-8);
 });
+
+test('boss: crowd', () => {
+  for (const count of [1, 20]) {
+    const w = fresh();
+    const pos = { x: w.p.pos.x + 300, y: w.p.pos.y };
+    const boss = spawn(w, 'boss', pos, 0, false);
+    spawn(w, 'bunker', { x: pos.x + 130, y: pos.y }, 0, false);
+    const crowd = Array.from({ length: count }, (_, i) => {
+      const angle = i * 2 * Math.PI / count;
+      const radius = count === 1 ? 20 : 6;
+      return spawn(w, 'sipahi', { x: pos.x + radius * Math.cos(angle), y: pos.y + radius * Math.sin(angle) }, 0, false);
+    });
+
+    updateEnemies(w);
+    assert.ok(bossShielded(w));
+    assert.deepEqual(boss.pos, pos);
+    for (let i = 1; i < 2 / DT; i++) {
+      updateEnemies(w);
+      assert.deepEqual(boss.pos, pos);
+      assertInMap(w, boss.pos);
+      for (const enemy of crowd) assertInMap(w, enemy.pos);
+    }
+    assert.equal(w.enemies.length, count + 2);
+  }
+});
