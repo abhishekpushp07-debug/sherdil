@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { dailyBoxes } from '../../src/app/daily-screen.ts';
 import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
 import { loadSave, newSave } from '../../src/app/save.ts';
+import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { todayIst } from '../../src/platform/clock.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
@@ -141,4 +143,27 @@ test('daily words: four keys in three languages', () => {
     assert.match(row[1], /\p{Script=Devanagari}/u);
   }
   assert.match(STRINGS['daily.clock']?.[2] ?? '', /date.*correct/i);
+});
+
+test('daily boxes: seven boxes stay inside the list', () => {
+  const area = SCREENS.find(screen => screen.id === 'daily')?.elements.find(element => element.kind === 'list');
+  assert.ok(area);
+  const boxes = dailyBoxes(area);
+  assert.equal(boxes.length, 7);
+  for (const box of boxes) {
+    assert.ok(box.w > 0 && box.h > 0 && box.x >= area.x && box.y >= area.y);
+    assert.ok(box.x + box.w <= area.x + area.w + 1e-9);
+    assert.ok(box.y + box.h <= area.y + area.h + 1e-9);
+  }
+  const [first, second, third, middle, , , last] = boxes;
+  assert.ok(first && second && third && middle && last);
+  assert.equal(first.y, third.y);
+  assert.ok(last.y > middle.y);
+  const horizontalGap = second.x - first.x - first.w;
+  assert.ok(horizontalGap > 0);
+  assert.ok(Math.abs(horizontalGap - (third.x - second.x - second.w)) < 1e-9);
+  assert.ok(Math.abs(horizontalGap - (middle.y - first.y - first.h)) < 1e-9);
+  assert.equal(last.x, area.x);
+  assert.equal(last.w, area.w);
+  assert.deepEqual(dailyBoxes({ ...area, w: 0 }), []);
 });
