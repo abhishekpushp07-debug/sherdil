@@ -1,3 +1,4 @@
+import { drawOutcome, outcome, type Outcome } from './outcome.ts';
 import { drawPauseButton } from '../render/field-header.ts';
 import { cardsShown, togglePauseSetting, leaveMission, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
 import { gateTicks } from '../app/pause-time.ts';
@@ -69,7 +70,7 @@ const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
 type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
-type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks };
+type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks; outcome: Outcome | null };
 type Screen =
   | { at: 'title' } | { at: 'missions' }
   | BriefScreen | Guide | Journal
@@ -145,7 +146,7 @@ stills.onload = stills.onerror = epilogue.onload = epilogue.onerror = invalidate
 epilogue.src = epilogueArt;
 stills.src = prologueArt;
 const campaign = new Image();
-campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief'].includes(top(route.stack)))) invalidate(); };
+campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'result' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief'].includes(top(route.stack)))) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
@@ -560,22 +561,28 @@ function draw(now: number): void {
     }, invite ? '#90461f' : '#294558');
   } else if (screen.at === 'result') {
     const result = screen;
-    const { missionId, won } = result.summary;
-    drawReport(c, screen.summary, L, screen.unlocked, campaign);
-    if (profile.status === 'future' || profile.status === 'unavailable') {
-      text(c, L(profile.status === 'future' ? 'save.update' : `save.${profile.status}`), 360, 854, 22, GOLD, 'center');
+    const { missionId } = result.summary;
+    const again = () => start(missionId);
+    const records = () => { screen = { at: 'records', page: 'overview', from: result }; };
+    if (result.outcome) {
+      const active = drawOutcome(c, result.outcome, now, !!reducedMotion?.matches, L, campaign, button,
+        { again, home: toHome, next: () => preview(missionId + 1) });
+      if (active && !pageAway) invalidate();
+      if (result.outcome.view.kind === 'won') button(L('records.title'), 370, 1120, 240, 80, records, '#294558');
+    } else {
+      drawReport(c, result.summary, L, result.unlocked, campaign);
+      button(L('result.again'), 70, 954, 580, 96, again);
+      button(L('menu.home'), 70, 1120, 280, 94, toHome, '#294558');
+      button(L('records.title'), 370, 1120, 280, 94, records, '#294558');
     }
-    const hasNext = won && missionId < 20;
-    button(L('result.again'), 70, hasNext ? 884 : 954, 580, 96, () => start(missionId));
-    if (hasNext) button(L('result.next'), 70, 1000, 580, 96, () => preview(missionId + 1), '#935020');
-    button(L('menu.home'), 70, 1120, 280, 94, toHome, '#294558');
-    button(L('records.title'), 370, 1120, 280, 94, () => {
-      screen = { at: 'records', page: 'overview', from: result };
-    }, '#294558');
+    if (profile.status === 'future' || profile.status === 'unavailable') {
+      text(c, L(profile.status === 'future' ? 'save.update' : 'save.unavailable'), 360, 1243, 22, GOLD, 'center');
+    }
   }
 }
 
 const dev = isDev(location.search);
+const sampleResult = dev ? new URLSearchParams(location.search).get('result') : null;
 const fontSample = dev && new URLSearchParams(location.search).get('font') === '1';
 const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : null;
 const inspected = inspectedId ? SCREENS.find(item => item.id === inspectedId) : undefined;
@@ -675,6 +682,14 @@ const controllers: RouterState['controllers'] = {
 if (inspected) {
   route = { stack: [inspected.id], controllers };
   controllers[inspected.id]?.enter();
+} else if (sampleResult === 'won') {
+  const sample = createWorld(missionById(1), 42, equipmentFor(save));
+  sample.status = 'won';
+  sample.tick = 5400;
+  sample.stats.kills = 320;
+  sample.stats.damageTaken = 18;
+  const summary = summarize(save, sample);
+  screen = { at: 'result', summary, unlocked: newUnlocks(save, save), outcome: outcome(sample, 42, summary) };
 } else if (!fontSample) {
   route = { stack: [START_SCREEN], controllers };
   controllers[START_SCREEN]?.enter();
@@ -856,12 +871,13 @@ function playTick(now: number): 'go' | 'stop' {
       }
     }
     const summary = summarize(save, world);
+    const report = outcome(world, recorder?.log.seed ?? 0, summary);
     const before = { stars: { ...save.stars } };
     Object.assign(save, finishMission(save, summary, summary.byKind));
     Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
     persist();
     guidePending = false;
-    screen = { at: 'result', summary, unlocked: newUnlocks(before, save) };
+    screen = { at: 'result', summary, unlocked: newUnlocks(before, save), outcome: report };
     recorder = null;
     world = null;
     return 'stop';

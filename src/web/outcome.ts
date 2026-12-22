@@ -1,0 +1,82 @@
+import { coinsShown, resultView, rewardLine, starCues, starsShown, statRows, type ResultView } from '../app/results.ts';
+import { resultButtonId, resultScreen } from '../app/result-buttons.ts';
+import type { ResultSummary } from '../app/summary.ts';
+import { result } from '../core/sim.ts';
+import type { World } from '../core/types.ts';
+import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
+import { drawLocation } from '../render/missions.ts';
+import { box, text, type Ctx } from '../render/primitives.ts';
+import { drawCoins, drawStars, drawStatRows } from '../render/result.ts';
+import { playStar } from './audio.ts';
+
+type Label = (key: string) => string;
+type Actions = { again: () => void; home: () => void; next: () => void };
+type Button = (label: string, x: number, y: number, w: number, h: number, go: () => void, color?: string) => void;
+export type Outcome = {
+  view: ResultView;
+  reward: readonly string[] | null;
+  started: number | null;
+  shown: number;
+};
+
+export function outcome(world: World, seed: number, summary: ResultSummary): Outcome | null {
+  if (summary.kind === 'endless' || !summary.won) return null;
+  const run = { ...result(world, seed), seconds: summary.seconds };
+  return {
+    view: resultView(run, 0), reward: rewardLine(world.m.reward, summary.before.stars > 0),
+    started: null, shown: 0,
+  };
+}
+
+function header(c: Ctx, atlas: HTMLImageElement, view: ResultView, L: Label): void {
+  box(c, 0, 0, 720, 1280, NIGHT);
+  c.save();
+  c.imageSmoothingQuality = 'high';
+  drawLocation(c, atlas, view.mission, 0, 0, 720, 510);
+  const shade = c.createLinearGradient(0, 0, 0, 510);
+  shade.addColorStop(0, '#06152038');
+  shade.addColorStop(.32, '#06152026');
+  shade.addColorStop(.54, '#061520bb');
+  shade.addColorStop(1, NIGHT);
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 720, 511);
+  c.shadowColor = '#07131d';
+  c.shadowBlur = 9;
+  c.shadowOffsetY = 2;
+  text(c, L('brief.mission') + ' ' + String(view.mission).padStart(2, '0') + '   ·   ' + L('m' + view.mission + '.name'),
+    360, 239, 28, PAPER, 'center', true);
+  c.restore();
+}
+
+export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolean, L: Label,
+  atlas: HTMLImageElement, button: Button, actions: Actions): boolean {
+  const { view, reward } = state;
+  const elements = resultScreen(view).elements;
+  const area = (name: string) => elements.find(e => e.content === name)!;
+  header(c, atlas, view, L);
+  const title = area(view.kind === 'won' ? 'result.won' : 'result.lost');
+  text(c, L(title.content), 360, title.y + title.h / 2, 52, view.kind === 'won' ? GOLD : PAPER, 'center', true);
+  const rows = statRows(view).map(({ key, value }) => ({ label: L(key), value }));
+  let animating = false;
+  if (view.kind === 'won') {
+    state.started ??= now;
+    const elapsed = reduced ? Infinity : (now - state.started) / 1000;
+    const filled = starsShown(view.stars, elapsed);
+    if (!reduced) for (const cue of starCues(state.shown, filled)) playStar(cue.step);
+    state.shown = filled;
+    drawStars(c, area('three stars'), filled);
+    drawStatRows(c, area('kills, time, health lost'), rows);
+    const coins = area('coins earned; reward.unlocked');
+    const amount = coinsShown(view.coins, view.stars, elapsed);
+    drawCoins(c, coins, L('reward.coins'), amount);
+    if (reward?.length) text(c, L('reward.unlocked') + ' ' + reward.map(L).join('  ·  '),
+      360, coins.y + coins.h - 22, 24, PAPER, 'center', true);
+    animating = filled < view.stars || amount < view.coins;
+  }
+  for (const { content, x, y, w, h } of elements) {
+    const id = resultButtonId(content);
+    if (id && id !== 'double') button(L(content), x, y, w, h, actions[id],
+      id === 'home' ? '#294558' : id === 'next' ? '#935020' : undefined);
+  }
+  return animating;
+}

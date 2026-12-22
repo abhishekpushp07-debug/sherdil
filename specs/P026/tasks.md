@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.12 [SOL] [T1] Turn a tap into a result action (repaired)
 - [x] P026.13 [SOL] [T1] Add the double coins hook (repaired)
 - [x] P026.26 [SOL] [T1] Give earned stars a rising three-note cue
-- [ ] P026.14 [SOL] [T5] Show the win screen after a mission
+- [x] P026.14 [SOL] [T5] Show the win screen after a mission (repaired)
 - [ ] P026.15 [SOL] [T1] Work out how far a lost run got
 - [ ] P026.16 [SOL] [T1] Pick one tip from what hurt most
 - [ ] P026.17 [SOL] [T1] Add the six tip lines
@@ -149,7 +149,7 @@ If stuck: The hook is only a callback, so this file must not import src/platform
 ### P026.14  Show the win screen after a mission   [SOL] [T5]
 Goal:   The won screen shows filling stars, stats, coins and buttons, and a won mission opens it.
 Read:   src/web/main.ts, src/app/results.ts, src/render/result.ts
-Change: src/web/main.ts
+Change: src/web/main.ts, src/web/outcome.ts
 Do:     1. On world status won, build the view with coins 0 and switch to the win screen, replacing the old drawing. 2. Each frame draw stars, stats, coins and reward line from elapsed time, playing star cues. 3. Route taps: again restarts; next and home go through afterResult, so ending cards still show. 4. Add a dev address option ?result=won that shows a sample won view.
 Check:  LOOK: ?result=won after npm run build: stars fill one by one, Home leads home; and main.ts opens this screen in its won branch.
 Expect: filling stars, working Home, won branch present

@@ -152,3 +152,5 @@ P026.11 | missing file | was: design/screens.json, src/app/results.ts, test/app/
 P026.12 | missing file | was: src/app/results.ts, test/app/results.test.ts | now: src/app/result-buttons.ts, test/app/result-buttons.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
 
 P026.13 | missing file | was: src/app/results.ts, test/app/results.test.ts, src/core/data/strings.ts | now: src/app/result-buttons.ts, test/app/result-buttons.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
+
+P026.14 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/web/outcome.ts. Keep the campaign report and its timer apart from the game loop. Retain the dedicated Endless comparison.
