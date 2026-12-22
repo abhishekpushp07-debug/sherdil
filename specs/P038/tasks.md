@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.13 [SOL] [T1] Test the jacket against bullet damage (repaired)
 - [x] P038.14 [SOL] [T1] Test the jacket against sniper damage (repaired)
 - [x] P038.15 [SOL] [T1] Test the jacket against shell damage (repaired)
-- [ ] P038.16 [SOL] [T1] Test the jacket against falling rock damage
+- [x] P038.16 [SOL] [T1] Test the jacket against falling rock damage (repaired)
 - [ ] P038.17 [SOL] [T1] Test that Dawai healing stops at maximum
 - [ ] P038.18 [SOL] [T1] Test Jacket unlocks at mission 8
 - [ ] P038.19 [SOL] [T1] Test Helmet and Dawai unlock by stars
@@ -166,7 +166,7 @@ If stuck: Use addBlast with tag shell; the fuse must run out in a single tick. C
 ### P038.16  Test the jacket against falling rock damage   [SOL] [T1]
 Goal:   A test proves that jacket level 5 cuts rock damage by 40 percent.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/types.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "jacket cuts rock" on a mission 1 world with no other enemies. 2. Push one rock shot just above the soldier and call updateShots once. 3. Run once with jacket 0 and once with jacket 5, from the same seed. 4. Assert the second loss is 0.6 times the first.
 Check:  npm run test:one -- "jacket cuts rock"
 Expect: 1 pass, 0 fail

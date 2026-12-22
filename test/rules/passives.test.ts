@@ -122,3 +122,12 @@ test('jacket cuts shell', () => {
     updateBlasts(world);
   });
 });
+
+test('jacket cuts rock', () => {
+  assertJacketCuts('rock', 22, (world) => {
+    const { x, y } = world.p.pos;
+    world.shots.push({ side: 'rock', pos: { x, y: y - 20 }, vel: { x: 0, y: 600 },
+      damage: 22, pierce: 0, life: 1, r: 4, hit: [] });
+    updateShots(world);
+  });
+});
