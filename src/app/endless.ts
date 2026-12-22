@@ -1,4 +1,6 @@
 import { VIEW } from '../core/data/arsenal.ts';
+import { ENDLESS } from '../core/data/missions.ts';
+import { createWorld } from '../core/sim.ts';
 import { cardName } from '../render/collection.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, text, type Ctx } from '../render/primitives.ts';
@@ -52,7 +54,7 @@ function drawBackdrop(c: Ctx, image: HTMLImageElement | undefined): void {
   c.fillRect(0, 0, VIEW.w, height + 1);
 }
 
-function drawOffer(c: Ctx, save: Save, t: LobbyOptions['t']): void {
+function drawOffer(c: Ctx, save: Save, t: LobbyOptions['t']): number {
   const { x, y, w, h } = offerPanel;
   const items = offerList(save);
   const columns = items.length > 3 ? 2 : 1;
@@ -72,6 +74,7 @@ function drawOffer(c: Ctx, save: Save, t: LobbyOptions['t']): void {
     c.textAlign = 'left';
     c.fillText(cardName(t(key)), left + 12, top + (rowHeight - 6) / 2, width - 24);
   }
+  return y + listHeight;
 }
 
 export function createEndlessController({ getSave, t, backdrop }: LobbyOptions): Controller {
@@ -85,6 +88,7 @@ export function createEndlessController({ getSave, t, backdrop }: LobbyOptions):
     },
     draw(c) {
       const save = getSave();
+      const enabled = endlessOpen(save);
       const { bestTime, rank } = lobbyView(save, null);
       const { x, y, w, h } = recordPanel;
       drawBackdrop(c, backdrop);
@@ -95,15 +99,20 @@ export function createEndlessController({ getSave, t, backdrop }: LobbyOptions):
         text(c, t(key), center, y + 70, 24, muted, 'center', true);
         text(c, i ? rank : bestTime, center, y + 136, 52, GOLD, 'center', true);
       }
-      drawOffer(c, save, t);
+      const offerBottom = drawOffer(c, save, t);
+      text(c, t(enabled ? 'brief.endless' : 'home.endless.locked'), VIEW.w / 2,
+        Math.max(730, offerBottom + 32), 25, enabled ? muted : GOLD, 'center', true);
       drawScreen(c, labels, t, { heading: 'menu.endless', palette: {
         text: PAPER, button: '#173340', buttonEdge: '#527280', row: NIGHT, rowEdge: '#527280',
       } });
-      const enabled = endlessOpen(save);
       drawScreen(c, playButton, t, { palette: {
         text: enabled ? NIGHT : muted, button: enabled ? GOLD : '#293b42', buttonEdge: enabled ? '#ffe1a5' : '#527280',
         row: NIGHT, rowEdge: '#527280',
       } });
     },
   };
+}
+
+export function startEndless(save: Pick<Save, 'stars'>, seed: number) {
+  return createWorld(ENDLESS, seed, loadoutForSave(save));
 }

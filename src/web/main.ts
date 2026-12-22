@@ -14,7 +14,7 @@ import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
-import { createEndlessController } from '../app/endless.ts';
+import { createEndlessController, startEndless } from '../app/endless.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
@@ -50,7 +50,7 @@ import { fitMap, mapMarkers } from '../app/map.ts';
 import { getBriefing, type MissionBrief } from '../app/briefing.ts';
 import { startSeed } from '../app/seed.ts';
 import { summarize, type ResultSummary } from '../app/summary.ts';
-import { endMission, loadoutForSave, popupNext, unlockKey, type Unlock } from '../app/progress.ts';
+import { endMission, endlessOpen, loadoutForSave, popupNext, unlockKey, type Unlock } from '../app/progress.ts';
 import { newUnlocks, type Unlocks } from '../app/unlocks.ts';
 import { createMissionsController } from '../app/missions.ts';
 import { DT, VIEW } from '../core/data/arsenal.ts';
@@ -96,6 +96,7 @@ const sessionSalt = installSalt();
 const ads = fakeAds();
 let attempts: Record<number, number> = {};
 const { save } = profile;
+if (fresh && new URLSearchParams(location.search).get('screen') === 'endless') save.stars[10] = 1;
 let resetAcknowledged = false;
 let resetPending = false;
 const saver = createSaver(() => {
@@ -316,6 +317,7 @@ function storyBeforePlay(mission: number): StorySet | null {
 
 let runRecorded = false;
 function start(id: number): void {
+  if (id === ENDLESS.id && !endlessOpen(save)) return;
   const set = storyBeforePlay(id);
   if (set) return openStory(set, () => start(id));
   const next = startSeed(attempts, id, sessionSalt);
@@ -327,7 +329,7 @@ function start(id: number): void {
   if (dev) meter = meterNew();
   tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
-  world = createWorld(missionById(id), next.seed, loadout);
+  world = id === ENDLESS.id ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout);
   weatherAudio = undefined;
   recorder = createRecorder(id, next.seed, loadout);
   runRecorded = false;

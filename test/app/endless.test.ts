@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createEndlessController, lobbyView, offerList } from '../../src/app/endless.ts';
-import { endlessOpen } from '../../src/app/progress.ts';
+import { createEndlessController, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
+import { endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { VIEW } from '../../src/core/data/arsenal.ts';
+import { missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import { cardName } from '../../src/render/collection.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
@@ -60,4 +63,11 @@ test('endless: opens only after mission 10', () => {
   for (let mission = 1; mission < 10; mission++) save.stars[mission] = 3;
   assert.equal(endlessOpen(save), false);
   assert.equal(endlessOpen({ ...save, stars: { ...save.stars, 10: 1 } }), true);
+});
+
+test('endless: a run uses mission 21', () => {
+  const save = { ...newSave(), stars: { 1: 2, 2: 2, 10: 1 } };
+  assert.deepEqual(startEndless(save, 717), createWorld(missionById(21), 717, loadoutForSave(save)));
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\bstartEndless\(save, next\.seed\)/);
 });
