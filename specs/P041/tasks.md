@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.03 [SOL] [T1] Test the Roshni light power (repaired)
 - [x] P041.04 [SOL] [T1] Test the Tiranga power (repaired)
 - [x] P041.05 [SOL] [T1] Test the Hawai air strike (repaired)
-- [ ] P041.06 [SOL] [T1] Test the Dawai medical box
+- [x] P041.06 [SOL] [T1] Test the Dawai medical box (repaired)
 - [ ] P041.07 [SOL] [T1] Test that timed powers run out
 - [ ] P041.08 [SOL] [T1] Test where a dropped crate lands
 - [ ] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover
@@ -76,7 +76,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. The middle bl
 ### P041.06  Test the Dawai medical box   [SOL] [T1]
 Goal:   A test proves dawai restores 30 health and never goes above the maximum.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "power dawai" that places that pick-up on the soldier and calls updatePickups. 2. Start at 50 health and assert 80 after pickup. 3. Start at 90 health and assert exactly 100. 4. Assert the pick-up is removed from the world.
 Check:  npm run test:one -- "power dawai"
 Expect: 1 pass, 0 fail

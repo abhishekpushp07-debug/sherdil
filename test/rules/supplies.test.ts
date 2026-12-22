@@ -98,3 +98,14 @@ test('power hawai', () => {
     assert.equal(blast.damage, 220);
   }
 });
+
+test('power dawai', () => {
+  for (const [hp, after] of [[50, 80], [90, 100]] as const) {
+    const world = fresh();
+    world.p.hp = hp;
+    collectAtPlayer(world, 'dawai');
+    assert.equal(world.p.hp, after);
+    assert.deepEqual(world.pickups, []);
+    assert.deepEqual(world.events, [{ type: 'pickup', kind: 'dawai' }]);
+  }
+});

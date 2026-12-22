@@ -342,3 +342,5 @@ P041.03 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.
 P041.04 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
 
 P041.05 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
+
+P041.06 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
