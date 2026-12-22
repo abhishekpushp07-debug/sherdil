@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P039.01 [SOL] [T1] Test the saathi join order
+- [x] P039.01 [SOL] [T1] Test the saathi join order (repaired)
 - [ ] P039.02 [SOL] [T1] Test that locked saathi are never offered
 - [ ] P039.03 [SOL] [T1] Test the four saathi slot positions
 - [ ] P039.04 [SOL] [T1] Test saathi catch up when far behind
@@ -31,7 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 ### P039.01  Test the saathi join order   [SOL] [T1]
 Goal:   A test proves that four saathi cards bring rifle, marksman, gunner and medic in that order.
 Read:   test/core.test.ts, src/core/levelup.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad join order" on a world whose loadout holds all four saathi. 2. Add a helper that calls rollChoices until a saathi card appears. 3. Apply that card with applyChoice and repeat until four saathi are present. 4. Assert their kinds equal SAATHI_ORDER.
 Check:  npm run test:one -- "squad join order"
 Expect: 1 pass, 0 fail
