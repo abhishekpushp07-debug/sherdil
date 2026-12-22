@@ -98,7 +98,7 @@ function weaponShot(id: WeaponId, level: number): void {
   const home = w.enemies.map((e) => ({ x: e.pos.x, y: e.pos.y }));
   const fx = fxNew(false);
   const cv = createCanvas(VIEW.w, VIEW.h);
-  const after = { aimed: 3, radial: 7, rail: 1, lob: 8, sky: 14, barrage: 24, orbit: 9 }[WEAPONS[id].pattern];
+  const after = { aimed: 3, radial: 4, rail: 1, lob: 8, sky: 14, barrage: 24, orbit: 9 }[WEAPONS[id].pattern];
   let left = -1;
   for (let i = 0; i < 400 && left !== 0; i++) {
     step(w, { mx: 0, my: 0, pick: -1 });

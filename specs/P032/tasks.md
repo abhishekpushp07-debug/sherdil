@@ -24,6 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.19 [SOL] [T1] Check damage is counted by weapon
 - [x] P032.20 [SOL] [T1] Check seconds-to-kill
 - [x] P032.21 [ASTRA] [T5] Bench it in a crowd
+- [x] P032.27 [SOL] [T1] Show each ring before the first collision
 - [ ] P032.22 [SOL] [T5] Look at the range pictures
 - [ ] P032.23 [SOL] [T5] Write the as-built note
 - [ ] P032.24 [SOL] [T1] Run the izzat check on new text
@@ -261,4 +262,13 @@ Change: tools/range.ts, test/app/range.test.ts
 Do:     Use a single target at 70 px for both runs. In the second run let it follow the same angular speed as the ring. Never change the weapon, step, or hit detection.
 Check:  npm run test:one -- "range: radial"
 Expect: Both figures are reported. The moving comparison uses only simulated hits and excludes additional dummies.
+If stuck: Keep the same indicators in both game views.
+
+### P032.27  Show each ring before the first collision   [SOL] [T1]
+Goal:   Retain all rounds in the level-one and level-eight ring pictures.
+Read:   tools/shots.ts
+Change: tools/shots.ts
+Do:     Capture the first rotating burst while all rounds still exist.
+Check:  LOOK: run node tools/shots.ts weapons and inspect all three sample levels.
+Expect: Five, nine and fourteen streaks are present.
 If stuck: Keep the same indicators in both game views.
