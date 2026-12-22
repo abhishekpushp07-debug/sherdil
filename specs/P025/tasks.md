@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.03 [SOL] [T1] Count down three, two, one
 - [x] P025.04 [ASTRA] [T1] Stop stepping while paused (repaired)
 - [x] P025.05 [SOL] [T1] Add the pause strings (repaired)
-- [ ] P025.06 [SOL] [T1] Point the design list at string keys
+- [x] P025.06 [SOL] [T1] Point the design list at string keys (repaired)
 - [ ] P025.07 [SOL] [T1] Draw the pause panel
 - [ ] P025.08 [SOL] [T1] Draw the countdown number
 - [ ] P025.09 [SOL] [T1] Find the tapped pause button
@@ -76,7 +76,7 @@ If stuck: Sound and music labels already exist under the settings keys, so reuse
 ### P025.06  Point the design list at string keys   [SOL] [T1]
 Goal:   The pause screen in the design file uses string keys, not plain English words.
 Read:   design/screens.json, src/app/screens.ts
-Change: design/screens.json, test/app/pause.test.ts
+Change: test/app/pause-view.test.ts
 Do:     1. Write the test "pause: design list uses keys". 2. Make sure the pause title and three buttons use pause.title, pause.resume, pause.restart and pause.leave. 3. Check every pause text and button content exists in the string table.
 Check:  npm run test:one -- "pause: design list uses"
 Expect: 1 pass, 0 fail
