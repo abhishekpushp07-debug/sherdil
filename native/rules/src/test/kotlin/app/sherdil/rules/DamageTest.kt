@@ -853,7 +853,8 @@ class DamageTest {
             foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(20.0, 105.0))), civilians = listOf(ScenarioCivilian(20, Vec2(20.0, 175.0))),
         ).world(seed = 7)
         assertEquals(0 to Holding.CIVILIAN, world.shotsFired() to world.soldier.holding, "Standing still he would shoot")
-        assertEquals(0 to null, world.shotsFired(Input(mx = 0.1)) to world.soldier.holding, "On the move at 75 metres he would not")
+        Rules.BASE.step(world, Input(mx = 0.5))
+        assertEquals(Gait.WALK to null, world.soldier.gait to world.soldier.holding, "On the move at 75 metres he would not")
         assertEquals(5, world.soldier.aim.target)
     }
 }
