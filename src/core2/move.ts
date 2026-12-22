@@ -1,4 +1,4 @@
-import { CROUCH_TICKS2, DT2, PLAYER2, SOLDIER_RADIUS, STANCE2, STICK2 } from './data/index.ts';
+import { CROUCH_TICKS2, DT2, PLAYER2, PRONE_TICKS2, SOLDIER_RADIUS, STANCE2, STICK2 } from './data/index.ts';
 import type { Input2, World2 } from './types.ts';
 
 function clampSoldierAxis(position: number, size: number): number {
@@ -7,9 +7,13 @@ function clampSoldierAxis(position: number, size: number): number {
 }
 
 export function changeStance({ soldier }: World2, { stance }: Input2): void {
-  if (!soldier.change && stance !== null && stance !== soldier.stance
-      && stance !== 'prone' && soldier.stance !== 'prone') {
-    soldier.change = { to: stance, ticksLeft: CROUCH_TICKS2 };
+  if (stance === soldier.stance) {
+    if (soldier.change) soldier.change = null;
+    return;
+  }
+  if (stance !== null && stance !== soldier.change?.to) {
+    const ticksLeft = stance === 'prone' || soldier.stance === 'prone' ? PRONE_TICKS2 : CROUCH_TICKS2;
+    soldier.change = { to: stance, ticksLeft };
   }
   const change = soldier.change;
   if (!change) return;
@@ -22,9 +26,9 @@ export function changeStance({ soldier }: World2, { stance }: Input2): void {
 
 export function move({ soldier, size, tick }: World2, { mx, my, sprint, stance: requestedStance }: Input2): void {
   const push = Math.sqrt(mx * mx + my * my);
-  const { stance } = soldier;
-  const canSprint = stance === 'stand' && !soldier.change
-    && (requestedStance === null || requestedStance === stance);
+  const { stance, change } = soldier;
+  const standing = stance === 'stand' && !change;
+  const canSprint = standing && (requestedStance === null || requestedStance === stance);
   const full = canSprint && push >= STICK2.full;
   // Count centered ticks only. The second full push keeps the gesture armed while held.
   if (full) {
@@ -35,10 +39,12 @@ export function move({ soldier, size, tick }: World2, { mx, my, sprint, stance: 
     if (!soldier.tapArmed) soldier.lastFullTick = null;
   }
   const runOrSprint = (canSprint && sprint) || (full && soldier.tapArmed) ? 'sprint' : 'run';
-  soldier.gait = push < STICK2.walk ? 'still' : stance === 'stand' && push >= STICK2.run ? runOrSprint : 'walk';
+  soldier.gait = push < STICK2.walk ? 'still' : standing && push >= STICK2.run ? runOrSprint : 'walk';
   let scale = 0;
   if (soldier.gait !== 'still') {
-    const speed = stance === 'stand' ? PLAYER2[soldier.gait] : STANCE2[stance].speed;
+    const speed = change
+      ? Math.min(STANCE2[stance].speed, STANCE2[change.to].speed)
+      : stance === 'stand' ? PLAYER2[soldier.gait] : STANCE2[stance].speed;
     scale = speed * DT2 / push;
     soldier.facing = Math.atan2(my, mx);
   }

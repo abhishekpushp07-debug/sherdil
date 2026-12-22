@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.04 [STD] [T1] Sprint at six metres a second
 - [x] S003.05 [MAX] [T1] Sprint by pushing full twice (repaired)
 - [x] S003.06 [STD] [T1] Crouch in a quarter second (repaired)
-- [ ] S003.07 [STD] [T1] Go prone in 0.6 seconds
+- [x] S003.07 [STD] [T1] Go prone in 0.6 seconds (repaired)
 - [ ] S003.08 [STD] [T1] Block firing during a change
 - [ ] S003.09 [MAX] [T1] Spend and refill stamina
 - [ ] S003.10 [STD] [T1] Charge stamina for rolling and climbing
@@ -89,7 +89,7 @@ Criteria: C3.3
 ### S003.07  Go prone in 0.6 seconds   [STD] [T1]
 Goal:   Any change into or out of prone takes 0.6 s, and a new request mid-way restarts from the old stance.
 Read:   src/core2/move.ts
-Change: src/core2/move.ts, test/core2/move.test.ts
+Change: src/core2/move.ts, src/core2/data/index.ts, test/core2/move.test.ts
 Do:     1. Write the test "move: prone takes 0.6 s and can be reversed": 18 ticks to and from prone; asking stand after 9 ticks toward prone ends standing. 2. Duration is 18 ticks when either end is prone, else 8. 3. A request equal to the current stance cancels the change at once. 4. While changing, move at the slower of the two stance speeds.
 Check:  npm run test:one -- "move: prone takes 0.6 s and can be reversed"
 Expect: 1 pass, 0 fail

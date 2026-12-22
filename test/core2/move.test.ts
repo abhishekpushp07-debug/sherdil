@@ -113,7 +113,7 @@ test('move: crouch takes 0.25 s', () => {
     step2(world, tick === 1 ? { ...sprint, stance: 'crouch' } : sprint);
     assert.equal(world.soldier.stance, tick < 8 ? 'stand' : 'crouch');
     assert.deepEqual(world.soldier.change, tick < 8 ? { to: 'crouch', ticksLeft: 8 - tick } : null);
-    assert.equal(world.soldier.gait, tick < 8 ? 'run' : 'walk');
+    assert.equal(world.soldier.gait, 'walk');
   }
   for (let tick = 1; tick <= 8; tick++) {
     step2(world, { ...sprint, stance: 'stand' });
@@ -131,11 +131,62 @@ test('move: crouch takes 0.25 s', () => {
   step2(gesture, NEUTRAL);
   assert.equal(gesture.soldier.tapArmed, true);
   step2(gesture, { ...push, stance: 'crouch' });
-  assert.equal(gesture.soldier.gait, 'run');
+  assert.equal(gesture.soldier.gait, 'walk');
   step2(gesture, NEUTRAL);
   step2(gesture, push);
-  assert.equal(gesture.soldier.gait, 'run');
+  assert.equal(gesture.soldier.gait, 'walk');
   assert.equal(gesture.soldier.stance, 'stand');
+});
+
+test('move: prone takes 0.6 s and can be reversed', () => {
+  const push = { ...NEUTRAL, mx: 1 };
+  const sprint = { ...push, sprint: true };
+  for (const upright of ['stand', 'crouch'] as const) {
+    const world = createWorld2(SCENARIOS.range(), 7);
+    world.soldier.stance = upright;
+    for (const target of ['prone', upright] as const) {
+      const source = target === 'prone' ? upright : 'prone';
+      const startX = world.soldier.pos.x;
+      for (let tick = 1; tick <= 18; tick++) {
+        step2(world, target === 'prone' && tick > 1 ? sprint : { ...sprint, stance: target });
+        assert.equal(world.soldier.stance, tick < 18 ? source : target);
+        assert.deepEqual(world.soldier.change, tick < 18 ? { to: target, ticksLeft: 18 - tick } : null);
+        if (tick < 18) {
+          assert.equal(world.soldier.gait, 'walk');
+          assert.ok(Math.abs(world.soldier.pos.x - startX - tick * 0.6 / 30) < 0.001);
+        }
+      }
+    }
+    assert.equal(world.tick, 36);
+  }
+
+  const reversing = createWorld2(SCENARIOS.range(), 7);
+  step2(reversing, push);
+  step2(reversing, NEUTRAL);
+  assert.equal(reversing.soldier.tapArmed, true);
+  for (let tick = 0; tick < 9; tick++) {
+    step2(reversing, tick === 4 ? NEUTRAL : { ...push, stance: 'prone' });
+    assert.equal(reversing.soldier.gait, tick === 4 ? 'still' : 'walk');
+  }
+  assert.deepEqual(reversing.soldier.change, { to: 'prone', ticksLeft: 9 });
+  step2(reversing, { ...sprint, stance: 'stand' });
+  assert.equal(reversing.soldier.change, null);
+  assert.equal(reversing.soldier.gait, 'sprint');
+  for (let tick = 0; tick < 18; tick++) step2(reversing, NEUTRAL);
+  assert.equal(reversing.soldier.stance, 'stand');
+  assert.equal(reversing.soldier.change, null);
+
+  const redirecting = createWorld2(SCENARIOS.range(), 7);
+  step2(redirecting, { ...NEUTRAL, stance: 'prone' });
+  for (let tick = 1; tick < 9; tick++) step2(redirecting, NEUTRAL);
+  const startX = redirecting.soldier.pos.x;
+  for (let tick = 1; tick <= 8; tick++) {
+    step2(redirecting, { ...sprint, stance: 'crouch' });
+    assert.equal(redirecting.soldier.stance, tick < 8 ? 'stand' : 'crouch');
+    assert.deepEqual(redirecting.soldier.change, tick < 8 ? { to: 'crouch', ticksLeft: 8 - tick } : null);
+    assert.equal(redirecting.soldier.gait, 'walk');
+    assert.ok(Math.abs(redirecting.soldier.pos.x - startX - tick * 1.3 / 30) < 0.001);
+  }
 });
 
 test('move: double full push sprints', () => {
