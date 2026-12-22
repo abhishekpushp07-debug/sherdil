@@ -30,3 +30,23 @@ export function markStory(save: Save, set: StorySet): Save {
   const key = `story.${set}`;
   return save.seen.includes(key) ? save : { ...save, seen: [...save.seen, key] };
 }
+
+export type StoryCard = {
+  readonly kind: 'card';
+  readonly set: StorySet;
+  readonly index: number;
+  readonly key: StillKey;
+};
+
+type StoryDone = { readonly kind: 'done'; readonly set: StorySet };
+export type StoryState = StoryCard | StoryDone;
+
+export function startStory(set: StorySet): StoryCard {
+  return { kind: 'card', set, index: 0, key: STORY_SETS[set][0] };
+}
+
+export function next({ set, index }: StoryCard): StoryState {
+  const following = index + 1;
+  const key = STORY_SETS[set][following];
+  return key ? { kind: 'card', set, index: following, key } : { kind: 'done', set };
+}

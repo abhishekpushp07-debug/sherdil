@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { markStory, setFor, STORY_SETS } from '../../src/app/story.ts';
+import { markStory, next, setFor, startStory, STORY_SETS, type StoryCard, type StoryState } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
 test('story sets: sizes', () => {
@@ -48,4 +48,18 @@ test('story seen: once', () => {
   assert.deepEqual(marked.seen, ['tut.move', 'story.end10', 'story.intro']);
   assert.equal(markStory(marked, 'intro'), marked);
   assert.equal(setFor({ kind: 'play', mission: 1 }, marked), null);
+});
+
+test('story cards: next', () => {
+  let state: StoryState = startStory('intro');
+  for (const [index, key] of STORY_SETS.intro.entries()) {
+    assert.equal(state.kind, 'card');
+    assert.equal(state.index, index);
+    assert.equal(state.key, key);
+    const previous: StoryCard = state;
+    state = next(state);
+    assert.notEqual(state, previous);
+    assert.equal(previous.index, index);
+  }
+  assert.deepEqual(state, { kind: 'done', set: 'intro' });
 });
