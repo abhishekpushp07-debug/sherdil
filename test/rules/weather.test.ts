@@ -125,3 +125,20 @@ test('weather: blizzard slows the enemy', () => {
     assert.ok(Math.abs(dist(pos, enemy.pos) - ENEMIES.sipahi.speed * blizzard.enemySpeed * DT) < 1e-8, `mission ${id}`);
   }
 });
+
+test('weather: storm vision takes the smaller limit', () => {
+  assert.equal(vision(fresh(8)), 300);
+  assert.equal(vision(fresh(14)), 360);
+  const w = fresh(18);
+  assert.equal(vision(w), 280);
+  w.goal.flare = 1;
+  assert.equal(vision(w), 280);
+
+  const night = w.m.modifiers.night;
+  assert.ok(night);
+  w.m = { ...w.m, modifiers: { ...w.m.modifiers, night: { ...night, vision: 250 } } };
+  w.goal.flare = 0;
+  assert.equal(vision(w), 250);
+  w.goal.flare = 1;
+  assert.equal(vision(w), 280);
+});
