@@ -153,6 +153,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
 
     operator fun set(slot: Slot, gun: Gun?) {
         require(slot != Slot.KHUKRI) { "The khukri's place never holds a gun" }
+        require(gun == null || slot.fits(gun.weapon)) { "A ${gun?.weapon?.id} does not fit $slot" }
         guns[slot.ordinal] = gun
     }
 
