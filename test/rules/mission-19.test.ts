@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertRockfall, assertShelling, assertSummitCrossing } from './mission-world.ts';
+import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, assertRockfall, assertShelling, assertSummitCrossing } from './mission-world.ts';
 
 const mission = missionById(19);
 
@@ -16,3 +16,5 @@ test('m19: weather', () => {
 });
 
 test('m19: first arrivals', () => assertFirstArrivals(mission));
+
+test('m19: crates and radio', () => assertMissionSchedule(mission, [['hawai', 50], ['gussa', 130], ['tiranga', 210]], [1, 150]));
