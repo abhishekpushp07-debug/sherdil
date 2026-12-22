@@ -41,6 +41,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let titleSettled = false;
   let tactical = false;
   let drawnTick = -1;
+  let drawnDown = false;
   let sizeDirty = true;
   let footstepsActive = false;
 
@@ -180,10 +181,12 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       }
       footstepsActive = playing;
       fit(renderer);
-      if (drawnTick !== w.tick) {
+      const down = w.status === 'lost' && w.p.hp <= 0;
+      if (drawnTick !== w.tick || drawnDown !== down) {
         field.update(fx);
         renderer.render(field.scene, field.camera);
         drawnTick = w.tick;
+        drawnDown = down;
       }
       overlay(c, field.camera, w, fx, lang, stick);
       return true;

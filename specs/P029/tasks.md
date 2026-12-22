@@ -31,6 +31,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.28 [SOL] [T1] Replay a health revival at its exact tick
 - [x] P029.29 [SOL] [T1] Record accepted revivals from live play
 - [x] P029.30 [SOL] [T1] Keep the soldier visible beneath the decision
+- [x] P029.31 [SOL] [T1] Refresh the 3D field on same-tick recovery
 - [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29
 
 ### P029.01  Add the revived flag to the world   [ASTRA] [T1]
@@ -301,4 +302,13 @@ Change: design/screens.json, test/app/revive.test.ts
 Do:     Raise the panel above the helmet, use the same hit boxes for taps and shortcuts.
 Check:  npm run test:one -- "revive offer: a tap returns"
 Expect: Both buttons respond in their new positions and the title stays inert.
+If stuck: Keep the same indicators in both game views.
+
+### P029.31  Refresh the 3D field on same-tick recovery   [SOL] [T1]
+Goal:   Reflect the changed stance and enemy positions even before the next simulation step.
+Read:   src/web/valley.ts
+Change: src/web/valley.ts
+Do:     Refresh the renderer once when health crosses the defeat boundary without changing simulation time.
+Check:  LOOK: npm run build, force defeat and recover at the same clock time in the developer sample.
+Expect: The health and field refresh without adding a tick.
 If stuck: Keep the same indicators in both game views.
