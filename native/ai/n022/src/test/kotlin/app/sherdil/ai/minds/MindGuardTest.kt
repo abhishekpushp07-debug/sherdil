@@ -14,9 +14,13 @@ class MindGuardTest {
     private val here = Vec2(3.0, 4.0)
     private val there = Vec2(5.0, 6.0)
 
+    private val walk = Progress(here, gained = 0.1, ticks = 3, tick = 5, arrived = false)
+
     /** Example values for fields that can be null or hold a richer type. */
     private val samples = mapOf<Class<*>, Any>(
         State::class.java to State.Combat(here),
+        Pending::class.java to Pending(Act.BURST, 3),
+        Progress::class.java to walk,
     )
 
     private fun changed(field: Field, owner: Any): Any {
@@ -60,6 +64,21 @@ class MindGuardTest {
         assertEquals(State::class.java.declaredClasses.toSet(), states.map { it.javaClass }.toSet(), "A state has no example")
         val prints = states.map { state -> field(here).also { it.mind().state = state }.fingerprint() }
         assertEquals(states.size, prints.toSet().size)
+    }
+
+    @Test
+    fun `Mind · every part of a warning and a walk counts in the fingerprint`() {
+        fun prints(changes: List<(Mind) -> Unit>) = changes.map { change -> field(here).also { change(it.mind()) }.fingerprint() }
+        val warnings = listOf(Pending(Act.BURST, 3), Pending(Act.BURST, 4), Pending(Act.RUSH, 3))
+        val walks = listOf(walk, walk.copy(to = there), walk.copy(gained = 0.2), walk.copy(ticks = 4), walk.copy(tick = 6), walk.copy(arrived = true))
+        val all = prints(warnings.map { value -> { it.pending = value } }) + prints(walks.map { value -> { it.progress = value } })
+        assertEquals(warnings.size + walks.size, all.toSet().size)
+    }
+
+    @Test
+    fun `Mind · the fingerprint says whose mind it is`() {
+        val prints = List(2) { index -> field(here, there).also { it.mind(it.foes[index]).pose = Pose.SIT }.fingerprint() }
+        assertNotEquals(prints[0], prints[1])
     }
 
     @Test
