@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.12 [SOL] [T1] Keep the best endless time
 - [x] P072.13 [SOL] [T1] Save the run once at its end
 - [x] P072.14 [SOL] [T1] Pay one coin per two seconds (repaired)
-- [ ] P072.15 [SOL] [T1] Send scores to both endless boards
+- [x] P072.15 [SOL] [T1] Send scores to both endless boards
 - [ ] P072.16 [SOL] [T1] Survive offline board calls and show rank
 - [ ] P072.17 [SOL] [T1] Test the commander arrives every five minutes
 - [ ] P072.18 [ASTRA] [T1] Let the commander arrive on a full field

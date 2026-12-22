@@ -1,6 +1,7 @@
 import { doubleCoins, settle } from '../app/economy.ts';
 import { offerOutcome, offerStart, offerTap, offerTick, recordNow, runRevive, shouldOffer } from '../app/revive.ts';
 import { fakeAds } from '../platform/ads.ts';
+import { offlineNet } from '../platform/net.ts';
 import { drawChance, reviveLayout, type ReviveScreen } from './second-chance.ts';
 import { timeScale, tutSeen, tutStart, tutStep } from '../app/tutorial.ts';
 import { drawArrow, drawPrompt } from '../render/tutorial.ts';
@@ -14,7 +15,7 @@ import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts
 import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
-import { createEndlessController, endlessResult, startEndless } from '../app/endless.ts';
+import { createEndlessController, endlessResult, startEndless, submitEndless } from '../app/endless.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
@@ -1087,6 +1088,7 @@ function finishRun(): void {
   Object.assign(save, tutSeen(tutorial, settled.save));
   Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
   persist();
+  if (summary.kind === 'endless') void submitEndless(offlineNet, summary.seconds);
   guidePending = false;
   screen = { at: 'result', summary, unlocked: newUnlocks(before, save), queue: settled.unlocked, outcome: report };
   if (endless) screen.endless = endless;

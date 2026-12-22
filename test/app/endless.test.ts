@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
+import { createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless, submitEndless } from '../../src/app/endless.ts';
 import { endMission, endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { recordNow } from '../../src/app/revive.ts';
 import { newSave } from '../../src/app/save.ts';
@@ -11,6 +11,7 @@ import { VIEW } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { createWorld } from '../../src/core/sim.ts';
+import { scriptedNet } from '../../src/platform/net.ts';
 import { cardName } from '../../src/render/collection.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
@@ -108,4 +109,15 @@ test('endless: a finished run is saved once', () => {
   assert.equal(recordNow(world, 'lose', true), false);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.equal([...main.matchAll(/\bendMission\(/g)].length, 1);
+});
+
+test('endless: run submits all-time and weekly', async () => {
+  const net = scriptedNet({ submitScore: { kind: 'ok', data: true } });
+  await submitEndless(net, 7201);
+  assert.deepEqual(net.calls, [
+    { name: 'submitScore', args: ['endless', 21, 7201] },
+    { name: 'submitScore', args: ['endless_week', 21, 7201] },
+  ]);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\brunRecorded = true;[^]*?\bsubmitEndless\(offlineNet, summary\.seconds\)/);
 });

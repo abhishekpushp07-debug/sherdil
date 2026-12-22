@@ -2,6 +2,7 @@ import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS } from '../core/data/missions.ts';
 import { createWorld, seconds } from '../core/sim.ts';
 import type { World } from '../core/types.ts';
+import type { Net } from '../platform/net.ts';
 import { cardName } from '../render/collection.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, text, type Ctx } from '../render/primitives.ts';
@@ -131,4 +132,9 @@ export function endlessResult(save: Pick<Save, 'endlessBest'>, seconds: number) 
     newBest: time > save.endlessBest,
     coins: endlessTimeCoins(time),
   };
+}
+
+export async function submitEndless(net: Pick<Net, 'submitScore'>, seconds: number): Promise<void> {
+  const boards = ['endless', 'endless_week'] as const;
+  await Promise.allSettled(boards.map(async board => net.submitScore(board, ENDLESS.id, seconds)));
 }
