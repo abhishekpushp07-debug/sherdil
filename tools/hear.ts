@@ -32,3 +32,15 @@ export async function render(cue: string) {
   writeFileSync(path, wav);
   return { path, seconds: samples.length / sampleRate, peak };
 }
+
+if (import.meta.main) {
+  try {
+    const [cue, ...extra] = process.argv.slice(2);
+    if (!cue || extra.length) throw new Error('Usage: npm run hear -- <cue>');
+    const { path, seconds, peak } = await render(cue);
+    console.log(`${path}   Seconds: ${seconds}   Peak: ${peak} / 32767`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
+}

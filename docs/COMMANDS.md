@@ -16,6 +16,7 @@ Run `npm run <script>` from the project root. Use `npm test` for the fast suite.
 | `score` | Check [score entries](v2/SCORE.md) and report the guide count by group. This command checks formatting only, so recorded claims and inferred baselines do not increase verified coverage. | not measured | After updating score evidence |
 | `see` | Save a scene to `out/see/<scene>.png` using local Chrome | not measured | `-- card --seed 1999 --tick 90 --size 1280x720` (defaults shown, set `CHROME` to choose the browser) |
 | `watch` | Record a scene to `out/watch/<scene>.mp4` at 30 fps with local Chrome and ffmpeg | not measured | `-- mission1 4 --seed 1999 --size 720x1280` |
+| `hear` | Render a cue in local Chrome as a 48 kHz mono WAV in `out/hear/` and report its duration and peak. Music previews last eight seconds. | not measured | After an audio change, e.g. `-- music:chowki` |
 | `which` | Select relevant checks for a set of paths or the working tree | not measured | To identify affected suites before checking |
 | `sim` | Run scripted pilots over missions and seeds | not measured | When changing balance, e.g. `-- all 10` |
 | `sweep` | Compare all 20 missions with the saved [balance table](BALANCE.md) using two pilots | 148.5–307.9 | Manually at a balance gate or before release |

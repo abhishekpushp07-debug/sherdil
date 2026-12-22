@@ -16,6 +16,7 @@
     "score": "node tools/score.ts",
     "see": "node tools/see.ts",
     "watch": "node tools/watch.ts",
+    "hear": "node tools/hear.ts",
     "which": "node tools/which-tests.ts",
     "sim": "node tools/sim.ts",
     "sweep": "node tools/sweep.ts",
