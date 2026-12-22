@@ -1,6 +1,6 @@
 import table from '../../design/medals.json' with { type: 'json' };
 import { MISSIONS } from '../core/data/missions.ts';
-import type { Save } from './save.ts';
+import { recordMarks, type Save } from './save.ts';
 import type { EnemyKind, HurtBy, RunResult, SaathiKind, WeaponId } from '../core/types.ts';
 
 export const MEDAL_IDS = [
@@ -62,4 +62,9 @@ export function medalMissions(save: Pick<Save, 'marks'>) {
     if (marks?.healthy) healthyMissions.push(id);
   }
   return { quickMissions, healthyMissions };
+}
+
+export function countRun(save: Save, facts: MedalFacts): Save {
+  if (facts.kind !== 'run' || !facts.won || !MISSIONS.some(m => m.id === facts.mission)) return save;
+  return recordMarks(save, facts.mission, { win: true, quick: facts.quick, healthy: facts.healthy });
 }
