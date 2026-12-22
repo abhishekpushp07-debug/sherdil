@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import screens from '../../design/screens.json' with { type: 'json' };
-import { trackForMission, trackForScreen, trackForWorld } from '../../src/app/music-choice.ts';
+import { fastForWorld, trackForMission, trackForScreen, trackForWorld } from '../../src/app/music-choice.ts';
+import { makeLoop, musicNew, musicTick, setTrack } from '../../src/audio/music.ts';
 import { ENDLESS, expectedLoadout, missionById, MISSIONS } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
+import { fakeAudio } from './fake-music.ts';
 
 test('choice: screens pick their track', () => {
   assert.deepEqual(Object.fromEntries(screens.map(({ id }) => [id, trackForScreen(id)])), {
@@ -23,6 +25,43 @@ test('choice: mission table of tracks', () => {
   ];
   assert.deepEqual([...MISSIONS, ENDLESS].map(mission => [mission.id, trackForMission(mission)]),
     tracks.map((track, index) => [index + 1, track]));
+});
+
+test('choice: fast below one third', () => {
+  for (const id of [10, 20]) {
+    const world = createWorld(missionById(id), 71, expectedLoadout(id));
+    const boss = world.enemies.find(enemy => enemy.kind === 'boss');
+    assert.ok(boss);
+    assert.equal(fastForWorld(world, 'commander'), false);
+    boss.hp = boss.maxHp / 3;
+    assert.equal(fastForWorld(world, 'commander'), false);
+    boss.hp--;
+    assert.equal(fastForWorld(world, 'commander'), true);
+    assert.equal(fastForWorld(world, 'sarhad'), false);
+    boss.hp = 0;
+    assert.equal(fastForWorld(world, 'commander'), false);
+  }
+
+  const fake = fakeAudio();
+  const state = musicNew(fake.context);
+  setTrack(state, 'commander', 71);
+  fake.clock.now = 12;
+  musicTick(state);
+  const { startedAt, nextBeat } = state;
+  const initial = state.loop!;
+  const sources = fake.oscillators.length + fake.noiseSources.length;
+  setTrack(state, 'commander', 99, true);
+  const fast = state.loop!;
+  assert.equal(state.startedAt, startedAt);
+  assert.equal(state.nextBeat, nextBeat);
+  assert.equal(fake.oscillators.length + fake.noiseSources.length, sources);
+  assert.deepEqual(fast, makeLoop('commander', 71, true));
+  const plucks = (loop: typeof fast) => loop.events.filter(event => event.kind === 'pluck').length;
+  assert.equal(plucks(fast), 2 * plucks(initial));
+  setTrack(state, 'commander', 99, false);
+  assert.deepEqual(state.loop, initial);
+  assert.equal(state.startedAt, startedAt);
+  assert.equal(state.nextBeat, nextBeat);
 });
 
 test('choice: shield drop picks commander', () => {

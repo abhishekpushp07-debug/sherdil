@@ -20,6 +20,11 @@ export function trackForMission(mission: Pick<MissionDef, 'modifiers' | 'part'>)
   return mission.part === 2 ? 'sarhad' : 'ladai';
 }
 
+export function fastForWorld(world: Pick<World, 'enemies'>, name: TrackName): boolean {
+  return name === 'commander'
+    && world.enemies.some(enemy => enemy.kind === 'boss' && enemy.hp > 0 && enemy.hp < enemy.maxHp / 3);
+}
+
 export function trackForWorld(world: World): TrackName {
   if (world.m.objective.kind === 'boss' && !bossShielded(world)
     && world.enemies.some(enemy => enemy.kind === 'boss' && enemy.hp > 0)) return 'commander';
