@@ -17,6 +17,7 @@ import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -87,6 +88,9 @@ private fun World.duckBehind(kind: CoverKind = CoverKind.SANDBAG_WALL, shape: Sh
     addCover(kind, shape)
     soldier.stance = Stance.CROUCH
 }
+
+/** A reload of the gun in his hand with this many ticks to go. */
+private fun Soldier.reload(ticksLeft: Int) = Action.Reload(gun!!.serial, ReloadStage.MID, ticksLeft)
 
 /** Enough harm to kill him by the only way anyone loses health. */
 private fun World.kill(cause: Cause, by: Long?, weapon: Weapon?, from: Vec2) =
@@ -362,7 +366,7 @@ class LossTest {
     @Test
     fun `Loss · a blast comes before an exposed side, and a fall or a blade has no reason`() {
         fun reason(cause: Cause, by: Long?) = rules { it.kill(cause, by, weapon = null, from = Vec2(10.0, 30.0)) }
-            .with(Stage.INPUT) { it.soldier.action = Action.Reload(ReloadStage.MID, 40) }
+            .with(Stage.INPUT) { it.soldier.action = it.soldier.reload(40) }
         assertEquals(Reason.BLAST, reason(Cause.BLAST, WEST).play(yard().duckBehind()).fall.reason)
         assertEquals(Reason.EXPOSED_SIDE, reason(Cause.BULLET, WEST).play(yard().duckBehind()).fall.reason)
         assertNull(reason(Cause.BLADE, WEST).play(yard().duckBehind()).fall.reason)
@@ -389,7 +393,7 @@ class LossTest {
         world.soldier[Slot.LONG0] = world.newGun(weapon, rounds = 1)
         world.soldier.ammo.add(Calibre.BORE12, 10)
         val rules = rules {}
-            .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> Action.Reload(ReloadStage.MID, left) } }
+            .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> it.soldier.reload(left) } }
             .with(stage) { if (it.tick == 3L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
         repeat(4) { rules.step(world, input.copy(holdFire = true)) }
         return world.fall.reason
@@ -416,7 +420,7 @@ class LossTest {
     fun `Loss · a reload beside cover was not in the open`() {
         val world = yard().duckBehind()
         world.soldier.stance = Stance.STAND
-        world.soldier.action = Action.Reload(ReloadStage.START, 60)
+        world.soldier.action = world.soldier.reload(60)
         assertNull(rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(world).fall.reason)
     }
 
@@ -553,7 +557,7 @@ class LossTest {
         for (walls in listOf(hut, wall)) {
             fun world() = yard().also { world -> walls.forEach { world.addCover(CoverKind.HUT_WALL, it) } }
             fun shot(tick: Long, reloading: Boolean) = rules {}
-                .with(Stage.INPUT) { if (reloading) it.soldier.action = Action.Reload(ReloadStage.MID, 40) }
+                .with(Stage.INPUT) { if (reloading) it.soldier.action = it.soldier.reload(40) }
                 .with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }
                 .play(world(), ticks = tick.toInt() + 1)
             assertNull(shot(100, reloading = false).fall.reason)
