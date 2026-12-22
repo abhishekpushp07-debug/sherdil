@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.08 [SOL] [T5] Measure real damage per second (repaired)
 - [x] P037.09 [SOL] [T5] Draw the card icon
 - [x] P037.10 [SOL] [T5] Draw the small slot icon
-- [ ] P037.11 [SOL] [T1] Check its cards level by level
+- [x] P037.11 [SOL] [T1] Check its cards level by level
 - [ ] P037.12 [SOL] [T1] Describe the firing effect as data
 - [ ] P037.13 [SOL] [T1] Describe the hit effect as data
 - [ ] P037.14 [SOL] [T1] Map the firing sound
