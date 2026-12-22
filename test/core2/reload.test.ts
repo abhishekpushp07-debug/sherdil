@@ -94,3 +94,22 @@ test('reload: firing empties the magazine', async () => {
   assert.equal(legacy.gun.shotsFired, 1);
   assert.equal(legacy.gun.mag, 19);
 });
+
+test('reload: weapon duration and stage boundaries', async () => {
+  const { reloadTicks, reloadStage } = await import('../../src/core2/reload.ts');
+  const total = reloadTicks('insas');
+  assert.equal(total, 72);
+  for (let elapsed = 0; elapsed < total; elapsed++) {
+    const expected = elapsed < 22 ? 'start' : elapsed < 58 ? 'mid' : 'end';
+    assert.equal(reloadStage(total, total - elapsed), expected, `tick ${elapsed}`);
+  }
+
+  const carbine = reloadTicks('carbine');
+  assert.equal(carbine, 60);
+  assert.equal(reloadStage(carbine, 43), 'start');
+  assert.equal(reloadStage(carbine, 42), 'mid');
+  assert.equal(reloadStage(carbine, 13), 'mid');
+  assert.equal(reloadStage(carbine, 12), 'end');
+  assert.equal(reloadTicks('shotgun'), 17);
+  assert.equal(reloadTicks('khukri'), 0);
+});

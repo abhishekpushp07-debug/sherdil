@@ -17,6 +17,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.08 [STD] [T1] Swap weapons with one input
 - [x] S006.31 [STD] [T1] Keep movement stamina active during a swap
 - [x] S006.09 [STD] [T1] Keep the sidearm the fastest answer
+- [x] S006.32 [MAX] [T1] Measure reload stages in whole ticks
 - [ ] S006.10 [MAX] [T1] Reload in three stages
 - [ ] S006.11 [STD] [T1] Cancel a reload cleanly
 - [ ] S006.12 [STD] [T1] Keep one in the chamber
@@ -329,4 +330,13 @@ Read:   src/core2/stamina.ts, src/core2/slots.ts, src/core2/step.ts
 Change: src/core2/stamina.ts, test/core2/stamina.test.ts
 Do:     1. Verify live sprint drain and ordinary refill during the held swap action. 2. Apply the same gait-based stamina rules during a swap, preserving existing roll and climb behavior.
 Check:  npm run test:one -- "stamina: swapping keeps movement costs"
+Expect: 1 pass, 0 fail
+
+### S006.32  Measure reload stages in whole ticks   [MAX] [T1]
+Supplement before S006.10. No separate scorecard credit.
+Goal:   Each reload uses the weapon duration and shared stage fractions without adding ticks at the transitions.
+Read:   src/core2/data/index.ts, src/core2/data/weapons.ts, test/core2/reload.test.ts
+Change: src/core2/data/index.ts, src/core2/reload.ts, test/core2/reload.test.ts
+Do:     1. Test INSAS stage boundaries at 22 and 58 elapsed ticks out of 72, exact boundaries, fractional ticks and no reload time. 2. Put the 30% and 80% fractions in typed data. Derive duration in ticks and the current stage from cumulative elapsed ticks. Live controls and transfers belong to S006.10.
+Check:  npm run test:one -- "reload: weapon duration and stage boundaries"
 Expect: 1 pass, 0 fail

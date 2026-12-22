@@ -168,3 +168,4 @@ export const STARTING_AMMO2 = {
 
 export const BASE_CARRY_CAPACITY2 = 75;
 export const HEAVY_WEAPON_WEIGHT2 = 34;
+export const RELOAD_STAGE2 = { mid: 0.3, end: 0.8 } as const;
