@@ -1,3 +1,4 @@
+import sentry from '../../art/valley/chowki.webp';
 import { chowki } from '../render/valley/chowki.ts';
 import type { SoldierLook } from '../render/draw.ts';
 import restingSentry from '../../art/valley/portrait.webp';
@@ -32,6 +33,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   let renderer: WebGLRenderer | null | undefined;
   let portrait: ReturnType<typeof establish> | undefined;
   let still: HTMLImageElement | undefined;
+  let resting: HTMLImageElement | undefined;
 
   let quarters: ReturnType<typeof chowki> | undefined;
   let field: ReturnType<typeof missionScene> | undefined;
@@ -152,7 +154,14 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
     } catch (error) {
       disabled(error);
     }
-    return false;
+    if (!resting) {
+      resting = new Image();
+      resting.onload = invalidate;
+      resting.src = sentry;
+    }
+    if (!resting.naturalWidth) return !resting.complete;
+    c.drawImage(resting, 0, 0, 720, 640);
+    return true;
   }
   function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean): boolean {
     if (!playing) muteFootsteps();
