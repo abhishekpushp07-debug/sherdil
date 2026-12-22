@@ -8,7 +8,7 @@ import { step } from '../../src/core/sim.ts';
 import { fxNew, fxStep, fxWatch, setFxLimits, stainAlpha } from '../../src/render/fx.ts';
 import { planCache } from '../../src/render/plan.ts';
 import { fakeCanvas } from './fake-canvas.ts';
-import { chooseTier, fieldRenderUnits, QUALITY } from '../../src/app/quality.ts';
+import { chooseTier, fieldRenderUnits, QUALITY, qualityFrame, qualityNew } from '../../src/app/quality.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -130,6 +130,22 @@ test('quality choose: 8 ms is high, 14 is middle, 22 is low', () => {
   assert.equal(chooseTier(Number.NaN), 'high');
   assert.ok(QUALITY.low.renderScale < QUALITY.middle.renderScale && QUALITY.middle.renderScale < QUALITY.high.renderScale);
   assert.equal(QUALITY.high.renderScale, 1);
+});
+
+test('quality window: the tier is decided once after five seconds', () => {
+  let quality = qualityFrame(qualityNew(), 0, 130);
+  for (let time = 100; time <= 2000; time += 100) quality = qualityFrame(quality, time, 14);
+  quality = qualityFrame(quality, 2500, null);
+  assert.equal(quality.activeMs, 2000);
+  quality = qualityFrame(quality, 30000, 130);
+  for (let time = 30100; time < 33000; time += 100) quality = qualityFrame(quality, time, 14);
+  assert.equal(quality.decision, null);
+  const decided = qualityFrame(quality, 33000, 14);
+  assert.deepEqual(decided.decision, { tier: 'middle', p95: 14 });
+  assert.equal(qualityFrame(decided, 35000, 300), decided);
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\bqualityFrame\(/);
+  assert.match(main, /\bsetFxLimits\(/);
 });
 
 test('memory lists: 18000 ticks of effects stay within limits', () => {

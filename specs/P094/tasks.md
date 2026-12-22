@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.22 [SOL] [T1] Keep effect lists from growing forever (repaired)
 - [x] P094.15 [SOL] [T1] Define three quality tiers
 - [x] P094.27 [ASTRA] [T1] Keep the field resolution inside its native pixel budget
-- [ ] P094.16 [ASTRA] [T1] Pick the tier from the first five seconds
+- [x] P094.16 [ASTRA] [T1] Pick the tier from the first five seconds
 - [ ] P094.17 [SOL] [T1] Show and force the tier in debug
 - [ ] P094.08 [SOL] [T1] Decide when the ground cache is stale
 - [ ] P094.11 [SOL] [T1] Know what is on screen

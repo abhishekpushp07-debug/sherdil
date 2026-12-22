@@ -1,6 +1,6 @@
 import { fastForWorld, trackForScreen, trackForWorld } from '../app/music-choice.ts';
 import { musicNew, setDuck, setMusicOn, setTrack, startMusic, stopMusic, type MusicState, type MusicTimer } from '../audio/music.ts';
-import { fxWatch } from '../render/fx.ts';
+import { fxWatch, setFxLimits } from '../render/fx.ts';
 import { replayPlan, afterWin, endingNext, markPart2, part2Due } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
 import climbSource from '../../art/valley/climb.webp';
@@ -54,6 +54,7 @@ import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
 import { blockGestures, isDev, padAxes, readScreen, watchBack, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { overlayText, perfFrame, perfNew, summary as perfSummary, timed } from '../app/perf.ts';
+import { QUALITY, qualityFrame, qualityNew } from '../app/quality.ts';
 import { stressScene, stressTick } from '../app/stress.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
@@ -108,6 +109,8 @@ type Screen =
 const dev = isDev(location.search);
 let perf = dev && new URLSearchParams(location.search).get('perf') === '1' ? perfNew() : null;
 const perfClock = () => performance.now();
+let quality = qualityNew();
+const fieldQuality = () => QUALITY[quality.decision?.tier ?? 'high'];
 // A fresh developer run lives only in this tab. It cannot overwrite either real save slot.
 const fresh = dev && new URLSearchParams(location.search).get('fresh') === '1';
 const storage = fresh ? { ...memoryStorage(), persistent: true } : safeStorage(window);
@@ -297,6 +300,7 @@ function syncAvailability(): void {
     if (!landscape && !pageAway && !surfaceLost) invalidate();
   }
   if (pageAway || landscape || surfaceLost) {
+    quality = qualityFrame(quality, 0, null);
     resetGuard.cancel();
     medalList = { ...medalList, drag: null };
     flag.resume();
@@ -410,7 +414,8 @@ function start(id: number, stress = false): void {
   runRecorded = false;
   medalTracker = newTracker();
   if (next) attempts = next.counts;
-  fx = fxNew(save.blood);
+  quality = qualityFrame(quality, 0, null);
+  fx = fxNew(save.blood, fieldQuality());
   fxWatch(fx, world);
   applyShake(fx, save.shake);
   screen = { at: 'play' };
@@ -594,7 +599,7 @@ function draw(now: number): void {
   buttons = [];
   if ((screen.at === 'play' || screen.at === 'paused' || screen.at === 'revive') && world) {
     const playing = screen.at === 'play' && world.status === 'playing' && !document.hidden;
-    const drawn3d = valley.play(c, world, fx, L, null, playing, ringStep, save.comfort);
+    const drawn3d = valley.play(c, world, fx, L, null, playing, ringStep, save.comfort, fieldQuality().renderScale);
     plantedSteps = drawn3d;
     const wind = drawn3d && playing;
     setWind(wind ? (world.m.modifiers.blizzard ? 'blizzard' : 'calm') : null);
@@ -1149,20 +1154,32 @@ function frame(now: number): void {
       if (change) lastEndlessTrack = change;
     }
   } else if (!loop.paused) loop = loopSpeed(loopNew(), loop.speed);
-  if (perf && screen.at === 'play' && world?.status === 'playing' && !pageAway) {
-    perf.drawMs = timed(perf.drawMs, perfClock, () => draw(now), true);
-    if (perfFrame(perf, now) || !perf.labels) {
-      perf.labels = overlayText(perfSummary(perf.tickMs), perfSummary(perf.drawMs), perf.tps, perf.fps);
+  const playing = screen.at === 'play' && world?.status === 'playing' && !pageAway;
+  const measure = playing ? perf : null;
+  const calibrating = playing && plantedSteps && !quality.decision;
+  let cpuMs: number | null = null;
+  if (measure) {
+    measure.drawMs = timed(measure.drawMs, perfClock, () => draw(now), true);
+    cpuMs = measure.drawMs.at(-1) ?? null;
+  } else if (calibrating) {
+    const start = perfClock();
+    draw(now);
+    cpuMs = perfClock() - start;
+  } else draw(now);
+  if (calibrating || quality.last !== null) {
+    quality = qualityFrame(quality, now, calibrating && plantedSteps ? cpuMs : null);
+    if (quality.decision) setFxLimits(fx, fieldQuality());
+  }
+  if (measure) {
+    if (perfFrame(measure, now) || !measure.labels) {
+      measure.labels = overlayText(perfSummary(measure.tickMs), perfSummary(measure.drawMs), measure.tps, measure.fps);
     }
     box(c, 15, 111, 385, 97, '#081620ed', '#6c8895', 8);
-    for (let row = 0; row < perf.labels.length; row++) {
-      text(c, perf.labels[row]!, 27, 130 + 27 * row, row === 0 ? 23 : 18, row === 0 ? GOLD : PAPER, 'left', true);
+    for (let row = 0; row < measure.labels.length; row++) {
+      text(c, measure.labels[row]!, 27, 130 + 27 * row, row === 0 ? 23 : 18, row === 0 ? GOLD : PAPER, 'left', true);
     }
     button(stressRun ? 'Restart 200-enemy scene' : '200-enemy scene', 15, 214, 294, 54, startStress, '#203e50');
-  } else {
-    if (perf) perf.since = null;
-    draw(now);
-  }
+  } else if (perf) perf.since = null;
   if (dev && !perf) {
     meter = meterFrame(meter, now);
     drawMeter(c, meter);
