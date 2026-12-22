@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P044.21 [SOL] [T1] Check its health table
 - [x] P044.22 [SOL] [T1] Run the izzat check
 - [x] P044.23 [SOL] [T5] Regenerate its picture
-- [ ] P044.24 [SOL] [T5] Write the as-built note
+- [x] P044.24 [SOL] [T5] Write the as-built note
 - [ ] P044.25 [SOL] [T2] Phase gate: Enemy: Bhaari Wala
 
 ### P044.01  Check Bhaari Wala numbers against the design   [SOL] [T1]
