@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.ceil
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -282,6 +283,25 @@ class TakeCoverTest {
         assertEquals(3.0, high.soldier.velocity.x, 1e-9)
         assertNear(listOf(0.08, 0.0), places(duck, 2))
     }
+
+    @Test
+    fun `Cover · ducked holds fire, peek shoots`() {
+        val world = world(sandbags(4.0), Vec2(30.0, 29.0), foe = Vec2(30.0, 3.0))
+        fun shots(input: Input, ticks: Int) = (1..ticks).sumOf { world.play(input).events.count { it is Event.Shot } }
+
+        assertEquals(0, shots(Input(aad = true), 60))
+        assertEquals(listOf(9L), world.visible, "He could see to shoot")
+        assertEquals(0, shots(Input(), 6 + settleTicks(Weapon.INSAS) - 2), "He steadies himself only once he is up")
+        assertTrue(shots(Input(), 30) > 0)
+
+        world.foes[0].hp = 100.0
+        world.play(Input(aad = true), ticks = 5)
+        assertEquals(Guard.DUCKED, world.soldier.guard)
+        assertNull(world.soldier.aim.settledOn, "Ducking spoils his aim")
+        assertEquals(0, shots(Input(aad = true), 60))
+    }
+
+    private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT).toInt()
 
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)
 

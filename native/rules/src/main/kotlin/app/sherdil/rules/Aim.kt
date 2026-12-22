@@ -131,7 +131,7 @@ internal fun chooseTarget(world: World) {
     aim.target = bestTarget(world)
 }
 
-private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim
+private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && guard != Guard.DUCKED
 
 /** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
 internal fun settle(world: World) {
