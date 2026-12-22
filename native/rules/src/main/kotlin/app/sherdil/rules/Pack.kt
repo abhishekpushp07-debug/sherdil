@@ -61,7 +61,10 @@ internal fun takeIntoPack(world: World, item: Item) {
     val taken = fitting - addToBag(soldier, item.itemId, fitting)
     item.count -= taken
     if (item.count == 0) world.items -= item
-    if (taken > 0) return
+    if (taken > 0) {
+        world.events += Event.Picked(item.itemId, taken)
+        return
+    }
     val limited = row.calibre != null && soldier.ammo[row.calibre] == row.calibre.carry
     world.events += Event.PackRefused(item.itemId, if (limited) Refusal.LIMIT else Refusal.HEAVY)
 }

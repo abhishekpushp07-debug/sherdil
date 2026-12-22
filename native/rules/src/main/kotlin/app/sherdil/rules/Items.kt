@@ -8,9 +8,13 @@ enum class ItemKind(val id: String) {
 /** How rare a find is, from the plainest to the best. */
 enum class Tier(val id: String) { AAM("aam"), ACHHA("achha"), DURLABH("durlabh"), KHAAS("khaas") }
 
+/** Gear that has its own place on the body instead of in the bag. */
+enum class Wear(val id: String) { VEST("vest"), HELMET("helmet"), PACK("pack") }
+
 /** What every item of one id has in common. The weight is in points for each unit. */
 data class ItemRow(
     val id: String, val kind: ItemKind, val weight: Double, val tier: Tier, val stack: Int = 1, val calibre: Calibre? = null,
+    val wear: Wear? = null, val level: Int = 0,
 ) {
     /** The same weight in whole tenths. Sums and comparisons use this, so a full pack is exactly full. */
     val tenths = StrictMath.round(weight * 10).toInt()
@@ -21,6 +25,9 @@ private fun gun(weapon: Weapon, tier: Tier) = ItemRow(weapon.id, ItemKind.WEAPON
 
 private fun rounds(calibre: Calibre, type: String, tier: Tier) =
     ItemRow("ammo_${calibre.id}_$type", ItemKind.AMMO, calibre.weight, tier, calibre.carry, calibre)
+
+private fun worn(wear: Wear, level: Int, weight: Double, tier: Tier) =
+    ItemRow("${wear.id}$level", ItemKind.GEAR, weight, tier, wear = wear, level = level)
 
 /** The authored items, in the order of design2/items.json. */
 val ITEM_ROWS: List<ItemRow> = listOf(
@@ -74,15 +81,15 @@ val ITEM_ROWS: List<ItemRow> = listOf(
     ItemRow("decoy", ItemKind.THROWABLE, 2.0, Tier.AAM, 3),
     ItemRow("flare", ItemKind.THROWABLE, 3.0, Tier.AAM, 2),
     ItemRow("stone", ItemKind.THROWABLE, 0.0, Tier.AAM, 99),
-    ItemRow("vest1", ItemKind.GEAR, 12.0, Tier.AAM),
-    ItemRow("vest2", ItemKind.GEAR, 16.0, Tier.ACHHA),
-    ItemRow("vest3", ItemKind.GEAR, 22.0, Tier.DURLABH),
-    ItemRow("helmet1", ItemKind.GEAR, 6.0, Tier.AAM),
-    ItemRow("helmet2", ItemKind.GEAR, 8.0, Tier.ACHHA),
-    ItemRow("helmet3", ItemKind.GEAR, 10.0, Tier.DURLABH),
-    ItemRow("pack1", ItemKind.GEAR, 0.0, Tier.AAM),
-    ItemRow("pack2", ItemKind.GEAR, 0.0, Tier.ACHHA),
-    ItemRow("pack3", ItemKind.GEAR, 0.0, Tier.DURLABH),
+    worn(Wear.VEST, 1, 12.0, Tier.AAM),
+    worn(Wear.VEST, 2, 16.0, Tier.ACHHA),
+    worn(Wear.VEST, 3, 22.0, Tier.DURLABH),
+    worn(Wear.HELMET, 1, 6.0, Tier.AAM),
+    worn(Wear.HELMET, 2, 8.0, Tier.ACHHA),
+    worn(Wear.HELMET, 3, 10.0, Tier.DURLABH),
+    worn(Wear.PACK, 1, 0.0, Tier.AAM),
+    worn(Wear.PACK, 2, 0.0, Tier.ACHHA),
+    worn(Wear.PACK, 3, 0.0, Tier.DURLABH),
     ItemRow("dhaal", ItemKind.GEAR, 30.0, Tier.DURLABH),
     ItemRow("cloak", ItemKind.GEAR, 4.0, Tier.ACHHA),
     ItemRow("nvg", ItemKind.GEAR, 5.0, Tier.DURLABH),
@@ -113,6 +120,26 @@ private val ROW_BY_ID = (ITEM_ROWS + MISSION_ROWS).associateBy { it.id }
 
 /** The row of an item id, or null when nothing in the game has that id. */
 fun itemRow(id: String): ItemRow? = ROW_BY_ID[id]
+
+/** Also false for a place that is not a number. */
+internal fun Soldier.near(item: Item, metres: Double): Boolean {
+    val dx = item.pos.x - pos.x
+    val dy = item.pos.y - pos.y
+    return dx * dx + dy * dy <= metres * metres
+}
+
+/** The item a new press names. He must let go before the next one, so a button that follows the offer never slides to a neighbour. */
+internal val World.newTake get() = controls.take.takeIf { lastControls.take == null }
+
+/** Guns are taken by their own rule, because they go to a slot. */
+internal fun takeItem(world: World) {
+    val wanted = world.newTake ?: return
+    val item = world.items.find { it.id == wanted } ?: return
+    val row = itemRow(item.itemId) ?: return
+    if (world.soldier.hp <= 0.0 || !world.soldier.near(item, REACH)) return
+    if (row.kind == ItemKind.WEAPON || row.wear != null) return
+    takeIntoPack(world, item)
+}
 
 /** The thing on the ground that the take button should name, or null when nothing needs a choice. */
 fun offeredItem(world: World): Item? = TODO("N011.08")

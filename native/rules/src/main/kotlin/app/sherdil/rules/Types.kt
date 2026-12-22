@@ -334,6 +334,7 @@ interface Event {
     data class ReloadDone(val weapon: Weapon) : Event
     data class ReloadCancelled(val weapon: Weapon) : Event
 
+    data class Picked(val itemId: String, val count: Int) : Event
     data class PackRefused(val itemId: String, val reason: Refusal) : Event
 }
 
