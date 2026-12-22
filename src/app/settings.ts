@@ -35,7 +35,8 @@ export function toggle(save: Save, action: SettingsAction): Save {
   switch (action) {
     case 'sound':
     case 'music':
-    case 'vibrate': return { ...save, [action]: !save[action] };
+    case 'vibrate':
+    case 'blood': return { ...save, [action]: !save[action] };
     default: return save;
   }
 }
