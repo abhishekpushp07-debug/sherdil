@@ -249,6 +249,7 @@ class ReplayTest {
         assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
 
         assertNotEquals(world.fingerprint(), play(plan) { it.soldier.gun!!.rounds-- }.first.fingerprint(), "One round less in the gun")
+        assertNotEquals(world.fingerprint(), play(plan) { it.soldier[Slot.SIDE]!!.rounds-- }.first.fingerprint(), "One round less in the pistol")
         assertNotEquals(world.fingerprint(), play(plan) { it.soldier.ammo.take(Calibre.MM9, 1) }.first.fingerprint(), "One round less in reserve")
         for (gone in plan.filter { it.second != Input() }) {
             assertNotEquals(world.fingerprint(), play(plan - gone).first.fingerprint(), "Without ${gone.second}")

@@ -6,6 +6,7 @@ import app.sherdil.rules.tools.goldenProblems
 import app.sherdil.rules.tools.p99
 import app.sherdil.rules.tools.parseSeeds
 import app.sherdil.rules.tools.playRows
+import app.sherdil.rules.tools.shortFight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -74,5 +75,17 @@ class ToolsTest {
         }
         assertEquals(setOf(true, false), bumps.toSet())
         assertTrue(gaits.containsAll(listOf(Gait.RUN, Gait.SPRINT)))
+    }
+
+    @Test
+    fun `Tools · every golden fight loads the rifle and ends with the pistol`() {
+        for (seed in 1L..5L) {
+            val events = mutableListOf<Event>()
+            val world = shortFight(seed) { events += it.events }
+            assertTrue(Event.ReloadDone(Weapon.INSAS) in events, "Seed $seed never loads the rifle")
+            assertEquals(7, events.count { it is Event.Shot && it.weapon == Weapon.INSAS }, "Seed $seed")
+            assertTrue(events.any { it is Event.Shot && it.weapon == Weapon.PISTOL }, "Seed $seed never fires the pistol")
+            assertEquals(Slot.SIDE, world.soldier.hand)
+        }
     }
 }
