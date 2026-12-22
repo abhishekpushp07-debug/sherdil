@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.09 [SOL] [T5] Draw the helmet and Dawai icons by code
 - [x] P038.10 [SOL] [T5] Place passive icons on their cards (repaired)
 - [x] P038.11 [SOL] [T1] Prove a picked helmet heals at once (repaired)
-- [ ] P038.12 [SOL] [T1] Test the jacket against touch damage
+- [x] P038.12 [SOL] [T1] Test the jacket against touch damage (repaired)
 - [ ] P038.13 [SOL] [T1] Test the jacket against bullet damage
 - [ ] P038.14 [SOL] [T1] Test the jacket against sniper damage
 - [ ] P038.15 [SOL] [T1] Test the jacket against shell damage
@@ -130,7 +130,7 @@ If stuck: While choosing, step only reacts to input.pick, so put the helmet choi
 ### P038.12  Test the jacket against touch damage   [SOL] [T1]
 Goal:   A test proves that jacket level 5 cuts contact damage by 40 percent.
 Read:   test/core.test.ts, src/core/foes.ts, src/core/combat.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "jacket cuts touch" on a mission 1 world with no other enemies. 2. Spawn a sipahi on the soldier and call updateEnemies until health drops once. 3. Run once with jacket 0 and once with jacket 5, from the same seed. 4. Assert the second loss is 0.6 times the first.
 Check:  npm run test:one -- "jacket cuts touch"
 Expect: 1 pass, 0 fail

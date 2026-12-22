@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurtPlayer } from '../../src/core/combat.ts';
 import { expectedLoadout, loadoutFor, missionById } from '../../src/core/data/missions.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
+import type { HurtBy, World } from '../../src/core/types.ts';
 
 const still = { mx: 0, my: 0, pick: -1 };
 
@@ -70,4 +72,26 @@ test('helmet heals on pick', () => {
     assert.equal(world.p.hp, hp);
     assert.equal(world.p.maxHp, maxHp);
   }
+});
+
+function assertJacketCuts(source: HurtBy, damage: number, hit: (world: World) => void): void {
+  for (const [level, factor] of [[0, 1], [5, 0.6]] as const) {
+    const world = fresh();
+    world.m = { ...world.m, obstacles: [] };
+    world.p.passives.jacket = level;
+    const hp = world.p.hp;
+    hit(world);
+    const expected = damage * factor;
+    assert.equal(world.events.filter(({ type }) => type === 'hurt').length, 1);
+    assert.ok(Math.abs(world.stats.damageTaken - expected) < 1e-9, `jacket ${level}`);
+    assert.ok(Math.abs(world.stats.hurtBy[source] - expected) < 1e-9, `${source} accounted at jacket ${level}`);
+    assert.ok(Math.abs((hp - world.p.hp) - expected) < 1e-9, `health at jacket ${level}`);
+  }
+}
+
+test('jacket cuts touch', () => {
+  assertJacketCuts('touch', 8, (world) => {
+    spawn(world, 'sipahi', world.p.pos, 0, false);
+    for (let tick = 0; tick < 30 && world.stats.damageTaken === 0; tick++) updateEnemies(world);
+  });
 });
