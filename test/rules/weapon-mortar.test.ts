@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
+import { createWorld } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -70,4 +74,43 @@ test('mortar: waits with no target', () => {
   }
   assert.equal(triggers, 1);
   assert.equal(world.blasts.length, 1);
+});
+
+test('mortar: range and night limit', () => {
+  const day = mortarRange();
+  day.p.pos.x = 200;
+  const night = createWorld(missionById(5), 1999, { weapons: ['mortar'], passives: [], saathi: [] });
+  night.p.weapons.insas = 0;
+  night.p.weapons.mortar = 1;
+  night.goal.flare = 0;
+
+  for (const [world, limit, beyond] of [[day, 540, 541], [night, 250, 300]] as const) {
+    const { x, y } = world.p.pos;
+    world.enemies = [];
+    const outside = spawn(world, 'sipahi', { x: x + beyond, y }, 0, false);
+    outside.hp = outside.maxHp = 1000;
+    // Keep the dummy fixed and leave mission waves and flares out of this acquisition check.
+    for (let tick = 0; tick < 2 / DT; tick++) {
+      fireWeapons(world);
+      updateBlasts(world);
+    }
+    assert.equal(mortarTriggers(world), 0);
+    assert.equal(outside.hp, outside.maxHp);
+
+    outside.pos.x = x + limit;
+    world.p.cd.mortar = 0;
+    fireWeapons(world);
+    assert.equal(mortarTriggers(world), 0, 'the target must be strictly inside the limit');
+
+    outside.pos.x = x + beyond;
+    const inside = spawn(world, 'sipahi', { x: x + limit - 1, y }, 0, false);
+    inside.hp = inside.maxHp = 1000;
+    world.p.cd.mortar = 0;
+    fireWeapons(world);
+    assert.equal(mortarTriggers(world), 1);
+    assert.deepEqual(world.blasts[0]?.pos, inside.pos);
+    for (let tick = 0; tick < 30 && world.blasts.length > 0; tick++) updateBlasts(world);
+    assert.equal(inside.maxHp - inside.hp, 40);
+    assert.equal(outside.maxHp - outside.hp, 40, 'splash can reach a target the mortar could not select');
+  }
 });
