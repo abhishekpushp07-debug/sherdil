@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -146,4 +146,9 @@ test('records query: the week starts on Monday in IST', () => {
   assert.deepEqual(boardQuery('stars', 0, sunday), { board: 'stars', mission: 0, week });
   assert.deepEqual(boardQuery('time', 9, sunday), { board: 'time', mission: 9, week });
   assert.deepEqual(boardQuery('kills', 1, sunday), { board: 'kills', mission: 1, week });
+});
+
+test('records time: 0, 59.96, 75.4 and 3600 seconds', () => {
+  assert.deepEqual([0, 59.96, 75.4, 3600].map(formatBoardTime), ['0:00.0', '1:00.0', '1:15.4', '60:00.0']);
+  assert.equal(formatBoardTime('75.4'), '1:15.4');
 });

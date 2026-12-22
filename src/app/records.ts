@@ -85,3 +85,10 @@ export function boardQuery(tab: BoardTab, choice: BoardChoice, today: string) {
   }
   return { board, mission, week };
 }
+
+export function formatBoardTime(seconds: number | string): string {
+  const tenths = Math.round(Number(seconds) * 10);
+  if (!Number.isSafeInteger(tenths) || tenths < 0) return '–';
+  const sec = String(Math.floor(tenths % 600 / 10)).padStart(2, '0');
+  return `${Math.floor(tenths / 600)}:${sec}.${tenths % 10}`;
+}
