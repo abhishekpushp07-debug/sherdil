@@ -4,37 +4,52 @@ export type PromptId = 'tut.move' | 'tut.josh' | 'tut.cover' | 'tut.red';
 
 export type TutState = Readonly<{
   seen: readonly string[];
+  movedSeconds: number;
 }> & (
   | Readonly<{ active: null; age: 0 }>
-  | Readonly<{ active: PromptId; age: number; seconds: number }>
+  | Readonly<{ active: PromptId; age: number; seconds: number; start: PromptStart; done: PromptTrigger['done'] }>
 );
+
+type PromptStart = Readonly<{ kills: number; joshCollected: number; movedSeconds: number }>;
 
 export type PromptTrigger = Readonly<{
   id: PromptId;
   seconds: number;
   when: (world: Readonly<World>) => boolean;
+  done?: (world: Readonly<World>, start: PromptStart, movedSeconds: number) => boolean;
 }>;
 
 const defaultTriggers: readonly PromptTrigger[] = [];
 
 export function tutStart(seen: readonly string[]): TutState {
-  return { active: null, age: 0, seen: [...seen] };
+  return { active: null, age: 0, movedSeconds: 0, seen: [...seen] };
 }
 
 export function tutStep(
   state: TutState,
   world: Readonly<World>,
-  _moved: boolean,
+  moved: boolean,
   dt: number,
   triggers: readonly PromptTrigger[] = defaultTriggers,
 ): TutState {
   if (world.status !== 'playing') return state;
+  const elapsed = Number.isFinite(dt) && dt > 0 ? dt : 0;
+  const movedSeconds = state.movedSeconds + (moved ? elapsed : 0);
   if (state.active !== null) {
-    if (!Number.isFinite(dt) || dt <= 0) return state;
-    const { seconds, ...prompt } = state;
-    const age = state.age + dt;
-    return age >= seconds ? { ...prompt, active: null, age: 0 } : { ...state, age };
+    const { seconds, start, done, ...previous } = state;
+    const age = state.age + elapsed;
+    if (age >= seconds || done?.(world, start, movedSeconds)) {
+      return { ...previous, active: null, age: 0, movedSeconds };
+    }
+    return elapsed > 0 ? { ...state, age, movedSeconds } : state;
   }
   const next = triggers.find(({ id, when }) => !state.seen.includes(id) && when(world));
-  return next ? { ...state, active: next.id, age: 0, seconds: next.seconds } : state;
+  if (next) {
+    const { kills, joshCollected } = world.stats;
+    return {
+      ...state, active: next.id, age: 0, seconds: next.seconds, movedSeconds,
+      start: { kills, joshCollected, movedSeconds }, done: next.done,
+    };
+  }
+  return movedSeconds === state.movedSeconds ? state : { ...state, movedSeconds };
 }

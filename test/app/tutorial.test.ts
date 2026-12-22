@@ -12,7 +12,7 @@ test('tutorial: nothing shows when no trigger is true', () => {
   const world = tutorialWorld(2);
   const start = tutStart([]);
   const next = tutStep(start, world, false, 0);
-  assert.deepEqual(next, { active: null, age: 0, seen: [] });
+  assert.deepEqual(next, { active: null, age: 0, movedSeconds: 0, seen: [] });
 });
 
 test('tutorial: a seen prompt never shows again', () => {
@@ -46,4 +46,23 @@ test('tutorial: a timed prompt leaves after its time', () => {
   world.status = 'playing';
   assert.equal(tutStep(reading, world, false, 1.99, triggers).active, 'tut.red');
   assert.equal(tutStep(reading, world, false, 2, triggers).active, null);
+});
+
+test('tutorial: a done action removes its prompt', () => {
+  const world = tutorialWorld();
+  world.stats.kills = 8;
+  world.stats.joshCollected = 5;
+  const alreadyMoved = tutStep(tutStart([]), world, true, 3, []);
+  const triggers: readonly PromptTrigger[] = [{
+    id: 'tut.josh', seconds: 10, when: () => true,
+    done: (world, start, movedSeconds) => world.stats.kills > start.kills
+      || world.stats.joshCollected > start.joshCollected
+      || movedSeconds - start.movedSeconds >= 1,
+  }];
+  const start = tutStep(alreadyMoved, world, false, 0, triggers);
+  const reading = tutStep(start, world, true, 0.5, triggers);
+  assert.equal(reading.active, 'tut.josh');
+  assert.equal(tutStep(reading, world, true, 0.5, triggers).active, null);
+  world.stats.joshCollected += 1;
+  assert.equal(tutStep(reading, world, false, 0, triggers).active, null);
 });

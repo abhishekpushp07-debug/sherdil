@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.02 [SOL] [T1] Show each prompt only once
 - [x] P028.03 [SOL] [T1] Show one prompt at a time
 - [x] P028.04 [SOL] [T1] Remove timed prompts after their time
-- [ ] P028.05 [SOL] [T1] Remove a prompt when the player acts
+- [x] P028.05 [SOL] [T1] Remove a prompt when the player acts
 - [ ] P028.06 [SOL] [T1] Record shown prompts as seen
 - [ ] P028.07 [SOL] [T1] Trigger the move line
 - [ ] P028.08 [SOL] [T1] Trigger the josh line
