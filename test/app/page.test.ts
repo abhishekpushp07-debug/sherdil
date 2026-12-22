@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { toLogical } from '../../src/app/viewport.ts';
-import { isDev, readScreen, watchContext, watchPage, watchPointers, watchSize, type PagePointer } from '../../src/platform/page.ts';
+import { isDev, padAxes, readScreen, watchContext, watchPage, watchPointers, watchSize, type PagePointer } from '../../src/platform/page.ts';
 
 test('page: blur and hidden call onAway', () => {
   const win = new EventTarget();
@@ -141,4 +141,19 @@ test('page: pointers arrive as stick events', () => {
     { kind: 'down', id: 6, x: 8, y: 10 },
     { kind: 'cancel', id: 6, x: 8, y: 10 },
   ]);
+});
+
+test('page: reads the first gamepad axes', () => {
+  const axes = [0.5, -0.25];
+  const nav = {
+    getGamepads() {
+      assert.equal(this, nav);
+      return [null, { connected: false, axes: [1] }, { connected: true, axes }, { connected: true, axes: [-1] }];
+    },
+  };
+  assert.deepEqual(padAxes(nav), axes);
+  assert.deepEqual(padAxes({ getGamepads: () => [null, { connected: false, axes: [1] }] }), []);
+  assert.deepEqual(padAxes({}), []);
+  assert.deepEqual(padAxes(), []);
+  assert.deepEqual(padAxes({ getGamepads() { throw new Error('Gamepad access blocked'); } }), []);
 });

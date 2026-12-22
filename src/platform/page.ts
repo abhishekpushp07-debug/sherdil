@@ -98,3 +98,16 @@ export function watchPointers(canvas: Target & { setPointerCapture?(id: number):
   canvas.addEventListener('pointercancel', event => finish('cancel', event));
   canvas.addEventListener('lostpointercapture', event => finish('cancel', event));
 }
+
+type GamepadSource = { getGamepads?(): ArrayLike<Pick<Gamepad, 'connected' | 'axes'> | null> };
+
+export function padAxes(nav?: GamepadSource): readonly number[] {
+  try {
+    const pads = nav?.getGamepads?.();
+    if (pads) for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i];
+      if (pad?.connected) return pad.axes;
+    }
+  } catch { /* Gamepad access can be blocked by the browser. */ }
+  return [];
+}
