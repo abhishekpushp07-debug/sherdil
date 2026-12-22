@@ -68,3 +68,16 @@ test('music: raat has no drum and spaced notes', () => {
     }
   }
 });
+
+test('music: sarhad adds two ticks per beat', () => {
+  const border = makeLoop('sarhad', 71);
+  assert.deepEqual(border.events.filter(note => note.kind === 'tick').map(note => note.beat),
+    Array.from({ length: 128 }, (_, i) => i / 2));
+  const battle = makeLoop('ladai', 71);
+  const rhythm = (notes: typeof battle.events) => notes.filter(note => note.kind !== 'tick')
+    .map(({ kind, beat, length }) => ({ kind, beat, length }));
+  assert.deepEqual(rhythm(border.events), rhythm(battle.events));
+  for (const note of border.events) {
+    if ('hz' in note) assert.ok(TRACKS.sarhad.notes.includes(note.hz));
+  }
+});

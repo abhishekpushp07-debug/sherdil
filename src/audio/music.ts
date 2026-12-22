@@ -79,6 +79,16 @@ function battlePlucks(notes: readonly number[], rng: Rng): NoteEvent[] {
   return events;
 }
 
+function battle(notes: readonly number[], rng: Rng, withTicks: boolean): NoteEvent[] {
+  const events = [...battleRhythm(notes), ...battlePlucks(notes, rng)];
+  if (withTicks) {
+    for (let beat = 0; beat < LOOP_BEATS; beat += 0.5) {
+      events.push({ kind: 'tick', beat, length: 0.12, strength: beat % 1 === 0 ? 0.7 : 0.48 });
+    }
+  }
+  return events;
+}
+
 function raat(notes: readonly number[], rng: Rng): NoteEvent[] {
   const events: NoteEvent[] = [];
   const pulse = [0, 0, 2, 1] as const;
@@ -92,13 +102,14 @@ function raat(notes: readonly number[], rng: Rng): NoteEvent[] {
   return events;
 }
 
-export function makeLoop(name: 'chowki' | 'ladai' | 'raat', seed: number): MusicLoop {
+export function makeLoop(name: 'chowki' | 'ladai' | 'raat' | 'sarhad', seed: number): MusicLoop {
   const { notes } = TRACKS[name];
   const rng = rngNew(seed);
   let events: NoteEvent[];
   switch (name) {
     case 'chowki': events = chowki(notes, rng); break;
-    case 'ladai': events = [...battleRhythm(notes), ...battlePlucks(notes, rng)]; break;
+    case 'ladai':
+    case 'sarhad': events = battle(notes, rng, name === 'sarhad'); break;
     case 'raat': events = raat(notes, rng); break;
   }
   events.sort((a, b) => a.beat - b.beat);
