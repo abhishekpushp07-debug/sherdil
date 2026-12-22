@@ -26,26 +26,26 @@ class SizeTest {
         for (at in listOf(HEADER_SIZE_AT, PAYLOAD_SIZE_AT)) {
             val right = saved.intAt(at)
             for (wrong in listOf(Int.MIN_VALUE, -1, 0, right - 1, right + 1, Int.MAX_VALUE)) {
-                assertDamaged(saved.withInt(at, wrong), "Length $wrong instead of $right")
+                assertDamaged(saved.withInt(at, wrong).resealed(), "Length $wrong instead of $right")
             }
         }
-        assertDamaged(saved + 0, "One byte too many")
+        assertDamaged((saved + 0).resealed(), "One byte too many")
         // Together these two overflow back to the right sum.
         val header = saved.intAt(HEADER_SIZE_AT)
         val payload = saved.intAt(PAYLOAD_SIZE_AT)
-        assertDamaged(saved.withInt(HEADER_SIZE_AT, header + Int.MIN_VALUE).withInt(PAYLOAD_SIZE_AT, payload + Int.MIN_VALUE), "Two wrong lengths")
+        assertDamaged(saved.withInt(HEADER_SIZE_AT, header + Int.MIN_VALUE).withInt(PAYLOAD_SIZE_AT, payload + Int.MIN_VALUE).resealed(), "Two wrong lengths")
     }
 
     @Test
     fun `Size · a huge count inside the header is refused before it can claim memory`() {
         val scenarioLength = HEADER_AT + 4
-        assertDamaged(saved.withInt(scenarioLength, Int.MAX_VALUE), "A scenario name of two gigabytes")
+        assertDamaged(saved.withInt(scenarioLength, Int.MAX_VALUE).resealed(), "A scenario name of two gigabytes")
     }
 
     @Test
     fun `Size · a save larger than the limit is refused although its lengths match`() {
         val extra = Records.MAX_BYTES + 1 - saved.size
-        val huge = saved.copyOf(Records.MAX_BYTES + 1).withInt(PAYLOAD_SIZE_AT, saved.intAt(PAYLOAD_SIZE_AT) + extra)
+        val huge = saved.copyOf(Records.MAX_BYTES + 1).withInt(PAYLOAD_SIZE_AT, saved.intAt(PAYLOAD_SIZE_AT) + extra).resealed()
         val reading = untouched.read(huge)
         assertContains(assertIs<Reading.Damaged>(reading).reason, "too large")
     }

@@ -28,13 +28,13 @@ class HeaderTest {
 
     @Test
     fun `Header · a scenario this game does not have is reported by its name`() {
-        val reading = records().read(saved.withText("range", "rangx"))
+        val reading = records().read(saved.withText("range", "rangx").resealed())
         assertContains(assertIs<Reading.Unsupported>(reading).reason, "rangx")
     }
 
     @Test
     fun `Header · an unknown difficulty is damage and not a crash`() {
-        val reading = records().read(saved.withText("COMMANDO", "COMMANDX"))
+        val reading = records().read(saved.withText("COMMANDO", "COMMANDX").resealed())
         assertContains(assertIs<Reading.Damaged>(reading).reason, "COMMANDX")
     }
 

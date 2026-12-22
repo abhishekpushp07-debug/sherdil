@@ -83,8 +83,8 @@ class PlayableTest {
         val saved = records.save(played(ticks = 3))
         val at = String(saved, Charsets.ISO_8859_1).indexOf("MM556") + "MM556".length
         check(saved.intAt(at) == 90)
-        assertContains(assertIs<Reading.Damaged>(records.read(saved.withInt(at, 151))).reason, "MM556")
-        assertIs<Reading.Damaged>(records.read(saved.withInt(at, -1)))
+        assertContains(assertIs<Reading.Damaged>(records.read(saved.withInt(at, 151).resealed())).reason, "MM556")
+        assertIs<Reading.Damaged>(records.read(saved.withInt(at, -1).resealed()))
     }
 
     @Test
@@ -105,8 +105,8 @@ class PlayableTest {
         val saved = records.save(busyWorld())
         var opened = 0
         assertTimeoutPreemptively(Duration.ofSeconds(60)) {
-            for (at in HEADER_AT until saved.size) for (flip in listOf(0x01, 0x40, 0x80, 0xff)) {
-                val bytes = saved.copyOf().also { it[at] = (it[at].toInt() xor flip).toByte() }
+            for (at in HEADER_AT until saved.size - CHECKSUM_BYTES) for (flip in listOf(0x01, 0x40, 0x80, 0xff)) {
+                val bytes = saved.copyOf().also { it[at] = (it[at].toInt() xor flip).toByte() }.resealed()
                 val reading = records.read(bytes)
                 if (reading !is Reading.Opened) continue
                 opened++

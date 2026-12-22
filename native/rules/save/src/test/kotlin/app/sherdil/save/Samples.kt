@@ -20,6 +20,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.scenarios.range
 import java.nio.ByteBuffer
+import java.util.zip.CRC32
 import kotlin.test.assertIs
 import kotlin.test.fail
 
@@ -47,6 +48,7 @@ const val FORMAT_AT = 4
 const val HEADER_SIZE_AT = 8
 const val PAYLOAD_SIZE_AT = 12
 const val HEADER_AT = 16
+const val CHECKSUM_BYTES = 4
 
 /** Range, a few seconds in, with something of every kind that does not start there. */
 fun busyWorld(): World = played(ticks = 40).also { world ->
@@ -67,4 +69,10 @@ fun busyWorld(): World = played(ticks = 40).also { world ->
 fun Records.opened(bytes: ByteArray): Reading.Opened = when (val reading = read(bytes)) {
     is Reading.Opened -> reading
     else -> fail("The save did not open: $reading")
+}
+
+/** Puts the right checksum under changed bytes, as a bug in the game would and a bad disk would not. */
+fun ByteArray.resealed(): ByteArray {
+    val end = size - CHECKSUM_BYTES
+    return withInt(end, CRC32().also { it.update(this, 0, end) }.value.toInt())
 }
