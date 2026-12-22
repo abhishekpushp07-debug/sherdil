@@ -1,5 +1,7 @@
+import { MISSIONS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
 import type { Reward, RunResult } from '../core/types.ts';
+import { starGoals } from './brief.ts';
 import { clockText, numberText } from './format.ts';
 
 type ResultFacts = Readonly<Pick<RunResult, 'mission' | 'seconds' | 'kills' | 'damageTaken'>>;
@@ -63,4 +65,18 @@ export function rewardLine(reward: Reward, alreadyWon: boolean): readonly string
     case 'mode': return ['menu.endless'];
     case 'coins': return null;
   }
+}
+
+type PreviousBest = Readonly<{ seconds: number | null; kills: number | null }>;
+type RecordRun = Readonly<Pick<RunResult, 'mission' | 'seconds' | 'kills' | 'won'>>;
+
+export function newBest(previous: PreviousBest | null | undefined, run: RecordRun): 'seconds' | 'kills' | null {
+  const mission = MISSIONS.find(({ id }) => id === run.mission);
+  if (!mission) return null;
+  const beforeSeconds = previous?.seconds ?? 0;
+  const firstWin = run.won && beforeSeconds <= 0;
+  if (starGoals(mission)[1].kind === 'kills') {
+    return firstWin || run.kills > (previous?.kills ?? 0) ? 'kills' : null;
+  }
+  return run.won && (firstWin || run.seconds < beforeSeconds) ? 'seconds' : null;
 }

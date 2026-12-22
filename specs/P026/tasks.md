@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.18 [SOL] [T1] Set the lost screen buttons (repaired)
 - [x] P026.19 [SOL] [T1] Draw the lost screen (repaired)
 - [x] P026.20 [SOL] [T5] Show the lost screen after a loss (repaired)
-- [ ] P026.21 [SOL] [T1] Spot a new best result
+- [x] P026.21 [SOL] [T1] Spot a new best result
 - [ ] P026.22 [SOL] [T5] Show the best-ever marker
 - [ ] P026.23 [SOL] [T1] Count first-time stars
 - [ ] P026.24 [SOL] [T5] Show the first-time star bonus

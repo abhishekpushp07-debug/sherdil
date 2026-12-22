@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsShown, resultView, rewardLine, starCues, starsShown, statRows } from '../../src/app/results.ts';
-import { missionById } from '../../src/core/data/missions.ts';
+import { coinsShown, newBest, resultView, rewardLine, starCues, starsShown, statRows } from '../../src/app/results.ts';
+import { ENDLESS, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
@@ -69,4 +69,20 @@ test('results: reward line shows only on a first win', () => {
   }
   assert.equal(rewardLine(missionById(11).reward, false), null);
   assert.equal(rewardLine(missionById(1).reward, true), null);
+});
+
+test('results: a new best beats the saved time or kills', () => {
+  assert.equal(newBest(null, won), 'kills');
+  assert.equal(newBest({ seconds: 0, kills: 390 }, won), 'kills');
+  assert.equal(newBest({ seconds: 180, kills: 340 }, won), 'kills');
+  assert.equal(newBest({ seconds: 180, kills: 340 }, { ...won, mission: 6, won: false }), 'kills');
+  assert.equal(newBest({ seconds: 180, kills: 360 }, won), null);
+  assert.equal(newBest({ seconds: 180, kills: 350 }, won), null);
+
+  const delivery = { ...won, mission: 2 };
+  assert.equal(newBest(undefined, delivery), 'seconds');
+  assert.equal(newBest({ seconds: 70, kills: 340 }, delivery), 'seconds');
+  assert.equal(newBest({ seconds: 60, kills: 340 }, delivery), null);
+  assert.equal(newBest({ seconds: 70, kills: 340 }, { ...delivery, won: false }), null);
+  assert.equal(newBest(undefined, { ...won, mission: ENDLESS.id, won: false }), null);
 });
