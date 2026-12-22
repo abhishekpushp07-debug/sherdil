@@ -97,3 +97,33 @@ export function drawCoins(c: Ctx, area: Area, label: string, amount: number): vo
   fit(c, String(amount), x + w - 24, at, w * .34, 48, GOLD, 'right', true);
   c.restore();
 }
+
+function tipLines(c: Ctx, copy: string, width: number, size: number): string[] {
+  if (measure(c, copy, size, false) <= width) return [copy];
+
+  // Use a word break near the middle so both baselines have a similar length.
+  const middle = Math.floor(copy.length / 2);
+  const left = copy.lastIndexOf(' ', middle), right = copy.indexOf(' ', middle);
+  const split = left < 0 ? right : right < 0 || middle - left <= right - middle ? left : right;
+  return split < 0 ? [copy] : [copy.slice(0, split), copy.slice(split + 1)];
+}
+
+export function drawLost(c: Ctx, { stats, tip }: { stats: Area; tip: Area }, rows: readonly Row[], tipText: string): void {
+  drawStatRows(c, stats, rows);
+  const copy = tipText.trim().replace(/\s+/g, ' ');
+  if (!copy) return;
+
+  const width = tip.w - 48;
+  const size = Math.min(28, tip.h * .32);
+  const centre = tip.x + tip.w / 2;
+  c.save();
+  panel(c, tip, '#213443e8', '#586c76');
+  const lines = tipLines(c, copy, width, size);
+  const longest = Math.max(...lines.map(value => measure(c, value, size, false)));
+  const fitted = size * Math.min(1, width / longest);
+  const step = tip.h * .42;
+  lines.forEach((value, i) => {
+    text(c, value, centre, tip.y + tip.h / 2 + (i - (lines.length - 1) / 2) * step, fitted, PAPER, 'center');
+  });
+  c.restore();
+}

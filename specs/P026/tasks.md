@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.16 [SOL] [T1] Pick one tip from what hurt most (repaired)
 - [x] P026.17 [SOL] [T1] Add the six tip lines (repaired)
 - [x] P026.18 [SOL] [T1] Set the lost screen buttons (repaired)
-- [ ] P026.19 [SOL] [T1] Draw the lost screen
+- [x] P026.19 [SOL] [T1] Draw the lost screen (repaired)
 - [ ] P026.20 [SOL] [T5] Show the lost screen after a loss
 - [ ] P026.21 [SOL] [T1] Spot a new best result
 - [ ] P026.22 [SOL] [T5] Show the best-ever marker
@@ -194,7 +194,7 @@ If stuck: A lost view never shows next, even when the mission was won on an earl
 ### P026.19  Draw the lost screen   [SOL] [T1]
 Goal:   The lost screen draws stats, how far and the tip in their boxes.
 Read:   src/render/result.ts, design/screens.json
-Change: src/render/result.ts, test/app/results.test.ts
+Change: src/render/result.ts, test/app/result-paint.test.ts
 Do:     1. Write the test "results: lost screen is written": a fake context gets the rows, a percent row and the tip. 2. Add drawLost(ctx, boxes, rows, tipText) reusing drawStatRows. 3. Wrap the tip to two lines inside its 500 by 80 box. 4. Show how far as one more stat row ending in a percent sign.
 Check:  npm run test:one -- "results: lost screen is"
 Expect: 1 pass, 0 fail

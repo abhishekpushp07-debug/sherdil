@@ -164,3 +164,5 @@ P026.16 | missing file | was: src/app/results.ts, test/app/results.test.ts | now
 P026.17 | missing file | was: src/core/data/strings.ts, test/app/results.test.ts | now: src/core/data/strings.ts, test/app/result-loss.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
 
 P026.18 | missing file | was: src/app/results.ts, design/screens.json, test/app/results.test.ts | now: src/app/result-buttons.ts, test/app/result-buttons.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
+
+P026.19 | missing file | was: src/render/result.ts, test/app/results.test.ts | now: src/render/result.ts, test/app/result-paint.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
