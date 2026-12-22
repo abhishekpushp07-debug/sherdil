@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Box3, MeshStandardMaterial } from 'three';
+import { Box3, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
 import { makePost } from '../../src/render/valley/object-structures.ts';
 
 test('outpost: snow pitches away from the ridge inside the collision circle in one draw', () => {
@@ -79,4 +79,19 @@ test('outpost: packed snow settles into the terrain around a low doorway path', 
     if (z > .67 && y < .001) grounded = true;
   }
   assert.ok(grounded && sill > 0 && sill < .022 && wall > .04);
+});
+
+test('outpost: a worn latch stands clear of the boards and frost catches along the panes', () => {
+  const post = makePost(1,1);
+  const { data } = post.material.map!.image as { data: Uint8Array };
+  let rim = 0, inside = 0;
+  for (let pane = 0; pane < 3; pane++) for (let y = 41; y < 54; y++) {
+    const i = 4*(y*256 + 160 + pane*32);
+    rim += data[i+8]!;
+    inside += data[i+64]!;
+  }
+  assert.ok(rim > inside*1.62);
+  const front = new Raycaster(new Vector3(-.186,.399,.8),new Vector3(0,0,-1));
+  const [lever] = front.intersectObject(post);
+  assert.ok(lever && lever.point.z > .643);
 });

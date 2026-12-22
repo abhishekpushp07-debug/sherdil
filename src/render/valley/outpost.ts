@@ -1,6 +1,6 @@
 import { BoxGeometry, BufferAttribute, Color, Matrix4, PlaneGeometry } from 'three';
 import { grain as surface, tile } from './land-grain.ts';
-import { block, grain, object, part, type Paint, type Parts } from './object-geometry.ts';
+import { block, grain, link, object, part, type Paint, type Parts } from './object-geometry.ts';
 import { foundation } from './outpost-masonry.ts';
 
 const CEDAR = new Color(0x603b28), SUN = new Color(0xc39060);
@@ -14,13 +14,15 @@ function glazing(x: number, y: number): number {
   const speck = tile(x, y, 64);
   const mist = tile(x, y, 16) + .5 * speck;
   const edge = Math.min(.5 - Math.abs(x * 3 % 1 - .5), .5 - Math.abs(y * 2 % 1 - .5));
-  const ice = Math.max(0, 1 - edge * 6 + (mist - .6) * .7);
+  // Condensation freezes against the cold spacers first. Grow the thicker
+  // fringe at the sill, leaving the reflected tree line clear in the centre.
+  const ice = Math.min(1, Math.max(0, 1.14 - edge * 4.85 + (mist - .8) * .82 - .23*y));
   const ridge = .45 + .15 * Math.sin(4 * x - 1.5) + .15 * tile(x, 0, 8);
   const branches = Math.abs(x * 13 % 1 - .5) * (1.7 + .4 * Math.sin(y * 147));
   const pine = (1 - branches) * (.05 + .18 * tile(x, .1, 16));
   const sky = Math.min(1, Math.max(0, (y - ridge - pine) * 48));
   const reflection = .075 + .115 * mist + .66 * sky + .1 * Math.sin(6 * y);
-  return reflection + ice * .4 + .07 * speck;
+  return reflection * (1 - .87*ice) + ice*.91 + .07*speck;
 }
 
 // A continuous snow sheet over the ridge. Roll the last two rows back
@@ -135,7 +137,9 @@ export function makePost(radius: number, seed: number) {
   block(parts, [.41, .817, .055], [-.246, .41, .565], '#251f19');
   for (let i = 0; i < 5; i++) block(upright, [.062, .733, .029], [-.38 + .067 * i, .378, .594], wood);
   for (const y of [.14, .627]) block(parts, [.347, .048, .022], [-.24, y, .614], frame);
-  block(parts, [.04, .036, .044], [-.127, .406, .623], '#c2a46c');
+  block(parts, [.044, .105, .013], [-.127, .406, .615], '#383537');
+  link(parts, [-.127,.406,.617], [-.127,.406,.643], .014, '#73604a', 5);
+  link(parts, [-.124,.406,.643], [-.204,.397,.645], .009, '#bb9b66', 5);
   const brace = new BoxGeometry(.047, .439, .022);
   brace.applyMatrix4(new Matrix4().makeShear(0, 0, .64, 0, 0, 0));
   part(upright, brace.translate(-.24, .3835, .614), trim);
