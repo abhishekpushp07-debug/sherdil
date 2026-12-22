@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P068.01 [SOL] [T1] Check the mission record
 - [x] P068.02 [SOL] [T1] Check the map is fair
 - [x] P068.03 [SOL] [T1] Test the goal rule here
-- [ ] P068.04 [SOL] [T1] Test the weather here
+- [x] P068.04 [SOL] [T1] Test the weather here
 - [ ] P068.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P068.06 [SOL] [T1] Test crates and radio times
 - [ ] P068.07 [SOL] [T1] Check the four strings
