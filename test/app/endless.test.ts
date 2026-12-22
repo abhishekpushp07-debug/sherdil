@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEndlessController, lobbyView, offerList } from '../../src/app/endless.ts';
+import { endlessOpen } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { VIEW } from '../../src/core/data/arsenal.ts';
@@ -51,4 +52,12 @@ test('endless: lobby lists the unlocked loadout', () => {
   assert.equal(unlocked.length, 14);
   assert.ok(unlocked.includes('card.jacket') && unlocked.includes('card.saathi.medic'));
   for (const key of unlocked) assert.ok(labels.includes(cardName(STRINGS[key]![2])), key);
+});
+
+test('endless: opens only after mission 10', () => {
+  const save = newSave();
+  assert.equal(endlessOpen(save), false);
+  for (let mission = 1; mission < 10; mission++) save.stars[mission] = 3;
+  assert.equal(endlessOpen(save), false);
+  assert.equal(endlessOpen({ ...save, stars: { ...save.stars, 10: 1 } }), true);
 });
