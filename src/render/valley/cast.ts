@@ -65,14 +65,20 @@ export function cast() {
       if (!ids.has(e.id)) continue;
       const actor = member(e.id, roleFor(e.kind));
       if (actor.motion) {
-        actor.motion.place(w.tick, e.pos, e.face, e.cd);
+        const aim = e.aimAt;
+        const face = aim && (aim.x !== e.pos.x || aim.y !== e.pos.y)
+          ? Math.atan2(aim.y - e.pos.y, aim.x - e.pos.x) : e.face;
+        actor.motion.place(w.tick, e.pos, face, e.cd, false, true, 'aim');
         actor.root.scale.setScalar(e.kind === 'boss' ? 1.14 : e.kind === 'tez' ? 0.94 : 1);
       } else {
         actor.root.position.set(e.pos.x / METRE, e.kind === 'drone' ? 0.12 * Math.sin(w.tick * 0.18) : 0, e.pos.y / METRE);
         actor.root.rotation.y = yaw(e.face);
       }
     }
-    w.saathi.forEach((s, i) => member(-i - 1, 'ally').motion!.place(w.tick, s.pos, w.p.face, s.cd));
+    for (let i = 0; i < w.saathi.length; i++) {
+      const ally = w.saathi[i]!;
+      member(-i - 1, 'ally').motion!.place(w.tick, ally.pos, w.p.face, ally.cd, false, true, 'aim');
+    }
   }
   return { root, update };
 }

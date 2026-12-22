@@ -20,7 +20,10 @@ export function performer(figure: Figure, offset = 0) {
     travelX = travelSpeed = 0;
     travelZ = -1;
   }
-  function place(tick: number, pos: Vec, face: number, cd: number, carrying = false, travelHeading = false): void {
+  function place(
+    tick: number, pos: Vec, face: number, cd: number, carrying = false,
+    travelGait = false, turnMode: 'travel' | 'aim' = 'travel',
+  ): void {
     if (tick === last) return;
     const x = pos.x / METRE, z = pos.y / METRE;
     const dx = x - root.position.x, dz = z - root.position.z;
@@ -32,14 +35,14 @@ export function performer(figure: Figure, offset = 0) {
     if (cd > 0.1 && cd > cooldown) lastFire = tick;
     const since = (tick - lastFire) * DT;
     const recoil = Math.max(0, 1 - since / 0.16);
-    const direction = travelHeading && moving && since > 0.35 ? Math.atan2(dz, dx) : face;
+    const direction = travelGait && turnMode === 'travel' && moving && since > 0.35 ? Math.atan2(dz, dx) : face;
     const turn = yaw(direction) - root.rotation.y;
     root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (elapsed ? Math.min(1, 20 * elapsed) : 1);
     root.position.set(x, 0, z);
     const response = Math.min(1, elapsed * 14);
     run += (speed - run) * response;
     if (run < 0.01) run = 0;
-    if (travelHeading) {
+    if (travelGait) {
       gait ??= { phase: 0, cycleLength: 0, stance: 0.53, x: 0, z: -1, blend: 0 };
       if (moving) {
         const redirect = travelSpeed > 0 ? response : 1;

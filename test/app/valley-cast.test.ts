@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Vector3 } from 'three';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
@@ -44,4 +45,49 @@ test('valley cast reveals actors only inside live night vision, including flare 
   w.goal.flare = 0;
   crowd.update(w);
   assert.equal(crowd.root.getObjectByName(name)?.visible, false);
+});
+
+test('valley cast keeps aim steady while ally and foe feet follow sideways or backward travel', () => {
+  const w = world(1);
+  const crowd = cast();
+  const ally = { kind: 'rifle' as const, pos: { x: 700, y: 930 }, cd: 0 };
+  w.saathi.push(ally);
+  w.tick = 1;
+  const sniper = spawn(w, 'sniper', { x: 530, y: 920 }, Math.PI / 2, false);
+  const aim = { x: sniper.pos.x, y: sniper.pos.y - 100 };
+  sniper.aimAt = aim;
+  crowd.update(w);
+
+  const actors = [crowd.root.getObjectByName('ally--1')!, crowd.root.getObjectByName('foe-' + sniper.id)!];
+  const tracks = actors.map((actor) => ({
+    contacts: 0, slip: 0,
+    feet: ['left.foot', 'right.foot'].map((name) => ({
+      bone: actor.getObjectByName(name)!, before: new Vector3(), after: new Vector3(),
+    })),
+  }));
+  for (let tick = 0; tick < 52; tick++) {
+    w.tick++;
+    ally.pos.x += 5;
+    sniper.pos.y += 55 / 30;
+    crowd.update(w);
+    for (const [index, actor] of actors.entries()) {
+      assert.ok(Math.abs(actor.rotation.y) < 1e-6);
+      const track = tracks[index]!;
+      for (const { bone, before, after } of track.feet) {
+        bone.getWorldPosition(after);
+        if (tick > 10 && before.y <= 0.08001 && after.y <= 0.08001) {
+          track.contacts++;
+          track.slip += Math.hypot(after.x - before.x, after.z - before.z);
+        }
+        before.copy(after);
+      }
+    }
+  }
+
+  for (const { contacts, slip } of tracks) {
+    assert.ok(contacts >= 10);
+    assert.ok(slip / contacts < 0.024, `mean planted-foot drift ${slip / contacts} m`);
+  }
+  assert.equal(sniper.aimAt, aim);
+  assert.equal(sniper.face, Math.PI / 2);
 });
