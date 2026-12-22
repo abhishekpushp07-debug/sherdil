@@ -92,3 +92,9 @@ export function hitTest(screen: ScreenDef, x: number, y: number): string | null 
   }
   return null;
 }
+
+export function pressScale(elapsedMs: number): number {
+  const duration = 120;
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0 || elapsedMs >= duration) return 1;
+  return 1 - 0.05 * Math.sin(Math.PI * elapsedMs / duration) ** 2;
+}

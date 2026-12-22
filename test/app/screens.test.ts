@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hitTest, loadScreens, SCREENS, type ScreenDef } from '../../src/app/screens.ts';
+import { hitTest, loadScreens, pressScale, SCREENS, type ScreenDef } from '../../src/app/screens.ts';
 
 const element = { kind: 'panel', x: 20, y: 60, w: 320, h: 200, content: 'Valley view' };
 const screen = { id: 'title', title: 'Sherdil', how: 'Open the mission list from the title.', elements: [element] };
@@ -56,4 +56,11 @@ test('screens: a touch inside a button returns its id', () => {
   assert.equal(hitTest(page, 120, 330), 'missions');
   assert.equal(hitTest(page, 120, 600), null);
   assert.equal(hitTest(page, 10, 650), null);
+});
+
+test('screens: press dips and recovers', () => {
+  for (const elapsed of [-1, 0, 120, 200, NaN, Infinity]) assert.equal(pressScale(elapsed), 1);
+  assert.equal(pressScale(60), 0.95);
+  assert.ok(pressScale(30) > pressScale(60) && pressScale(30) < 1);
+  assert.ok(Math.abs(pressScale(30) - pressScale(90)) < 1e-12);
 });
