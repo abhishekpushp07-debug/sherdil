@@ -401,3 +401,5 @@ P046.14 | wrong fact | The tip selector is in result-loss.ts and retains the sam
 P047.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.top. Validate all three shipped strings without duplicating the key.
 
 P047.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
+
+P047.16 | wrong fact | The design contains top_30 for 30 gun crews and 200 coins. Verify the published row without changing rewards.

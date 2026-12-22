@@ -237,3 +237,4 @@ test('medals: tez medals', () => checkKillMedal('tez_300', /\b300\s+runners?\b/i
 test('medals: bhaari medals', () => checkKillMedal('bhaari_100', /\b100\s+heavies\b/i, 200));
 test('medals: bunker medals', () => checkKillMedal('bunker_20', /\b20\s+bunkers?\b/i, 300));
 test('medals: sniper medals', () => checkKillMedal('sniper_50', /\b50\s+snipers?\b/i, 200));
+test('medals: top medals', () => checkKillMedal('top_30', /\b30\s+gun crews?\b/i, 200));

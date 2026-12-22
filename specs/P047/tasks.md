@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P047.13 [SOL] [T1] Write its first-sight line (repaired)
 - [x] P047.14 [SOL] [T1] Test its tip on the lose screen
 - [x] P047.15 [SOL] [T1] Count it in the save
-- [ ] P047.16 [SOL] [T1] Check the medals that count it
+- [x] P047.16 [SOL] [T1] Check the medals that count it
 - [ ] P047.17 [SOL] [T1] Test where it appears
 - [ ] P047.18 [SOL] [T1] Test that the bot avoids it
 - [ ] P047.19 [ASTRA] [T5] Bench two hundred of them
@@ -167,7 +167,7 @@ If stuck: Totals are added at mission end, win or lose.
 Goal:   A test proves no medal in the table counts the Top Wala, so nobody adds one by accident.
 Read:   design/medals.json
 Change: test/rules/design.test.ts
-Do:     1. Write the test "medals: top medals". 2. Read design/medals.json in the test. 3. Assert no how line mentions this enemy by any of its names. 4. Do not write medal logic here: earning medals is built and tested in phase 81.
+Do:     1. Write the test "medals: top medals". 2. Read design/medals.json in the test. 3. Verify the authored medal top_30 for 30 gun crews and 200 coins. 4. Do not write medal logic here: earning medals is built and tested in phase 81.
 Check:  npm run test:one -- "medals: top medals"
 Expect: 1 pass, 0 fail
 If stuck: This pocket checks the table only; the counting code comes later.
