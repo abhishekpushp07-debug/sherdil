@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, still, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(2);
 
@@ -40,3 +40,5 @@ test('m2: goal', () => {
 test('m2: weather', () => assertClearWeather(mission));
 
 test('m2: first arrivals', () => assertFirstArrivals(mission));
+
+test('m2: crates and radio', () => assertMissionSchedule(mission, [['hawai', 90]], [1, 75]));

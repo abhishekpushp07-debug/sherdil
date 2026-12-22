@@ -8,7 +8,7 @@ import { expectedLoadout } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
-import type { EnemyKind, Input, MissionDef } from '../../src/core/types.ts';
+import type { EnemyKind, Input, MissionDef, PickupKind } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   missions: MissionDef[];
@@ -89,4 +89,34 @@ export function assertMissionStrings(id: number): void {
       if (suffix === 'start' || suffix === 'mid') assert.ok([...text].length <= 60, key);
     }
   }
+}
+
+type Scheduled<T> = readonly [name: T, seconds: number];
+
+export function assertMissionSchedule(
+  mission: MissionDef, crates: readonly Scheduled<PickupKind>[], radioAt: readonly [start: number, mid: number],
+): void {
+  const w = worldWithoutWaves(mission);
+  const seen = new Set(w.pickups);
+  const cratesSeen: Scheduled<PickupKind>[] = [];
+  const radioSeen: Scheduled<string>[] = [];
+  const deadline = Math.round((Math.max(...radioAt, ...crates.map(([, t]) => t)) + 1) / DT);
+  for (let tick = 1; tick <= deadline; tick++) {
+    step(w, still);
+    for (const pickup of w.pickups) {
+      if (pickup.kind === 'josh' || seen.has(pickup)) continue;
+      seen.add(pickup);
+      cratesSeen.push([pickup.kind, w.tick * DT]);
+    }
+    for (const event of w.events) if (event.type === 'radio') radioSeen.push([event.key, w.tick * DT]);
+  }
+  assert.equal(w.tick, deadline);
+  function assertTimes<T>(actual: readonly Scheduled<T>[], expected: readonly Scheduled<T>[]) {
+    assert.deepEqual(actual.map(([name]) => name), expected.map(([name]) => name));
+    for (const [i, [name, seconds]] of expected.entries()) {
+      assert.ok(Math.abs(actual[i]![1] - seconds) <= DT + 1e-8, `mission ${mission.id}: ${String(name)} at ${actual[i]![1]}s, expected ${seconds}s`);
+    }
+  }
+  assertTimes(cratesSeen, crates);
+  assertTimes(radioSeen, [[`m${mission.id}.start`, radioAt[0]], [`m${mission.id}.mid`, radioAt[1]]]);
 }

@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P053.03 [SOL] [T1] Test the goal rule here
 - [x] P053.04 [SOL] [T1] Test that the weather is clear
 - [x] P053.05 [SOL] [T1] Test the first ten seconds of arrivals (repaired)
-- [ ] P053.06 [SOL] [T1] Test crates and radio times
+- [x] P053.06 [SOL] [T1] Test crates and radio times (repaired)
 - [ ] P053.07 [SOL] [T1] Check the four strings
 - [ ] P053.08 [SOL] [T1] Test the brief for this mission
 - [ ] P053.09 [SOL] [T1] Test the stars here
@@ -76,7 +76,7 @@ If stuck: Warm-up makes the first 40 seconds slower than the written rate.
 ### P053.06  Test crates and radio times   [SOL] [T1]
 Goal:   A test proves crates land and radio lines play at their written seconds.
 Read:   src/core/goals.ts
-Change: test/rules/mission-02.test.ts
+Change: test/rules/mission-01.test.ts, test/rules/mission-02.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m2: crates and radio". 2. Run with huge health and an empty input; note the second each new non-josh pick-up appears in world.pickups and each radio event fires. 3. Assert crates at 90 s and radio at 1, 75 s, within one tick.
 Check:  npm run test:one -- "m2: crates and radio"
 Expect: 1 pass, 0 fail
