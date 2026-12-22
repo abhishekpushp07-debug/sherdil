@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P047.03 [SOL] [T1] Test: it drops a shell on where the soldier
 - [x] P047.04 [SOL] [T1] Test: it hurts only inside the circle
 - [x] P047.05 [SOL] [T1] Test its third rule
-- [ ] P047.06 [SOL] [T1] Test what it leaves behind
+- [x] P047.06 [SOL] [T1] Test what it leaves behind
 - [ ] P047.07 [SOL] [T1] Test it against rocks and wire
 - [ ] P047.08 [SOL] [T1] Test the crowd rule
 - [ ] P047.09 [SOL] [T5] Make it readable without colour
