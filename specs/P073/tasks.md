@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P073.01 [SOL] [T1] Time the flag scene
+- [x] P073.01 [SOL] [T1] Time the flag scene
 - [ ] P073.02 [SOL] [T1] Walk the soldier to the top
 - [ ] P073.03 [SOL] [T5] Draw the peak scene
 - [ ] P073.04 [SOL] [T5] Raise the pole and unfold the flag
