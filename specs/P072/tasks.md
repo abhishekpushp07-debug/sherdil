@@ -22,7 +22,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.18 [ASTRA] [T1] Let the commander arrive on a full field
 - [x] P072.19 [SOL] [T1] Test the wave interval tier table (repaired)
 - [x] P072.20 [SOL] [T1] Test that power crates cycle (repaired)
-- [ ] P072.21 [SOL] [T1] Write the endless baseline tool
+- [x] P072.21 [SOL] [T1] Write the endless baseline tool
 - [ ] P072.22 [SOL] [T5] Record the bot baseline in the docs
 - [ ] P072.23 [SOL] [T1] Choose the music track by run time
 - [ ] P072.24 [SOL] [T1] Hand the chosen track to the player
