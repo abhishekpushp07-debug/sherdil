@@ -682,3 +682,5 @@ P059.21 | missing file | Record the explicit no-data outcome in specs/P059/playt
 P059.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-08-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P060.05 | wrong fact | The first export bucket covers [0, 10) seconds, as specified by the 300-step check.
+
+P060.09 | missing file | was test/rules/mission-09.test.ts. Now test/rules/mission-09-results.test.ts. Reuse mission fixtures and keep each named check independent.
