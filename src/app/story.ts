@@ -36,17 +36,35 @@ export type StoryCard = {
   readonly set: StorySet;
   readonly index: number;
   readonly key: StillKey;
+  readonly pressedAt: number | null;
 };
 
 type StoryDone = { readonly kind: 'done'; readonly set: StorySet };
 export type StoryState = StoryCard | StoryDone;
 
 export function startStory(set: StorySet): StoryCard {
-  return { kind: 'card', set, index: 0, key: STORY_SETS[set][0] };
+  return { kind: 'card', set, index: 0, key: STORY_SETS[set][0], pressedAt: null };
 }
 
 export function next({ set, index }: StoryCard): StoryState {
   const following = index + 1;
   const key = STORY_SETS[set][following];
-  return key ? { kind: 'card', set, index: following, key } : { kind: 'done', set };
+  return key ? { kind: 'card', set, index: following, key, pressedAt: null } : { kind: 'done', set };
+}
+
+export const STORY_HOLD_MS = 1_000;
+
+export function press(state: StoryState, nowMs: number): StoryState {
+  if (state.kind === 'done' || state.pressedAt !== null) return state;
+  return { ...state, pressedAt: nowMs };
+}
+
+export function tick(state: StoryState, nowMs: number): StoryDone | null {
+  if (state.kind === 'done' || state.pressedAt === null || nowMs - state.pressedAt < STORY_HOLD_MS) return null;
+  return { kind: 'done', set: state.set };
+}
+
+export function release(state: StoryState, nowMs: number): StoryState {
+  if (state.kind === 'done' || state.pressedAt === null || nowMs < state.pressedAt) return state;
+  return tick(state, nowMs) ?? { ...state, pressedAt: null };
 }

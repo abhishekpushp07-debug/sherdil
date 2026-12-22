@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P019.04 [SOL] [T1] Show one ending after missions 10 and 20
 - [x] P019.05 [SOL] [T1] Remember each set as seen
 - [x] P019.06 [SOL] [T1] Step through cards on tap
-- [ ] P019.07 [SOL] [T1] Skip the set with a one second hold
+- [x] P019.07 [SOL] [T1] Skip the set with a one second hold
 - [ ] P019.08 [SOL] [T1] Keep a hold from also counting as tap
 - [ ] P019.09 [SOL] [T1] Send finger events to the story
 - [ ] P019.10 [SOL] [T5] Draw the still picture in its panel

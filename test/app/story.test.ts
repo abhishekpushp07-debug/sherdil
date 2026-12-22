@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { markStory, next, setFor, startStory, STORY_SETS, type StoryCard, type StoryState } from '../../src/app/story.ts';
+import { markStory, next, press, release, setFor, startStory, STORY_SETS, tick,
+  type StoryCard, type StoryState } from '../../src/app/story.ts';
 import { STILL_KEYS } from '../../src/render/stills.ts';
 
 test('story sets: sizes', () => {
@@ -62,4 +63,16 @@ test('story cards: next', () => {
     assert.equal(previous.index, index);
   }
   assert.deepEqual(state, { kind: 'done', set: 'intro' });
+});
+
+test('story hold: skip all', () => {
+  const held = press(startStory('intro'), 100);
+  assert.equal(tick(held, 1099), null);
+  assert.equal(tick(release(held, 1099), 1100), null);
+
+  const done = tick(held, 1100);
+  assert.ok(done);
+  assert.deepEqual(done, { kind: 'done', set: 'intro' });
+  assert.equal(tick(done, 1200), null);
+  assert.equal(tick(startStory('part2'), 1300), null);
 });
