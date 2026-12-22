@@ -98,6 +98,8 @@ function memberName(code: Token[], i: number): string | undefined {
   return key !== dot ? code[key]?.value : undefined;
 }
 
+const phoneGlobals = new Set(['window', 'document', 'localStorage', 'navigator']);
+
 export function checkSource(path: string, text: string): Violation[] {
   const issues: Violation[] = [];
   const last = new Map<string, number>();
@@ -110,6 +112,9 @@ export function checkSource(path: string, text: string): Violation[] {
   const core = file.startsWith('src/core/');
   const forbidEntropy = file.startsWith('src/') && file !== 'src/platform/entropy.ts';
   const forbidClock = file.startsWith('src/app/') || file.startsWith('src/web/');
+  // The prototype still uses document until phases 11–30 replace its entry point.
+  const forbidPhone = file.startsWith('src/') && !file.startsWith('src/platform/')
+    && !file.startsWith('src/render/') && file !== 'src/web/main.ts';
   const code = tokens(text);
   let angles = 0;
   for (const [i, { value, line }] of code.entries()) {
@@ -121,6 +126,7 @@ export function checkSource(path: string, text: string): Violation[] {
     if ((value === 'class' || value === 'enum') && declaration(code, i)) report(line, value);
     if (forbidEntropy && value === 'crypto' && memberName(code, i) === 'getRandomValues') report(line, 'crypto.getRandomValues');
     if (forbidClock && value === 'Date' && memberName(code, i) === 'now') report(line, 'Date.now');
+    if (forbidPhone && phoneGlobals.has(value)) report(line, value);
     if (!core) continue;
     if (value === 'import' || value === 'export') {
       const spec = specifier(code, i);

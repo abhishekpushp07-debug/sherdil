@@ -180,3 +180,19 @@ test('constitution: one entropy source', () => {
     { path: core, line: 1, rule: 'crypto.getRandomValues' },
   ]);
 });
+
+test('constitution: phone access is fenced', () => {
+  const text = [
+    'window.addEventListener("focus", resume);',
+    'const root = document.body;',
+    'const storage = localStorage;',
+    'const online = globalThis.navigator.onLine;',
+  ].join('\n');
+  const rules = ['window', 'document', 'localStorage', 'navigator'];
+  for (const path of [app, core, 'src/web/menu.ts', 'src/rendering/view.ts', 'src/platform/../menu.ts']) {
+    assert.deepEqual(checkSource(path, text), rules.map((rule, i) => ({ path, line: i + 1, rule })));
+  }
+  for (const path of ['src/platform/store.ts', 'src/render/valley/view.ts', 'src/web/main.ts', 'test/helper.ts']) {
+    assert.deepEqual(checkSource(path, text), []);
+  }
+});
