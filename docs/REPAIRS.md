@@ -1148,3 +1148,5 @@ P082.17 | missing file | Update the existing claim fixture to the typed daily re
 P083.09 | missing file | Check localization in records-screen.test.ts.
 
 P083.13 | missing file | Use the dedicated controller or screen test to verify the board independently.
+
+P083.15 | missing file | Use the dedicated controller or screen test to verify the board independently.

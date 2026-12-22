@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.12 [SOL] [T1] Find the player's rank in the list
 - [x] P083.13 [SOL] [T5] Draw the four tabs (repaired)
 - [x] P083.14 [SOL] [T5] Draw the mission picker
-- [ ] P083.15 [SOL] [T5] Draw rank, name and value rows
+- [x] P083.15 [SOL] [T5] Draw rank, name and value rows (repaired)
 - [ ] P083.16 [SOL] [T5] Pin the player's own row
 - [ ] P083.17 [SOL] [T1] Show the offline note with its time
 - [ ] P083.18 [SOL] [T1] Refresh on open and ignore late answers
@@ -158,7 +158,7 @@ If stuck: Mission names already have string keys; do not add new ones.
 ### P083.15  Draw rank, name and value rows   [SOL] [T5]
 Goal:   The list shows one row per record with three aligned columns.
 Read:   src/app/records-screen.ts, src/app/records.ts, src/platform/net.ts
-Change: src/app/records-screen.ts, src/web/main.ts
+Change: src/app/records-screen.ts, test/app/records-screen.test.ts
 Do:     1. Draw rank at left, name in the middle and formatted value at right. 2. Fit as many rows as the list box holds and scroll by dragging, forwarding pointer moves from main.ts. 3. Show the empty text when there are no rows. 4. Clip drawing to the list box.
 Check:  LOOK: open out/sher-choti.html with a temporary fake list of 50 rows, and see rank, name and value columns.
 Expect: rows scroll and stay inside the box

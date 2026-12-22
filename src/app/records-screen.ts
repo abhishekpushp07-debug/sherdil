@@ -1,9 +1,12 @@
+import { clamp } from '../core/geom.ts';
 import type { BoardRow } from '../platform/net.ts';
+import type { PagePointer } from '../platform/page.ts';
+import { formatNumber } from '../render/comfort.ts';
 import { NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { fitText } from './fitText.ts';
-import { BOARD_CHOICES, BOARD_TABS, type BoardChoice, type BoardTab } from './records.ts';
+import { BOARD_CHOICES, BOARD_TABS, formatValue, type BoardChoice, type BoardTab } from './records.ts';
 import { SCREENS, type Box } from './screens.ts';
 
 type Label = (key: string) => string;
@@ -36,6 +39,11 @@ const tabArea = area('4 tabs');
 const picker = area('mission picker');
 const leftPicker = { x: picker.x, y: picker.y, w: 62, h: picker.h };
 const rightPicker = { ...leftPicker, x: picker.x + picker.w - leftPicker.w };
+export const RECORD_LIST_BOX = area('rows: rank, name, value');
+const listRows = { ...RECORD_LIST_BOX, y: RECORD_LIST_BOX.y + 65, h: RECORD_LIST_BOX.h - 65 };
+const rowHeight = 59;
+const muted = '#bed0d9';
+const gold = '#f2cf98';
 const tabGap = 8;
 const tabWidth = (tabArea.w - tabGap * (BOARD_TABS.length - 1)) / BOARD_TABS.length;
 const tabs = BOARD_TABS.map((tab, i) => ({
@@ -49,6 +57,31 @@ export function recordsScreenNew(): RecordsScreenState {
     offset: 0,
     drag: null,
   };
+}
+
+function contains(bounds: Box, x: number, y: number): boolean {
+  return x >= bounds.x && x < bounds.x + bounds.w && y >= bounds.y && y < bounds.y + bounds.h;
+}
+
+function maxScroll(rowCount: number): number {
+  return Math.max(0, rowCount * rowHeight - listRows.h);
+}
+
+export function recordsScroll(state: RecordsScreenState, delta: number, rowCount: number): RecordsScreenState {
+  if (!Number.isFinite(delta)) return state;
+  const offset = clamp(state.offset + delta, 0, maxScroll(rowCount));
+  return offset === state.offset ? state : { ...state, offset };
+}
+
+export function recordsPointer(state: RecordsScreenState, event: PagePointer, rowCount: number): RecordsScreenState {
+  const { id, x, y, kind } = event;
+  if (kind === 'down') {
+    return !state.drag && contains(RECORD_LIST_BOX, x, y) ? { ...state, drag: { id, y } } : state;
+  }
+  if (!state.drag || state.drag.id !== id) return state;
+  if (kind === 'cancel') return { ...state, drag: null };
+  const next = recordsScroll(state, state.drag.y - y, rowCount);
+  return { ...next, drag: kind === 'up' ? null : { id, y } };
 }
 
 function label(c: Ctx, value: string, bounds: Box, base: number, color: string, align: 'left' | 'right' | 'center' = 'center'): void {
@@ -100,7 +133,51 @@ function drawPicker(c: Ctx, state: RecordsScreenState, t: Label): void {
   label(c, t(key), { x: picker.x + 74, y: picker.y, w: picker.w - 148, h: picker.h }, 29, PAPER);
 }
 
-export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, _view: RecordsBoardView, _own: OwnRecord, t: Label,
+type NumberStyle = NonNullable<RecordsScreenOptions['numbers']>;
+function recordLine(c: Ctx, row: OwnRecord, tab: BoardTab, y: number, numbers: NumberStyle): void {
+  const { x, w } = RECORD_LIST_BOX;
+  const rank = row.place === null ? '—' : formatNumber(row.place, numbers);
+  const value = row.value === null ? '—' : formatNumber(formatValue(tab, row.value), numbers);
+  label(c, rank, { x: x + 10, y, w: 90, h: 44 }, 22, gold);
+  label(c, row.name, { x: x + 111, y, w: w - 300, h: 44 }, 25, PAPER, 'left');
+  label(c, value, { x: x + w - 170, y, w: 148, h: 44 }, 25, PAPER, 'right');
+}
+
+function drawRows(c: Ctx, state: RecordsScreenState, view: RecordsBoardView, t: Label, numbers: NumberStyle): void {
+  const { x, y, w, h } = RECORD_LIST_BOX;
+  box(c, x, y, w, h, '#122b3aea', '#638090', 11);
+  if (!view.rows.length) {
+    const key = view.source === 'loading' ? 'records.loading' : 'records.noRows';
+    label(c, t(key), { x: x + 30, y: y + 84, w: w - 60, h: 78 }, 26, muted);
+    return;
+  }
+  const offset = clamp(state.offset, 0, maxScroll(view.rows.length));
+  label(c, t('records.rank'), { x: x + 10, y: y + 29, w: 90, h: 31 }, 19, muted);
+  label(c, t('records.player'), { x: x + 111, y: y + 29, w: 240, h: 31 }, 19, muted, 'left');
+  const metric = state.tab === 'endless' ? 'time' : state.tab;
+  label(c, t(`records.tab.${metric}`), { x: x + w - 170, y: y + 29, w: 148, h: 31 }, 19, muted, 'right');
+  line(c, x + 16, listRows.y - 2, x + w - 16, listRows.y - 2, '#456372', 1);
+
+  c.save();
+  c.beginPath();
+  c.rect(listRows.x, listRows.y, listRows.w, listRows.h);
+  c.clip();
+  for (let i = Math.floor(offset / rowHeight); i < view.rows.length; i++) {
+    const top = listRows.y + i * rowHeight - offset;
+    if (top >= y + h) break;
+    const row = view.rows[i]!;
+    if (i % 2 === 0) box(c, x + 12, top + 2, w - 24, rowHeight - 4, '#284552', undefined, 5);
+    recordLine(c, row, state.tab, top + (rowHeight - 44) / 2, numbers);
+  }
+  c.restore();
+  const max = maxScroll(view.rows.length);
+  if (max > 0) {
+    const size = Math.max(44, listRows.h * listRows.h / (max + listRows.h));
+    box(c, x + w - 8, listRows.y + (listRows.h - size) * offset / max, 3, size, '#9bb2b8', undefined, 1);
+  }
+}
+
+export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: RecordsBoardView, _own: OwnRecord, t: Label,
   options: RecordsScreenOptions = {}): void {
   c.save();
   backdrop(c, options.backdrop);
@@ -113,5 +190,6 @@ export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, _view: Reco
     label(c, t(`records.tab.${entry.tab}`), { x: entry.x + 8, y: entry.y, w: entry.w - 16, h: entry.h }, 27, active ? NIGHT : PAPER);
   }
   drawPicker(c, state, t);
+  drawRows(c, state, view, t, options.numbers ?? 'latin');
   c.restore();
 }

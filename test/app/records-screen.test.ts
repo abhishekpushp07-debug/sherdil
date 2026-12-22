@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
-import { drawRecordsScreen, recordsScreenNew } from '../../src/app/records-screen.ts';
+import { drawRecordsScreen, recordsPointer, recordsScreenNew, recordsScroll } from '../../src/app/records-screen.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('records words: every new key has three languages', () => {
@@ -29,4 +29,31 @@ test('records screen: fastest tab is selected first', () => {
   for (const label of ['Leaderboard', 'Fastest', 'Kills', 'Endless', 'Stars', 'Back']) assert.ok(words.includes(label), label);
   assert.ok(marks.some(mark => mark.colour === '#e2bd83' && mark.path.some(shape =>
     shape.kind === 'box' && shape.x === 40 && shape.y === 100)));
+});
+
+test('records screen: drag scrolls fifty rows inside the list', () => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({ place: i + 1, name: `Guest ${i + 1}`, value: 84 + i * 0.25 }));
+  const view = { source: 'fresh', rows, time: 0 } as const;
+  const state = recordsScreenNew();
+  const own = { name: 'Fauji', place: null, value: null };
+  const { c } = fakeCanvas();
+  const words: string[] = [];
+  c.fillText = label => { words.push(label); };
+  drawRecordsScreen(c, state, view, own, tr(2));
+  assert.ok(words.includes('Guest 1') && words.includes('1:24.0'));
+  assert.ok(!words.includes('Guest 50'));
+  const held = recordsPointer(state, { kind: 'down', x: 220, y: 800, id: 1 }, rows.length);
+  assert.equal(recordsPointer(held, { kind: 'move', x: 220, y: 600, id: 2 }, rows.length), held);
+  const moved = recordsPointer(held, { kind: 'move', x: 220, y: 480, id: 1 }, rows.length);
+  const released = recordsPointer(moved, { kind: 'up', x: 220, y: 460, id: 1 }, rows.length);
+  assert.equal(released.offset, 340);
+  assert.equal(released.drag, null);
+  const bottom = recordsScroll(released, 10_000, rows.length);
+  assert.equal(recordsScroll(bottom, 100, rows.length), bottom);
+  words.length = 0;
+  drawRecordsScreen(c, bottom, view, own, tr(2));
+  assert.ok(words.includes('Guest 50') && !words.includes('Guest 1'));
+  words.length = 0;
+  drawRecordsScreen(c, state, { source: 'none', rows: [], time: null }, own, tr(2));
+  assert.ok(words.includes('No records yet'));
 });
