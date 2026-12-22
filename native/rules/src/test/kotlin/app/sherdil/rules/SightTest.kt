@@ -261,4 +261,58 @@ class SightTest {
         val far = field(piece(CoverKind.BRICK_WALL, Shape.Circle(4.0, 46.0, 1.0)))
         assertEquals(emptyList(), far.grid.along(Vec2(1.0, 1.0), Vec2(55.0, 55.0)))
     }
+
+    @Test
+    fun `Los · a corner clips the same line both ways`() {
+        val rng = Rng(26)
+        fun size() = (1 + rng.below(20)) * 0.1
+        var graze = 0
+        var hits = 0
+        fun check(shape: Shape, from: Vec2, to: Vec2) {
+            val wall = field(piece(CoverKind.BRICK_WALL, shape))
+            val ways = bothWays(wall, from, STAND, to, STAND)
+            assertEquals(ways.first, ways.second, "$from to $to past $shape")
+            assertEquals(ways.first, lineOfSightByHand(wall, from, STAND, to, STAND), "$from to $to past $shape by hand")
+            assertEquals(!ways.first, bulletPath(wall, from, STAND, to, STAND, 4).blocked)
+            assertEquals(!ways.first, bulletPath(wall, to, STAND, from, STAND, 4).blocked)
+            if (!ways.first) hits++
+        }
+        repeat(4000) {
+            val box = Shape.Box(10.0 * (1 + rng.below(4)), 10.0 * (1 + rng.below(4)), size(), size())
+            val corner = Vec2(if (rng.below(2) == 0) box.x else box.x + box.w, if (rng.below(2) == 0) box.y else box.y + box.h)
+            val step = Vec2(1.0 + rng.below(9), rng.below(19) - 9.0)
+            fun neat(value: Double) = StrictMath.rint(value * 10) / 10
+            // Every third line meets the corner. The others pass a hair to one side of it.
+            val aside = (rng.below(3) - 1) * 0.01
+            val from = Vec2(neat(corner.x - step.x), neat(corner.y - step.y) + aside)
+            val to = Vec2(neat(corner.x + step.x), neat(corner.y + step.y) + aside)
+            if (from in box || to in box) return@repeat
+            check(box, from, to)
+            if (aside == 0.0) assertEquals(false, lineOfSight(field(piece(CoverKind.BRICK_WALL, box)), from, STAND, to, STAND), "$from to $to past $box")
+            graze++
+        }
+        assertTrue(graze > 3000 && hits in 1000..graze - 500, "$hits of $graze lines were blocked")
+
+        // Each of these touches one corner. Rounding once let the soldier see his foe while the foe could not see him.
+        for ((shape, from, to) in listOf(
+            Triple(Shape.Box(3.0, 2.6, 0.2, 10.0), Vec2(0.2, 1.6), Vec2(15.2, 6.6)),
+            Triple(Shape.Box(0.1, 3.0, 5.0, 0.3), Vec2(3.1, 5.3), Vec2(6.1, 2.3)),
+            Triple(Shape.Box(20.0, 10.0, 0.5, 0.6), Vec2(26.9, 4.7), Vec2(6.199999999999999, 20.6)),
+        )) {
+            check(shape, from, to)
+            assertEquals(false, lineOfSight(field(piece(CoverKind.BRICK_WALL, shape)), from, STAND, to, STAND), "A touched corner of $shape blocks")
+            // Lift the line until it just clears, then look at every number round that height.
+            fun lifted(by: Double) = Vec2(from.x, from.y + by) to Vec2(to.x, to.y + by)
+            fun blocks(by: Double) = lifted(by).let { (a, b) -> crossing(a, b, shape) != null }
+            var clear = listOf(-0.01, 0.01).first { !blocks(it) }
+            var blocked = 0.0
+            repeat(60) { ((clear + blocked) / 2).let { if (blocks(it)) blocked = it else clear = it } }
+            for (hair in -300..300) lifted(clear + hair * 1e-16).let { (a, b) -> check(shape, a, b) }
+        }
+        // Two walls that meet at a corner leave no gap to look through.
+        val joined = field(
+            piece(CoverKind.BRICK_WALL, Shape.Box(10.1, 10.1, 0.3, 0.7), id = 1), piece(CoverKind.BRICK_WALL, Shape.Box(10.4, 10.8, 5.0, 5.0), id = 2),
+        )
+        for (run in 1..9) assertEquals(false to false, bothWays(joined, Vec2(10.4 - run, 11.8), STAND, Vec2(10.4 + run, 9.8), STAND), "$run")
+    }
 }

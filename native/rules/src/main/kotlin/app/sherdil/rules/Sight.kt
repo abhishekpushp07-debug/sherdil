@@ -2,9 +2,7 @@ package app.sherdil.rules
 
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /** Cover this close in front of a target shelters whatever is lower than its top. */
 private const val SHELTER_METRES = 1.5
@@ -16,39 +14,24 @@ private const val LAMP_METRES = 10.0
 private const val SOLDIER_SIGHT = 340.0
 private const val HALVED = 0.5
 
+/** A line that reaches a corner within this share of its length touches it. */
+private const val CORNER = 1e-12
+
 /** How far along the line it first touches the shape, from 0 to 1, or null. Starting inside gives 0. */
-fun crossing(from: Vec2, to: Vec2, shape: Shape): Double? = when (shape) {
-    is Shape.Circle -> crossCircle(from, to, shape)
-    is Shape.Box -> crossBox(from, to, shape)
+fun crossing(from: Vec2, to: Vec2, shape: Shape): Double? {
+    if (from in shape) return 0.0
+    if (to !in shape && !touches(from, to, shape)) return null
+    return shape.enter(from, to.x - from.x, to.y - from.y).coerceIn(0.0, 1.0)
 }
 
-private fun crossCircle(from: Vec2, to: Vec2, circle: Shape.Circle): Double? {
-    val line = to - from
-    val x = circle.x - from.x
-    val y = circle.y - from.y
-    val outside = x * x + y * y - circle.r * circle.r
-    if (outside <= 0.0) return 0.0
-    val along = x * line.x + y * line.y
-    if (along <= 0.0) return null
-    // The cross product avoids subtracting two long squared distances when the line only grazes.
-    val cross = x * line.y - y * line.x
-    val reach = circle.r * circle.r * (line.x * line.x + line.y * line.y) - cross * cross
-    if (reach < 0.0) return null
-    return (outside / (along + sqrt(reach))).takeIf { it <= 1.0 }
-}
-
-private fun crossBox(from: Vec2, to: Vec2, box: Shape.Box): Double? {
-    var enter = 0.0
-    var exit = 1.0
-    fun narrow(near: Double, far: Double, step: Double): Boolean {
-        if (step == 0.0) return near <= 0.0 && far >= 0.0
-        enter = max(enter, min(near / step, far / step))
-        exit = min(exit, max(near / step, far / step))
-        return true
-    }
-    val hits = narrow(box.x - from.x, box.x + box.w - from.x, to.x - from.x) &&
-        narrow(box.y - from.y, box.y + box.h - from.y, to.y - from.y)
-    return if (hits && enter <= exit) enter else null
+/** Always worked out from the same end, so rounding never lets one man see through a corner that blocks the other. */
+private fun touches(from: Vec2, to: Vec2, shape: Shape): Boolean {
+    if (to.x < from.x || to.x == from.x && to.y < from.y) return touches(to, from, shape)
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val enter = shape.enter(from, dx, dy)
+    val leave = shape.leave(from, dx, dy)
+    return enter <= leave + CORNER && enter <= 1.0 && leave >= 0.0
 }
 
 private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
