@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P095.01 [SOL] [T1] Summarise one mission's runs
+- [x] P095.01 [SOL] [T1] Summarise one mission's runs
 - [ ] P095.02 [SOL] [T1] Add level pace to each row
 - [ ] P095.03 [SOL] [T1] Run one mission over N seeds
 - [ ] P095.04 [SOL] [T1] Print the table in fixed columns
