@@ -126,13 +126,13 @@ test('endless: run submits all-time and weekly', async () => {
 });
 
 test('endless: offline boards show a dash', async () => {
-  const refused = scriptedNet({ topScores: { kind: 'refused', reason: 'denied' } });
-  const publicBoard = scriptedNet({ topScores: { kind: 'ok', data: [{ place: 1, name: 'A', value: 45 }] } });
-  const thrown = { topScores() { throw new Error('unavailable'); } };
+  const refused = scriptedNet({ board: { kind: 'fail' } });
+  const publicBoard = scriptedNet({ board: { kind: 'ok', rows: [{ place: 1, name: 'A', value: 45 }] } });
+  const thrown = { board() { throw new Error('unavailable'); } };
   for (const net of [offlineNet, refused, thrown, publicBoard]) {
-    assert.equal(lobbyView(newSave(), await weeklyRank(net)).rank, '–');
+    assert.equal(lobbyView(newSave(), await weeklyRank(net, '2026-12-23')).rank, '–');
   }
-  const request = { name: 'topScores', args: ['endless_week', 21] };
+  const request = { name: 'board', args: [{ board: 'endless_week', mission: 21, week: '2026-12-21', limit: 50 }] };
   assert.deepEqual(refused.calls, [request]);
   assert.deepEqual(publicBoard.calls, [request]);
   let draws = 0;

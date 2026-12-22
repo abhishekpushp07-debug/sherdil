@@ -7,6 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.03 [SOL] [T1] Format board times
 - [x] P083.04 [SOL] [T1] Format kill and star values
 - [x] P083.05 [ASTRA] [T1] Type the board fetch and its fake
+- [x] P083.26 [SOL] [T1] Move anonymous Endless lookup to the weekly board
 - [ ] P083.06 [SOL] [T1] Cache the last list with its time
 - [ ] P083.07 [SOL] [T1] Load a board and fill the cache
 - [ ] P083.08 [SOL] [T1] Fall back to the cache when offline
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P083.26  Move anonymous Endless lookup to the weekly board   [SOL] [T1]
+Goal:   Retire the old board lookup without losing the offline Endless view.
+Read:   src/app/endless.ts, src/platform/net.ts, test/app/endless.test.ts
+Change: src/app/endless.ts, src/platform/net.ts, test/app/endless.test.ts
+Do:     Move anonymous Endless lookup to the weekly board.
+Check:  npm run test:one -- "endless: offline boards"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.

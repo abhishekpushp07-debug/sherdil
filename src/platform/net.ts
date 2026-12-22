@@ -19,7 +19,6 @@ export type Net = {
   loadSave(): Promise<NetResult<CloudSave | null>>;
   submitScore(board: Board, mission: number, value: number): Promise<NetResult<boolean>>;
   board(query: BoardQuery): Promise<BoardResult>;
-  topScores(board: Board, mission: number, week?: string, limit?: number): Promise<NetResult<BoardRow[]>>;
   claimDaily(): Promise<DailyNetResult>;
 };
 
@@ -30,7 +29,6 @@ export const offlineNet: Net = {
   loadSave: offlineAnswer,
   submitScore: offlineAnswer,
   board: async () => ({ kind: 'fail' }),
-  topScores: offlineAnswer,
   claimDaily: offlineAnswer,
 };
 
@@ -56,7 +54,6 @@ export function scriptedNet(answers: ScriptedAnswers = {}): Net & { readonly cal
       calls.push({ name: 'board', args: [{ ...query, limit: 50 }] });
       return answers.board ?? { kind: 'fail' };
     },
-    topScores: (...args) => record({ name: 'topScores', args }, answers.topScores),
     claimDaily: (...args) => record({ name: 'claimDaily', args }, answers.claimDaily),
   };
 }

@@ -1,3 +1,5 @@
+import { boardQuery } from './records.ts';
+import { systemClock } from '../platform/clock.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { ENDLESS } from '../core/data/missions.ts';
 import { createWorld, seconds } from '../core/sim.ts';
@@ -41,7 +43,7 @@ type LobbyOptions = {
   getSave(): Save;
   t(key: string): string;
   backdrop?: HTMLImageElement;
-  net?: Pick<Net, 'topScores'>;
+  net?: Pick<Net, 'board'>;
   invalidate?(): void;
 };
 
@@ -151,9 +153,9 @@ export async function submitEndless(net: Pick<Net, 'submitScore'>, seconds: numb
   await Promise.allSettled(boards.map(async board => net.submitScore(board, ENDLESS.id, seconds)));
 }
 
-export async function weeklyRank(net: Pick<Net, 'topScores'>): Promise<number | null> {
+export async function weeklyRank(net: Pick<Net, 'board'>, today = systemClock().today()): Promise<number | null> {
   try {
-    await net.topScores('endless_week', ENDLESS.id);
+    await net.board(boardQuery('endless', 'week', today));
   } catch {
     // The lobby still has the locally saved personal best.
   }
