@@ -507,3 +507,20 @@ test('wire slows enemies', () => {
     assert.ok(Math.abs(on - off / 2) < 1e-8, `overlapping wires: ${overlapping}`);
   }
 });
+
+test('ice is for the soldier only', () => {
+  const { w, obstacle } = arena('ice');
+  const { on, off } = sipahiTravelOnSurface(w, obstacle);
+  assert.ok(Math.abs(off - ENEMIES.sipahi.speed * DT) < 1e-8);
+  assert.ok(Math.abs(on - off) < 1e-8);
+
+  w.enemies = [];
+  const outsideX = w.p.pos.x;
+  step(w, moveEast);
+  const outsideTravel = w.p.pos.x - outsideX;
+  w.p.pos = { ...obstacle.pos };
+  step(w, moveEast);
+  const iceTravel = w.p.pos.x - obstacle.pos.x;
+  assert.equal(outsideTravel, 150 / 30);
+  assert.equal(iceTravel, outsideTravel * 1.35);
+});
