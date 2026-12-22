@@ -306,3 +306,5 @@ P039.20 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts.
 P040.01 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.
 
 P040.02 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.
+
+P040.03 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.

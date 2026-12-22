@@ -46,3 +46,11 @@ function assertRangeAndDelay(kind: SaathiKind, inside: number, outside: number, 
 test('saathi rifle delay and range', () => {
   assertRangeAndDelay('rifle', 355, 365, 0.45, 1);
 });
+
+test('saathi marksman damage and rounds', () => {
+  const { world, enemy } = scenario('marksman', 150);
+  updateSaathi(world);
+  assert.equal(world.shots.length, 0);
+  assert.equal(firedRounds(world), 1);
+  assert.equal(enemy.maxHp - enemy.hp, 60);
+});
