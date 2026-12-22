@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { DT } from '../../src/core/data/arsenal.ts';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld, stars } from '../../src/core/sim.ts';
+
+const REFERENCE_SEED = 1999;
+
+function missionWorld(id: number) {
+  return createWorld(missionById(id), REFERENCE_SEED, expectedLoadout(id));
+}
+
+export function checkMissionStars(id: number): void {
+  const world = missionWorld(id);
+  const { objective, par } = world.m;
+  const fixedClock = objective.kind === 'survive' || objective.kind === 'hold';
+  const parTick = Math.round(par.seconds / DT);
+  world.status = 'won';
+  world.tick = fixedClock ? parTick : parTick + 1;
+  world.stats.kills = par.kills - 1;
+  world.stats.damageTaken = par.hpLoss + 1;
+  assert.equal(stars(world), 1);
+
+  if (fixedClock) world.stats.kills = par.kills;
+  else world.tick = parTick;
+  assert.equal(stars(world), 2);
+
+  world.stats.damageTaken = par.hpLoss;
+  assert.equal(stars(world), 3);
+  world.status = 'lost';
+  assert.equal(stars(world), 0);
+}
