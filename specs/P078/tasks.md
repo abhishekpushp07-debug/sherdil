@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P078.16 [SOL] [T0] Photograph the twelve uniforms
 - [x] P078.17 [SOL] [T0] Photograph guns and helmets too
 - [x] P078.18 [SOL] [T5] Make one sheet of all looks
-- [ ] P078.19 [SOL] [T5] Look for pale looks lost on snow
+- [x] P078.19 [SOL] [T5] Look for pale looks lost on snow
 - [ ] P078.20 [SOL] [T5] Check the patch and helmets close up
 - [ ] P078.21 [SOL] [T1] Check every item id has a drawing
 - [ ] P078.22 [SOL] [T1] Keep story pictures unchanged

@@ -37,11 +37,11 @@ export function gearOf(player: Pick<World['p'], 'passives'>) {
   return { jacket: player.passives.jacket > 0, helmet: player.passives.helmet > 0 };
 }
 
-function drawHelmet(c: Ctx, look: Partial<Look>, armoured = false): void {
+function drawHelmet(c: Ctx, look: Partial<Look>, armoured = false, rim?: string): void {
   const body = look.body ?? DEFAULT_LOOK.body;
   const dark = look.dark ?? DEFAULT_LOOK.dark;
   if (armoured) {
-    disc(c, 3, 0, 10, dark, PAL.ink, 1.6);
+    disc(c, 3, 0, 10, dark, rim ?? PAL.ink, 1.6);
     disc(c, 3.5, 0, 8.4, body);
     c.beginPath();
     c.arc(3.5, 0, 6.8, -1.25, -0.12);
@@ -49,7 +49,7 @@ function drawHelmet(c: Ctx, look: Partial<Look>, armoured = false): void {
     c.lineWidth = 1.8;
     c.stroke();
   } else {
-    disc(c, 3, 0, 8.5, dark);
+    disc(c, 3, 0, 8.5, dark, rim, 1.3);
     disc(c, 5, 0, 3, body);
   }
   const helmet = look.helmet ?? DEFAULT_LOOK.helmet;
@@ -91,18 +91,22 @@ export function drawSoldier(
   const body = look.body ?? DEFAULT_LOOK.body;
   const dark = look.dark ?? DEFAULT_LOOK.dark;
   const gun = look.gun ?? DEFAULT_LOOK.gun;
+  const rgb = body !== DEFAULT_LOOK.body && body.length === 7 && body[0] === '#' ? Number(`0x${body.slice(1)}`) : NaN;
+  const brightness = Number.isFinite(rgb) ? (2 * (rgb >> 16) + 3 * ((rgb >> 8) & 255) + (rgb & 255)) / 6 : 128;
+  const bodyOutline = brightness > 210 ? PAL.rockDark : dark;
+  const helmetRim = brightness < 74 ? PAL.rock : undefined;
   disc(c, x + 2, y + 4, PLAYER.r, 'rgba(0,0,0,0.18)');
   turned(c, x, y + bob, face, () => {
     box(c, -13, -7, 8, 14, dark, undefined, 2);      // pack
     if (gun !== DEFAULT_LOOK.gun) line(c, 4 - kick, 6, 24 - kick, 6, PAL.ink, 6);
     line(c, 4 - kick, 6, 24 - kick, 6, gun, 4);
-    disc(c, 0, 0, PLAYER.r, body, dark);            // body
+    disc(c, 0, 0, PLAYER.r, body, bodyOutline);     // body
     if (gear?.jacket) {
       box(c, -11, -9, 16, 18, PAL.ink, undefined, 3);
       box(c, -10, -8, 14, 16, dark, undefined, 2);
       for (const y of [-5, 0, 5]) line(c, -9, y, -5, y, PAL.bagDark, 1.4);
     }
-    drawHelmet(c, look, gear?.helmet);
+    drawHelmet(c, look, gear?.helmet, helmetRim);
     if (band && !look.patch) drawBand(c, band);
   });
   if (look.patch) {
