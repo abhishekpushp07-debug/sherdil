@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coinsShown, newBest, newStarBonus, resultView, rewardLine, starCues, starsShown, statRows, shortName, topWeapons } from '../../src/app/results.ts';
+import { tipKey } from '../../src/app/result-loss.ts';
 import { ENDLESS, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import type { RunResult } from '../../src/core/types.ts';
@@ -15,6 +16,14 @@ test('results: a won run gives a won view', () => {
   assert.deepEqual(resultView(won, 140), { kind: 'won', ...stats, stars: 3, coins: 140 });
   assert.deepEqual(resultView(won), { kind: 'won', ...stats, stars: 3, coins: 0 });
   assert.deepEqual(resultView({ ...won, won: false, stars: 0 }, 140), { kind: 'lost', ...stats });
+});
+
+test('results: sipahi tip', () => {
+  const key = tipKey({ touch: 40, bullet: 0, sniper: 0, shell: 0, rock: 0 });
+  assert.equal(key, 'tip.touch');
+  const row = STRINGS[key];
+  assert.equal(row?.length, 3);
+  assert.ok(row?.every(line => line.trim().length > 0));
 });
 
 test('results: stars appear 0.4 s apart', () => {
