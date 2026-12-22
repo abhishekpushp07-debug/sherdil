@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, assertSurvivalClock } from './mission-world.ts';
+import { assertBlizzard, assertMapFair, assertMissionRecord, assertNightVision, assertSurvivalClock } from './mission-world.ts';
 
 const mission = missionById(18);
 
@@ -15,3 +15,11 @@ test('m18: map is fair', () => {
 });
 
 test('m18: goal', () => assertSurvivalClock(mission, 300));
+
+test('m18: weather', () => {
+  const night = { vision: 280, flareEvery: 28, flareFor: 7 };
+  assertNightVision(mission, night);
+  // Lifting night alone restores the full range, while the actual storm caps it at 280.
+  assertNightVision({ ...mission, modifiers: { ...mission.modifiers, blizzard: null } }, night);
+  assertBlizzard(mission, { playerSpeed: 0.78, enemySpeed: 0.72, vision: 280 });
+});

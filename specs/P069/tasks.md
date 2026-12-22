@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P069.01 [SOL] [T1] Check the mission record
 - [x] P069.02 [SOL] [T1] Check the map is fair (repaired)
 - [x] P069.03 [SOL] [T1] Test the goal rule here
-- [ ] P069.04 [SOL] [T1] Test the weather here
+- [x] P069.04 [SOL] [T1] Test the weather here (repaired)
 - [ ] P069.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P069.06 [SOL] [T1] Test crates and radio times
 - [ ] P069.07 [SOL] [T1] Check the four strings
@@ -59,7 +59,7 @@ If stuck: Copy the mission and empty its waves; never change the shared record.
 Goal:   A test proves the night and blizzard of this mission use their written values.
 Read:   src/core/goals.ts, src/core/combat.ts
 Change: test/rules/mission-18.test.ts
-Do:     1. Write the test "m18: weather". 2. Assert night is vision 280, flareEvery 28, flareFor 7; blizzard is playerSpeed 0.78, enemySpeed 0.72, vision 280. 3. Night: assert vision(world) equals the night vision value while goal.flare is 0, and 9999 when goal.flare is set to 1. 4. Blizzard: assert vision(world) equals the blizzard vision value and the soldier covers less ground in 1 second than his speed.
+Do:     1. Write the test "m18: weather". 2. Assert night is vision 280, flareEvery 28, flareFor 7; blizzard is playerSpeed 0.78, enemySpeed 0.72, vision 280. 3. Night: assert vision(world) equals the night vision value while goal.flare is 0, and remains 280 during a flare in the blizzard. With night alone, verify 9999 during the flare. 4. Blizzard: assert vision(world) equals the blizzard vision value and the soldier covers less ground in 1 second than his speed.
 Check:  npm run test:one -- "m18: weather"
 Expect: 1 pass, 0 fail
 If stuck: Values live in the mission record, not in the weather code.

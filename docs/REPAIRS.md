@@ -934,3 +934,5 @@ P068.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-1
 P069.02 | missing file | was test/rules/mission-18.test.ts. Now test/rules/mission-18.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.
 
 P069.02 | wrong fact | The one authored ice patch at (80,217) has radius 84. Pin the exact 4 px lip and non-solid status. Keep the original bounds on everything else.
+
+P069.04 | wrong fact | The blizzard still caps sight during a flare. Require the real combined value and the isolated night value.
