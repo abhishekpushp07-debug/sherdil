@@ -1,9 +1,10 @@
 import { rngNew } from '../core/rng.ts';
 import { makeCover } from './cover.ts';
 import { FOE_HP, PLAYER2, STARTING_AMMO2 } from './data/index.ts';
+import { cancelReload } from './reload.ts';
 import { checkScenario, explicitScenarioIds, type Scenario2 } from './scenario.ts';
-import { startingSlots } from './slots.ts';
-import type { Foe, Item, World2 } from './types.ts';
+import { selectSlot, startingSlots, updateHeavy } from './slots.ts';
+import type { Foe, Input2, Item, World2 } from './types.ts';
 
 function createFoe({ id, kind, pos, routine }: Scenario2['foes'][number]): Foe {
   if (!Object.hasOwn(FOE_HP, kind)) throw new Error(`Unknown foe kind ${kind}`);
@@ -70,7 +71,7 @@ export function createWorld2(scenario: Scenario2, seed: number, options: WorldOp
     foes: scenario.foes.map(createFoe),
     visible: [],
     civilians: [],
-    items: scenario.items.map((item) => ({ ...item, pos: { ...item.pos } })),
+    items: scenario.items.map(copyItem),
     cover,
     zones: [],
     weather: scenario.weather ?? 'clear',
@@ -93,9 +94,42 @@ export function addFoe(world: World2, spec: Omit<Scenario2['foes'][number], 'id'
   return id;
 }
 
-export function addItem(world: World2, { itemId, pos, count }: Omit<Item, 'id'>): number {
+function copyItem(item: Item): Item {
+  return { ...item, pos: { ...item.pos }, ...(item.gun && { gun: { ...item.gun } }) };
+}
+
+export function addItem(world: World2, spec: Omit<Item, 'id'>): number {
   const id = nextEntityId(world.nextId);
-  world.items.push({ id, itemId, pos: { ...pos }, count });
+  world.items.push(copyItem({ ...spec, id }));
   world.nextId = id + 1;
   return id;
+}
+
+export function dropHeldGun(world: World2, pressed: Input2['drop']): void {
+  const { soldier } = world;
+  if (!pressed) {
+    if (soldier.dropHeld) delete soldier.dropHeld;
+    return;
+  }
+  if (soldier.dropHeld) return;
+  soldier.dropHeld = true;
+
+  const { gun, hand, stowed, action, aim } = soldier;
+  if (!gun || gun.id === 'khukri' || !hand || hand === 'khukri' || !stowed || soldier.hp <= 0) return;
+  const reloading = typeof action === 'object' && action.k === 'reload';
+  if (!reloading && (action ?? 'none') !== 'none') return;
+  // Check allocation before cancelling reload or changing gun ownership.
+  nextEntityId(world.nextId);
+  if (reloading && !cancelReload(world)) return;
+
+  addItem(world, { itemId: gun.id, pos: soldier.pos, count: 1, gun });
+  soldier.gun = null;
+  const next = (['long0', 'long1', 'side'] as const).find((slot) => slot !== hand && stowed[slot]) ?? 'khukri';
+  selectSlot(soldier, next);
+  updateHeavy(soldier);
+  if (aim) {
+    aim.settle = 0;
+    delete aim.settleTarget;
+    delete aim.settleWeapon;
+  }
 }

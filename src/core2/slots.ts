@@ -22,13 +22,20 @@ export function startingSlots(): Required<Pick<Soldier, 'hand' | 'gun' | 'stowed
 const longSlots = ['long0', 'long1'] as const;
 const sideSlots = ['side'] as const;
 
+function carriedGuns({ gun, stowed }: Soldier) {
+  return [gun, stowed?.long0, stowed?.long1, stowed?.side];
+}
+
+export function updateHeavy(soldier: Soldier): void {
+  soldier.heavy = carriedGuns(soldier).some((gun) => gun != null && WEAPONS2[gun.id].weight >= HEAVY_WEAPON_WEIGHT2);
+}
+
 /** Store a copy of a firearm in an empty slot that accepts its class. */
 export function putGun(soldier: Soldier, gun: Gun2): boolean {
   const { hand, stowed } = soldier;
   if (!hand || !stowed || !Object.hasOwn(WEAPONS2, gun.id)) return false;
-  const { cls, weight } = WEAPONS2[gun.id];
-  const carried = [soldier.gun, stowed.long0, stowed.long1, stowed.side];
-  if (cls === 'melee' || carried.includes(gun)) return false;
+  const { cls } = WEAPONS2[gun.id];
+  if (cls === 'melee' || carriedGuns(soldier).includes(gun)) return false;
 
   const candidates = cls === 'pistol' ? sideSlots : longSlots;
   const slot = candidates.find((candidate) => (candidate === hand ? soldier.gun : stowed[candidate]) == null);
@@ -36,8 +43,7 @@ export function putGun(soldier: Soldier, gun: Gun2): boolean {
 
   if (slot === hand) soldier.gun = { ...gun };
   else stowed[slot] = { ...gun };
-  soldier.heavy = weight >= HEAVY_WEAPON_WEIGHT2
-    || carried.some((item) => item != null && WEAPONS2[item.id].weight >= HEAVY_WEAPON_WEIGHT2);
+  updateHeavy(soldier);
   return true;
 }
 

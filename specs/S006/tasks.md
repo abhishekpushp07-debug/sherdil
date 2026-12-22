@@ -31,7 +31,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.16 [STD] [T1] Warn at a quarter magazine (repaired)
 - [x] S006.17 [MAX] [T1] Draw the sidearm when dry
 - [x] S006.37 [STD] [T1] Keep optional drop controls in replays
-- [ ] S006.18 [STD] [T1] Drop a weapon on the ground
+- [x] S006.18 [STD] [T1] Drop a weapon on the ground (repaired)
 - [ ] S006.19 [STD] [T1] Take a gun with one input
 - [ ] S006.20 [STD] [T1] Keep replays true to ammunition
 - [ ] S006.21 [STD] [T1] Keep the test player supplied
@@ -210,7 +210,7 @@ If stuck: One assert per branch; four branches.
 ### S006.18  Drop a weapon on the ground   [STD] [T1]
 Goal:   One input drops the held gun as an item that keeps its rounds.
 Read:   src/core2/slots.ts, src/core2/world.ts, src/core2/types.ts
-Change: src/core2/slots.ts, src/core2/types.ts, src/core2/step.ts, test/core2/slots.test.ts
+Change: src/core2/slots.ts, src/core2/world.ts, src/core2/step.ts, test/core2/slots.test.ts
 Do:     1. Write the test "slots: a dropped gun keeps its rounds": drop INSAS with 7 rounds: ground item with mag 7, pistol next in hand; the khukri cannot be dropped. 2. Add Input2.drop (boolean); create the item with addItem at the soldier, with the gun state attached. 3. The khukri cannot be dropped; dropping leaves the khukri or next gun in hand.
 Check:  npm run test:one -- "slots: a dropped gun keeps its rounds"
 Expect: 1 pass, 0 fail

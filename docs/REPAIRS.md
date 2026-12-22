@@ -1234,3 +1234,5 @@ S006.11 | missing file | was: the swap caller lacked access to the event queue f
 S006.15 | missing file | was: the live fire-stage integration was omitted from Change | now: allow src/core2/step.ts to start automatic reload; S006.36 already completed world creation and settings types.
 
 S006.16 | missing file | was: no shared data file was listed for the quarter-magazine threshold | now: allow src/core2/data/index.ts to hold the specified fraction under rule 10.
+
+S006.18 | missing file | was: addItem and scenario item copying could not retain attached gun state | now: allow src/core2/world.ts to copy payloads and coordinate drop ownership; optional drop state and item payload use the types register.

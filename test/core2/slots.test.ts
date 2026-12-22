@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { defaultFireMode2, WEAPONS2, type WeaponId2 } from '../../src/core2/data/weapons.ts';
 import { range } from '../../src/core2/scenarios/range.ts';
 import type { Gun2 } from '../../src/core2/types.ts';
-import { createWorld2 } from '../../src/core2/world.ts';
+import { addItem, createWorld2 } from '../../src/core2/world.ts';
 
 test('slots: two long, one sidearm, one khukri', async () => {
   const { putGun, selectSlot } = await import('../../src/core2/slots.ts');
@@ -304,4 +304,124 @@ test('slots: dry gun draws the sidearm only by rule', async () => {
     return;
   }
   assert.fail('expected a final-round kill');
+});
+
+test('slots: a dropped gun keeps its rounds', async () => {
+  const { NEUTRAL } = await import('../../src/core2/bot2.ts');
+  const { ready } = await import('../../src/core2/fire.ts');
+  const { putGun, selectSlot } = await import('../../src/core2/slots.ts');
+  const { step2 } = await import('../../src/core2/step.ts');
+  const scenario = { ...range(), cover: [], foes: [] };
+  const hold = { ...NEUTRAL, holdFire: true };
+  const drop = { ...hold, drop: true };
+
+  const world = createWorld2(scenario, 7);
+  const { soldier, nextId } = world;
+  const { gun: insas, stowed } = soldier;
+  assert.ok(insas && stowed?.side);
+  const pistol = stowed.side;
+  insas.mag = 7;
+  insas.mode = 'single';
+  insas.bloom = 0.2;
+  insas.cooldown = 0.1;
+  const origin = { ...soldier.pos };
+  const firstCount = world.items.length;
+  step2(world, hold);
+  assert.equal(Object.hasOwn(soldier, 'dropHeld'), false);
+  const expected = { ...insas };
+  step2(world, drop);
+
+  const ground = world.items.at(-1);
+  assert.ok(ground?.gun);
+  assert.deepEqual(ground, { id: nextId, itemId: 'insas', pos: origin, count: 1, gun: expected });
+  assert.equal(world.nextId, nextId + 1);
+  assert.notEqual(ground.gun, insas);
+  assert.notEqual(ground.pos, soldier.pos);
+  assert.equal(soldier.hand, 'side');
+  assert.equal(soldier.gun, pistol);
+  assert.equal(pistol.mag, 13);
+  assert.equal(stowed.long0, null);
+  assert.equal(stowed.side, null);
+
+  const copyWorld = createWorld2({ ...scenario, items: [ground] }, 7);
+  const [copied] = copyWorld.items;
+  assert.ok(copied);
+  assert.deepEqual(copied, ground);
+  assert.notEqual(copied.gun, ground.gun);
+  assert.notEqual(copied.pos, ground.pos);
+  const copyId = copyWorld.nextId;
+  assert.equal(addItem(copyWorld, ground), copyId);
+  assert.deepEqual(copyWorld.items.at(-1), { ...ground, id: copyId });
+  assert.notEqual(copyWorld.items.at(-1)?.gun, ground.gun);
+  soldier.pos.x += 1;
+  insas.mag = 2;
+  assert.deepEqual(ground.pos, origin);
+  assert.deepEqual(ground.gun, expected);
+  for (let tick = 0; tick < 20; tick++) step2(world, drop);
+  assert.equal(world.items.length, firstCount + 1);
+  assert.equal(soldier.gun, pistol);
+
+  step2(world, hold);
+  step2(world, drop);
+  assert.equal(world.items.length, firstCount + 2);
+  assert.deepEqual(world.items.at(-1)?.gun, pistol);
+  assert.notEqual(world.items.at(-1)?.gun, pistol);
+  assert.equal(soldier.hand, 'khukri');
+  assert.equal(soldier.gun, null);
+  step2(world, hold);
+  step2(world, drop);
+  assert.equal(world.items.length, firstCount + 2);
+
+  for (const elapsed of [1, 91]) {
+    const belt = createWorld2(scenario, 7);
+    const carrier = belt.soldier;
+    const stock = carrier.ammo;
+    assert.ok(stock);
+    stock['7.62'] = 110;
+    assert.equal(putGun(carrier, { id: 'lmg', mode: 'auto', bloom: 0, cooldown: 0, mag: 7 }), true);
+    assert.equal(selectSlot(carrier, 'long1'), true);
+    assert.equal(carrier.heavy, true);
+    const carried = carrier.gun;
+    assert.ok(carried);
+    for (let tick = 0; tick < elapsed; tick++) step2(belt, { ...hold, reload: tick === 0 });
+
+    step2(belt, drop);
+    if (elapsed === 1) {
+      assert.deepEqual(belt.events, [{ type: 'reload_cancel', weapon: 'lmg' }]);
+      assert.equal(belt.items.length, firstCount + 1);
+      assert.equal(belt.items.at(-1)?.gun?.mag, 7);
+      assert.equal(stock['7.62'], 110);
+    } else {
+      assert.deepEqual(belt.events, []);
+      assert.equal(belt.items.length, firstCount);
+      assert.equal(carrier.gun, carried);
+      assert.deepEqual(carrier.action, { k: 'reload', stage: 'mid', ticksLeft: 88 });
+      while (belt.tick <= 180) step2(belt, drop);
+      assert.equal(carried.mag, 100);
+      assert.equal(carrier.action, 'none');
+      assert.equal(belt.items.length, firstCount);
+      assert.equal(stock['7.62'], 17);
+
+      step2(belt, hold);
+      step2(belt, drop);
+      assert.equal(belt.items.length, firstCount + 1);
+      assert.equal(belt.items.at(-1)?.gun?.mag, 100);
+    }
+    assert.equal(carrier.hand, 'long0');
+    assert.equal(carrier.gun?.id, 'insas');
+    assert.equal(carrier.heavy, false);
+  }
+
+  const aimed = createWorld2({ ...range(), cover: [] }, 7);
+  const { soldier: shooter } = aimed;
+  assert.ok(shooter.gun);
+  assert.equal(putGun(shooter, { ...shooter.gun, mag: 4 }), true);
+  for (let tick = 0; tick < 11; tick++) step2(aimed, hold);
+  assert.equal(ready(aimed), true);
+  step2(aimed, { ...NEUTRAL, drop: true });
+  assert.equal(shooter.hand, 'long1');
+  assert.equal(shooter.gun?.mag, 4);
+  assert.equal(shooter.aim?.settle, 10);
+  assert.equal(ready(aimed), false);
+  assert.ok(!aimed.events.some(({ type }) => type === 'shot'));
 });

@@ -50,6 +50,7 @@ export type Soldier = Actor & {
   coverBumped?: boolean;
   tapped?: { id: Foe['id']; hiddenTicks: number } | null;
   lastAimTap?: Input2['tap'];
+  dropHeld?: true;
   ammo?: Record<Cal, number>;
   gun?: Gun2 | null;
   hand?: Slot2;
@@ -70,7 +71,7 @@ export type Foe = Actor & {
   routine?: { k: 'stand' } | { k: 'patrol'; points: Vec2[] };
 };
 export type Civilian = { id: number; pos: Vec2 };
-export type Item = { id: number; itemId: string; pos: Vec2; count: number };
+export type Item = { id: number; itemId: string; pos: Vec2; count: number; gun?: Gun2 };
 
 export type Cover = {
   id: number;
