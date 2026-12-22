@@ -165,3 +165,5 @@ export const STARTING_AMMO2 = {
   '40mm': 0,
   '84mm': 0,
 } as const satisfies Record<Cal, number>;
+
+export const BASE_CARRY_CAPACITY2 = 75;

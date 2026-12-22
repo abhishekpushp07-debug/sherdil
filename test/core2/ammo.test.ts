@@ -85,3 +85,37 @@ test('ammo: reserve stops at the carry limit', async () => {
   }
   assert.deepEqual(ammo, before);
 });
+
+test('ammo: base capacity and reserve weight follow the design', async () => {
+  const { ammoWeight, CALIBRES } = await import('../../src/core2/ammo.ts');
+  const { BASE_CARRY_CAPACITY2 } = await import('../../src/core2/data/index.ts');
+  const { range } = await import('../../src/core2/scenarios/range.ts');
+  const { createWorld2 } = await import('../../src/core2/world.ts');
+  const { gear } = JSON.parse(readFileSync(new URL('../../design2/gear.json', import.meta.url), 'utf8')) as {
+    gear: { id: string; effect: string }[];
+  };
+  const capacity = gear.find(({ id }) => id === 'pack1')?.effect.match(/\((\d+) without a pack\)/)?.[1];
+  assert.equal(BASE_CARRY_CAPACITY2, Number(capacity));
+  assert.equal(BASE_CARRY_CAPACITY2, 75);
+
+  const { soldier } = createWorld2(range(), 7);
+  assert.ok(soldier.gun);
+  const loaded = { ...soldier, gun: { ...soldier.gun, id: 'lmg' as const, mag: 100 } };
+  delete loaded.ammo;
+  assert.equal(ammoWeight(loaded), 0);
+  assert.equal(loaded.ammo, undefined);
+
+  const empty = { '9mm': 0, '5.56': 0, '7.62': 0, '12b': 0, '.338': 0, '40mm': 0, '84mm': 0 };
+  for (const cal of Object.keys(empty) as Cal[]) {
+    assert.ok(Number.isInteger(CALIBRES[cal].weight * 10), cal);
+    soldier.ammo = { ...empty, [cal]: 1 };
+    assert.equal(ammoWeight(soldier), CALIBRES[cal].weight, cal);
+  }
+
+  soldier.ammo = Object.freeze({ '84mm': 1, '40mm': 1, '.338': 1, '12b': 1, '7.62': 1, '5.56': 1, '9mm': 1 });
+  const before = structuredClone(soldier);
+  assert.equal(ammoWeight(soldier), 32.1);
+  assert.equal(ammoWeight({ ...loaded, ammo: soldier.ammo }), 32.1);
+  assert.deepEqual(soldier, before);
+  assert.equal(ammoWeight({ ...soldier, ammo: { ...empty, '9mm': 1, '7.62': 1, '12b': 1 } }), 2.1);
+});

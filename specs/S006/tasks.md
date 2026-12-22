@@ -6,6 +6,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.02 [STD] [T1] Give each weapon only its calibre
 - [x] S006.26 [STD] [T1] Initialize independent starting ammunition reserves
 - [x] S006.03 [STD] [T1] Carry a counted reserve
+- [x] S006.27 [STD] [T1] Define base carry capacity and reserve weight
 - [ ] S006.04 [STD] [T1] Weigh the carried rounds
 - [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
 - [ ] S006.06 [STD] [T1] Spend rounds from the magazine
@@ -280,3 +281,12 @@ Do:     1. Extend the exact soldier expectation and test reserve independence on
 Check:  npm run test:one -- "world: createWorld2 places the scenario"
 Expect: 1 pass, 0 fail
 If stuck: Keep the exact comparison and all earlier world assertions.
+
+### S006.27  Define base carry capacity and reserve weight   [STD] [T1]
+Supplement before S006.04. No separate scorecard credit.
+Goal:   Reserve weight is available through a pure helper, and starting carry capacity matches the gear design.
+Read:   design2/gear.json, src/core2/data/index.ts, src/core2/ammo.ts
+Change: src/core2/data/index.ts, src/core2/ammo.ts, test/core2/ammo.test.ts
+Do:     1. Test the 75 capacity against the no-pack design value. 2. Test reserve weight for all seven calibres, missing and mixed stock, and ignore loaded rounds and weapon weight. 3. Keep the calculation stable at the table's precision without mutating inventory. Step integration belongs to S006.04.
+Check:  npm run test:one -- "ammo: base capacity and reserve weight follow the design"
+Expect: 1 pass, 0 fail
