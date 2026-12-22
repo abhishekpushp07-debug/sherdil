@@ -14,9 +14,9 @@ import { arrowList, summitClearance } from './hud-edge.ts';
 import { drawHudArrow } from './field-cue.ts';
 import { drawStick, type Stick } from './field-stick.ts';
 import { darkness, isHidden, streak, warnFill } from './weather.ts';
-import { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
+import { box, disc, hash, line, PAL, text, type Ctx } from './paint.ts';
 
-export { box, disc, hash, line, PAL, text, type Ctx } from './primitives.ts';
+export { box, disc, hash, line, PAL, text, type Ctx } from './paint.ts';
 export type { Stick } from './field-stick.ts';
 export { camera, radioTopFor } from './navigation.ts';
 
