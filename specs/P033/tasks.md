@@ -30,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P033.24 [SOL] [T1] Run the izzat check on new text
 - [x] P033.26 [SOL] [T1] Keep the pale tracer colour identical in design and rendering
 - [x] P033.27 [ASTRA] [T3] Reject distant obstacles before collision work in a crowded valley
-- [ ] P033.25 [SOL] [T2] Phase gate: Weapon: Sniper
+- [x] P033.25 [SOL] [T2] Phase gate: Weapon: Sniper
 
 ### P033.01  Check Sniper numbers against the design   [SOL] [T1]
 Goal:   A test proves all eight levels of the Sniper in the code equal the design table.
