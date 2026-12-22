@@ -1,6 +1,6 @@
 import { createCanvas } from '@napi-rs/canvas';
 import type { Ctx } from '../../src/render/primitives.ts';
-import { createMissionsController, drawTile } from '../../src/app/missions.ts';
+import { createMissionsController, drawTile, tileAt } from '../../src/app/missions.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isOpen, missionBlocks, starRow, tileBox, tileView } from '../../src/app/missions.ts';
@@ -128,4 +128,14 @@ test('missions: everything fits without scroll', () => {
         tile.y >= area.y + area.h || tile.y + tile.h <= area.y);
     }
   }
+});
+
+test('missions: tap finds the tile', () => {
+  const save = newSave();
+  const tiles = missionBlocks().flat().map(id => tileView(save, id));
+  assert.equal(tileAt(tiles, 40, 110)?.id, 1);
+  assert.equal(tileAt(tiles, 680, 1188)?.id, 20);
+  assert.equal(tileAt(tiles, 360, 135), null);
+  assert.equal(tileAt(tiles, 120, 207), null);
+  assert.equal(tileAt(tiles, 84, 1252), null);
 });

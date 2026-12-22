@@ -131,3 +131,7 @@ export function createMissionsController(
     },
   } satisfies Controller & { readonly views: readonly TileView[] };
 }
+
+export function tileAt(views: readonly TileView[], x: number, y: number): TileView | null {
+  return views.find(({ box: b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) ?? null;
+}
