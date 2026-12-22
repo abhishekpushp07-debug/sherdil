@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P012.01 [SOL] [T1] Fit the picture to a screen
+- [x] P012.01 [SOL] [T1] Fit the picture to a screen
 - [ ] P012.02 [SOL] [T1] Leave bars on long or wide screens
 - [ ] P012.03 [SOL] [T1] Cap the pixel ratio at two
 - [ ] P012.04 [SOL] [T1] Work out the canvas pixel size

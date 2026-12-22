@@ -1,0 +1,12 @@
+import { VIEW } from '../core/data/arsenal.ts';
+
+/** Scale and top-left position of the fitted game, in CSS pixels. */
+export type View = { scale: number; x: number; y: number };
+
+export function fit(width: number, height: number): View {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return { scale: 0, x: 0, y: 0 };
+  }
+  const scale = Math.min(width / VIEW.w, height / VIEW.h);
+  return { scale, x: (width - VIEW.w * scale) / 2, y: (height - VIEW.h * scale) / 2 };
+}
