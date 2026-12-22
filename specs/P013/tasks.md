@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P013 The touch stick: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P013.22 [SOL] [T1] Choose one input source each tick
 - [x] P013.23 [SOL] [T5] Wire keys and gamepad in dev
 - [x] P013.24 [SOL] [T5] Draw the stick half see-through
-- [ ] P013.25 [SOL] [T2] Phase gate: check the success list
+- [x] P013.25 [SOL] [T2] Phase gate: check the success list
 
 ### P013.01  Start the stick where the thumb lands   [SOL] [T1]
 Goal:   The first touch becomes the centre of the stick, anywhere on the screen.
@@ -252,3 +254,10 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If a success line has no code or test behind it, add a new line instead of ticking it.
+
+## Phase evidence
+
+- `test/app/stick.test.ts` verifies the eight-unit dead zone, 60-unit full travel, 90-unit recentering, mirrored sides, single pointer ownership, lift, cancellation and a new touch after release. The diagonal test allows 1e-12 rounding in the direction comparison after recentering. The magnitude remains bounded by one.
+- The pointer tests in `test/app/page.test.ts` include capture loss and release with unavailable coordinates. The gamepad test covers the first connected device. A Chromium check measured zero pad reads during 18 ordinary ticks and 18 reads during the same developer-mode ticks.
+- A held drag was released on blur and again when a real card choice appeared. Pressing 1 selected a card and left the soldier waiting for fresh input. A full keyboard run and 11 card taps again earned three stars, 397 kills and a successful retry.
+- In the 3D view the displayed thumb stayed inside the 44-unit ring. Both drew at 0.5 alpha. The canvas returned to 1 and the indicator disappeared on release. The keyboard and touch priority tests include a resting thumb.
