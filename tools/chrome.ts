@@ -46,7 +46,9 @@ async function connect(origin: string) {
   function send<T = unknown>(method: string, params = {}): Promise<T> {
     const id = method === 'Page.loadEventFired' ? 0 : ++sequence;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => pending.get(id)?.(null, 'timeout'), 30000);
+      // Software WebGL can spend over 30 seconds drawing or reading back a single frame.
+      const renders = method === 'Runtime.evaluate' || method === 'Page.captureScreenshot';
+      const timer = setTimeout(() => pending.get(id)?.(null, 'timeout'), renders ? 180000 : 30000);
       pending.set(id, (result, error) => {
         clearTimeout(timer);
         pending.delete(id);

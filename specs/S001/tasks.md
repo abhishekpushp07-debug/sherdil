@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.15 [STD] [T5] Add the see command
 - [x] S001.16 [MAX] [T5] Add the 3D mission scene
 - [x] S001.17 [STD] [T1] Make captures repeatable
-- [ ] S001.18 [MAX] [T5] Watch a scenario as a clip
+- [x] S001.18 [MAX] [T5] Watch a scenario as a clip (repaired)
 - [ ] S001.19 [STD] [T5] Add a contact sheet to watch
 - [ ] S001.20 [MAX] [T1] Render sound cues to WAV
 - [ ] S001.21 [STD] [T5] Add the hear command
@@ -184,7 +184,7 @@ If stuck: Fix device scale factor at 1 and hide the cursor and scrollbars.
 ### S001.18  Watch a scenario as a clip   [MAX] [T5]
 Goal:   npm run watch records N seconds of a named scene to an MP4 at 30 frames a second.
 Read:   tools/see.ts, tools/chrome.ts, package.json, docs/COMMANDS.md
-Change: tools/watch.ts, package.json, docs/COMMANDS.md
+Change: tools/watch.ts, package.json, docs/COMMANDS.md, tools/chrome.ts
 Do:     1. tools/watch.ts: arguments name (from the src/web/scenes.ts register, as for see), seconds, --seed, --size WxH (default 720x1280). 2. Call frame(i) and screenshot for each of seconds x 30 frames; unknown name exits 1 with the list. 3. Pipe the PNG frames to ffmpeg (libx264, yuv420p) writing out/watch/<name>.mp4; exit 1 with the ffmpeg message on failure. 4. Add script "watch" and its docs/COMMANDS.md row. Print the file path and frame count.
 Check:  WATCH: npm run watch -- mission1 4; 120 frames lasting 4 seconds, rocks or trees sit at different places at 0 s and 4 s, no frame is all black
 Expect: clip meets every criterion

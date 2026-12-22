@@ -1172,3 +1172,5 @@ P094.22 | missing file | Use the live rendering and input modules. Exercise the 
 P094.08 | missing file | Use the live rendering and input modules. Exercise the affected path separately from physical phone measurements.
 
 P094.11 | missing file | Use the live rendering and input modules. Exercise the affected path separately from physical phone measurements.
+
+S001.18 | missing file | was: tools/chrome.ts was read-only and a 30 s screenshot timeout interrupted the 120-frame WATCH | now: allow tools/chrome.ts to give rendering and screenshots up to 180 s per call, preserving every tick and the original check.
