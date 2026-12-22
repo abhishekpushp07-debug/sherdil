@@ -130,6 +130,9 @@ const rules: Partial<Record<MedalId, Rule>> = {
   boss_5: byKind('boss', 5),
   bina_kharonch: onRun(f => f.won && f.damageTaken === 0),
   ek_saans: onRun(f => f.won && f.hpLeft <= 10),
+  sehatmand_10: counting(10, save => medalMissions(save).healthyMissions.length),
+  tezi_10: counting(10, save => medalMissions(save).quickMissions.length),
+  teen_taare_10: counting(10, save => MISSIONS.filter(m => save.stars[m.id] === 3).length),
   do_kandhe: onRun(f => f.won && f.mission === 14),
 };
 

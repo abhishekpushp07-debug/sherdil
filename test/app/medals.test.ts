@@ -173,3 +173,27 @@ test('medals health: ek_saans not yet', () => {
   assert.ok(!check(newSave(), runFacts({ won: true, hpLeft: 10.1 })).includes('ek_saans'));
   assert.ok(!check(newSave(), runFacts({ hpLeft: 0 })).includes('ek_saans'));
 });
+
+for (const id of ['sehatmand_10', 'tezi_10', 'teen_taare_10'] as const) {
+  function qualifying(missions: number) {
+    const save = newSave();
+    for (let i = 1; i <= 20; i++) {
+      save.marks[i] = {
+        quick: id !== 'tezi_10' || i <= missions,
+        healthy: id !== 'sehatmand_10' || i <= missions,
+      };
+      save.stars[i] = id === 'teen_taare_10' && i > missions ? 2 : 3;
+    }
+    return save;
+  }
+  test(`medals stars: ${id} earned`, () => {
+    assert.ok(check(qualifying(10), runFacts()).includes(id));
+  });
+  test(`medals stars: ${id} not yet`, () => {
+    const save = qualifying(9);
+    save.marks[21] = { healthy: true, quick: true };
+    save.stars[21] = 3;
+    const repeat = runFacts({ mission: 1, won: true, quick: true, healthy: true, stars: 3 });
+    assert.ok(!check(countRun(save, repeat), repeat).includes(id));
+  });
+}
