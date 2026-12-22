@@ -1046,3 +1046,5 @@ P073.21 | missing file | Keep the original exact ad list test in sync with the c
 P073.23 | missing file | Test timed card presses in the dedicated story suite.
 
 P074.09 | missing file | Pause needs the switch and a frozen WebGL frame must refresh as soon as blood is cleared.
+
+P074.13 | missing file | Guard the actual drawing transform. The localized labels are already in both data tables.

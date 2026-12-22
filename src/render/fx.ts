@@ -13,10 +13,10 @@ export type PickupLabel = { key: `power.${PowerPickup}`; age: number; colour: st
 export type Plane = { center: Vec; angle: number; age: number };
 export type Fx = {
   blood: boolean; decals: Decal[]; sparks: Spark[]; booms: { x: number; y: number; r: number; age: number }[];
-  rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; hurt: number;
+  rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number;
 };
-export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
+export const fxNew = (blood = true): Fx => ({ blood, decals: [], sparks: [], booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0 });
 
 type BloodRecipe = { readonly spray: number; readonly stain: number };
 const bloodFor = (kind: EnemyKind): BloodRecipe => ({ spray: 6, stain: 9 + ENEMIES[kind].radius * 0.7 });
@@ -35,6 +35,9 @@ export const BLOOD: Readonly<Record<EnemyKind, BloodRecipe | null>> = {
 const STAIN_CAP = 220;
 const STAIN_SECONDS = 25;
 const BOOM_SECONDS = 0.4;
+const BLAST_SHAKE = 5;
+const BIG_BLAST_SHAKE = 9;
+const HIT_SHAKE = 4;
 const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
@@ -99,9 +102,15 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
         fx.n++;
         break;
       }
-      case 'boom': fx.booms.push({ x: e.pos.x, y: e.pos.y, r: e.r, age: 0 }); fx.shake = Math.max(fx.shake, e.r > 100 ? 9 : 5); break;
+      case 'boom':
+        fx.booms.push({ x: e.pos.x, y: e.pos.y, r: e.r, age: 0 });
+        if (fx.shakeOn) fx.shake = Math.max(fx.shake, e.r > 100 ? BIG_BLAST_SHAKE : BLAST_SHAKE);
+        break;
       case 'rail': fx.rails.push({ a: e.a, b: e.b, age: 0, side: e.side }); break;
-      case 'hurt': fx.hurt = 0.35; fx.shake = Math.max(fx.shake, 4); break;
+      case 'hurt':
+        fx.hurt = 0.35;
+        if (fx.shakeOn) fx.shake = Math.max(fx.shake, HIT_SHAKE);
+        break;
       case 'radio': fx.radio = { key: e.key, age: 0 }; break;
       case 'pickup':
         if (e.kind !== 'josh') {
@@ -121,7 +130,8 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   fx.sparks = fx.sparks.filter((s) => s.life > 0);
   fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS);
   fx.rails = fx.rails.filter((r) => r.age < 0.18);
-  fx.shake *= 0.85; fx.hurt = Math.max(0, fx.hurt - DT);
+  fx.shake = fx.shakeOn ? fx.shake * 0.85 : 0;
+  fx.hurt = Math.max(0, fx.hurt - DT);
 }
 
 export function stainAlpha(age: number): number {

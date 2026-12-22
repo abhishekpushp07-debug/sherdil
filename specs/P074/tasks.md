@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.10 [SOL] [T1] Cap stains at 220
 - [x] P074.11 [SOL] [T1] Fade stains over 25 seconds
 - [x] P074.12 [SOL] [T1] Pose the blast disc and core
-- [ ] P074.13 [SOL] [T1] Shake the screen by blast size
+- [x] P074.13 [SOL] [T1] Shake the screen by blast size (repaired)
 - [ ] P074.14 [ASTRA] [T1] Add a shake comfort field to the save
 - [ ] P074.15 [SOL] [T5] Add the shake switch to settings
 - [ ] P074.16 [SOL] [T1] Time the hurt flash
@@ -139,7 +139,7 @@ If stuck: Clamp age so the last frame never draws a negative radius.
 ### P074.13  Shake the screen by blast size   [SOL] [T1]
 Goal:   Blasts and hits shake by fixed sizes, never when shake is off, and settings.shake has strings.
 Read:   src/render/fx.ts, test/app/fx.test.ts, src/core/data/strings.ts
-Change: src/render/fx.ts, test/app/fx.test.ts, src/core/data/strings.ts
+Change: src/render/draw.ts, src/render/fx.ts, test/app/fx.test.ts
 Do:     1. Write the test "fx: shake depends on size": 5 px blast, 9 px big, 4 px hit, shrinking each tick. 2. Also assert shake stays zero when fx.shakeOn is false, and settings.shake has three languages. 3. Name the three sizes; big means radius over 100, and keep the larger value. 4. Add shakeOn to Fx, true in fxNew, and add the string.
 Check:  npm run test:one -- "fx: shake depends on size"
 Expect: 1 pass, 0 fail

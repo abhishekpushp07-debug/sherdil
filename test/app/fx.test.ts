@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
+import { STRINGS } from '../../src/core/data/strings.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
 import { BLOOD, boomPose, drawBursts, drawHurt, drawStains, fxNew, fxStep, setBlood, stainAlpha } from '../../src/render/fx.ts';
@@ -151,4 +152,29 @@ test('fx: blast grows and core shrinks', () => {
   assert.deepEqual(boomPose(0.2, 100), { disc: 75, core: 20, alpha: 0.5 });
   assert.deepEqual(boomPose(0.4, 100), { disc: 100, core: 0, alpha: 0 });
   assert.deepEqual(boomPose(1, 100), { disc: 100, core: 0, alpha: 0 });
+});
+
+test('fx: shake depends on size', () => {
+  const boom = (r: number): GameEvent => ({ type: 'boom', pos: { x: 60, y: 90 }, r, tag: 'shell' });
+  const hit: GameEvent = { type: 'hurt', amount: 5 };
+  for (const [event, strength] of [[boom(100), 5], [boom(101), 9], [hit, 4]] as const) {
+    const fx = fxNew();
+    assert.equal(fx.shakeOn, true);
+    fxStep(fx, [event]);
+    assert.equal(fx.shake, strength * 0.85);
+    fxStep(fx, []);
+    assert.equal(fx.shake, strength * 0.85 * 0.85);
+  }
+
+  const fx = fxNew();
+  fxStep(fx, [boom(100), boom(101), hit, boom(101)]);
+  assert.equal(fx.shake, 9 * 0.85);
+  fx.shakeOn = false;
+  fxStep(fx, [boom(101), hit]);
+  assert.equal(fx.shake, 0);
+  assert.ok(fx.hurt > 0);
+
+  const label = STRINGS['settings.shake'];
+  assert.equal(label?.length, 3);
+  assert.ok(label?.every(value => value.trim().length > 0));
 });

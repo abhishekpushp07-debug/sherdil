@@ -280,7 +280,7 @@ export function drawWorld(
   const t = w.tick * DT;
   const cam = camera(w);
   c.save();
-  if (fx.shake > 0.5) c.translate((hash(w.tick, 1) - 0.5) * fx.shake, (hash(w.tick, 2) - 0.5) * fx.shake);
+  if (fx.shakeOn && fx.shake > 0.5) c.translate((hash(w.tick, 1) - 0.5) * fx.shake, (hash(w.tick, 2) - 0.5) * fx.shake);
   ground(c, w, cam);
   for (const o of w.m.obstacles) if (o.kind === 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
   drawStains(c, fx, cam);
