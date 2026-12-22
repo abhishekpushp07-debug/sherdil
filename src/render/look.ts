@@ -37,3 +37,10 @@ export function lookFor(wearing: Readonly<{ uniform: string; gun: string; helmet
     helmet: helmets.find(id => id === wearing.helmet) ?? DEFAULT_LOOK.helmet,
   };
 }
+
+export function patchRect(x: number, y: number, face: number): { x: number; y: number; w: number; h: number } {
+  const cos = Math.cos(face), sin = Math.sin(face);
+  const cx = x + 3 * cos + 9 * sin;
+  const cy = y + 3 * sin - 9 * cos;
+  return { x: cx - 3.5, y: cy - 2.5, w: 7, h: 5 };
+}

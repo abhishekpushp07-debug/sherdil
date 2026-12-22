@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import shop from '../../design/shop.json' with { type: 'json' };
 import { PLAYER } from '../../src/core/data/arsenal.ts';
 import { drawEnemy, drawSoldier } from '../../src/render/draw.ts';
-import { DEFAULT_LOOK, gunColour, lookFor, uniformColours } from '../../src/render/look.ts';
+import { DEFAULT_LOOK, gunColour, lookFor, patchRect, uniformColours } from '../../src/render/look.ts';
 import { PAL } from '../../src/render/paint.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
@@ -127,4 +127,20 @@ test('look: stripe and gold use their colours', () => {
     }
   }
   assert.equal(looks.size, 6);
+});
+
+test('look: patch sits on the left shoulder', () => {
+  const locations = [
+    [0, 43, 41],
+    [-Math.PI / 2, 31, 47],
+    [Math.PI, 37, 59],
+    [Math.PI / 2, 49, 53],
+  ] as const;
+  for (const [face, cx, cy] of locations) {
+    const patch = patchRect(40, 50, face);
+    assert.equal(patch.w, 7);
+    assert.equal(patch.h, 5);
+    assert.ok(Math.abs(patch.x + patch.w / 2 - cx) < 1e-10);
+    assert.ok(Math.abs(patch.y + patch.h / 2 - cy) < 1e-10);
+  }
 });
