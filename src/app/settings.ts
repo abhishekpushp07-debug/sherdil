@@ -41,10 +41,23 @@ export function toggle(save: Save, action: SettingsAction): Save {
   }
 }
 
+export type SettingsHooks = {
+  setSound?(on: boolean): void;
+  setVibrate?(on: boolean): void;
+  buzz?(): void;
+};
+
+export function applySettings(before: Save | null, save: Save, hooks: SettingsHooks): void {
+  if (before?.sound !== save.sound) hooks.setSound?.(save.sound);
+  if (before?.vibrate !== save.vibrate) hooks.setVibrate?.(save.vibrate);
+  if (before?.vibrate === false && save.vibrate) hooks.buzz?.();
+}
+
 type SettingsOptions = {
   getSave(): Save;
   t(key: string): string;
   changeSave?(save: Save): void;
+  hooks?: SettingsHooks;
   onAction?(action: Exclude<SettingsAction, 'back'>): Command | void;
   getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
 };
@@ -53,7 +66,7 @@ const palette = {
   text: '#fff4de', button: '#29352c', buttonEdge: '#bc9e6f', row: '#24372e', rowEdge: '#54675b',
 };
 
-export function createSettingsController({ getSave, t, changeSave, onAction, getPressed }: SettingsOptions): Controller {
+export function createSettingsController({ getSave, t, changeSave, hooks = {}, onAction, getPressed }: SettingsOptions): Controller {
   const screen = SCREENS.find(({ id }) => id === 'settings');
   if (!screen) throw new Error('Missing settings screen in design/screens.json');
   const rows = screen.elements.filter(({ kind }) => kind === 'list');
@@ -70,6 +83,7 @@ export function createSettingsController({ getSave, t, changeSave, onAction, get
         const save = toggle(before, action);
         if (save !== before) {
           changeSave(save);
+          applySettings(before, save, hooks);
           return { kind: 'stay' };
         }
       }

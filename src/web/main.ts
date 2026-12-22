@@ -1,7 +1,8 @@
 import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
-import { createSettingsController } from '../app/settings.ts';
+import { webHaptics } from '../platform/haptics.ts';
+import { applySettings, createSettingsController, type SettingsHooks } from '../app/settings.ts';
 import { tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS, push, top } from '../app/stack.ts';
@@ -75,7 +76,6 @@ function persist(): void {
   saver.change(save);
   saver.flush();
 }
-setSound(save.sound);
 function syncLanguage(): void {
   document.documentElement.lang = ['hi-Latn', 'hi', 'en'][save.lang]!;
 }
@@ -506,10 +506,25 @@ function getPressed(nowMs: number) {
   const press = route?.pressed;
   return press ? { content: press.content, elapsedMs: nowMs - press.at } : undefined;
 }
+const haptics = webHaptics(navigator.vibrate?.bind(navigator));
+const settingsHooks: SettingsHooks = {
+  setSound,
+  setVibrate: enabled => haptics.setEnabled(enabled),
+  buzz: () => haptics.buzz('tap'),
+};
+const preferences = inspected ? { ...save } : save;
+applySettings(null, preferences, settingsHooks);
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
-  settings: createSettingsController({ getSave: () => save, t: L, getPressed }),
+  settings: createSettingsController({
+    getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
+    changeSave(next) {
+      Object.assign(preferences, next);
+      if (!inspected) saver.change(save);
+      invalidate();
+    },
+  }),
 };
 if (inspected) {
   route = { stack: [inspected.id], controllers };

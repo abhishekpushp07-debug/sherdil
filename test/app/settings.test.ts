@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createI18n } from '../../src/app/i18n.ts';
 import { newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
-import { actionFor, createSettingsController, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, applySettings, createSettingsController, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 
 test('settings strings: three languages', () => {
@@ -61,3 +61,25 @@ test('settings saves: sound', () => { checkSwitch('sound'); });
 test('settings saves: music', () => { checkSwitch('music'); });
 test('settings saves: vibrate', () => { checkSwitch('vibrate'); });
 test('settings saves: blood', () => { checkSwitch('blood'); });
+
+test('settings live: sound', () => {
+  let save = { ...newSave(), sound: false };
+  const calls: string[] = [];
+  const hooks = {
+    setSound: (on: boolean) => { calls.push(`sound:${on}`); },
+    setVibrate: (on: boolean) => { calls.push(`vibrate:${on}`); },
+    buzz: () => { calls.push('buzz'); },
+  };
+  const controller = createSettingsController({
+    getSave: () => save,
+    t: createI18n(STRINGS, 2).t,
+    changeSave(next: Save) { save = next; },
+    hooks,
+  });
+  applySettings(null, save, hooks);
+  controller.action('settings.sound');
+  controller.action('settings.vibrate');
+  controller.action('settings.vibrate');
+  controller.action('settings.music');
+  assert.deepEqual(calls, ['sound:false', 'vibrate:true', 'sound:true', 'vibrate:false', 'vibrate:true', 'buzz']);
+});
