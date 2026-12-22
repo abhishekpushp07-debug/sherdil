@@ -4,7 +4,7 @@ import { cardBoxes, chooseCard, tickCards } from '../../src/app/card-selection.t
 import { readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { drawCards } from '../../src/app/card-face.ts';
-import { cardSounds, choiceViews, describe, keyCard, numberLine } from '../../src/app/cards.ts';
+import { cardPose, cardSounds, choiceViews, describe, keyCard, numberLine } from '../../src/app/cards.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PASSIVE_IDS, SAATHI_ORDER, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
@@ -105,6 +105,39 @@ test('cards: passive now and next', () => {
     assert.equal(row?.from, from, id);
     assert.equal(row?.to, to, id);
   }
+});
+
+test('cards: pose grows the pick and drops the others', () => {
+  assert.deepEqual(cardPose(-1, 0, 1), { scale: 1, dy: 0, alpha: 1 });
+  assert.deepEqual(cardPose(120, 1, 1), { scale: 1.06, dy: 0, alpha: 1 });
+  assert.deepEqual(cardPose(120, 2, 1), { scale: 1, dy: 22, alpha: 0 });
+  assert.deepEqual(cardPose(120, 0, -1), { scale: 1, dy: 0, alpha: 1 });
+
+  const world = createWorld(missionById(1), 9, loadoutFor([], 0));
+  const views = PASSIVE_IDS.map(id => describe({ kind: 'passive', id, toLevel: 1 }, world));
+  const c = createCanvas(720, 1280).getContext('2d') as unknown as CanvasRenderingContext2D;
+  const drawn: { centerX: number; centerY: number; w: number; alpha: number }[] = [];
+  const rounded = c.roundRect.bind(c);
+  c.roundRect = (x, y, w, h, radius) => {
+    if (w === 600 && h === 190) {
+      const { a, d, e, f } = c.getTransform();
+      drawn.push({ centerX: a * (x + w / 2) + e, centerY: d * (y + h / 2) + f, w: w * a, alpha: c.globalAlpha });
+    }
+    rounded(x, y, w, h, radius);
+  };
+  const chosen = tickCards(chooseCard({ kind: 'idle' }, 1), 60).state;
+  assert.equal(chosen.kind, 'chosen');
+  drawCards(c, views, tr(2), chosen.index, chosen.elapsed);
+  assert.equal(drawn.length, 3);
+  for (const [index, rect] of cardBoxes().entries()) {
+    const pose = cardPose(chosen.elapsed, index, chosen.index);
+    const actual = drawn[index]!;
+    assert.ok(Math.abs(actual.centerX - (rect.x + rect.w / 2)) < 0.001);
+    assert.ok(Math.abs(actual.centerY - (rect.y + rect.h / 2 + pose.dy)) < 0.001);
+    assert.ok(Math.abs(actual.w - rect.w * pose.scale) < 0.001);
+    assert.ok(Math.abs(actual.alpha - pose.alpha) < 0.004);
+  }
+  assert.equal(c.globalAlpha, 1);
 });
 
 test('cards: passive icons stay clear of text', () => {

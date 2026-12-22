@@ -130,6 +130,15 @@ export function cardSounds(before: World['status'], after: World['status']): 'le
   return null;
 }
 
+export function cardPose(elapsedMs: number, index: number, chosen: number): { scale: number; dy: number; alpha: number } {
+  if (chosen < 0 || !(elapsedMs > 0)) return { scale: 1, dy: 0, alpha: 1 };
+  const progress = Math.min(elapsedMs / 120, 1);
+  const eased = progress * (2 - progress);
+  return index === chosen
+    ? { scale: 1 + 0.06 * eased, dy: 0, alpha: 1 }
+    : { scale: 1, dy: 22 * eased, alpha: 1 - progress };
+}
+
 // rollChoices pads only the tail with heals. Keep the prefix so input and replay indices agree.
 export function choiceViews(world: World): CardView[] {
   const firstHeal = world.choices.findIndex(choice => choice.kind === 'heal');
