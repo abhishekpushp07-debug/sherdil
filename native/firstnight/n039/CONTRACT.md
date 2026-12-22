@@ -46,15 +46,13 @@ night.result()           // when the run has ended
 
 ## Counting
 
-A device reports the men it caught in `DeviceFired` and sends no `Event.Kill`. A result must count both.
+A device kills through `applyHit`, so the rules send `Event.Kill` with the soldier's id and no weapon. `DeviceFired` only says that it went off. Never count both.
 
 ## Until other phases land
 
 | Stand-in | Lives in | Replaced by |
 |---|---|---|
 | Foes who walk to their orders, look and shoot | test fixtures of `n039`, never in the game | `Rules.withDirector()`, N027 |
-| Bag, pack and weights | `Kit.kt` | N011 |
-| Damage of a placed device, straight from health | `Devices.kt` | N010 `applyHit` |
 | Protected side of cover | `Death.kt` | N012 `insideArc` |
 
 ## What Codex needs to provide

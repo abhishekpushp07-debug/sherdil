@@ -1,27 +1,21 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.n027.fairPoint
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
-import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
-import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
-import app.sherdil.rules.row
 import kotlin.math.max
 
 const val HUT_HEALTH = 100
 private const val HUT_LOSS = 4
 private const val HUT_METRES = 4.0
 
-/** A man never appears this close to the soldier, or in his clear sight up to the second distance. */
-private const val NEVER_WITHIN = 25.0
-private const val NEVER_SEEN_WITHIN = 150.0
 private const val ROOM_TO_STAND = 1.0
 
 /** A blocked group looks for another way in after this long. */
@@ -55,12 +49,9 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
     }
 }
 
-private fun mayEnter(world: World, at: Vec2): Boolean {
-    val soldier = world.soldier
-    val metres = distance(soldier.pos, at)
-    return metres >= NEVER_WITHIN && world.foes.none { it.hp > 0.0 && distance(it.pos, at) < ROOM_TO_STAND } &&
-        (metres > NEVER_SEEN_WITHIN || !lineOfSight(world, soldier.pos, soldier.eyes, at, Stance.STAND.row.eyes))
-}
+/** The director's rule for a fair entry, and a place that nobody stands on. */
+private fun mayEnter(world: World, at: Vec2) =
+    fairPoint(world, at) && world.foes.none { it.hp > 0.0 && distance(it.pos, at) < ROOM_TO_STAND }
 
 private fun metresFrom(box: Shape.Box, at: Vec2) =
     distance(at, Vec2(at.x.coerceIn(box.x, box.x + box.w), at.y.coerceIn(box.y, box.y + box.h)))

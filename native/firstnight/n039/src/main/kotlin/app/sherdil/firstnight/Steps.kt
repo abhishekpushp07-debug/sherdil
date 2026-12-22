@@ -8,6 +8,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
 import app.sherdil.rules.contains
 
 enum class StepKind(val id: String) {
@@ -131,7 +132,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
         world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
         world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
         world.parts[Night.NAME] = Night(this)
-        world.parts[Kit.NAME] = Kit().also { it.add("bandage", 2) }
+        addToBag(world.soldier, "bandage", 2)
         return world
     }
 }

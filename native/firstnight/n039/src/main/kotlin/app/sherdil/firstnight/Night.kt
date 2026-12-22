@@ -35,7 +35,7 @@ sealed interface NightEvent : Event {
     data class StepDone(val step: String) : NightEvent
 
     data class DevicePlaced(val spot: Long) : NightEvent
-    data class DeviceFired(val spot: Long, val caught: List<Long>) : NightEvent
+    data class DeviceFired(val spot: Long) : NightEvent
 
     data class Entered(val foe: Long) : NightEvent
 
@@ -173,7 +173,7 @@ private fun playMission(world: World) {
 /** The ticks the button must be held for this place, or null when nothing can be done there now. */
 private fun Night.holdNeeded(world: World, id: Long): Int? = when {
     id == mark.fire && step === mark && floor == Floor.ROOF && distance(world.soldier.pos, mark.at) <= REACH -> LIGHT_TICKS
-    (step === plant || step === defend) && isOpenSpot(world, id) && Kit.of(world)[DEVICE] > 0 -> PLACE_TICKS
+    (step === plant || step === defend) && isOpenSpot(world, id) && world.soldier.devices > 0 -> PLACE_TICKS
     else -> null
 }
 
@@ -198,7 +198,7 @@ private fun Night.finishHold(world: World) {
     if (wanted == mark.fire) lit = true
     else {
         spotStates[plant.spots.indexOfFirst { it.id == wanted }] = SpotState.ARMED
-        Kit.of(world).use(DEVICE)
+        world.soldier.spendDevice()
         world.events += NightEvent.DevicePlaced(wanted)
     }
 }
