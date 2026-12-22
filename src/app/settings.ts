@@ -67,11 +67,17 @@ export function applyBlood(fx: Fx, on: boolean): void {
   fx.sparks = fx.sparks.filter(({ color }) => color !== PAL.blood);
 }
 
+export function infoLine(version: string, playerId: string | null, t: (key: string) => string): string {
+  const player = playerId ? `${t('settings.player')} ${playerId.slice(0, 8)}` : t('settings.guest');
+  return `${t('settings.version')} ${version} · ${player}`;
+}
+
 type SettingsOptions = {
   getSave(): Save;
   t(key: string): string;
   changeSave?(save: Save): void;
   hooks?: SettingsHooks;
+  version?: string;
   onAction?(action: Exclude<SettingsAction, 'back'>): Command | void;
   getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
 };
@@ -80,7 +86,9 @@ const palette = {
   text: '#fff4de', button: '#29352c', buttonEdge: '#bc9e6f', row: '#24372e', rowEdge: '#54675b',
 };
 
-export function createSettingsController({ getSave, t, changeSave, hooks = {}, onAction, getPressed }: SettingsOptions): Controller {
+export function createSettingsController({
+  getSave, t, changeSave, hooks = {}, onAction, getPressed, version,
+}: SettingsOptions): Controller {
   const screen = SCREENS.find(({ id }) => id === 'settings');
   if (!screen) throw new Error('Missing settings screen in design/screens.json');
   const rows = screen.elements.filter(({ kind }) => kind === 'list');
@@ -114,7 +122,8 @@ export function createSettingsController({ getSave, t, changeSave, hooks = {}, o
       const label = (content: string) => {
         const action = actionFor(content);
         if (action) return rowLabel(action, save, t);
-        return content === 'value:info' ? '' : t(content);
+        if (content === 'value:info') return version ? infoLine(version, save.playerId, t) : '';
+        return t(content);
       };
       const lists = Object.fromEntries(rows.map(({ content }) => [content, { columns: 1, rows: [label(content)] }]));
       const pressed = getPressed?.(nowMs);

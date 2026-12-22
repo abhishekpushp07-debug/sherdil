@@ -4,7 +4,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { createI18n } from '../../src/app/i18n.ts';
 import { newSave, type Save } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
-import { actionFor, applyBlood, applySettings, createSettingsController, rowLabel } from '../../src/app/settings.ts';
+import { actionFor, applyBlood, applySettings, createSettingsController, infoLine, rowLabel } from '../../src/app/settings.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { fxNew, fxStep, PAL, type Ctx } from '../../src/render/draw.ts';
 
@@ -148,4 +148,10 @@ test('settings live: language', () => {
   assert.ok(labels.includes('भाषा: हिन्दी'));
   assert.ok(labels.includes('आवाज़: चालू'));
   assert.ok(labels.includes('वापस'));
+});
+
+test('settings info: line', () => {
+  const { t } = createI18n(STRINGS, 2);
+  assert.equal(infoLine('1.2.3', null, t), 'Version 1.2.3 · Guest');
+  assert.equal(infoLine('1.2.3', 'abcd1234ef567890', t), 'Version 1.2.3 · Player abcd1234');
 });

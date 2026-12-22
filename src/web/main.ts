@@ -1,3 +1,4 @@
+import packageMetadata from '../../package.json' with { type: 'json' };
 import { BACKUP_KEY, createSaver, exportText, finishMission, importText, loadSave, SAVE_KEY, writeSave } from '../app/save.ts';
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
@@ -520,6 +521,7 @@ const idleController: Controller = { enter() {}, leave() {}, action: () => ({ ki
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   settings: createSettingsController({
+    version: packageMetadata.version,
     getSave: () => ({ ...preferences, lang: i18n.lang }), t: L, getPressed, hooks: settingsHooks,
     changeSave(next) {
       Object.assign(preferences, next);
