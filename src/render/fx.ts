@@ -20,9 +20,10 @@ export type Fx = {
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number; wasShielded: boolean;
   walk: { x: number; y: number; moving: boolean } | null; fireAge: number;
-  enemyHits: Map<number, EnemyHit>; falls: Fall[];
+  enemyHits: Map<number, EnemyHit>; falls: Fall[]; maxDecals: number;
 };
-export const fxNew = (blood = true): Fx => ({ blood, decals: [], nextSpark: 0,
+export const fxNew = (blood = true, limits: { maxDecals?: number } = {}): Fx => ({
+  blood, decals: [], maxDecals: effectLimit(limits.maxDecals, STAIN_CAP), nextSpark: 0,
   sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
   booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null, fireAge: Infinity, enemyHits: new Map(), falls: [] });
 
@@ -69,6 +70,10 @@ const RADIO_TICKS = 4 / DT;
 const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
 };
+
+function effectLimit(value: number | undefined, highest: number): number {
+  return value === undefined || !Number.isFinite(value) ? highest : clamp(Math.floor(value), 0, highest);
+}
 
 function burstRing(fx: Fx, pos: Readonly<Vec>, count: number, colour: string): void {
   const turn = hash(fx.n, 0);
@@ -126,7 +131,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
         if (fx.falls.length === FALL_CAP) fx.falls.shift();
         fx.falls.push({ kind: e.kind, pos: e.pos, age: 0 });
         const blood = fx.blood ? BLOOD[e.kind] : null;
-        if (blood) fx.decals.push({ x: e.pos.x, y: e.pos.y, r: blood.stain, age: 0, seed: fx.n });
+        if (blood && fx.maxDecals > 0) fx.decals.push({ x: e.pos.x, y: e.pos.y, r: blood.stain, age: 0, seed: fx.n });
         const count = blood?.spray ?? 6;
         for (let i = 0; i < count; i++) {
           const angle = hash(fx.n, i) * Math.PI * 2;
@@ -161,9 +166,14 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
       default: break;
     }
   }
-  for (const d of fx.decals) d.age += DT;
+  let visibleDecals = 0;
+  for (const d of fx.decals) {
+    d.age += DT;
+    if (d.age < STAIN_SECONDS) fx.decals[visibleDecals++] = d;
+  }
+  fx.decals.length = visibleDecals;
+  if (visibleDecals > fx.maxDecals) fx.decals.splice(0, visibleDecals - fx.maxDecals);
   for (const s of fx.sparks) if (s.life > 0) { s.x += s.vx * DT; s.y += s.vy * DT; s.life -= DT; }
-  fx.decals = fx.decals.filter((d) => d.age < STAIN_SECONDS).slice(-STAIN_CAP);
   fx.booms = fx.booms.filter((b) => b.age < BOOM_SECONDS - Number.EPSILON);
   if (fx.booms.length > BOOM_CAP) fx.booms.splice(0, fx.booms.length - BOOM_CAP);
   fx.rails = fx.rails.filter((r) => r.age < RAIL_SECONDS);

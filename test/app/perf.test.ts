@@ -5,6 +5,7 @@ import { addSample, overlayText, perfFrame, perfNew, summary, timed, type PerfWi
 import { stressScene, stressTick } from '../../src/app/stress.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { step } from '../../src/core/sim.ts';
+import { fxNew, fxStep, stainAlpha } from '../../src/render/fx.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -78,4 +79,18 @@ test('stress scene: the world starts with 200 enemies', () => {
   assert.equal(world.status, 'playing');
   assert.equal(world.enemies.length, 200);
   assert.equal(world.p.hp, world.p.maxHp);
+});
+
+test('decal cap: the oldest stain is dropped at the limit', () => {
+  const fx = fxNew(true, { maxDecals: 3 });
+  const stain = (x: number) => ({ type: 'kill', kind: 'sipahi', pos: { x, y: 5 } } as const);
+  fxStep(fx, [stain(1), stain(2)]);
+  const before = stainAlpha(fx.decals[1]!.age);
+  fxStep(fx, [stain(3), stain(4)]);
+  assert.deepEqual(fx.decals.map(decal => decal.x), [2, 3, 4]);
+  assert.ok(stainAlpha(fx.decals[0]!.age) < before);
+  assert.equal(fxNew().maxDecals, 220);
+  const none = fxNew(true, { maxDecals: 0 });
+  fxStep(none, [stain(1)]);
+  assert.equal(none.decals.length, 0);
 });

@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.03 [SOL] [T1] Time every tick and every draw
 - [x] P094.04 [SOL] [T1] Show the speed overlay on the phone
 - [x] P094.05 [SOL] [T1] Make a 200 enemy test scene
-- [ ] P094.13 [SOL] [T1] Cap the decals
+- [x] P094.13 [SOL] [T1] Cap the decals (repaired)
 - [ ] P094.14 [SOL] [T1] Cap the particles
 - [ ] P094.20 [SOL] [T5] Write the battery and heat test steps
 - [ ] P094.22 [SOL] [T1] Keep effect lists from growing forever
@@ -144,7 +144,7 @@ If stuck: A sniper line can cross the screen from a soldier who is far outside i
 ### P094.13  Cap the decals   [SOL] [T1]
 Goal:   The number of stains kept on the ground never passes the limit, and the oldest go first.
 Read:   src/render/draw.ts
-Change: src/render/draw.ts, test/app/perf.test.ts
+Change: src/render/fx.ts, test/app/perf.test.ts
 Do:     1. Write the test "decal cap: the oldest stain is dropped at the limit". 2. Add maxDecals to the Fx state with today's behaviour as the default. 3. Trim in fxStep after new decals are added. 4. Keep the fade behaviour unchanged.
 Check:  npm run test:one -- "decal cap"
 Expect: 1 pass, 0 fail

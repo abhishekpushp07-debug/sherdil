@@ -1162,3 +1162,5 @@ P083.20 | missing file | Connect the board in main.ts through its own controller
 P083.23 | missing file | Use the dedicated controller or screen test to verify the board independently.
 
 P083.24 | missing file | Persist through the board logic, leaving drawing free of side effects.
+
+P094.13 | missing file | Use the live rendering and input modules. Exercise the affected path separately from physical phone measurements.
