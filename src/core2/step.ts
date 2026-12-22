@@ -17,7 +17,15 @@ export const SYSTEMS: readonly System[] = [
   { name: 'damage', run: pending },
   { name: 'items', run: pending },
   { name: 'objectives', run: pending },
-  { name: 'end', run: pending },
+  {
+    name: 'end',
+    run(world) {
+      if (world.soldier.hp <= 0) {
+        world.status = 'lost';
+        world.events.push({ type: 'lost' });
+      }
+    },
+  },
 ];
 
 export function step2(world: World2, input: Input2): void {

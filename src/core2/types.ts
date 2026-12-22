@@ -38,7 +38,8 @@ export type Input2 = {
 };
 export type Event2 =
   | { type: 'stance'; stance: Stance }
-  | { type: 'end'; won: boolean };
+  | { type: 'end'; won: boolean }
+  | { type: 'lost' };
 
 export type World2 = {
   tick: number;
