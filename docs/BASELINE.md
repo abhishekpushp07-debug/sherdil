@@ -39,3 +39,9 @@ Mission 18 has both night and blizzard. Missions 18 and 20 used `--alive` to kee
 Endless also used `--alive`. Its final-minute p99 covers only the last 1,800 of the 18,000 measured ticks to show late crowd cost. The other rows predate this metric.
 
 The simulation budget requires a whole-run p99 below 4 ms. With `--check`, a result of 4 ms or higher prints `OVER` and sets exit code 1.
+
+## Cold start
+
+On 2026-12-22 the offline P018 build at `f8de046` ran in Chromium 156.0.8078.79 on Linux x86-64 in the cloud workspace. Five fresh private contexts at 360 × 640 received the built HTML as a local Playwright response. Navigation to the first tribute draw took 783, 1253, 894, 817 and 834 ms. The median was **834 ms** against a budget of **2000 ms**. The release run logged no timing line.
+
+These measurements include local delivery through the test harness. They exclude the three-second tribute hold and the 3D title load. Phone measurements follow the Android phase.

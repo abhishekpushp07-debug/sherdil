@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.20 [ASTRA] [T1] Make the ads module refuse (repaired)
 - [x] P018.21 [SOL] [T1] Measure the time to first picture
 - [x] P018.22 [SOL] [T5] Log the start time in dev
-- [ ] P018.23 [SOL] [T5] Record the cold start baseline
+- [x] P018.23 [SOL] [T5] Record the cold start baseline
 - [ ] P018.24 [SOL] [T1] Prove the launch order
 - [ ] P018.25 [SOL] [T2] Phase gate: tribute and title
 
