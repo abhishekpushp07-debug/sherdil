@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -30,5 +31,28 @@ class LootTest {
         for (row in ITEM_ROWS) {
             assertEquals(row.id.takeIf { row.kind == ItemKind.AMMO }?.split("_")?.get(1), row.calibre?.id, row.id)
         }
+    }
+
+    private val range = SCENARIOS.getValue("range")()
+
+    private fun problems(vararg items: ScenarioItem) = range.copy(items = items.toList()).problems()
+
+    @Test
+    fun `Loot · a scenario with an unknown item is refused`() {
+        val here = Vec2(31.0, 110.0)
+        assertEquals(emptyList(), range.problems())
+        assertEquals(
+            listOf("Item 3 has the unknown id banana", "Item 4 needs a count of 1 or more"),
+            problems(ScenarioItem(3, "banana", here), ScenarioItem(4, "bandage", here, count = 0)),
+        )
+        assertEquals(1, problems(ScenarioItem(3, "bandage", here, count = -1)).size)
+        assertEquals(emptyList(), problems(ScenarioItem(3, "intel", here), ScenarioItem(4, "ammo_5.56_ball", here, count = 200)))
+    }
+
+    @Test
+    fun `Loot · one scenario item is never two guns`() {
+        val here = Vec2(31.0, 110.0)
+        assertEquals(emptyList(), problems(ScenarioItem(3, "ak", here)))
+        assertEquals(listOf("Item 3 is a weapon, so its count must be 1"), problems(ScenarioItem(3, "ak", here, count = 2)))
     }
 }
