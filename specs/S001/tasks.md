@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S001.21 [STD] [T5] Add the hear command
 - [x] S001.22 [STD] [T1] Index the design files
 - [x] S001.23 [MAX] [T1] Bring AGENTS.md in line with the new tools
-- [ ] S001.24 [STD] [T1] Guard core2 in the constitution
+- [x] S001.24 [STD] [T1] Guard core2 in the constitution
 - [ ] S001.25 [STD] [T2] Phase gate: Naya plan, naye auzaar
 
 ### S001.01  Walk specs S001 to S100 for next pocket   [STD] [T1]

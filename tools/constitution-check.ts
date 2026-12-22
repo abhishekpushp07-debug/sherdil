@@ -92,7 +92,11 @@ function specifier(code: Token[], i: number): string | undefined {
 
 function insideCore(file: string, spec: string): boolean {
   if (!/^\.\.?\//.test(spec) || spec.includes('\\')) return false;
-  return posix.join(posix.dirname(file), spec.replace(/%2e/gi, '.')).startsWith('src/core/');
+  const target = posix.join(posix.dirname(file), spec.replace(/%2e/gi, '.'));
+  if (file.startsWith('src/core2/')) {
+    return target.startsWith('src/core2/') || target === 'src/core/rng.ts' || target === 'src/core/geom.ts';
+  }
+  return target.startsWith('src/core/');
 }
 
 function memberName(code: Token[], i: number): string | undefined {
@@ -163,13 +167,13 @@ export function checkSource(path: string, text: string): Violation[] {
     issues.push({ path, line, rule });
   }
   const file = posix.normalize(path.replaceAll('\\', '/'));
-  const core = file.startsWith('src/core/');
+  const core = file.startsWith('src/core/') || file.startsWith('src/core2/');
+  const app = file.startsWith('src/app/') || file.startsWith('src/app2/');
   const forbidEntropy = file.startsWith('src/') && file !== 'src/platform/entropy.ts';
-  const forbidClock = file.startsWith('src/app/') || file.startsWith('src/web/');
+  const forbidClock = app || file.startsWith('src/web/');
   // The prototype still uses document until phases 11–30 replace its entry point.
   const forbidPhone = file.startsWith('src/') && !file.startsWith('src/platform/')
     && !file.startsWith('src/render/') && file !== 'src/web/main.ts';
-  const app = file.startsWith('src/app/');
   const code = tokens(text, app);
   if (app) appWords(code, report);
   let angles = 0;
