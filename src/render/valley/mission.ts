@@ -13,7 +13,7 @@ import { enemyHealth } from './enemy-health.ts';
 import { makeLandscape } from './landscape.ts';
 import { playerView } from './movement.ts';
 import { missionCover } from './cover.ts';
-import { rescueView } from './rescue.ts';
+import { rescueBrace, rescueView } from './rescue.ts';
 import { spentCases } from './spent-cases.ts';
 import { supplyView } from './supply.ts';
 import { footTracks, type FootSurface } from './tracks.ts';
@@ -48,13 +48,17 @@ export function missionScene(
   function update(fx: Fx, closeView = false): void {
     const { p, goal, m } = world;
     const sight = vision(world);
+    const person = objective.kind === 'rescue' ? objective.casualties[Math.floor(goal.step / 2)] : undefined;
+    const carrying = p.carrying > 0;
+    const lift = objective.kind === 'rescue' ? goal.hold / objective.liftSeconds : 0;
+    const brace = objective.kind === 'rescue' ? rescueBrace(p.pos, person, objective.base, lift, carrying) : 0;
     const illumination = Math.max(flareLight(world), Math.min(1, p.reveal * 2));
     sky.light(p.pos, sight, !!m.modifiers.night, illumination, !!m.modifiers.blizzard, nightRadius(world));
     const seconds = world.tick * DT;
     landscape.breeze(seconds, !!m.modifiers.blizzard);
     landscape.updateMist?.(seconds);
     bridge?.updateWater(world.tick);
-    player.update(world, closeView);
+    player.update(world, closeView, brace);
     brass?.update(world.tick);
     breath?.update(world.tick);
     tracks.update(world.tick);
@@ -63,11 +67,9 @@ export function missionScene(
     health.update(world, player.camera, sight, !!fx.radio);
     effects.update(world, fx);
     supply?.update(world, sight, player.camera.position);
-    if (rescue && objective.kind === 'rescue') {
-      const person = objective.casualties[Math.floor(goal.step / 2)];
-      const carrying = p.carrying > 0;
+    if (rescue) {
       const visible = person && (carrying || inSight(world, person, sight));
-      rescue.update(visible ? person : undefined, carrying, world.tick / 30, goal.hold / objective.liftSeconds);
+      rescue.update(visible ? person : undefined, carrying, seconds, lift);
     }
   }
   return { world, scene, camera: player.camera, update, dispose: sky.dispose };

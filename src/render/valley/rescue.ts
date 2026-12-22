@@ -1,10 +1,18 @@
 import { MathUtils, Quaternion, SkinnedMesh, Vector3, type Group } from 'three';
+import { dist2 } from '../../core/geom.ts';
 import type { Vec } from '../../core/types.ts';
 import { METRE } from './camera.ts';
 import { makeSoldier } from './soldier.ts';
 
 const { clamp, lerp, smoothstep } = MathUtils;
-const seat = 0.146, recline = 1.18;
+const seat = 0.146, recline = 1.18, contact = 1.4;
+
+export function rescueBrace(carrier: Vec, patient: Vec | undefined, base: Vec, progress: number, carrying: boolean): number {
+  if (carrying) return .38 * (1 - smoothstep(dist2(carrier, base), 62 ** 2, 154 ** 2));
+  if (!patient) return 0;
+  const near = 1 - smoothstep(dist2(carrier, patient), (contact * METRE) ** 2, 42 ** 2);
+  return .72 * near * smoothstep(progress, .56, .94);
+}
 
 export function rescueView(player: Group, reducedMotion = false) {
   const { root } = makeSoldier('ally');
@@ -52,7 +60,7 @@ export function rescueView(player: Group, reducedMotion = false) {
     const x = point.x / METRE, z = point.y / METRE;
     const dx = player.position.x - x, dz = player.position.z - z;
     const distanceSquared = dx * dx + dz * dz;
-    const close = distanceSquared <= 1.4 * 1.4;
+    const close = distanceSquared <= contact * contact;
 
     // Hold is cumulative. If contact breaks, lower back to the original spot from
     // the last supported position instead of dragging the ally after the player.

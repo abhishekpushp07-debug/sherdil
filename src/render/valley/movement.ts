@@ -30,10 +30,11 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
   function place(
     tick: number, pos: Vec, face: number, cd: number, carrying = false,
     travelGait = false, turnMode: 'travel' | 'aim' | 'ally' = 'travel', lookout?: 'quiet' | 'fire', brace = 0,
-    player?: World,
+    player?: World, assistance = 0,
   ): boolean {
     // A loss or revival can change the stance without advancing simulation time.
-    if (tick === last && (gait?.brace ?? 0) === brace) return last === lastFire;
+    const poseBrace = Math.max(brace, assistance);
+    if (tick === last && (gait?.brace ?? 0) === poseBrace) return last === lastFire;
     if (tick < last) reset();
     const braced = brace === 1;
     if (braced) {
@@ -105,7 +106,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       // Cross-steps have less reach than a forward stride with a rolling toe.
       if (moving) gait.stance = 0.53 - (0.275 - 0.045 * Math.max(0, -gait.z)) * run;
       gait.blend = travelSpeed > 0 ? Math.min(1, run / travelSpeed) : 0;
-      gait.brace = brace;
+      gait.brace = poseBrace;
       if (lookout && !reducedMotion && !brace) {
         // A retry at 0.1 is quiet. Any weapon firing, even without INSAS recoil,
         // draws the gaze straight back and delays the next glance.
@@ -133,6 +134,7 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
   const flash = reducedMotion ? undefined : muzzleFlash();
   if (flash) player.root.getObjectByName('rifle')!.add(flash);
   const prior = new Float64Array(WEAPON_IDS.length);
+  let assistance = 0, assistanceTick = -1;
   function shot(p: World['p'], events: GameEvent[]): boolean {
     // Effects and audio can drain the events before this frame. Only a rise
     // above the retry timer signals a new shot. Orbit also resets on misses.
@@ -146,7 +148,7 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
     }
     return active;
   }
-  function update(world: World, closeView = false): void {
+  function update(world: World, closeView = false, rescueSupport = 0): void {
     const { m, p, tick, events, status, revived, safe } = world;
     equip(p.passives);
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined, closeView);
@@ -154,7 +156,13 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
     // Rise during the first half-second of the three-second protection window.
     const brace = status === 'lost' && p.hp <= 0 ? 1
       : revived && !reducedMotion && safe > 2.5 ? (safe - 2.5) * 2 : 0;
-    const recoilStart = player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout, brace, world);
+    if (assistanceTick < 0 || tick < assistanceTick) assistance = rescueSupport;
+    else {
+      const step = (tick - assistanceTick) * DT;
+      assistance += clamp(rescueSupport - assistance, -2.8 * step, 3.6 * step);
+    }
+    assistanceTick = tick;
+    const recoilStart = player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout, brace, world, assistance);
     // Use the first recoil tick even when the shell has already consumed the fire event.
     if (flash) flash.visible = recoilStart && status === 'playing';
   }

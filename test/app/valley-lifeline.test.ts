@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Scene, Vector3 } from 'three';
+import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { createWorld } from '../../src/core/sim.ts';
+import { playerView } from '../../src/render/valley/movement.ts';
 import { release } from '../../src/render/valley/release.ts';
-import { rescueView } from '../../src/render/valley/rescue.ts';
+import { rescueBrace, rescueView } from '../../src/render/valley/rescue.ts';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
 
 test('lifeline: the resting ally looks toward the carrier without shifting a boot', () => {
@@ -28,4 +31,36 @@ test('lifeline: the resting ally looks toward the carrier without shifting a boo
   assert.equal(far.yaw, .22);
   assert.deepEqual(far.boot, right.boot);
   release(scene);
+});
+
+test('lifeline: late pickup and delivery brace the carrier over planted boots', () => {
+  const mission = missionById(4);
+  assert.equal(mission.objective.kind, 'rescue');
+  const { base, casualties: [person] } = mission.objective;
+  assert.ok(person);
+  assert.equal(rescueBrace(person, person, base, .5, false), 0);
+  assert.equal(rescueBrace({ x: person.x, y: person.y + 70 }, person, base, .99, false), 0);
+  const lift = rescueBrace(person, person, base, .99, false);
+  const deliver = rescueBrace({ x: base.x + 52, y: base.y }, person, base, 0, true);
+  assert.ok(lift > deliver && deliver > .25);
+  assert.equal(rescueBrace(person, person, base, .99, true), 0);
+
+  const world = createWorld(mission, 1999, expectedLoadout(4));
+  const carrier = playerView(true);
+  const pelvis = () => carrier.root.getObjectByName('hips')!.getWorldPosition(new Vector3());
+  const ankle = () => carrier.root.getObjectByName('left.foot')!.getWorldPosition(new Vector3());
+  carrier.update(world);
+  const upright = pelvis().y, planted = ankle(), origin = carrier.root.position.clone();
+  for (let i = 0; i < 16; i++) {
+    world.tick++;
+    carrier.update(world, false, lift);
+  }
+  const crouch = pelvis().y;
+  assert.ok(upright - crouch > .12);
+  assert.ok(planted.distanceTo(ankle()) < .035);
+  assert.deepEqual(carrier.root.position, origin);
+  world.tick++;
+  carrier.update(world, false, 0);
+  assert.ok(pelvis().y - crouch < .07, 'the pickup transition releases the load gradually');
+  release(carrier.root);
 });
