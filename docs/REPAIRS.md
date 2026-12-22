@@ -292,3 +292,5 @@ P039.04 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts.
 P039.05 | missing file | was: src/core/data/arsenal.ts, src/core/combat.ts, test/core.test.ts | now: src/core/data/arsenal.ts, src/core/combat.ts, test/rules/squad-speed.test.ts. Check the named speed independently of the rest of the squad.
 
 P039.06 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep formation and combat rules in a focused squad suite.
+
+P039.07 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep formation and combat rules in a focused squad suite.

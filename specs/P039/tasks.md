@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.04 [SOL] [T1] Test saathi catch up when far behind (repaired)
 - [x] P039.05 [ASTRA] [T1] Name the saathi walking speed and test it (repaired)
 - [x] P039.06 [SOL] [T1] Test that blasts cannot harm saathi (repaired)
-- [ ] P039.07 [SOL] [T1] Test that bullets and rocks pass through saathi
+- [x] P039.07 [SOL] [T1] Test that bullets and rocks pass through saathi (repaired)
 - [ ] P039.08 [SOL] [T1] Test squad level adds a quarter each
 - [ ] P039.09 [SOL] [T1] Test the squad level cap of 5
 - [ ] P039.10 [SOL] [T1] Test the card flow add then upgrade
@@ -85,7 +85,7 @@ If stuck: Keep the soldier far outside the blast radius, or his own damage will 
 ### P039.07  Test that bullets and rocks pass through saathi   [SOL] [T1]
 Goal:   A test proves that enemy bullets and boulders fly through a saathi without stopping or hurting.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/types.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad unhurt by shots" with one saathi 300 pixels from the soldier. 2. Push a them bullet and a rock shot onto the saathi and call updateShots once. 3. Assert both shots still exist and the saathi list is unchanged.
 Check:  npm run test:one -- "squad unhurt by shots"
 Expect: 1 pass, 0 fail

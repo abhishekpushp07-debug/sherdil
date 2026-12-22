@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addBlast, updateBlasts, updateSaathi } from '../../src/core/combat.ts';
+import { addBlast, updateBlasts, updateSaathi, updateShots } from '../../src/core/combat.ts';
 import { SAATHI_ORDER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
@@ -101,4 +101,21 @@ test('squad unhurt by blasts', () => {
   assert.deepEqual(world.events, [{ type: 'boom', pos, r: 70, tag: 'shell' }]);
   assert.deepEqual(world.saathi, before);
   assert.equal(world.p.hp, hp);
+});
+
+test('squad unhurt by shots', () => {
+  const world = isolatedSaathi();
+  world.m = { ...world.m, obstacles: [] };
+  const before = structuredClone(world.saathi);
+  const { pos: { x, y } } = world.saathi[0]!;
+  world.shots.push(
+    { side: 'them', pos: { x: x - 20, y }, vel: { x: 600, y: 0 }, damage: 20, pierce: 0, r: 4, life: 1, hit: [] },
+    { side: 'rock', pos: { x, y: y - 20 }, vel: { x: 0, y: 600 }, damage: 22, pierce: 0, r: 8, life: 1, hit: [] },
+  );
+  updateShots(world);
+  assert.deepEqual(world.shots.map(({ side, pos, hit }) => ({ side, pos, hit })), [
+    { side: 'them', pos: { x, y }, hit: [] }, { side: 'rock', pos: { x, y }, hit: [] },
+  ]);
+  assert.deepEqual(world.saathi, before);
+  assert.equal(world.stats.damageTaken, 0);
 });
