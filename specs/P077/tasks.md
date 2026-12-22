@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.21 [SOL] [T1] Obey the music switch
 - [x] P077.22 [SOL] [T0] Measure what the music costs the phone
 - [x] P077.23 [SOL] [T1] Guard against imitating a known tune
-- [ ] P077.24 [SOL] [T5] Hear all six tracks and the fades
+- [x] P077.24 [SOL] [T5] Hear all six tracks and the fades
 - [ ] P077.25 [SOL] [T2] Phase gate: prove phase 77 is done
 
 ### P077.01  Load the six tracks from the table   [SOL] [T1]
