@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { planCache, planFit } from '../../src/render/plan.ts';
-import { starGoals } from '../../src/app/brief.ts';
-import { STRINGS } from '../../src/core/data/strings.ts';
+import { starGoals, goalText } from '../../src/app/brief.ts';
+import { STRINGS, tr } from '../../src/core/data/strings.ts';
 
 test('brief: plan fits 500 by 560 for every mission', () => {
   assert.equal(MISSIONS.length, 20);
@@ -56,4 +56,12 @@ test('brief: strings exist in three languages', () => {
     assert.equal(row?.length, 3, key);
     assert.ok(row?.every(label => label.trim()), key);
   }
+});
+
+test('brief: star goal text for kills and time', () => {
+  const t = tr(2);
+  const labels = (id: number) => starGoals(missionById(id)).map(goal => goalText(goal, t));
+  assert.deepEqual(labels(1), ['Win', 'Minimum kills 280', 'Damage limit 40']);
+  assert.deepEqual(labels(2), ['Win', 'Time limit 5:00', 'Damage limit 45']);
+  assert.equal(labels(3)[1], 'Time limit 3:00');
 });

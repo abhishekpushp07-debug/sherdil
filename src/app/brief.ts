@@ -1,4 +1,5 @@
 import type { MissionDef } from '../core/types.ts';
+import { clockText, numberText } from './format.ts';
 
 export type StarGoals = [
   { kind: 'win' },
@@ -14,4 +15,13 @@ export function starGoals({ objective, par }: MissionDef): StarGoals {
     fixedClock ? { kind: 'kills', kills: par.kills } : { kind: 'time', seconds: par.seconds },
     { kind: 'damage', maxDamage: par.hpLoss },
   ];
+}
+
+export function goalText(goal: StarGoal, t: (key: string) => string): string {
+  switch (goal.kind) {
+    case 'win': return t('star.win');
+    case 'kills': return `${t('brief.star.kills')} ${numberText(goal.kills)}`;
+    case 'time': return `${t('brief.star.time')} ${clockText(goal.seconds)}`;
+    case 'damage': return `${t('brief.star.hp')} ${numberText(goal.maxDamage)}`;
+  }
 }
