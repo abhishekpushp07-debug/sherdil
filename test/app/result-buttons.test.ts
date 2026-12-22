@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buttonsFor, resultButtonId, resultTap } from '../../src/app/result-buttons.ts';
+import { buttonsFor, resultButtonId, resultScreen, resultTap } from '../../src/app/result-buttons.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
 test('results: won buttons change with the mission', () => {
@@ -30,4 +30,14 @@ test('results: a tap on a shown button returns its action', () => {
   assert.equal(resultTap({ ...won, mission: 21 }, true, { x: 360, y: 1048 }), null);
   assert.equal(resultTap(won, true, { x: 360, y: 615 }), null);
   assert.equal(resultTap(won, true, { x: 5, y: 5 }), null);
+});
+
+test('results: double coins hides when no hook is given', () => {
+  const won = { kind: 'won', mission: 19 } as const;
+  const hasDouble = (screen: ReturnType<typeof resultScreen>) => screen.elements.some(
+    element => element.kind === 'button' && element.content === 'result.double',
+  );
+  assert.equal(hasDouble(resultScreen(won)), false);
+  assert.equal(hasDouble(resultScreen(won, {})), false);
+  assert.equal(hasDouble(resultScreen(won, { onDouble: () => assert.fail('rendering cannot invoke the hook') })), true);
 });

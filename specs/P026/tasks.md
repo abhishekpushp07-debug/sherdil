@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.10 [SOL] [T1] Choose the buttons on a win (repaired)
 - [x] P026.11 [SOL] [T1] Name the win buttons in the screen list (repaired)
 - [x] P026.12 [SOL] [T1] Turn a tap into a result action (repaired)
-- [ ] P026.13 [SOL] [T1] Add the double coins hook
+- [x] P026.13 [SOL] [T1] Add the double coins hook (repaired)
 - [ ] P026.14 [SOL] [T5] Show the win screen after a mission
 - [ ] P026.15 [SOL] [T1] Work out how far a lost run got
 - [ ] P026.16 [SOL] [T1] Pick one tip from what hurt most
@@ -139,7 +139,7 @@ If stuck: A hidden next button must not stay tappable, so filter by buttonsFor f
 ### P026.13  Add the double coins hook   [SOL] [T1]
 Goal:   The double coins button shows only when a caller gives a double coins action.
 Read:   src/app/results.ts, src/core/data/strings.ts
-Change: src/app/results.ts, test/app/results.test.ts, src/core/data/strings.ts
+Change: src/app/result-buttons.ts, test/app/result-buttons.test.ts
 Do:     1. Write the test "results: double coins hides when no hook is given": and shows when one is given. 2. Add an optional onDouble function to the screen options and pass its presence to buttonsFor. 3. Add string result.double as Sikke double, सिक्के डबल, Double coins, unless it already exists. 4. Call no ad code here; phase 92 adds the ad.
 Check:  npm run test:one -- "results: double coins hides"
 Expect: 1 pass, 0 fail.

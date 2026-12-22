@@ -41,3 +41,9 @@ export function resultTap(view: ResultButtonView, hasDoubleHook: boolean, point:
   const content = hitTest(visibleResultScreen(view, hasDoubleHook), point.x, point.y);
   return content === null ? null : resultButtonId(content);
 }
+
+export type ResultScreenOptions = Readonly<{ onDouble?: () => void }>;
+
+export function resultScreen(view: ResultButtonView, options: ResultScreenOptions = {}): ScreenDef {
+  return visibleResultScreen(view, typeof options.onDouble === 'function');
+}
