@@ -365,3 +365,17 @@ test('missing fields and malformed v1 values never reach the UI', () => {
   const huge = JSON.stringify(save).replace('"endlessBest":0', '"endlessBest":1e400');
   assert.equal(decodeSave(huge).kind, 'invalid');
 });
+
+test('save migrate: v1 identity', () => {
+  const full = { ...newSave(), coins: 120, stars: { 3: 2 }, seen: ['intro'] };
+  const { v, ...unversioned } = full;
+  assert.equal(v, 1);
+  assert.deepEqual(migrate(full), full);
+  assert.deepEqual(migrate(unversioned), full);
+  assert.ok(!('v' in unversioned));
+  assert.equal(migrate({ ...full, v: 2 }), null);
+  const storage = memoryStorage();
+  storage.set(SAVE_KEY, JSON.stringify(unversioned));
+  storage.set(BACKUP_KEY, JSON.stringify(newSave()));
+  assert.deepEqual(loadSave(storage, full.updatedAt), { kind: 'ok', save: full });
+});

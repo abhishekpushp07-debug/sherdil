@@ -109,13 +109,32 @@ function language(value: unknown): value is Lang {
   return value === 0 || value === 1 || value === 2;
 }
 
-// Only the prototype lacked a version. Never discard extra progress from an unknown format.
-export function migrate(value: unknown): Save | null {
-  if (!record(value) || ('v' in value && value.v !== 0)) return null;
+function fromPrototype(value: Record<string, unknown>): Save | null {
   if (!Object.keys(value).every(key => ['v', 'stars', 'lang', 'blood'].includes(key))) return null;
   const { stars, lang, blood } = value;
   if (!validStars(stars) || !language(lang) || typeof blood !== 'boolean') return null;
   return { ...newSave(), stars: { ...stars }, lang, blood };
+}
+
+type Step = (fields: Record<string, unknown>) => Record<string, unknown> | null;
+const steps: Readonly<Partial<Record<number, Step>>> = { 0: fromPrototype };
+
+export function migrate(value: unknown): Save | null {
+  if (!record(value)) return null;
+  if (!('v' in value)) {
+    // A complete profile can lack its marker. Keep its equipment, medals and timestamps.
+    const current = { ...value, v: 1 };
+    if (validV1(current)) return current;
+  }
+  const start = 'v' in value ? value.v : 0;
+  if (!count(start) || start > 1) return null;
+  let fields = value;
+  for (let version = start; version < 1; version++) {
+    const next = steps[version]?.(fields);
+    if (!next || next.v !== version + 1) return null;
+    fields = next;
+  }
+  return validV1(fields) ? fields : null;
 }
 
 function seconds(value: unknown): boolean {
@@ -182,8 +201,8 @@ export function decodeSave(raw: string | null): Decoded {
   try { value = JSON.parse(raw); } catch { return { kind: 'invalid' }; }
   if (!record(value)) return { kind: 'invalid' };
   if (typeof value.v === 'number' && Number.isInteger(value.v) && value.v > 1) return { kind: 'future' };
-  if (validV1(value)) return { kind: 'ok', save: value };
-  const save = migrate(value);
+  // Raw decoding is strict. Only the loader may repair a missing v1 marker.
+  const save = 'v' in value ? migrate(value) : fromPrototype(value);
   return save ? { kind: 'ok', save } : { kind: 'invalid' };
 }
 
@@ -266,7 +285,7 @@ function readSlot(raw: string | null): Slot | undefined {
   if (!record(value)) return;
   if (typeof value.v === 'number' && value.v > 1) return { kind: 'newer' };
   if ('v' in value && value.v !== 0 && value.v !== 1) return;
-  const save = validV1(value) ? value : migrate(value);
+  const save = migrate(value);
   return save ? { kind: 'valid', save } : { kind: 'partial', value };
 }
 

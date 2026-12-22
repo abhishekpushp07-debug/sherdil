@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.10 [ASTRA] [T1] Report broken and newer saves safely
 - [x] P016.11 [ASTRA] [T1] Write with a backup copy first
 - [x] P016.12 [SOL] [T1] Debounce writes and flush on leaving
-- [ ] P016.13 [ASTRA] [T1] Add the migrate step chain
+- [x] P016.13 [ASTRA] [T1] Add the migrate step chain (repaired)
 - [ ] P016.14 [SOL] [T1] Build the migration test harness
 - [ ] P016.15 [SOL] [T1] Make sure stars never go down
 - [ ] P016.16 [SOL] [T1] Keep coins from ever going negative
@@ -137,10 +137,10 @@ Expect: 1 pass, 0 fail
 If stuck: Take the timer as an argument; a real timeout makes the test slow and flaky.
 
 ### P016.13  Add the migrate step chain   [ASTRA] [T1]
-Goal:   migrate passes version 1 and unversioned saves unchanged and holds a step table for later versions.
+Goal:   Preserve complete v1 fields, restore the v1 marker when absent, and upgrade the known legacy prototype through its pure version step.
 Read:   src/app/save.ts, docs/SAVE_FORMAT.md
 Change: src/app/save.ts, test/app/save.test.ts
-Do:     1. Write the test "save migrate: v1 identity": a v 1 object and one with no v come back with the same fields. 2. Add a step table keyed by source version, empty for now, and migrate(raw) that applies steps in order. 3. Treat a missing v as version 1, and call migrate inside loadSave before validate.
+Do:     1. Write the test "save migrate: v1 identity": a v 1 object and one with no v come back with the same fields. 2. Add a step table keyed by source version, including the existing v0 prototype step, and migrate(raw) that applies steps in order. 3. Treat missing v as version 1 for complete records and use the legacy converter for the unversioned prototype, and call migrate inside loadSave before validate.
 Check:  npm run test:one -- "save migrate: v1 identity"
 Expect: 1 pass, 0 fail
 If stuck: Stop with the newer result before migrating when v is above the current version.

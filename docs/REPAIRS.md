@@ -25,3 +25,5 @@ P015.07 | missing file | was: src/web/main.ts | now: src/web/report.ts contains 
 P015.15 | missing file | was: test/app/i18n.test.ts, src/core/data/strings.ts, design/screens.json | now: read design/screens.json without editing and include design/data.json so every added screen key is also available in the exported design table.
 
 P015.17 | missing file | was: src/web/main.ts and src/render/draw.ts | now: use the re-exported text implementation in src/render/primitives.ts and match the font stack in src/app/drawScreen.ts.
+
+P016.13 | wrong fact | was: no earlier versions need migration | now: the unversioned prototype and version 0 already have a strict converter. Run it for those profiles and preserve every field of complete version 1 profiles, including those missing just their version marker.
