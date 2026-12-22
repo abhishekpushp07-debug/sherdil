@@ -1134,3 +1134,5 @@ P080.20 | missing file | The shop flow handles the transaction independently of 
 P081.03 | missing file | Bonus goals already persist in save.marks, so derive the two mission lists in medals.ts to keep one source and preserve legacy saves.
 
 P081.23 | missing file | The controller lives in main.ts and a screen test checks scroll and clipping. Existing screens.ts supplies all bounds.
+
+P081.24 | missing file | Place the seven drawn shapes in medal-icon.ts and verify each family without changing the combat renderer.

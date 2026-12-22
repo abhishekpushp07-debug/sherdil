@@ -2,6 +2,7 @@ import { clamp } from '../core/geom.ts';
 import type { PagePointer } from '../platform/page.ts';
 import { formatNumber } from '../render/comfort.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
+import { drawMedalIcon, type MedalFamily } from '../render/medal-icon.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
 import { fitText } from './fitText.ts';
 import { MEDALS, type Medal, type MedalId } from './medals.ts';
@@ -114,10 +115,22 @@ function drawBackdrop(c: Ctx, image?: HTMLImageElement): void {
   c.fillRect(0, 0, 720, lower);
 }
 
+export function medalFamily(id: MedalId): MedalFamily {
+  if (/^(dher_|bunker_|sniper_|top_|drone_|bhaari_|tez_|boss_)/.test(id)) return 'target';
+  if (id.startsWith('endless_') || id === 'tezi_10') return 'clock';
+  if (id.startsWith('roz_') || id === 'azaadi' || id === 'gantantra' || id === 'vijay_diwas' || id === 'shraddhanjali') return 'calendar';
+  if (id.startsWith('insas_') || id === 'sirf_insas' || id === 'teen_ustaad') return 'weapon';
+  if (id.startsWith('toli_') || id === 'poori_toli' || id === 'akela' || id === 'kandha' || id === 'do_kandhe') return 'squad';
+  if (id === 'bina_kharonch' || id === 'ek_saans' || id === 'sehatmand_10' || id === 'pul_band'
+    || id === 'patthar_se_bache' || id === 'andhere_ka_raja' || id === 'ghere_se_bahar') return 'shield';
+  return 'star';
+}
+
 function drawCell(c: Ctx, item: Medal, bounds: Box, profile: Profile, t: Label, progress: MedalProgress | null): void {
   const { x, y, w, h } = bounds;
   const date = profile.medals[item.id];
   box(c, x, y, w, h, date ? '#253733f8' : '#172d3cf8', date ? '#a58c62' : '#405968', 9);
+  drawMedalIcon(c, x + 36, y + 55, medalFamily(item.id), !!date);
   const labelX = x + 72, labelWidth = w - 86;
   fitted(c, t(`medal.name.${item.id}`), { x: labelX, y: y + 7, w: labelWidth, h: 41 }, 23, date ? GOLD : PAPER);
   const detail = date ? medalDate(date, profile, t) : formatNumber(t(`medal.how.${item.id}`), profile.comfort.numbers);

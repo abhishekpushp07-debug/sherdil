@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import medals from '../../design/medals.json' with { type: 'json' };
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { newSave } from '../../src/app/save.ts';
-import { drawMedalsScreen, medalCellBox, MEDALS_LIST_BOX, MEDALS_SCROLL_MAX, medalsBackHit,
+import { drawMedalsScreen, medalCellBox, medalFamily, MEDALS_LIST_BOX, MEDALS_SCROLL_MAX, medalsBackHit,
   medalsPointer, medalsScrollNew, scrollMedals } from '../../src/app/medals-screen.ts';
+import { drawMedalIcon } from '../../src/render/medal-icon.ts';
 import { fakeCanvas } from './fake-canvas.ts';
 
 test('medals screen: all medal words are localized', () => {
@@ -56,4 +57,22 @@ test('medals screen: two columns scroll to the last badge', () => {
   drawMedalsScreen(c, profile, tr(2), { scroll: bottom.offset });
   assert.ok(words.includes('Tribute'));
   assert.ok(!words.includes('First Win'));
+});
+
+test('medals screen: seven drawn badge shapes fit their cells', () => {
+  const ids = ['taare_15', 'dher_100', 'bina_kharonch', 'insas_8', 'poori_toli', 'endless_5', 'roz_7'] as const;
+  assert.deepEqual(ids.map(medalFamily), ['star', 'target', 'shield', 'weapon', 'squad', 'clock', 'calendar']);
+  const { c, marks } = fakeCanvas();
+  const pictures = new Set<string>();
+  for (const id of ids) {
+    marks.length = 0;
+    drawMedalIcon(c, 76, 165, medalFamily(id), true);
+    pictures.add(JSON.stringify(marks.map(mark => mark.path)));
+    assert.ok(marks.some(mark => mark.colour === '#f8d79a'));
+    assert.ok(c.getTransform().isIdentity);
+    marks.length = 0;
+    drawMedalIcon(c, 76, 165, medalFamily(id), false);
+    assert.ok(marks.some(mark => mark.colour === '#bacbd0'));
+  }
+  assert.equal(pictures.size, 7);
 });

@@ -28,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.26 [SOL] [T1] Localize all medal names and conditions
 - [x] P081.28 [SOL] [T1] Keep the three medal translations in the offline design export
 - [x] P081.23 [SOL] [T5] Draw the two-column medal grid (repaired)
-- [ ] P081.24 [SOL] [T5] Draw medal icons by code
+- [x] P081.24 [SOL] [T5] Draw medal icons by code (repaired)
 - [ ] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
 
 ### P081.01  Load the medal table with typed ids   [SOL] [T1]
@@ -241,7 +241,7 @@ If stuck: Clip drawing to the list box so cells do not cover the title or Back b
 ### P081.24  Draw medal icons by code   [SOL] [T5]
 Goal:   Each cell shows a small drawn badge whose shape tells the medal's family.
 Read:   src/render/draw.ts, src/app/medals-screen.ts
-Change: src/render/draw.ts, src/app/medals-screen.ts
+Change: src/app/medals-screen.ts, src/render/medal-icon.ts, test/app/medals-screen.test.ts
 Do:     1. Add drawMedalIcon(ctx, x, y, family, earned) using disc, box and line only. 2. Use a star, target, shield, weapon, squad, clock and calendar shape, chosen by id prefix. 3. Use gold colours when earned and grey when not. 4. Call it at the left of every grid cell.
 Check:  LOOK: open out/sher-choti.html after npm run build, tap Medal, and see a drawn badge in every cell.
 Expect: every cell has an icon and none overlaps its text
