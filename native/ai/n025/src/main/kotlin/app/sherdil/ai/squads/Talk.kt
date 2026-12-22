@@ -56,6 +56,8 @@ private fun moodOf(state: State) = when (state) {
 
 private class Talk(private val world: World, private val squads: Squads) {
     private val hostile = world.foes.filter { it.hostile }.associateBy { it.id }
+
+    /** Only a man near the fight starts to talk. Everyone hears, and a man who is told may pass it on. */
     private val active = activeFoes(world)
 
     fun run() {
@@ -85,7 +87,7 @@ private class Talk(private val world: World, private val squads: Squads) {
                 val foe = hostile[member.id] ?: continue
                 val state = Minds.of(world)[foe].state
                 if (state != State.Routine) routine = false
-                // A far man takes no part, but the squad does not forget the fight while he remembers it.
+                // A far man starts nothing, but the squad does not forget the fight while he remembers it.
                 if (foe.id !in active) continue
                 mood = maxOf(mood, moodOf(state))
                 if (moodOf(state) == Mood.CALM) member.voice = Voice.QUIET
@@ -122,7 +124,7 @@ private class Talk(private val world: World, private val squads: Squads) {
         world.events += Shout(foe.id, squad.id, foe.pos, contact, relays)
         world.events += Event.Noise(foe.id, foe.pos, SquadTable.SHOUT_METRES)
         for (mate in squad.members) {
-            val hearer = active[mate.id] ?: continue
+            val hearer = hostile[mate.id] ?: continue
             if (hearer === foe || distance(foe.pos, hearer.pos) > SquadTable.SHOUT_METRES || ridgeBetween(world, foe, hearer)) continue
             tell(hearer, mate, squad, contact, sender = foe.id)
         }
@@ -140,7 +142,7 @@ private class Talk(private val world: World, private val squads: Squads) {
             // Every radio hears it before anybody shouts, or the first shout would keep the next man from passing it on.
             val relays = mutableListOf<Pair<Foe, Squad>>()
             for (squad in squads.all) for (member in squad.members) {
-                val foe = active[member.id]?.takeIf { it.kind.hasRadio && it !== from } ?: continue
+                val foe = hostile[member.id]?.takeIf { it.kind.hasRadio && it !== from } ?: continue
                 if (tell(foe, member, squad, report, sender) && squad !== home) relays += foe to squad
             }
             for ((foe, squad) in relays) shout(foe, squad, report.copy(message = squads.nextMessage++), relays = report.message)
