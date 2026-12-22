@@ -211,3 +211,9 @@ Tap the live portrait or press I to move closer. Drag left or right to turn. The
 - V017.03–04 check helmet clearance through 72 turns at each of five camera distances. Re-entering the menu starts at full length.
 - V017.05–06 connect the controls to the game. In a 360 × 640 reduced-motion Chromium run, one arrow tap followed by the opposite key restored the exact original close-up. Escape restored the original full figure. Drag and the moving camera both worked before opening the mission list.
 - V017.07 blends the lower edge into the menu. The last pixel of the portrait darkens while the first row of the mission button remains untouched.
+
+## V018–V019 · Cedar skyline and equipment
+
+- V018.01–04 layer rounded snow over the high branches, taper the bark and root each bough in the trunk. Colour extends beyond the needle mask so the outermost tips survive mip filtering. Each tree stays at 168 triangles and 324 vertices with a 256 × 128 texture. Sprays can still look thin when viewed edge-on.
+- V019.01–04 give the sight a recessed lens with a shifting sky reflection, catch glancing light along the worn metal and recess the centre of the muzzle. These share the existing geometry pass.
+- V019.05 rebuilds the title, Chowki still and equipment sheet with the same geometry and materials. The sheet covers uniform changes, weapons and headgear. The stills retain the default kit.
