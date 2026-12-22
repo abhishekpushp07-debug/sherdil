@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.22 [SOL] [T1] Allow technical names
 - [x] P015.23 [SOL] [T0] Clear the violations in app code
 - [x] P015.24 [SOL] [T5] See all three languages on screen
+- [x] P015.26 [SOL] [T5] Use minute clocks for long records
 - [ ] P015.25 [SOL] [T2] Phase gate: check the success list
 
 ### P015.01  Translate in the current language   [SOL] [T1]
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If a success line has no code or test behind it, add a new line instead of ticking it.
+
+### P015.26  Use minute clocks for long records   [SOL] [T5]
+Goal:   Menu times stay in minutes and seconds past an hour, with missing records left blank.
+Read:   src/web/journal.ts, src/web/report.ts, src/app/format.ts
+Change: src/web/journal.ts, src/web/report.ts
+Do:     Use clockText for all displayed menu record times. Keep centiseconds in the detailed run result.
+Check:  LOOK: after npm run build, open Records with 3605 seconds of play, plus 3661 seconds as a best in Endless.
+Expect: Lifetime shows 60:05 and chapter records show 61:01.
+If stuck: The existing formatPlayTime utility still supports hour-based exports. Preserve it for that use.

@@ -1,7 +1,6 @@
 import { clockText, numberText } from '../app/format.ts';
 import type { MissionBrief } from '../app/briefing.ts';
 import type { ResultSummary } from '../app/summary.ts';
-import { formatPlayTime } from '../app/records.ts';
 import type { Ctx } from '../render/draw.ts';
 import type { Unlocks } from '../app/unlocks.ts';
 import { cardName } from '../render/collection.ts';
@@ -14,7 +13,7 @@ export function goalLabel(criterion: Criterion, L: Label): string {
   switch (criterion.kind) {
     case 'win': return L('brief.win');
     case 'kills': return L('brief.minimumKills').replace('{n}', String(criterion.kills));
-    case 'time': return L('brief.timeLimit') + ' ' + formatPlayTime(criterion.seconds);
+    case 'time': return L('brief.timeLimit') + ' ' + clockText(criterion.seconds);
     case 'damage': return L('brief.damageLimit') + ' ' + criterion.maxDamage;
   }
 }
@@ -28,10 +27,10 @@ export function drawReport(c: Ctx, run: ResultSummary, L: Label, unlocked: Unloc
   if (unlocked.endless) rewards.push(L('menu.endless'));
   const endless = run.kind === 'endless';
   const fraction = Math.round((run.elapsed - run.seconds) * 100);
-  const time = endless ? clockText(run.seconds) : formatPlayTime(run.seconds)! + (fraction ? '.' + String(fraction).padStart(2, '0') : '');
+  const time = clockText(run.seconds) + (fraction && !endless ? '.' + String(fraction).padStart(2, '0') : '');
   const best = endless ? clockText(run.after) : [
     run.after.stars ? '★ ' + run.after.stars : null,
-    formatPlayTime(run.after.seconds),
+    run.after.seconds === null ? null : clockText(run.after.seconds),
     L('hud.kills') + ' ' + numberText(run.after.kills ?? 0),
   ].filter(Boolean).join('  ·  ');
   const changes = endless ? [run.record] : Object.values(run.records);

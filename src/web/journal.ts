@@ -1,4 +1,5 @@
-import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../app/records.ts';
+import { clockText } from '../app/format.ts';
+import { campaignRecords, endlessRecords, killBreakdown, lifetimeRecords } from '../app/records.ts';
 import { equipmentFor, nextMilestone } from '../app/unlocks.ts';
 import { drawCollection, type CollectionGroup } from '../render/collection.ts';
 import type { Save } from '../app/save.ts';
@@ -8,6 +9,10 @@ import { box, text, type Ctx } from '../render/draw.ts';
 
 type Button = (label: string, x: number, y: number, width: number, height: number, go: () => void, color?: string) => void;
 export type Page = 'overview' | 'enemies' | 'chapters' | 'part1' | 'part2' | CollectionGroup;
+
+function recordTime(seconds: number | null): string | null {
+  return seconds === null ? null : clockText(seconds);
+}
 
 export function backPage(page: Page): Page | null {
   if (page === 'part1' || page === 'part2') return 'chapters';
@@ -38,14 +43,14 @@ export function drawJournal(
   } else if (page === 'part1' || page === 'part2') {
     tabs(['part1', 'part2']);
     const chapter = campaignRecords(save).chapters[page === 'part1' ? 0 : 1]!;
-    drawMissionRecords(c, chapter.missions, L, formatPlayTime, onRow);
+    drawMissionRecords(c, chapter.missions, L, recordTime, onRow);
   } else {
     tabs(['overview', 'enemies', 'chapters']);
     if (page === 'enemies') drawEnemyRecords(c, killBreakdown(save), L);
     else if (page === 'chapters') {
-      drawChapterRecords(c, campaignRecords(save).chapters, endlessRecords(save), L, formatPlayTime);
+      drawChapterRecords(c, campaignRecords(save).chapters, endlessRecords(save), L, recordTime);
       button(L('records.details'), 36, 1010, 648, 92, () => select('part1'), '#236073');
-    } else drawLifetimeRecords(c, lifetimeRecords(save), campaignRecords(save), L, formatPlayTime);
+    } else drawLifetimeRecords(c, lifetimeRecords(save), campaignRecords(save), L, recordTime);
   }
   button(L('menu.back'), 36, 1130, 648, 100, back, '#294558');
 }
