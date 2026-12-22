@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.16 [SOL] [T1] Test the jacket against falling rock damage (repaired)
 - [x] P038.17 [SOL] [T1] Test that Dawai healing stops at maximum (repaired)
 - [x] P038.18 [SOL] [T1] Test Jacket unlocks at mission 8 (repaired)
-- [ ] P038.19 [SOL] [T1] Test Helmet and Dawai unlock by stars
+- [x] P038.19 [SOL] [T1] Test Helmet and Dawai unlock by stars (repaired)
 - [ ] P038.20 [SOL] [T1] Give the soldier sprite a gear setting
 - [ ] P038.21 [SOL] [T5] Draw the jacket on the soldier
 - [ ] P038.22 [SOL] [T5] Draw the helmet on the soldier
@@ -193,7 +193,7 @@ If stuck: loadoutFor takes won mission ids and a star count, so pass zero stars 
 ### P038.19  Test Helmet and Dawai unlock by stars   [SOL] [T1]
 Goal:   A test proves that the helmet appears at 10 stars and Dawai at 14 stars.
 Read:   test/core.test.ts, src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "unlock: helmet 10 stars, dawai 14" using loadoutFor with no missions won. 2. Assert 9 stars gives neither and 10 stars gives only the helmet. 3. Assert 13 stars lacks Dawai and 14 stars includes it. 4. Do not change STAR_UNLOCKS if the test already passes.
 Check:  npm run test:one -- "unlock: helmet 10"
 Expect: 1 pass, 0 fail

@@ -276,3 +276,5 @@ P038.16 | missing file | was: test/core.test.ts | now: test/rules/passives.test.
 P038.17 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Isolate the new passive check from the existing large core suite.
 
 P038.18 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Isolate the new passive check from the existing large core suite.
+
+P038.19 | missing file | was: test/core.test.ts | now: test/rules/passives.test.ts. Isolate the new passive check from the existing large core suite.

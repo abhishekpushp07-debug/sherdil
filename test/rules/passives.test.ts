@@ -150,3 +150,10 @@ test('unlock: jacket after mission 8', () => {
   assert.deepEqual(loadoutFor(firstSeven, 0).passives, []);
   assert.deepEqual(loadoutFor([...firstSeven, 8], 0).passives, ['jacket']);
 });
+
+test('unlock: helmet 10 stars, dawai 14', () => {
+  assert.deepEqual(loadoutFor([], 9).passives, []);
+  assert.deepEqual(loadoutFor([], 10).passives, ['helmet']);
+  assert.deepEqual(loadoutFor([], 13).passives, ['helmet']);
+  assert.deepEqual(loadoutFor([], 14).passives, ['helmet', 'dawai']);
+});
