@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.04 [SOL] [T1] Load the real screen list
 - [x] P014.05 [SOL] [T1] Draw panels and text
 - [x] P014.06 [SOL] [T1] Draw a button
-- [ ] P014.07 [SOL] [T1] Draw a bar
+- [x] P014.07 [SOL] [T1] Draw a bar
 - [ ] P014.08 [SOL] [T1] Draw a icon
 - [ ] P014.09 [SOL] [T1] Draw a list
 - [ ] P014.10 [SOL] [T1] Shrink long text to fit

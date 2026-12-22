@@ -49,3 +49,21 @@ test('drawScreen: draws a button', () => {
     { kind: 'text', value: 'Continue', x: 200, y: 636, bold: true, align: 'center' },
   ]);
 });
+
+test('drawScreen: draws a bar', () => {
+  const view = screen({ kind: 'bar', content: 'progress', x: 10, y: 20, w: 200, h: 40 });
+  const { ctx, calls } = recordingContext();
+  drawScreen(ctx, view, (key) => key, { values: { progress: { fraction: 0.5, caption: 'Half complete' } } });
+  assert.deepEqual(calls, [
+    { kind: 'box', bounds: [10, 20, 200, 40] },
+    { kind: 'box', bounds: [10, 20, 100, 40] },
+    { kind: 'text', value: 'Half complete', x: 110, y: 40, bold: true, align: 'center' },
+  ]);
+
+  const overflow = recordingContext();
+  drawScreen(overflow.ctx, view, (key) => key, { values: { progress: { fraction: 2, caption: '' } } });
+  assert.deepEqual(overflow.calls, [
+    { kind: 'box', bounds: [10, 20, 200, 40] },
+    { kind: 'box', bounds: [10, 20, 200, 40] },
+  ]);
+});
