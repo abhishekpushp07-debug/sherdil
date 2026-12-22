@@ -3,8 +3,8 @@ import links from '../../design/links.json' with { type: 'json' };
 import { VIEW } from '../core/data/arsenal.ts';
 import { LANG_NAMES, type Lang } from '../core/data/strings.ts';
 import { openLink } from '../platform/link.ts';
-import type { Fx } from '../render/draw.ts';
-import { box, PAL, type Ctx } from '../render/primitives.ts';
+import { setBlood, type Fx } from '../render/fx.ts';
+import { box, type Ctx } from '../render/primitives.ts';
 import { settingsBackdrop, settingsRow } from '../render/settings.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
 import type { Command, Controller } from './router.ts';
@@ -66,10 +66,7 @@ export function applySettings(before: Save | null, save: Save, hooks: SettingsHo
 }
 
 export function applyBlood(fx: Fx, on: boolean): void {
-  fx.blood = on;
-  if (on) return;
-  fx.decals.length = 0;
-  fx.sparks = fx.sparks.filter(({ color }) => color !== PAL.blood);
+  setBlood(fx, on);
 }
 
 export function infoLine(version: string, playerId: string | null, t: (key: string) => string): string {

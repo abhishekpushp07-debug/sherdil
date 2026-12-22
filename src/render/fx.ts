@@ -138,3 +138,10 @@ export function drawBursts(c: Ctx, fx: Fx, cam: Vec): void {
 export function drawHurt(c: Ctx, fx: Fx): void {
   if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
 }
+
+export function setBlood(fx: Fx, on: boolean): void {
+  fx.blood = on;
+  if (on) return;
+  fx.decals.length = 0;
+  fx.sparks = fx.sparks.filter(({ color }) => color !== PAL.blood);
+}

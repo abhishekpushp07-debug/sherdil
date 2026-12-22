@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { ENEMIES, ENEMY_KINDS } from '../../src/core/data/enemies.ts';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
-import { BLOOD, drawBursts, drawHurt, drawStains, fxNew, fxStep } from '../../src/render/fx.ts';
+import { BLOOD, drawBursts, drawHurt, drawStains, fxNew, fxStep, setBlood } from '../../src/render/fx.ts';
 import { PAL, type Ctx } from '../../src/render/paint.ts';
 
 const kill = (kind: EnemyKind = 'sipahi'): GameEvent => ({ type: 'kill', kind, pos: { x: 60, y: 90 } });
@@ -103,4 +103,22 @@ test('fx: our soldiers never bleed', () => {
     assert.deepEqual(fx.sparks, []);
     assert.ok(fx.hurt > 0);
   }
+});
+
+test('fx: blood switch clears old blood', () => {
+  const fx = fxNew();
+  fxStep(fx, [kill(), kill('drone')]);
+  const grey = fx.sparks.filter(({ color }) => color !== PAL.blood);
+  assert.equal(grey.length, 6);
+  assert.equal(fx.decals.length, 1);
+  assert.equal(fx.sparks.length, 12);
+
+  setBlood(fx, false);
+  assert.equal(fx.blood, false);
+  assert.deepEqual(fx.decals, []);
+  assert.deepEqual(fx.sparks, grey);
+  fxStep(fx, [kill()]);
+  assert.deepEqual(fx.decals, []);
+  assert.equal(fx.sparks.length, 12);
+  assert.ok(fx.sparks.every(({ color }) => color === '#555'));
 });
