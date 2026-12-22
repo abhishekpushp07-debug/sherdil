@@ -6,7 +6,8 @@
  ],
  "hit": [
   { "id": "insas", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },
-  { "id": "lmg", "flash": "white", "flashFrames": 2, "push": 2, "blast": false }
+  { "id": "lmg", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },
+  { "id": "sniper", "flash": "white", "flashFrames": 2, "push": 2, "blast": false }
  ],
  "fall": []
 }

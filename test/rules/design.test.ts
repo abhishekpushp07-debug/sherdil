@@ -56,6 +56,7 @@ function checkBulletHit(id: string): void {
 
 test('effects: insas has a hit row', () => checkBulletHit('insas'));
 test('effects: lmg has a hit row', () => checkBulletHit('lmg'));
+test('effects: sniper has a hit row', () => checkBulletHit('sniper'));
 
 function checkSound(weapon: string, event: string, expected: string): void {
   const row = soundMap.find(item => item.weapon === weapon && item.event === event);
