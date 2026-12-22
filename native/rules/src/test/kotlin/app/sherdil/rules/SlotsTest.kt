@@ -214,4 +214,56 @@ class SlotsTest {
         repeat(60) { world.play() }
         assertEquals(Slot.LONG0, world.soldier.hand)
     }
+
+    private val drop = Input(holdFire = true, drop = true)
+    private val calm = Input(holdFire = true)
+
+    @Test
+    fun `Slots · a dropped gun keeps its rounds`() {
+        val world = duel()
+        val soldier = world.soldier
+        val rifle = soldier.gun!!
+        rifle.rounds = 7
+        repeat(20) { world.play(drop) }
+        val item = world.items.single()
+        assertSame(rifle, item.gun)
+        assertEquals(listOf("insas", 7, soldier.pos), listOf(item.itemId, rifle.rounds, item.pos))
+        assertNull(soldier[Slot.LONG0])
+        assertEquals(Slot.SIDE, soldier.hand, "The pistol is next, and one press drops one gun")
+
+        repeat(2) {
+            world.play(calm)
+            world.play(drop)
+            assertEquals(Slot.KHUKRI, soldier.hand)
+        }
+        assertEquals(listOf(Weapon.INSAS, Weapon.PISTOL), world.items.map { it.gun?.weapon }, "The khukri cannot be dropped")
+        assertFalse(dropGun(world))
+        assertEquals(97 to 39, world.allRounds(Calibre.MM556) to world.allRounds(Calibre.MM9))
+    }
+
+    @Test
+    fun `Slots · a drop gives up a reload but never a swap or a locked belt`() {
+        val reloading = duel().also { it.soldier.gun!!.rounds = 7 }
+        repeat(40) { reloading.play(Input(holdFire = true, reload = true)) }
+        assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), reloading.play(drop))
+        assertEquals(7 to 90, reloading.items.single().gun!!.rounds to reloading.soldier.ammo[Calibre.MM556])
+
+        val swapping = duel()
+        swapping.play(Input(holdFire = true, swap = Slot.SIDE))
+        assertFalse(dropGun(swapping))
+
+        val belt = armed(Weapon.LMG, rounds = 7, reserve = 150)
+        repeat(91) { belt.play(Input(holdFire = true, reload = true)) }
+        assertFalse(dropGun(belt))
+        assertTrue(belt.soldier.action is Action.Reload)
+        assertTrue(swapping.items.isEmpty() && belt.items.isEmpty())
+    }
+
+    @Test
+    fun `Slots · a dead man drops nothing`() {
+        val world = duel().also { it.soldier.hp = 0.0 }
+        assertFalse(dropGun(world))
+        assertEquals(Weapon.INSAS, world.soldier.gun?.weapon)
+        assertTrue(world.items.isEmpty())
+    }
 }

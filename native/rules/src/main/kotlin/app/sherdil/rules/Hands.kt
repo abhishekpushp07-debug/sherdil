@@ -139,7 +139,10 @@ internal fun drawOnDry(world: World) {
 
 // The ground
 
-/** Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now. */
+/**
+ * Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now.
+ * The next gun is in his hand at once, so call it once for each press or he drops them all.
+ */
 fun dropGun(world: World): Boolean {
     val soldier = world.soldier
     val gun = soldier.gun ?: return false
