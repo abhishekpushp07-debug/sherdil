@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal } from '../../src/app/save.ts';
+import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal, applyTotals } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
@@ -292,6 +292,27 @@ test('save rule: medal date', () => {
   assert.deepEqual(first.medals, { pehli_jeet: '2024-02-29' });
   assert.equal(awardMedal(second, 'bad-date', '2025-02-29'), second);
   assert.equal(awardMedal(second, '', '2025-03-01'), second);
+});
+
+test('save totals: mission end', () => {
+  const start = addCoins(recordStars(newSave(), 1, 3), 35);
+  const initial = structuredClone(start.totals);
+  const empty = start.totals.byKind;
+  const win = { won: true, kills: 5, seconds: 12.5 };
+  const loss = { won: false, kills: 3, seconds: 3.25 };
+  const won = applyTotals(start, win, { ...empty, sipahi: 4, boss: 1 });
+  const played = applyTotals(won, loss, { ...empty, sipahi: 1, drone: 2 });
+  assert.deepEqual(start.totals, initial);
+  assert.deepEqual(won.totals, { runs: 1, wins: 1, kills: 5, seconds: 12.5, byKind: { ...empty, sipahi: 4, boss: 1 } });
+  assert.deepEqual(played.totals, {
+    runs: 2, wins: 1, kills: 8, seconds: 15.75, byKind: { ...empty, sipahi: 5, drone: 2, boss: 1 },
+  });
+  assert.equal(played.stars, start.stars);
+  assert.equal(played.coins, 35);
+  assert.equal(applyTotals(played, { ...loss, seconds: Infinity }, empty), played);
+  assert.equal(applyTotals(played, loss, { ...empty, boss: -1 }), played);
+  const full = { ...played, totals: { ...played.totals, runs: Number.MAX_SAFE_INTEGER } };
+  assert.equal(applyTotals(full, loss, empty), full);
 });
 
 const prototype = { stars: { 1: 0, 2: 3, 11: 2 }, blood: false, lang: 2 };

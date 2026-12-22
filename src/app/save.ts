@@ -1,6 +1,6 @@
-import shop from '../../design/shop.json' with { type: 'json' };
-import type { EnemyKind } from '../core/types.ts';
+import type { EnemyKind, RunResult, Stats } from '../core/types.ts';
 import { ENEMY_KINDS } from '../core/data/enemies.ts';
+import shop from '../../design/shop.json' with { type: 'json' };
 import type { Lang } from '../core/data/strings.ts';
 import type { Storage } from '../platform/storage.ts';
 
@@ -94,6 +94,26 @@ export function spendCoins(save: Save, amount: number): { kind: 'ok'; save: Save
 export function awardMedal(save: Save, id: string, isoDate: string): Save {
   if (!nonempty(id) || Object.hasOwn(save.medals, id) || (!day(isoDate) && !timestamp(isoDate))) return save;
   return { ...save, medals: { ...save.medals, [id]: isoDate } };
+}
+
+export function applyTotals(
+  save: Save, result: Readonly<Pick<RunResult, 'won' | 'kills' | 'seconds'>>, byKind: Readonly<Stats['byKind']>,
+): Save {
+  if (typeof result.won !== 'boolean' || !count(result.kills) || !seconds(result.seconds) || !record(byKind)) return save;
+  const previous = save.totals;
+  const counts = { ...previous.byKind };
+  for (const kind of ENEMY_KINDS) {
+    if (!count(byKind[kind])) return save;
+    counts[kind] += byKind[kind];
+  }
+  const totals = {
+    runs: previous.runs + 1,
+    wins: previous.wins + (result.won ? 1 : 0),
+    kills: previous.kills + result.kills,
+    seconds: previous.seconds + result.seconds,
+    byKind: counts,
+  };
+  return validTotals(totals) ? { ...save, totals } : save;
 }
 
 function validStars(value: unknown): value is Save['stars'] {
