@@ -27,6 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.22 [SOL] [T1] Play saathi sounds in the game
 - [x] P040.23 [SOL] [T1] Add a saathi mode to the range tool
 - [x] P040.24 [ASTRA] [T1] Compare measured damage with the table
+- [x] P040.27 [SOL] [T1] Verify the gunner shot count at every squad level
 - [ ] P040.25 [SOL] [T2] Phase gate: the four saathi kinds
 
 ### P040.01  Test rifleman damage and rounds   [SOL] [T1]
@@ -261,4 +262,21 @@ Change: src/core/combat.ts, design/data.json, test/golden.json
 Do:     Clear only accelerated fractional residue. Compare all twenty campaign missions on ten seeds against the old results before recording the intentional replay change.
 Check:  npm run test:golden
 Expect: 20 recorded outcomes agree at seed 1999 and ordinary cooldown behavior remains unchanged.
+If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/saathi.test.ts checks all four roles, the marksman's target, three gunner angles, medic healing, night visibility and Gussa. The scope changes move these checks out of the shared core file.
+- A positive floating-point remainder delayed boosted volleys. P040.26 corrects expiry only during Tiranga. Over 300 ticks the rifle fires 34 times with the boost and 22 without. The broad tolerance experiment also changed ordinary retries and was discarded.
+- Running tools/export.ts on ten seeds per mission changed the reference fingerprints of missions 7, 8, 10, 15 and 19. Only the runs section of design/data.json changed. Campaign bot results went from 178 to 185 wins and 464 to 473 stars in 200 attempts. Review mission 10 in P097, where the ten-seed wins rose from six to ten. No authored stat, enemy, mission or starting loadout changed.
+- The saathi card previews in tools/peek.ts cover all four icons, Hindi lines, gunner rounds and the next squad level. test/app/saathi-event.test.ts and test/app/saathisound.test.ts check one event per volley, gain, mute, separate rate limits and no duplicate marksman sound.
+- node tools/range.ts saathi all measures rifle 21.50, marksman 28.00, gunner 28.70 and medic 6.50 damage per second. The largest difference is 4.33% against the allowed 10%.
+
+### P040.27  Verify the gunner shot count at every squad level   [SOL] [T1]
+Goal:   Make the complete squad card test cover every round count.
+Read:   test/app/card-values.test.ts
+Change: test/app/card-values.test.ts
+Do:     Include the expected count for multi-round volleys after damage. Preserve exact single-round, wait, range, healing and squad level expectations.
+Check:  npm run test:one -- "cards: saathi numbers"
+Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.

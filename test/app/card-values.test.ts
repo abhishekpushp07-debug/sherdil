@@ -92,12 +92,13 @@ test('cards: saathi numbers', () => {
     world.saathiLevel = level;
     const percent = 100 + 25 * (level - 1);
     for (const add of SAATHI_ORDER) {
-      const { damage, cooldown, range, heal } = SAATHI[add];
+      const { damage, cooldown, range, shots, heal } = SAATHI[add];
       const expected = [
         { key: 'card.num.damage', to: damage * percent / 100 },
         { key: 'card.num.wait', to: cooldown, unit: 's' },
         { key: 'card.num.range', to: range },
       ];
+      if (shots > 1) expected.splice(1, 0, { key: 'card.num.count', to: shots });
       if (heal > 0) expected.push({ key: 'card.num.regen', to: heal * percent / 100, unit: '/s' });
       assert.deepEqual(describe({ kind: 'saathi', add, toLevel: level }, world).numbers, expected);
     }
