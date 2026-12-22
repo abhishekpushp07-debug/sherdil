@@ -21,6 +21,7 @@ import app.sherdil.rules.times
 
 /** How close to the marker he must come. */
 private const val ARRIVAL_METRES = 3.0
+private const val PLACE_TICKS = 60
 private const val LIGHT_TICKS = 90
 
 private val PLAYED = listOf(StepKind.REACH, StepKind.PLANT, StepKind.DEFEND, StepKind.COLLECT, StepKind.MARK)
@@ -28,8 +29,14 @@ private val PLAYED = listOf(StepKind.REACH, StepKind.PLANT, StepKind.DEFEND, Ste
 /** The map is flat, so the mission remembers which floor of the hut he is on. */
 enum class Floor { OUTSIDE, ROOM, ROOF }
 
+/** A spent device still fills its spot. */
+enum class SpotState { EMPTY, ARMED, SPENT }
+
 sealed interface NightEvent : Event {
     data class StepDone(val step: String) : NightEvent
+
+    data class DevicePlaced(val spot: Long) : NightEvent
+    data class DeviceFired(val spot: Long, val caught: List<Long>) : NightEvent
 
     /** He saw the scout's radio before he could take it. */
     data object ClueSeen : NightEvent
@@ -52,6 +59,10 @@ class Night(val mission: Mission) : Part {
         internal set
     var pressure: Long? = null
         internal set
+
+    /** In the order of the spots in the plant step. */
+    internal val spots = MutableList(plant.spots.size) { SpotState.EMPTY }
+    val ready get() = SpotState.EMPTY !in spots
     var postHeld = false
         internal set
     var radioAt: Vec2? = null
@@ -87,6 +98,7 @@ class Night(val mission: Mission) : Part {
     override fun copy() = Night(mission).also {
         it.arrived = arrived
         it.pressure = pressure
+        spots.forEachIndexed { index, spot -> it.spots[index] = spot }
         it.postHeld = postHeld
         it.radioAt = radioAt
         it.clueSeen = clueSeen
@@ -101,6 +113,7 @@ class Night(val mission: Mission) : Part {
     override fun digest(into: Digest) = with(into) {
         addOptional(arrived) { add(it) }
         addOptional(pressure) { add(it) }
+        addAll(spots) { add(it) }
         add(postHeld)
         addOptional(radioAt) { add(it) }
         add(clueSeen)
@@ -119,7 +132,7 @@ class Night(val mission: Mission) : Part {
 }
 
 /** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
-fun Rules.withMission(): Rules = with(Stage.MOVE) { keepToFloor(it) }.with(Stage.END) { playMission(it) }
+fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor).with(Stage.DAMAGE, ::fireDevices).with(Stage.END, ::playMission)
 
 private fun playMission(world: World) {
     // The rules have already ended a run in which he fell, so a loss always comes before a success.
@@ -129,6 +142,7 @@ private fun playMission(world: World) {
     night.takeRadio(world)
     night.finishHold(world)
     if (before === night.reach && distance(world.soldier.pos, night.reach.at) <= ARRIVAL_METRES) night.arrived = world.tick
+    if (night.step === night.plant && (night.ready || world.tick - night.arrived!! >= ticks(night.plant.seconds))) night.pressure = world.tick
     night.health = world.soldier.hp
     if (night.step === before) return
     world.events += NightEvent.StepDone(checkNotNull(before).id)
@@ -138,7 +152,13 @@ private fun playMission(world: World) {
 /** The ticks the button must be held for this place, or null when nothing can be done there now. */
 private fun Night.holdNeeded(world: World, id: Long): Int? = when {
     id == mark.fire && step === mark && floor == Floor.ROOF && distance(world.soldier.pos, mark.at) <= REACH -> LIGHT_TICKS
+    (step === plant || step === defend) && isOpenSpot(world, id) && Kit.of(world)[DEVICE] > 0 -> PLACE_TICKS
     else -> null
+}
+
+private fun Night.isOpenSpot(world: World, id: Long): Boolean {
+    val index = plant.spots.indexOfFirst { it.id == id }
+    return index >= 0 && spots[index] == SpotState.EMPTY && distance(world.soldier.pos, plant.spots[index].at) <= REACH
 }
 
 private fun Night.finishHold(world: World) {
@@ -154,7 +174,12 @@ private fun Night.finishHold(world: World) {
     if (++heldTicks < needed) return
     holding = null
     heldTicks = 0
-    lit = true
+    if (wanted == mark.fire) lit = true
+    else {
+        spots[plant.spots.indexOfFirst { it.id == wanted }] = SpotState.ARMED
+        Kit.of(world).use(DEVICE)
+        world.events += NightEvent.DevicePlaced(wanted)
+    }
 }
 
 /** A push on the stick counts even when a wall stops him. Lying down does not disturb the work. */

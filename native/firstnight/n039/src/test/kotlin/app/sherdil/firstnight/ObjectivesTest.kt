@@ -1,6 +1,7 @@
 package app.sherdil.firstnight
 
 import app.sherdil.firstnight.Yard.play
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -9,6 +10,7 @@ import app.sherdil.rules.Item
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rule
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -219,5 +221,113 @@ class ObjectivesTest {
         val (room, wall) = walk(Vec2(50.0, 49.7), Floor.ROOM, east, east)
         assertEquals(Floor.ROOM, room)
         assertTrue(wall in Yard.HUT.floor, "The stair does not open into the room, at $wall")
+    }
+
+    /** The minute has begun, he carries both devices and he stands at the first spot. */
+    private fun preparing(change: World.(Night) -> Unit = {}) = Yard.world {
+        it.arrived = 0
+        Kit.of(this).add(DEVICE, 2)
+        soldier.pos = Yard.SPOTS[0].at
+        change(it)
+    }
+
+    private fun place(spot: Int) = Input(take = Yard.SPOTS[spot].id)
+
+    @Test
+    fun `Objectives · plant needs both spots`() {
+        val world = preparing()
+        world.play(59, place(0))
+        assertEquals(2, Kit.of(world)[DEVICE])
+        world.play(1, place(0))
+        assertEquals(1, Kit.of(world)[DEVICE])
+        assertEquals(listOf<Event>(NightEvent.DevicePlaced(1)), world.events)
+        world.play(200, place(0))
+        assertEquals(1, Kit.of(world)[DEVICE], "A filled spot takes no second device")
+        assertEquals("plant", Night.of(world).step?.id)
+
+        world.soldier.pos = Yard.SPOTS[1].at
+        world.play(60, place(1))
+        assertEquals("defend", Night.of(world).step?.id)
+        assertEquals(world.tick - 1, Night.of(world).pressure)
+        assertEquals(0, Kit.of(world)[DEVICE])
+    }
+
+    @Test
+    fun `Objectives · a spot needs a device and a man within 2 m of it`() {
+        val empty = preparing { repeat(2) { Kit.of(this).use(DEVICE) } }
+        empty.play(100, place(0))
+        val far = preparing { soldier.pos += Vec2(-2.01, 0.0) }
+        far.play(100, place(0))
+        val early = preparing { it.arrived = null }
+        early.play(100, place(0))
+        for (world in listOf(empty, far, early)) assertEquals(SpotState.EMPTY, Night.of(world).spots[0])
+    }
+
+    @Test
+    fun `Objectives · the minute ends once and leaves the open spots usable`() {
+        val world = preparing()
+        world.play(1800)
+        assertEquals("plant", Night.of(world).step?.id)
+        world.play()
+        assertEquals("defend", Night.of(world).step?.id)
+        assertEquals(1800, Night.of(world).pressure)
+        world.play(60, place(0))
+        world.soldier.pos = Yard.SPOTS[1].at
+        world.play(60, place(1))
+        assertTrue(Night.of(world).ready)
+        assertEquals(1800, Night.of(world).pressure)
+    }
+
+    @Test
+    fun `Objectives · a last placement on the final tick starts one attack`() {
+        val world = preparing {
+            it.spots[1] = SpotState.ARMED
+        }
+        world.play(1741)
+        world.play(60, place(0))
+        assertEquals(listOf<Event>(NightEvent.DevicePlaced(1), NightEvent.StepDone("plant")), world.events)
+        assertEquals(1800, Night.of(world).pressure)
+        assertTrue(Night.of(world).ready)
+    }
+
+    /** One armed device that looks south, with the soldier far away and one man at this place in front of it. */
+    private fun ambush(ahead: Double, side: Double = 0.0, change: World.(Foe) -> Unit = {}) = preparing {
+        it.spots[0] = SpotState.ARMED
+        soldier.pos = Vec2(5.0, 5.0)
+        val foe = Foe(10, FoeKind.BANDOOKCHI, Yard.SPOTS[0].at + Vec2(side, ahead), hp = 100.0, Routine.Stand)
+        foes += foe
+        change(foe)
+    }
+
+    @Test
+    fun `Objectives · an armed device fires once at an armed man in front of it`() {
+        val world = ambush(11.9)
+        val second = Foe(11, FoeKind.BHAARI, Vec2(41.0, 65.0), hp = 420.0, Routine.Stand)
+        world.foes += second
+        world.play(1, Input(holdFire = true))
+        assertContains(world.events, NightEvent.DeviceFired(1, listOf(10, 11)))
+        assertContains(world.events, Event.Noise(1, Yard.SPOTS[0].at, 150.0))
+        assertEquals(listOf(0.0, 220.0), world.foes.map { it.hp })
+        world.play(5, Input(holdFire = true))
+        assertEquals(220.0, second.hp, "It has only one charge")
+        assertEquals(SpotState.SPENT, Night.of(world).spots[0])
+    }
+
+    @Test
+    fun `Objectives · a device spares everyone it should not harm`() {
+        val spared = mapOf(
+            "too far" to ambush(12.1),
+            "behind it" to ambush(-3.0),
+            "beside its cone" to ambush(5.0, side = 3.0),
+            "surrendered" to ambush(5.0) { it.surrendered = true },
+            "behind a wall" to ambush(6.0) { addCover(CoverKind.HUT_WALL, Shape.Box(39.0, 63.0, 2.0, 0.3)) },
+            "the soldier" to ambush(5.0) { foes.clear(); soldier.pos = it.pos },
+        )
+        for ((name, world) in spared) {
+            val health = world.soldier.hp to world.foes.map { it.hp }
+            world.play(3, Input(holdFire = true))
+            assertEquals(SpotState.ARMED, Night.of(world).spots[0], name)
+            assertEquals(health, world.soldier.hp to world.foes.map { it.hp }, name)
+        }
     }
 }
