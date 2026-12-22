@@ -1,0 +1,69 @@
+package app.sherdil.ai.senses
+
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Gait
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.fingerprint
+import java.lang.reflect.Modifier
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+
+class SensesTest {
+    @Test
+    fun `Senses · table holds the design numbers`() {
+        val design = repoText("docs/v2/SENSES.md")
+        fun numbers(pattern: String) =
+            checkNotNull(Regex(pattern).find(design)) { "The design no longer says: $pattern" }.groupValues.drop(1).map { it.toDouble() }
+
+        assertEquals(
+            numbers("""([\d.]+) s at (\d+) m, ([\d.]+) s at (\d+) m, ([\d.]+) s at 45 m \(his range\)"""),
+            listOf(Detect.NEAR_SECONDS, Detect.NEAR_METRES, Detect.FAR_SECONDS, Detect.FAR_METRES, Detect.LIMIT_SECONDS),
+        )
+        assertEquals(
+            numbers("""walking x([\d.]+) time, running x([\d.]+), sprinting x([\d.]+)"""),
+            listOf(Gait.WALK, Gait.RUN, Gait.SPRINT).map { it.notice },
+        )
+        assertEquals(numbers("""unseen beyond (\d+) m"""), listOf(Detect.CONCEALED_METRES))
+
+        // These come from the S011 cards, because the design page has no number for them.
+        assertEquals(1.0, Gait.STILL.notice)
+        assertEquals(0.2, Detect.TOUCHING_SECONDS)
+        assertEquals(listOf(35.0, 70.0, 100.0), Notice.entries.map { it.aware })
+    }
+
+    @Test
+    fun `Senses · every field of a foe's memory is copied and fingerprinted`() {
+        val examples = mapOf(
+            "aware" to 40.0, "base" to 10.0, "noticeFactor" to 2.0, "hearing" to 0.5, "far" to true, "seesNow" to true,
+            "lastSeen" to Vec2(3.0, 4.0), "lastSeenHeading" to 1.0, "lastSeenTick" to 5L, "unseenTicks" to 6,
+            "heard" to Heard(Vec2(1.0, 2.0), 3, 14.0, 0.0),
+        )
+        val fields = Sense::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }
+        assertEquals(examples.keys, fields.map { it.name }.toSet())
+        for (field in fields) {
+            field.isAccessible = true
+            val world = duel(30.0)
+            Senses.of(world)
+            val before = world.fingerprint()
+            field.set(Senses.of(world)[1], examples[field.name])
+            assertNotEquals(before, world.fingerprint(), "${field.name} is missing from the fingerprint")
+            val copy = world.copy()
+            assertEquals(world.fingerprint(), copy.fingerprint(), "${field.name} is missing from the copy")
+            Senses.of(copy)[1].aware = 99.0
+            assertNotEquals(world.fingerprint(), copy.fingerprint(), "The copy shares its memory with the original")
+        }
+    }
+
+    @Test
+    fun `Senses · asking after a step changes nothing`() {
+        val world = duel(30.0)
+        Rules.BASE.withSenses().step(world, Input())
+        world.addFoe(FoeKind.PEHREDAR, Vec2(10.0, 10.0))
+        val before = world.fingerprint()
+        for (foe in world.foes) assertEquals(0.0, Senses.of(world)[foe].aware)
+        assertEquals(before, world.fingerprint())
+    }
+}
