@@ -184,3 +184,5 @@ P027.21 | missing file | was: test/app/progress.test.ts | now: test/app/progress
 P027.22 | missing file | was: test/app/progress.test.ts | now: test/app/progress-sweep.test.ts. Keep complete campaign sweeps separate from the single-mission progression fixtures.
 
 P027.23 | missing file | was: test/app/progress.test.ts | now: test/app/progress-sweep.test.ts. Keep complete campaign sweeps separate from the single-mission progression fixtures.
+
+P027.24 | missing file | was: test/app/progress.test.ts | now: test/app/progress-sweep.test.ts. Keep complete campaign sweeps separate from the single-mission progression fixtures.

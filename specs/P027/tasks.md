@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.21 [SOL] [T1] Replay the campaign at one star (repaired)
 - [x] P027.22 [SOL] [T1] Replay Part 2 at one star (repaired)
 - [x] P027.23 [SOL] [T1] Replay the campaign at three stars (repaired)
-- [ ] P027.24 [SOL] [T1] Prove stars never go down
+- [x] P027.24 [SOL] [T1] Prove stars never go down (repaired)
 - [ ] P027.25 [SOL] [T2] Phase gate: converge phase 27
 
 ### P027.01  Start applyResult as a pure function   [SOL] [T1]
@@ -240,7 +240,7 @@ If stuck: Totals after missions 2, 4 and 5 are 6, 12 and 15 stars.
 ### P027.24  Prove stars never go down   [SOL] [T1]
 Goal:   A test replays the whole campaign badly and every star and unlock stays.
 Read:   src/app/progress.ts, test/app/progress.test.ts
-Change: test/app/progress.test.ts
+Change: test/app/progress-sweep.test.ts
 Do:     1. Write the test "progress: a worse replay lowers no stars". 2. Start from the three star save, then lose every mission and win every mission at one star. 3. Assert every mission still has 3 stars. 4. Assert loadoutForSave gives the same loadout as before.
 Check:  npm run test:one -- "progress: a worse replay"
 Expect: 1 pass, 0 fail.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, totalStars, type Unlock } from '../../src/app/progress.ts';
+import { applyResult, loadoutForSave, totalStars, type Unlock } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import type { RunResult } from '../../src/core/types.ts';
 
@@ -70,4 +70,28 @@ test('progress: campaign at three stars unlocks each item once', () => {
     { mission: 4, unlock: { kind: 'passive', id: 'helmet' } },
     { mission: 5, unlock: { kind: 'passive', id: 'dawai' } },
   ]);
+});
+
+test('progress: a worse replay lowers no stars', () => {
+  let save = newSave();
+  for (let mission = 1; mission <= 20; mission++) save = applyResult(save, win(mission, 3)).save;
+  const loadout = loadoutForSave(save);
+  assert.deepEqual(loadout, {
+    weapons: ['insas', 'lmg', 'grenade', 'mortar', 'bayonet', 'bofors', 'sniper'],
+    passives: ['jacket', 'helmet', 'dawai'],
+    saathi: ['rifle', 'marksman', 'gunner', 'medic'],
+  });
+
+  for (const won of [false, true]) {
+    for (let mission = 1; mission <= 20; mission++) {
+      const replay = won ? win(mission) : {
+        ...win(mission, 0), won: false, seconds: 60, kills: 2, damageTaken: 100, hpLeft: 0, level: 1,
+      };
+      const result = applyResult(save, replay);
+      save = result.save;
+      assert.deepEqual(result.unlocked, [], `mission ${mission} replay unlocks nothing`);
+    }
+    for (let mission = 1; mission <= 20; mission++) assert.equal(save.stars[mission], 3, `mission ${mission} stars`);
+    assert.deepEqual(loadoutForSave(save), loadout);
+  }
 });
