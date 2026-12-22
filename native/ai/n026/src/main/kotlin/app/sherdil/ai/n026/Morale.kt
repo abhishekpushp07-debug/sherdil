@@ -156,8 +156,10 @@ class Morale : Part {
     internal fun weigh(world: World, below: Below) {
         // Sorted by squad once, because a crowd can hold as many squads as men.
         val menOf = world.foes.filter { it.hostile }.groupBy { squadOf[it.id] }
-        val fallenOf = world.events.filterIsInstance<Event.Kill>().groupBy { squadOf[it.target] }
-        val hitsOn = world.events.filterIsInstance<Event.Hit>().filter { it.who == world.soldier.id }.groupBy { squadOf[it.target] }
+        // His squad already paid for a man when he gave up.
+        fun fought(man: Long) = world.foe(man)?.surrendered != true
+        val fallenOf = world.events.filterIsInstance<Event.Kill>().filter { fought(it.target) }.groupBy { squadOf[it.target] }
+        val hitsOn = world.events.filterIsInstance<Event.Hit>().filter { it.who == world.soldier.id && fought(it.target) }.groupBy { squadOf[it.target] }
         val blasts = below.blasts(world).filter { it.by == world.soldier.id }
         val arrivals = world.events.filterIsInstance<Arrived>()
         for ((id, squad) in squads) {
@@ -182,15 +184,19 @@ class Morale : Part {
             squad.morale = min(Nerve.START, squad.morale + gain)
             squad.remember()
 
-            if (NerveLevel.SHAKEN in lost) shake(world, below, fighters)
+            if (NerveLevel.BROKEN in lost) scatter(world, below, men)
+            else if (NerveLevel.SHAKEN in lost) shake(world, below, fighters)
         }
     }
 
-    /** A man is lost to his squad without a fight. */
-    internal fun charge(world: World, man: Long, share: Double) {
-        val id = squadOf.getValue(man)
+    internal fun isBroken(man: Long) = squads.getValue(squadOf.getValue(man)).morale <= Nerve.BROKEN + ROUNDING
+
+    /** A man who gives up or gets away still lives, so his squad feels half a loss. A Sardar who gives up costs as much as one who falls. */
+    internal fun charge(world: World, foe: Foe) {
+        val id = squadOf.getValue(foe.id)
         val squad = squads.getValue(id)
-        squad.lower(share * Nerve.DEATH / squad.size, led = world.foes.any { it.hostile && it.kind == FoeKind.SARDAR && squadOf[it.id] == id })
+        val cost = if (foe.surrendered && foe.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size / 2
+        squad.lower(cost, led = world.foes.any { it.hostile && it.kind == FoeKind.SARDAR && squadOf[it.id] == id })
     }
 
     private fun centreOf(men: List<Foe>) = if (men.isEmpty()) null else men.fold(Vec2(0.0, 0.0)) { sum, man -> sum + man.pos } * (1.0 / men.size)

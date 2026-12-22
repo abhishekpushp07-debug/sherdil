@@ -2,12 +2,16 @@ package app.sherdil.ai.n026
 
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Posture
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
+import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
 import kotlin.math.PI
@@ -18,6 +22,9 @@ private const val EDGE = 0.35
 
 /** This close to the way out he is through it. */
 private const val AT_EXIT = 1.0
+
+/** A man gives up only to a soldier who is this near. */
+private const val CORNERED = 20.0
 
 /** A man on the run, with his ways out in the order he prefers them. */
 internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
@@ -62,22 +69,58 @@ internal fun Morale.flee(world: World, below: Below, foe: Foe) {
 internal fun Morale.shake(world: World, below: Below, fighters: List<Foe>) =
     fighters.sortedWith(compareBy({ it.hp }, { it.id })).take(fighters.size / 2).forEach { flee(world, below, it) }
 
+/** Nobody is left standing: whoever is cornered gives up, runner or not, and the rest run. */
+internal fun Morale.scatter(world: World, below: Below, men: List<Foe>) {
+    for (foe in men) {
+        if (cornered(world, foe)) giveUp(world, below, foe)
+        else if (foe.id !in fleeing) flee(world, below, foe)
+    }
+}
+
+/** Near and in the open, he and the soldier look at each other. A Bhaari never gives up. */
+private fun cornered(world: World, foe: Foe): Boolean {
+    val soldier = world.soldier
+    return foe.kind != FoeKind.BHAARI && foe.posture == Posture.OPEN && distance(foe.pos, soldier.pos) <= CORNERED &&
+        lineOfSight(world, foe.pos, foe.eyes, soldier.pos, soldier.eyes) && lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)
+}
+
+private fun Morale.giveUp(world: World, below: Below, foe: Foe) {
+    fleeing -= foe.id
+    foe.surrendered = true
+    foe.aiming = false
+    below.disarm(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
+    lookAway(world, foe)
+    world.events += Surrendered(foe.id)
+    charge(world, foe)
+}
+
 internal fun Morale.runAway(world: World, below: Below) {
-    val runners = fleeing.iterator()
-    for ((man, flight) in runners) {
+    for ((man, flight) in fleeing.toList()) {
         val foe = world.foe(man)?.takeIf { it.hostile }
         if (foe == null) {
-            runners.remove()
+            fleeing -= man
             continue
         }
-        if (!flight.waits(world.tick) && !below.run(world, foe, flight.to)) flight.turnBack(world.tick)
-        if (distance(foe.pos, flight.to) > AT_EXIT) continue
-        runners.remove()
-        leave(world, foe)
-        world.events += Escaped(man)
-        // He lives, so his squad feels half a loss.
-        charge(world, man, share = 0.5)
+        if (isBroken(man) && cornered(world, foe)) {
+            giveUp(world, below, foe)
+            continue
+        }
+        if (!flight.waits(world.tick)) {
+            if (below.run(world, foe, flight.to)) foe.posture = Posture.OPEN
+            else if (cornered(world, foe)) {
+                giveUp(world, below, foe)
+                continue
+            } else flight.turnBack(world.tick)
+        }
+        if (distance(foe.pos, flight.to) <= AT_EXIT) escape(world, foe)
     }
+}
+
+private fun Morale.escape(world: World, foe: Foe) {
+    fleeing -= foe.id
+    leave(world, foe)
+    world.events += Escaped(foe.id)
+    charge(world, foe)
 }
 
 /** He is no longer part of the fight, and nobody can look for him. */
