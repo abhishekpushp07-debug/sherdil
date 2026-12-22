@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { BufferAttribute, Vector3 } from 'three';
 import { MISSIONS, missionById } from '../../src/core/data/missions.ts';
 import { soaringBird } from '../../src/render/valley/soaring.ts';
 import { approachCamera, approachSeconds } from '../../src/render/valley/survey.ts';
@@ -75,4 +75,32 @@ test('brief vulture: the full wingspan clears the cedar tips, helmet and screen 
     }
     assert.ok(right-left>24 && right-left<74);
   }
+});
+
+test('brief vulture: asymmetric flex keeps the shoulders set and reduced motion holds without new uploads', () => {
+  const {mesh,update} = soaringBird(missionById(1))!;
+  const points = mesh.geometry.getAttribute('position');
+  assert.ok(points instanceof BufferAttribute);
+  const rest = points.array.slice();
+  let left = 0, right = 0;
+  for (let i=0;i<points.count;i++) {
+    if (points.getX(i)<points.getX(left)) left = i;
+    if (points.getX(i)>points.getX(right)) right = i;
+  }
+  update(1.6);
+  const dl = points.getY(left)-rest[left*3+1]!, dr = points.getY(right)-rest[right*3+1]!;
+  assert.ok(Math.abs(dl-dr)>.01 && Math.abs(dl)<.12 && Math.abs(dr)<.12);
+  for (let i=0;i<points.count;i++) {
+    if (Math.abs(points.getX(i))<.5 && points.getZ(i)>-.3)
+      assert.equal(points.getY(i),rest[i*3+1]);
+  }
+  update(approachSeconds);
+  const held = points.array.slice(), version = points.version;
+  update(approachSeconds);
+  update(60);
+  assert.equal(points.version,version);
+  update(-1);
+  assert.deepEqual(points.array,rest);
+  update(approachSeconds);
+  assert.deepEqual(points.array,held);
 });
