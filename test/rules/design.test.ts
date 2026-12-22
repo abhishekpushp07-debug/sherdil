@@ -83,13 +83,16 @@ function checkUnlock(id: WeaponId): void {
 test('unlocks: insas row', () => checkUnlock('insas'));
 test('unlocks: lmg row', () => checkUnlock('lmg'));
 
-test('strings: tut.weapon.insas has three languages', () => {
-  const key = 'tut.weapon.insas';
+function checkWeaponHint(id: WeaponId): void {
+  const key = `tut.weapon.${id}`;
   const hint = STRINGS[key];
   assert.equal(hint?.length, 3);
   assert.ok(hint?.every(line => line.trim().length > 0 && line.length <= 60));
   assert.deepEqual(design.strings[key], hint);
-});
+}
+
+test('strings: tut.weapon.insas has three languages', () => checkWeaponHint('insas'));
+test('strings: tut.weapon.lmg has three languages', () => checkWeaponHint('lmg'));
 
 function checkWeaponStrings(id: string): void {
   const rows = Object.fromEntries(Object.entries(STRINGS).filter(([key]) => key.toLowerCase().includes(id)));

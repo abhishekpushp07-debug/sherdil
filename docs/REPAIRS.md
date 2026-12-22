@@ -222,3 +222,5 @@ P031.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P032.05 | wrong fact | was: a dummy just past 300 px cannot be hurt | now: the LMG weapon record sets the radial burst trigger at 1.2 times the smaller of range and visibility. Its rounds can touch a dummy whose centre lies beyond their nominal travel. Test both cutoffs, the lifetime and an actual edge hit.
 
 P032.08 | wrong fact | was: the stationary target should always take the single-ray table damage | now: report fixed and rotating targets separately at both levels. The LMG record explicitly allows gaps. The table divides damage by cooldown, assuming a hit every burst. The original level-one stationary result misses the 15 percent window and is retained.
+
+P032.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep the three-language hint in the design snapshot as well as the runtime.
