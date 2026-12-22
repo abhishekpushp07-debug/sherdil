@@ -10,3 +10,7 @@ export function cycle(t: number, period: number): number {
   const position = (t % period) / period;
   return position < 0 ? 1 + position : (position || 0);
 }
+
+export function walkBob(t: number, moving: boolean): number {
+  return moving ? Math.sin(cycle(t, 0.35) * 2 * Math.PI) : 0;
+}

@@ -6,6 +6,7 @@ import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
 import type { EnemyKind, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
+import { walkBob } from './anim.ts';
 import { drawPickupIcon } from './pickup-icon.ts';
 import { drawHud } from './hud.ts';
 import { crateBob, planePos, PLANE_OUTLINE, tintAlpha } from './hudmath.ts';
@@ -36,12 +37,12 @@ export function gearOf(player: Pick<World['p'], 'passives'>) {
 
 export function drawSoldier(
   c: Ctx, x: number, y: number, face: number, band: string | null, carrying: boolean, look?: SoldierLook,
-  gear?: ReturnType<typeof gearOf>,
+  gear?: ReturnType<typeof gearOf>, bob = 0,
 ): void {
   const body = look?.body ?? PAL.olive;
   const dark = look?.dark ?? PAL.oliveDark;
   disc(c, x + 2, y + 4, PLAYER.r, 'rgba(0,0,0,0.18)');
-  turned(c, x, y, face, () => {
+  turned(c, x, y + bob, face, () => {
     box(c, -13, -7, 8, 14, dark, undefined, 2);      // pack
     line(c, 4, 6, 24, 6, PAL.gun, 4);                // rifle
     disc(c, 0, 0, PLAYER.r, body, dark);            // body
@@ -328,7 +329,7 @@ export function drawWorld(
   }
   if (p.gussa > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 9, 'rgba(214,48,49,0.20)', PAL.red, 2);
   if (p.tiranga > 0) disc(c, p.pos.x - cam.x, p.pos.y - cam.y, PLAYER.r + 13, 'rgba(255,153,51,0.0)', PAL.saffron, 2.5);
-  drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0, uniform, gearOf(p));
+  drawSoldier(c, p.pos.x - cam.x, p.pos.y - cam.y, p.face, null, p.carrying > 0, uniform, gearOf(p), walkBob(t, fx.walk?.moving ?? false));
   for (const s of w.shots) {
     const x = s.pos.x - cam.x, y = s.pos.y - cam.y;
     if (s.side === 'rock') {

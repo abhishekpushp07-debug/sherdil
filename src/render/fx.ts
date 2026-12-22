@@ -16,10 +16,11 @@ export type Fx = {
   blood: boolean; decals: Decal[]; sparks: Spark[]; nextSpark: number; booms: { x: number; y: number; r: number; age: number }[];
   rails: { a: Vec; b: Vec; age: number; side: 'us' | 'them' }[]; shake: number; shakeOn: boolean; hurt: number;
   radio: { key: string; age: number } | null; pickup: PickupLabel | null; plane: Plane | null; n: number; wasShielded: boolean;
+  walk: { x: number; y: number; moving: boolean } | null;
 };
 export const fxNew = (blood = true): Fx => ({ blood, decals: [], nextSpark: 0,
   sparks: Array.from({ length: 300 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '', r: 0 })),
-  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false });
+  booms: [], rails: [], shake: 0, shakeOn: true, hurt: 0, radio: null, pickup: null, plane: null, n: 0, wasShielded: false, walk: null });
 
 function writeSpark(fx: Fx, x: number, y: number, vx: number, vy: number, life: number, r: number, color: string): void {
   const s = fx.sparks[fx.nextSpark]!;
@@ -153,6 +154,15 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
 }
 
 export function fxWatch(fx: Fx, w: World): void {
+  const { x, y } = w.p.pos;
+  if (fx.walk) {
+    fx.walk.moving = x !== fx.walk.x || y !== fx.walk.y;
+    fx.walk.x = x;
+    fx.walk.y = y;
+  } else {
+    fx.walk = { x, y, moving: false };
+  }
+
   const boss = w.enemies.find(({ kind, hp }) => kind === 'boss' && hp > 0);
   const shielded = boss !== undefined && bossShielded(w);
   if (boss && fx.wasShielded && !shielded) burstRing(fx, boss.pos, 24, METAL_SPARK);
