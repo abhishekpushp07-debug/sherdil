@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import { DT, MAX_WEAPON_LEVEL, PASSIVES, SAATHI_ORDER, WEAPONS, WEAPON_IDS, joshNeed } from '../src/core/data/arsenal.ts';
 import { ENEMIES, ENEMY_KINDS } from '../src/core/data/enemies.ts';
 import { MISSIONS, expectedLoadout, loadoutFor, missionById } from '../src/core/data/missions.ts';
-import { angleDiff, segDist } from '../src/core/geom.ts';
+import { angleDiff, dist, segDist } from '../src/core/geom.ts';
 import { applyChoice, rollChoices } from '../src/core/levelup.ts';
 import { rngNew, rnd } from '../src/core/rng.ts';
 import { fingerprint, runMission } from '../src/core/run.ts';
 import { createWorld, revive, stars, step } from '../src/core/sim.ts';
 import { addBlast, hurtEnemy, hurtPlayer, updateBlasts, updateShots } from '../src/core/combat.ts';
 import { spawn } from '../src/core/foes.ts';
-import type { Input, World } from '../src/core/types.ts';
+import type { Input, ObstacleKind, World } from '../src/core/types.ts';
 
 const still: Input = { mx: 0, my: 0, pick: -1 };
 const fresh = (id: number, seed = 7): World => createWorld(missionById(id), seed, expectedLoadout(id));
@@ -328,3 +328,36 @@ test('revive: the bot run never revives', () => {
     assert.doesNotMatch(source, /\brevive\s*\(/, file);
   }
 });
+
+const moveEast: Input = { mx: 1, my: 0, pick: -1 };
+
+function arena(kind: ObstacleKind, seed = 7) {
+  const mission = missionById(1);
+  const obstacle = { kind, pos: { x: mission.start.x + 100, y: mission.start.y }, r: 30 };
+  const w = createWorld({ ...mission, obstacles: [obstacle], boxes: [], waves: [], placed: [] }, seed, expectedLoadout(1));
+  return { w, obstacle };
+}
+
+function testSolidMove(prefix: string, kind: ObstacleKind): void {
+  test(`${prefix}: blocks walking`, () => {
+    const { w, obstacle } = arena(kind);
+    const clearance = obstacle.r + 14;
+    for (let tick = 0; tick < 60; tick++) {
+      step(w, moveEast);
+      assert.ok(dist(w.p.pos, obstacle.pos) >= clearance - 1e-8);
+    }
+    assert.equal(w.tick, 60);
+    assert.equal(w.p.pos.x, obstacle.pos.x - clearance);
+  });
+
+  test(`${prefix}: speed beside it`, () => {
+    const { w, obstacle } = arena(kind);
+    w.p.pos = { x: obstacle.pos.x, y: obstacle.pos.y + obstacle.r + 24 };
+    const start = { ...w.p.pos };
+    step(w, moveEast);
+    assert.equal(w.p.pos.x - start.x, 150 / 30);
+    assert.equal(w.p.pos.y, start.y);
+  });
+}
+
+testSolidMove('cover rock move', 'rock');
