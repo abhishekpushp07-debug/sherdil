@@ -338,7 +338,7 @@ class Walker(val id: Long, private val build: Build = Build(), seed: Long = 0) {
         bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
         // Over the foot that has just landed, and there before the other one lifts.
         sway += (stride.sway * StrictMath.sin(PI * (right.cycle + 0.1)) - sway) * 0.7
-        shift.follow(if (gait == Gait.STILL && left.planted != right.planted) 0.0 else 0.0)
+        shift.follow(if (gait == Gait.STILL && left.planted != right.planted) (if (left.planted) -0.035 else 0.035) else 0.0)
         driftX.follow(0.0)
         driftY.follow(0.0)
         val lean = stride.lean * if (backwards) -0.3 else 1.0
