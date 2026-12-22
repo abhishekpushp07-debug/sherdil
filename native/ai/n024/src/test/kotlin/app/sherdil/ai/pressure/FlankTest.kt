@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Tell
@@ -387,5 +388,18 @@ class FlankTest {
         val events = siege(world, 1500)
         assertEquals(listOf(216L, 456L, 696L), events.ticks<Danger>())
         assertEquals(0, grenadesLeft(world, world.foes[0]))
+    }
+
+    @Test
+    fun `Flank · two men push from different sides`() {
+        val known = Vec2(50.0, 50.0)
+        fun spot(bearing: Double, metres: Double = 6.0) = (known + forward(degrees(bearing)) * metres).let { Spot(cover = 1, it, it) }
+        fun push(first: List<Spot>, second: List<Spot>) = pushSpots(known, first, second)
+
+        assertEquals(spot(0.0) to spot(41.0), push(listOf(spot(0.0)), listOf(spot(39.0), spot(41.0))), "At least 40 degrees apart")
+        assertEquals(null, push(listOf(spot(359.0)), listOf(spot(1.0), spot(38.0))), "Two degrees apart across north")
+        assertEquals(spot(-20.0) to spot(25.0), push(listOf(spot(0.0), spot(-20.0)), listOf(spot(25.0))), "The first gives way when his best place leaves none for the second")
+        assertEquals(spot(0.0, 7.9) to spot(90.0), push(listOf(spot(180.0, 8.1), spot(0.0, 7.9)), listOf(spot(90.0))), "Within eight metres")
+        assertEquals(null, push(listOf(spot(0.0)), emptyList()), "Nobody pushes alone")
     }
 }
