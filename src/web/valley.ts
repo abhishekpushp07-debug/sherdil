@@ -1,3 +1,4 @@
+import restingSentry from '../../art/valley/portrait.webp';
 import { valleySurface } from '../platform/valleySurface.ts';
 import { PCFShadowMap, WebGLRenderer } from 'three';
 import type { World } from '../core/types.ts';
@@ -28,6 +29,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
   const { surface, image } = display;
   let renderer: WebGLRenderer | null | undefined;
   let portrait: ReturnType<typeof establish> | undefined;
+  let still: HTMLImageElement | undefined;
 
   let field: ReturnType<typeof missionScene> | undefined;
   let titleStart: number | undefined;
@@ -114,7 +116,19 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
       disabled(error);
     }
     if (available()) c.clearRect(0, 0, 720, 1280);
-    return available();
+    else {
+      // Only decode the rendered still on devices without live WebGL.
+      if (!still) {
+        still = new Image();
+        still.onload = invalidate;
+        still.src = restingSentry;
+      }
+      if (!still.naturalWidth) {
+        if (still.complete) return false;
+        c.drawImage(image, 435, 0, 878, 1024, 0, 0, 720, 840);
+      } else c.drawImage(still, 0, 0, 720, 1280);
+    }
+    return true;
   }
   function play(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null, playing: boolean): boolean {
     if (!playing) muteFootsteps();
