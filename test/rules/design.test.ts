@@ -131,6 +131,7 @@ test('unlocks: sniper row', () => checkUnlock('sniper'));
 test('unlocks: grenade row', () => checkUnlock('grenade'));
 test('unlocks: mortar row', () => checkUnlock('mortar'));
 test('unlocks: bofors row', () => checkUnlock('bofors'));
+test('unlocks: bayonet row', () => checkUnlock('bayonet'));
 
 function checkWeaponHint(id: WeaponId): void {
   const key = `tut.weapon.${id}`;
