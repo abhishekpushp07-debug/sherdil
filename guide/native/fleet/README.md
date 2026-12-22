@@ -62,9 +62,9 @@ Agreed after the start, because the director (N027) sits above the other enemy p
 |---|---|
 | N021 | `Senses.of(world)[foe].far`, writable, copied and in the digest. A far foe skips sight and still hears on the same tick. |
 | N022 to N026 | Skip a foe whose `far` is true: no states, paths, guns or squad work. |
-| N023 | `tuned(kind, difficulty)`: a foe's reaction, skill and damage factor. It is the one place where difficulty applies. |
+| N023 | `tuned(kind, difficulty)`: a foe's reaction and skill at this level. Damage is not in it. |
 | N024 | `Pressure.of(world).hold`. While it is true, no new flank, push or grenade starts. Running ones finish. |
-| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. `arrive(world, squad, at)` places it. Only the director calls it. |
+| N025 | A squad that is due waits in a list with the caller's position, its entry points and `optional`. It also says how many men it has. `arrive(world, squad, spots)` puts one man on each spot, chooses no place itself and takes the squad off the list. Only the director calls it, because each man's own spot must pass the fair-entry rule. |
 
 Also agreed between the phases:
 
@@ -85,7 +85,7 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 
 1. **The soldier fires at a man who peeks.** `fireAt` asks whether his aim is good enough, so it is compared with the chance before the peeking half. The round itself still has half the chance. Without this, a standing man with an INSAS has 0.37 at 30 m against a threshold of 0.40 and never answers a foe who peeks. (N008, `Fire.kt`)
 2. **Nobody shoots from a place where he cannot be shot.** A man who crouches or lies within 1.5 m of cover that hides him from his target may watch over it, but his chance to hit that target is 0 until he rises. It is one rule for both sides, in `targetFactor`: a direct shot needs a clear line in both directions. Blind fire has its own rule. (N008, `Aim.kt`)
-3. **Difficulty numbers live in the rules**, beside `Difficulty`. N010 adds the damage factor. `tuned()` in N023 reads it.
+3. **Difficulty numbers live in the rules**, beside `Difficulty`. `applyHit` in N010 multiplies damage to the soldier by `Difficulty.damage`, once. Everyone else passes plain weapon damage.
 4. **Walking takes its route from above.** N022 moves in a straight line by default and takes a route function in `withMinds(...)`. N023 passes its path finder there.
 5. `trigger` and `recover` in `Fire.kt` are public, so foes share the soldier's fire timing.
 6. **Blind fire** happens in the lost state (N023.18) and also on a squad's order to cover a flanker (N025.12). Both aim only at the last known place, at 15 percent. A foe without that order keeps N023.18 as written.
