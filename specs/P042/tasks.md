@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P042.05 [SOL] [T1] Test its third rule
 - [x] P042.06 [SOL] [T1] Test what it leaves behind
 - [x] P042.07 [SOL] [T1] Test it against rocks and wire
-- [ ] P042.08 [SOL] [T1] Test the crowd rule
+- [x] P042.08 [SOL] [T1] Test the crowd rule
 - [ ] P042.09 [SOL] [T5] Make it readable without colour
 - [ ] P042.10 [SOL] [T5] Check its sprite
 - [ ] P042.11 [SOL] [T1] Add its hit and fall rows
