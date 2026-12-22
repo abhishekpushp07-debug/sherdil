@@ -88,7 +88,14 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
         disc(c, 2, 0, 5.5, PAL.foeDark);
         line(c, -4, -6, -4, 6, PAL.red, 2.5);
         break;
-      case 'bhaari': line(c, 4, 8, 24, 8, PAL.gun, 5); disc(c, 0, 0, r, PAL.foeHeavy, PAL.ink, 3); disc(c, 0, 0, r - 6, PAL.foe); disc(c, 3, 0, 7, PAL.ink); break;
+      case 'bhaari':
+        line(c, 4, 8, 26, 8, PAL.gun, 5);
+        box(c, 13, 3, 9, 10, PAL.foeHeavy, PAL.ink, 2);
+        disc(c, 0, 0, r, PAL.foeHeavy, PAL.ink, 3);
+        for (const side of [-1, 1]) box(c, -7, side * 14 - 4, 16, 8, PAL.foeHeavy, PAL.ink, 3);
+        disc(c, 0, 0, r - 6, PAL.foe);
+        disc(c, 3, 0, 7, PAL.ink);
+        break;
       case 'sniper': line(c, 2, 4, 30, 4, PAL.gun, 2.5); disc(c, 0, 0, r, PAL.foeSniper, PAL.foeDark); disc(c, 1, 0, 6, '#2a3523'); break;
       case 'top': box(c, -4, -5, 26, 10, PAL.foeGun, PAL.ink, 3); disc(c, -8, -9, 6, PAL.foe, PAL.foeDark); disc(c, -8, 9, 6, PAL.foe, PAL.foeDark); disc(c, 0, 0, 8, PAL.ink); break;
       case 'drone': line(c, -9, -9, 9, 9, PAL.ink, 3); line(c, -9, 9, 9, -9, PAL.ink, 3); for (const [dx, dy] of [[-9, -9], [9, 9], [-9, 9], [9, -9]] as const) disc(c, dx, dy, 5, 'rgba(60,70,80,0.55)', PAL.ink, 1); disc(c, 0, 0, 5, aiming ? PAL.red : PAL.foeHeavy); break;
