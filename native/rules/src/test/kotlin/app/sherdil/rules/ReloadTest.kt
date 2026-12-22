@@ -29,6 +29,20 @@ class ReloadTest {
         assertEquals(1, world.visible.size, "The foe is still there to be shot at")
     }
 
+    @Test
+    fun `Reload · a last round is fired once even when two are due`() {
+        val world = armed(Weapon.AK, rounds = 1, reserve = 0)
+        while (!world.soldier.ready) world.play(Input(holdFire = true))
+        val gun = world.soldier.gun!!
+        gun.mode = FireMode.AUTO
+        // A tenth of a second late, it owes two rounds in this tick.
+        gun.cooldown = -0.1
+        val events = world.play()
+        assertEquals(1, events.count { it is Event.Shot })
+        assertEquals(1, events.count { it is Event.Dry })
+        assertEquals(0, gun.rounds)
+    }
+
     private val reloading = Input(holdFire = true, reload = true)
 
     @Test

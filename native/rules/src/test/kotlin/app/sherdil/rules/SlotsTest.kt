@@ -76,6 +76,17 @@ class SlotsTest {
         }
         val named = listOf(Weapon.PISTOL, Weapon.KHUKRI, Weapon.INSAS, Weapon.LMG, Weapon.ROCKET)
         assertEquals(listOf(12, 12, 18, 26, 27), named.map(::swapTicks))
+
+        // The gun he draws sets the time, not the one he puts away.
+        val world = duel()
+        putGun(world.soldier, world.newGun(Weapon.LMG))
+        for ((slot, ticks) in listOf(Slot.LONG1 to 26, Slot.SIDE to 12, Slot.LONG0 to 18, Slot.KHUKRI to 12)) {
+            val took = (1..60).first {
+                world.play(Input(holdFire = true, swap = slot.takeIf { _ -> it == 1 }))
+                world.soldier.hand == slot
+            }
+            assertEquals(ticks, took, "$slot")
+        }
     }
 
     @Test
@@ -89,14 +100,16 @@ class SlotsTest {
 
         for (tick in 1..12) {
             assertSame(rifle, soldier.gun, "Still the rifle before tick $tick")
-            assertTrue(world.play(Input(swap = Slot.SIDE)).none { it is Event.Shot }, "A shot in tick $tick of the swap")
+            // One tap is enough.
+            val input = if (tick == 1) Input(swap = Slot.SIDE) else Input()
+            assertTrue(world.play(input).none { it is Event.Shot }, "A shot in tick $tick of the swap")
         }
         assertSame(pistol, soldier.gun)
         assertNull(soldier.action)
         assertEquals(rounds, rifle.rounds)
 
         // Its 0.2 seconds of settling start only now that it is in his hand.
-        val first = (1..60).first { world.play(Input(swap = Slot.SIDE)).any { event -> event is Event.Shot } }
+        val first = (1..60).first { world.play().any { event -> event is Event.Shot } }
         assertEquals(6, first)
         assertEquals(Weapon.PISTOL, world.events.filterIsInstance<Event.Shot>().single().weapon)
         assertEquals(12, pistol.rounds)
