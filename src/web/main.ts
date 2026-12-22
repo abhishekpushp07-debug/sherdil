@@ -1,3 +1,4 @@
+import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
@@ -592,6 +593,7 @@ function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
     action: content => content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' },
     draw(ctx) {
       text(ctx, L('menu.' + id), 360, 72, 40, PAPER, 'center', true);
+      drawRoom(ctx, id, save, L, epilogue);
       drawScreen(ctx, back, L);
     },
   };
