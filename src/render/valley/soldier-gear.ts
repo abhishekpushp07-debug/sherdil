@@ -27,7 +27,7 @@ export function fieldCloth(look: SoldierLook | undefined, detail: boolean): Clot
   return { body: body.getHex(), olive: trim.getHex(), canvas: canvas.getHex(), web: canvas.lerp(trim,.54).getHex(), snow };
 }
 
-function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number) {
+function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, role: Role, cloth: Cloth, band?: number, commander = false) {
   const { olive, canvas, web } = cloth;
   // High collar, wrapped lower face and anti-glare goggles.
   loft(head, seam, [[-0.06,0.114,0.102],[-0.01,0.098,0.108],[0.048,0.1,0.111],[0.056,0,0]],0.93,true);
@@ -55,6 +55,18 @@ function helmet({ loft, pad, tube, tape, lens, detail }: Tailor, { head }: Rig, 
       tube(head, dark, [side*.009,.159,-.12], [side*.072,.159,-.113], .003);
       pad(head, rubber, [side*.094,.123,.005], [.029,.072,.068], true);
     } else pad(head,0x303e3e,[side*.041,.138,-.1],[.082,.046,.048],true);
+  }
+  if (commander) {
+    // Plain russet service cap. The crown flares over the band, with a low
+    // curved leather peak that stays clear of the goggles as the head turns.
+    loft(head,0x703a2b,[[.15,.103,.122],[.16,.112,.132],[.19,.112,.131],
+      [.207,.108,.125]],.95,false,14,'band');
+    loft(head,0xb45136,[[.19,.107,.126],[.202,.119,.139,-.004],[.244,.131,.157,-.017],
+      [.254,.13,.156,-.018],[.262,.122,.144,-.018]],.96,false,14,true);
+    loft(head,0xa34f37,[[.262,.122,.144,-.018],[.266,.114,.14,-.018],[.274,0,0,-.011]],.96,false,14);
+    loft(head,0x432c26,[[.146,0,0,-.181],[.151,.072,.032,-.18],[.173,.098,.072,-.125],
+      [.18,.091,.044,-.114],[.183,0,0,-.105]],.78,false,12);
+    return;
   }
   if (role === 'foe') {
     loft(head,0x4e3930,[[0.144,0.103,0.126],[0.183,0.107,0.129],[0.239,0.09,0.11],
@@ -290,8 +302,8 @@ function winterBoot({ loft, tape, tread, tube }: Tailor, foot: Rig['limbs'][numb
   }
 }
 
-export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth: Cloth = cut.detail ? weathered : plain) {
-  helmet(cut, r, role, cloth, band);
+export function fieldGear(cut: Tailor, r: Rig, role: Role, band?: number, cloth: Cloth = cut.detail ? weathered : plain, commander = false) {
+  helmet(cut, r, role, cloth, band, commander);
   pack(cut, r, role, cloth);
   const { loft, pad, tube, tape, detail } = cut;
   const { olive, canvas, web } = cloth;

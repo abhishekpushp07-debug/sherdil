@@ -86,13 +86,16 @@ const patterns = new Map<string | number, BufferGeometry>();
 const surfaces = new Map<boolean, MeshStandardMaterial>();
 let weave: ReturnType<typeof fabric> | undefined;
 
-function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' | 'scope' | 'runner' = 'field') {
-  const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}` : band ?? role;
+type SpecialKit = 'scope' | 'runner' | 'commander';
+
+function pattern(r: Rig, role: Role, band?: number, cloth?: Cloth, kit: 'field' | SpecialKit = 'field') {
+  const key = cloth ? `${band ?? role}/${kit}/${cloth.body}/${cloth.olive}/${cloth.web}`
+    : kit === 'field' ? band ?? role : kit;
   const existing = patterns.get(key);
   if (existing) return existing;
   const cut = tailor(r.bones, role === 'hero', role !== 'hero', role === 'foe' || role === 'heavy');
   uniform(cut, r, role, cloth);
-  fieldGear(cut, r, role, band, cloth);
+  fieldGear(cut, r, role, band, cloth, kit === 'commander');
   if (kit === 'runner') runnerGear(cut, r);
   else weapon(cut, r, role === 'foe' && kit === 'field', kit === 'scope');
   if (role === 'heavy') {
@@ -138,9 +141,9 @@ function soldier(role: Role, band?: number, look?: SoldierLook) {
   // and borrow one shared, bind-space skin per silhouette. Release traverses
   // inactive skins too, so switching jobs cannot orphan GPU buffers.
   let active = mesh;
-  let scoped: typeof mesh | undefined, runner: typeof mesh | undefined;
-  function fit(kit: 'scope' | 'runner', dye: Cloth) {
-    const skin = new SkinnedMesh(pattern(rig(false), 'foe', undefined, dye, kit), mesh.material);
+  let scoped: typeof mesh | undefined, runner: typeof mesh | undefined, commander: typeof mesh | undefined;
+  function fit(kit: SpecialKit, dye?: Cloth) {
+    const skin = new SkinnedMesh(pattern(rig(false), role, undefined, dye, kit), mesh.material);
     skin.castShadow = skin.receiveShadow = true;
     skin.boundingSphere = new Sphere(new Vector3(0, .93, 0), 1.55);
     skin.bind(mesh.skeleton, mesh.bindMatrix);
@@ -148,19 +151,25 @@ function soldier(role: Role, band?: number, look?: SoldierLook) {
     return skin;
   }
   function issue(kind: EnemyKind) {
-    if (role !== 'foe') return;
-    active.visible = false;
-    active.name = '';
-    if (r.runningKit && kind !== 'tez') {
-      r.limbs[0]!.grip.position.set(-.018, -.034, -.446);
-      r.limbs[1]!.grip.position.set(0, -.073, -.218);
+    if (role !== 'foe' && role !== 'heavy') return;
+    const previous = active;
+    if (role === 'heavy') {
+      active = kind === 'boss' ? (commander ??= fit('commander')) : mesh;
+    } else {
+      if (r.runningKit && kind !== 'tez') {
+        r.limbs[0]!.grip.position.set(-.018, -.034, -.446);
+        r.limbs[1]!.grip.position.set(0, -.073, -.218);
+      }
+      r.runningKit = kind === 'tez';
+      if (kind === 'sniper') {
+        active = scoped ??= fit('scope', { body: 0x495543, olive: 0x333d30, canvas: 0x484f3e, web: 0x615e49 });
+      } else if (kind === 'tez') {
+        active = runner ??= fit('runner', { body: 0x873e36, olive: 0x4b2c29, canvas: 0x77342c, web: 0x55352e });
+      } else active = mesh;
     }
-    r.runningKit = kind === 'tez';
-    if (kind === 'sniper') {
-      active = scoped ??= fit('scope', { body: 0x495543, olive: 0x333d30, canvas: 0x484f3e, web: 0x615e49 });
-    } else if (kind === 'tez') {
-      active = runner ??= fit('runner', { body: 0x873e36, olive: 0x4b2c29, canvas: 0x77342c, web: 0x55352e });
-    } else active = mesh;
+    if (active === previous) return;
+    previous.visible = false;
+    previous.name = '';
     active.visible = true;
     active.name = 'uniform';
   }
