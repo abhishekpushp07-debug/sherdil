@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loopFrame, loopNew, MAX_BANK } from '../../src/app/loop.ts';
+import { loopFrame, loopNew, loopPause, MAX_BANK } from '../../src/app/loop.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 
 test('loop: a new loop has an empty bank', () => {
@@ -52,4 +52,18 @@ test('loop: the bank never exceeds 0.1 s', () => {
   const backwards = loopFrame(carry, 5010);
   assert.deepEqual(backwards, { loop: carry, ticks: 0 });
   assert.deepEqual(loopFrame(backwards.loop, 5020), { loop: carry, ticks: 0 });
+});
+
+test('loop: paused loop runs no ticks', () => {
+  const start = loopFrame(loopNew(), 5000).loop;
+  const running = Object.freeze(loopFrame(start, 5020).loop);
+  const paused = loopPause(running);
+  assert.equal(running.paused, false);
+  assert.equal(paused.paused, true);
+
+  const first = loopFrame(paused, 6020);
+  const second = loopFrame(first.loop, 7020);
+  assert.equal(first.ticks, 0);
+  assert.equal(second.ticks, 0);
+  assert.deepEqual(second.loop, { ...paused, last: 7020 });
 });

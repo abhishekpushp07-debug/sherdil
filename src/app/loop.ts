@@ -16,9 +16,13 @@ export function loopNew(): Loop {
 }
 
 export function loopFrame(loop: Loop, nowMs: number): { loop: Loop; ticks: number } {
-  if (loop.last === null) return { loop: { ...loop, last: nowMs }, ticks: 0 };
+  if (loop.last === null || loop.paused) return { loop: { ...loop, last: nowMs }, ticks: 0 };
   const last = Math.max(nowMs, loop.last);
   const bank = Math.min(MAX_BANK, loop.bank + (last - loop.last) / 1000);
   const ticks = Math.floor((bank + TICK_EPSILON) / DT);
   return { loop: { ...loop, last, bank: Math.max(0, bank - ticks * DT) }, ticks };
+}
+
+export function loopPause(loop: Loop): Loop {
+  return loop.paused ? loop : { ...loop, paused: true };
 }

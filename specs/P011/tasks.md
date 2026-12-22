@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.02 [SOL] [T1] Return no ticks on the first frame
 - [x] P011.03 [SOL] [T1] Turn banked time into whole ticks
 - [x] P011.04 [SOL] [T1] Cap the bank at 0.1 seconds
-- [ ] P011.05 [SOL] [T1] Stop ticks while paused
+- [x] P011.05 [SOL] [T1] Stop ticks while paused
 - [ ] P011.06 [SOL] [T1] Resume without a time jump
 - [ ] P011.07 [SOL] [T1] Let one return undo repeated pauses
 - [ ] P011.08 [SOL] [T1] Listen for the page going away
