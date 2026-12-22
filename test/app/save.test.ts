@@ -44,6 +44,17 @@ test('save validate: flags', () => {
   assert.equal(validate({ lang: 1, blood: false }, repairTime).blood, false);
 });
 
+test('save validate: numbers', () => {
+  const good = { coins: 27.9, endlessBest: 5.25, cloudVersion: 6.5, birthYear: 2002, playerId: 'local-id' };
+  assert.deepEqual(validate(good, repairTime), { ...newSave(repairTime), ...good, coins: 27, cloudVersion: 6 });
+
+  const bad = { coins: -1, endlessBest: '23', cloudVersion: Infinity, birthYear: 1800, playerId: 42 };
+  assert.deepEqual(validate(bad, repairTime), newSave(repairTime));
+  assert.equal(validate({ coins: NaN }, repairTime).coins, 0);
+  assert.equal(validate({ birthYear: 2001.5 }, repairTime).birthYear, null);
+  for (const birthYear of [1900, 2100]) assert.equal(validate({ birthYear }, repairTime).birthYear, birthYear);
+});
+
 test('new profiles never share mutable progress, inventory or settings', () => {
   const a = newSave(), b = newSave();
   const untouched = structuredClone(b);

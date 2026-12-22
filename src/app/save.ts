@@ -147,6 +147,14 @@ export function decodeSave(raw: string | null): Decoded {
   return save ? { kind: 'ok', save } : { kind: 'invalid' };
 }
 
+function finiteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function nonNegative(value: unknown): value is number {
+  return finiteNumber(value) && value >= 0;
+}
+
 /** Repair parsed data field by field. Storage acceptance is handled by decodeSave. */
 export function validate(raw: unknown, nowIso: string): Save {
   const save = newSave(nowIso);
@@ -157,5 +165,10 @@ export function validate(raw: unknown, nowIso: string): Save {
     const value = raw[flag];
     if (typeof value === 'boolean') save[flag] = value;
   }
+  if (typeof raw.playerId === 'string') save.playerId = raw.playerId;
+  if (count(raw.birthYear) && raw.birthYear >= 1900 && raw.birthYear <= 2100) save.birthYear = raw.birthYear;
+  if (nonNegative(raw.endlessBest)) save.endlessBest = raw.endlessBest;
+  if (nonNegative(raw.coins)) save.coins = Math.floor(raw.coins);
+  if (nonNegative(raw.cloudVersion)) save.cloudVersion = Math.floor(raw.cloudVersion);
   return save;
 }
