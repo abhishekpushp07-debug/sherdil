@@ -54,6 +54,7 @@ import { backing, fit, isLandscape, toLogical } from '../app/viewport.ts';
 import { blockGestures, isDev, padAxes, readScreen, watchBack, watchContext, watchPage, watchPointers, watchSize } from '../platform/page.ts';
 import { loopFrame, loopNew, loopPause, loopResume, loopSpeed } from '../app/loop.ts';
 import { overlayText, perfFrame, perfNew, summary as perfSummary, timed } from '../app/perf.ts';
+import { stressScene, stressTick } from '../app/stress.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { fieldViews, prepareValley } from './valley.ts';
@@ -186,6 +187,7 @@ const campaign = new Image();
 campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'result' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief', 'daily', 'records'].includes(top(route.stack)))) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
+let stressRun = false;
 let soundMemory: SoundMemory;
 let plantedSteps = false;
 
@@ -382,13 +384,14 @@ function storyBeforePlay(mission: number): StorySet | null {
 
 let runRecorded = false;
 let medalTracker = newTracker();
-function start(id: number): void {
+function start(id: number, stress = false): void {
+  if (stress && !dev) return;
   const endless = id === ENDLESS.id;
   if (endless && !endlessOpen(save)) return;
-  const set = endless ? null : storyBeforePlay(id);
+  const set = endless || stress ? null : storyBeforePlay(id);
   if (set) return openStory(set, () => start(id));
-  const next = startSeed(attempts, id, sessionSalt);
-  saver.flush();
+  const next = stress ? null : startSeed(attempts, id, sessionSalt);
+  if (next) saver.flush();
   resetInput();
   loop = loopSpeed(loopNew(), loop.speed);
   pauseState = { kind: 'running' };
@@ -398,20 +401,28 @@ function start(id: number): void {
   tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
   missionLook = lookFor(save.wearing);
-  world = endless ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout);
+  world = next ? (endless ? startEndless(save, next.seed) : createWorld(missionById(id), next.seed, loadout)) : stressScene();
+  stressRun = stress;
   soundMemory = watchNew(world);
   plantedSteps = false;
   lastEndlessTrack = null;
-  recorder = createRecorder(id, next.seed, loadout);
+  recorder = next ? createRecorder(id, next.seed, loadout) : null;
   runRecorded = false;
   medalTracker = newTracker();
-  attempts = next.counts;
+  if (next) attempts = next.counts;
   fx = fxNew(save.blood);
   fxWatch(fx, world);
   applyShake(fx, save.shake);
   screen = { at: 'play' };
   buttons = [];
   invalidate();
+}
+
+function startStress(): void {
+  if (!dev) return;
+  route = undefined;
+  perf = perfNew();
+  start(6, true);
 }
 
 type Btn = { x: number; y: number; w: number; h: number; go: () => void };
@@ -531,8 +542,8 @@ function pauseAction(action: PauseAction): void {
   if (action === 'restart' || action === 'no' || action === 'yes') {
     const next = pauseStep(pauseState, action);
     if (pauseState.kind === 'confirm' && next.kind === 'running') {
-      keepLessons(tutSeen(tutorial, save));
-      return start(world.m.id);
+      if (!stressRun) keepLessons(tutSeen(tutorial, save));
+      return start(world.m.id, stressRun);
     }
     pauseState = next;
   }
@@ -543,7 +554,8 @@ function pauseAction(action: PauseAction): void {
     resetInput();
     pauseState = { kind: 'running' };
     valley.dismiss();
-    keepLessons(tutSeen(tutorial, save));
+    if (!stressRun) keepLessons(tutSeen(tutorial, save));
+    stressRun = false;
     screen = leaveMission(save).screen;
   }
   invalidate();
@@ -1146,6 +1158,7 @@ function frame(now: number): void {
     for (let row = 0; row < perf.labels.length; row++) {
       text(c, perf.labels[row]!, 27, 130 + 27 * row, row === 0 ? 23 : 18, row === 0 ? GOLD : PAPER, 'left', true);
     }
+    button(stressRun ? 'Restart 200-enemy scene' : '200-enemy scene', 15, 214, 294, 54, startStress, '#203e50');
   } else {
     if (perf) perf.since = null;
     draw(now);
@@ -1183,7 +1196,8 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
     perf.tickMs = timed(perf.tickMs, perfClock, () => step(active, input), true);
     perf.ticks += active.tick - before;
   } else step(world, input);
-  medalTracker = track(medalTracker, world.events, carrying);
+  if (stressRun) stressTick(world);
+  else medalTracker = track(medalTracker, world.events, carrying);
   for (const event of world.events) {
     const cue = soundFor(event);
     if (cue) playCue(liveSfx, cue.name, now, cue.pos, world.p.pos);
@@ -1193,7 +1207,7 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
     if (cue.name === 'step_snow' && plantedSteps) continue;
     playCue(liveSfx, cue.name, now, cue.pos, world.p.pos);
   }
-  tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : realStep);
+  if (!stressRun) tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : realStep);
   if (was === 'playing') {
     fxStep(fx, world.events, world.p.pos, world.blasts);
     fxWatch(fx, world);
@@ -1215,6 +1229,7 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
 
 function completeOrOffer(now: number): void {
   if (!world) return;
+  if (stressRun) return finishRun();
   if (shouldOffer(world, ads.isReady())) {
     resetInput();
     setWind(null);
@@ -1294,6 +1309,11 @@ async function doubleReward(): Promise<void> {
 
 function finishRun(): void {
   if (!world || runRecorded) return;
+  if (stressRun) {
+    world = null;
+    stressRun = false;
+    return toHome();
+  }
   const decision = screen.at === 'revive' ? offerOutcome(screen.offer) : 'lose';
   if (world.status !== 'won' && !recordNow(world, decision, runRecorded)) return;
   runRecorded = true;
@@ -1839,6 +1859,7 @@ watchContext(canvas, () => {
 blockGestures(canvas);
 watchSize(window, layout);
 layout();
+if (dev && new URLSearchParams(location.search).get('stress') === '1') startStress();
 
 let syncingDaily = false;
 async function reconnectDaily(): Promise<void> {

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { addSample, overlayText, perfFrame, perfNew, summary, timed, type PerfWindow } from '../../src/app/perf.ts';
+import { stressScene, stressTick } from '../../src/app/stress.ts';
+import { missionById } from '../../src/core/data/missions.ts';
+import { step } from '../../src/core/sim.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -48,4 +51,31 @@ test('perf label: the overlay text shows four numbers', () => {
   ]);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
   assert.match(main, /\boverlayText\(/);
+});
+
+test('stress scene: the world starts with 200 enemies', () => {
+  const world = stressScene();
+  const again = stressScene();
+  assert.equal(world.m.id, 6);
+  assert.deepEqual(world.enemies, again.enemies);
+  assert.equal(world.enemies.length, 200);
+  assert.equal(world.m.maxAlive, 200);
+  assert.notEqual(world.m, missionById(6));
+  assert.ok(missionById(6).maxAlive < 200);
+  for (let i = 0; i < 300; i++) {
+    const input = { mx: i % 60 < 30 ? .7 : -.7, my: .5, pick: -1 };
+    step(world, input);
+    stressTick(world);
+  }
+  assert.equal(world.tick, 300);
+  assert.equal(world.status, 'playing');
+  assert.equal(world.enemies.length, 200);
+  assert.equal(world.p.hp, world.p.maxHp);
+  world.enemies.pop();
+  world.status = 'lost';
+  world.p.hp = 0;
+  stressTick(world);
+  assert.equal(world.status, 'playing');
+  assert.equal(world.enemies.length, 200);
+  assert.equal(world.p.hp, world.p.maxHp);
 });
