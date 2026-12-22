@@ -84,8 +84,8 @@ private val CoverMaterial.hard get() = when (this) {
 }
 
 /** The target factor that his cover decides, or null when it leaves him as he would be in the open. */
-internal fun shelterFactor(world: World, soldier: Soldier): Double? {
-    val shelter = soldier.shelter ?: return null
+internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? {
+    val shelter = soldier.shelter?.takeIf { insideArc(world, soldier, from) } ?: return null
     val piece = world.cover.find { it.id == shelter.cover } ?: return null
     return if (shelter.guard == Guard.DUCKED && piece.kind.material.hard) 0.0 else null
 }

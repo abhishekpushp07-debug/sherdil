@@ -138,6 +138,25 @@ class TakeCoverTest {
         }
     }
 
+    @Test
+    fun `Cover · outside the arc hits normally`() {
+        for (degrees in listOf(61.0, 90.0, 180.0, -90.0)) {
+            val at = Vec2(30.0, 29.0)
+            val world = world(sandbags(1.0), at, foe = at + forward(Math.toRadians(degrees)) * 20.0)
+            world.soldier.stance = Stance.CROUCH
+            val open = world.chanceOnSoldier()
+            assertTrue(open > 0.02, "$degrees degrees")
+            world.play(Input(aad = true, holdFire = true))
+            assertEquals(Guard.DUCKED, world.soldier.guard)
+            assertEquals(open, world.chanceOnSoldier(), "$degrees degrees")
+            world.soldier.heading = Math.toRadians(degrees)
+            assertEquals(open, world.chanceOnSoldier(), "Turning to the flanker does not turn the wall")
+        }
+        val sheet = Shape.Box(33.0, 28.5, 0.5, 1.0)
+        val screened = world(Vec2(29.0, 29.0), sandbags(4.0), CoverKind.TIN_SHEET to sheet, foe = Vec2(49.0, 29.0)).play(Input(aad = true))
+        assertEquals(0.0, screened.chanceOnSoldier(), "Another piece can still block the flanker")
+    }
+
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)
 
     /** A sandbag wall along y = 28 to 28.4, this wide, and a soldier somewhere south of it. */
