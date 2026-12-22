@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.19 [SOL] [T5] Add replay buttons to credits (repaired)
 - [x] P073.20 [SOL] [T1] Make replay change nothing
 - [x] P073.21 [SOL] [T1] Block ads during the endings (repaired)
-- [ ] P073.22 [SOL] [T1] Allow skip only after two seconds
+- [x] P073.22 [SOL] [T1] Allow skip only after two seconds
 - [ ] P073.23 [SOL] [T1] Apply the skip wait to cards and credits
 - [ ] P073.24 [SOL] [T1] Test every ending trigger
 - [ ] P073.25 [SOL] [T2] Phase gate: the flag and the endings

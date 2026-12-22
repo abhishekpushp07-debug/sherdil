@@ -7,7 +7,7 @@ import { STRINGS } from '../../src/core/data/strings.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
 test('credits: roll draws three lines and keeps Back fixed', () => {
-  const names = ['app.tribute', 'app.fiction', 'credits.respect', 'menu.back'];
+  const names = ['app.tribute', 'app.fiction', 'credits.respect', 'menu.skip'];
   const positions = new Map<string, number>();
   const offsets: number[] = [];
   const noop = () => {};
@@ -31,7 +31,7 @@ test('credits: roll draws three lines and keeps Back fixed', () => {
   credits.tick(18);
   credits.draw?.(ctx, 18_000);
   for (const name of names.slice(0, 3)) assert.equal(positions.get(name), first.get(name)! - 60);
-  assert.equal(positions.get('menu.back'), first.get('menu.back'));
+  assert.equal(positions.get('menu.skip'), first.get('menu.skip'));
   assert.deepEqual(credits.tick(100), { y: -630, done: true });
   credits.leave();
   assert.equal(credits.tick(100), null);
@@ -57,4 +57,25 @@ test('credits: replay buttons follow campaign wins', () => {
   save.stars[20] = 1;
   assert.deepEqual(credits.action(homecoming), { kind: 'push', id: 'story' });
   assert.equal(credits.takeReplay(), 'homecoming');
+});
+
+test('credits: ending roll waits two seconds', () => {
+  const ending = createCreditsController({ t: key => key, fromEnding: true });
+  ending.enter();
+  ending.tick(1.9);
+  assert.deepEqual(ending.action('menu.back'), { kind: 'stay' });
+  assert.deepEqual(ending.action('credits.skip'), { kind: 'stay' });
+  ending.tick(2);
+  assert.deepEqual(ending.action('menu.back'), { kind: 'pop' });
+  assert.deepEqual(ending.action('credits.skip'), { kind: 'pop' });
+  ending.leave();
+  assert.deepEqual(ending.action('menu.back'), { kind: 'pop' });
+  ending.enter();
+  assert.deepEqual(ending.action('menu.back'), { kind: 'stay' });
+
+  const settings = createCreditsController({ t: key => key });
+  settings.enter();
+  assert.deepEqual(settings.action('menu.back'), { kind: 'pop' });
+  settings.startRoll();
+  assert.deepEqual(settings.action('menu.back'), { kind: 'stay' });
 });

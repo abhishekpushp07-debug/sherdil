@@ -2,7 +2,7 @@ import { drawDiya } from '../render/diya.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { box, disc, line } from '../render/primitives.ts';
 import { drawScreen, type ScreenDrawOptions } from './drawScreen.ts';
-import { creditsRoll } from './endings.ts';
+import { canSkip, creditsRoll } from './endings.ts';
 import type { Controller } from './router.ts';
 import { SCREENS } from './screens.ts';
 
@@ -10,6 +10,7 @@ type CreditsOptions = {
   t(key: string): string;
   getPressed?(nowMs: number): ScreenDrawOptions['pressed'];
   getSave?(): CreditsSave;
+  fromEnding?: boolean;
 };
 
 type CreditsSave = { readonly seen: readonly string[]; readonly stars?: Readonly<Record<number, number>> };
@@ -40,7 +41,7 @@ function canReplay(key: ReplayKey, save: CreditsSave | undefined): boolean {
   }
 }
 
-export function createCreditsController({ t, getPressed, getSave }: CreditsOptions): CreditsController {
+export function createCreditsController({ t, getPressed, getSave, fromEnding }: CreditsOptions): CreditsController {
   const screen = SCREENS.find(({ id }) => id === 'credits');
   if (!screen) throw new Error('Missing credits screen in design/screens.json');
   const body = { ...screen, elements: screen.elements.filter(({ content }) => content !== 'credits.respect') };
@@ -54,14 +55,27 @@ export function createCreditsController({ t, getPressed, getSave }: CreditsOptio
   const rollSignature = { ...screen, elements: rollRows.filter(({ content }) => content === 'credits.respect') };
   const contentHeight = Math.max(...rollRows.map(({ y, h }) => y + h));
   let roll: ReturnType<typeof creditsRoll> | null = null;
+  let seconds = 0;
   let replay: CreditsReplay | null = null;
 
+  function startRoll(): void {
+    seconds = 0;
+    roll = creditsRoll(seconds, contentHeight);
+  }
+
   return {
-    enter() { roll = null; replay = null; },
+    enter() {
+      roll = null;
+      replay = null;
+      if (fromEnding) startRoll();
+    },
     leave() { roll = null; },
-    startRoll() { roll = creditsRoll(0, contentHeight); },
-    tick(seconds) {
-      if (roll) roll = creditsRoll(seconds, contentHeight);
+    startRoll,
+    tick(elapsed) {
+      if (roll) {
+        seconds = Number.isFinite(elapsed) ? Math.max(seconds, elapsed) : seconds;
+        roll = creditsRoll(seconds, contentHeight);
+      }
       return roll;
     },
     takeReplay() {
@@ -70,8 +84,12 @@ export function createCreditsController({ t, getPressed, getSave }: CreditsOptio
       return requested;
     },
     action(content) {
+      if (roll) {
+        if (canSkip(seconds) && (content === 'menu.back' || content === 'credits.skip')) return { kind: 'pop' };
+        return { kind: 'stay' };
+      }
       if (content === 'menu.back') return { kind: 'pop' };
-      if (!roll && isReplay(content) && canReplay(content, getSave?.())) {
+      if (isReplay(content) && canReplay(content, getSave?.())) {
         replay = replays[content];
         return { kind: 'push', id: replay === 'flag' ? 'flag' : 'story' };
       }
@@ -96,7 +114,9 @@ export function createCreditsController({ t, getPressed, getSave }: CreditsOptio
         drawScreen(c, rollSignature, t, { palette: signaturePalette });
         c.restore();
         const pressed = getPressed?.(nowMs);
-        drawScreen(c, back, t, { palette, ...(pressed && { pressed }) });
+        const ready = canSkip(seconds);
+        const skipPalette = ready ? palette : { ...palette, text: '#b1b4a7', buttonEdge: '#535f4a' };
+        drawScreen(c, back, () => t('menu.skip'), { palette: skipPalette, ...(ready && pressed && { pressed }) });
         c.restore();
         return;
       }

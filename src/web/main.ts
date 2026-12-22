@@ -875,7 +875,8 @@ function frame(now: number): void {
   }
   if (route && top(route.stack) === 'story') storyCards.tick(now);
   if (route && top(route.stack) === 'credits') {
-    const roll = credits.tick((now - (route.changedAt ?? now)) / 1000);
+    const fromEnding = route.stack.at(-2) === 'win';
+    const roll = fromEnding ? credits.tick((now - (route.changedAt ?? now)) / 1000) : null;
     if (roll?.done) finishCredits();
     else if (roll && !pageAway) invalidate();
   }
@@ -1402,6 +1403,7 @@ addEventListener('keydown', (e) => {
     if (top(route.stack) !== 'settings' || resetGuard.back().kind === 'pop') {
       const next = dispatch(route, 'menu.back');
       if (top(next.stack) === 'win') return finishCredits();
+      if (top(route.stack) === 'credits' && top(next.stack) === 'credits') return;
       route = !inspected && top(next.stack) === 'title' ? undefined
         : { ...next, changedAt: performance.now(), pressed: null };
     }
