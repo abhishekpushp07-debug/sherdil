@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.16 [ASTRA] [T1] Test no tunneling between two close obstacles (repaired)
 - [x] P050.17 [ASTRA] [T1] Test no tunneling for enemies (repaired)
 - [x] P050.28 [SOL] [T1] Restore clearance after the final crowd push
-- [ ] P050.27 [SOL] [T1] Check crowd pressure against rock cover
+- [x] P050.27 [SOL] [T1] Check crowd pressure against rock cover
 - [ ] P050.18 [SOL] [T5] Give every solid obstacle a ground shadow
 - [ ] P050.19 [SOL] [T5] Match drawn size to the blocking circle
 - [ ] P050.20 [SOL] [T5] Polish wire and ice so they read clearly
