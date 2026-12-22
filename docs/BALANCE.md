@@ -52,3 +52,43 @@ fail, for the recorded first-baseline procedure.
 
 Run `node tools/card-odds.ts 10` to inspect the chance that each eligible card
 appears in an offer at the start and after four and ten picks.
+
+## First baseline · 22 December 2026
+
+The first full run took 148.5 seconds on a four-CPU builder using three workers.
+Each mission used seeds 1999–2008 with the recruitment-first pilot and
+1999–2002 with weapons first. All 20 passed the win threshold. Missions 4
+and 19 lost their single seed 1999 checks, then won 7 and 8 of 10 respectively.
+The final mission had the fewest wins at 5 of 10. No gameplay values changed.
+
+The repeat took 307.9 seconds. All 20 saved rows had zero changes in wins,
+time and pace. Both sets of pilot results and the spread matched. The repeat
+exceeded the three-minute performance target during concurrent rendering and
+other checks. Compare times on an idle machine before drawing device conclusions.
+
+```text
+ID Mission           Wins  Seconds  Kills  Level    Pace
+ 1 Chowki Bachao    10/10      180    395     11    3.33
+ 2 Rasad Pahuchao   10/10    235.1    805     15    3.57
+ 3 Bunker Todo      10/10    183.8    382     12    3.68
+ 4 Saathi Ko Bachao  7/10    186.5    379     11    3.16
+ 5 Raat Ka Hamla    10/10      240    746     16    3.75
+ 6 Pul Par Kabza     8/10      210    492     14    3.71
+ 7 Top Wala Morcha  10/10      240    671     15    3.50
+ 8 Barf Ka Toofan   10/10      300   1217     20    3.80
+ 9 Aakhri Chadhai   10/10      362    527     13    2.01
+10 Sher Choti        7/10    260.5    925     18    3.81
+11 Sarhad Paar      10/10      240   1019     19    4.50
+12 Raat Ki Rasad    10/10      273    873     16    3.39
+13 Chaar Adde       10/10    239.2    692     15    3.76
+14 Do Saathi        10/10    528.4   1176     19    2.31
+15 Andheri Ghaati   10/10      270   1010     19    4.00
+16 Aakhri Pul        6/10      270    552     15    3.33
+17 Top Ka Jawab     10/10    206.8    585     15    4.16
+18 Safed Andhera     9/10      300   1345     21    4.00
+19 Kathin Chadhai    8/10    432.1    753     16    2.02
+20 Sargana Ka Adda   5/10    325.5   1479     21    3.77
+```
+
+The verification mode is read-only. Its exit status reports agreement
+between serial and worker results. An ordinary run checks the balance rules.
