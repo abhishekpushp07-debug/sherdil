@@ -5,7 +5,7 @@ import { SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { Saathi, SaathiKind } from '../../src/core/types.ts';
+import type { Saathi, SaathiKind, World } from '../../src/core/types.ts';
 
 function scenario(kind: SaathiKind, distance: number) {
   const world = createWorld(missionById(1), 7, { weapons: ['insas'], passives: [], saathi: [kind] });
@@ -22,4 +22,27 @@ test('saathi rifle damage and rounds', () => {
   const { world } = scenario('rifle', 150);
   updateSaathi(world);
   assert.deepEqual(world.shots.map(({ damage }) => damage), [10]);
+});
+
+function firedRounds(world: World): number {
+  return world.shots.length + world.events.filter((event) => event.type === 'rail' && event.side === 'us').length;
+}
+
+function assertRangeAndDelay(kind: SaathiKind, inside: number, outside: number, delay: number, rounds: number): void {
+  const near = scenario(kind, inside);
+  updateSaathi(near.world);
+  assert.equal(firedRounds(near.world), rounds);
+  assert.equal(near.ally.cd, delay);
+  updateSaathi(near.world);
+  assert.equal(firedRounds(near.world), rounds, 'no second volley on the next tick');
+
+  const far = scenario(kind, outside);
+  updateSaathi(far.world);
+  assert.equal(firedRounds(far.world), 0);
+  assert.equal(far.enemy.hp, far.enemy.maxHp);
+  assert.equal(far.ally.cd, 0.2);
+}
+
+test('saathi rifle delay and range', () => {
+  assertRangeAndDelay('rifle', 355, 365, 0.45, 1);
 });

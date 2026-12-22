@@ -304,3 +304,5 @@ P039.10 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts.
 P039.20 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep the unlock chain with squad card tests.
 
 P040.01 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.
+
+P040.02 | missing file | was: test/core.test.ts | now: test/rules/saathi.test.ts. Keep the role checks together and independent of the full core suite.
