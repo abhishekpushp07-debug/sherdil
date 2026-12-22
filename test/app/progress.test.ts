@@ -102,6 +102,15 @@ function runResult(overrides: Partial<RunResult> = {}): RunResult {
   return { mission: 1, seed: 42, won: false, seconds: 120, kills: 5, damageTaken: 100, hpLeft: 0, level: 1, leaks: 0, stars: 0, ...overrides };
 }
 
+test('progress: sipahi kills are added to totals', () => {
+  const before = newSave();
+  const run = runResult({ kills: 7 });
+  const { save } = endMission(before, run, { ...byKind, sipahi: 7 });
+  assert.deepEqual(save.totals.byKind, { ...byKind, sipahi: 7 });
+  assert.equal(save.totals.kills, before.totals.kills + 7);
+  assert.equal(before.totals.byKind.sipahi, 0);
+});
+
 test('progress: popups leave the queue one at a time in order', () => {
   const queue: readonly Unlock[] = Object.freeze([{ kind: 'saathi', id: 'gunner' }, { kind: 'saathi', id: 'medic' }]);
   const first = popupNext(queue);
