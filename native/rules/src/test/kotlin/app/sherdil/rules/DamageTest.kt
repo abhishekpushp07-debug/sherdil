@@ -297,8 +297,9 @@ class DamageTest {
         fun share(weapon: Weapon, gait: Gait, byFoe: Boolean = false): Double {
             val world = duel()
             val (soldier, foe) = world.soldier to world.foes[0]
-            soldier.gait = gait
-            if (gait != Gait.STILL) foe.velocity = Vec2(0.0, 1.0)
+            // The target always does the opposite, so only the shooter's own stillness can count.
+            soldier.gait = if (!byFoe) gait else if (gait == Gait.STILL) Gait.WALK else Gait.STILL
+            if ((gait != Gait.STILL) == byFoe) foe.velocity = Vec2(0.0, 1.0)
             repeat(shots) {
                 soldier.hp = 1000.0
                 foe.hp = 1000.0
