@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { NEUTRAL } from '../../src/core2/bot2.ts';
-import type { Scenario2 } from '../../src/core2/scenario.ts';
+import { crossing } from '../../src/core2/los.ts';
+import { checkScenario, type Scenario2 } from '../../src/core2/scenario.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import { step2 } from '../../src/core2/step.ts';
 import type { Weather2, Zone } from '../../src/core2/types.ts';
@@ -322,4 +323,33 @@ test('vision: the visible list follows cover', () => {
   assert.equal(world.visible, list);
   assert.deepEqual(list, []);
   assert.equal(world.tick, 4);
+});
+
+test('vision: the sight ground hides two of four foes', () => {
+  const scenario = SCENARIOS.sight();
+  assert.equal(scenario.id, 'sight');
+  assert.deepEqual(checkScenario(scenario), []);
+  assert.deepEqual(scenario.soldier, { x: scenario.size.w / 2, y: scenario.size.h / 2 });
+  const world = createWorld2(scenario, 7);
+  const { cover, soldier } = world;
+  assert.deepEqual(cover.map(({ id, kind, height }) => [id, kind, height]), [
+    [1, 'boulder', 'high'], [2, 'brick_wall', 'wall'], [3, 'rock', 'low'],
+  ]);
+  assert.deepEqual(world.foes.map(({ id }) => id), [4, 5, 6, 7]);
+  step2(world, NEUTRAL);
+  assert.deepEqual(world.visible, [6, 7]);
+  for (const id of [6, 7]) {
+    const foe = world.foes.find((candidate) => candidate.id === id);
+    assert.ok(foe);
+    assert.ok(cover.every(({ shape }) => crossing(soldier.pos, foe.pos, shape) === null));
+  }
+
+  for (const [blocker, hidden] of [[1, 4], [2, 5]] as const) {
+    world.cover = cover.filter(({ id }) => id !== blocker);
+    step2(world, NEUTRAL);
+    assert.deepEqual(world.visible, [hidden, 6, 7]);
+  }
+  world.cover = [];
+  step2(world, NEUTRAL);
+  assert.deepEqual(world.visible, [4, 5, 6, 7]);
 });
