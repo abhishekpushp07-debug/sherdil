@@ -204,3 +204,23 @@ test('revive: a second revive is refused', () => {
   assert.deepEqual(w.enemies, before.enemies);
   assert.deepEqual(w, before);
 });
+
+test('revive: refused unless health reached zero', () => {
+  const leaks = fresh(6);
+  assert.ok(leaks.m.objective.kind === 'hold');
+  leaks.goal.leaks = leaks.m.objective.maxLeaks;
+  step(leaks, still);
+  assert.equal(leaks.status, 'lost');
+  assert.ok(leaks.p.hp > 0);
+
+  const other = (['playing', 'choosing', 'won'] as const).map(status => ({ ...fallen(), status }));
+  for (const w of [fresh(1), leaks, ...other]) {
+    const before = structuredClone(w);
+    assert.equal(revive(w), false);
+    assert.equal(w.revived, false);
+    assert.deepEqual(w, before);
+  }
+  const w = fallen();
+  w.p.hp = -1;
+  assert.ok(revive(w));
+});
