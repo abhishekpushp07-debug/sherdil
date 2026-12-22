@@ -1,6 +1,6 @@
 // Draw the world and its effects in logical canvas coordinates.
 import { BLADE_R, DT, PLAYER, POWERS, VIEW, WEAPONS } from '../core/data/arsenal.ts';
-import { ENEMIES } from '../core/data/enemies.ts';
+import { ENEMIES, SOLID } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
@@ -118,11 +118,15 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
   }
 }
 
+function contactShadow(c: Ctx, x: number, y: number, r: number): void {
+  disc(c, x + 5, y + 7, r, 'rgba(0,0,0,0.15)');
+}
+
 export function drawObstacle(c: Ctx, kind: ObstacleKind, x: number, y: number, r: number): void {
+  if (SOLID[kind]) contactShadow(c, x, y, r);
   const seed = Math.round(x * 7 + y * 13);
   switch (kind) {
     case 'rock': {
-      disc(c, x + 5, y + 7, r, 'rgba(0,0,0,0.15)');
       c.beginPath();
       for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const rr = r * (0.84 + 0.2 * hash(seed, i)); const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
       c.closePath(); c.fillStyle = PAL.rock; c.fill(); c.lineWidth = 2.5; c.strokeStyle = PAL.rockDark; c.stroke();

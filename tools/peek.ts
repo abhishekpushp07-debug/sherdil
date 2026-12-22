@@ -9,7 +9,7 @@ import { tr } from '../src/core/data/strings.ts';
 import { applyChoice } from '../src/core/levelup.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { World } from '../src/core/types.ts';
-import { BAND, drawSoldier, gearOf, PAL, drawPickup, drawWorld, fxNew, fxStep } from '../src/render/draw.ts';
+import { BAND, drawSoldier, gearOf, PAL, drawObstacle, drawPickup, drawWorld, fxNew, fxStep } from '../src/render/draw.ts';
 import { box, text, type Ctx } from '../src/render/primitives.ts';
 
 function passiveCards(world: World) {
@@ -24,6 +24,21 @@ function squadLevelCards(world: World) {
     describe({ kind: 'saathi', add: 'rifle', toLevel: 1 }, world),
     describe({ kind: 'saathi', add: null, toLevel: 3 }, world),
   ];
+}
+
+if (process.argv[2] === 'cover') {
+  const canvas = createCanvas(936, 160);
+  const c = canvas.getContext('2d') as unknown as Ctx;
+  for (const top of [0]) {
+    box(c, 0, top, 936, 160, PAL.snow);
+    (['rock', 'sandbag', 'post', 'truck', 'wire', 'ice'] as const).forEach((kind, i) => {
+      const x = 78 + i * 156, y = top + 78;
+      drawObstacle(c, kind, x, y, 55);
+    });
+  }
+  mkdirSync('out', { recursive: true });
+  writeFileSync('out/peek.png', canvas.toBuffer('image/png'));
+  process.exit(0);
 }
 
 if (process.argv[2] === 'uniforms') {
