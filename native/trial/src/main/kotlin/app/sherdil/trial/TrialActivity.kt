@@ -42,7 +42,7 @@ class TrialActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCal
         engine = Engine.create(Engine.Backend.OPENGL)
         check(engine.isValid && engine.backend == Engine.Backend.OPENGL)
         Log.i(TAG, "engine created id=${System.identityHashCode(engine)} backend=${engine.backend} valid=true")
-        renderer = TrialRenderer(engine)
+        renderer = TrialRenderer(engine, assets)
         surfaceView = SurfaceView(this).apply {
             contentDescription = getString(R.string.app_name)
             holder.addCallback(this@TrialActivity)
