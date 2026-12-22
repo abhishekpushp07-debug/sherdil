@@ -224,3 +224,17 @@ test('replay: stops at the end tick', () => {
   assert.equal(replay.tick, 300);
   assert.equal(fingerprint(replay), fingerprint(world));
 });
+
+import { packLog, unpackLog } from '../../src/core/replay.ts';
+
+test('replay: pack round trip', () => {
+  const log = newLog(2, 1999, { weapons: ['insas', 'lmg'], passives: ['helmet'], saathi: ['rifle'] });
+  log.end = 60;
+  const empty = packLog(log);
+  assert.deepEqual(unpackLog(empty), { kind: 'ok', log });
+
+  log.entries.push([0, -1, 0, -1], [1, 0.25, -0.5, -1], [2, 0, 1, -1]);
+  const packed = packLog(log);
+  assert.equal(packed.length - empty.length, 2 * log.entries.length);
+  assert.deepEqual(unpackLog(packed), { kind: 'ok', log });
+});
