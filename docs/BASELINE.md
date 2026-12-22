@@ -80,3 +80,4 @@ Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs wi
 | Bhaari Wala | 200 | 0.357 | 1.610 | 1.771, 7.190, 1.610 | Middle sample over budget |
 | Bunker Wala | 12 | 0.013 | 0.067 | 0.108, 0.067, 0.210 | Stationary placement, peak shots 0. Measures idle overhead. |
 | Sniper Wala | 200 | 0.635 | 3.551 | 7.177, 5.612, 22.187 then 4.631, 4.607, 3.551 | Nine shots at peak. Only one sample met budget. Long tails remain for P097. |
+| Top Wala | 200 | 0.470 | 2.865 | 2.865, 4.816, 7.826 | Four shots at peak. Two samples over budget. |
