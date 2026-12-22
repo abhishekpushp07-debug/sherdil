@@ -16,6 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P068.12 [SOL] [T1] Test which record board it posts to (repaired)
 - [x] P068.13 [SOL] [T1] Choose its music
 - [x] P068.14 [SOL] [T1] Test the lose-screen tip here (repaired)
+- [x] P068.26 [SOL] [T1] Preserve first sightings through urgent warnings and card screens
 - [ ] P068.15 [SOL] [T1] Check first-time lines fire here
 - [ ] P068.16 [SOL] [T1] Test the reference run
 - [ ] P068.17 [ASTRA] [T5] Bench the whole mission
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P068.26  Preserve first sightings through urgent warnings and card screens   [SOL] [T1]
+Goal:   Introduce briefly visible enemies without displacing urgent cues or reviving a dead unit.
+Read:   src/app/tutorial.ts, test/app/tutorial.test.ts
+Change: src/app/tutorial.ts, test/app/tutorial.test.ts
+Do:     Queue first sightings per mission. Keep priority, timing and living-kind checks intact.
+Check:  npm run test:one -- "tutorial: retains a brief sighting"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.

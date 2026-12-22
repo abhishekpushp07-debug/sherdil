@@ -1,5 +1,5 @@
 import { vision } from '../core/combat.ts';
-import { ENEMIES } from '../core/data/enemies.ts';
+import { ENEMY_KINDS } from '../core/data/enemies.ts';
 import { dist2 } from '../core/geom.ts';
 import type { EnemyKind, World } from '../core/types.ts';
 import type { Save } from './save.ts';
@@ -11,6 +11,8 @@ export type TutState = Readonly<{
   movedSeconds: number;
   gap: number;
   cardArrow: boolean;
+  pendingFoes: readonly FoePrompt[];
+  foeSightings: number;
 }> & (
   | Readonly<{ active: null; age: 0 }>
   | Readonly<{ active: PromptId; age: number; seconds: number; start: PromptStart; done: PromptTrigger['done'] }>
@@ -48,22 +50,39 @@ const defaultTriggers: readonly PromptTrigger[] = [
   },
 ];
 
-const foePrompts = (Object.keys(ENEMIES) as EnemyKind[]).map(kind => ({ kind, id: `foe.${kind}` as const, seconds: 4 }));
+const foePrompts = ENEMY_KINDS.map((kind, index) => ({ kind, id: `foe.${kind}` as const, seconds: 4, bit: 1 << index }));
+type FoePrompt = typeof foePrompts[number];
+const foeBits = Object.fromEntries(foePrompts.map(({ kind, bit }) => [kind, bit])) as Readonly<Record<EnemyKind, number>>;
+const allFoes = (1 << foePrompts.length) - 1;
 const promptGap = 2;
 const timeEpsilon = 1e-9;
 
-function nearbyFoePrompts(world: Readonly<World>, seen: readonly string[]): readonly (typeof foePrompts[number])[] {
-  if (world.enemies.length === 0 || foePrompts.every(({ id }) => seen.includes(id))) return [];
+function rememberFoes(state: TutState, world: Readonly<World>): TutState {
+  if (world.enemies.length === 0 || state.foeSightings === allFoes) return state;
   const rangeSquared = Math.min(420, vision(world)) ** 2;
-  const nearby = new Set<EnemyKind>();
+  let sightings = state.foeSightings;
   for (const enemy of world.enemies) {
-    if (enemy.hp > 0 && !nearby.has(enemy.kind) && dist2(enemy.pos, world.p.pos) <= rangeSquared) nearby.add(enemy.kind);
+    const bit = foeBits[enemy.kind];
+    if (enemy.hp > 0 && !(sightings & bit) && dist2(enemy.pos, world.p.pos) <= rangeSquared) sightings |= bit;
   }
-  return foePrompts.filter(({ kind, id }) => nearby.has(kind) && !seen.includes(id));
+  const firstSightings = sightings & ~state.foeSightings;
+  if (!firstSightings) return state;
+  const pending = foePrompts.filter(({ bit }) => firstSightings & bit);
+  return { ...state, foeSightings: sightings, pendingFoes: [...state.pendingFoes, ...pending] };
+}
+
+function nextFoe(state: TutState, world: Readonly<World>): number {
+  if (!state.pendingFoes.length) return -1;
+  let living = 0;
+  for (const enemy of world.enemies) {
+    if (enemy.hp > 0) living |= foeBits[enemy.kind];
+  }
+  return state.pendingFoes.findIndex(({ bit }) => (bit & living) !== 0);
 }
 
 export function tutStart(seen: readonly string[]): TutState {
-  return { active: null, age: 0, cardArrow: false, gap: 0, movedSeconds: 0, seen: [...new Set(seen)] };
+  const foeSightings = foePrompts.reduce((mask, { id, bit }) => seen.includes(id) ? mask | bit : mask, 0);
+  return { active: null, age: 0, cardArrow: false, gap: 0, movedSeconds: 0, seen: [...new Set(seen)], pendingFoes: [], foeSightings };
 }
 
 export function tutSeen(state: TutState, save: Save): Save {
@@ -90,6 +109,9 @@ export function tutStep(
   dt: number,
   triggers: readonly PromptTrigger[] = defaultTriggers,
 ): TutState {
+  if (triggers === defaultTriggers && (world.status === 'playing' || world.status === 'choosing')) {
+    state = rememberFoes(state, world);
+  }
   if (world.status === 'choosing') {
     return state.seen.includes('cards') ? state : { ...state, cardArrow: true, seen: [...state.seen, 'cards'] };
   }
@@ -112,9 +134,17 @@ export function tutStep(
   const remainingGap = state.gap - elapsed;
   const gap = remainingGap > timeEpsilon ? remainingGap : 0;
   if (gap === 0) {
-    const next = triggers.find(({ id, when }) => id !== 'tut.red' && !state.seen.includes(id) && when(world))
-      ?? (triggers === defaultTriggers ? nearbyFoePrompts(world, state.seen)[0] : undefined);
+    const next = triggers.find(({ id, when }) => id !== 'tut.red' && !state.seen.includes(id) && when(world));
     if (next) return showPrompt(state, world, next, movedSeconds);
+    if (triggers === defaultTriggers) {
+      // First-sight lessons wait for the regular slot. Urgent warnings stay live.
+      const index = nextFoe(state, world);
+      const foe = state.pendingFoes[index];
+      if (foe) {
+        const pendingFoes = state.pendingFoes.filter((_, queued) => queued !== index);
+        return showPrompt({ ...state, pendingFoes }, world, foe, movedSeconds);
+      }
+    }
   }
   return gap === state.gap && movedSeconds === state.movedSeconds ? state : { ...state, gap, movedSeconds };
 }

@@ -17,7 +17,8 @@ test('tutorial: nothing shows when no trigger is true', () => {
   const world = tutorialWorld(2);
   const start = tutStart([]);
   const next = tutStep(start, world, false, 0);
-  assert.deepEqual(next, { active: null, age: 0, cardArrow: false, gap: 0, movedSeconds: 0, seen: [] });
+  assert.equal(next, start);
+  assert.equal(next.active, null);
 });
 
 test('tutorial: a seen prompt never shows again', () => {
@@ -217,6 +218,36 @@ test('tutorial: two new kinds show one after another', () => {
 
   world.blasts.push({ side: 'them', pos: { x, y }, r: 80, damage: 1, fuse: 2, total: 2, tag: 'shell' });
   assert.equal(tutStep(waiting, world, false, 0).active, 'tut.red');
+});
+
+test('tutorial: retains a brief sighting during a warning and card choice', () => {
+  const world = tutorialWorld(2);
+  world.blasts.push({ side: 'them', pos: { ...world.p.pos }, r: 80, damage: 1, fuse: 2, total: 2, tag: 'shell' });
+  const save = newSave();
+  const warning = tutStep(tutStart(save.seen), world, false, 0);
+  assert.equal(warning.active, 'tut.red');
+
+  world.status = 'choosing';
+  const { x, y } = world.p.pos;
+  const top = spawn(world, 'top', { x: x + 120, y }, 0, false);
+  const choosing = tutStep(warning, world, false, 0);
+  assert.equal(choosing.active, 'tut.red');
+  assert.equal(choosing.cardArrow, true);
+  const saved = tutSeen(choosing, save);
+  assert.ok(!saved.seen.includes('foe.top'));
+  assert.equal(tutStep(tutStart(saved.seen), tutorialWorld(3), false, 0).active, null);
+
+  top.pos.x = x + 500;
+  world.blasts.length = 0;
+  world.status = 'playing';
+  const resumed = tutStep(choosing, world, false, 0);
+  assert.equal(resumed.cardArrow, false);
+  const ended = tutStep(resumed, world, false, 6);
+  const shown = tutStep(ended, world, false, 2);
+  assert.equal(shown.active, 'foe.top');
+  assert.deepEqual(tutSeen(shown, save).seen, ['tut.red', 'cards', 'foe.top']);
+  top.pos.x = x + 120;
+  assert.equal(tutStep(tutStep(shown, world, false, 4), world, false, 2).active, null);
 });
 
 test('tutorial: arrow shows on the first cards only', () => {
