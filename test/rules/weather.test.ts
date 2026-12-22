@@ -230,3 +230,16 @@ test('weather: a boulder hurts only once', () => {
   assert.equal(w.p.hp, hp - w.m.modifiers.rockfall!.damage * w.m.scale.dmg);
   assert.ok(w.shots[0]!.pos.y > w.p.pos.y);
 });
+
+test('weather: a boulder breaks on cover', () => {
+  for (const [kind, stops] of [
+    ['rock', true], ['post', true], ['truck', true], ['sandbag', false], ['wire', false],
+  ] as const) {
+    const w = fresh(9, true);
+    w.m = { ...w.m, obstacles: [{ kind, pos: { x: w.p.pos.x, y: w.p.pos.y - 90 }, r: 30 }] };
+    const hp = w.p.hp;
+    rollBoulder(w, 180);
+    assert.equal(w.shots.length, stops ? 0 : 1, kind);
+    assert.equal(w.p.hp, hp - (stops ? 0 : w.m.modifiers.rockfall!.damage * w.m.scale.dmg), kind);
+  }
+});

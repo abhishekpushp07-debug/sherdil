@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P051.10 [SOL] [T1] Test shell landing spread and damage (repaired)
 - [x] P051.11 [SOL] [T1] Test boulder spawn and speed (repaired)
 - [x] P051.12 [SOL] [T1] Test that a boulder damages once (repaired)
-- [ ] P051.13 [SOL] [T1] Test that boulders break on cover (repaired)
+- [x] P051.13 [SOL] [T1] Test that boulders break on cover (repaired)
 - [ ] P051.14 [SOL] [T1] Test the march rule and aggro distance (repaired)
 - [ ] P051.15 [SOL] [T1] Test march spawn side (repaired)
 - [ ] P051.16 [SOL] [T1] Name the darkness states for drawing
