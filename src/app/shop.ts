@@ -60,7 +60,7 @@ export function buy(save: Save, id: string): BuyResult {
   if (state.kind === 'worn') return { kind: 'owned' };
   if (state.kind !== 'buyable') return state;
   const { tab, rowId, coins } = byId.get(id)!;
-  const paid = spendCoins(save, coins);
+  const paid = coins ? spendCoins(save, coins) : { kind: 'ok', save } as const;
   if (paid.kind === 'short') return { kind: 'no-coins' };
   const owned = { ...save.owned, [tab]: [...save.owned[tab], rowId] };
   return { kind: 'ok', save: { ...paid.save, owned } };

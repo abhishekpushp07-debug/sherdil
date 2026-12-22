@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P080.06 [SOL] [T1] Draw tiles and select one by touch
 - [x] P080.07 [SOL] [T1] Show the soldier wearing the selection
 - [x] P080.08 [SOL] [T1] Buy an item with coins
-- [ ] P080.09 [SOL] [T1] Take a star item when stars suffice
+- [x] P080.09 [SOL] [T1] Take a star item when stars suffice
 - [ ] P080.10 [SOL] [T1] Ask before spending coins
 - [ ] P080.11 [SOL] [T1] Buy from the screen and save it
 - [ ] P080.12 [SOL] [T1] Wear an owned item

@@ -40,3 +40,18 @@ test('shop: buy takes coins and owns the item', () => {
   assert.equal(itemState(result.save, 'uniforms:snow').kind, 'buyable');
   assert.deepEqual(save, before);
 });
+
+test('shop: star gate at exactly the number', () => {
+  const save = newSave();
+  save.coins = 317;
+  save.stars = { 1: 3, 2: 3, 3: 3 };
+  assert.deepEqual(buy(save, 'uniforms:patch'), { kind: 'need-stars' });
+  save.stars[4] = 1;
+  const before = structuredClone(save);
+  const result = buy(save, 'uniforms:patch');
+  assert.equal(result.kind, 'ok');
+  assert.deepEqual(result.save.owned.uniforms, ['jungle', 'patch']);
+  assert.deepEqual(result.save.stars, before.stars);
+  assert.equal(result.save.coins, before.coins);
+  assert.deepEqual(save, before);
+});
