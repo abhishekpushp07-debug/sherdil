@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P048.01 [SOL] [T1] Check Drone numbers against the design
 - [x] P048.02 [SOL] [T1] Test its health when it arrives
-- [ ] P048.03 [SOL] [T1] Test: it flies over obstacles
+- [x] P048.03 [SOL] [T1] Test: it flies over obstacles
 - [ ] P048.04 [SOL] [T1] Test: it stops, warns and explodes
 - [ ] P048.05 [SOL] [T1] Test its third rule
 - [ ] P048.06 [SOL] [T1] Test what it leaves behind

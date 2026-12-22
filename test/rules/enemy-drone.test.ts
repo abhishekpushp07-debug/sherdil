@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { spawn } from '../../src/core/foes.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
-import type { EnemyDef } from '../../src/core/types.ts';
+import type { EnemyDef, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
@@ -44,4 +44,23 @@ test('drone: health on arrival', () => {
     assert.equal(e.hp, hp, `health at tick ${tick}`);
     assert.equal(e.maxHp, hp, `maximum health at tick ${tick}`);
   }
+});
+
+function stepsIn(seconds: number): number {
+  return Math.round(seconds / DT);
+}
+
+test('drone: brain one', () => {
+  const w = fresh();
+  const start = { x: w.p.pos.x + 300, y: w.p.pos.y };
+  const rock = { kind: 'rock', pos: { x: start.x - 70, y: start.y }, r: 30 } as const;
+  w.m = { ...w.m, obstacles: [rock] };
+  const drone = spawn(w, 'drone', start, 0, false);
+
+  for (let i = 0; i < stepsIn(1); i++) {
+    updateEnemies(w);
+    assert.equal(drone.pos.y, start.y);
+  }
+  assert.ok(drone.pos.x < rock.pos.x - rock.r);
+  assert.ok(Math.abs(start.x - drone.pos.x - ENEMIES.drone.speed) < 1e-8);
 });
