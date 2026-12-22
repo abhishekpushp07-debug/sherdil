@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.20 [SOL] [T1] Ignore a second tap on accept
 - [x] P029.26 [SOL] [T1] Label the offline second chance truthfully
 - [x] P029.21 [SOL] [T5] Open the offer on first death (repaired)
-- [ ] P029.22 [SOL] [T5] Return to play after accepting
+- [x] P029.22 [SOL] [T5] Return to play after accepting
 - [ ] P029.23 [SOL] [T1] Finish the mission after refusing
 - [ ] P029.24 [SOL] [T1] Offer nothing on the second death
 - [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29

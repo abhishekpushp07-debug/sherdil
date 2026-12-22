@@ -995,7 +995,12 @@ function tapChance(x: number, y: number): void {
       if (screen !== current || world !== stopped) return;
       current.offer = answer;
       if (offerOutcome(answer) === 'resume') {
+        resetInput();
+        loop = loopSpeed(loopNew(), loop.speed);
+        pauseState = { kind: 'running' };
         screen = { at: 'play' };
+        if (pageAway || landscape || surfaceLost) pause();
+        else play('pickup');
       } else finishRun();
       invalidate();
     });
