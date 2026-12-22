@@ -1,6 +1,7 @@
 import type { Rng } from '../core/rng.ts';
 import type { Cal, CoverHeight, CoverKind, CoverMaterial } from './data/index.ts';
 import type { FireMode2, WeaponId2 } from './data/weapons.ts';
+import type { ReloadStage } from './reload.ts';
 
 /** Metres on the map, with x east and y south. Facing is in radians from east. */
 export type Vec2 = { x: number; y: number };
@@ -37,7 +38,9 @@ export type Soldier = Actor & {
   stamina?: number;
   tiredPending?: boolean;
   lockTicks?: number;
-  action?: 'none' | 'roll' | 'climb' | { k: 'swap'; to: Slot2; ticksLeft: number };
+  action?: 'none' | 'roll' | 'climb'
+    | { k: 'swap'; to: Slot2; ticksLeft: number }
+    | { k: 'reload'; stage: ReloadStage; ticksLeft: number };
   load?: number;
   heavy?: boolean;
   lastFullTick?: number | null;
@@ -95,6 +98,9 @@ export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }
   | { type: 'shot'; weapon: WeaponId2; from: Vec2; to: Vec2; target: Foe['id'] }
   | { type: 'dry'; weapon: WeaponId2 }
+  | { type: 'reload_start'; weapon: WeaponId2 }
+  | { type: 'reload_mid'; weapon: WeaponId2 }
+  | { type: 'reload_done'; weapon: WeaponId2 }
   | { type: 'noise'; pos: Vec2; radius: number }
   | { type: 'impact'; pos: Vec2; material: CoverMaterial | 'ground' }
   | { type: 'hit'; weapon: WeaponId2; target: Foe['id']; at: Vec2; damage: number }

@@ -3,6 +3,7 @@ import { ammoWeight } from './ammo.ts';
 import { BASE_CARRY_CAPACITY2 } from './data/index.ts';
 import { fire, updateSettle } from './fire.ts';
 import { changeStance, move } from './move.ts';
+import { advanceReload, startReload } from './reload.ts';
 import { advanceSwap, startSwap } from './slots.ts';
 import { stamina } from './stamina.ts';
 import type { Input2, World2 } from './types.ts';
@@ -45,8 +46,10 @@ export const SYSTEMS: readonly System[] = [
     name: 'fire',
     run(world, input) {
       startSwap(world.soldier, input.swap);
+      if (input.reload) startReload(world);
       fire(world, input);
       // Commit only after this tick's chance to fire has passed.
+      advanceReload(world);
       if (advanceSwap(world.soldier)) updateSettle(world);
     },
   },

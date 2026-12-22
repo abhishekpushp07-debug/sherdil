@@ -19,7 +19,8 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.09 [STD] [T1] Keep the sidearm the fastest answer
 - [x] S006.32 [MAX] [T1] Measure reload stages in whole ticks
 - [x] S006.33 [STD] [T1] Keep optional reload controls in replays
-- [ ] S006.10 [MAX] [T1] Reload in three stages
+- [x] S006.10 [MAX] [T1] Reload in three stages
+- [ ] S006.34 [STD] [T1] Keep movement stamina active during a reload
 - [ ] S006.11 [STD] [T1] Cancel a reload cleanly
 - [ ] S006.12 [STD] [T1] Keep one in the chamber
 - [ ] S006.13 [MAX] [T1] Load shell by shell
@@ -349,4 +350,13 @@ Read:   src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
 Change: src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
 Do:     1. Test recording a reload press, hold and release through a JSON round trip. 2. Add optional boolean Input2.reload; treat false and omission as neutral while preserving earlier sparse controls and compile-time input field coverage. Live reload behavior belongs to S006.10.
 Check:  npm run test:one -- "replay: reload presses and releases keep sparse snapshots"
+Expect: 1 pass, 0 fail
+
+### S006.34  Keep movement stamina active during a reload   [STD] [T1]
+Supplement after S006.10. No separate scorecard credit.
+Goal:   Movement costs and recovery during a reload match the same gait with free hands.
+Read:   src/core2/stamina.ts, src/core2/reload.ts, src/core2/step.ts
+Change: src/core2/stamina.ts, test/core2/stamina.test.ts
+Do:     1. Compare live stamina with and without an active reload, checking ordinary refill and the first tick of sprint drain even if a later fire step cancels the reload. 2. Apply gait-based stamina during reload, preserving swap, roll and climb behavior.
+Check:  npm run test:one -- "stamina: reloading keeps movement costs"
 Expect: 1 pass, 0 fail
