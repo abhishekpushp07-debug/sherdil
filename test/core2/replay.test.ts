@@ -170,3 +170,69 @@ test('replay: mode-only changes keep sparse snapshots', async (t) => {
   assert.deepEqual(playLog2(roundTrip, scenario), world);
   assert.deepEqual(applied, [undefined, undefined, 'auto', 'auto', 'single', undefined, undefined, undefined]);
 });
+
+test('replay: firing state survives a recorded run', async () => {
+  const { record2, playLog2 } = await import('../../src/core2/replay.ts');
+  const scenario = SCENARIOS.range();
+  const world = createWorld2(scenario, 7);
+  const { soldier } = world;
+  const [foe, second] = world.foes;
+  assert.ok(foe && second);
+  const log: InputLog2 = { v: 1, scenario: scenario.id, seed: 7, end: 0, entries: [] };
+  let shots = 0;
+  for (let tick = 0; tick < 18; tick++) {
+    const input: Input2 = {
+      ...NEUTRAL, tap: foe.id, mode: tick < 12 ? 'single' : 'burst',
+      holdFire: tick < 12, mx: tick === 17 ? 0.4 : 0,
+    };
+    record2(log, world, input);
+    step2(world, input);
+    shots += world.events.filter(({ type }) => type === 'shot').length;
+  }
+
+  const { aim, gun, tapped, vel } = soldier;
+  assert.ok(aim && gun && tapped && vel);
+  assert.ok(shots > 0 && gun.bloom > 0 && vel.x !== 0);
+  assert.equal(gun.shotsFired, shots);
+  assert.equal(gun.mode, 'burst');
+  assert.equal(aim.target, foe.id);
+  assert.equal(tapped.id, foe.id);
+  assert.deepEqual(log.entries.map(([, { mode }]) => mode), ['single', 'burst', 'burst']);
+  const replayed = playLog2(JSON.parse(JSON.stringify(log)), scenario);
+  assert.equal(replayed.tick, 18);
+  assert.deepEqual(replayed, world);
+  const fingerprint = fingerprint2(world);
+  assert.equal(fingerprint2(replayed), fingerprint);
+
+  const changed = (name: string, patch: Partial<Soldier>) => {
+    assert.notEqual(fingerprint2({ ...world, soldier: { ...soldier, ...patch } }), fingerprint, name);
+  };
+  for (const [name, patch] of [
+    ['id', { id: 'ak' }], ['mode', { mode: 'single' }], ['bloom', { bloom: gun.bloom + 0.01 }],
+    ['cooldown', { cooldown: gun.cooldown + 0.01 }], ['bloomIdleTicks', { bloomIdleTicks: 99 }],
+    ['burstShots', { burstShots: 99 }], ['shotsFired', { shotsFired: shots + 1 }],
+  ] as const) changed(`gun.${name}`, { gun: { ...gun, ...patch } });
+  changed('gun removed', { gun: null });
+
+  for (const [name, patch] of [
+    ['target', { target: second.id }], ['settle', { settle: 1 }], ['settleTarget', { settleTarget: second.id }],
+    ['settleWeapon', { settleWeapon: 'ak' }], ['settleTick', { settleTick: 0 }],
+  ] as const) changed(`aim.${name}`, { aim: { ...aim, ...patch } });
+  const sparseAim = { ...aim };
+  delete sparseAim.settleTick;
+  changed('omitted settle tick', { aim: sparseAim });
+  changed('tapped removed', { tapped: null });
+  changed('tapped.id', { tapped: { ...tapped, id: second.id } });
+  changed('tapped.hiddenTicks', { tapped: { ...tapped, hiddenTicks: 1 } });
+  changed('lastAimTap', { lastAimTap: null });
+  changed('soldier.vel.x', { vel: { ...vel, x: 0 } });
+  changed('soldier.vel.y', { vel: { ...vel, y: 0.000001 } });
+  assert.notEqual(fingerprint2({ ...world, foes: [{ ...foe, vel: { x: 1, y: 2 } }, ...world.foes.slice(1)] }),
+    fingerprint, 'foe velocity with the field initially omitted');
+
+  const reversed = <T extends object>(object: T): T => Object.fromEntries(Object.entries(object).reverse()) as T;
+  const reordered = { ...soldier, gun: reversed(gun), aim: reversed(aim), tapped: reversed(tapped), vel: reversed(vel) };
+  assert.equal(fingerprint2({ ...world, soldier: reordered }), fingerprint);
+  assert.ok(world.visible.length > 0);
+  assert.equal(fingerprint2({ ...world, visible: [] }), fingerprint);
+});

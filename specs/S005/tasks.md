@@ -29,6 +29,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.21 [MAX] [T2] Pass the check for every gun
 - [x] S005.22 [STD] [T1] Name fire controls in three languages
 - [x] S005.23 [STD] [T1] Let the test player fight
+- [x] S005.30 [STD] [T1] Fingerprint firing state in replays
 - [ ] S005.24 [STD] [T3] Re-record golden runs on purpose
 - [ ] S005.25 [STD] [T2] Phase gate: Nishana aur apne-aap goli
 
@@ -308,3 +309,12 @@ Do:     Run the named test first. Where live opponents introduce shots, use hold
 Check:  npm run test:one -- "move: stance and tired events fire once"
 Expect: 1 pass, 0 fail
 If stuck: Confirm that the fixture uses the normal step path and only suppresses outgoing fire.
+
+### S005.30  Fingerprint firing state in replays   [STD] [T1]
+Supplement before S005.24. No separate scorecard credit.
+Goal:   A replay fingerprint detects changes in the firing state that can change subsequent ticks.
+Read:   src/core2/fingerprint.ts, src/core2/types.ts, src/core2/replay.ts
+Change: src/core2/fingerprint.ts, test/core2/replay.test.ts
+Do:     1. Write "replay: firing state survives a recorded run". Exercise actual fire, mode changes and aim in a JSON replay, then change each stored field independently. 2. Include gun, aim, manual lock and actor velocity in a fixed field order, with sparse state supported. Derived visibility remains outside the fingerprint. 3. Leave the golden file for S005.24.
+Check:  npm run test:one -- "replay: firing state survives a recorded run"
+Expect: 1 pass, 0 fail
