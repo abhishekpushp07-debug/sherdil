@@ -859,4 +859,14 @@ class DamageTest {
         assertEquals(Gait.WALK to null, world.soldier.gait to world.soldier.holding, "On the move at 75 metres he would not")
         assertEquals(5, world.soldier.aim.target)
     }
+
+    @Test
+    fun `Damage · a deadly fall ends the run with its cause too`() {
+        val world = duel()
+        val at = world.soldier.pos
+        Rules.BASE.with(Stage.DAMAGE) { applyHit(it, Hit(target = 0, damage = 150.0, cause = Cause.FALL, from = at, by = null)) }.step(world, Input())
+        val death = Event.Kill(who = null, target = 0, at, Cause.FALL, from = at, weapon = null, gun = null, head = false)
+        assertEquals(Event.Lost(death), world.events.last())
+        assertEquals(death, world.death)
+    }
 }
