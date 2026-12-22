@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DEAD, FULL, LEASH, STICK_OFF, releaseAll, stickDown, stickDownUnless, stickEvent, stickMove, stickUp, stickVector,
+  DEAD, FULL, LEASH, STICK_OFF, gateStick, releaseAll, stickAllowed,
+  stickDown, stickDownUnless, stickEvent, stickMove, stickUp, stickVector,
   type Stick, type StickEvent,
 } from '../../src/app/stick.ts';
 
@@ -140,4 +141,19 @@ test('stick: a tap on a HUD button does nothing', () => {
   assert.equal(outside.kind, 'on');
   const crossing = stickMove(outside, down.id, down.x, down.y);
   assert.deepEqual(stickVector(crossing), { mx: 1, my: 0 });
+});
+
+test('stick: off while cards or pause are up', () => {
+  const moving = stickMove(freshStick(), 1, 230, 900);
+  assert.equal(stickAllowed('playing', false), true);
+  assert.equal(stickAllowed('choosing', false), false);
+  assert.equal(stickAllowed('playing', true), false);
+  assert.equal(gateStick(moving, 'playing', false), moving);
+  assert.equal(gateStick(moving, 'playing', true), STICK_OFF);
+
+  const choosing = gateStick(moving, 'choosing', false);
+  assert.equal(choosing, STICK_OFF);
+  const resumed = gateStick(choosing, 'playing', false);
+  assert.equal(stickMove(resumed, 1, 260, 900), STICK_OFF);
+  assert.deepEqual(stickVector(stickDown(resumed, 1, 260, 900)), { mx: 0, my: 0 });
 });

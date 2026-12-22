@@ -1,4 +1,4 @@
-import type { Input, Rect } from '../core/types.ts';
+import type { Input, Rect, Status } from '../core/types.ts';
 
 /** A pointer stick whose positions use the game's logical coordinate system. */
 export type Stick =
@@ -44,6 +44,14 @@ export function stickUp(stick: Stick, id: number): Stick {
 
 export function releaseAll(): Stick {
   return STICK_OFF;
+}
+
+export function stickAllowed(status: Status, paused: boolean): boolean {
+  return !paused && status !== 'choosing';
+}
+
+export function gateStick(stick: Stick, status: Status, paused: boolean): Stick {
+  return stickAllowed(status, paused) ? stick : STICK_OFF;
 }
 
 export function stickEvent(stick: Stick, event: StickEvent): Stick {

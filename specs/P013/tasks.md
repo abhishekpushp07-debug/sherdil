@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P013.12 [SOL] [T1] Replay a whole synthetic gesture
 - [x] P013.13 [SOL] [T1] Deliver pointer events in game units
 - [x] P013.14 [SOL] [T1] Keep HUD buttons out of the stick
-- [ ] P013.15 [SOL] [T1] Disable the stick under cards and pause
+- [x] P013.15 [SOL] [T1] Disable the stick under cards and pause
 - [ ] P013.16 [SOL] [T5] Steer the prototype with the new stick
 - [ ] P013.17 [SOL] [T5] Wire blur and card release
 - [ ] P013.18 [SOL] [T1] Map keyboard keys to movement
