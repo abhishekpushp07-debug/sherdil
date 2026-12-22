@@ -14,6 +14,7 @@ import type { EnemyDef, Vec, World } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
   enemies: EnemyDef[];
+  hpTable: { id: number; rows: { kind: string; hp: number[] }[] }[];
 };
 
 test('tez: numbers match design', () => {
@@ -178,4 +179,19 @@ test('tez: name is short', () => {
   assert.ok(names);
   assert.equal(names.length, 3);
   for (const name of names) assert.ok(name.length > 0 && [...name].length <= 16, name);
+});
+
+test('tez: health table', () => {
+  for (const id of [2, 20]) {
+    const w = fresh(id);
+    const published = design.hpTable.find((row) => row.id === id)?.rows.find((row) => row.kind === 'tez');
+    assert.ok(published, `missing Tez Wala health table for mission ${id}`);
+
+    const arrivals = Array.from({ length: 7 }, (_, minute) => {
+      // The wave table's minute zero is the first arrival, not a placed enemy.
+      w.tick = Math.max(1, Math.round((60 * minute) / DT));
+      return spawn(w, 'tez', w.p.pos, 0, false).hp;
+    });
+    assert.deepEqual(arrivals, published.hp, `mission ${id}`);
+  }
 });
