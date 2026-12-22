@@ -44,9 +44,17 @@ fun headChance(shooter: Body, weapon: Weapon): Double {
 private fun canSave(worn: Armour?, hit: Hit) =
     hit.head && hit.cause == Cause.BULLET && hit.weapon?.calibre == Calibre.MM86 && worn == ArmourLevel.THREE.newHelmet()
 
-/** The only way anyone loses health. A hit on someone dead or gone, or with no real damage, changes nothing. */
+/** Whoever gave up is safe from the soldier's bullets and blade. A blast does not choose, and the game makes him answer for it. */
+private fun spared(world: World, target: Body, hit: Hit) =
+    target is Foe && target.surrendered && hit.by == world.soldier.id && hit.cause != Cause.BLAST
+
+/**
+ * The only way anyone loses health, so explosions must come through here too. A hit on someone dead or gone, or with no
+ * real damage, changes nothing. Neither does a hit on a civilian: he has no health, and this looks only for fighters.
+ */
 fun applyHit(world: World, hit: Hit) {
     val target = if (hit.target == world.soldier.id) world.soldier else world.foe(hit.target) ?: return
+    if (spared(world, target, hit)) return
     // The attacker is not looked up, because a grenade can land after its thrower has died or gone.
     val byFoe = hit.by != null && hit.by != world.soldier.id
     val difficulty = if (byFoe && target is Soldier) world.options.difficulty.damage else 1.0

@@ -618,4 +618,45 @@ class DamageTest {
         assertEquals(listOf("Id 0 belongs to the soldier"), problems(0, Vec2(4.0, 8.0)))
         assertEquals(null, village.copy(civilians = listOf(ScenarioCivilian(50, Vec2(4.0, 8.0)))).world(seed = 7).problem(), "New ids start after his")
     }
+
+    @Test
+    fun `Damage · soldier hits never hurt the protected`() {
+        /** One man who gave up, close enough for a blade, and one civilian. */
+        fun yard() = duelNear(Vec2(4.0, 8.0)).also {
+            val prisoner = it.foes[0]
+            prisoner.pos = Vec2(10.0, 13.5)
+            prisoner.hp = 50.0
+            prisoner.vest = ArmourLevel.ONE.newVest()
+            prisoner.surrendered = true
+            it.soldier.aim.target = 5
+        }
+        for (weapon in Weapon.entries) for (head in listOf(false, true)) for (cause in listOf(Cause.BULLET, Cause.BLADE)) {
+            val world = yard()
+            val before = world.fingerprint()
+            applyHit(world, shot.copy(damage = 900.0, cause = cause, weapon = weapon, head = head))
+            assertEquals(before to emptyList(), world.fingerprint() to world.events.toList(), "$weapon, $cause, head $head")
+        }
+        for (weapon in Weapon.entries) {
+            val world = yard()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            assertEquals(listOf("Shot", "Noise"), world.events.map { it::class.simpleName }, "$weapon")
+            assertEquals(50.0 to ArmourLevel.ONE.newVest(), world.foes[0].hp to world.foes[0].vest, "$weapon")
+        }
+
+        // His grenade can, and the kill names him, so the game can make him answer for it.
+        val blast = Hit(target = 5, damage = 900.0, cause = Cause.BLAST, from = Vec2(10.0, 12.0), by = 0)
+        val blown = yard()
+        applyHit(blown, blast)
+        assertEquals(listOf("Hit", "ArmourBroken", "Kill"), blown.events.map { it::class.simpleName })
+        assertEquals(0L, blown.events.filterIsInstance<Event.Kill>().single().who)
+
+        val betrayed = yard()
+        applyHit(betrayed, blast.copy(by = 9))
+        assertEquals(0.0, betrayed.foes[0].hp, "A grenade of his own side does not spare him")
+
+        val village = yard()
+        val before = village.fingerprint()
+        for (cause in Cause.entries) for (by in listOf(0L, 9L)) applyHit(village, blast.copy(target = 20, cause = cause, by = by))
+        assertEquals(before to emptyList(), village.fingerprint() to village.events.toList(), "Nothing ever hurts a civilian")
+    }
 }
