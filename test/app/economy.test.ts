@@ -174,3 +174,14 @@ test('economy: large numbers get commas', () => {
   assert.deepEqual([0, 999, 1000, 1234567].map(formatCoins), ['0', '999', '1,000', '1,234,567']);
   assert.deepEqual([-1234, NaN, Infinity, 1234.9].map(formatCoins), ['0', '0', '0', '1,234']);
 });
+
+test('economy: full wallets never report a rejected payment', () => {
+  const top = Number.MAX_SAFE_INTEGER;
+  const before = { ...newSave(), coins: top - 1 };
+  const rejected = settle(before, missionById(11), true, 1, 0);
+  assert.deepEqual(rejected, { save: before, earned: 0, runCoins: 0, starBonus: 0, missionBonus: 0 });
+  const last = settle(before, ENDLESS, false, 0, 10);
+  assert.equal(last.save.coins, top);
+  assert.equal(last.earned, 1);
+  assert.deepEqual(doubleCoins(last.save, 1, false), { save: last.save, doubled: false });
+});

@@ -29,6 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.27 [SOL] [T1] Use the same coin grouping in the home bar
 - [x] P030.24 [SOL] [T5] Use the number format on screens (repaired)
 - [x] P030.28 [SOL] [T1] Show the kill-only payout and top damage in Endless
+- [x] P030.29 [SOL] [T1] Match reported earnings to credited amounts near the wallet limit
 - [ ] P030.25 [SOL] [T2] Phase gate: converge phase 30
 
 ### P030.01  Pay coins for a win by stars   [SOL] [T1]
@@ -281,4 +282,13 @@ Change: src/web/main.ts, src/web/report.ts
 Do:     Use the existing payment and ranked weapon totals without campaign stars or a double button.
 Check:  LOOK: npm run build and finish an Endless run with at least ten kills.
 Expect: Earn one coin per ten kills and show damage with no win or star bonus.
+If stuck: Keep the same indicators in both game views.
+
+### P030.29  Match reported earnings to credited amounts near the wallet limit   [SOL] [T1]
+Goal:   Keep the report honest when a large imported balance cannot accept a payment.
+Read:   src/app/economy.ts, test/app/economy.test.ts, src/web/main.ts
+Change: src/app/economy.ts, test/app/economy.test.ts, src/web/main.ts
+Do:     Give no credit on unsafe addition and hide a double that cannot be credited.
+Check:  npm run test:one -- "economy: full wallets"
+Expect: Intact balances, no phantom coins, no false double.
 If stuck: Keep the same indicators in both game views.

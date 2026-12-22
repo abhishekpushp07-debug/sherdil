@@ -652,7 +652,7 @@ function draw(now: number): void {
       const front = item ? { ...result.outcome, started: now } : result.outcome;
       const active = drawOutcome(c, front, now, !!reducedMotion?.matches, L, campaign, item ? () => {} : button,
         { again, home: toHome, next: () => preview(missionId + 1),
-          onDouble: !item && front.double === 'ready' && ads.isReady() ? doubleReward : undefined,
+          onDouble: !item && front.double === 'ready' && Number.isSafeInteger(save.coins + front.earned) && ads.isReady() ? doubleReward : undefined,
           doubleLabel: dev ? L('result.double') : '2× ' + L('reward.coins') });
       if (item) return drawAward(result, item);
       if (active && !pageAway) invalidate();

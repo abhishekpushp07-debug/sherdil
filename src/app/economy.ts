@@ -55,7 +55,9 @@ export function settle(saveBefore: Save, mission: Pick<MissionDef, 'id' | 'coins
   const earned = runCoins + starBonus + missionBonus;
   const coins = Number.isSafeInteger(saveBefore.coins) ? Math.max(0, saveBefore.coins) : 0;
   const balance = coins === saveBefore.coins ? saveBefore : { ...saveBefore, coins };
-  return { save: addCoins(balance, earned), earned, runCoins, starBonus, missionBonus };
+  const save = addCoins(balance, earned);
+  if (save === balance) return { save, earned: 0, runCoins: 0, starBonus: 0, missionBonus: 0 };
+  return { save, earned, runCoins, starBonus, missionBonus };
 }
 
 export function doubleCoins(save: Save, earned: number, alreadyDoubled: boolean): { save: Save; doubled: boolean } {
