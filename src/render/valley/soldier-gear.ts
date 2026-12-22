@@ -56,7 +56,9 @@ function visor({ panel }: Tailor, head: Rig['head']) {
     const z = -.137 + .064*t*t + inset + .003*(2*h-1)**2;
     const snow = j === 7 && peak > .03;
     const dawn = j === 9 && t > .15 && t < .6;
-    return [x,y,z,snow ? 0x57717c : dawn ? 0xb09476 : tint,1.1 - .72*t*t];
+    // The leftmost texel column is unpatterned. Its unused negative V tile
+    // identifies the visor surface and measures height between its seals.
+    return [x,y,z,snow ? 0x57717c : dawn ? 0xb09476 : tint,1.1 - .72*t*t,0,-8-level];
   });
 }
 
