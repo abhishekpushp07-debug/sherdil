@@ -445,6 +445,17 @@ function keepLessons(next: typeof save): void {
   guidePending = false;
 }
 
+function pauseOption(x: number, key: 'blood'): void {
+  const y = 1040, w = 196, h = 88;
+  box(c, x, y, w, h, '#193443', '#446576', 12);
+  text(c, L('settings.' + key), x + w / 2, y + 25, 21, '#c5d5db', 'center');
+  text(c, L(save[key] ? 'settings.on' : 'settings.off'), x + w / 2, y + 60, 25, PAPER, 'center', true);
+  buttons.push({ x, y, w, h, go() {
+    togglePauseSetting(save, key, settingsHooks, persist);
+    invalidate();
+  } });
+}
+
 function pauseAction(action: PauseAction): void {
   if (screen.at !== 'paused' || !world) return;
   focus = -1;
@@ -542,7 +553,8 @@ function draw(now: number): void {
       text(c, L(`m${world.m.id}.name`), 360, 204, 33, GOLD, 'center', true);
       pausedObjective(world);
       wrap(L(`m${world.m.id}.brief`), 360, 950, 605, 24, PAPER);
-      button(L('guide.open'), 110, 1040, 500, 88, () => {
+      pauseOption(43, 'blood');
+      button(L('guide.open'), 251, 1040, 218, 88, () => {
         screen = { at: 'guide', page: 0, from: { at: 'paused' } };
       }, '#294558');
       if (valley.available()) {

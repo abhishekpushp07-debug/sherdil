@@ -1044,3 +1044,5 @@ P073.19 | missing file | The localized labels are in the design mirror already. 
 P073.21 | missing file | Keep the original exact ad list test in sync with the credits guard.
 
 P073.23 | missing file | Test timed card presses in the dedicated story suite.
+
+P074.09 | missing file | Pause needs the switch and a frozen WebGL frame must refresh as soon as blood is cleared.

@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.06 [SOL] [T1] Keep drone and bunker bloodless
 - [x] P074.07 [SOL] [T1] Keep our soldiers bloodless
 - [x] P074.08 [SOL] [T1] Switch blood off at once
-- [ ] P074.09 [SOL] [T5] Wire the blood setting to effects
+- [x] P074.09 [SOL] [T5] Wire the blood setting to effects (repaired)
 - [ ] P074.10 [SOL] [T1] Cap stains at 220
 - [ ] P074.11 [SOL] [T1] Fade stains over 25 seconds
 - [ ] P074.12 [SOL] [T1] Pose the blast disc and core
@@ -103,7 +103,7 @@ If stuck: Grey sparks should still show, so the player sees the hit.
 ### P074.09  Wire the blood setting to effects   [SOL] [T5]
 Goal:   Switching blood off in the middle of a mission removes all red on screen.
 Read:   src/web/main.ts, src/app/settings.ts, src/render/fx.ts
-Change: src/web/main.ts
+Change: src/app/pause.ts, src/web/main.ts, src/web/valley.ts
 Do:     1. Run npm run build, play until stains show, then switch blood off in settings. 2. Resume and check no red remains and new kills leave none. 3. If so, change nothing and report that. 4. If not, make main.ts create effects with fxNew(save.blood) and apply the toggle to them.
 Check:  LOOK: npm run build, switch blood off mid-run and resume: all red is gone and none returns.
 Expect: no red on the snow after switching off

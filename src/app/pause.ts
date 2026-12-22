@@ -56,7 +56,7 @@ export function leaveMission(save: Save) {
   return { screen: { at: 'missions' }, save } as const;
 }
 
-export function togglePauseSetting(save: Save, key: 'sound' | 'music', hooks: SettingsHooks, write: () => void): void {
+export function togglePauseSetting(save: Save, key: 'sound' | 'music' | 'blood', hooks: SettingsHooks, write: () => void): void {
   const next = toggle(save, key);
   applySettings(save, next, hooks);
   Object.assign(save, next);
