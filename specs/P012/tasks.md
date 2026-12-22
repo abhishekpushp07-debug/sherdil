@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P012.10 [SOL] [T1] Read screen size and insets
 - [x] P012.11 [SOL] [T1] Report resize and rotation
 - [x] P012.12 [SOL] [T5] Size the canvas from the viewport (repaired)
-- [ ] P012.13 [SOL] [T5] Let the page use the whole screen
+- [x] P012.13 [SOL] [T5] Let the page use the whole screen
 - [ ] P012.14 [SOL] [T5] Route pointers through the viewport
 - [ ] P012.15 [SOL] [T5] Block scroll, zoom and long-press menu
 - [ ] P012.16 [SOL] [T1] Decide when the screen is landscape
