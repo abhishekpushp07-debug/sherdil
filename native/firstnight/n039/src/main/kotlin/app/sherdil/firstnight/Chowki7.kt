@@ -2,6 +2,7 @@ package app.sherdil.firstnight
 
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
@@ -140,6 +141,14 @@ private val ZONES = listOf(
 private fun men(first: Long, kinds: List<FoeKind>, at: (Int) -> Vec2) =
     kinds.mapIndexed { index, kind -> ScenarioFoe(first + index, kind, at(index)) }
 
+private fun guard(id: Long, vararg beat: Vec2) = ScenarioFoe(id, FoeKind.PEHREDAR, beat[0], Routine.Patrol(beat.toList()))
+
+/** One walks past the armoury door, the other between the snowbank and the hut. */
+private val GUARDS = listOf(
+    guard(101, Vec2(61.0, 89.0), Vec2(61.0, 98.0)),
+    guard(102, Vec2(74.0, 98.0), Vec2(67.0, 90.0)),
+)
+
 private val SOUTH = Probe(
     men = men(103, listOf(FoeKind.PEHREDAR) + List(3) { FoeKind.BANDOOKCHI }) { Vec2(77.0 + it * 2, 219.0) },
     enters = 0, wait = Vec2(84.0, 101.5), advances = 0, goal = Vec2(84.0, 101.5),
@@ -163,6 +172,7 @@ fun chowki7() = Mission(
         soldier = Vec2(80.0, 138.0),
         cover = COVER,
         items = LOOT,
+        foes = GUARDS,
         zones = ZONES,
         weather = Weather.NIGHT,
         lamps = listOf(Vec2(60.0, 93.0), Vec2(84.0, 91.5)),

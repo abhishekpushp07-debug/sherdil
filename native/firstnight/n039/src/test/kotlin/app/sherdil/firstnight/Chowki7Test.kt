@@ -1,10 +1,16 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.n027.Tuned
+import app.sherdil.ai.n027.tuned
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Player
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
@@ -13,6 +19,7 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.between
+import app.sherdil.rules.canSee
 import app.sherdil.rules.carriedWeight
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
@@ -22,6 +29,8 @@ import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.row
 import app.sherdil.rules.turn
+import com.google.gson.JsonParser
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
@@ -122,7 +131,7 @@ class Chowki7Test {
         val stops = listOf(map.soldier, Vec2(74.0, 104.8), Vec2(62.0, 104.8), Vec2(47.0, 101.0), Vec2(47.0, 90.0), ARMOURY)
         val bank = stops.zipWithNext(::walk).flatten()
         assertTrue(yard.metres() < bank.metres() - 10, "${yard.metres()} m against ${bank.metres()} m")
-        for (guard in listOf(Vec2(61.0, 97.0), Vec2(70.0, 98.0))) {
+        for (guard in world.foes.flatMap { (it.routine as Routine.Patrol).points }) {
             assertTrue(yard.count { sees(guard, it) } > yard.size / 5, "The yard is open to the guards")
             for (x in 62..74) assertFalse(sees(guard, Vec2(x.toDouble(), 104.7), Stance.CROUCH), "A crouching man shows at $x")
         }
@@ -203,5 +212,40 @@ class Chowki7Test {
         val spot = plant.spots[0].at
         val detour = walk(ARMOURY, cache).metres() + walk(cache, spot).metres() - walk(ARMOURY, spot).metres()
         assertTrue(detour / Player.RUN >= 10.0, "It costs only ${detour / Player.RUN} s of the minute")
+    }
+
+    @Test
+    fun `Chowki7 · 4 pehredar`() {
+        val roster = mission.roster
+        assertEquals((101L..115L).toList(), roster.map { it.id })
+        assertEquals(mapOf(FoeKind.PEHREDAR to 4, FoeKind.BANDOOKCHI to 8, FoeKind.DHAAVA to 3), roster.groupingBy { it.kind }.eachCount())
+        assertEquals(listOf(4, 5, 4), defend.probes.map { it.men.size })
+        assertEquals(List(3) { FoeKind.DHAAVA }, defend.probes[2].men.map { it.kind } - FoeKind.BANDOOKCHI, "They come round the flank")
+        assertEquals(FoeKind.BANDOOKCHI, roster.single { it.id == ChowkiId.SCOUT }.kind)
+        assertEquals(listOf(101L, 102L), world.foes.map { it.id }, "The others come later")
+
+        val table = JsonParser.parseString(File(System.getProperty("repo"), "design2/enemies.json").readText()).asJsonArray
+        for (kind in roster.map { it.kind }.toSet()) {
+            val row = table.map { it.asJsonObject }.single { it["id"].asString == kind.id }
+            fun number(name: String) = row[name].asDouble
+            assertEquals(listOf(number("hp"), number("vision"), number("cone")), listOf(kind.hp, kind.sight, kind.cone))
+            assertEquals(Tuned(number("react"), number("skill")), tuned(kind, Difficulty.JAWAN))
+        }
+    }
+
+    @Test
+    fun `Chowki7 · two guards walk beats in the yard that no wall blocks`() {
+        assertFalse(world.foes.isEmpty())
+        for (guard in world.foes) {
+            val (from, to) = (guard.routine as Routine.Patrol).points
+            assertEquals(from, guard.pos)
+            assertTrue(distance(from, to) >= 8.0)
+            assertTrue(distance(between(from, to, 0.5), ARMOURY) < 20.0, "Guard ${guard.id} is not at the armoury")
+            for (step in 0..100) {
+                val at = between(from, to, step / 100.0)
+                assertTrue(map.cover.all { metresTo(it.shape, at) >= BODY_RADIUS }, "Guard ${guard.id} walks into cover at $at")
+            }
+            assertFalse(canSee(world, guard, world.soldier), "Guard ${guard.id} sees him before he has moved")
+        }
     }
 }
