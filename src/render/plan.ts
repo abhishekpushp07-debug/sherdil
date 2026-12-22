@@ -62,6 +62,8 @@ function makePlanCanvas(width: number, height: number): HTMLCanvasElement {
   return canvas;
 }
 
+const maximumPlans = 64;
+
 export function planCache(makeCanvas = makePlanCanvas) {
   const plans = new Map<number, HTMLCanvasElement>();
   function get(mission: MissionDef): HTMLCanvasElement {
@@ -71,6 +73,10 @@ export function planCache(makeCanvas = makePlanCanvas) {
     const c = canvas.getContext('2d');
     if (!c) throw new Error('Missing 2D context for mission plan');
     drawPlan(c, mission, { x: 0, y: 0, w: canvas.width, h: canvas.height }, false);
+    if (plans.size >= maximumPlans) {
+      const oldest = plans.keys().next();
+      if (!oldest.done) plans.delete(oldest.value);
+    }
     plans.set(mission.id, canvas);
     return canvas;
   }

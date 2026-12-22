@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.13 [SOL] [T1] Cap the decals (repaired)
 - [x] P094.14 [SOL] [T1] Cap the particles (repaired)
 - [x] P094.20 [SOL] [T5] Write the battery and heat test steps
-- [ ] P094.22 [SOL] [T1] Keep effect lists from growing forever
+- [x] P094.22 [SOL] [T1] Keep effect lists from growing forever (repaired)
 - [ ] P094.15 [SOL] [T1] Define three quality tiers
 - [ ] P094.16 [ASTRA] [T1] Pick the tier from the first five seconds
 - [ ] P094.17 [SOL] [T1] Show and force the tier in debug
@@ -225,7 +225,7 @@ If stuck: Testing while charging hides the battery drain and adds heat.
 ### P094.22  Keep effect lists from growing forever   [SOL] [T1]
 Goal:   A long simulated fight leaves every effect list and cache at or under its limit.
 Read:   src/render/draw.ts, src/render/cache.ts
-Change: src/render/cache.ts, src/render/draw.ts, test/app/perf.test.ts
+Change: src/render/plan.ts, test/app/perf.test.ts
 Do:     1. Write the test "memory lists: 18000 ticks of effects stay within limits". 2. Feed fxStep with kill and blast events for that many ticks. 3. Limit the sprite Map to 64 entries. 4. Assert decals, sparks and sprites stay within their limits.
 Check:  npm run test:one -- "memory lists"
 Expect: 1 pass, 0 fail

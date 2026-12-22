@@ -5,7 +5,9 @@ import { addSample, overlayText, perfFrame, perfNew, summary, timed, type PerfWi
 import { stressScene, stressTick } from '../../src/app/stress.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 import { step } from '../../src/core/sim.ts';
-import { fxNew, fxStep, setFxLimits, stainAlpha } from '../../src/render/fx.ts';
+import { fxNew, fxStep, fxWatch, setFxLimits, stainAlpha } from '../../src/render/fx.ts';
+import { planCache } from '../../src/render/plan.ts';
+import { fakeCanvas } from './fake-canvas.ts';
 
 test('perf window: average and worst of known samples', () => {
   const numbers: PerfWindow = Array.from({ length: 20 }, (_, i) => 20 - i);
@@ -115,4 +117,41 @@ test('particle cap: a large blast stays at the limit', () => {
   fxStep(fx, hits);
   assert.equal(fx.sparks.length, 0);
   assert.equal(fx.booms.length, 1);
+});
+
+test('memory lists: 18000 ticks of effects stay within limits', () => {
+  const fx = fxNew();
+  const world = stressScene();
+  const enemy = world.enemies[0]!;
+  world.enemies = [enemy];
+  const pos = { x: 10, y: 20 };
+  const events = [
+    { type: 'kill', kind: 'sipahi', pos },
+    { type: 'boom', pos, r: 140, tag: 'shell' },
+    { type: 'rail', a: pos, b: { x: 26, y: 39 }, side: 'them' },
+  ] as const;
+  for (let tick = 0; tick < 18000; tick++) {
+    world.tick = tick;
+    enemy.id = tick;
+    fxStep(fx, events);
+    fxWatch(fx, world);
+    assert.ok(fx.decals.length <= 220 && fx.sparks.length <= 300);
+    assert.ok(fx.booms.length <= 60 && fx.rails.length <= 40 && fx.falls.length <= 40);
+    assert.equal(fx.enemyHits.size, 1);
+  }
+  assert.equal(fx.decals.length, 220);
+
+  const { c, marks } = fakeCanvas();
+  const plans = planCache((width, height) => {
+    marks.length = 0;
+    return { width, height, getContext: () => c } as unknown as HTMLCanvasElement;
+  });
+  const plan = { ...missionById(1), obstacles: [], placed: [], boxes: [] };
+  const first = plans.get(plan);
+  for (let id = 2; id <= 64; id++) plans.get({ ...plan, id });
+  assert.equal(plans.get(plan), first);
+  const latest = { ...plan, id: 65 };
+  const last = plans.get(latest);
+  assert.notEqual(plans.get(plan), first);
+  assert.equal(plans.get(latest), last);
 });
