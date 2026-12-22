@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { updateBlasts } from '../../src/core/combat.ts';
+import { hurtEnemy, updateBlasts } from '../../src/core/combat.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
@@ -106,4 +106,22 @@ test('drone: brain three', () => {
   assert.equal(w.enemies.length, 0);
   assert.equal(w.stats.byKind.drone, 1);
   assert.deepEqual(w.pickups, [{ kind: 'josh', value: 2, pos: drone.pos }]);
+});
+
+test('drone: falls and is counted', () => {
+  for (const mission of [1, 6]) {
+    const w = fresh(mission);
+    const pos = { x: w.p.pos.x + 60, y: w.p.pos.y };
+    const enemy = spawn(w, 'drone', pos, 0, false);
+    const damage = enemy.hp;
+    hurtEnemy(w, enemy, damage);
+    hurtEnemy(w, enemy, damage);
+
+    assert.equal(enemy.hp, 0);
+    assert.equal(w.stats.kills, 1);
+    assert.equal(w.stats.byKind.drone, 1);
+    assert.deepEqual(w.pickups, mission === 1 ? [{ kind: 'josh', pos, value: 2 }] : []);
+    assert.equal(w.p.xp, mission === 6 ? 2 : 0);
+    assert.equal(w.stats.joshCollected, mission === 6 ? 2 : 0);
+  }
 });
