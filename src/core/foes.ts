@@ -110,6 +110,7 @@ export function updateEnemies(w: World): void {
   const march = w.m.modifiers.march;
   const exitY = w.m.size.h - 30;
   const see = vision(w);
+  let shielded = false;
   for (const e of w.enemies) {
     if (e.hp <= 0) continue;
     const def = ENEMIES[e.kind];
@@ -169,7 +170,7 @@ export function updateEnemies(w: World): void {
         break;
       case 'boss': {
         const phase = e.hp > e.maxHp * 0.66 ? 1 : e.hp > e.maxHp * 0.33 ? 2 : 3;
-        const shielded = bossShielded(w);
+        shielded = bossShielded(w);
         if (!shielded) walk(w, e, p.pos.x, p.pos.y, def.speed * (phase === 3 ? 1.6 : 1));
         if (!shielded) e.cd -= DT;
         if (e.cd <= 0 && d < 620) {
@@ -201,28 +202,28 @@ export function updateEnemies(w: World): void {
       e.touchCd = 0.6;
     }
   }
-  separate(w);
+  separate(w, shielded);
   w.enemies = w.enemies.filter((e) => e.hp > 0);
 }
 
 /** Walking enemies push each other apart so they form a crowd, not a stack. */
-function separate(w: World): void {
+function separate(w: World, shielded: boolean): void {
   if (w.enemies.length < 2) return;
   // Read the definition once per actor. Keep the original order and live
   // position references so a push still affects every subsequent pair.
-  const positions: Vec[] = [];
+  const walkers: Enemy[] = [];
   const radii: number[] = [];
   for (const enemy of w.enemies) {
     if (enemy.hp <= 0) continue;
     const def = ENEMIES[enemy.kind];
     if (!def.speed) continue;
-    positions.push(enemy.pos);
+    walkers.push(enemy);
     radii.push(def.radius);
   }
-  for (let i = 0; i < positions.length; i++) {
-    const a = positions[i]!, radius = radii[i]!;
-    for (let j = i + 1; j < positions.length; j++) {
-      const b = positions[j]!;
+  for (let i = 0; i < walkers.length; i++) {
+    const a = walkers[i]!.pos, radius = radii[i]!;
+    for (let j = i + 1; j < walkers.length; j++) {
+      const b = walkers[j]!.pos;
       const min = radius + radii[j]!;
       const dx = b.x - a.x;
       if (Math.abs(dx) >= min) continue;
@@ -230,9 +231,12 @@ function separate(w: World): void {
       if (Math.abs(dy) >= min) continue;
       const dd = Math.sqrt(dx * dx + dy * dy);
       if (dd >= min || dd < 1e-6) continue;
-      const push = (min - dd) / 2;
-      a.x -= (dx / dd) * push; a.y -= (dy / dd) * push;
-      b.x += (dx / dd) * push; b.y += (dy / dd) * push;
+      // The shield holds the boss in place. His neighbour takes the full push.
+      const holdA = shielded && walkers[i]!.kind === 'boss';
+      const holdB = shielded && walkers[j]!.kind === 'boss';
+      const push = (min - dd) / (holdA || holdB ? 1 : 2);
+      if (!holdA) { a.x -= (dx / dd) * push; a.y -= (dy / dd) * push; }
+      if (!holdB) { b.x += (dx / dd) * push; b.y += (dy / dd) * push; }
     }
   }
 }

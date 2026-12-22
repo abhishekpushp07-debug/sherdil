@@ -9,6 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.05 [SOL] [T1] Test its third rule
 - [x] P049.06 [SOL] [T1] Test what it leaves behind
 - [x] P049.07 [SOL] [T1] Test it against rocks and wire (repaired)
+- [x] P049.26 [SOL] [T1] Anchor the shielded Commander during separation
 - [ ] P049.08 [SOL] [T1] Test the crowd rule (repaired)
 - [ ] P049.09 [SOL] [T5] Make it readable without colour
 - [ ] P049.10 [SOL] [T5] Check its sprite
@@ -252,3 +253,12 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+### P049.26  Anchor the shielded Commander during separation   [SOL] [T1]
+Goal:   Walkers take the full displacement against a shielded boss.
+Read:   src/core/foes.ts, test/rules/shield-anchor.test.ts
+Change: src/core/foes.ts, test/rules/shield-anchor.test.ts
+Do:     Test both pair orders, equal pushes elsewhere and release after the last bunker.
+Check:  npm run test:one -- "boss: shield anchors"
+Expect: One pass and zero failures
+If stuck: Keep the same indicators in both game views.
