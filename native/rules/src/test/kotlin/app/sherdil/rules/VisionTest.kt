@@ -1,9 +1,18 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private const val DEGREE = PI / 180
 
 class VisionTest {
+    /** A bandookchi in the middle of an empty map looks east. */
+    private val watcher = ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(250.0, 250.0))
+    private val open = Scenario("open", Size(600.0, 600.0), Vec2(270.0, 250.0), foes = listOf(watcher))
+    private fun east(metres: Double) = watcher.pos + Vec2(metres, 0.0)
+
     @Test
     fun `Vision · three metres up gives fifteen percent`() {
         val from = Vec2(12.0, 11.0)
@@ -23,5 +32,24 @@ class VisionTest {
             assertEquals(1.15, factor(shooter, target), "$shooter over $target")
         }
         for ((shooter, target) in listOf(4.999 to 2.0, 2.0 to 7.0, 4.0 to 4.0)) assertEquals(1.0, factor(shooter, target), "$shooter over $target")
+    }
+
+    @Test
+    fun `Vision · a world carries weather and lamps`() {
+        val lamps = mutableListOf(Vec2(20.0, 30.0))
+        val zones = mutableListOf(Zone(Shape.Circle(20.0, 30.0, 2.0), Surface.SNOW, 5.0))
+        val world = open.copy(weather = Weather.FOG, lamps = lamps, zones = zones).world(seed = 7)
+        // The map may be edited afterwards without touching a run that is under way.
+        lamps += Vec2(1.0, 1.0)
+        zones.clear()
+        for (each in listOf(world, world.copy())) {
+            assertEquals(Weather.FOG, each.weather)
+            assertEquals(listOf(Vec2(20.0, 30.0)), each.lamps)
+            assertEquals(1, each.zones.size)
+            assertEquals(5.0, each.terrain.height(Vec2(20.0, 30.0)))
+        }
+        val plain = open.world(seed = 7)
+        assertEquals(Weather.CLEAR, plain.weather)
+        assertEquals(emptyList(), plain.lamps)
     }
 }
