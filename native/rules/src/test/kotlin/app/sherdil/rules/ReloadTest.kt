@@ -209,4 +209,42 @@ class ReloadTest {
             assertEquals(weapon.magazine, reloaded(weapon, rounds = 0, weapon.calibre.carry).first, weapon.id)
         }
     }
+
+    @Test
+    fun `Reload · single rounds allow firing mid-reload`() {
+        // Seconds for each round in whole ticks: 0.55 and 0.9.
+        for ((weapon, each) in listOf(Weapon.SHOTGUN to 17, Weapon.SNIPER to 27)) {
+            val calm = armed(weapon, rounds = 0, reserve = 20)
+            val done = mutableListOf<Int>()
+            for (tick in 1..each * 6) {
+                val events = calm.play(if (tick == 1) reloading else Input(holdFire = true))
+                assertEquals(minOf(5, tick / each), calm.soldier.gun!!.rounds, "${weapon.id}, tick $tick")
+                if (Event.ReloadDone(weapon) in events) done += tick
+            }
+            assertEquals(listOf(5 * each), done, "Done once, when it is full")
+            assertEquals(15, calm.soldier.ammo[weapon.calibre!!])
+
+            val short = armed(weapon, rounds = 0, reserve = 2)
+            repeat(each * 3) { short.play(if (it == 0) reloading else Input(holdFire = true)) }
+            assertEquals(2, short.soldier.gun!!.rounds, "The reserve is empty")
+            assertNull(short.soldier.action)
+
+            val fight = armed(weapon, rounds = 0, reserve = 20)
+            val settled = exactTicks(weapon.settle.toBigDecimal())
+            val shot = (1..200).first { tick -> fight.play(Input(reload = tick == 1)).any { it is Event.Shot } }
+            // He has been aiming all along, so he fires in the first tick with a round inside and a steady hand.
+            assertEquals(maxOf(each + 1, settled), shot, weapon.id)
+            assertTrue(Event.ReloadCancelled(weapon) in fight.events)
+            assertNull(fight.soldier.action)
+            assertEquals(shot / each - 1, fight.soldier.gun!!.rounds)
+            assertEquals(20 - shot / each, fight.soldier.ammo[weapon.calibre])
+        }
+    }
+
+    @Test
+    fun `Reload · a full magazine must be finished before the gun fires`() {
+        val world = armed(Weapon.INSAS, rounds = 4, reserve = 90)
+        repeat(72) { tick -> assertTrue(world.play(Input(reload = tick == 0)).none { it is Event.Shot }) }
+        assertEquals(21, world.soldier.gun!!.rounds)
+    }
 }
