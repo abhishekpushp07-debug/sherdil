@@ -71,7 +71,8 @@ import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import prologueArt from '../../art/valley/prologue.webp';
 import { drawEndlessStats, drawReport, endlessStats, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
-import { heartbeat, play, playEvents, setSound, setWind, unlockAudio } from './audio.ts';
+import type { WeatherCueState } from '../audio/weather-cues.ts';
+import { heartbeat, play, playEvents, playWeather, setSound, setWind, unlockAudio } from './audio.ts';
 
 import { installSalt } from '../platform/entropy.ts';
 import { memoryStorage, openProfile, safeStorage } from '../platform/storage.ts';
@@ -162,6 +163,7 @@ const campaign = new Image();
 campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'result' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief'].includes(top(route.stack)))) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
+let weatherAudio: WeatherCueState | undefined;
 let recorder: ReturnType<typeof createRecorder> | null = null;
 let fx: Fx = fxNew(save.blood);
 const held = clearKeys();
@@ -325,6 +327,7 @@ function start(id: number): void {
   tutorial = tutStart(save.seen);
   const loadout = loadoutForSave(save);
   world = createWorld(missionById(id), next.seed, loadout);
+  weatherAudio = undefined;
   recorder = createRecorder(id, next.seed, loadout);
   runRecorded = false;
   attempts = next.counts;
@@ -957,6 +960,7 @@ function playTick(now: number, realStep: number): 'go' | 'stop' {
   const was = world.status;
   if (recorder) record(recorder, world, input);
   step(world, input);
+  weatherAudio = playWeather(world, weatherAudio);
   tutorial = tutStep(tutorial, world, mx !== 0 || my !== 0, was === 'choosing' ? 0 : realStep);
   if (world.status !== was) {
     resetInput();

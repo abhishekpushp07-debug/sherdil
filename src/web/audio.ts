@@ -1,10 +1,11 @@
 // WebAudio is optional. The game does not depend on an audio device.
 import { pickupSound, saathiSound } from '../audio/sfx.ts';
-import type { GameEvent } from '../core/types.ts';
+import { weatherCues, type WeatherCueState } from '../audio/weather-cues.ts';
+import type { GameEvent, World } from '../core/types.ts';
 import type { FootSurface } from '../render/valley/tracks.ts';
 import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts';
 
-type Tone = { wave: OscillatorType; from: number; to: number; secs: number; gain: number };
+type Tone = { wave: OscillatorType | 'noise'; from: number; to: number; secs: number; gain: number };
 export const SFX: Readonly<Record<string, Tone>> = {
   fire: { wave: 'square', from: 520, to: 140, secs: 0.06, gain: 0.05 },
   fire_lmg: { wave: 'square', from: 380, to: 110, secs: 0.09, gain: 0.06 },
@@ -20,6 +21,9 @@ export const SFX: Readonly<Record<string, Tone>> = {
   low: { wave: 'sine', from: 90, to: 80, secs: 0.25, gain: 0.15 },
   levelup: { wave: 'triangle', from: 440, to: 1320, secs: 0.4, gain: 0.18 },
   card: { wave: 'triangle', from: 660, to: 880, secs: 0.1, gain: 0.12 },
+  warn: { wave: 'square', from: 880, to: 880, secs: 0.08, gain: 0.06 },
+  boulder: { wave: 'noise', from: 200, to: 60, secs: 0.6, gain: 0.12 },
+  wind: { wave: 'noise', from: 500, to: 300, secs: 2, gain: 0.05 },
   end: { wave: 'triangle', from: 330, to: 660, secs: 0.9, gain: 0.2 },
 };
 
@@ -226,6 +230,7 @@ function schedule(current: Mixer, sound: FieldSound | Tone, volume: number): boo
   const footstep = sound === 'step-snow' || sound === 'step-timber';
   let source: AudioScheduledSourceNode;
   let envelope: GainNode | undefined;
+  let filter: BiquadFilterNode | undefined;
   let duration: number;
 
   if (typeof sound === 'string') {
@@ -246,24 +251,38 @@ function schedule(current: Mixer, sound: FieldSound | Tone, volume: number): boo
       envelope.connect(input);
     }
   } else {
-    const oscillator = context.createOscillator();
-    oscillator.type = sound.wave;
-    oscillator.frequency.setValueAtTime(sound.from, start);
-    oscillator.frequency.exponentialRampToValueAtTime(sound.to, start + sound.secs);
+    if (sound.wave === 'noise') {
+      const player = context.createBufferSource();
+      player.buffer = current.windBuffer ??= makeWind(context);
+      filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(sound.from, start);
+      filter.frequency.exponentialRampToValueAtTime(sound.to, start + sound.secs);
+      source = player;
+    } else {
+      const oscillator = context.createOscillator();
+      oscillator.type = sound.wave;
+      oscillator.frequency.setValueAtTime(sound.from, start);
+      oscillator.frequency.exponentialRampToValueAtTime(sound.to, start + sound.secs);
+      source = oscillator;
+    }
     envelope = context.createGain();
     envelope.gain.setValueAtTime(0.0001, start);
     envelope.gain.exponentialRampToValueAtTime(sound.gain * volume, start + 0.004);
     envelope.gain.exponentialRampToValueAtTime(0.0001, start + sound.secs);
     envelope.connect(input);
     duration = sound.secs;
-    source = oscillator;
   }
 
-  source.connect(envelope ?? input);
+  if (filter) {
+    source.connect(filter);
+    filter.connect(envelope ?? input);
+  } else source.connect(envelope ?? input);
   source.onended = () => {
     voices.delete(source);
     source.disconnect();
     envelope?.disconnect();
+    filter?.disconnect();
   };
   source.start(start);
   source.stop(start + duration);
@@ -318,7 +337,8 @@ export function stopFootsteps(): void {
 export function playEvents(events: readonly GameEvent[], nowMs: number): void {
   if (!soundOn) return;
   for (const event of events) {
-    // Resolve first so roshni and a scripted flare share one field voice.
+    // Scripted flares go through playWeather. Roshni keeps its pickup voice.
+    if (event.type === 'flare') continue;
     const kind = event.type === 'pickup' ? pickupSound(event.kind) : event.type;
     if (isFieldSound(kind)) {
       if (event.type === 'fire' && (event.weapon === 'bayonet' || event.weapon === 'sniper')) continue;
@@ -336,6 +356,17 @@ export function playEvents(events: readonly GameEvent[], nowMs: number): void {
       if (tone) emit(tone);
     }
   }
+}
+
+export function playWeather(w: World, previous?: WeatherCueState): WeatherCueState {
+  const { cues, state } = weatherCues(w, previous);
+  for (const cue of cues) {
+    // A simultaneous pickup already sounds the same flare via playEvents.
+    if (cue === 'flare' && w.events.some(e => e.type === 'pickup' && e.kind === 'roshni')) continue;
+    const sound = cue === 'flare' ? cue : SFX[cue];
+    if (sound) emit(sound);
+  }
+  return state;
 }
 
 export function starTone(step: 0 | 1 | 2): Tone {
