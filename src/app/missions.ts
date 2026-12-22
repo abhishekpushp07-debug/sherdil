@@ -5,7 +5,7 @@ import { GOLD, PAPER } from '../render/cover.ts';
 import { chapter, drawLocation } from '../render/missions.ts';
 import { ENDLESS, MISSIONS } from '../core/data/missions.ts';
 import { clamp } from '../core/geom.ts';
-import { unlocked } from './progress.ts';
+import { missionOpen } from './progress.ts';
 import type { Save } from './save.ts';
 import { SCREENS, type Box } from './screens.ts';
 
@@ -27,9 +27,7 @@ export function tileBox(id: number): Box {
 }
 
 export function isOpen(stars: Readonly<Record<number, number>>, id: number): boolean {
-  const part2Open = (stars[10] ?? 0) > 0;
-  if (!part2Open && BLOCKS[1].includes(id)) return false;
-  return id !== ENDLESS.id && unlocked({ stars }, id);
+  return missionOpen({ stars }, id);
 }
 
 export function starRow(n: number): string {

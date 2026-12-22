@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyResult, loadoutForSave, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
+import { applyResult, loadoutForSave, missionOpen, partTwoOpen, recordResult, totalStars, unlocked, wonIds } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { ENDLESS } from '../../src/core/data/missions.ts';
 import type { RunResult } from '../../src/core/types.ts';
@@ -230,4 +230,20 @@ test('progress: crossing six stars unlocks sniper once', () => {
   thirteenStars.stars = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 1 };
   const fourteenStars = applyResult(thirteenStars, runResult({ mission: 5, won: true, stars: 2 }));
   assert.deepEqual(fourteenStars.unlocked, [{ kind: 'passive', id: 'dawai' }]);
+});
+
+test('progress: part two opens after mission 10', () => {
+  const save = newSave();
+  assert.equal(missionOpen(save, 1), true);
+  save.stars[1] = 1;
+  assert.equal(missionOpen(save, 3), false);
+  for (let id = 2; id <= 9; id++) save.stars[id] = 3;
+  assert.equal(partTwoOpen(save), false);
+  assert.equal(missionOpen(save, 11), false);
+  save.stars[11] = 3;
+  assert.equal(missionOpen(save, 12), false);
+  save.stars[10] = 1;
+  assert.equal(partTwoOpen(save), true);
+  assert.equal(missionOpen(save, 12), true);
+  assert.equal(missionOpen(save, ENDLESS.id), false);
 });

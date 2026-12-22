@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.10 [SOL] [T1] Report mission unlocks on first win
 - [x] P027.11 [SOL] [T1] Unlock nothing on a replay
 - [x] P027.12 [SOL] [T1] Report star unlocks
-- [ ] P027.13 [SOL] [T1] Add the mission and part two gates
+- [x] P027.13 [SOL] [T1] Add the mission and part two gates (repaired)
 - [ ] P027.14 [SOL] [T1] Add the Endless gate
 - [ ] P027.15 [SOL] [T1] Use the gates in menus
 - [ ] P027.16 [SOL] [T1] Save progress when a mission ends
@@ -139,8 +139,8 @@ If stuck: One result can improve stars on a replay, so star unlocks must work wi
 ### P027.13  Add the mission and part two gates   [SOL] [T1]
 Goal:   missionOpen and partTwoOpen answer from the save using the existing isOpen rule.
 Read:   src/app/progress.ts, src/app/missions.ts
-Change: src/app/progress.ts, test/app/progress.test.ts
-Do:     1. Write the test "progress: part two opens after mission 10". 2. Add missionOpen(save, id) returning isOpen(save.stars, id) from missions.ts. 3. Add partTwoOpen(save) returning missionOpen(save, 11). 4. Assert mission 1 is open, mission 3 closed after one win, and 11 closed after nine.
+Change: src/app/progress.ts, src/app/missions.ts, test/app/progress.test.ts
+Do:     1. Write the test "progress: part two opens after mission 10". 2. Add missionOpen(save, id) sharing the rule with isOpen(save.stars, id) in missions.ts. 3. Add partTwoOpen(save) returning missionOpen(save, 11). 4. Assert mission 1 is open, mission 3 closed after one win, and 11 closed after nine.
 Check:  npm run test:one -- "progress: part two opens"
 Expect: 1 pass, 0 fail.
 If stuck: Do not write a second lock rule; missions.ts already owns it.

@@ -174,3 +174,5 @@ P026.22 | missing file | was: src/render/result.ts, src/web/main.ts, src/core/da
 P026.24 | missing file | was: src/render/result.ts, src/web/main.ts, src/core/data/strings.ts | now: src/web/outcome.ts, src/core/data/strings.ts. Store the difference in the immutable run snapshot before settlement. Keep coin payment separate in P030.
 
 P027.09 | missing file | was: src/web/main.ts, test/app/progress.test.ts | now: src/web/main.ts, test/app/progress.test.ts, src/app/unlocks.ts. Reuse the loadout rule in the journal and records too. Both the recorder and combat receive the same loadout.
+
+P027.13 | missing file | was: src/app/progress.ts, test/app/progress.test.ts | now: src/app/progress.ts, src/app/missions.ts, test/app/progress.test.ts. Move the existing Part 2 tile check to the shared gate, keeping progress independent of menu drawing and avoiding circular imports.

@@ -55,7 +55,17 @@ export function applyResult(save: Save, run: Readonly<RunResult>): { save: Save;
 
 export function unlocked(save: StarProgress, id: number): boolean {
   if (id === ENDLESS.id) return (save.stars[10] ?? 0) > 0;
-  return missionIds.includes(id) && (id === 1 || (save.stars[id - 1] ?? 0) > 0);
+  return missionOpen(save, id);
+}
+
+export function missionOpen(save: StarProgress, id: number): boolean {
+  if (!missionIds.includes(id)) return false;
+  if (id > 10 && !(save.stars[10] ?? 0)) return false;
+  return id === 1 || (save.stars[id - 1] ?? 0) > 0;
+}
+
+export function partTwoOpen(save: StarProgress): boolean {
+  return missionOpen(save, 11);
 }
 
 export function wonIds(save: StarProgress): number[] {
