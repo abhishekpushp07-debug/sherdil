@@ -115,8 +115,8 @@ class Morale : Part {
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
     internal fun enrol(world: World, rosters: List<Roster>) {
         rosters.forEach(::enrol)
-        val listed = rosters.flatMapTo(hashSetOf()) { it.men }
-        for (foe in world.foes) if (foe.hostile && foe.id !in listed) enrol(Roster(-foe.id - 1, listOf(foe.id)))
+        // Someone no roster has ever listed stands alone.
+        for (foe in world.foes) if (foe.hostile && foe.id !in squadOf) enrol(Roster(-foe.id - 1, listOf(foe.id)))
     }
 
     private fun enrol(roster: Roster) {

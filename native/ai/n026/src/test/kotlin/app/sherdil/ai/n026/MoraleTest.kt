@@ -107,6 +107,13 @@ class MoraleTest {
         below.squads = listOf(Roster(1, pair + last))
         tick { kill(last) }
         assertEquals(listOf<Double?>(100.0, 60.0), listOf(morale(-last - 1), morale(1)))
+
+        // A man his squad no longer lists has not become a stranger to it.
+        below.squads = emptyList()
+        tick()
+        assertNull(Morale.of(world)[-pair[0] - 1])
+        tick { kill(pair[0]) }
+        assertEquals(20.0, morale(1))
     }
 
     /**
