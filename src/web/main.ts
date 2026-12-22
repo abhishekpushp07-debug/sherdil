@@ -188,7 +188,6 @@ let tutorial = tutStart(save.seen);
 let arrowTimer = 0;
 const hintArea = SCREENS.find(s => s.id === 'hud')!.elements.find(e => e.content === 'tutorial prompt')!;
 let choiceAt = 0;
-let cardScale = 1;
 
 function selectUpgrade(index: CardIndex | null): void {
   if (index === null || !cardViews[index] || selection.kind !== 'idle' || pick >= 0) return;
@@ -210,7 +209,6 @@ function resetInput(preserveChoice = false): void {
   if (!preserveChoice) {
     pick = -1;
     selection = { kind: 'idle' };
-    cardScale = 1;
   }
   focus = -1;
 }
@@ -572,7 +570,9 @@ function draw(now: number): void {
       return;
     }
     if (cardsShown(world.status, pauseState)) {
-      drawCards(c, cardViews, L, selection.kind === 'chosen' ? selection.index : -1, cardScale);
+      const chosen = selection.kind === 'chosen' ? selection.index : pick;
+      const elapsed = selection.kind === 'chosen' ? selection.elapsed : Infinity;
+      drawCards(c, cardViews, L, chosen, reducedMotion?.matches ? 0 : elapsed);
       drawPauseButton(c);
       if (selection.kind === 'idle' && pick < 0) {
         if (tutorial.cardArrow) {
@@ -976,7 +976,6 @@ function frame(now: number): void {
       const update = tickCards(selection, now - choiceAt);
       choiceAt = now;
       selection = update.state;
-      cardScale = reducedMotion?.matches ? 1 : update.scale;
       if (update.pick !== null) pick = update.pick;
     }
     const scale = timeScale(tutorial);

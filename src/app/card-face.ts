@@ -2,7 +2,7 @@ import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { drawIcon } from '../render/icons.ts';
 import { box, line, text, type Ctx } from '../render/primitives.ts';
 import { cardBoxes } from './card-selection.ts';
-import { numberLine, type CardView } from './cards.ts';
+import { cardPose, numberLine, type CardView } from './cards.ts';
 import { fitText } from './fitText.ts';
 
 type Translate = (key: string) => string;
@@ -40,15 +40,19 @@ function stats(c: Ctx, values: string[], y: number): void {
   });
 }
 
-export function drawCards(c: Ctx, views: readonly CardView[], t: Translate, selected = -1, scale = 1): void {
+export function drawCards(c: Ctx, views: readonly CardView[], t: Translate, selected = -1, elapsedMs = 0): void {
   box(c, 0, 0, 720, 1280, 'rgba(4,15,25,.75)');
   text(c, t('card.title'), 360, 316, 44, PAPER, 'center', true);
   for (const [i, rect] of cardBoxes().entries()) {
     const v = views[i];
     if (!v) continue;
     const { x, y, w, h } = rect;
+    const { scale, dy, alpha } = cardPose(elapsedMs, i, selected);
+    if (!alpha) continue;
     c.save();
-    if (selected === i) {
+    if (dy) c.translate(0, dy);
+    if (alpha < 1) c.globalAlpha *= alpha;
+    if (scale !== 1) {
       c.translate(x + w / 2, y + h / 2);
       c.scale(scale, scale);
       c.translate(-x - w / 2, -y - h / 2);

@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.13 [SOL] [T5] Move blizzard streaks by seconds
 - [x] P075.14 [SOL] [T5] Pop the result stars one by one (repaired)
 - [x] P075.15 [SOL] [T1] Shrink buttons while pressed
-- [ ] P075.16 [SOL] [T1] Animate the card pick
+- [x] P075.16 [SOL] [T1] Animate the card pick (repaired)
 - [ ] P075.17 [SOL] [T1] Count coins up on the result
 - [ ] P075.18 [SOL] [T5] Match the blast to its row
 - [ ] P075.19 [SOL] [T5] Match screen shake to its row
@@ -166,7 +166,7 @@ If stuck: drawScreen already draws the pressed button with pressScale, so only t
 ### P075.16  Animate the card pick   [SOL] [T1]
 Goal:   While a pick is sent, drawCards grows the chosen card 6 percent and slides and fades the other two.
 Read:   src/app/cards.ts, test/app/cards.test.ts, src/web/main.ts
-Change: src/app/cards.ts, test/app/cards.test.ts, src/web/main.ts
+Change: src/app/card-face.ts, src/web/main.ts
 Do:     1. Write the test "cards: pose grows the pick and drops the others", checking cardPose and the boxes drawCards records. 2. Add cardPose(elapsedMs, index, chosen) returning scale, y offset and alpha over 120 ms. 3. Make drawCards take the chosen state from tickCards and place each card by cardPose. 4. Pass that state from main.ts to drawCards and keep the existing pick timing.
 Check:  npm run test:one -- "cards: pose grows the pick"
 Expect: 1 pass, 0 fail
