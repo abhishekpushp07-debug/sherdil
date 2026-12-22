@@ -76,3 +76,4 @@ Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs wi
 | --- | ---: | ---: | ---: | --- | --- |
 | Aam Sipahi | 200 | 0.610 | 4.528 | 6.646, 4.528, 13.570 | Over budget while rendering the squad shot on CPUs 1–3 |
 | Aam Sipahi | 200 | 0.514 | 3.184 | 3.184, 3.297, 3.432 | After encoding finished, same code |
+| Tez Wala | 200 | 0.473 | 3.653 | 11.651, 4.324, 3.653 | Two samples over budget, including concurrent 3D still capture |
