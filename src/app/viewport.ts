@@ -10,3 +10,8 @@ export function fit(width: number, height: number): View {
   const scale = Math.min(width / VIEW.w, height / VIEW.h);
   return { scale, x: (width - VIEW.w * scale) / 2, y: (height - VIEW.h * scale) / 2 };
 }
+
+export function ratio(devicePixelRatio?: number): number {
+  if (devicePixelRatio === undefined || !Number.isFinite(devicePixelRatio) || devicePixelRatio <= 0) return 1;
+  return Math.min(devicePixelRatio, 2);
+}
