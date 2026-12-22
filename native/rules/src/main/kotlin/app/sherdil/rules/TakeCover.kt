@@ -3,6 +3,7 @@ package app.sherdil.rules
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
+
 /** How far a piece of cover may be from the soldier's centre to its edge for him to use it, in metres. */
 const val COVER_REACH = 0.8
 
@@ -15,6 +16,8 @@ val DUCK_TICKS = ceil(0.15 * TICKS_PER_SECOND).toInt()
 
 /** How far he steps out past high cover, in metres. */
 private const val STEP_ASIDE = 0.6
+
+/** The places he looks from, in the order he prefers them. */
 private val SIDES = intArrayOf(0, 1, -1)
 
 /** Cover protects this far to either side of its front, in radians. */
@@ -125,7 +128,7 @@ internal fun stepAside(world: World) {
     val up = !world.controls.aad
     val side = if (!up) 0 else if (shelter.side != 0) shelter.side else clearSide(world, shelter)
     val left = shelter.aside(side) - shelter.lean
-    if (left.length < ROUNDING && side == shelter.side) return
+    if (left.length < ROUNDING) return
     val pace = STEP_ASIDE / changeTicks(if (up) Guard.PEEKING else Guard.DUCKED)
     val step = if (left.length > pace) left * (pace / left.length) else left
     val moved = slide(world, soldier.pos, step).end - soldier.pos
@@ -141,36 +144,33 @@ private fun Shelter.aside(side: Int): Vec2 {
     return Vec2(-front.y, front.x) * (side * STEP_ASIDE)
 }
 
-/** The side of high cover from which he sees his last target, or else the nearest foe. 0 when no step helps. */
+/** The side of high cover from which he sees his last target, or else the nearest foe in view. 0 when no step helps or none is needed. */
 private fun clearSide(world: World, shelter: Shelter): Int {
     val piece = world.cover.find { it.id == shelter.cover } ?: return 0
     if (piece.kind.height == CoverHeight.LOW) return 0
-    val mark = shelter.mark?.let(world::foe)?.takeIf { it.hostile }
-    return sideThatSees(world, shelter, mark) ?: sideThatSees(world, shelter, nearestHostile(world)) ?: 0
-}
-
-/** Staying where he is comes first. */
-private fun sideThatSees(world: World, shelter: Shelter, foe: Foe?): Int? {
-    if (foe == null) return null
     val soldier = world.soldier
     val home = soldier.pos - shelter.lean
-    for (side in SIDES) {
-        val standing = Soldier(soldier.id, slide(world, home, shelter.aside(side)).end, soldier.hp)
-        if (canSee(world, standing, foe)) return side
-    }
-    return null
-}
+    val men = Array(SIDES.size) { Soldier(soldier.id, slide(world, home, shelter.aside(SIDES[it])).end, soldier.hp) }
 
-private fun nearestHostile(world: World): Foe? {
-    var nearest: Foe? = null
+    // His own cover hides most foes, and on level ground nobody looks over it. Asking it first saves most of the full checks.
+    fun sees(man: Soldier, foe: Foe) =
+        !(world.terrain.level && (crossing(man.pos, foe.pos, piece.shape) ?: 0.0) > 0.0) && canSee(world, man, foe)
+
+    val mark = shelter.mark?.let(world::foe)?.takeIf { it.hostile }
+    if (mark != null) for ((index, man) in men.withIndex()) if (sees(man, mark)) return SIDES[index]
+
+    var best = 0
     var least = Double.MAX_VALUE
     for (foe in world.foes) {
-        val metres = distance(world.soldier.pos, foe.pos)
-        if (metres >= least || !foe.hostile) continue
-        nearest = foe
+        if (!foe.hostile) continue
+        if (sees(men[0], foe)) return 0
+        val metres = distance(home, foe.pos)
+        if (metres >= least) continue
+        val index = if (sees(men[1], foe)) 1 else if (sees(men[2], foe)) 2 else continue
+        best = SIDES[index]
         least = metres
     }
-    return nearest
+    return best
 }
 
 /** Bullets never come through or round the edge of these. */

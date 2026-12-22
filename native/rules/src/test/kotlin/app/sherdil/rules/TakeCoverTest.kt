@@ -210,6 +210,30 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · a foe he cannot see from anywhere does not keep him down`() {
+        val post = CoverKind.BRICK_WALL to Shape.Box(29.5, 28.0, 1.0, 0.4)
+        val hut = CoverKind.HUT_WALL to Shape.Box(29.0, 21.0, 2.0, 0.4)
+        fun up(world: World, andThen: (World) -> Unit = {}) =
+            world.play(Input(aad = true, holdFire = true), ticks = 5).also(andThen).play(Input(holdFire = true), ticks = 10)
+
+        val hidden = world(Vec2(30.0, 29.0), post, hut, foe = Vec2(30.0, 20.0))
+        val farther = hidden.addFoe(FoeKind.BANDOOKCHI, Vec2(24.0, 10.0))
+        assertEquals(listOf(farther), up(hidden).visible)
+        assertEquals(29.4, hidden.soldier.pos.x, 1e-9)
+
+        // The nearer foe shows only from the right, but he already sees the farther one.
+        fun near() = world(Vec2(30.0, 29.0), post, foe = Vec2(33.0, 18.0))
+        val second: (World) -> Unit = { it.addFoe(FoeKind.BANDOOKCHI, Vec2(45.0, 27.0)) }
+        assertEquals(30.0, up(near(), second).soldier.pos.x, "One foe in view is enough")
+        val fighting = near().also { it.soldier.aim.target = 9 }
+        assertEquals(30.6, up(fighting, second).soldier.pos.x, 1e-9, "The foe he fought is worth a step")
+
+        // Both show only from a side, and the nearer one decides which.
+        val pair = world(Vec2(30.0, 29.0), post, foe = Vec2(36.0, 14.0)).also { it.addFoe(FoeKind.BANDOOKCHI, Vec2(24.0, 18.0)) }
+        assertEquals(29.4, up(pair).soldier.pos.x, 1e-9)
+    }
+
+    @Test
     fun `Cover · releasing aad peeks`() {
         val duck = Input(aad = true, holdFire = true)
         val peek = Input(holdFire = true)
