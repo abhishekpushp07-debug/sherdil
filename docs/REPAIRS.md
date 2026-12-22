@@ -344,3 +344,5 @@ P041.04 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.
 P041.05 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
 
 P041.06 | missing file | was: test/core.test.ts | now: test/rules/supplies.test.ts. Keep power and crate tests independent of the general core suite.
+
+P041.07 | missing file | was: test/core.test.ts | now: src/core/sim.ts, test/rules/supplies.test.ts. The old subtraction left a positive remainder after 180, 300 and 360 ticks. Spend whole ticks after combat and before a replacement pickup to enforce the precise deadline.

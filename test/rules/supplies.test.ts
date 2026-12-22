@@ -109,3 +109,31 @@ test('power dawai', () => {
     assert.deepEqual(world.events, [{ type: 'pickup', kind: 'dawai' }]);
   }
 });
+
+test('power timers expire', () => {
+  const world = fresh();
+  const night = missionById(5).modifiers.night;
+  assert.ok(night);
+  world.m = { ...world.m, waves: [], drops: [], obstacles: [], modifiers: { ...world.m.modifiers, night } };
+  for (const kind of ['goli', 'gussa', 'roshni', 'tiranga'] as const) collectAtPlayer(world, kind);
+  const deadlines = [['goli', 180], ['gussa', 300], ['reveal', 360], ['tiranga', 360]] as const;
+
+  for (let tick = 1; tick <= 361; tick++) {
+    step(world, { mx: 0, my: 0, pick: -1 });
+    assert.equal(world.tick, tick);
+    for (const [field, deadline] of deadlines) {
+      const remaining = world.p[field];
+      assert.ok(remaining >= 0, `${field} at tick ${tick}`);
+      if (tick < deadline) assert.ok(remaining > 0, `${field} expired early at tick ${tick}`);
+      else if (tick === deadline) assert.equal(remaining, 0, `${field} at the deadline`);
+      else assert.equal(remaining, 0, `${field} past the next tick`);
+    }
+  }
+
+  assert.equal(vision(world), night.vision);
+  const x = world.p.pos.x;
+  step(world, { mx: 1, my: 0, pick: -1 });
+  assert.equal(world.p.pos.x - x, 5);
+  world.p.cd.insas = 0;
+  assertRifleEffect(world, 9, 1);
+});

@@ -113,10 +113,6 @@ export function step(w: World, input: Input): void {
   const p = w.p;
   // Quantise movement input for replays so recorded and live ticks use the same stick values.
   movePlayer(w, { ...stick(input.mx, input.my), pick: input.pick });
-  p.gussa = Math.max(0, p.gussa - DT);
-  p.goli = Math.max(0, p.goli - DT);
-  p.reveal = Math.max(0, p.reveal - DT);
-  p.tiranga = Math.max(0, p.tiranga - DT);
   p.hp = Math.min(p.maxHp, p.hp + PASSIVES.dawai.perLevel * p.passives.dawai * DT);
   fireWeapons(w);
   updateSaathi(w);
@@ -125,6 +121,12 @@ export function step(w: World, input: Input): void {
   updateShots(w);
   updateBlasts(w);
   w.enemies = w.enemies.filter((e) => e.hp > 0);
+  // A power lasts through its final movement and combat tick. Spend it before
+  // collecting a replacement, so a new pickup starts with its full duration.
+  if (p.gussa > 0) p.gussa = Math.max(0, Math.round(p.gussa / DT) - 1) * DT;
+  if (p.goli > 0) p.goli = Math.max(0, Math.round(p.goli / DT) - 1) * DT;
+  if (p.reveal > 0) p.reveal = Math.max(0, Math.round(p.reveal / DT) - 1) * DT;
+  if (p.tiranga > 0) p.tiranga = Math.max(0, Math.round(p.tiranga / DT) - 1) * DT;
   updatePickups(w);
   updateScript(w, t);
   updateGoal(w, t);

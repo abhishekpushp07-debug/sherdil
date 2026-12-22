@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.04 [SOL] [T1] Test the Tiranga power (repaired)
 - [x] P041.05 [SOL] [T1] Test the Hawai air strike (repaired)
 - [x] P041.06 [SOL] [T1] Test the Dawai medical box (repaired)
-- [ ] P041.07 [SOL] [T1] Test that timed powers run out
+- [x] P041.07 [SOL] [T1] Test that timed powers run out (repaired)
 - [ ] P041.08 [SOL] [T1] Test where a dropped crate lands
 - [ ] P041.09 [ASTRA] [T1] Keep dropped crates out of solid cover
 - [ ] P041.10 [SOL] [T1] Test the pickup radius
@@ -85,7 +85,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. The pick-up i
 ### P041.07  Test that timed powers run out   [SOL] [T1]
 Goal:   A test proves every timed power reaches zero on time and its effect stops.
 Read:   test/core.test.ts, src/core/sim.ts, src/core/data/arsenal.ts
-Change: test/core.test.ts
+Change: src/core/sim.ts, test/rules/supplies.test.ts
 Do:     1. Write the test "power timers expire" with all four timed powers set to their full seconds. 2. Step the world and assert goli is zero after 6 seconds, gussa after 10, the others after 12. 3. Keep the soldier health full so the run does not end. 4. Assert no timer ever goes below zero.
 Check:  npm run test:one -- "power timers expire"
 Expect: 1 pass, 0 fail
