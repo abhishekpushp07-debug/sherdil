@@ -1,3 +1,4 @@
+import { createBriefController } from '../app/brief.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
@@ -137,7 +138,7 @@ stills.onload = stills.onerror = epilogue.onload = epilogue.onerror = invalidate
 epilogue.src = epilogueArt;
 stills.src = prologueArt;
 const campaign = new Image();
-campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief' || (route && ['settings', 'missions'].includes(top(route.stack)))) invalidate(); };
+campaign.onload = () => { if (screen.at === 'missions' || screen.at === 'brief' || (route && ['settings', 'missions', 'brief'].includes(top(route.stack)))) invalidate(); };
 campaign.src = campaignArt;
 let world: World | null = null;
 let recorder: ReturnType<typeof createRecorder> | null = null;
@@ -583,6 +584,9 @@ function room(id: 'shop' | 'medals' | 'daily' | 'records'): Controller {
 
 const missionList = createMissionsController(() => save, L, campaign, play, () => !!reducedMotion?.matches);
 let missionFocus = -1;
+const briefing = createBriefController({
+  selected: () => missionList.chosen ?? 1, getSave: () => save, atlas: campaign, t: L,
+});
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
@@ -590,7 +594,8 @@ const controllers: RouterState['controllers'] = {
   story: storyCards,
   home,
   missions: missionList,
-  brief: idleController,
+  brief: briefing,
+  hud: idleController,
   endless: idleController,
   shop: room('shop'), medals: room('medals'), daily: room('daily'), records: room('records'),
   credits: createCreditsController({ t: L, getPressed, getSave: () => save }),
@@ -804,11 +809,9 @@ function tapRoute(x: number, y: number): void {
   if (!route || route.changedAt === undefined) return;
   const now = performance.now();
   const next = tap(route, x, y, now);
-  if (top(route.stack) === 'missions' && top(next.stack) === 'brief' && missionList.chosen !== null) {
-    // Until P022 owns this route, keep the existing briefing, loadout and guide.
+  if (top(route.stack) === 'brief' && top(next.stack) === 'hud') {
     route = undefined;
-    preview(missionList.chosen);
-    invalidate();
+    start(briefing.id);
     return;
   }
   missionFocus = -1;
@@ -904,6 +907,12 @@ addEventListener('keydown', (e) => {
       invalidate();
       return;
     }
+  }
+  if (route && top(route.stack) === 'brief' && !landscape && !pageAway && !surfaceLost &&
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    tapRoute(530, 1175);
+    return;
   }
   if (route && top(route.stack) === 'missions' && !landscape && !pageAway && !surfaceLost &&
       !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
