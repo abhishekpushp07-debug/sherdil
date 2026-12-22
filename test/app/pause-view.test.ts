@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
-import { drawPause } from '../../src/app/pause-view.ts';
+import { drawPause, pauseAreas, pauseHit, pauseToggleBoxes } from '../../src/app/pause-view.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
@@ -51,4 +51,20 @@ test('pause: countdown writes the number', () => {
   drawPause(ctx, { kind: 'countdown', seconds: 3 }, toggles, t);
   drawPause(ctx, { kind: 'countdown', seconds: 0.6 }, toggles, t);
   assert.deepEqual(labels, ['3', '1']);
+});
+
+test('pause: taps map to buttons', () => {
+  const paused = { kind: 'paused' } as const;
+  assert.deepEqual(pauseAreas(paused).map(({ action }) => action), ['resume', 'restart', 'leave', 'sound', 'music']);
+  assert.equal(pauseHit(paused, 360, 545), 'resume');
+  assert.equal(pauseHit(paused, 360, 655), 'restart');
+  assert.equal(pauseHit(paused, 360, 765), 'leave');
+  assert.equal(pauseHit(paused, 200, 820), 'sound');
+  assert.equal(pauseHit(paused, 360, 890), 'music');
+  assert.equal(pauseHit(paused, 360, 891), null);
+  assert.equal(pauseHit(paused, 360, 600), null);
+  assert.equal(pauseHit({ kind: 'countdown', seconds: 2 }, 360, 545), null);
+  assert.deepEqual(pauseToggleBoxes(), {
+    sound: { x: 160, y: 830, w: 200, h: 50 }, music: { x: 360, y: 830, w: 200, h: 50 },
+  });
 });

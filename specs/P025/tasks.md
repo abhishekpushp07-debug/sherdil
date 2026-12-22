@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.06 [SOL] [T1] Point the design list at string keys (repaired)
 - [x] P025.07 [SOL] [T1] Draw the pause panel (repaired)
 - [x] P025.08 [SOL] [T1] Draw the countdown number (repaired)
-- [ ] P025.09 [SOL] [T1] Find the tapped pause button
+- [x] P025.09 [SOL] [T1] Find the tapped pause button (repaired)
 - [ ] P025.10 [SOL] [T5] Open pause from the HUD button
 - [ ] P025.11 [SOL] [T5] Resume through the countdown
 - [ ] P025.12 [SOL] [T5] Open pause with the back key
@@ -103,7 +103,7 @@ If stuck: Hide the panel buttons during countdown so they cannot look tappable.
 ### P025.09  Find the tapped pause button   [SOL] [T1]
 Goal:   A tap returns resume, restart, leave, sound, music or nothing.
 Read:   src/app/pause.ts, design/screens.json, src/app/screens.ts
-Change: src/app/pause.ts, test/app/pause.test.ts
+Change: src/app/pause-view.ts, test/app/pause-view.test.ts
 Do:     1. Write the test "pause: taps map to buttons". 2. Add pauseHit(state, x, y) returning an action or null. 3. Split the toggle row into two halves: sound left, music right. 4. In countdown return null for every tap.
 Check:  npm run test:one -- "pause: taps map"
 Expect: 1 pass, 0 fail

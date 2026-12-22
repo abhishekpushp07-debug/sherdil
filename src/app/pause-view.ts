@@ -2,10 +2,12 @@ import { VIEW } from '../core/data/arsenal.ts';
 import { box, text, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
 import { countdownNumber, type PauseState } from './pause.ts';
-import { SCREENS, type Element, type ScreenDef } from './screens.ts';
+import { SCREENS, type Box, type Element, type ScreenDef } from './screens.ts';
 
 type Translate = (key: string) => string;
 export type PauseToggles = { readonly sound: boolean; readonly music: boolean };
+export type PauseAction = 'resume' | 'restart' | 'leave' | keyof PauseToggles;
+type PauseArea = { readonly action: PauseAction; readonly box: Box };
 
 const design = SCREENS.find(({ id }) => id === 'pause');
 if (!design) throw new Error('Missing pause screen in design/screens.json');
@@ -26,15 +28,50 @@ const title = element('pause.title');
 const resume = element('pause.resume');
 const restart = element('pause.restart');
 const leave = element('pause.leave');
+const row = element('sound / music toggles');
 const secondary = section(title, restart, leave);
 const primary = section(resume);
+
+const toggleBoxes = {
+  sound: { x: row.x, y: row.y, w: row.w / 2, h: row.h },
+  music: { x: row.x + row.w / 2, y: row.y, w: row.w / 2, h: row.h },
+};
+
+export function pauseToggleBoxes(): Readonly<Record<keyof PauseToggles, Box>> {
+  return toggleBoxes;
+}
+
+function area(action: PauseAction, { x, y, w, h }: Box): PauseArea {
+  return { action, box: { x, y, w, h } };
+}
+
+const pausedAreas = [area('resume', resume), area('restart', restart), area('leave', leave),
+  area('sound', toggleBoxes.sound), area('music', toggleBoxes.music)];
+
+export function pauseAreas(state: PauseState): readonly PauseArea[] {
+  return state.kind === 'paused' ? pausedAreas : [];
+}
+
+export function pauseHit(state: PauseState, x: number, y: number): PauseAction | null {
+  for (const { action, box } of pauseAreas(state)) {
+    const pad = action === 'sound' || action === 'music' ? 10 : 0;
+    if (x >= box.x && x < box.x + box.w && y >= box.y - pad && y <= box.y + box.h + pad) return action;
+  }
+  return null;
+}
 
 const palette = {
   text: '#fff4de', button: '#213848', buttonEdge: '#74859280', row: '#172e3e', rowEdge: '#74859280',
 };
 const primaryPalette = { ...palette, text: '#142630', button: '#f0c88b', buttonEdge: '#ffdfad' };
 
-export function drawPause(c: Ctx, state: PauseState, _toggles: PauseToggles, t: Translate): void {
+function toggleLabel(action: keyof PauseToggles): Element {
+  const { x, y, w, h } = toggleBoxes[action];
+  return { kind: 'text', content: `settings.${action}`, x: x + 18, y, w: w - 24, h };
+}
+const toggleLabels = section(toggleLabel('sound'), toggleLabel('music'));
+
+export function drawPause(c: Ctx, state: PauseState, toggles: PauseToggles, t: Translate): void {
   if (state.kind === 'running' || state.kind === 'confirm') return;
   c.save();
   c.fillStyle = state.kind === 'countdown' ? '#07111c40' : '#07111ca0';
@@ -46,6 +83,13 @@ export function drawPause(c: Ctx, state: PauseState, _toggles: PauseToggles, t: 
     box(c, panel.x, panel.y, panel.w, panel.h, '#102330f5', '#6e83928c', 22);
     drawScreen(c, secondary, t, { palette, heading: title.content });
     drawScreen(c, primary, t, { palette: primaryPalette });
+    for (const { x, y, w, h } of Object.values(toggleBoxes)) {
+      box(c, x + 3, y, w - 6, h, palette.row, palette.rowEdge, 10);
+    }
+    drawScreen(c, toggleLabels, key => {
+      const on = key === 'settings.sound' ? toggles.sound : toggles.music;
+      return `${t(key)} · ${t(on ? 'settings.on' : 'settings.off')}`;
+    }, { palette });
   }
   c.restore();
 }
