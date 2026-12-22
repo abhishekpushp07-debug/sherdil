@@ -1,6 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Shape } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bag } from './object-cover.ts';
+import { addArtilleryCrew } from './artillery-crew.ts';
 import { block, grain, link, object, part, type Paint, type Parts } from './object-geometry.ts';
 
 const CONCRETE = new Color('#686c66');
@@ -79,6 +80,7 @@ export function makeArtillery() {
   link(parts, [0, 0.80, -0.51], [0, 0.90, -1.18], 0.073, steel, 12);
   link(parts, [0, 0.885, -1.10], [0, 0.90, -1.20], 0.094, '#4f5650', 12);
   link(parts, [0, 0.90, -1.20], [0, 0.899, -1.204], 0.057, '#222929', 12);
+  addArtilleryCrew(parts);
   return object(parts, 'Low field artillery carriage', 0.70, 0.24);
 }
 
