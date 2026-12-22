@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseArgs } from '../../tools/bench.ts';
+
+test('bench: args are parsed', () => {
+  const defaults = { mission: 1, seconds: 60, weapon: null, level: 1, only: null, count: 200 };
+  assert.deepEqual(parseArgs([]), defaults);
+  assert.deepEqual(parseArgs(['8', '30']), { ...defaults, mission: 8, seconds: 30 });
+  assert.deepEqual(parseArgs(['21']), { ...defaults, mission: 21 });
+  assert.throws(() => parseArgs(['22']), /unknown mission/);
+  assert.throws(() => parseArgs(['8', '0']), /seconds must be/);
+  assert.throws(() => parseArgs(['8', 'Infinity']), /seconds must be/);
+  assert.throws(() => parseArgs(['8', 'soon']), /seconds must be/);
+  assert.throws(() => parseArgs(['8', '30', 'extra']), /unexpected argument/);
+});

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { botInput } from '../src/core/bot.ts';
 import { DT, WEAPON_IDS } from '../src/core/data/arsenal.ts';
 import { ENEMY_KINDS } from '../src/core/data/enemies.ts';
-import { MISSIONS, expectedLoadout, missionById } from '../src/core/data/missions.ts';
+import { ENDLESS, expectedLoadout, missionById } from '../src/core/data/missions.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { EnemyKind, MissionDef, WeaponId } from '../src/core/types.ts';
 
@@ -21,12 +21,14 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     else if (k === '--level') { a.level = Number(v); i++; }
     else if (k === '--only') { if (!ENEMY_KINDS.includes(v as EnemyKind)) throw new Error(`unknown enemy "${v}"`); a.only = v as EnemyKind; i++; }
     else if (k === '--count') { a.count = Number(v); i++; }
+    else if (k.startsWith('--') || plain.length === 2) throw new Error(`unexpected argument "${k}"`);
     else plain.push(k);
   }
   if (plain[0] !== undefined) a.mission = Number(plain[0]);
   if (plain[1] !== undefined) a.seconds = Number(plain[1]);
-  if (!MISSIONS.some((m) => m.id === a.mission)) throw new Error(`unknown mission "${plain[0]}": use 1 to ${MISSIONS.length}`);
-  if (!(a.seconds >= 1)) throw new Error('seconds must be 1 or more');
+  try { missionById(a.mission); }
+  catch { throw new Error(`unknown mission "${plain[0]}": use 1 to ${ENDLESS.id}`); }
+  if (!Number.isFinite(a.seconds) || a.seconds < 1) throw new Error('seconds must be 1 or more and finite');
   if (!(a.level >= 1 && a.level <= 8)) throw new Error('level must be 1 to 8');
   if (!(a.count >= 1)) throw new Error('count must be 1 or more');
   return a;
