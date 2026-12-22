@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.13 [SOL] [T5] Show squad level on saathi cards
 - [x] P039.14 [SOL] [T1] Test and export the four band colours
 - [x] P039.15 [SOL] [T1] Draw the squad in depth order
-- [ ] P039.16 [SOL] [T5] Make the coloured bands easy to read
+- [x] P039.16 [SOL] [T5] Make the coloured bands easy to read
 - [ ] P039.17 [SOL] [T5] Let drawSoldier take uniform colours
 - [ ] P039.18 [SOL] [T1] Return the equipped uniform colours
 - [ ] P039.19 [SOL] [T1] Dress soldier and saathi in the uniform

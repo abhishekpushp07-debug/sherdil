@@ -56,7 +56,7 @@ export function drawSoldier(
       disc(c, 3, 0, 8.5, dark);
       disc(c, 5, 0, 3, body);
     }
-    if (band) disc(c, -5, -9, 3.5, band, PAL.ink, 1);
+    if (band) disc(c, -5, -9, 4.5, band, PAL.ink, 1.4);
   });
   if (carrying) { disc(c, x - 10, y - 12, 9, PAL.olive, PAL.oliveDark); box(c, x - 14, y - 15, 8, 3, PAL.white); box(c, x - 11.5, y - 17.5, 3, 8, PAL.red); }
 }
