@@ -117,7 +117,7 @@ test('cues: played once in game', t => {
   assert.deepEqual(starts.slice(4), ['buffer'], 'one flare voice when a pickup and a script coincide');
 
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /\bstep\(world, input\);\s+weatherAudio = playWeather\(/);
+  assert.match(main, /\bstep\(world, input\);[\s\S]*?watch\(soundMemory, world\)[\s\S]*?playCue\(liveSfx, cue.name, now, cue.pos, world.p.pos\)/);
 });
 
 test('cues: real scripts reach the observer once after a complete tick', () => {

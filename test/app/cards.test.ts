@@ -240,8 +240,9 @@ test('cards: sounds once on open and once on pick', () => {
   const sounds = states.slice(1).map((after, i) => cardSounds(states[i]!, after));
   assert.deepEqual(sounds, [null, 'levelup', null, 'card', null, null]);
   const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
-  assert.match(main, /cardSounds\(was, world.status\)/);
-  assert.match(main, /event.type !== 'levelup'/);
+  assert.doesNotMatch(main, /cardSounds\(was, world.status\)/);
+  assert.equal(main.match(/soundFor\(event\)/g)?.length, 1);
+  assert.equal(main.match(/watch\(soundMemory, world\)/g)?.length, 1);
 });
 
 test('cards: padding cannot spend an upgrade on a full-health heal', () => {
