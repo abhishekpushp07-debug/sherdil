@@ -49,4 +49,5 @@ internal fun Morale.tie(world: World) {
     leave(world, man)
     tied[man.id] = TiedMan(man.pos, man.heading)
     world.events += Tied(man.id)
+    world.events += Intel(man.id, intel[man.id] ?: "remaining", comrades(world, man.id))
 }

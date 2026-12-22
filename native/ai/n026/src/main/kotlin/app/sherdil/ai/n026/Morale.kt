@@ -145,6 +145,9 @@ class Morale : Part {
     /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
     val tied = sortedMapOf<Long, TiedMan>()
 
+    /** What the mission wants a man to tell, by his id. The mission fills this in when it builds the world. */
+    val intel = sortedMapOf<Long, String>()
+
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
@@ -198,6 +201,12 @@ class Morale : Part {
 
     internal fun isBroken(man: Long) = squads.getValue(squadOf.getValue(man)).morale <= Nerve.BROKEN + ROUNDING
 
+    /** How many of his squad can still fight. */
+    internal fun comrades(world: World, man: Long): Int {
+        val squad = squadOf[man] ?: return 0
+        return world.foes.count { it.hostile && squadOf[it.id] == squad }
+    }
+
     /** A man who gives up or gets away still lives, so his squad feels half a loss. A Sardar who gives up costs as much as one who falls. */
     internal fun charge(world: World, foe: Foe) {
         val id = squadOf.getValue(foe.id)
@@ -215,6 +224,7 @@ class Morale : Part {
         it.gaveUpAt += gaveUpAt
         it.tying = tying
         it.tied += tied
+        it.intel += intel
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -242,6 +252,10 @@ class Morale : Part {
             add(man)
             add(left.pos)
             add(left.heading)
+        }
+        addAll(intel.entries) { (man, id) ->
+            add(man)
+            add(id)
         }
     }
 

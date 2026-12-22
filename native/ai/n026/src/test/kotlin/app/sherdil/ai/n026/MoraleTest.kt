@@ -722,7 +722,7 @@ class MoraleTest {
         assertEquals(emptyList(), tied())
         assertEquals(true, man in world.visible)
         hold(1)
-        assertEquals(listOf<Event>(Tied(man)), world.events.toList())
+        assertEquals(listOf(Tied(man), Intel(man, "remaining", 0)), world.events.toList())
         assertEquals(false, man in world.visible)
         assertNull(world.foe(man))
         assertEquals(mapOf(man to TiedMan(Vec2(50.0, 48.6), heading = 2.0)), Morale.of(world).tied)
@@ -902,5 +902,37 @@ class MoraleTest {
         assertEquals(Input(my = -1.0, tie = true), pilot(world))
         world.foe(near)!!.hp = 0.0
         assertEquals(Input(mx = -1.0, tie = true), pilot(world))
+    }
+
+    @Test
+    fun `Morale · tying yields intel once`() {
+        val men = squad(1, size = 6)
+        val (knows, silent, running, dead, tiedBefore) = men
+        squad(2, size = 3)
+        Morale.of(world).intel[knows] = "bridge"
+        for (man in listOf(knows, silent, tiedBefore)) {
+            world.foe(man)!!.surrendered = true
+            world.foe(man)!!.pos = Vec2(50.0, 49.0)
+        }
+        world.foe(running)!!.hp = 10.0
+        world.foe(dead)!!.hp = 0.0
+        assertNotEquals(world.fingerprint(), world.copy().also { Morale.of(it).intel.clear() }.fingerprint())
+        assertEquals(world.fingerprint(), world.copy().fingerprint())
+
+        val told = (1..240).flatMap {
+            tick(Input(tie = true))
+            world.events.filterIsInstance<Intel>()
+        }
+        // Two of his squad can still fight.
+        assertEquals(listOf(Intel(knows, "bridge", 2), Intel(silent, "remaining", 2), Intel(tiedBefore, "remaining", 2)), told)
+    }
+
+    @Test
+    fun `Morale · a man of no known squad speaks for himself alone`() {
+        prisoner(metres = 1.0)
+        // This one walked in after the squads were counted, so he belongs to nobody yet.
+        hold(59)
+        tick(Input(tie = true)) { world.addFoe(FoeKind.BANDOOKCHI, Vec2(5.0, 5.0)) }
+        assertEquals(listOf(0), world.events.filterIsInstance<Intel>().map { it.remaining })
     }
 }
