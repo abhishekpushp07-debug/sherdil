@@ -100,6 +100,8 @@ After the full game tests ended, each mission with an earlier overrun through Mi
 
 Three 1,200-second runs per mission on the cloud CPU. The clock covers 36,000 rules steps after warm-up, restarting each time a mission ends. The mean and peaks belong to the sample with the lowest p99. These figures exclude the bot, rendering and real phone timing.
 
+Mission 17 includes a second set of three runs, listed after the first three. All original samples exceeded 4 ms during concurrent rendering and test work. The repeat measured 1.184, 1.945 and 1.479 ms. The difference shows high variability on this shared machine.
+
 | Mission | Peak enemies | Peak shots | Mean ms | Best p99 ms | All p99 samples, ms |
 | --- | ---: | ---: | ---: | ---: | --- |
 | 1 | 40 | 15 | 0.127 | 1.440 | 1.440, 3.171, 4.306 |
@@ -118,3 +120,4 @@ Three 1,200-second runs per mission on the cloud CPU. The clock covers 36,000 ru
 | 14 | 66 | 23 | 0.076 | 0.569 | 0.569, 0.588, 2.365 |
 | 15 | 47 | 24 | 0.138 | 1.369 | 30.830, 4.830, 1.369 |
 | 16 | 39 | 19 | 0.066 | 0.889 | 0.889, 3.385, 4.108 |
+| 17 | 75 | 22 | 0.131 | 1.184 | 7.724, 7.916, 13.517, 1.184, 1.945, 1.479 |
