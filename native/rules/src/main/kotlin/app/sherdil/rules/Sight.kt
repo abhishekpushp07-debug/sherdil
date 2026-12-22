@@ -2,6 +2,7 @@ package app.sherdil.rules
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /** Cover this close in front of a target shelters whatever is lower than its top. */
@@ -52,28 +53,32 @@ private fun obstructed(
         if (terrain.level && min(eye, target) > height) continue
         // A man can always look and shoot out of the piece he touches.
         val near = crossing(from, to, piece.shape)?.takeIf { it > 0.0 } ?: continue
-        if (eye + (target - eye) * near > height + terrain.height(between(from, to, near))) {
-            // The far face can stand on higher ground, or meet a line that comes down behind the piece.
-            val far = crossing(to, from, piece.shape) ?: continue
-            val top = height + terrain.height(between(to, from, far))
-            val sheltered = target <= top && !towers(ground, farGround) && far * distance(from, to) <= SHELTER_METRES + HAIR
-            if (!sheltered && target + (eye - target) * far > top) continue
-        }
+        val behind = crossing(to, from, piece.shape) ?: continue
+        val sheltered = behind * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground, farGround) &&
+            target <= height + terrain.height(between(to, from, behind))
+        val at = terrain.meets(from, eye, to, target, height, near, max(near, 1 - behind)) ?: if (sheltered) near else continue
         if (contacts == null) return true
-        contacts += Contact(near, piece)
+        contacts += Contact(at, piece)
     }
     return !contacts.isNullOrEmpty()
 }
 
+/** Where the ground itself stops the line, or null. */
+private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
+    if (terrain.level) null else terrain.meets(from, terrain.height(from) + fromHeight, to, terrain.height(to) + toHeight, above = 0.0)
+
 fun lineOfSight(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
-    !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null)
+    !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null) && world.groundStop(from, fromHeight, to, toHeight) == null
 
 /** The same answer without the grid, for checking it. */
 internal fun lineOfSightByHand(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
-    !obstructed(world, from, fromHeight, to, toHeight, world.cover, null)
+    !obstructed(world, from, fromHeight, to, toHeight, world.cover, null) && world.groundStop(from, fromHeight, to, toHeight) == null
 
-/** What a round goes through. Crossed names each piece in order, up to and including the one that stops it. */
-class BulletPath(val crossed: List<Cover>, val stoppedAt: Double?, val scale: Double) {
+/**
+ * What a round goes through. Crossed names each piece in order, up to and including the one that stops it.
+ * When the round stops and no piece stopped it, the ground did.
+ */
+class BulletPath(val crossed: List<Cover>, val stoppedAt: Double?, val stoppedBy: Cover?, val scale: Double) {
     val blocked get() = stoppedAt != null
 }
 
@@ -83,14 +88,16 @@ fun bulletPath(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight:
     val contacts = mutableListOf<Contact>()
     obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), contacts)
     contacts.sortWith(compareBy({ it.t }, { it.piece.id }))
+    val ground = world.groundStop(from, fromHeight, to, toHeight)
     val crossed = mutableListOf<Cover>()
     var scale = 1.0
     for (contact in contacts) {
+        if (ground != null && contact.t > ground) break
         crossed += contact.piece
-        if (!contact.piece.kind.material.lets(penetration)) return BulletPath(crossed, contact.t, 0.0)
+        if (!contact.piece.kind.material.lets(penetration)) return BulletPath(crossed, contact.t, contact.piece, 0.0)
         scale *= HALVED
     }
-    return BulletPath(crossed, null, scale)
+    return BulletPath(crossed, ground, null, if (ground == null) scale else 0.0)
 }
 
 val Body.eyes get() = stance.row.eyes
