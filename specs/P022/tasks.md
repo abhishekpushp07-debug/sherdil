@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.19 [SOL] [T5] Wire the brief into the app
 - [x] P022.20 [ASTRA] [T5] Check the plan appears in one frame
 - [x] P022.21 [SOL] [T1] Test star text for every mission kind
-- [ ] P022.22 [SOL] [T5] Check text fit in three languages
+- [x] P022.22 [SOL] [T5] Check text fit in three languages
 - [ ] P022.23 [SOL] [T5] Check the map plan by eye
 - [ ] P022.24 [SOL] [T2] Run all brief tests together
 - [ ] P022.25 [SOL] [T2] Phase gate: mission brief
