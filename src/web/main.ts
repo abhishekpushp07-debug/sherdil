@@ -390,7 +390,8 @@ function draw(now: number): void {
     }, '#264557');
     if (returning) button(L('menu.story'), 516, 963, 168, 104, story, '#264557');
     setting(36, L('settings.lang'), LANG_NAMES[save.lang], () => {
-      i18n.setLang(((i18n.lang + 1) % 3) as Lang);
+      const result = title.action('settings.lang', save);
+      if (result.kind === 'language') i18n.setLang(result.save.lang);
     });
     setting(258, L('settings.sound'), L(save.sound ? 'settings.on' : 'settings.off'), () => {
       save.sound = !save.sound; setSound(save.sound); saver.change(save);

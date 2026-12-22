@@ -1,3 +1,5 @@
+import { toggle } from './settings.ts';
+import type { Save } from './save.ts';
 import { VIEW } from '../core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../core/data/missions.ts';
 import { createWorld } from '../core/sim.ts';
@@ -52,7 +54,8 @@ export function createTitleController(t: (key: string) => string) {
     c.restore();
     masthead(c, t('app.title'), t('app.operation'));
   }
-  function action(content: string) {
+  function action(content: string, save?: Save) {
+    if (content === 'settings.lang' && save) return { kind: 'language', save: toggle(save, 'lang') } as const;
     if (content === 'menu.play') return { kind: 'play' } as const;
     return { kind: 'stay' } as const;
   }

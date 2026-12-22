@@ -1,3 +1,4 @@
+import { newSave } from '../../src/app/save.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTitleController, driftPos, flakes, titleWorld } from '../../src/app/title.ts';
@@ -59,4 +60,15 @@ test('title buttons: play', () => {
   const title = createTitleController(key => key);
   assert.deepEqual(title.action('menu.play'), { kind: 'play' });
   assert.deepEqual(title.action(''), { kind: 'stay' });
+});
+
+test('title buttons: language', () => {
+  let save = newSave();
+  const title = createTitleController(key => key);
+  for (const lang of [1, 2, 0]) {
+    const result = title.action('settings.lang', save);
+    assert.equal(result.kind, 'language');
+    save = result.save;
+    assert.equal(save.lang, lang);
+  }
 });
