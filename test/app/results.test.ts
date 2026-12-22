@@ -30,6 +30,7 @@ test('results: sipahi tip', () => checkDamageTip('touch'));
 test('results: tez tip', () => checkDamageTip('touch'));
 test('results: bhaari tip', () => checkDamageTip('touch'));
 test('results: bunker tip', () => checkDamageTip('bullet'));
+test('results: sniper tip', () => checkDamageTip('sniper'));
 
 test('results: stars appear 0.4 s apart', () => {
   assert.deepEqual([-1, 0, 0.399, 0.4, 0.7999999999, 1.2, 3].map(time => starsShown(3, time)),
