@@ -5,6 +5,7 @@ import { flagPose, soldierPoint } from '../../app/endings.ts';
 import type { SoldierLook } from '../draw.ts';
 import { smooth } from './land-noise.ts';
 import { ceremonialArms } from './summit-arms.ts';
+import { summitBoots } from './summit-boots.ts';
 import { summitMast } from './summit-mast.ts';
 import { makePlayerSoldier, makeSaathi } from './soldier.ts';
 import { snowLine, summitLand } from './summit-land.ts';
@@ -49,13 +50,11 @@ export function summit(image: HTMLImageElement, look?: SoldierLook) {
     soldier.root.position.set(x, snowLine(z) - .026, z);
     soldier.root.rotation.y = angle;
     scene.add(soldier.root);
-    return { ...soldier, lower: ceremonialArms(soldier.root, false) };
+    return { ...soldier, plant: summitBoots(soldier.root), lower: ceremonialArms(soldier.root, false) };
   });
   const mast = summitMast(scale, distance, height);
   scene.add(hero.root, mast.root);
-  function advance(seconds: number): void {
-    const t = Math.min(8, Math.max(0, seconds));
-    const { walk, pole, cloth } = flagPose(t);
+  function approach(t: number, walk = flagPose(t).walk): void {
     const station = soldierPoint(t);
     const depth = (station.y - 560) / scale + height;
     const z = distance * (depth - height) / (depth + distance * .235);
@@ -66,6 +65,13 @@ export function summit(image: HTMLImageElement, look?: SoldierLook) {
     hero.pose(t, .43 * blend, 0, false, {
       x: 0, z: -1, phase: (4.2 - z) / 1.23, stance: .58, cycleLength: 1.23, blend,
     });
+  }
+  const plant = summitBoots(hero.root, approach);
+  function advance(seconds: number): void {
+    const t = Math.min(8, Math.max(0, seconds));
+    const { walk, pole, cloth } = flagPose(t);
+    approach(t, walk);
+    plant(t);
     climb(t);
     mast.advance(t);
     gaze.rotation.x += .22 * smooth(pole);
@@ -73,6 +79,7 @@ export function summit(image: HTMLImageElement, look?: SoldierLook) {
     for (let i = 0; i < squad.length; i++) {
       const ally = squad[i]!;
       ally.pose(t + .83 * i, 0, 0, true);
+      ally.plant();
       ally.lower(t);
       ally.root.getObjectByName('head')!.rotation.x += .2 * smooth(pole - .06 * i);
     }
