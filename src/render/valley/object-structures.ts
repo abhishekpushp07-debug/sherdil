@@ -9,27 +9,33 @@ export { makePost } from './outpost.ts';
 const FROST = new Color('#dbe4e9');
 const STEEL = new Color('#69725e');
 const RUST = new Color('#7a5039');
-const GLASS_DASH = new Color('#293534');
-const GLASS_SKY = new Color('#748b98');
+const GLASS_DASH = new Color('#677477');
+const GLASS_SKY = new Color('#8da1ad');
 
 type WindowSurface = (u: number, v: number, depth: number) => readonly [number, number, number];
 
 // The slim gasket and the baked sky reflection share the truck's opaque mesh.
-function cabWindow(parts: Parts, r: number, surface: WindowSurface): void {
+function cabWindow(parts: Parts, r: number, surface: WindowSurface, split = 0): void {
   for (const pane of [false, true]) {
-    const plane = new PlaneGeometry(1, 1, 1, pane ? 3 : 1);
+    const grid = new PlaneGeometry(1, 1, 1, pane ? 3 : 1);
+    const plane = grid.toNonIndexed();
+    grid.dispose();
+    const uv = plane.getAttribute('uv');
     const vertices = plane.getAttribute('position');
     for (let i = 0; i < vertices.count; i++) {
       const u = vertices.getX(i) * (pane ? 0.945 : 1);
       const v = vertices.getY(i) * (pane ? 0.87 : 1);
       const [x, y, z] = surface(u, v, pane ? 0.002 : 0);
       vertices.setXYZ(i, x * r, y * r, z * r);
+      // Project one horizon across the split windscreen, omitting the gasket.
+      uv.setXY(i,.75 + .44*(split ? u*.5 - split*.25 : u),.875 + .21*v);
     }
     plane.computeVertexNormals();
     part(parts, plane, pane ? (color, x, y) => {
       const sky = MathUtils.smoothstep((y - 0.015 * x) / r, 0.678, 0.803);
       color.copy(GLASS_DASH).lerp(GLASS_SKY, sky);
     } : '#242b28');
+    if (pane) plane.setAttribute('uv',uv);
   }
 }
 
@@ -86,7 +92,7 @@ export function makeTruck(radius: number, seed: number) {
     cabWindow(parts, r, (u, v, depth) => {
       const y = 0.761 + 0.183 * v;
       return [side * (0.166 - 0.014 * v) - u * (0.318 - 0.018 * v), y, windscreenZ(y) - depth];
-    });
+    },side);
     link(parts, [side * 0.075 * r, 0.692 * r, (windscreenZ(0.692) - 0.007) * r],
       [side * 0.241 * r, 0.731 * r, (windscreenZ(0.731) - 0.007) * r], 0.005 * r, '#383b34', 4);
     const lamp = new CylinderGeometry(0.056 * r, 0.056 * r, 0.027 * r, 12).rotateX(Math.PI / 2);

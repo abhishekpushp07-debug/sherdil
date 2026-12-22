@@ -93,3 +93,18 @@ test('truck: each tyre wraps deep tread across both edges with a radial hub patt
   }
   release(truck);
 });
+
+test('truck: both windscreen panes share a continuous reflected ridge across the gasket', () => {
+  const truck = makeTruck(1,3);
+  const pos = truck.geometry.getAttribute('position'), uv=truck.geometry.getAttribute('uv');
+  const left: number[] = [], right: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getZ(i) > -.38 || pos.getY(i) < .67 || uv.getY(i) < .76 || uv.getX(i) <= .5) continue;
+    (pos.getX(i) < 0 ? left : right).push(uv.getX(i));
+  }
+  assert.ok(left.length && right.length);
+  const mullion = Math.min(...left) - Math.max(...right);
+  assert.ok(mullion > 0 && mullion < .025);
+  assert.ok(Math.max(...left)-Math.min(...right) > .39);
+  release(truck);
+});

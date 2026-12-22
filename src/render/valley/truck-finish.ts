@@ -17,6 +17,16 @@ function rim(x: number, y: number): number {
   return .71 + grit;
 }
 
+function reflection(x: number, y: number): number {
+  const ridge = .32 + .14*Math.sin(x*7) + .21*tile(x,0,8) + .12*tile(x,0,16);
+  const distance = y - ridge;
+  const forest = .33 + .19*tile(x,.5,16) - .24*Math.abs(17*x-Math.round(17*x));
+  const rock = distance < -.09 ? .25 : .55 + .28*tile(x,y,32);
+  const reflected = y < forest ? .15 : distance < 0 ? rock : .97 - .36*(y-ridge);
+  const frost = Math.max(0,.21 - Math.min(y,1-y,x,1-x));
+  return reflected + frost*tile(x,y,64)*2;
+}
+
 function atlas() {
   if (shared) return shared;
   const map = grain(128,(u,v) => {
@@ -27,6 +37,7 @@ function atlas() {
       const lug = Math.cos(20*Math.PI*(v - .62*lane));
       return lane < .008 || lug < -.36 ? .16 : .62 + .36*tile(u,v,128);
     }
+    if (u >= .5 && v >= .75) return reflection((u-.53)/.44,(v-.784)/.182);
     if (u >= .5) return .92;
     const speck = tile(u,v,128);
     const bloom = tile(u,v,16) + .28*tile(u,v,64);
