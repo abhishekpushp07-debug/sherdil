@@ -320,4 +320,20 @@ class SuppressTest {
         assertTrue(blooms.max() > 0.05, "And yet it does shake")
         assertTrue(blooms.zipWithNext().any { (before, after) -> after < before }, "It recovers between bursts")
     }
+
+    @Test
+    fun `Suppress · only the gun in his hand shakes, and only if it can steady again`() {
+        with(Crossfire()) {
+            val slung = world.newGun(Weapon.PISTOL).also { world.soldier[Slot.SIDE] = it }
+            step { past(west) }
+            assertEquals(0.05, world.soldier.gun!!.bloom, 1e-12)
+            assertEquals(0.0, slung.bloom)
+        }
+        with(Crossfire()) {
+            val launcher = world.newGun(Weapon.UBGL).also { world.soldier[Slot.LONG0] = it }
+            step { past(west) }
+            assertTrue(world.events.any { it is Suppressed })
+            assertEquals(0.0, launcher.bloom)
+        }
+    }
 }
