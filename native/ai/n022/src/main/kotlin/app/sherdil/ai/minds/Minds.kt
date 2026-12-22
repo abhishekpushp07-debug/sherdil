@@ -31,6 +31,9 @@ class Mind {
      */
     var taken = false
 
+    /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
+    var out = false
+
     /** His job, or null when he has the simple routine of his scenario. */
     var duty: Duty? = null
         internal set
@@ -71,6 +74,7 @@ class Mind {
         it.state = state
         it.pose = pose
         it.taken = taken
+        it.out = out
         it.duty = duty
         it.route = route
         it.ticksLeft = ticksLeft
@@ -85,6 +89,7 @@ class Mind {
         state.digest(this)
         add(pose)
         add(taken)
+        add(out)
         // A duty is plain data, and its text holds all of it.
         addOptional(duty) { add(it.toString()) }
         addAll(route) { add(it) }
@@ -135,15 +140,14 @@ internal fun minds(walker: Walker) = Rule { world ->
     val minds = Minds.own(world)
     for (foe in world.foes) {
         val sense = senses[foe]
-        when {
-            sense.far -> {}
-            foe.hostile -> live(world, foe, minds.own(foe), sense, walker)
-            else -> {
-                // Whatever he announced will not happen any more, and he walks no farther.
-                minds[foe].pending = null
-                foe.velocity = AT_REST
-            }
+        if (!sense.far && foe.hostile && !minds[foe].out) {
+            live(world, foe, minds.own(foe), sense, walker)
+            continue
         }
+        // Whoever moves him instead does so in a later rule.
+        foe.velocity = AT_REST
+        // A far man still means to do what he announced. The others never will.
+        if (!sense.far) minds[foe].pending = null
     }
 }
 
