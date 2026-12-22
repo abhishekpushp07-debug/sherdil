@@ -1,0 +1,184 @@
+package app.sherdil.firstnight.loss
+
+import app.sherdil.rules.Action
+import app.sherdil.rules.COVER_REACH
+import app.sherdil.rules.Cause
+import app.sherdil.rules.Cover
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Part
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Status
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
+import app.sherdil.rules.crossing
+import app.sherdil.rules.distance
+
+/** The building the soldier defends, as the mission sees it. */
+data class Post(val id: Long, val name: String, val hp: Double, val maxHp: Double)
+
+/** The post fell and the run is lost. Event.Lost only ever means that the soldier died. */
+data class PostLost(val post: Post) : Event
+
+sealed interface LossCause {
+    /**
+     * The hit is null when his health ran out and nobody is recorded as having killed him. The reason is null when none
+     * of the known ones applies, and then only the facts are shown.
+     */
+    data class SoldierFell(val at: Vec2, val hit: FatalHit?, val reason: Reason?) : LossCause
+    data class PostFell(val post: Post) : LossCause
+}
+
+/**
+ * What killed the soldier, as recorded when the harm set out. The actor is null for a fall, and the weapon for a
+ * grenade. The origin is the muzzle or the centre of a blast, and the distance from there is in metres.
+ */
+data class FatalHit(
+    val actor: Long?,
+    /** Null when nobody did it, or when he only arrived on that tick. */
+    val kind: FoeKind?,
+    val weapon: Weapon?, val cause: Cause, val origin: Vec2, val distance: Double,
+    /** Whether the soldier could see him just before anyone fired. */
+    val seen: Boolean,
+) {
+    internal fun digest(into: Digest) = with(into) {
+        addOptional(actor) { add(it) }
+        add(kind)
+        add(weapon)
+        add(cause)
+        add(origin)
+        add(distance)
+        add(seen)
+    }
+}
+
+/** What he could do differently. When several apply, the first one here is given. */
+enum class Reason { BLAST, EXPOSED_SIDE, RELOADING_IN_THE_OPEN, OPEN_GROUND }
+
+/** Everything that lost the run on its last tick, the most important first. It never changes. */
+data class Loss(val tick: Long, val causes: List<LossCause>) {
+    val primary get() = causes.first()
+
+    internal fun digest(into: Digest) = with(into) {
+        add(tick)
+        addAll(causes) { cause ->
+            when (cause) {
+                is LossCause.SoldierFell -> { add(0); add(cause.at); addOptional(cause.hit) { it.digest(this) }; add(cause.reason) }
+                // Its name is for the screen, so the language must not change the fingerprint.
+                is LossCause.PostFell -> { add(1); add(cause.post.id); add(cause.post.hp); add(cause.post.maxHp) }
+            }
+        }
+    }
+}
+
+/** Null while the run goes on, and when it was won or lost for a reason that is not listed here. */
+val World.loss: Loss? get() = (parts[PART] as LossWatch?)?.loss
+
+/** Add it last, after every rule of SENSES and every rule that can end the run. It explains a loss and never decides one. */
+fun Rules.withLossRecord(post: (World) -> Post?): Rules = Stage.entries
+    .fold(this) { rules, stage -> rules.with(stage) { it.watch.checkAlive(it) } }
+    .with(Stage.SENSES) { it.watch.look(it) }
+    .with(Stage.END) { world ->
+        val causes = if (world.status == Status.LOST) causesOf(world, post(world)) else emptyList()
+        if (causes.isNotEmpty()) world.watch.loss = Loss(world.tick, causes)
+        for (cause in causes) if (cause is LossCause.PostFell) world.events += PostLost(cause.post)
+    }
+
+private const val PART = "n044"
+
+/** He may cross open ground for this long before it becomes the reason, from S021.16. */
+private const val OPEN_TICKS = 3 * TICKS_PER_SECOND
+
+private val World.watch get() = parts.getOrPut(PART) { LossWatch() } as LossWatch
+
+/** Remembers what a fatal round can change before the tick ends. */
+private class LossWatch : Part {
+    var loss: Loss? = null
+
+    /** Ticks in a row without cover in reach. */
+    var openTicks = 0
+
+    /** The events of this tick up to here did not kill him, because he was alive after them. */
+    var survived = 0
+
+    // These three are taken again on every tick before anyone fires, because cover can break and men can fall or leave
+    // later in it. Copies and fingerprints leave out everything that lasts one tick.
+    var cover = emptyList<Cover>()
+    var foes = emptyList<Foe>()
+    var visible = emptyList<Long>()
+
+    fun checkAlive(world: World) {
+        if (world.soldier.hp > 0.0) survived = world.events.size
+    }
+
+    fun look(world: World) {
+        cover = world.cover.toList()
+        foes = world.foes.toList()
+        visible = world.visible.toList()
+        openTicks = if (cover.none { it.inReachOf(world.soldier) }) openTicks + 1 else 0
+    }
+
+    override fun copy() = LossWatch().also {
+        it.loss = loss
+        it.openTicks = openTicks
+    }
+
+    override fun digest(into: Digest) = with(into) {
+        add(openTicks)
+        addOptional(loss) { it.digest(this) }
+    }
+}
+
+/** His own fall is what the player just lived through, so it comes before the post. */
+private fun causesOf(world: World, post: Post?) = listOfNotNull(
+    if (world.soldier.hp <= 0.0) soldierFell(world) else null,
+    if (post != null && post.hp <= 0.0) LossCause.PostFell(post) else null,
+)
+
+/** The only place that reads raw combat events, so richer ones can replace them here. */
+private fun soldierFell(world: World): LossCause.SoldierFell {
+    val soldier = world.soldier
+    val watch = world.watch
+    // A later round can also report a kill on a man who has already fallen, so the first one after he was last alive counts.
+    val end = world.events.withIndex().indexOfFirst { (at, it) -> at >= watch.survived && it is Event.Kill && it.target == soldier.id }
+    // The hit that killed him is the last one before that kill.
+    val before = world.events.take(maxOf(end, 0))
+    val fatal = before.filterIsInstance<Event.Hit>().lastOrNull { it.target == soldier.id }
+        ?: return LossCause.SoldierFell(soldier.pos, hit = null, reason = null)
+    val hit = FatalHit(
+        fatal.who, watch.foes.find { it.id == fatal.who }?.kind, fatal.weapon, fatal.cause,
+        fatal.from, fatal.distance, seen = fatal.who in watch.visible,
+    )
+    val reason = when (hit.cause) {
+        Cause.BLAST -> Reason.BLAST
+        Cause.BULLET -> bulletReason(world, hit, before)
+        Cause.FALL, Cause.BLADE -> null
+    }
+    return LossCause.SoldierFell(fatal.at, hit, reason)
+}
+
+private fun Cover.inReachOf(soldier: Soldier) = distance(nearestPoint(shape, soldier.pos), soldier.pos) <= COVER_REACH
+
+private fun bulletReason(world: World, hit: FatalHit, before: List<Event>): Reason? {
+    val soldier = world.soldier
+    val cover = world.watch.cover.filter { Event.CoverBroken(it.id) !in before }
+    val near = cover.filter { it.inReachOf(soldier) }
+    // Any piece on the line counts, whatever its height, so a wall he stood behind is never called open ground.
+    val inTheOpen = near.isEmpty() && cover.none { crossing(hit.origin, soldier.pos, it.shape) != null }
+    return when {
+        soldier.ducked && near.isNotEmpty() && near.none { insideArc(it.shape, soldier.pos, hit.origin) } -> Reason.EXPOSED_SIDE
+        inTheOpen && reloading(world, after = world.events.drop(before.size)) -> Reason.RELOADING_IN_THE_OPEN
+        inTheOpen && world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
+        else -> null
+    }
+}
+
+/** His hands move on later in the same tick, so a reload that ended after the hit was still going when it landed. */
+private fun reloading(world: World, after: List<Event>) =
+    world.soldier.action is Action.Reload || after.any { it is Event.ReloadDone || it is Event.ReloadCancelled }

@@ -48,7 +48,7 @@ class ClockTest {
     fun `Clock · a negative advance changes nothing and says so`() {
         val clock = play(60)
         clock.advance(second / 45, east)
-        clock.world.events += Event.Lost
+        clock.world.events += Event.Lost()
         fun now() = with(clock) { listOf(world.fingerprint(), fraction, world.controls, world.events.toList()) }
         val before = now()
         val refused = clock.advance(-1, Input(my = 1.0))
@@ -89,7 +89,7 @@ class ClockTest {
         val doomed = GameClock(draws.with(Stage.DAMAGE) { if (it.tick == 2L) it.soldier.hp = 0.0 }, range.world(seed = 7))
         val events = mutableListOf<Event>()
         repeat(10) { doomed.advance(second / 8, east) { events += it.events } }
-        assertEquals(3L to listOf<Event>(Event.Lost), doomed.world.tick to events)
+        assertEquals(3L to listOf<Event>(Event.Lost()), doomed.world.tick to events)
         assertEquals(Advance(0), doomed.advance(second / 8, east))
     }
 

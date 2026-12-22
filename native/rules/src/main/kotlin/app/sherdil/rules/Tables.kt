@@ -1,19 +1,34 @@
 package app.sherdil.rules
 
-/** Health, sight in metres and the full width of the view in degrees. From design2/enemies.json. */
-enum class FoeKind(val id: String, val hp: Double, val sight: Double, val cone: Double) {
-    PEHREDAR("pehredar", 80.0, 35.0, 100.0),
-    BANDOOKCHI("bandookchi", 100.0, 45.0, 110.0),
-    DHAAVA("dhaava", 90.0, 40.0, 120.0),
-    GOLABAAZ("golabaaz", 100.0, 45.0, 110.0),
-    MACHINEGUN("machinegun", 130.0, 60.0, 70.0),
-    NISHANCHI("nishanchi", 80.0, 220.0, 40.0),
-    DHAALWALA("dhaalwala", 120.0, 40.0, 100.0),
-    RADIOWALA("radiowala", 90.0, 45.0, 110.0),
-    TOPWALA("topwala", 90.0, 50.0, 120.0),
-    DRONEWALA("dronewala", 80.0, 45.0, 110.0),
-    SARDAR("sardar", 110.0, 50.0, 120.0),
-    BHAARI("bhaari", 420.0, 45.0, 100.0),
+/** The part a foe plays in his squad. */
+enum class SquadRole { SENTRY, LINE, FLANK, SUPPORT, OVERWATCH, PUSH, COMMAND, CREW }
+
+/** From design2/enemies.json. Every foe of a kind starts with these numbers. Armour.kt says which vest he wears. */
+enum class FoeKind(
+    val id: String, val hp: Double,
+    val weapon: Weapon,
+    /** How well he shoots, from 0 to 1. */
+    val skill: Double,
+    /** Seconds before he acts on what he notices. */
+    val react: Double,
+    /** How far he sees in metres, and the full width of his view in degrees. */
+    val sight: Double, val cone: Double,
+    /** Metres per second. */
+    val speed: Double,
+    val squad: SquadRole,
+) {
+    PEHREDAR("pehredar", 80.0, Weapon.PISTOL, 0.45, 1.2, 35.0, 100.0, 3.6, SquadRole.SENTRY),
+    BANDOOKCHI("bandookchi", 100.0, Weapon.AK, 0.6, 0.9, 45.0, 110.0, 4.0, SquadRole.LINE),
+    DHAAVA("dhaava", 90.0, Weapon.SMG, 0.5, 0.7, 40.0, 120.0, 5.2, SquadRole.FLANK),
+    GOLABAAZ("golabaaz", 100.0, Weapon.AK, 0.55, 0.9, 45.0, 110.0, 3.8, SquadRole.SUPPORT),
+    MACHINEGUN("machinegun", 130.0, Weapon.LMG, 0.55, 1.0, 60.0, 70.0, 2.6, SquadRole.SUPPORT),
+    NISHANCHI("nishanchi", 80.0, Weapon.SNIPER, 0.85, 1.5, 220.0, 40.0, 3.4, SquadRole.OVERWATCH),
+    DHAALWALA("dhaalwala", 120.0, Weapon.PISTOL, 0.5, 0.9, 40.0, 100.0, 2.8, SquadRole.PUSH),
+    RADIOWALA("radiowala", 90.0, Weapon.SMG, 0.45, 1.0, 45.0, 110.0, 4.0, SquadRole.COMMAND),
+    TOPWALA("topwala", 90.0, Weapon.PISTOL, 0.4, 1.2, 50.0, 120.0, 3.4, SquadRole.CREW),
+    DRONEWALA("dronewala", 80.0, Weapon.PISTOL, 0.4, 1.2, 45.0, 110.0, 3.6, SquadRole.CREW),
+    SARDAR("sardar", 110.0, Weapon.CARBINE, 0.7, 0.7, 50.0, 120.0, 4.0, SquadRole.COMMAND),
+    BHAARI("bhaari", 420.0, Weapon.LMG, 0.5, 1.0, 45.0, 100.0, 1.6, SquadRole.PUSH),
 }
 
 /** Metres from the ground to the top. */

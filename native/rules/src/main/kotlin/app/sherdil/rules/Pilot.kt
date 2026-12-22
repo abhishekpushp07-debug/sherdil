@@ -33,6 +33,12 @@ fun randomPilot(seed: Long): Pilot {
                 reload = rng.next() < 0.5,
                 drop = rng.next() < 0.1,
                 take = rng.pick(listOf(null) + world.items.map { it.id }),
+                aad = rng.next() < 0.5,
+                blind = rng.next() < 0.5,
+                roll = rng.next() < 0.1,
+                climb = rng.next() < 0.1,
+                dropPack = rng.pick(listOf(null) + world.soldier.bag.map { it.itemId } + Calibre.entries.map { "ammo_${it.id}_ball" })
+                    ?.let { DropPack(it, 1 + (rng.next() * 30).toInt()) },
             )
         }
         input

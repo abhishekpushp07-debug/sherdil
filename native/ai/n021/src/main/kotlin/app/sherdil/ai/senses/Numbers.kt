@@ -1,0 +1,39 @@
+package app.sherdil.ai.senses
+
+import app.sherdil.rules.DT
+import app.sherdil.rules.Gait
+import app.sherdil.rules.TICKS_PER_SECOND
+
+/** Metres and seconds from docs/v2/SENSES.md: how long a foe needs to notice a man who stands still in the open. */
+object Detect {
+    /** Even face to face takes a moment, so nothing is instant. */
+    const val TOUCHING_SECONDS = 0.2
+    const val NEAR_METRES = 10.0
+    const val NEAR_SECONDS = 0.4
+    const val FAR_METRES = 30.0
+    const val FAR_SECONDS = 1.2
+
+    /** At the end of the foe's own range. */
+    const val LIMIT_SECONDS = 3.0
+
+    /** Farther away than this, nobody notices him in less than the fastest time, however fast he runs. */
+    const val CLOSE_METRES = 6.0
+    const val FASTEST_SECONDS = 0.2
+
+    /** A man who lies still in grass is never noticed from farther away than this. */
+    const val CONCEALED_METRES = 8.0
+}
+
+/** He stays as sure as he was for 1.5 s after he last saw or heard something. Then his awareness fades by 15 each second. */
+object Fade {
+    const val DELAY_TICKS = TICKS_PER_SECOND * 3 / 2
+    const val PER_TICK = 15 * DT
+}
+
+/** Movement catches the eye: it scales the time a foe needs. */
+val Gait.notice get() = when (this) {
+    Gait.STILL -> 1.0
+    Gait.WALK -> 0.8
+    Gait.RUN -> 0.5
+    Gait.SPRINT -> 0.3
+}
