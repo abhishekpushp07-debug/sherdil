@@ -6,20 +6,26 @@ export function canShowAd(screenId: string): boolean {
   return id.length > 0 && !NO_AD_SCREENS.includes(id);
 }
 
-export type RewardedResult = { kind: 'earned' } | { kind: 'closed' } | { kind: 'unavailable' };
-export type InterstitialResult = { kind: 'shown' } | { kind: 'unavailable' };
+type Refused = { kind: 'refused' };
+export type RewardedResult = Refused | { kind: 'earned' } | { kind: 'closed' } | { kind: 'unavailable' };
+export type InterstitialResult = Refused | { kind: 'shown' } | { kind: 'unavailable' };
 
 export type Ads = {
-  showRewarded(): Promise<RewardedResult>;
-  showInterstitial(): Promise<InterstitialResult>;
+  showRewarded(screenId: string): Promise<RewardedResult>;
+  showInterstitial(screenId: string): Promise<InterstitialResult>;
   isReady(): boolean;
 };
 
 type Wait = (milliseconds: number) => Promise<void>;
 type FakeOptions = {
-  readonly rewarded?: RewardedResult['kind'];
-  readonly interstitial?: InterstitialResult['kind'];
+  readonly rewarded?: Exclude<RewardedResult['kind'], 'refused'>;
+  readonly interstitial?: Exclude<InterstitialResult['kind'], 'refused'>;
 };
+
+function guarded<T>(show: () => Promise<T>) {
+  return (screenId: string): Promise<T | Refused> =>
+    canShowAd(screenId) ? show() : Promise.resolve({ kind: 'refused' });
+}
 
 function waitForTimer(milliseconds: number): Promise<void> {
   return new Promise((resolve) => { setTimeout(resolve, milliseconds); });
@@ -47,14 +53,14 @@ export function fakeAds(
 
   return {
     get interstitialsShown() { return interstitialsShown; },
-    async showRewarded() {
-      return { kind: await waitForDisplay() ? rewarded : 'unavailable' };
-    },
-    async showInterstitial() {
+    showRewarded: guarded(async () => {
+      return { kind: await waitForDisplay() ? rewarded : 'unavailable' } as const;
+    }),
+    showInterstitial: guarded(async () => {
       const kind = await waitForDisplay() ? interstitial : 'unavailable';
       if (kind === 'shown') interstitialsShown++;
       return { kind };
-    },
+    }),
     isReady: () => !busy,
   };
 }

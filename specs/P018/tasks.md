@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.17 [SOL] [T1] Add a one time audio unlock
 - [x] P018.18 [SOL] [T1] Unlock sound on the first touch
 - [x] P018.19 [ASTRA] [T1] List the screens that never show ads
-- [ ] P018.20 [ASTRA] [T1] Make the ads module refuse
+- [x] P018.20 [ASTRA] [T1] Make the ads module refuse (repaired)
 - [ ] P018.21 [SOL] [T1] Measure the time to first picture
 - [ ] P018.22 [SOL] [T5] Log the start time in dev
 - [ ] P018.23 [SOL] [T5] Record the cold start baseline
@@ -202,7 +202,7 @@ If stuck: Use the exact screen ids from the design file, in lower case.
 ### P018.20  Make the ads module refuse   [ASTRA] [T1]
 Goal:   Both ad calls on a banned screen return refused and never reach the ad implementation.
 Read:   src/platform/ads.ts, src/platform/index.ts
-Change: src/platform/ads.ts, src/platform/index.ts, test/app/ads.test.ts
+Change: src/platform/ads.ts, test/app/ads.test.ts, test/app/platform.test.ts
 Do:     1. Write the test "ads: refuses to show" with a fake that counts calls on tribute and title. 2. Wrap the chosen implementation so showRewarded and showInterstitial first check canShowAd. 3. Require the current screen id as an argument so no caller can skip the check. 4. Also check that a normal screen still passes through to the fake ad.
 Check:  npm run test:one -- "ads: refuses to show"
 Expect: 1 pass, 0 fail

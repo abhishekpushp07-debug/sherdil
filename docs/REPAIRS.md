@@ -39,3 +39,5 @@ P018.06 | missing file | was: src/app/credits.ts | now: src/app/credits.ts, src/
 P018.12 | missing file | was: src/app/title.ts, src/web/main.ts | now: src/app/title.ts, src/web/main.ts, src/web/valley.ts, src/render/valley/masthead.ts. Keep the 3D pass beneath snow without drawing a settled 3D frame repeatedly. Use the HUD-free map when WebGL is unavailable.
 
 P018.16 | missing file | was: src/app/title.ts, test/app/title.test.ts | now: src/app/title.ts, test/app/title.test.ts, src/web/main.ts. Bind the title action to the live stack.
+
+P018.20 | missing file | was: src/platform/ads.ts, src/platform/index.ts, test/app/ads.test.ts | now: src/platform/ads.ts, test/app/ads.test.ts, test/app/platform.test.ts. The guard lives in fakeAds. The platform integration test must now name the win screen.
