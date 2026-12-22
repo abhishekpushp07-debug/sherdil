@@ -115,3 +115,17 @@ test('missions: controller draws twenty', () => {
   assert.equal(board.views.filter(tile => tile.kind === 'open').length, 1);
   assert.deepEqual(board.action('menu.back'), { kind: 'pop' });
 });
+
+test('missions: everything fits without scroll', () => {
+  const screen = SCREENS.find(({ id }) => id === 'missions')!;
+  const tiles = missionBlocks().flat().map(tileBox);
+  for (const { x, y, w, h } of [...screen.elements, ...tiles]) {
+    assert.ok(x >= 0 && y >= 0 && x + w <= 720 && y + h <= 1280);
+  }
+  for (const tile of tiles) {
+    for (const area of screen.elements.filter(e => e.kind !== 'list')) {
+      assert.ok(tile.x >= area.x + area.w || tile.x + tile.w <= area.x ||
+        tile.y >= area.y + area.h || tile.y + tile.h <= area.y);
+    }
+  }
+});
