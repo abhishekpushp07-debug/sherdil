@@ -35,7 +35,7 @@ import { BACKUP_KEY, createSaver, exportText, recordMarks, importText, loadSave,
 import { clockText } from '../app/format.ts';
 import { drawNumbers, drawScreen, labelFor } from '../app/drawScreen.ts';
 import { webHaptics } from '../platform/haptics.ts';
-import { applyBlood, applySettings, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
+import { applyBlood, applyShake, applySettings, createResetGuard, createSettingsController, resetProgress, type SettingsHooks } from '../app/settings.ts';
 import { dispatch, tap, type Controller, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS, pop, push, top } from '../app/stack.ts';
@@ -346,6 +346,7 @@ function start(id: number): void {
   runRecorded = false;
   attempts = next.counts;
   fx = fxNew(save.blood);
+  applyShake(fx, save.shake);
   screen = { at: 'play' };
   buttons = [];
   invalidate();
@@ -445,7 +446,7 @@ function keepLessons(next: typeof save): void {
   guidePending = false;
 }
 
-function pauseOption(x: number, key: 'blood'): void {
+function pauseOption(x: number, key: 'blood' | 'shake'): void {
   const y = 1040, w = 196, h = 88;
   box(c, x, y, w, h, '#193443', '#446576', 12);
   text(c, L('settings.' + key), x + w / 2, y + 25, 21, '#c5d5db', 'center');
@@ -554,6 +555,7 @@ function draw(now: number): void {
       pausedObjective(world);
       wrap(L(`m${world.m.id}.brief`), 360, 950, 605, 24, PAPER);
       pauseOption(43, 'blood');
+      pauseOption(481, 'shake');
       button(L('guide.open'), 251, 1040, 218, 88, () => {
         screen = { at: 'guide', page: 0, from: { at: 'paused' } };
       }, '#294558');
@@ -729,6 +731,7 @@ const haptics = webHaptics(navigator.vibrate?.bind(navigator));
 const settingsHooks: SettingsHooks = {
   setSound,
   setBlood: on => applyBlood(fx, on),
+  setShake: on => applyShake(fx, on),
   setLang: lang => i18n.setLang(lang),
   setVibrate: enabled => haptics.setEnabled(enabled),
   buzz: () => haptics.buzz('tap'),

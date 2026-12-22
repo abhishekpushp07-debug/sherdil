@@ -180,3 +180,17 @@ test('pause: paused run equals unpaused run', () => {
   assert.ok(unpaused.stats.kills > 0);
   assert.deepEqual(paused, unpaused);
 });
+
+test('pause: blood and shake can be switched independently mid-run', () => {
+  const save = newSave();
+  const changes: string[] = [];
+  const hooks = {
+    setBlood: (on: boolean) => changes.push('blood=' + on),
+    setShake: (on: boolean) => changes.push('shake=' + on),
+  };
+  const writes: boolean[][] = [];
+  const write = (): void => { writes.push([save.blood, save.shake]); };
+  for (const key of ['blood', 'shake', 'blood'] as const) togglePauseSetting(save, key, hooks, write);
+  assert.deepEqual(changes, ['blood=false', 'shake=false', 'blood=true']);
+  assert.deepEqual(writes, [[false, true], [false, false], [true, false]]);
+});

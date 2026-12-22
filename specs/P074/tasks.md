@@ -18,6 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.14 [ASTRA] [T1] Add a shake comfort field to the save
 - [x] P074.15 [SOL] [T5] Add the shake switch to settings (repaired)
 - [x] P074.26 [SOL] [T1] Check shake persistence, live feedback and five switches
+- [x] P074.27 [SOL] [T1] Apply shake settings to fresh runs and paused battles
 - [ ] P074.16 [SOL] [T1] Time the hurt flash
 - [ ] P074.17 [ASTRA] [T1] Reuse sparks from a fixed pool
 - [ ] P074.18 [SOL] [T1] Burst a ring at level up
@@ -260,5 +261,14 @@ Read:   test/app/settings-art.test.ts, test/app/settings.test.ts
 Change: test/app/settings-art.test.ts, test/app/settings.test.ts
 Do:     Exercise a hit on both sides of the switch, reload a save and check all five rows.
 Check:  npm run test:one -- "settings shake: stops movement immediately and keeps the hurt glow"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P074.27  Apply shake settings to fresh runs and paused battles   [SOL] [T1]
+Goal:   Keep both comfort settings independent through pause, resume and restart.
+Read:   src/app/pause.ts, src/web/main.ts, test/app/pause.test.ts
+Change: src/app/pause.ts, src/web/main.ts, test/app/pause.test.ts
+Do:     Pass both switches through the settings hooks and apply the saved values whenever a run starts.
+Check:  npm run test:one -- "pause: blood and shake can be switched independently mid-run"
 Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.
