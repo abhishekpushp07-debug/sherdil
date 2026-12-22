@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import app.sherdil.rules.tools.coverPilot
 import app.sherdil.rules.tools.goldenProblems
 import app.sherdil.rules.tools.p99
 import app.sherdil.rules.tools.parseSeeds
@@ -26,9 +27,9 @@ class ToolsTest {
         val rows = playRows("range", parseSeeds("1-3"), "random", maxTicks = 60)
         assertEquals(3, rows.size)
         rows.forEachIndexed { index, row ->
-            assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}").matches(row), row)
+            assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}, kills \\d+ hp 100").matches(row), row)
         }
-        assertEquals(3, rows.map { it.takeLast(16) }.toSet().size)
+        assertEquals(3, rows.map { it.substringAfter("fingerprint ") }.toSet().size)
         assertEquals(rows, playRows("range", parseSeeds("1-3"), "random", maxTicks = 60))
         assertFailsWith<IllegalArgumentException> { playRows("nowhere", parseSeeds("1"), "random", maxTicks = 60) }
         assertFailsWith<IllegalArgumentException> { playRows("range", parseSeeds("1"), "nobody", maxTicks = 60) }
@@ -57,5 +58,21 @@ class ToolsTest {
         assertEquals(99, p99(LongArray(100) { 100L - it }))
         assertEquals(990, p99(LongArray(1000) { it + 1L }))
         assertEquals(5, p99(longArrayOf(5)))
+    }
+
+    @Test
+    fun `Bench · the runner meets cover while he runs and while he sprints`() {
+        val world = SCENARIOS.getValue("crowd")().world(seed = 1)
+        val pilot = coverPilot(1)
+        val bumps = mutableListOf<Boolean>()
+        val gaits = mutableSetOf<Gait>()
+        repeat(1200) {
+            val input = pilot(world)
+            Rules.BASE.step(world, input)
+            gaits += world.soldier.gait
+            if (world.soldier.bumped) bumps += input.sprint
+        }
+        assertEquals(setOf(true, false), bumps.toSet())
+        assertTrue(gaits.containsAll(listOf(Gait.RUN, Gait.SPRINT)))
     }
 }
