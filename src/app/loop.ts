@@ -26,3 +26,7 @@ export function loopFrame(loop: Loop, nowMs: number): { loop: Loop; ticks: numbe
 export function loopPause(loop: Loop): Loop {
   return loop.paused ? loop : { ...loop, paused: true };
 }
+
+export function loopResume(loop: Loop): Loop {
+  return loop.paused ? { ...loop, paused: false, last: null } : loop;
+}
