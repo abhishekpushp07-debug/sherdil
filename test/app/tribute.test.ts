@@ -1,3 +1,5 @@
+import { replace, top, type Stack } from '../../src/app/stack.ts';
+import { createTitleController } from '../../src/app/title.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canLeave, START_SCREEN, touch, tributeController, TRIBUTE_MS } from '../../src/app/tribute.ts';
@@ -27,4 +29,16 @@ test('tribute: early touch ignored', () => {
 
 test('tribute: first screen', () => {
   assert.equal(START_SCREEN, 'tribute');
+});
+
+test('launch: order', () => {
+  let stack: Stack = [START_SCREEN];
+  const title = createTitleController(key => key);
+  for (const ms of [500, 2900, 3100, 3250, 4000]) {
+    if (top(stack) === START_SCREEN) {
+      const step = touch(0, ms);
+      if (step.kind === 'replace') stack = replace(stack, step.id);
+    } else assert.deepEqual(title.action(''), { kind: 'stay' });
+    assert.deepEqual(stack, [ms < TRIBUTE_MS ? 'tribute' : 'title']);
+  }
 });

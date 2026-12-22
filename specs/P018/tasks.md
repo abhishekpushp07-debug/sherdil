@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.21 [SOL] [T1] Measure the time to first picture
 - [x] P018.22 [SOL] [T5] Log the start time in dev
 - [x] P018.23 [SOL] [T5] Record the cold start baseline
-- [ ] P018.24 [SOL] [T1] Prove the launch order
+- [x] P018.24 [SOL] [T1] Prove the launch order
 - [ ] P018.25 [SOL] [T2] Phase gate: tribute and title
 
 ### P018.01  Time the three second tribute minimum   [SOL] [T1]
