@@ -1,3 +1,5 @@
+import type { Cal } from './index.ts';
+
 export type WeaponId2 =
   | 'khukri' | 'pistol' | 'smg' | 'shotgun' | 'insas' | 'ak'
   | 'carbine' | 'lmg' | 'dmr' | 'sniper' | 'ubgl' | 'rocket';
@@ -6,7 +8,7 @@ export type FireMode2 = 'single' | 'burst' | 'auto';
 
 type WeaponBalance2 = Readonly<{
   cls: 'melee' | 'pistol' | 'smg' | 'shotgun' | 'rifle' | 'lmg' | 'dmr' | 'sniper' | 'launcher';
-  cal: '9mm' | '12b' | '5.56' | '7.62' | '.338' | '40mm' | '84mm' | null;
+  cal: Cal | null;
   mag: number;
   dmg: number;
   rpm: number;

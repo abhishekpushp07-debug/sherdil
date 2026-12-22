@@ -143,3 +143,15 @@ export const AIM_TARGET2 = {
   shieldHalfAngle: Math.PI / 3,
 } as const;
 export const TAPPED_HIDDEN_TICKS = Math.ceil(2 / DT2);
+
+export const CALIBRES = {
+  '9mm': { weight: 0.3, carry: 120 },
+  '5.56': { weight: 0.5, carry: 150 },
+  '7.62': { weight: 0.6, carry: 150 },
+  '12b': { weight: 1.2, carry: 30 },
+  '.338': { weight: 1.5, carry: 20 },
+  '40mm': { weight: 8, carry: 4 },
+  '84mm': { weight: 20, carry: 2 },
+} as const satisfies Record<string, { weight: number; carry: number }>;
+
+export type Cal = keyof typeof CALIBRES;

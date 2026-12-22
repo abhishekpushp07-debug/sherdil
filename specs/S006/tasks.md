@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
-- [ ] S006.01 [STD] [T1] Put seven calibres in data
+- [x] S006.01 [STD] [T1] Put seven calibres in data
 - [ ] S006.02 [STD] [T1] Give each weapon only its calibre
 - [ ] S006.03 [STD] [T1] Carry a counted reserve
 - [ ] S006.04 [STD] [T1] Weigh the carried rounds
