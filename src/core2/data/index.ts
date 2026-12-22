@@ -125,3 +125,5 @@ export const MATERIAL_CLASS = {
   stone: 9,
   earth: 9,
 } as const satisfies Record<CoverMaterial, number>;
+
+export const AIM_RANGE2 = { tail: 0.35, cutoffExtension: 0.15 } as const;

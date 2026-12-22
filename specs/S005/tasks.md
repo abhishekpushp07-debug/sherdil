@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 
 - [x] S005.01 [STD] [T1] Put twelve weapons in data
 - [x] S005.02 [STD] [T1] List each weapon's fire modes (repaired)
-- [ ] S005.03 [STD] [T1] Cut hit chance with range
+- [x] S005.03 [STD] [T1] Cut hit chance with range (repaired)
 - [ ] S005.04 [STD] [T1] Raise chance by lying low
 - [ ] S005.05 [STD] [T1] Cut chance on hidden targets
 - [ ] S005.06 [MAX] [T1] Join the terms into one chance
@@ -50,7 +50,7 @@ Criteria: D10.4
 ### S005.03  Cut hit chance with range   [STD] [T1]
 Goal:   The range factor is 1 up to r_opt, 0.35 at r_max and 0 beyond 1.15 r_max.
 Read:   docs/v2/ACCURACY.md, src/core2/data/weapons.ts
-Change: src/core2/aim.ts, test/core2/aim.test.ts
+Change: src/core2/aim.ts, test/core2/aim.test.ts, src/core2/data/index.ts
 Do:     1. Write the test "aim: range factor falls from r_opt to r_max": INSAS: 1 at 45 m, 0.675 at 77.5, 0.35 at 110, 0.35 at 126, 0 at 127. 2. Export rangeFactor(weapon, metres, boost = 1) in src/core2/aim.ts; boost scales r_opt and r_max. 3. Test that boost 1.15 gives 1 at 51 m.
 Check:  npm run test:one -- "aim: range factor falls from r_opt to r_max"
 Expect: 1 pass, 0 fail
