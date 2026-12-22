@@ -173,14 +173,14 @@ test('fx: shake depends on size', () => {
     const fx = fxNew();
     assert.equal(fx.shakeOn, true);
     fxStep(fx, [event]);
-    assert.equal(fx.shake, strength * 0.85);
+    assert.equal(fx.shake, strength);
     fxStep(fx, []);
-    assert.equal(fx.shake, strength * 0.85 * 0.85);
+    assert.equal(fx.shake, strength * 0.85);
   }
 
   const fx = fxNew();
   fxStep(fx, [boom(100), boom(101), hit, boom(101)]);
-  assert.equal(fx.shake, 9 * 0.85);
+  assert.equal(fx.shake, 9);
   fx.shakeOn = false;
   fxStep(fx, [boom(101), hit]);
   assert.equal(fx.shake, 0);

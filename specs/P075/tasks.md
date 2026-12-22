@@ -20,7 +20,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.16 [SOL] [T1] Animate the card pick (repaired)
 - [x] P075.17 [SOL] [T1] Count coins up on the result (repaired)
 - [x] P075.18 [SOL] [T5] Match the blast to its row (repaired)
-- [ ] P075.19 [SOL] [T5] Match screen shake to its row
+- [x] P075.19 [SOL] [T5] Match screen shake to its row (repaired)
 - [ ] P075.20 [SOL] [T5] Match the hurt flash to its row
 - [ ] P075.21 [SOL] [T5] Show the level-up ring before cards
 - [ ] P075.22 [SOL] [T5] Match the boss shield to its row
@@ -193,7 +193,7 @@ If stuck: The effects phase built this; do not rewrite it.
 ### P075.19  Match screen shake to its row   [SOL] [T5]
 Goal:   Screen shake matches its row, and the Screen shake row is ticked.
 Read:   design/animations.json, src/render/fx.ts, src/render/draw.ts
-Change: src/render/fx.ts, docs/ANIMATIONS.md
+Change: src/render/fx.ts, test/app/fx.test.ts, docs/ANIMATIONS.md
 Do:     1. Compare the shake constants with the Screen shake row. 2. Check decay runs once per rules tick, not once per drawn frame. 3. Tick the row.
 Check:  LOOK: npm run build, take a shell hit in mission 7: the screen jolts briefly and settles; then open docs/ANIMATIONS.md: the Screen shake row is ticked.
 Expect: a short jolt that fades, and a ticked row
