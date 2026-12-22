@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.14 [SOL] [T1] Draw weapon slots with levels (repaired)
 - [x] P023.15 [SOL] [T5] Draw the pause button (repaired)
 - [x] P023.16 [SOL] [T1] Keep pause taps from moving the soldier
-- [ ] P023.17 [SOL] [T1] Point to off-screen goals
+- [x] P023.17 [SOL] [T1] Point to off-screen goals (repaired)
 - [ ] P023.18 [SOL] [T1] Place arrows on the screen edge
 - [ ] P023.19 [SOL] [T1] Draw arrows for goal and boxes
 - [ ] P023.20 [SOL] [T1] Show the boss health bar
@@ -176,7 +176,7 @@ If stuck: Check the hit before the stick sees the finger, not after.
 ### P023.17  Point to off-screen goals   [SOL] [T1]
 Goal:   A pure function lists the goal positions of the current mission step.
 Read:   src/render/hud.ts, src/core/types.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/hud-edge.ts, test/app/hud-edge.test.ts, src/render/hud.ts
 Do:     1. Write the test "hud: goal targets by kind". 2. Add goalTargets(world): next stop, casualty or base, zone centre, or summit above the soldier. 3. For destroy and boss give the three nearest target enemies. 4. Survive gives an empty list.
 Check:  npm run test:one -- "hud: goal targets"
 Expect: 1 pass, 0 fail
