@@ -155,8 +155,10 @@ fun dropGun(world: World): Boolean {
 }
 
 /**
- * Takes a gun within reach from the ground, into an empty place that fits it or in exchange for one he carries.
+ * Takes a gun within reach from the ground, into an empty place that fits it. With none empty he gives up the gun in his
+ * hand, or the first that fits if he holds something else, and it lands at his feet.
  * False when it is not a gun, is not there, is too far away or his hands are busy.
+ * This changes world.items, so find the item first and never call it from a loop over them.
  */
 fun takeGun(world: World, item: Item): Boolean {
     val soldier = world.soldier
@@ -169,7 +171,7 @@ fun takeGun(world: World, item: Item): Boolean {
     if (slot == soldier.hand && !freeHands(world)) return false
 
     world.items -= item
-    soldier[slot]?.let { world.addItem(it.weapon.id, item.pos, gun = it) }
+    soldier[slot]?.let { world.addItem(it.weapon.id, soldier.pos, gun = it) }
     soldier[slot] = gun
     if (slot == soldier.hand) soldier.aim.unsettle()
     return true
