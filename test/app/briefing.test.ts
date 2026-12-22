@@ -54,7 +54,7 @@ test('star criteria use kills for fixed clocks and time for other objectives', (
 
 test('mission objectives summarize the actual win and loss conditions', () => {
   const save = newSave();
-  for (const id of [1, 2, 3, 5, 8, 9, 13]) save.stars[id] = 1;
+  for (const id of [1, 2, 3, 5, 8, 9, 10, 13]) save.stars[id] = 1;
 
   assert.deepEqual(getBriefing(save, 1)?.objective, { kind: 'survive', seconds: 180 });
   assert.deepEqual(getBriefing(save, 2)?.objective, { kind: 'deliver', stopCount: 3, holdSeconds: 8 });
@@ -68,11 +68,19 @@ test('mission objectives summarize the actual win and loss conditions', () => {
 
 test('briefings expose only the enabled map hazards', () => {
   const save = newSave();
-  for (const id of [5, 14, 17, 18]) save.stars[id] = 1;
+  for (const id of [5, 10, 14, 17, 18]) save.stars[id] = 1;
 
   assert.deepEqual(getBriefing(save, 1)?.hazards, []);
   assert.deepEqual(getBriefing(save, 6)?.hazards, ['march']);
   assert.deepEqual(getBriefing(save, 15)?.hazards, ['night', 'shelling']);
   assert.deepEqual(getBriefing(save, 18)?.hazards, ['night', 'blizzard']);
   assert.deepEqual(getBriefing(save, 19)?.hazards, ['shelling', 'rockfall']);
+});
+
+test('a partial imported save cannot skip the Part 2 gate through a briefing', () => {
+  const save = newSave();
+  save.stars[13] = 1;
+  assert.equal(getBriefing(save, 14), null);
+  save.stars[10] = 1;
+  assert.equal(getBriefing(save, 14)?.mission.id, 14);
 });
