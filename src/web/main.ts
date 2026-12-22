@@ -1,3 +1,4 @@
+import { drawPauseButton } from '../render/field-header.ts';
 import { cardsShown, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
 import { gateTicks } from '../app/pause-time.ts';
 import { drawPause, pauseAreas, pauseHit, type PauseAction } from '../app/pause-view.ts';
@@ -440,6 +441,7 @@ function draw(now: number): void {
     }
     if (cardsShown(world.status, pauseState)) {
       drawCards(c, cardViews, L, selection.kind === 'chosen' ? selection.index : -1, cardScale);
+      drawPauseButton(c);
       if (selection.kind === 'idle' && pick < 0) {
         for (const i of [0, 1, 2] as const) {
           if (cardViews[i]) buttons.push({ ...cardBoxes()[i], go: () => selectUpgrade(i) });
@@ -945,11 +947,11 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       const action = pauseHit(pauseState, x, y);
       if (action) return pauseAction(action);
     }
-    if (screen.at === 'play' && world && cardsShown(world.status, pauseState)) return selectUpgrade(cardHit(x, y));
-    if (screen.at === 'play' && world?.status === 'playing' && hudHit(x, y) === 'pause') {
+    if (screen.at === 'play' && world && hudHit(x, y) === 'pause') {
       play('pickup');
       return pause();
     }
+    if (screen.at === 'play' && world && cardsShown(world.status, pauseState)) return selectUpgrade(cardHit(x, y));
     const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (hit) { activate(hit); return; }
   }

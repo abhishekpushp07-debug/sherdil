@@ -17,6 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.26 [SOL] [T1] Ignore repeated and modified navigation keys
 - [x] P025.13 [ASTRA] [T5] Pause when the app goes away
 - [x] P025.14 [SOL] [T1] Keep cards safe under pause
+- [x] P025.27 [SOL] [T1] Make pause reachable by touch while choosing
 - [ ] P025.15 [SOL] [T1] Ask once before restart
 - [ ] P025.16 [SOL] [T5] Restart the mission on yes
 - [ ] P025.17 [SOL] [T5] Leave the mission with no rewards
@@ -261,4 +262,13 @@ Change: src/platform/page.ts, test/app/pause.test.ts
 Do:     Ignore auto-repeat and modified Escape including while the confirmation panel is open.
 Check:  npm run test:one -- "pause: auto-repeat"
 Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P025.27  Make pause reachable by touch while choosing   [SOL] [T1]
+Goal:   Players can open pause from an upgrade offer without spending the upgrade.
+Read:   src/render/field-header.ts, src/web/main.ts
+Change: src/render/field-header.ts, src/web/main.ts
+Do:     Share the field pause button above the upgrade dimmer and test it before a card tap.
+Check:  LOOK: interrupt an offer by touch in Chromium and compare the offer after the countdown.
+Expect: The same cards return without spending an upgrade.
 If stuck: Keep the same indicators in both game views.

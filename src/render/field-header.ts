@@ -80,9 +80,11 @@ export function drawHeader(c: Ctx, w: World, lang: Localize): void {
   text(c, lang('hud.kills'), 578, 28, 22, MUTED, 'right', true);
   text(c, kills, 578, 70, kills.length < 5 ? 36 : 26, PAPER, 'right', true);
 
-  if (w.status === 'playing') {
-    const { x, y, w: width, h } = PAUSE_BUTTON;
-    box(c, x, y, width, h, '#25352cbd', EDGE, 10);
-    for (const offset of [-14, 5]) box(c, x + width / 2 + offset, y + h / 2 - 17, 9, 34, PAPER, undefined, 2);
-  }
+  if (w.status === 'playing') drawPauseButton(c);
+}
+
+export function drawPauseButton(c: Ctx): void {
+  const { x, y, w: width, h } = PAUSE_BUTTON;
+  box(c, x, y, width, h, '#25352cbd', EDGE, 10);
+  for (const offset of [-14, 5]) box(c, x + width / 2 + offset, y + h / 2 - 17, 9, 34, PAPER, undefined, 2);
 }
