@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawScreen } from '../../src/app/drawScreen.ts';
-import type { Element, ScreenDef } from '../../src/app/screens.ts';
+import type { Box, Element, ScreenDef } from '../../src/app/screens.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
 function screen(...elements: Element[]): ScreenDef {
@@ -14,9 +14,11 @@ type Call = { kind: 'box' | 'edge'; bounds: readonly [number, number, number, nu
 function recordingContext(): { ctx: Ctx; calls: Call[] } {
   const calls: Call[] = [];
   let bounds: [number, number, number, number] = [0, 0, 0, 0];
-  const ctx: Pick<Ctx, 'font' | 'textAlign' | 'beginPath' | 'rect' | 'roundRect' | 'fill' | 'stroke' | 'fillText'> = {
+  const ctx: Pick<Ctx, 'font' | 'textAlign' | 'beginPath' | 'rect' | 'roundRect' | 'fill' | 'stroke' | 'fillText' | 'save' | 'restore'> = {
     font: '',
     textAlign: 'left',
+    save() {},
+    restore() {},
     beginPath() {},
     rect(x, y, w, h) { bounds = [x, y, w, h]; },
     roundRect(x, y, w, h) { bounds = [x, y, w, h]; },
@@ -65,5 +67,22 @@ test('drawScreen: draws a bar', () => {
   assert.deepEqual(overflow.calls, [
     { kind: 'box', bounds: [10, 20, 200, 40] },
     { kind: 'box', bounds: [10, 20, 200, 40] },
+  ]);
+});
+
+test('drawScreen: draws a icon', () => {
+  const { ctx, calls } = recordingContext();
+  const icon: Element = { kind: 'icon', content: 'registered', x: 10, y: 20, w: 80, h: 60 };
+  const painted: Box[] = [];
+  drawScreen(ctx, screen(icon, { ...icon, x: 110, content: 'missing' }), (key) => key, {
+    icons: { registered: (destination, area) => {
+      assert.equal(destination, ctx);
+      painted.push(area);
+    } },
+  });
+  assert.deepEqual(painted, [icon]);
+  assert.deepEqual(calls, [
+    { kind: 'box', bounds: [110, 20, 80, 60] },
+    { kind: 'edge', bounds: [110, 20, 80, 60] },
   ]);
 });
