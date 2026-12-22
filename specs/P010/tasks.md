@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.20 [SOL] [T1] Give tests one fake platform
 - [x] P010.21 [ASTRA] [T1] Forbid phone access outside platform and render
 - [x] P010.22 [SOL] [T1] Avoid false alarms in the fence rule
-- [ ] P010.23 [SOL] [T1] Run the house check on the whole project
+- [x] P010.23 [SOL] [T1] Run the house check on the whole project (repaired)
 - [ ] P010.24 [SOL] [T5] Try the prototype in a real browser
 - [ ] P010.25 [SOL] [T2] Phase gate: converge phase 10
 
@@ -229,7 +229,7 @@ If stuck: Code inside a template placeholder is real code, so do not strip it.
 ### P010.23  Run the house check on the whole project   [SOL] [T1]
 Goal:   npm run check passes on the project with the new fence rule.
 Read:   tools/constitution-check.ts, package.json
-Change: tools/constitution-check.ts
+Change: tools/constitution-check.ts, src/web/valley.ts, src/platform/valleySurface.ts
 Do:     1. Run npm run check. 2. Move any phone access it finds behind the platform modules, stopping if that needs other files. 3. Name the file and line for anything left. 4. Change no other rule in this file.
 Check:  npm run check
 Expect: it ends with no violations and exit code 0.

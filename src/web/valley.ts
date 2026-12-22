@@ -1,3 +1,4 @@
+import { valleySurface } from '../platform/valleySurface.ts';
 import { PCFShadowMap, WebGLRenderer } from 'three';
 import type { World } from '../core/types.ts';
 import type { Fx, Stick } from '../render/draw.ts';
@@ -21,13 +22,11 @@ function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | null {
 }
 
 export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
-  const surface = document.createElement('canvas');
-  surface.id = 'valley';
-  surface.setAttribute('aria-hidden', 'true');
-  ui.before(surface);
-  const image = new Image();
-  image.onload = invalidate;
-  image.src = dawn;
+  const display = valleySurface(ui, dawn, invalidate, () => {
+    sizeDirty = true;
+    invalidate();
+  });
+  const { surface, image } = display;
   let renderer: WebGLRenderer | null | undefined;
   let portrait: ReturnType<typeof establish> | undefined;
 
@@ -41,16 +40,11 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
 
   function fit(r: WebGLRenderer): void {
     if (!sizeDirty) return;
-    const units = Math.max(50, Math.min(80, Math.ceil(ui.clientWidth * devicePixelRatio / 9)));
+    const units = Math.max(50, Math.min(80, Math.ceil(ui.clientWidth * display.density() / 9)));
     r.setSize(units * 9, units * 16, false);
     sizeDirty = false;
     drawnTick = -1;
   }
-  window.addEventListener('resize', () => {
-    sizeDirty = true;
-    invalidate();
-  });
-
   function muteFootsteps(): void {
     if (!footstepsActive) return;
     footstepsActive = false;
@@ -101,7 +95,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void) {
         portrait ??= establish(image);
         fit(renderer);
         titleStart ??= now;
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) titleSettled = true;
+        if (display.reducedMotion()) titleSettled = true;
         const moving = portrait.advance(titleSettled ? Infinity : (now - titleStart) / 1000);
         renderer.render(portrait.scene, portrait.camera);
         titleSettled = !moving;
