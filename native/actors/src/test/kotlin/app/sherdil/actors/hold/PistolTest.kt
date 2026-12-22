@@ -26,7 +26,7 @@ class PistolTest {
     @Test
     fun `Pistol · the new magazine meets the grip on tick 48 and lets the slide go`() {
         val film = film(rounds = 0)
-        assertEquals(48, film.ticks.first { film[it].newBox == well })
+        assertEquals(48, film.ticks.first { film[it].box!!.fresh && film[it].box!!.at == well })
         assertTrue((1..47).all { film[it].bolt == 1.0 }, "An empty pistol stands open")
         assertTrue((48..60).all { film[it].bolt == 0.0 })
     }
@@ -51,10 +51,8 @@ class PistolTest {
     }
 
     @Test
-    fun `Pistol · the magazine slides along the whole grip`() {
-        for (cut in listOf(null) + (2..48)) {
-            val film = film(rounds = 5) { if (it == cut) Input(swap = Slot.LONG0) else Input(reload = it == 1) }
-            film.checkBoxPath(PISTOL, depth = 0.11, if (cut == null) film.ticks else 1..cut + 10, "Given up on $cut")
-        }
+    fun `Pistol · the slide runs forward between two ticks and does not blink`() {
+        val film = film(rounds = 0)
+        assertEquals(0.5, film.during(48)[1].bolt, 1e-9)
     }
 }

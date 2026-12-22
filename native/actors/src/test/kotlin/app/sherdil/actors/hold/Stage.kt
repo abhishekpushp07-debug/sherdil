@@ -62,11 +62,11 @@ class Film(
         before(world)
         requireNotNull(recent.hands())
     }
-    /** Four moments of each tick. The last one is the tick itself. */
+    /** Five moments of each tick. The last one is the tick itself. */
     private val moments = List(ticks) {
         rules.step(world, input(it + 1))
         recent.observe(world, pouch)
-        listOf(0.25, 0.5, 0.75, 1.0).map { fraction -> requireNotNull(recent.hands(fraction)) }
+        listOf(0.25, 0.5, 0.75, 0.999, 1.0).map { fraction -> requireNotNull(recent.hands(fraction)) }
     }
 
     operator fun get(tick: Int) = if (tick == 0) start else moments[tick - 1].last()
@@ -85,9 +85,22 @@ fun gap(a: Vec3, b: Vec3) = (a - b).length
 fun Film.checkBoxPath(weapon: Weapon, depth: Double, during: IntRange, said: String) {
     val well = SOCKETS.getValue(weapon).feed!!
     val out = if (weapon == Weapon.SMG) -Vec3.RIGHT else -Vec3.UP
-    for (tick in during) for (frame in during(tick)) for (box in listOfNotNull(frame.oldBox, frame.newBox)) {
-        val from = box - well
+    for (tick in during) for (frame in during(tick)) {
+        val from = frame.box!!.at - well
         val aside = (from - out * (from dot out)).length
         assertTrue((from dot out) > depth - 0.003 || aside < 0.003, "$said: $aside m aside and ${from dot out} m out on tick $tick")
+    }
+}
+
+/** A box that has left the well sits in the left palm in the same way at every moment. */
+fun Film.checkBoxInHand(weapon: Weapon, during: IntRange, said: String) {
+    val well = SOCKETS.getValue(weapon).feed!!
+    var grab: Vec3? = null
+    for (tick in during) for (frame in during(tick)) {
+        val box = frame.box!!.at
+        if (gap(box, well) < 1e-9) continue
+        val held = frame.left - box
+        val first = grab ?: held.also { grab = it }
+        assertTrue(gap(held, first) < 1e-9, "$said: the box is ${gap(held, first)} m out of his hand on tick $tick")
     }
 }

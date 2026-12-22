@@ -13,15 +13,17 @@ data class Handling(
     val left: Vec3,
     val right: Vec3,
 
-    /** The box that is in the gun, or that he is taking away from it. It is measured where it meets the feed socket. */
-    val oldBox: Vec3? = null,
-
-    /** The box that he is bringing. Once it is in, it is the old one. */
-    val newBox: Vec3? = null,
+    val box: Box? = null,
 
     /** How far back the bolt, the slide or the pump is, from 0 for closed to 1. */
     val bolt: Double = 0.0,
 )
+
+/**
+ * The one box in view, in the gun or in his left hand, measured where it meets the feed socket. It is fresh from the
+ * pouch until it has gone in. Empty means that the picture shows no round in it.
+ */
+data class Box(val at: Vec3, val fresh: Boolean, val empty: Boolean)
 
 /** Follows one soldier's hands from tick to tick. Each piece of work starts where the hands really were. */
 internal class HandWork {
@@ -63,12 +65,11 @@ internal class HandWork {
         val to = now ?: return null
         val from = before ?: return to
         if (fraction >= 1.0) return to
-        fun part(a: Vec3?, b: Vec3?) = if (a == null || b == null) a else mix(a, b, fraction)
         return Handling(
             left = mix(from.left, to.left, fraction),
             right = mix(from.right, to.right, fraction),
-            oldBox = part(from.oldBox, to.oldBox),
-            newBox = part(from.newBox, to.newBox),
+            // The box follows the palm all the way, also through the tick on which one box becomes the other.
+            box = from.box?.let { box -> box.copy(at = mix(box.at, to.box!!.at, fraction)) },
             bolt = mix(from.bolt, to.bolt, fraction),
         )
     }
@@ -85,7 +86,7 @@ internal fun atRest(gun: Gun): Handling {
     return Handling(
         left = sockets.support!!.at,
         right = sockets.grip.at,
-        oldBox = sockets.feed.takeIf { gun.weapon.feed == Feed.CLOSED_BOLT },
+        box = if (gun.weapon.feed == Feed.CLOSED_BOLT) Box(sockets.feed!!, fresh = false, empty = gun.rounds == 0) else null,
         // The slide stays back after the last round and runs forward on the tick that brings new ones.
         bolt = if (gun.weapon == Weapon.PISTOL && gun.rounds == 0) 1.0 else 0.0,
     )
@@ -114,21 +115,23 @@ private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Vec3): 
     val seated = well + grip
     val clear = seated + grip.unit() * boxDepth(gun.weapon)
     val share = loading.share
+    fun old(at: Vec3) = Box(at, fresh = false, empty = gun.rounds == 0)
+    fun new(at: Vec3) = Box(at, fresh = true, empty = false)
     return when (loading.stage) {
         ReloadStage.START -> rest.copy(left = mix(from.left, seated, smooth(share)))
         ReloadStage.MID -> if (share < 0.5) {
             // He stops for a moment where the box comes free, so it never turns inside the well.
             val palm = if (share < PULL_SHARE) mix(seated, clear, smooth(share / PULL_SHARE))
             else mix(clear, pouch, smooth((share - PULL_SHARE) / (0.5 - PULL_SHARE)))
-            rest.copy(left = palm, oldBox = palm - grip)
+            rest.copy(left = palm, box = old(palm - grip))
         } else {
             val palm = mix(pouch, clear, smooth(share * 2 - 1))
-            rest.copy(left = palm, oldBox = null, newBox = palm - grip)
+            rest.copy(left = palm, box = new(palm - grip))
         }
         // It goes in faster and faster, so it is plainly open until the tick that seats it.
         ReloadStage.END -> {
             val palm = mix(clear, seated, share * share)
-            rest.copy(left = palm, oldBox = null, newBox = if (share == 1.0) well else palm - grip)
+            rest.copy(left = palm, box = new(if (share == 1.0) well else palm - grip))
         }
     }
 }
@@ -137,8 +140,8 @@ private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Vec3): 
 private fun returning(gun: Gun, from: Handling, ticks: Int): Handling {
     val rest = atRest(gun)
     val well = SOCKETS.getValue(gun.weapon).feed!!
-    val box = from.oldBox ?: from.newBox
-    if (box == null || box == well) return rest.copy(left = steps(ticks, from.left, rest.left to 4))
+    val box = from.box
+    if (box == null || box.at == well) return rest.copy(left = steps(ticks, from.left, rest.left to 4))
 
     val grip = boxGrip(gun.weapon)
     val seated = well + grip
@@ -148,7 +151,7 @@ private fun returning(gun: Gun, from: Handling, ticks: Int): Handling {
     val free = (way dot out) > depth || (way - out * (way dot out)).length > 0.001
     val left = if (free) steps(ticks, from.left, seated + out * depth to 4, seated to 2, rest.left to 3)
     else steps(ticks, from.left, seated to 2, rest.left to 3)
-    return rest.copy(left = left, oldBox = if (ticks >= if (free) 6 else 2) well else left - grip)
+    return rest.copy(left = left, box = if (ticks >= if (free) 6 else 2) rest.box else box.copy(at = left - grip))
 }
 
 /** Goes to one place after another, each in its own number of ticks, so that every corner falls on a tick. */

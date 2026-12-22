@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Input
 import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Rules
@@ -16,12 +17,15 @@ import kotlin.test.assertTrue
 
 /** Ticks count completed ticks, and tick 1 carries the request. */
 class BoxTest {
-    private val boxed = listOf(INSAS, AK, CARBINE, SMG, DMR)
+    private val boxed = listOf(INSAS, AK, CARBINE, SMG, DMR, PISTOL)
 
-    private fun film(weapon: Weapon, rounds: Int, ticks: Int = reloadTicks(weapon) + 20, input: (Int) -> Input = { Input(reload = it == 1) }) =
+    private fun film(weapon: Weapon, rounds: Int, ticks: Int = reloadTicks(weapon) + 20, pouch: Vec3 = POUCH, input: (Int) -> Input = { Input(reload = it == 1) }) =
         // Hands start on a full gun, so the reload is the one that the first tick asks for.
-        Film(alone().also { it.arm(weapon) }, ticks, input = input, before = { it.soldier.gun!!.rounds = rounds })
+        Film(alone().also { it.arm(weapon) }, ticks, pouch = pouch, input = input, before = { it.soldier.gun!!.rounds = rounds })
 
+    /** The slot he turns to when he gives the reload up. */
+    private fun Weapon.other() = if (this == PISTOL) Slot.LONG0 else Slot.SIDE
+    private fun Weapon.depth() = if (this == PISTOL) 0.11 else 0.06
     private fun Weapon.well() = SOCKETS.getValue(this).feed!!
     private fun Weapon.end() = reloadTicks(this).let { total -> (1..total).first { reloadStage(total, total - it) == ReloadStage.END } }
 
@@ -31,40 +35,43 @@ class BoxTest {
             val film = film(weapon, left)
             val total = reloadTicks(weapon)
             val well = weapon.well()
-            val out = film.ticks.first { film[it].oldBox != well }
-            val fetched = film.ticks.first { film[it].newBox != null }
-            val seated = film.ticks.first { film[it].newBox == well }
+            val out = film.ticks.first { film[it].box!!.at != well }
+            val fetched = film.ticks.first { film[it].box!!.fresh }
+            val seated = film.ticks.first { film[it].box!!.fresh && film[it].box!!.at == well }
             assertEquals(total, seated, "$weapon")
             assertTrue(out < fetched && fetched < weapon.end(), "$weapon")
-            for (tick in 0..total) {
-                val frame = film[tick]
-                assertEquals(1, listOfNotNull(frame.oldBox, frame.newBox).size, "$weapon shows one box on tick $tick")
-            }
-            assertTrue((out until fetched).all { film[it].newBox == null && film[it].oldBox != well }, "$weapon")
-            assertTrue(gap(film[fetched - 1].oldBox!!, film[fetched].newBox!!) < PALM_LIMIT, "$weapon changes them at the pouch")
-            assertTrue(gap(film[total - 1].newBox!!, well) > 0.005, "$weapon is still open a tick before")
-            assertEquals(film[0], film[total + 20], "$weapon ends as it began")
+            assertTrue((fetched..total).all { film[it].box!!.fresh }, "$weapon")
+            assertTrue((1 until fetched).all { film[it].box!!.empty == (left == 0) }, "$weapon takes away what was in it")
+            assertTrue((fetched..total + 20).none { film[it].box!!.empty }, "$weapon brings a full one")
+            assertTrue(gap(film[total - 1].box!!.at, well) > 0.005, "$weapon is still open a tick before")
+            assertEquals(film[0].left, film[total + 20].left, "$weapon ends as it began")
+            assertEquals(well, film[total + 20].box!!.at, "$weapon")
         }
     }
 
     @Test
-    fun `Box · a box out of the gun is always in his left hand`() {
-        for (weapon in boxed) {
-            val film = film(weapon, 5)
-            val grabs = film.ticks.mapNotNull { tick ->
-                val box = film[tick].run { oldBox ?: newBox }!!
-                if (box == weapon.well()) null else film[tick].left - box
-            }
-            assertTrue(grabs.size > 20, "$weapon")
-            assertTrue(grabs.all { gap(it, grabs[0]) < 1e-9 }, "$weapon")
-            assertTrue(film.ticks.all { film[it].right == film[0].right }, "$weapon stays in his right hand")
+    fun `Box · he changes boxes with his palm at the pouch, wherever that is`() {
+        for (weapon in boxed) for (pouch in listOf(POUCH, Vec3(-0.18, -0.30, 0.10))) {
+            val film = film(weapon, 5, pouch = pouch)
+            val fetched = film.ticks.first { film[it].box!!.fresh }
+            for (tick in fetched - 1..fetched) assertTrue(gap(film[tick].left, pouch) < 0.02, "$weapon")
+        }
+    }
+
+    @Test
+    fun `Box · a box out of the gun is always in his left hand, also between ticks and after he gives up`() {
+        for (weapon in boxed) for (cut in listOf(null) + (2..reloadTicks(weapon))) {
+            val film = film(weapon, 5) { if (it == cut) Input(swap = weapon.other()) else Input(reload = it == 1) }
+            val upTo = if (cut == null) film.ticks else 1..cut + 10
+            film.checkBoxInHand(weapon, upTo, "$weapon given up on $cut")
+            assertTrue(upTo.all { film[it].right == film[0].right }, "$weapon stays in his right hand")
         }
     }
 
     @Test
     fun `Box · his palm never moves faster than a quick reach`() {
         for (weapon in boxed) for (cut in listOf(null) + (2..reloadTicks(weapon))) {
-            val film = film(weapon, 5) { if (it == cut) Input(swap = Slot.SIDE) else Input(reload = it == 1) }
+            val film = film(weapon, 5) { if (it == cut) Input(swap = weapon.other()) else Input(reload = it == 1) }
             val upTo = if (cut == null) film.ticks else 1..cut + 10
             val (metres, tick) = film.fastest(upTo)
             assertTrue(metres <= PALM_LIMIT, "$weapon given up on $cut goes $metres m on tick $tick")
@@ -74,12 +81,10 @@ class BoxTest {
     @Test
     fun `Box · a reload given up at any time puts one box back before the gun leaves his hand`() {
         for (weapon in boxed) for (cut in 2..reloadTicks(weapon)) {
-            val film = film(weapon, 5) { if (it == cut) Input(swap = Slot.SIDE) else Input(reload = it == 1) }
+            val film = film(weapon, 5) { if (it == cut) Input(swap = weapon.other()) else Input(reload = it == 1) }
             for (tick in cut..cut + 10) {
-                val boxes = film[tick].run { listOfNotNull(oldBox, newBox) }
-                assertEquals(1, boxes.size, "$weapon given up on $cut, tick $tick")
-                val last = film[tick - 1].run { assertNotNull(oldBox ?: newBox) }
-                assertTrue(gap(boxes[0], last) <= PALM_LIMIT, "$weapon given up on $cut jumps on $tick")
+                val (box, last) = listOf(tick, tick - 1).map { assertNotNull(film[it].box, "$weapon given up on $cut, tick $it").at }
+                assertTrue(gap(box, last) <= PALM_LIMIT, "$weapon given up on $cut jumps on $tick")
             }
             assertEquals(film[0], film[cut + 10], "$weapon given up on $cut")
         }
@@ -88,8 +93,8 @@ class BoxTest {
     @Test
     fun `Box · it slides straight in and out of the well, however the reload ends`() {
         for (weapon in boxed) for (cut in listOf(null) + (2..reloadTicks(weapon))) {
-            val film = film(weapon, 5) { if (it == cut) Input(swap = Slot.SIDE) else Input(reload = it == 1) }
-            film.checkBoxPath(weapon, depth = 0.06, if (cut == null) film.ticks else 1..cut + 10, "$weapon given up on $cut")
+            val film = film(weapon, 5) { if (it == cut) Input(swap = weapon.other()) else Input(reload = it == 1) }
+            film.checkBoxPath(weapon, depth = weapon.depth(), if (cut == null) film.ticks else 1..cut + 10, "$weapon given up on $cut")
         }
     }
 
@@ -104,6 +109,7 @@ class BoxTest {
             last?.let { before -> assertEquals(before, recent.hands(0.0), "A new tick starts where the last one ended") }
             val (from, half, to) = listOf(0.0, 0.5, 1.0).map { fraction -> assertNotNull(recent.hands(fraction)) }
             assertEquals(gap(from.left, to.left) / 2, gap(from.left, half.left), 1e-9)
+            assertEquals(gap(from.box!!.at, to.box!!.at) / 2, gap(from.box!!.at, half.box!!.at), 1e-9)
             last = recent.hands()
         }
     }

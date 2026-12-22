@@ -151,6 +151,11 @@ class SocketsTest {
         assertTrue(this[SMG].feed!!.x < -0.01, "The box sits on the left")
         assertEquals(this[SHOTGUN].support!!.at, this[SHOTGUN].bolt, "The pump is the support grip")
         assertTrue(this[SNIPER].bolt!!.x > 0.03, "The bolt handle stands out for the right hand")
+        assertTrue(this[SNIPER].feed!!.y > this[SNIPER].muzzle.y, "He puts each round in from above")
+        assertTrue(this[SHOTGUN].feed!!.y < this[SHOTGUN].muzzle.y - 0.02, "Shells go up into the tube from below")
+        assertTrue(this[SHOTGUN].feed!!.ahead < this[SHOTGUN].support!!.at.ahead - 0.1, "The port is behind the pump")
+        for (gun in listOf(INSAS, AK, CARBINE, DMR)) assertTrue(this[gun].feed!!.ahead in 0.08..0.16, "$gun has its box just ahead of the trigger")
+        assertTrue(abs(this[ROCKET].support!!.at.x) < 0.03, "Both hands are under the tube")
         assertTrue(this[LMG].feed!!.y > this[LMG].muzzle.y, "The belt lies under a cover on top")
     }
 }
