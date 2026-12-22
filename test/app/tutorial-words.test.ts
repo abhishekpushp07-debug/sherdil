@@ -20,3 +20,8 @@ test('tutorial: the first four enemy lines have three languages', () => {
 test('tutorial: every enemy kind has a counter line', () => {
   for (const kind of ENEMY_KINDS) checkWords(`foe.${kind}`, 59);
 });
+
+test('tutorial: the four lines have three languages', () => {
+  for (const key of ['tut.move', 'tut.josh', 'tut.cover', 'tut.red']) checkWords(key);
+  for (const kind of ENEMY_KINDS) checkWords(`foe.${kind}`);
+});

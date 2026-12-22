@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.19 [SOL] [T1] Keep seen prompts after a mission
 - [x] P028.20 [SOL] [T1] Slow time for the first warning
 - [x] P028.21 [SOL] [T1] Apply the time scale in the loop
-- [ ] P028.22 [SOL] [T1] Check the four lines in three languages
+- [x] P028.22 [SOL] [T1] Check the four lines in three languages (repaired)
 - [ ] P028.23 [SOL] [T2] Fit every prompt inside the panel
 - [ ] P028.24 [SOL] [T5] Play the first mission as a newcomer
 - [ ] P028.25 [SOL] [T2] Phase gate: converge phase 28
@@ -220,7 +220,7 @@ If stuck: The prompt age must use unscaled frame time, so pass dt before scaling
 ### P028.22  Check the four lines in three languages   [SOL] [T1]
 Goal:   A test proves the four tutorial lines exist in all three languages.
 Read:   src/core/data/strings.ts, src/app/tutorial.ts
-Change: test/app/tutorial.test.ts
+Change: test/app/tutorial-words.test.ts
 Do:     1. Write the test "tutorial: the four lines have three languages". 2. Check tut.move, tut.josh, tut.cover and tut.red in STRINGS. 3. Also check every PromptId except cards maps to a key that exists. 4. Assert no entry is empty.
 Check:  npm run test:one -- "tutorial: the four lines"
 Expect: 1 pass, 0 fail.
