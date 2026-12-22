@@ -730,3 +730,5 @@ P061.16 | wrong fact | Keep the full export comparison after intentional contact
 P061.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three samples and record all three p99 values.
 
 P061.21 | missing file | Record the explicit no-data outcome in specs/P061/playtest.md. Revisit after three phone results.
+
+P061.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-10-results.test.ts. Reuse mission fixtures and keep each named check independent.
