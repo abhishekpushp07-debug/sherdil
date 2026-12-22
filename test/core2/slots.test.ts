@@ -180,3 +180,21 @@ test('slots: swapping blocks fire until done', async () => {
   }
   assert.equal(insas.mag, 8);
 });
+
+test('slots: sidearm draw beats every long reload', async () => {
+  const { swapSeconds } = await import('../../src/core2/slots.ts');
+  const draw = swapSeconds(WEAPONS2.pistol.weight);
+  assert.equal(draw, 0.4);
+
+  const longGuns = Object.entries(WEAPONS2).filter(([, { cls }]) => cls !== 'melee' && cls !== 'pistol');
+  const ids = longGuns.map(([id]) => id).sort();
+  assert.equal(ids.length, 10);
+  assert.deepEqual(ids, ['ak', 'carbine', 'dmr', 'insas', 'lmg', 'rocket', 'shotgun', 'smg', 'sniper', 'ubgl']);
+
+  for (const [id, { reload }] of longGuns) {
+    assert.ok(draw < reload, `sidearm draw ${draw} s must beat ${id} reload ${reload} s`);
+  }
+  const shortest = Math.min(...longGuns.map(([, { reload }]) => reload));
+  assert.equal(shortest, 0.55);
+  assert.deepEqual(longGuns.filter(([, { reload }]) => reload === shortest).map(([id]) => id), ['shotgun']);
+});
