@@ -1,5 +1,7 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.tools.Bar
+import app.sherdil.rules.tools.armourPanels
 import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -741,5 +743,16 @@ class DamageTest {
         assertEquals(6, target(), "The nearer of the two")
         world.foes[0].pos = Vec2(30.0, 25.0)
         assertEquals(6, target(), "The other one comes closer, and he stays with his man")
+    }
+
+    @Test
+    fun `Damage · the armour picture shows what the rules left`() {
+        val (before, after, broken) = armourPanels()
+        assertEquals(listOf(Bar("Health", "100 of 100", 1.0), Bar("Vest 2", "170 of 170", 1.0), Bar("Helmet 1", "80 of 80", 1.0)), before.bars)
+        // At the standard difficulty the body takes 20 and the head 22. The vest keeps 8 of it and the helmet 6.6.
+        assertEquals(listOf("72.6 of 100", "162 of 170", "73.4 of 80"), after.bars.map { it.numbers })
+        for ((share, bar) in listOf(0.726, 162.0 / 170.0, 73.4 / 80.0).zip(after.bars)) assertEquals(share, bar.share ?: 0.0, 1e-9, bar.name)
+        assertEquals(Bar("Helmet", "broken", null), broken.bars[2])
+        assertEquals("162 of 170", broken.bars[1].numbers)
     }
 }
