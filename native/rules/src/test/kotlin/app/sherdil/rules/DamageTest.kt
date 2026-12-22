@@ -98,6 +98,57 @@ class DamageTest {
     }
 
     @Test
+    fun `Damage · durability drops by what it absorbs`() {
+        val world = duel()
+        val foe = world.foes[0]
+        foe.vest = ArmourLevel.ONE.newVest()
+        val seen = List(5) {
+            world.events.clear()
+            val before = foe.hp
+            applyHit(world, shot)
+            Triple(before - foe.hp, foe.vest?.left, world.events.filterIsInstance<Event.ArmourBroken>())
+        }
+        val broken = Event.ArmourBroken(who = 5, ArmourPiece.VEST)
+        assertEquals(listOf(70.0, 70.0, 70.0, 70.0, 100.0), seen.map { it.first })
+        assertEquals(listOf(90.0, 60.0, 30.0, null, null), seen.map { it.second })
+        assertEquals(listOf(emptyList(), emptyList(), emptyList(), listOf(broken), emptyList()), seen.map { it.third })
+
+        foe.vest = Armour(ArmourLevel.ONE, left = 10.0)
+        foe.hp = 1000.0
+        applyHit(world, shot)
+        assertEquals(910.0 to null, foe.hp to foe.vest, "The last hit is softened only by what was left")
+
+        // In binary, 0.8 less 0.7 less 0.1 is not quite zero. That dust is not a vest.
+        foe.vest = Armour(ArmourLevel.ONE, left = 0.8)
+        applyHit(world, shot.copy(damage = 0.7 / 0.3))
+        applyHit(world, shot.copy(damage = 0.1 / 0.3))
+        assertEquals(null, foe.vest)
+    }
+
+    @Test
+    fun `Damage · a killing hit breaks the vest before the kill`() {
+        val world = duel(hp = 1.0)
+        world.foes[0].vest = Armour(ArmourLevel.ONE, left = 1.0)
+        applyHit(world, shot)
+        assertEquals(listOf("Hit", "ArmourBroken", "Kill"), world.events.map { it::class.simpleName })
+    }
+
+    @Test
+    fun `Damage · impossible armour is a problem in the world`() {
+        for (left in listOf(0.0, -1.0, 120.5, Double.NaN, Double.POSITIVE_INFINITY)) {
+            val world = duel()
+            world.foes[0].vest = Armour(ArmourLevel.ONE, left)
+            assertEquals("Foe 5 has an impossible vest", world.problem(), "$left")
+        }
+        val world = duel()
+        world.soldier.vest = ArmourLevel.ONE.newVest()
+        assertEquals(null, world.problem())
+        // A helmet lasts less long than a vest of the same level.
+        world.soldier.helmet = ArmourLevel.ONE.newVest()
+        assertEquals("Soldier has an impossible helmet", world.problem())
+    }
+
+    @Test
     fun `Damage · a hit reports the health really lost`() {
         val world = duel(hp = 30.0)
         world.soldier.aim.target = 5

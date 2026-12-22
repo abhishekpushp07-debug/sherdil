@@ -307,6 +307,7 @@ interface Event {
         val distance get() = distance(from, at)
     }
 
+    data class ArmourBroken(val who: Long, val piece: ArmourPiece) : Event
     data class Miss(val who: Long, val weapon: Weapon, val target: Long, val at: Vec2) : Event
     data class Kill(val who: Long?, val weapon: Weapon?, val target: Long, val at: Vec2) : Event
 

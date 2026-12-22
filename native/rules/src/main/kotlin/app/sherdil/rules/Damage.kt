@@ -42,6 +42,10 @@ fun applyHit(world: World, hit: Hit) {
     world.events += Event.Hit(
         hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
     )
+    if (worn != null) {
+        target.vest = worn.after(absorbed)
+        if (target.vest == null) world.events += Event.ArmourBroken(target.id, ArmourPiece.VEST)
+    }
     if (target.hp > 0.0) return
     world.events += Event.Kill(hit.by, hit.weapon, target.id, target.pos)
     forget(world, target.id)
