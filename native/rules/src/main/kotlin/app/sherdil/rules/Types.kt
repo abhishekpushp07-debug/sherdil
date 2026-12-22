@@ -271,9 +271,12 @@ class Civilian(val id: Long, var pos: Vec2) {
     }
 }
 
-/** A thing on the ground. A gun keeps its rounds and its serial there. */
-class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null) {
-    fun copy() = Item(id, itemId, pos, count, gun?.copy())
+/**
+ * A thing on the ground. A gun keeps its rounds and its serial there.
+ * A vest or a helmet that was worn keeps the durability it has left. Null means it is new.
+ */
+class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null, val left: Double? = null) {
+    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left)
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
@@ -281,6 +284,7 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
         add(pos)
         add(count)
         addOptional(gun) { it.digest(this) }
+        addOptional(left) { add(it) }
     }
 }
 
@@ -390,6 +394,7 @@ interface Event {
     data class ReloadCancelled(val weapon: Weapon) : Event
 
     data class Picked(val itemId: String, val count: Int) : Event
+    data class Dropped(val itemId: String, val count: Int) : Event
     data class PackRefused(val itemId: String, val reason: Refusal) : Event
 }
 

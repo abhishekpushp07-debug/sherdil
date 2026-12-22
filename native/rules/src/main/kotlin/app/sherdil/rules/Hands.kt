@@ -144,7 +144,7 @@ fun dropGun(world: World): Boolean {
     val soldier = world.soldier
     val gun = soldier.gun ?: return false
     if (soldier.hp <= 0.0 || !freeHands(world)) return false
-    world.addItem(gun.weapon.id, soldier.pos, gun = gun)
+    putDown(world, gun.weapon.id, gun = gun)
     soldier[soldier.hand] = null
     soldier.hand = Slot.entries.first { it == Slot.KHUKRI || soldier[it] != null }
     soldier.aim.unsettle()
@@ -166,8 +166,9 @@ fun takeGun(world: World, item: Item): Boolean {
     if (slot == soldier.hand && !freeHands(world)) return false
 
     world.items -= item
-    soldier[slot]?.let { world.addItem(it.weapon.id, item.pos, gun = it) }
+    soldier[slot]?.let { putDown(world, it.weapon.id, gun = it) }
     soldier[slot] = gun
+    world.events += Event.Picked(item.itemId, 1)
     if (slot == soldier.hand) soldier.aim.unsettle()
     return true
 }

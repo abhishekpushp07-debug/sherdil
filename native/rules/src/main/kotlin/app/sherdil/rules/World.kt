@@ -21,7 +21,7 @@ class World(
     val options: Options = Options(),
     val weather: Weather = Weather.CLEAR,
     lamps: List<Vec2> = emptyList(),
-    val terrain: Terrain = ZoneTerrain(zones.toList()),
+    val terrain: Terrain = ZoneTerrain(zones),
 ) {
     /** Completed ticks. */
     var tick = 0L
@@ -65,9 +65,9 @@ class World(
         return id
     }
 
-    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null): Long {
+    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null, left: Double? = null): Long {
         val id = nextId++
-        items += Item(id, itemId, pos, count, gun)
+        items += Item(id, itemId, pos, count, gun, left)
         return id
     }
 
