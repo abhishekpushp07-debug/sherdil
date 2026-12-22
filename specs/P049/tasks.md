@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.07 [SOL] [T1] Test it against rocks and wire (repaired)
 - [x] P049.26 [SOL] [T1] Anchor the shielded Commander during separation
 - [x] P049.08 [SOL] [T1] Test the crowd rule (repaired)
-- [ ] P049.09 [SOL] [T5] Make it readable without colour
+- [x] P049.09 [SOL] [T5] Make it readable without colour (repaired)
 - [ ] P049.10 [SOL] [T5] Check its sprite
 - [ ] P049.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P049.12 [SOL] [T1] Map its sounds
@@ -104,9 +104,9 @@ If stuck: Separation moves each of a pair by half the overlap per tick; two enem
 ### P049.09  Make it readable without colour   [SOL] [T5]
 Goal:   A player who cannot tell red from green can still see what the Boss Commander is and what it is about to do.
 Read:   src/render/draw.ts, design/animations.json
-Change: src/render/draw.ts
+Change: src/render/draw.ts, src/render/primitives.ts
 Do:     1. Find where the boss shield ring is drawn. 2. Draw the shield as a dashed ring 12 px outside him, 3 px wide, gone the tick the last bunker falls. 3. Change only drawing code in drawEnemy or drawWorld; the rules own the timing.
-Check:  LOOK: run node tools/shots.ts frames 28 10, open out/fig/frame_m10_6.jpg; the shielded boss has a dashed ring round him
+Check:  LOOK: run node tools/shots.ts frames 28 10, open out/fig/frame_m10_12.jpg; the shielded boss has a dashed ring round him
 Expect: The shielded boss has a dashed ring round him
 If stuck: Shape first, colour second: the cue must survive a grey screenshot.
 

@@ -413,3 +413,6 @@ P048.14 | wrong fact | The tip selector is in result-loss.ts and retains the sam
 
 P049.07 | wrong fact | An unshielded boss walks by design. Check both states.
 P049.08 | wrong fact | Check anchored separation while a bunker stands. Test both a single foot soldier and a crowd.
+
+P049.09 | missing file | was: src/render/draw.ts | now: src/render/draw.ts, src/render/primitives.ts. Use named cloth and cap colours for the unmarked Commander palette and a visible shield edge on snow.
+P049.09 | wrong fact | Frame 6 now points offscreen. Frame 12 shows the shield and frame 16 retains it with one bunker remaining.

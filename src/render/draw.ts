@@ -109,10 +109,10 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
         disc(c, 0, 0, r - 5, PAL.foeDark); box(c, r - 16, -9, 14, 18, PAL.ink); line(c, r - 6, 0, r + 22, 0, PAL.gun, 6);
         box(c, r + 14, -5, 8, 10, PAL.gun, PAL.ink, 2);
         break;
-      case 'boss': line(c, 6, 10, 34, 10, PAL.gun, 5); disc(c, 0, 0, r, '#5a3b2e', PAL.ink, 3); disc(c, 0, 0, r - 8, PAL.foe); disc(c, 4, 0, 11, '#7b1e1e', PAL.ink, 2); box(c, -18, -20, 9, 5, PAL.josh); box(c, -18, 15, 9, 5, PAL.josh); break;
+      case 'boss': line(c, 6, 10, 34, 10, PAL.gun, 5); disc(c, 0, 0, r, PAL.foeBoss, PAL.ink, 3); disc(c, 0, 0, r - 8, PAL.foe); disc(c, 4, 0, 11, PAL.foeBeret, PAL.ink, 2); box(c, -18, -20, 9, 5, PAL.josh); box(c, -18, 15, 9, 5, PAL.josh); break;
     }
   });
-  if (shielded) { c.setLineDash([6, 6]); disc(c, x, y, r + 12, 'rgba(255,255,255,0.0)', '#9fb3c8', 3); c.setLineDash([]); }
+  if (shielded) { c.setLineDash([6, 6]); disc(c, x, y, r + 12, 'transparent', PAL.foeShield, 3); c.setLineDash([]); }
   if (hpFrac < 1 && (kind === 'bunker' || kind === 'boss' || kind === 'bhaari' || kind === 'top')) {
     box(c, x - r, y - r - 12, r * 2, 5, 'rgba(0,0,0,0.45)'); box(c, x - r, y - r - 12, r * 2 * Math.max(0, hpFrac), 5, PAL.red);
   }
