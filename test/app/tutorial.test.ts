@@ -22,3 +22,15 @@ test('tutorial: a seen prompt never shows again', () => {
   const seen = tutStart(['tut.move', 'some.other.seen.id']);
   assert.equal(tutStep(seen, world, false, 0, triggers), seen);
 });
+
+test('tutorial: only one prompt shows at a time', () => {
+  const world = tutorialWorld();
+  const triggers: readonly PromptTrigger[] = [
+    { id: 'tut.red', when: () => true },
+    { id: 'tut.move', when: () => true },
+  ];
+  const first = tutStep(tutStart([]), world, false, 0, triggers);
+  assert.equal(first.active, 'tut.red');
+  assert.equal(tutStep(first, world, false, 0, triggers.slice(1)).active, 'tut.red');
+  assert.ok(!first.seen.includes('tut.move'));
+});

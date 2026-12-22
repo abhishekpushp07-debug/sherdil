@@ -26,6 +26,7 @@ export function tutStep(
   _dt: number,
   triggers: readonly PromptTrigger[] = defaultTriggers,
 ): TutState {
+  if (state.active !== null) return state;
   const next = triggers.find(({ id, when }) => !state.seen.includes(id) && when(world));
   return next ? { ...state, active: next.id, age: 0 } : state;
 }
