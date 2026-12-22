@@ -20,6 +20,17 @@
 - I9.4 | baseline (inferred, 22 Dec 2026)
 - I10.2 | baseline (inferred, 22 Dec 2026)
 
-## Verified by a local test
+## Verified locally
 
 - I10.4 | test "soak: an hour of random input never breaks the world". `npm run test:one -- "soak: an hour of random input never breaks the world"` passed. On `range`, 108,000 ticks at 30 Hz covered one simulated hour across multiple seeds, with 3,600 scheduled validity checks. [Test source](../../test/core2/soak.test.ts)
+- C3.3 | The stance tests confirmed eight ticks for the 0.25 s crouch design, rounded up to 8/30 s at 30 Hz, and eighteen ticks for 0.6 s prone changes. `npm run watch -- stance 5` generated the 150-frame `out/watch/stance.mp4` reviewed in S003.22. [Movement tests](../../test/core2/move.test.ts) · [WATCH evidence](../../specs/S003/evidence.md)
+
+## S003 partial evidence
+
+### B6.1 · Sprint and refill are tested in the live simulation, and roll and climb costs are tested with action fixtures. Playable roll and climb movement is pending. [Stamina tests](../../test/core2/stamina.test.ts)
+
+### B6.2 · Exhaustion blocks live sprint for 45 ticks and the roll eligibility check rejects a locked soldier. Playable rolling still needs to use that check. [Stamina tests](../../test/core2/stamina.test.ts)
+
+### B6.3 · Applying heavy and overload flags raises all three stamina costs in tests. Equipment still needs to supply those flags. [Stamina tests](../../test/core2/stamina.test.ts)
+
+### C3.1 · Stance speeds and footstep radii are exercised in the simulation. The distinct visibility and accuracy values are tested as data and still need to be applied by those systems. [Movement tests](../../test/core2/move.test.ts)

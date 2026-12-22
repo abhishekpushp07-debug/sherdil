@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # S003 Chalna, jhukna, letna, thakaan: tasks
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.22 [MAX] [T5] Watch the stance change
 - [x] S003.23 [STD] [T4] Keep movement within budget
 - [x] S003.24 [STD] [T3] Re-record golden runs on purpose
-- [ ] S003.25 [STD] [T2] Phase gate: Chalna, jhukna, letna, thakaan
+- [x] S003.25 [STD] [T2] Phase gate: Chalna, jhukna, letna, thakaan
 
 ### S003.01  Give each stance its numbers   [STD] [T1]
 Goal:   Stand, crouch and prone each have their own speed, noise, visibility and accuracy numbers in data.
