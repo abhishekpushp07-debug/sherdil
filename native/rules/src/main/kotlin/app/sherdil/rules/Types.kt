@@ -11,6 +11,11 @@ sealed interface Shape {
 
     /** x and y are the north-west corner. */
     data class Box(val x: Double, val y: Double, val w: Double, val h: Double) : Shape
+
+    fun digest(into: Digest) = when (this) {
+        is Circle -> into.addAll(listOf(x, y, r)) { add(it) }
+        is Box -> into.addAll(listOf(x, y, w, h)) { add(it) }
+    }
 }
 
 enum class Stance { STAND, CROUCH, PRONE }
@@ -179,6 +184,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
 enum class Posture { OPEN, PEEK, SHIELD }
 
 sealed interface Routine {
+    fun copy() = if (this is Patrol) Patrol(points.toList()) else this
+
     data object Stand : Routine
     data class Patrol(val points: List<Vec2>) : Routine
 }
@@ -203,7 +210,10 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
         add(surrendered)
         when (routine) {
             Routine.Stand -> add(0)
-            is Routine.Patrol -> addAll(routine.points) { add(it) }
+            is Routine.Patrol -> {
+                add(1)
+                addAll(routine.points) { add(it) }
+            }
         }
     }
 }
@@ -233,9 +243,10 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
 class Cover(val id: Long, val kind: CoverKind, val shape: Shape, var hp: Double) {
     fun copy() = Cover(id, kind, shape, hp)
 
-    /** The shape never changes, so the id and the health say everything. */
     internal fun digest(into: Digest) = with(into) {
         add(id)
+        add(kind)
+        shape.digest(this)
         add(hp)
     }
 }
@@ -243,7 +254,13 @@ class Cover(val id: Long, val kind: CoverKind, val shape: Shape, var hp: Double)
 enum class Surface { GROUND, SNOW, WOOD, GRASS }
 
 /** A patch of map with its surface and its height above sea level in metres. */
-data class Zone(val shape: Shape, val surface: Surface, val ground: Double)
+data class Zone(val shape: Shape, val surface: Surface, val ground: Double) {
+    internal fun digest(into: Digest) = with(into) {
+        shape.digest(this)
+        add(surface)
+        add(ground)
+    }
+}
 
 /** One tick of player intent. mx points east, my points south, each from -1 to 1. */
 data class Input(
