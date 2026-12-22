@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S003.27 [STD] [T2] Carry both stance endpoints in the typed event and its fixtures
 - [x] S003.18 [STD] [T1] Announce stance and tiredness
 - [x] S003.19 [STD] [T1] Keep replays true to movement
-- [ ] S003.20 [STD] [T1] Run a figure of eight
+- [x] S003.20 [STD] [T1] Run a figure of eight
 - [ ] S003.21 [MAX] [T1] Pose the soldier crouched and prone
 - [ ] S003.22 [MAX] [T5] Watch the stance change
 - [ ] S003.23 [STD] [T4] Keep movement within budget

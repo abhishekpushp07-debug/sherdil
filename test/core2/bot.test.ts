@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Bot2 } from '../../src/core2/bot2.ts';
 import { SCENARIOS } from '../../src/core2/scenarios/index.ts';
 import { step2 } from '../../src/core2/step.ts';
 import type { Input2, World2 } from '../../src/core2/types.ts';
@@ -132,4 +133,69 @@ test('bot: random bot is seeded and keeps the world valid', async () => {
     assert.match(worldProblem(broken) ?? '', problem);
     assert.deepEqual(broken, original);
   }
+});
+
+test('bot: figure of eight comes back to the start', async () => {
+  const { NEUTRAL, botByName, figureEightBot } = await import('../../src/core2/bot2.ts');
+  const scenario = { ...SCENARIOS.range(), cover: [], items: [], foes: [] };
+  const start = { x: 29, y: 53 };
+  function trace(bot: Bot2) {
+    const world = createWorld2(scenario, 7);
+    world.soldier.pos = { ...start };
+    const path = [{ ...start }];
+    for (let tick = 0; tick < 900; tick++) {
+      const input = bot(world);
+      assert.deepEqual(bot(world), input);
+      step2(world, input);
+      if (input.mx === 0 && input.my === 0) {
+        assert.deepEqual(input, NEUTRAL);
+        assert.equal(world.soldier.gait, 'still');
+        return path;
+      }
+      assert.equal(world.soldier.gait, 'run');
+      path.push({ ...world.soldier.pos });
+    }
+    assert.fail('Figure eight did not finish');
+  }
+
+  const bot = figureEightBot();
+  const path = trace(bot);
+  assert.deepEqual(trace(bot), path);
+  const registered = botByName('figure8');
+  assert.ok(registered);
+  assert.deepEqual(trace(registered), path);
+
+  const far = path.findIndex(({ x }) => Math.abs(x - start.x) > 15);
+  const firstFarPoint = path[far];
+  assert.ok(firstFarPoint);
+  const firstSide = Math.sign(firstFarPoint.x - start.x);
+  assert.ok(path.some(({ x }) => (start.x - x) * firstSide > 15));
+  const crossover = path.findIndex(({ x }, i) => i > far && Math.sign(x - start.x) === -firstSide);
+  const centrePoint = path[crossover];
+  const end = path.at(-1);
+  assert.ok(centrePoint && end);
+  assert.ok(Math.hypot(centrePoint.x - start.x, centrePoint.y - start.y) < 1);
+  assert.ok(Math.hypot(end.x - start.x, end.y - start.y) < 1);
+
+  const turns = [path.slice(0, crossover + 1), path.slice(crossover)].map((loop, i) => {
+    const centerX = start.x + 8 * firstSide * (i === 0 ? 1 : -1);
+    let previous = loop[0];
+    assert.ok(previous);
+    let distance = 0;
+    let turning = 0;
+    for (const point of loop) {
+      const x = point.x - centerX;
+      const y = point.y - start.y;
+      const prevX = previous.x - centerX;
+      const prevY = previous.y - start.y;
+      assert.ok(Math.abs(Math.hypot(x, y) - 8) < 0.5);
+      distance += Math.hypot(x - prevX, y - prevY);
+      turning += Math.atan2(prevX * y - prevY * x, prevX * x + prevY * y);
+      previous = point;
+    }
+    assert.ok(Math.abs(distance - 16 * Math.PI) < 2);
+    assert.ok(Math.abs(Math.abs(turning) - 2 * Math.PI) < 0.15);
+    return Math.sign(turning);
+  });
+  assert.notEqual(turns[0], turns[1]);
 });

@@ -1,6 +1,6 @@
 import { pick, rndInt, rndRange, rngNew } from '../core/rng.ts';
 import { DT2 } from './data/index.ts';
-import type { Input2, World2 } from './types.ts';
+import type { Input2, Vec2, World2 } from './types.ts';
 
 export type Bot2 = (world: World2) => Input2;
 
@@ -46,6 +46,40 @@ export function randomBot(seed: number): Bot2 {
   };
 }
 
+export function figureEightBot(): Bot2 {
+  const radius = 8;
+  const reach = 0.5;
+  const segments = 24;
+  const waypoints: Vec2[] = [];
+  for (const side of [-1, 1]) {
+    for (let point = 1; point <= segments; point++) {
+      const angle = point * 2 * Math.PI / segments;
+      waypoints.push({ x: side * radius * (1 - Math.cos(angle)), y: radius * Math.sin(angle) });
+    }
+  }
+
+  const routes = new WeakMap<World2, { origin: Vec2; next: number }>();
+  return (world) => {
+    const { pos } = world.soldier;
+    let route = routes.get(world);
+    if (!route) {
+      route = { origin: { ...pos }, next: 0 };
+      routes.set(world, route);
+    }
+
+    for (;;) {
+      const target = waypoints[route.next];
+      if (!target) return idleBot(world);
+      const dx = route.origin.x + target.x - pos.x;
+      const dy = route.origin.y + target.y - pos.y;
+      const remaining = Math.sqrt(dx * dx + dy * dy);
+      if (remaining > reach) return { ...NEUTRAL, mx: dx / remaining, my: dy / remaining };
+      route.next += 1;
+    }
+  };
+}
+
 export function botByName(name: string): Bot2 | null {
+  if (name === 'figure8') return figureEightBot();
   return name === 'idle' || name === 'main' ? idleBot : null;
 }
