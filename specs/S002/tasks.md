@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.21 [STD] [T1] Build a crowd for timing
 - [x] S002.22 [STD] [T4] Hold the step budget
 - [x] S002.23 [STD] [T1] Add a seeded random test player
-- [ ] S002.24 [STD] [T1] Soak the core for an hour
+- [x] S002.24 [STD] [T1] Soak the core for an hour
 - [ ] S002.25 [STD] [T2] Phase gate: Naye niyam ka dhaancha
 
 ### S002.01  Define the core2 types   [MAX] [T2]
