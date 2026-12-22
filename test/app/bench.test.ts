@@ -127,3 +127,11 @@ test('bench: stress keeps the crowd', t => {
   assert.equal(result.times.length, 30);
   assert.equal(reads, 60);
 });
+
+test('bench: only boss respects its requested load after warm-up', () => {
+  for (const count of [1, 12]) {
+    const result = benchRun(parseArgs(['1', '1', '--only', 'boss', '--count', String(count)]));
+    assert.equal(result.peakEnemies, count);
+    assert.equal(result.times.length, 30);
+  }
+});

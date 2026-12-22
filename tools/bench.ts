@@ -95,7 +95,7 @@ export function benchRun(a: BenchArgs): {
 } {
   const base = a.stress ? ENDLESS : missionById(a.mission);
   const m: MissionDef = a.only === null ? base
-    : { ...base, placed: [], maxAlive: a.count, waves: [{ from: 0, to: 99999, kind: a.only, every: 0.1, batch: 6, where: 'ring' }] };
+    : { ...base, placed: [], maxAlive: a.count, waves: a.only === 'boss' ? [] : [{ from: 0, to: 99999, kind: a.only, every: 0.1, batch: 6, where: 'ring' }] };
   const loadout = expectedLoadout(base.id);
   const times: number[] = [];
   let runs = 0, played = 0, peakShots = 0;
@@ -116,6 +116,12 @@ export function benchRun(a: BenchArgs): {
       if (playing && a.stress) {
         topUpStress(w, a.only ?? 'sipahi');
         recordPeaks(w); // Measure the actual input load before collisions and expiry.
+      }
+      // A campaign boss wave ignores maxAlive by design. Fill this isolated
+      // load before timing so --count remains an actual ceiling.
+      if (playing && !a.stress && a.only === 'boss') {
+        while (w.enemies.length < a.count) spawn(w, 'boss', stressPoint(w, w.nextId), 0, false);
+        recordPeaks(w);
       }
       const input = botInput(w);
       if (playing && played >= warmup) {

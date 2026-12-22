@@ -21,6 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P049.16 [SOL] [T1] Check the medals that count it
 - [x] P049.17 [SOL] [T1] Test where it appears
 - [x] P049.18 [SOL] [T1] Test that the bot avoids it
+- [x] P049.28 [SOL] [T1] Bound the Commander benchmark
 - [ ] P049.19 [ASTRA] [T5] Bench two hundred of them
 - [ ] P049.20 [SOL] [T1] Test its name is short enough
 - [ ] P049.21 [SOL] [T1] Check its health table
@@ -261,4 +262,13 @@ Change: src/core/foes.ts, test/rules/shield-anchor.test.ts
 Do:     Test both pair orders, equal pushes elsewhere and release after the last bunker.
 Check:  npm run test:one -- "boss: shield anchors"
 Expect: One pass and zero failures
+If stuck: Keep the same indicators in both game views.
+
+### P049.28  Bound the Commander benchmark   [SOL] [T1]
+Goal:   Measure the requested count even though campaign bosses ignore wave limits.
+Read:   tools/bench.ts, test/app/bench.test.ts
+Change: tools/bench.ts, test/app/bench.test.ts
+Do:     Drive the isolated Commander load directly, leaving campaign waves intact. Exercise the cap below and above one batch.
+Check:  npm run test:one -- "bench: only boss"
+Expect: Both isolated loads reach exactly their requested counts.
 If stuck: Keep the same indicators in both game views.
