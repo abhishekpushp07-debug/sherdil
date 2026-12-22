@@ -8,6 +8,8 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.03 [STD] [T1] Carry a counted reserve
 - [x] S006.27 [STD] [T1] Define base carry capacity and reserve weight
 - [x] S006.04 [STD] [T1] Weigh the carried rounds
+- [x] S006.28 [STD] [T1] Initialize independent weapon slots and magazines
+- [ ] S006.29 [STD] [T1] Verify the loaded default gun in the busy-hands fixture
 - [ ] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri
 - [ ] S006.06 [STD] [T1] Spend rounds from the magazine
 - [ ] S006.07 [STD] [T1] Swap by weapon weight
@@ -289,4 +291,22 @@ Read:   design2/gear.json, src/core2/data/index.ts, src/core2/ammo.ts
 Change: src/core2/data/index.ts, src/core2/ammo.ts, test/core2/ammo.test.ts
 Do:     1. Test the 75 capacity against the no-pack design value. 2. Test reserve weight for all seven calibres, missing and mixed stock, and ignore loaded rounds and weapon weight. 3. Keep the calculation stable at the table's precision without mutating inventory. Step integration belongs to S006.04.
 Check:  npm run test:one -- "ammo: base capacity and reserve weight follow the design"
+Expect: 1 pass, 0 fail
+
+### S006.28  Initialize independent weapon slots and magazines   [STD] [T1]
+Supplement before S006.05. No separate scorecard credit.
+Goal:   A new world owns its four-slot state and its loaded firearms.
+Read:   src/core2/types.ts, src/core2/world.ts, src/core2/data/weapons.ts, test/core2/world.test.ts
+Change: src/core2/slots.ts, src/core2/types.ts, src/core2/world.ts, test/core2/world.test.ts
+Do:     1. Extend the exact world fixture to verify slot positions, authored magazines, and independence across worlds. 2. Initialize an INSAS in long0 and a stowed pistol in side. Keep the held slot empty in stowed. 3. Represent the permanent khukri slot without a firearm or fire mode. Keep bare test and diagnostic soldiers compatible. Slot manipulation belongs to S006.05.
+Check:  npm run test:one -- "world: createWorld2 places the scenario"
+Expect: 1 pass, 0 fail
+
+### S006.29  Verify the loaded default gun in the busy-hands fixture   [STD] [T1]
+Supplement before S006.05. No separate scorecard credit.
+Goal:   The busy-hands fixture verifies the exact initial gun including its loaded magazine.
+Read:   test/core2/fire.test.ts, src/core2/slots.ts
+Change: test/core2/fire.test.ts
+Do:     Run the existing busy-hands test first. Include the authored INSAS magazine in its exact default gun comparison, and verify mutation of one world's gun leaves the other world's gun unchanged. Keep unarmed, ready and busy-hands assertions intact.
+Check:  npm run test:one -- "fire: busy hands cannot fire"
 Expect: 1 pass, 0 fail

@@ -33,7 +33,12 @@ test('world: createWorld2 places the scenario', async () => {
   assert.deepEqual(world.size, scenario.size);
   assert.deepEqual(world.soldier, {
     id: 0, pos: scenario.soldier, hp: 100, facing: 0, stance: 'stand', stamina: 100, lockTicks: 0,
-    gun: { id: 'insas', mode: 'burst', bloom: 0, cooldown: 0 },
+    gun: { id: 'insas', mode: 'burst', bloom: 0, cooldown: 0, mag: 20 },
+    hand: 'long0',
+    stowed: {
+      long0: null, long1: null, khukri: null,
+      side: { id: 'pistol', mode: 'single', bloom: 0, cooldown: 0, mag: 13 },
+    },
     aim: { target: null, settle: 0 },
     ammo: { '9mm': 26, '5.56': 90, '7.62': 0, '12b': 0, '.338': 0, '40mm': 0, '84mm': 0 },
   });
@@ -62,7 +67,13 @@ test('world: createWorld2 places the scenario', async () => {
   world.soldier.pos.y = 109;
   world.soldier.stamina = 40;
   world.soldier.lockTicks = 3;
-  const { ammo } = world.soldier;
+  const { ammo, gun, stowed } = world.soldier;
+  assert.ok(gun && stowed?.side && repeat.soldier.gun && repeat.soldier.stowed?.side);
+  assert.notEqual(gun, repeat.soldier.gun);
+  assert.notEqual(stowed, repeat.soldier.stowed);
+  assert.notEqual(stowed.side, repeat.soldier.stowed.side);
+  gun.mag = 15;
+  stowed.side.mag = 3;
   assert.ok(ammo && repeat.soldier.ammo);
   assert.notEqual(ammo, repeat.soldier.ammo);
   ammo['5.56'] = 40;
@@ -75,6 +86,8 @@ test('world: createWorld2 places the scenario', async () => {
   assert.equal(JSON.stringify(scenario), scenarioBefore);
   assert.equal(repeat.soldier.stamina, 100);
   assert.equal(repeat.soldier.lockTicks, 0);
+  assert.equal(repeat.soldier.gun.mag, 20);
+  assert.equal(repeat.soldier.stowed.side.mag, 13);
   assert.equal(repeat.soldier.ammo['5.56'], 90);
   assert.equal(repeat.soldier.ammo['12b'], 0);
   assert.equal(createWorld2(scenario, 7).soldier.ammo?.['5.56'], 90);

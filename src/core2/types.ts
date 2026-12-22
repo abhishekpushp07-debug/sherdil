@@ -18,6 +18,20 @@ type Actor = {
   /** Movement in metres per second, when supplied by the actor's movement system. */
   vel?: Vec2;
 };
+export type Gun2 = {
+  id: WeaponId2;
+  mode: FireMode2;
+  bloom: number;
+  cooldown: number;
+  mag?: number;
+  bloomIdleTicks?: number;
+  burstShots?: number;
+  shotsFired?: number;
+};
+
+export type Slot2 = 'long0' | 'long1' | 'side' | 'khukri';
+export type Stowed2 = Record<Exclude<Slot2, 'khukri'>, Gun2 | null> & { khukri: null };
+
 export type Soldier = Actor & {
   gait?: 'still' | 'walk' | 'run' | 'sprint';
   stamina?: number;
@@ -34,15 +48,9 @@ export type Soldier = Actor & {
   tapped?: { id: Foe['id']; hiddenTicks: number } | null;
   lastAimTap?: Input2['tap'];
   ammo?: Record<Cal, number>;
-  gun?: {
-    id: WeaponId2;
-    mode: FireMode2;
-    bloom: number;
-    cooldown: number;
-    bloomIdleTicks?: number;
-    burstShots?: number;
-    shotsFired?: number;
-  } | null;
+  gun?: Gun2 | null;
+  hand?: Slot2;
+  stowed?: Stowed2;
   aim?: {
     target: Foe['id'] | null;
     settle: number;
