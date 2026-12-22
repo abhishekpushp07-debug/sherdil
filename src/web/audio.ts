@@ -309,9 +309,7 @@ function emit(sound: FieldSound | Tone, interactive = false, volume = 1): boolea
   return false;
 }
 
-export function heartbeat(low: boolean, tick: number): boolean {
-  return low && tick > 0 && tick % 30 === 0;
-}
+export { heartbeat } from '../audio/sfx.ts';
 
 export function play(name: string, volume = 1): void {
   const sound = isFieldSound(name) ? name : Object.hasOwn(SFX, name) ? SFX[name] : undefined;

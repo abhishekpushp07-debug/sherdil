@@ -223,3 +223,7 @@ export function loudness(distance: number): number {
   if (!(distance > 500)) return 1;
   return Math.max(0.25, 1 - 0.75 * (distance - 500) / 700);
 }
+
+export function heartbeat(low: boolean, tick: number): boolean {
+  return low && tick > 0 && tick % 30 === 0;
+}
