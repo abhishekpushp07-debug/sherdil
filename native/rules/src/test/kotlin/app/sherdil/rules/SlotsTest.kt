@@ -192,6 +192,8 @@ class SlotsTest {
         ranDry { it.foes[0].pos = Vec2(30.0, 1.0) }.assertDraws("A foe in sight counts even beyond the pistol's 30 metres")
         lastRoundKills { it.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)) }.assertDraws("The last round killed one foe and another is in sight")
         ranDry(Input(swap = Slot.LONG0)).assertDraws("He asks for the gun he already holds")
+        ranDry(Input(swap = Slot.LONG1)).assertDraws("A held button that swaps nothing is no choice")
+        ranDry(Input(reload = true)) { it.soldier.ammo.take(Calibre.MM556, 90) }.assertStays("He asks for a reload, even one he has no rounds for")
 
         ranDry(options = Options(autoSidearm = false)).assertStays("The setting is off")
         lastRoundKills().assertStays("The last round killed the only foe")

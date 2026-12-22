@@ -129,8 +129,7 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
 /** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is still someone to shoot. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
-    val elsewhere = world.controls.swap.let { it != null && it != soldier.hand }
-    if (!world.options.autoSidearm || world.controls.holdFire || elsewhere || world.controls.reload) return
+    if (!world.options.autoSidearm || world.controls.holdFire || world.controls.reload) return
     val gun = soldier.gun ?: return
     if (soldier.hand == Slot.SIDE || soldier.action != null || Event.Dry(gun.weapon) !in world.events) return
     if ((soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
