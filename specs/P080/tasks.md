@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P080.01 [SOL] [T1] Turn the shop table into one item list
+- [x] P080.01 [SOL] [T1] Turn the shop table into one item list
 - [ ] P080.02 [SOL] [T1] Count stars and name each item state
 - [ ] P080.03 [SOL] [T1] Add the shop words in three languages
 - [ ] P080.04 [SOL] [T1] Draw the shop header and tabs
