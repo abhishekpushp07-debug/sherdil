@@ -47,11 +47,20 @@ function goggles({ detail, lathe, loft, tube }: Tailor, head: Bone) {
   }
 }
 
+function stripe({ detail, tape }: Tailor, head: Bone) {
+  const steps = detail ? 16 : 10, line: Point[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const a = (k/steps-.5)*Math.PI;
+    line.push([0,.192+.109*Math.cos(a),-.151*Math.sin(a)]);
+  }
+  tape(head,0xe3b954,line,[-.046,0,0]);
+}
+
 // Trade covered sections of the dome for the visible attachments. In the
 // squad silhouette the identification band already hides the lower third.
 export function crown(cut: Tailor, head: Bone, tint: number, style: HelmetId = 'standard') {
   const { detail, loft } = cut;
-  const snow = style === 'snowcover', fitted = style === 'net' || snow || style === 'goggles';
+  const snow = style === 'snowcover', fitted = style !== 'standard';
   const colour = snow ? 0xf5f8f8 : tint;
   if (detail) {
     const steps = fitted ? 7 : 9;
@@ -69,6 +78,7 @@ export function crown(cut: Tailor, head: Bone, tint: number, style: HelmetId = '
       [.235,.111,.136],[.26,.095,.118],[.281,.071,.087],[.296,.037,.045],[.299,0,0]],.93,true,12);
   }
   if (style === 'net') net(cut,head);
+  if (style === 'stripe') stripe(cut,head);
   if (style === 'goggles') goggles(cut,head);
   if (snow) {
     // A folded lip peeks out just above the elastic. Use undyed canvas

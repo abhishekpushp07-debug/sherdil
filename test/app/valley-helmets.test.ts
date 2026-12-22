@@ -117,3 +117,13 @@ test('valley helmets: two recessed glacier lenses stow above eye level', () => {
     }
   }
 });
+
+test('valley helmets: one ochre tape runs from brow to nape', () => {
+  for (const detail of [true, false]) {
+    const points = crown('stripe', detail);
+    const tape = points.filter(p => p.u > .875 && (p.tint >> 16) > 210 && (p.tint & 255) < 120);
+    assert.ok(tape.some(p => p.z > .14) && tape.some(p => p.z < -.14));
+    assert.ok(tape.some(p => p.y > .298));
+    assert.ok(tape.every(p => Math.abs(p.x) < .025));
+  }
+});
