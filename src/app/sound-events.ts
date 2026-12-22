@@ -118,6 +118,19 @@ function watchDanger(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]):
 
 const WALK_TICKS_PER_SOUND = 0.35 / DT;
 
+function droneCue(w: Readonly<World>): SoundCue | null {
+  let nearest: Enemy | undefined;
+  let limit = 300 * 300;
+  for (const enemy of w.enemies) {
+    if (enemy.kind !== 'drone' || enemy.hp <= 0) continue;
+    const distance = dist2(w.p.pos, enemy.pos);
+    if (distance > limit || (nearest && distance === limit)) continue;
+    nearest = enemy;
+    limit = distance;
+  }
+  return nearest ? { name: 'drone', pos: { ...nearest.pos } } : null;
+}
+
 function watchProgress(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]): void {
   if (memory.status === 'choosing' && w.status === 'playing') cues.push({ name: 'card' });
   memory.status = w.status;
@@ -140,6 +153,11 @@ function watchProgress(memory: SoundMemory, w: Readonly<World>, cues: SoundCue[]
     if (name === 'gussa' || name === 'tiranga' || name === 'josh') continue;
     if (name === 'flare' && w.events.some(({ type }) => type === 'flare')) continue;
     cues.push({ name, pos: { ...p.pos } });
+  }
+
+  if (w.status === 'playing') {
+    const hum = droneCue(w);
+    if (hum) cues.push(hum);
   }
 
   const moved = p.pos.x !== memory.position.x || p.pos.y !== memory.position.y;

@@ -111,6 +111,26 @@ test('watch: gussa, josh and a chosen card', () => {
   }
 });
 
+test('watch: drone hums only within 300 px', () => {
+  const w = fresh();
+  const memory = watchNew(w);
+  const { x, y } = w.p.pos;
+  const far = spawn(w, 'drone', { x: x + 301, y }, 0, false);
+  const next = () => { w.tick++; return watch(memory, w); };
+  assert.deepEqual(next(), []);
+
+  far.pos.x = x + 300;
+  assert.deepEqual(next(), [{ name: 'drone', pos: far.pos }]);
+  assert.deepEqual(watch(memory, w), []);
+  const nearer = spawn(w, 'drone', { x: x + 100, y }, 0, false);
+  assert.deepEqual(next(), [{ name: 'drone', pos: nearer.pos }]);
+
+  nearer.hp = 0;
+  assert.deepEqual(next(), [{ name: 'drone', pos: far.pos }]);
+  far.pos.x++;
+  assert.deepEqual(next(), []);
+});
+
 test('watch: leak and shield sound once', () => {
   const w = createWorld(missionById(10), 1999, expectedLoadout(10));
   const memory = watchNew(w);

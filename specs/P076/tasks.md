@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P076.17 [SOL] [T1] Watch powers, josh, cards and footsteps
 - [x] P076.18 [ASTRA] [T1] Feed every tick into the new engine (repaired)
 - [x] P076.19 [SOL] [T1] Sound the buttons, stars and coins (repaired)
-- [ ] P076.20 [SOL] [T1] Loop the drone hum when it is close
+- [x] P076.20 [SOL] [T1] Loop the drone hum when it is close
 - [ ] P076.21 [SOL] [T1] Loop the wind during blizzard missions
 - [ ] P076.22 [SOL] [T1] Beat the low-health warning once a second
 - [ ] P076.23 [SOL] [T1] Prove every sound has a way to play
