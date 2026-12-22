@@ -9,23 +9,24 @@ import com.google.android.filament.SwapChain
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 
-internal class TrialRenderer(private val engine: Engine, assets: TrialAssets) {
-    private companion object {
-        const val TURN_NANOS = 8_000_000_000L
-    }
-
+internal class TrialRenderer(
+    private val engine: Engine,
+    assets: TrialAssets,
+    private val content: TrialScene = TriangleScene(),
+) {
     private val renderer = engine.createRenderer()
-    private val scene = engine.createScene()
+    private val scene = content.open(engine, assets)
     private val cameraId = engine.entityManager.create()
     private val camera = engine.createCamera(cameraId)
     private val view = engine.createView()
-    private val triangle = Triangle(engine, scene, assets)
-    private val corners = CornerTexture(engine, scene, assets)
     private val clock = TrialClock()
+    private var updates = 0L
+    private var draws = 0L
     private var warmupFence: Fence? = null
     private var warmedUp = false
 
     init {
+        Log.i("SherdilTrial", "scene=${content.id} open")
         // Raw RGBA for the default non-sRGB swap chain.
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
@@ -62,23 +63,17 @@ internal class TrialRenderer(private val engine: Engine, assets: TrialAssets) {
             warmedUp = true
         }
         if (!renderer.beginFrame(chain, frameTimeNanos)) return
-        val firstFrame = !clock.running
-        val before = clock.elapsedNanos
+        val firstActiveFrame = warmedUp && !clock.running
         if (warmedUp) clock.advance(frameTimeNanos)
-        val elapsedNanos = clock.elapsedNanos
-        val degrees = (360.0 * (elapsedNanos % TURN_NANOS) / TURN_NANOS).toFloat()
-        triangle.rotateClockwise(degrees)
-        renderer.render(view)
+        content.update(frameTimeNanos, clock.elapsedNanos, clock.ticks, firstActiveFrame)
+        if (++updates == 1L) Log.i("SherdilTrial", "scene=${content.id} update count=$updates")
+        content.draw(renderer, view)
+        if (++draws == 1L) Log.i("SherdilTrial", "scene=${content.id} draw count=$draws")
         renderer.endFrame()
         if (!warmedUp) {
             // Submit one static frame and keep cold shader compilation outside active time.
             warmupFence = engine.createFence()
             engine.flush()
-            return
-        }
-        if (firstFrame || (before < TURN_NANOS && elapsedNanos >= TURN_NANOS)) {
-            Log.i("SherdilTrial", "rotation frameNs=$frameTimeNanos activeNs=$elapsedNanos " +
-                "degrees=$degrees ticks=${clock.ticks}")
         }
     }
 
@@ -91,9 +86,8 @@ internal class TrialRenderer(private val engine: Engine, assets: TrialAssets) {
         releaseWarmupFence()
         engine.destroyRenderer(renderer)
         engine.destroyView(view)
-        corners.destroy()
-        triangle.destroy()
-        engine.destroyScene(scene)
+        content.close(engine, scene)
+        Log.i("SherdilTrial", "scene=${content.id} close updates=$updates draws=$draws")
         engine.destroyCameraComponent(cameraId)
         engine.entityManager.destroy(cameraId)
     }
