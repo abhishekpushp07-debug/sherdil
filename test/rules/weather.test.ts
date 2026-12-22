@@ -262,3 +262,21 @@ test('weather: march walks down and turns close', () => {
   assert.ok(!w.enemies.includes(exit));
   assert.equal(w.stats.kills, 0);
 });
+
+test('weather: march enemies come from far end', () => {
+  for (const id of [6, 16]) {
+    const w = fresh(id);
+    const seen = new Set<number>();
+    const end = Math.round(20 / DT);
+    while (w.tick < end && (w.status === 'playing' || w.status === 'choosing')) {
+      step(w, { mx: 0, my: 0, pick: w.status === 'choosing' ? 0 : -1 });
+      for (const enemy of w.enemies) {
+        if (enemy.fixed || seen.has(enemy.id)) continue;
+        assert.ok(Math.abs(enemy.pos.y - 20) <= 10, `mission ${id}: ${enemy.kind} at y=${enemy.pos.y}`);
+        seen.add(enemy.id);
+      }
+    }
+    assert.equal(w.tick, end);
+    assert.ok(seen.size > 0, `mission ${id}: no enemies arrived`);
+  }
+});
