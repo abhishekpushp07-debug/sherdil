@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { vision } from '../../src/core/combat.ts';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, assertSurvivalClock, worldWithoutWaves } from './mission-world.ts';
+import { assertFirstArrivals, assertMapFair, assertMissionRecord, assertSurvivalClock, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(5);
 
@@ -23,3 +23,5 @@ test('m5: weather', () => {
   w.goal.flare = 1;
   assert.equal(vision(w), 9999);
 });
+
+test('m5: first arrivals', () => assertFirstArrivals(mission));
