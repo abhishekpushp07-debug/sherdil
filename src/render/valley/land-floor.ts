@@ -122,7 +122,9 @@ export function scatter(width: number, depth: number): Mesh {
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }));
+  // Pebbles share vertices across their weathered edges. Grass blades still
+  // shade as individual faces because they do not share any vertices.
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, side: DoubleSide }));
   mesh.name = 'Scree and grass';
   return mesh;
 }
