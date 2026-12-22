@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P048 Enemy: Drone: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P048.22 [SOL] [T1] Run the izzat check
 - [x] P048.23 [SOL] [T5] Regenerate its picture
 - [x] P048.24 [SOL] [T5] Write the as-built note
-- [ ] P048.25 [SOL] [T2] Phase gate: Enemy: Drone
+- [x] P048.25 [SOL] [T2] Phase gate: Enemy: Drone
 
 ### P048.01  Check Drone numbers against the design   [SOL] [T1]
 Goal:   A test proves the Drone's numbers in the code equal the design table.
@@ -252,3 +254,7 @@ Do:     1. Open this phase's spec.md and, for each success line, name the test o
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If the gate runs a slow check, a file under src/core changed in this phase: make sure that was intended.
+
+## Phase evidence
+
+The numbers, three flight and arming tests and appearance list in test/rules/enemy-drone.test.ts cover missions 11, 13, 15–18 and 20. The overhead frame at tick 2703, a WebGL snow fixture and the 3D lamp test verify the centre light and ring. The two crouching gun crew now share one carriage mesh, covered by test/app/objects.test.ts.
