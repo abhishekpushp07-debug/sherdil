@@ -28,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P040.23 [SOL] [T1] Add a saathi mode to the range tool
 - [x] P040.24 [ASTRA] [T1] Compare measured damage with the table
 - [x] P040.27 [SOL] [T1] Verify the gunner shot count at every squad level
+- [x] P040.28 [SOL] [T1] Preserve long replay coverage when the boss falls earlier
 - [ ] P040.25 [SOL] [T2] Phase gate: the four saathi kinds
 
 ### P040.01  Test rifleman damage and rounds   [SOL] [T1]
@@ -278,5 +279,14 @@ Read:   test/app/card-values.test.ts
 Change: test/app/card-values.test.ts
 Do:     Include the expected count for multi-round volleys after damage. Preserve exact single-round, wait, range, healing and squad level expectations.
 Check:  npm run test:one -- "cards: saathi numbers"
+Expect: 1 pass, 0 fail
+If stuck: Keep the same indicators in both game views.
+
+### P040.28  Preserve long replay coverage when the boss falls earlier   [SOL] [T1]
+Goal:   Exercise a complete boss win and another run that exceeds 13500 ticks.
+Read:   test/app/replay.test.ts
+Change: test/app/replay.test.ts
+Do:     Verify both runs round trip under 20 KiB with exact fingerprints and keep the legacy format checks.
+Check:  npm run test:one -- "replay: short gaps preserve"
 Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.

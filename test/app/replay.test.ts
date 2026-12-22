@@ -409,14 +409,20 @@ test('replay: short gaps preserve old logs and the full boss run under 20 KiB', 
   // Code 1089 and the three-digit gap 2 from an earlier full-gap writer.
   const old = JSON.stringify({ ...log, entries: 'RBAAC' });
   assert.deepEqual(unpackLog(old), { kind: 'ok', log: { ...log, entries: [log.entries[0]] } });
-  const { log: boss, world } = recordBot(10, 1999);
-  const text = packLog(boss);
-  assert.equal(world.tick, 13500);
-  assert.ok(Buffer.byteLength(text) < 20480, String(text.length));
-  const read = unpackLog(text);
-  assert.equal(read.kind, 'ok');
-  assert.deepEqual(read.log, boss);
-  assert.equal(fingerprint(playLog(read.log)), fingerprint(world));
+  // Boosted volleys can now finish the boss before 13,500 ticks. Retain the
+  // complete boss replay and check a longer campaign run against the same cap.
+  for (const mission of [10, 19]) {
+    const { log: captured, world } = recordBot(mission, 1999);
+    assert.equal(world.status, 'won');
+    assert.equal(captured.end, world.tick);
+    if (mission === 19) assert.ok(world.tick >= 13500);
+    const text = packLog(captured);
+    assert.ok(Buffer.byteLength(text) < 20480, String(text.length));
+    const read = unpackLog(text);
+    assert.equal(read.kind, 'ok');
+    assert.deepEqual(read.log, captured);
+    assert.equal(fingerprint(playLog(read.log)), fingerprint(world));
+  }
   const digits = (JSON.parse(packed) as { entries: string }).entries;
   assert.equal(digits.length, 2 + 3 + 3 + 5);
   const cut = JSON.stringify({ ...log, entries: digits.slice(0, 4) });
