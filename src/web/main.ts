@@ -75,6 +75,7 @@ function layout(): void {
   canvas.style.width = width + 'px';
   canvas.style.height = height + 'px';
   c.setTransform(pixels.scale, 0, 0, pixels.scale, pixels.x, pixels.y);
+  c.imageSmoothingQuality = 'high';
   valley.layout(view.x, view.y, view.scale * VIEW.w, view.scale * VIEW.h);
   invalidate();
 }
