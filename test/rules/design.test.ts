@@ -77,6 +77,7 @@ test('effects: sniper has a hit row', () => checkHit('sniper', false));
 test('effects: grenade has a hit row', () => checkHit('grenade', true));
 test('effects: mortar has a hit row', () => checkHit('mortar', true));
 test('effects: bofors has a hit row', () => checkHit('bofors', true));
+test('effects: bayonet has a hit row', () => checkHit('bayonet', false));
 
 function checkSound(weapon: string, event: string, expected: string): void {
   const row = soundMap.find(item => item.weapon === weapon && item.event === event);

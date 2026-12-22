@@ -14,7 +14,8 @@
   { "id": "sniper", "flash": "white", "flashFrames": 2, "push": 2, "blast": false },
   { "id": "grenade", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
   { "id": "mortar", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
-  { "id": "bofors", "flash": "white", "flashFrames": 2, "push": 2, "blast": true }
+  { "id": "bofors", "flash": "white", "flashFrames": 2, "push": 2, "blast": true },
+  { "id": "bayonet", "flash": "white", "flashFrames": 2, "push": 2, "blast": false }
  ],
  "fall": []
 }
