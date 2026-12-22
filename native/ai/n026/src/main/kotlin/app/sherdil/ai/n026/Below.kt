@@ -34,7 +34,4 @@ interface Below {
     fun rejoin(world: World, foe: Foe, gun: Gun)
 
     fun blasts(world: World): List<Blast>
-
-    /** Where reinforcements came in this tick. */
-    fun arrivals(world: World): List<Vec2>
 }

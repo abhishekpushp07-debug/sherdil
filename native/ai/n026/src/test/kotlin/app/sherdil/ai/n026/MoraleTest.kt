@@ -21,7 +21,11 @@ import kotlin.test.assertNull
 class MoraleTest {
     private val below = FakeBelow()
     private var shooting = {}
+    private var arriving = listOf<Vec2>()
+
+    /** The director's rule comes after morale's own, as it will in the game. */
     private val rules = Rules.BASE.with(Stage.FIRE) { shooting() }.withMorale(below)
+        .with(Stage.DAMAGE) { world -> arriving.mapTo(world.events) { Arrived(squad = 9, at = it) } }
     private val world = field()
 
     /** Adds a squad in a row along the north of the field. */
@@ -39,7 +43,7 @@ class MoraleTest {
         shooting = shots
         rules.step(world, Input())
         below.blasts = emptyList()
-        below.arrivals = emptyList()
+        arriving = emptyList()
     }
 
     private fun blast(at: Vec2, by: Long = world.soldier.id) = Blast(by, at, radius = 5.0, thrown = world.tick)
@@ -87,6 +91,13 @@ class MoraleTest {
             below.squads = listOf(Roster(1, four.drop(2)), Roster(2, eight.drop(1)))
         }
         assertEquals(listOf<Double?>(60.0, 90.0), listOf(morale(1), morale(2)))
+
+        val fresh = squad(3, size = 4)
+        tick {
+            kill(fresh[0])
+            below.squads = listOf(Roster(1, four.drop(2)), Roster(2, eight.drop(1)), Roster(3, fresh.drop(1)))
+        }
+        assertEquals(4 to 80.0, Morale.of(world)[3]?.let { it.size to it.morale }, "He counts even when he falls on the first tick")
 
         Morale.of(world)[1]!!.morale = 5.0
         tick { kill(four[2]) }
@@ -248,11 +259,11 @@ class MoraleTest {
         assertEquals(40.0, morale(1), "His body feels nothing")
 
         Morale.of(world)[2]!!.morale = 50.0
-        tick { below.arrivals = listOf(Vec2(40.0, 70.0), Vec2(42.0, 70.0)) }
+        tick { arriving = listOf(Vec2(40.0, 70.0), Vec2(42.0, 70.0)) }
         assertEquals(listOf<Double?>(65.0, 75.0), listOf(morale(1), morale(2)), "Forty metres is near enough, and one group is one help")
-        tick { below.arrivals = listOf(Vec2(40.0, 71.0)) }
+        tick { arriving = listOf(Vec2(40.0, 71.0)) }
         assertEquals(listOf<Double?>(65.0, 100.0), listOf(morale(1), morale(2)))
-        tick { below.arrivals = listOf(Vec2(40.0, 71.0)) }
+        tick { arriving = listOf(Vec2(40.0, 71.0)) }
         assertEquals(100.0, morale(2), "Never above a hundred")
     }
 
@@ -272,7 +283,7 @@ class MoraleTest {
 
         Morale.of(world)[1]!!.morale = 70.0
         tick { kill(men[0]) }
-        assertEquals(30.0, morale(1), "A tick with a loss is not calm")
+        assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
         Morale.of(world)[1]!!.morale = 99.99
         tick()
         assertEquals(100.0, morale(1))
@@ -309,7 +320,7 @@ class MoraleTest {
         shake()
         assertEquals(listOf(shaken), nerve())
 
-        tick { below.arrivals = listOf(world.foe(men[7])!!.pos) }
+        tick { arriving = listOf(world.foe(men[7])!!.pos) }
         assertEquals(emptyList(), nerve())
         tick { Morale.of(world)[1]!!.morale = 15.0 }
         assertEquals(listOf(shaken, broken), nerve(), "Past both at once, whatever stage lowered it")
@@ -332,5 +343,27 @@ class MoraleTest {
             kill(first[0])
         }
         assertEquals(listOf(NerveLost(1, NerveLevel.SHAKEN), NerveLost(2, NerveLevel.SHAKEN), NerveLost(2, NerveLevel.BROKEN)), nerve(), "Rounding never holds a squad together")
+    }
+
+    @Test
+    fun `Morale · help in the same tick comes too late to hide a break`() {
+        val men = squad(1, size = 2)
+        val shaken = NerveLost(1, NerveLevel.SHAKEN)
+        tick()
+        Morale.of(world)[1]!!.morale = 60.0
+        tick {
+            kill(men[0])
+            arriving = listOf(Vec2(41.0, 30.0))
+        }
+        assertEquals(45.0 to listOf(shaken), morale(1) to nerve())
+        tick()
+        assertEquals(emptyList(), nerve())
+
+        // Calm is slower than help, and just as late.
+        below.calm += men[1]
+        Morale.of(world)[1]!!.morale = 40.0
+        tick { below.blasts = listOf(blast(Vec2(41.0, 30.0))) }
+        assertEquals(listOf(shaken), nerve())
+        assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
     }
 }
