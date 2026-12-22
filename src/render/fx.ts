@@ -58,13 +58,13 @@ const PICKUP_COLOURS: Record<PowerPickup, string> = {
   gussa: '#ffab75', goli: '#ffd27c', roshni: '#fff2c2', tiranga: '#54bc74', hawai: '#69c6ff', dawai: '#80dcb2',
 };
 
-function pickupBurst(fx: Fx, kind: PowerPickup, pos: Readonly<Vec>): void {
+function burstRing(fx: Fx, pos: Readonly<Vec>, count: number, colour: string): void {
   const turn = hash(fx.n, 0);
-  for (let i = 0; i < 16; i++) {
-    const angle = (i / 16 + turn) * Math.PI * 2;
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count + turn) * Math.PI * 2;
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const speed = 100 + hash(i, fx.n) * 45;
-    writeSpark(fx, pos.x + 13 * dx, pos.y + 13 * dy, dx * speed, dy * speed, .43, 3.8, PICKUP_COLOURS[kind]);
+    writeSpark(fx, pos.x + 13 * dx, pos.y + 13 * dy, dx * speed, dy * speed, .43, 3.8, colour);
   }
   fx.n++;
 }
@@ -80,7 +80,7 @@ function strikePlane(blasts: readonly Readonly<Blast>[]): Plane | null {
   };
 }
 
-/** Feed one tick of game events into the effects. Pickup events use the soldier's position for their burst. */
+/** Feed one tick of game events into the effects. Pickup and level-up bursts use the soldier's position. */
 export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonly<Vec>, blasts?: readonly Readonly<Blast>[]): void {
   if (fx.pickup) {
     const ticks = Math.round(fx.pickup.age / DT) + 1;
@@ -121,11 +121,14 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
         fx.hurt = HURT_SECONDS;
         if (fx.shakeOn) fx.shake = Math.max(fx.shake, HIT_SHAKE);
         break;
+      case 'levelup':
+        if (playerPos) burstRing(fx, playerPos, 16, PAL.josh);
+        break;
       case 'radio': fx.radio = { key: e.key, age: 0 }; break;
       case 'pickup':
         if (e.kind !== 'josh') {
           fx.pickup = { key: `power.${e.kind}`, age: 0, colour: PICKUP_COLOURS[e.kind] };
-          if (playerPos) pickupBurst(fx, e.kind, playerPos);
+          if (playerPos) burstRing(fx, playerPos, 16, PICKUP_COLOURS[e.kind]);
         }
         if (e.kind === 'hawai' && blasts) fx.plane = strikePlane(blasts);
         break;

@@ -222,3 +222,22 @@ test('fx: spark pool never grows past 300', () => {
   fxStep(fx, []);
   assert.equal(fx.sparks[0]!.x, oldX);
 });
+
+test('fx: level-up ring has 16 sparks', () => {
+  const fx = fxNew();
+  const position = { x: 60, y: 90 };
+  fxStep(fx, [{ type: 'levelup', level: 2 }], position);
+  const sparks = fx.sparks.filter(({ life }) => life > 0);
+  assert.equal(sparks.length, 16);
+  assert.ok(sparks.every(({ color }) => color === PAL.josh));
+  assert.deepEqual(fx.decals, []);
+  const turn = 2 * Math.PI;
+  const angles = sparks.map(({ x, y }) => Math.atan2(y - position.y, x - position.x)).sort((a, b) => a - b);
+  for (const [i, angle] of angles.entries()) {
+    const next = i + 1 === angles.length ? angles[0]! + turn : angles[i + 1]!;
+    assert.ok(Math.abs(next - angle - turn / 16) < 1e-8);
+  }
+  const withoutPosition = fxNew();
+  fxStep(withoutPosition, [{ type: 'levelup', level: 2 }]);
+  assert.ok(withoutPosition.sparks.every(({ life }) => life <= 0));
+});
