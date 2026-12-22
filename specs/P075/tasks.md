@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.17 [SOL] [T1] Count coins up on the result (repaired)
 - [x] P075.18 [SOL] [T5] Match the blast to its row (repaired)
 - [x] P075.19 [SOL] [T5] Match screen shake to its row (repaired)
-- [ ] P075.20 [SOL] [T5] Match the hurt flash to its row
+- [x] P075.20 [SOL] [T5] Match the hurt flash to its row (repaired)
 - [ ] P075.21 [SOL] [T5] Show the level-up ring before cards
 - [ ] P075.22 [SOL] [T5] Match the boss shield to its row
 - [ ] P075.23 [ASTRA] [T1] Check every animation ignores frame rate
@@ -202,7 +202,7 @@ If stuck: The shake switch in settings must be on for this look.
 ### P075.20  Match the hurt flash to its row   [SOL] [T5]
 Goal:   A red edge glow shows briefly when the soldier is hit, and the Hurt flash row is ticked.
 Read:   design/animations.json, src/render/fx.ts
-Change: src/render/fx.ts, docs/ANIMATIONS.md
+Change: src/render/fx.ts, test/app/fx.test.ts, docs/ANIMATIONS.md
 Do:     1. Compare hurtAlpha with the Hurt flash row. 2. Check the glow covers the screen edge only. 3. Tick the row.
 Check:  LOOK: npm run build, take a hit in mission 1: the edges glow red and clear quickly; then open docs/ANIMATIONS.md: the Hurt flash row is ticked.
 Expect: a red edge glow, and a ticked row

@@ -96,6 +96,7 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   fx.fireAge += DT;
   for (const b of fx.booms) b.age += DT;
   fx.shake = fx.shakeOn ? fx.shake * 0.85 : 0;
+  fx.hurt = Math.max(0, fx.hurt - DT);
   if (fx.pickup) {
     const ticks = Math.round(fx.pickup.age / DT) + 1;
     if (ticks >= 1 / DT) fx.pickup = null;
@@ -166,7 +167,6 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   if (fx.booms.length > BOOM_CAP) fx.booms.splice(0, fx.booms.length - BOOM_CAP);
   fx.rails = fx.rails.filter((r) => r.age < RAIL_SECONDS);
   if (fx.rails.length > RAIL_CAP) fx.rails.splice(0, fx.rails.length - RAIL_CAP);
-  fx.hurt = Math.max(0, fx.hurt - DT);
 }
 
 export function fxWatch(fx: Fx, w: World): void {

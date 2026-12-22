@@ -1066,3 +1066,5 @@ P075.17 | missing file | The tested coin counter is ready. Forward skip state fr
 P075.18 | missing file | Verify the first frame and boundary tick in the existing effects test.
 
 P075.19 | missing file | Verify the first frame and boundary tick in the existing effects test.
+
+P075.20 | missing file | Verify the first frame and boundary tick in the existing effects test.

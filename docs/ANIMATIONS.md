@@ -16,7 +16,7 @@ On 22 December 2026 the median mean was **101.686 ms** and the median p99 was **
 | [ ] | Enemy falls | Pending |
 | [x] | Blast | The Mission 2 grenade disc and core began at 36 and 28.8 px, measured 54 and 14.4 px at 0.2 s and cleared at 0.4 s. |
 | [x] | Screen shake | A Mission 7 shell shifted the view by (−0.97, 1.56) px at impact and returned to (0, 0). |
-| [ ] | Hurt flash | Pending |
+| [x] | Hurt flash | A Mission 1 hit with shake and blood off changed only the edge glow. No pixels in the center changed. |
 | [ ] | Level-up | Pending |
 | [ ] | Card pick | Pending |
 | [x] | Josh | A nearby diamond moved 42 px in three ticks in Mission 1, matching 420 px per second. |

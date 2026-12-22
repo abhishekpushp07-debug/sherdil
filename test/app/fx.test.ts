@@ -198,13 +198,13 @@ test('fx: hurt glow lasts 0.35 seconds', () => {
   const hit: GameEvent = { type: 'hurt', amount: 8 };
   fxStep(fx, [hit]);
   const first = hurtAlpha(fx.hurt);
-  assert.equal(first, hurtAlpha(0.35 - DT));
+  assert.equal(first, hurtAlpha(0.35));
   for (let tick = 1; tick < 6; tick++) fxStep(fx, []);
   assert.ok(hurtAlpha(fx.hurt) < first);
 
   fxStep(fx, [hit]);
   assert.equal(hurtAlpha(fx.hurt), first);
-  for (let tick = 1; tick < 10; tick++) fxStep(fx, []);
+  for (let tick = 0; tick < 10; tick++) fxStep(fx, []);
   assert.ok(hurtAlpha(fx.hurt) > 0);
   fxStep(fx, []);
   assert.equal(hurtAlpha(fx.hurt), 0);
