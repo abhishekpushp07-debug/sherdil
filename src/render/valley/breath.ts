@@ -79,7 +79,7 @@ export function fieldBreath(head: Object3D, eye: Vector3, opening = true) {
   const { mesh, elapsed, strength } = cloud(.5);
   const mouth = new Vector3();
   let last = -1, source = -1, emitting = false;
-  function update(tick: number, resting = false): void {
+  function update(tick: number, resting = false, light = 1): void {
     if (tick < last) source = -1;
     const advance = tick !== last;
     last = tick;
@@ -109,7 +109,7 @@ export function fieldBreath(head: Object3D, eye: Vector3, opening = true) {
     mesh.visible = distanceSquared < 81;
     if (!mesh.visible) return;
     elapsed.value = time;
-    strength.value = .95 * Math.min(1, (81 - distanceSquared) / 45);
+    strength.value = .95 * light * Math.min(1, (81 - distanceSquared) / 45);
   }
   return { mesh, update };
 }

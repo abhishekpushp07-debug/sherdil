@@ -67,7 +67,8 @@ export function missionScene(
       breath = fieldBreath(player.root.getObjectByName('head')!, player.camera.position, m.id === 1);
       scene.add(breath.mesh);
     }
-    breath?.update(world.tick, closeView && player.atRest());
+    // Transparent vapor receives no scene lighting. Match the existing flare fade.
+    breath?.update(world.tick, closeView && player.atRest(), m.modifiers.night ? .27 + .57 * illumination : 1);
     tracks.update(world.tick);
     cover.update(p.pos, player.camera.position);
     actors.update(world);

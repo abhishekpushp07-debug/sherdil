@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Mesh } from 'three';
+import { Mesh, ShaderMaterial } from 'three';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { fxNew } from '../../src/render/draw.ts';
@@ -61,4 +61,25 @@ test('patrol air: an interrupted guard, a moving soldier and a carrier start no 
     assert.equal(scene.puff(), undefined);
     scene.finish();
   }
+});
+
+test('patrol air: moonlight softens the plume and a flare brightens it without a second emission', () => {
+  const { w, draw, puff, finish } = patrolScene(12);
+  for (w.tick = 0; w.tick < 93; w.tick++) draw();
+  draw();
+  const air = puff();
+  assert.ok(air instanceof Mesh && air.visible);
+  assert.ok(air.material instanceof ShaderMaterial);
+  const { strength, elapsed } = air.material.uniforms;
+  assert.ok(strength && elapsed);
+  const dim = strength.value, age = elapsed.value, location = air.position.clone();
+  assert.ok(dim > .18 && dim < .36);
+  w.p.reveal = 1;
+  draw();
+  assert.ok(strength.value > 2 * dim && strength.value < .95);
+  assert.ok(location.equals(air.position) && elapsed.value === age);
+  w.p.reveal = 0;
+  draw();
+  assert.equal(strength.value, dim);
+  finish();
 });
