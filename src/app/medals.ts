@@ -1,4 +1,5 @@
 import table from '../../design/medals.json' with { type: 'json' };
+import type { EnemyKind, HurtBy, RunResult, SaathiKind, WeaponId } from '../core/types.ts';
 
 export const MEDAL_IDS = [
   'pehli_jeet', 'sher_choti', 'tilak', 'taare_15', 'taare_30', 'taare_45', 'taare_60',
@@ -14,3 +15,37 @@ export const MEDAL_IDS = [
 export type MedalId = typeof MEDAL_IDS[number];
 export type Medal = Readonly<{ id: MedalId; name: string; how: string; coins: number }>;
 export const MEDALS: readonly Medal[] = table as Medal[];
+
+export type RunFacts = Readonly<Omit<RunResult, 'seed' | 'level'> & {
+  kind: 'run';
+  quick: boolean;
+  healthy: boolean;
+  today: string;
+  byKind: Readonly<Record<EnemyKind, number>>;
+  hurtBy: Readonly<Record<HurtBy, number>>;
+  weapons: Readonly<Record<WeaponId, number>>;
+  saathi: readonly SaathiKind[];
+  saathiLevel: number;
+  carryHits: number;
+  roshniPickups: number;
+}>;
+
+export type MedalFacts = RunFacts | { kind: 'claim' } | { kind: 'tribute' };
+
+type Overrides = Partial<Omit<RunFacts, 'kind' | 'byKind' | 'hurtBy' | 'weapons'>> & {
+  byKind?: Partial<RunFacts['byKind']>;
+  hurtBy?: Partial<RunFacts['hurtBy']>;
+  weapons?: Partial<RunFacts['weapons']>;
+};
+
+// Test fixture. Start from an ordinary loss on a day with no date medal.
+export function runFacts(overrides: Overrides = {}): RunFacts {
+  return {
+    kind: 'run', mission: 1, won: false, seconds: 0, kills: 0, damageTaken: 100,
+    hpLeft: 0, stars: 0, quick: false, healthy: false, leaks: 0, today: '2000-01-01',
+    saathi: [], saathiLevel: 0, carryHits: 0, roshniPickups: 0, ...overrides,
+    byKind: { sipahi: 0, tez: 0, bhaari: 0, bunker: 0, sniper: 0, top: 0, drone: 0, boss: 0, ...overrides.byKind },
+    hurtBy: { touch: 0, bullet: 0, sniper: 0, shell: 0, rock: 0, ...overrides.hurtBy },
+    weapons: { insas: 1, lmg: 0, sniper: 0, grenade: 0, mortar: 0, bofors: 0, bayonet: 0, ...overrides.weapons },
+  };
+}

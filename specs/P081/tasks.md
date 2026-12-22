@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P081.01 [SOL] [T1] Load the medal table with typed ids
-- [ ] P081.02 [ASTRA] [T0] Define the facts that medals are checked against
+- [x] P081.02 [ASTRA] [T0] Define the facts that medals are checked against
 - [ ] P081.03 [ASTRA] [T1] Add star-kind counters to the save totals
 - [ ] P081.04 [SOL] [T1] Record quick and healthy missions at run end
 - [ ] P081.05 [ASTRA] [T3] Expose which stars a run earned
