@@ -8,6 +8,7 @@ import { clamp, dist, must } from './geom.ts';
 import { updateGoal, updatePickups, updateScript } from './goals.ts';
 import { applyChoice, checkLevelUp } from './levelup.ts';
 import { rngNew } from './rng.ts';
+import { stick } from './stick.ts';
 import type { Input, Loadout, MissionDef, RunResult, World } from './types.ts';
 
 export function createWorld(m: MissionDef, seed: number, loadout: Loadout): World {
@@ -74,7 +75,7 @@ export function step(w: World, input: Input): void {
   w.tick++;
   const t = seconds(w);
   const p = w.p;
-  movePlayer(w, input);
+  movePlayer(w, { ...stick(input.mx, input.my), pick: input.pick });
   p.gussa = Math.max(0, p.gussa - DT);
   p.goli = Math.max(0, p.goli - DT);
   p.reveal = Math.max(0, p.reveal - DT);
