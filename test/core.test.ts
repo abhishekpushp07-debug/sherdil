@@ -245,3 +245,25 @@ test('revive: near walkers are pushed away', () => {
   assert.equal(moving.aimT, 0);
   assert.equal(drone.aimT, 0.3, 'the fuse of an existing blast keeps counting down');
 });
+
+test('revive: bunkers and far enemies do not move', () => {
+  const w = fallen();
+  const { x, y } = w.p.pos;
+  const untouched = [
+    spawn(w, 'bunker', { x: x + 100, y }, 0, true),
+    spawn(w, 'top', { x, y: y + 100 }, 0, true),
+    spawn(w, 'sniper', { x, y: y - 100 }, 0, false),
+    spawn(w, 'sipahi', { x: x + 250, y }, 0, false),
+  ];
+  const before = structuredClone(untouched);
+  assert.ok(revive(w));
+  assert.deepEqual(untouched, before);
+
+  const corner = fallen();
+  const { w: width, h: height } = corner.m.size;
+  corner.p.pos = { x: 50, y: height - 50 };
+  const walker = spawn(corner, 'sipahi', { x: 40, y: height - 40 }, 0, false);
+  assert.ok(revive(corner));
+  assert.ok(walker.pos.x >= 0 && walker.pos.x <= width);
+  assert.ok(walker.pos.y >= 0 && walker.pos.y <= height);
+});

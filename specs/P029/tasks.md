@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.03 [ASTRA] [T1] Allow only one revive
 - [x] P029.04 [ASTRA] [T1] Revive only after health loss
 - [x] P029.05 [ASTRA] [T1] Push nearby walkers away
-- [ ] P029.06 [ASTRA] [T1] Leave fixed and far enemies alone
+- [x] P029.06 [ASTRA] [T1] Leave fixed and far enemies alone
 - [ ] P029.07 [ASTRA] [T1] Block damage during safe time
 - [ ] P029.08 [ASTRA] [T1] End the safe time after three seconds
 - [ ] P029.09 [ASTRA] [T3] Prove the golden file is unchanged
