@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { driftPos, titleWorld } from '../../src/app/title.ts';
+import { driftPos, flakes, titleWorld } from '../../src/app/title.ts';
+import { VIEW } from '../../src/core/data/arsenal.ts';
 
 test('title scene: no enemies', () => {
   const world = titleWorld();
@@ -28,4 +29,28 @@ test('title drift: slow', () => {
     assert.ok(Math.hypot(after.x - before.x, after.y - before.y) <= 20 * step);
     before = after;
   }
+});
+
+test('title snow: on screen', () => {
+  let wrapped = false;
+  for (const time of [-31.75, 0, 7.25, 101.75]) {
+    const first = flakes(time);
+    const second = flakes(time + 1);
+    assert.equal(first.length, 120);
+    assert.deepEqual(first, flakes(time));
+    assert.deepEqual(first, flakes(time + VIEW.h));
+    for (const [i, flake] of first.entries()) {
+      const after = second[i];
+      assert.ok(after);
+      assert.ok(flake.x >= 0 && flake.x < VIEW.w);
+      assert.ok(flake.y >= 0 && flake.y < VIEW.h);
+      assert.ok(flake.size > 0);
+      assert.equal(after.x, flake.x);
+      assert.equal(after.size, flake.size);
+      if (after.y < flake.y) wrapped = true;
+      const distance = (after.y - flake.y + VIEW.h) % VIEW.h;
+      assert.ok(distance >= 30 - 1e-9 && distance <= 60 + 1e-9);
+    }
+  }
+  assert.ok(wrapped, 'flakes return to the top');
 });

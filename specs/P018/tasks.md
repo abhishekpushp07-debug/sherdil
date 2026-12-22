@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P018.08 [SOL] [T1] Build a title scene without enemies
 - [x] P018.09 [SOL] [T1] Let world drawing hide the HUD
 - [x] P018.10 [SOL] [T1] Drift the title camera slowly
-- [ ] P018.11 [SOL] [T1] Make falling snow from time alone
+- [x] P018.11 [SOL] [T1] Make falling snow from time alone
 - [ ] P018.12 [SOL] [T5] Draw the snowy scene behind the title
 - [ ] P018.13 [SOL] [T5] Keep the title words readable
 - [ ] P018.14 [SOL] [T5] Wire the play button
