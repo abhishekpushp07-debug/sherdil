@@ -16,6 +16,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.10 [MAX] [T1] Fire single, burst and auto
 - [x] S005.11 [STD] [T1] Change fire mode from input
 - [x] S005.12 [MAX] [T1] Choose the target by threat
+- [x] S005.28 [STD] [T1] Isolate the manual aim settling fixture
 - [ ] S005.13 [STD] [T1] Tap to set the target
 - [ ] S005.14 [MAX] [T1] Fire by himself when ready
 - [ ] S005.15 [STD] [T1] Hold all fire on goli roko
@@ -286,3 +287,13 @@ Do:     1. Write "replay: mode-only changes keep sparse snapshots" and verify re
 Check:  node --test test/core2/replay.test.ts
 Expect: 3 pass, 0 fail
 If stuck: Keep the existing NEUTRAL object and handle mode separately in recording.
+
+### S005.28  Isolate the manual aim settling fixture   [STD] [T1]
+Supplement before S005.13. No separate scorecard credit.
+Goal:   The manual-target settle test owns its clock independently of the automatic aim stage.
+Read:   src/core2/fire.ts, src/core2/step.ts
+Change: test/core2/fire.test.ts
+Do:     1. Confirm that running automatic target selection through the aim stage replaces the fixture's manual target. 2. Advance the fixture's world clock directly and assert elapsed ticks, keeping all settle, target reset and repeated-read checks.
+Check:  npm run test:one -- "fire: settle delays the first shot"
+Expect: 1 pass, 0 fail
+If stuck: Keep the test focused on the settle updater; a live firing pocket will verify automatic targeting and settle together.

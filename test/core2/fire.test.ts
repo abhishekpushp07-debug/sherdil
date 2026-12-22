@@ -110,12 +110,14 @@ test('fire: settle delays the first shot', async () => {
     assert.equal(aim.settle, remaining);
     updateSettle(world);
     assert.equal(aim.settle, remaining);
-    step2(world, NEUTRAL);
+    world.tick += 1;
   };
   const expectReadyAfter = (steps: number) => {
     assert.equal(ready(world), false);
+    const startTick = world.tick;
     for (let step = 1; step <= steps; step++) tick(step === steps);
     assert.equal(ready(world), true);
+    assert.equal(world.tick - startTick, steps);
   };
 
   assert.equal(ready(world), false);
