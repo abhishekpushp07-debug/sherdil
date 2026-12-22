@@ -79,3 +79,15 @@ The current eight-second Chowki clip uses the P022 game at `a046afc`. It replace
 | V003.08 | A 448-square snow texture replaces a 512-square one and combines wind-shaped ripples with grit. Seven browser frames kept the same geometry and draw counts. | The wind shapes are baked into the terrain material. |
 | V003.09 | The daylight sky no longer stretches into streaks above the high ridge. Below logical row 149 the observed change was at most one colour level. | The daylight backdrop uses a temporary canvas of roughly six MiB and falls back to the original sky when a context is unavailable. |
 | V003.10 | Chromium produced 192 distinct frames. Decoding the current clip verified 720 by 1280, 24 fps, 8 seconds. | This is a controlled recording of the game. Hardware performance remains unmeasured. |
+
+## First patrol at the post
+
+The patrol movie comes from the P027 build at `07ae8be`, SHA-256 `6cf39ea60853dc9950242f2fe8a02c80ade0dddd77a76075b33372fbeb34bb8d` for the offline HTML. It follows a returning player in Mission 1, from a short pause by the timber post to a run past the truck and into the valley. It shows the entire game viewport with the HUD. The first-use prompts arrived later in P028.
+
+| Change | Evidence | Remaining limit |
+| --- | --- | --- |
+| V003.11–12 | The post has recessed panes, fir reflections and structural trim. Angled glass and wipers give the truck cab depth. Matched field frames kept the draw counts. | Frost and reflections are painted into materials. |
+| V003.13 | During quiet moments the Mission 1 sentry checks both sides, turning up to 18 degrees one way and 12 the other. The stance test verifies the grip and planted feet. Six ticks return the gaze to the sights. | The scan is authored. Reduced motion holds the idle skeleton still. |
+| V003.14 | The pack lid and lower pouch taper into the webbing. Stitched straps, loops and slider lips use the existing material. The full hero went from 22,732 to 22,468 triangles, with the same draw counts in five gameplay frames. | The pack follows the skeleton without fabric simulation. |
+| V003.15 | The player rig notices shots even when sound and effects have consumed the frame events. Tests with LMG, sniper, grenade, mortar and Bofors distinguish new fire from reload time. | A bayonet timer resets on a miss too. Only an explicit hit event can interrupt the glance for that weapon. |
+| V003.16 | Chromium rendered 270 distinct 720 by 1280 game frames. The nine-second H.264 capture uses 30 frames per second, AAC mono at 48 kHz, 31 in-game snow steps and wind. The MP4 decoded and matched SHA-256 `e5e4e25df6a2d21d21c0338a1721f7dec59962f56fb6d37ae0f00fadc4eb3c04`. | Software WebGL used a controlled clock. Audio ran through the game graph offline on that same timeline with gain and fades. This route has no combat. It measures neither frame rate nor latency on a phone. |
