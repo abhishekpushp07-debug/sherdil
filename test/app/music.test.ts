@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/music.json' with { type: 'json' };
-import { envelope, makeLoop, notesDue, playNote, TRACKS } from '../../src/audio/music.ts';
+import { envelope, makeLoop, musicNew, musicTick, notesDue, playNote, TRACKS } from '../../src/audio/music.ts';
 import type { NoteEvent, TrackName } from '../../src/audio/music.ts';
 import { fakeAudio } from './fake-music.ts';
 
@@ -173,4 +173,34 @@ test('music: notes due wraps over the loop end', () => {
   const once = makeLoop('jeet', 71);
   assert.equal(notesDue(once, 0, once.beats + 1).length, once.events.length);
   assert.deepEqual(notesDue(once, once.beats, once.beats + 1), []);
+});
+
+test('music: tick books each note once', () => {
+  const fake = fakeAudio();
+  fake.clock.now = 3;
+  const state = musicNew(fake.context);
+  state.loop = makeLoop('ladai', 71);
+  const allStarts = () => [...fake.oscillators, ...fake.noiseSources].flatMap(source => source.starts).sort((a, b) => a - b);
+
+  musicTick(state);
+  musicTick(state);
+  assert.deepEqual(allStarts(), [3, 3]);
+  assert.equal(state.voices.size, 2);
+  fake.oscillators[0]?.onended?.();
+  assert.equal(state.voices.size, 1);
+
+  fake.clock.now = 3.25;
+  musicTick(state);
+  musicTick(state);
+  const third = 3 + 0.5 * (60 / TRACKS.ladai.bpm);
+  assert.deepEqual(allStarts(), [3, 3, third]);
+
+  fake.clock.now = 6.3;
+  fake.clock.state = 'suspended';
+  musicTick(state);
+  assert.deepEqual(allStarts(), [3, 3, third]);
+  fake.clock.state = 'running';
+  musicTick(state);
+  assert.ok(allStarts().length > 3);
+  assert.ok(allStarts().slice(3).every(at => at >= 6.3 && at < 6.5));
 });

@@ -255,3 +255,37 @@ export function playNote(context: BaseAudioContext, output: AudioNode, note: Not
   source.stop(until);
   return { source, gain, from: at, until };
 }
+
+export type MusicState = {
+  readonly context: BaseAudioContext;
+  readonly output: AudioNode;
+  readonly voices: Set<MusicVoice>;
+  loop: MusicLoop | null;
+  startedAt: number;
+  nextBeat: number;
+};
+
+export function musicNew(context: BaseAudioContext, output: AudioNode = context.destination): MusicState {
+  return { context, output, voices: new Set(), loop: null, startedAt: context.currentTime, nextBeat: 0 };
+}
+
+const LOOKAHEAD_SECONDS = 0.2;
+
+export function musicTick(state: MusicState): void {
+  const { context, output, loop, startedAt, voices } = state;
+  if (!loop || context.state !== 'running') return;
+
+  const secondsPerBeat = 60 / TRACKS[loop.name].bpm;
+  const now = context.currentTime;
+  const from = Math.max(state.nextBeat, (now - startedAt) / secondsPerBeat);
+  const to = (now + LOOKAHEAD_SECONDS - startedAt) / secondsPerBeat;
+  if (to <= from || (loop.once && from >= loop.beats)) return;
+  state.nextBeat = to;
+  for (const { note, beat } of notesDue(loop, from, to)) {
+    const at = Math.max(now, startedAt + beat * secondsPerBeat);
+    const voice = playNote(context, output, note, at, secondsPerBeat, () => {
+      if (voice) voices.delete(voice);
+    });
+    if (voice) voices.add(voice);
+  }
+}
