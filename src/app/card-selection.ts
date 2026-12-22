@@ -20,3 +20,29 @@ export function cardHit(x: number, y: number): CardIndex | null {
   }
   return null;
 }
+
+export type CardSelection =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'chosen'; readonly index: CardIndex; readonly elapsed: number };
+
+const animationMs = 120;
+
+export function chooseCard(state: CardSelection, index: CardIndex | null): CardSelection {
+  if (state.kind === 'chosen' || index === null) return state;
+  return { kind: 'chosen', index, elapsed: 0 };
+}
+
+export function tickCards(state: CardSelection, ms: number): {
+  state: CardSelection;
+  scale: number;
+  pick: CardIndex | null;
+} {
+  if (state.kind === 'idle') return { state, scale: 1, pick: null };
+  const delta = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+  const elapsed = state.elapsed + delta;
+  if (elapsed >= animationMs) return { state: { kind: 'idle' }, scale: 1, pick: state.index };
+
+  const progress = elapsed / animationMs;
+  const scale = 1 + 0.045 * progress * (2 - progress);
+  return { state: { ...state, elapsed }, scale, pick: null };
+}

@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.13 [SOL] [T1] Draw the three cards (repaired)
 - [x] P024.14 [SOL] [T5] Replace the old card drawing
 - [x] P024.15 [SOL] [T1] Find which card was tapped (repaired)
-- [ ] P024.16 [SOL] [T1] Animate the chosen card for 120 ms
+- [x] P024.16 [SOL] [T1] Animate the chosen card for 120 ms (repaired)
 - [ ] P024.17 [SOL] [T5] Wire tap, growth and pick
 - [ ] P024.18 [SOL] [T1] Pick with keys 1 2 3 in dev
 - [ ] P024.19 [SOL] [T1] Add the card sound recipe
@@ -166,7 +166,7 @@ If stuck: There is no skip and no timer; null must leave the state exactly as it
 ### P024.16  Animate the chosen card for 120 ms   [SOL] [T1]
 Goal:   A tapped card grows for 120 ms and only then is the pick sent.
 Read:   src/app/cards.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/card-selection.ts, test/app/card-selection.test.ts
 Do:     1. Write the test "cards: pick is sent after 120 ms". 2. Add the state union idle or chosen (index, elapsed). 3. Add tickCards(state, ms) returning the grow scale and the pick once elapsed reaches 120. 4. Ignore further taps once chosen.
 Check:  npm run test:one -- "cards: pick is sent"
 Expect: 1 pass, 0 fail
