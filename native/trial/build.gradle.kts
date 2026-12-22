@@ -34,6 +34,7 @@ android {
 dependencies {
     implementation(libs.filament.android)
     implementation(libs.gltfio.android)
+    testImplementation("junit:junit:4.13.2")
 }
 
 kotlin {
