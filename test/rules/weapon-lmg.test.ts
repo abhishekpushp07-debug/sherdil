@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { WEAPONS } from '../../src/core/data/arsenal.ts';
+import type { Shot, World } from '../../src/core/types.ts';
+import { makeRange, tickRange } from '../../tools/range.ts';
 
 test('lmg: levels match design', () => {
   const text = readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8');
@@ -10,4 +12,36 @@ test('lmg: levels match design', () => {
   assert.ok(lmg);
   assert.equal(lmg.levels.length, 8);
   assert.deepEqual(WEAPONS.lmg.levels, lmg.levels);
+});
+
+function lmgRange(level = 1): World {
+  const world = makeRange();
+  world.p.weapons.insas = 0;
+  world.p.weapons.lmg = level;
+  return world;
+}
+
+function lmgTriggers(world: World): number {
+  return world.events.filter((event) => event.type === 'fire' && event.weapon === 'lmg').length;
+}
+
+function assertEvenRing(shots: readonly Shot[], count: number): void {
+  assert.equal(shots.length, count);
+  const angles = shots.map(({ vel }) => Math.atan2(vel.y, vel.x)).sort((a, b) => a - b);
+  for (const [i, angle] of angles.entries()) {
+    const next = angles[i + 1] ?? angles[0]! + 2 * Math.PI;
+    assert.ok(Math.abs(next - angle - 2 * Math.PI / count) < 1e-9);
+  }
+}
+
+test('lmg: level 1 pattern', () => {
+  const world = lmgRange();
+  tickRange(world);
+  assert.equal(lmgTriggers(world), 1);
+  assertEvenRing(world.shots, 5);
+  for (const shot of world.shots) {
+    assert.equal(shot.src, 'lmg');
+    assert.equal(shot.damage, 6);
+    assert.equal(shot.pierce, 0);
+  }
 });

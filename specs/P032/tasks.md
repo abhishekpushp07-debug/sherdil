@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P032.01 [SOL] [T1] Check LMG numbers against the design
-- [ ] P032.02 [SOL] [T1] Test the level 1 firing pattern
+- [x] P032.02 [SOL] [T1] Test the level 1 firing pattern
 - [ ] P032.03 [SOL] [T1] Test the level 8 firing pattern
 - [ ] P032.04 [SOL] [T1] Test that it waits when nothing is near
 - [ ] P032.05 [SOL] [T1] Test range and the night limit
