@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { coinsForRun } from '../../src/app/economy.ts';
 import { applyResult, type Unlock } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
@@ -40,4 +41,14 @@ export function checkMissionReward(id: number, expected: readonly Unlock[]): voi
   assert.deepEqual(first.unlocked.slice(0, expected.length), expected);
   assert.equal(first.save.stars[id], 1);
   assert.deepEqual(applyResult(first.save, result).unlocked, []);
+}
+
+export function checkMissionCoins(id: number, wins: readonly [number, number, number, number], loss: number): void {
+  const mission = missionById(id);
+  for (const [stars, coins] of wins.entries()) {
+    assert.equal(coinsForRun(mission, true, stars, 0), coins);
+    assert.equal(coinsForRun(mission, true, stars, 120), coins + 12);
+  }
+  assert.equal(coinsForRun(mission, false, 0, 0), loss);
+  assert.equal(coinsForRun(mission, false, 0, 120), loss + 12);
 }
