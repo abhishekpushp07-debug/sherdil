@@ -30,6 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.23 [SOL] [T5] Edit the name from your row (repaired)
 - [x] P083.24 [ASTRA] [T1] Save the new name and send it (repaired)
 - [x] P083.29 [SOL] [T1] Clarify empty cache and retain picker choice types
+- [x] P083.30 [SOL] [T1] Verify historical profiles fill the missing name
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -290,5 +291,14 @@ Read:   src/app/records.ts, test/app/records.test.ts
 Change: src/app/records.ts, test/app/records.test.ts
 Do:     Clarify empty cache and retain picker choice types.
 Check:  npm run test:one -- "records cache: a written"
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.30  Verify historical profiles fill the missing name   [SOL] [T1]
+Goal:   Adding a name preserves existing saves and all old values.
+Read:   test/app/save.test.ts
+Change: test/app/save.test.ts
+Do:     Verify historical profiles fill the missing name.
+Check:  npm run test:one -- "save samples: all"
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.

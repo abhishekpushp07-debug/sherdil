@@ -243,7 +243,7 @@ test('save samples: all load', () => {
     assert.deepEqual(loaded.save.stars, sample.expected.stars, sample.name);
     assert.equal(loaded.save.coins, sample.expected.coins, sample.name);
     assert.equal(storage.get(SAVE_KEY), raw, sample.name);
-    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, { marks: {}, shake: true, ...sample.raw, v: 2, daily: { ...sample.raw.daily, unsentDay: null }, comfort: newSave().comfort });
+    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, { name: 'Fauji', marks: {}, shake: true, ...sample.raw, v: 2, daily: { ...sample.raw.daily, unsentDay: null }, comfort: newSave().comfort });
   }
 });
 
@@ -528,7 +528,7 @@ test('missing fields and malformed save values never reach the UI', () => {
   const save = newSave();
   for (const key of Object.keys(save)) {
     const decoded = decodeSave(JSON.stringify({ ...save, [key]: undefined }));
-    if (key === 'marks' || key === 'shake' || key === 'comfort') assert.deepEqual(decoded, { kind: 'ok', save });
+    if (key === 'marks' || key === 'shake' || key === 'comfort' || key === 'name') assert.deepEqual(decoded, { kind: 'ok', save });
     else assert.equal(decoded.kind, 'invalid', key);
   }
   for (const bad of [
