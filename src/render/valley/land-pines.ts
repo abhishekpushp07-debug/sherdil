@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, InstancedMesh, LinearFilter,
   LinearMipmapLinearFilter, MeshLambertMaterial, Object3D, SRGBColorSpace, type Mesh,
 } from 'three';
-import { hash } from './land-noise.ts';
+import { hash, noise } from './land-noise.ts';
 import { relief } from './land-relief.ts';
 
 // One atlas holds a strip of bark, sheltered needles and boughs carrying fresh powder.
@@ -42,23 +42,31 @@ function needles(): DataTexture {
   }
   let seed = 0;
   const rand = () => hash(++seed, 118);
-  for (let x = 0; x < 16; x++) for (let y = 0; y < 128; y += 11) {
-    const bark = hash(x, y / 11) * .64 + hash(x, 45) * .36;
-    stroke(x, y, 0, 10, 0, bark < .34 ? 0x39281f : bark < .72 ? 0x684432 : 0xa5744e);
+  // Long irregular fissures with short silvered scales on the raised bark.
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 16; x++) {
+    const offset = noise(x*.3,y*.065);
+    const fissure = noise(x*.76 + 1.8*offset,y*.086);
+    const scale = 20*hash(x,y) + 32*offset + 76*fissure;
+    const i = (x+y*256)*4;
+    data[i] = 35 + scale;
+    data[i+1] = 28 + .73*scale;
+    data[i+2] = 24 + .56*scale;
+    data[i+3] = 255;
   }
   // Four sprays share the same atlas. A sheltered bough carries very little
   // powder, while exposed twigs carry drifts broken by hanging needle tips.
   for (let panel = 0; panel < 4; panel++) {
     const start = panel < 2 ? 20 : 138, base = (panel % 2) * 64;
+    const stem = (t: number) => base + 37 + 3 * Math.sin((5 + panel) * t) - 12 * t * t;
     for (let i = 0; i < 34; i++) {
       const t = i / 34;
       const x = start + 97 * t;
-      const y = base + 37 + 3 * Math.sin((5 + panel) * t) - 12 * t * t;
+      const y = stem(t);
       const above = i % 2 === 0;
       const length = (.44 + rand() * .56) * (1 - .8 * t);
       const dx = 3 + length * (8 + 17 * rand());
       const dy = (above ? 17 : -27) * length;
-      stroke(x, y, 4, -t, 0, 0x573c28);
+      stroke(x, y, 4, -t, 0, t < .65 ? 0x573c28 : 0x283924);
       stroke(x, y, dx, dy, 0, 0x273928);
       const snow = above && panel > 0 && hash(i,119+panel) < .2 + panel*.26;
       for (let j = 0; j < 12; j++) {
@@ -68,6 +76,16 @@ function needles(): DataTexture {
         stroke(px, py, 1 + rand() * 5, 2 - rand() * 12, 0, col);
       }
       if (snow) powder(x + dx*.66, y + dy*.74, 4.5 + 6.7*length, base);
+    }
+    // Reveal the lower face of the old limb at its collar, breaking up
+    // the warm highlight where younger shoots hang in front of it.
+    for (let i = 0; i < 51; i++) {
+      const y = Math.round(stem(i/97));
+      const x = start+i;
+      if (i < 25) stroke(x,y-2,0,1,0,0x402e23);
+      if (i < 6 || hash(i>>2,panel+16) > .38) {
+        stroke(x,y-1,0,1,0,hash(i,panel+71) > .53 ? 0x95694a : 0x76533b);
+      }
     }
   }
   const map = new DataTexture(data, 256, 128);
