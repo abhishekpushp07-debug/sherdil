@@ -80,6 +80,17 @@ export function recordBest(save: Save, mission: number, time: number, kills: num
   return { ...save, best: { ...save.best, [mission]: { seconds: bestSeconds, kills: bestKills } } };
 }
 
+export function addCoins(save: Save, amount: number): Save {
+  if (!count(amount) || amount === 0) return save;
+  const coins = save.coins + amount;
+  return count(coins) ? { ...save, coins } : save;
+}
+
+export function spendCoins(save: Save, amount: number): { kind: 'ok'; save: Save } | { kind: 'short' } {
+  if (!count(amount) || !count(save.coins) || amount > save.coins) return { kind: 'short' };
+  return { kind: 'ok', save: { ...save, coins: save.coins - amount } };
+}
+
 function validStars(value: unknown): value is Save['stars'] {
   return record(value) && Object.entries(value).every(([id, stars]) =>
     missionId(id) && count(stars) && stars <= 3);

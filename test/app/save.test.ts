@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars } from '../../src/app/save.ts';
+import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
@@ -263,6 +263,22 @@ test('save rule: stars', () => {
   const untimed = recordBest(high, 2, 0, 5);
   assert.deepEqual(recordBest(untimed, 2, 50, 4).best, { 2: { seconds: 50, kills: 5 } });
   assert.deepEqual(recordBest(best, 1, NaN, 25).best, best.best);
+});
+
+test('save rule: coins', () => {
+  const empty = newSave();
+  const balance = addCoins(empty, 50);
+  assert.equal(empty.coins, 0);
+  assert.equal(balance.coins, 50);
+  for (const amount of [-1, 0.5, Infinity, NaN]) {
+    assert.equal(addCoins(balance, amount).coins, 50);
+    assert.deepEqual(spendCoins(balance, amount), { kind: 'short' });
+  }
+  assert.equal(addCoins(balance, Number.MAX_SAFE_INTEGER).coins, 50);
+  assert.deepEqual(spendCoins(balance, 100), { kind: 'short' });
+  assert.deepEqual(spendCoins(balance, 50), { kind: 'ok', save: { ...balance, coins: 0 } });
+  assert.deepEqual(spendCoins(empty, 0), { kind: 'ok', save: empty });
+  assert.equal(balance.coins, 50);
 });
 
 const prototype = { stars: { 1: 0, 2: 3, 11: 2 }, blood: false, lang: 2 };
