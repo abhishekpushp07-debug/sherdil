@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.pressure.Exploded
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
 import app.sherdil.rules.Stance
@@ -14,15 +15,15 @@ import app.sherdil.rules.row
 private const val BLAST_HEIGHT = 0.3
 private const val BLAST_PENETRATION = 2
 
-private fun reaches(world: World, blast: Blast, at: Vec2, height: Double) = distance(blast.at, at) <= blast.radius &&
+private fun reaches(world: World, blast: Exploded, at: Vec2, height: Double) = distance(blast.at, at) <= blast.radius &&
     !bulletPath(world, blast.at, BLAST_HEIGHT, at, height, BLAST_PENETRATION).blocked
 
 /** Writes down every prisoner the soldier hurt in this tick. It runs before anyone else can give up. */
-internal fun Morale.noticeHarm(world: World, below: Below) {
+internal fun Morale.noticeHarm(world: World) {
     val soldier = world.soldier.id
-    val blasts = below.blasts(world).filter { it.by == soldier }
+    val blasts = world.events.filterIsInstance<Exploded>().filter { it.by == soldier }
     // Whoever threw it before the man gave up could not know.
-    fun blasted(man: Long, at: Vec2, height: Double) = blasts.any { it.thrown > (prisoners[man]?.since ?: -1) && reaches(world, it, at, height) }
+    fun blasted(man: Long, at: Vec2, height: Double) = blasts.any { it.thrownTick > (prisoners[man]?.since ?: -1) && reaches(world, it, at, height) }
 
     for (foe in world.foes) {
         if (!foe.surrendered || prisoners[foe.id]?.since == world.tick) continue
