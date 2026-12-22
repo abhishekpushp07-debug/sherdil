@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { describe } from '../../src/app/cards.ts';
 import { fireWeapons, updateBlasts } from '../../src/core/combat.ts';
 import { DT, VIEW, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { missionById } from '../../src/core/data/missions.ts';
@@ -177,4 +178,20 @@ test('bofors: rate changes', () => {
   const damage = damageOfOneHit(0);
   assert.equal(damage, 95);
   assert.equal(damageOfOneHit(1), damage * 2);
+});
+
+test('bofors: card text shows the change', () => {
+  const world = makeRange();
+  const first = describe({ kind: 'weapon', id: 'bofors', toLevel: 1 }, world);
+  assert.equal(first.textKey, 'card.bofors');
+  assert.deepEqual(first.tag, { kind: 'new' });
+
+  world.p.weapons.bofors = 7;
+  const upgrade = describe({ kind: 'weapon', id: 'bofors', toLevel: 8 }, world);
+  assert.deepEqual(upgrade.numbers, [
+    { key: 'card.num.damage', from: 228, to: 250 },
+    { key: 'card.num.wait', from: 13.71, to: 12.5, unit: 's' },
+    { key: 'card.num.count', from: 13, to: 14 },
+    { key: 'card.num.area', from: 154, to: 160 },
+  ]);
 });
