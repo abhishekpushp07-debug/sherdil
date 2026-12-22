@@ -103,9 +103,13 @@ export function runGun(world: World2, input: Input2, threshold: number): void {
   const { soldier } = world;
   const { gun, aim } = soldier;
   if (!gun) return;
+  if (input.holdFire) {
+    cadence(gun, false);
+    return;
+  }
 
   // A tapped target can remain selected while hidden. Never fire at a substitute.
-  const foe = !input.holdFire && soldier.hp > 0 && ready(world)
+  const foe = soldier.hp > 0 && ready(world)
     ? world.foes.find(f => f.id === aim?.target) : undefined;
   const chance = foe && foe.hp > 0 && !foe.surrendered && world.visible.includes(foe.id)
     && dist(soldier.pos, foe.pos) <= sightLimit(gun)

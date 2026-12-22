@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.28 [STD] [T1] Isolate the manual aim settling fixture
 - [x] S005.13 [STD] [T1] Tap to set the target (repaired)
 - [x] S005.14 [MAX] [T1] Fire by himself when ready
-- [ ] S005.15 [STD] [T1] Hold all fire on goli roko
+- [x] S005.15 [STD] [T1] Hold all fire on goli roko
 - [ ] S005.16 [MAX] [T1] Roll seeded dice for hits
 - [ ] S005.17 [STD] [T1] Let cover take the shot
 - [ ] S005.18 [STD] [T1] Make every shot audible

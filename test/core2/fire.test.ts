@@ -357,3 +357,70 @@ test('fire: auto fire waits for the threshold', async () => {
   for (let i = 0; i < 60; i++) step2(launcher, NEUTRAL);
   assert.equal(launcher.soldier.gun.shotsFired ?? 0, 0);
 });
+
+test('fire: goli roko stops all fire', async () => {
+  const { ready } = await import('../../src/core2/fire.ts');
+  const { hitChance } = await import('../../src/core2/aim.ts');
+  const { DT2 } = await import('../../src/core2/data/index.ts');
+  const { WEAPONS2 } = await import('../../src/core2/data/weapons.ts');
+  const scenario = range();
+  const world = createWorld2({
+    ...scenario,
+    cover: [],
+    foes: [
+      { ...scenario.foes[0]!, pos: { x: 30, y: 105 } },
+      { ...scenario.foes[1]!, pos: { x: 30, y: 100 } },
+    ],
+  }, 7);
+  const { soldier } = world;
+  const [near, tapped] = world.foes;
+  const { gun, aim } = soldier;
+  assert.ok(near && tapped && gun && aim);
+  const weapon = WEAPONS2.insas;
+  assert.ok(hitChance(world, soldier, tapped, weapon) > weapon.fire_at);
+  const shots = () => world.events.filter((event) => event.type === 'shot');
+  const hold = { ...NEUTRAL, holdFire: true, tap: tapped.id };
+
+  for (let tick = 1; tick <= 120; tick++) {
+    step2(world, hold);
+    assert.equal(shots().length, 0);
+    assert.equal(gun.shotsFired ?? 0, 0);
+    assert.equal(aim.target, tapped.id);
+    assert.deepEqual(world.visible, [near.id, tapped.id]);
+    assert.equal(ready(world), tick >= 11);
+  }
+  assert.equal(world.tick, 120);
+  assert.equal(aim.settle, 0);
+  step2(world, { ...hold, holdFire: false });
+  assert.equal(world.tick, 121);
+  assert.equal(shots().length, 1);
+  assert.equal(shots()[0]?.target, tapped.id);
+  assert.equal(gun.shotsFired, 1);
+  assert.equal(gun.burstShots, 1);
+  assert.equal(gun.bloom, weapon.bloom);
+  const cooldown = gun.cooldown;
+  assert.ok(cooldown > DT2);
+
+  step2(world, hold);
+  assert.equal(gun.cooldown, cooldown - DT2);
+  assert.equal(gun.bloomIdleTicks, 1);
+  assert.equal(gun.burstShots, 0);
+  assert.equal(shots().length, 0);
+  assert.equal(gun.shotsFired, 1);
+
+  for (let tick = 0; tick < 30; tick++) {
+    step2(world, hold);
+    assert.equal(shots().length, 0);
+    assert.equal(gun.shotsFired, 1);
+    assert.equal(aim.target, tapped.id);
+  }
+  assert.equal(gun.cooldown, 0);
+  assert.equal(gun.bloom, 0);
+  assert.equal(gun.burstShots, 0);
+  assert.equal(aim.settle, 0);
+  step2(world, { ...hold, holdFire: false });
+  assert.equal(shots().length, 1);
+  assert.equal(shots()[0]?.target, tapped.id);
+  assert.equal(gun.shotsFired, 2);
+  assert.equal(gun.burstShots, 1);
+});
