@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.20 [SOL] [T5] Polish wire and ice so they read clearly
 - [x] P050.21 [SOL] [T1] Test wire slows enemies too
 - [x] P050.22 [SOL] [T1] Test ice speeds only the soldier
-- [ ] P050.23 [SOL] [T1] Assert the 150 pixel keep-out on all maps
+- [x] P050.23 [SOL] [T1] Assert the 150 pixel keep-out on all maps
 - [ ] P050.24 [SOL] [T1] Assert the 70 pixel gap on all maps
 - [ ] P050.25 [SOL] [T2] Phase gate: cover and ground
 

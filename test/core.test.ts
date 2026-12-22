@@ -524,3 +524,30 @@ test('ice is for the soldier only', () => {
   assert.equal(outsideTravel, 150 / 30);
   assert.equal(iceTravel, outsideTravel * 1.35);
 });
+
+test('layout: keep-out 150', () => {
+  for (const mission of MISSIONS) {
+    const points = [
+      { pos: mission.start, name: 'start' },
+      ...mission.placed.map(({ pos, kind }) => ({ pos, name: kind })),
+      ...mission.boxes.map(({ pos, kind }) => ({ pos, name: kind })),
+    ];
+    const objective = mission.objective;
+    switch (objective.kind) {
+      case 'deliver':
+        points.push(...objective.stops.map((pos, i) => ({ pos, name: `delivery stop ${i + 1}` })));
+        break;
+      case 'rescue':
+        points.push({ pos: objective.base, name: 'rescue base' });
+        points.push(...objective.casualties.map((pos, i) => ({ pos, name: `casualty ${i + 1}` })));
+        break;
+    }
+
+    for (const obstacle of mission.obstacles) {
+      for (const point of points) {
+        const distance = dist(obstacle.pos, point.pos);
+        assert.ok(distance >= 150, `mission ${mission.id}: ${obstacle.kind} is ${distance}px from ${point.name}`);
+      }
+    }
+  }
+});
