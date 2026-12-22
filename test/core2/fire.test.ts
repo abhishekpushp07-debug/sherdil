@@ -505,3 +505,60 @@ test('fire: seeded dice hit, miss and kill', async () => {
   assert.equal(gun.shotsFired, 1);
   assert.equal(foe.hp, 0);
 });
+
+test('fire: cover blocks and weakens a round', async () => {
+  const { resolveShot } = await import('../../src/core2/fire.ts');
+  const { WEAPONS2 } = await import('../../src/core2/data/weapons.ts');
+  const scenario = range();
+  const from = { x: 20, y: 20 };
+  const to = { x: 40, y: 30 };
+  const stop = { id: 10, kind: 'stone_wall_high', shape: { kind: 'box', x: 30, y: 23, w: 2, h: 4 } } as const;
+  const crate = { id: 11, kind: 'crate', shape: { kind: 'box', x: 26, y: 21, w: 2, h: 4 } } as const;
+  const farther = { ...stop, id: 12, shape: { ...stop.shape, x: 34, y: 25 } };
+  const low = { ...stop, kind: 'stone_wall_low' } as const;
+  const lane = (cover: typeof scenario.cover) => createWorld2({
+    ...scenario, soldier: from, cover, foes: [{ ...scenario.foes[0]!, pos: to }],
+  }, 7);
+
+  const baseDamage = WEAPONS2.insas.dmg;
+  assert.equal(WEAPONS2.insas.pen, 1);
+  for (const [cover, stance, damage] of [
+    [[stop], 'stand', 0], [[farther, stop, crate], 'crouch', 0],
+    [[crate], 'crouch', baseDamage / 2], [[], 'stand', baseDamage],
+    [[low], 'stand', baseDamage], [[low], 'crouch', 0],
+  ] as const) {
+    const world = lane([...cover]);
+    const [foe] = world.foes;
+    const { gun } = world.soldier;
+    assert.ok(foe && gun);
+    world.soldier.stance = stance;
+    foe.stance = stance;
+    const hp = foe.hp;
+    const round = { weapon: gun.id, target: foe.id };
+    resolveShot(world, gun, foe, 1);
+    assert.deepEqual(world.events, [
+      { type: 'shot', ...round, from, to },
+      damage === 0
+        ? { type: 'miss', ...round, at: { x: 30, y: 25 } }
+        : { type: 'hit', ...round, at: to, damage },
+    ]);
+    assert.equal(foe.hp, hp - damage);
+  }
+
+  const world = lane([stop]);
+  const [foe] = world.foes;
+  assert.ok(foe);
+  const cover = world.cover;
+  world.cover = [];
+  step2(world, { ...NEUTRAL, holdFire: true, tap: foe.id });
+  assert.equal(world.soldier.aim?.target, foe.id);
+  assert.deepEqual(world.visible, [foe.id]);
+  world.cover = cover;
+  for (let tick = 0; tick < 30; tick++) {
+    step2(world, NEUTRAL);
+    assert.equal(world.soldier.aim?.target, foe.id);
+    assert.deepEqual(world.visible, []);
+    assert.equal(world.events.some(({ type }) => type === 'shot'), false);
+    assert.equal(world.soldier.gun?.shotsFired ?? 0, 0);
+  }
+});

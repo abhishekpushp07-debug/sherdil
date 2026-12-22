@@ -1,8 +1,9 @@
-import { dist } from '../core/geom.ts';
+import { dist, lerp } from '../core/geom.ts';
 import { rnd, rndRange } from '../core/rng.ts';
 import { forgetDeadFoe, hitChance, sightLimit } from './aim.ts';
-import { BLOOM2, DT2, MISS_RADIUS } from './data/index.ts';
+import { BLOOM2, DT2, eyeOf, MISS_RADIUS } from './data/index.ts';
 import { fireModes2, WEAPONS2 } from './data/weapons.ts';
+import { bulletPath, crossing } from './los.ts';
 import { handsBusy } from './move.ts';
 import type { Foe, Input2, Soldier, World2 } from './types.ts';
 
@@ -99,13 +100,27 @@ export function ready({ soldier }: World2): boolean {
     && gun.id === aim.settleWeapon && aim.settle === 0 && canFire(soldier));
 }
 
-function resolveShot(world: World2, gun: Gun, foe: Foe, chance: number): void {
+/** Resolve a round after cadence has fired it. */
+export function resolveShot(world: World2, gun: Gun, foe: Foe, chance: number): void {
   const { events, rng, soldier } = world;
   const weapon = gun.id, target = foe.id;
-  events.push({ type: 'shot', weapon, from: { ...soldier.pos }, to: { ...foe.pos }, target });
-  // A shot always draws for accuracy. Only a miss draws angle, then distance.
+  const from = { ...soldier.pos }, to = { ...foe.pos };
+  events.push({ type: 'shot', weapon, from, to, target });
+  // A shot always draws for accuracy. A scattered miss also draws angle and distance.
   if (rnd(rng) < chance) {
-    const damage = WEAPONS2[weapon].dmg;
+    const { dmg, pen } = WEAPONS2[weapon];
+    const path = bulletPath(world, from, eyeOf(soldier), to, eyeOf(foe), pen);
+    if (path.blocked) {
+      const blockerId = path.crossed.at(-1);
+      const blocker = world.cover.find(({ id }) => id === blockerId);
+      const contact = blocker && crossing(from, to, blocker.shape);
+      if (contact == null) throw new Error('Blocked bullet path has no cover contact');
+      const at = { x: lerp(from.x, to.x, contact), y: lerp(from.y, to.y, contact) };
+      events.push({ type: 'miss', weapon, target, at });
+      return;
+    }
+
+    const damage = dmg * path.scale;
     foe.hp = Math.max(0, foe.hp - damage);
     events.push({ type: 'hit', weapon, target, at: { ...foe.pos }, damage });
     if (foe.hp === 0) {

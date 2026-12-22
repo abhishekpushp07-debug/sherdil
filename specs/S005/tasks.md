@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.14 [MAX] [T1] Fire by himself when ready
 - [x] S005.15 [STD] [T1] Hold all fire on goli roko
 - [x] S005.16 [MAX] [T1] Roll seeded dice for hits (repaired)
-- [ ] S005.17 [STD] [T1] Let cover take the shot
+- [x] S005.17 [STD] [T1] Let cover take the shot
 - [ ] S005.18 [STD] [T1] Make every shot audible
 - [ ] S005.19 [MAX] [T1] Measure hit rate and kill time
 - [ ] S005.20 [MAX] [T1] Check the range against the design
