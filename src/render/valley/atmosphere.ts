@@ -82,7 +82,7 @@ export function atmosphere(image: HTMLImageElement, portrait: boolean) {
     sun.position.y += 16;
     sun.position.z -= 10;
     const limited = sight < 9000;
-    const flare = afterDusk ? illumination : 0;
+    const flare = afterDusk ? Math.max(0, Math.min(1, illumination)) : 0;
     night.copy(moon).lerp(embers, flare);
     if (!portrait && !afterDusk && !limited && day === undefined) day = daySky(image, plate);
     scene.background = afterDusk ? night : limited ? storm : plate;

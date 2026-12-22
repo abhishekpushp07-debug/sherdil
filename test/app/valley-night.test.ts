@@ -20,6 +20,8 @@ test('valley: the moonlit pass reuses the mountain plate and hides during a bliz
   assert.equal(pass.material.uniforms.ridge?.value, plate);
   assert.equal(pass.material.depthWrite, false);
   assert.ok(pass.visible);
+  sky.light(pos, 10000, true, .5, false, 250);
+  assert.equal(pass.material.uniforms.flare?.value, .5);
   sky.light(pos, 10000, true, 4);
   assert.equal(get(), pass);
   assert.equal(pass.material.uniforms.flare?.value, 1);
