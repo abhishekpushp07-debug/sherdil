@@ -9,13 +9,14 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Rule
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.World
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
 
 /** What the body shows. The renderer draws it. */
-enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT }
+enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT, KNEEL }
 
 /** What goes on in one foe's head. */
 class Mind {
@@ -160,17 +161,27 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
 /** Metres per second with the weapon up. */
 private const val SEARCH_SPEED = 1.8
 
+/** Shows a pose, and brings his body to the height that goes with it, so sight and shots find him where he is drawn. */
+private fun hold(foe: Foe, mind: Mind, pose: Pose) {
+    mind.pose = pose
+    foe.stance = when (pose) {
+        Pose.LIE -> Stance.PRONE
+        Pose.SIT, Pose.WARM, Pose.KNEEL -> Stance.CROUCH
+        Pose.STAND, Pose.WALK, Pose.TALK, Pose.WORK, Pose.AIM, Pose.POINT -> Stance.STAND
+    }
+}
+
 /** What he does about what he believes. */
 private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
     when (val state = mind.state) {
-        State.Routine, is State.Suspicious -> mind.pose = Pose.STAND
-        is State.Alert -> mind.pose = Pose.AIM
+        State.Routine, is State.Suspicious -> hold(foe, mind, Pose.STAND)
+        is State.Alert -> hold(foe, mind, Pose.AIM)
         is State.Combat -> {
-            mind.pose = Pose.AIM
+            hold(foe, mind, Pose.AIM)
             if (state.lastKnown != foe.pos) face(foe, headingOf(state.lastKnown - foe.pos))
         }
         is State.Lost -> {
-            mind.pose = Pose.AIM
+            hold(foe, mind, Pose.AIM)
             if (!mind.there) mind.there = walker(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
         }
     }

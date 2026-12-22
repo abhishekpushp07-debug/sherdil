@@ -1,6 +1,7 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Hearing
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Sense
 import app.sherdil.rules.Digest
@@ -62,9 +63,6 @@ enum class Why { HEARD, SAW, CONFIRMED, NOTHING_THERE, LOST_SIGHT, SLIPPED_AWAY,
 /** Every change of state is reported exactly once. */
 data class Changed(val who: Long, val from: State, val to: State, val why: Why) : Event
 
-/** A noise that carries this far is a shot or a blast, and nobody takes it for a footstep. */
-private const val LOUD_METRES = 40.0
-
 /** Close enough to a spot to see that nobody is there. */
 private const val LOOK_METRES = 1.5
 
@@ -104,7 +102,7 @@ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: He
         return if (sense.seesNow && seen != null) Changed(who, from, State.Combat(seen), Why.SAW) else null
     }
     val aware = if (missed == null) sense.aware
-    else max(sense.aware, (if (missed.radius >= LOUD_METRES) Notice.ALERT else Notice.SUSPICIOUS).aware)
+    else max(sense.aware, (if (missed.radius >= Hearing.ALARM_METRES) Notice.ALERT else Notice.SUSPICIOUS).aware)
     if (aware < Notice.SUSPICIOUS.aware) return null
     if (aware >= Notice.SEEN.aware && sense.seesNow && seen != null) return Changed(who, from, State.Combat(seen), Why.CONFIRMED)
 

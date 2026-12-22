@@ -1,11 +1,15 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.raise
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
@@ -140,6 +144,50 @@ class StatesTest {
             world.play()
             assertEquals(Vec2(0.0, 0.0), world.foes[0].velocity)
         }
+    }
+
+    @Test
+    fun `States · a shot at the end of a tick alarms him on the next`() {
+        val world = field(Vec2(20.0, 40.0))
+        val spot = Vec2(20.0, 50.0)
+        val rules = Rules.BASE.withMinds()
+        world.play(5, rules)
+        assertEquals(emptyList(), world.play(1, rules.with(Stage.FIRE) { it.events += Event.Noise(0, spot, 80.0) }).filterIsInstance<Changed>())
+        assertEquals(listOf(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), world.play(1, rules).filterIsInstance<Changed>())
+    }
+
+    @Test
+    fun `States · a man who is told goes on alert at the place he was told of`() {
+        val world = field(Vec2(20.0, 40.0))
+        val spot = Vec2(20.0, 50.0)
+        val rules = Rules.BASE.withMinds()
+        world.play(5, rules)
+        world.play(1, rules.with(Stage.AI) {
+            world.sense().heard = Heard(spot, world.tick, radius = 0.0, blur = 0.0)
+            raise(world, world.foes[0], Notice.ALERT, spot)
+        })
+        assertEquals(State.Routine, world.mind().state)
+        world.play(1, rules)
+        assertEquals(State.Alert(spot), world.mind().state)
+    }
+
+    @Test
+    fun `States · a man who is made to kneel stays down until he is let go`() {
+        val world = field(Vec2(20.0, 20.0))
+        val foe = world.foes[0]
+        val kneeling = RULES.with(Stage.AI) {
+            world.mind().taken = true
+            world.mind().pose = Pose.KNEEL
+            foe.stance = Stance.CROUCH
+        }
+        world.play(1, kneeling)
+        repeat(30) {
+            world.play(1, RULES.with(Stage.AI) { assertEquals(Pose.KNEEL to Stance.CROUCH, world.mind().pose to foe.stance) }.with(Stage.AI) {
+                world.mind().taken = true
+            })
+        }
+        world.play(2)
+        assertEquals(Pose.STAND to Stance.STAND, world.mind().pose to foe.stance)
     }
 
     @Test
