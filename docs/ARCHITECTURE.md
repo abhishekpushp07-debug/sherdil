@@ -69,7 +69,7 @@ Render interpolation is off. Drawing the latest completed tick keeps the loop si
 3. Draw the world once, then the HUD, then any overlay (cards, pause).
 4. If the world ended, work out stars and coins, save, and switch screen.
 
-## Adding things (the five common changes)
+## Adding things (the six common changes)
 | To add | Change | Then run |
 |---|---|---|
 | A weapon | `WeaponId`, a row in `WEAPONS`, a `case` in `fire`, a card string | typecheck, test, golden (re-record) |
@@ -77,3 +77,4 @@ Render interpolation is off. Drawing the latest completed tick keeps the loop si
 | A mission | one `mission({...})` record, four strings | sim for that mission, then re-record golden |
 | A screen | a list in `design/screens.json` | build, look at it |
 | A sound | a row in `design/sfx.json` | build, listen |
+| A tactical uniform, rifle finish, or helmet | Add colours in `design/shop.json`. A new helmet also needs an id in `src/render/look.ts` and a case in `drawHelmet` in `src/render/draw.ts`. Update the catalogue count checks when adding an item. | `node tools/shots.ts looks` |
