@@ -158,7 +158,7 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
     const { m, p, tick, events, status, revived, safe } = world;
     equip(p.passives);
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined, closeView);
-    const lookout = m.id === 1 ? (!reducedMotion && shot(p, events) ? 'fire' : 'quiet') : undefined;
+    const lookout = !reducedMotion && shot(p, events) ? 'fire' : 'quiet';
     // Rise during the first half-second of the three-second protection window.
     const brace = status === 'lost' && p.hp <= 0 ? 1
       : revived && !reducedMotion && safe > 2.5 ? (safe - 2.5) * 2 : 0;
