@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P023.01 [SOL] [T5] Move the HUD into its own file
-- [ ] P023.02 [SOL] [T1] Draw the health bar with low colour
+- [x] P023.02 [SOL] [T1] Draw the health bar with low colour (repaired)
 - [ ] P023.03 [SOL] [T1] Pulse the bar when health is low
 - [ ] P023.04 [SOL] [T1] Draw josh bar and level
 - [ ] P023.05 [SOL] [T1] Show the clock the right way
@@ -40,7 +40,7 @@ If stuck: Pure move only; change no number, colour or position in this pocket.
 ### P023.02  Draw the health bar with low colour   [SOL] [T1]
 Goal:   healthView gives the fill, the numbers and a low flag under 30 percent, and the bar uses it.
 Read:   src/render/hud.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts
 Do:     1. Write the test "hud: health colour changes under 30 percent": 100, 30, 29 and 0 of 100, with their number text. 2. Add healthView(hp, maxHp) returning the fill fraction and a low flag. 3. Use it in drawHud for the bar colour and the numbers. 4. Test 100, 30, 29 and 0 of 100.
 Check:  npm run test:one -- "hud: health colour"
 Expect: 1 pass, 0 fail

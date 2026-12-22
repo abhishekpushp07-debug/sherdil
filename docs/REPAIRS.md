@@ -55,3 +55,5 @@ P020.13 | missing file | was: src/app/home.ts | now: src/app/home.ts, src/web/ma
 P021.10 | missing file | was: src/web/main.ts | now: src/web/main.ts, src/render/missions.ts. Remove the obsolete hard-coded tile rectangles while keeping the briefing art and atlas helpers.
 
 P022.05 | missing file | was: src/app/brief.ts, test/app/brief.test.ts | now: src/app/brief.ts, test/app/brief.test.ts, src/app/briefing.ts. Share the existing briefing criteria so there is only one source of star goals.
+
+P023.02 | missing file | was: src/render/hud.ts, test/app/hud.test.ts | now: src/render/field-header.ts, src/render/hud.ts, test/app/hud.test.ts. Use the existing field header for Clamp health and warn below thirty percent and expose its helper to both cameras.

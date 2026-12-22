@@ -1,3 +1,4 @@
+import { healthView } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -56,4 +57,13 @@ test('repeated HUD draws preserve the live world, RNG, effects, controls and nex
     step(undrawn.world, input(undrawn.controls));
     assert.deepEqual(world, undrawn.world, label);
   }
+});
+
+test('hud: health colour changes under 30 percent', () => {
+  for (const hp of [100, 30, 29, 0]) {
+    assert.deepEqual(healthView(hp, 100), { fill: hp / 100, low: hp < 30, numbers: `${hp} / 100` });
+  }
+  assert.equal(healthView(-1, 100).fill, 0);
+  assert.equal(healthView(90, 75).fill, 1);
+  assert.equal(healthView(29.8, 100).low, true);
 });
