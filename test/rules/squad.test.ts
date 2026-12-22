@@ -132,3 +132,22 @@ test('squad level scales by a quarter', () => {
     assert.equal(world.shots[0]?.damage, damage, `squad level ${level}`);
   }
 });
+
+test('squad level capped at 5', () => {
+  const world = fresh();
+  for (const add of SAATHI_ORDER) applyChoice(world, { kind: 'saathi', add, toLevel: 1 });
+  const applied: number[] = [];
+  for (let roll = 0; roll < 300; roll++) {
+    const upgrade = rollChoices(world).find((choice) => choice.kind === 'saathi');
+    if (!upgrade) continue;
+    assert.equal(upgrade.add, null);
+    applied.push(upgrade.toLevel);
+    applyChoice(world, upgrade);
+  }
+  assert.deepEqual(applied, [2, 3, 4, 5]);
+  assert.equal(world.saathiLevel, 5);
+  assert.equal(world.saathi.length, 4);
+  for (let roll = 0; roll < 300; roll++) {
+    assert.ok(rollChoices(world).every((choice) => choice.kind !== 'saathi'));
+  }
+});

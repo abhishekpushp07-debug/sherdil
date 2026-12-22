@@ -296,3 +296,5 @@ P039.06 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts.
 P039.07 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep formation and combat rules in a focused squad suite.
 
 P039.08 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep formation and combat rules in a focused squad suite.
+
+P039.09 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep formation and combat rules in a focused squad suite.

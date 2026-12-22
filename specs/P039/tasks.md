@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.06 [SOL] [T1] Test that blasts cannot harm saathi (repaired)
 - [x] P039.07 [SOL] [T1] Test that bullets and rocks pass through saathi (repaired)
 - [x] P039.08 [SOL] [T1] Test squad level adds a quarter each (repaired)
-- [ ] P039.09 [SOL] [T1] Test the squad level cap of 5
+- [x] P039.09 [SOL] [T1] Test the squad level cap of 5 (repaired)
 - [ ] P039.10 [SOL] [T1] Test the card flow add then upgrade
 - [ ] P039.11 [SOL] [T1] Add the saathi card description function
 - [ ] P039.12 [SOL] [T1] Add squad level strings in three languages
@@ -103,7 +103,7 @@ If stuck: The shot is in w.shots immediately, so there is no need to wait for it
 ### P039.09  Test the squad level cap of 5   [SOL] [T1]
 Goal:   A test proves that no card raises the squad above level 5.
 Read:   test/core.test.ts, src/core/levelup.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad level capped at 5" with all four saathi present and saathiLevel 1. 2. Apply every upgrade card offered until none is offered in 300 rolls. 3. Assert saathiLevel equals 5. 4. Assert no later roll contains a saathi card.
 Check:  npm run test:one -- "squad level capped"
 Expect: 1 pass, 0 fail
