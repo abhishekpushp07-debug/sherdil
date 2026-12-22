@@ -529,18 +529,28 @@ class DirectorTest {
         assertTrue(world.isFar(sniper), "He looks the other way")
     }
 
+    /** The phases below skip far foes, and N026 must still move and watch these men. */
     @Test
-    fun `Director · whoever left the fight needs no thought`() {
+    fun `Director · whoever left the fight takes no place and is never far`() {
         val world = field()
-        val (out, surrendered, dead) = List(3) { world.stand(north(20.0 + it)) }
-        Fake.of(world).threats[out.id] = Threat.OUT
+        val fighters = world.threaten(Threat.FIGHTING, 30)
+        val fleeing = listOf(20.0, 120.0).map { world.stand(north(it)) }
+        val tied = world.stand(north(121.0))
+        val surrendered = world.stand(north(122.0))
+        val dead = world.stand(north(123.0))
+        val left = fleeing + tied + surrendered + dead
+        sortFoes(world, FakeBelow)
+        assertTrue(left.all { world.isFar(it) }, "Until they leave the fight they are far")
+        for (man in fleeing + tied) Fake.of(world).threats[man.id] = Threat.OUT
         surrendered.surrendered = true
         dead.hp = 0.0
         sortFoes(world, FakeBelow)
-        assertEquals(listOf(true, true, true), listOf(out, surrendered, dead).map { world.isFar(it) })
-        Fake.of(world).threats[out.id] = Threat.ALERT
+        assertEquals(emptyList(), left.filter { world.isFar(it) })
+        assertEquals(24, fighters.count { !world.isFar(it) })
+
+        surrendered.surrendered = false
         sortFoes(world, FakeBelow)
-        assertFalse(world.isFar(out), "He took his weapon back")
+        assertTrue(world.isFar(surrendered), "Back in the fight he is sorted like anyone else")
     }
 
     @Test

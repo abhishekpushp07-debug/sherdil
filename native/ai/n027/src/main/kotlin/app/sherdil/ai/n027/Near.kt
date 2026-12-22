@@ -33,13 +33,18 @@ internal fun sortFoes(world: World, below: Below) {
     var count = 0
     for (foe in world.foes) {
         val threat = below.threatOf(world, foe)
+        if (threat == Threat.OUT) {
+            // He takes no place, and he is not far either, so that he can still run away or be watched.
+            below.setFar(world, foe, false)
+            continue
+        }
         val metres = distance(world.soldier.pos, foe.pos)
         val wasFar = below.isFar(world, foe)
         val rank = metres - (if (wasFar) 0.0 else Near.KEEP) - threat.ordinal * THREAT_METRES
         var place = count
         while (place > 0 && (rank < ranks[place - 1] || rank == ranks[place - 1] && foe.id < chosen[place - 1]!!.id)) place--
         // The free tests come first, because the last one may need a line of sight.
-        if (threat == Threat.OUT || place == Near.MOST_FULL || threat == Threat.CALM && tooFar(world, foe, metres, wasFar)) {
+        if (place == Near.MOST_FULL || threat == Threat.CALM && tooFar(world, foe, metres, wasFar)) {
             below.setFar(world, foe, true)
             continue
         }
