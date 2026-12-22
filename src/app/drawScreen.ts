@@ -24,7 +24,7 @@ export function labelFor(content: string, t: (key: string) => string, values: Re
 function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bold = false): void {
   if (w <= 0 || h <= 0) return;
   const width = w - 2 * Math.min(12, w / 8);
-  const font = (px: number) => `${bold ? '700' : '500'} ${px}px system-ui, "Noto Sans", "Inter", sans-serif`;
+  const font = (px: number) => `${bold ? '700' : '500'} ${px}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
   const fitted = fitText((line, trialSize) => {
     c.font = font(trialSize);
     return c.measureText(line).width;

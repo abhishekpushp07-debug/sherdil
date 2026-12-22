@@ -28,7 +28,7 @@ export function line(c: Ctx, x1: number, y1: number, x2: number, y2: number, col
   c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineWidth = lw; c.strokeStyle = color; c.lineCap = 'round'; c.stroke();
 }
 export function text(c: Ctx, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', bold = false): void {
-  c.font = `${bold ? '700' : '500'} ${size}px system-ui, "Noto Sans", "Inter", sans-serif`;
+  c.font = `${bold ? '700' : '500'} ${size}px system-ui, "Noto Sans Devanagari", "Noto Sans", "Inter", sans-serif`;
   c.fillStyle = color; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, Math.round(x), Math.round(y));
 }
 /** Cheap repeatable noise in 0..1 from two integers. Used for snow patches and rock shapes. */

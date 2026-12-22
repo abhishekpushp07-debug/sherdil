@@ -468,6 +468,7 @@ function draw(now: number): void {
 }
 
 const dev = isDev(location.search);
+const fontSample = dev && new URLSearchParams(location.search).get('font') === '1';
 const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : null;
 const inspected = inspectedId ? SCREENS.find(item => item.id === inspectedId) : undefined;
 let showNumbers = false;
@@ -502,6 +503,17 @@ function frame(now: number): void {
   c.clip();
   if (landscape) {
     drawTurnCard(c, L('screen.turn'));
+    c.restore();
+    return;
+  }
+  if (fontSample) {
+    box(c, 0, 0, VIEW.w, VIEW.h, NIGHT);
+    const samples = ['कश्मीर की सुबह', 'बर्फ़ीली चोटियाँ', 'सुरक्षा चौकी', 'श्रद्धांजलि', 'दृढ़ निश्चय'];
+    for (const [row, size] of [24, 34, 48].entries()) {
+      for (const [i, sample] of samples.entries()) {
+        text(c, sample, 360, 80 + row * 410 + i * 76, size, i === 0 ? GOLD : PAPER, 'center');
+      }
+    }
     c.restore();
     return;
   }

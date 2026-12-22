@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P015.14 [SOL] [T1] Move remaining screen words into keys
 - [x] P015.15 [SOL] [T1] Check every screen key exists (repaired)
 - [x] P015.16 [SOL] [T1] Forbid plural tricks in strings
-- [ ] P015.17 [SOL] [T5] Show a Devanagari font sample
+- [x] P015.17 [SOL] [T5] Show a Devanagari font sample (repaired)
 - [ ] P015.18 [SOL] [T1] Decide whether a string overflows
 - [ ] P015.19 [SOL] [T1] Measure every screen in three languages
 - [ ] P015.20 [SOL] [T1] Fix every reported overflow
@@ -175,7 +175,7 @@ If stuck: Phrases with a fixed number such as "3 minute" are allowed.
 ### P015.17  Show a Devanagari font sample   [SOL] [T5]
 Goal:   Hindi shapes can be checked by eye in any browser or web view.
 Read:   src/web/main.ts, src/render/draw.ts
-Change: src/web/main.ts, src/render/draw.ts
+Change: src/web/main.ts, src/render/primitives.ts, src/app/drawScreen.ts
 Do:     1. Add "Noto Sans Devanagari" to the font list in text(). 2. With ?dev=1&font=1, draw five Hindi strings with joined letters, matras and nukta at three sizes. 3. Do not add font files.
 Check:  LOOK: after npm run build open out/sher-choti.html?dev=1&font=1 and see Hindi with no empty boxes at all three sizes.
 Expect: joined letters and matras look whole

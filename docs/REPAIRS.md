@@ -23,3 +23,5 @@ P012.21 | wrong fact | was: cancel the 2D contextlost event to request restorati
 P015.07 | missing file | was: src/web/main.ts | now: src/web/report.ts contains drawReport and the displayed result values.
 
 P015.15 | missing file | was: test/app/i18n.test.ts, src/core/data/strings.ts, design/screens.json | now: include design/data.json so every added screen key is also available in the exported design table.
+
+P015.17 | missing file | was: src/web/main.ts and src/render/draw.ts | now: use the re-exported text implementation in src/render/primitives.ts and match the font stack in src/app/drawScreen.ts.
