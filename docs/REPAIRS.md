@@ -282,3 +282,5 @@ P038.19 | missing file | was: test/core.test.ts | now: test/rules/passives.test.
 P038.23 | missing file | was: src/core/data/strings.ts, test/app/cards.test.ts | now: src/core/data/strings.ts, test/app/cards.test.ts, design/data.json. Retain the same labels in the checked translation snapshot.
 
 P039.01 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep formation and combat rules in a focused squad suite.
+
+P039.02 | missing file | was: test/core.test.ts | now: test/rules/squad.test.ts. Keep formation and combat rules in a focused squad suite.

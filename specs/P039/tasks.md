@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P039.01 [SOL] [T1] Test the saathi join order (repaired)
-- [ ] P039.02 [SOL] [T1] Test that locked saathi are never offered
+- [x] P039.02 [SOL] [T1] Test that locked saathi are never offered (repaired)
 - [ ] P039.03 [SOL] [T1] Test the four saathi slot positions
 - [ ] P039.04 [SOL] [T1] Test saathi catch up when far behind
 - [ ] P039.05 [ASTRA] [T1] Name the saathi walking speed and test it
@@ -40,7 +40,7 @@ If stuck: A saathi card is only one of three random choices, so loop with a limi
 ### P039.02  Test that locked saathi are never offered   [SOL] [T1]
 Goal:   A test proves that the cards only add saathi the player has unlocked.
 Read:   test/core.test.ts, src/core/levelup.ts, src/core/data/missions.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad offers only unlocked kinds" with a loadout holding only rifle. 2. Add the rifleman, then call rollChoices 300 times. 3. Assert no card adds a second kind. 4. Also assert an empty saathi loadout never produces a saathi card.
 Check:  npm run test:one -- "squad offers only unlocked"
 Expect: 1 pass, 0 fail

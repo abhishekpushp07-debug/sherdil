@@ -28,3 +28,22 @@ test('squad join order', () => {
   }
   assert.deepEqual(world.saathi.map(({ kind }) => kind), SAATHI_ORDER);
 });
+
+test('squad offers only unlocked kinds', () => {
+  const world = fresh(['rifle']);
+  const first = offeredSaathi(world);
+  assert.equal(first.add, 'rifle');
+  applyChoice(world, first);
+  const noSquad = fresh([]);
+  let sawUpgrade = false;
+  for (let roll = 0; roll < 300; roll++) {
+    for (const choice of rollChoices(world)) {
+      if (choice.kind !== 'saathi') continue;
+      assert.equal(choice.add, null);
+      sawUpgrade = true;
+    }
+    assert.ok(rollChoices(noSquad).every((choice) => choice.kind !== 'saathi'));
+  }
+  assert.ok(sawUpgrade, 'a one-member squad can still upgrade');
+  assert.deepEqual(world.saathi.map(({ kind }) => kind), ['rifle']);
+});
