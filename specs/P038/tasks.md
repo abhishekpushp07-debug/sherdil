@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.06 [SOL] [T1] Show current and next number on passive cards
 - [x] P038.07 [SOL] [T5] Draw passive card numbers on the card screen
 - [x] P038.08 [SOL] [T5] Draw the jacket icon by code
-- [ ] P038.09 [SOL] [T5] Draw the helmet and Dawai icons by code
+- [x] P038.09 [SOL] [T5] Draw the helmet and Dawai icons by code
 - [ ] P038.10 [SOL] [T5] Place passive icons on their cards
 - [ ] P038.11 [SOL] [T1] Prove a picked helmet heals at once
 - [ ] P038.12 [SOL] [T1] Test the jacket against touch damage

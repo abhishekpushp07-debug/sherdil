@@ -1,5 +1,5 @@
 // Field equipment drawn in a 100-unit square for cards and compact HUD slots.
-import { box, disc, line, type Ctx } from './primitives.ts';
+import { box, disc, line, PAL, type Ctx } from './primitives.ts';
 
 export const ICON_IDS = ['insas', 'lmg', 'sniper', 'grenade', 'mortar', 'bofors', 'bayonet', 'jacket', 'helmet', 'dawai', 'rifle', 'marksman', 'gunner', 'medic', 'squad', 'heal'] as const;
 export type IconId = (typeof ICON_IDS)[number];
@@ -35,6 +35,10 @@ function tilt(c: Ctx, angle: number): void {
 
 function slotStroke(size: number): number {
   return Math.max(2, size * .032) * 100 / size;
+}
+
+function isHudSize(size: number): boolean {
+  return size > 0 && size <= 40;
 }
 
 function insas(c: Ctx): void {
@@ -216,7 +220,7 @@ function bayonetSlot(c: Ctx, size: number): void {
 }
 
 function jacket(c: Ctx, size: number): void {
-  const small = size > 0 && size <= 40;
+  const small = isHudSize(size);
   const stroke = small ? slotStroke(size) : 2.2;
   shape(c, [[27, 23], [39, 19], [44, 28], [56, 28], [61, 19], [73, 23], [77, 43],
     [71, 50], [75, 78], [67, 83], [33, 83], [25, 78], [29, 50], [23, 43]], '#59634b', brass, stroke);
@@ -236,33 +240,32 @@ function jacket(c: Ctx, size: number): void {
   line(c, 33, 77, 67, 77, brass, 1.8);
 }
 
-function helmet(c: Ctx): void {
+function helmet(c: Ctx, size: number): void {
+  const small = isHudSize(size);
+  const stroke = small ? slotStroke(size) : 2.5;
   c.beginPath(); c.moveTo(18, 61); c.bezierCurveTo(17, 32, 31, 22, 51, 22);
   c.bezierCurveTo(73, 22, 83, 36, 84, 54); c.lineTo(76, 59); c.lineTo(61, 59);
   c.lineTo(56, 69); c.lineTo(29, 69); c.closePath();
-  c.fillStyle = '#576453'; c.fill(); c.strokeStyle = brass; c.lineWidth = 2.6; c.stroke();
+  c.fillStyle = '#576453'; c.fill(); c.strokeStyle = brass; c.lineWidth = small ? stroke : 2.6; c.stroke();
   c.beginPath(); c.moveTo(24, 51); c.bezierCurveTo(45, 40, 65, 42, 78, 49);
-  c.moveTo(43, 26); c.quadraticCurveTo(36, 35, 35, 45);
-  c.strokeStyle = light; c.lineWidth = 2; c.stroke();
-  line(c, 28, 56, 74, 53, shadow, 3.5);
-  line(c, 42, 64, 49, 78, brass, 2.5);
-  line(c, 49, 78, 57, 78, brass, 2.5);
-  line(c, 57, 78, 67, 59, brass, 2.5);
-  disc(c, 41, 61, 2.3, light);
+  if (!small) { c.moveTo(43, 26); c.quadraticCurveTo(36, 35, 35, 45); }
+  c.strokeStyle = light; c.lineWidth = small ? stroke : 2; c.stroke();
+  if (!small) line(c, 28, 56, 74, 53, shadow, 3.5);
+  line(c, 42, 64, 49, 78, brass, stroke);
+  line(c, 49, 78, 57, 78, brass, stroke);
+  line(c, 57, 78, 67, 59, brass, stroke);
+  if (!small) disc(c, 41, 61, 2.3, light);
 }
 
-function dawai(c: Ctx): void {
-  shape(c, [[28, 28], [52, 28], [52, 39], [60, 46], [60, 75], [54, 81],
-    [27, 81], [21, 75], [21, 46], [28, 39]], '#7f5737');
-  box(c, 26, 19, 28, 12, '#6d7778', brass, 2.5);
-  line(c, 33, 24, 47, 24, light, 1.8);
-  box(c, 25, 50, 31, 21, '#deb985', undefined, 2);
-  line(c, 32, 57, 48, 57, navy, 2.2);
-  line(c, 32, 64, 43, 64, navy, 2.2);
-  c.translate(69, 64); c.rotate(.31);
-  box(c, -12, -17, 24, 34, steel, brass, 3);
-  disc(c, 0, -7, 5, light, shadow, 1.2);
-  disc(c, 0, 7, 5, '#cb9360', shadow, 1.2);
+function dawai(c: Ctx, size: number): void {
+  const stroke = isHudSize(size) ? slotStroke(size) : 3;
+  c.beginPath(); c.roundRect(37, 24, 26, 20, 5);
+  c.strokeStyle = brass; c.lineWidth = stroke; c.stroke();
+  c.beginPath(); c.roundRect(23, 39, 54, 39, 7);
+  c.fillStyle = PAL.white; c.fill();
+  c.strokeStyle = brass; c.lineWidth = stroke; c.stroke();
+  line(c, 41, 58, 59, 58, PAL.green, 6);
+  line(c, 50, 49, 50, 67, PAL.green, 6);
 }
 
 function saathi(c: Ctx, band: string): void {
@@ -324,7 +327,7 @@ const slotArt: Partial<Record<IconId, (c: Ctx, size: number) => void>> = {
 export function drawIcon(c: Ctx, id: IconId, x: number, y: number, size: number): void {
   c.save(); c.translate(x, y); c.scale(size / 100, size / 100);
   plate(c);
-  const slot = size > 0 && size <= 40 ? slotArt[id] : undefined;
+  const slot = isHudSize(size) ? slotArt[id] : undefined;
   if (slot) slot(c, size);
   else art[id](c, size);
   c.restore();
