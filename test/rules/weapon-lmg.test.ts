@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WEAPONS } from '../../src/core/data/arsenal.ts';
+import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
 import type { Shot, World } from '../../src/core/types.ts';
 import { makeRange, tickRange } from '../../tools/range.ts';
 
@@ -56,4 +56,24 @@ test('lmg: level 8 pattern', () => {
     assert.equal(shot.damage, 15);
     assert.equal(shot.pierce, 2);
   }
+});
+
+test('lmg: waits with no target', () => {
+  const world = lmgRange();
+  const [dummy] = world.enemies.splice(0);
+  assert.ok(dummy);
+  for (let tick = 0; tick < 2 / DT; tick++) {
+    tickRange(world);
+    assert.equal(world.shots.length, 0);
+    assert.equal(world.blasts.length, 0);
+    assert.ok(!world.events.some((event) => event.type === 'fire' || event.type === 'rail'));
+  }
+
+  world.enemies.push(dummy);
+  let bursts = 0;
+  for (let tick = 0; tick < 0.2 / DT; tick++) {
+    tickRange(world);
+    bursts += lmgTriggers(world);
+  }
+  assert.equal(bursts, 1);
 });
