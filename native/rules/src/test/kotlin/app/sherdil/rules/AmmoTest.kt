@@ -39,6 +39,11 @@ class AmmoTest {
         assertEquals(start + (Calibre.MM556 to 150), ammo.all(), "The other calibres stay as they were")
         assertEquals(start, range().world(seed = 7).soldier.ammo.all(), "Another soldier has his own rounds")
 
+        val copy = ammo.copy()
+        ammo.take(Calibre.MM556, 5)
+        copy.take(Calibre.MM9, 1)
+        assertEquals(listOf(145, 26, 150, 25), listOf(ammo, copy).flatMap { listOf(it[Calibre.MM556], it[Calibre.MM9]) }, "A copy shares nothing")
+
         for (calibre in Calibre.entries) {
             val pocket = Reserve(calibre to calibre.carry - 1)
             assertEquals(1, pocket.add(calibre, 2))
