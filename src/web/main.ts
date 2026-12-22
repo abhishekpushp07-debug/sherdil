@@ -1,4 +1,4 @@
-import { drawScreen } from '../app/drawScreen.ts';
+import { drawNumbers, drawScreen } from '../app/drawScreen.ts';
 import { tap, type RouterState } from '../app/router.ts';
 import { SCREENS } from '../app/screens.ts';
 import { fadeAlpha, FADE_MS } from '../app/stack.ts';
@@ -462,6 +462,7 @@ function draw(now: number): void {
 const dev = isDev(location.search);
 const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : null;
 const inspected = inspectedId ? SCREENS.find(item => item.id === inspectedId) : undefined;
+let showNumbers = false;
 let inspector: RouterState | undefined = inspected && {
   stack: [inspected.id],
   controllers: {
@@ -507,6 +508,7 @@ function frame(now: number): void {
       inspect: true,
       ...(press && { pressed: { content: press.content, elapsedMs: now - press.at } }),
     });
+    if (showNumbers) drawNumbers(c, inspected);
     c.restore();
     if (elapsed < FADE_MS || (press && now - press.at < 120)) invalidate();
     return;
@@ -582,7 +584,13 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (screen.at === 'play' && world?.status === 'playing') stick = stickEvent(stick, event);
 });
 addEventListener('keydown', (e) => {
-  if (inspector) return;
+  if (inspector) {
+    if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'n') {
+      showNumbers = !showNumbers;
+      invalidate();
+    }
+    return;
+  }
   if (landscape || pageAway || surfaceLost || e.repeat || e.ctrlKey || e.altKey || e.metaKey || menuKey(e)) return;
   if (dev) {
     const speed = speedForKey(e.key);

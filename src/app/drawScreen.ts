@@ -1,4 +1,4 @@
-import { box, PAL, text, type Ctx } from '../render/primitives.ts';
+import { box, disc, PAL, text, type Ctx } from '../render/primitives.ts';
 import { fitText } from './fitText.ts';
 import { pressScale, type Box, type ScreenDef } from './screens.ts';
 
@@ -98,4 +98,14 @@ export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) =
       }
     }
   }
+}
+
+export function drawNumbers(c: Ctx, screen: ScreenDef): void {
+  c.save();
+  for (const [index, el] of screen.elements.entries()) {
+    const x = Math.min(702, el.x + 18), y = Math.min(1262, el.y + 18);
+    disc(c, x, y, 16, '#ffc564', PAL.ink, 2);
+    text(c, String(index + 1), x, y, 18, PAL.ink, 'center', true);
+  }
+  c.restore();
 }

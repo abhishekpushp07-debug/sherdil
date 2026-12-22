@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.26 [ASTRA] [T1] Fit labels inside shallow boxes
 - [x] P014.22 [SOL] [T5] Preview any screen in dev
 - [x] P014.23 [SOL] [T1] Send the back key to the screen
-- [ ] P014.24 [SOL] [T5] Number elements like the book wireframes
+- [x] P014.24 [SOL] [T5] Number elements like the book wireframes
 - [ ] P014.25 [SOL] [T2] Phase gate: check the success list
 
 ### P014.01  Describe screens and elements as types   [SOL] [T0]
