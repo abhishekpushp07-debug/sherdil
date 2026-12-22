@@ -23,6 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.19 [SOL] [T1] Fade between screens in 120 ms
 - [x] P014.20 [SOL] [T1] Give each screen a controller
 - [x] P014.21 [SOL] [T1] Route taps and ignore them mid-fade
+- [x] P014.26 [ASTRA] [T1] Fit labels inside shallow boxes
 - [ ] P014.22 [SOL] [T5] Preview any screen in dev
 - [ ] P014.23 [SOL] [T1] Send the back key to the screen
 - [ ] P014.24 [SOL] [T5] Number elements like the book wireframes
@@ -252,3 +253,12 @@ Do:     1. Walk the spec's success list and point at the code or test for each l
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: If a success line has no code or test behind it, add a new line instead of ticking it.
+
+### P014.26  Fit labels inside shallow boxes   [ASTRA] [T1]
+Goal:   Every shipped label fits its vertical space, including the 22-unit HUD strip and short list previews.
+Read:   src/app/drawScreen.ts, src/app/screens.ts, test/app/drawScreen.test.ts
+Change: src/app/drawScreen.ts, test/app/drawScreen.test.ts
+Do:     Check the height of the rendered lines as well as width. Provide a fitted fallback caption in the screen inspector for lists and decorative elements without content.
+Check:  npm run test:one -- "drawScreen:"
+Expect: Every inspected box holds its own caption and previous draw checks pass.
+If stuck: Choose the nominal size from the line height before measuring the width.

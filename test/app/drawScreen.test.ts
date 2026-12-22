@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawScreen } from '../../src/app/drawScreen.ts';
+import { SCREENS } from '../../src/app/screens.ts';
 import type { Box, Element, ScreenDef } from '../../src/app/screens.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
 
@@ -149,4 +150,33 @@ test('drawScreen: pressed button is scaled', () => {
     { kind: 'box', bounds: [10, 140, 200, 100] },
   ]);
   assert.deepEqual(calls.filter((call) => call.kind === 'text').map(({ x, y }) => [x, y]), [[110, 70], [110, 190]]);
+});
+
+test('drawScreen: short HUD strips keep labels within their height', () => {
+  for (const element of [
+    { kind: 'text', content: 'hud.level', x: 100, y: 10, w: 120, h: 22 },
+    { kind: 'text', content: 'A long label at small height', x: 100, y: 10, w: 152, h: 36 },
+  ] as const) {
+    const { ctx, calls, sizes } = recordingContext();
+    drawScreen(ctx, screen(element), (key) => key);
+    assert.ok(sizes.length > 0);
+    for (const [i, item] of calls.entries()) {
+      assert.equal(item.kind, 'text');
+      assert.ok(item.y - sizes[i]! / 2 >= element.y);
+      assert.ok(item.y + sizes[i]! / 2 <= element.y + element.h);
+    }
+  }
+});
+
+test('drawScreen: the inspector captions all shipped element kinds', () => {
+  for (const def of SCREENS) for (const el of def.elements) {
+    const { ctx, calls, sizes } = recordingContext();
+    drawScreen(ctx, screen(el), key => key, { inspect: true });
+    const lines = calls.filter(item => item.kind === 'text');
+    assert.ok(lines.length, def.id + ' ' + el.kind);
+    for (const [i, line] of lines.entries()) {
+      assert.ok(line.y - sizes[i]! / 2 >= el.y);
+      assert.ok(line.y + sizes[i]! / 2 <= el.y + el.h);
+    }
+  }
 });

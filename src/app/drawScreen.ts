@@ -7,6 +7,7 @@ type IconPainter = (ctx: Ctx, area: Box) => void;
 type ListContent = { readonly columns: number; readonly rows: readonly string[] };
 
 export type ScreenDrawOptions = {
+  readonly inspect?: boolean;
   readonly values?: Readonly<Record<string, BarValue>>;
   readonly icons?: Readonly<Record<string, IconPainter>>;
   readonly lists?: Readonly<Record<string, ListContent>>;
@@ -20,14 +21,17 @@ function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bol
   const fitted = fitText((line, trialSize) => {
     c.font = font(trialSize);
     return c.measureText(line).width;
-  }, label, width, size);
+  }, label, width, Math.min(size, h / 1.3));
   const spacing = fitted.size * 1.3;
-  const top = y + (h - (fitted.lines.length - 1) * spacing) / 2;
+  // A shallow strip cannot grow another line. Canvas can fit the complete
+  // caption to its allotted width without losing syllables or clipping its ends.
+  const lines = spacing * fitted.lines.length <= h + 1e-8 ? fitted.lines : [label];
+  const top = y + (h - (lines.length - 1) * spacing) / 2;
   c.font = font(fitted.size);
   c.fillStyle = PAL.white;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  for (const [i, line] of fitted.lines.entries()) {
+  for (const [i, line] of lines.entries()) {
     c.fillText(line, Math.round(x + w / 2), Math.round(top + i * spacing), width);
   }
 }
@@ -35,6 +39,11 @@ function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bol
 export function drawScreen(c: Ctx, screen: ScreenDef, label: (content: string) => string, options?: ScreenDrawOptions): void {
   for (const element of screen.elements) {
     const { kind, content, x, y, w, h } = element;
+    if (options?.inspect && kind !== 'text' && kind !== 'button') {
+      box(c, x, y, w, h, kind === 'list' ? '#244450' : '#193743', '#456478', 9);
+      drawLabel(c, label(content), element, 22);
+      continue;
+    }
     switch (kind) {
       case 'panel':
         box(c, x, y, w, h, '#193743', undefined, 12);
