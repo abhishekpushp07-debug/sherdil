@@ -11,7 +11,9 @@ import type { SoldierLook } from '../render/draw.ts';
 import restingSentry from '../../art/valley/portrait.webp';
 import { valleySurface } from '../platform/valleySurface.ts';
 import { PCFShadowMap, WebGLRenderer } from 'three';
-import type { World } from '../core/types.ts';
+import { renderInset } from '../render/valley/window.ts';
+import { surveyShot } from '../render/valley/survey.ts';
+import type { MissionDef, World } from '../core/types.ts';
 import type { Fx, Stick } from '../render/draw.ts';
 import { release } from '../render/valley/release.ts';
 import { missionScene } from '../render/valley/mission.ts';
@@ -47,6 +49,8 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
   let still: HTMLImageElement | undefined;
   let resting: HTMLImageElement | undefined;
 
+  let survey: ReturnType<typeof surveyShot> | undefined;
+  let surveyStart = 0, surveySettled = false;
   let sample: ReturnType<typeof fitting> | undefined;
   let sampleStart = 0;
   let quarters: ReturnType<typeof chowki> | undefined;
@@ -91,11 +95,12 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
 
   function dismiss(): void {
     muteFootsteps();
-    const view = field ?? portrait ?? quarters ?? crest ?? sample;
+    const view = field ?? portrait ?? quarters ?? crest ?? sample ?? survey;
     if (!view) return;
     view.dispose();
     release(view.scene);
     renderer?.renderLists.dispose();
+    survey = undefined;
     sample = undefined;
     crest = undefined;
     portrait = undefined;
@@ -136,7 +141,7 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     try {
       if (renderer === undefined) renderer = rendererFor(surface);
       if (renderer && available() && (!titleSettled || !portrait || sizeDirty)) {
-        if (field || quarters || crest || sample) dismiss();
+        if (field || quarters || crest || sample || survey) dismiss();
         portrait ??= establish(image, outfit?.());
         fit(renderer);
         titleStart ??= now;
@@ -191,6 +196,33 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
     if (!resting.naturalWidth) return !resting.complete;
     c.drawImage(resting, 0, 0, 720, 640);
     return true;
+  }
+  function scout(c: Ctx, mission: MissionDef, bounds: Box, now: number): boolean {
+    if (!image.naturalWidth) return false;
+    try {
+      if (renderer === undefined) renderer = rendererFor(surface);
+      const r = renderer;
+      if (!r || !available()) return false;
+      const reduced = display.reducedMotion();
+      if (survey?.mission !== mission || survey.reduced !== reduced) {
+        dismiss();
+        survey = surveyShot(image,mission,reduced,uniform());
+        surveyStart = now;
+        surveySettled = false;
+      }
+      const shot = survey;
+      if (!surveySettled || sizeDirty) {
+        if (!fit(r)) return false;
+        surveySettled = !shot.advance((now-surveyStart)/1000);
+        renderInset(r,surface.width,surface.height,bounds,() => r.render(shot.scene,shot.camera));
+        if (!surveySettled && display.visible()) invalidate();
+      }
+      c.clearRect(bounds.x,bounds.y,bounds.w,bounds.h);
+      return true;
+    } catch (error) {
+      disabled(error);
+      return false;
+    }
   }
   function preview(c: Ctx, atlas: HTMLImageElement, bounds: Box, look: Look,
     tab: Parameters<typeof fitting>[2], now: number): boolean {
@@ -291,6 +323,6 @@ export function prepareValley(ui: HTMLCanvasElement, invalidate: () => void, uni
       return false;
     }
   }
-  return { layout, title, home, preview, onPeak, play, switchView, available, dismiss, muteFootsteps,
+  return { layout, title, home, preview, scout, onPeak, play, switchView, available, dismiss, muteFootsteps,
     mode: () => viewMode, fieldPixelWidth: () => surface.width };
 }

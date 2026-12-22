@@ -872,6 +872,7 @@ const home = createHomeController({
 const missionList = createMissionsController(() => save, L, campaign, routeSound, () => !!reducedMotion?.matches);
 let missionFocus = -1;
 const briefing = createBriefController({
+  survey: valley.scout, dismiss: valley.dismiss,
   selected: () => missionList.chosen ?? 1, getSave: () => save, atlas: campaign, t: L,
 });
 const idleController: Controller = { enter() {}, leave() {}, action: () => ({ kind: 'stay' }) };
@@ -1469,10 +1470,16 @@ function tapRoute(x: number, y: number): void {
     }
     return;
   }
+  if (top(route.stack) === 'brief' && now-route.changedAt>=FADE_MS && briefing.switchPanel(x,y)) {
+    uiSound(liveSfx,'tap');
+    invalidate();
+    return;
+  }
   const next = tap(route, x, y, now);
   if (!routeAnnounced && next !== route && (next.pressed || next.stack !== route.stack)) uiSound(liveSfx, 'tap');
   if (top(route.stack) === 'credits' && top(next.stack) === 'win') return finishCredits();
   if (next !== route && top(route.stack) === 'brief' && next.pressed?.content === 'brief.hazards') {
+    briefing.leave();
     route = undefined;
     preview(briefing.id);
     invalidate();
