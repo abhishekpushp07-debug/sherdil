@@ -1,4 +1,5 @@
-import { loopFrame, loopNew } from '../app/loop.ts';
+import { watchPage } from '../platform/page.ts';
+import { loopFrame, loopNew, loopPause, loopResume } from '../app/loop.ts';
 import { keepLastReplay } from '../app/lastReplay.ts';
 import { createRecorder, packLog, record } from '../core/replay.ts';
 import { prepareValley } from './valley.ts';
@@ -85,10 +86,11 @@ function finishIntro(): void {
   screen = { at: 'missions' };
 }
 
+let pausedByPage = false;
 function pause(): void {
   if (screen.at !== 'play') return;
   resetInput();
-  loop = loopNew();
+  loop = loopPause(loop);
   screen = { at: 'paused' };
   setWind(null);
   valley.muteFootsteps();
@@ -96,8 +98,9 @@ function pause(): void {
   invalidate();
 }
 function resume(): void {
+  pausedByPage = false;
   resetInput();
-  loop = loopNew();
+  loop = loopResume(loop);
   screen = { at: 'play' };
   buttons = [];
   invalidate();
@@ -423,7 +426,7 @@ function frame(now: number): void {
     for (let tick = 0; tick < frameTime.ticks; tick++) {
       if (playTick(now) === 'stop') break;
     }
-  } else loop = loopNew();
+  } else if (!loop.paused) loop = loopNew();
   draw(now);
   const btn = buttons[focus];
   if (btn) box(c, btn.x - 5, btn.y - 5, btn.w + 10, btn.h + 10, 'transparent', GOLD, 14);
@@ -507,6 +510,10 @@ canvas.addEventListener('contextrestored', invalidate);
 invalidate();
 
 // A trip to the lock screen or another tab must never cost the player a mission.
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-addEventListener('pagehide', pause);
-addEventListener('blur', pause);
+watchPage(window, document, () => {
+  if (screen.at !== 'play') return;
+  pausedByPage = true;
+  pause();
+}, () => {
+  if (pausedByPage && screen.at === 'paused') resume();
+});
