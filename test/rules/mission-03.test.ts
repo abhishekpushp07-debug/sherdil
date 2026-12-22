@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { step } from '../../src/core/sim.ts';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, still, worldWithoutWaves } from './mission-world.ts';
 
 const mission = missionById(3);
 
@@ -26,3 +26,5 @@ test('m3: goal', () => {
 test('m3: weather', () => assertClearWeather(mission));
 
 test('m3: first arrivals', () => assertFirstArrivals(mission));
+
+test('m3: crates and radio', () => assertMissionSchedule(mission, [['gussa', 120]], [1, 100]));
