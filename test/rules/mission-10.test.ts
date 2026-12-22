@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, worldWithoutWaves } from './mission-world.ts';
+import { assertClearWeather, assertFirstArrivals, assertMapFair, assertMissionRecord, assertMissionSchedule, worldWithoutWaves } from './mission-world.ts';
 import assert from 'node:assert/strict';
 import { hurtEnemy } from '../../src/core/combat.ts';
 
@@ -27,3 +27,5 @@ test('m10: goal', () => {
 test('m10: weather', () => assertClearWeather(mission));
 
 test('m10: first arrivals', () => assertFirstArrivals(mission));
+
+test('m10: crates and radio', () => assertMissionSchedule(mission, [['gussa', 60], ['hawai', 150], ['tiranga', 240], ['gussa', 300]], [1, 200]));
