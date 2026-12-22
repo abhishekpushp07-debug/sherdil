@@ -150,7 +150,9 @@ export function runGun(world: World2, input: Input2, threshold: number): void {
   const { soldier } = world;
   const { gun, aim } = soldier;
   if (!gun) return;
-  if (input.holdFire) {
+  // Only the zero-threshold range diagnostic may omit a magazine entirely.
+  if (threshold !== 0) gun.mag ??= WEAPONS2[gun.id].mag;
+  if (input.holdFire || (gun.mag !== undefined && gun.mag <= 0)) {
     cadence(gun, false);
     return;
   }
@@ -167,7 +169,13 @@ export function runGun(world: World2, input: Input2, threshold: number): void {
     return;
   }
   cadence(gun, true, () => {
+    if (gun.mag !== undefined) gun.mag -= 1;
     resolveShot(world, gun, foe, chance);
+    if (gun.mag === 0) {
+      gun.burstShots = 0;
+      world.events.push({ type: 'dry', weapon: gun.id });
+      return false;
+    }
     return foe.hp > 0;
   });
 }

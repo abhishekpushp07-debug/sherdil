@@ -92,6 +92,7 @@ export type Input2 = {
 export type Event2 =
   | { type: 'stance'; from: Stance; to: Stance }
   | { type: 'shot'; weapon: WeaponId2; from: Vec2; to: Vec2; target: Foe['id'] }
+  | { type: 'dry'; weapon: WeaponId2 }
   | { type: 'noise'; pos: Vec2; radius: number }
   | { type: 'impact'; pos: Vec2; material: CoverMaterial | 'ground' }
   | { type: 'hit'; weapon: WeaponId2; target: Foe['id']; at: Vec2; damage: number }

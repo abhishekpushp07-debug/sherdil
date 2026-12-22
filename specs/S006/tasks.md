@@ -11,7 +11,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.28 [STD] [T1] Initialize independent weapon slots and magazines
 - [x] S006.29 [STD] [T1] Verify the loaded default gun in the busy-hands fixture
 - [x] S006.05 [STD] [T1] Carry two long guns, sidearm, khukri (repaired)
-- [ ] S006.06 [STD] [T1] Spend rounds from the magazine
+- [x] S006.06 [STD] [T1] Spend rounds from the magazine
 - [ ] S006.07 [STD] [T1] Swap by weapon weight
 - [ ] S006.08 [STD] [T1] Swap weapons with one input
 - [ ] S006.09 [STD] [T1] Keep the sidearm the fastest answer
