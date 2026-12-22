@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P045.06 [SOL] [T1] Test what it leaves behind
 - [x] P045.07 [SOL] [T1] Test it against rocks and wire
 - [x] P045.08 [SOL] [T1] Test the crowd rule
-- [ ] P045.09 [SOL] [T5] Make it readable without colour
+- [x] P045.09 [SOL] [T5] Make it readable without colour (repaired)
 - [ ] P045.10 [SOL] [T5] Check its sprite
 - [ ] P045.11 [SOL] [T1] Add its hit and fall rows
 - [ ] P045.12 [SOL] [T1] Map its sounds
@@ -103,7 +103,7 @@ If stuck: Separation moves each of a pair by half the overlap per tick; two enem
 ### P045.09  Make it readable without colour   [SOL] [T5]
 Goal:   A player who cannot tell red from green can still see what the Bunker Wala is and what it is about to do.
 Read:   src/render/draw.ts, design/animations.json
-Change: src/render/draw.ts
+Change: src/render/draw.ts, tools/shots.ts
 Do:     1. Find where the bunker barrel is drawn. 2. Make the barrel at least 4 px thick and long enough to show which way the bunker faces. 3. Change only drawing code in drawEnemy or drawWorld; the rules own the timing.
 Check:  LOOK: run node tools/shots.ts frames 28 3, open out/fig/frame_m3_1.jpg; the bunker barrel clearly points one way
 Expect: The bunker barrel clearly points one way

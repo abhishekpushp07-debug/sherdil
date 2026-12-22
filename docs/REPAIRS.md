@@ -380,3 +380,5 @@ P044.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P044.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
 
 P044.16 | wrong fact | The design contains bhaari_100 for 100 heavies and 200 coins. Verify the published row without changing rewards.
+
+P045.09 | missing file | was: src/render/draw.ts | now: src/render/draw.ts, tools/shots.ts. At twice scale the clearer barrel is cut by the 200 px sprite boundary. Keep the full facing cue and give it room inside the preview.

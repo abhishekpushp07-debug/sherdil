@@ -101,7 +101,8 @@ export function drawEnemy(c: Ctx, kind: EnemyKind, x: number, y: number, face: n
       case 'drone': line(c, -9, -9, 9, 9, PAL.ink, 3); line(c, -9, 9, 9, -9, PAL.ink, 3); for (const [dx, dy] of [[-9, -9], [9, 9], [-9, 9], [9, -9]] as const) disc(c, dx, dy, 5, 'rgba(60,70,80,0.55)', PAL.ink, 1); disc(c, 0, 0, 5, aiming ? PAL.red : PAL.foeHeavy); break;
       case 'bunker':
         for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; disc(c, Math.cos(a) * r, Math.sin(a) * r, 9, PAL.bag, PAL.bagDark, 1.5); }
-        disc(c, 0, 0, r - 5, PAL.foeDark); box(c, r - 16, -9, 14, 18, PAL.ink); line(c, r - 6, 0, r + 16, 0, PAL.gun, 4);
+        disc(c, 0, 0, r - 5, PAL.foeDark); box(c, r - 16, -9, 14, 18, PAL.ink); line(c, r - 6, 0, r + 22, 0, PAL.gun, 6);
+        box(c, r + 14, -5, 8, 10, PAL.gun, PAL.ink, 2);
         break;
       case 'boss': line(c, 6, 10, 34, 10, PAL.gun, 5); disc(c, 0, 0, r, '#5a3b2e', PAL.ink, 3); disc(c, 0, 0, r - 8, PAL.foe); disc(c, 4, 0, 11, '#7b1e1e', PAL.ink, 2); box(c, -18, -20, 9, 5, PAL.josh); box(c, -18, 15, 9, 5, PAL.josh); break;
     }

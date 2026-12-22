@@ -147,7 +147,7 @@ if (only === 'all' || only === 'sprites') {
   sprite('fauji_carry', (c) => drawSoldier(c, 0, 0, 0, null, true));
   const bands = { rifle: '#ffffff', marksman: '#f1c40f', gunner: '#e67e22', medic: '#e74c3c' } as const;
   for (const k of SAATHI_ORDER) sprite(`saathi_${k}`, (c) => drawSoldier(c, 0, 0, 0, bands[k], false));
-  for (const k of ENEMY_KINDS) sprite(`enemy_${k}`, (c) => drawEnemy(c, k, 0, 0, 0, 1, false, false), 200, k === 'bunker' || k === 'boss' ? 2 : 3);
+  for (const k of ENEMY_KINDS) sprite(`enemy_${k}`, (c) => drawEnemy(c, k, 0, 0, 0, 1, false, false), 200, k === 'bunker' ? 1.75 : k === 'boss' ? 2 : 3);
   for (const k of ['rock', 'sandbag', 'post', 'truck', 'wire', 'ice'] as ObstacleKind[]) sprite(`obj_${k}`, (c) => drawObstacle(c, k, 0, 0, k === 'sandbag' ? 22 : 40), 200, k === 'sandbag' ? 3 : 2);
   for (const k of ['josh', 'dawai', 'goli', 'hawai', 'roshni', 'gussa', 'tiranga'] as PickupKind[]) sprite(`pick_${k}`, (c) => drawPickup(c, k, 0, 0, 0), 200, 4);
   console.log('sprites done');
