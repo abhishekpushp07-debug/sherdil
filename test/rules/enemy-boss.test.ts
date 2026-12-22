@@ -87,3 +87,30 @@ test('boss: brain two', () => {
     assert.ok(Math.abs(dist(pos, boss.pos) - ENEMIES.boss.speed * speedFactor * DT) < 1e-8);
   }
 });
+
+test('boss: brain three', () => {
+  const w = fresh(10);
+  const pos = { x: w.p.pos.x, y: w.p.pos.y - 1500 };
+  const boss = spawn(w, 'boss', pos, 0, false);
+  spawn(w, 'bunker', { x: pos.x + 300, y: pos.y }, 0, false);
+  const arrivalTicks: number[] = [];
+  let seen = w.enemies.length;
+  for (let tick = 1; tick <= Math.round(13 / DT); tick++) {
+    w.tick = tick;
+    updateEnemies(w);
+    if (w.enemies.length === seen) continue;
+    arrivalTicks.push(tick);
+    const newEnemies = w.enemies.slice(seen);
+    assert.deepEqual(newEnemies.map(({ kind }) => kind), ['sipahi', 'tez', 'sipahi', 'tez']);
+    for (const enemy of newEnemies) assert.ok(dist(enemy.pos, boss.pos) < 130);
+    seen = w.enemies.length;
+  }
+
+  assert.ok(bossShielded(w));
+  assert.equal(w.enemies.length, 10);
+  assert.equal(arrivalTicks.length, 2);
+  const [first, second] = arrivalTicks as [number, number];
+  // Floating-point countdowns can expire one tick beyond a whole-second boundary.
+  assert.ok(first >= 4 / DT && first <= 4 / DT + 1);
+  assert.ok(second - first >= 6 / DT && second - first <= 6 / DT + 1);
+});
