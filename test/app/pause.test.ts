@@ -1,10 +1,11 @@
+import { newSave } from '../../src/app/save.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { checkLevelUp } from '../../src/core/levelup.ts';
 import { watchBack } from '../../src/platform/page.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardsShown, countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
+import { cardsShown, leaveMission, countdownNumber, pauseStep, tickCountdown, worldRuns, type PauseState } from '../../src/app/pause.ts';
 
 test('pause: only running lets the world move', () => {
   assert.equal(worldRuns({ kind: 'running' }), true);
@@ -93,4 +94,15 @@ test('pause: same cards after resume with no battlefield ticks', () => {
   assert.equal(cardsShown(w.status, tickCountdown(countdown, 3)), true);
   assert.equal(cardsShown('playing', { kind: 'running' }), false);
   assert.deepEqual(w, before);
+});
+
+test('pause: leaving changes no save', () => {
+  const save = newSave();
+  save.coins = 315;
+  save.stars[1] = 3;
+  const before = structuredClone(save);
+  const next = leaveMission(save);
+  assert.equal(next.screen.at, 'missions');
+  assert.equal(next.save, save);
+  assert.deepEqual(next.save, before);
 });

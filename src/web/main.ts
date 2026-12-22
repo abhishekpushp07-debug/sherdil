@@ -1,5 +1,5 @@
 import { drawPauseButton } from '../render/field-header.ts';
-import { cardsShown, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
+import { cardsShown, leaveMission, pauseStep, tickCountdown, type PauseState } from '../app/pause.ts';
 import { gateTicks } from '../app/pause-time.ts';
 import { drawPause, pauseAreas, pauseHit, type PauseAction } from '../app/pause-view.ts';
 import { cardSounds, choiceViews, keyCard, type CardView } from '../app/cards.ts';
@@ -401,8 +401,12 @@ function pauseAction(action: PauseAction): void {
   if (action === 'leave') {
     recorder = null;
     world = null;
+    cardViews = [];
+    resetInput();
+    pauseState = { kind: 'running' };
+    valley.dismiss();
     if (guidePending) { persist(); guidePending = false; }
-    screen = { at: 'missions' };
+    screen = leaveMission(save).screen;
   }
   invalidate();
 }

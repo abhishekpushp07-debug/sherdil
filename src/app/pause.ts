@@ -1,3 +1,4 @@
+import type { Save } from './save.ts';
 import type { Status } from '../core/types.ts';
 
 export type PauseState =
@@ -48,4 +49,8 @@ export function countdownNumber(state: PauseState): 3 | 2 | 1 | null {
 
 export function cardsShown(status: Status, state: PauseState): boolean {
   return status === 'choosing' && worldRuns(state);
+}
+
+export function leaveMission(save: Save) {
+  return { screen: { at: 'missions' }, save } as const;
 }
