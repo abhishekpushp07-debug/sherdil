@@ -8,13 +8,12 @@ const val REACH = 2.0
 private const val RELOAD_MID = 0.3
 private const val RELOAD_END = 0.8
 
-private val LONG_SLOTS = listOf(Slot.LONG0, Slot.LONG1)
-
 // Reloading
 
+/** How long one reload action takes. A gun fed round by round needs one action for each round. */
 fun reloadTicks(weapon: Weapon) = ceil(weapon.reload / DT).toInt()
 
-/** Both edges count from the start, so rounding never makes a reload longer. */
+/** Start until three tenths, then mid until eight tenths, then end. Both edges count from the start, so rounding never makes a reload longer. */
 fun reloadStage(total: Int, ticksLeft: Int): ReloadStage {
     val done = total - ticksLeft
     return when {
@@ -77,7 +76,7 @@ internal fun advanceReload(world: World) {
 
 // Changing guns
 
-/** The lightest gun takes the shortest time and the heaviest the longest. */
+/** How long it takes to draw this weapon. The lightest gun takes the shortest time and the heaviest the longest. */
 fun swapTicks(drawn: Weapon): Int {
     val lightest = Weapon.PISTOL.weight
     val share = ((drawn.weight - lightest) / (Weapon.ROCKET.weight - lightest)).coerceIn(0.0, 1.0)
@@ -89,7 +88,7 @@ internal fun startSwap(world: World) = startSwap(world, world.controls.swap)
 
 private fun startSwap(world: World, to: Slot?) {
     val soldier = world.soldier
-    if (to == null || to == soldier.hand) return
+    if (to == null || to == soldier.hand || soldier.hp <= 0.0) return
     val drawn = if (to == Slot.KHUKRI) Weapon.KHUKRI else soldier[to]?.weapon ?: return
     if (soldier.action != null && !cancelReload(world)) return
     soldier.action = Action.Swap(to, swapTicks(drawn))
@@ -98,6 +97,7 @@ private fun startSwap(world: World, to: Slot?) {
 internal fun advanceSwap(world: World) {
     val soldier = world.soldier
     val swap = soldier.action as? Action.Swap ?: return
+    if (soldier.hp <= 0.0) return
     if (swap.ticksLeft > 1) {
         soldier.action = swap.copy(ticksLeft = swap.ticksLeft - 1)
         return
@@ -107,11 +107,19 @@ internal fun advanceSwap(world: World) {
     soldier.aim.unsettle()
 }
 
+/** Puts a gun in the first empty place that fits it. False when there is none or he already carries this very gun. */
+fun putGun(soldier: Soldier, gun: Gun): Boolean {
+    if (Slot.entries.any { soldier[it]?.serial == gun.serial }) return false
+    val place = Slot.entries.find { it.fits(gun.weapon) && soldier[it] == null } ?: return false
+    soldier[place] = gun
+    return true
+}
+
 /** With the option on, a long gun that has just run dry gives way to a loaded pistol while a target is in sight. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
     val asked = world.controls.holdFire || world.controls.swap != null || world.controls.reload
-    if (!world.options.autoSidearm || asked || soldier.hand !in LONG_SLOTS || soldier.action != null) return
+    if (!world.options.autoSidearm || asked || soldier.hand == Slot.SIDE || soldier.action != null) return
     val gun = soldier.gun ?: return
     if (gun.rounds > 0 || (soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
     val target = soldier.aim.target?.let(world::foe) ?: return
@@ -123,33 +131,47 @@ internal fun drawOnDry(world: World) {
 /** He can let go of a gun only with idle hands or in the middle of a reload he can give up. */
 private fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
-internal fun dropGun(world: World) {
+/** Puts the gun in his hand on the ground with its rounds. False when he has none or cannot let go of it now. */
+fun dropGun(world: World): Boolean {
     val soldier = world.soldier
-    if (!world.controls.drop || world.lastControls.drop || soldier.hp <= 0.0) return
-    val gun = soldier.gun ?: return
-    if (!freeHands(world)) return
+    val gun = soldier.gun ?: return false
+    if (soldier.hp <= 0.0 || !freeHands(world)) return false
     world.addItem(gun.weapon.id, soldier.pos, gun = gun)
     soldier[soldier.hand] = null
     soldier.hand = Slot.entries.first { it == Slot.KHUKRI || soldier[it] != null }
     soldier.aim.unsettle()
+    return true
 }
 
-/** Takes the gun the player named, into an empty place that fits it or in exchange for the one in his hand. */
-internal fun takeGun(world: World) {
+/**
+ * Takes a gun within reach from the ground, into an empty place that fits it or in exchange for one he carries.
+ * False when it is not a gun, is not there, is too far away or his hands are busy.
+ */
+fun takeGun(world: World, item: Item): Boolean {
     val soldier = world.soldier
-    val wanted = world.controls.take
-    if (wanted == null || wanted == world.lastControls.take || soldier.hp <= 0.0) return
-    val item = world.items.find { it.id == wanted } ?: return
-    val gun = item.gun ?: return
-    if (distance(item.pos, soldier.pos) > REACH) return
+    val gun = item.gun ?: return false
+    if (soldier.hp <= 0.0 || item !in world.items || distance(item.pos, soldier.pos) > REACH) return false
+    if (soldier.action != null && soldier.action !is Action.Reload) return false
 
-    val places = if (gun.weapon.type == WeaponClass.PISTOL) listOf(Slot.SIDE) else LONG_SLOTS
+    val places = Slot.entries.filter { it.fits(gun.weapon) }
     val slot = places.find { soldier[it] == null } ?: places.find { it == soldier.hand } ?: places.first()
-    if (soldier.action != null && soldier.action !is Action.Reload) return
-    if (slot == soldier.hand && !freeHands(world)) return
+    if (slot == soldier.hand && !freeHands(world)) return false
 
     world.items -= item
     soldier[slot]?.let { world.addItem(it.weapon.id, item.pos, gun = it) }
     soldier[slot] = gun
     if (slot == soldier.hand) soldier.aim.unsettle()
+    return true
+}
+
+/** One press drops one gun. */
+internal fun dropWhenAsked(world: World) {
+    if (world.controls.drop && !world.lastControls.drop) dropGun(world)
+}
+
+/** One request takes the gun the player named. */
+internal fun takeWhenAsked(world: World) {
+    val wanted = world.controls.take
+    if (wanted == null || wanted == world.lastControls.take) return
+    world.items.find { it.id == wanted }?.let { takeGun(world, it) }
 }
