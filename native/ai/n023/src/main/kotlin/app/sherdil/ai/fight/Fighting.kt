@@ -29,12 +29,16 @@ class Fighter {
     /** While true he stays where he is and covers the others. */
     var holds = false
 
+    /** Whose front he keeps out of while he walks, as he last saw him. */
+    var avoid: Avoid? = null
+
     internal var route = Route()
         private set
 
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
+        it.avoid = avoid
         it.route = route.copy()
     }
 
@@ -45,6 +49,7 @@ class Fighter {
             add(it.peek)
         }
         add(holds)
+        addOptional(avoid) { it.digest(this) }
         route.digest(this)
     }
 }
@@ -77,13 +82,13 @@ internal class Route {
 }
 
 /** A foe waiting for his path. The search begins from where he stands when his turn comes. */
-private class Request(val foe: Long, val to: Vec2) {
+private class Request(val foe: Long, val to: Vec2, val threat: Vec2?, val avoid: Avoid?) {
     var from: Vec2? = null
 
     /** Nodes spent on it so far. */
     var spent = 0
 
-    fun copy() = Request(foe, to).also {
+    fun copy() = Request(foe, to, threat, avoid).also {
         it.from = from
         it.spent = spent
     }
@@ -91,6 +96,8 @@ private class Request(val foe: Long, val to: Vec2) {
     fun digest(into: Digest) = with(into) {
         add(foe)
         add(to)
+        addOptional(threat) { add(it) }
+        addOptional(avoid) { it.digest(this) }
         addOptional(from) { add(it) }
         add(spent)
     }
@@ -108,7 +115,7 @@ class Fighting private constructor() : Part {
     private val requests = ArrayDeque<Request>()
     private val seeker = PathSearch()
 
-    /** Whether the seeker holds the first request. A copy starts without that memory and searches as far again. */
+    /** Whether the seeker holds the first request. A copy starts without that memory and searches the same nodes again. */
     private var seeking = false
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
@@ -132,15 +139,16 @@ class Fighting private constructor() : Part {
         seeking = false
     }
 
-    /** Puts a foe in the queue for a path. A goal in plain reach needs no search. */
-    internal fun ask(foe: Foe, to: Vec2) {
+    /** Puts a foe in the queue for a path, hidden from the threat if there is one. A goal in plain reach needs no search. */
+    internal fun ask(foe: Foe, to: Vec2, threat: Vec2? = null) {
         val route = this[foe].route
         route.goal = to
         route.stuck = false
-        if (requests.any { it.foe == foe.id && it.to == to }) return
+        val avoid = this[foe].avoid
+        if (requests.any { it.foe == foe.id && it.to == to && it.avoid == avoid }) return
         withdraw(foe.id)
-        if (checkNotNull(grid).clear(foe.pos, to)) answer(foe, Path(listOf(foe.pos, to)))
-        else requests += Request(foe.id, to)
+        if (threat == null && avoid == null && checkNotNull(grid).clear(foe.pos, to)) answer(foe, Path(listOf(foe.pos, to)))
+        else requests += Request(foe.id, to, threat, avoid)
     }
 
     internal fun waits(foe: Foe) = requests.any { it.foe == foe.id }
@@ -166,11 +174,10 @@ class Fighting private constructor() : Part {
             val foe = checkNotNull(world.foe(request.foe))
             if (!seeking) {
                 val from = request.from ?: foe.pos.also { request.from = it }
-                seeker.begin(checkNotNull(grid), from, request.to)
-                seeker.advance(request.spent)
+                seeker.begin(checkNotNull(grid), from, request.to, request.threat, request.avoid)
                 seeking = true
             }
-            seeker.advance(request.spent + left)
+            seeker.advance(world, request.spent + left)
             left -= seeker.spent - request.spent
             request.spent = seeker.spent
             if (!seeker.finished) break

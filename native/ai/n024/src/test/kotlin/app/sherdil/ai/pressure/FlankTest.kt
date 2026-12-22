@@ -157,6 +157,8 @@ class FlankTest {
     @Test
     fun `Flank · one blast hurts everyone near it and can end the run at once`() {
         val world = field(Vec2(50.0, 50.0))
+        // The second difficulty halves a blast of 150, so an unhurt man would live.
+        world.soldier.hp = 70.0
         val near = world.man(52.0, 50.0)
         val thrower = world.man(48.0, 50.0, FoeKind.GOLABAAZ)
         val dead = world.man(50.0, 51.0).also { it.hp = 0.0 }

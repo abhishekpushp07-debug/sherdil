@@ -16,6 +16,7 @@ import app.sherdil.rules.ready
 import app.sherdil.rules.shootAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -31,7 +32,7 @@ class UpperPoseTest {
     private fun World.play(ticks: Int, input: Input = Input(), rules: Rules = Rules.BASE, recent: Recent = Recent(soldier.id)) =
         List(ticks) {
             rules.step(this, input)
-            recent.observe(this)
+            recent.observe(this, POUCH)
             upperPose(soldier, recent.sinceShot, recent.sinceHurt)
         }
 
@@ -142,9 +143,9 @@ class UpperPoseTest {
     fun `Pose · a roll or a climb keeps both hands, even when he is hit`() {
         val soldier = alone().soldier
         soldier.action = Action.Roll(heading = 0.0, ticksLeft = 5)
-        assertEquals(ROLLING, upperPose(soldier, sinceHurt = 0))
+        assertEquals(ROLLING, upperPose(soldier, sinceShot = null, sinceHurt = 0))
         soldier.action = Action.Climb(ticksLeft = 5)
-        assertEquals(CLIMBING, upperPose(soldier, sinceHurt = 0))
+        assertEquals(CLIMBING, upperPose(soldier, sinceShot = null, sinceHurt = 0))
     }
 
     @Test
@@ -166,14 +167,23 @@ class UpperPoseTest {
         assertNull(recent.sinceShot)
         world.stepUntil(rules = hitOnTick(4)) { tick == 5L }
         repeat(3) {
-            recent.observe(world)
-            foe.observe(world)
+            recent.observe(world, POUCH)
+            foe.observe(world, POUCH)
         }
         assertFalse(world.shotNow())
         assertEquals(null to 0L, recent.sinceShot to recent.sinceHurt)
         assertEquals(0L to null, foe.sinceShot to foe.sinceHurt)
         Rules.BASE.step(world, HOLD)
-        recent.observe(world)
+        recent.observe(world, POUCH)
         assertEquals(1, recent.sinceHurt)
+    }
+
+    @Test
+    fun `Pose · a memory of a later tick refuses an earlier world`() {
+        val world = duel()
+        val start = world.copy()
+        val recent = Recent(world.soldier.id)
+        world.play(5, rules = hitOnTick(4), recent = recent)
+        assertFailsWith<IllegalStateException> { recent.observe(start, POUCH) }
     }
 }

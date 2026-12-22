@@ -1,7 +1,6 @@
 package app.sherdil.rules
 
 import kotlin.math.PI
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -9,13 +8,13 @@ private const val MOST_BLOOM = 0.6
 
 /** A gun steadies after this many shot intervals without a shot. */
 private const val CALM_INTERVALS = 1.5
-private const val LOW_MAGAZINE = 0.25
 
 /** A round that misses lands this far from the target, in metres. */
 private const val MISS_NEAR = 0.5
 private const val MISS_FAR = 2.0
 
-internal fun recover(gun: Gun) {
+/** One tick of steadying, for a gun whose trigger nobody touches. */
+fun recover(gun: Gun) {
     if (gun.weapon.rpm == 0.0 || gun.bloom <= 0.0) return
     gun.bloomIdleTicks++
     // Compare whole ticks, so rounding never moves the start of recovery.
@@ -23,8 +22,8 @@ internal fun recover(gun: Gun) {
     gun.bloom = max(0.0, gun.bloom - gun.weapon.bloomRecovery * DT)
 }
 
-/** One tick of the trigger. It calls shot for each round that leaves, and stops when shot answers false. */
-internal fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
+/** One tick of the trigger, which also steadies the gun. It calls shot for each round that leaves, and stops when shot answers false. */
+fun trigger(gun: Gun, held: Boolean, shot: () -> Boolean = { true }): Int {
     val weapon = gun.weapon
     recover(gun)
     gun.cooldown -= DT
@@ -70,17 +69,22 @@ internal fun fire(world: World) {
     else soldier.aim.target?.let(world::foe)?.takeIf {
         it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit
     }
-    val chance = if (foe == null) 0.0 else hitChance(world, soldier, foe, gun.weapon, gun.bloom)
-    if (foe == null || chance <= 0.0 || chance < gun.weapon.fireAt) {
+    val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
+    if (foe == null || aim <= 0.0 || aim < gun.weapon.fireAt) {
         trigger(gun, held = false)
         return
     }
-    val low = floor(gun.weapon.magazine * LOW_MAGAZINE).toInt()
+    // The two differ only for a man who peeks, so nobody else is looked at twice.
+    val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom) else aim
     trigger(gun, held = true) {
         cancelReload(world)
+        val wasLow = gun.low
         gun.rounds--
         shootAt(world, soldier, gun.weapon, foe, chance, gun.serial)
-        if (gun.weapon.magazine > 1 && gun.rounds == low) world.events += Event.LowMagazine(gun.weapon, low)
+        if (gun.low && !wasLow && !gun.warned) {
+            gun.warned = true
+            world.events += Event.LowMagazine(gun.weapon, gun.rounds)
+        }
         if (gun.rounds == 0) {
             gun.burstShots = 0
             world.events += Event.Dry(gun.weapon)
