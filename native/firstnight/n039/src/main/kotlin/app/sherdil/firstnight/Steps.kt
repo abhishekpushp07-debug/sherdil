@@ -83,21 +83,14 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
     /** Everyone he can meet, from the first tick to the last. */
     val roster = scenario.foes + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { it.men }
 
-    /** The scenario with everything that is added later, so all ids and places are checked and reserved together. */
+    /** The scenario with everyone and everything that comes later, so their ids are reserved from the start. */
     private val whole = scenario.copy(
         foes = roster,
-        items = scenario.items + steps.flatMap { step ->
-            when (step) {
-                is Step.Plant -> step.spots.map { ScenarioItem(it.id, "spot", it.at) }
-                is Step.Collect -> listOf(ScenarioItem(step.radio, "radio", scenario.soldier))
-                is Step.Mark -> listOf(ScenarioItem(step.fire, "fire", step.at))
-                else -> emptyList()
-            }
-        },
+        items = scenario.items + steps.filterIsInstance<Step.Collect>().map { ScenarioItem(it.radio, "radio", scenario.soldier) },
     )
 
     /** Everything that stops this mission from being played, in words an author can act on. */
-    fun problems(): List<String> = whole.problems() + buildList {
+    fun problems(): List<String> = whole.problems() + markerProblems() + buildList {
         if (steps.size !in LENGTHS) add("A mission has ${LENGTHS.first} to ${LENGTHS.last} steps, not ${steps.size}")
         steps.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Step $it is there twice") }
         for (step in steps) when (step) {
@@ -107,6 +100,27 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
             else -> {}
         }
+    }
+
+    /** Markers are places and not things, but the take button names them by id like everything else. */
+    private fun markerProblems(): List<String> {
+        val markers = steps.flatMap { step ->
+            when (step) {
+                is Step.Plant -> step.spots.map { it.id to it.at }
+                is Step.Mark -> listOf(step.fire to step.at)
+                else -> emptyList()
+            }
+        }
+        val placed = whole.cover.mapNotNull { it.id } + whole.items.map { it.id } + whole.foes.map { it.id }
+        val ids = placed + markers.map { it.first }
+        return markers.flatMap { (id, at) ->
+            buildList {
+                if (ids.count { it == id } > 1) add("Duplicate id $id")
+                // The world numbers new things from above the highest placed id.
+                if (id !in 1..<(placed.maxOrNull() ?: 0)) add("Marker $id is not below the highest placed id")
+                if (at !in scenario.size) add("Marker $id is outside the map")
+            }
+        }.distinct()
     }
 
     /** The world on the first tick. Everything that comes later keeps its id. */

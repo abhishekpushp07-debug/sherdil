@@ -65,14 +65,16 @@ class Night(val mission: Mission) : Part {
         internal set
 
     /** In the order of the spots in the plant step. */
-    internal val spots = MutableList(plant.spots.size) { SpotState.EMPTY }
+    val spots: List<SpotState> get() = spotStates
+    internal val spotStates = MutableList(plant.spots.size) { SpotState.EMPTY }
     val ready get() = SpotState.EMPTY !in spots
 
     /** Men beside the hut, summed over the ticks of the attack. */
     internal var hutLoss = 0
 
     /** Where each man who has come is sent. It says nothing about the soldier. A man who has fallen keeps his entry, so he never comes back. */
-    internal val orders = TreeMap<Long, Vec2>()
+    val orders: Map<Long, Vec2> get() = givenOrders
+    internal val givenOrders = TreeMap<Long, Vec2>()
     var postHeld = false
         internal set
     var radioAt: Vec2? = null
@@ -108,9 +110,9 @@ class Night(val mission: Mission) : Part {
     override fun copy() = Night(mission).also {
         it.arrived = arrived
         it.pressure = pressure
-        spots.forEachIndexed { index, spot -> it.spots[index] = spot }
+        spots.forEachIndexed { index, spot -> it.spotStates[index] = spot }
         it.hutLoss = hutLoss
-        it.orders.putAll(orders)
+        it.givenOrders.putAll(orders)
         it.postHeld = postHeld
         it.radioAt = radioAt
         it.clueSeen = clueSeen
@@ -195,7 +197,7 @@ private fun Night.finishHold(world: World) {
     heldTicks = 0
     if (wanted == mark.fire) lit = true
     else {
-        spots[plant.spots.indexOfFirst { it.id == wanted }] = SpotState.ARMED
+        spotStates[plant.spots.indexOfFirst { it.id == wanted }] = SpotState.ARMED
         Kit.of(world).use(DEVICE)
         world.events += NightEvent.DevicePlaced(wanted)
     }
