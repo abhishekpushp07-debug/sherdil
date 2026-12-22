@@ -19,7 +19,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P007.15 [SOL] [T5] Run all budget cases at once
 - [x] P007.16 [ASTRA] [T1] Build a dummy practice range
 - [x] P007.17 [SOL] [T1] Measure one weapon at one level
-- [ ] P007.18 [SOL] [T1] Print damage per second from the command line
+- [x] P007.18 [SOL] [T1] Print damage per second from the command line
 - [ ] P007.19 [SOL] [T5] Record the weapon range table
 - [ ] P007.20 [ASTRA] [T1] Capture one CPU profile
 - [ ] P007.21 [ASTRA] [T5] List the five hottest functions

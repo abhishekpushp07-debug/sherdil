@@ -1,4 +1,4 @@
-import { DT, WEAPON_IDS } from '../src/core/data/arsenal.ts';
+import { DT, MAX_WEAPON_LEVEL, WEAPON_IDS } from '../src/core/data/arsenal.ts';
 import { createWorld, step } from '../src/core/sim.ts';
 import type { MissionDef, Placed, WeaponId, World } from '../src/core/types.ts';
 
@@ -54,3 +54,30 @@ export function measureWeapon(weapon: WeaponId, level: number): number {
   for (let tick = 0; tick < ticks; tick++) tickRange(w);
   return w.stats.damageDealt / seconds;
 }
+
+function printMeasurement(weapon: WeaponId, level: number): void {
+  console.log(`${weapon} level ${level} ${measureWeapon(weapon, level).toFixed(2)} DPS`);
+}
+
+function main(name: string | undefined, levelText: string | undefined): number {
+  if (name === 'all') {
+    for (const weapon of WEAPON_IDS) for (const level of [1, 4, MAX_WEAPON_LEVEL]) printMeasurement(weapon, level);
+    return 0;
+  }
+
+  const weapon = WEAPON_IDS.find((id) => id === name);
+  if (!weapon) {
+    console.error(name === undefined ? 'Usage: node tools/range.ts <weapon> <level> or all' :
+      `Unknown weapon ${name}. Choose ${WEAPON_IDS.join(', ')} or all.`);
+    return 1;
+  }
+  const level = Number(levelText);
+  if (!Number.isInteger(level) || level < 1 || level > MAX_WEAPON_LEVEL) {
+    console.error(`Level must be an integer from 1 to ${MAX_WEAPON_LEVEL}.`);
+    return 1;
+  }
+  printMeasurement(weapon, level);
+  return 0;
+}
+
+if (import.meta.main) process.exitCode = main(process.argv[2], process.argv[3]);
