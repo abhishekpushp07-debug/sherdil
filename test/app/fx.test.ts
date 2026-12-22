@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { EnemyKind, GameEvent } from '../../src/core/types.ts';
 import { fxNew as drawFxNew, fxStep as drawFxStep } from '../../src/render/draw.ts';
-import { fxNew, fxStep } from '../../src/render/fx.ts';
-import { PAL } from '../../src/render/paint.ts';
+import { drawBursts, drawHurt, drawStains, fxNew, fxStep } from '../../src/render/fx.ts';
+import { PAL, type Ctx } from '../../src/render/paint.ts';
 
 const kill = (kind: EnemyKind = 'sipahi'): GameEvent => ({ type: 'kill', kind, pos: { x: 60, y: 90 } });
 
@@ -15,4 +16,44 @@ test('fx: a kill leaves one stain and sparks', () => {
   assert.equal(fx.decals.length, 1);
   assert.equal(fx.sparks.length, 6);
   assert.ok(fx.sparks.every(({ color }) => color === PAL.blood));
+});
+
+test('fx: draw functions paint effects', () => {
+  const fills: string[] = [];
+  const strokes: string[] = [];
+  const stops: string[] = [];
+  const rects: number[][] = [];
+  const fake = {
+    globalAlpha: 1, fillStyle: '', strokeStyle: '',
+    beginPath() {}, arc() {}, moveTo() {}, lineTo() {},
+    fill() { fills.push(this.fillStyle); },
+    stroke() { strokes.push(this.strokeStyle); },
+    createRadialGradient: () => ({ addColorStop(_stop: number, colour: string) { stops.push(colour); } }),
+    fillRect(...rect: number[]) { rects.push(rect); },
+  };
+  const c = fake as unknown as Ctx;
+  const position = { x: 60, y: 90 };
+  const fx = fxNew();
+  fxStep(fx, [
+    kill(), { type: 'rail', a: position, b: { x: 100, y: 90 }, side: 'us' },
+    { type: 'boom', pos: position, r: 80, tag: 'shell' }, { type: 'hurt', amount: 5 },
+  ]);
+  drawStains(c, fx, position);
+  assert.deepEqual(fills, [PAL.bloodDark, ...Array<string>(4).fill(PAL.blood)]);
+  assert.equal(fake.globalAlpha, 1);
+
+  fills.length = 0;
+  drawBursts(c, fx, position);
+  assert.deepEqual(strokes, [PAL.rail]);
+  assert.deepEqual(fills, [...Array<string>(6).fill(PAL.blood), '#f6b93b', PAL.white]);
+  assert.equal(fake.globalAlpha, 1);
+
+  drawHurt(c, fx);
+  assert.deepEqual(rects, [[0, 0, 720, 1280]]);
+  assert.equal(stops.length, 2);
+  assert.equal(stops[0], 'rgba(214,48,49,0)');
+  assert.match(stops[1]!, /^rgba\(214,48,49,0\.[1-9]/);
+
+  const source = readFileSync(new URL('../../src/render/draw.ts', import.meta.url), 'utf8');
+  for (const name of ['drawStains', 'drawBursts', 'drawHurt']) assert.ok(source.includes(name + '('), name);
 });

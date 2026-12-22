@@ -16,7 +16,7 @@ import { drawStick, type Stick } from './field-stick.ts';
 import { darkness, isHidden, streak, warnFill } from './weather.ts';
 import { box, disc, hash, line, PAL, text, type Ctx } from './paint.ts';
 
-import type { Fx, PickupLabel, Plane } from './fx.ts';
+import { drawBursts, drawHurt, drawStains, type Fx, type PickupLabel, type Plane } from './fx.ts';
 
 export { fxNew, fxStep, type Fx } from './fx.ts';
 export { box, disc, hash, line, PAL, text, type Ctx } from './paint.ts';
@@ -283,12 +283,7 @@ export function drawWorld(
   if (fx.shake > 0.5) c.translate((hash(w.tick, 1) - 0.5) * fx.shake, (hash(w.tick, 2) - 0.5) * fx.shake);
   ground(c, w, cam);
   for (const o of w.m.obstacles) if (o.kind === 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
-  for (const d of fx.decals) { // blood stains under everything that walks
-    c.globalAlpha = Math.max(0, 0.75 * (1 - d.age / 25));
-    disc(c, d.x - cam.x, d.y - cam.y, d.r, PAL.bloodDark);
-    for (let i = 0; i < 4; i++) disc(c, d.x - cam.x + (hash(d.seed, i) - 0.5) * d.r * 2.4, d.y - cam.y + (hash(i, d.seed) - 0.5) * d.r * 2.4, d.r * (0.25 + 0.3 * hash(d.seed + i, 7)), PAL.blood);
-    c.globalAlpha = 1;
-  }
+  drawStains(c, fx, cam);
   goalMarks(c, w, cam, t);
   for (const o of w.m.obstacles) if (o.kind !== 'ice') drawObstacle(c, o.kind, o.pos.x - cam.x, o.pos.y - cam.y, o.r);
   for (const k of w.pickups) drawPickup(c, k.kind, k.pos.x - cam.x, k.pos.y - cam.y, t);
@@ -347,9 +342,7 @@ export function drawWorld(
     else if (s.side === 'us') { line(c, x, y, x - s.vel.x * 0.034, y - s.vel.y * 0.034, '#f39c12', 5); line(c, x, y, x - s.vel.x * 0.02, y - s.vel.y * 0.02, '#fff7cc', 2.5); }
     else { disc(c, x, y, 5.5, PAL.red, '#5e0f0f', 1.5); }
   }
-  for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : PAL.red, 4); c.globalAlpha = 1; }
-  for (const s of fx.sparks) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
-  for (const b of fx.booms) { const f = b.age / 0.4; c.globalAlpha = 1 - f; disc(c, b.x - cam.x, b.y - cam.y, b.r * (0.5 + 0.5 * f), '#f6b93b'); disc(c, b.x - cam.x, b.y - cam.y, b.r * 0.4 * (1 - f), PAL.white); c.globalAlpha = 1; }
+  drawBursts(c, fx, cam);
   if (fx.pickup) drawPickupLabel(c, fx.pickup, p.pos.x - cam.x, p.pos.y - cam.y - 58, lang);
 
   const shade = darkness(w, see);
@@ -368,7 +361,7 @@ export function drawWorld(
     line(c, x, y, x - 10, y - 14, 'rgba(255,255,255,0.85)', 2);
   }
   c.restore();
-  if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
+  drawHurt(c, fx);
   if (showHud) {
     const radioTop = radioTopFor(w.p.pos.y - cam.y, fx.radio !== null);
     if (stick) drawStick(c, stick, radioTop);

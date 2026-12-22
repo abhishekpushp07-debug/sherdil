@@ -1,8 +1,8 @@
-import { DT, POWERS } from '../core/data/arsenal.ts';
+import { DT, POWERS, VIEW } from '../core/data/arsenal.ts';
 import { ENEMIES } from '../core/data/enemies.ts';
 import type { Blast, GameEvent, PickupKind, Vec } from '../core/types.ts';
 import { PLANE_SECONDS } from './hudmath.ts';
-import { hash, PAL } from './paint.ts';
+import { disc, hash, line, PAL, type Ctx } from './paint.ts';
 
 // ---- effects that only the screen cares about (the rules never read these) ----
 type Decal = { x: number; y: number; r: number; age: number; seed: number };
@@ -96,4 +96,23 @@ export function fxStep(fx: Fx, events: readonly GameEvent[], playerPos?: Readonl
   fx.booms = fx.booms.filter((b) => b.age < 0.4);
   fx.rails = fx.rails.filter((r) => r.age < 0.18);
   fx.shake *= 0.85; fx.hurt = Math.max(0, fx.hurt - DT);
+}
+
+export function drawStains(c: Ctx, fx: Fx, cam: Vec): void {
+  for (const d of fx.decals) { // blood stains under everything that walks
+    c.globalAlpha = Math.max(0, 0.75 * (1 - d.age / 25));
+    disc(c, d.x - cam.x, d.y - cam.y, d.r, PAL.bloodDark);
+    for (let i = 0; i < 4; i++) disc(c, d.x - cam.x + (hash(d.seed, i) - 0.5) * d.r * 2.4, d.y - cam.y + (hash(i, d.seed) - 0.5) * d.r * 2.4, d.r * (0.25 + 0.3 * hash(d.seed + i, 7)), PAL.blood);
+    c.globalAlpha = 1;
+  }
+}
+
+export function drawBursts(c: Ctx, fx: Fx, cam: Vec): void {
+  for (const r of fx.rails) { c.globalAlpha = 1 - r.age / 0.18; line(c, r.a.x - cam.x, r.a.y - cam.y, r.b.x - cam.x, r.b.y - cam.y, r.side === 'us' ? PAL.rail : PAL.red, 4); c.globalAlpha = 1; }
+  for (const s of fx.sparks) disc(c, s.x - cam.x, s.y - cam.y, s.r, s.color);
+  for (const b of fx.booms) { const f = b.age / 0.4; c.globalAlpha = 1 - f; disc(c, b.x - cam.x, b.y - cam.y, b.r * (0.5 + 0.5 * f), '#f6b93b'); disc(c, b.x - cam.x, b.y - cam.y, b.r * 0.4 * (1 - f), PAL.white); c.globalAlpha = 1; }
+}
+
+export function drawHurt(c: Ctx, fx: Fx): void {
+  if (fx.hurt > 0) { const g = c.createRadialGradient(360, 640, 380, 360, 640, 760); g.addColorStop(0, 'rgba(214,48,49,0)'); g.addColorStop(1, `rgba(214,48,49,${0.55 * (fx.hurt / 0.35)})`); c.fillStyle = g; c.fillRect(0, 0, VIEW.w, VIEW.h); }
 }
