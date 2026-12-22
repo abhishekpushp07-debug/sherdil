@@ -36,3 +36,19 @@ test('music: ladai drum and bass positions', () => {
   assert.deepEqual(bass.map(event => event.beat), Array.from({ length: 32 }, (_, note) => note * 2));
   assert.ok(bass.every(note => TRACKS.ladai.notes.includes(note.hz)));
 });
+
+test('music: ladai pluck changes at bar 8', () => {
+  for (const seed of [0, 1, 71, 72, 1999]) {
+    const plucks = makeLoop('ladai', seed).events.filter(event => event.kind === 'pluck');
+    assert.ok(plucks.every(note => TRACKS.ladai.notes.includes(note.hz)));
+    const bar = (index: number) => plucks.filter(note => Math.floor(note.beat / 4) === index)
+      .map(note => ({ beat: note.beat % 4, hz: note.hz }));
+    assert.ok(bar(0).length > 0);
+    assert.equal(bar(0).length, bar(8).length);
+    assert.notDeepEqual(bar(0), bar(8));
+    for (let i = 1; i < 8; i++) {
+      assert.deepEqual(bar(i), bar(0));
+      assert.deepEqual(bar(i + 8), bar(8));
+    }
+  }
+});

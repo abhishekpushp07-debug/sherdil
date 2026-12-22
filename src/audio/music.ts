@@ -61,8 +61,28 @@ function battleRhythm(notes: readonly number[]): NoteEvent[] {
   return events;
 }
 
+function battlePlucks(notes: readonly number[], rng: Rng): NoteEvent[] {
+  const first = rndInt(rng, notes.length);
+  const second = (first + 1 + rndInt(rng, notes.length - 1)) % notes.length;
+  const phrase = [
+    { offset: 0.5, step: 0, strength: 0.91 },
+    { offset: 1.75, step: 2, strength: 0.70 },
+    { offset: 3, step: 1, strength: 0.82 },
+  ];
+  const events: NoteEvent[] = [];
+  for (let bar = 0; bar < LOOP_BEATS; bar += 4) {
+    const root = bar < 32 ? first : second;
+    for (const { offset, step, strength } of phrase) {
+      events.push({ kind: 'pluck', beat: bar + offset, length: 0.54, hz: notes[(root + step) % notes.length]!, strength });
+    }
+  }
+  return events;
+}
+
 export function makeLoop(name: 'chowki' | 'ladai', seed: number): MusicLoop {
   const { notes } = TRACKS[name];
-  const events = name === 'chowki' ? chowki(notes, rngNew(seed)) : battleRhythm(notes);
+  const rng = rngNew(seed);
+  const events = name === 'chowki' ? chowki(notes, rng) : [...battleRhythm(notes), ...battlePlucks(notes, rng)];
+  events.sort((a, b) => a.beat - b.beat);
   return { name, beats: LOOP_BEATS, once: false, events };
 }
