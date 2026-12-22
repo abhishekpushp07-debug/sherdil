@@ -363,6 +363,21 @@ export function checkDesign(file: string, data: unknown): Problem[] {
       return checkShop(file, data);
     case 'screens.json':
       return checkScreens(file, data);
+    case 'sfx.json': {
+      const seen = new Set<string>();
+      return checkDesignRows(file, data, (row, report) => {
+        checkUnique(row, 'name', seen, report);
+        requireText(row, ['when', 'wave'], report);
+        for (const field of ['from', 'to'] as const) {
+          if (!finiteNumber(row[field])) report(`${field} must be finite`);
+        }
+        for (const field of ['secs', 'maxPerSecond'] as const) {
+          const value = row[field];
+          if (!finiteNumber(value) || value <= 0) report(`${field} must be positive and finite`);
+        }
+        if (!finiteNumber(row.gain) || row.gain <= 0 || row.gain > 1) report('gain must be above zero and at most one');
+      });
+    }
     default:
       return [{ table: file, id: 'file', message: 'no validation rules for this design file' }];
   }

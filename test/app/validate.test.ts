@@ -160,8 +160,9 @@ test('validate: rewards and shop are sound', () => {
   assert.ok(shop && typeof shop === 'object' && 'uniforms' in shop && 'guns' in shop && 'helmets' in shop);
   assert.deepEqual(checkDesign('shop.json', shop), []);
   for (const group of ['uniforms', 'guns', 'helmets'] as const) {
-    const rows = shop[group];
-    assert.ok(Array.isArray(rows));
+    const groupRows: unknown = shop[group];
+    assert.ok(Array.isArray(groupRows));
+    const rows: readonly unknown[] = groupRows;
     const problems = checkDesign('shop.json', { ...shop, [group]: [...patchDesignRow(rows, 0, { coins: -1, stars: -1 }), rows[0]] });
     assert.deepEqual(problems.map((problem) => problem.id), [`${group} 1`, `${group} 1`, `${group} ${rows.length + 1}`]);
     assert.match(problems[0]!.message, /coins must be non-negative/);
@@ -194,6 +195,19 @@ test('validate: screen boxes are on screen', () => {
   assert.match(problems[5]!.message, /element 7 box must have finite coordinates and size/);
   assert.match(problems[6]!.message, /id .* repeats/);
   assert.match(problems[7]!.message, /elements must be a list/);
+});
+
+test('validate: sound recipes are sound', () => {
+  const file = 'sfx.json';
+  const sounds = designList(file);
+  assert.deepEqual(checkDesign(file, sounds), []);
+  const firstChanged = patchDesignRow(sounds, 0, { from: undefined, secs: 0, maxPerSecond: 0, gain: 1.5 });
+  const broken = [...patchDesignRow(firstChanged, 1, { gain: 0 }), sounds[0]];
+  const problems = checkDesign(file, broken);
+  assert.deepEqual(problems.map((problem) => [problem.id, problem.message.split(' ')[0]]), [
+    [1, 'from'], [1, 'secs'], [1, 'maxPerSecond'], [1, 'gain'], [2, 'gain'], [sounds.length + 1, 'name'],
+  ]);
+  assert.match(problems.at(-1)!.message, /name .* repeats/);
 });
 
 test('validate: clean data has no problems', () => {

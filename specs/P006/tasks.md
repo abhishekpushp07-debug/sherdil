@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P006.19 [SOL] [T1] Check the simple design files
 - [x] P006.20 [SOL] [T1] Check daily, medal and shop files
 - [x] P006.21 [SOL] [T1] Check screen boxes fit the screen
-- [ ] P006.22 [SOL] [T1] Check the sound recipes
+- [x] P006.22 [SOL] [T1] Check the sound recipes
 - [ ] P006.23 [SOL] [T1] Wire the validator as npm run validate
 - [ ] P006.24 [SOL] [T1] Make which-tests ask for validation
 - [ ] P006.25 [SOL] [T2] Phase gate: converge phase 6
