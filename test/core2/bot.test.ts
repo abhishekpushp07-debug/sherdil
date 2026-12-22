@@ -199,3 +199,70 @@ test('bot: figure of eight comes back to the start', async () => {
   });
   assert.notEqual(turns[0], turns[1]);
 });
+
+test('bot: hides where no foe can see', async () => {
+  const { botByName } = await import('../../src/core2/bot2.ts');
+  const { canSee } = await import('../../src/core2/vision.ts');
+  const scenarios = [
+    {
+      cover: [{ kind: 'boulder', shape: { kind: 'circle', x: 22, y: 20, r: 2 } }],
+      soldier: { x: 27, y: 20 },
+      targetX: 19,
+      stance: 'stand',
+    },
+    {
+      // Put the farther option first. Both low walls have a clear route to shelter.
+      cover: [
+        { kind: 'stone_wall_low', shape: { kind: 'box', x: 25, y: 17, w: 1, h: 6 } },
+        { kind: 'stone_wall_low', shape: { kind: 'box', x: 22, y: 17, w: 1, h: 6 } },
+      ],
+      soldier: { x: 18, y: 20 },
+      targetX: 21,
+      stance: 'crouch',
+    },
+  ] as const;
+
+  for (const { cover, soldier, targetX, stance } of scenarios) {
+    const world = createWorld2({
+      id: 'hide-test', size: { w: 60, h: 50 }, soldier,
+      cover: cover.map(({ kind, shape }) => ({ kind, shape })),
+      foes: [18, 22].map((y, index) => ({
+        id: index + 1, kind: 'bandookchi', pos: { x: 37, y }, routine: { k: 'stand' },
+      })),
+      items: [], objectives: [],
+    }, 7);
+    for (const foe of world.foes) {
+      foe.facing = Math.atan2(soldier.y - foe.pos.y, soldier.x - foe.pos.x);
+    }
+    const watchers = () => world.foes.filter((foe) => canSee(world, foe, world.soldier)).length;
+    assert.equal(watchers(), 2);
+    if (stance === 'crouch') {
+      const farther = { ...world.soldier, pos: { x: 24, y: 20 }, stance };
+      assert.equal(world.foes.filter((foe) => canSee(world, foe, farther)).length, 0);
+    }
+
+    const bot = botByName('hide');
+    assert.ok(bot);
+    let flanked = false;
+    for (let tick = 0; tick < 300; tick++) {
+      const input: Input2 = bot(world);
+      assert.equal(input.sprint, false);
+      step2(world, input);
+      assert.equal(world.soldier.coverBumped, false);
+      if (stance === 'stand' && Math.abs(world.soldier.pos.y - 20) > 2) flanked = true;
+      if (tick >= 270) {
+        assert.equal(watchers(), 0);
+        assert.equal(world.soldier.gait, 'still');
+      }
+    }
+
+    assert.equal(world.tick, 300);
+    assert.deepEqual(world.foes.map(({ id }) => id), [1, 2]);
+    assert.ok(world.foes.every(({ hp }) => hp > 0));
+    assert.ok(Math.abs(world.soldier.pos.x - targetX) < 0.1);
+    assert.ok(Math.abs(world.soldier.pos.y - 20) < 0.1);
+    assert.equal(world.soldier.stance, stance);
+    if (stance === 'stand') assert.ok(flanked);
+    else assert.equal(world.foes.filter((foe) => canSee(world, foe, { ...world.soldier, stance: 'stand' })).length, 2);
+  }
+});

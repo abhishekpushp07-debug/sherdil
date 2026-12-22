@@ -1,6 +1,9 @@
+import { dist, dist2 } from '../core/geom.ts';
 import { pick, rndInt, rndRange, rngNew } from '../core/rng.ts';
-import { DT2 } from './data/index.ts';
-import type { Input2, Vec2, World2 } from './types.ts';
+import { DT2, PLAYER2, SOLDIER_RADIUS, STICK2 } from './data/index.ts';
+import { crossing } from './los.ts';
+import type { Input2, Shape, Vec2, World2 } from './types.ts';
+import { canSee } from './vision.ts';
 
 export type Bot2 = (world: World2) => Input2;
 
@@ -79,7 +82,84 @@ export function figureEightBot(): Bot2 {
   };
 }
 
+// Offset used for this exercise's shelter samples and detours.
+const shelterOffset = 1;
+const walkStick = (STICK2.walk + STICK2.run) / 2;
+const walkStep = PLAYER2.walk * DT2;
+
+function expanded(shape: Shape, margin: number): Shape {
+  return shape.kind === 'circle'
+    ? { ...shape, r: shape.r + margin }
+    : { kind: 'box', x: shape.x - margin, y: shape.y - margin, w: shape.w + 2 * margin, h: shape.h + 2 * margin };
+}
+
+function limits(shape: Shape) {
+  return shape.kind === 'circle'
+    ? { left: shape.x - shape.r, right: shape.x + shape.r, top: shape.y - shape.r, bottom: shape.y + shape.r }
+    : { left: shape.x, right: shape.x + shape.w, top: shape.y, bottom: shape.y + shape.h };
+}
+
+export const hideBot: Bot2 = (world) => {
+  const { soldier, cover, foes, size } = world;
+  const start = soldier.pos;
+  const obstacles = cover.map(({ shape }) => expanded(shape, SOLDIER_RADIUS));
+  const blocker = (from: Vec2, to: Vec2) => obstacles.find((shape) => crossing(from, to, shape) !== null);
+  const inside = ({ x, y }: Vec2) => x >= SOLDIER_RADIUS && x <= size.w - SOLDIER_RADIUS
+    && y >= SOLDIER_RADIUS && y <= size.h - SOLDIER_RADIUS;
+
+  let nearest = Infinity;
+  let target: { next: Vec2; stance: Input2['stance'] } | undefined;
+  for (const piece of cover) {
+    const { left, right, top, bottom } = limits(expanded(piece.shape, shelterOffset));
+    const x = (left + right) / 2, y = (top + bottom) / 2;
+    const stance = piece.height === 'low' ? 'crouch' : 'stand';
+    const spots = [{ x: left, y }, { x: right, y }, { x, y: top }, { x, y: bottom }];
+    for (const pos of spots) {
+      const distance = dist2(start, pos);
+      if (distance >= nearest || !inside(pos) || blocker(pos, pos)) continue;
+      const hidden = { ...soldier, pos, stance } as const;
+      if (foes.some((foe) => foe.hp > 0 && canSee(world, foe, hidden))) continue;
+      const obstruction = blocker(start, pos);
+      const next = obstruction ? hideDetour(start, pos, obstruction, blocker, inside) : pos;
+      if (!next) continue;
+      nearest = distance;
+      target = { next, stance };
+    }
+  }
+
+  if (!target) return idleBot(world);
+  const { next, stance } = target;
+  const remaining = dist(start, next);
+  if (remaining <= walkStep) return { ...NEUTRAL, stance };
+  return { ...NEUTRAL, stance, mx: walkStick * (next.x - start.x) / remaining, my: walkStick * (next.y - start.y) / remaining };
+};
+
+// Two clear corner waypoints can take the bot around opposite sides of a piece.
+function hideDetour(
+  start: Vec2, end: Vec2, obstruction: Shape,
+  blocker: (from: Vec2, to: Vec2) => Shape | undefined, inside: (pos: Vec2) => boolean,
+): Vec2 | undefined {
+  const { left, right, top, bottom } = limits(expanded(obstruction, shelterOffset - SOLDIER_RADIUS));
+  const corners = [{ x: left, y: top }, { x: right, y: top }, { x: left, y: bottom }, { x: right, y: bottom }]
+    .filter(inside);
+  let best = Infinity;
+  let next: Vec2 | undefined;
+  for (const first of corners) {
+    const approach = dist(start, first);
+    if (approach <= walkStep || blocker(start, first)) continue;
+    for (const last of corners) {
+      if (blocker(first, last) || blocker(last, end)) continue;
+      const length = approach + dist(first, last) + dist(last, end);
+      if (length >= best) continue;
+      best = length;
+      next = first;
+    }
+  }
+  return next;
+}
+
 export function botByName(name: string): Bot2 | null {
+  if (name === 'hide') return hideBot;
   if (name === 'figure8') return figureEightBot();
   return name === 'idle' || name === 'main' ? idleBot : null;
 }
