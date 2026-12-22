@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { newSave } from '../../src/app/save.ts';
-import { browserStorage, memoryStorage, openProfile } from '../../src/platform/storage.ts';
+import { browserStorage, memoryStorage, openProfile, safeStorage } from '../../src/platform/storage.ts';
 
 const key = 'sher-choti-save-v1', bak = key + '-bak';
 const current = JSON.stringify({ ...newSave(), coins: 15 });
@@ -97,6 +98,45 @@ test('storage: falls back when the store throws', () => {
     assert.equal(storage.get('new'), 'memory only');
     assert.equal(native.get('new'), null);
   }
+});
+
+test('storage: the prototype uses platform storage', () => {
+  const blocked = { get localStorage(): never { throw new Error('storage denied'); } };
+  const fallback = safeStorage(blocked);
+  assert.equal(fallback.persistent, false);
+  fallback.set('profile', 'session only');
+  assert.equal(fallback.get('profile'), 'session only');
+  assert.equal(openProfile(() => safeStorage(blocked)).status, 'unavailable');
+
+  const native = memory(old);
+  let denyWrite = false;
+  const win = {
+    localStorage: {
+      getItem: native.getItem,
+      setItem(name: string, value: string) {
+        if (denyWrite) throw new Error('quota');
+        native.setItem(name, value);
+      },
+      removeItem(name: string) { native.data.delete(name); },
+    },
+  };
+  const profile = openProfile(() => safeStorage(win));
+  assert.equal(profile.status, 'ok');
+  assert.deepEqual(profile.save.stars, { 1: 3 });
+  profile.save.coins = 9;
+  assert.equal(profile.persist(), true);
+  assert.equal(native.data.get(bak), old);
+  const saved = native.data.get(key);
+  denyWrite = true;
+  profile.save.coins = 10;
+  assert.equal(profile.persist(), false);
+  assert.equal(profile.status, 'unavailable');
+  assert.equal(profile.save.coins, 10);
+  assert.equal(native.data.get(key), saved);
+
+  const main = readFileSync(new URL('../../src/web/main.ts', import.meta.url), 'utf8');
+  assert.match(main, /\bsafeStorage\(/);
+  assert.doesNotMatch(main, /\blocalStorage\b/);
 });
 
 test('opening an empty, current or prototype profile never writes', () => {

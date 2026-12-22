@@ -6,6 +6,9 @@ export type Storage = {
   remove(key: string): void;
 };
 
+type NativeStorage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type BrowserStorage = Storage & { readonly persistent: boolean };
+
 export function memoryStorage(): Storage {
   const values = new Map<string, string>();
   return {
@@ -15,9 +18,7 @@ export function memoryStorage(): Storage {
   };
 }
 
-export function browserStorage(
-  store: Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>,
-): Storage & { readonly persistent: boolean } {
+export function browserStorage(store: NativeStorage): BrowserStorage {
   const memory = memoryStorage();
   let persistent = true;
   return {
@@ -48,19 +49,33 @@ export function browserStorage(
   };
 }
 
+export function safeStorage(win: { readonly localStorage: NativeStorage }): BrowserStorage {
+  try { return browserStorage(win.localStorage); }
+  catch { return { ...memoryStorage(), persistent: false }; }
+}
+
 const key = 'sher-choti-save-v1', bak = key + '-bak';
-type Store = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
+type NativeProfileStore = Pick<NativeStorage, 'getItem' | 'setItem'>;
+type Store = Pick<Storage, 'get' | 'set'> & { readonly persistent?: boolean };
 type Status = 'ok' | 'recovered' | 'reset' | 'future' | 'unavailable';
 type Profile = { readonly save: Save; readonly status: Status; persist(): boolean };
 
 // null is an empty slot. An unreadable slot may contain progress and must be protected.
 function read(store: Store | undefined, name: string): string | null | undefined {
-  try { return store?.getItem(name); } catch { return undefined; }
+  try {
+    const value = store?.get(name);
+    return store?.persistent === false ? undefined : value;
+  } catch { return undefined; }
 }
 
-export function openProfile(getStorage: () => Store): Profile {
+export function openProfile(getStorage: () => Store | NativeProfileStore): Profile {
   let store: Store | undefined;
-  try { store = getStorage(); } catch { /* Accessing window.localStorage can itself throw. */ }
+  try {
+    const source = getStorage();
+    store = 'getItem' in source
+      ? { get: name => source.getItem(name), set: (name, value) => source.setItem(name, value) }
+      : source;
+  } catch { /* Opening the storage provider can fail. */ }
 
   let raw = read(store, key), backup = read(store, bak);
   const main = decodeSave(raw ?? null), spare = decodeSave(backup ?? null);
@@ -99,11 +114,11 @@ export function openProfile(getStorage: () => Store): Profile {
       if (decodeSave(text).kind !== 'ok' || !matches(raw, backup)) return false;
 
       if (validPrimary && raw != null) {
-        store.setItem(bak, raw);
+        store.set(bak, raw);
         if (!matches(raw, raw)) return false;
         backup = raw;
       }
-      store.setItem(key, text);
+      store.set(key, text);
       if (!matches(text, backup)) return false;
       raw = text;
       validPrimary = true;

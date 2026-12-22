@@ -30,7 +30,7 @@ import { backPage, drawJournal, type Page } from './journal.ts';
 import { play, playEvents, setSound, setWind } from './audio.ts';
 
 import { installSalt } from '../platform/entropy.ts';
-import { openProfile } from '../platform/storage.ts';
+import { openProfile, safeStorage } from '../platform/storage.ts';
 const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
 type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
@@ -41,7 +41,7 @@ type Screen =
   | BriefScreen | Guide | Journal
   | { at: 'play' } | { at: 'paused' } | ResultScreen;
 
-const profile = openProfile(() => localStorage);
+const profile = openProfile(() => safeStorage(window));
 const sessionSalt = installSalt();
 let attempts: Record<number, number> = {};
 const { save, persist } = profile;
