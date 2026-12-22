@@ -177,6 +177,23 @@ function pack({ loft, pad, tube, tape, detail }: Tailor, { chest, hips }: Rig, r
   tube(chest,dark,[-0.19,0.48,0.247],[-0.196,0.651,0.257],0.0038);
 }
 
+function winterBoot({ loft, tape, tread, tube }: Tailor, foot: Rig['limbs'][number]['foot']) {
+  tread(foot);
+  loft(foot, rubber, [[-.07,0,0,-.065],[-.07,.065,.151,-.065],[-.044,.068,.154,-.065]], .63,false,12);
+  // Scuffed heel counter and toe cap below the creased ankle and padded cuff.
+  loft(foot, 0x695747, [[-.044,.068,.154,-.065],[-.037,.069,.155,-.065],
+    [-.005,.063,.14,-.064]], .63,false,12,true);
+  loft(foot, 0x887860, [[-.005,.063,.14,-.064],[.018,.061,.115,-.046],[.05,.058,.078],
+    [.073,.066,.083],[.1,.062,.075]], .63,false,12,true);
+  loft(foot, 0x655e50, [[.1,.062,.075],[.121,.074,.089],[.146,.069,.081],[.147,0,0]], .63,false,12,'band');
+  tape(foot, 0x80725a, [[0,-.008,.078],[0,.07,.086],[0,.098,.078],[0,.135,.093]], [-.032,0,0]);
+  for (const [y,z,nextY,nextZ] of [
+    [.018,-.157,.034,-.116], [.034,-.116,.05,-.075], [.05,-.075,.073,-.08], [.073,-.08,.1,-.072],
+  ] as const) {
+    for (const s of [-1,1]) tube(foot, 0xa29278, [s*.031,y,z], [-s*.031,nextY,nextZ], .005,3);
+  }
+}
+
 export function fieldGear(cut: Tailor, r: Rig, role: Role) {
   helmet(cut, r, role);
   pack(cut, r, role);
@@ -190,8 +207,11 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role) {
     pad(shin,seam,[0,-0.021,-0.076],[0.14,0.155,0.058],true);
     pad(shin,olive,[0,-0.017,-0.099],[0.109,0.119,0.048],true);
     loft(forearm,dark,[[-0.337,0,0],[-0.315,0.042,0.057],[-0.284,0.044,0.056],[-0.236,0.045,0.049]]);
-    loft(foot,rubber,[[-0.08,0.064,0.151,-0.065],[-0.05,0.067,0.155,-0.065]],0.63);
-    if (!detail) continue;
+    if (!detail) {
+      loft(foot,rubber,[[-0.08,0.064,0.151,-0.065],[-0.05,0.067,0.155,-0.065]],0.63);
+      continue;
+    }
+    winterBoot(cut, foot);
     pad(upperArm,seam,[s*.096,-.099,0],[.014,.073,.092],true);
     tape(upperArm,web,[[s*.085,-.055,-.061],[s*.098,-.055,-.045],[s*.106,-.055,-.016],
       [s*.106,-.055,.024],[s*.099,-.055,.046],[s*.085,-.055,.06]],[0,-s*.025,0]);
@@ -200,11 +220,6 @@ export function fieldGear(cut: Tailor, r: Rig, role: Role) {
     for (const y of [-.226,-.242]) loft(forearm,seam,[[y-.002,.054,.063],[y+.002,.054,.063]],1,false,14,true);
     for (const y of [-0.06,-0.153]) tube(upperArm,web,[s*0.099,y,-0.048],[s*0.099,y,0.048],0.003);
     for (const y of [-0.087,0.008]) loft(shin,seam,[[y-0.009,0.082,0.094],[y+0.009,0.082,0.094]]);
-    for (const y of [0.021,0.043,0.065,0.087,0.11]) {
-      const z = -0.084 + 0.11*y;
-      tube(foot,web,[-0.035,y,z],[0.034,y+0.019,z],0.004);
-      tube(foot,web,[0.035,y,z],[-0.034,y+0.019,z],0.004);
-    }
     tube(thigh,seam,[s*0.101,-0.078,0.01],[s*0.087,-0.332,0.01],0.003);
     loft(forearm,seam,[[-0.251,0.05,0.057],[-0.212,0.056,0.064]]);
   }

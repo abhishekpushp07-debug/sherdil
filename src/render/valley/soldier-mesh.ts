@@ -33,6 +33,29 @@ export function tailor(bones: Bone[], detail: boolean) {
     }
   }
 
+  // Chevron lugs face opposite ways at the heel and toe. Keep the gait's
+  // pivot points at -216 and +86 mm from the ankle on the same contact plane.
+  function tread(foot: Bone) {
+    bind(foot, 0x59554d);
+    for (const [z, width, bend] of [
+      [-.186,.044,-.014], [-.142,.062,-.013], [-.099,.065,-.013],
+      [-.056,.062,-.013], [.014,.061,.012], [.056,.046,.014],
+    ] as const) {
+      const start = positions.length / 3;
+      for (const base of [true, false]) {
+        for (const [x, end] of [[-1,-1],[0,-1],[1,-1],[1,1],[0,1],[-1,1],[-1,-1]] as const) {
+          const along = z + end * .016 + (x === 0 ? bend : 0);
+          vertex(x * width, base ? -.08 : -.066, along, base ? 1.6 : .32, canvasU(.5 + x*.32), along*3);
+        }
+      }
+      stitch(start, 6);
+      for (let i = 0; i < 2; i++) {
+        const a = start + i, b = start + 5 - i;
+        indices.push(a, a+1, b, b, a+1, b-1);
+      }
+    }
+  }
+
   // Insert fabric sections where a loose sleeve or trouser leg compresses around a joint.
   function gathered(rings: Ring[]): Ring[] {
     const result: Ring[] = [];
@@ -208,7 +231,7 @@ export function tailor(bones: Bone[], detail: boolean) {
     }
     return result;
   }
-  return { loft, pad, tube, tape, lens, geometry, detail };
+  return { loft, pad, tube, tape, lens, tread, geometry, detail };
 }
 
 export type Tailor = ReturnType<typeof tailor>;

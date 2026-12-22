@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SkinnedMesh } from 'three';
+import { SkinnedMesh, Vector3 } from 'three';
 import { makeSoldier } from '../../src/render/valley/soldier.ts';
 
 test('soldier: helmet and pack use the shared fabric atlas within the existing mesh budgets', () => {
@@ -27,4 +27,31 @@ test('soldier: helmet and pack use the shared fabric atlas within the existing m
     }
     actor.dispose();
   }
+});
+
+test('soldier: textured boots plant their tread on both gait pivots', () => {
+  const actor = makeSoldier('hero');
+  const mesh = actor.root.getObjectByName('uniform');
+  assert.ok(mesh instanceof SkinnedMesh);
+  const pos = mesh.geometry.getAttribute('position');
+  const uv = mesh.geometry.getAttribute('uv');
+  const joints = mesh.geometry.getAttribute('skinIndex');
+  const local = new Vector3();
+  for (const name of ['left.foot', 'right.foot']) {
+    const foot = mesh.skeleton.bones.findIndex(bone => bone.name === name);
+    const contact = new Set<number>();
+    let leather = false, cuff = false;
+    for (let i = 0; i < pos.count; i++) {
+      if (joints.getX(i) !== foot) continue;
+      local.fromBufferAttribute(pos, i).applyMatrix4(mesh.skeleton.boneInverses[foot]!);
+      assert.ok(local.y >= -.080001);
+      if (local.y < -.079999) contact.add(Math.round(1000*local.z));
+      if (local.y > 0 && uv.getX(i) > .5 && uv.getX(i) < .875) leather = true;
+      if (local.y > .1 && uv.getX(i) > .875) cuff = true;
+    }
+    assert.equal(Math.min(...contact), -216);
+    assert.equal(Math.max(...contact), 86);
+    assert.ok(contact.size > 8 && leather && cuff);
+  }
+  actor.dispose();
 });
