@@ -51,10 +51,11 @@ class LootTest {
     }
 
     @Test
-    fun `Loot · one scenario item is never two guns`() {
+    fun `Loot · one scenario item is never two guns or two things to wear`() {
         val here = Vec2(31.0, 110.0)
         assertEquals(emptyList(), problems(ScenarioItem(3, "ak", here)))
-        assertEquals(listOf("Item 3 is a weapon, so its count must be 1"), problems(ScenarioItem(3, "ak", here, count = 2)))
+        assertEquals(listOf("Item 3 is one piece, so its count must be 1"), problems(ScenarioItem(3, "ak", here, count = 2)))
+        for (id in listOf("vest1", "helmet3", "pack2")) assertEquals(1, problems(ScenarioItem(3, id, here, count = 2)).size, id)
     }
 
     private val rules = Rules.BASE
