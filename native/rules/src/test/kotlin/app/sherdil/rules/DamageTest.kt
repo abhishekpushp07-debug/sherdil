@@ -53,4 +53,17 @@ class DamageTest {
         bhaari.vest = bhaari.vest?.copy(left = 1.0)
         assertEquals(240.0, ground.world(seed = 7).foes.first { it.kind == FoeKind.BHAARI }.vest?.left, "Each world has its own armour")
     }
+
+    @Test
+    fun `Damage · the scenario dresses the soldier`() {
+        val plain = Scenario(id = "wardrobe", size = Size(9.0, 9.0), soldier = Vec2(4.0, 4.0))
+        fun dressed(kit: Kit) = plain.copy(kit = kit).world(seed = 7).soldier.let { it.vest to it.helmet }
+
+        assertEquals(Armour(ArmourLevel.TWO, 170.0) to Armour(ArmourLevel.ONE, 80.0), dressed(Kit(ArmourLevel.TWO, ArmourLevel.ONE)))
+        for (level in ArmourLevel.entries) {
+            assertEquals(level.newVest() to null, dressed(Kit(vest = level)))
+            assertEquals(null to level.newHelmet(), dressed(Kit(helmet = level)))
+        }
+        assertEquals(null to null, plain.world(seed = 7).soldier.let { it.vest to it.helmet })
+    }
 }

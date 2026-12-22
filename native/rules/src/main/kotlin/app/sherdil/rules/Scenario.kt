@@ -7,6 +7,9 @@ data class ScenarioItem(val id: Long, val itemId: String, val pos: Vec2, val cou
 
 data class ScenarioFoe(val id: Long, val kind: FoeKind, val pos: Vec2, val routine: Routine = Routine.Stand)
 
+/** What the soldier wears at the start. Each piece is new. */
+data class Kit(val vest: ArmourLevel? = null, val helmet: ArmourLevel? = null)
+
 /** One authored starting position. It is plain data, and a world built from it shares nothing mutable with it. */
 data class Scenario(
     val id: String,
@@ -18,6 +21,7 @@ data class Scenario(
     val zones: List<Zone> = emptyList(),
     val weather: Weather = Weather.CLEAR,
     val lamps: List<Vec2> = emptyList(),
+    val kit: Kit = Kit(),
 ) {
     private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id }
 
@@ -65,6 +69,8 @@ data class Scenario(
         man[Slot.SIDE] = Gun(nextId++, Weapon.PISTOL)
         man.ammo.add(Calibre.MM556, 90)
         man.ammo.add(Calibre.MM9, 26)
+        man.vest = kit.vest?.newVest()
+        man.helmet = kit.helmet?.newHelmet()
         return World(
             seed = seed,
             size = size,
