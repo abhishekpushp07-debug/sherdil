@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { offerStart, offerTap, offerTick, shouldOffer, type Offer } from '../../src/app/revive.ts';
+import { offerStart, offerTap, offerTick, runRevive, shouldOffer, type Offer } from '../../src/app/revive.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { createWorld } from '../../src/core/sim.ts';
+import type { Ads } from '../../src/platform/ads.ts';
 
 function fallen() {
   const world = createWorld(missionById(1), 42, expectedLoadout(1));
@@ -57,4 +58,22 @@ test('revive offer: a tap returns accept or refuse', () => {
   assert.deepEqual(offerTap(waiting, decline), { kind: 'refused' });
   assert.equal(offerTap(waiting, { x: 360, y: 480 }), waiting, 'title is inert');
   assert.equal(offerTap(waiting, { x: 0, y: 0 }), waiting, 'outside is inert');
+});
+
+test('revive offer: a watched ad revives the soldier', async () => {
+  const asks: string[] = [];
+  const ads: Ads = {
+    isReady: () => true,
+    showInterstitial: async () => ({ kind: 'unavailable' }),
+    showRewarded: async (screenId) => { asks.push(screenId); return { kind: 'earned' }; },
+  };
+  const world = fallen();
+  const pending = runRevive(ads, world);
+  assert.equal(world.revived, false);
+  assert.deepEqual(await pending, { kind: 'accepted' });
+  assert.equal(world.status, 'playing');
+  assert.equal(world.revived, true);
+  assert.equal(world.p.hp, world.p.maxHp * 0.6);
+  assert.deepEqual(await runRevive(ads, world), { kind: 'refused' });
+  assert.deepEqual(asks, ['revive']);
 });

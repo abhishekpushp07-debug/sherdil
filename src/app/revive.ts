@@ -1,4 +1,6 @@
+import { revive } from '../core/sim.ts';
 import type { Vec, World } from '../core/types.ts';
+import type { Ads } from '../platform/ads.ts';
 import { hitTest, SCREENS } from './screens.ts';
 
 export const REVIVE_OFFER_SECONDS = 5;
@@ -31,4 +33,10 @@ export function offerTap(offer: Offer, point: Readonly<Vec>): Offer {
     case 'revive.no': return { kind: 'refused' };
     default: return offer;
   }
+}
+
+export async function runRevive(ads: Ads, world: World): Promise<Extract<Offer, { kind: 'accepted' | 'refused' }>> {
+  if (!shouldOffer(world, true)) return { kind: 'refused' };
+  const result = await ads.showRewarded('revive');
+  return result.kind === 'earned' && revive(world) ? { kind: 'accepted' } : { kind: 'refused' };
 }
