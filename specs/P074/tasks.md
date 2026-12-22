@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P074 Blood, sparks and blasts: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -28,7 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.22 [SOL] [T1] Check effect counts fade to zero
 - [x] P074.23 [ASTRA] [T1] Forbid rules from reading effects
 - [x] P074.24 [SOL] [T1] Prove effects leave the run unchanged
-- [ ] P074.25 [SOL] [T2] Phase gate: blood, sparks and blasts
+- [x] P074.25 [SOL] [T2] Phase gate: blood, sparks and blasts
 
 ### P074.01  Move paint helpers into their own file   [SOL] [T1]
 Goal:   The colour table and small drawing helpers live in paint.ts and draw.ts re-exports them.
@@ -272,3 +274,11 @@ Do:     Pass both switches through the settings hooks and apply the saved values
 Check:  npm run test:one -- "pause: blood and shake can be switched independently mid-run"
 Expect: 1 pass, 0 fail
 If stuck: Keep the same indicators in both game views.
+
+## Verification
+
+- P074.04–.07 and .16 cover the enemy table, bloodless drones and bunkers, and the separate edge warning for our soldier. See the named cases in test/app/fx.test.ts.
+- P074.08–.09 and .26–.27 cover setBlood, the paused 3D redraw, and independent saved switches. In a Chromium Mission 1 replay, switching off cleared existing marks. The next kill painted six grey sparks with no red paint.
+- P074.10–.11 and .17 enforce 220 stains for at most 25 seconds and a reusable 300-slot spark pool. P074.21–.22 bound and expire the remaining combat effects.
+- P074.19–.20 show the dashed shield on tick 6026, 24 new grey sparks on 6027 and the expanding ring eight ticks later. Mission 10 used the expected loadout, seed 1999, bot input and the game's overhead renderer.
+- P074.23–.24 keep effects out of core and compare fingerprints through 90 seconds with effects enabled and removed.
