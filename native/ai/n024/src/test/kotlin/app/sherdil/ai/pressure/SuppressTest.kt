@@ -79,6 +79,12 @@ class SuppressTest {
         val north = world.man(51.0, 10.0)
         val soldier = world.soldier.id
         private var shots: World.() -> Unit = {}
+
+        // Those who are fired at outlive the test, because a dead man feels nothing.
+        init {
+            for (target in listOf(east, north)) target.hp = 10_000.0
+        }
+
         private val rules = Rules.BASE.with(Stage.FIRE) { it.shots() }.withPressure()
 
         /** The shots fall in the first of these ticks. */
