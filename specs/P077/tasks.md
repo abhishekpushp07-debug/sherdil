@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P077.01 [SOL] [T1] Load the six tracks from the table
 - [x] P077.02 [SOL] [T1] Generate the calm chowki loop
-- [ ] P077.03 [SOL] [T1] Generate the battle drum and bass
+- [x] P077.03 [SOL] [T1] Generate the battle drum and bass
 - [ ] P077.04 [SOL] [T1] Add the changing pluck pattern to battle
 - [ ] P077.05 [SOL] [T1] Generate the night track
 - [ ] P077.06 [SOL] [T1] Generate the border track from the battle one

@@ -27,3 +27,12 @@ test('music: chowki is the same for the same seed', () => {
   });
   assert.ok(emptyBeats.filter(gap => gap >= 5).length >= 4);
 });
+
+test('music: ladai drum and bass positions', () => {
+  const { events } = makeLoop('ladai', 71);
+  const drums = events.filter(event => event.kind === 'drum');
+  assert.deepEqual(drums.map(event => event.beat), Array.from({ length: 64 }, (_, beat) => beat));
+  const bass = events.filter(event => event.kind === 'bass');
+  assert.deepEqual(bass.map(event => event.beat), Array.from({ length: 32 }, (_, note) => note * 2));
+  assert.ok(bass.every(note => TRACKS.ladai.notes.includes(note.hz)));
+});

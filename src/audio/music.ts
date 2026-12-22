@@ -47,6 +47,22 @@ function chowki(notes: readonly number[], rng: Rng): NoteEvent[] {
   return events;
 }
 
-export function makeLoop(name: 'chowki', seed: number): MusicLoop {
-  return { name, beats: LOOP_BEATS, once: false, events: chowki(TRACKS[name].notes, rngNew(seed)) };
+function battleRhythm(notes: readonly number[]): NoteEvent[] {
+  const events: NoteEvent[] = [];
+  const bassWalk = [0, 0, 3, 1] as const;
+  for (let beat = 0; beat < LOOP_BEATS; beat++) {
+    const inBar = beat % 4;
+    events.push({ kind: 'drum', beat, length: 0.29, strength: inBar === 0 ? 1 : inBar === 2 ? 0.83 : 0.59 });
+    if (inBar === 0 || inBar === 2) {
+      const degree = bassWalk[Math.floor(beat / 4) % bassWalk.length]!;
+      events.push({ kind: 'bass', beat, length: inBar === 0 ? 1.15 : 0.87, hz: notes[degree]!, strength: inBar === 0 ? 1 : 0.78 });
+    }
+  }
+  return events;
+}
+
+export function makeLoop(name: 'chowki' | 'ladai', seed: number): MusicLoop {
+  const { notes } = TRACKS[name];
+  const events = name === 'chowki' ? chowki(notes, rngNew(seed)) : battleRhythm(notes);
+  return { name, beats: LOOP_BEATS, once: false, events };
 }
