@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawScreen } from '../../src/app/drawScreen.ts';
+import { drawScreen, labelFor } from '../../src/app/drawScreen.ts';
+import { createI18n } from '../../src/app/i18n.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import type { Box, Element, ScreenDef } from '../../src/app/screens.ts';
 import type { Ctx } from '../../src/render/primitives.ts';
@@ -48,6 +49,25 @@ test('drawScreen: draws panel and text', () => {
     { kind: 'box', bounds: [10, 20, 220, 80] },
     { kind: 'text', value: 'Local title', x: 110, y: 60, bold: false, align: 'center' },
   ]);
+});
+
+test('drawScreen: labels follow the language', () => {
+  const i18n = createI18n({ 'menu.title': ['Agla padav', 'अगला पड़ाव', 'Next stop'] }, 0);
+  const values = { clock: '3:00' };
+  const label = (content: string) => labelFor(content, i18n.t, values);
+  const view = screen(
+    { kind: 'text', content: 'menu.title', x: 20, y: 30, w: 240, h: 60 },
+    { kind: 'text', content: 'value:clock', x: 20, y: 110, w: 240, h: 60 },
+  );
+  const { ctx, calls } = recordingContext();
+  drawScreen(ctx, view, label);
+  i18n.setLang(1);
+  values.clock = '2:59';
+  drawScreen(ctx, view, label);
+
+  assert.deepEqual(calls.filter((call) => call.kind === 'text').map((call) => call.value),
+    ['Agla padav', '3:00', 'अगला पड़ाव', '2:59']);
+  assert.equal(label('value:missing'), '');
 });
 
 test('drawScreen: draws a button', () => {

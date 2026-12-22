@@ -14,6 +14,13 @@ export type ScreenDrawOptions = {
   readonly pressed?: { readonly content: string; readonly elapsedMs: number };
 };
 
+export function labelFor(content: string, t: (key: string) => string, values: Readonly<Record<string, string>>): string {
+  const prefix = 'value:';
+  if (!content.startsWith(prefix)) return t(content);
+  const key = content.slice(prefix.length);
+  return Object.hasOwn(values, key) ? values[key] ?? '' : '';
+}
+
 function drawLabel(c: Ctx, label: string, { x, y, w, h }: Box, size: number, bold = false): void {
   if (w <= 0 || h <= 0) return;
   const width = w - 2 * Math.min(12, w / 8);
