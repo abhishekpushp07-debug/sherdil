@@ -1,3 +1,4 @@
+import { afterWin } from '../app/endings.ts';
 import ridgeSource from '../../art/valley/ridge.webp';
 import climbSource from '../../art/valley/climb.webp';
 import { createFlag } from '../app/flag.ts';
@@ -1112,6 +1113,8 @@ function finishRun(): void {
   const settled = endMission(payment.save, run, summary.byKind);
   Object.assign(save, tutSeen(tutorial, settled.save));
   Object.assign(save, recordMarks(save, world.m.id, starMarks(world)));
+  const ending = afterWin(summary.missionId, summary.won, save);
+  Object.assign(save, ending.save);
   persist();
   if (summary.kind === 'endless') void submitEndless(offlineNet, summary.seconds);
   guidePending = false;
@@ -1121,6 +1124,19 @@ function finishRun(): void {
   world = null;
   buttons = [];
   focus = -1;
+  if (ending.show === 'flag') {
+    resetInput();
+    valley.dismiss();
+    flag.enter();
+    route = { controllers, stack: ['result', 'flag'], changedAt: performance.now() };
+  }
+  invalidate();
+}
+
+function leaveFlag(): void {
+  if (!route || !flag.tap()) return;
+  flag.leave();
+  route = undefined;
   invalidate();
 }
 
@@ -1179,6 +1195,10 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (landscape || pageAway || surfaceLost) return;
   if (route && top(route.stack) === 'tribute') {
     if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveTribute();
+    return;
+  }
+  if (route && top(route.stack) === 'flag') {
+    if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveFlag();
     return;
   }
   if (route && top(route.stack) === 'story') {
@@ -1315,6 +1335,13 @@ addEventListener('keydown', (e) => {
   }
   if (route && top(route.stack) === 'tribute') {
     if (!e.repeat && !landscape && !pageAway && !surfaceLost && (e.key === 'Enter' || e.key === ' ')) leaveTribute();
+    return;
+  }
+  if (route && top(route.stack) === 'flag') {
+    if (!e.repeat && !landscape && !pageAway && !surfaceLost && ['Enter', ' ', 'Escape', 'GoBack'].includes(e.key)) {
+      e.preventDefault();
+      leaveFlag();
+    }
     return;
   }
   if (route && top(route.stack) === 'story' && (e.key === 'Escape' || e.key === 'GoBack')) {

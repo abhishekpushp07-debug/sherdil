@@ -1,5 +1,7 @@
 import { clamp } from '../core/geom.ts';
 import type { Rect, Vec } from '../core/types.ts';
+import type { Save } from './save.ts';
+import { markStory } from './story.ts';
 
 const WALK_END = 3;
 const UNFOLD_START = 4.5;
@@ -51,4 +53,18 @@ export function flagBands(seconds: number): FlagBand[] {
 
 export function poleTop(seconds: number): number {
   return GROUND_Y - (GROUND_Y - FLAG_TOP_Y) * flagPose(seconds).pole;
+}
+
+export type EndingKind = 'none' | 'flag' | 'homecoming';
+
+export function endingFor(missionId: number, won: boolean): { kind: EndingKind } {
+  if (!won) return { kind: 'none' };
+  if (missionId === 10) return { kind: 'flag' };
+  if (missionId === 20) return { kind: 'homecoming' };
+  return { kind: 'none' };
+}
+
+export function afterWin(missionId: number, won: boolean, save: Save): { show: 'none' | 'flag'; save: Save } {
+  if (endingFor(missionId, won).kind === 'flag') return { show: 'flag', save: markStory(save, 'end10') };
+  return { show: 'none', save };
 }

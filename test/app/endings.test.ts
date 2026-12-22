@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/sfx.json' with { type: 'json' };
-import { canSkip, flagBands, flagPose, GROUND_Y, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { afterWin, canSkip, flagBands, flagPose, GROUND_Y, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { newSave } from '../../src/app/save.ts';
+import { setFor } from '../../src/app/story.ts';
 import { play, SFX } from '../../src/web/audio.ts';
 
 test('flag: unfold takes two seconds', () => {
@@ -95,4 +98,17 @@ test('flag: cloth never touches the ground', () => {
       assert.ok(band.y + band.h < 960);
     }
   }
+});
+
+test('endings: flag comes before the result', () => {
+  assert.ok(readFileSync('src/web/main.ts', 'utf8').includes('afterWin('));
+  const save = { ...newSave(), stars: { 10: 2 }, seen: ['story.intro'] };
+  assert.equal(setFor({ kind: 'won', mission: 10 }, save), 'end10');
+  const ending = afterWin(10, true, save);
+  assert.equal(ending.show, 'flag');
+  assert.deepEqual(ending.save.seen, ['story.intro', 'story.end10']);
+  assert.deepEqual(ending.save.stars, { 10: 2 });
+  assert.deepEqual(save.seen, ['story.intro']);
+  assert.equal(setFor({ kind: 'won', mission: 10 }, ending.save), null);
+  assert.deepEqual(afterWin(10, false, save), { show: 'none', save });
 });
