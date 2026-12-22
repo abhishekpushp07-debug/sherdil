@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P094.05 [SOL] [T1] Make a 200 enemy test scene
 - [x] P094.13 [SOL] [T1] Cap the decals (repaired)
 - [x] P094.14 [SOL] [T1] Cap the particles (repaired)
-- [ ] P094.20 [SOL] [T5] Write the battery and heat test steps
+- [x] P094.20 [SOL] [T5] Write the battery and heat test steps
 - [ ] P094.22 [SOL] [T1] Keep effect lists from growing forever
 - [ ] P094.15 [SOL] [T1] Define three quality tiers
 - [ ] P094.16 [ASTRA] [T1] Pick the tier from the first five seconds
