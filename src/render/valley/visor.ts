@@ -22,8 +22,10 @@ export function antiGlare(material: MeshStandardMaterial): void {
           vec3 peaks = mix(vec3(.011,.020,.028),vec3(.075,.11,.13),smoothstep(-.13,0., distanceToSnow));
           vec3 horizon = mix(vec3(.28,.36,.44),vec3(.03,.075,.13), smoothstep(.01,.65,ray.y));
           float dawn = max(0.,dot(ray, normalize(vec3(-.52,.18,-.86))));
-          horizon += vec3(.86,.49,.18)*pow(dawn,24.);
           float lightLevel = clamp(dot(irradiance, vec3(.27,.59,.14)), .035, 1.4);
+          float daylight = smoothstep(.43, .89, lightLevel);
+          horizon *= mix(vec3(.48,.68,.98),vec3(1.),daylight);
+          horizon += vec3(.86,.49,.18)*pow(dawn,24.)*daylight;
           float coating = .51 + .49 * grazing * grazing;
           vec3 reflection = mix(peaks,horizon,skyward) * lightLevel * coating;
           outgoingLight = mix(outgoingLight, reflection + .09 * totalDiffuse + .44 * totalSpecular, glass);
