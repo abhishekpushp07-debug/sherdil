@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { clock, missionClock } from '../../src/render/status.ts';
-import { PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText } from '../../src/render/hud.ts';
+import { bossView, PAUSE_BOX, hudHit, healthView, pulseAlpha, joshFraction, hudClock, killsText } from '../../src/render/hud.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
@@ -125,4 +125,16 @@ test('hud: pause box is a button', () => {
   const input = main.slice(main.indexOf('watchPointers(canvas'));
   assert.match(input, /hudHit\(x, y\).*'pause'/);
   assert.ok(input.indexOf('hudHit(') < input.indexOf('stickEvent('));
+});
+
+test('hud: boss bar only with a boss', () => {
+  const world = createWorld(missionById(10), 8, expectedLoadout(10));
+  assert.equal(bossView(createWorld(missionById(1), 8, expectedLoadout(1))), null);
+  const commander = world.enemies.find(e => e.kind === 'boss');
+  assert.ok(commander);
+  assert.equal(bossView(world), 1);
+  commander.hp = commander.maxHp / 4;
+  assert.equal(bossView(world), 0.25);
+  commander.hp = 0;
+  assert.equal(bossView(world), null);
 });

@@ -55,7 +55,7 @@ export function knownTarget(w: World): Vec | null {
 
 const field = { x: 0, y: 164, w: VIEW.w, h: 1172 - 164 };
 const RADIO_TOP = 1024;
-const top = field.y + radius, right = field.w - radius;
+const right = field.w - radius;
 const powerLeft = 490 - radius - 6, powerBottom = 404 + radius + 6;
 const clearance = 120;
 
@@ -79,7 +79,9 @@ export function screenCue(w: World, cam: Vec, origin: Vec, goal: Vec, radio: num
   if (w.status !== 'playing') return null;
   const radioTop = radio === true ? RADIO_TOP : typeof radio === 'number' ? radio : null;
   const bottom = Math.min(radioTop ?? field.y + field.h, maxY + radius);
-  const safe = { ...field, h: bottom - field.y };
+  const startY = w.m.objective.kind === 'boss' ? 220 : field.y;
+  const top = startY + radius;
+  const safe = { ...field, y: startY, h: bottom - startY };
   const p = w.p;
   const cue = edgeCue(origin, goal, cam, safe);
   if (!cue) return null;

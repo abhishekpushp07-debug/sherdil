@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.18 [SOL] [T1] Place arrows on the screen edge (repaired)
 - [x] P023.19 [SOL] [T1] Draw arrows for goal and boxes (repaired)
 - [x] P023.27 [SOL] [T1] Paint common supply and target markers in both views
-- [ ] P023.20 [SOL] [T1] Show the boss health bar
+- [x] P023.20 [SOL] [T1] Show the boss health bar (repaired)
 - [ ] P023.21 [SOL] [T1] Beat a heart at low health
 - [ ] P023.22 [SOL] [T1] Send every HUD word through i18n
 - [ ] P023.23 [SOL] [T5] Check nothing sits under the thumb
@@ -204,7 +204,7 @@ If stuck: Subtract the camera position before testing, since goals are stored in
 ### P023.20  Show the boss health bar   [SOL] [T1]
 Goal:   bossView gives the boss health fraction only while a boss is alive, and the bar uses it.
 Read:   src/render/hud.ts, design/screens.json
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/hud.ts, test/app/hud.test.ts, src/render/navigation.ts
 Do:     1. Write the test "hud: boss bar only with a boss". 2. Add bossView(world) returning a fraction or null. 3. Draw a 480 wide bar centred at y 190 with the hud.boss word. 4. Show a shield tint while bunkers still stand.
 Check:  npm run test:one -- "hud: boss bar"
 Expect: 1 pass, 0 fail
