@@ -43,6 +43,15 @@ class SizeTest {
     }
 
     @Test
+    fun `Size · bytes that nobody reads are refused in the header and in the payload`() {
+        val magic = saved.intAt(0)
+        val whole = Envelope.open(magic, saved)
+        for (padded in listOf(Envelope(whole.format, whole.header + 0, whole.payload), Envelope(whole.format, whole.header, whole.payload + 0))) {
+            assertContains(assertIs<Reading.Damaged>(records().read(padded.seal(magic))).reason, "1 bytes too many")
+        }
+    }
+
+    @Test
     fun `Size · a save larger than the limit is refused although its lengths match`() {
         val extra = Records.MAX_BYTES + 1 - saved.size
         val huge = saved.copyOf(Records.MAX_BYTES + 1).withInt(PAYLOAD_SIZE_AT, saved.intAt(PAYLOAD_SIZE_AT) + extra).resealed()
