@@ -68,3 +68,14 @@ In the P020 build at `766b3e8`, the tribute precedes the title. The title camera
 | V003.04–05 | The four home rooms read local progress. The mission list, settings, new-medal state and Endless lock were exercised in Chromium. | These are summaries. Spending, claiming and server rankings come later. |
 
 The eight-second chowki clip is a silent capture of 192 game frames at 720 × 1280, using a seeded returning profile, a controlled clock and software WebGL. The 24 fps playback is independent of device performance. The sample follows the full turn and uses the P020 game for every frame.
+
+## Field briefing and HUD update
+
+The current eight-second Chowki clip uses the P022 game at `a046afc`. It replaces the P020 capture above. The same recording method and returning profile were used, with the independent head movement visible. All 192 captured frames are distinct and the H.264 stream is silent.
+
+| Change | Evidence | Remaining limit |
+| --- | --- | --- |
+| V003.06–07 | The sentry scans the path independently over 10.7 seconds. The rig kept the same wrist contacts, grounded soles and static low-motion pose across matched checks. | The full scan takes longer than the recorded turn. |
+| V003.08 | A 448-square snow texture replaces a 512-square one and combines wind-shaped ripples with grit. Seven browser frames kept the same geometry and draw counts. | The wind shapes are baked into the terrain material. |
+| V003.09 | The daylight sky no longer stretches into streaks above the high ridge. Below logical row 149 the observed change was at most one colour level. | The daylight backdrop uses a temporary canvas of roughly six MiB and falls back to the original sky when a context is unavailable. |
+| V003.10 | Chromium produced 192 distinct frames. Decoding the current clip verified 720 by 1280, 24 fps, 8 seconds. | This is a controlled recording of the game. Hardware performance remains unmeasured. |
