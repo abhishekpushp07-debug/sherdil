@@ -26,6 +26,7 @@ export type Outcome = {
   loss: { progress: number; tip: string } | null;
   started: number | null;
   shown: number;
+  skippedCoins: boolean;
   best: ReturnType<typeof newBest>;
   bonus: ReturnType<typeof newStarBonus>;
 };
@@ -42,7 +43,7 @@ export function outcome(world: World, seed: number, summary: ResultSummary,
     bonus: newStarBonus(summary.before.stars, run.stars),
     reward: run.won ? rewardLine(world.m.reward, summary.before.stars > 0) : null,
     loss: run.won ? null : { progress: howFar(world), tip: tipKey(world.stats.hurtBy) },
-    started: null, shown: 0,
+    started: null, shown: 0, skippedCoins: false,
   };
 }
 
@@ -92,7 +93,7 @@ export function drawOutcome(c: Ctx, state: Outcome, now: number, reduced: boolea
     drawStars(c, area('three stars'), view.stars, elapsed);
     drawStatRows(c, area('kills, time, health lost'), rows, damage);
     const coins = area('coins earned; reward.unlocked');
-    const amount = coinsShown(view.coins, view.stars, elapsed);
+    const amount = coinsShown(view.coins, view.stars, elapsed, state.skippedCoins);
     drawCoins(c, coins, (state.double === 'paid' ? '2× ' : '') + L('reward.coins'), amount);
     const { count, coins: bonus } = state.bonus;
     if (count && state.earned) text(c, L('result.newstars') + '   ' + count + '   ·   +' + formatCoins(bonus),

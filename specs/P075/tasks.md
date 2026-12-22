@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.14 [SOL] [T5] Pop the result stars one by one (repaired)
 - [x] P075.15 [SOL] [T1] Shrink buttons while pressed
 - [x] P075.16 [SOL] [T1] Animate the card pick (repaired)
-- [ ] P075.17 [SOL] [T1] Count coins up on the result
+- [x] P075.17 [SOL] [T1] Count coins up on the result (repaired)
 - [ ] P075.18 [SOL] [T5] Match the blast to its row
 - [ ] P075.19 [SOL] [T5] Match screen shake to its row
 - [ ] P075.20 [SOL] [T5] Match the hurt flash to its row
@@ -175,7 +175,7 @@ If stuck: tickCards already times the pick and ignores further taps, so add no s
 ### P075.17  Count coins up on the result   [SOL] [T1]
 Goal:   coinsShown reaches the exact total 0.8 s after the last star, or at once after a tap.
 Read:   src/app/results.ts, test/app/results.test.ts, src/web/main.ts
-Change: src/app/results.ts, test/app/results.test.ts, src/web/main.ts
+Change: src/web/main.ts, src/web/outcome.ts
 Do:     1. Write the test "results: coin count takes 0.8 s and a tap skips it". 2. Change coinsShown from 1 s to 0.8 s and add a skipped flag that returns the total. 3. Update the older coin count test to 0.8 s. 4. In main.ts pass skipped true after a tap on the result screen.
 Check:  npm run test:one -- "results: coin count takes"
 Expect: 1 pass, 0 fail

@@ -1313,6 +1313,10 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
       return pause();
     }
     if (screen.at === 'play' && world && cardsShown(world.status, pauseState)) return selectUpgrade(cardHit(x, y));
+    if (screen.at === 'result' && !screen.queue.length && screen.outcome?.view.kind === 'won' && !screen.outcome.skippedCoins) {
+      screen.outcome.skippedCoins = true;
+      invalidate();
+    }
     const hit = buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (hit) { activate(hit); return; }
   }

@@ -1060,3 +1060,5 @@ P075.11 | wrong fact | Mission 4 has no sniper wave. Mission 5 does.
 P075.14 | missing file | The report renderer in outcome.ts owns the animation clock.
 
 P075.16 | missing file | The pose test and helper are in place. The cards are painted by card-face.ts and timed from main.ts.
+
+P075.17 | missing file | The tested coin counter is ready. Forward skip state from the live report through outcome.ts.
