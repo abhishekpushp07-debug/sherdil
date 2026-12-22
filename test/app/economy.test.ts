@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsForRun, killCoins, lossCoins, winCoins } from '../../src/app/economy.ts';
+import { coinsForRun, firstStarBonus, killCoins, lossCoins, winCoins } from '../../src/app/economy.ts';
 import { missionById } from '../../src/core/data/missions.ts';
 
 test('economy: a win pays by stars', () => {
@@ -35,4 +35,13 @@ test('economy: coins are never negative', () => {
   assert.equal(winCoins(mission, NaN), 0);
   assert.equal(killCoins(NaN), 0);
   assert.equal(lossCoins({ ...mission, coins: NaN }), 0);
+});
+
+test('economy: only new stars pay fifty', () => {
+  assert.equal(firstStarBonus(0, 3), 150);
+  assert.equal(firstStarBonus(2, 3), 50);
+  assert.equal(firstStarBonus(2, 2), 0);
+  assert.equal(firstStarBonus(3, 1), 0);
+  assert.equal(firstStarBonus(2.5, 4), 50);
+  assert.equal(firstStarBonus(2, NaN), 0);
 });

@@ -23,3 +23,10 @@ export function coinsForRun(mission: Pick<MissionDef, 'coins'>, won: boolean, st
   const base = won ? winCoins(mission, stars) : lossCoins(mission);
   return nonnegativeCoins(base + killCoins(kills));
 }
+
+export function firstStarBonus(previousStars: number, stars: number): number {
+  if (!Number.isFinite(previousStars) || !Number.isFinite(stars)) return 0;
+  const before = clamp(Math.floor(previousStars), 0, 3);
+  const after = clamp(Math.floor(stars), 0, 3);
+  return Math.max(0, after - before) * 50;
+}
