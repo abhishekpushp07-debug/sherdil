@@ -1210,3 +1210,5 @@ S004.12 | missing file | was: the data file for the per-cover damage multiplier 
 S004.13 | missing file | was: no shared data file was listed for the 10 m grid | now: allow src/core2/data/index.ts to hold the specified cell size under rule 10, preserving the original check.
 
 S004.18 | missing file | was: the lamp sight radius data file was omitted from Change | now: allow src/core2/data/index.ts to hold the specified 10 m radius under rule 10, preserving the original check.
+
+S005.02 | wrong fact | was: the card treated its playable rhythm list as the authored modes list | now: keep the authored modes and their parity test intact; multi-round cadence adds burst to the playable modes of the SMG, AK, and LMG.

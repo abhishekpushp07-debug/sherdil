@@ -13,3 +13,33 @@ test('weapons: core2 numbers equal the table', async () => {
   assert.deepEqual(WEAPONS2, expected);
   assert.equal(WEAPONS2.khukri.cal, null);
 });
+
+test('weapons: modes and defaults', async () => {
+  const { WEAPONS2, fireModes2, defaultFireMode2 } = await import('../../src/core2/data/weapons.ts');
+  const expected = {
+    khukri: [[], null],
+    pistol: [['single'], 'single'],
+    smg: [['single', 'burst', 'auto'], 'burst'],
+    shotgun: [['single'], 'single'],
+    insas: [['single', 'burst'], 'burst'],
+    ak: [['single', 'burst', 'auto'], 'burst'],
+    carbine: [['single', 'burst', 'auto'], 'burst'],
+    lmg: [['burst', 'auto'], 'burst'],
+    dmr: [['single'], 'single'],
+    sniper: [['single'], 'single'],
+    ubgl: [['single'], 'single'],
+    rocket: [['single'], 'single'],
+  } as const;
+
+  const ids = Object.keys(expected) as (keyof typeof expected)[];
+  assert.deepEqual([...ids].sort(), Object.keys(WEAPONS2).sort());
+  for (const id of ids) {
+    const [modes, def] = expected[id];
+    assert.deepEqual(fireModes2(id), modes, id);
+    assert.equal(defaultFireMode2(id), def, id);
+  }
+  assert.deepEqual(WEAPONS2.smg.modes, ['auto', 'single']);
+  assert.deepEqual(WEAPONS2.ak.modes, ['auto', 'single']);
+  assert.deepEqual(WEAPONS2.lmg.modes, ['auto']);
+  assert.deepEqual(WEAPONS2.ak.burst, [3, 0.4]);
+});

@@ -2,6 +2,8 @@ export type WeaponId2 =
   | 'khukri' | 'pistol' | 'smg' | 'shotgun' | 'insas' | 'ak'
   | 'carbine' | 'lmg' | 'dmr' | 'sniper' | 'ubgl' | 'rocket';
 
+export type FireMode2 = 'single' | 'burst' | 'auto';
+
 type WeaponBalance2 = Readonly<{
   cls: 'melee' | 'pistol' | 'smg' | 'shotgun' | 'rifle' | 'lmg' | 'dmr' | 'sniper' | 'launcher';
   cal: '9mm' | '12b' | '5.56' | '7.62' | '.338' | '40mm' | '84mm' | null;
@@ -24,7 +26,7 @@ type WeaponBalance2 = Readonly<{
   pen: number;
   tier: 'aam' | 'achha' | 'durlabh' | 'khaas';
   slots: readonly ('muzzle' | 'sight' | 'mag' | 'grip' | 'under' | 'bipod')[];
-  modes: readonly ('auto' | 'burst' | 'single')[];
+  modes: readonly FireMode2[];
   sight: 'iron' | 'x2' | 'x4';
 }>;
 
@@ -102,3 +104,17 @@ export const WEAPONS2: Readonly<Record<WeaponId2, WeaponBalance2>> = {
     slots: [], modes: ['single'], sight: 'x2',
   },
 };
+
+export function defaultFireMode2(id: WeaponId2): FireMode2 | null {
+  const weapon = WEAPONS2[id];
+  if (weapon.cls === 'melee') return null;
+  return weapon.burst[0] > 1 ? 'burst' : 'single';
+}
+
+const fireModeOrder: readonly FireMode2[] = ['single', 'burst', 'auto'];
+
+export function fireModes2(id: WeaponId2): FireMode2[] {
+  const { modes } = WEAPONS2[id];
+  const defaultMode = defaultFireMode2(id);
+  return fireModeOrder.filter((mode) => mode === defaultMode || modes.includes(mode));
+}

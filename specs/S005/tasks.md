@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
 
 - [x] S005.01 [STD] [T1] Put twelve weapons in data
-- [ ] S005.02 [STD] [T1] List each weapon's fire modes
+- [x] S005.02 [STD] [T1] List each weapon's fire modes (repaired)
 - [ ] S005.03 [STD] [T1] Cut hit chance with range
 - [ ] S005.04 [STD] [T1] Raise chance by lying low
 - [ ] S005.05 [STD] [T1] Cut chance on hidden targets
@@ -38,10 +38,10 @@ Expect: 1 pass, 0 fail
 If stuck: Khukri cal is null; keep it in the union as null.
 
 ### S005.02  List each weapon's fire modes   [STD] [T1]
-Goal:   Every gun lists its modes and a default whose cadence matches the table burst.
+Goal:   Each weapon has a playable mode list derived from its authored selectors and default cadence.
 Read:   src/core2/data/weapons.ts, docs/v2/ACCURACY.md
 Change: src/core2/data/weapons.ts, docs/v2/ACCURACY.md, test/core2/weapons-data.test.ts
-Do:     1. Write the test "weapons: modes and defaults": pistol single; smg, ak, carbine single burst auto; insas single burst; lmg burst auto; shotgun, dmr, sniper, ubgl, rocket single. 2. Default is burst when burst[0] > 1, else single. Khukri has none. 3. Add a "Fire modes" section to ACCURACY.md: single one round then burst[1] pause; burst burst[0] rounds then pause; auto continuous.
+Do:     1. Preserve the authored modes. The SMG, AK, and LMG omit a burst selector, but multi-round cadence supplies burst as a playable mode. Write the test "weapons: modes and defaults": pistol single; smg, ak, carbine single burst auto; insas single burst; lmg burst auto; shotgun, dmr, sniper, ubgl, rocket single. 2. Default is burst when burst[0] > 1, else single. Khukri has none. 3. Add a "Fire modes" section to ACCURACY.md: single one round then burst[1] pause; burst burst[0] rounds then pause; auto continuous.
 Check:  npm run test:one -- "weapons: modes and defaults"
 Expect: 1 pass, 0 fail
 If stuck: ak default burst is 3 rounds with 0.4 s pause.
