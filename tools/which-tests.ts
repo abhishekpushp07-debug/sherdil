@@ -53,9 +53,14 @@ export function checksFor(files: readonly string[], phaseWide = false): string[]
   const checks: string[] = [];
   if (has(/^src\/.*\.ts$/)) checks.push('npm run check');
   else if (has(/\.ts$/)) checks.push('npm run typecheck');
-  if (phaseWide || has(/^(src\/(core|audio)\/|test\/core|test\/rules\/|design\/)/)) checks.push('npm test');
-  if (has(/^src\/core\/|^test\/golden/)) checks.push('npm run test:golden');
+  if (phaseWide || has(/^(src\/(core|audio)\/|test\/core[./]|test\/rules\/|design\/)/)) checks.push('npm test');
+  if (has(/^src\/core\/|^test\/golden[./]/)) checks.push('npm run test:golden');
   if (has(/^src\/core\/data\/missions/)) checks.push('npm run sim -- all 10');
+
+  if (has(/^(src|test)\/core2\//)) checks.push('node --test test/core2/**/*.test.ts');
+  if (has(/^test\/golden2\.test\.ts$/)) checks.push('node --test test/golden2.test.ts');
+  if (has(/^(src\/(app2|render\/field2|film)|test\/app2)\//)) checks.push('node --test test/app2/**/*.test.ts');
+  if (has(/^design2\//)) checks.push('npm run validate2');
 
   const suites = new Set(files.filter(file => /^(src\/(app|platform)|test\/app)\//.test(file)).map(appSuite));
   if (suites.has(null)) checks.push('npm run test:app');
@@ -65,7 +70,7 @@ export function checksFor(files: readonly string[], phaseWide = false): string[]
     checks.push(`node --test ${suite}`);
   }
 
-  if (has(/^src\/(app|platform|render|web|audio)\/|^tools\/build\.ts$|^art\/valley\//)) checks.push('npm run build');
+  if (has(/^src\/(app|app2|platform|render|film|web|audio)\/|^tools\/build\.ts$|^art\/valley\//)) checks.push('npm run build');
   if (has(/^server\//)) checks.push('npm run test:server');
   if (has(/^(tools\/which-tests|test\/tools\/which-tests\.test)\.ts$/)) checks.push('node --test test/tools/which-tests.test.ts');
   if (has(/^(src\/core\/data\/|design\/|docs\/DENY_WORDS\.txt$)/)) checks.push('npm run validate');
