@@ -30,9 +30,10 @@ test('fx: draw functions paint effects', () => {
   const strokes: string[] = [];
   const stops: string[] = [];
   const rects: number[][] = [];
+  let circles = 0;
   const fake = {
     globalAlpha: 1, fillStyle: '', strokeStyle: '',
-    beginPath() {}, arc() {}, moveTo() {}, lineTo() {},
+    beginPath() {}, arc() { circles++; }, moveTo() {}, lineTo() {},
     fill() { fills.push(this.fillStyle); },
     stroke() { strokes.push(this.strokeStyle); },
     createRadialGradient: () => ({ addColorStop(_stop: number, colour: string) { stops.push(colour); } }),
@@ -46,7 +47,10 @@ test('fx: draw functions paint effects', () => {
     { type: 'boom', pos: position, r: 80, tag: 'shell' }, { type: 'hurt', amount: 5 },
   ]);
   drawStains(c, fx, position);
-  assert.deepEqual(fills, [PAL.bloodDark, ...Array<string>(4).fill(PAL.blood)]);
+  assert.deepEqual(fills, [PAL.bloodDark, PAL.blood]);
+  assert.equal(circles, 5);
+  drawStains(c, fx, { x: 2000, y: 2000 });
+  assert.equal(circles, 5);
   assert.equal(fake.globalAlpha, 1);
 
   fills.length = 0;
