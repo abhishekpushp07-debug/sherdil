@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.02 [SOL] [T1] Walk the soldier to the top
 - [x] P073.03 [SOL] [T5] Draw the peak scene
 - [x] P073.04 [SOL] [T5] Raise the pole and unfold the flag
-- [ ] P073.05 [SOL] [T5] Stop the snow as the flag opens
+- [x] P073.05 [SOL] [T5] Stop the snow as the flag opens
 - [ ] P073.06 [SOL] [T1] Sound one long tone
 - [ ] P073.07 [SOL] [T1] Run the flag screen controller
 - [ ] P073.08 [SOL] [T1] Open the flag after winning mission 10

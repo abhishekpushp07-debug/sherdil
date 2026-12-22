@@ -1,4 +1,4 @@
-import { FLAG_POLE_X, flagBands, GROUND_Y, poleTop, soldierPoint } from '../app/endings.ts';
+import { FLAG_POLE_X, flagBands, flagPose, GROUND_Y, poleTop, soldierPoint } from '../app/endings.ts';
 import { NIGHT } from './cover.ts';
 import { box, disc, line, PAL, type Ctx } from './primitives.ts';
 
@@ -49,6 +49,22 @@ function raise(c: Ctx, t: number): void {
   }
 }
 
+function snow(c: Ctx, t: number): void {
+  const opacity = 1 - flagPose(t).cloth;
+  if (!opacity) return;
+  c.save();
+  c.globalAlpha *= opacity;
+  for (let i = 0; i < 115; i++) {
+    const speed = 52 + i % 13 * 5.8;
+    const x = 36 + (i * 211 + speed * .37 * t + 7 * Math.sin(t * 1.7 + i)) % 654;
+    const y = 150 + (i * 499 + speed * t) % 780;
+    // Keep the entire hoist, fly, and finial free of snow during the reveal.
+    if (t >= 3 && x >= 349 && x <= 603 && y >= 225 && y <= 571) continue;
+    line(c, x, y, x + 1.1, y + speed * .038, '#f5faffbd', .85 + i % 4 * .24);
+  }
+  c.restore();
+}
+
 export function drawFlagScene(c: Ctx, t: number, art?: RidgeArt, live?: PeakView): void {
   c.save();
   box(c, 0, 0, 720, 1280, NIGHT);
@@ -59,5 +75,6 @@ export function drawFlagScene(c: Ctx, t: number, art?: RidgeArt, live?: PeakView
     climb(c, t, art);
     raise(c, t);
   }
+  snow(c, t);
   c.restore();
 }
