@@ -1070,3 +1070,5 @@ P075.19 | missing file | Verify the first frame and boundary tick in the existin
 P075.20 | missing file | Verify the first frame and boundary tick in the existing effects test.
 
 P075.21 | missing file | The 3D frame cache needs to update as the ring expands during a frozen tick.
+
+P075.22 | missing file | The named grey comes from the shared palette.

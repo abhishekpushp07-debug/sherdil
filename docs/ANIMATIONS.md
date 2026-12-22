@@ -25,7 +25,7 @@ On 22 December 2026 the median mean was **101.686 ms** and the median p99 was **
 | [x] | Sniper line | Mission 5 showed a 2.5 px sight line at 75% opacity followed by a 4 px flash for 0.18 s. |
 | [ ] | Flare | Pending |
 | [ ] | Blizzard | Pending |
-| [ ] | Boss shield | Pending |
+| [x] | Boss shield | The 42 px grey dashed ring around the Mission 10 Commander cleared into 24 sparks on shield loss. |
 | [ ] | Stars | Pending |
 | [ ] | Buttons | Pending |
 | [ ] | Coin count | Pending |

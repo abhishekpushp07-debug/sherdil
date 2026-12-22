@@ -23,7 +23,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P075.19 [SOL] [T5] Match screen shake to its row (repaired)
 - [x] P075.20 [SOL] [T5] Match the hurt flash to its row (repaired)
 - [x] P075.21 [SOL] [T5] Show the level-up ring before cards (repaired)
-- [ ] P075.22 [SOL] [T5] Match the boss shield to its row
+- [x] P075.22 [SOL] [T5] Match the boss shield to its row (repaired)
 - [ ] P075.23 [ASTRA] [T1] Check every animation ignores frame rate
 - [ ] P075.24 [ASTRA] [T5] Measure draw time after and compare
 - [ ] P075.25 [SOL] [T2] Phase gate: small animations
@@ -220,7 +220,7 @@ If stuck: The ring burst already exists from phase 74; only delay the card overl
 ### P075.22  Match the boss shield to its row   [SOL] [T5]
 Goal:   The shielded boss wears a dashed grey ring outside its body, and its row is ticked.
 Read:   design/animations.json, src/render/draw.ts
-Change: src/render/draw.ts, docs/ANIMATIONS.md
+Change: src/render/draw.ts, src/render/paint.ts, docs/ANIMATIONS.md
 Do:     1. Compare the shielded drawing in drawEnemy with the Boss shield row. 2. Set dashed grey at the boss radius plus 12. 3. Tick the row.
 Check:  LOOK: npm run build, start mission 10: the commander wears a dashed grey ring until bunkers fall; then open docs/ANIMATIONS.md: the Boss shield row is ticked.
 Expect: a dashed ring clear of the body, and a ticked row
