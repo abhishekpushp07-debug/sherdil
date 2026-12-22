@@ -36,3 +36,8 @@ test('sound map: insas fire', () => {
   assert.equal(row?.sound, 'fire');
   assert.ok(sounds.some(sound => sound.name === row?.sound));
 });
+
+test('sound map: insas impact', () => {
+  const row = soundMap.find(item => item.weapon === 'insas' && item.event === 'impact');
+  assert.equal(row?.sound, 'none');
+});
