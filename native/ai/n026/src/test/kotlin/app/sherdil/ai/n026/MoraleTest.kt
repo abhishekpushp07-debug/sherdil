@@ -1,6 +1,7 @@
 package app.sherdil.ai.n026
 
 import app.sherdil.rules.Body
+import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
@@ -451,5 +452,55 @@ class MoraleTest {
         below.runs.clear()
         repeat(91) { tick() }
         assertEquals(listOf(far, back, near, far), below.runs.map { it.second }, "He never stops trying")
+    }
+
+    @Test
+    fun `Morale · an escaped man leaves the world`() {
+        val men = squad(1, size = 4)
+        val (first, second, third, fourth) = men
+        world.foe(first)!!.hp = 10.0
+        world.foe(second)!!.hp = 20.0
+        // Five metres a second for five and a half metres. The other has ten times as far to go.
+        world.foe(first)!!.pos = Vec2(50.0, 6.5)
+        world.foe(second)!!.pos = Vec2(50.0, 45.0)
+        below.exits = listOf(Vec2(50.0, 0.0))
+        tick()
+        shakeTo(30.0, 1, men)
+        with(world.soldier.aim) {
+            target = first
+            tapped = first
+        }
+        val events = mutableListOf<Event>()
+        repeat(32) {
+            tick()
+            events += world.events
+        }
+        assertEquals(1.1666, distance(world.foe(first)!!.pos, Vec2(50.0, 0.0)), 1e-3, "Not there yet")
+        assertEquals(emptyList(), events)
+        assertEquals(true, first in world.visible)
+        tick { assertEquals(false, first in world.visible || first == world.soldier.aim.target || first == world.soldier.aim.tapped) }
+        events += world.events
+        assertEquals(listOf<Event>(Escaped(first)), events, "He is gone before anyone can shoot, and nobody killed him")
+        assertEquals(listOf(second, third, fourth), world.foes.map { it.id })
+        assertEquals(20.0, morale(1), "Half a loss of twenty")
+        assertNull(world.problem())
+
+        tick()
+        assertEquals(emptyList(), world.events)
+        assertEquals(20.0, morale(1), "He is lost only once")
+        assertEquals(second, below.runs.last().first)
+    }
+
+    @Test
+    fun `Morale · the last to hold hear that a man got away`() {
+        val men = squad(1, size = 4)
+        world.foe(men[3])!!.hp = 10.0
+        world.foe(men[3])!!.pos = Vec2(50.0, 1.05)
+        world.foe(men[2])!!.hp = 20.0
+        below.exits = listOf(Vec2(50.0, 0.0))
+        tick()
+        shakeTo(25.0, 1, men)
+        tick()
+        assertEquals(listOf(Escaped(men[3]), NerveLost(1, NerveLevel.BROKEN)), world.events, "His leaving is what breaks them")
     }
 }

@@ -16,6 +16,9 @@ import kotlin.math.abs
 /** Ways out along the edge keep a man's own width from it. */
 private const val EDGE = 0.35
 
+/** This close to the way out he is through it. */
+private const val AT_EXIT = 1.0
+
 /** A man on the run, with his ways out in the order he prefers them. */
 internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
     val to get() = ways[way]
@@ -63,7 +66,33 @@ internal fun Morale.runAway(world: World, below: Below) {
     val runners = fleeing.iterator()
     for ((man, flight) in runners) {
         val foe = world.foe(man)?.takeIf { it.hostile }
-        if (foe == null) runners.remove()
-        else if (!flight.waits(world.tick) && !below.run(world, foe, flight.to)) flight.turnBack(world.tick)
+        if (foe == null) {
+            runners.remove()
+            continue
+        }
+        if (!flight.waits(world.tick) && !below.run(world, foe, flight.to)) flight.turnBack(world.tick)
+        if (distance(foe.pos, flight.to) > AT_EXIT) continue
+        runners.remove()
+        leave(world, foe)
+        world.events += Escaped(man)
+        // He lives, so his squad feels half a loss.
+        charge(world, man, share = 0.5)
     }
+}
+
+/** He is no longer part of the fight, and nobody can look for him. */
+internal fun leave(world: World, foe: Foe) {
+    world.foes -= foe
+    world.visible -= foe.id
+    lookAway(world, foe)
+}
+
+/** The soldier stops aiming at him at once. */
+internal fun lookAway(world: World, foe: Foe) {
+    val aim = world.soldier.aim
+    if (aim.target == foe.id) {
+        aim.target = null
+        aim.unsettle()
+    }
+    if (aim.tapped == foe.id) aim.tapped = null
 }

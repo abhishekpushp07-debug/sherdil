@@ -97,6 +97,12 @@ class SquadNerve(val size: Int) {
         return true
     }
 
+    /** A living Sardar stops the fall at his floor. He never lifts a squad that is already lower. */
+    internal fun lower(cost: Double, led: Boolean) {
+        val floor = if (led) min(morale, Nerve.SARDAR_FLOOR) else 0.0
+        morale = max(floor, morale - cost)
+    }
+
     /** The break points it has fallen to since the last weighing, the higher one first. */
     internal fun lost() = NerveLevel.entries.filter { remembered > it.at + ROUNDING && morale <= it.at + ROUNDING }
 
@@ -165,9 +171,7 @@ class Morale : Part {
             cost += Nerve.GRENADE * blasts.count { blast ->
                 fighters.any { distance(it.pos, blast.at) <= blast.radius } || fallen.any { distance(it.at, blast.at) <= blast.radius }
             }
-            // A living Sardar stops the fall at his floor. He never lifts a squad that is already lower.
-            val floor = if (men.any { it.kind == FoeKind.SARDAR }) min(squad.morale, Nerve.SARDAR_FLOOR) else 0.0
-            squad.morale = max(floor, squad.morale - cost)
+            squad.lower(cost, led = men.any { it.kind == FoeKind.SARDAR })
             // Help and calm come after the check, so they never hide a break.
             val lost = squad.lost()
             for (level in lost) world.events += NerveLost(id, level)
@@ -180,6 +184,13 @@ class Morale : Part {
 
             if (NerveLevel.SHAKEN in lost) shake(world, below, fighters)
         }
+    }
+
+    /** A man is lost to his squad without a fight. */
+    internal fun charge(world: World, man: Long, share: Double) {
+        val id = squadOf.getValue(man)
+        val squad = squads.getValue(id)
+        squad.lower(share * Nerve.DEATH / squad.size, led = world.foes.any { it.hostile && it.kind == FoeKind.SARDAR && squadOf[it.id] == id })
     }
 
     private fun centreOf(men: List<Foe>) = if (men.isEmpty()) null else men.fold(Vec2(0.0, 0.0)) { sum, man -> sum + man.pos } * (1.0 / men.size)
