@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.16 [SOL] [T1] Decide the vibration
 - [x] P037.17 [SOL] [T1] Write the unlock popup row
 - [x] P037.18 [SOL] [T1] Write the first-time hint (repaired)
-- [ ] P037.19 [SOL] [T1] Check damage is counted by weapon
+- [x] P037.19 [SOL] [T1] Check damage is counted by weapon
 - [ ] P037.20 [SOL] [T1] Check seconds-to-kill
 - [ ] P037.21 [ASTRA] [T5] Bench it in a crowd
 - [ ] P037.22 [SOL] [T5] Look at the range pictures

@@ -187,3 +187,16 @@ test('bayonet: card text shows the change', () => {
     { key: 'card.num.area', from: 84, to: 88 },
   ]);
 });
+
+test('bayonet: damage is counted under its name', () => {
+  const world = bayonetRange(8);
+  let damage = 0;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    // The range restores dummy health before each step, isolating each tick's contacts.
+    tickRange(world);
+    for (const dummy of world.enemies) damage += dummy.maxHp - dummy.hp;
+  }
+  assert.ok(damage > 0);
+  assert.equal(world.stats.byWeapon.bayonet, damage);
+  assert.equal(world.stats.damageDealt, damage);
+});
