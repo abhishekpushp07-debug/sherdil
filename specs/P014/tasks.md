@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.17 [SOL] [T1] Push screens onto a stack
 - [x] P014.18 [SOL] [T1] Pop and replace screens
 - [x] P014.19 [SOL] [T1] Fade between screens in 120 ms
-- [ ] P014.20 [SOL] [T1] Give each screen a controller
+- [x] P014.20 [SOL] [T1] Give each screen a controller
 - [ ] P014.21 [SOL] [T1] Route taps and ignore them mid-fade
 - [ ] P014.22 [SOL] [T5] Preview any screen in dev
 - [ ] P014.23 [SOL] [T1] Send the back key to the screen
