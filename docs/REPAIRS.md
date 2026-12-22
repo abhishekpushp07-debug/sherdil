@@ -238,3 +238,5 @@ P035.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.t
 P036.08 | wrong fact | was: the whole bofors sequence against one dummy always equals damage divided by cooldown | now: the weapon record permits overlapping hits. Compare the first impact against that single-hit reference and retain the full single-target measurement and any original deviation for balance review.
 
 P036.18 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: src/core/data/strings.ts, design/data.json, test/rules/design.test.ts. Keep translated text in the checked design snapshot.
+
+P037.02 | wrong fact | was: count two projectile objects | now: Probe the two blade positions at 58 px on the first contact. Check the gaps and count no projectile objects.

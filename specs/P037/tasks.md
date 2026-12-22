@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P037.01 [SOL] [T1] Check Bayonet Ghera numbers against the design
-- [ ] P037.02 [SOL] [T1] Test the level 1 firing pattern
+- [x] P037.02 [SOL] [T1] Test the level 1 firing pattern (repaired)
 - [ ] P037.03 [SOL] [T1] Test the level 8 firing pattern
 - [ ] P037.04 [SOL] [T1] Test that it waits when nothing is near
 - [ ] P037.05 [SOL] [T1] Test range and the night limit
@@ -41,7 +41,7 @@ If stuck: The test reads design/data.json with JSON.parse; never open that file 
 Goal:   A test proves that one trigger at level 1 makes 2 blades at 58 px from the soldier.
 Read:   tools/range.ts, src/core/combat.ts
 Change: test/rules/weapon-bayonet.test.ts
-Do:     1. Write the test "bayonet: level 1 pattern" using the firing range helper from tools/range.ts. 2. Step the world until the first fire event, then count what was created. 3. Assert it is 2 blades at 58 px from the soldier.
+Do:     1. Write the test "bayonet: level 1 pattern" using the firing range helper from tools/range.ts. 2. Probe the two blade positions at 58 px on the first contact. Check the gaps and count no projectile objects.
 Check:  npm run test:one -- "bayonet: level 1 pattern"
 Expect: 1 pass, 0 fail
 If stuck: Dummies must not move or hurt the soldier, or the numbers drift.
