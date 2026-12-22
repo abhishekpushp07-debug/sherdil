@@ -1,8 +1,9 @@
 import { updateTarget } from './aim.ts';
 import { ammoWeight } from './ammo.ts';
 import { BASE_CARRY_CAPACITY2 } from './data/index.ts';
-import { fire } from './fire.ts';
+import { fire, updateSettle } from './fire.ts';
 import { changeStance, move } from './move.ts';
+import { advanceSwap, startSwap } from './slots.ts';
 import { stamina } from './stamina.ts';
 import type { Input2, World2 } from './types.ts';
 import { updateVisible } from './vision.ts';
@@ -40,7 +41,15 @@ export const SYSTEMS: readonly System[] = [
   { name: 'senses', run: updateVisible },
   { name: 'ai', run: pending },
   { name: 'aim', run: updateTarget },
-  { name: 'fire', run: fire },
+  {
+    name: 'fire',
+    run(world, input) {
+      startSwap(world.soldier, input.swap);
+      fire(world, input);
+      // Commit only after this tick's chance to fire has passed.
+      if (advanceSwap(world.soldier)) updateSettle(world);
+    },
+  },
   { name: 'damage', run: pending },
   { name: 'items', run: pending },
   { name: 'objectives', run: pending },

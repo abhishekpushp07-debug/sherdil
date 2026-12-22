@@ -14,7 +14,8 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.06 [STD] [T1] Spend rounds from the magazine
 - [x] S006.07 [STD] [T1] Swap by weapon weight
 - [x] S006.30 [STD] [T1] Keep optional swap controls in replays
-- [ ] S006.08 [STD] [T1] Swap weapons with one input
+- [x] S006.08 [STD] [T1] Swap weapons with one input
+- [ ] S006.31 [STD] [T1] Keep movement stamina active during a swap
 - [ ] S006.09 [STD] [T1] Keep the sidearm the fastest answer
 - [ ] S006.10 [MAX] [T1] Reload in three stages
 - [ ] S006.11 [STD] [T1] Cancel a reload cleanly
@@ -319,4 +320,13 @@ Read:   src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
 Change: src/core2/types.ts, src/core2/replay.ts, test/core2/replay.test.ts
 Do:     1. Test changed swap requests, held controls and release through recording and JSON playback alongside mode. 2. Add optional Input2.swap as slot or null, normalize null and omission as neutral, and keep compile-time coverage of input fields. Live swapping belongs to S006.08.
 Check:  npm run test:one -- "replay: swap changes keep sparse snapshots"
+Expect: 1 pass, 0 fail
+
+### S006.31  Keep movement stamina active during a swap   [STD] [T1]
+Supplement after S006.08. No separate scorecard credit.
+Goal:   Swapping blocks fire while sprint drain and ordinary movement recovery continue.
+Read:   src/core2/stamina.ts, src/core2/slots.ts, src/core2/step.ts
+Change: src/core2/stamina.ts, test/core2/stamina.test.ts
+Do:     1. Verify live sprint drain and ordinary refill during the held swap action. 2. Apply the same gait-based stamina rules during a swap, preserving existing roll and climb behavior.
+Check:  npm run test:one -- "stamina: swapping keeps movement costs"
 Expect: 1 pass, 0 fail

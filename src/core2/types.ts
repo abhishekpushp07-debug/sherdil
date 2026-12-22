@@ -37,7 +37,7 @@ export type Soldier = Actor & {
   stamina?: number;
   tiredPending?: boolean;
   lockTicks?: number;
-  action?: 'none' | 'roll' | 'climb';
+  action?: 'none' | 'roll' | 'climb' | { k: 'swap'; to: Slot2; ticksLeft: number };
   load?: number;
   heavy?: boolean;
   lastFullTick?: number | null;

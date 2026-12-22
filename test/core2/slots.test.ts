@@ -110,3 +110,73 @@ test('slots: swap time follows weight', async () => {
     assert.equal(swapTicks(id), expectedTicks[id], id);
   }
 });
+
+test('slots: swapping blocks fire until done', async () => {
+  const { NEUTRAL } = await import('../../src/core2/bot2.ts');
+  const { ready } = await import('../../src/core2/fire.ts');
+  const { step2 } = await import('../../src/core2/step.ts');
+  const scenario = range();
+  const [foe] = scenario.foes;
+  assert.ok(foe);
+  const world = createWorld2({ ...scenario, cover: [], foes: [foe] }, 7);
+  const { soldier } = world;
+  const [target] = world.foes;
+  const { gun: insas, stowed, aim } = soldier;
+  assert.ok(target && insas && stowed?.side && aim);
+  target.hp = 10_000;
+  const pistol = stowed.side;
+  insas.mag = 9;
+  pistol.mag = 7;
+  for (let tick = 0; tick < 11; tick++) step2(world, { ...NEUTRAL, holdFire: true, tap: target.id });
+  assert.equal(ready(world), true);
+  assert.deepEqual(world.visible, [target.id]);
+
+  const noSwap = structuredClone(world);
+  step2(noSwap, { ...NEUTRAL, swap: 'long1' });
+  assert.equal(noSwap.soldier.hand, 'long0');
+  assert.equal(noSwap.soldier.action ?? 'none', 'none');
+  assert.equal(noSwap.soldier.gun?.mag, 8);
+  assert.equal(noSwap.events.filter(({ type }) => type === 'shot').length, 1);
+
+  const shots = () => world.events.filter((event) => event.type === 'shot');
+  const side = { ...NEUTRAL, swap: 'side' } as const;
+  for (let tick = 1; tick <= 12; tick++) {
+    step2(world, side);
+    assert.deepEqual(shots(), []);
+    assert.equal(insas.mag, 9);
+    assert.equal(pistol.mag, 7);
+    assert.equal(soldier.hand, tick < 12 ? 'long0' : 'side');
+    assert.deepEqual(soldier.action, tick < 12 ? { k: 'swap', to: 'side', ticksLeft: 12 - tick } : 'none');
+  }
+
+  assert.equal(soldier.gun, pistol);
+  assert.equal(stowed.side, null);
+  assert.equal(stowed.long0, insas);
+  assert.equal(aim.settle, 6);
+  assert.equal(ready(world), false);
+  for (let tick = 1; tick <= 6; tick++) {
+    step2(world, side);
+    assert.equal(soldier.hand, 'side');
+    assert.equal(soldier.action, 'none');
+    assert.equal(aim.settle, 6 - tick);
+    assert.deepEqual(shots().map(({ weapon }) => weapon), tick === 6 ? ['pistol'] : []);
+  }
+  assert.equal(pistol.mag, 6);
+
+  for (let tick = 1; tick <= 18; tick++) {
+    step2(world, tick === 1 ? { ...NEUTRAL, swap: 'long0' } : NEUTRAL);
+    assert.deepEqual(shots(), []);
+    assert.equal(soldier.hand, tick < 18 ? 'side' : 'long0');
+    assert.equal(insas.mag, 9);
+    assert.equal(pistol.mag, 6);
+  }
+  assert.equal(soldier.gun, insas);
+  assert.equal(stowed.long0, null);
+  assert.equal(stowed.side, pistol);
+  assert.equal(aim.settle, 11);
+  for (let tick = 1; tick <= 11; tick++) {
+    step2(world, NEUTRAL);
+    assert.deepEqual(shots().map(({ weapon }) => weapon), tick === 11 ? ['insas'] : []);
+  }
+  assert.equal(insas.mag, 8);
+});

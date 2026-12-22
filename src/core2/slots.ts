@@ -1,7 +1,7 @@
 import { clamp, lerp } from '../core/geom.ts';
 import { DT2, HEAVY_WEAPON_WEIGHT2, PLAYER2 } from './data/index.ts';
 import { defaultFireMode2, WEAPONS2, type WeaponId2 } from './data/weapons.ts';
-import type { Gun2, Slot2, Soldier } from './types.ts';
+import type { Gun2, Input2, Slot2, Soldier } from './types.ts';
 
 function loadedGun(id: Exclude<WeaponId2, 'khukri'>): Gun2 {
   const mode = defaultFireMode2(id);
@@ -64,4 +64,23 @@ export function swapSeconds(weight: number): number {
 
 export function swapTicks(drawn: WeaponId2): number {
   return Math.ceil(swapSeconds(WEAPONS2[drawn].weight) / DT2);
+}
+
+export function startSwap(soldier: Soldier, to: Input2['swap']): void {
+  const { action, hand, stowed } = soldier;
+  if (!to || !hand || !stowed || to === hand || (action ?? 'none') !== 'none') return;
+
+  const drawn = to === 'khukri' ? 'khukri' : stowed[to]?.id;
+  if (!drawn) return;
+  soldier.action = { k: 'swap', to, ticksLeft: swapTicks(drawn) };
+}
+
+export function advanceSwap(soldier: Soldier): boolean {
+  const { action } = soldier;
+  if (typeof action !== 'object' || action.k !== 'swap') return false;
+
+  action.ticksLeft -= 1;
+  if (action.ticksLeft > 0) return false;
+  soldier.action = 'none';
+  return selectSlot(soldier, action.to);
 }
