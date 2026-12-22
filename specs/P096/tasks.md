@@ -3,7 +3,7 @@
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
 - [x] P096.01 [SOL] [T5] Lay out the twenty answer forms
-- [ ] P096.02 [SOL] [T5] Write the play-session steps in Hinglish
+- [x] P096.02 [SOL] [T5] Write the play-session steps in Hinglish
 - [ ] P096.03 [YOU] [T5] Play missions 1 to 4 and answer
 - [ ] P096.04 [YOU] [T5] Play missions 5 to 8 and answer
 - [ ] P096.05 [YOU] [T5] Play missions 9 to 12 and answer
