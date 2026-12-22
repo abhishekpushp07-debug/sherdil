@@ -24,7 +24,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.18 [SOL] [T1] Toggle sound inside pause
 - [x] P025.19 [SOL] [T1] Toggle music inside pause
 - [x] P025.20 [SOL] [T5] Show toggle states clearly (repaired)
-- [ ] P025.21 [SOL] [T1] Set the music level while paused
+- [x] P025.21 [SOL] [T1] Set the music level while paused (repaired)
 - [ ] P025.22 [ASTRA] [T5] Freeze effects while paused
 - [ ] P025.23 [SOL] [T1] Test a full pause round trip
 - [ ] P025.24 [SOL] [T2] Run all pause tests together
@@ -213,7 +213,7 @@ If stuck: Do not rely on colour alone, because some players cannot tell green fr
 ### P025.21  Set the music level while paused   [SOL] [T1]
 Goal:   A pure function gives the music volume: full in play, ducked when paused, zero when off.
 Read:   src/app/pause.ts
-Change: src/app/pause.ts, test/app/pause.test.ts
+Change: src/app/pause-time.ts, test/app/pause-time.test.ts
 Do:     1. Write the test "pause: music ducks". 2. Add musicLevel(state, musicOn) returning 1 when running. 3. Return 0.4 for paused, confirm and countdown, and 0 when off. 4. Note that the music player of phase 77 reads this.
 Check:  npm run test:one -- "pause: music ducks"
 Expect: 1 pass, 0 fail

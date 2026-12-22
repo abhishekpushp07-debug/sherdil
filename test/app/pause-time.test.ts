@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loopFrame, loopNew } from '../../src/app/loop.ts';
 import { pauseStep, tickCountdown, type PauseState } from '../../src/app/pause.ts';
-import { gateTicks } from '../../src/app/pause-time.ts';
+import { gateTicks, musicLevel } from '../../src/app/pause-time.ts';
 
 test('pause: world is not stepped with a fake clock', () => {
   let loop = loopNew(), now = 0, worldTick = 0;
@@ -34,4 +34,15 @@ test('pause: world is not stepped with a fake clock', () => {
   assert.equal(countdown.kind, 'running');
   frame(countdown, 34);
   assert.equal(worldTick, 4);
+});
+
+test('pause: music ducks', () => {
+  const playing: PauseState = { kind: 'running' };
+  const paused = pauseStep(playing, 'open');
+  const confirm = pauseStep(paused, 'restart');
+  const countdown = pauseStep(paused, 'resume');
+  assert.equal(musicLevel(playing, true), 1);
+  for (const state of [paused, confirm, countdown]) assert.equal(musicLevel(state, true), 0.4);
+  for (const state of [playing, paused, confirm, countdown]) assert.equal(musicLevel(state, false), 0);
+  assert.equal(musicLevel(tickCountdown(countdown, 3), true), 1);
 });
