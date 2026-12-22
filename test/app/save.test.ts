@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins } from '../../src/app/save.ts';
+import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save, recordBest, recordStars, addCoins, spendCoins, awardMedal } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import samples from './save-samples.json' with { type: 'json' };
 
@@ -279,6 +279,19 @@ test('save rule: coins', () => {
   assert.deepEqual(spendCoins(balance, 50), { kind: 'ok', save: { ...balance, coins: 0 } });
   assert.deepEqual(spendCoins(empty, 0), { kind: 'ok', save: empty });
   assert.equal(balance.coins, 50);
+});
+
+test('save rule: medal date', () => {
+  const empty = newSave();
+  const first = awardMedal(empty, 'pehli_jeet', '2024-02-29');
+  assert.deepEqual(empty.medals, {});
+  assert.deepEqual(first.medals, { pehli_jeet: '2024-02-29' });
+  assert.equal(awardMedal(first, 'pehli_jeet', '2024-03-01'), first);
+  const second = awardMedal(first, 'constructor', '2024-03-02T12:00:00.000Z');
+  assert.deepEqual(second.medals, { pehli_jeet: '2024-02-29', constructor: '2024-03-02T12:00:00.000Z' });
+  assert.deepEqual(first.medals, { pehli_jeet: '2024-02-29' });
+  assert.equal(awardMedal(second, 'bad-date', '2025-02-29'), second);
+  assert.equal(awardMedal(second, '', '2025-03-01'), second);
 });
 
 const prototype = { stars: { 1: 0, 2: 3, 11: 2 }, blood: false, lang: 2 };

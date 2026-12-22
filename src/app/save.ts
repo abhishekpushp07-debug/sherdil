@@ -91,6 +91,11 @@ export function spendCoins(save: Save, amount: number): { kind: 'ok'; save: Save
   return { kind: 'ok', save: { ...save, coins: save.coins - amount } };
 }
 
+export function awardMedal(save: Save, id: string, isoDate: string): Save {
+  if (!nonempty(id) || Object.hasOwn(save.medals, id) || (!day(isoDate) && !timestamp(isoDate))) return save;
+  return { ...save, medals: { ...save.medals, [id]: isoDate } };
+}
+
 function validStars(value: unknown): value is Save['stars'] {
   return record(value) && Object.entries(value).every(([id, stars]) =>
     missionId(id) && count(stars) && stars <= 3);
