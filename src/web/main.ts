@@ -23,8 +23,8 @@ import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { createEndlessController, endlessResult, endlessScore, startEndless, submitEndless, trackChange } from '../app/endless.ts';
-import { drawMedalsScreen, medalsPointer, medalsScrollNew, scrollMedals, MEDALS_SCROLL_MAX } from '../app/medals-screen.ts';
-import { award, factsFromWorld, medalProgress, newTracker, settleMedals, track } from '../app/medals.ts';
+import { drawMedalDetail, drawMedalsScreen, medalTap, medalsPointer, medalsScrollNew, scrollMedals, MEDALS_SCROLL_MAX } from '../app/medals-screen.ts';
+import { type MedalId, MEDAL_IDS, award, factsFromWorld, medalProgress, newTracker, settleMedals, track } from '../app/medals.ts';
 import { createShopController } from '../app/shop-controller.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
@@ -276,6 +276,13 @@ function openStory(set: StorySet, destination: () => void): void {
 }
 
 let medalList = medalsScrollNew();
+let medalOpen: MedalId | null = null;
+function inspectMedal(id: MedalId | null): void {
+  medalOpen = id;
+  medalList = { ...medalList, drag: null };
+  uiSound(liveSfx, 'tap');
+  invalidate();
+}
 let pauseState: PauseState = { kind: 'running' };
 function syncAvailability(): void {
   if (screen.at === 'revive') {
@@ -901,12 +908,13 @@ const controllers: RouterState['controllers'] = {
   }),
   medals: {
     enter() { medalList = medalsScrollNew(); },
-    leave() { medalList = medalsScrollNew(); },
+    leave() { medalList = medalsScrollNew(); medalOpen = null; },
     action: content => content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' },
     draw(ctx) {
       drawMedalsScreen(ctx, save, L, {
         scroll: medalList.offset, backdrop: mountain, progress: id => medalProgress(save, id),
       });
+      if (medalOpen) drawMedalDetail(ctx, medalOpen, save, L, medalProgress(save, medalOpen));
     },
   },
   daily: room('daily'), records: room('records'),
@@ -1405,7 +1413,7 @@ function tapRoute(x: number, y: number): void {
 }
 
 canvas.addEventListener('wheel', event => {
-  if (!route || top(route.stack) !== 'medals' || landscape || pageAway || surfaceLost || event.ctrlKey) return;
+  if (!route || top(route.stack) !== 'medals' || medalOpen || landscape || pageAway || surfaceLost || event.ctrlKey) return;
   const unit = event.deltaMode === 1 ? 36 : event.deltaMode === 2 ? 910 : VIEW.h / canvas.clientHeight;
   medalList = scrollMedals(medalList, unit * event.deltaY);
   event.preventDefault();
@@ -1420,6 +1428,12 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   }
   if (route && top(route.stack) === 'medals') {
     if (route.changedAt === undefined || performance.now() - route.changedAt < FADE_MS) return;
+    if (medalOpen) {
+      if (event.kind === 'down') inspectMedal(null);
+      return;
+    }
+    const selected = medalTap(medalList, event);
+    if (selected) return inspectMedal(selected);
     const next = medalsPointer(medalList, event);
     if (next !== medalList) {
       medalList = next;
@@ -1528,6 +1542,21 @@ addEventListener('keydown', (e) => {
   }
   if (route && top(route.stack) === 'medals' && !landscape && !pageAway && !surfaceLost &&
       !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (medalOpen) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.key.startsWith('Arrow')) {
+        const delta = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
+        const next = MEDAL_IDS.indexOf(medalOpen) + delta;
+        return inspectMedal(MEDAL_IDS[(next + MEDAL_IDS.length) % MEDAL_IDS.length]!);
+      }
+      if (['Enter', ' ', 'Escape', 'GoBack'].includes(e.key)) inspectMedal(null);
+      return;
+    }
+    if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return inspectMedal(MEDAL_IDS[Math.ceil(medalList.offset / 130) * 2]!);
+    }
     const motions: Record<string, number> = {
       ArrowDown: 130, ArrowUp: -130, PageDown: 910, PageUp: -910, Home: -MEDALS_SCROLL_MAX, End: MEDALS_SCROLL_MAX,
     };
