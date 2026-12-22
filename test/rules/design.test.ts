@@ -138,6 +138,12 @@ test('sound map: top', () => {
   checkSound('top', 'land', 'boom', 'enemy');
   checkSound('top', 'fall', 'kill_big', 'enemy');
 });
+test('sound map: drone', () => {
+  checkSound('drone', 'near', 'drone', 'enemy');
+  assert.equal(soundMap.find(row => row.enemy === 'drone' && row.event === 'near')?.stop, 'no live drone within 300 px');
+  checkSound('drone', 'arm', 'warn', 'enemy');
+  checkSound('drone', 'burst', 'boom', 'enemy');
+});
 
 function checkVibration(weapon: string, expected: string): void {
   assert.equal(haptics.find(row => row.weapon === weapon)?.vibration, expected);

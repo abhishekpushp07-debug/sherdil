@@ -23,5 +23,8 @@
  { "enemy": "sniper", "event": "fall", "sound": "kill" },
  { "enemy": "top", "event": "fire", "sound": "whistle" },
  { "enemy": "top", "event": "land", "sound": "boom" },
- { "enemy": "top", "event": "fall", "sound": "kill_big" }
+ { "enemy": "top", "event": "fall", "sound": "kill_big" },
+ { "enemy": "drone", "event": "near", "sound": "drone", "stop": "no live drone within 300 px" },
+ { "enemy": "drone", "event": "arm", "sound": "warn" },
+ { "enemy": "drone", "event": "burst", "sound": "boom" }
 ]
