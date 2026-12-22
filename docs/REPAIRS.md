@@ -1082,3 +1082,5 @@ P076.19 | missing file | The UI helper is ready. The outcome renderer owns the o
 P076.21 | missing file | Both weather paths now share the same blizzard cadence.
 
 P077.10 | missing file | The effects fixture already has this name. Keep music scheduling and gain assertions in fake-music.ts.
+
+P077.14 | missing file | The fake gain node needs to handle cancellation at the crossfade boundary.

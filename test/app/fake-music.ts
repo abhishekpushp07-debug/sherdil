@@ -12,6 +12,7 @@ function parameter() {
   return {
     value: 0,
     points,
+    cancelScheduledValues(_time: number) {},
     setValueAtTime(value: number, time: number) { points.push({ kind: 'set', value, time }); },
     linearRampToValueAtTime(value: number, time: number) { points.push({ kind: 'linear', value, time }); },
   };

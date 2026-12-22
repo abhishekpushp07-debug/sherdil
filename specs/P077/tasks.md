@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P077.11 [SOL] [T1] Pick the notes due in a time window
 - [x] P077.12 [SOL] [T1] Schedule notes slightly ahead of time
 - [x] P077.13 [SOL] [T1] Start and stop the music clock
-- [ ] P077.14 [ASTRA] [T1] Cross-fade between tracks in 1.5 seconds
+- [x] P077.14 [ASTRA] [T1] Cross-fade between tracks in 1.5 seconds (repaired)
 - [ ] P077.15 [SOL] [T1] Lower the music while cards are up
 - [ ] P077.16 [SOL] [T1] Choose the track for every screen
 - [ ] P077.17 [SOL] [T1] Choose the track for every mission
@@ -148,7 +148,7 @@ If stuck: Pass the timer in, so the test can call the tick by hand.
 ### P077.14  Cross-fade between tracks in 1.5 seconds   [ASTRA] [T1]
 Goal:   Changing track fades the old one out while the new one fades in.
 Read:   src/audio/music.ts, test/app/fake-music.ts
-Change: src/audio/music.ts, test/app/music.test.ts
+Change: src/audio/music.ts, test/app/fake-music.ts, test/app/music.test.ts
 Do:     1. Write the test "music: cross-fade takes 1.5 seconds". 2. Give each running loop its own gain node. 3. On a track change ramp the old gain down and the new gain up over 1.5 s. 4. Keep booking both until the old one is silent, then disconnect it.
 Check:  npm run test:one -- "music: cross-fade takes"
 Expect: 1 pass, 0 fail

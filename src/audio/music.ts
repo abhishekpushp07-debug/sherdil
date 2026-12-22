@@ -256,45 +256,132 @@ export function playNote(context: BaseAudioContext, output: AudioNode, note: Not
   return { source, gain, from: at, until };
 }
 
-export type MusicState = {
-  readonly context: BaseAudioContext;
-  readonly output: AudioNode;
-  readonly voices: Set<MusicVoice>;
+type TrackChannel = {
+  channel: GainNode;
+  voices: Set<MusicVoice>;
   loop: MusicLoop | null;
+  seed: number;
+  fast: boolean;
   startedAt: number;
   nextBeat: number;
-  cancelTimer: (() => void) | undefined;
+  restoreHolds: boolean;
 };
 
+export type MusicState = TrackChannel & {
+  readonly context: BaseAudioContext;
+  readonly output: AudioNode;
+  readonly master: GainNode;
+  outgoing: (TrackChannel & { until: number }) | null;
+  pending: { name: TrackName; seed: number; fast: boolean } | null;
+  cancelTimer: (() => void) | undefined;
+  ducked: boolean;
+  enabled: boolean;
+};
+
+function channelFor(context: BaseAudioContext, master: GainNode, level: number): GainNode {
+  const channel = context.createGain();
+  channel.gain.value = level;
+  channel.connect(master);
+  return channel;
+}
+
 export function musicNew(context: BaseAudioContext, output: AudioNode = context.destination): MusicState {
+  const master = context.createGain();
+  master.gain.value = 1;
+  master.connect(output);
   return {
-    context, output, voices: new Set(), loop: null, startedAt: context.currentTime, nextBeat: 0, cancelTimer: undefined,
+    context, output, master, channel: channelFor(context, master, 1), voices: new Set(), loop: null,
+    seed: 0, fast: false, startedAt: context.currentTime, nextBeat: 0, outgoing: null, pending: null,
+    cancelTimer: undefined, ducked: false, enabled: true, restoreHolds: false,
   };
 }
 
 const LOOKAHEAD_SECONDS = 0.2;
 
 export function musicTick(state: MusicState): void {
-  const { context, output, loop, startedAt, voices } = state;
-  if (!loop || context.state !== 'running') return;
+  const { context, outgoing } = state;
+  if (!state.enabled || context.state !== 'running') return;
+  if (outgoing) {
+    if (context.currentTime < outgoing.until) scheduleTrack(context, outgoing, outgoing.until);
+    else {
+      retire(state);
+      if (state.pending) {
+        const { name, seed, fast } = state.pending;
+        state.pending = null;
+        setTrack(state, name, seed, fast);
+      }
+    }
+  }
+  scheduleTrack(context, state);
+}
+
+function scheduleTrack(context: BaseAudioContext, state: TrackChannel, stopAt = Infinity): void {
+  const { channel, loop, startedAt, voices } = state;
+  if (!loop) return;
 
   const secondsPerBeat = 60 / TRACKS[loop.name].bpm;
   const now = context.currentTime;
-  const from = Math.max(state.nextBeat, (now - startedAt) / secondsPerBeat);
-  const to = (now + LOOKAHEAD_SECONDS - startedAt) / secondsPerBeat;
+  const playhead = (now - startedAt) / secondsPerBeat;
+  const from = Math.max(state.restoreHolds ? 0 : state.nextBeat, playhead);
+  const to = (Math.min(stopAt, now + LOOKAHEAD_SECONDS) - startedAt) / secondsPerBeat;
   if (to <= from || (loop.once && from >= loop.beats)) return;
-  state.nextBeat = to;
-  for (const { note, beat } of notesDue(loop, from, to)) {
-    const at = Math.max(now, startedAt + beat * secondsPerBeat);
-    const voice = playNote(context, output, note, at, secondsPerBeat, () => {
+  const book = (note: NoteEvent, at: number) => {
+    const voice = playNote(context, channel, note, at, secondsPerBeat, () => {
       if (voice) voices.delete(voice);
     });
     if (voice) voices.add(voice);
+  };
+
+  if (state.restoreHolds && playhead > 0) {
+    const withinLoop = playhead % loop.beats;
+    for (const note of loop.events) {
+      const remaining = note.beat + note.length - withinLoop;
+      if (note.kind === 'hold' && note.beat < withinLoop && remaining > 0) {
+        book({ ...note, length: remaining }, now);
+      }
+    }
+  }
+  state.restoreHolds = false;
+  state.nextBeat = to;
+  for (const { note, beat } of notesDue(loop, from, to)) {
+    book(note, Math.max(now, startedAt + beat * secondsPerBeat));
   }
 }
 
-function releaseVoices(state: MusicState): void {
-  const { context, voices } = state;
+function rampGain(level: AudioParam, value: number, now: number, end: number): void {
+  if (typeof level.cancelAndHoldAtTime === 'function') level.cancelAndHoldAtTime(now);
+  else {
+    const previous = level.value;
+    level.cancelScheduledValues(now);
+    level.setValueAtTime(previous, now);
+  }
+  level.linearRampToValueAtTime(value, end);
+}
+
+const MASTER_FADE_SECONDS = 0.2;
+
+function fadeMaster(state: MusicState): void {
+  const now = state.context.currentTime;
+  const target = !state.enabled ? 0 : state.ducked ? 0.4 : 1;
+  rampGain(state.master.gain, target, now, now + MASTER_FADE_SECONDS);
+}
+
+export function setDuck(state: MusicState, on: boolean): void {
+  if (state.ducked === on) return;
+  state.ducked = on;
+  if (state.enabled) fadeMaster(state);
+}
+
+function retire(state: MusicState): void {
+  const old = state.outgoing;
+  if (!old) return;
+  old.channel.disconnect();
+  releaseVoices(state, false, old.voices);
+  state.outgoing = null;
+}
+
+function releaseVoices(state: MusicState, masterFading = false, voices = state.voices): void {
+  const { context } = state;
   const now = context.currentTime;
   if (context.state !== 'closed') {
     for (const { source, gain, from, until } of voices) {
@@ -302,15 +389,8 @@ function releaseVoices(state: MusicState): void {
       if (from >= now || context.state !== 'running') {
         source.stop(now);
       } else {
-        const end = Math.min(until, now + 0.045);
-        const level = gain.gain;
-        if (typeof level.cancelAndHoldAtTime === 'function') level.cancelAndHoldAtTime(now);
-        else {
-          const value = level.value;
-          level.cancelScheduledValues(now);
-          level.setValueAtTime(value, now);
-        }
-        level.linearRampToValueAtTime(0, end);
+        const end = Math.min(until, now + (masterFading ? MASTER_FADE_SECONDS : 0.045));
+        if (!masterFading) rampGain(gain.gain, 0, now, end);
         source.stop(end);
       }
     }
@@ -318,12 +398,86 @@ function releaseVoices(state: MusicState): void {
   voices.clear();
 }
 
-export function setTrack(state: MusicState, name: TrackName, seed: number): void {
-  if (state.loop?.name === name) return;
-  releaseVoices(state);
-  state.loop = makeLoop(name, seed);
-  state.startedAt = state.context.currentTime + 0.02;
-  state.nextBeat = 0;
+export function setMusicOn(state: MusicState, on: boolean): void {
+  if (state.enabled === on) return;
+  state.enabled = on;
+  fadeMaster(state);
+  if (on) {
+    if (state.cancelTimer) musicTick(state);
+  } else {
+    stopFade(state);
+    releaseVoices(state, true);
+    state.restoreHolds = true;
+  }
+}
+
+const CROSSFADE = 1.5;
+
+function stopFade(state: MusicState): void {
+  state.pending = null;
+  if (!state.outgoing) return;
+  retire(state);
+  const gain = state.channel.gain;
+  gain.cancelScheduledValues(state.context.currentTime);
+  gain.setValueAtTime(1, state.context.currentTime);
+}
+
+function snapshot(state: MusicState): TrackChannel {
+  const { channel, voices, loop, seed, fast, startedAt, nextBeat, restoreHolds } = state;
+  return { channel, voices, loop, seed, fast, startedAt, nextBeat, restoreHolds };
+}
+
+export function setTrack(state: MusicState, name: TrackName, seed: number, fast = false): void {
+  const fastPluck = name === 'commander' && fast;
+  const { context, outgoing } = state;
+  const now = context.currentTime;
+  if (state.loop?.name === name) {
+    state.pending = null;
+    if (state.fast !== fastPluck) {
+      state.loop = makeLoop(name, state.seed, fastPluck);
+      state.fast = fastPluck;
+    }
+    return;
+  }
+  if (outgoing && outgoing.loop?.name !== name) {
+    // Finish the oldest bus quietly before admitting a third song. Repeated
+    // requests replace the queued selection without extending the deadline.
+    if (!state.pending && outgoing.until > now + .045) {
+      outgoing.until = now + .045;
+      rampGain(outgoing.channel.gain, 0, now, outgoing.until);
+    }
+    state.pending = { name, seed, fast: fastPluck };
+    return;
+  }
+  state.pending = null;
+  const switching = !!state.loop && state.enabled && (!!state.cancelTimer || !!state.voices.size);
+  if (switching) {
+    state.outgoing = { ...snapshot(state), until: now + CROSSFADE };
+    rampGain(state.channel.gain, 0, now, now + CROSSFADE);
+    if (outgoing) {
+      // A quick return to the previous screen reverses the cross-fade in place.
+      state.channel = outgoing.channel;
+      state.voices = outgoing.voices;
+      state.loop = outgoing.fast === fastPluck ? outgoing.loop : makeLoop(name, outgoing.seed, fastPluck);
+      state.seed = outgoing.seed;
+      state.fast = fastPluck;
+      state.startedAt = outgoing.startedAt;
+      state.nextBeat = outgoing.nextBeat;
+      state.restoreHolds = outgoing.restoreHolds;
+    } else {
+      state.voices = new Set();
+      state.channel = channelFor(context, state.master, 0);
+    }
+    rampGain(state.channel.gain, 1, now, now + CROSSFADE);
+  }
+  if (!outgoing) {
+    state.loop = makeLoop(name, seed, fastPluck);
+    state.seed = seed;
+    state.fast = fastPluck;
+    state.startedAt = now + 0.02;
+    state.nextBeat = 0;
+    state.restoreHolds = !state.enabled;
+  }
   if (state.cancelTimer) musicTick(state);
 }
 
@@ -342,5 +496,7 @@ export function stopMusic(state: MusicState): void {
   const cancel = state.cancelTimer;
   state.cancelTimer = undefined;
   cancel?.();
+  stopFade(state);
+  if (state.voices.size > 0) state.restoreHolds = true;
   releaseVoices(state);
 }
