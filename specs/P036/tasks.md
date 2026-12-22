@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P036.06 [SOL] [T1] Test that half the shells seek enemies
 - [x] P036.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [x] P036.08 [SOL] [T5] Measure real damage per second (repaired)
-- [ ] P036.09 [SOL] [T5] Draw the card icon
+- [x] P036.09 [SOL] [T5] Draw the card icon
 - [ ] P036.10 [SOL] [T5] Draw the small slot icon
 - [ ] P036.11 [SOL] [T1] Check its cards level by level
 - [ ] P036.12 [SOL] [T1] Describe the firing effect as data

@@ -182,8 +182,8 @@ function bofors(c: Ctx): void {
   line(c, 48, 44, 55, 52, light, 1.8);
   disc(c, 41, 68, 13, navy, brass, 2.5);
   disc(c, 41, 68, 8.5, steel, shadow, 1.8);
-  line(c, 41, 60, 41, 76, brass, 1.8);
-  line(c, 33, 68, 49, 68, brass, 1.8);
+  line(c, 35, 62, 47, 74, brass, 1.8);
+  line(c, 35, 74, 47, 62, brass, 1.8);
   disc(c, 41, 68, 3, light);
 }
 
