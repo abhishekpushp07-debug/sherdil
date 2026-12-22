@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.22 [SOL] [T1] Compute progress for each medal bar
 - [x] P081.26 [SOL] [T1] Localize all medal names and conditions
 - [x] P081.28 [SOL] [T1] Keep the three medal translations in the offline design export
-- [ ] P081.23 [SOL] [T5] Draw the two-column medal grid
+- [x] P081.23 [SOL] [T5] Draw the two-column medal grid (repaired)
 - [ ] P081.24 [SOL] [T5] Draw medal icons by code
 - [ ] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
 
@@ -232,7 +232,7 @@ If stuck: Reuse the thresholds the rules use; do not type the numbers twice.
 ### P081.23  Draw the two-column medal grid   [SOL] [T5]
 Goal:   The medals screen lists all medals in two columns with name, condition or date, and a progress bar, and scrolls.
 Read:   src/app/medals.ts, src/app/screens.ts, design/screens.json
-Change: src/app/medals-screen.ts, src/app/screens.ts, src/web/main.ts
+Change: src/app/medals-screen.ts, src/web/main.ts, test/app/medals-screen.test.ts
 Do:     1. Draw cells of 310 by 120 in the list box of screen id medals. 2. Earned cells are coloured and show the date; others are grey with the condition and bar. 3. Scroll by dragging, clamped at both ends. 4. In main.ts register this screen so the home Medal button opens it and Back returns home.
 Check:  LOOK: run npm run build, open out/sher-choti.html, tap Medal, and see two columns of grey cells with bars.
 Expect: the grid shows two columns and scrolls to the last medal

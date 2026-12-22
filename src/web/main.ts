@@ -23,7 +23,8 @@ import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { createEndlessController, endlessResult, endlessScore, startEndless, submitEndless, trackChange } from '../app/endless.ts';
-import { award, factsFromWorld, newTracker, settleMedals, track } from '../app/medals.ts';
+import { drawMedalsScreen, medalsPointer, medalsScrollNew, scrollMedals, MEDALS_SCROLL_MAX } from '../app/medals-screen.ts';
+import { award, factsFromWorld, medalProgress, newTracker, settleMedals, track } from '../app/medals.ts';
 import { createShopController } from '../app/shop-controller.ts';
 import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
@@ -274,6 +275,7 @@ function openStory(set: StorySet, destination: () => void): void {
   invalidate();
 }
 
+let medalList = medalsScrollNew();
 let pauseState: PauseState = { kind: 'running' };
 function syncAvailability(): void {
   if (screen.at === 'revive') {
@@ -282,6 +284,7 @@ function syncAvailability(): void {
   }
   if (pageAway || landscape || surfaceLost) {
     resetGuard.cancel();
+    medalList = { ...medalList, drag: null };
     flag.resume();
     storyPointer = undefined;
     storyCards.cancel(performance.now());
@@ -820,7 +823,7 @@ const home = createHomeController({
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
 });
-function room(id: 'medals' | 'daily' | 'records'): Controller {
+function room(id: 'daily' | 'records'): Controller {
   const layout = SCREENS.find(item => item.id === id)!;
   const back = { ...layout, elements: layout.elements.filter(item => item.content === 'menu.back') };
   return {
@@ -896,7 +899,17 @@ const controllers: RouterState['controllers'] = {
       drawPreview(ctx, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2 + 20, look);
     },
   }),
-  medals: room('medals'), daily: room('daily'), records: room('records'),
+  medals: {
+    enter() { medalList = medalsScrollNew(); },
+    leave() { medalList = medalsScrollNew(); },
+    action: content => content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' },
+    draw(ctx) {
+      drawMedalsScreen(ctx, save, L, {
+        scroll: medalList.offset, backdrop: mountain, progress: id => medalProgress(save, id),
+      });
+    },
+  },
+  daily: room('daily'), records: room('records'),
   credits,
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
@@ -1391,12 +1404,28 @@ function tapRoute(x: number, y: number): void {
   route = !inspected && top(next.stack) === 'title' ? undefined : next;
 }
 
+canvas.addEventListener('wheel', event => {
+  if (!route || top(route.stack) !== 'medals' || landscape || pageAway || surfaceLost || event.ctrlKey) return;
+  const unit = event.deltaMode === 1 ? 36 : event.deltaMode === 2 ? 910 : VIEW.h / canvas.clientHeight;
+  medalList = scrollMedals(medalList, unit * event.deltaY);
+  event.preventDefault();
+  invalidate();
+}, { passive: false });
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (event.kind === 'down') void unlock(liveSfx);
   if (landscape || pageAway || surfaceLost) return;
   if (route && top(route.stack) === 'tribute') {
     if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveTribute();
     return;
+  }
+  if (route && top(route.stack) === 'medals') {
+    if (route.changedAt === undefined || performance.now() - route.changedAt < FADE_MS) return;
+    const next = medalsPointer(medalList, event);
+    if (next !== medalList) {
+      medalList = next;
+      invalidate();
+      return;
+    }
   }
   if (route && top(route.stack) === 'flag') {
     if (event.kind === 'down' && event.x >= 0 && event.x <= VIEW.w && event.y >= 0 && event.y <= VIEW.h) leaveFlag();
@@ -1493,6 +1522,18 @@ addEventListener('keydown', (e) => {
       const count = homeItems.length;
       homeFocus = homeFocus < 0 ? (back ? count - 1 : 0) : (homeFocus + (back ? -1 : 1) + count) % count;
       e.preventDefault();
+      invalidate();
+      return;
+    }
+  }
+  if (route && top(route.stack) === 'medals' && !landscape && !pageAway && !surfaceLost &&
+      !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const motions: Record<string, number> = {
+      ArrowDown: 130, ArrowUp: -130, PageDown: 910, PageUp: -910, Home: -MEDALS_SCROLL_MAX, End: MEDALS_SCROLL_MAX,
+    };
+    if (Object.hasOwn(motions, e.key)) {
+      e.preventDefault();
+      medalList = scrollMedals(medalList, motions[e.key]!);
       invalidate();
       return;
     }
