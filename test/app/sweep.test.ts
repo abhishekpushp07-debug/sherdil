@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { botWith } from '../../src/core/bot.ts';
+import { cardOdds } from '../../tools/card-odds.ts';
 import { spread, failures, parseArgs, diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
@@ -133,4 +134,13 @@ test('sweep spread: the difference is weapons minus saathi', () => {
     [{ id: 1, winShare: .25, seconds: -20, marked: false }]);
   assert.equal(spread([primary, { ...second, wins: 0 }])[0]?.marked, true);
   assert.equal(spread([{ ...primary, wins: 2 }, { ...second, wins: 2 }])[0]?.marked, false);
+});
+
+test('card odds: the same seed gives the same counts', () => {
+  const shares = cardOdds(10, 250, 1999);
+  assert.deepEqual(shares, cardOdds(10, 250, 1999));
+  assert.ok(Object.keys(shares).length > 3);
+  for (const share of Object.values(shares)) assert.ok(share >= 0 && share <= 1);
+  assert.deepEqual(cardOdds(1, 4), { 'weapon:insas': 1, heal: 1 });
+  assert.throws(() => cardOdds(1, 0), /positive integer/);
 });
