@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Sense
@@ -75,6 +76,9 @@ class Trial(val world: World) {
 
     /** The soldier hits these foes on these ticks, in the stage where he always fires. */
     val shots = mutableListOf<Pair<Long, Long>>()
+
+    /** Events that other rules raise while the shots fall. */
+    val others = mutableListOf<Pair<Long, Event>>()
     private val noticed = mutableListOf<Noticed>()
     val log = mutableListOf<Pair<Long, Event>>()
     val squads get() = Squads.of(world)
@@ -87,14 +91,19 @@ class Trial(val world: World) {
         .withSquads(FakeMinds)
         .with(Stage.FIRE) { world ->
             for ((tick, foe) in shots) if (tick == world.tick) shootAt(world, world.soldier, Weapon.INSAS, world.foe(foe)!!, chance = 1.0)
+            for ((tick, event) in others) if (tick == world.tick) world.events += event
         }
 
     fun member(foe: Long) = squads.all.firstNotNullOf { squad -> squad.members.find { it.id == foe } }
 
     fun alarm(foe: Long) = FakeMinds.heads(world)[foe]
 
-    /** The senses keep this to themselves, so the test writes it past them. */
-    fun saw(foe: Long, tick: Long) = Sense::class.java.getDeclaredField("lastSeenTick").apply { isAccessible = true }.set(sense(foe), tick)
+    /** The senses keep these two to themselves, so the test writes past them. */
+    fun saw(foe: Long, tick: Long) = remember(foe, "lastSeenTick", tick)
+    fun heard(foe: Long, x: Double, y: Double, tick: Long) = remember(foe, "heard", Heard(Vec2(x, y), tick, radius = 60.0, blur = 15.0))
+
+    private fun remember(foe: Long, field: String, value: Any) =
+        Sense::class.java.getDeclaredField(field).apply { isAccessible = true }.set(sense(foe), value)
 
     fun sense(foe: Long): Sense = Senses.of(world)[foe]
 
