@@ -158,6 +158,7 @@ class LossTest {
         assertEquals(north, westFirst.play(yard()).fatalHit)
     }
 
+    // Provisional: shootAt can still kill a fallen man again. Once every round goes through applyHit it cannot.
     @Test
     fun `Loss · a round into a man who has already fallen is not the cause`() {
         val world = rules {
@@ -537,5 +538,63 @@ class LossTest {
             .with(Stage.AI) { if (it.tick == 5L) it.soldier.hp = 0.0 }
             .play(yard())
         assertEquals(Loss(5, listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
+    }
+
+    @Test
+    fun `Loss · a round through a wall never blames open ground or a reload`() {
+        val hut = listOf(
+            Shape.Box(27.5, 27.5, 0.2, 5.0), Shape.Box(32.3, 27.5, 0.2, 5.0),
+            Shape.Box(27.5, 27.5, 5.0, 0.2), Shape.Box(27.5, 32.3, 5.0, 0.2),
+        )
+        val wall = listOf(Shape.Box(28.3, 25.0, 0.2, 10.0))
+        for (walls in listOf(hut, wall)) {
+            fun world() = yard().also { world -> walls.forEach { world.addCover(CoverKind.HUT_WALL, it) } }
+            fun shot(tick: Long, reloading: Boolean) = rules {}
+                .with(Stage.INPUT) { if (reloading) it.soldier.action = Action.Reload(ReloadStage.MID, 40) }
+                .with(Stage.AI) { if (it.tick == tick) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }
+                .play(world(), ticks = tick.toInt() + 1)
+            assertNull(shot(100, reloading = false).fall.reason)
+            assertNull(shot(100, reloading = true).fall.reason)
+        }
+    }
+
+    @Test
+    fun `Loss · a wall that broke before the round no longer shelters, and one that broke after did`() {
+        fun reason(breakFirst: Boolean): Reason? {
+            val world = yard()
+            val wall = world.addCover(CoverKind.HUT_WALL, Shape.Box(28.3, 25.0, 0.2, 10.0))
+            return rules {}.with(Stage.AI) {
+                if (it.tick == 100L) {
+                    if (breakFirst) damageCover(it, wall, 500.0)
+                    it.soldier.hp = 10.0
+                    it.shootSoldier(WEST)
+                    damageCover(it, wall, 500.0)
+                }
+            }.play(world, ticks = 101).fall.reason
+        }
+        assertEquals(Reason.OPEN_GROUND, reason(breakFirst = true))
+        assertNull(reason(breakFirst = false))
+    }
+
+    @Test
+    fun `Loss · a khukri after a long time in the open has no reason`() {
+        val world = rules {}
+            .with(Stage.AI) { if (it.tick == 100L) it.kill(Cause.BLADE, WEST, Weapon.KHUKRI, from = Vec2(29.0, 30.0)) }
+            .play(yard(), ticks = 101)
+        assertEquals(Cause.BLADE, world.fatalHit!!.cause)
+        assertNull(world.fall.reason)
+    }
+
+    @Test
+    fun `Loss · the screen does not hear that a hidden man shot past the cover`() {
+        fun report(wall: Boolean): LossReport {
+            val world = yard().duckBehind()
+            if (wall) world.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 25.0, 0.3, 10.0))
+            return rules { it.soldier.hp = 10.0; it.shootSoldier(WEST) }.play(world).also {
+                assertEquals(Reason.EXPOSED_SIDE, it.fall.reason)
+            }.lossReport(0.0)!!
+        }
+        assertEquals(Reason.EXPOSED_SIDE, report(wall = false).reason)
+        assertNull(report(wall = true).reason)
     }
 }

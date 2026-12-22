@@ -10,12 +10,14 @@ import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 
 /** The building the soldier defends, as the mission sees it. */
@@ -78,7 +80,7 @@ data class Loss(val tick: Long, val causes: List<LossCause>) {
 /** Null while the run goes on, and when it was won or lost for a reason that is not listed here. */
 val World.loss: Loss? get() = (parts[PART] as LossWatch?)?.loss
 
-/** Add it after every rule that can end the run. It explains a loss and never decides one. */
+/** Add it last, after every rule of SENSES and every rule that can end the run. It explains a loss and never decides one. */
 fun Rules.withLossRecord(post: (World) -> Post?): Rules = Stage.entries
     .fold(this) { rules, stage -> rules.with(stage) { it.watch.checkAlive(it) } }
     .with(Stage.SENSES) { it.watch.look(it) }
@@ -107,7 +109,7 @@ private class LossWatch : Part {
 
     // These three are taken again on every tick before anyone fires, because cover can break and men can fall or leave
     // later in it. Copies and fingerprints leave out everything that lasts one tick.
-    var near = emptyList<Cover>()
+    var cover = emptyList<Cover>()
     var foes = emptyList<Foe>()
     var visible = emptyList<Long>()
 
@@ -116,10 +118,10 @@ private class LossWatch : Part {
     }
 
     fun look(world: World) {
-        near = world.cover.filter { distance(nearestPoint(it.shape, world.soldier.pos), world.soldier.pos) <= COVER_REACH }
+        cover = world.cover.toList()
         foes = world.foes.toList()
         visible = world.visible.toList()
-        openTicks = if (near.isEmpty()) openTicks + 1 else 0
+        openTicks = if (cover.none { it.inReachOf(world.soldier) }) openTicks + 1 else 0
     }
 
     override fun copy() = LossWatch().also {
@@ -161,13 +163,18 @@ private fun soldierFell(world: World): LossCause.SoldierFell {
     return LossCause.SoldierFell(soldier.pos, hit, reason)
 }
 
+private fun Cover.inReachOf(soldier: Soldier) = distance(nearestPoint(shape, soldier.pos), soldier.pos) <= COVER_REACH
+
 private fun bulletReason(world: World, hit: FatalHit, before: List<Event>): Reason? {
     val soldier = world.soldier
-    val cover = world.watch.near.filter { Event.CoverBroken(it.id) !in before }
+    val cover = world.watch.cover.filter { Event.CoverBroken(it.id) !in before }
+    val near = cover.filter { it.inReachOf(soldier) }
+    // Any piece on the line counts, whatever its height, so a wall he stood behind is never called open ground.
+    val inTheOpen = near.isEmpty() && cover.none { crossing(hit.origin, soldier.pos, it.shape) != null }
     return when {
-        soldier.ducked && cover.isNotEmpty() && cover.none { insideArc(it.shape, soldier.pos, hit.origin) } -> Reason.EXPOSED_SIDE
-        cover.isEmpty() && reloading(world, after = world.events.drop(before.size)) -> Reason.RELOADING_IN_THE_OPEN
-        world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
+        soldier.ducked && near.isNotEmpty() && near.none { insideArc(it.shape, soldier.pos, hit.origin) } -> Reason.EXPOSED_SIDE
+        inTheOpen && reloading(world, after = world.events.drop(before.size)) -> Reason.RELOADING_IN_THE_OPEN
+        inTheOpen && world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         else -> null
     }
 }

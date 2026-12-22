@@ -15,6 +15,10 @@ data class LossReport(val loss: Loss, val viewHeading: Double) {
     /** What hurt him, or null when nothing recorded says so. */
     val cause: Cause? get() = hit?.cause
 
+    /** What he could do differently, as far as the screen may say. An exposed side would point at a hidden man. */
+    val reason: Reason? get() =
+        (loss.primary as? LossCause.SoldierFell)?.reason?.takeUnless { it == Reason.EXPOSED_SIDE && hit?.seen == false }
+
     /** Null when the soldier could not see him, because the screen must not give a hidden man away. */
     val shooter: Shooter? get() {
         val kind = hit?.takeIf { it.seen }?.kind ?: return null
