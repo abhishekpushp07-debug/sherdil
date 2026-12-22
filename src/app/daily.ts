@@ -1,5 +1,5 @@
 import rewards from '../../design/daily.json' with { type: 'json' };
-import type { Save } from './save.ts';
+import { addCoins, type Save } from './save.ts';
 
 export const DAILY_COINS: readonly number[] = Object.freeze(
   [...rewards].sort((a, b) => a.day - b.day).map(({ coins }) => coins),
@@ -29,4 +29,23 @@ export function statusFor(daily: DailyProgress, today: string): DailyStatus {
   }
   const day = nextDay(daily);
   return { kind: 'ready', day, coins: coinsForDay(day) };
+}
+
+type PaidClaim = { kind: 'paid'; save: Save; day: number; coins: number };
+type RefusedClaim = { kind: 'refused'; save: Save; status: DailyStatus };
+export type DailyClaim = PaidClaim | RefusedClaim;
+
+export function claim(save: Save, today: string): DailyClaim {
+  const status = statusFor(save.daily, today);
+  if (status.kind !== 'ready') return { kind: 'refused', save, status };
+
+  const claims = save.daily.claims + 1;
+  const { day, coins } = status;
+  const credited = addCoins(save, coins);
+  if (credited === save || !Number.isSafeInteger(claims)) return { kind: 'refused', save, status };
+
+  return {
+    kind: 'paid', day, coins,
+    save: { ...credited, daily: { ...save.daily, lastDay: today, streakDay: day, claims } },
+  };
 }

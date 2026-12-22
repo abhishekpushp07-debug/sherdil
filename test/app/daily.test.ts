@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
+import { claim, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
+import { newSave } from '../../src/app/save.ts';
 import { todayIst } from '../../src/platform/clock.ts';
 
 test('daily table: seven days, 100 up to 700', () => {
@@ -50,4 +51,27 @@ test('daily back: an earlier date is refused', () => {
   assert.deepEqual(statusFor(daily, '2026-11-30'), { kind: 'clockBack', lastDay: '2026-12-01' });
   assert.deepEqual(statusFor(daily, '2026-12-01'), { kind: 'claimed', day: 6 });
   assert.deepEqual(statusFor(daily, '2026-12-02'), { kind: 'ready', day: 7, coins: 700 });
+});
+
+test('daily claim: day 1 adds 100 coins', () => {
+  const save = { ...newSave(), coins: 35 };
+  const before = structuredClone(save);
+  const today = '2026-12-22';
+  const result = claim(save, today);
+  assert.equal(result.kind, 'paid');
+  if (result.kind !== 'paid') assert.fail('Claim was refused');
+  assert.equal(result.day, 1);
+  assert.equal(result.coins, 100);
+  assert.deepEqual(result.save, {
+    ...before, coins: 135, daily: { lastDay: today, streakDay: 1, claims: 1 },
+  });
+  assert.notEqual(result.save, save);
+  assert.notEqual(result.save.daily, save.daily);
+  assert.deepEqual(save, before);
+
+  const full = { ...save, coins: Number.MAX_SAFE_INTEGER };
+  const blocked = claim(full, today);
+  assert.equal(blocked.kind, 'refused');
+  assert.equal(blocked.save, full);
+  assert.equal(full.daily.lastDay, null);
 });
