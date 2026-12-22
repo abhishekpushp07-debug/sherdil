@@ -3,6 +3,7 @@ import type { GameEvent, Vec, World } from '../../core/types.ts';
 import type { SoldierLook } from '../draw.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
 import type { TravelPose } from './soldier-motion.ts';
+import { playerHeading } from './player-turn.ts';
 import { muzzleFlash } from './soldier-rifle.ts';
 import { soldierArmour } from './soldier-armour.ts';
 import { makePlayerSoldier } from './soldier.ts';
@@ -28,9 +29,11 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
   function place(
     tick: number, pos: Vec, face: number, cd: number, carrying = false,
     travelGait = false, turnMode: 'travel' | 'aim' = 'travel', lookout?: 'quiet' | 'fire', brace = 0,
+    player?: World,
   ): boolean {
     // A loss or revival can change the stance without advancing simulation time.
     if (tick === last && (gait?.brace ?? 0) === brace) return last === lastFire;
+    if (tick < last) reset();
     const braced = brace === 1;
     if (braced) {
       run = travelSpeed = 0;
@@ -47,9 +50,11 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     if (!braced && cd > 0.1 && cd > cooldown) lastFire = tick;
     const since = (tick - lastFire) * DT;
     const recoil = Math.max(0, 1 - since / 0.16);
-    const direction = travelGait && turnMode === 'travel' && moving && since > 0.35 ? Math.atan2(dz, dx) : face;
-    const turn = yaw(direction) - root.rotation.y;
-    root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (elapsed && !braced ? Math.min(1, 20 * elapsed) : 1);
+    if (!player || braced) {
+      const direction = travelGait && turnMode === 'travel' && moving && since > .35 ? Math.atan2(dz, dx) : face;
+      const turn = yaw(direction) - root.rotation.y;
+      root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (elapsed && !braced ? Math.min(1, 20 * elapsed) : 1);
+    }
     root.position.set(x, 0, z);
     const response = Math.min(1, elapsed * 14);
     run += (speed - run) * response;
@@ -64,6 +69,9 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
         gait.cycleLength = 0.48 + 2.55 * run;
         gait.phase = (gait.phase + distance / gait.cycleLength) % 1;
       }
+      if (player && !braced) {
+        root.rotation.y = playerHeading(player, gait, root.rotation.y, elapsed, since, moving, travelX, travelZ);
+      } else gait.twist = 0;
       const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
       gait.x = cos * travelX - sin * travelZ;
       gait.z = sin * travelX + cos * travelZ;
@@ -111,14 +119,15 @@ export function playerView(reducedMotion = false, look?: SoldierLook) {
     }
     return active;
   }
-  function update({ m, p, tick, events, status, revived, safe }: World, closeView = false): void {
+  function update(world: World, closeView = false): void {
+    const { m, p, tick, events, status, revived, safe } = world;
     equip(p.passives);
     follow(camera, p.pos, m.id === 1 && !reducedMotion ? tick : undefined, closeView);
     const lookout = m.id === 1 ? (!reducedMotion && shot(p, events) ? 'fire' : 'quiet') : undefined;
     // Rise during the first half-second of the three-second protection window.
     const brace = status === 'lost' && p.hp <= 0 ? 1
       : revived && !reducedMotion && safe > 2.5 ? (safe - 2.5) * 2 : 0;
-    const recoilStart = player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout, brace);
+    const recoilStart = player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout, brace, world);
     // Use the first recoil tick even when the shell has already consumed the fire event.
     if (flash) flash.visible = recoilStart && status === 'playing';
   }

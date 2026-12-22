@@ -11,7 +11,7 @@ function smooth(value: number) {
 
 export type TravelPose = {
   phase: number; cycleLength: number; stance: number; x: number; z: number; blend: number;
-  reducedMotion?: boolean; watch?: number; brace?: number;
+  reducedMotion?: boolean; watch?: number; brace?: number; twist?: number;
 };
 
 // Glance across the pass, settle, then make a shorter check the other way.
@@ -127,6 +127,7 @@ export function movement(r: Rig) {
   const { hips, chest, head, limbs, rifle } = r;
   const rifleY = rifle.position.y, shoulderY = limbs[0]!.upperArm.position.y;
   const axis = new Vector3(1, 0, 0), mount = new Quaternion();
+  const up = new Vector3(0,1,0);
   return function pose(timeSeconds: number, runAmount: number, recoil: number, carrying: boolean, travel?: TravelPose) {
     const run = unit(runAmount), kick = unit(recoil);
     const phase = travel ? travel.phase * (2 * Math.PI) : timeSeconds * (2 * Math.PI / 0.54);
@@ -225,5 +226,8 @@ export function movement(r: Rig) {
       rifle.quaternion.premultiply(mount);
       for (const { upperArm } of limbs) upperArm.quaternion.premultiply(mount);
     }
+    // Turn the complete, solved shoulder assembly about the vertical axis.
+    // The planted legs remain in the travel frame under the hips.
+    if (travel?.twist) chest.quaternion.premultiply(mount.setFromAxisAngle(up, travel.twist));
   };
 }
