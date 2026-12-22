@@ -16,7 +16,7 @@ class HeaderTest {
     fun `Header · a save says which run, step and rules it came from`() {
         val header = records().opened(saved).header
 
-        assertEquals(1, header.format)
+        assertEquals(2, header.format)
         assertEquals(9, header.rules)
         assertEquals("range", header.scenario)
         assertEquals(41, header.attempt)

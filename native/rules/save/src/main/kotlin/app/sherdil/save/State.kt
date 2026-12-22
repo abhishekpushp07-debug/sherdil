@@ -31,11 +31,12 @@ import app.sherdil.rules.World
 import app.sherdil.rules.moment
 import app.sherdil.rules.resumeAt
 
-// Each writer stands above its reader. Change them together, give the record a new format, and add a step to MIGRATIONS.
+// Each writer stands above its reader. Change them together and add a step to MIGRATIONS, which makes a new format.
 
 /** The seed, the tick and the difficulty are in the header, and only a run that is still being played is saved. */
 internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
     flag(world.options.autoReload)
+    flag(world.options.autoSidearm)
     val moment = world.moment
     int(moment.random)
     input(moment.lastControls)
@@ -53,7 +54,7 @@ internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
 }
 
 internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, PartCodec<*>>): World {
-    val options = Options(header.difficulty, autoReload = flag())
+    val options = Options(header.difficulty, autoReload = flag(), autoSidearm = flag())
     val moment = Moment(header.tick, int(), input())
     val scenario = place.scenario
     val world = World(

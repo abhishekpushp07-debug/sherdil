@@ -86,7 +86,7 @@ class Records(
         if (header.rules > rules) return Reading.TooNew("Rules ${header.rules} are newer than $rules")
         val place = place(header.scenario) ?: return Reading.Unsupported("There is no scenario ${header.scenario}")
         if (header.content != place.scenario.content) return Reading.ScenarioChanged(header)
-        val world = SaveReader(envelope.payload).world(header, place, codecs)
+        val world = SaveReader(migrate(envelope.format, envelope.payload)).world(header, place, codecs)
         world.requirePlayable()
         return Reading.Opened(header, world)
     }
@@ -97,6 +97,5 @@ class Records(
 
         /** "SHRD" */
         private const val MAGIC = 0x53485244
-        private const val FORMAT = 1
     }
 }

@@ -8,7 +8,7 @@ import kotlin.test.assertIs
 import kotlin.test.fail
 
 class ChecksumTest {
-    private val live = busyWorld()
+    private val live = fullWorld()
     private val saved = records().save(live)
 
     @Test

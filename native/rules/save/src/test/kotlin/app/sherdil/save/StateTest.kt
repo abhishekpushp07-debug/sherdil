@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 class StateTest {
     @Test
     fun `State · a world comes back exactly as it was saved`() {
-        val world = busyWorld()
+        val world = fullWorld()
         val opened = records().opened(records().save(world)).world
 
         assertSameWorld(world, opened)

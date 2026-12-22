@@ -102,7 +102,7 @@ class PlayableTest {
 
     @Test
     fun `Playable · whatever is changed in a record, it is refused or can be played on`() {
-        val saved = records.save(busyWorld())
+        val saved = records.save(fullWorld())
         var opened = 0
         assertTimeoutPreemptively(Duration.ofSeconds(60)) {
             for (at in HEADER_AT until saved.size - CHECKSUM_BYTES) for (flip in listOf(0x01, 0x40, 0x80, 0xff)) {
