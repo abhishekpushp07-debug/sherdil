@@ -3,12 +3,12 @@ package app.sherdil.ai.n027
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 
-/** What each level multiplies. From design2/difficulty.json. */
-internal enum class LevelRow(val enemyDamage: Double, val reaction: Double, val skill: Double, val numbers: Double) {
-    RANGROOT(0.35, 1.4, 0.8, 0.8),
-    JAWAN(0.5, 1.0, 1.0, 1.0),
-    COMMANDO(0.7, 0.8, 1.15, 1.15),
-    SHERDIL(0.9, 0.65, 1.25, 1.25),
+/** What each level multiplies here. From design2/difficulty.json. The rules own its damage, because they apply it. */
+internal enum class LevelRow(val reaction: Double, val skill: Double, val numbers: Double) {
+    RANGROOT(1.4, 0.8, 0.8),
+    JAWAN(1.0, 1.0, 1.0),
+    COMMANDO(0.8, 1.15, 1.15),
+    SHERDIL(0.65, 1.25, 1.25),
 }
 
 internal val Difficulty.row get() = LevelRow.entries[ordinal]
@@ -29,12 +29,12 @@ private enum class KindRow(val react: Double, val skill: Double) {
     BHAARI(1.0, 0.5),
 }
 
-/** Seconds before a foe's first shot, his skill, and the share of a weapon's damage that reaches the soldier. */
-data class Tuned(val react: Double, val skill: Double, val damage: Double)
+/** Seconds before a foe's first shot, and his skill. */
+data class Tuned(val react: Double, val skill: Double)
 
 private val TUNED = KindRow.entries.map { kind ->
-    LevelRow.entries.map { level -> Tuned(kind.react * level.reaction, kind.skill * level.skill, level.enemyDamage) }
+    LevelRow.entries.map { level -> Tuned(kind.react * level.reaction, kind.skill * level.skill) }
 }
 
-/** The only place where the level changes a foe. */
+/** The only place where the level changes how a foe fights. */
 fun tuned(kind: FoeKind, difficulty: Difficulty): Tuned = TUNED[kind.ordinal][difficulty.ordinal]
