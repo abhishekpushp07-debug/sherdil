@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DEAD, FULL, LEASH, STICK_OFF, releaseAll, stickDown, stickEvent, stickMove, stickUp, stickVector,
+  DEAD, FULL, LEASH, STICK_OFF, releaseAll, stickDown, stickDownUnless, stickEvent, stickMove, stickUp, stickVector,
   type Stick, type StickEvent,
 } from '../../src/app/stick.ts';
 
@@ -129,4 +129,15 @@ test('stick: synthetic gesture ends clean', () => {
     { mx: -0.5, my: 0 }, { mx: -0.5, my: 0 }, { mx: -0.5, my: 0 }, { mx: 0, my: 0 },
   ]);
   assert.equal(final, STICK_OFF);
+});
+
+test('stick: a tap on a HUD button does nothing', () => {
+  const blocked = [{ x: 640, y: 100, w: 60, h: 60 }];
+  const down: StickEvent = { kind: 'down', id: 1, x: 670, y: 130 };
+  assert.equal(stickDownUnless(STICK_OFF, down, blocked), STICK_OFF);
+
+  const outside = stickDownUnless(STICK_OFF, { ...down, x: 600 }, blocked);
+  assert.equal(outside.kind, 'on');
+  const crossing = stickMove(outside, down.id, down.x, down.y);
+  assert.deepEqual(stickVector(crossing), { mx: 1, my: 0 });
 });

@@ -1,4 +1,4 @@
-import type { Input } from '../core/types.ts';
+import type { Input, Rect } from '../core/types.ts';
 
 /** A pointer stick whose positions use the game's logical coordinate system. */
 export type Stick =
@@ -20,6 +20,13 @@ export const LEASH = 90;
 export function stickDown(stick: Stick, id: number, x: number, y: number): Stick {
   if (stick.kind === 'on') return stick;
   return { kind: 'on', id, ox: x, oy: y, x, y };
+}
+
+export function stickDownUnless(stick: Stick, event: StickEvent, blocked: readonly Rect[]): Stick {
+  if (event.kind !== 'down') return stick;
+  const { id, x, y } = event;
+  if (blocked.some(({ x: left, y: top, w, h }) => x >= left && x <= left + w && y >= top && y <= top + h)) return stick;
+  return stickDown(stick, id, x, y);
 }
 
 export function stickMove(stick: Stick, id: number, x: number, y: number): Stick {
