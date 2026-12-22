@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.02 [SOL] [T1] Add newSave with safe starting values
 - [x] P016.03 [SOL] [T1] Validate the shape, language and switches
 - [x] P016.04 [SOL] [T1] Validate coins, endless best and other numbers
-- [ ] P016.05 [SOL] [T1] Validate the stars and best records
+- [x] P016.05 [SOL] [T1] Validate the stars and best records
 - [ ] P016.06 [SOL] [T1] Validate totals and per-enemy kill counts
 - [ ] P016.07 [SOL] [T1] Validate owned items and what is worn
 - [ ] P016.08 [SOL] [T1] Validate medals, daily claim and seen list

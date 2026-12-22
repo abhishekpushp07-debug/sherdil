@@ -170,5 +170,16 @@ export function validate(raw: unknown, nowIso: string): Save {
   if (nonNegative(raw.endlessBest)) save.endlessBest = raw.endlessBest;
   if (nonNegative(raw.coins)) save.coins = Math.floor(raw.coins);
   if (nonNegative(raw.cloudVersion)) save.cloudVersion = Math.floor(raw.cloudVersion);
+
+  if (record(raw.stars)) for (const [key, stars] of Object.entries(raw.stars)) {
+    const id = Number(key);
+    if (!missionId(key) || id > 21 || !finiteNumber(stars)) continue;
+    save.stars[id] = Math.min(3, Math.max(0, Math.floor(stars)));
+  }
+  if (record(raw.best)) for (const [key, run] of Object.entries(raw.best)) {
+    if (!missionId(key) || !record(run)) continue;
+    const { seconds: time, kills } = run;
+    if (nonNegative(time) && nonNegative(kills)) save.best[Number(key)] = { seconds: time, kills };
+  }
   return save;
 }

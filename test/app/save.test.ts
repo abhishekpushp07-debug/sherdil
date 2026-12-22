@@ -55,6 +55,24 @@ test('save validate: numbers', () => {
   for (const birthYear of [1900, 2100]) assert.equal(validate({ birthYear }, repairTime).birthYear, birthYear);
 });
 
+test('save validate: records', () => {
+  const first = { seconds: 12.5, kills: 6 };
+  const stars = { 1: 2, 2: 9, 3: -1, 4: 2.9, 5: NaN, 6: '3', 21: 1, 22: 3, word: 2, '01': 3 };
+  const best = {
+    1: first,
+    2: { seconds: '10', kills: 5 },
+    3: { seconds: 10, kills: -1 },
+    4: { seconds: Infinity, kills: 1 },
+    5: { seconds: 0, kills: 0 },
+    22: { seconds: 40, kills: 8 },
+    word: { seconds: 10, kills: 1 },
+  };
+  const save = validate({ stars, best }, repairTime);
+  assert.deepEqual(save.stars, { 1: 2, 2: 3, 3: 0, 4: 2, 21: 1 });
+  assert.deepEqual(save.best, { 1: first, 5: best[5], 22: best[22] });
+  assert.notEqual(save.best[1], first);
+});
+
 test('new profiles never share mutable progress, inventory or settings', () => {
   const a = newSave(), b = newSave();
   const untouched = structuredClone(b);
