@@ -10,3 +10,16 @@ export function top(stack: Stack): ScreenId {
 export function push(stack: Stack, id: ScreenId): Stack {
   return top(stack) === id ? [...stack] : [...stack, id];
 }
+
+export function pop(stack: Stack): Stack {
+  const [first, ...rest] = stack;
+  rest.pop();
+  return [first, ...rest];
+}
+
+export function replace(stack: Stack, id: ScreenId): Stack {
+  if (stack.length === 1) return [id];
+  const [first, ...rest] = stack;
+  rest.pop();
+  return [first, ...rest, id];
+}
