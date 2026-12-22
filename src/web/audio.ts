@@ -1,5 +1,5 @@
 // WebAudio is optional. The game does not depend on an audio device.
-import { saathiSound } from '../audio/sfx.ts';
+import { pickupSound, saathiSound } from '../audio/sfx.ts';
 import type { GameEvent } from '../core/types.ts';
 import type { FootSurface } from '../render/valley/tracks.ts';
 import { isFieldSound, makeFieldBuffer, type FieldSound } from './field-sound.ts';
@@ -10,6 +10,10 @@ export const SFX: Readonly<Record<string, Tone>> = {
   fire_lmg: { wave: 'square', from: 380, to: 110, secs: 0.09, gain: 0.06 },
   medal: { wave: 'triangle', from: 659, to: 1319, secs: 0.6, gain: 0.2 },
   star: { wave: 'triangle', from: 660, to: 1320, secs: 0.25, gain: 0.18 },
+  gussa: { wave: 'sawtooth', from: 110, to: 440, secs: 0.5, gain: 0.2 },
+  tiranga: { wave: 'sine', from: 523, to: 1047, secs: 0.9, gain: 0.2 },
+  plane: { wave: 'sawtooth', from: 90, to: 240, secs: 1, gain: 0.15 },
+  josh: { wave: 'sine', from: 880, to: 1100, secs: 0.04, gain: 0.03 },
   pickup: { wave: 'sine', from: 660, to: 990, secs: 0.12, gain: 0.12 },
   locked: { wave: 'square', from: 160, to: 120, secs: 0.12, gain: 0.08 },
   tap: { wave: 'sine', from: 500, to: 700, secs: 0.05, gain: 0.08 },
@@ -51,6 +55,7 @@ let activation = 0;
 let unlockAttempted = false;
 let gestureResume: Promise<void> | undefined;
 let windMode: WindMode | null = null;
+const lastPickup = new Map<string, number>();
 const lastSaathi = new Map<SaathiSound, number>();
 const lastPlayed = new Map<FieldSound, number>();
 
@@ -313,7 +318,8 @@ export function stopFootsteps(): void {
 export function playEvents(events: readonly GameEvent[], nowMs: number): void {
   if (!soundOn) return;
   for (const event of events) {
-    const kind = event.type;
+    // Resolve first so roshni and a scripted flare share one field voice.
+    const kind = event.type === 'pickup' ? pickupSound(event.kind) : event.type;
     if (isFieldSound(kind)) {
       if (event.type === 'fire' && (event.weapon === 'bayonet' || event.weapon === 'sniper')) continue;
       if (kind === 'kill' && nowMs - (lastPlayed.get('fire') ?? -Infinity) < 40) continue;
@@ -322,7 +328,10 @@ export function playEvents(events: readonly GameEvent[], nowMs: number): void {
       const name = saathiSound(event.kind);
       if (!name || nowMs - (lastSaathi.get(name) ?? -Infinity) < SAATHI_SPACING[name]) continue;
       if (emit(SFX[name]!, false, 0.6)) lastSaathi.set(name, nowMs);
-    } else if (kind === 'pickup' || kind === 'levelup' || kind === 'end') {
+    } else if (event.type === 'pickup') {
+      const spacing = kind === 'pickup' ? 1000 / 6 : kind === 'josh' ? 1000 / 12 : 1000;
+      if (nowMs - (lastPickup.get(kind) ?? -Infinity) >= spacing && emit(SFX[kind]!)) lastPickup.set(kind, nowMs);
+    } else if (kind === 'levelup' || kind === 'end') {
       const tone = SFX[kind];
       if (tone) emit(tone);
     }
