@@ -26,6 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P081.27 [SOL] [T1] Verify the mission journal uses the final tracked run
 - [x] P081.22 [SOL] [T1] Compute progress for each medal bar
 - [x] P081.26 [SOL] [T1] Localize all medal names and conditions
+- [x] P081.28 [SOL] [T1] Keep the three medal translations in the offline design export
 - [ ] P081.23 [SOL] [T5] Draw the two-column medal grid
 - [ ] P081.24 [SOL] [T5] Draw medal icons by code
 - [ ] P081.25 [SOL] [T2] Phase gate: confirm phase 81 is complete
@@ -270,5 +271,14 @@ Read:   src/core/data/medal-strings.ts, src/core/data/strings.ts, test/app/medal
 Change: src/core/data/medal-strings.ts, src/core/data/strings.ts, test/app/medals-screen.test.ts
 Do:     Add one name and one condition for each medal and verify the text table.
 Check:  npm run test:one -- "medals screen: all medal words"
+Expect: All checks pass
+If stuck: Keep the same indicators in both game views.
+
+### P081.28  Keep the three medal translations in the offline design export   [SOL] [T1]
+Goal:   Keep localized medals available in exported data.
+Read:   design/data.json
+Change: design/data.json
+Do:     Check that each translation matches its authored row.
+Check:  npm run validate
 Expect: All checks pass
 If stuck: Keep the same indicators in both game views.
