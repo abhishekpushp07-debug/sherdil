@@ -49,4 +49,21 @@ class NoiseTest {
         Rules.BASE.play(still, 60)
         assertEquals(emptyList(), still.events.filterIsInstance<Event.Step>())
     }
+
+    @Test
+    fun `Noise · every other action has a radius`() {
+        val (quiet, kicked, least, most, glass, blast) =
+            numbers("""door opened quietly (\d+), kicked (\d+); container (\d+) to (\d+); glass (\d+); blast (\d+)""")
+        assertEquals(
+            // The last four come from the S011 cards, because the design page has no number for them.
+            mapOf(
+                Sound.BLAST to blast, Sound.QUIET_DOOR to quiet, Sound.KICKED_DOOR to kicked, Sound.GLASS to glass,
+                Sound.STONE to 12.0, Sound.RELOAD to 5.0, Sound.ROLL to 14.0, Sound.PICKUP to 8.0,
+            ),
+            Sound.entries.associateWith { it.radius },
+        )
+        assertEquals(listOf(least, least, 11.0, most, most), listOf(0.0, 8.0, 11.0, 15.0, 40.0).map(::containerRadius))
+    }
 }
+
+private operator fun <T> List<T>.component6() = this[5]
