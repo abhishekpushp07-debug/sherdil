@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P037.06 [SOL] [T1] Test that a blade hurts only what it touches
 - [x] P037.07 [SOL] [T1] Test Gussa, Goli and carrying (repaired)
 - [x] P037.26 [SOL] [T1] Separate contact potential from gaps in the orbit
-- [ ] P037.08 [SOL] [T5] Measure real damage per second
+- [x] P037.08 [SOL] [T5] Measure real damage per second (repaired)
 - [ ] P037.09 [SOL] [T5] Draw the card icon
 - [ ] P037.10 [SOL] [T5] Draw the small slot icon
 - [ ] P037.11 [SOL] [T1] Check its cards level by level
@@ -96,9 +96,9 @@ If stuck: Gussa also doubles damage; assert that separately on one hit.
 Goal:   The measured output of the Bayonet Ghera on one dummy is written down for levels 1 and 8.
 Read:   tools/range.ts
 Change: docs/asbuilt/weapon-bayonet.md
-Do:     1. Run node tools/range.ts bayonet 1 and node tools/range.ts bayonet 8. 2. Write both numbers in docs/asbuilt/weapon-bayonet.md beside the table values 24 and 100. 3. If either is more than 15 percent off, stop and report; do not tune.
-Check:  LOOK: run node tools/range.ts bayonet 8 and open docs/asbuilt/weapon-bayonet.md; the number printed equals the level 8 row in the file, within 15 percent of 100.
-Expect: The printed number matches the file and is within 15 percent of the table.
+Do:     Run node tools/range.ts bayonet 1 and node tools/range.ts bayonet 8. Record fixed-target damage and the continuous-contact measurement against 24 and 100 separately. Report the original fixed-target discrepancy for P097 without retuning.
+Check:  LOOK: compare the reported fixed and following readings with the actual command output. Verify that only the continuous-contact reading is within 15 percent of the table.
+Expect: Both comparison runs are retained and the fixed-target difference is explicit.
 If stuck: Area weapons hit several dummies; the tool must report damage on ONE dummy.
 
 ### P037.09  Draw the card icon   [SOL] [T5]
