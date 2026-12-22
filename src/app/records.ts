@@ -184,3 +184,12 @@ export async function loadBoard(
   } catch { /* A rejected transport is equivalent to an offline result. */ }
   return fallback(storage, query, 'none');
 }
+
+export function newChoices(): Record<BoardTab, BoardChoice> {
+  return { time: BOARD_CHOICES.time[0]!, kills: BOARD_CHOICES.kills[0]!, endless: 'week', stars: 0 };
+}
+
+export function step(tab: BoardTab, choice: BoardChoice, direction: 1 | -1): BoardChoice {
+  const choices = BOARD_CHOICES[tab], index = choices.indexOf(choice);
+  return choices[index < 0 ? 0 : (index + direction + choices.length) % choices.length]!;
+}

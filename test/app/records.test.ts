@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { memoryStorage } from '../../src/platform/storage.ts';
 import { offlineNet, scriptedNet } from '../../src/platform/net.ts';
-import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, readCache, writeCache } from '../../src/app/records.ts';
+import { BOARD_CHOICES, BOARD_TABS, boardQuery, formatBoardTime, formatKills, formatValue, loadBoard, newChoices, readCache, step, writeCache } from '../../src/app/records.ts';
 import { campaignRecords, endlessRecords, formatPlayTime, killBreakdown, lifetimeRecords } from '../../src/app/records.ts';
 import { migrate, newSave } from '../../src/app/save.ts';
 import { ENDLESS, MISSIONS } from '../../src/core/data/missions.ts';
@@ -218,4 +218,20 @@ test('records offline: a failed net call shows the cached list', async () => {
   const denied = { ...store, get(): never { throw new Error('denied'); } };
   assert.equal((await loadBoard(query, down, denied, 555)).source, 'none');
   assert.deepEqual(readCache(store, query), { rows, time: 123 });
+});
+
+test('records picker: next wraps to the first mission', () => {
+  const choices = newChoices();
+  assert.deepEqual(choices, { time: 2, kills: 1, endless: 'week', stars: 0 });
+  choices.time = step('time', choices.time, -1);
+  assert.equal(choices.time, 20);
+  assert.equal(step('time', choices.time, 1), 2);
+  choices.kills = step('kills', choices.kills, 1);
+  assert.equal(choices.kills, 5);
+  assert.equal(step('kills', 5, -1), 1);
+  choices.endless = step('endless', choices.endless, 1);
+  assert.equal(step('endless', choices.endless, 1), 'week');
+  choices.stars = step('stars', 0, -1);
+  assert.deepEqual(choices, { time: 20, kills: 5, endless: 'all', stars: 0 });
+  assert.equal(newChoices().time, 2);
 });
