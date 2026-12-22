@@ -40,7 +40,6 @@ export type Recipe = Readonly<{
 
 type RecipeRow = Recipe & Readonly<{ name: SfxName; when: string }>;
 
-// The current mixer still imports only the mapping functions above.
 const rows = design as readonly RecipeRow[];
 export const SFX_NAMES: readonly SfxName[] = /* @__PURE__ */ (() => Object.freeze(rows.map(row => row.name)))();
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = /* @__PURE__ */ (() =>
@@ -115,7 +114,13 @@ export function playRecipe(context: BaseAudioContext, recipe: Recipe, volume = 1
 
 type ContextTarget = 'running' | 'suspended';
 
+// An optional output lets the field reuse its compressor, samples and pooled voices.
+// The stand-alone listener and headless checks synthesize directly from the table.
+export type Accent = 0 | 1 | 2 | 'timber';
+type Voice = (name: SfxName, volume: number, accent?: Accent) => boolean;
+
 export type SfxState = {
+  readonly render: Voice | null;
   readonly makeContext: () => AudioContext | null;
   context: AudioContext | null;
   attempted: boolean;
@@ -127,8 +132,8 @@ export type SfxState = {
   sfx: number;
 };
 
-export function sfxNew(makeContext: () => AudioContext | null): SfxState {
-  return { makeContext, context: null, attempted: false, hidden: false, unlocked: false, transition: null,
+export function sfxNew(makeContext: () => AudioContext | null, render: Voice | null = null): SfxState {
+  return { makeContext, render, context: null, attempted: false, hidden: false, unlocked: false, transition: null,
     times: {}, master: 1, sfx: 1 };
 }
 
@@ -188,7 +193,7 @@ function isSfxName(name: string): name is SfxName {
 }
 
 export function play(
-  state: SfxState, name: string, nowMs: number, position?: Readonly<Vec>, listener?: Readonly<Vec>,
+  state: SfxState, name: string, nowMs: number, position?: Readonly<Vec>, listener?: Readonly<Vec>, accent?: Accent,
 ): boolean {
   if (state.hidden || !isSfxName(name)) return false;
   const attenuation = position && listener ? loudness(Math.hypot(position.x - listener.x, position.y - listener.y)) : 1;
@@ -199,7 +204,8 @@ export function play(
   const context = getContext(state);
   if (!context || context.state !== 'running') return false;
   try {
-    if (!playRecipe(context, RECIPES[name], volume)) return false;
+    const started = state.render ? state.render(name, volume, accent) : playRecipe(context, RECIPES[name], volume);
+    if (!started) return false;
     state.times = limit.times;
     return true;
   } catch {
