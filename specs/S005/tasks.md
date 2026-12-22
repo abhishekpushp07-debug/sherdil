@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.29 [STD] [T1] Isolate movement events from live firing
 - [x] S005.19 [MAX] [T1] Measure hit rate and kill time
 - [x] S005.20 [MAX] [T1] Check the range against the design
-- [ ] S005.21 [MAX] [T2] Pass the check for every gun
+- [x] S005.21 [MAX] [T2] Pass the check for every gun
 - [ ] S005.22 [STD] [T1] Name fire controls in three languages
 - [ ] S005.23 [STD] [T1] Let the test player fight
 - [ ] S005.24 [STD] [T3] Re-record golden runs on purpose
