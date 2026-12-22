@@ -83,3 +83,11 @@ Each row reports the best p99 from three 60-second, 1,800-tick mission 1 runs wi
 | Top Wala | 200 | 0.470 | 2.865 | 2.865, 4.816, 7.826 | Four shots at peak. Two samples over budget. |
 | Drone | 200 | 0.423 | 2.484 | 8.279, 13.610, 16.066 then 3.449, 2.484, 3.983 | Peak shots 9. Second set after concurrent browser rendering eased. |
 | Boss Commander | 12 | 0.102 | 0.743 | 0.969, 0.743, 0.937 | The uncapped wave probe was interrupted. Direct fill restored 12 bosses, with 39 shots at peak. |
+
+## Campaign mission timings
+
+Three 1,200-second runs per mission on the cloud CPU. The clock covers 36,000 rules steps after warm-up, restarting each time a mission ends. The mean and peaks belong to the sample with the lowest p99. These figures exclude the bot, rendering and real phone timing.
+
+| Mission | Peak enemies | Peak shots | Mean ms | Best p99 ms | All p99 samples, ms |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 40 | 15 | 0.127 | 1.440 | 1.440, 3.171, 4.306 |
