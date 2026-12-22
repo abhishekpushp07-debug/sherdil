@@ -68,7 +68,7 @@ import campaignArt from '../../art/valley/missions.webp';
 import { briefingView } from '../render/missions.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import prologueArt from '../../art/valley/prologue.webp';
-import { drawReport, goalLabel } from './report.ts';
+import { drawEndlessStats, drawReport, endlessStats, goalLabel } from './report.ts';
 import { backPage, drawJournal, type Page } from './journal.ts';
 import { heartbeat, play, playEvents, setSound, setWind, unlockAudio } from './audio.ts';
 
@@ -78,7 +78,7 @@ const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
 type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
 type Guide = { at: 'guide'; page: number; from: BriefScreen | { at: 'paused' } };
-type ResultScreen = { at: 'result'; summary: ResultSummary; unlocked: Unlocks; outcome: Outcome | null; queue: readonly Unlock[] };
+type ResultScreen = { at: 'result'; stats?: ReturnType<typeof endlessStats>; summary: ResultSummary; unlocked: Unlocks; outcome: Outcome | null; queue: readonly Unlock[] };
 type Screen =
   | { at: 'title' } | { at: 'missions' }
   | BriefScreen | Guide | Journal
@@ -662,6 +662,7 @@ function draw(now: number): void {
       }
     } else {
       drawReport(c, result.summary, L, result.unlocked, campaign);
+      if (result.stats) drawEndlessStats(c, result.stats, L);
       button(L('result.again'), 70, 954, 580, 96, again);
       button(L('menu.home'), 70, 1120, 280, 94, toHome, '#294558');
       button(L('records.title'), 370, 1120, 280, 94, records, '#294558');
@@ -1068,6 +1069,7 @@ function finishRun(): void {
   persist();
   guidePending = false;
   screen = { at: 'result', summary, unlocked: newUnlocks(before, save), queue: settled.unlocked, outcome: report };
+  if (summary.kind === 'endless') screen.stats = endlessStats(world, payment.earned);
   recorder = null;
   world = null;
   buttons = [];

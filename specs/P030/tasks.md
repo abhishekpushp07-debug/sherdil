@@ -28,6 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.23 [SOL] [T1] Format large numbers with commas
 - [x] P030.27 [SOL] [T1] Use the same coin grouping in the home bar
 - [x] P030.24 [SOL] [T5] Use the number format on screens (repaired)
+- [x] P030.28 [SOL] [T1] Show the kill-only payout and top damage in Endless
 - [ ] P030.25 [SOL] [T2] Phase gate: converge phase 30
 
 ### P030.01  Pay coins for a win by stars   [SOL] [T1]
@@ -271,4 +272,13 @@ Change: src/app/home.ts, test/app/home.test.ts
 Do:     Format only the coin bar with the wallet formatter and assert the million boundary.
 Check:  npm run test:one -- "home bars: coins"
 Expect: Coin values show 1,234,567 on the home screen.
+If stuck: Keep the same indicators in both game views.
+
+### P030.28  Show the kill-only payout and top damage in Endless   [SOL] [T1]
+Goal:   Put earned coins and the damage breakdown on the separate Endless report.
+Read:   src/web/main.ts, src/web/report.ts
+Change: src/web/main.ts, src/web/report.ts
+Do:     Use the existing payment and ranked weapon totals without campaign stars or a double button.
+Check:  LOOK: npm run build and finish an Endless run with at least ten kills.
+Expect: Earn one coin per ten kills and show damage with no win or star bonus.
 If stuck: Keep the same indicators in both game views.
