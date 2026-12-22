@@ -80,7 +80,7 @@ test('sfx: no context and unknown name stay silent', () => {
   assert.equal(play(state, '__proto__', 0), false);
   assert.equal(play(state, 'not-a-recipe', 0), false);
   assert.equal(factories, 0);
-  assert.deepEqual(oscillators, []);
+  assert.equal(oscillators.length, 0);
   assert.equal(play(state, 'tap', 0), true);
   assert.equal(factories, 1);
   assert.equal(oscillators.length, 1);

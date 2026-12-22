@@ -44,7 +44,7 @@ type RecipeRow = Recipe & Readonly<{ name: SfxName; when: string }>;
 const rows = design as readonly RecipeRow[];
 export const SFX_NAMES: readonly SfxName[] = /* @__PURE__ */ (() => Object.freeze(rows.map(row => row.name)))();
 export const RECIPES: Readonly<Record<SfxName, Recipe>> = /* @__PURE__ */ (() =>
-  Object.freeze(Object.fromEntries(rows.map(row => [row.name, row]))) as Readonly<Record<SfxName, Recipe>>)();
+  Object.freeze(Object.fromEntries<Recipe>(rows.map(row => [row.name, row])) as Record<SfxName, Recipe>))();
 
 const noiseBuffers = /* @__PURE__ */ new WeakMap<BaseAudioContext, Map<number, AudioBuffer>>();
 
