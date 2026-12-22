@@ -1,5 +1,6 @@
 package app.sherdil.firstnight.loss
 
+import app.sherdil.rules.Action
 import app.sherdil.rules.Cover
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -44,7 +45,7 @@ data class FatalHit(val actor: Long, val kind: FoeKind?, val weapon: Weapon, val
 }
 
 /** What he could do differently. When several apply, the first one here is given. */
-enum class Reason { BLAST, EXPOSED_SIDE }
+enum class Reason { BLAST, EXPOSED_SIDE, RELOADING_IN_THE_OPEN }
 
 /** Everything that lost the run on its last tick, the most important first. It never changes. */
 data class Loss(val tick: Long, val causes: List<Cause>) {
@@ -115,7 +116,12 @@ private fun soldierFell(world: World): Cause.SoldierFell {
         kill.weapon.type == WeaponClass.LAUNCHER -> Reason.BLAST
         soldier.ducked && hit.origin != null && cover.isNotEmpty() &&
             cover.none { insideArc(it.shape, soldier.pos, hit.origin) } -> Reason.EXPOSED_SIDE
+        cover.isEmpty() && reloading(world, after = world.events.drop(end)) -> Reason.RELOADING_IN_THE_OPEN
         else -> null
     }
     return Cause.SoldierFell(soldier.pos, hit, reason)
 }
+
+/** His hands move on later in the same tick, so a reload that ended after the hit was still going when it landed. */
+private fun reloading(world: World, after: List<Event>) =
+    world.soldier.action is Action.Reload || after.any { it is Event.ReloadDone || it is Event.ReloadCancelled }

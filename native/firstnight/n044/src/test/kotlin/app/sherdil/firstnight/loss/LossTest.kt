@@ -1,16 +1,20 @@
 package app.sherdil.firstnight.loss
 
+import app.sherdil.rules.Action
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Part
+import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -371,5 +375,42 @@ class LossTest {
 
         assertNull(reasonFrom(50.0))
         assertEquals(Reason.EXPOSED_SIDE, reasonFrom(70.0))
+    }
+
+    /** He is hit in the open in the given stage of tick 3, with this many ticks of a reload left before that tick. */
+    private fun reasonWhileReloading(ticksLeft: Int?, stage: Stage, input: Input = Input(), weapon: Weapon = Weapon.INSAS): Reason? {
+        val world = yard()
+        world.soldier[Slot.LONG0] = world.newGun(weapon, rounds = 1)
+        world.soldier.ammo.add(Calibre.BORE12, 10)
+        val rules = rules {}
+            .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> Action.Reload(ReloadStage.MID, left) } }
+            .with(stage) { if (it.tick == 3L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
+        repeat(4) { rules.step(world, input.copy(holdFire = true)) }
+        return world.fall.reason
+    }
+
+    @Test
+    fun `Loss · reloading in the open is the reason only while the reload is still going`() {
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(40, Stage.AI))
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(40, Stage.DAMAGE))
+        assertNull(reasonWhileReloading(null, Stage.AI))
+        assertNull(reasonWhileReloading(1, Stage.DAMAGE), "The reload ended before the round landed")
+    }
+
+    @Test
+    fun `Loss · a reload that ends after the round landed on the same tick still counts`() {
+        val swap = Input(swap = Slot.SIDE)
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(1, Stage.AI))
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(40, Stage.AI, swap))
+        assertNull(reasonWhileReloading(40, Stage.DAMAGE, swap), "He gave the reload up before the round landed")
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(1, Stage.AI, weapon = Weapon.SHOTGUN))
+    }
+
+    @Test
+    fun `Loss · a reload beside cover was not in the open`() {
+        val world = yard().duckBehind()
+        world.soldier.stance = Stance.STAND
+        world.soldier.action = Action.Reload(ReloadStage.START, 60)
+        assertNull(rules { it.soldier.hp = 20.0; it.shootSoldier(WEST) }.play(world).fall.reason)
     }
 }
