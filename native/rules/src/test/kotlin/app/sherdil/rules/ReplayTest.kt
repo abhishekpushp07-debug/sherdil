@@ -179,6 +179,13 @@ class ReplayTest {
     }
 
     @Test
+    fun `Replay · a log refuses foes scaled for another level`() {
+        val log = InputLog(range.id, seed = 7, end = 30, options = Options(Difficulty.SHERDIL))
+        assertEquals(30, log.play(range.copy(level = Difficulty.SHERDIL), rules).tick)
+        assertFailsWith<IllegalArgumentException> { log.play(range.copy(level = Difficulty.RANGROOT), rules) }
+    }
+
+    @Test
     fun `Replay · swaps and reloads replay the same`() {
         // The dropped rifle is the first new thing in the world, so it gets the next free id both times.
         val rifle = range.world(seed = 7).nextId

@@ -74,4 +74,17 @@ class ScenarioTest {
             fine.copy(cover = listOf(ScenarioCover("cloth_wall", Shape.Circle(0.0, 0.0, 1.0), id = 9))).problems(),
         )
     }
+
+    @Test
+    fun `Scenario · foes scaled for one level never play on another`() {
+        for (scaled in Difficulty.entries) for (played in Difficulty.entries) {
+            val scenario = fine.copy(level = scaled)
+            if (scaled == played) {
+                assertEquals(fine.world(7, Options(played)).fingerprint(), scenario.world(7, Options(played)).fingerprint())
+            } else {
+                val refusal = assertFailsWith<IllegalArgumentException> { scenario.world(7, Options(played)) }
+                assertEquals("Scenario yard is scaled for $scaled, not $played", refusal.message)
+            }
+        }
+    }
 }

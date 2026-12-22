@@ -82,14 +82,14 @@ class DirectorTest {
         foes = List(extras) {
             val at = Vec2(it % 10 * 10.0 + 5.0, it / 10 * 10.0 + 5.0)
             ScenarioFoe(1L + it, FoeKind.BANDOOKCHI, at, Routine.Patrol(listOf(at, Vec2(at.x, at.y + 3.0))))
-        } + ScenarioFoe(INTEL, FoeKind.BANDOOKCHI, Vec2(20.0, 80.0)) +
+        } + ScenarioFoe(INTEL, FoeKind.BANDOOKCHI, Vec2(20.0, 80.0), always = true) +
             ScenarioFoe(902, FoeKind.RADIOWALA, Vec2(40.0, 80.0)) + ScenarioFoe(903, FoeKind.SARDAR, Vec2(60.0, 80.0)),
     )
 
     @Test
     fun `Director · enemy numbers scale by level`() {
         val named = setOf(INTEL, 902L, 903L)
-        fun Scenario.at(level: Difficulty, seed: Long = 7) = atLevel(seed, level, setOf(INTEL)).world(seed, Options(level))
+        fun Scenario.at(level: Difficulty, seed: Long = 7) = atLevel(seed, level).world(seed, Options(level))
         fun extras(count: Int) = Difficulty.entries.map { level -> camp(count).at(level).foes.count { it.id !in named } }
         assertEquals(listOf(16, 20, 23, 25), extras(20))
         assertEquals(listOf(8, 10, 12, 13), extras(10))
@@ -116,7 +116,9 @@ class DirectorTest {
         assertTrue(men.distinct().size > 5, "The seed chooses who stays")
         assertEquals(camp.world(7).fingerprint(), camp.at(Difficulty.JAWAN).fingerprint(), "The standard level changes nothing")
 
-        assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN, named = setOf(12_345L)) }
+        // Scaling twice would count the copies again, even for the same level.
+        for (level in Difficulty.entries) assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN).atLevel(7, level) }
+        assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN).world(7, Options(Difficulty.SHERDIL)) }
     }
 
     @Test
@@ -148,7 +150,7 @@ class DirectorTest {
         )
         val boxedIn = Vec2(10.0, 10.0)
         for (seed in 1L..20L) {
-            val world = scenario(boxedIn, Vec2(40.0, 30.0)).atLevel(seed, Difficulty.SHERDIL).world(seed)
+            val world = scenario(boxedIn, Vec2(40.0, 30.0)).atLevel(seed, Difficulty.SHERDIL).world(seed, Options(Difficulty.SHERDIL))
             assertEquals(3, world.foes.size)
             assertEquals(2.0, distance(Vec2(40.0, 30.0), world.foes.last().pos), 1e-9)
         }
