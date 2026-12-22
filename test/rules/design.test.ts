@@ -52,6 +52,7 @@ test('music map: m14', () => checkMissionMusic(14, 'raat'));
 test('music map: m15', () => checkMissionMusic(15, 'raat'));
 test('music map: m16', () => checkMissionMusic(16, 'sarhad'));
 test('music map: m17', () => checkMissionMusic(17, 'sarhad'));
+test('music map: m18', () => checkMissionMusic(18, 'raat'));
 
 function checkFire(id: string, kind: string) {
   const fire = effects.fire.find(row => row.id === id);
