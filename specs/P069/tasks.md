@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P069.01 [SOL] [T1] Check the mission record
+- [x] P069.01 [SOL] [T1] Check the mission record
 - [ ] P069.02 [SOL] [T1] Check the map is fair
 - [ ] P069.03 [SOL] [T1] Test the goal rule here
 - [ ] P069.04 [SOL] [T1] Test the weather here
