@@ -126,3 +126,16 @@ test('sfx: play drops the fifteenth shot in one second', () => {
 test('sfx: loudness falls after 500 px', () => {
   assert.deepEqual([0, 500, 850, 1200, 2000].map(loudness), [1, 1, 0.625, 0.25, 0.25]);
 });
+
+test('sfx: a far blast has lower gain', () => {
+  const { context, gains } = fakeAudio();
+  const state = sfxNew(() => context);
+  const listener = { x: 0, y: 0 };
+  assert.equal(play(state, 'boom', 0, { x: 300, y: 400 }, listener), true);
+  assert.equal(play(state, 'boom', 0, { x: 720, y: 960 }, listener), true);
+  assert.equal(play(state, 'boom', 0, { x: 720, y: 960 }), true);
+  assert.equal(play(state, 'tap', 0), true);
+  assert.deepEqual(gains.map(gain => gain.gain.calls[1]?.value), [
+    RECIPES.boom.gain, RECIPES.boom.gain * 0.25, RECIPES.boom.gain, RECIPES.tap.gain,
+  ]);
+});

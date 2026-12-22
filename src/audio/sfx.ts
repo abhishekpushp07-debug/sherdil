@@ -1,5 +1,5 @@
 import design from '../../design/sfx.json' with { type: 'json' };
-import type { PickupKind, SaathiKind } from '../core/types.ts';
+import type { PickupKind, SaathiKind, Vec } from '../core/types.ts';
 
 export function saathiSound(kind: SaathiKind): 'fire' | 'fire_lmg' | null {
   switch (kind) {
@@ -139,14 +139,17 @@ function isSfxName(name: string): name is SfxName {
   return Object.hasOwn(RECIPES, name);
 }
 
-export function play(state: SfxState, name: string, nowMs: number): boolean {
+export function play(
+  state: SfxState, name: string, nowMs: number, position?: Readonly<Vec>, listener?: Readonly<Vec>,
+): boolean {
   if (!isSfxName(name)) return false;
   const limit = allow(state.times, name, nowMs);
   if (!limit.allowed) return false;
   const context = getContext(state);
   if (!context || context.state !== 'running') return false;
   try {
-    if (!playRecipe(context, RECIPES[name])) return false;
+    const volume = position && listener ? loudness(Math.hypot(position.x - listener.x, position.y - listener.y)) : 1;
+    if (!playRecipe(context, RECIPES[name], volume)) return false;
     state.times = limit.times;
     return true;
   } catch {
