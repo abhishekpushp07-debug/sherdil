@@ -117,6 +117,7 @@ class Walker(val id: Long, private val build: Build = Build(), private val seed:
         val started = readTravel(body, moved, metres)
         val stepMetres = Steps.length(body.stance, gait)
         val steps = metres / stepMetres
+        phase += steps
         aim = aimOf(world, body)
         face()
         val target = strideOf(body.stance, gait)

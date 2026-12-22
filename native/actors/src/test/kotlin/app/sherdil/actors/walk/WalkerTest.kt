@@ -56,4 +56,28 @@ class WalkerTest {
     @Test fun `bones keep their length at every moment`() {
         for (gait in Gait.entries) assertTrue(film(field(), 60) { stick(gait) }.measure.boneError(still).value < 0.01, "$gait")
     }
+
+    @Test fun `the same walk gives the same share of a stride at every display rate`() {
+        val phases = listOf(24, 60, 144).map { rate ->
+            val clock = GameClock(Rules.BASE, field())
+            val walker = Walker(0)
+            walker.observe(clock.world)
+            for (frame in 0 until 2 * rate) {
+                clock.advance(2_000_000_000L * (frame + 1) / rate / 2 - 2_000_000_000L * frame / rate / 2, stick(Gait.WALK), walker::observe)
+                walker.sample(clock.fraction)
+            }
+            walker.phase to clock.world.soldier.pos.x - 20.0
+        }
+        assertEquals(1, phases.toSet().size, "$phases")
+        val (phase, metres) = phases[0]
+        assertEquals(Player.WALK, metres / 2, 0.01)
+        assertEquals(metres / Steps.length(Stance.STAND, Gait.WALK), phase, 1e-9)
+    }
+
+    @Test fun `a longer way in the same time is more of a stride`() {
+        val walk = film(field(), 30) { stick(Gait.WALK) }.phases.last()
+        val run = film(field(), 30) { stick(Gait.RUN) }.phases.last()
+        assertEquals(Player.RUN / 1.2 / (Player.WALK / 0.75), run / walk, 1e-9)
+        assertEquals(0.0, film(field(), 30) { Input() }.phases.last())
+    }
 }
