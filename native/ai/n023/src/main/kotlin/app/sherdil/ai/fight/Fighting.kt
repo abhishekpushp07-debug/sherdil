@@ -35,9 +35,12 @@ class Fighting private constructor() : Part {
     override fun digest(into: Digest) {}
 
     companion object {
-        fun of(world: World) = world.parts.getOrPut(PART) { Fighting() } as Fighting
+        /** For looking only. Before the first tick there is nothing to see, and looking must not change the world. */
+        fun of(world: World) = world.parts[PART] as Fighting? ?: Fighting()
+
+        internal fun attach(world: World) = world.parts.getOrPut(PART) { Fighting() } as Fighting
     }
 }
 
 /** Adds the fight. The caller says what each foe knows. */
-fun Rules.withFighting(knows: Knows): Rules = with(Stage.AI) { world -> Fighting.of(world) }
+fun Rules.withFighting(knows: Knows): Rules = with(Stage.AI) { world -> Fighting.attach(world) }
