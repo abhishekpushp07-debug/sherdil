@@ -50,9 +50,12 @@ test('brief: plan cache draws once', () => {
   assert.equal(made, 2);
 });
 
+test('m1: brief star goals', () => {
+  assert.deepEqual(starGoals(missionById(1)), [{ kind: 'win' }, { kind: 'kills', kills: 280 }, { kind: 'damage', maxDamage: 40 }]);
+});
+
 test('brief: star goals by mission kind', () => {
   const win = { kind: 'win' };
-  assert.deepEqual(starGoals(missionById(1)), [win, { kind: 'kills', kills: 280 }, { kind: 'damage', maxDamage: 40 }]);
   assert.deepEqual(starGoals(missionById(3)), [win, { kind: 'time', seconds: 180 }, { kind: 'damage', maxDamage: 50 }]);
   assert.deepEqual(starGoals(missionById(6)), [win, { kind: 'kills', kills: 350 }, { kind: 'damage', maxDamage: 45 }]);
 });
