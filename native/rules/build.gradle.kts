@@ -9,6 +9,7 @@ version = "0.1.0"
 
 dependencies {
     testImplementation(kotlin("test"))
+    testImplementation("com.google.code.gson:gson:2.11.0")
 }
 
 kotlin {
@@ -25,5 +26,8 @@ java {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("repo", rootDir.resolve("../..").canonicalPath)
+    inputs.dir("../../design2").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("../../docs/v2/ORDER.md").withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging.events("passed", "failed", "skipped")
 }
