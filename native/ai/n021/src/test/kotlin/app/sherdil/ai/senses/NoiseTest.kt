@@ -3,12 +3,16 @@ package app.sherdil.ai.senses
 import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
@@ -112,6 +116,69 @@ class NoiseTest {
         assertEquals(emptyList(), noises(world, 5))
         world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
         assertEquals(listOf(8L to roll), noises(world, 5))
+    }
+
+    private fun noise(at: Vec2, radius: Double, who: Long = 0) = Event.Noise(who, at, radius)
+
+    /** One tick in which only these things are heard. */
+    private fun World.hears(vararg sounds: Event) =
+        Rules.EMPTY.with(Stage.NOISE) { it.events += sounds }.with(Stage.END, ::hear).step(this, Input())
+
+    @Test
+    fun `Noise · heard memory keeps the noise spot`() {
+        val spot = Vec2(10.0, 10.0)
+        fun listener(metres: Double, change: Foe.(Sense) -> Unit = {}) =
+            duel(30.0).also { it.foes[0].pos = Vec2(10.0, 10.0 + metres); it.foes[0].change(it.sense) }
+
+        for ((metres, reaches) in listOf(70.0 to true, 80.0 to true, 80.1 to false, 90.0 to false)) {
+            val world = listener(metres)
+            world.hears(noise(spot, 80.0))
+            assertEquals(if (reaches) Heard(spot, 0, 80.0, 0.0) else null, world.sense.heard, "$metres m")
+        }
+
+        // The memory stays where the noise was while the soldier walks away. A footstep is remembered in the same way.
+        val world = listener(5.0)
+        world.hears(Event.Step(0, spot, Surface.GROUND, 6.0))
+        Rules.BASE.play(world, 30, Input(mx = 1.0))
+        assertEquals(Heard(spot, 0, 6.0, 0.0), world.sense.heard)
+
+        // Foes do not turn on each other's noise, not even on that of a man who has just died.
+        val friends = listener(5.0)
+        val friend = friends.addFoe(FoeKind.PEHREDAR, Vec2(12.0, 10.0))
+        friends.hears(noise(spot, 80.0, who = friend), noise(spot, 80.0, who = 3))
+        friends.foes[1].hp = 0.0
+        friends.hears(noise(spot, 80.0, who = friend))
+        assertEquals(null, friends.sense.heard)
+        // A noise that belongs to nobody here, such as a falling stone, still counts.
+        friends.hears(noise(spot, 80.0, who = 77))
+        assertEquals(spot, friends.sense.heard?.at)
+
+        for (change in listOf<Foe.(Sense) -> Unit>({ hp = 0.0 }, { surrendered = true })) {
+            val gone = listener(5.0, change)
+            gone.hears(noise(spot, 80.0))
+            assertEquals(null, gone.sense.heard)
+        }
+        for ((metres, reaches) in listOf(40.0 to true, 40.1 to false)) {
+            val asleep = listener(metres) { it.asleep = true }
+            asleep.hears(noise(spot, 80.0))
+            assertEquals(if (reaches) 80.0 else null, asleep.sense.heard?.radius, "Asleep at $metres m")
+        }
+    }
+
+    @Test
+    fun `Noise · the larger noise wins a tick and a later one replaces it`() {
+        val near = Vec2(50.0, 218.0)
+        val loud = noise(Vec2(50.0, 200.0), 80.0)
+        val quiet = noise(near, 14.0)
+        for (order in listOf(arrayOf(loud, quiet), arrayOf(quiet, loud), arrayOf(loud, noise(near, 80.0)))) {
+            val world = duel(30.0)
+            world.hears(*order)
+            assertEquals(Heard(loud.at, 0, 80.0, 0.0), world.sense.heard)
+            world.hears()
+            assertEquals(0L, world.sense.heard?.tick)
+            world.hears(quiet)
+            assertEquals(Heard(near, 2, 14.0, 0.0), world.sense.heard)
+        }
     }
 }
 
