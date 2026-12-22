@@ -2,15 +2,19 @@ package app.sherdil.save
 
 import app.sherdil.rules.Action
 import app.sherdil.rules.Aim
+import app.sherdil.rules.Armour
+import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.DropPack
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
@@ -22,9 +26,11 @@ import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Reserve
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Shelter
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Stack
 import app.sherdil.rules.StanceChange
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -63,7 +69,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
-    if (fromOlderRules) for (gun in world.guns) if (gun.mode !in gun.weapon.modes) gun.mode = gun.weapon.firstMode!!
+    if (fromOlderRules) world.fitToday()
     world.visible += list { long() }
     world.parts += list { part(codecs) }
     finish("The payload")
@@ -109,6 +115,15 @@ private fun SaveWriter.input(input: Input) {
     flag(input.reload)
     flag(input.drop)
     optional(input.take) { long(it) }
+    flag(input.tie)
+    flag(input.aad)
+    flag(input.blind)
+    flag(input.roll)
+    flag(input.climb)
+    optional(input.dropPack) {
+        text(it.itemId)
+        int(it.count)
+    }
 }
 
 private fun SaveReader.input() = Input(
@@ -123,6 +138,12 @@ private fun SaveReader.input() = Input(
     reload = flag(),
     drop = flag(),
     take = optional { long() },
+    tie = flag(),
+    aad = flag(),
+    blind = flag(),
+    roll = flag(),
+    climb = flag(),
+    dropPack = optional { DropPack(itemId = text(), count = int()) },
 )
 
 /** The facts a body is built with come first, and the ones that are set on it follow. */
@@ -130,13 +151,24 @@ private fun SaveWriter.body(body: Body) {
     double(body.heading)
     choice(body.stance)
     point(body.velocity)
+    optional(body.vest) { armour(it) }
+    optional(body.helmet) { armour(it) }
 }
 
 private fun SaveReader.body(body: Body) {
     body.heading = double()
     body.stance = choice(Stance.entries)
     body.velocity = point()
+    body.vest = optional { armour() }
+    body.helmet = optional { armour() }
 }
+
+private fun SaveWriter.armour(armour: Armour) {
+    choice(armour.level)
+    double(armour.left)
+}
+
+private fun SaveReader.armour() = Armour(level = choice(ArmourLevel.entries), left = double())
 
 /** The khukri's place never holds a gun. */
 private val GUN_SLOTS = Slot.entries - Slot.KHUKRI
@@ -158,9 +190,15 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     double(soldier.stride)
     flag(soldier.bumped)
     optional(soldier.action) { action(it) }
+    optional(soldier.shelter) { shelter(it) }
     choice(soldier.hand)
     for (slot in GUN_SLOTS) optional(soldier[slot]) { gun(it) }
     reserve(soldier.ammo)
+    int(soldier.pack)
+    list(soldier.bag) {
+        text(it.itemId)
+        int(it.count)
+    }
     aim(soldier.aim)
 }
 
@@ -175,9 +213,12 @@ private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), p
     it.stride = double()
     it.bumped = flag()
     it.action = optional { action() }
+    it.shelter = optional { shelter() }
     it.hand = choice(Slot.entries)
     for (slot in GUN_SLOTS) it[slot] = optional { gun() }
     reserve(it.ammo, fromOlderRules)
+    it.pack = int()
+    it.bag += list { Stack(itemId = text(), count = int()) }
     aim(it.aim)
 }
 
@@ -189,6 +230,7 @@ private fun SaveWriter.action(action: Action) {
         }
         is Action.Reload -> {
             text("reload")
+            long(action.gun)
             choice(action.stage)
         }
         is Action.Roll -> {
@@ -202,29 +244,57 @@ private fun SaveWriter.action(action: Action) {
 
 private fun SaveReader.action(): Action = when (val kind = text()) {
     "swap" -> Action.Swap(to = choice(Slot.entries), ticksLeft = int())
-    "reload" -> Action.Reload(stage = choice(ReloadStage.entries), ticksLeft = int())
+    "reload" -> Action.Reload(gun = long(), stage = choice(ReloadStage.entries), ticksLeft = int())
     "roll" -> Action.Roll(heading = double(), ticksLeft = int())
     "climb" -> Action.Climb(ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
 }
+
+private fun SaveWriter.shelter(shelter: Shelter) {
+    long(shelter.cover)
+    double(shelter.heading)
+    choice(shelter.guard)
+    int(shelter.ticks)
+    choice(shelter.before)
+    optional(shelter.mark) { long(it) }
+    int(shelter.side)
+    point(shelter.lean)
+}
+
+private fun SaveReader.shelter() = Shelter(
+    cover = long(),
+    heading = double(),
+    guard = choice(Guard.entries),
+    ticks = int(),
+    before = choice(Stance.entries),
+    mark = optional { long() },
+    side = int(),
+    lean = point(),
+)
 
 private fun SaveWriter.gun(gun: Gun) {
     long(gun.serial)
     choice(gun.weapon)
     int(gun.rounds)
     choice(gun.mode)
+    flag(gun.warned)
     double(gun.bloom)
     int(gun.bloomIdleTicks)
     double(gun.cooldown)
     int(gun.burstShots)
+    optional(gun.ammoType) { text(it) }
+    list(gun.attachments) { text(it) }
 }
 
 private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
     it.mode = choice(FireMode.entries)
+    it.warned = flag()
     it.bloom = double()
     it.bloomIdleTicks = int()
     it.cooldown = double()
     it.burstShots = int()
+    it.ammoType = optional { text() }
+    it.attachments = list { text() }
 }
 
 private fun SaveWriter.reserve(ammo: Reserve) = list(Calibre.entries) {
@@ -305,9 +375,11 @@ private fun SaveWriter.item(item: Item) {
     point(item.pos)
     int(item.count)
     optional(item.gun) { gun(it) }
+    optional(item.left) { double(it) }
 }
 
-private fun SaveReader.item() = Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() })
+private fun SaveReader.item() =
+    Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() }, left = optional { double() })
 
 /** Kind and shape are saved too, because a piece can be added during play. */
 private fun SaveWriter.cover(piece: Cover) {

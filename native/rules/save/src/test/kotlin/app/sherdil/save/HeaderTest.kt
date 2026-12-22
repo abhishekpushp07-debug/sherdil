@@ -1,10 +1,13 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Armour
+import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Options
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stack
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Zone
@@ -77,6 +80,25 @@ class HeaderTest {
 
         assertIs<Reading.Unsupported>(records().read(saved(RULES)))
         assertEquals(FireMode.BURST, records().opened(saved(RULES - 1)).world.soldier.gun?.mode)
+    }
+
+    @Test
+    fun `Header · armour and stacks from older rules come down to what is new and full today`() {
+        val world = played(ticks = 3).also {
+            it.soldier.vest = Armour(ArmourLevel.ONE, left = 500.0)
+            it.foes[0].helmet = Armour(ArmourLevel.TWO, left = 500.0)
+            it.addItem("vest2", Vec2(1.0, 1.0), left = 500.0)
+            it.soldier.bag += listOf(Stack("bandage", 9), Stack("no longer in the game", 1), Stack("frag", 2))
+        }
+        fun saved(rules: Int) = records(rules).write(bypass(world))
+
+        assertIs<Reading.Unsupported>(records().read(saved(RULES)))
+        val opened = records().opened(saved(RULES - 1)).world
+        assertEquals(120.0, opened.soldier.vest?.left)
+        assertEquals(150.0, opened.foes[0].helmet?.left)
+        assertEquals(170.0, opened.items.last().left)
+        assertEquals(listOf("bandage" to 5, "frag" to 2), opened.soldier.bag.map { it.itemId to it.count })
+        assertSameWorld(opened, records().opened(records().save(opened)).world)
     }
 
     @Test

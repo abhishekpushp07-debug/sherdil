@@ -13,7 +13,7 @@ import kotlin.test.fail
 
 /** The record takes these from the scenario or the run itself, and capture refuses a world where they differ. */
 private val FIXED = setOf(
-    "World.scenarioId", "World.size", "World.zones", "World.lamps", "World.weather", "World.terrain", "World.status",
+    "World.scenarioId", "World.size", "World.zones", "World.lamps", "World.weather", "World.terrain", "World.status", "World.death",
     // Always the same object as lastControls between two ticks, so the guard changes both together.
     "World.controls",
 )
@@ -33,14 +33,16 @@ fun assertPartIsSaved(codec: PartCodec<*>, part: Part, rebuilt: Set<String> = em
 }
 
 /** The same for the whole world. It is the test of State.kt, and other modules do not need it. */
-fun assertEveryFieldIsSaved(world: World, saveAndOpen: (World) -> World) = Guard(world, emptySet(), Examples(emptyList()), saveAndOpen).run(world)
+fun assertEveryFieldIsSaved(world: World, saveAndOpen: (World) -> World) =
+    // A bag holds only what the game knows by name.
+    Guard(world, emptySet(), Examples(samples = listOf("medkit")), saveAndOpen).run(world)
 
 /** The world that comes back from the bytes of a save. */
 fun Records.saveAndOpen(world: World): World = when (val captured = capture(world, attempt = 1, step = 1)) {
     is Captured.Refused -> throw NotPlayable(captured.reason)
     is Capture -> when (val reading = read(write(captured))) {
         is Reading.Opened -> reading.world
-        else -> fail("The save does not open: $reading")
+        else -> error("The save does not open: $reading")
     }
 }
 
@@ -53,24 +55,26 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
 
     /** Why nothing has been proved about a name yet. */
     private val doubts = LinkedHashMap<String, String>()
+    private val lost = LinkedHashMap<String, String>()
 
+    /** Reports every name at once, so that one run is enough to mend them all. */
     fun run(root: Any) {
-        check(start, "Something")
+        missing(start, "Something")?.let(::fail)
         assertNothingShared(world, world.copy(), rebuilt)
         visitObject(root)
         difference(start, describe(world, rebuilt))?.let { fail("The guard did not put everything back: $it") }
-        (doubts - proved).entries.firstOrNull()?.let { (name, why) ->
-            fail("Nothing proves that $name is saved: $why. Put two different values of it into the ${root.javaClass.simpleName} you passed")
+        val unproved = (doubts - proved - lost.keys).map { (name, why) ->
+            "Nothing proves that $name is saved: $why. Put two different values of it into the ${root.javaClass.simpleName} you passed"
         }
+        if (lost.isNotEmpty() || unproved.isNotEmpty()) fail((lost.values + unproved).joinToString("\n"))
     }
 
     /** Both the copy and the save must have what the world has now. */
-    private fun check(now: List<String>, name: String) {
-        difference(now, describe(copyOf(world), rebuilt))?.let { fail("$name is missing from the copy, so add it to copy(). $it") }
-        difference(now, describe(saveAndOpen(world), rebuilt))?.let {
-            val place = if ("world.parts[" in it) "the part's codec" else "State.kt"
-            fail("$name is not saved, so write and read it in $place. $it")
-        }
+    private fun missing(now: List<String>, name: String): String? {
+        difference(now, describe(copyOf(world), rebuilt))?.let { return "$name is missing from the copy, so add it to copy(). $it" }
+        val difference = difference(now, describe(saveAndOpen(world), rebuilt)) ?: return null
+        val place = if ("world.parts[" in difference) "the part's codec" else "State.kt"
+        return "$name is not saved, so write and read it in $place. $difference"
     }
 
     /** Set puts another value in the place where this one was found. */
@@ -120,12 +124,12 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
             try {
                 val changed = describe(world, rebuilt)
                 if (changed == start) continue
-                check(changed, name)
+                missing(changed, name)?.let { lost.putIfAbsent(name, it) }
                 proved += name
             } catch (refused: NotPlayable) {
                 doubts[name] = "every other value was refused, the last one because: ${refused.message}"
             } catch (broken: RuntimeException) {
-                fail("$name cannot be saved as ${if (isPlain(change)) change else change!!.javaClass.simpleName}: $broken", broken)
+                lost.putIfAbsent(name, "$name cannot be saved as ${if (isPlain(change)) change else change!!.javaClass.simpleName}: $broken")
             } finally {
                 undo()
             }
@@ -172,7 +176,7 @@ private class Examples(private val samples: List<Any>) {
         is Long -> listOf(value + 1, value - 1, value - 3)
         is Double -> listOf(value + 0.125, value - 0.125)
         is Float -> listOf(value + 0.125f, value - 0.125f)
-        is String -> listOf(value + "x")
+        is String -> samples.filterIsInstance<String>() + (value + "x")
         is Enum<*> -> value.declaringJavaClass.enumConstants.filter { it != value }
         else -> {
             val entries = entriesOf(value)

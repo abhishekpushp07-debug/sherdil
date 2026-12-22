@@ -4,6 +4,7 @@ import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Gun
+import app.sherdil.rules.ItemKind
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
@@ -14,6 +15,8 @@ import app.sherdil.rules.World
 import app.sherdil.rules.contains
 import app.sherdil.rules.fitsIn
 import app.sherdil.rules.isSolid
+import app.sherdil.rules.itemRow
+import app.sherdil.rules.length
 
 /** Nothing a man does with his hands or his body takes a minute. */
 private val WITHIN_A_MINUTE = 0..60 * TICKS_PER_SECOND
@@ -32,7 +35,7 @@ private const val MOST_ROUNDS = 1_000
 internal fun World.requirePlayable() {
     require(status == Status.PLAYING) { "The run is over" }
     require(options.difficulty != Difficulty.SHERDIL) { "Sherdil has no checkpoints" }
-    require(soldier.hp > 0.0) { "The soldier is dead" }
+    require(soldier.hp > 0.0 && death == null) { "The soldier is dead" }
     problem()?.let { throw IllegalArgumentException(it) }
     require(tick > 0) { "No tick is complete" }
     requireIds()
@@ -40,6 +43,7 @@ internal fun World.requirePlayable() {
     require(healthiest <= MOST_POINTS) { "Somebody has a health of $healthiest" }
     soldier.requirePlayable(tick)
     for (gun in guns) gun.requirePlayable()
+    for (item in items) require(item.left.let { it == null || it > 0.0 && it <= MOST_POINTS }) { "Item ${item.id} has ${item.left} left" }
     for (foe in foes) {
         require(foe.velocity.isFinite()) { "Foe ${foe.id} has an impossible speed" }
         val routine = foe.routine
@@ -55,11 +59,10 @@ internal val World.guns get() = Slot.entries.mapNotNull { soldier[it] } + items.
 
 /** An id that is given out twice would turn one thing into another. */
 private fun World.requireIds() {
-    val serials = guns.map { it.serial }
-    require(serials.size == serials.toSet().size) { "Two guns have the same serial" }
     val aim = soldier.aim
-    val used = foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + soldier.id + serials + visible +
-        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped)
+    val reload = soldier.action as? Action.Reload
+    val used = foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + guns.map { it.serial } + soldier.id + visible +
+        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped, soldier.shelter?.cover, soldier.shelter?.mark, reload?.gun)
     require(used.max() < nextId) { "The next id is $nextId, but ${used.max()} is still in use" }
 }
 
@@ -69,6 +72,16 @@ private fun Soldier.requirePlayable(now: Long) {
     require(stride in 0.0..LONGEST_STRIDE) { "His stride is $stride" }
     require(fullPushTick.let { it == null || it in 0..now }) { "The last full push was at $fullPushTick" }
     for (calibre in Calibre.entries) require(ammo[calibre] in 0..calibre.carry) { "He carries ${ammo[calibre]} rounds of $calibre" }
+    for (slot in Slot.entries) this[slot]?.let { require(slot.fits(it.weapon)) { "A ${it.weapon.id} does not fit $slot" } }
+    for (stack in bag) {
+        val row = itemRow(stack.itemId)
+        require(row != null && row.kind != ItemKind.WEAPON && row.calibre == null) { "A bag cannot hold ${stack.itemId}" }
+        require(stack.count in 1..row.stack) { "The bag holds ${stack.count} of ${stack.itemId}" }
+    }
+    shelter?.let {
+        require(it.heading.isFinite() && it.side in -1..1 && it.lean.length <= LONGEST_STRIDE) { "He cannot use cover like this: $it" }
+        requireTicks(it.ticks)
+    }
     val action = action
     require(action !is Action.Roll || action.heading.isFinite()) { "The roll has no heading" }
     for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)

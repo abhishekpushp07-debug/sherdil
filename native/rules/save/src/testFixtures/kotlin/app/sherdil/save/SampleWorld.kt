@@ -1,15 +1,19 @@
 package app.sherdil.save
 
 import app.sherdil.rules.Action
+import app.sherdil.rules.Armour
+import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.DropPack
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
@@ -20,9 +24,11 @@ import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Shelter
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stack
 import app.sherdil.rules.Stance
 import app.sherdil.rules.StanceChange
 import app.sherdil.rules.Surface
@@ -58,12 +64,17 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.sprintArmed = false
         it.stride = 0.375
         it.bumped = true
-        it.action = Action.Reload(ReloadStage.END, 2)
+        it.action = Action.Reload(gun = 21, ReloadStage.END, 2)
+        it.shelter = Shelter(14, heading = 0.5, Guard.PEEKING, ticks = 3, before = Stance.PRONE, mark = 5, side = -1, lean = Vec2(0.25, -0.125))
         it.hand = Slot.LONG1
         it[Slot.LONG0] = gun(20, Weapon.INSAS, rounds = 21, FireMode.SINGLE)
         it[Slot.LONG1] = gun(21, Weapon.LMG, rounds = 37, FireMode.AUTO)
         it[Slot.SIDE] = gun(22, Weapon.PISTOL, rounds = 11, FireMode.SINGLE)
         listOf(26, 90, 61, 5, 4, 3, 1).zip(Calibre.entries) { count, calibre -> it.ammo.add(calibre, count) }
+        it.pack = 2
+        it.bag += listOf(Stack("frag", 2), Stack("bandage", 3))
+        it.vest = Armour(ArmourLevel.TWO, left = 101.5)
+        it.helmet = Armour(ArmourLevel.ONE, left = 33.25)
         it.aim.target = 6
         it.aim.settle = 4
         it.aim.settledOn = 5
@@ -77,12 +88,23 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.velocity = Vec2(-1.5, 1.25)
         it.posture = Posture.PEEK
         it.aiming = true
+        it.vest = Armour(ArmourLevel.ONE, left = 50.5)
+        it.helmet = Armour(ArmourLevel.TWO, left = 60.25)
     }
-    val tired = Foe(5, FoeKind.DHAAVA, Vec2(33.0, 80.0), hp = 9.5, Routine.Stand).also { it.surrendered = true }
+    // His armour is broken, although his kind arrives in some.
+    val tired = Foe(5, FoeKind.BHAARI, Vec2(33.0, 80.0), hp = 9.5, Routine.Stand).also {
+        it.surrendered = true
+        it.vest = null
+        it.helmet = null
+    }
     val world = World(
         seed = 7_000_000_001, size = SAMPLE.size, soldier, nextId = 31, foes = listOf(watcher, tired),
         civilians = listOf(Civilian(9, Vec2(5.0, 6.0)), Civilian(8, Vec2(7.0, 8.0))),
-        items = listOf(Item(12, "ak", Vec2(33.0, 99.0), 1, gun(23, Weapon.AK, rounds = 4, FireMode.BURST)), Item(11, "bandage", Vec2(29.0, 98.0), 3)),
+        items = listOf(
+            Item(12, "ak", Vec2(33.0, 99.0), 1, gun(23, Weapon.AK, rounds = 4, FireMode.BURST)),
+            Item(11, "bandage", Vec2(29.0, 98.0), 3),
+            Item(10, "vest1", Vec2(28.0, 97.0), 1, left = 44.5),
+        ),
         cover = listOf(
             Cover(14, CoverKind.CRATE, Shape.Circle(20.0, 50.0, 0.5), hp = 40.5),
             Cover(13, CoverKind.HUT_WALL, Shape.Box(40.0, 60.0, 4.0, 0.25), hp = 100.5),
@@ -92,6 +114,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
     val input = Input(
         mx = 0.625, my = -0.5, sprint = true, stance = Stance.CROUCH, holdFire = false,
         tap = 7, mode = FireMode.AUTO, swap = Slot.SIDE, reload = true, drop = false, take = 12,
+        tie = true, aad = false, blind = true, roll = false, climb = true, dropPack = DropPack("bandage", 2),
     )
     world.resumeAt(Moment(tick = 120, random = -123_456_789, input))
     world.controls = world.lastControls
@@ -105,4 +128,7 @@ private fun gun(serial: Long, weapon: Weapon, rounds: Int, mode: FireMode) = Gun
     it.bloomIdleTicks = serial.toInt() - 10
     it.cooldown = serial / 16.0
     it.burstShots = 1
+    it.warned = true
+    it.ammoType = "ap"
+    it.attachments = listOf("att_reddot", "att_extmag")
 }

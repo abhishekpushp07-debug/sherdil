@@ -1,15 +1,19 @@
 package app.sherdil.save
 
 import app.sherdil.rules.Action
-import app.sherdil.rules.Calibre
+import app.sherdil.rules.Armour
+import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Rule
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Shelter
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Stack
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.StanceChange
@@ -38,7 +42,7 @@ class PlayableTest {
         "still in use" to { it.civilians += Civilian(it.nextId, Vec2(1.0, 1.0)) },
         "still in use" to { it.soldier.aim.target = it.nextId },
         "still in use" to { it.visible += it.nextId },
-        "same serial" to { it.items += Item(it.newGun(it.soldier.gun!!.weapon).serial, "insas", Vec2(1.0, 1.0), 1, it.soldier.gun!!.copy()) },
+        "used twice" to { it.items += Item(it.newGun(it.soldier.gun!!.weapon).serial, "insas", Vec2(1.0, 1.0), 1, it.soldier.gun!!.copy()) },
         "stamina" to { it.soldier.stamina = -1.0 },
         "stride" to { it.soldier.stride = 1e9 },
         "stride" to { it.soldier.stride = Double.NaN },
@@ -54,6 +58,14 @@ class PlayableTest {
         "speed" to { it.foes[0].velocity = Vec2(0.0, Double.NaN) },
         "rounds" to { it.soldier.gun!!.rounds = Int.MAX_VALUE },
         "rounds" to { it.soldier[Slot.SIDE]!!.rounds = -1 },
+        "not fit" to { it.addCover(CoverKind.FENCE, Shape.Circle(0.0, 0.0, 1.0)) },
+        "bag" to { it.soldier.bag += Stack("no such thing", 1) },
+        "bag" to { it.soldier.bag += Stack("bandage", 6) },
+        "use cover" to { it.soldier.shelter = Shelter(1, heading = 0.0, Guard.DUCKED, lean = Vec2(1e9, 0.0)) },
+        "ticks" to { it.soldier.shelter = Shelter(1, heading = 0.0, Guard.DUCKED, ticks = -1) },
+        "still in use" to { it.soldier.shelter = Shelter(it.nextId, heading = 0.0, Guard.DUCKED) },
+        "vest" to { it.soldier.vest = Armour(ArmourLevel.ONE, left = Double.NaN) },
+        "left" to { it.addItem("vest1", Vec2(1.0, 1.0), left = 0.0) },
         "bloom" to { it.soldier.gun!!.bloom = 1.5 },
         "cooldown" to { it.soldier.gun!!.cooldown = -1e9 },
         "burst" to { it.soldier.gun!!.burstShots = -1 },
