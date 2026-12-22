@@ -391,6 +391,13 @@ function pauseAction(action: PauseAction): void {
   focus = -1;
   buttons = [];
   if (action === 'resume') return resume();
+  if (action === 'restart' || action === 'no' || action === 'yes') {
+    const next = pauseStep(pauseState, action);
+    if (pauseState.kind === 'confirm' && next.kind === 'running') {
+      return start(world.m.id);
+    }
+    pauseState = next;
+  }
   if (action === 'leave') {
     recorder = null;
     world = null;
