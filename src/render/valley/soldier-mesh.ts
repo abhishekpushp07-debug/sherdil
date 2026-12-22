@@ -210,8 +210,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
 
   // Lathe a continuous shell around the local -Z axis. Rings can double
   // back over the lip of a lens. Only the two end poles have zero radius.
-  function lathe(bone: Bone, y: number, profile: readonly [number, number, number][], x = 0, optic = false) {
-    const count = detail ? 12 : 8;
+  function lathe(bone: Bone, y: number, profile: readonly [number, number, number][], x = 0, optic = false, count = detail ? 12 : 8) {
     let pole = true;
     for (let row = 0; row < profile.length; row++) {
       const [depth, radius, tint] = profile[row]!;

@@ -83,3 +83,14 @@ test('rifle finish: worn enamel is confined to the player receiver, barrel and h
     else assert.equal(ends+body,0);
   }
 });
+
+test('rifle finish: the leading end has a shaded recess inside a continuous rim', () => {
+  const {points,triangles} = firearm();
+  assert.ok(triangles<=22468);
+  const end = Math.min(...points.map(p=>p.z));
+  const lip = points.filter(p=>Math.abs(p.z-end)<.00001);
+  assert.ok(lip.length>=16);
+  const radii = new Set(lip.map(p=>Math.round(1000*Math.hypot(p.x,p.y))));
+  assert.deepEqual([...radii].sort((a,b)=>a-b),[11,20]);
+  assert.ok(points.some(p=>Math.hypot(p.x,p.y,p.z-end-.018)<.00001));
+});

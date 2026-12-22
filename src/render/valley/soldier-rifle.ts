@@ -53,7 +53,15 @@ export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }
   pad(b,stock,[0,0.006,-0.495],[0.061,0.06,0.222],true);
   pad(b,black,[0,-0.078,-0.336],[0.042,0.122,0.072]);
   tube(b,black,[0,-0.125,-0.336],[0,-0.201,-0.362],0.029);
-  tube(b,black,[0,0,muzzle+.062],[0,0,muzzle],0.02);
+  if (detail) {
+    // A dark recess and a rolled rim replace the flat black end cap.
+    // Reuse the faces from the thin vertical pressings below the receiver.
+    const end = -muzzle;
+    lathe(b,0,[
+      [end-.062,0,black], [end-.062,.016,black], [end-.055,.020,0x343637],
+      [end,.020,0x414343], [end,.011,0x171919], [end-.018,0,0x010103],
+    ],0,false,8);
+  } else tube(b,black,[0,0,muzzle+.062],[0,0,muzzle],0.02);
   pad(b,steel,[0,0.041,compact ? -.592 : -.666],[0.019,0.085,0.023]);
   pad(b,black,[0,0.055,-0.247],[0.034,0.033,0.107]);
   if (scope) {
@@ -80,7 +88,7 @@ export function weapon({ pad, tube, lathe, detail }: Tailor, { rifle: b, limbs }
       tube(b,ribs,[0,.006,z+.004],[0,.006,z-.004],.035,8);
     }
     for (const s of [-1,1]) {
-      for (let i = 0; i < 3; i++) tube(b,steel,[s*0.021,-0.06,-0.351+0.015*i],[s*0.021,-0.137,-0.351+0.015*i],0.003);
+      for (let i = 0; i < 3; i++) tube(b,steel,[s*0.021,-0.06,-0.351+0.015*i],[s*0.021,-0.137,-0.351+0.015*i],0.003,4);
       pad(b,black,[s*0.028,0.013,-0.299],[0.008,0.02,0.095]);
       tube(b,black,[s*0.024,0.009,-0.263],[s*0.045,0.009,-0.263],0.007);
     }
