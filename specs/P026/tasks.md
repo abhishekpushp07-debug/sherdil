@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.01 [SOL] [T1] Define the result view type
 - [x] P026.02 [SOL] [T1] Time the stars filling one by one
 - [x] P026.03 [SOL] [T1] Cue a rising tone for each new star
-- [ ] P026.04 [SOL] [T1] Draw the three stars
+- [x] P026.04 [SOL] [T1] Draw the three stars (repaired)
 - [ ] P026.05 [SOL] [T1] List the stats on a win
 - [ ] P026.06 [SOL] [T1] Add the stat label words
 - [ ] P026.07 [SOL] [T1] Count the coins up
@@ -58,7 +58,7 @@ If stuck: A slow frame can fill two stars at once, so return both cues.
 ### P026.04  Draw the three stars   [SOL] [T1]
 Goal:   A drawing function shows three star shapes, filled or empty, inside the stars panel.
 Read:   src/render/draw.ts, design/screens.json
-Change: src/render/result.ts, test/app/results.test.ts
+Change: src/render/result.ts, test/app/result-paint.test.ts
 Do:     1. Write the test "results: stars are drawn": a fake context shows three shapes, filled ones matching the count. 2. Add drawStars(ctx, box, filled) in src/render/result.ts, drawing three stars by code. 3. Use PAL from draw.ts; empty stars are outlines, filled stars are solid. 4. Take the box as an argument so no position is written inside.
 Check:  npm run test:one -- "results: stars are drawn"
 Expect: 1 pass, 0 fail

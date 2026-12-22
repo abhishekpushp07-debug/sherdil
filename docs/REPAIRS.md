@@ -138,3 +138,5 @@ P025.15 | missing file | was: src/app/pause.ts, test/app/pause.test.ts | now: sr
 P025.20 | missing file | was: src/app/pause.ts | now: src/app/pause-view.ts. The pause view owns its translated labels and inset toggle boxes.
 
 P025.21 | missing file | was: src/app/pause.ts, test/app/pause.test.ts | now: src/app/pause-time.ts, test/app/pause-time.test.ts. Keep countdown timing and the translated pause controls separate from the pure state machine.
+
+P026.04 | missing file | was: src/render/result.ts, test/app/results.test.ts | now: src/render/result.ts, test/app/result-paint.test.ts. Keep result actions, statistics, drawing and loss analysis independently testable.
