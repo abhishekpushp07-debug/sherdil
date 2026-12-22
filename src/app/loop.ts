@@ -9,3 +9,7 @@ export type Loop = {
 export function loopNew(): Loop {
   return { bank: 0, last: null, paused: false, speed: 1 };
 }
+
+export function loopFrame(loop: Loop, nowMs: number): { loop: Loop; ticks: number } {
+  return { loop: { ...loop, last: nowMs }, ticks: 0 };
+}
