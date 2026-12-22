@@ -525,4 +525,34 @@ class SightTest {
         assertEquals(listOf(false, false, true, false, false, false), open(world))
         assertEquals(listOf(false, false, false, false, false, true), open(before), "The copy keeps its own panels")
     }
+
+    @Test
+    fun `Los · a panel that is gone stays gone`() {
+        val from = Vec2(12.0, 10.0)
+        val to = Vec2(29.0, 10.0)
+        fun crate(x: Double) = Shape.Box(x, 8.0, 1.0, 4.0)
+        val world = field(piece(CoverKind.CRATE, crate(15.0), id = 1), piece(CoverKind.CRATE, crate(25.0), id = 2))
+        fun met(world: World) = bulletPath(world, from, CROUCH, to, CROUCH, 1).crossed.map { it.id }
+        assertEquals(listOf(1L, 2L), met(world))
+
+        damageCover(world, 1, 120.0)
+        assertEquals(listOf(2L), met(world))
+        val copy = world.copy()
+        // A rock far away comes and goes, and each time the grid sorts every piece again.
+        val rock = world.addCover(CoverKind.ROCK, Shape.Circle(50.0, 100.0, 1.0))
+        assertEquals(listOf(2L), met(world))
+        world.removeCover(rock)
+        assertEquals(listOf(2L), met(world))
+
+        damageCover(world, 2, 120.0)
+        repeat(2) { Rules.BASE.step(world, Input()) }
+        assertEquals(emptyList(), world.cover)
+        assertEquals(true to true, bothWays(world, from, CROUCH, to, CROUCH))
+        assertEquals(listOf(2L), met(copy), "The copy still has the panel it was made with")
+        assertEquals(120.0, copy.cover[0].hp)
+        // A new panel in the old place is another piece.
+        val fresh = world.addCover(CoverKind.CRATE, crate(15.0))
+        assertEquals(listOf(fresh), met(world))
+        assertTrue(fresh > 2)
+    }
 }
