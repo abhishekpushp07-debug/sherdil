@@ -208,3 +208,34 @@ test('stamina: heavy weapon and overload cost more', async () => {
     assert.equal(soldier.lockTicks, 45);
   }
 });
+
+test('stamina: swapping keeps movement costs', () => {
+  const scenario = { ...SCENARIOS.range(), cover: [], foes: [] };
+  const still = { ...NEUTRAL, holdFire: true };
+  const cases = [
+    { input: { ...still, mx: 1, sprint: true }, gait: 'sprint', rate: -12 },
+    { input: { ...still, mx: 0.4 }, gait: 'walk', rate: 14 },
+    { input: still, gait: 'still', rate: 14 },
+  ] as const;
+
+  for (const { input, gait, rate } of cases) {
+    const swap = createWorld2(scenario, 7);
+    const control = createWorld2(scenario, 7);
+    swap.soldier.stamina = 50;
+    control.soldier.stamina = 50;
+    const request = { ...input, swap: 'side' } as const;
+
+    for (let tick = 1; tick <= 12; tick++) {
+      step2(swap, request);
+      step2(control, input);
+      assert.equal(typeof swap.soldier.action === 'object', tick < 12);
+      assert.equal(swap.soldier.gait, gait);
+      assert.equal(control.soldier.gait, gait);
+      assert.deepEqual(swap.soldier.pos, control.soldier.pos);
+      assert.equal(swap.soldier.stamina, control.soldier.stamina, `${gait} at tick ${tick}`);
+      assert.ok(Math.abs((swap.soldier.stamina ?? NaN) - (50 + tick * rate / 30)) < 1e-10);
+    }
+    assert.equal(swap.soldier.hand, 'side');
+    assert.equal(control.soldier.hand, 'long0');
+  }
+});

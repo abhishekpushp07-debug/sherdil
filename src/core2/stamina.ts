@@ -30,10 +30,11 @@ export function spendRoll(soldier: Soldier): boolean {
 
 export function stamina({ soldier, events }: World2): void {
   const { gait, action = 'none', lockTicks = 0 } = soldier;
-  if (action === 'climb' || (action === 'none' && gait === 'sprint')) {
+  const usesGait = action === 'none' || (typeof action === 'object' && action.k === 'swap');
+  if (action === 'climb' || (usesGait && gait === 'sprint')) {
     const cost = action === 'climb' ? CLIMB_COST2 : PLAYER2.sprint_cost;
     spend(soldier, cost * DT2);
-  } else if (action === 'none' && (gait === 'still' || gait === 'walk' || gait === 'run')) {
+  } else if (usesGait && (gait === 'still' || gait === 'walk' || gait === 'run')) {
     const value = soldier.stamina ?? PLAYER2.stamina;
     soldier.stamina = Math.min(PLAYER2.stamina, value + PLAYER2.refill * DT2);
   }

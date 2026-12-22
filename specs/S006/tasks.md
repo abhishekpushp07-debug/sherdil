@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S006.07 [STD] [T1] Swap by weapon weight
 - [x] S006.30 [STD] [T1] Keep optional swap controls in replays
 - [x] S006.08 [STD] [T1] Swap weapons with one input
-- [ ] S006.31 [STD] [T1] Keep movement stamina active during a swap
+- [x] S006.31 [STD] [T1] Keep movement stamina active during a swap
 - [ ] S006.09 [STD] [T1] Keep the sidearm the fastest answer
 - [ ] S006.10 [MAX] [T1] Reload in three stages
 - [ ] S006.11 [STD] [T1] Cancel a reload cleanly
