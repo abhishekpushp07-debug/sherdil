@@ -1,6 +1,7 @@
 import { PASSIVES, SAATHI, WEAPONS } from '../core/data/arsenal.ts';
 import { must } from '../core/geom.ts';
 import type { Choice, PassiveId, Player, SaathiKind, WeaponId, World } from '../core/types.ts';
+import { numberText } from './format.ts';
 
 type Metric = 'damage' | 'wait' | 'count' | 'area' | 'pierce' | 'range' | 'guard' | 'maxhp' | 'regen' | 'heal' | 'power';
 
@@ -8,7 +9,7 @@ export type CardNumber = {
   key: `card.num.${Metric}`;
   from?: number;
   to: number;
-  unit?: '%' | 's';
+  unit?: '%' | 's' | '/s';
 };
 
 type CardTag = { kind: 'new' } | { kind: 'level'; level: number } | { kind: 'heal' };
@@ -57,7 +58,7 @@ function passiveNumber(id: PassiveId, player: Player, next: number): CardNumber 
     case 'helmet':
       return { key: 'card.num.maxhp', from: tenth(player.maxHp), to: tenth(player.maxHp + perLevel) };
     case 'dawai':
-      return { key: 'card.num.regen', from: tenth(perLevel * current), to: tenth(perLevel * next) };
+      return { key: 'card.num.regen', from: tenth(perLevel * current), to: tenth(perLevel * next), unit: '/s' };
   }
 }
 
@@ -71,7 +72,7 @@ function saathiNumbers(kind: SaathiKind, level: number): CardNumber[] {
     { key: 'card.num.wait', to: cooldown, unit: 's' },
     { key: 'card.num.range', to: range },
   ];
-  if (heal > 0) rows.push({ key: 'card.num.regen', to: heal * power / 100 });
+  if (heal > 0) rows.push({ key: 'card.num.regen', to: heal * power / 100, unit: '/s' });
   return rows;
 }
 
@@ -105,4 +106,9 @@ export function describe(choice: Choice, world: World): CardView {
         }],
       };
   }
+}
+
+export function numberLine(row: CardNumber, t: (key: string) => string): string {
+  const before = row.from === undefined ? '' : `${numberText(row.from)} → `;
+  return `${t(row.key)} ${before}${numberText(row.to)}${row.unit ?? ''}`;
 }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describe } from '../../src/app/cards.ts';
+import { describe, numberLine } from '../../src/app/cards.ts';
 import { MAX_SAATHI_LEVEL, MAX_WEAPON_LEVEL, PASSIVES, PASSIVE_IDS, SAATHI, SAATHI_ORDER, WEAPONS, WEAPON_IDS } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { tr } from '../../src/core/data/strings.ts';
 import { applyChoice } from '../../src/core/levelup.ts';
 import { createWorld } from '../../src/core/sim.ts';
 
@@ -71,7 +72,7 @@ test('cards: passive numbers for every level', () => {
   const expected = {
     jacket: { key: 'card.num.guard', values: [0, 8, 16, 24, 32, 40], unit: '%' },
     helmet: { key: 'card.num.maxhp', values: [117, 137, 157, 177, 197, 217] },
-    dawai: { key: 'card.num.regen', values: [0, 0.4, 0.8, 1.2, 1.6, 2] },
+    dawai: { key: 'card.num.regen', values: [0, 0.4, 0.8, 1.2, 1.6, 2], unit: '/s' },
   };
   for (const id of PASSIVE_IDS) {
     const { values, ...label } = expected[id];
@@ -96,7 +97,7 @@ test('cards: saathi numbers', () => {
         { key: 'card.num.wait', to: cooldown, unit: 's' },
         { key: 'card.num.range', to: range },
       ];
-      if (heal > 0) expected.push({ key: 'card.num.regen', to: heal * percent / 100 });
+      if (heal > 0) expected.push({ key: 'card.num.regen', to: heal * percent / 100, unit: '/s' });
       assert.deepEqual(describe({ kind: 'saathi', add, toLevel: level }, world).numbers, expected);
     }
     if (level < MAX_SAATHI_LEVEL) {
@@ -119,4 +120,12 @@ test('cards: heal stops at the maximum', () => {
     applyChoice(world, choice);
     assert.equal(world.p.hp, after);
   }
+});
+
+test('cards: number line reads old arrow new', () => {
+  const english = tr(2);
+  assert.equal(numberLine({ key: 'card.num.wait', from: 0.42, to: 0.39, unit: 's' }, english), 'Wait 0.42 → 0.39s');
+  assert.equal(numberLine({ key: 'card.num.guard', from: 0, to: 8, unit: '%' }, english), 'Block 0 → 8%');
+  assert.equal(numberLine({ key: 'card.num.regen', to: 1.2, unit: '/s' }, english), 'Recovery 1.2/s');
+  assert.equal(numberLine({ key: 'card.num.damage', to: 24.00 }, english), 'Damage 24');
 });

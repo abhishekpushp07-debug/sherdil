@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P024.06 [SOL] [T1] Add passive numbers to the card (repaired)
 - [x] P024.07 [SOL] [T1] Add saathi card numbers (repaired)
 - [x] P024.08 [SOL] [T1] Add the heal card numbers (repaired)
-- [ ] P024.09 [SOL] [T1] Turn a number row into text
+- [x] P024.09 [SOL] [T1] Turn a number row into text (repaired)
 - [ ] P024.10 [SOL] [T5] Draw icons for weapons
 - [ ] P024.11 [SOL] [T5] Draw icons for passives and saathi
 - [ ] P024.12 [SOL] [T1] Keep the card boxes from the design
@@ -103,7 +103,7 @@ If stuck: Three heal cards can appear together when nothing is left to upgrade.
 ### P024.09  Turn a number row into text   [SOL] [T1]
 Goal:   Each number row reads like a label with old value, arrow and new value.
 Read:   src/app/cards.ts, src/app/i18n.ts
-Change: src/app/cards.ts, test/app/cards.test.ts
+Change: src/app/cards.ts, test/app/card-values.test.ts
 Do:     1. Write the test "cards: number line reads old arrow new". 2. Add numberLine(row, t) joining label, from, an arrow and to. 3. For a new item with no old value show label and value only. 4. Test one weapon and one passive line in English.
 Check:  npm run test:one -- "cards: number line"
 Expect: 1 pass, 0 fail
