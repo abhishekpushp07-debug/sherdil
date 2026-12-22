@@ -28,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P022.22 [SOL] [T5] Check text fit in three languages
 - [x] P022.23 [SOL] [T5] Check the map plan by eye
 - [x] P022.28 [SOL] [T5] Preserve access to hazards and field guide
-- [ ] P022.24 [SOL] [T2] Run all brief tests together
+- [x] P022.24 [SOL] [T2] Run all brief tests together
 - [ ] P022.25 [SOL] [T2] Phase gate: mission brief
 
 ### P022.01  Move the map drawing into render   [ASTRA] [T0]
