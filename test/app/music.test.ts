@@ -52,3 +52,19 @@ test('music: ladai pluck changes at bar 8', () => {
     }
   }
 });
+
+test('music: raat has no drum and spaced notes', () => {
+  for (const seed of [0, 1, 71, 1999]) {
+    const loop = makeLoop('raat', seed);
+    assert.ok(loop.events.every(event => event.kind === 'hold' || event.kind === 'high'));
+    const pulse = loop.events.filter(event => event.kind === 'hold');
+    assert.deepEqual(pulse.map(note => note.beat), Array.from({ length: 16 }, (_, i) => i * 4));
+    const high = loop.events.filter(event => event.kind === 'high');
+    assert.ok(high.length > 1);
+    for (const [i, note] of high.entries()) {
+      const nextBeat = high[i + 1]?.beat ?? high[0]!.beat + loop.beats;
+      assert.ok(nextBeat - note.beat >= 6);
+      assert.ok(TRACKS.raat.notes.includes(note.hz / 2));
+    }
+  }
+});
