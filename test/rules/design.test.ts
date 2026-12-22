@@ -27,20 +27,26 @@ test('design: every enemy in the code is in design/data.json with the same healt
   for (const k of ENEMY_KINDS) assert.equal(design.enemies.find((e) => e.kind === k)?.hp, ENEMIES[k].hp, k);
 });
 
-function checkStreak(id: string) {
+function checkFire(id: string, kind: string) {
   const fire = effects.fire.find(row => row.id === id);
   assert.ok(fire);
-  assert.equal(fire.kind, 'streak');
+  assert.equal(fire.kind, kind);
   assert.ok(Object.hasOwn(PAL, fire.colour));
   assert.ok(fire.size > 0 && fire.life > 0);
   return fire;
 }
 
-test('effects: insas has a fire row', () => { checkStreak('insas'); });
+test('effects: insas has a fire row', () => { checkFire('insas', 'streak'); });
 
 test('effects: lmg has a fire row', () => {
-  const lmg = checkStreak('lmg');
-  assert.deepEqual(lmg, { ...checkStreak('insas'), id: 'lmg' });
+  const lmg = checkFire('lmg', 'streak');
+  assert.deepEqual(lmg, { ...checkFire('insas', 'streak'), id: 'lmg' });
+});
+
+test('effects: sniper has a fire row', () => {
+  const fire = checkFire('sniper', 'line');
+  assert.equal(fire.size, 4);
+  assert.equal(fire.life, 0.18);
 });
 
 function checkBulletHit(id: string): void {
