@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { ENEMIES } from '../../src/core/data/enemies.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
-import { spawn } from '../../src/core/foes.ts';
+import { spawn, updateEnemies } from '../../src/core/foes.ts';
+import { dist } from '../../src/core/geom.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import type { EnemyDef } from '../../src/core/types.ts';
 
@@ -44,4 +45,14 @@ test('tez: health on arrival', () => {
     assert.equal(e.hp, hp, `health at tick ${tick}`);
     assert.equal(e.maxHp, hp, `maximum health at tick ${tick}`);
   }
+});
+
+test('tez: brain one', () => {
+  const w = fresh();
+  const start = { x: w.p.pos.x + 400, y: w.p.pos.y };
+  const e = spawn(w, 'tez', start, 0, false);
+  for (let i = 0; i < 1 / DT; i++) updateEnemies(w);
+
+  assert.ok(Math.abs(dist(e.pos, w.p.pos) - (400 - ENEMIES.tez.speed)) < 1e-8);
+  assert.equal(e.pos.y, start.y);
 });

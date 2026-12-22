@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P043.01 [SOL] [T1] Check Tez Wala numbers against the design
 - [x] P043.02 [SOL] [T1] Test its health when it arrives
-- [ ] P043.03 [SOL] [T1] Test: it walks straight at the soldier
+- [x] P043.03 [SOL] [T1] Test: it walks straight at the soldier
 - [ ] P043.04 [SOL] [T1] Test: it hurts by touch at most once every
 - [ ] P043.05 [SOL] [T1] Test its third rule
 - [ ] P043.06 [SOL] [T1] Test what it leaves behind
