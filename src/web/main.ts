@@ -173,14 +173,16 @@ function selectUpgrade(index: CardIndex | null): void {
 }
 let guidePending = false;
 
-function resetInput(): void {
+function resetInput(preserveChoice = false): void {
   const id = stick.kind === 'on' ? stick.id : undefined;
   stick = releaseAll();
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   held.clear();
-  pick = -1;
-  selection = { kind: 'idle' };
-  cardScale = 1;
+  if (!preserveChoice) {
+    pick = -1;
+    selection = { kind: 'idle' };
+    cardScale = 1;
+  }
   focus = -1;
 }
 
@@ -229,7 +231,7 @@ function pauseBack(): void {
 
 function pause(): void {
   if (screen.at !== 'play') return;
-  resetInput();
+  resetInput(true);
   pauseState = pauseStep(pauseState, 'open');
   loop = loopPause(loop);
   screen = { at: 'paused' };
@@ -253,6 +255,8 @@ function updateCountdown(now: number): void {
   pauseState = tickCountdown(pauseState, (now - countdownAt) / 1000);
   countdownAt = now;
   if (pauseState.kind === 'running') {
+    // Preserve the amount of growth seen on the last frame before the interruption.
+    if (selection.kind === 'chosen') choiceAt = now;
     loop = loopResume(loop);
     screen = { at: 'play' };
   } else invalidate();
@@ -1127,7 +1131,7 @@ layout();
 watchPage(window, document, () => {
   saver.flush();
   pageAway = true;
-  resetInput();
+  resetInput(true);
   syncAvailability();
 }, () => {
   pageAway = false;

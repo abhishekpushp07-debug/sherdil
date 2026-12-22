@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P025.19 [SOL] [T1] Toggle music inside pause
 - [x] P025.20 [SOL] [T5] Show toggle states clearly (repaired)
 - [x] P025.21 [SOL] [T1] Set the music level while paused (repaired)
-- [ ] P025.22 [ASTRA] [T5] Freeze effects while paused
+- [x] P025.22 [ASTRA] [T5] Freeze effects while paused
 - [ ] P025.23 [SOL] [T1] Test a full pause round trip
 - [ ] P025.24 [SOL] [T2] Run all pause tests together
 - [ ] P025.25 [SOL] [T2] Phase gate: pause
