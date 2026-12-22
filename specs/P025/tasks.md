@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P025.01 [SOL] [T1] Define the pause states
+- [x] P025.01 [SOL] [T1] Define the pause states
 - [ ] P025.02 [SOL] [T1] Change state from pause events
 - [ ] P025.03 [SOL] [T1] Count down three, two, one
 - [ ] P025.04 [ASTRA] [T1] Stop stepping while paused
