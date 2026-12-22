@@ -874,3 +874,5 @@ P066.17 | wrong fact | 1,200 seconds spans restarts. Retain the prescribed three
 P066.21 | missing file | Record the explicit no-data outcome in specs/P066/playtest.md. Revisit after three phone results.
 
 P066.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-15-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P067.03 | missing file | was test/rules/mission-16.test.ts. Now test/rules/mission-06.test.ts, test/rules/mission-16.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.

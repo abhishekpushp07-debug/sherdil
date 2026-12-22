@@ -221,3 +221,21 @@ export function assertShelling(mission: MissionDef, expected: NonNullable<Missio
   assert.equal(w.tick, 12 / DT);
   assert.ok(warned);
 }
+
+export function assertBridgeGrace(mission: MissionDef): void {
+  const w = worldWithoutWaves(mission);
+  const goal = w.m.objective;
+  assert.equal(goal.kind, 'hold');
+  for (let tick = 0; tick < 120 && w.p.pos.y >= goal.zone.y; tick++) {
+    step(w, { mx: 0, my: -1, pick: -1 });
+  }
+  assert.ok(w.p.pos.y < goal.zone.y);
+  assert.equal(w.status, 'playing');
+  const grace = Math.round(goal.graceSeconds / DT);
+  for (let tick = 1; tick < grace; tick++) step(w, still);
+  assert.equal(w.status, 'playing');
+  for (let tick = 0; tick < 2 && w.status === 'playing'; tick++) step(w, still);
+  assert.equal(w.status, 'lost');
+  assert.ok(w.goal.outside > goal.graceSeconds);
+  assert.equal(w.goal.leaks, 0);
+}

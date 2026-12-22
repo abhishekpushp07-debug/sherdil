@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P067.01 [SOL] [T1] Check the mission record
 - [x] P067.02 [SOL] [T1] Check the map is fair
-- [ ] P067.03 [SOL] [T1] Test the goal rule here
+- [x] P067.03 [SOL] [T1] Test the goal rule here (repaired)
 - [ ] P067.04 [SOL] [T1] Test the weather here
 - [ ] P067.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P067.06 [SOL] [T1] Test crates and radio times
@@ -49,7 +49,7 @@ If stuck: Wire and ice are not solid and may be near the start.
 ### P067.03  Test the goal rule here   [SOL] [T1]
 Goal:   A test proves that on this mission leaving the box too long loses.
 Read:   src/core/goals.ts, src/core/data/missions.ts
-Change: test/rules/mission-16.test.ts
+Change: test/rules/mission-06.test.ts, test/rules/mission-16.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m16: goal". 2. Walk out of the zone and stay for longer than the grace time; assert the status is lost. 3. Use seed 7 and no waves so nothing else decides the result.
 Check:  npm run test:one -- "m16: goal"
 Expect: 1 pass, 0 fail
