@@ -157,3 +157,12 @@ test('progress: endless keeps the longest time', () => {
   assert.deepEqual(shorter.save.best, {});
   assert.deepEqual(shorter.unlocked, []);
 });
+
+test('progress: won ids and total come from stars', () => {
+  const save = newSave();
+  assert.deepEqual(wonIds(save), []);
+  assert.equal(totalStars(save), 0);
+  save.stars = { 1: 2, 2: 0, 4: 3 };
+  assert.deepEqual(wonIds(save), [1, 4]);
+  assert.equal(totalStars(save), 5);
+});
