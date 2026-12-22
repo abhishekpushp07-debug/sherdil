@@ -215,9 +215,9 @@ class IzzatTest {
         val words = Word.entries.map { listOf(it.key, it.hinglish, it.hindi, it.english) }
         assertEquals(
             listOf(
-                listOf("tie.prompt", "Haath baandho", "हाथ बाँधो", "Tie his hands"),
-                listOf("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour lost"),
-                listOf("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour gained"),
+                listOf("tie.prompt", "Haath baandho", "इसके हाथ बाँधो", "Tie his hands"),
+                listOf("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour fell"),
+                listOf("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour rose"),
             ),
             words,
         )

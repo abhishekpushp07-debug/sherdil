@@ -10,6 +10,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
+import app.sherdil.rules.Pilot
 import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
@@ -1014,5 +1015,39 @@ class MoraleTest {
         world.soldier.pos = Vec2(50.0, 90.0)
         assertNull(rearmedAfter(1300))
         assertEquals(true, world.foe(unarmed)!!.surrendered)
+    }
+
+    /** Lets the bot play until he has tied someone or the time is up. */
+    private fun play(pilot: Pilot, ticks: Int) = (1..ticks).firstNotNullOfOrNull {
+        tick(pilot(world))
+        tied().firstOrNull()
+    }
+
+    @Test
+    fun `Morale · the bot walks around a low wall`() {
+        val man = prisoner(metres = 10.0)
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(45.0, 45.0, 10.0, 0.8))
+        tick()
+        assertEquals(true, man in world.visible, "He can see him over the sandbags")
+        assertEquals(man, play(tyingPilot { Input() }, ticks = 300))
+    }
+
+    @Test
+    fun `Morale · the bot gives up on a man no path reaches`() {
+        val man = prisoner(metres = 10.0)
+        // Four low walls around him, without a gap.
+        for (side in listOf(Shape.Box(46.0, 36.0, 8.0, 0.8), Shape.Box(46.0, 43.2, 8.0, 0.8), Shape.Box(46.0, 36.0, 0.8, 8.0), Shape.Box(53.2, 36.0, 0.8, 8.0))) {
+            world.addCover(CoverKind.SANDBAG_WALL, side)
+        }
+        tick()
+        assertEquals(true, man in world.visible)
+        val base = Input(mx = 0.25)
+        val pilot = tyingPilot { base }
+        assertEquals(base, pilot(world))
+
+        // Someone farther away can still be reached.
+        val other = world.addFoe(FoeKind.BANDOOKCHI, Vec2(65.0, 50.0))
+        world.foe(other)!!.surrendered = true
+        assertEquals(other, play(pilot, ticks = 300))
     }
 }
