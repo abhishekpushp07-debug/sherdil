@@ -5,6 +5,8 @@ import app.sherdil.rules.tools.ink
 import app.sherdil.rules.tools.loadText
 import app.sherdil.rules.tools.loot
 import app.sherdil.rules.tools.lootGround
+import java.awt.Color
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -47,4 +49,37 @@ class LootPictureTest {
     @Test
     fun `Picture · the loot scene has things of every tier`() =
         assertEquals(Tier.entries.toSet(), lootGround().items.map { itemRow(it.itemId)!!.tier }.toSet())
+
+
+    @Test
+    fun `Picture · everything lies there as grey, green, blue or gold`() {
+        val world = lootGround()
+        val picture = Picture(world).loot(world)
+        for (item in world.items) {
+            val seen = Color(picture.image.getRGB(picture.x(item.pos).toInt(), picture.y(item.pos).toInt()))
+            val hue = Color.RGBtoHSB(seen.red, seen.green, seen.blue, null)[0] * 360
+            val name = when {
+                seen.blue - seen.red in 0..25 -> Tier.AAM
+                hue in 90f..150f -> Tier.ACHHA
+                hue in 200f..240f -> Tier.DURLABH
+                hue in 35f..55f -> Tier.KHAAS
+                else -> null
+            }
+            assertEquals(itemRow(item.itemId)?.tier, name, item.itemId)
+        }
+    }
+
+    @Test
+    fun `Picture · the load is in the bottom left corner`() {
+        fun ink(change: (World) -> Unit): List<Int> {
+            val world = lootGround().also(change)
+            val picture = Picture(world).loot(world)
+            picture.write(File.createTempFile("loot", ".png").also { it.deleteOnExit() })
+            val bottom = picture.y(Vec2(0.0, world.size.h)).toInt()
+            return (0..150).flatMap { x -> (bottom - 25 until bottom).map { y -> picture.image.getRGB(x, y) } }
+        }
+        val light = ink {}
+        assertTrue(light.toSet().size > 1, "Nothing is written there")
+        assertTrue(light != ink { it.soldier.pack = 3 }, "It does not follow the soldier")
+    }
 }
