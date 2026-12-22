@@ -209,3 +209,15 @@ export function assertBlizzard(mission: MissionDef, expected: NonNullable<Missio
   assert.ok(Math.abs(w.p.pos.x - x - PLAYER.speed * expected.playerSpeed) < 1e-8);
   assert.equal(w.p.pos.y, y);
 }
+
+export function assertShelling(mission: MissionDef, expected: NonNullable<MissionDef['modifiers']['shelling']>): void {
+  const w = worldWithoutWaves(mission);
+  assert.deepEqual(w.m.modifiers.shelling, expected);
+  let warned = false;
+  for (let tick = 0; tick < 12 / DT; tick++) {
+    step(w, still);
+    warned ||= w.blasts.some(({ side, tag }) => side === 'them' && tag === 'shell');
+  }
+  assert.equal(w.tick, 12 / DT);
+  assert.ok(warned);
+}
