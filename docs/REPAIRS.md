@@ -194,3 +194,5 @@ P028.12 | missing file | was: src/core/data/strings.ts, test/app/tutorial.test.t
 P028.18 | missing file | was: src/web/main.ts | now: src/web/main.ts, test/app/tutorial.test.ts. The first hand can contain just one real upgrade. Point at that row if the centre row is empty. Check that reading time freezes during choice while the independent card arrow may change.
 
 P028.22 | missing file | was: test/app/tutorial.test.ts | now: test/app/tutorial-words.test.ts. Test all first-use captions together in the independent language checks.
+
+P028.24 | wrong fact | Developer previews are gated by dev=1. Use ?dev=1&fresh=1 with a tab-local memory profile so testing never touches real progress.

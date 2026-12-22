@@ -69,7 +69,7 @@ import { backPage, drawJournal, type Page } from './journal.ts';
 import { heartbeat, play, playEvents, setSound, setWind, unlockAudio } from './audio.ts';
 
 import { installSalt } from '../platform/entropy.ts';
-import { openProfile, safeStorage } from '../platform/storage.ts';
+import { memoryStorage, openProfile, safeStorage } from '../platform/storage.ts';
 const lessons = ['tut.move', 'tut.josh', 'tut.cover', 'tut.red'] as const;
 type Journal = { at: 'records'; page: Page; from: { at: 'title' } | ResultScreen };
 type BriefScreen = { at: 'brief'; info: MissionBrief; from: Journal | { at: 'missions' } };
@@ -80,7 +80,10 @@ type Screen =
   | BriefScreen | Guide | Journal
   | { at: 'play' } | { at: 'paused' } | ResultScreen;
 
-const storage = safeStorage(window);
+const dev = isDev(location.search);
+// A fresh developer run lives only in this tab. It cannot overwrite either real save slot.
+const fresh = dev && new URLSearchParams(location.search).get('fresh') === '1';
+const storage = fresh ? { ...memoryStorage(), persistent: true } : safeStorage(window);
 const profile = openProfile(() => storage);
 const sessionSalt = installSalt();
 let attempts: Record<number, number> = {};
@@ -642,7 +645,6 @@ function draw(now: number): void {
   }
 }
 
-const dev = isDev(location.search);
 const sampleResult = dev ? new URLSearchParams(location.search).get('result') : null;
 const fontSample = dev && new URLSearchParams(location.search).get('font') === '1';
 const inspectedId = dev ? new URLSearchParams(location.search).get('screen') : null;

@@ -27,7 +27,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P028.23 [SOL] [T2] Fit every prompt inside the panel
 - [x] P028.26 [SOL] [T1] Keep the design dictionary aligned with the guidance
 - [x] P028.27 [SOL] [T1] Check slow motion at the exact tick boundary
-- [ ] P028.24 [SOL] [T5] Play the first mission as a newcomer
+- [x] P028.24 [SOL] [T5] Play the first mission as a newcomer
 - [ ] P028.25 [SOL] [T2] Phase gate: converge phase 28
 
 ### P028.01  Create the prompt engine shell   [SOL] [T1]
@@ -238,13 +238,13 @@ Expect: It reports no overflow for any tut or foe key.
 If stuck: The panel allows two lines, so the tool must measure wrapped text and not one long line.
 
 ### P028.24  Play the first mission as a newcomer   [SOL] [T5]
-Goal:   The address option ?fresh=1 starts from a new save, and shown lines stay away after a restart.
+Goal:   The address option ?dev=1&fresh=1 starts from a new save, and shown lines stay away after a restart.
 Read:   src/web/main.ts
 Change: src/web/main.ts
-Do:     1. Add a dev address option ?fresh=1 that starts from a new save. 2. Play mission 1 until the cards appear and note which lines showed. 3. Restart and confirm the same lines do not return. 4. Report any line that covered the soldier.
-Check:  LOOK: build and open out/sher-choti.html?fresh=1; after a restart the move and josh lines do not show again.
+Do:     1. Add a dev address option ?dev=1&fresh=1 that starts from a new save. 2. Play mission 1 until the cards appear and note which lines showed. 3. Restart and confirm the same lines do not return. 4. Report any line that covered the soldier.
+Check:  LOOK: build and open out/sher-choti.html?dev=1&fresh=1; after a restart the move and josh lines do not show again.
 Expect: Lines show once on the first run and are absent on the restart.
-If stuck: Without ?fresh=1 the old save already holds the ids, which looks like the prompts are broken.
+If stuck: Without ?dev=1&fresh=1 the old save already holds the ids, which looks like the prompts are broken.
 
 ### P028.25  Phase gate: converge phase 28   [SOL] [T2]
 Goal:   Every success line of phase 28 points at code or a test, and the phase is marked Converged.
