@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Tell
@@ -321,6 +322,10 @@ class FlankTest {
         assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 20.0)), 200).size, "Thirty metres is in range")
         assertEquals(emptyList(), throwsAt(grenadiers(Vec2(50.0, 19.9)), 200), "Farther is not")
 
+        fun behind(kind: CoverKind) = throwsAt(grenadiers(far, near), 200) { if (it == 0L) piece(kind, 52.0, 35.0, 58.0, 35.3) }.map { it.first }
+        assertEquals(listOf(first), behind(CoverKind.HUT_WALL), "The nearest is in a hut, so the next one throws")
+        assertEquals(listOf(second), behind(CoverKind.STONE_WALL_HIGH), "He throws over anything lower")
+
         fun none(why: String, world: World = grenadiers(near), creep: IntRange = IntRange.EMPTY, ducked: World.(Long) -> Unit = {}) =
             assertEquals(emptyList(), throwsAt(world, 400, creep, ducked), why)
         none("Dead", ducked = { foes[0].hp = 0.0 })
@@ -385,5 +390,18 @@ class FlankTest {
         val events = siege(world, 1500)
         assertEquals(listOf(216L, 456L, 696L), events.ticks<Danger>())
         assertEquals(0, grenadesLeft(world, world.foes[0]))
+    }
+
+    @Test
+    fun `Flank · two men push from different sides`() {
+        val known = Vec2(50.0, 50.0)
+        fun spot(bearing: Double, metres: Double = 6.0) = (known + forward(degrees(bearing)) * metres).let { Spot(cover = 1, it, it) }
+        fun push(first: List<Spot>, second: List<Spot>) = pushSpots(known, first, second)
+
+        assertEquals(spot(0.0) to spot(41.0), push(listOf(spot(0.0)), listOf(spot(39.0), spot(41.0))), "At least 40 degrees apart")
+        assertEquals(null, push(listOf(spot(359.0)), listOf(spot(1.0), spot(38.0))), "Two degrees apart across north")
+        assertEquals(spot(-20.0) to spot(25.0), push(listOf(spot(0.0), spot(-20.0)), listOf(spot(25.0))), "The first gives way when his best place leaves none for the second")
+        assertEquals(spot(0.0, 7.9) to spot(90.0), push(listOf(spot(180.0, 8.1), spot(0.0, 7.9)), listOf(spot(90.0))), "Within eight metres")
+        assertEquals(null, push(listOf(spot(0.0)), emptyList()), "Nobody pushes alone")
     }
 }
