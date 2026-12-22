@@ -125,3 +125,31 @@ test('shop: one coin short is refused', () => {
   assert.equal(exact.kind, 'ok');
   assert.equal(exact.save.coins, 0);
 });
+
+test('shop: all 26 items can be had', () => {
+  let save = newSave();
+  save.coins = 50000;
+  for (let mission = 1; mission <= 20; mission++) save.stars[mission] = 3;
+  assert.equal(ITEMS.length, 26);
+  const slot = { uniforms: 'uniform', guns: 'gun', helmets: 'helmet' } as const;
+  for (const { id, coins, stars, tab, rowId } of ITEMS) {
+    const before = save.coins;
+    const paid = buy(save, id);
+    if (coins || stars) {
+      assert.equal(paid.kind, 'ok', id);
+      save = paid.save;
+      assert.equal(buy(newSave(), id).kind, coins ? 'no-coins' : 'need-stars', id);
+    } else {
+      assert.equal(paid.kind, 'owned', id);
+      assert.equal(wear(newSave(), id).kind, 'ok', id);
+    }
+    assert.equal(save.coins, before - coins, id);
+    assert.equal(totalStars(save), 60, id);
+    assert.ok(save.owned[tab].includes(rowId), id);
+    const worn = wear(save, id);
+    assert.equal(worn.kind, 'ok', id);
+    save = worn.save;
+    assert.equal(save.wearing[slot[tab]], rowId, id);
+    assert.equal(itemState(save, id).kind, 'worn', id);
+  }
+});
