@@ -9,5 +9,6 @@
  { "weapon": "grenade", "event": "impact", "sound": "boom" },
  { "weapon": "mortar", "event": "fire", "sound": "whistle" },
  { "weapon": "mortar", "event": "impact", "sound": "boom" },
- { "weapon": "bofors", "event": "fire", "sound": "whistle" }
+ { "weapon": "bofors", "event": "fire", "sound": "whistle" },
+ { "weapon": "bofors", "event": "impact", "sound": "boom_big" }
 ]

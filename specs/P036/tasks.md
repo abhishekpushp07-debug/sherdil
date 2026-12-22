@@ -16,7 +16,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P036.12 [SOL] [T1] Describe the firing effect as data
 - [x] P036.13 [SOL] [T1] Describe the hit effect as data
 - [x] P036.14 [SOL] [T1] Map the firing sound
-- [ ] P036.15 [SOL] [T1] Map the impact sound
+- [x] P036.15 [SOL] [T1] Map the impact sound
 - [ ] P036.16 [SOL] [T1] Decide the vibration
 - [ ] P036.17 [SOL] [T1] Write the unlock popup row
 - [ ] P036.18 [SOL] [T1] Write the first-time hint
