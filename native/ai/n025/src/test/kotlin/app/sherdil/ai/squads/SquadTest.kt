@@ -1,10 +1,13 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.fingerprint
@@ -65,5 +68,41 @@ class SquadTest {
         )
         assertEquals(emptyList(), plan.problems(scenario))
         assertFailsWith<IllegalArgumentException> { scenario.world(1, bad) }
+    }
+
+    @Test
+    fun `Squad · entry points are checked on load`() {
+        val scenario = Scenario(
+            "yard", Size(60.0, 40.0), Vec2(30.0, 20.0),
+            cover = listOf(
+                ScenarioCover(CoverKind.CRATE, Shape.Box(10.0, 10.0, 2.0, 2.0)),
+                ScenarioCover(CoverKind.TREE, Shape.Circle(59.0, 20.0, 0.5)),
+            ),
+        )
+        fun edge(id: Long, x: Double, y: Double) = Entry(id, Vec2(x, y), EntryKind.EDGE)
+        fun problems(vararg entries: Entry) = SquadPlan(entries = entries.toList()).problems(scenario)
+
+        val good = arrayOf(edge(1, 58.0, 30.0), Entry(2, Vec2(30.0, 20.0), EntryKind.DOOR), Entry(3, Vec2(20.0, 15.0), EntryKind.VEHICLE))
+        assertEquals(emptyList(), problems(*good))
+        assertEquals(emptyList(), problems())
+        // Two metres from any side is still the edge, and the least bit more is not.
+        assertEquals(emptyList(), problems(edge(1, 2.0, 20.0), edge(2, 30.0, 2.0), edge(3, 58.0, 25.0), edge(4, 30.0, 38.0), edge(5, 0.0, 0.0)))
+        for (inside in listOf(edge(7, 2.01, 20.0), edge(7, 30.0, 2.01), edge(7, 57.99, 25.0), edge(7, 30.0, 37.99))) {
+            assertEquals(listOf("Entry 7 is an edge entry more than 2 m from the border"), problems(inside))
+        }
+
+        // Every bad entry is named at once, the face of a piece counts as inside it, and nothing throws.
+        assertEquals(
+            listOf(
+                "Duplicate entry 5", "Entry 5 is inside cover", "Entry 6 is inside cover", "Entry 5 is outside the map",
+                "Entry 8 is outside the map", "Entry 9 is an edge entry more than 2 m from the border", "Entry 9 is inside cover",
+            ),
+            problems(
+                Entry(5, Vec2(12.0, 11.0), EntryKind.DOOR), edge(6, 59.0, 20.0), Entry(5, Vec2(60.5, 20.0), EntryKind.VEHICLE),
+                edge(8, Double.NaN, 1.0), edge(9, 11.0, 11.0),
+            ),
+        )
+        assertFailsWith<IllegalArgumentException> { scenario.world(1, SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))) }
+        assertNotEquals(scenario.world(1, SquadPlan()).fingerprint(), scenario.world(1, SquadPlan(entries = good.toList())).fingerprint())
     }
 }
