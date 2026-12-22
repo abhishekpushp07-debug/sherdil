@@ -21,7 +21,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P065.17 [ASTRA] [T5] Bench the whole mission (repaired)
 - [x] P065.18 [SOL] [T5] Look at three pictures of the run
 - [x] P065.21 [SOL] [T1] Re-set the star targets (repaired)
-- [ ] P065.23 [SOL] [T1] Run the izzat check
+- [x] P065.23 [SOL] [T1] Run the izzat check (repaired)
 
 ## Pending phone playtest
 
@@ -234,7 +234,7 @@ If stuck: npm test includes "record matches design" and "reference run" for this
 ### P065.23  Run the izzat check   [SOL] [T1]
 Goal:   Nothing in mission 14 breaks the ten rules of respect.
 Read:   docs/IZZAT.md, docs/DENY_WORDS.txt
-Change: test/rules/design.test.ts
+Change: test/rules/mission-14-results.test.ts
 Do:     1. Write the test "izzat: m14 is clean". 2. Check the four strings and the tips of mission 14 against docs/DENY_WORDS.txt. 3. Assert no placed thing on the map is a civilian or a real landmark.
 Check:  npm run test:one -- "izzat: m14 is clean"
 Expect: 1 pass, 0 fail
