@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P038.11 [SOL] [T1] Prove a picked helmet heals at once (repaired)
 - [x] P038.12 [SOL] [T1] Test the jacket against touch damage (repaired)
 - [x] P038.13 [SOL] [T1] Test the jacket against bullet damage (repaired)
-- [ ] P038.14 [SOL] [T1] Test the jacket against sniper damage
+- [x] P038.14 [SOL] [T1] Test the jacket against sniper damage (repaired)
 - [ ] P038.15 [SOL] [T1] Test the jacket against shell damage
 - [ ] P038.16 [SOL] [T1] Test the jacket against falling rock damage
 - [ ] P038.17 [SOL] [T1] Test that Dawai healing stops at maximum
@@ -148,7 +148,7 @@ If stuck: The shot needs a velocity toward the soldier and an empty hit list. Ch
 ### P038.14  Test the jacket against sniper damage   [SOL] [T1]
 Goal:   A test proves that jacket level 5 cuts sniper damage by 40 percent.
 Read:   test/core.test.ts, src/core/foes.ts, src/core/types.ts
-Change: test/core.test.ts
+Change: test/rules/passives.test.ts
 Do:     1. Write the test "jacket cuts sniper" on a mission 1 world with no other enemies. 2. Spawn a sniper 200 away with aimAt on the soldier and aimT near zero, then call updateEnemies. 3. Run once with jacket 0 and once with jacket 5, from the same seed. 4. Assert the second loss is 0.6 times the first.
 Check:  npm run test:one -- "jacket cuts sniper"
 Expect: 1 pass, 0 fail

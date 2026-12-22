@@ -104,3 +104,14 @@ test('jacket cuts bullet', () => {
     updateShots(world);
   });
 });
+
+test('jacket cuts sniper', () => {
+  assertJacketCuts('sniper', 22, (world) => {
+    const { x, y } = world.p.pos;
+    const enemy = spawn(world, 'sniper', { x: x + 200, y }, Math.PI, false);
+    enemy.aimAt = { x, y };
+    enemy.aimT = 0.01;
+    updateEnemies(world);
+    assert.ok(world.events.some((event) => event.type === 'rail' && event.side === 'them'));
+  });
+});
