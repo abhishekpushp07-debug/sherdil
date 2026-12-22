@@ -67,6 +67,44 @@ function validStars(value: unknown): value is Save['stars'] {
     missionId(id) && count(stars) && stars <= 3);
 }
 
+export function createSaver(
+  write: (save: Save) => void | { kind: 'ok' | 'failed' },
+  schedule: (callback: () => void, ms: number) => (() => void) | void,
+) {
+  let pending: Save | undefined;
+  let cancel: (() => void) | undefined;
+  let generation = 0;
+
+  function resetTimer(): number {
+    const token = ++generation;
+    const stop = cancel;
+    cancel = undefined;
+    stop?.();
+    return token;
+  }
+
+  function flush(): void {
+    const save = pending;
+    if (!save) return;
+    pending = undefined;
+    resetTimer();
+    write(save);
+  }
+
+  return {
+    change(save: Save): void {
+      pending = save;
+      const token = resetTimer();
+      const stop = schedule(() => {
+        if (generation === token) flush();
+      }, 500);
+      if (generation === token) cancel = stop ?? undefined;
+      else stop?.();
+    },
+    flush,
+  };
+}
+
 function language(value: unknown): value is Lang {
   return value === 0 || value === 1 || value === 2;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKUP_KEY, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save } from '../../src/app/save.ts';
+import { BACKUP_KEY, createSaver, decodeSave, loadSave, migrate, newSave, SAVE_KEY, validate, writeSave, type Save } from '../../src/app/save.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
 
 test('fresh v1 profiles contain all defaults and no personal details', () => {
@@ -255,6 +255,54 @@ test('migration validates all stars before accepting progress', () => {
     [], null, '3', { 1: -1 }, { 1: 2.5 }, { 1: 4 }, { 1: '2' }, { 0: 1 },
     { bad: 1 }, { '01': 2 }, { '1e1': 1 }, { '9007199254740992': 3 },
   ]) assert.equal(migrate({ ...prototype, stars }), null);
+});
+
+test('save saver: debounce', () => {
+  const writes: number[] = [];
+  const timers: { due: number; run: () => void }[] = [];
+  let now = 0;
+  let cancelled = 0;
+  const saver = createSaver((save) => { writes.push(save.coins); }, (run, delay) => {
+    assert.equal(delay, 500);
+    timers.push({ due: now + delay, run });
+    // Let canceled callbacks fire to represent a timer already queued for delivery.
+    return () => { cancelled++; };
+  });
+  function advance(ms: number): void {
+    now += ms;
+    for (let next = timers[0]; next && next.due <= now; next = timers[0]) {
+      timers.shift();
+      next.run();
+    }
+  }
+  const change = (coins: number) => saver.change({ ...newSave(), coins });
+
+  saver.flush();
+  assert.deepEqual(writes, []);
+  change(1);
+  advance(200);
+  change(2);
+  advance(200);
+  change(3);
+  assert.equal(cancelled, 2);
+  advance(499);
+  assert.deepEqual(writes, []);
+  advance(1);
+  assert.deepEqual(writes, [3]);
+
+  change(4);
+  saver.flush();
+  assert.deepEqual(writes, [3, 4]);
+  saver.flush();
+  advance(500);
+  assert.deepEqual(writes, [3, 4]);
+
+  change(5);
+  advance(1000);
+  assert.deepEqual(writes, [3, 4, 5]);
+  change(6);
+  advance(1000);
+  assert.deepEqual(writes, [3, 4, 5, 6]);
 });
 
 test('decode separates absent, corrupt, legacy and newer records', () => {

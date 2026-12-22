@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P016.09 [ASTRA] [T1] Read the main save with backup fallback
 - [x] P016.10 [ASTRA] [T1] Report broken and newer saves safely
 - [x] P016.11 [ASTRA] [T1] Write with a backup copy first
-- [ ] P016.12 [SOL] [T1] Debounce writes and flush on leaving
+- [x] P016.12 [SOL] [T1] Debounce writes and flush on leaving
 - [ ] P016.13 [ASTRA] [T1] Add the migrate step chain
 - [ ] P016.14 [SOL] [T1] Build the migration test harness
 - [ ] P016.15 [SOL] [T1] Make sure stars never go down
