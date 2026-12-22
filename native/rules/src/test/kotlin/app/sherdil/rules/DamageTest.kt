@@ -1023,4 +1023,37 @@ class DamageTest {
         val end = row.run(seed = 7, grenade, idle, maxTicks = 3)
         assertEquals(0.0 to 0, end.world.foes[0].hp to end.kills, "The soldier gets nothing for it")
     }
+
+    @Test
+    fun `Damage · healing cannot hide how low he fell`() {
+        fun wound(world: World, damage: Double) =
+            applyHit(world, Hit(target = 0, damage = damage, cause = Cause.FALL, from = Vec2(10.0, 15.0), by = null))
+        val world = duel()
+        assertEquals(100.0, world.soldier.lowestHp)
+        wound(world, 65.0)
+        val rules = Rules.BASE.with(Stage.ITEMS) { heal(it.soldier, amount = 50.0, limit = 100.0) }
+        rules.step(world, Input())
+        assertEquals(85.0 to 35.0, world.soldier.hp to world.soldier.lowestHp, "He dipped below 40 once, and that stands")
+        wound(world, 20.0)
+        assertEquals(65.0 to 35.0, world.soldier.hp to world.soldier.lowestHp, "A smaller dip changes nothing")
+        assertEquals(35.0, world.copy().soldier.lowestHp)
+
+        // Hurt and healed within one tick, so nobody looking at the end of the tick would know.
+        val quick = duel()
+        Rules.BASE.with(Stage.DAMAGE) { wound(it, 65.0) }.with(Stage.ITEMS) { heal(it.soldier, amount = 65.0, limit = 100.0) }.step(quick, Input())
+        assertEquals(100.0 to 35.0, quick.soldier.hp to quick.soldier.lowestHp)
+
+        val saved = duel()
+        saved.soldier.helmet = ArmourLevel.THREE.newHelmet()
+        applyHit(saved, Hit(target = 0, damage = 220.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.SNIPER, head = true))
+        assertEquals(1.0, saved.soldier.lowestHp, "Saved by the helmet at one point")
+
+        wound(saved, 900.0)
+        revive(saved, health = 30.0)
+        assertEquals(30.0 to 0.0, saved.soldier.hp to saved.soldier.lowestHp, "He was down, whatever came after")
+
+        val other = duel()
+        applyHit(other, shot)
+        assertEquals(100.0, other.soldier.lowestHp, "Somebody else's wound is not his")
+    }
 }

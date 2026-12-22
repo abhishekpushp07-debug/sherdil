@@ -82,6 +82,7 @@ fun applyHit(world: World, hit: Hit) {
         kills -> 0.0
         else -> rest
     }
+    if (target is Soldier) target.lowestHp = min(target.lowestHp, target.hp)
     world.events += Event.Hit(
         hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
     )
