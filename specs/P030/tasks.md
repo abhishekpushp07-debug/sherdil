@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P030 Coins and run stats: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -31,7 +33,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P030.28 [SOL] [T1] Show the kill-only payout and top damage in Endless
 - [x] P030.29 [SOL] [T1] Match reported earnings to credited amounts near the wallet limit
 - [x] P030.30 [SOL] [T1] Show a separate first-win mission bonus
-- [ ] P030.25 [SOL] [T2] Phase gate: converge phase 30
+- [x] P030.25 [SOL] [T2] Phase gate: converge phase 30
 
 ### P030.01  Pay coins for a win by stars   [SOL] [T1]
 Goal:   A pure function gives the win payment from mission coins and stars.
@@ -302,3 +304,11 @@ Do:     Pass the actual credited bonuses to the report and remove the mission bo
 Check:  LOOK: complete Mission 11 twice with a developer profile.
 Expect: Only the first result displays the 400-coin mission bonus.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- The economy suite compares first wins, replays, losses, star bonuses and kill rewards against the data for every mission. It checks wallet limits, zero balances and the one-time double.
+- The weapon-damage suite covers all seven weapons, armour, helpers and air strikes. Actual hits feed a separate table of the top three sources. The recorded campaign results stay unchanged.
+- A full Mission 1 run in Chromium received 399 coins at three stars and 397 kills. The offline double paid 798 in all with one run still recorded. The next mission started normally. A simulated win paid 280, then 560 after a double, and stayed at 280 on leaving during the wait.
+- Mission 11 displayed its 400-coin mission reward only on the first win. The second win paid only the base run amount. A ten-kill Endless run paid one coin. Leaving from pause retained newly seen lessons, changing no coins, stars, records or lifetime totals.
+- The development result and a save exported, edited to 1,250 coins, then imported through the game both showed 1,250. The sample result cannot pay out.
