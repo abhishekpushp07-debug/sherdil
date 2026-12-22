@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WEAPONS } from '../../src/core/data/arsenal.ts';
+import { DT, WEAPONS } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
 import type { World } from '../../src/core/types.ts';
-import { makeRange } from '../../tools/range.ts';
+import { makeRange, tickRange } from '../../tools/range.ts';
 
 test('insas: levels match design', () => {
   const text = readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8');
@@ -53,4 +53,24 @@ test('insas: level 8 pattern', () => {
     const spread = (i - 1) * 0.09;
     assert.ok(Math.abs(Math.atan2(shot.vel.y, shot.vel.x) - spread) < 1e-9);
   }
+});
+
+test('insas: waits with no target', () => {
+  const world = makeRange();
+  const [dummy] = world.enemies.splice(0);
+  assert.ok(dummy);
+  for (let tick = 0; tick < 2 / DT; tick++) {
+    tickRange(world);
+    assert.equal(world.shots.length, 0);
+    assert.equal(world.blasts.length, 0);
+    assert.ok(!world.events.some((event) => event.type === 'fire' || event.type === 'rail'));
+  }
+
+  world.enemies.push(dummy);
+  let triggers = 0;
+  for (let tick = 0; tick < 0.2 / DT; tick++) {
+    tickRange(world);
+    triggers += insasTriggers(world);
+  }
+  assert.equal(triggers, 1);
 });

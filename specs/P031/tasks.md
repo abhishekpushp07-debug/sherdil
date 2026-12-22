@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.01 [SOL] [T1] Check INSAS numbers against the design
 - [x] P031.02 [SOL] [T1] Test the level 1 firing pattern
 - [x] P031.03 [SOL] [T1] Test the level 8 firing pattern
-- [ ] P031.04 [SOL] [T1] Test that it waits when nothing is near
+- [x] P031.04 [SOL] [T1] Test that it waits when nothing is near
 - [ ] P031.05 [SOL] [T1] Test range and the night limit
 - [ ] P031.06 [SOL] [T1] Test that a round stops after its pierce count
 - [ ] P031.07 [SOL] [T1] Test Gussa, Goli and carrying
