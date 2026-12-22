@@ -36,3 +36,17 @@ test('mortar: level 1 pattern', () => {
   assert.ok(targets.some(({ x, y }) => x === pos.x && y === pos.y));
   assert.deepEqual(blast, { side: 'us', r: 86, damage: 40, fuse: 0.9 - DT, total: 0.9, tag: 'mortar' });
 });
+
+test('mortar: level 8 pattern', () => {
+  const world = mortarRange(8);
+  const targets = world.enemies.map(({ pos }) => ({ ...pos }));
+  tickRange(world);
+  assert.equal(mortarTriggers(world), 1);
+  assert.equal(world.blasts.length, 4);
+  for (const { pos, r, damage, tag } of world.blasts) {
+    assert.equal(r, 126);
+    assert.equal(damage, 125);
+    assert.equal(tag, 'mortar');
+    assert.ok(targets.some(({ x, y }) => x === pos.x && y === pos.y));
+  }
+});
