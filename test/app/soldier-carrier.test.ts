@@ -64,3 +64,13 @@ test('soldier carrier: two woven chest straps meet in a recessed quick release',
     }
   }
 });
+
+test('soldier carrier: stitched breast panel gathers under the harness', () => {
+  for (const armour of [false,true]) {
+    const bib = front(armour).filter(p => Math.abs(p.x) < .09 && p.u > .5 && p.u < .875
+      && p.z < -.125 && p.y > .25 && p.y < .4);
+    assert.ok(bib.some(p => p.y < .29 && p.z < -.153));
+    assert.ok(bib.some(p => p.y > .36));
+    assert.ok(new Set(bib.map(p => Math.round(p.u*512))).size >= 5);
+  }
+});

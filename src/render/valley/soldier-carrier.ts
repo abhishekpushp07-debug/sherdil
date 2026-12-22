@@ -24,8 +24,8 @@ export function shoulder(cut: Tailor, chest: Bone, side: number, { web }: Cloth)
   cut.tube(chest,0x68634f,[x-.035,.302,-.166],[x+.035,.302,-.166],.005,5);
   cut.tape(chest,web,[
     [side*.138,.344,.145],[side*.14,.416,.104],[side*.141,.448,.043],
-    [side*.138,.452,-.01],[side*.135,.44,-.072],[side*.128,.402,-.115],
-    [x,.329,-.151],[x,.298,-.156],
+    [side*.138,.452,-.01],[side*.135,.44,-.072],[side*.128,.402,-.128],
+    [x,.329,-.156],[x,.298,-.156],
   ],[-.055,0,0]);
   cut.tape(chest,web,[
     [x,.176,-.137],[x,.261,-.154],[x,.283,-.158],
@@ -90,4 +90,23 @@ export function sternum({ panel, tape, tube }: Tailor, chest: Bone, { web }: Clo
   for (const s of [-1,1]) {
     tube(chest,0x666354,[-.018,.338+s*.015,-.166],[-.006,.338+s*.015,-.168],.003,4);
   }
+}
+
+// Tuck the insert behind the pouches and under the collar. The span
+// tightens under the chest strap, gathering at its two anchor points.
+const bib = [
+  [.21,.121,.14,.54],[.245,.125,.155,.84],[.279,.124,.155,1.04],
+  [.309,.122,.152,.92],[.339,.121,.15,.48],[.363,.119,.151,.99],
+  [.385,.111,.139,1.14],[.399,.106,.131,1.18],[.406,.098,.104,.56],
+] as const;
+
+export function breastplate({ panel }: Tailor, chest: Bone, { olive }: Cloth) {
+  panel(chest,6,bib.length-1,(i,j) => {
+    const [y,width,depth,light] = bib[j]!;
+    const t = i/3-1, side = Math.abs(t);
+    const pull = Math.sin(91*y + 3*t + 6*side);
+    const rise = .004*pull + .006*side;
+    const recess = (j >= 5 ? .028 : .015)*side**3 + .002*pull;
+    return [t*width,y+rise,recess-depth,olive,light+.17*pull,canvasU(.604+t*.366),.32+(y-.21)*2.8];
+  });
 }

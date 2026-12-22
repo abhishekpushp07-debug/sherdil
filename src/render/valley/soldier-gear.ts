@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import type { SoldierLook } from '../draw.ts';
 import type { HelmetId } from '../look.ts';
-import { pouches, shoulder, sternum } from './soldier-carrier.ts';
+import { breastplate, pouches, shoulder, sternum } from './soldier-carrier.ts';
 import { chinStrap, gaiter } from './soldier-face.ts';
 import { crown } from './soldier-helmet.ts';
 import type { Point, Tailor } from './soldier-mesh.ts';
@@ -227,6 +227,7 @@ function pack(cut: Tailor, { chest, hips, load }: Rig, role: Role, cloth: Cloth)
     tape(pouch,canvas,[[s*.227,.002,.044],[s*.237,.057,.044],[s*.236,.088,.044],[s*.219,.109,.044]],[0,0,s*.027]);
     tube(pouch,dark,[s*.233,.045,.043],[s*.242,.045,.043],.007);
   }
+  breastplate(cut,chest,cloth);
   pouches(cut,chest,cloth);
   sternum(cut,chest,cloth);
   const bag = load.pack, strap = cloth.body !== undefined ? web : 0x8e855b;
