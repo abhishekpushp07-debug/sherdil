@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P036 Weapon: Bofors Top: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P036.22 [SOL] [T5] Look at the range pictures
 - [x] P036.23 [SOL] [T5] Write the as-built note
 - [x] P036.24 [SOL] [T1] Run the izzat check on new text
-- [ ] P036.25 [SOL] [T2] Phase gate: Weapon: Bofors Top
+- [x] P036.25 [SOL] [T2] Phase gate: Weapon: Bofors Top
 
 ### P036.01  Check Bofors Top numbers against the design   [SOL] [T1]
 Goal:   A test proves all eight levels of the Bofors Top in the code equal the design table.
@@ -262,3 +264,10 @@ Do:     Measure all active shell bounds and show the playable viewport inside a 
 Check:  LOOK: node tools/shots.ts weapons and open Bofors levels 1, 4 and 8.
 Expect: Complete circles including scattered warnings, with the player viewport identified.
 If stuck: Keep the same indicators in both game views.
+
+## Phase evidence
+
+- test/rules/weapon-bofors.test.ts checks every level, six and fourteen shells, alternation, scatter, visibility and upgrades.
+- docs/asbuilt/weapon-bofors.md separates combined damage of 14.25 and 150.00 from the first blast per salvo at 4.75 and 20.83. Both combined results exceed the book tolerance and are flagged for P097.
+- tools/shots.ts checks each warning radius and all four bounds before writing the range picture. The design tests check sounds, effects, haptics, unlock, first hint and Izzat.
+- docs/BASELINE.md records three 200-opponent trials below the 4 ms 99th-percentile target.
