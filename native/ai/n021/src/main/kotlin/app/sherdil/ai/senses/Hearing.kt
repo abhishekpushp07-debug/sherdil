@@ -2,6 +2,7 @@ package app.sherdil.ai.senses
 
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.hostile
@@ -12,6 +13,7 @@ private class Cue(val at: Vec2, val radius: Double)
 
 /** Every foe listens to what happened during this tick. */
 internal fun hear(world: World) {
+    if (world.status != Status.PLAYING) return
     val cues = world.events.mapNotNull { cue(world, it) }
     if (cues.isEmpty()) return
     val senses = Senses.of(world)

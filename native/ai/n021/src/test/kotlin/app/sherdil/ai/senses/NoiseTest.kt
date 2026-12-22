@@ -11,6 +11,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
@@ -19,6 +20,7 @@ import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class NoiseTest {
     /** The noise line of the design page. */
@@ -214,6 +216,47 @@ class NoiseTest {
             assertEquals(0, world.sense.unseenTicks)
             assertEquals(emptyList(), levels(world))
         }
+    }
+
+    @Test
+    fun `Noise · a real shot is heard the same tick`() {
+        val world = duel(20.0, FoeKind.BHAARI)
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.soldier.hand = Slot.LONG0
+        // This one looks away and stands 70 m from the shooter. A rifle carries 80 m.
+        val bystander = checkNotNull(world.foe(world.addFoe(FoeKind.PEHREDAR, Vec2(50.0, 180.0))))
+        val sense = Senses.of(world)[bystander]
+        while (world.events.none { it is Event.Shot }) {
+            assertEquals(null, sense.heard)
+            assertTrue(world.tick < 90, "He never fired")
+            GAME.step(world, Input())
+        }
+        assertEquals(Heard(SOLDIER_AT, world.tick - 1, 80.0, 0.0), sense.heard)
+        assertEquals(70.0, sense.aware)
+        assertEquals(null, sense.lastSeen)
+    }
+
+    @Test
+    fun `Noise · a real footstep and a reload are heard the same tick`() {
+        fun behind(metres: Double) = duel(metres).also { it.foes[0].heading = 0.0 }
+        val running = behind(10.0)
+        while (running.events.none { it is Event.Step }) GAME.step(running, Input(mx = 0.8))
+        assertEquals(Heard(running.soldier.pos, running.tick - 1, 14.0, 0.0), running.sense.heard)
+
+        val reloading = behind(4.0)
+        reloading.soldier[Slot.LONG0] = reloading.newGun(Weapon.INSAS, rounds = 5)
+        reloading.soldier.ammo.add(Calibre.MM556, 60)
+        GAME.step(reloading, Input(reload = true, holdFire = true))
+        assertEquals(Heard(SOLDIER_AT, 0, 5.0, 0.0), reloading.sense.heard)
+    }
+
+    @Test
+    fun `Noise · nobody listens once the run is over`() {
+        val world = duel(30.0)
+        world.soldier.hp = 0.0
+        Rules.BASE.with(Stage.NOISE) { it.events += noise(SOLDIER_AT, 80.0) }.withSenses().step(world, Input())
+        assertEquals(Status.LOST, world.status)
+        assertEquals(null, world.sense.heard)
     }
 }
 

@@ -163,5 +163,5 @@ internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {
     sense.unseenTicks = 0
 }
 
-/** Adds eyes and ears to every foe. */
-fun Rules.withSenses(): Rules = with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise)
+/** Adds eyes and ears to every foe. They listen at the end of a tick, after every step and shot of that tick. */
+fun Rules.withSenses(): Rules = with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear)
