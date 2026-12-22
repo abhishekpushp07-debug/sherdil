@@ -5,6 +5,11 @@ import { bootContact } from '../../src/render/valley/boot-contact.ts';
 import { bootImpression } from '../../src/render/valley/boot-impression.ts';
 import { release } from '../../src/render/valley/release.ts';
 
+function stampImage(map: unknown) {
+  assert.ok(map instanceof DataTexture);
+  return map.image as { width: number; height: number; data: Uint8Array };
+}
+
 test('boot imprint: contact follows the snowy side of a sloping seam', () => {
   const sample = (x: number, z: number) => x > 0 ? undefined : -.25 * x + .018 * z;
   const layer = bootContact(sample);
@@ -47,7 +52,7 @@ test('boot imprint: heel and forefoot chevrons compress snow inside a feathered 
   assert.equal(geometry.getIndex()?.count, 6);
   const map = material.map;
   assert.ok(map instanceof DataTexture && material.transparent && !material.depthWrite);
-  const { width, height, data } = map.image as { width: number; height: number; data: Uint8Array };
+  const { width, height, data } = stampImage(map);
   function pixel(u: number, v: number): readonly number[] {
     const i = 4 * (Math.floor(v * height) * width + Math.floor(u * width));
     return Array.from(data.slice(i, i + 4));
@@ -57,4 +62,20 @@ test('boot imprint: heel and forefoot chevrons compress snow inside a feathered 
   assert.ok(fore[0]! < arch[0]! && heel[0]! < arch[0]!);
   assert.equal(pixel(.015, .015)[3], 0);
   release(new Mesh(geometry, material));
+});
+
+test('boot imprint: compacted snow has repeatable grains through the arch', () => {
+  const first = bootImpression(), next = bootImpression();
+  const { width, data } = stampImage(first.material.map);
+  const tones = new Set<number>();
+  for (let y = 46; y < 53; y++) for (let x = 27; x < 37; x++) {
+    const i = (y * width + x) * 4;
+    tones.add(data[i]!);
+    assert.ok(data[i + 3]! > 30);
+  }
+  assert.ok(tones.size >= 6);
+  assert.equal(stampImage(next.material.map).data, data);
+  assert.notEqual(next.material.map, first.material.map);
+  release(new Mesh(first.geometry, first.material));
+  release(new Mesh(next.geometry, next.material));
 });

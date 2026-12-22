@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { smooth } from './land-noise.ts';
+import { hash, noise, smooth } from './land-noise.ts';
 
 const width = .184, length = .36;
 const columns = 64, rows = 128;
@@ -48,14 +48,19 @@ function stampTexture(): Uint8Array<ArrayBuffer> {
   for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
     const x = ((col + .5) / columns - .5) * width;
     const z = (.5 - (row + .5) / rows) * length;
-    const edge = borderDistance(x, z);
-    const fill = smooth((.012 - edge) / .025);
-    const pressure = packedTread(x, z);
+    const fleck = hash(col, row) - .5;
+    const snow = noise(x * 166, z * 174) - .5;
+    const fracture = noise(x * 91 + 2.5, z * 68) - .5;
+    const edge = borderDistance(x, z) + fracture * .014;
+    const fill = smooth((.009 - edge) / .022);
+    const pressure = packedTread(x + snow * .006, z + fracture * .012);
+    const crumble = smooth((.013 - Math.abs(edge + .001)) / .013) * smooth((snow + fleck * .43 - .13) / .32);
+    const tone = 22 * snow + 12 * fleck + 37 * crumble;
     const index = 4 * (row * columns + col);
-    pixels[index] = 159 - 67 * pressure;
-    pixels[index + 1] = 171 - 60 * pressure;
-    pixels[index + 2] = 177 - 54 * pressure;
-    pixels[index + 3] = 255 * fill * (.35 + .32 * pressure);
+    pixels[index] = 147 - 57 * pressure + tone;
+    pixels[index + 1] = 160 - 53 * pressure + tone;
+    pixels[index + 2] = 168 - 48 * pressure + tone;
+    pixels[index + 3] = 255 * (fill * (.36 + .29 * pressure) * (1 + .22 * snow + .13 * fleck) + .13 * crumble);
   }
   return pixels;
 }
