@@ -578,3 +578,5 @@ P055.23 | missing file | was test/rules/design.test.ts. Now test/rules/mission-0
 P056.03 | missing file | was test/rules/mission-05.test.ts. Now test/rules/mission-01.test.ts, test/rules/mission-05.test.ts, test/rules/mission-world.ts. Reuse mission fixtures and keep each named check independent.
 
 P056.05 | wrong fact | The first export bucket covers [0, 10) seconds, as specified by the 300-step check.
+
+P056.09 | missing file | was test/rules/mission-05.test.ts. Now test/rules/mission-05-results.test.ts. Reuse mission fixtures and keep each named check independent.
