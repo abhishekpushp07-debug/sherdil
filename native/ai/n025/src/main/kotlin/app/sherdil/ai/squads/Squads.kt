@@ -95,6 +95,12 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** One counter for everything that is said, so an id is never used twice. */
     internal var nextMessage = 1L
 
+    /** Radio reports that have not arrived yet, oldest first. */
+    internal val messages = mutableListOf<Message>()
+
+    /** When the newest contact that went out by radio was seen. Everyone with a radio has it, so nobody sends it again. */
+    internal var aired = -1L
+
     /** In id order. */
     val all: Collection<Squad> get() = byId.values
 
@@ -116,12 +122,16 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     override fun copy() = Squads(plan).also { copy ->
         all.forEach { copy.add(it.copy()) }
         copy.nextMessage = nextMessage
+        copy.messages += messages
+        copy.aired = aired
     }
 
     override fun digest(into: Digest) = with(into) {
         plan.digest(this)
         addAll(all) { it.digest(this) }
         add(nextMessage)
+        addAll(messages) { it.digest(this) }
+        add(aired)
     }
 
     companion object {

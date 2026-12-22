@@ -75,6 +75,9 @@ class Trial(val world: World) {
 
     /** The soldier hits these foes on these ticks, in the stage where he always fires. */
     val shots = mutableListOf<Pair<Long, Long>>()
+
+    /** Events that other rules raise while the shots fall. */
+    val others = mutableListOf<Pair<Long, Event>>()
     private val noticed = mutableListOf<Noticed>()
     val log = mutableListOf<Pair<Long, Event>>()
     val squads get() = Squads.of(world)
@@ -87,6 +90,7 @@ class Trial(val world: World) {
         .withSquads(FakeMinds)
         .with(Stage.FIRE) { world ->
             for ((tick, foe) in shots) if (tick == world.tick) shootAt(world, world.soldier, Weapon.INSAS, world.foe(foe)!!, chance = 1.0)
+            for ((tick, event) in others) if (tick == world.tick) world.events += event
         }
 
     fun member(foe: Long) = squads.all.firstNotNullOf { squad -> squad.members.find { it.id == foe } }
