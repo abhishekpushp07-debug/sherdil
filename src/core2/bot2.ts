@@ -1,8 +1,10 @@
 import { dist, dist2 } from '../core/geom.ts';
 import { pick, rndInt, rndRange, rngNew } from '../core/rng.ts';
+import { hitChance, sightLimit } from './aim.ts';
 import { DT2, PLAYER2, SOLDIER_RADIUS, STICK2 } from './data/index.ts';
+import { WEAPONS2 } from './data/weapons.ts';
 import { crossing } from './los.ts';
-import type { Input2, Shape, Vec2, World2 } from './types.ts';
+import type { Foe, Input2, Shape, Vec2, World2 } from './types.ts';
 import { canSee } from './vision.ts';
 
 export type Bot2 = (world: World2) => Input2;
@@ -158,8 +160,40 @@ function hideDetour(
   return next;
 }
 
+export const fightBot: Bot2 = (world) => {
+  const { soldier, foes } = world;
+  const { gun, pos } = soldier;
+  if (!gun) return idleBot(world);
+
+  let target: Foe | undefined;
+  let nearest = Infinity;
+  for (const foe of foes) {
+    if (foe.hp <= 0 || foe.surrendered) continue;
+    const distance = dist2(pos, foe.pos);
+    if (target && (target.aiming === foe.aiming ? distance >= nearest : target.aiming)) continue;
+    target = foe;
+    nearest = distance;
+  }
+  if (!target) return idleBot(world);
+
+  const length = Math.sqrt(nearest);
+  const tap = canSee(world, soldier, target) ? target.id : null;
+  const input = { ...NEUTRAL, tap };
+  if (length <= walkStep) return input;
+
+  const weapon = WEAPONS2[gun.id];
+  // Judge whether stopping here would give the gun a clear shot at its threshold.
+  if (tap !== null && length <= sightLimit(gun)
+    && hitChance(world, { ...soldier, gait: 'still' }, target, weapon, gun.bloom) >= weapon.fire_at) return input;
+
+  input.mx = walkStick * (target.pos.x - pos.x) / length;
+  input.my = walkStick * (target.pos.y - pos.y) / length;
+  return input;
+};
+
 export function botByName(name: string): Bot2 | null {
   if (name === 'hide') return hideBot;
   if (name === 'figure8') return figureEightBot();
-  return name === 'idle' || name === 'main' ? idleBot : null;
+  if (name === 'fight' || name === 'main') return fightBot;
+  return name === 'idle' ? idleBot : null;
 }

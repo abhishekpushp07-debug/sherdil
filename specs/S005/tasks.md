@@ -28,7 +28,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.20 [MAX] [T1] Check the range against the design
 - [x] S005.21 [MAX] [T2] Pass the check for every gun
 - [x] S005.22 [STD] [T1] Name fire controls in three languages
-- [ ] S005.23 [STD] [T1] Let the test player fight
+- [x] S005.23 [STD] [T1] Let the test player fight
 - [ ] S005.24 [STD] [T3] Re-record golden runs on purpose
 - [ ] S005.25 [STD] [T2] Phase gate: Nishana aur apne-aap goli
 

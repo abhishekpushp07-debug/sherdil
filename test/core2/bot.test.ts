@@ -7,7 +7,7 @@ import type { Input2, World2 } from '../../src/core2/types.ts';
 import { createWorld2 } from '../../src/core2/world.ts';
 
 test('bot: do-nothing returns a neutral input', async () => {
-  const { NEUTRAL, idleBot, botByName } = await import('../../src/core2/bot2.ts');
+  const { NEUTRAL, idleBot, botByName, fightBot } = await import('../../src/core2/bot2.ts');
   const world = createWorld2(SCENARIOS.range(), 7);
   const before = structuredClone(world);
   const neutral = { mx: 0, my: 0, sprint: false, stance: null, holdFire: false, tap: null };
@@ -25,7 +25,7 @@ test('bot: do-nothing returns a neutral input', async () => {
   assert.deepEqual(second, neutral);
   assert.deepEqual(idleBot(world), neutral);
   assert.equal(botByName('idle'), idleBot);
-  assert.deepEqual(botByName('main')?.(world), neutral);
+  assert.equal(botByName('main'), fightBot);
   for (const name of ['', 'unknown', 'constructor', 'toString', '__proto__']) {
     assert.equal(botByName(name), null);
   }
@@ -264,5 +264,60 @@ test('bot: hides where no foe can see', async () => {
     assert.equal(world.soldier.stance, stance);
     if (stance === 'stand') assert.ok(flanked);
     else assert.equal(world.foes.filter((foe) => canSee(world, foe, { ...world.soldier, stance: 'stand' })).length, 2);
+  }
+});
+
+test('bot: clears the range', async () => {
+  const { fightBot, botByName } = await import('../../src/core2/bot2.ts');
+  const { DT2, STICK2 } = await import('../../src/core2/data/index.ts');
+  const { worldProblem } = await import('../../src/core2/run.ts');
+  const fight = botByName('fight');
+  const main = botByName('main');
+  assert.ok(fight && main);
+  assert.equal(fight, fightBot);
+  assert.equal(main, fight);
+
+  const threat = createWorld2(SCENARIOS.range(), 7);
+  const [near, , far] = threat.foes;
+  assert.ok(near && far);
+  assert.equal(fight(threat).tap, near.id);
+  far.aiming = true;
+  const before = structuredClone(threat);
+  const approach = fight(threat);
+  assert.deepEqual(threat, before);
+  assert.equal(approach.tap, far.id);
+  assert.equal(approach.sprint, false);
+  const push = Math.hypot(approach.mx, approach.my);
+  assert.ok(push >= STICK2.walk && push < STICK2.run);
+  step2(threat, approach);
+  assert.equal(threat.soldier.aim?.target, far.id);
+  assert.equal(threat.soldier.gait, 'walk');
+  assert.ok(threat.soldier.pos.y < before.soldier.pos.y);
+
+  for (const [seed, bot] of [[1, main], [7, fight], [19, fight]] as const) {
+    const world = createWorld2(SCENARIOS.range(), seed);
+    const foes = world.foes.map(({ id }) => id);
+    assert.deepEqual(foes, [5, 6, 7]);
+    const shots = new Set<number>();
+    const kills = new Set<number>();
+    const limit = Math.round(60 / DT2);
+    let walked = false;
+    while (world.status === 'playing' && world.tick < limit && kills.size < foes.length) {
+      const previousTick = world.tick;
+      step2(world, bot(world));
+      assert.equal(world.tick, previousTick + 1);
+      assert.equal(worldProblem(world), null);
+      walked ||= world.soldier.gait === 'walk';
+      for (const event of world.events) {
+        if (event.type === 'shot') shots.add(event.target);
+        if (event.type === 'kill') kills.add(event.target);
+      }
+    }
+    assert.ok(walked, `seed ${seed} never closed the distance`);
+    assert.ok(world.tick > 0 && world.tick < limit, `seed ${seed} did not clear in time`);
+    assert.ok(world.soldier.hp > 0);
+    assert.deepEqual([...shots].sort((a, b) => a - b), foes);
+    assert.deepEqual([...kills].sort((a, b) => a - b), foes);
+    assert.deepEqual(world.foes.map(({ hp }) => hp), [0, 0, 0]);
   }
 });
