@@ -1,4 +1,4 @@
-import { Color, LatheGeometry, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three';
+import { BufferAttribute, Color, LatheGeometry, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three';
 import { grain, link, part, type Paint, type Parts } from './object-geometry.ts';
 
 type Point = readonly [number, number, number];
@@ -33,12 +33,45 @@ function loft(
   const axis = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
   const length = axis.length();
   const shape = new LatheGeometry(profile.map(([height, radius]) => new Vector2(radius, height)), sides);
+  // A closed end has one triangle per sector, not a full quad. Drop its
+  // collapsed half before de-indexing the parts into the carriage.
+  const stride = (profile.length - 1) * 6;
+  const start = profile[0]![1] ? 0 : 3;
+  const end = profile.at(-1)![1] ? stride : stride - 3;
+  if (start || end < stride) {
+    const faces = new Uint16Array(sides * (end - start));
+    const source = shape.index!.array;
+    for (let i = 0; i < sides; i++) {
+      faces.set(source.subarray(i * stride + start, i * stride + end), i * (end - start));
+    }
+    shape.setIndex(new BufferAttribute(faces, 1));
+  }
   shape.scale(width, length, depth).applyQuaternion(new Quaternion().setFromUnitVectors(UP, axis.normalize()));
   part(pieces, shape.translate(...from), paint);
 }
 
 function oval(pieces: Parts, at: Point, size: Point, paint: Paint | string): void {
   part(pieces, new SphereGeometry(1, 9, 6).scale(...size).translate(...at), paint);
+}
+
+function winterKit(pieces: Parts, [x, y, z]: Point) {
+  const helmet = cloth('#44382f', '#8a7659', 49);
+  const scarf = cloth('#40312a', '#896c50', 8);
+  // A loose lower fold turns over the collar and tucks under the goggle strap.
+  loft(pieces, [x,y-.156,z+.034], [x,y-.018,z-.015], .114,.103,
+    [[0,.85],[.26,1.05],[.43,.88],[.54,.96],[.7,.85],[.86,.92],[1,.78],[1,0]], scarf, 10);
+  loft(pieces, [x,y-.049,z-.008], [x,y+.042,z], .094,.097,
+    [[0,.94],[.24,1],[.84,1],[1,.94]], '#2c2926', 10);
+  const lens: Paint = (out, _x, _y, _z, up) => {
+    out.setHex(up > .82 ? 0x192426 : up > .1 ? 0x59716f : 0x102022);
+  };
+  for (const s of [-1,1]) {
+    const glass = new SphereGeometry(1, 8, 5).scale(.046,.026,.024).rotateY(-s*.29);
+    part(pieces, glass.translate(x+s*.041,y-.006,z-.087), lens);
+  }
+  loft(pieces, [x,y+.012,z-.002], [x,y+.141,z+.01], .104,.112, HELMET, helmet, 12);
+  loft(pieces, [x,y+.035,z], [x,y+.061,z+.003], .107,.116,
+    [[0,1],[1,.945]], '#392e24', 12);
 }
 
 const kneeling: Pose = {
@@ -69,7 +102,6 @@ function crewMember(parts: Parts, pose: Pose, x: number, z: number, turn: number
   const pieces: Parts = [];
   const jacket = cloth(jacketColour, '#7c7350', 11);
   const trousers = cloth('#3a3b2c', '#60593c', 27);
-  const helmet = cloth('#3e4034', '#746d53', 49);
   const { hip, chest, head } = pose;
   loft(pieces, hip, chest, 0.211, 0.125, JACKET, jacket, 10);
   oval(pieces, [hip[0], hip[1] + 0.015, hip[2]], [0.167, 0.105, 0.12], trousers);
@@ -85,10 +117,7 @@ function crewMember(parts: Parts, pose: Pose, x: number, z: number, turn: number
     loft(pieces, knee, foot, 0.085, 0.072, TROUSER, trousers, 8);
     oval(pieces, [foot[0], 0.066, foot[2] - 0.053], [0.078, 0.066, 0.133], '#312e27');
   }
-  loft(pieces, [head[0], chest[1] - 0.02, chest[2] - 0.026], head, 0.095, 0.078, SLEEVE, '#585143', 8);
-  oval(pieces, [head[0], head[1] - 0.015, head[2] - 0.015], [0.079, 0.103, 0.079], '#9d765a');
-  loft(pieces, [head[0], head[1] + 0.015, head[2]], [head[0], head[1] + 0.141, head[2] + 0.01],
-    0.102, 0.108, HELMET, helmet, 12);
+  winterKit(pieces, head);
   // Weathered webbing sits proud of the jacket.
   oval(pieces, [chest[0], chest[1] - 0.15, chest[2] + 0.155], [0.136, 0.16, 0.068], '#6a5c3c');
   for (const side of [-1, 1]) {
