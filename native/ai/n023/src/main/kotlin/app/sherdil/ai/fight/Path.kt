@@ -59,7 +59,7 @@ internal class PathSearch {
         spent = 0
         if (grid.clear(from, to)) return finish(Path(listOf(from, to)))
         val starts = grid.cellsAround(from)
-        val ends = grid.cellsAround(to).filter { end -> starts.any { grid.joined(it, end) } }
+        val ends = grid.cellsAround(to).filter { end -> starts.any { grid.area(it) == grid.area(end) } }
         if (ends.isEmpty()) return finish(null)
         goalCell = grid.cellAt(to)
         goals = if (goalCell in ends) listOf(goalCell) else ends

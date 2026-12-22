@@ -22,32 +22,60 @@ private const val ROOM = BODY_RADIUS - TOUCHING
 internal val STEP_X = intArrayOf(1, 1, 0, -1, -1, -1, 0, 1)
 internal val STEP_Y = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)
 
-/** Where a man can stand and step, in cells of one metre. It never changes: new cover means a new grid. */
-class Grid(private val size: Size, cover: List<Cover>) {
+/**
+ * Where a man can stand and step, in cells of one metre. It never changes: new cover makes a new grid.
+ * A doorway of 1.7 m always lets a man through. A narrower one may fall between the cells.
+ */
+class Grid private constructor(
+    private val size: Size,
+    private val pieces: List<Piece>,
+    private val open: BooleanArray,
+    /** One bit for each way out of a cell. */
+    private val exits: ByteArray,
+    /** Cells with the same number are joined by some way. Zero marks a closed cell. */
+    private val areas: IntArray,
+) {
     val columns = ceil(size.w).toInt()
     val rows = ceil(size.h).toInt()
-    internal val cells = columns * rows
-    private val pieces = cover.map(::Piece)
-    private val newest = cover.maxOfOrNull { it.id } ?: -1
-    private val open = BooleanArray(cells) { onMap(centre(it)) }
+    internal val cells get() = open.size
+    private val newest = pieces.maxOfOrNull { it.id } ?: -1
 
-    /** One bit for each way out of a cell. */
-    private val exits = ByteArray(cells)
+    private constructor(size: Size, pieces: List<Piece>, cells: Int) : this(size, pieces, BooleanArray(cells), ByteArray(cells), IntArray(cells)) {
+        for (cell in 0 until cells) open[cell] = onMap(centre(cell))
+        for (cell in 0 until cells) exits[cell] = waysOut(cell, emptyList())
+        settle(pieces)
+    }
 
-    /** Cells with the same number are joined by some way. Zero marks a closed cell. */
-    private val areas = IntArray(cells)
+    constructor(size: Size, cover: List<Cover>) : this(size, cover.map(::Piece), ceil(size.w).toInt() * ceil(size.h).toInt())
 
-    init {
-        for (piece in pieces) piece.eachCellNear { cell -> if (piece.touches(centre(cell), centre(cell))) open[cell] = false }
-        for (cell in 0 until cells) exits[cell] = (0 until 8).sumOf { way -> if (allows(cell % columns, cell / columns, way)) 1 shl way else 0 }.toByte()
-        // A thin sheet can stand between two open cells, so every step near cover is tried with a whole body.
-        for (piece in pieces) piece.eachCellNear { cell ->
-            for (way in 0 until 8) if (leads(cell, way) && piece.touches(centre(cell), centre(neighbour(cell, way)))) {
-                exits[cell] = (exits[cell].toInt() and (1 shl way).inv()).toByte()
+    /** The grid after pieces came or went. Only the cells near them are worked out again, because a full build is too slow for one tick. */
+    internal fun changed(cover: List<Cover>): Grid {
+        val old = pieces.associateBy { it.id }
+        val now = cover.map { old[it.id] ?: Piece(it) }
+        val kept = now.mapTo(hashSetOf()) { it.id }
+        val changes = pieces.filter { it.id !in kept } + now.filter { it.id !in old }
+        return Grid(size, now, open.copyOf(), exits.copyOf(), areas.copyOf()).also { it.settle(changes) }
+    }
+
+    private fun settle(changes: List<Piece>) {
+        for (change in changes) {
+            val near = pieces.filter(change::isNear)
+            eachCellNear(change) { cell ->
+                val at = centre(cell)
+                open[cell] = onMap(at) && near.none { it.touches(at, at) }
             }
         }
-        var area = 0
+        for (change in changes) {
+            val near = pieces.filter(change::isNear)
+            eachCellNear(change) { exits[it] = waysOut(it, near) }
+        }
+        nameAreas()
+    }
+
+    private fun nameAreas() {
+        areas.fill(0)
         val waiting = IntArray(cells)
+        var area = 0
         for (first in 0 until cells) {
             if (!open[first] || areas[first] != 0) continue
             areas[first] = ++area
@@ -55,12 +83,30 @@ class Grid(private val size: Size, cover: List<Cover>) {
             var count = 1
             while (count > 0) {
                 val cell = waiting[--count]
-                for (way in 0 until 8) if (leads(cell, way) && areas[neighbour(cell, way)] == 0) {
-                    areas[neighbour(cell, way)] = area
-                    waiting[count++] = neighbour(cell, way)
+                for (way in 0 until 8) if (leads(cell, way)) {
+                    val next = neighbour(cell, way)
+                    if (areas[next] != 0) continue
+                    areas[next] = area
+                    waiting[count++] = next
                 }
             }
         }
+    }
+
+    /** Every cell from which one step could touch this piece. */
+    private inline fun eachCellNear(piece: Piece, act: (Int) -> Unit) {
+        for (row in max(0, floor(piece.top).toInt() - 2)..min(rows - 1, floor(piece.bottom).toInt() + 2)) {
+            for (column in max(0, floor(piece.left).toInt() - 2)..min(columns - 1, floor(piece.right).toInt() + 2)) act(row * columns + column)
+        }
+    }
+
+    /** A thin sheet can stand between two open cells, so each step is tried with a whole body. */
+    private fun waysOut(cell: Int, near: List<Piece>): Byte {
+        var ways = 0
+        for (way in 0 until 8) if (allows(cell % columns, cell / columns, way)) {
+            if (near.none { it.touches(centre(cell), centre(neighbour(cell, way))) }) ways = ways or (1 shl way)
+        }
+        return ways.toByte()
     }
 
     /** Both ends must be open, and a slanted step must not cut a corner. */
@@ -75,7 +121,7 @@ class Grid(private val size: Size, cover: List<Cover>) {
 
     internal fun centre(cell: Int) = Vec2(cell % columns + 0.5, cell / columns + 0.5)
 
-    internal fun joined(a: Int, b: Int) = areas[a] == areas[b]
+    internal fun area(cell: Int) = areas[cell]
 
     internal fun cellAt(at: Vec2) = min(rows - 1, at.y.toInt()) * columns + min(columns - 1, at.x.toInt())
 
@@ -101,36 +147,33 @@ class Grid(private val size: Size, cover: List<Cover>) {
 
     /** True when cover has come since this grid was made. An old path may then run into it. */
     internal fun lacks(world: World) = world.cover.isNotEmpty() && world.cover.last().id > newest
+}
 
-    /** A piece of cover with its edges at hand, so most questions end after four comparisons. */
-    private inner class Piece(cover: Cover) {
-        private val shape = cover.shape
-        private val left = when (shape) { is Shape.Box -> shape.x; is Shape.Circle -> shape.x - shape.r }
-        private val top = when (shape) { is Shape.Box -> shape.y; is Shape.Circle -> shape.y - shape.r }
-        private val right = when (shape) { is Shape.Box -> shape.x + shape.w; is Shape.Circle -> shape.x + shape.r }
-        private val bottom = when (shape) { is Shape.Box -> shape.y + shape.h; is Shape.Circle -> shape.y + shape.r }
+/** A piece of cover with its edges at hand, so most questions end after four comparisons. */
+internal class Piece(cover: Cover) {
+    val id = cover.id
+    private val shape = cover.shape
+    val left = when (shape) { is Shape.Box -> shape.x; is Shape.Circle -> shape.x - shape.r }
+    val top = when (shape) { is Shape.Box -> shape.y; is Shape.Circle -> shape.y - shape.r }
+    val right = when (shape) { is Shape.Box -> shape.x + shape.w; is Shape.Circle -> shape.x + shape.r }
+    val bottom = when (shape) { is Shape.Box -> shape.y + shape.h; is Shape.Circle -> shape.y + shape.r }
 
-        /** Every cell from which one step could touch this piece. */
-        inline fun eachCellNear(act: (Int) -> Unit) {
-            for (row in max(0, floor(top).toInt() - 2)..min(rows - 1, floor(bottom).toInt() + 2)) {
-                for (column in max(0, floor(left).toInt() - 2)..min(columns - 1, floor(right).toInt() + 2)) act(row * columns + column)
-            }
+    /** Whether the other piece could touch a step that starts near this one. Such steps reach less than four metres out. */
+    fun isNear(other: Piece) = other.left < right + 4 && other.right > left - 4 && other.top < bottom + 4 && other.bottom > top - 4
+
+    /** Whether a body would overlap this piece anywhere on a straight walk. */
+    fun touches(from: Vec2, to: Vec2): Boolean {
+        if (max(from.x, to.x) + ROOM <= left || min(from.x, to.x) - ROOM >= right) return false
+        if (max(from.y, to.y) + ROOM <= top || min(from.y, to.y) - ROOM >= bottom) return false
+        return when (shape) {
+            is Shape.Circle -> gap(Vec2(shape.x, shape.y), from, to) < shape.r + ROOM
+            is Shape.Box -> crossing(from, to, shape) != null || gapToBox(from) < ROOM || gapToBox(to) < ROOM ||
+                gap(Vec2(left, top), from, to) < ROOM || gap(Vec2(right, top), from, to) < ROOM ||
+                gap(Vec2(left, bottom), from, to) < ROOM || gap(Vec2(right, bottom), from, to) < ROOM
         }
-
-        /** Whether a body would overlap this piece anywhere on a straight walk. */
-        fun touches(from: Vec2, to: Vec2): Boolean {
-            if (max(from.x, to.x) + ROOM <= left || min(from.x, to.x) - ROOM >= right) return false
-            if (max(from.y, to.y) + ROOM <= top || min(from.y, to.y) - ROOM >= bottom) return false
-            return when (shape) {
-                is Shape.Circle -> gap(Vec2(shape.x, shape.y), from, to) < shape.r + ROOM
-                is Shape.Box -> crossing(from, to, shape) != null || gapToBox(from) < ROOM || gapToBox(to) < ROOM ||
-                    gap(Vec2(left, top), from, to) < ROOM || gap(Vec2(right, top), from, to) < ROOM ||
-                    gap(Vec2(left, bottom), from, to) < ROOM || gap(Vec2(right, bottom), from, to) < ROOM
-            }
-        }
-
-        private fun gapToBox(at: Vec2) = distance(at, Vec2(at.x.coerceIn(left, right), at.y.coerceIn(top, bottom)))
     }
+
+    private fun gapToBox(at: Vec2) = distance(at, Vec2(at.x.coerceIn(left, right), at.y.coerceIn(top, bottom)))
 }
 
 /** Metres between a point and the nearest place on a line. */
@@ -144,4 +187,4 @@ private fun gap(point: Vec2, from: Vec2, to: Vec2): Double {
 }
 
 /** The grid of this world, as its cover stands now. */
-fun gridOf(world: World): Grid = Fighting.of(world).grid(world)
+fun gridOf(world: World): Grid = Fighting.of(world).gridFor(world)

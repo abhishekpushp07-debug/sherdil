@@ -1,7 +1,10 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -13,6 +16,7 @@ import app.sherdil.rules.slide
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -24,7 +28,7 @@ class NavTest {
     @Test
     fun `Nav · cells under cover are closed`() {
         val world = map(20.0, 20.0, CoverKind.BRICK_WALL to Shape.Box(5.0, 4.0, 1.0, 6.0), CoverKind.CRATE to Shape.Box(12.0, 12.0, 1.0, 1.0))
-        Fighting.attach(world)
+        Fighting.attach(world).refresh(world)
         val wall = (4..9).map { 5 to it }.toSet()
         val grid = gridOf(world)
         assertEquals(20 to 20, grid.columns to grid.rows)
@@ -33,6 +37,7 @@ class NavTest {
 
         val crate = world.piece(CoverKind.CRATE)
         damageCover(world, crate.id, crate.hp - 1)
+        Fighting.attach(world).refresh(world)
         assertSame(grid, gridOf(world), "Damage alone opens nothing")
         damageCover(world, crate.id, 1.0)
         assertEquals(wall, gridOf(world).closed())
@@ -221,5 +226,162 @@ class NavTest {
         assertTrue(grid.clear(Vec2(4.5, 3.5), Vec2(5.5, 4.5)))
         assertFalse(grid.leads(3 * 10 + 4, 1))
         assertTrue(grid.leads(4 * 10 + 4, 0))
+    }
+
+    @Test
+    fun `Nav · changing the grid near one piece equals building it all again`() {
+        for (seed in 1L..30L) {
+            val world = randomMap(seed)
+            val rng = Rng(seed)
+            var grid = Grid(world.size, world.cover)
+            repeat(20) {
+                repeat(rng.below(3)) { world.removeCover(rng.pick(world.cover).id) }
+                if (rng.next() < 0.5) world.addCover(CoverKind.CRATE, Shape.Box(rng.between(1.0, 25.0), rng.between(0.0, 22.0), rng.between(0.1, 2.0), rng.between(0.1, 2.0)))
+                grid = grid.changed(world.cover)
+                val whole = Grid(world.size, world.cover)
+                val numbers = mutableSetOf<Pair<Int, Int>>()
+                for (cell in 0 until grid.cells) {
+                    assertEquals(whole.isOpen(cell % grid.columns, cell / grid.columns), grid.isOpen(cell % grid.columns, cell / grid.columns))
+                    for (way in 0 until 8) assertEquals(whole.leads(cell, way), grid.leads(cell, way), "seed $seed cell $cell way $way")
+                    numbers += whole.area(cell) to grid.area(cell)
+                }
+                assertEquals(numbers.size, numbers.map { it.first }.toSet().size, "One area was split in two")
+                assertEquals(numbers.size, numbers.map { it.second }.toSet().size, "Two areas were taken for one")
+            }
+        }
+    }
+
+    /** A map as large as the largest operation, with 200 walls that leave long ways round. */
+    private fun largeMap(foes: Int): World {
+        val rng = Rng(5)
+        val world = map(160.0, 220.0, *Array(200) {
+            val long = rng.between(3.0, 14.0)
+            val shape = if (rng.next() < 0.5) Shape.Box(rng.between(2.0, 145.0), rng.between(2.0, 217.0), long, 0.6)
+            else Shape.Box(rng.between(2.0, 158.0), rng.between(2.0, 205.0), 0.6, long)
+            CoverKind.BRICK_WALL to shape
+        })
+        val grid = gridOf(world)
+        repeat(foes) {
+            val at = generateSequence { Vec2(rng.between(1.0, 159.0), rng.between(1.0, 219.0)) }.first { grid.clear(it, it) }
+            world.bandookchi(at.x, at.y)
+        }
+        return world
+    }
+
+    private val corner = Vec2(155.5, 215.5)
+
+    private fun searching(world: World) = Fighting.attach(world).also { it.refresh(world) }
+
+    private fun Fighting.pathOf(foe: Foe) = this[foe].route.path?.points
+
+    @Test
+    fun `Nav · searches stay inside the tick budget`() {
+        val world = largeMap(foes = 60)
+        val fighting = searching(world)
+        val askers = world.foes.take(30)
+        // Each man wants to be where another man stands, so both ends are open.
+        val goals = askers.zip(world.foes.drop(30)) { _, other -> other.pos }
+        for ((foe, to) in askers zip goals) fighting.ask(foe, to)
+        var most = 0
+        var total = 0
+        repeat(120) {
+            val nodes = fighting.search(world)
+            most = maxOf(most, nodes)
+            total += nodes
+        }
+        assertEquals(1500, most)
+        assertTrue(total > 10_000, "The searches are too easy to prove anything: $total nodes")
+        assertTrue(askers.none(fighting::waits), "All must finish within 120 ticks")
+        for ((foe, to) in askers zip goals) assertEquals(findPath(gridOf(world), foe.pos, to)?.points, fighting.pathOf(foe))
+    }
+
+    @Test
+    fun `Nav · whoever asks first is answered first, and a sealed goal costs nothing`() {
+        val world = largeMap(foes = 20)
+        val fighting = searching(world)
+        val hard = world.foes.filter { !gridOf(world).clear(it.pos, corner) }
+        for (foe in hard) fighting.ask(foe, corner)
+        val order = mutableListOf<Long>()
+        while (hard.any(fighting::waits)) {
+            fighting.search(world)
+            order += hard.filter { it.id !in order && !fighting.waits(it) }.map { it.id }
+        }
+        assertEquals(hard.map { it.id }, order)
+
+        for (side in listOf(Shape.Box(80.0, 80.0, 5.0, 0.2), Shape.Box(80.0, 85.0, 5.2, 0.2), Shape.Box(80.0, 80.0, 0.2, 5.0), Shape.Box(85.0, 80.0, 0.2, 5.0))) {
+            world.addCover(CoverKind.BRICK_WALL, side)
+        }
+        fighting.refresh(world)
+        val inside = (81..83).flatMap { x -> (81..83).map { Vec2(x + 0.5, it + 0.5) } }.first { gridOf(world).clear(it, it) }
+        fighting.ask(hard[0], inside)
+        assertEquals(0, fighting.search(world))
+        assertTrue(fighting[hard[0]].route.stuck)
+    }
+
+    @Test
+    fun `Nav · he keeps his old path until the new one comes`() {
+        val world = largeMap(foes = 1)
+        val foe = world.foes[0]
+        val fighting = searching(world)
+        fighting.ask(foe, Vec2(3.5, 3.5))
+        while (fighting.waits(foe)) fighting.search(world)
+        val old = assertNotNull(fighting.pathOf(foe))
+        fighting.ask(foe, corner)
+        assertTrue(fighting.waits(foe))
+        while (fighting.waits(foe)) {
+            assertEquals(old, fighting.pathOf(foe))
+            fighting.search(world)
+        }
+        assertEquals(corner, fighting.pathOf(foe)?.last())
+    }
+
+    @Test
+    fun `Nav · a world copied in the middle of a search plays on the same`() {
+        val world = largeMap(foes = 12)
+        val fighting = searching(world)
+        for (foe in world.foes) fighting.ask(foe, corner)
+        val copies = mutableListOf(world)
+        while (world.foes.any(fighting::waits)) {
+            // Every copy goes on beside the others, so shared memory would show.
+            copies += world.copy()
+            val before = world.fingerprint()
+            assertEquals(before, copies.last().fingerprint())
+            for (copy in copies) Fighting.attach(copy).search(copy)
+            assertNotEquals(before, world.fingerprint(), "Progress belongs in the fingerprint")
+            assertEquals(1, copies.map { it.fingerprint() }.toSet().size)
+        }
+        assertTrue(copies.size > 3, "${copies.size}")
+    }
+
+    private fun fight(far: Foe? = null) = Rules.EMPTY.withFighting { _, foe -> Known(Fight.COMBAT, false, null, far = foe.id == far?.id) }
+
+    @Test
+    fun `Nav · the dead leave the queue and new cover starts the search again`() {
+        val world = largeMap(foes = 3)
+        val (dead, gone, second) = world.foes
+        val fighting = searching(world)
+        for (foe in world.foes) fighting.ask(foe, corner)
+        fighting.search(world)
+        dead.hp = 0.0
+        world.foes -= gone
+        // A new wall across his way: the answer must be the one for the map as it is now.
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 180.0, 50.0, 0.2))
+        repeat(60) { fight().step(world, Input()) }
+        assertTrue(world.foes.none(fighting::waits))
+        assertNull(fighting.pathOf(dead))
+        assertEquals(findPath(Grid(world.size, world.cover), second.pos, corner)?.points, fighting.pathOf(second))
+    }
+
+    @Test
+    fun `Nav · a far foe asks for no path`() {
+        val world = largeMap(foes = 2)
+        val (far, near) = world.foes
+        val fighting = searching(world)
+        for (foe in world.foes) fighting.ask(foe, corner)
+        fighting[far].holds = true
+        repeat(60) { fight(far).step(world, Input()) }
+        assertNull(fighting.pathOf(far))
+        assertFalse(fighting.waits(far) || fighting[far].holds)
+        assertNotNull(fighting.pathOf(near))
     }
 }
