@@ -35,6 +35,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P083.32 [SOL] [T1] Wire record name edits to the guarded profile
 - [x] P083.34 [SOL] [T1] Carry all board labels and name feedback into the offline export
 - [x] P083.35 [SOL] [T1] Retire the last placeholder after the three live controllers take over
+- [x] P083.33 [SOL] [T1] Add visible keyboard focus to the records board
 - [ ] P083.25 [SOL] [T2] Phase gate: confirm phase 83 is complete
 
 ### P083.01  Define the four tabs and their missions   [SOL] [T1]
@@ -340,5 +341,14 @@ Read:   src/web/main.ts
 Change: src/web/main.ts
 Do:     Retire the last placeholder after the three live controllers take over.
 Check:  npm run typecheck
+Expect: All checks pass
+If stuck: Keep the working offline path and narrow the failing case.
+
+### P083.33  Add visible keyboard focus to the records board   [SOL] [T1]
+Goal:   Reach all tabs, arrows and actions with visible keyboard focus.
+Read:   src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.ts
+Change: src/app/records-controller.ts, src/app/records-screen.ts, src/web/main.ts
+Do:     Add visible keyboard focus to the records board.
+Check:  LOOK: Check the built leaderboard with a cached list and an empty tab.
 Expect: All checks pass
 If stuck: Keep the working offline path and narrow the failing case.

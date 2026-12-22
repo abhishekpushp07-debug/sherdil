@@ -3,7 +3,8 @@ import type { Net } from '../platform/net.ts';
 import type { PagePointer } from '../platform/page.ts';
 import type { Storage } from '../platform/storage.ts';
 import { boardLoader, boardQuery, ownRow, ownValue, renamePlayer } from './records.ts';
-import { drawRecordsScreen, editRecordName, recordsPointer, recordsScreenNew, recordsTap } from './records-screen.ts';
+import { drawRecordsScreen, editRecordName, RECORD_LIST_BOX, recordsFocusBoxes, recordsPointer, recordsScreenNew,
+  recordsScroll, recordsTap } from './records-screen.ts';
 import type { Controller } from './router.ts';
 import type { Save } from './save.ts';
 
@@ -21,9 +22,16 @@ type RecordsOptions = {
   backdrop?: HTMLImageElement;
 };
 
-type RecordsController = Controller & { pointer(event: PagePointer): void };
+type RecordsController = Controller & {
+  pointer(event: PagePointer): void;
+  key(key: string, backward: boolean): 'handled' | { x: number; y: number } | undefined;
+};
 const stay = { kind: 'stay' } as const;
 const pop = { kind: 'pop' } as const;
+const keyboardScroll: Readonly<Record<string, number | undefined>> = {
+  ArrowUp: -59, ArrowDown: 59, PageUp: -RECORD_LIST_BOX.h, PageDown: RECORD_LIST_BOX.h,
+  Home: -Number.MAX_SAFE_INTEGER, End: Number.MAX_SAFE_INTEGER,
+};
 
 export function createRecordsController({
   getSave, t, net, storage, now, invalidate, routeSound, backdrop, writeName, ask,
@@ -33,6 +41,7 @@ export function createRecordsController({
   let pending: Promise<void> | undefined;
   let session = 0;
   let notice: string | undefined;
+  let focus = -1;
 
   function refresh(): void {
     const time = now();
@@ -69,6 +78,7 @@ export function createRecordsController({
     enter() {
       session++;
       notice = undefined;
+      focus = -1;
       state = { ...state, offset: 0, drag: null };
       refresh();
     },
@@ -80,7 +90,38 @@ export function createRecordsController({
     pointer(event) {
       const next = recordsPointer(state, event, loader.view.rows.length);
       if (next.offset !== state.offset) invalidate();
+      if (event.kind === 'down' && focus >= 0) {
+        focus = -1;
+        invalidate();
+      }
       state = next;
+    },
+    key(key, backward) {
+      if (key === 'Tab' || key === 'Enter' || key === ' ') {
+        const controls = recordsFocusBoxes(state);
+        if (key === 'Tab') {
+          const direction = backward ? -1 : 1;
+          focus = focus < 0 ? (backward ? controls.length - 1 : 0)
+            : (focus + direction + controls.length) % controls.length;
+          invalidate();
+          return 'handled';
+        }
+        const target = controls[focus];
+        if (target) return { x: target.x + target.w / 2, y: target.y + target.h / 2 };
+        focus = 0;
+        invalidate();
+        return 'handled';
+      }
+      const scroll = Object.hasOwn(keyboardScroll, key) ? keyboardScroll[key] : undefined;
+      if (scroll !== undefined) {
+        const next = recordsScroll(state, scroll, loader.view.rows.length);
+        if (next !== state) {
+          state = next;
+          invalidate();
+        }
+        return 'handled';
+      }
+      return undefined;
     },
     action(content, x, y) {
       if (content === 'menu.back') return back();
@@ -101,7 +142,7 @@ export function createRecordsController({
       const view = loader.view;
       const value = ownValue(save, state.tab, state.choices[state.tab]);
       drawRecordsScreen(ctx, state, view, ownRow(view.rows, save.name, value), t, {
-        numbers: save.comfort.numbers, ...(backdrop && { backdrop }), ...(notice && { notice }),
+        numbers: save.comfort.numbers, focus, ...(backdrop && { backdrop }), ...(notice && { notice }),
       });
     },
   };

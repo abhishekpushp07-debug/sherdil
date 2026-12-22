@@ -22,6 +22,7 @@ export type RecordsScreenOptions = Readonly<{
   backdrop?: HTMLImageElement;
   numbers?: 'latin' | 'hindi';
   notice?: string;
+  focus?: number;
 }>;
 type RecordsTapOptions = Readonly<{
   reload?: (tab: BoardTab, choice: BoardChoice) => void;
@@ -59,6 +60,12 @@ const tabWidth = (tabArea.w - tabGap * (BOARD_TABS.length - 1)) / BOARD_TABS.len
 const tabs = BOARD_TABS.map((tab, i) => ({
   tab, x: tabArea.x + i * (tabWidth + tabGap), y: tabArea.y, w: tabWidth, h: tabArea.h,
 }));
+const focusBoxes = [...tabs, leftPicker, rightPicker, RECORD_OWN_BOX, backBox];
+const starsFocusBoxes = [...tabs, RECORD_OWN_BOX, backBox];
+
+export function recordsFocusBoxes(state: RecordsScreenState): readonly Box[] {
+  return state.tab === 'stars' ? starsFocusBoxes : focusBoxes;
+}
 
 export function recordsScreenNew(): RecordsScreenState {
   return {
@@ -250,5 +257,7 @@ export function drawRecordsScreen(c: Ctx, state: RecordsScreenState, view: Board
   drawPicker(c, state, t);
   drawRows(c, state, view, t, options.numbers ?? 'latin');
   drawOwn(c, own, state.tab, t, options.numbers ?? 'latin', options.notice);
+  const focus = recordsFocusBoxes(state)[options.focus ?? -1];
+  if (focus) box(c, focus.x + 4, focus.y + 4, focus.w - 8, focus.h - 8, 'transparent', '#fff2c6', 7);
   c.restore();
 }

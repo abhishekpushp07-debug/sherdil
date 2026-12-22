@@ -1424,6 +1424,14 @@ canvas.addEventListener('wheel', event => {
   event.preventDefault();
   invalidate();
 }, { passive: false });
+function tapRecords(x: number, y: number, now: number): void {
+  if (!route) return;
+  const next = dispatch(route, 'records.touch', x, y, now);
+  if (next === route) return;
+  route = { ...next, changedAt: now, pressed: null };
+  invalidate();
+}
+
 watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
   if (event.kind === 'down') void unlock(liveSfx);
   if (landscape || pageAway || surfaceLost) return;
@@ -1431,13 +1439,7 @@ watchPointers(canvas, (x, y) => toLogical(view, x, y), event => {
     const now = performance.now();
     if (route.changedAt !== undefined && now - route.changedAt < FADE_MS) return;
     recordsBoard.pointer(event);
-    if (event.kind === 'down') {
-      const next = dispatch(route, 'records.touch', event.x, event.y, now);
-      if (next !== route) {
-        route = { ...next, changedAt: now, pressed: null };
-        invalidate();
-      }
-    }
+    if (event.kind === 'down') tapRecords(event.x, event.y, now);
     return;
   }
   if (route && top(route.stack) === 'tribute') {
@@ -1539,6 +1541,18 @@ addEventListener('keydown', (e) => {
   if (route && top(route.stack) === 'home' && (home.asking || e.key === 'Escape' || e.key === 'GoBack')) {
     e.preventDefault();
     return;
+  }
+  if (route && top(route.stack) === 'records' && !landscape && !pageAway && !surfaceLost &&
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const now = performance.now();
+    if (route.changedAt === undefined || now - route.changedAt >= FADE_MS) {
+      const action = recordsBoard.key(e.key, e.shiftKey);
+      if (action) {
+        e.preventDefault();
+        if (action !== 'handled') tapRecords(action.x, action.y, now);
+        return;
+      }
+    }
   }
   if (route && top(route.stack) === 'home' && !landscape && !pageAway && !surfaceLost &&
       !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
