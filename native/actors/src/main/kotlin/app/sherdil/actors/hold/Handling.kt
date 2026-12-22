@@ -74,8 +74,8 @@ internal class HandWork {
     }
 }
 
-/** How far a box has to come straight out before it is free of the gun. */
-private const val BOX_DEPTH = 0.06
+/** How far a box has to come straight out before it is free of the gun. A pistol's fills the whole grip. */
+private fun boxDepth(weapon: Weapon) = if (weapon == Weapon.PISTOL) 0.11 else 0.06
 
 /** The part of the middle stage that he spends on pulling the old box out. */
 private const val PULL_SHARE = 0.15
@@ -112,7 +112,7 @@ private fun changeBox(gun: Gun, loading: Loading, from: Handling, pouch: Vec3): 
     val well = SOCKETS.getValue(gun.weapon).feed!!
     val grip = boxGrip(gun.weapon)
     val seated = well + grip
-    val clear = seated + grip.unit() * BOX_DEPTH
+    val clear = seated + grip.unit() * boxDepth(gun.weapon)
     val share = loading.share
     return when (loading.stage) {
         ReloadStage.START -> rest.copy(left = mix(from.left, seated, smooth(share)))
@@ -143,9 +143,10 @@ private fun returning(gun: Gun, from: Handling, ticks: Int): Handling {
     val grip = boxGrip(gun.weapon)
     val seated = well + grip
     val out = grip.unit()
+    val depth = boxDepth(gun.weapon)
     val way = from.left - seated
-    val free = (way dot out) > BOX_DEPTH || (way - out * (way dot out)).length > 0.001
-    val left = if (free) steps(ticks, from.left, seated + out * BOX_DEPTH to 4, seated to 2, rest.left to 3)
+    val free = (way dot out) > depth || (way - out * (way dot out)).length > 0.001
+    val left = if (free) steps(ticks, from.left, seated + out * depth to 4, seated to 2, rest.left to 3)
     else steps(ticks, from.left, seated to 2, rest.left to 3)
     return rest.copy(left = left, oldBox = if (ticks >= if (free) 6 else 2) well else left - grip)
 }

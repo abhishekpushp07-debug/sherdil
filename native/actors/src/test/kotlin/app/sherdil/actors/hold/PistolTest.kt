@@ -4,7 +4,6 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Weapon.*
 import app.sherdil.rules.World
-import app.sherdil.rules.reloadTicks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -52,10 +51,10 @@ class PistolTest {
     }
 
     @Test
-    fun `Pistol · it is a shorter reach than a rifle's`() {
-        fun Film.way(total: Int) = (1..total).sumOf { gap(this[it].left, this[it - 1].left) }
-        val rifle = Film(alone().also { it.arm(INSAS) }, 80, before = { it.soldier.gun!!.rounds = 0 }) { Input(reload = it == 1) }
-        val (pistol, long) = film(rounds = 0).way(48) to rifle.way(reloadTicks(INSAS))
-        assertTrue(pistol < long * 0.8, "$pistol m against $long m")
+    fun `Pistol · the magazine slides along the whole grip`() {
+        for (cut in listOf(null) + (2..48)) {
+            val film = film(rounds = 5) { if (it == cut) Input(swap = Slot.LONG0) else Input(reload = it == 1) }
+            film.checkBoxPath(PISTOL, depth = 0.11, if (cut == null) film.ticks else 1..cut + 10, "Given up on $cut")
+        }
     }
 }
