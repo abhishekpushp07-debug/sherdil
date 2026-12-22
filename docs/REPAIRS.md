@@ -664,3 +664,7 @@ P059.10 | missing file | was test/app/progress.test.ts. Now test/rules/mission-0
 P059.11 | missing file | was test/app/economy.test.ts. Now test/rules/mission-08-results.test.ts. Reuse mission fixtures and keep each named check independent.
 
 P059.12 | missing file | was src/app/boards.ts, test/app/boards.test.ts. Now test/app/boards.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P059.14 | missing file | was test/app/results.test.ts. Now test/rules/mission-08-results.test.ts. Reuse mission fixtures and keep each named check independent.
+
+P059.14 | wrong fact | Verify the current reference outcome via the live tip selector after the cover correction.
