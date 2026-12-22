@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buttonsFor, resultButtonId } from '../../src/app/result-buttons.ts';
+import { buttonsFor, resultButtonId, resultTap } from '../../src/app/result-buttons.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 
 test('results: won buttons change with the mission', () => {
@@ -17,4 +17,17 @@ test('results: every win button id exists', () => {
   assert.deepEqual(contents, ['result.again', 'result.next', 'result.home', 'result.double']);
   assert.deepEqual(contents.map(resultButtonId), ['again', 'next', 'home', 'double']);
   assert.equal(resultButtonId('result.won'), null);
+});
+
+test('results: a tap on a shown button returns its action', () => {
+  const won = { kind: 'won', mission: 19 } as const;
+  assert.equal(resultTap(won, true, { x: 360, y: 928 }), 'again');
+  assert.equal(resultTap(won, false, { x: 360, y: 1048 }), 'next');
+  assert.equal(resultTap(won, false, { x: 230, y: 1160 }), 'home');
+  assert.equal(resultTap(won, true, { x: 490, y: 1160 }), 'double');
+  assert.equal(resultTap(won, false, { x: 490, y: 1160 }), null);
+  assert.equal(resultTap({ ...won, mission: 20 }, true, { x: 360, y: 1048 }), null);
+  assert.equal(resultTap({ ...won, mission: 21 }, true, { x: 360, y: 1048 }), null);
+  assert.equal(resultTap(won, true, { x: 360, y: 615 }), null);
+  assert.equal(resultTap(won, true, { x: 5, y: 5 }), null);
 });

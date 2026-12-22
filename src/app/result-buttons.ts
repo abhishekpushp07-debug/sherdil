@@ -1,3 +1,5 @@
+import { hitTest, SCREENS, type ScreenDef } from './screens.ts';
+
 export type ButtonId = 'again' | 'next' | 'home' | 'double';
 export type ResultButtonView = Readonly<{ kind: 'won' | 'lost'; mission: number }>;
 
@@ -20,4 +22,22 @@ export function buttonsFor(view: ResultButtonView, hasDoubleHook: boolean): Butt
   buttons.push('home');
   if (hasDoubleHook) buttons.push('double');
   return buttons;
+}
+
+function visibleResultScreen(view: ResultButtonView, hasDoubleHook: boolean): ScreenDef {
+  const id = view.kind === 'won' ? 'win' : 'lose';
+  const screen = SCREENS.find(screen => screen.id === id);
+  if (!screen) throw new Error(`Missing result screen: ${id}`);
+  const visible = buttonsFor(view, hasDoubleHook);
+  const elements = screen.elements.filter(element => {
+    if (element.kind !== 'button') return true;
+    const button = resultButtonId(element.content);
+    return button !== null && visible.includes(button);
+  });
+  return { ...screen, elements };
+}
+
+export function resultTap(view: ResultButtonView, hasDoubleHook: boolean, point: { x: number; y: number }): ButtonId | null {
+  const content = hitTest(visibleResultScreen(view, hasDoubleHook), point.x, point.y);
+  return content === null ? null : resultButtonId(content);
 }

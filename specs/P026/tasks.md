@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P026.09 [SOL] [T1] Name the reward on the win screen
 - [x] P026.10 [SOL] [T1] Choose the buttons on a win (repaired)
 - [x] P026.11 [SOL] [T1] Name the win buttons in the screen list (repaired)
-- [ ] P026.12 [SOL] [T1] Turn a tap into a result action
+- [x] P026.12 [SOL] [T1] Turn a tap into a result action (repaired)
 - [ ] P026.13 [SOL] [T1] Add the double coins hook
 - [ ] P026.14 [SOL] [T5] Show the win screen after a mission
 - [ ] P026.15 [SOL] [T1] Work out how far a lost run got
@@ -130,7 +130,7 @@ If stuck: Screen elements have no id field; the content value is the only name.
 ### P026.12  Turn a tap into a result action   [SOL] [T1]
 Goal:   A tap on a visible win button returns that action, and elsewhere returns nothing.
 Read:   src/app/screens.ts, src/app/results.ts, design/screens.json
-Change: src/app/results.ts, test/app/results.test.ts
+Change: src/app/result-buttons.ts, test/app/result-buttons.test.ts
 Do:     1. Write the test "results: a tap on a shown button returns its action". 2. Add resultTap(view, hasDoubleHook, point) using the hit test from screens.ts. 3. Return null for hidden buttons and empty space. 4. Return a ButtonId so the compiler lists every case the screen controller must handle.
 Check:  npm run test:one -- "results: a tap on"
 Expect: 1 pass, 0 fail.
