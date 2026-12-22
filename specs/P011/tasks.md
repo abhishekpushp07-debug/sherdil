@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P011.05 [SOL] [T1] Stop ticks while paused
 - [x] P011.06 [SOL] [T1] Resume without a time jump
 - [x] P011.07 [SOL] [T1] Let one return undo repeated pauses
-- [ ] P011.08 [SOL] [T1] Listen for the page going away
+- [x] P011.08 [SOL] [T1] Listen for the page going away
 - [ ] P011.09 [SOL] [T5] Record that render interpolation is off
 - [ ] P011.10 [SOL] [T1] Measure the frame rate
 - [ ] P011.11 [SOL] [T1] Draw the frame counter
