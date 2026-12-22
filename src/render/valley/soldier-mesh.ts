@@ -140,6 +140,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
     // Round the loaded centre of each pocket. Tight rolled edges catch light at the flap.
     bind(bone, tint);
     const count = slices ?? (soft ? (Math.max(w,h,d) > .14 ? 16 : 12) : 8);
+    const enamel = bone.name === 'rifle' && !soft;
     const edge = Math.min(h, w, d) * (soft ? .66 : .24);
     const rim = edge / h;
     const profile = soft ? [-1, -1 + rim*.42, -.73 + rim*.62, .73 - rim*.62, 1 - rim*.42, 1]
@@ -169,7 +170,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
         const texV = .873 - height*(1-t)*.72 + (end ? .013*dz : 0);
         vertex(x + (w-indent)*dx*(1+bulge),
           y + h*t + .07*edge*wrinkle, z + (d-indent)*dz*(1+bulge),
-          light,soft ? canvasU(along/distance) : 0,soft ? texV : 0);
+          light,soft ? canvasU(along/distance) : 0,soft ? texV : enamel ? (end ? -2.9 : -2.1) : 0);
       }
       joins.push(base, base+count);
       if (k > 0) stitch(base-count-1,count);
@@ -184,6 +185,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
   const axis = new Vector3(), u = new Vector3(), v = new Vector3();
   function tube(bone: Bone, tint: number, a: Point, b: Point, radius: number, count = detail ? 6 : 5, canvas = false) {
     bind(bone, tint);
+    const barrel = detail && bone.name === 'rifle' && b[2]<-.60;
     if (crowd) count = Math.min(4, count);
     axis.set(b[0]-a[0], b[1]-a[1], b[2]-a[2]).normalize();
     if (Math.abs(axis.z) > 0.9) u.set(0, 1, 0);
@@ -195,7 +197,7 @@ export function tailor(bones: Bone[], detail: boolean, omitCollapsed = false, cr
       for (let i = 0; i <= count; i++) {
         const angle = i * 2 * Math.PI / count, c = Math.cos(angle)*radius, s = Math.sin(angle)*radius;
         vertex(p[0]+u.x*c+v.x*s, p[1]+u.y*c+v.y*s, p[2]+u.z*c+v.z*s,
-          1,canvas ? canvasU(i/count) : 0,canvas ? (p === a ? .14 : .86) : 0);
+          1,canvas ? canvasU(i/count) : 0,canvas ? (p === a ? .14 : .86) : barrel ? -2.14 : 0);
       }
     }
     stitch(start, count);

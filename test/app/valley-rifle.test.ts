@@ -63,3 +63,23 @@ test('rifle glass: the near and far optical faces have independent radial coordi
   assert.deepEqual([...poles],[158,355]);
   assert.deepEqual([...radii],[24,26]);
 });
+
+test('rifle finish: worn enamel is confined to the player receiver, barrel and hard fittings', () => {
+  for (const role of ['hero','ally','foe'] as const) {
+    const figure = makeSoldier(role);
+    const mesh = figure.root.getObjectByName('uniform');
+    assert.ok(mesh instanceof SkinnedMesh);
+    const bone = mesh.skeleton.bones.findIndex(b=>b.name==='rifle');
+    const uv = mesh.geometry.getAttribute('uv'), skin = mesh.geometry.getAttribute('skinIndex');
+    let ends = 0, body = 0;
+    for (let i=0; i<uv.count; i++) {
+      if (uv.getY(i)>-2 || uv.getY(i)<-3) continue;
+      assert.equal(skin.getX(i),bone);
+      assert.equal(uv.getX(i),0);
+      if (uv.getY(i)<-2.6) ends++;
+      else body++;
+    }
+    if (role==='hero') assert.ok(ends>30 && body>ends);
+    else assert.equal(ends+body,0);
+  }
+});

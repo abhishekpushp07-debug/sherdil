@@ -9,6 +9,9 @@ export function antiGlare(material: MeshStandardMaterial): void {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float lensH = -vMapUv.y - 8.;
         float glass = smoothstep(.10, .145, lensH) * (1. - smoothstep(.86, .91, lensH));
+        float enamel = step(-2.99,vMapUv.y) * step(vMapUv.y,-2.);
+        float lip = smoothstep(.11,.88,-vMapUv.y-2.);
+        roughnessFactor = mix(roughnessFactor,.53-.18*lip,enamel);
         float opticRadius = -vMapUv.y - 4.;
         float scopeGlass = step(0.,opticRadius) * (1.-smoothstep(.83,.98,opticRadius));
         roughnessFactor = mix(roughnessFactor, .24, glass);
@@ -32,6 +35,13 @@ export function antiGlare(material: MeshStandardMaterial): void {
           float coating = .51 + .49 * grazing * grazing;
           vec3 reflection = mix(peaks,horizon,skyward) * lightLevel * coating;
           outgoingLight = mix(outgoingLight, reflection + .09 * totalDiffuse + .44 * totalSpecular, glass);
+        }
+        if (enamel > 0.) {
+          vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition),nonPerturbedNormal),viewMatrix);
+          float edgeSky = smoothstep(-.43,.58,ray.y);
+          float fade = clamp(dot(irradiance,vec3(.27,.59,.14)),.01,1.35);
+          vec3 worn = mix(vec3(.037,.033,.027),vec3(.072,.091,.104),edgeSky);
+          outgoingLight += fade*worn*(.11+.62*lip+.12*edgeSky);
         }
         if (scopeGlass > 0.) {
           vec3 sightEye = normalize(vViewPosition);
