@@ -372,3 +372,5 @@ P041.23 | missing file | was: src/render/hud.ts, tools/peek.ts | now: src/render
 P042.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The shipped first-sight key is foe.sipahi. It already has all three translations. Check the actual key and omit an unreachable duplicate.
 
 P043.09 | missing file | was: src/render/draw.ts | now: src/render/draw.ts, src/render/primitives.ts. Give the runner’s steel edge a named neutral palette entry that can be checked by the respect test.
+
+P043.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The first encounter displays the existing localized foe.tez entry. Verify it without creating a dormant duplicate.

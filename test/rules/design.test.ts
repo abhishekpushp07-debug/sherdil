@@ -163,6 +163,7 @@ test('strings: tut.weapon.mortar has three languages', () => checkHint('tut.weap
 test('strings: tut.weapon.bofors has three languages', () => checkHint('tut.weapon.bofors'));
 test('strings: tut.weapon.bayonet has three languages', () => checkHint('tut.weapon.bayonet'));
 test('strings: tut.enemy.sipahi has three languages', () => checkHint('foe.sipahi', 70));
+test('strings: tut.enemy.tez has three languages', () => checkHint('foe.tez', 70));
 
 function checkNamedStrings(id: string): void {
   const rows = Object.fromEntries(Object.entries(STRINGS).filter(([key]) => key.toLowerCase().includes(id)));
