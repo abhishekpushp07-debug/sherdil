@@ -1,4 +1,5 @@
 import { clamp } from '../core/geom.ts';
+import type { Vec } from '../core/types.ts';
 
 const WALK_END = 3;
 const UNFOLD_START = 4.5;
@@ -21,4 +22,8 @@ export function flagPose(seconds: number): { walk: number; pole: number; cloth: 
 
 export function canSkip(seconds: number): boolean {
   return Number.isFinite(seconds) && seconds >= 2;
+}
+
+export function soldierPoint(seconds: number): Vec {
+  return { x: 320, y: 860 - 300 * flagPose(seconds).walk };
 }
