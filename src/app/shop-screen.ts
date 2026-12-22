@@ -12,6 +12,7 @@ import { ITEMS, itemState, totalStars, type ItemId, type ShopItem, type Tab } fr
 export type ShopScreenState = Readonly<{ tab: Tab; selected: ItemId | null }>;
 type Label = (key: string) => string;
 export type ShopOptions = {
+  sheet?: HTMLImageElement;
   backdrop?: HTMLImageElement;
   preview?: (c: Ctx, bounds: Box, look: Look, tab: Tab, nowMs: number) => void;
   nowMs?: number;
@@ -165,7 +166,7 @@ function lock(c: Ctx, x: number, y: number): void {
   disc(c, x, y + 1, 1.6, '#1c3140');
 }
 
-function drawTile(c: Ctx, item: ShopItem, bounds: Box, save: Save, t: Label, selected: boolean): void {
+function drawTile(c: Ctx, item: ShopItem, bounds: Box, save: Save, t: Label, selected: boolean, sheet?: HTMLImageElement): void {
   const { x, y, w, h } = bounds;
   const { kind } = itemState(save, item.id);
   const locked = kind === 'no-coins' || kind === 'need-stars';
@@ -173,12 +174,30 @@ function drawTile(c: Ctx, item: ShopItem, bounds: Box, save: Save, t: Label, sel
   const center = x + w / 2;
   box(c, x, y, w, h, selected ? '#e6bd83' : '#405c6d', undefined, 10);
   box(c, x + inset, y + inset, w - inset * 2, h - inset * 2, locked ? '#132a39' : '#1a3546', undefined, 8);
-  disc(c, center, y + 47, 33, locked ? '#657c87' : '#90a8b4');
-  c.save();
-  c.translate(center, y + 47);
-  c.scale(0.22, 0.22);
-  drawPreview(c, 0, 0, tileLooks.get(item.id));
-  c.restore();
+  if (sheet && sheet.naturalWidth === 864 && sheet.naturalHeight === 720) {
+    const slot = ITEMS.indexOf(item);
+    const sx = (slot % 6)*144, sy = Math.floor(slot/6)*144;
+    const gun = item.tab === 'guns';
+    const size = gun ? 142 : 76;
+    c.save();
+    c.beginPath();
+    c.roundRect(center-size/2, y+6, size, 72, gun ? 10 : 18);
+    c.clip();
+    const shade = c.createLinearGradient(0,y+6,0,y+78);
+    shade.addColorStop(0,gun ? '#849da6' : '#658495');
+    shade.addColorStop(1,gun ? '#527180' : '#203b4c');
+    c.fillStyle = shade;
+    c.fillRect(center-size/2,y+6,size,72);
+    c.drawImage(sheet,sx+1,sy+1,142,142,center-size/2,y+42-size/2,size,size);
+    c.restore();
+  } else {
+    disc(c, center, y + 47, 33, locked ? '#657c87' : '#90a8b4');
+    c.save();
+    c.translate(center, y + 47);
+    c.scale(0.22, 0.22);
+    drawPreview(c, 0, 0, tileLooks.get(item.id));
+    c.restore();
+  }
   if (locked) lock(c, x + w - 21, y + 24);
   fitted(c, item.name, { x: x + 10, y: y + 78, w: w - 20, h: 36 }, 23, PAPER);
   const caption = kind === 'worn' || kind === 'owned' ? t(`shop.${kind}`)
@@ -209,7 +228,7 @@ export function drawShopScreen(c: Ctx, state: ShopScreenState, save: Save, t: La
   for (const bounds of tabBoxes) drawButton(c, bounds, t(`shop.${bounds.tab}`), bounds.tab === state.tab);
   const items = ITEMS.filter(item => item.tab === state.tab);
   for (const [index, bounds] of gridBoxes(items).entries()) {
-    drawTile(c, items[index]!, bounds, save, t, bounds.id === state.selected);
+    drawTile(c, items[index]!, bounds, save, t, bounds.id === state.selected, options.sheet);
   }
   drawButton(c, backBox, t('menu.back'));
   if (state.selected && options.action) {

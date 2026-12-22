@@ -14,6 +14,7 @@ export type ShopControllerOptions = {
   invalidate(): void;
   dismiss(): void;
   backdrop?: HTMLImageElement;
+  sheet?(): HTMLImageElement;
   preview?: ShopOptions['preview'];
   schedule?(run: () => void, delayMs: number): () => void;
 };
@@ -27,7 +28,7 @@ function scheduleTimeout(run: () => void, delayMs: number): () => void {
 }
 
 export function createShopController({
-  getSave, write, t, routeSound, invalidate, dismiss, backdrop, preview, schedule = scheduleTimeout,
+  getSave, write, t, routeSound, invalidate, dismiss, backdrop, preview, sheet, schedule = scheduleTimeout,
 }: ShopControllerOptions): Controller {
   let state = shopScreenNew();
   let flow = shopFlowNew();
@@ -107,7 +108,7 @@ export function createShopController({
       const action = shopButtonLabel(save, state.selected);
       const item = shopConfirmItem(flow);
       const notice = shopNotice(flow, nowMs);
-      const options: ShopOptions = { nowMs, ...(backdrop && { backdrop }), ...(preview && { preview }) };
+      const options: ShopOptions = { nowMs, ...(sheet && { sheet: sheet() }), ...(backdrop && { backdrop }), ...(preview && { preview }) };
       if (action) options.action = { label: t(action), enabled: action !== 'shop.worn' };
       if (notice) options.notice = t(notice);
       if (item) {

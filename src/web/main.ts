@@ -28,6 +28,7 @@ import { drawRoom } from '../render/rooms.ts';
 import { createHomeController, homeBack, homeLeave, homeReply, RESULT_EXIT } from '../app/home.ts';
 import { systemClock } from '../platform/clock.ts';
 import { afterResult, createStoryController, markStory, setFor, type StorySet } from '../app/story.ts';
+import kitArt from '../../art/valley/kit.webp';
 import epilogueArt from '../../art/valley/epilogue.webp';
 import { startupText } from '../app/startup.ts';
 import { createTitleController, PLAY_DESTINATION } from '../app/title.ts';
@@ -859,6 +860,7 @@ function changePreferences(next: Save): void {
 }
 
 let pending = false;
+let kitSheet: HTMLImageElement | undefined;
 const controllers: RouterState['controllers'] = {
   [inspected?.id ?? 'title']: idleController,
   tribute: tributeController,
@@ -872,6 +874,14 @@ const controllers: RouterState['controllers'] = {
   endless: createEndlessController({ getSave: () => save, t: L, backdrop: mountain, net: offlineNet, invalidate }),
   shop: createShopController({
     getSave: () => save, t: L, routeSound, invalidate, backdrop: mountain, dismiss: valley.dismiss,
+    sheet() {
+      if (!kitSheet) {
+        kitSheet = new Image();
+        kitSheet.onload = invalidate;
+        kitSheet.src = kitArt;
+      }
+      return kitSheet;
+    },
     write(next) {
       const saved = profile.persistKit(next);
       invalidate();
