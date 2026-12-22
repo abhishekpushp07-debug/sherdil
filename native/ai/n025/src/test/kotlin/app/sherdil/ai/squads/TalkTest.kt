@@ -1,9 +1,11 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.minds.Changed
+import app.sherdil.ai.minds.Why
 import app.sherdil.ai.senses.Notice
-import app.sherdil.ai.senses.Noticed
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Surface
@@ -200,11 +202,42 @@ class TalkTest {
         val trial = Trial(field(man(1, 100.0, 100.0), man(2, 120.0, 100.0), man(3, 140.0, 100.0)), listOf(1, 2, 3))
         trial.notices(1, 150.0, 90.0)
         trial.step(30)
-        // The senses report every man they make alert, also this one, who was only told.
-        assertEquals(listOf(2L, 2L), trial.all<Noticed>().map { it.second.foe }.filter { it != 1L })
+        // The minds report every man who turns alert, also this one, who was only told.
+        assertEquals(listOf(1L to 2L), trial.all<Changed>().map { (tick, change) -> tick to change.who }.filter { it.second != 1L })
         assertEquals(listOf(0L to 1L), shouters(trial))
         assertEquals(listOf(2L), trial.all<Told>().map { it.second.receiver })
         assertEquals(listOf(Alarm.ALERT, Alarm.ROUTINE), listOf(trial.alarm(2), trial.alarm(3)))
         assertNull(trial.member(3).contact)
+    }
+
+    @Test
+    fun `Squad · a clear place replaces a vague one`() {
+        // Man 3 sees the soldier and reports by radio. Before that arrives, man 1 hears a sound elsewhere and shouts.
+        val trial = Trial(
+            field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 110.0, 100.0), man(3, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1, 2), listOf(3),
+        )
+        trial.notices(3, 150.0, 90.0)
+        trial.step(10)
+        trial.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        trial.step(50)
+        val vague = trial.member(2).contact
+        assertEquals(listOf(Vec2(170.0, 60.0), 10L, 15.0), listOf(vague?.place, vague?.seen, vague?.blur))
+        trial.step()
+        for (contact in listOf(trial.member(1).contact, trial.member(2).contact, trial.squads.all.first().lastKnown)) {
+            assertEquals(listOf(Vec2(150.0, 90.0), 0L, 0.0), listOf(contact?.place, contact?.seen, contact?.blur))
+        }
+    }
+
+    @Test
+    fun `Squad · news waits for a man who has not thought about it yet`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1), listOf(2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(61)
+        val told = trial.all<Told>().single().second.contact
+        // He was told, and in the same moment the fight moved far away from him.
+        trial.sense(2).far = true
+        trial.step(5)
+        assertEquals(told, trial.member(2).contact)
+        assertEquals(Alarm.ROUTINE, trial.alarm(2))
     }
 }
