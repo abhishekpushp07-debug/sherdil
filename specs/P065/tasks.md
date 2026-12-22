@@ -4,7 +4,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 
 - [x] P065.01 [SOL] [T1] Check the mission record
 - [x] P065.02 [SOL] [T1] Check the map is fair
-- [ ] P065.03 [SOL] [T1] Test the goal rule here
+- [x] P065.03 [SOL] [T1] Test the goal rule here (repaired)
 - [ ] P065.04 [SOL] [T1] Test the weather here
 - [ ] P065.05 [SOL] [T1] Test the first minute of arrivals
 - [ ] P065.06 [SOL] [T1] Test crates and radio times
@@ -49,7 +49,7 @@ If stuck: Wire and ice are not solid and may be near the start.
 ### P065.03  Test the goal rule here   [SOL] [T1]
 Goal:   A test proves that on this mission lifting takes time and carrying slows him.
 Read:   src/core/goals.ts, src/core/data/missions.ts
-Change: test/rules/mission-14.test.ts
+Change: test/rules/mission-04.test.ts, test/rules/mission-14.test.ts, test/rules/mission-world.ts
 Do:     1. Write the test "m14: goal". 2. Stand by the casualty for the lift time; assert carrying is 1 and his speed is 60 percent. 3. Use seed 7 and no waves so nothing else decides the result.
 Check:  npm run test:one -- "m14: goal"
 Expect: 1 pass, 0 fail

@@ -8,6 +8,7 @@ import { expectedLoadout } from '../../src/core/data/missions.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { dist } from '../../src/core/geom.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
+import { PLAYER } from '../../src/core/data/arsenal.ts';
 import type { EnemyKind, Input, MissionDef, PickupKind } from '../../src/core/types.ts';
 
 const design = JSON.parse(readFileSync(new URL('../../design/data.json', import.meta.url), 'utf8')) as {
@@ -178,4 +179,23 @@ export function assertLastTargetWins(mission: MissionDef): void {
   final.hp = 0;
   step(w, still);
   assert.equal(w.status, 'won');
+}
+
+export function assertRescueCarrying(mission: MissionDef): void {
+  const w = worldWithoutWaves(mission);
+  const goal = w.m.objective;
+  assert.equal(goal.kind, 'rescue');
+  w.p.pos = { ...goal.casualties[0]! };
+  const ticks = Math.round(goal.liftSeconds / DT);
+  for (let tick = 1; tick < ticks; tick++) step(w, still);
+  assert.equal(w.p.carrying, 0);
+  step(w, still);
+  if (!w.p.carrying) step(w, still);
+  assert.equal(w.p.carrying, 1);
+  assert.equal(w.goal.step, 1);
+
+  const x = w.p.pos.x;
+  const stormFactor = w.m.modifiers.blizzard?.playerSpeed ?? 1;
+  step(w, { mx: 1, my: 0, pick: -1 });
+  assert.ok(Math.abs(w.p.pos.x - x - PLAYER.speed * 0.6 * stormFactor * DT) < 1e-8);
 }
