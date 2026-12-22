@@ -1,6 +1,40 @@
-import { Quaternion, Vector3 } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import type { Tailor } from './soldier-mesh.ts';
 import type { Rig } from './soldier.ts';
+
+const MUZZLE_Z = -.862;
+
+// Cross three tapered fans along the bore. Their amber margins feather out
+// against the scene with no light source, texture or screen-space flare.
+export function muzzleFlash() {
+  const position: number[] = [], color: number[] = [], indices: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const angle = i * Math.PI / 3, c = Math.cos(angle), s = Math.sin(angle);
+    const start = position.length / 3;
+    position.push(0, 0, -.043);
+    color.push(1, .94, .58, 1);
+    for (const [along, width] of [[0, -.022], [.08, -.087], [.112, -.029], [.254, 0],
+      [.104, .023], [.071, .074], [0, .02]] as const) {
+      position.push(c * width, s * width, -along);
+      color.push(1, .24, .018, 0);
+    }
+    for (let j = 0; j < 7; j++) indices.push(start, start + j + 1, start + (j + 1) % 7 + 1);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(color, 4));
+  geometry.setIndex(indices);
+  const material = new MeshBasicMaterial({
+    transparent: true, vertexColors: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
+  });
+  const flash = new Mesh(geometry, material);
+  flash.name = 'INSAS flash';
+  flash.position.z = MUZZLE_Z;
+  flash.matrixAutoUpdate = false;
+  flash.updateMatrix();
+  flash.visible = false;
+  return flash;
+}
 
 export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig) {
   const black = 0x202124, steel = 0x393b3b, stock = 0x474438;
@@ -13,7 +47,7 @@ export function weapon({ pad, tube, detail }: Tailor, { rifle: b, limbs }: Rig) 
   pad(b,stock,[0,0.006,-0.495],[0.061,0.06,0.222],true);
   pad(b,black,[0,-0.078,-0.336],[0.042,0.122,0.072]);
   tube(b,black,[0,-0.125,-0.336],[0,-0.201,-0.362],0.029);
-  tube(b,black,[0,0,-0.8],[0,0,-0.862],0.02);
+  tube(b,black,[0,0,-0.8],[0,0,MUZZLE_Z],0.02);
   pad(b,steel,[0,0.041,-0.666],[0.019,0.085,0.023]);
   pad(b,black,[0,0.055,-0.247],[0.034,0.033,0.107]);
   tube(b,black,[0,0.083,-0.18],[0,0.083,-0.321],0.026);

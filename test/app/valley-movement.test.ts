@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Vector3 } from 'three';
+import { Group, Mesh, Vector3 } from 'three';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { createWorld, step } from '../../src/core/sim.ts';
 import { screenPoint } from '../../src/render/valley/camera.ts';
 import { performer, playerView } from '../../src/render/valley/movement.ts';
@@ -146,4 +147,39 @@ test('valley motion rolls off a planted toe and gathers the heel before a bent-k
   assert.ok(minBend > 0.24 && reach < 0.46, 'keep the leading knee soft and land closer to the hips');
   assert.ok(low > 0.79 && high - low < 0.085, 'avoid dropping the hips to reach the ground');
   hero.dispose();
+});
+
+test('valley motion: one muzzle flash follows the recoiling barrel after fire events drain', () => {
+  const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+  const view = playerView(), reduced = playerView(true);
+  const barrel = view.root.getObjectByName('rifle')!;
+  const flash = view.root.getObjectByName('INSAS flash');
+  assert.ok(flash instanceof Mesh && !flash.visible && !flash.castShadow);
+  assert.equal(flash.parent, barrel);
+  assert.equal(reduced.root.getObjectByName('INSAS flash'), undefined);
+  let shots = 0, secondary = 0, polls = 0;
+  for (let i = 0; i < 35; i++) {
+    if (i === 2) {
+      spawn(w, 'bhaari', { x: w.p.pos.x - 310, y: w.p.pos.y - 30 }, 0, false);
+      w.p.weapons.lmg = 1;
+    }
+    step(w, { mx: i < 10 ? -1 : 0, my: 0, pick: -1 });
+    const firing = w.events.some(e => e.type === 'fire' && e.weapon === 'insas');
+    if (firing) shots++;
+    else if (w.events.some(e => e.type === 'fire')) secondary++;
+    if (w.p.cd.insas === .1) polls++;
+    w.events = [];
+    const before = structuredClone(w);
+    for (let redraw = 0; redraw < 2; redraw++) {
+      view.update(w);
+      reduced.update(w);
+      assert.equal(flash.visible, firing);
+      if (firing) {
+        const tip = barrel.localToWorld(new Vector3(0, 0, -.862));
+        assert.ok(tip.distanceTo(flash.getWorldPosition(new Vector3())) < 1e-8);
+      }
+    }
+    assert.deepEqual(w, before);
+  }
+  assert.ok(shots >= 2 && secondary && polls);
 });

@@ -2,6 +2,7 @@ import { DT, PLAYER, WEAPON_IDS, WEAPONS } from '../../core/data/arsenal.ts';
 import type { GameEvent, Vec, World } from '../../core/types.ts';
 import { follow, METRE, valleyCamera, yaw } from './camera.ts';
 import type { TravelPose } from './soldier-motion.ts';
+import { muzzleFlash } from './soldier-rifle.ts';
 import { makeSoldier } from './soldier.ts';
 
 type Figure = ReturnType<typeof makeSoldier>;
@@ -21,12 +22,13 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     travelX = travelSpeed = 0;
     travelZ = -1;
   }
+  // Return true on the first recoil tick, including repeat draws of that tick.
   function place(
     tick: number, pos: Vec, face: number, cd: number, carrying = false,
     travelGait = false, turnMode: 'travel' | 'aim' = 'travel', lookout?: 'quiet' | 'fire', brace = 0,
-  ): void {
+  ): boolean {
     // A loss or revival can change the stance without advancing simulation time.
-    if (tick === last && (gait?.brace ?? 0) === brace) return;
+    if (tick === last && (gait?.brace ?? 0) === brace) return last === lastFire;
     const braced = brace === 1;
     if (braced) {
       run = travelSpeed = 0;
@@ -81,6 +83,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
     }
     last = tick;
     cooldown = cd;
+    return last === lastFire;
   }
   return { root, place, reset };
 }
@@ -89,6 +92,8 @@ export function playerView(reducedMotion = false) {
   const camera = valleyCamera();
   const player = performer(makeSoldier('hero'), 0, reducedMotion);
   player.root.name = 'player';
+  const flash = reducedMotion ? null : muzzleFlash();
+  if (flash) player.root.getObjectByName('rifle')!.add(flash);
   const prior = new Float64Array(WEAPON_IDS.length);
   function shot(p: World['p'], events: GameEvent[]): boolean {
     // Effects and audio can drain the events before this frame. Only a rise
@@ -109,7 +114,9 @@ export function playerView(reducedMotion = false) {
     // Rise during the first half-second of the three-second protection window.
     const brace = status === 'lost' && p.hp <= 0 ? 1
       : revived && !reducedMotion && safe > 2.5 ? (safe - 2.5) * 2 : 0;
-    player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout, brace);
+    const recoilStart = player.place(tick, p.pos, p.face, p.cd.insas, p.carrying > 0, true, 'travel', lookout, brace);
+    // Use the first recoil tick even when the shell has already consumed the fire event.
+    if (flash) flash.visible = recoilStart && status === 'playing';
   }
   return { root: player.root, camera, update };
 }
