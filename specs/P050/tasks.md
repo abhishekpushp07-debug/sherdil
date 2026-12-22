@@ -13,7 +13,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P050.09 [SOL] [T1] Test wire walking and speed cells
 - [x] P050.10 [SOL] [T1] Test wire fire cells
 - [x] P050.11 [SOL] [T1] Test ice walking and speed cells
-- [ ] P050.12 [SOL] [T1] Test ice fire cells
+- [x] P050.12 [SOL] [T1] Test ice fire cells
 - [ ] P050.13 [SOL] [T1] Test sandbag luck follows the seed
 - [ ] P050.14 [SOL] [T1] Guard the core against unseeded luck
 - [ ] P050.15 [ASTRA] [T1] Test no tunneling for the soldier
