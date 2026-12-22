@@ -196,3 +196,73 @@ test('vision: lamplight beats the night', async () => {
     assert.equal(visionRange(world, viewer, unlit), normal);
   }
 });
+
+test('vision: cone, range, stance and cover all count', async () => {
+  const { canSee } = await import('../../src/core2/vision.ts');
+  const { makeCover } = await import('../../src/core2/cover.ts');
+  const world = createWorld2({ ...SCENARIOS.range(), size: { w: 500, h: 500 }, cover: [] }, 7);
+  const { soldier } = world;
+  const foe = world.foes[0]!;
+  assert.equal(foe.kind, 'bandookchi');
+  const spotted = () => canSee(world, foe, soldier);
+  const seenBySoldier = () => canSee(world, soldier, foe);
+  foe.pos = { x: 100, y: 100 };
+  soldier.pos = { x: 80, y: 100 };
+  soldier.facing = Math.PI;
+  assert.equal(spotted(), false);
+  assert.equal(seenBySoldier(), true);
+
+  for (const sign of [-1, 1]) {
+    soldier.pos = { x: 120, y: 100 };
+    foe.facing = sign * 55 * Math.PI / 180;
+    assert.equal(spotted(), true);
+    foe.facing = sign * 55.001 * Math.PI / 180;
+    assert.equal(spotted(), false);
+    foe.facing = sign * (Math.PI - 0.02);
+    soldier.pos = { x: 80, y: 100 - sign };
+    assert.equal(spotted(), true);
+  }
+
+  foe.facing = 0;
+  foe.stance = 'prone';
+  for (const [stance, range] of [['stand', 45], ['crouch', 33.75], ['prone', 22.5]] as const) {
+    soldier.stance = stance;
+    soldier.pos = { x: 100 + range, y: 100 };
+    assert.equal(spotted(), true);
+    soldier.pos.x += 0.001;
+    assert.equal(spotted(), false);
+  }
+  soldier.pos = { x: 270, y: 100 };
+  soldier.facing = 0;
+  assert.equal(seenBySoldier(), true);
+  soldier.pos.x += 0.001;
+  assert.equal(seenBySoldier(), false);
+
+  world.weather = 'night';
+  soldier.pos = { x: 130, y: 100 };
+  soldier.stance = 'crouch';
+  foe.stance = 'stand';
+  world.lights = [{ pos: foe.pos }];
+  assert.equal(spotted(), false);
+  world.lights = [{ pos: soldier.pos }];
+  assert.equal(spotted(), true);
+  soldier.stance = 'prone';
+  assert.equal(spotted(), false);
+  soldier.stance = 'crouch';
+  foe.facing = Math.PI;
+  assert.equal(spotted(), false);
+  foe.facing = 0;
+
+  const wall = { kind: 'box', x: 128, y: 98, w: 1, h: 4 } as const;
+  world.cover = [makeCover('stone_wall_low', wall, 1)];
+  assert.equal(spotted(), false);
+  assert.equal(seenBySoldier(), true);
+  world.zones = [{ shape: { kind: 'circle', ...foe.pos, r: 1 }, surface: 'grass', ground: 3 }];
+  assert.equal(spotted(), true);
+  world.zones = [];
+  soldier.stance = 'stand';
+  assert.equal(spotted(), true);
+  world.cover = [makeCover('brick_wall', wall, 1)];
+  assert.equal(spotted(), false);
+  assert.equal(seenBySoldier(), false);
+});

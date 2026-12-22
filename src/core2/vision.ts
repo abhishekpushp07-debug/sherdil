@@ -1,5 +1,6 @@
-import { FOE_EYES, HEIGHT_EDGE, LAMP_SIGHT_RADIUS, SOLDIER_EYES, WEATHER2 } from './data/index.ts';
-import { groundAt } from './los.ts';
+import { angleDiff, angleTo, dist2 } from '../core/geom.ts';
+import { eyeOf, FOE_EYES, HEIGHT_EDGE, LAMP_SIGHT_RADIUS, SOLDIER_EYES, STANCE2, WEATHER2 } from './data/index.ts';
+import { groundAt, lineOfSight } from './los.ts';
 import type { Foe, Soldier, Vec2, World2 } from './types.ts';
 
 /** Terrain modifier for accuracy and both ranges in phase 5. */
@@ -23,4 +24,14 @@ export function visionRange(world: World2, viewer: Soldier | Foe, target?: Vec2)
   const lit = target !== undefined && (weather === 'dusk' || weather === 'night')
     && lights.some(({ pos }) => (pos.x - target.x) ** 2 + (pos.y - target.y) ** 2 <= LAMP_SIGHT_RADIUS ** 2);
   return eyesOf(viewer).sight * WEATHER2[lit ? 'clear' : weather];
+}
+
+export function canSee(world: World2, viewer: Soldier | Foe, target: Soldier | Foe): boolean {
+  const range = visionRange(world, viewer, target.pos) * STANCE2[target.stance].sight;
+  const distance2 = dist2(viewer.pos, target.pos);
+  if (distance2 > range * range) return false;
+  const halfCone = eyesOf(viewer).cone * Math.PI / 360;
+  if (distance2 > 0 && halfCone < Math.PI
+      && Math.abs(angleDiff(angleTo(viewer.pos, target.pos), viewer.facing)) > halfCone) return false;
+  return lineOfSight(world, viewer.pos, eyeOf(viewer), target.pos, eyeOf(target));
 }
