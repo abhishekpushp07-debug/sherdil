@@ -126,8 +126,7 @@ export function movement(r: Rig) {
   let plant: ReturnType<typeof travelLegs> | undefined;
   const { hips, chest, head, limbs, rifle } = r;
   const rifleY = rifle.position.y, shoulderY = limbs[0]!.upperArm.position.y;
-  const axis = new Vector3(1, 0, 0), mount = new Quaternion();
-  const up = new Vector3(0,1,0);
+  const axis = new Vector3(), mount = new Quaternion();
   return function pose(timeSeconds: number, runAmount: number, recoil: number, carrying: boolean, travel?: TravelPose) {
     const run = unit(runAmount), kick = unit(recoil);
     const phase = travel ? travel.phase * (2 * Math.PI) : timeSeconds * (2 * Math.PI / 0.54);
@@ -219,7 +218,7 @@ export function movement(r: Rig) {
     if (raise !== 0) {
       // Rotate the solved rifle and arms together about the line joining both shoulders.
       // Counter the breathing pitch without cancelling recoil or changing either grip.
-      mount.setFromAxisAngle(axis, raise);
+      mount.setFromAxisAngle(axis.set(1,0,0), raise);
       rifle.position.y -= shoulderY;
       rifle.position.applyQuaternion(mount);
       rifle.position.y += shoulderY;
@@ -228,6 +227,15 @@ export function movement(r: Rig) {
     }
     // Turn the complete, solved shoulder assembly about the vertical axis.
     // The planted legs remain in the travel frame under the hips.
-    if (travel?.twist) chest.quaternion.premultiply(mount.setFromAxisAngle(up, travel.twist));
+    if (travel?.twist !== undefined) {
+      let twist = travel.twist;
+      if (kick) {
+        // Cancel the horizontal offset of the angled stock on discharge.
+        // Preserve recoil pitch and ease the correction out with the kick.
+        axis.set(0,0,-1).applyQuaternion(rifle.quaternion).applyQuaternion(chest.quaternion);
+        twist -= Math.atan2(-axis.x,-axis.z) * kick;
+      }
+      if (twist) chest.quaternion.premultiply(mount.setFromAxisAngle(axis.set(0,1,0), twist));
+    }
   };
 }

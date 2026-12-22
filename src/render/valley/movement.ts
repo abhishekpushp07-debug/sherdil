@@ -71,7 +71,7 @@ export function performer(figure: Figure, offset = 0, reducedMotion = false) {
       }
       if (player && !braced) {
         root.rotation.y = playerHeading(player, gait, root.rotation.y, elapsed, since, moving, travelX, travelZ);
-      } else gait.twist = 0;
+      } else if (player) gait.twist = 0;
       const cos = Math.cos(root.rotation.y), sin = Math.sin(root.rotation.y);
       gait.x = cos * travelX - sin * travelZ;
       gait.z = sin * travelX + cos * travelZ;

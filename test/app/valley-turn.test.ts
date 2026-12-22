@@ -48,7 +48,7 @@ test('valley turn: night patrol keeps a steady pivot across reloads and reversal
   assert.ok(shots >= 15);
   assert.ok(hipTurn < Math.PI / 4, String(hipTurn));
   assert.ok(torsoTurn < Math.PI * .41, String(torsoTurn));
-  assert.ok(error < .13, String(error));
+  assert.ok(error < 1e-6, String(error));
 });
 
 test('valley turn: dark targets stay hidden and a backward seek restarts the pivot', () => {
@@ -78,4 +78,25 @@ test('valley turn: dark targets stay hidden and a backward seek restarts the piv
   actor.update(w, true);
   assert.equal(actor.root.rotation.y, first);
   assert.ok(actor.root.getObjectByName('chest')!.quaternion.equals(pose));
+});
+
+test('valley turn: a sudden flanking shot keeps its bearing and wrist contact in both motion modes', () => {
+  const w = createWorld(missionById(1), 1999, expectedLoadout(1));
+  const views = [playerView(), playerView(true)];
+  for (const view of views) view.update(w);
+  spawn(w, 'bhaari', { x: w.p.pos.x + 100, y: w.p.pos.y + 260 }, 0, false);
+  step(w, { mx: 1, my: 0, pick: -1 });
+  assert.ok(w.events.some(event => event.type === 'fire' && event.weapon === 'insas'));
+  w.events = [];
+  const before = structuredClone(w);
+  for (const view of views) {
+    view.update(w);
+    const point = (name: string, y = 0, z = 0) => view.root.getObjectByName(name)!.localToWorld(new Vector3(0,y,z));
+    const barrel = point('rifle',0,-1).sub(point('rifle'));
+    assert.ok(change(Math.atan2(-barrel.x,-barrel.z), yaw(w.p.face)) < 1e-6);
+    for (const side of ['left','right']) {
+      assert.ok(point(side+'.forearm',-.308).distanceTo(point(side+'.grip')) < .001);
+    }
+  }
+  assert.deepEqual(w, before);
 });
