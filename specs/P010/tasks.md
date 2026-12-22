@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # P010 Platform seams: tasks
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
@@ -26,7 +28,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.22 [SOL] [T1] Avoid false alarms in the fence rule
 - [x] P010.23 [SOL] [T1] Run the house check on the whole project (repaired)
 - [x] P010.24 [SOL] [T5] Try the prototype in a real browser
-- [ ] P010.25 [SOL] [T2] Phase gate: converge phase 10
+- [x] P010.25 [SOL] [T2] Phase gate: converge phase 10
 
 ### P010.01  Define storage with a memory version   [SOL] [T1]
 Goal:   A Storage type with get, set and remove exists, with a version that keeps values in memory.
@@ -252,3 +254,10 @@ Do:     1. Walk the success list in spec.md and point at the code or test for ea
 Check:  npm run gate
 Expect: The last line reads GATE PASSED.
 If stuck: Do not mark it Converged while any success line still has nothing to point at.
+
+## Phase evidence
+
+- Five replaceable parts are composed in `src/platform/index.ts`. The headless and fake-platform cases in `test/app/platform.test.ts` exercise them with and without browser support.
+- The Mission 1 win and reload in `docs/ARCHITECTURE.md` kept the new three-star result. Storage tests cover denied access, quota failure, backup recovery and stale writes.
+- `test/app/constitution.test.ts` covers real code, quoted text and nested template expressions. The new rule identified three calls in the valley shell. They now reside in `src/platform/valleySurface.ts`. Only the planned main entry point exception remains.
+- India midnight, year rollover and leap day are exercised in `test/app/clock.test.ts`. The separate timer never moves backwards.
