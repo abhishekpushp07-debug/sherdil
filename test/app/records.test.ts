@@ -229,7 +229,7 @@ test('records offline: a failed net call shows the cached list', async () => {
 
 test('records picker: next wraps to the first mission', () => {
   const choices = newChoices();
-  assert.deepEqual(choices, { time: 2, kills: 1, endless: 'week', stars: 0 });
+  assert.deepEqual({ ...choices }, { time: 2, kills: 1, endless: 'week', stars: 0 });
   choices.time = step('time', choices.time, -1);
   assert.equal(choices.time, 20);
   assert.equal(step('time', choices.time, 1), 2);

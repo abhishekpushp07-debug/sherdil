@@ -151,7 +151,7 @@ function entries(storage: Pick<Storage, 'get'>): Entry[] {
 export function readCache(storage: Pick<Storage, 'get'>, query: BoardQuery): Snapshot | undefined {
   const key = queryKey(query);
   const hit = entries(storage).find(entry => entry.key === key);
-  if (hit) return { rows: hit.rows, time: hit.time };
+  return hit ? { rows: hit.rows, time: hit.time } : undefined;
 }
 
 export function writeCache(storage: BoardStorage, query: BoardQuery, rows: readonly BoardRow[], time: number): void {
