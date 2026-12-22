@@ -1,3 +1,5 @@
+Converged 2026-12-22
+
 # S002 Naye niyam ka dhaancha: tasks
 
 Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2/CHECKS.md.
@@ -27,7 +29,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S002.23 [STD] [T1] Add a seeded random test player
 - [x] S002.24 [STD] [T1] Soak the core for an hour
 - [x] S002.26 [STD] [T1] Support the single-run command in the phase success criteria
-- [ ] S002.25 [STD] [T2] Phase gate: Naye niyam ka dhaancha
+- [x] S002.25 [STD] [T2] Phase gate: Naye niyam ka dhaancha
 
 ### S002.01  Define the core2 types   [MAX] [T2]
 Goal:   src/core2/types.ts declares World2, Soldier, Foe, Item, Cover, Zone, Input2 and Event2, and a typed literal of each typechecks.
