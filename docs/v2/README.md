@@ -5,8 +5,10 @@ These files are the design. The tables in `design2/*.json` hold the same numbers
 
 | File | What |
 |---|---|
+| README.md | this index of design documents and tables |
 | PLAN2.md | the 100 phases, the takeover from the old plan, the rules of work |
 | SCORECARD.md | 90 factors x 4 criteria: what "80+" means |
+| SCORE.md | scorecard status and evidence entries |
 | CHECKS.md | the check kinds: test, SEE, WATCH, HEAR, YOU |
 | FILEPLAN.md | which phase creates which file |
 | ACCURACY.md | the one rule for hit chance and auto-fire |
@@ -24,4 +26,9 @@ These files are the design. The tables in `design2/*.json` hold the same numbers
 | SCREENS.md | landscape, open Fold, upright |
 | ECONOMY.md | ammunition and danger numbers from the design model |
 | IZZAT2.md | what the game never does |
-| SLICE_FORM.md | the owner's ten questions after the first playable mission |
+| SLICE_FORM.md | the owner's feedback questions after the first playable mission |
+| design2/ammo.json, design2/attachments.json, design2/gear.json, design2/player.json, design2/throwables.json, design2/weapons.json | soldier and loadout tables |
+| design2/bosses.json, design2/cover.json, design2/enemies.json, design2/senses.json, design2/view.json, design2/weather.json | enemies, cover, perception, camera and weather tables |
+| design2/difficulty.json, design2/films.json, design2/missions.json, design2/people.json | campaign difficulty, films, missions and characters |
+| design2/economy.json, design2/items.json, design2/loot.json, design2/progress.json, design2/royale.json | economy, items, loot, progression and Akela Sher |
+| design2/scorecard.json, design2/screens.json | scorecard criteria and screen layouts |

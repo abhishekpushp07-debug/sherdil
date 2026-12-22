@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 test('plan2: PLAN2 closes plan 1', () => {
@@ -12,4 +12,28 @@ test('plan2: PLAN2 closes plan 1', () => {
   for (const phrase of ['specs/S001', 'specs/S100', 'only active plan', 'tools/next-pocket.ts']) {
     assert.ok(section.includes(phrase), phrase);
   }
+});
+
+test('plan2: README indexes every design file', () => {
+  const readme = readFileSync('docs/v2/README.md', 'utf8');
+  const table = readme.split(/\r?\n\r?\n/).find(block => /^\| File \| What \|\r?$/m.test(block));
+  assert.ok(table, 'README is missing the design index table');
+  const indexed = [...table.matchAll(/^\|([^|\r\n]+)\|[^|\r\n]+\|[ \t]*\r?$/gm)]
+    .flatMap(row => row[1]!.split(','))
+    .map(entry => entry.trim().replace(/^`(.+)`$/, '$1'));
+  const docPatterns = indexed.flatMap(entry => {
+    const stem = /^([\w-]+\*?)\.md$/.exec(entry)?.[1];
+    if (!stem) return [];
+    const pattern = stem.replace(/-NN$/, '-[0-9]{2}').replace(/\*$/, '[^/]*');
+    return [new RegExp('^' + pattern + '\\.md$')];
+  });
+  const missingDocs = readdirSync('docs/v2')
+    .filter(file => file.endsWith('.md') && !docPatterns.some(pattern => pattern.test(file)))
+    .map(file => 'docs/v2/' + file);
+  const tables = readdirSync('design2').filter(file => file.endsWith('.json'));
+  assert.ok(tables.length, 'No JSON tables found in design2/');
+  const missingTables = tables
+    .map(file => 'design2/' + file)
+    .filter(path => !indexed.includes(path));
+  assert.deepEqual([...missingDocs, ...missingTables].sort(), [], 'Files missing from the design index');
 });
