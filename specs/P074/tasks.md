@@ -15,7 +15,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P074.11 [SOL] [T1] Fade stains over 25 seconds
 - [x] P074.12 [SOL] [T1] Pose the blast disc and core
 - [x] P074.13 [SOL] [T1] Shake the screen by blast size (repaired)
-- [ ] P074.14 [ASTRA] [T1] Add a shake comfort field to the save
+- [x] P074.14 [ASTRA] [T1] Add a shake comfort field to the save
 - [ ] P074.15 [SOL] [T5] Add the shake switch to settings
 - [ ] P074.16 [SOL] [T1] Time the hurt flash
 - [ ] P074.17 [ASTRA] [T1] Reuse sparks from a fixed pool

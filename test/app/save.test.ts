@@ -9,7 +9,7 @@ import samples from './save-samples.json' with { type: 'json' };
 test('fresh v1 profiles contain all defaults and no personal details', () => {
   const save: Save = newSave();
   assert.deepEqual(save, {
-    v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true,
+    v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
     birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,
@@ -37,6 +37,25 @@ test('save: new save is empty', () => {
 });
 
 const repairTime = '2026-01-02T03:04:05.000Z';
+
+test('save: missing shake loads as on', () => {
+  const save = { ...newSave(repairTime), stars: { 4: 3 }, coins: 73, blood: false };
+  assert.equal(save.shake, true);
+  const storage = memoryStorage();
+  storage.set(BACKUP_KEY, JSON.stringify(newSave()));
+  for (const shake of [undefined, null, 'false', 0, [], false, true]) {
+    const raw = JSON.stringify({ ...save, shake });
+    const expected = { ...save, shake: shake !== false };
+    storage.set(SAVE_KEY, raw);
+    assert.deepEqual(loadSave(storage, repairTime), { kind: 'ok', save: expected });
+    assert.deepEqual(validate(JSON.parse(raw), repairTime), expected);
+    assert.deepEqual(decodeSave(raw), { kind: 'ok', save: expected });
+    assert.deepEqual(importText(raw, repairTime), { kind: 'ok', save: expected });
+  }
+  const { v, shake, ...legacy } = save;
+  assert.deepEqual(migrate(legacy), save);
+  assert.equal(migrate({ v: 0, stars: { 4: 3 }, lang: 1, blood: false })?.shake, true);
+});
 
 test('save load: backup', () => {
   const storage = memoryStorage();
@@ -223,7 +242,7 @@ test('save samples: all load', () => {
     assert.deepEqual(loaded.save.stars, sample.expected.stars, sample.name);
     assert.equal(loaded.save.coins, sample.expected.coins, sample.name);
     assert.equal(storage.get(SAVE_KEY), raw, sample.name);
-    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, { marks: {}, ...sample.raw });
+    if (typeof sample.raw !== 'string' && 'v' in sample.raw) assert.deepEqual(loaded.save, { marks: {}, shake: true, ...sample.raw });
   }
 });
 
@@ -508,7 +527,7 @@ test('missing fields and malformed v1 values never reach the UI', () => {
   const save = newSave();
   for (const key of Object.keys(save)) {
     const decoded = decodeSave(JSON.stringify({ ...save, [key]: undefined }));
-    if (key === 'marks') assert.deepEqual(decoded, { kind: 'ok', save });
+    if (key === 'marks' || key === 'shake') assert.deepEqual(decoded, { kind: 'ok', save });
     else assert.equal(decoded.kind, 'invalid', key);
   }
   for (const bad of [

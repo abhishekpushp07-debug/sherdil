@@ -12,7 +12,7 @@ export type Save = {
   v: 1;
   playerId: string | null; // server id once signed in
   lang: Lang; // Hinglish, Hindi, English
-  blood: boolean; sound: boolean; music: boolean; vibrate: boolean;
+  blood: boolean; sound: boolean; music: boolean; vibrate: boolean; shake: boolean;
   birthYear: number | null; adsPersonal: boolean;
   stars: Record<number, number>; // mission id -> best 0..3
   marks: Record<number, { quick: boolean; healthy: boolean }>;
@@ -38,7 +38,7 @@ const freeEquipment: Save['wearing'] = {
 // Callers without a recorded write keep the prototype's epoch timestamp.
 export function newSave(nowIso = '1970-01-01T00:00:00.000Z'): Save {
   return {
-    v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true,
+    v: 1, playerId: null, lang: 0, blood: true, sound: true, music: true, vibrate: true, shake: true,
     birthYear: null, adsPersonal: false, stars: {}, marks: {}, best: {}, endlessBest: 0, coins: 0,
     totals: {
       runs: 0, wins: 0, kills: 0, seconds: 0,
@@ -213,12 +213,18 @@ function fromPrototype(value: Record<string, unknown>): Save | null {
 type Step = (fields: Record<string, unknown>) => Record<string, unknown> | null;
 const steps: Readonly<Partial<Record<number, Step>>> = { 0: fromPrototype };
 
+// Repair optional v1 additions before comparing a complete profile with its backup.
+function readV1(fields: Record<string, unknown>): Save | null {
+  const current = { ...fields, marks: readMarks(fields.marks), shake: fields.shake !== false };
+  return validV1(current) ? current : null;
+}
+
 export function migrate(value: unknown): Save | null {
   if (!record(value)) return null;
   if (!('v' in value)) {
     // A complete profile can lack its marker. Keep its equipment, medals and timestamps.
-    const current = { ...value, v: 1, marks: readMarks(value.marks) };
-    if (validV1(current)) return current;
+    const current = readV1({ ...value, v: 1 });
+    if (current) return current;
   }
   const start = 'v' in value ? value.v : 0;
   if (!count(start) || start > 1) return null;
@@ -228,8 +234,7 @@ export function migrate(value: unknown): Save | null {
     if (!next || next.v !== version + 1) return null;
     fields = next;
   }
-  const current = { ...fields, marks: readMarks(fields.marks) };
-  return validV1(current) ? current : null;
+  return readV1(fields);
 }
 
 function seconds(value: unknown): boolean {
@@ -276,7 +281,7 @@ function validEquipment(owned: unknown, wearing: unknown): boolean {
 function validV1(s: Record<string, unknown> & Pick<Save, 'marks'>): s is Save {
   const { best, medals, daily, birthYear } = s;
   return s.v === 1 && (s.playerId === null || nonempty(s.playerId)) && language(s.lang)
-    && [s.blood, s.sound, s.music, s.vibrate, s.adsPersonal].every(v => typeof v === 'boolean')
+    && [s.blood, s.sound, s.music, s.vibrate, s.shake, s.adsPersonal].every(v => typeof v === 'boolean')
     && (birthYear === null || (count(birthYear) && birthYear >= 1000 && birthYear <= 9999))
     && validStars(s.stars) && record(best) && Object.entries(best).every(([id, run]) =>
       missionId(id) && record(run) && seconds(run.seconds) && count(run.kills))
@@ -315,7 +320,7 @@ export function validate(raw: unknown, nowIso: string): Save {
   if (!record(raw)) return save;
 
   if (language(raw.lang)) save.lang = raw.lang;
-  for (const flag of ['blood', 'sound', 'music', 'vibrate', 'adsPersonal'] as const) {
+  for (const flag of ['blood', 'sound', 'music', 'vibrate', 'shake', 'adsPersonal'] as const) {
     const value = raw[flag];
     if (typeof value === 'boolean') save[flag] = value;
   }
