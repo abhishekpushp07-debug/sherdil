@@ -25,7 +25,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P009.20 [SOL] [T1] Explain bad replay files clearly
 - [x] P009.21 [SOL] [T1] Keep the last replay in memory
 - [x] P009.22 [SOL] [T1] Record real play in the prototype
-- [ ] P009.23 [SOL] [T5] Write the replay document
+- [x] P009.23 [SOL] [T5] Write the replay document
 - [ ] P009.24 [SOL] [T5] Write measured log sizes
 - [ ] P009.25 [SOL] [T2] Phase gate: converge phase 9
 
