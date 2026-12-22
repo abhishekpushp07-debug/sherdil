@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
+import { ENEMIES } from '../../src/core/data/enemies.ts';
+import { spawn } from '../../src/core/foes.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { DEFAULT_COMFORT } from '../../src/render/comfort.ts';
 import { drawWorld, fxNew, PAL } from '../../src/render/draw.ts';
@@ -36,5 +38,29 @@ test('comfort: enemy circle is dashed and fill grows', () => {
       .flatMap(mark => mark.path.filter(shape => shape.kind === 'arc').map(shape => shape.r));
     assert.deepEqual(fills, radii);
     assert.deepEqual(c.getLineDash(), []);
+  }
+});
+
+test('comfort: aim line is dashed and thickens', () => {
+  const world = createWorld(missionById(1), 71, expectedLoadout(1));
+  const fx = fxNew(false);
+  const { c, marks } = fakeCanvas();
+  const sniper = spawn(world, 'sniper', { x: world.p.pos.x, y: world.p.pos.y - 180 }, 0, false);
+  sniper.aimAt = { ...world.p.pos };
+  const { attack } = ENEMIES.sniper;
+  assert.equal(attack.kind, 'snipe');
+
+  for (const [left, width] of [[attack.aim, 2], [attack.aim / 2, 3.5], [0, 5]] as const) {
+    sniper.aimT = left;
+    marks.length = 0;
+    drawWorld(c, world, fx, key => key, null, false);
+    const aim = marks.find(mark => mark.mode === 'stroke' && mark.colour === 'rgba(214,48,49,0.75)');
+    assert.ok(aim);
+    assert.ok(aim.dash.length);
+    assert.equal(aim.width, width);
+    const ray = aim.path[0];
+    assert.ok(ray?.kind === 'line');
+    assert.ok(Math.abs(Math.hypot(ray.to[0] - ray.from[0], ray.to[1] - ray.from[1]) - attack.range) < 1e-8);
+    assert.ok(marks.slice(marks.indexOf(aim) + 1).some(mark => mark.mode === 'stroke' && mark.dash.length === 0));
   }
 });

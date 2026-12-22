@@ -5,6 +5,7 @@ import { ENEMIES, SOLID } from '../core/data/enemies.ts';
 import { bossShielded } from '../core/foes.ts';
 import { STOP_R } from '../core/goals.ts';
 import { vision } from '../core/combat.ts';
+import { clamp } from '../core/geom.ts';
 import type { EnemyKind, ObstacleKind, PickupKind, Saathi, SaathiKind, Vec, World } from '../core/types.ts';
 import { camera, radioTopFor } from './navigation.ts';
 import { crateBob, fallPose, hitPush, recoil, walkBob } from './anim.ts';
@@ -397,11 +398,13 @@ export function drawWorld(
   const shielded = bossShielded(w);
   for (const e of w.enemies) {
     if (isHidden(w, e, see)) continue;
-    if (e.aimAt) {
+    const { attack } = ENEMIES[e.kind];
+    if (e.aimAt && attack.kind === 'snipe') {
       const a = Math.atan2(e.aimAt.y - e.pos.y, e.aimAt.x - e.pos.x);
       const x = e.pos.x - cam.x, y = e.pos.y - cam.y;
+      const width = 5 - 3 * clamp(e.aimT / attack.aim, 0, 1);
       c.setLineDash([15, 9]);
-      line(c, x, y, x + Math.cos(a) * 560, y + Math.sin(a) * 560, 'rgba(214,48,49,0.75)', 2.5);
+      line(c, x, y, x + Math.cos(a) * attack.range, y + Math.sin(a) * attack.range, 'rgba(214,48,49,0.75)', width);
       c.setLineDash([]);
     }
     const hit = fx.enemyHits.get(e.id);
