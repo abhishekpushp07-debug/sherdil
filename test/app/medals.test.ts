@@ -6,7 +6,7 @@ import { todayIst } from '../../src/platform/clock.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { createWorld, seconds } from '../../src/core/sim.ts';
 import {
-  award, awardClaim, check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, MEDALS,
+  award, awardClaim, check, countRun, factsFromWorld, MEDAL_IDS, medalMissions, medalProgress, MEDALS,
   newTracker, runFacts, settleMedals, track,
 } from '../../src/app/medals.ts';
 import { decodeSave, newSave, validate } from '../../src/app/save.ts';
@@ -400,4 +400,28 @@ test('medals wiring: run end counts then awards', () => {
   const daily = awardClaim(result.save, today);
   assert.deepEqual(daily.earned, ['roz_7']);
   assert.equal(awardClaim(daily.save, today).save, daily.save);
+});
+
+test('medals progress: kills and stars are capped at need', () => {
+  const save = newSave();
+  save.totals.kills = 741;
+  save.totals.byKind.drone = 42;
+  save.medals.boss_5 = '2025-10-01';
+  save.daily.claims = 11;
+  for (let i = 1; i <= 6; i++) {
+    save.stars[i] = 3;
+    save.marks[i] = { quick: i <= 4, healthy: i <= 2 };
+  }
+  assert.equal(MEDAL_IDS.filter(id => medalProgress(save, id)).length, 20);
+  assert.deepEqual(medalProgress(save, 'dher_100'), { have: 100, need: 100 });
+  assert.deepEqual(medalProgress(save, 'dher_1000'), { have: 741, need: 1000 });
+  assert.deepEqual(medalProgress(save, 'taare_15'), { have: 15, need: 15 });
+  assert.deepEqual(medalProgress(save, 'taare_60'), { have: 18, need: 60 });
+  assert.deepEqual(medalProgress(save, 'drone_100'), { have: 42, need: 100 });
+  assert.deepEqual(medalProgress(save, 'boss_5'), { have: 5, need: 5 });
+  assert.deepEqual(medalProgress(save, 'tezi_10'), { have: 4, need: 10 });
+  assert.deepEqual(medalProgress(save, 'sehatmand_10'), { have: 2, need: 10 });
+  assert.deepEqual(medalProgress(save, 'teen_taare_10'), { have: 6, need: 10 });
+  assert.deepEqual(medalProgress(save, 'roz_30'), { have: 11, need: 30 });
+  assert.equal(medalProgress(save, 'dher_run_500'), null);
 });

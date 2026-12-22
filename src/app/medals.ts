@@ -198,3 +198,11 @@ export function settleMedals(save: Save, facts: RunFacts, today = facts.today): 
 export function awardClaim(save: Save, today: string): MedalAward {
   return award(save, { kind: 'claim' }, today);
 }
+
+export function medalProgress(save: Save, id: MedalId): { have: number; need: number } | null {
+  const counter = rules[id].counter;
+  if (!counter) return null;
+  const { read, need } = counter;
+  const have = Object.hasOwn(save.medals, id) ? need : Math.min(need, read(save));
+  return { have, need };
+}
