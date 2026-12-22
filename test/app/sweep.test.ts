@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
+import { diffRows, formatTable, fromJson, toJson, runRow, summarise } from '../../tools/sweep-lib.ts';
 
 test('sweep summary: three known runs give the right medians', () => {
   const results = [
@@ -47,4 +47,13 @@ test('sweep file: a saved table reads back equal', () => {
   assert.equal(fromJson(serialized.replace('"version": 1', '"version": 2')).kind, 'bad');
   assert.equal(fromJson(toJson([rows[0]!, rows[0]!], 1)).kind, 'bad');
   assert.equal(fromJson(toJson([{ ...rows[0]!, wins: 4 }], 1)).kind, 'bad');
+});
+
+test('sweep diff: time from 100 to 130 shows plus 30 percent', () => {
+  const old = summarise(1, [{ won: true, seconds: 100, kills: 0, level: 1 }]);
+  const next = { ...old, wins: 0, seconds: 130, pace: 1 };
+  const [change, added] = diffRows([old], [next, { ...next, id: 2 }]);
+  assert.deepEqual(change, { kind: 'diff', id: 1, before: old, after: next,
+    wins: -1, secondsPercent: 30, pacePercent: null });
+  assert.deepEqual(added, { kind: 'new', id: 2 });
 });

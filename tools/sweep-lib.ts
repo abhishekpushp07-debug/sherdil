@@ -96,3 +96,30 @@ export function fromJson(text: string): SavedTable {
   }
   return { kind: 'ok', rows, seeds };
 }
+
+export type RowDiff = { kind: 'new'; id: number } | {
+  kind: 'diff';
+  id: number;
+  before: Row;
+  after: Row;
+  wins: number;
+  secondsPercent: number | null;
+  pacePercent: number | null;
+};
+
+function percentChange(before: number, after: number) {
+  return before > 0 ? (after - before) * 100 / before : null;
+}
+
+export function diffRows(oldRows: readonly Row[], newRows: readonly Row[]): RowDiff[] {
+  const byId = new Map(oldRows.map(row => [row.id, row]));
+  return newRows.map(after => {
+    const before = byId.get(after.id);
+    if (!before) return { kind: 'new', id: after.id };
+    return {
+      kind: 'diff', id: after.id, before, after, wins: after.wins - before.wins,
+      secondsPercent: percentChange(before.seconds, after.seconds),
+      pacePercent: percentChange(before.pace, after.pace),
+    };
+  });
+}
