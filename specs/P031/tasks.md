@@ -26,7 +26,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P031.27 [ASTRA] [T3] Avoid repeating enemy-definition lookups for every pair
 - [x] P031.21 [ASTRA] [T5] Bench it in a crowd
 - [x] P031.28 [SOL] [T1] Capture a single non-piercing tracer before it disappears
-- [ ] P031.22 [SOL] [T5] Look at the range pictures
+- [x] P031.22 [SOL] [T5] Look at the range pictures
 - [ ] P031.23 [SOL] [T5] Write the as-built note
 - [ ] P031.24 [SOL] [T1] Run the izzat check on new text
 - [ ] P031.25 [SOL] [T2] Phase gate: Weapon: INSAS
