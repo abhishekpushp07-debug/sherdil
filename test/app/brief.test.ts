@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { MISSIONS, missionById, expectedLoadout } from '../../src/core/data/missions.ts';
 import { planCache, planFit } from '../../src/render/plan.ts';
-import { starGoals, goalText } from '../../src/app/brief.ts';
+import { starGoals, goalText, rewardLine } from '../../src/app/brief.ts';
 import { STRINGS, tr } from '../../src/core/data/strings.ts';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { createWorld, starMarks, stars } from '../../src/core/sim.ts';
@@ -155,4 +155,15 @@ test('brief: app records marks', () => {
   const flush = main.indexOf('persist();', result);
   assert.ok(flush > result);
   assert.match(main.slice(result, flush), /recordMarks\(save, world\.m\.id, starMarks\(world\)\)/);
+});
+
+test('brief: reward or already earned', () => {
+  const t = tr(2);
+  assert.equal(rewardLine(missionById(1), 0, t), 'LMG');
+  assert.equal(rewardLine(missionById(8), 0, t), 'Bulletproof Jacket');
+  assert.equal(rewardLine(missionById(4), 0, t), 'Saathi');
+  assert.equal(rewardLine(missionById(9), 0, t), 'LMG Saathi · Medic Saathi');
+  assert.equal(rewardLine(missionById(10), 0, t), 'Endless Mode');
+  assert.equal(rewardLine(missionById(11), 0, t), '400 Coins');
+  assert.equal(rewardLine(missionById(9), 1, t), 'Reward already earned');
 });
