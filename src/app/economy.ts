@@ -33,6 +33,10 @@ export function endlessCoins(kills: number): number {
   return killCoins(kills);
 }
 
+export function endlessTimeCoins(seconds: number): number {
+  return nonnegativeCoins(Math.floor(seconds / 2));
+}
+
 export function firstStarBonus(previousStars: number, stars: number): number {
   if (!Number.isFinite(previousStars) || !Number.isFinite(stars)) return 0;
   const before = clamp(Math.floor(previousStars), 0, 3);

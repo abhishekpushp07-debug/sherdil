@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createEndlessController, endlessScore, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
+import { createEndlessController, endlessResult, endlessScore, lobbyView, offerList, startEndless } from '../../src/app/endless.ts';
 import { endlessOpen, loadoutForSave } from '../../src/app/progress.ts';
 import { newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
@@ -80,4 +80,11 @@ test('endless: score is whole seconds survived', () => {
   world.status = 'lost';
   assert.equal(endlessScore(world), 99);
   assert.equal(summarize(save, world).seconds, 99);
+});
+
+test('endless: result view marks a new best', () => {
+  const save = { ...newSave(), endlessBest: 101 };
+  assert.deepEqual(endlessResult(save, 102.9), { seconds: 102, bestSeconds: 102, newBest: true, coins: 51 });
+  assert.deepEqual(endlessResult(save, 101), { seconds: 101, bestSeconds: 101, newBest: false, coins: 50 });
+  assert.deepEqual(endlessResult(save, 99), { seconds: 99, bestSeconds: 101, newBest: false, coins: 49 });
 });

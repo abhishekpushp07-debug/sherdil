@@ -6,6 +6,7 @@ import { cardName } from '../render/collection.ts';
 import { GOLD, NIGHT, PAPER } from '../render/cover.ts';
 import { box, line, text, type Ctx } from '../render/primitives.ts';
 import { drawScreen } from './drawScreen.ts';
+import { endlessTimeCoins } from './economy.ts';
 import { clockText, numberText } from './format.ts';
 import { endlessOpen, loadoutForSave } from './progress.ts';
 import type { Controller } from './router.ts';
@@ -120,4 +121,14 @@ export function startEndless(save: Pick<Save, 'stars'>, seed: number) {
 
 export function endlessScore(world: World): number {
   return Math.floor(seconds(world));
+}
+
+export function endlessResult(save: Pick<Save, 'endlessBest'>, seconds: number) {
+  const time = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  return {
+    seconds: time,
+    bestSeconds: Math.max(save.endlessBest, time),
+    newBest: time > save.endlessBest,
+    coins: endlessTimeCoins(time),
+  };
 }

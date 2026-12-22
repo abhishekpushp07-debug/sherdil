@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P072.06 [SOL] [T5] Lock the home button until mission 10
 - [x] P072.07 [SOL] [T1] Start a run with the mission 21 record
 - [x] P072.08 [SOL] [T1] Score a run in whole seconds (repaired)
-- [ ] P072.09 [SOL] [T1] Build the endless result view
+- [x] P072.09 [SOL] [T1] Build the endless result view
 - [ ] P072.10 [SOL] [T5] Show the endless result screen
 - [ ] P072.11 [SOL] [T5] Wire the endless result buttons
 - [ ] P072.12 [SOL] [T1] Keep the best endless time
