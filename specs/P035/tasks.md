@@ -8,7 +8,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P035.04 [SOL] [T1] Test that it waits when nothing is near
 - [x] P035.05 [SOL] [T1] Test range and the night limit
 - [x] P035.06 [SOL] [T1] Test that shells land one after another
-- [ ] P035.07 [SOL] [T1] Test Gussa, Goli and carrying
+- [x] P035.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [ ] P035.08 [SOL] [T5] Measure real damage per second
 - [ ] P035.09 [SOL] [T5] Draw the card icon
 - [ ] P035.10 [SOL] [T5] Draw the small slot icon
