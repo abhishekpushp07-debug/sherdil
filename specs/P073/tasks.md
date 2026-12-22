@@ -17,7 +17,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P073.13 [SOL] [T5] Check the ending cards in three languages
 - [x] P073.14 [SOL] [T1] Show Part 2 cards after first mission 10 win
 - [x] P073.15 [SOL] [T1] Mark the Part 2 cards as seen
-- [ ] P073.16 [SOL] [T1] Time the credits roll
+- [x] P073.16 [SOL] [T1] Time the credits roll
 - [ ] P073.17 [SOL] [T1] Draw the credits roll
 - [ ] P073.18 [SOL] [T1] Roll credits after the homecoming card
 - [ ] P073.19 [SOL] [T5] Add replay buttons to credits

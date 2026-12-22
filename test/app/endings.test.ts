@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import recipes from '../../design/sfx.json' with { type: 'json' };
-import { afterWin, canSkip, flagBands, flagPose, GROUND_Y, markPart2, part2Due, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
+import { afterWin, canSkip, creditsRoll, flagBands, flagPose, GROUND_Y, markPart2, part2Due, poleTop, soldierPoint, toneDue } from '../../src/app/endings.ts';
 import { newSave } from '../../src/app/save.ts';
 import { setFor } from '../../src/app/story.ts';
 import { play, SFX } from '../../src/web/audio.ts';
@@ -147,4 +147,14 @@ test('endings: part two cards show once', () => {
   assert.equal(part2Due(marked), false);
   assert.deepEqual(marked.seen, ['story.intro', 'story.end10', 'story.part2']);
   assert.deepEqual(save.seen, ['story.intro', 'story.end10']);
+});
+
+test('credits: roll moves up and ends', () => {
+  const height = 220;
+  assert.deepEqual(creditsRoll(0, height), { y: 1280, done: false });
+  assert.deepEqual(creditsRoll(1, height), { y: 1220, done: false });
+  assert.deepEqual(creditsRoll(12, height), { y: 560, done: false });
+  assert.deepEqual(creditsRoll(24, height), { y: -160, done: false });
+  assert.deepEqual(creditsRoll(25, height), { y: -220, done: true });
+  assert.deepEqual(creditsRoll(30, height), { y: -220, done: true });
 });

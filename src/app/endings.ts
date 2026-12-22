@@ -1,3 +1,4 @@
+import { VIEW } from '../core/data/arsenal.ts';
 import { clamp } from '../core/geom.ts';
 import type { Rect, Vec } from '../core/types.ts';
 import type { Save } from './save.ts';
@@ -77,4 +78,11 @@ export function part2Due(save: Save): boolean {
 
 export function markPart2(save: Save): Save {
   return markStory(save, 'part2');
+}
+
+export function creditsRoll(seconds: number, contentHeight: number): { y: number; done: boolean } {
+  const elapsed = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const height = Number.isFinite(contentHeight) ? Math.max(0, contentHeight) : 0;
+  const y = Math.max(-height, VIEW.h - 60 * elapsed);
+  return { y, done: y + height <= 0 };
 }
