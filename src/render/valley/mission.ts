@@ -28,7 +28,7 @@ export function missionScene(
   const effects = makeEffects(player.flash);
   const health = enemyHealth(world.m.maxAlive);
   const cover = missionCover(world.m);
-  const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles);
+  const landscape = makeLandscape(size.w / METRE, size.h / METRE, world.m.obstacles, world.m.modifiers);
   const bridge = missionBridge(world.m, landscape);
   const tracks = footTracks(player.root, landscape, world.m, bridge, onPlant);
   scene.add(landscape, player.root, actors.root, effects.root, cover.root, tracks.mesh, health.mesh);

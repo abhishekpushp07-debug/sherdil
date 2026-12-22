@@ -38,7 +38,7 @@ export function relief(x: number, z: number, width: number, depth: number): numb
     + moraine(x - width / 2, z, ravine);
 }
 
-export function ridges(width: number, depth: number): Mesh {
+export function ridges(width: number, depth: number) {
   const geometry = new BufferGeometry();
   const pos: number[] = [], indices: number[] = [];
   // Concentrate samples on the near slopes and the view down the valley.
