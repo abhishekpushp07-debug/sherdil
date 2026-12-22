@@ -121,3 +121,16 @@ test('bayonet: range and night limit', () => {
   fireWeapons(night);
   assert.equal(obscured.maxHp - obscured.hp, 24);
 });
+
+test('bayonet: a blade hurts only what it touches', () => {
+  const world = bayonetRange();
+  world.enemies = [];
+  world.p.orbit = -3.2 * DT;
+  const close = placeDummy(world, 58 + 18, 0);
+  const far = placeDummy(world, 58 + 60, 0);
+
+  fireWeapons(world);
+  assert.equal(bayonetTriggers(world), 1);
+  assert.equal(close.maxHp - close.hp, 8);
+  assert.equal(far.hp, far.maxHp);
+});
