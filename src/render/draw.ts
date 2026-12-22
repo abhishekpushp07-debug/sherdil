@@ -174,7 +174,9 @@ function goalMarks(c: Ctx, w: World, cam: Vec, t: number): void {
 }
 
 /** Draw one whole frame of the game at 720 x 1280. */
-export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null = null): void {
+export function drawWorld(
+  c: Ctx, w: World, fx: Fx, lang: (key: string) => string, stick: Stick | null = null, showHud = true,
+): void {
   const t = w.tick * DT;
   const cam = camera(w);
   c.save();
@@ -239,7 +241,7 @@ export function drawWorld(c: Ctx, w: World, fx: Fx, lang: (key: string) => strin
     const cue = fieldCue(w, cam, point, radioTop);
     if (cue) drawFieldCue(c, cue, next?.kind ?? 'target');
   }
-  hud(c, w, fx, lang, radioTop);
+  if (showHud) hud(c, w, fx, lang, radioTop);
 }
 
 export function hud(c: Ctx, w: World, fx: Fx, lang: (key: string) => string, radioTop: number | null): void {
