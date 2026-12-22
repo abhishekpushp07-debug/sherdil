@@ -9,7 +9,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P023.05 [SOL] [T1] Show the clock the right way (repaired)
 - [x] P023.06 [SOL] [T1] Draw the kill counter (repaired)
 - [x] P023.07 [SOL] [T1] Write goal text for survive and deliver (repaired)
-- [ ] P023.08 [SOL] [T1] Write goal text for destroy and rescue
+- [x] P023.08 [SOL] [T1] Write goal text for destroy and rescue (repaired)
 - [ ] P023.09 [SOL] [T1] Write goal text for hold, climb, boss
 - [ ] P023.10 [SOL] [T5] Draw the goal line
 - [ ] P023.11 [SOL] [T1] Test clock and goal text on every mission
@@ -94,7 +94,7 @@ If stuck: After the last stop the step equals the count, so cap the shown number
 ### P023.08  Write goal text for destroy and rescue   [SOL] [T1]
 Goal:   Destroy shows targets left and rescue shows how many wounded are back.
 Read:   src/render/hud.ts
-Change: src/render/hud.ts, test/app/hud.test.ts
+Change: src/render/field-goals.ts, test/app/hud-goals.test.ts
 Do:     1. Write the test "hud: goal text for destroy and rescue": targets left, wounded brought back, and lift percent. 2. Destroy: goal.destroy plus the count of living target enemies. 3. Rescue: goal.rescue plus brought back of total, from the goal step. 4. Show lift percent while standing near a wounded soldier.
 Check:  npm run test:one -- "hud: goal text for destroy"
 Expect: 1 pass, 0 fail

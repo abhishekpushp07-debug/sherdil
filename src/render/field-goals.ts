@@ -20,6 +20,13 @@ export function goalText(world: World, t: (key: string) => string): string {
       const progress = progressPercent(status.holdSeconds, objective.holdSeconds);
       return progress > 0 ? `${line} · ${progress}%` : line;
     }
+    case 'destroy': return `${t('goal.destroy')} ${status.remaining}`;
+    case 'rescue': {
+      const returned = status.casualty === null ? status.total : status.casualty - 1;
+      const line = `${t('goal.rescue')} ${returned}/${status.total}`;
+      if (status.phase !== 'lift' || objective.kind !== 'rescue') return line;
+      return `${line} · ${progressPercent(status.liftSeconds, objective.liftSeconds)}%`;
+    }
     default: return t(`goal.${status.kind}`);
   }
 }

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { DT } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { tr } from '../../src/core/data/strings.ts';
+import { STOP_R } from '../../src/core/goals.ts';
 import { createWorld } from '../../src/core/sim.ts';
 import { goalText } from '../../src/render/field-goals.ts';
 
@@ -27,4 +28,31 @@ test('hud: goal text shows live numbers', () => {
   assert.equal(goalText(delivery, english), 'Deliver supplies 2/3 · 50%');
   delivery.goal.step = 3;
   assert.equal(goalText(delivery, english), 'Deliver supplies 3/3');
+});
+
+test('hud: goal text for destroy and rescue', () => {
+  const destroy = worldFor(3);
+  assert.equal(goalText(destroy, english), 'Targets left: 3');
+  const target = destroy.enemies.find(enemy => enemy.target);
+  assert.ok(target);
+  target.hp = 0;
+  assert.equal(goalText(destroy, english), 'Targets left: 2');
+
+  const rescue = worldFor(14);
+  const objective = rescue.m.objective;
+  assert.equal(objective.kind, 'rescue');
+  assert.equal(goalText(rescue, english), 'Bring him to the post 0/2');
+  const second = objective.casualties[1];
+  assert.ok(second);
+  rescue.goal.step = 2;
+  rescue.goal.hold = 2;
+  rescue.p.pos = { x: second.x + STOP_R, y: second.y };
+  assert.equal(goalText(rescue, english), 'Bring him to the post 1/2 · 40%');
+  rescue.p.pos.x++;
+  assert.equal(goalText(rescue, english), 'Bring him to the post 1/2');
+  rescue.p.carrying = 1;
+  rescue.goal.step = 3;
+  assert.equal(goalText(rescue, english), 'Bring him to the post 1/2');
+  rescue.goal.step = 4;
+  assert.equal(goalText(rescue, english), 'Bring him to the post 2/2');
 });
