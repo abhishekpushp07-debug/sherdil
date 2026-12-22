@@ -1,7 +1,9 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.rules.Action
 import app.sherdil.rules.Event
 import app.sherdil.rules.EventKey
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.World
 import app.sherdil.rules.keyedEvents
 
@@ -29,6 +31,14 @@ class Recent(private val who: Long) {
     /** The flashes in view, oldest first. */
     val flashes: List<Flash> get() = lit
 
+    /** The gun he was reloading a tick ago and its rounds then. */
+    private var loadingGun: Long? = null
+    private var roundsBefore = 0
+    private var contact: ContactName? = null
+
+    /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
+    fun contact(at: (ContactName) -> Point): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
+
     fun observe(world: World) {
         if (world.tick == tick) return
         tick = world.tick
@@ -40,5 +50,14 @@ class Recent(private val who: Long) {
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
+        if (world.soldier.id == who) feel(world.soldier)
+    }
+
+    /** ReloadDone comes only with the last shell, so every rise in the rounds of the gun he is reloading counts. */
+    private fun feel(soldier: Soldier) {
+        val gun = soldier.gun
+        contact = if (gun != null && gun.serial == loadingGun && gun.rounds > roundsBefore) contactOf(gun.weapon) else null
+        loadingGun = gun?.serial?.takeIf { soldier.action is Action.Reload }
+        roundsBefore = gun?.rounds ?: 0
     }
 }
