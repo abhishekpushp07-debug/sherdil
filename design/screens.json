@@ -542,7 +542,7 @@
    {
     "kind": "panel",
     "x": 90,
-    "y": 420,
+    "y": 270,
     "w": 540,
     "h": 440,
     "content": "dim panel"
@@ -550,7 +550,7 @@
    {
     "kind": "text",
     "x": 140,
-    "y": 450,
+    "y": 300,
     "w": 440,
     "h": 80,
     "content": "result.revive"
@@ -558,7 +558,7 @@
    {
     "kind": "button",
     "x": 160,
-    "y": 580,
+    "y": 430,
     "w": 400,
     "h": 110,
     "content": "revive.accept"
@@ -566,7 +566,7 @@
    {
     "kind": "button",
     "x": 210,
-    "y": 730,
+    "y": 580,
     "w": 300,
     "h": 70,
     "content": "revive.no"
@@ -574,7 +574,7 @@
    {
     "kind": "icon",
     "x": 320,
-    "y": 300,
+    "y": 170,
     "w": 80,
     "h": 80,
     "content": "countdown ring"

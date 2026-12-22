@@ -50,14 +50,14 @@ test('revive offer: every button has three languages', () => {
   assert.deepEqual(STRINGS['revive.no'], ['Nahi', 'नहीं', 'No thanks']);
 });
 
-const accept = { x: 360, y: 635 };
-const decline = { x: 360, y: 765 };
+const accept = { x: 360, y: 485 };
+const decline = { x: 360, y: 615 };
 
 test('revive offer: a tap returns accept or refuse', () => {
   const waiting = offerStart();
   assert.deepEqual(offerTap(waiting, accept), { kind: 'playing' });
   assert.deepEqual(offerTap(waiting, decline), { kind: 'refused' });
-  assert.equal(offerTap(waiting, { x: 360, y: 480 }), waiting, 'title is inert');
+  assert.equal(offerTap(waiting, { x: 360, y: 330 }), waiting, 'title is inert');
   assert.equal(offerTap(waiting, { x: 0, y: 0 }), waiting, 'outside is inert');
 });
 

@@ -30,6 +30,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P029.27 [SOL] [T1] Keep simultaneous bridge and health losses final
 - [x] P029.28 [SOL] [T1] Replay a health revival at its exact tick
 - [x] P029.29 [SOL] [T1] Record accepted revivals from live play
+- [x] P029.30 [SOL] [T1] Keep the soldier visible beneath the decision
 - [ ] P029.25 [SOL] [T2] Phase gate: converge phase 29
 
 ### P029.01  Add the revived flag to the world   [ASTRA] [T1]
@@ -291,4 +292,13 @@ Change: src/web/main.ts
 Do:     Mark the live log once and keep synthetic defeats unrecorded.
 Check:  LOOK: npm run build, accept a genuine defeat and finish the mission.
 Expect: One run is saved with the original time, experience and kills retained on recovery.
+If stuck: Keep the same indicators in both game views.
+
+### P029.30  Keep the soldier visible beneath the decision   [SOL] [T1]
+Goal:   Show the resting stance while the player considers the offer.
+Read:   design/screens.json, test/app/revive.test.ts
+Change: design/screens.json, test/app/revive.test.ts
+Do:     Raise the panel above the helmet, use the same hit boxes for taps and shortcuts.
+Check:  npm run test:one -- "revive offer: a tap returns"
+Expect: Both buttons respond in their new positions and the title stays inert.
 If stuck: Keep the same indicators in both game views.
