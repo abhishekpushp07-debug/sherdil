@@ -9,11 +9,14 @@ val night = Attempt(chowki7(), Rules.BASE.withDirector(), seed, options)  // sta
 night.step(input)        // one tick
 night.world              // draw it, and read its events
 night.view()             // step, metres, seconds left, hut health, spots, the Uthao button
-night.retry()            // Jawan and Commando: the last step. Sherdil: a new operation.
+night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
+night.run                // 0, then 1 more for each retry
 night.result()           // when the run has ended
 ```
 
-`Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission(mission)` adds the mission's rules to any others. `Night.of(world)` is the mission's `Part`.
+`Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
+
+`mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
 
 ## Decisions
 
@@ -27,6 +30,19 @@ night.result()           // when the run has ended
 | Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, wait in the saddle, and advance at 140 s. A man who falls early never comes back. |
 | How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait. N027 can take this over through `arrive`. |
 | How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. |
+
+## What a caller must know
+
+- **A retry turns `World.tick` back.** Key an event by run, tick and its place in the tick. A replay stays one straight line: when he retries, keep the entries before the new `world.tick` and record on from there.
+- **The retry point** is a copy taken after the tick on which the step changed. It lives in `Attempt`, never in the world. Every retry gets a fresh copy.
+- **After 60 seconds the step is `defend`**, and the open spots stay usable. A late placement is not a step, so the retry point stays the start of `defend`. A filled spot stays filled after its device has fired.
+- **Ticks.** If he arrives on tick T, the minute ends on tick T + 1800. A last placement on that tick gives one attack with both spots filled. The hold ends on tick P + 6300, where P is the tick the attack began.
+- **A hold breaks** on a stick push of `Stick.WALK` or more (even into a wall), on movement, on release, on any hit, and on a fall in health. Crouching does not break it. A running hold keeps its id whatever drops nearby.
+- **The radio** is taken by letting go of the button within 2 m. During the defence the same button only records `ClueSeen`, once. It lies where the scout fell, or where he stands when the post is safe.
+- **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe. Orders then stay on the hut.
+- **The hut** can lose health only from the start of the attack until the post is safe. A burnt hut ends the run with `HutBurnt` and without `Event.Lost`, because the soldier still stands. If both fall on one tick, the cause is the soldier's.
+- **The roof** can be left only by the stair.
+- **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
 ## Until other phases land
 

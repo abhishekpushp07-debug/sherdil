@@ -27,7 +27,7 @@ const val HURT_TICKS = 9
  * the same tick starts a swap. A wound takes the hands from a reload, but not from a steady gun, because the rules
  * go on aiming and firing it. There the wound may only shake the chest.
  */
-fun upperPose(soldier: Soldier, sinceShot: Long? = null, sinceHurt: Long? = null): UpperPose {
+fun upperPose(soldier: Soldier, sinceShot: Long?, sinceHurt: Long?): UpperPose {
     val action = soldier.action
     return when {
         soldier.hp <= 0.0 -> UpperPose.DOWN

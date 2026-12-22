@@ -147,7 +147,7 @@ private fun causesOf(world: World, post: Post?) = listOfNotNull(
 private fun soldierFell(world: World): LossCause.SoldierFell {
     val soldier = world.soldier
     val watch = world.watch
-    // A later round can also report a kill on a man who has already fallen, so the first one after he was last alive counts.
+    // A kill he was healed from does not count, so it must come after he was last alive.
     val end = world.events.withIndex().indexOfFirst { (at, it) -> at >= watch.survived && it is Event.Kill && it.target == soldier.id }
     // The hit that killed him is the last one before that kill.
     val before = world.events.take(maxOf(end, 0))
@@ -171,7 +171,10 @@ private const val SHELTER_METRES = 1.5
 private fun bulletReason(world: World, hit: FatalHit, at: Vec2, before: List<Event>): Reason? {
     // His body can be moved later in the tick, so he is judged where the round met him.
     val man = world.soldier.copy().also { it.pos = at }
-    val cover = world.watch.cover.filter { Event.CoverBroken(it.id) !in before }
+    // The round itself can break what it goes through, so cover counts as it stood when it was fired.
+    val fired = before.indexOfLast { it is Event.Shot && it.who == hit.actor && it.target == man.id }
+    val broken = before.take(if (fired >= 0) fired else before.size).filterIsInstance<Event.CoverBroken>()
+    val cover = world.watch.cover.filter { piece -> broken.none { it.id == piece.id } }
     fun Cover.metresAlongShot() = crossing(at, hit.origin, shape)?.times(hit.distance)
     val besideHim = cover.any { piece -> piece.metresAlongShot()?.let { it <= SHELTER_METRES } ?: false }
     val inTheOpen = world.watch.openTicks > 0 && !besideHim &&
@@ -179,12 +182,8 @@ private fun bulletReason(world: World, hit: FatalHit, at: Vec2, before: List<Eve
     return when {
         man.guard == Guard.DUCKED && cover.any { it.id == man.shelter?.cover } && !besideHim &&
             !insideArc(world, man, hit.origin) -> Reason.EXPOSED_SIDE
-        inTheOpen && reloading(world, after = world.events.drop(before.size)) -> Reason.RELOADING_IN_THE_OPEN
+        inTheOpen && man.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
         inTheOpen && world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         else -> null
     }
 }
-
-/** His hands move on later in the same tick, so a reload that ended after the hit was still going when it landed. */
-private fun reloading(world: World, after: List<Event>) =
-    world.soldier.action is Action.Reload || after.any { it is Event.ReloadDone || it is Event.ReloadCancelled }

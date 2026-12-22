@@ -38,6 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val WEST = 1L
 private const val NORTH = 2L
@@ -146,23 +147,23 @@ class LossTest {
 
     @Test
     fun `Loss · of two rounds on one tick the one that killed him names the shooter`() {
+        // At full health even a hit to the head leaves him standing, so the second round is always the fatal one.
         val northFirst = rules {
-            it.soldier.hp = 50.0
             it.shootSoldier(NORTH, Weapon.PISTOL)
+            it.soldier.hp = 20.0
             it.shootSoldier(WEST)
         }
         assertEquals(WEST_HIT, northFirst.play(yard()).fatalHit)
 
         val westFirst = rules {
-            it.soldier.hp = 50.0
             it.shootSoldier(WEST)
+            it.soldier.hp = 20.0
             it.shootSoldier(NORTH, Weapon.PISTOL)
         }
         val north = FatalHit(NORTH, FoeKind.PEHREDAR, Weapon.PISTOL, Cause.BULLET, origin = Vec2(30.0, 18.0), distance = 12.0, seen = true)
         assertEquals(north, westFirst.play(yard()).fatalHit)
     }
 
-    // Provisional: shootAt can still kill a fallen man again. Once every round goes through applyHit it cannot.
     @Test
     fun `Loss · a round into a man who has already fallen is not the cause`() {
         val world = rules {
@@ -170,16 +171,16 @@ class LossTest {
             it.shootSoldier(WEST)
             it.shootSoldier(NORTH)
         }.play(yard())
-        assertEquals(2, world.events.count { it is Event.Kill })
+        assertEquals(2, world.events.count { it is Event.Shot && it.target == world.soldier.id })
         assertEquals(WEST_HIT, world.fatalHit)
     }
 
     @Test
     fun `Loss · the origin comes from the fatal round when one shooter fires twice`() {
         val world = rules {
-            it.soldier.hp = 50.0
             it.foe(WEST)!!.pos = Vec2(14.0, 30.0)
             it.shootSoldier(WEST)
+            it.soldier.hp = 20.0
             it.foe(WEST)!!.pos = Vec2(10.0, 30.0)
             it.shootSoldier(WEST)
             it.foe(WEST)!!.pos = Vec2(6.0, 30.0)
@@ -398,7 +399,8 @@ class LossTest {
         val rules = rules {}
             .with(Stage.INPUT) { if (it.tick == 3L) it.soldier.action = ticksLeft?.let { left -> it.soldier.reload(left) } }
             .with(stage) { if (it.tick == 3L) { it.soldier.hp = 20.0; it.shootSoldier(WEST) } }
-        repeat(4) { rules.step(world, input.copy(holdFire = true)) }
+        // The buttons are pressed on the fatal tick itself, because a held one counts only when it goes down.
+        repeat(4) { rules.step(world, (if (it == 3) input else Input()).copy(holdFire = true)) }
         return world.fall.reason
     }
 
@@ -411,7 +413,7 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a reload that ends after the round landed on the same tick still counts`() {
+    fun `Loss · a reload that was in his hands when the round landed still counts at the end of the tick`() {
         val swap = Input(swap = Slot.SIDE)
         assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(1, Stage.AI))
         assertEquals(Reason.RELOADING_IN_THE_OPEN, reasonWhileReloading(40, Stage.AI, swap))
@@ -652,9 +654,19 @@ class LossTest {
         val world = rules { it.shootSoldier(WEST) }
             .with(Stage.MOVE) { if (it.tick == 3L) it.kill(Cause.FALL, by = null, weapon = null, from = it.soldier.pos) }
             .play(yard())
-        assertEquals(2, world.events.count { it is Event.Kill })
+        assertEquals(1, world.events.count { it is Event.Shot && it.target == world.soldier.id })
         assertEquals(Cause.FALL, world.fatalHit!!.cause)
         assertNull(world.fatalHit!!.actor)
         assertNull(world.fatalHit!!.weapon)
+    }
+
+    @Test
+    fun `Loss · a wall that the fatal round itself broke still stood between them`() {
+        val world = yard()
+        val wall = world.addCover(CoverKind.HUT_WALL, Shape.Box(28.3, 25.0, 0.2, 10.0))
+        damageCover(world, wall, CoverKind.HUT_WALL.hp - 5.0)
+        rules {}.with(Stage.AI) { if (it.tick == 100L) { it.soldier.hp = 10.0; it.shootSoldier(WEST) } }.play(world, ticks = 101)
+        assertTrue(Event.CoverBroken(wall) in world.events)
+        assertNull(world.fall.reason)
     }
 }

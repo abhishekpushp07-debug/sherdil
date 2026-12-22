@@ -121,12 +121,19 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
     var cooldown = 0.0
     var burstShots = 0
 
+    /** The low warning has sounded since the last finished reload. */
+    var warned = false
+
+    /** A quarter of the magazine or less is left. A gun that holds one round is never low. */
+    val low get() = weapon.magazine > 1 && rounds <= weapon.magazine / 4
+
     fun copy() = Gun(serial, weapon, rounds).also {
         it.mode = mode
         it.bloom = bloom
         it.bloomIdleTicks = bloomIdleTicks
         it.cooldown = cooldown
         it.burstShots = burstShots
+        it.warned = warned
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -138,6 +145,7 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
         add(bloomIdleTicks)
         add(cooldown)
         add(burstShots)
+        add(warned)
     }
 }
 
