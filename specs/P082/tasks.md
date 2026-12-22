@@ -14,7 +14,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P082.10 [SOL] [T1] Add the daily screen words
 - [x] P082.11 [SOL] [T1] Lay out the seven boxes
 - [x] P082.27 [SOL] [T1] Verify all daily status translations against the offline data export
-- [ ] P082.12 [SOL] [T5] Draw the screen from the design list
+- [x] P082.12 [SOL] [T5] Draw the screen from the design list (repaired)
 - [ ] P082.13 [SOL] [T5] Make today's box pulse
 - [ ] P082.14 [SOL] [T1] Choose the button's state from status
 - [ ] P082.15 [SOL] [T5] Claim when the button is tapped
@@ -131,7 +131,7 @@ If stuck: The list box starts at x 40, y 240 and is 640 wide by 520 tall in the 
 ### P082.12  Draw the screen from the design list   [SOL] [T5]
 Goal:   The daily screen shows the title, seven labelled boxes, the collect button and Back.
 Read:   src/app/daily-screen.ts, src/web/main.ts, design/screens.json
-Change: src/app/daily-screen.ts, src/app/screens.ts, src/web/main.ts
+Change: src/app/daily-screen.ts, src/web/main.ts, test/app/daily.test.ts
 Do:     1. Draw screen id daily with the existing screen routine. 2. Fill the list element with dailyBoxes, each showing day number and coins. 3. Register the screen in main.ts so the home daily button opens it and Back returns. 4. Use string keys for every word.
 Check:  LOOK: run npm run build, open out/sher-choti.html, open Roz Ka Inaam from home, and see seven boxes.
 Expect: seven boxes show 100 up to 700

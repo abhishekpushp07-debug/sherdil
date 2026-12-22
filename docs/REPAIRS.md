@@ -1136,3 +1136,5 @@ P081.03 | missing file | Bonus goals already persist in save.marks, so derive th
 P081.23 | missing file | The controller lives in main.ts and a screen test checks scroll and clipping. Existing screens.ts supplies all bounds.
 
 P081.24 | missing file | Place the seven drawn shapes in medal-icon.ts and verify each family without changing the combat renderer.
+
+P082.12 | missing file | Keep the existing design boxes and cover the view in the native canvas test.

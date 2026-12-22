@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dailyBoxes } from '../../src/app/daily-screen.ts';
+import { createCanvas } from '@napi-rs/canvas';
+import { dailyBoxes, drawDailyScreen } from '../../src/app/daily-screen.ts';
 import { claim, claimAndSave, coinsForDay, DAILY_COINS, nextDay, statusFor } from '../../src/app/daily.ts';
 import { loadSave, newSave } from '../../src/app/save.ts';
 import { SCREENS } from '../../src/app/screens.ts';
 import { STRINGS } from '../../src/core/data/strings.ts';
 import { todayIst } from '../../src/platform/clock.ts';
 import { memoryStorage } from '../../src/platform/storage.ts';
+import type { Ctx } from '../../src/render/primitives.ts';
 
 test('daily table: seven days, 100 up to 700', () => {
   const amounts = [100, 150, 200, 250, 300, 400, 700];
@@ -166,4 +168,22 @@ test('daily boxes: seven boxes stay inside the list', () => {
   assert.equal(last.x, area.x);
   assert.equal(last.w, area.w);
   assert.deepEqual(dailyBoxes({ ...area, w: 0 }), []);
+});
+
+test('daily screen: shows each reward and keeps day 7 ticked until tomorrow', () => {
+  const save = { ...newSave(), daily: { lastDay: '2026-12-22', streakDay: 7, claims: 7 } };
+  const c = createCanvas(720, 1280).getContext('2d') as unknown as Ctx;
+  const labels: string[] = [];
+  c.fillText = label => { labels.push(label); };
+  const t = (key: string) => STRINGS[key]?.[2] ?? key;
+  drawDailyScreen(c, save, '2026-12-22', t);
+  assert.ok(labels.includes('Daily Reward') && labels.includes('Back'));
+  for (const [i, coins] of DAILY_COINS.entries()) {
+    assert.ok(labels.includes(`Day ${i + 1}`));
+    assert.ok(labels.includes(`${coins} Coins`));
+  }
+  assert.equal(labels.filter(label => label === '✓').length, 7);
+  labels.length = 0;
+  drawDailyScreen(c, save, '2026-12-23', t);
+  assert.equal(labels.filter(label => label === '✓').length, 0);
 });

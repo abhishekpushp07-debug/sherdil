@@ -23,6 +23,7 @@ import { drawCards } from '../app/card-face.ts';
 import { cardBoxes, cardHit, chooseCard, tickCards, type CardIndex, type CardSelection } from '../app/card-selection.ts';
 import { createBriefController } from '../app/brief.ts';
 import { createEndlessController, endlessResult, endlessScore, startEndless, submitEndless, trackChange } from '../app/endless.ts';
+import { drawDailyScreen } from '../app/daily-screen.ts';
 import { drawMedalDetail, drawMedalsScreen, medalTap, medalsPointer, medalsScrollNew, scrollMedals, MEDALS_SCROLL_MAX } from '../app/medals-screen.ts';
 import { type MedalId, MEDAL_IDS, award, factsFromWorld, medalProgress, newTracker, settleMedals, track } from '../app/medals.ts';
 import { createShopController } from '../app/shop-controller.ts';
@@ -830,7 +831,7 @@ const home = createHomeController({
   reduced: () => !!reducedMotion?.matches,
   dismiss: valley.dismiss,
 });
-function room(id: 'daily' | 'records'): Controller {
+function room(id: 'records'): Controller {
   const layout = SCREENS.find(item => item.id === id)!;
   const back = { ...layout, elements: layout.elements.filter(item => item.content === 'menu.back') };
   return {
@@ -917,7 +918,12 @@ const controllers: RouterState['controllers'] = {
       if (medalOpen) drawMedalDetail(ctx, medalOpen, save, L, medalProgress(save, medalOpen));
     },
   },
-  daily: room('daily'), records: room('records'),
+  daily: {
+    enter() {}, leave() {},
+    action: content => content === 'menu.back' ? { kind: 'pop' } : { kind: 'stay' },
+    draw(ctx) { drawDailyScreen(ctx, save, systemClock().today(), L, { backdrop: mountain }); },
+  },
+  records: room('records'),
   credits,
   settings: createSettingsController({
     version: packageMetadata.version, campaign,
