@@ -12,7 +12,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P054.08 [SOL] [T1] Test the brief for this mission
 - [x] P054.09 [SOL] [T1] Test the stars here (repaired)
 - [x] P054.10 [SOL] [T1] Test the reward on first win (repaired)
-- [ ] P054.11 [SOL] [T1] Test the coins paid
+- [x] P054.11 [SOL] [T1] Test the coins paid (repaired)
 - [ ] P054.12 [SOL] [T1] Test which record board it posts to
 - [ ] P054.13 [SOL] [T1] Choose its music
 - [ ] P054.14 [SOL] [T1] Test the lose-screen tip here
@@ -121,7 +121,7 @@ If stuck: A reward is paid on the first win only, whatever the star count.
 ### P054.11  Test the coins paid   [SOL] [T1]
 Goal:   A test proves mission 3 pays the coins in the Game Bible table.
 Read:   src/app/economy.ts
-Change: test/app/economy.test.ts
+Change: test/rules/mission-03-results.test.ts
 Do:     1. Write the test "economy: m3 coins". 2. Assert a win with 0, 1, 2 and 3 stars pays 160, 200, 240 and 280. 3. Assert a loss pays 32 and 120 kills add 12.
 Check:  npm run test:one -- "economy: m3 coins"
 Expect: 1 pass, 0 fail
