@@ -103,3 +103,22 @@ test('tutorial: move prompt starts on mission one', () => {
   assert.equal(tutStep(move, world, false, 7.99).active, 'tut.move');
   assert.equal(tutStep(move, world, false, 8).active, null);
 });
+
+test('tutorial: josh prompt waits for a near drop', () => {
+  const world = tutorialWorld(2);
+  const start = tutStart([]);
+  const { x, y } = world.p.pos;
+  world.stats.joshCollected = 25;
+  world.pickups = [
+    { kind: 'dawai', pos: { x, y }, value: 1 },
+    { kind: 'josh', pos: { x: x + 221, y }, value: 1 },
+  ];
+  assert.equal(tutStep(start, world, false, 0).active, null);
+  world.pickups.push({ kind: 'josh', pos: { x: x + 220, y }, value: 1 });
+  const josh = tutStep(start, world, false, 0);
+  assert.equal(josh.active, 'tut.josh');
+  assert.equal(tutStep(josh, world, false, 5.99).active, 'tut.josh');
+  assert.equal(tutStep(josh, world, false, 6).active, null);
+  world.stats.joshCollected++;
+  assert.equal(tutStep(josh, world, false, 0).active, null);
+});

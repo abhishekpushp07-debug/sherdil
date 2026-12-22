@@ -1,3 +1,4 @@
+import { dist2 } from '../core/geom.ts';
 import type { World } from '../core/types.ts';
 import type { Save } from './save.ts';
 
@@ -25,6 +26,11 @@ const defaultTriggers: readonly PromptTrigger[] = [
     id: 'tut.move', seconds: 8,
     when: world => world.m.id === 1 && world.tick > 0,
     done: (_world, start, movedSeconds) => movedSeconds - start.movedSeconds >= 1,
+  },
+  {
+    id: 'tut.josh', seconds: 6,
+    when: world => world.pickups.some(({ kind, pos }) => kind === 'josh' && dist2(pos, world.p.pos) <= 220 ** 2),
+    done: (world, start) => world.stats.joshCollected > start.joshCollected,
   },
 ];
 
