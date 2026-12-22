@@ -125,4 +125,17 @@ class SlotsTest {
         halfway.play(Input(swap = Slot.SIDE))
         assertEquals(Slot.LONG0, halfway.soldier.hand)
     }
+
+    @Test
+    fun `Slots · sidearm draw beats every long reload`() {
+        // One reload action, which for the shotgun is one shell.
+        val reloads = Design.table("weapons").asJsonArray.associate { it.asJsonObject.need("id").asString to it.asJsonObject.need("reload").asBigDecimal }
+        val long = Weapon.entries.filter(Slot.LONG0::fits)
+        assertEquals(10, long.size, "Launchers count too")
+        val draw = swapTicks(Weapon.PISTOL)
+        for (gun in long) {
+            assertTrue(draw < exactTicks(reloads.getValue(gun.id)), "${gun.id} by the table")
+            assertTrue(draw < reloadTicks(gun), "${gun.id} in play")
+        }
+    }
 }
