@@ -397,3 +397,7 @@ P046.09 | wrong fact | Frame 14 has no active lock in this replay. Frame 27 has 
 P046.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.sniper. Validate all three shipped strings without duplicating the key.
 
 P046.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
+
+P047.13 | missing file | was: src/core/data/strings.ts, test/rules/design.test.ts | now: test/rules/design.test.ts. The actual first encounter uses foe.top. Validate all three shipped strings without duplicating the key.
+
+P047.14 | wrong fact | The tip selector is in result-loss.ts and retains the same public role.
