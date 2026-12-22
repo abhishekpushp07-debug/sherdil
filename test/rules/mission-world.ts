@@ -166,3 +166,16 @@ export function assertNightVision(mission: MissionDef, expected: NonNullable<Mis
   w.goal.flare = 1;
   assert.equal(vision(w), w.m.modifiers.blizzard?.vision ?? 9999);
 }
+
+export function assertLastTargetWins(mission: MissionDef): void {
+  const w = worldWithoutWaves(mission);
+  const targets = w.enemies.filter(({ target }) => target);
+  assert.ok(targets.length > 1);
+  const final = targets.at(-1)!;
+  for (const enemy of targets.slice(0, -1)) enemy.hp = 0;
+  step(w, still);
+  assert.equal(w.status, 'playing');
+  final.hp = 0;
+  step(w, still);
+  assert.equal(w.status, 'won');
+}
