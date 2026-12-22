@@ -7,7 +7,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P039.03 [SOL] [T1] Test the four saathi slot positions (repaired)
 - [x] P039.04 [SOL] [T1] Test saathi catch up when far behind (repaired)
 - [x] P039.05 [ASTRA] [T1] Name the saathi walking speed and test it (repaired)
-- [ ] P039.06 [SOL] [T1] Test that blasts cannot harm saathi
+- [x] P039.06 [SOL] [T1] Test that blasts cannot harm saathi (repaired)
 - [ ] P039.07 [SOL] [T1] Test that bullets and rocks pass through saathi
 - [ ] P039.08 [SOL] [T1] Test squad level adds a quarter each
 - [ ] P039.09 [SOL] [T1] Test the squad level cap of 5
@@ -76,7 +76,7 @@ If stuck: Compare with a tolerance of 0.001, and do not re-record the golden fil
 ### P039.06  Test that blasts cannot harm saathi   [SOL] [T1]
 Goal:   A test proves that an enemy shell landing on a saathi leaves the squad untouched.
 Read:   test/core.test.ts, src/core/combat.ts, src/core/types.ts
-Change: test/core.test.ts
+Change: test/rules/squad.test.ts
 Do:     1. Write the test "squad unhurt by blasts" with one saathi placed 300 pixels from the soldier. 2. Add a them blast on the saathi with a tiny fuse and call updateBlasts. 3. Assert the saathi list is unchanged and the soldier health is unchanged.
 Check:  npm run test:one -- "squad unhurt by blasts"
 Expect: 1 pass, 0 fail

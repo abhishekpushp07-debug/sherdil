@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { updateSaathi } from '../../src/core/combat.ts';
+import { addBlast, updateBlasts, updateSaathi } from '../../src/core/combat.ts';
 import { SAATHI_ORDER, SAATHI_SLOTS } from '../../src/core/data/arsenal.ts';
 import { loadoutFor, missionById } from '../../src/core/data/missions.ts';
 import { applyChoice, rollChoices } from '../../src/core/levelup.ts';
@@ -82,4 +82,23 @@ test('squad catches up', () => {
     previous = gap;
   }
   assert.ok(previous <= 2);
+});
+
+function isolatedSaathi(): World {
+  const world = fresh(['rifle']);
+  world.saathi.push({ kind: 'rifle', pos: { x: world.p.pos.x + 300, y: world.p.pos.y }, cd: 0 });
+  return world;
+}
+
+test('squad unhurt by blasts', () => {
+  const world = isolatedSaathi();
+  const before = structuredClone(world.saathi);
+  const hp = world.p.hp;
+  const { pos } = world.saathi[0]!;
+  addBlast(world, 'them', pos, 70, 25, 0.01, 'shell');
+  updateBlasts(world);
+  assert.equal(world.blasts.length, 0);
+  assert.deepEqual(world.events, [{ type: 'boom', pos, r: 70, tag: 'shell' }]);
+  assert.deepEqual(world.saathi, before);
+  assert.equal(world.p.hp, hp);
 });
