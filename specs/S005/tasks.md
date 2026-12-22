@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See AGENTS.md and docs/v2
 - [x] S005.06 [MAX] [T1] Join the terms into one chance (repaired)
 - [x] S005.26 [STD] [T1] Track resolved soldier velocity for aim
 - [x] S005.27 [STD] [T1] Keep optional fire mode controls in replays
-- [ ] S005.07 [STD] [T1] Give the soldier a gun in hand
+- [x] S005.07 [STD] [T1] Give the soldier a gun in hand
 - [ ] S005.08 [MAX] [T1] Grow and recover bloom
 - [ ] S005.09 [STD] [T1] Settle before the first shot
 - [ ] S005.10 [MAX] [T1] Fire single, burst and auto

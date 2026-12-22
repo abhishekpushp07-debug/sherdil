@@ -1,6 +1,7 @@
 import { rngNew } from '../core/rng.ts';
 import { makeCover } from './cover.ts';
 import { FOE_HP, PLAYER2 } from './data/index.ts';
+import { defaultFireMode2 } from './data/weapons.ts';
 import { checkScenario, explicitScenarioIds, type Scenario2 } from './scenario.ts';
 import type { Foe, Item, World2 } from './types.ts';
 
@@ -41,6 +42,10 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
     return makeCover(kind, shape, coverId);
   });
 
+  const gunId = 'insas';
+  const mode = defaultFireMode2(gunId);
+  if (mode === null) throw new Error('Starting gun requires a fire mode');
+
   return {
     tick: 0,
     seed,
@@ -51,6 +56,8 @@ export function createWorld2(scenario: Scenario2, seed: number): World2 {
     soldier: {
       id: soldierId, pos: { ...scenario.soldier }, facing: 0, stance: 'stand',
       hp: PLAYER2.hp, stamina: PLAYER2.stamina, lockTicks: 0,
+      gun: { id: gunId, mode, bloom: 0, cooldown: 0 },
+      aim: { target: null, settle: 0 },
     },
     foes: scenario.foes.map(createFoe),
     visible: [],

@@ -1,6 +1,6 @@
 import type { Rng } from '../core/rng.ts';
 import type { CoverHeight, CoverKind, CoverMaterial } from './data/index.ts';
-import type { FireMode2 } from './data/weapons.ts';
+import type { FireMode2, WeaponId2 } from './data/weapons.ts';
 
 /** Metres on the map, with x east and y south. Facing is in radians from east. */
 export type Vec2 = { x: number; y: number };
@@ -31,6 +31,8 @@ export type Soldier = Actor & {
   change?: { to: Stance; ticksLeft: number } | null;
   stepDistance?: number;
   coverBumped?: boolean;
+  gun?: { id: WeaponId2; mode: FireMode2; bloom: number; cooldown: number } | null;
+  aim?: { target: Foe['id'] | null; settle: number };
 };
 export type Foe = Actor & {
   kind: string;
