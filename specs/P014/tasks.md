@@ -18,7 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P014.14 [SOL] [T1] Time the press animation
 - [x] P014.15 [SOL] [T1] Show the pressed button
 - [x] P014.16 [SOL] [T1] Order focus and pick the back button
-- [ ] P014.17 [SOL] [T1] Push screens onto a stack
+- [x] P014.17 [SOL] [T1] Push screens onto a stack
 - [ ] P014.18 [SOL] [T1] Pop and replace screens
 - [ ] P014.19 [SOL] [T1] Fade between screens in 120 ms
 - [ ] P014.20 [SOL] [T1] Give each screen a controller
