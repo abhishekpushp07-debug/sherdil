@@ -2,7 +2,7 @@
 
 Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.md.
 
-- [ ] P037.01 [SOL] [T1] Check Bayonet Ghera numbers against the design
+- [x] P037.01 [SOL] [T1] Check Bayonet Ghera numbers against the design
 - [ ] P037.02 [SOL] [T1] Test the level 1 firing pattern
 - [ ] P037.03 [SOL] [T1] Test the level 8 firing pattern
 - [ ] P037.04 [SOL] [T1] Test that it waits when nothing is near
