@@ -451,3 +451,22 @@ testSurfaceMove('cover wire move', 'wire', 0.5);
 testCoverFire('cover wire fire', 'wire', 0, false);
 testSurfaceMove('cover ice move', 'ice', 1.35);
 testCoverFire('cover ice fire', 'ice', 0, false);
+
+test('sandbag uses the seeded rng', () => {
+  const trial = (seed: number) => {
+    const { w, obstacle } = arena('sandbag', seed);
+    const start = w.rng.s;
+    const expected = rngNew(start);
+    const stopped = Array.from({ length: 200 }, () => {
+      rnd(expected);
+      return !crossesCover(w, obstacle, 'them');
+    });
+    assert.notEqual(w.rng.s, start);
+    assert.equal(w.rng.s, expected.s, 'one random draw per bullet crossing the sandbag');
+    return stopped;
+  };
+
+  const stopped = trial(7);
+  assert.deepEqual(trial(7), stopped);
+  assert.notDeepEqual(trial(8), stopped);
+});
