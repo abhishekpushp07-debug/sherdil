@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { missionById } from '../../src/core/data/missions.ts';
-import { assertMapFair, assertMissionRecord, worldWithoutWaves } from './mission-world.ts';
+import { assertMapFair, assertMissionRecord, still, worldWithoutWaves } from './mission-world.ts';
 import assert from 'node:assert/strict';
 import { DT, PLAYER } from '../../src/core/data/arsenal.ts';
 import { step } from '../../src/core/sim.ts';
@@ -20,4 +20,16 @@ test('m9: goal', () => {
   step(w, { mx: 0, my: -1, pick: -1 });
   assert.ok(w.p.pos.y < goal.summitY);
   assert.equal(w.status, 'won');
+});
+
+test('m9: weather', () => {
+  const w = worldWithoutWaves(mission);
+  assert.deepEqual(w.m.modifiers.rockfall, { every: 2, damage: 22, speed: 200 });
+  let rocks = false;
+  for (let tick = 0; tick < 10 / DT; tick++) {
+    step(w, still);
+    rocks ||= w.shots.some(({ side }) => side === 'rock');
+  }
+  assert.equal(w.tick, 10 / DT);
+  assert.ok(rocks);
 });
