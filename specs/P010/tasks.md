@@ -6,7 +6,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P010.02 [SOL] [T1] Add the browser storage version
 - [x] P010.03 [SOL] [T1] Fall back to memory when storage fails
 - [x] P010.04 [SOL] [T1] Make the prototype use platform storage
-- [ ] P010.05 [SOL] [T1] Define haptics with a silent version
+- [x] P010.05 [SOL] [T1] Define haptics with a silent version
 - [ ] P010.06 [SOL] [T1] Add the vibrate version
 - [ ] P010.07 [SOL] [T1] Respect the vibration switch and errors
 - [ ] P010.08 [SOL] [T1] Define the ad interface and fake timer
