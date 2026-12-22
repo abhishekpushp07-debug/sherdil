@@ -50,6 +50,8 @@ class DamageTest {
         assertEquals(null, late.copy().vest, "A copy must not mend a broken vest")
 
         val bhaari = world.foes.first { it.kind == FoeKind.BHAARI }
+        bhaari.helmet = null
+        assertEquals(null, bhaari.copy().helmet, "A copy must not mend a broken helmet")
         bhaari.vest = bhaari.vest?.copy(left = 1.0)
         assertEquals(240.0, ground.world(seed = 7).foes.first { it.kind == FoeKind.BHAARI }.vest?.left, "Each world has its own armour")
     }
@@ -65,6 +67,23 @@ class DamageTest {
             assertEquals(null to level.newHelmet(), dressed(Kit(helmet = level)))
         }
         assertEquals(null to null, plain.world(seed = 7).soldier.let { it.vest to it.helmet })
+    }
+
+    @Test
+    fun `Damage · every state of armour has its own fingerprint`() {
+        val plain = Scenario(id = "wardrobe", size = Size(9.0, 9.0), soldier = Vec2(4.0, 4.0))
+        val piece = Armour(ArmourLevel.ONE, left = 50.0)
+        val wardrobes = listOf(
+            null to null, piece to null, null to piece, piece to piece,
+            piece.copy(left = 49.0) to null, piece.copy(level = ArmourLevel.TWO) to null,
+        )
+        val prints = wardrobes.map { (vest, helmet) ->
+            val world = plain.world(seed = 7)
+            world.soldier.vest = vest
+            world.soldier.helmet = helmet
+            world.fingerprint()
+        }
+        assertEquals(wardrobes.size, prints.toSet().size)
     }
 
     /** The soldier and one bare foe with the given health, ten metres apart. */
