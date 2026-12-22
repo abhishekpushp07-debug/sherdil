@@ -5,7 +5,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P041.01 [SOL] [T1] Test the Gussa power (repaired)
 - [x] P041.02 [SOL] [T1] Test the Goli ammo power (repaired)
 - [x] P041.03 [SOL] [T1] Test the Roshni light power (repaired)
-- [ ] P041.04 [SOL] [T1] Test the Tiranga power
+- [x] P041.04 [SOL] [T1] Test the Tiranga power (repaired)
 - [ ] P041.05 [SOL] [T1] Test the Hawai air strike
 - [ ] P041.06 [SOL] [T1] Test the Dawai medical box
 - [ ] P041.07 [SOL] [T1] Test that timed powers run out
@@ -58,7 +58,7 @@ If stuck: It should pass at once; if it fails, fix only that rule. Copy the miss
 ### P041.04  Test the Tiranga power   [SOL] [T1]
 Goal:   A test proves tiranga fills health, lasts 12 seconds and speeds walking by 15 percent.
 Read:   test/core.test.ts, src/core/goals.ts, src/core/sim.ts
-Change: test/core.test.ts
+Change: test/rules/supplies.test.ts
 Do:     1. Write the test "power tiranga" that places that pick-up on the soldier and calls updatePickups. 2. Start at 10 health and assert health equals maximum after pickup. 3. Assert p.tiranga is 12, then step once and assert the soldier moved 15 percent farther.
 Check:  npm run test:one -- "power tiranga"
 Expect: 1 pass, 0 fail

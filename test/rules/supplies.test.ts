@@ -5,7 +5,7 @@ import { DT } from '../../src/core/data/arsenal.ts';
 import { expectedLoadout, missionById } from '../../src/core/data/missions.ts';
 import { spawn } from '../../src/core/foes.ts';
 import { updatePickups } from '../../src/core/goals.ts';
-import { createWorld } from '../../src/core/sim.ts';
+import { createWorld, step } from '../../src/core/sim.ts';
 import type { PickupKind, World } from '../../src/core/types.ts';
 
 function fresh(seed = 7): World {
@@ -60,4 +60,23 @@ test('power roshni', () => {
   assert.equal(world.p.reveal, 12);
   assert.deepEqual(world.enemies.map(({ slow }) => slow), [6, 6, 6]);
   assert.equal(vision(world), fullSight);
+});
+
+test('power tiranga', () => {
+  const normal = fresh();
+  const boosted = fresh();
+  boosted.p.hp = 10;
+  collectAtPlayer(boosted, 'tiranga');
+  assert.equal(boosted.p.hp, boosted.p.maxHp);
+  assert.equal(boosted.p.tiranga, 12);
+
+  const input = { mx: 1, my: 0, pick: -1 };
+  const start = normal.p.pos.x;
+  for (const world of [normal, boosted]) {
+    world.m = { ...world.m, obstacles: [] };
+    step(world, input);
+  }
+  const distance = normal.p.pos.x - start;
+  assert.ok(distance > 0);
+  assert.ok(Math.abs(boosted.p.pos.x - start - 1.15 * distance) < 1e-9);
 });
