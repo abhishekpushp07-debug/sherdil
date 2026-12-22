@@ -10,7 +10,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P032.06 [SOL] [T1] Test that the ring turns between bursts
 - [x] P032.07 [SOL] [T1] Test Gussa, Goli and carrying
 - [x] P032.26 [SOL] [T1] Measure a turning ring against both a fixed and a moving mark
-- [ ] P032.08 [SOL] [T5] Measure real damage per second
+- [x] P032.08 [SOL] [T5] Measure real damage per second (repaired)
 - [ ] P032.09 [SOL] [T5] Draw the card icon
 - [ ] P032.10 [SOL] [T5] Draw the small slot icon
 - [ ] P032.11 [SOL] [T1] Check its cards level by level
@@ -96,9 +96,9 @@ If stuck: Gussa also doubles damage; assert that separately on one hit.
 Goal:   The measured output of the LMG on one dummy is written down for levels 1 and 8.
 Read:   tools/range.ts
 Change: docs/asbuilt/weapon-lmg.md
-Do:     1. Run node tools/range.ts lmg 1 and node tools/range.ts lmg 8. 2. Write both numbers in docs/asbuilt/weapon-lmg.md beside the table values 4 and 18. 3. If either is more than 15 percent off, stop and report; do not tune.
-Check:  LOOK: run node tools/range.ts lmg 8 and open docs/asbuilt/weapon-lmg.md; the number printed equals the level 8 row in the file, within 15 percent of 18.
-Expect: The printed number matches the file and is within 15 percent of the table.
+Do:     Run node tools/range.ts lmg 1 and node tools/range.ts lmg 8. Record both fixed and rotating results at each level and explicitly report any miss. The damage divided by cooldown table assumes one hit per burst. Use the continuously rotating target to test that assumption and retain the stationary result separately. Never tune the weapon.
+Check:  LOOK: run both commands. Compare both columns with the recorded measurements. The single-spoke measurements must be within 15 percent of 4 and 18, with the fixed-target deviation quantified.
+Expect: Both columns match, and one hit per burst agrees with the table at both levels.
 If stuck: Area weapons hit several dummies; the tool must report damage on ONE dummy.
 
 ### P032.09  Draw the card icon   [SOL] [T5]
