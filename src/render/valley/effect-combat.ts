@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, CircleGeometry, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  BoxGeometry, BufferAttribute, CircleGeometry, Color, DodecahedronGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   RingGeometry, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import type { Group, Object3D } from 'three';
@@ -8,6 +8,7 @@ import { DT, WEAPONS } from '../../core/data/arsenal.ts';
 import { clamp } from '../../core/geom.ts';
 import type { World } from '../../core/types.ts';
 import { RAIL_SECONDS, type Fx } from '../fx.ts';
+import { PAL } from '../paint.ts';
 import { warnFill } from '../weather.ts';
 import { planePos, PLANE_OUTLINE } from '../hudmath.ts';
 import { instances, METRES, seen, visibleLine } from './effect-pool.ts';
@@ -16,6 +17,33 @@ import type { Sight } from './effect-pool.ts';
 const FRIENDLY = 0xf4d591;
 const HOSTILE = 0xe48471;
 const BOOM_LIFE = 0.4;
+const JOSH = new Color(PAL.josh);
+
+// The impact batch keeps its real 3D fragments. Only the level-up gold gets
+// a hot centre and a soft falloff across the view ray through each fragment.
+function sparkMaterial(glow: MeshBasicMaterial) {
+  const material = glow.clone();
+  material.onBeforeCompile = shader => {
+    shader.uniforms.josh = { value: JOSH };
+    const varying = 'varying vec4 vFleck;\n';
+    shader.vertexShader = varying + 'uniform vec3 josh;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vFleck = vec4(0.);
+      if (distance(instanceColor, josh) < .0001) {
+        mat4 localView = modelViewMatrix * instanceMatrix;
+        vec3 ray = normalize(inverse(mat3(localView)) * localView[3].xyz);
+        vFleck = vec4(position - ray * dot(position, ray), 1.);
+      }`);
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      if (vFleck.w > .5) {
+        float d = length(vFleck.xyz);
+        diffuseColor.rgb = mix(vec3(1., .88, .38), diffuseColor.rgb, smoothstep(.06, .32, d));
+        diffuseColor.a = .65 * (1. - smoothstep(.06, .46, d)) + .35 * (1. - smoothstep(.18, .78, d));
+      }`);
+  };
+  return material;
+}
 
 function blastRim() {
   // Keep the contrasting bands in the warning batch and inside the damage radius.
@@ -74,7 +102,7 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
   const charge = instances('blast-charge', new CircleGeometry(1, 36).rotateX(-Math.PI / 2), wash, 40);
   const aim = instances('aim-warning', sightDashes(), warning, 36);
   const rails = instances('rail-streaks', box, glow, 32);
-  const sparks = instances('impact-sparks', fragments, glow, 192);
+  const sparks = instances('impact-sparks', fragments, sparkMaterial(glow), 192);
   const smoke = instances('blast-plumes', fragments, dust, 64);
   const blades = instances('bayonet-orbit', box, solid, 24);
   const planeShadow = makePlaneShadow();
@@ -162,6 +190,20 @@ export function makeCombatEffects(root: Group, flash?: Object3D): (world: World,
     }
     for (const spark of fx.sparks) {
       if (spark.life <= 0 || !seen(sight, spark.x, spark.y)) continue;
+      if (spark.color === PAL.josh) {
+        // Shorten the 2D burst's travel for the close lens. Tilt the far
+        // arc over the shoulders so the ring doesn't collapse into a line.
+        const elapsed = .43 - spark.life;
+        const age = elapsed / .43;
+        const trim = elapsed * (.79 + .10 * age);
+        const x = (spark.x - spark.vx * trim) * METRES;
+        const z = (spark.y - spark.vy * trim) * METRES;
+        const speed = Math.hypot(spark.vx, spark.vy) || 1;
+        const y = 1.22 + .48 * age * (2 - age) - .83 * spark.vy / speed + .002 * (speed - 122);
+        const r = .063 - .032 * age;
+        sparks.put(x, y, z, r, r, r * 1.6, JOSH, Math.atan2(spark.vx, spark.vy), -.82 + .42 * age);
+        continue;
+      }
       const age = clamp(spark.life / 0.35, 0, 1);
       const r = spark.r * METRES * (0.23 + age * 0.30);
       sparks.put(spark.x * METRES, 0.2 + 0.64 * age, spark.y * METRES, r, r * 0.55, r, spark.color);
