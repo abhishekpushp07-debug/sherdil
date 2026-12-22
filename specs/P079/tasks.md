@@ -33,7 +33,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P079.28 [SOL] [T1] Route both camera settings and the pause hit target
 - [x] P079.29 [SOL] [T1] Keep the 3D locator clear when timers move
 - [x] P079.30 [SOL] [T1] Preserve music and the pause binding on the comfort route
-- [ ] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
+- [x] P079.25 [SOL] [T2] Phase gate: prove phase 79 is done
 
 ### P079.01  Define the comfort settings and defaults   [SOL] [T1]
 Goal:   Five comfort choices are one small piece of data with defaults that change nothing.
