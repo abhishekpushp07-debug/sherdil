@@ -18,6 +18,7 @@ Do the first unticked line. Read only its block below. See docs/POCKET_PROTOCOL.
 - [x] P027.14 [SOL] [T1] Add the Endless gate
 - [x] P027.15 [SOL] [T1] Use the gates in menus
 - [x] P027.26 [SOL] [T1] Exercise the Part 2 prerequisite in mission briefings
+- [x] P027.27 [SOL] [T1] Protect the save flush ordering through the progression change
 - [ ] P027.16 [SOL] [T1] Save progress when a mission ends
 - [ ] P027.17 [SOL] [T1] Queue the unlock popups
 - [ ] P027.18 [SOL] [T1] Give each unlock its words
@@ -261,4 +262,13 @@ Change: test/app/briefing.test.ts
 Do:     Add a negative assertion for an incomplete imported save and include Mission 10 in the two late-game briefing fixtures.
 Check:  node --test test/app/briefing.test.ts test/app/missions.test.ts test/app/progress.test.ts
 Expect: The old hazards and rescue expectations still hold, and a save missing Mission 10 cannot enter Part 2.
+If stuck: Keep the same indicators in both game views.
+
+### P027.27  Protect the save flush ordering through the progression change   [SOL] [T1]
+Goal:   Check that mission marks are still recorded between settlement and flush.
+Read:   test/app/brief.test.ts
+Change: test/app/brief.test.ts
+Do:     Follow the mission settlement call through both legal function names while P027.16 replaces its entry point.
+Check:  npm run test:one -- "brief: app records marks"
+Expect: One check still enforces the mark write between settlement and persistence.
 If stuck: Keep the same indicators in both game views.
