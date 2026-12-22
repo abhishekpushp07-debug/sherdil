@@ -22,10 +22,10 @@ class FlashTest {
         val fired = mutableListOf<EventKey>()
         world.stepUntil {
             fired += keyedEvents().filter { it.event is Event.Shot }.map { it.key }
-            recent.observe(this)
+            recent.observe(this, POUCH)
             val drawn = recent.flashes.toList()
             repeat(5) {
-                recent.observe(this)
+                recent.observe(this, POUCH)
                 assertEquals(drawn, recent.flashes, "A paused redraw at tick $tick")
             }
             lit += drawn.map { it.id }
@@ -34,7 +34,7 @@ class FlashTest {
         assertEquals(3, fired.size)
         assertEquals(fired.toSet(), lit)
         world.stepUntil(Input(holdFire = true)) {
-            recent.observe(this)
+            recent.observe(this, POUCH)
             recent.flashes.isEmpty()
         }
     }
@@ -46,11 +46,41 @@ class FlashTest {
         val seen = mutableMapOf<EventKey, Int>()
         repeat(60) {
             Rules.BASE.step(world, Input())
-            recent.observe(world)
+            recent.observe(world, POUCH)
             for (flash in recent.flashes) seen.merge(flash.id, 1, Int::plus)
         }
         assertTrue(seen.size >= 6, "Two bursts at least")
         assertEquals(setOf(FLASH_TICKS), seen.values.toSet())
+    }
+
+    @Test
+    fun `Flash · a frame that covers two ticks still shows every shot`() {
+        val world = duel()
+        val recent = Recent(world.soldier.id)
+        val fired = mutableSetOf<EventKey>()
+        val drawn = mutableSetOf<EventKey>()
+        repeat(60) {
+            Rules.BASE.step(world, Input())
+            recent.observe(world, POUCH)
+            fired += world.keyedEvents().filter { it.event is Event.Shot }.map { it.key }
+            if (world.tick % 2 == 0L) drawn += recent.flashes.map { it.id }
+        }
+        assertTrue(fired.map { it.tick % 2 }.toSet().size == 2, "Shots fell on odd and on even ticks")
+        assertEquals(fired, drawn)
+    }
+
+    @Test
+    fun `Flash · a gun he lets go of takes its flash with it`() {
+        val world = duel()
+        val recent = Recent(world.soldier.id)
+        world.stepUntil {
+            recent.observe(this, POUCH)
+            recent.flashes.isNotEmpty()
+        }
+        Rules.BASE.step(world, Input(drop = true))
+        recent.observe(world, POUCH)
+        assertEquals(1, recent.sinceShot)
+        assertEquals(emptyList(), recent.flashes)
     }
 
     @Test
@@ -61,7 +91,7 @@ class FlashTest {
         }
         val recent = Recent(world.soldier.id)
         twice.step(world, Input(holdFire = true))
-        repeat(2) { recent.observe(world) }
+        repeat(2) { recent.observe(world, POUCH) }
         assertEquals(2, recent.flashes.map { it.id }.toSet().size)
         assertEquals(listOf(0L, 0L), recent.flashes.map { it.id.tick })
     }
@@ -74,7 +104,7 @@ class FlashTest {
         val his = Recent(world.soldier.id)
         val foes = Recent(world.foes[0].id)
         world.stepUntil(rules = rules) { tick > shotTick }
-        for (recent in listOf(his, foes, his, foes)) recent.observe(world)
+        for (recent in listOf(his, foes, his, foes)) recent.observe(world, POUCH)
         assertEquals(listOf(world.soldier.id to Weapon.INSAS), his.flashes.map { it.shot.who to it.shot.weapon })
         assertEquals(listOf(world.foes[0].id to Weapon.PISTOL), foes.flashes.map { it.shot.who to it.shot.weapon })
         assertEquals(2, (his.flashes + foes.flashes).map { it.id }.toSet().size)
@@ -91,14 +121,14 @@ class FlashTest {
         }
         val recent = Recent(world.soldier.id)
         world.stepUntil(rules = rules) {
-            recent.observe(this)
+            recent.observe(this, POUCH)
             status == Status.LOST
         }
         val last = recent.flashes.toList()
         assertEquals(1, last.size)
         repeat(30) {
             rules.step(world, Input())
-            recent.observe(world)
+            recent.observe(world, POUCH)
             assertTrue(world.events.any { it is Event.Shot })
             assertEquals(last, recent.flashes)
         }

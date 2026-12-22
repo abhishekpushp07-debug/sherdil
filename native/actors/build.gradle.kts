@@ -7,8 +7,16 @@ plugins {
 group = "app.sherdil"
 version = "0.1.0"
 
+/** The sculptor, the picture maker and the baker. They run on a developer's machine and never ship. */
+val tools by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[tools.implementationConfigurationName].extendsFrom(configurations.implementation.get(), configurations.api.get())
+
 dependencies {
     api("app.sherdil:rules:0.1.0")
+    testImplementation(tools.output)
     testImplementation(kotlin("test"))
 }
 
@@ -29,3 +37,14 @@ tasks.test {
     testLogging.events("passed", "failed", "skipped")
     systemProperty("repo", rootDir.resolve("../..").canonicalPath)
 }
+
+fun toolTask(name: String, about: String, main: String) = tasks.register<JavaExec>(name) {
+    group = "sherdil"
+    description = about
+    classpath = tools.runtimeClasspath
+    mainClass = "app.sherdil.actors.$main"
+    systemProperty("java.awt.headless", "true")
+    maxHeapSize = "2g"
+}
+
+toolTask("look", "Draws the soldier: --args=\"body turn\"", "rig.tools.LookKt")

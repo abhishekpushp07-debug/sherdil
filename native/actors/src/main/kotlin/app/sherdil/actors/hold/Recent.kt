@@ -14,8 +14,10 @@ const val FLASH_TICKS = 2
 data class Flash(val id: EventKey, val shot: Event.Shot)
 
 /**
- * What the events of earlier ticks still show on one actor.
- * Show it every completed tick once. Showing it the same tick again changes nothing.
+ * What earlier ticks still show on one actor.
+ *
+ * Call observe in the clock's onTick, once for every completed tick. The same tick again changes nothing. Each
+ * occupant, run and restored checkpoint needs a new Recent, and one that is shown an earlier tick fails.
  */
 class Recent(private val who: Long) {
     private var tick = 0L
@@ -26,23 +28,38 @@ class Recent(private val who: Long) {
     val sinceShot get() = shotTick?.let { tick - 1 - it }
     val sinceHurt get() = hurtTick?.let { tick - 1 - it }
 
+    private var gunInHand: Long? = null
     private val lit = mutableListOf<Flash>()
 
-    /** The flashes in view, oldest first. */
+    /** The flashes in view, oldest first. This is a live view, so copy it to keep it. */
     val flashes: List<Flash> get() = lit
 
     /** The gun he was reloading a tick ago and its rounds then. */
     private var loadingGun: Long? = null
     private var roundsBefore = 0
     private var contact: ContactName? = null
+    private val work = HandWork()
+
+    /**
+     * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one
+     * before it, as the clock counts them.
+     */
+    fun hands(fraction: Double = 1.0): Handling? = work.at(fraction)
 
     /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
     fun contact(at: (ContactName) -> Point): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
 
-    fun observe(world: World) {
+    /** The pouch is where he takes the next magazine, round or belt from, measured from the gun in his hand. */
+    fun observe(world: World, pouch: Point) {
+        check(world.tick >= tick) { "Tick ${world.tick} comes before tick $tick. A new run needs a new Recent" }
         if (world.tick == tick) return
         tick = world.tick
         lit.removeAll { tick - it.id.tick > FLASH_TICKS }
+        if (world.soldier.id == who) {
+            val held = world.soldier.gun?.serial
+            if (held != gunInHand) lit.clear()
+            gunInHand = held
+        }
         for ((id, event) in world.keyedEvents()) {
             if (event is Event.Shot && event.who == who) {
                 shotTick = id.tick
@@ -50,13 +67,14 @@ class Recent(private val who: Long) {
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
-        if (world.soldier.id == who) feel(world.soldier)
+        if (world.soldier.id == who) feel(world.soldier, pouch)
     }
 
     /** ReloadDone comes only with the last shell, so every rise in the rounds of the gun he is reloading counts. */
-    private fun feel(soldier: Soldier) {
+    private fun feel(soldier: Soldier, pouch: Point) {
         val gun = soldier.gun
         contact = if (gun != null && gun.serial == loadingGun && gun.rounds > roundsBefore) contactOf(gun.weapon) else null
+        work.advance(soldier, wasLoading = gun != null && gun.serial == loadingGun, seated = contact != null, pouch)
         loadingGun = gun?.serial?.takeIf { soldier.action is Action.Reload }
         roundsBefore = gun?.rounds ?: 0
     }

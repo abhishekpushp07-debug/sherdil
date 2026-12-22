@@ -5,7 +5,6 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.*
 import app.sherdil.rules.WeaponClass
 import kotlin.math.abs
-import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -15,8 +14,6 @@ import kotlin.test.assertTrue
 /** How far in front of the firing grip a point is. */
 private val Point.ahead get() = -z
 
-private fun gap(a: Point, b: Point) = sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z))
-
 class SocketsTest {
     private val guns = Weapon.entries - KHUKRI
     private val launchers = listOf(UBGL, ROCKET)
@@ -24,7 +21,7 @@ class SocketsTest {
 
     private operator fun get(weapon: Weapon) = assertNotNull(SOCKETS[weapon], "$weapon has no sockets")
 
-    private val Sockets.all get() = listOfNotNull(butt, grip, support, sight?.rear, sight?.front, muzzle, feed, bolt, ejection)
+    private val Sockets.all get() = listOfNotNull(butt, grip, support, sight?.rear, sight?.front, muzzle, feed, bolt)
 
     @Test
     fun `Sockets · every weapon has a row, and every gun can be held, aimed, fed and fired`() {
@@ -36,7 +33,6 @@ class SocketsTest {
         }
         for (gun in guns - launchers) {
             assertNotNull(this[gun].bolt, "$gun bolt")
-            assertNotNull(this[gun].ejection, "$gun ejection")
         }
         for (gun in shouldered) assertNotNull(this[gun].butt, "$gun butt")
         for (gun in listOf(PISTOL, UBGL)) assertNull(this[gun].butt, "$gun has no stock")
@@ -47,6 +43,7 @@ class SocketsTest {
         val khukri = this[KHUKRI]
         assertEquals(listOf(khukri.grip, khukri.muzzle), khukri.all)
         assertTrue(gap(khukri.grip, khukri.muzzle) in 0.25..0.40)
+        assertTrue(khukri.muzzle.y < khukri.grip.y, "The blade drops forward")
     }
 
     @Test
@@ -126,12 +123,21 @@ class SocketsTest {
     }
 
     @Test
-    fun `Sockets · empty cases never fly at his face`() {
-        for (gun in guns - ROCKET) with(this[gun]) {
-            val out = ejection ?: return@with
-            assertTrue(out.x > 0.0 || out.y < muzzle.y, "$gun throws to the right or down")
-            assertTrue(out.ahead > 0.0, "$gun throws from in front of the hand")
+    fun `Sockets · his eye finds the sights and his palm finds the fore-end`() {
+        for (gun in shouldered - ROCKET) with(this[gun]) {
+            val rear = sight!!.rear
+            assertTrue(rear.ahead - butt!!.ahead >= 0.22, "$gun rear sight is too close to his eye")
+            assertTrue(rear.y - butt.y in 0.05..0.14, "$gun rear sight is ${rear.y - butt.y} m above the stock")
+            assertEquals(0.0, rear.x, "$gun")
+            assertEquals(0.0, support!!.x, "$gun")
         }
+        // A box from below curves forward, so the palm needs room in front of it.
+        for (gun in listOf(INSAS, AK, CARBINE, DMR)) with(this[gun]) {
+            assertTrue(support!!.ahead - feed!!.ahead >= 0.15, "$gun")
+        }
+        // A rifle is above the one, a tube and a helmet are beside the other.
+        assertTrue(this[UBGL].sight!!.rear.x < -0.03)
+        assertTrue(this[ROCKET].sight!!.rear.x < -0.08)
     }
 
     @Test
@@ -139,6 +145,8 @@ class SocketsTest {
         for (gun in guns.filter { it.feed == Feed.CLOSED_BOLT && it.type in setOf(WeaponClass.RIFLE, WeaponClass.DMR) }) {
             assertTrue(this[gun].feed!!.y < this[gun].muzzle.y, "$gun takes its magazine from below")
         }
+        assertTrue(this[INSAS].bolt!!.x < 0.0)
+        for (gun in listOf(AK, DMR, SMG, LMG)) assertTrue(this[gun].bolt!!.x > 0.0, "$gun")
         assertTrue(this[SMG].feed!!.x < -0.01, "The box sits on the left")
         assertEquals(this[SHOTGUN].support, this[SHOTGUN].bolt, "The pump is the support grip")
         assertTrue(this[SNIPER].bolt!!.x > 0.03, "The bolt handle stands out for the right hand")
