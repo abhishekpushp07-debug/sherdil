@@ -2,7 +2,9 @@ package app.sherdil.save
 
 import app.sherdil.rules.Part
 import app.sherdil.rules.Scenario
+import app.sherdil.rules.Size
 import app.sherdil.rules.Terrain
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.ZoneTerrain
 
@@ -45,10 +47,12 @@ class Records(
     /** Call it on the play thread between two ticks. */
     fun capture(world: World, attempt: Long, step: Int): Captured {
         fun refuse(reason: String) = Captured.Refused(reason)
-        val scenario = world.scenarioId?.let(place)?.scenario ?: return refuse("Scenario ${world.scenarioId} is unknown")
+        val place = world.scenarioId?.let(place) ?: return refuse("Scenario ${world.scenarioId} is unknown")
+        val scenario = place.scenario
         if (world.size != scenario.size || world.zones != scenario.zones || world.lamps != scenario.lamps || world.weather != scenario.weather) {
             return refuse("The map differs from scenario ${scenario.id}")
         }
+        if (!sameGround(world.terrain, place.terrain, world.size)) return refuse("The ground differs from scenario ${scenario.id}")
         world.parts.keys.find { it !in codecs }?.let { return refuse("Part $it has no codec") }
         // The rules keep the last input after a tick, so any other object here means that a tick is under way.
         if (world.tick > 0 && world.controls !== world.lastControls) return refuse("The tick is not finished")
@@ -105,3 +109,13 @@ class Records(
         private const val MAGIC = 0x53485244
     }
 }
+
+/** Terrain is code and cannot be compared, so this looks at both in a grid of places. A record does not hold terrain. */
+private fun sameGround(a: Terrain, b: Terrain, size: Size) = (0..GRID).all { column ->
+    (0..GRID).all { row ->
+        val at = Vec2(size.w * column / GRID, size.h * row / GRID)
+        a.height(at) == b.height(at) && a.surface(at) == b.surface(at)
+    }
+}
+
+private const val GRID = 8
