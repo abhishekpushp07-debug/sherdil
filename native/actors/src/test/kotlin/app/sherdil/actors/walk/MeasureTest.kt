@@ -214,7 +214,7 @@ class MeasureTest {
     private fun stand(height: Double = 0.86, left: P3 = P3(-0.1, 0.0, 0.0), right: P3 = P3(0.1, 0.0, 0.0), z: Double = 0.0): Figure {
         val joints = mutableMapOf(
             PELVIS to P3(0.0, height, z), CHEST to P3(0.0, height + 0.35, z), NECK to P3(0.0, height + 0.5, z),
-            HEAD to P3(0.0, height + 0.6, z), CROWN to P3(0.0, height + 0.75, z),
+            HEAD to P3(0.0, height + 0.6, z), CROWN to P3(0.0, height + 0.75, z), FACE to P3(0.0, height + 0.6, z - 0.1),
             LEFT_SHOULDER to P3(-0.2, height + 0.45, z), LEFT_ELBOW to P3(-0.22, height + 0.2, z + 0.05), LEFT_WRIST to P3(-0.2, height, z - 0.1),
             RIGHT_SHOULDER to P3(0.2, height + 0.45, z), RIGHT_ELBOW to P3(0.22, height + 0.2, z + 0.05), RIGHT_WRIST to P3(0.2, height, z - 0.1),
         )

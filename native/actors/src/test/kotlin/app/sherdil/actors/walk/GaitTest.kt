@@ -72,6 +72,38 @@ class GaitTest {
         }
     }
 
+    @Test fun `a loaded boot never drifts`() {
+        for (gait in listOf(Gait.WALK, Gait.RUN, Gait.SPRINT)) {
+            val pass = film(field(), 90) { stick(gait) }.ticks(30, 90).measure
+            println("$gait slide ${pass.slide()} mm, hover ${pass.hover()} mm, plant ${pass.shortestPlant()} ms, ${pass.support()}")
+            assertTrue(pass.slide().value < 5, "$gait ${pass.slide()}")
+            assertTrue(pass.hover().value < 1, "$gait ${pass.hover()}")
+            val down = pass.support().let { (it.left + it.right) / 2 }
+            val (least, most) = when (gait) {
+                Gait.WALK -> 0.52 to 0.60
+                Gait.RUN -> 0.29 to 0.38
+                else -> 0.21 to 0.30
+            }
+            assertTrue(down in least..most, "$gait carries on one foot for $down of the time")
+            assertTrue(pass.shortestPlant()!!.value > 110, "$gait ${pass.shortestPlant()}")
+        }
+    }
+
+    @Test fun `a boot that is not loaded does not scrape the ground`() {
+        for (gait in listOf(Gait.WALK, Gait.RUN, Gait.SPRINT)) {
+            val take = film(field(), 90) { stick(gait) }.figures
+            for (leg in listOf(left, right)) for (joint in listOf(leg.heel, leg.ball, leg.toe)) {
+                var scraped = 0.0
+                for (f in 1..take.lastIndex) {
+                    val low = take[f - 1][joint].y < 0.005 && take[f][joint].y < 0.005
+                    val free = joint !in take[f - 1].loaded || joint !in take[f].loaded
+                    scraped = if (low && free) scraped + (take[f][joint] - take[f - 1][joint]).length else 0.0
+                    assertTrue(scraped < 0.012, "$gait $joint scraped $scraped m at frame $f")
+                }
+            }
+        }
+    }
+
     @Test fun `sheets of a level pass`() {
         for (gait in listOf(Gait.WALK, Gait.RUN, Gait.SPRINT)) {
             val take = film(field(), 60) { stick(gait) }
