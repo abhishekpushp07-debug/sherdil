@@ -284,6 +284,18 @@ class InterruptedSaveTest {
         assertEquals(12, disk.found())
     }
 
+    /** The other file makes the second look necessary, and only then the good save fails for a moment. */
+    @Test
+    fun `Fresh · a save that answered the first look and not the second stays where it is, although he was asked about it`() {
+        val disk = MemoryFiles(sortedMapOf(LATEST to latest, PREVIOUS to previous))
+        var looks = 0
+        val files = object : Files by disk {
+            override fun read(name: String) = if (name == PREVIOUS || looks++ == 1) throw IOException("Not now") else disk.read(name)
+        }
+        assertEquals(setOf(LATEST, PREVIOUS), assertIs<Saved.Failed>(CheckpointStore(files, RECORDS).clearTheWay(setOf(LATEST, PREVIOUS))).silent)
+        assertEquals(setOf(LATEST, PREVIOUS), disk.content.keys)
+    }
+
     @Test
     fun `Fresh · when the host cannot find a map just now, the player's choice moves nothing`() {
         val disk = MemoryFiles(sortedMapOf(LATEST to latest))

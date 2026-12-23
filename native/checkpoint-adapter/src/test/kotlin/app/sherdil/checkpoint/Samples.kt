@@ -66,6 +66,6 @@ fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> 
  * N023 begins a search for a way again after loading. It saves the pieces of cover in its grid, but keeps them in another field
  * until the first tick, so savedAndOpened compares them by their bytes.
  */
-private val REBUILT = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick")
+private val REBUILT = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking")
 
 fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected, actual, REBUILT)

@@ -186,12 +186,12 @@ class CheckpointStore(private val files: Files, private val records: Records) {
      * game can save again.
      *
      * Give it the silent files that the player was asked about, from CouldNotRead or Failed. They are kept aside too when they
-     * still do not answer. When any other file does not answer, it may be the good one, so nothing at all is moved.
+     * do not answer in two looks. When any other file does not answer, it may be the good one, so nothing at all is moved.
      */
     fun clearTheWay(silent: Set<String> = emptySet()): Saved = try {
         val once = lookAtAll()
         val (there, still) = if (once.second.isEmpty()) once else lookAtAll()
-        if (still.keys.any { it !in silent }) unanswered(still)
+        if (still.keys.any { it !in silent || it !in once.second }) unanswered(still)
         else {
             for (name in GENERATIONS.keys) if (name in still || there[name].let { it != null && it !is Reading.Opened }) files.setAside(name)
             Saved.Done

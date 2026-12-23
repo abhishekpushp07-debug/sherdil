@@ -67,7 +67,8 @@ game around it, so these rules are the host's.
 - When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player what to do. `CouldNotRead` may pass,
   so try again first. When it lasts and names files in `silent`, ask him too.
 - Ask him also during a run, when the game he plays opened well and no save succeeds. That is `BlockedByNewer`, or a `Failed`
-  that keeps naming files in `silent`. The save he plays from stays.
+  that keeps naming files in `silent`. The save he plays from stays, unless its own file is one of those in `silent`. Then
+  that one is moved aside too. So offer the newest capture again to the new worker straight after `clearTheWay`.
 - Call `clearTheWay()` only when he has chosen. After `CouldNotRead` or `Failed` pass the `silent` that he was asked about. It
   moves the files that are in the way aside and deletes none. If it fails and names other files, nothing was moved, so ask
   about those. After it is done, `offer(difficulty)` finds the save before them, if there is one. He may go on from it or
