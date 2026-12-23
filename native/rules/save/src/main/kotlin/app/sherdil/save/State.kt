@@ -20,6 +20,7 @@ import app.sherdil.rules.Holding
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Moment
+import app.sherdil.rules.Light
 import app.sherdil.rules.Options
 import app.sherdil.rules.Part
 import app.sherdil.rules.Posture
@@ -53,6 +54,11 @@ internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
     list(world.civilians) { civilian(it) }
     list(world.items) { item(it) }
     list(world.cover) { cover(it) }
+    list(world.lights) {
+        point(it.at)
+        double(it.radius)
+        long(it.until)
+    }
     list(world.visible) { long(it) }
     list(world.parts.entries) { (name, part) -> part(codecs.getValue(name), part) }
 }
@@ -70,6 +76,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
+    world.lights += list { Light(at = point(), radius = double(), until = long()) }
     world.visible += list { long() }
     world.parts += list { part(codecs) }
     finish("The payload")
@@ -151,6 +158,7 @@ private fun SaveReader.input() = Input(
 private fun SaveWriter.body(body: Body) {
     double(body.heading)
     choice(body.stance)
+    double(body.raised)
     point(body.velocity)
     optional(body.vest) { armour(it) }
     optional(body.helmet) { armour(it) }
@@ -159,6 +167,7 @@ private fun SaveWriter.body(body: Body) {
 private fun SaveReader.body(body: Body) {
     body.heading = double()
     body.stance = choice(Stance.entries)
+    body.raised = double()
     body.velocity = point()
     body.vest = optional { armour() }
     body.helmet = optional { armour() }
