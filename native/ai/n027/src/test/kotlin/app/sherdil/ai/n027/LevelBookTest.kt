@@ -3,6 +3,8 @@ package app.sherdil.ai.n027
 import app.sherdil.rules.Difficulty
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LevelBookTest {
     @Test
@@ -27,5 +29,28 @@ class LevelBookTest {
         for (better in listOf(Best(2_999, 0, Difficulty.JAWAN), Best(3_000, 7, Difficulty.RANGROOT), Best(3_000, 6, Difficulty.JAWAN))) {
             assertEquals(better, after(better))
         }
+    }
+
+    @Test
+    fun `Director · the level changes only between missions`() {
+        val book = LevelBook(best = mapOf("camp" to Best(ticks = 3_000, kills = 6)))
+        for (level in Difficulty.entries) {
+            assertEquals(book.copy(chosen = level), book.choose(level, inMission = false))
+            assertNull(book.choose(level, inMission = true), "$level is refused, even the one he plays on")
+        }
+
+        val choices = LevelBook(Difficulty.COMMANDO).choices()
+        assertEquals(Difficulty.entries, choices.map { it.level }, "Four levels, the easiest first")
+        assertEquals(listOf(Difficulty.COMMANDO), choices.filter { it.chosen }.map { it.level })
+        val names = choices.map { it.text.title }
+        assertEquals(Design.rows("difficulty").values.map { it.get("name").asString }, names.map { it.english })
+        assertEquals(names.map { it.english }, names.map { it.hinglish })
+        for (words in listOf(names, choices.map { it.text.note })) {
+            for (each in listOf(words.map { it.hinglish }, words.map { it.hindi }, words.map { it.english })) assertEquals(4, each.toSet().size, "$each")
+            assertTrue(words.all { it.hindi.any { letter -> letter in 'ऀ'..'ॿ' } }, "Hindi is written in its own letters")
+            assertTrue(words.all { (it.hinglish + it.english).all { letter -> letter < '\u0080' } })
+        }
+        // A note may promise a pause only where the director gives one.
+        for (choice in choices) assertEquals(choice.level.row.eases, "breather" in choice.text.note.english, "${choice.level}")
     }
 }
