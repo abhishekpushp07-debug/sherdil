@@ -7,6 +7,7 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose as GuardPose
 import app.sherdil.firstnight.STAIR_FOOT
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Terrain
@@ -116,8 +117,21 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val pitch = aim?.pitch ?: .0
         val direction = heading - Math.toDegrees(place.heading)
         val dip = history.dip()
-        val upright = if (low >= 1.0) null else hold(weapon, pose, stance, pitch = pitch,
-            bearing = Math.IEEEremainder(direction - moment.pose.hips, 360.0), raised = raised, dip = dip)
+        val shelter = body.shelter?.takeIf { edge ->
+            weapon == Weapon.INSAS && body.action == null && low == .0 &&
+                (upper == UpperPose.IDLE || upper == UpperPose.SETTLING ||
+                    upper == UpperPose.SHOOTING && sinceShot != null && sinceShot >= FLASH_TICKS) &&
+                world.cover.any { it.id == edge.cover && it.kind == CoverKind.SANDBAG_WALL }
+        }
+        val bearing = Math.IEEEremainder(direction - moment.pose.hips, 360.0)
+        val upright = when {
+            low >= 1.0 -> null
+            shelter == null -> hold(weapon, pose, stance, pitch, bearing, raised, dip)
+            else -> behindBags(pose, shelter, place.heading) {
+                // The barrel clears the top before turning out to meet the sights.
+                hold(weapon, pose, stance, pitch, bearing, maxOf(.60, raised), dip)
+            }
+        }
         val hold = if (low == .0) checkNotNull(upright)
             else bracedHold(pose, weapon, low, direction, pitch, raised, dip, upright, posture.crawl, posture.slope)
         val hands = history.hands(hold.pouch)
