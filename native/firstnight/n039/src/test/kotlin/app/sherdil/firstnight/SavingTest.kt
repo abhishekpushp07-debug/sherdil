@@ -10,7 +10,9 @@ import app.sherdil.ai.pressure.PressureCodec
 import app.sherdil.ai.senses.SensesCodec
 import app.sherdil.ai.squads.SquadsCodec
 import app.sherdil.firstnight.loss.LossCodec
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
@@ -42,7 +44,7 @@ class SavingTest {
 
     /** He quits, the game is gone from memory, and he opens his save. */
     private fun quitAndOpen(attempt: Attempt, rules: Rules = NIGHT_RULES): Attempt {
-        val bytes = records.write(assertIs<Capture>(records.capture(attempt.world, attempt = 1, step = 1, attempt.sitting)))
+        val bytes = records.write(records.capture(attempt.world, attempt = 1, step = 1, attempt.sitting).let { assertIs<Capture>(it, "$it") })
         val opened = assertIs<Reading.Opened>(records.read(bytes))
         return Attempt(mission, rules, opened.world, assertIs<Sitting>(opened.sitting))
     }
@@ -64,7 +66,7 @@ class SavingTest {
 
     @Test
     fun `Saving · every fact of the night comes back`() {
-        val night = Night(mission).apply {
+        val night = Night(mission, seed = 3).apply {
             arrived = 40
             pressure = 50
             spotStates[0] = SpotState.SPENT
@@ -87,7 +89,7 @@ class SavingTest {
         }
         // These come from the mission, and the save of another mission never opens.
         val authored = listOf("mission", "reach", "plant", "defend", "collect", "mark", "cache").mapTo(mutableSetOf()) { "Night.$it" }
-        assertPartIsSaved(NightCodec(mission), night, rebuilt = authored)
+        assertPartIsSaved(NightCodec(mission), night, rebuilt = authored, notInDigest = mapOf("Night.seed" to "The world has the same seed in its own digest"))
     }
 
     @Test
@@ -143,6 +145,23 @@ class SavingTest {
         assertEquals(0, fresh.run)
         assertTrue(fresh.sitting.notes.isEmpty())
         assertEquals(Attempt(mission, NIGHT_RULES, seed = 7).world.fingerprint(), fresh.world.fingerprint(), "It has the same seed and level")
+    }
+
+    @Test
+    fun `Saving · a night goes on with the men of its own level`() {
+        // Sherdil has no saves.
+        for (level in Difficulty.entries - Difficulty.SHERDIL) {
+            val stayed = Attempt(mission, NIGHT_RULES, seed = 7, Options(level))
+            Night.of(stayed.world).arrived = -1L * ticks(60)
+            stayed.world.soldier.pos = Vec2(140.0, 60.0)
+            stayed.step(Input(holdFire = true))
+            val left = quitAndOpen(stayed)
+            assertEquals(Night.of(stayed.world).mission, Night.of(left.world).mission, "$level")
+            // By then the second group has come too.
+            for (attempt in listOf(stayed, left)) repeat(ticks(75)) { attempt.step(Input(holdFire = true)) }
+            assertEquals(stayed.world.fingerprint(), left.world.fingerprint(), "$level")
+            assertEquals(level, left.startOver().world.options.difficulty)
+        }
     }
 
     @Test

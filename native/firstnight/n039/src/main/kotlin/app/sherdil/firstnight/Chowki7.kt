@@ -171,7 +171,7 @@ private val SOUTH_EAST = Probe(
 
 /** They gather behind the ridge and wait in the saddle, where the flare shows them. In the dark they hide again, and come when the others are busy. */
 private val WEST = Probe(
-    men = men(ChowkiId.SCOUT, listOf(FoeKind.BANDOOKCHI) + List(3) { FoeKind.DHAAVA }) { Vec2(2.0, 97.0 + it * 2) },
+    men = men(ChowkiId.SCOUT, listOf(FoeKind.BANDOOKCHI) + List(3) { FoeKind.DHAAVA }) { Vec2(2.0, 97.0 + it * 2) }.map { if (it.id == ChowkiId.SCOUT) it.copy(always = true) else it },
     enters = 0, wait = Vec2(3.0, 118.0), advances = ticks(140), goal = Vec2(78.5, 96.0), hide = Vec2(3.0, 113.0),
 )
 

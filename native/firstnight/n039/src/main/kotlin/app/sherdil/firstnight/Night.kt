@@ -54,8 +54,11 @@ sealed interface NightEvent : Event {
     data object ClueSeen : NightEvent
 }
 
-/** What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them. */
-class Night(val mission: Mission) : Part {
+/**
+ * What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them.
+ * The mission has the men of its level, and the seed says which men those are.
+ */
+class Night(val mission: Mission, internal val seed: Long = 0) : Part {
     init {
         require(mission.steps.map { it.kind } == PLAYED) { "Only a chain of ${PLAYED.joinToString { it.id }} can be played" }
     }
@@ -127,7 +130,7 @@ class Night(val mission: Mission) : Part {
         else -> null
     }
 
-    override fun copy() = Night(mission).also {
+    override fun copy() = Night(mission, seed).also {
         it.arrived = arrived
         it.pressure = pressure
         it.spotStates.clear()
