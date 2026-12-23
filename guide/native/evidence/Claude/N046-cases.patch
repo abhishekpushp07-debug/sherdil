@@ -1,0 +1,329 @@
+diff --git a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/BreakScene.kt b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/BreakScene.kt
+new file mode 100644
+index 000000000..064a26724
+--- /dev/null
++++ b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/BreakScene.kt
+@@ -0,0 +1,88 @@
++package app.sherdil.firstnight.replay
++
++import app.sherdil.firstnight.Attempt
++import app.sherdil.firstnight.FirstNight
++import app.sherdil.firstnight.Mission
++import app.sherdil.rules.Event
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Gun
++import app.sherdil.rules.Input
++import app.sherdil.rules.Options
++import app.sherdil.rules.Rules
++import app.sherdil.rules.ScenarioCover
++import app.sherdil.rules.ScenarioFoe
++import app.sherdil.rules.Slot
++import app.sherdil.rules.Stage
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.Weapon
++import app.sherdil.rules.Weather
++import app.sherdil.rules.World
++import app.sherdil.rules.addToBag
++import app.sherdil.rules.fingerprint
++import app.sherdil.save.LogReading
++import app.sherdil.save.Played
++import kotlin.test.assertEquals
++import kotlin.test.assertIs
++import kotlin.test.assertNull
++
++/** The soldier of every scene. East of him the first night is open for 34 metres. */
++internal val HERE = Vec2(80.0, 138.0)
++internal val HOLD = Input(holdFire = true)
++
++/** What a scene did, seen once per tick. The first entry is the world after tick 0. */
++internal class Scene(val worlds: List<World>) {
++    val last get() = worlds.last()
++    val events get() = worlds.map { it.events.toList() }
++    fun ticksOf(which: (Event) -> Boolean) = events.indices.filter { tick -> events[tick].any(which) }
++    val shots get() = ticksOf { it is Event.Shot && it.who == last.soldier.id }
++}
++
++/** The map of the first night on a clear and level day with only these men. */
++internal fun yard(foes: List<Vec2>, cover: List<ScenarioCover> = emptyList(), kind: FoeKind = FoeKind.BANDOOKCHI): Mission {
++    val night = FirstNight.mission
++    return night.copy(
++        cache = null,
++        scenario = night.scenario.copy(
++            soldier = HERE, foes = foes.mapIndexed { index, at -> ScenarioFoe(401L + index, kind, at) }, cover = night.scenario.cover + cover,
++            zones = emptyList(), weather = Weather.CLEAR, lamps = emptyList(), setups = emptyList(),
++        ),
++    )
++}
++
++/**
++ * Plays a scene live, sends its tape through bytes, plays it again and compares every event and every fingerprint.
++ * The change belongs to the rules, so the replay makes it on the same tick. It comes at the end of its stage.
++ */
++internal fun Mission.both(
++    ticks: Int, rules: Rules = Rules.BASE, options: Options = Options(), stage: Stage = Stage.INPUT, change: World.() -> Unit = {}, touch: (World) -> Input,
++): Scene {
++    val all = rules.with(stage) { it.change() }
++    val attempt = Attempt(this, all, seed = 7, options = options)
++    val live = mutableListOf<World>()
++    val log = attempt.record(this, seen = { live += it.copy() }, touches = iterator { repeat(ticks) { yield(touch(attempt.world)) } })
++    val tapes = runLogs(BUILD)
++    val replayed = mutableListOf<World>()
++    val played = assertIs<Played.Done>(play(tapes, assertIs<LogReading.Opened>(tapes.read(tapes.write(log))).log, rules = all, afterTick = { replayed += it.copy() }))
++    assertNull(played.wrong)
++    assertEquals(live.size, replayed.size)
++    for ((tick, pair) in live.zip(replayed).withIndex()) {
++        assertEquals(pair.first.events.toList(), pair.second.events.toList(), "Events of tick $tick")
++        assertEquals(pair.first.fingerprint(), pair.second.fingerprint(), "Tick $tick")
++    }
++    return Scene(live)
++}
++
++/** Fills his hands on the first tick: this gun, a second one, a loaded pistol, and rounds for the first. */
++internal fun World.arm(first: Weapon, rounds: Int = first.magazine, second: Weapon? = null, pistol: Int? = 13, reserve: Int = 40): Gun {
++    val soldier = soldier
++    val gun = newGun(first, rounds)
++    soldier[Slot.LONG0] = gun
++    soldier[Slot.LONG1] = second?.let { newGun(it) }
++    soldier[Slot.SIDE] = pistol?.let { newGun(Weapon.PISTOL, it) }
++    val calibre = first.calibre!!
++    soldier.ammo.take(calibre, soldier.ammo[calibre])
++    soldier.ammo.add(calibre, reserve)
++    addToBag(soldier, "bandage", 1)
++    for (foe in foes) foe.hp = 1e9
++    return gun
++}
+diff --git a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/HandsReplayTest.kt b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/HandsReplayTest.kt
+new file mode 100644
+index 000000000..31ee38b54
+--- /dev/null
++++ b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/HandsReplayTest.kt
+@@ -0,0 +1,229 @@
++package app.sherdil.firstnight.replay
++
++import app.sherdil.firstnight.FirstNight
++import app.sherdil.rules.Action
++import app.sherdil.rules.CoverKind
++import app.sherdil.rules.Event
++import app.sherdil.rules.Input
++import app.sherdil.rules.Options
++import app.sherdil.rules.ScenarioCover
++import app.sherdil.rules.Shape
++import app.sherdil.rules.Slot
++import app.sherdil.rules.Stage
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.Weapon
++import app.sherdil.rules.World
++import app.sherdil.rules.plus
++import app.sherdil.rules.reloadTicks
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertIs
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++class HandsReplayTest {
++    private val near = HERE + Vec2(15.0, 0.0)
++    private val far = HERE + Vec2(24.0, 7.0)
++
++    // N046.12
++
++    /** The far man is tapped on tick 5 and stands behind a wall on these ticks. Answers whom he aims at after each tick. */
++    private fun hidden(vararg ticks: IntRange, until: Int = 200, touch: (Long) -> Input = { HOLD }): Scene {
++        var wall = 0L
++        return yard(listOf(near, far)).both(until, change = {
++            if (tick == 0L) arm(Weapon.INSAS)
++            val now = ticks.any { tick in it }
++            val standing = cover.find { it.shape == WALL }
++            if (now && standing == null) wall = addCover(CoverKind.BRICK_WALL, WALL)
++            if (!now && standing != null) removeCover(wall)
++        }) { if (it.tick == 5L) HOLD.copy(tap = 402) else touch(it.tick) }
++    }
++
++    private val WALL = Shape.Box(102.0, 143.0, 1.0, 3.0)
++    private fun Scene.leaves() = worlds.indexOfFirst { it.tick > 6 && it.soldier.aim.target != 402L }
++
++    @Test
++    fun `Break12 · the lock ends on the sixtieth hidden tick, and any look at him starts the count again`() {
++        assertEquals(-1, hidden(20..78).leaves(), "59 ticks")
++        assertEquals(79, hidden(20..79).leaves(), "The sixtieth")
++        for (look in listOf(21, 50, 78, 79)) {
++            val ends = hidden(20..<look, look + 1..400).leaves()
++            assertEquals(look + 60, ends, "A look on tick $look")
++        }
++        // Many short looks: he never loses him.
++        assertEquals(-1, hidden(*(0 until 6).map { 20 + it * 30..48 + it * 30 }.toTypedArray(), until = 220).leaves())
++    }
++
++    @Test
++    fun `Break12 · a tap on a hidden man neither renews the lock nor makes a new one, and a tap on another replaces it at once`() {
++        assertEquals(79, hidden(20..400) { if (it == 50L || it == 78L) HOLD.copy(tap = 402) else HOLD }.leaves())
++        assertEquals(79, hidden(20..400) { if (it >= 30L) HOLD.copy(tap = 402) else HOLD }.leaves(), "Held")
++        val other = hidden(20..400) { if (it == 60L) HOLD.copy(tap = 401) else HOLD }
++        assertEquals(60, other.leaves())
++        assertEquals(401L to 0, other.last.soldier.aim.let { it.tapped to it.tappedHiddenTicks })
++    }
++
++    @Test
++    fun `Break12 · the lock ends on the same tick while he reloads`() {
++        val reloading = hidden(20..400) { if (it == 60L) HOLD.copy(reload = true) else HOLD }
++        assertEquals(79, reloading.leaves())
++    }
++
++    // N046.13
++
++    private fun settling(change: World.() -> Unit = {}, ticks: Int = 90, touch: (World) -> Input) =
++        yard(listOf(near)).both(ticks, change = { if (tick == 0L) change() }, touch = touch)
++
++    @Test
++    fun `Break13 · a second rifle of the same model settles from the beginning, by swap, trade and drop`() {
++        val full = 11
++        // A swap.
++        val swapped = settling({ arm(Weapon.INSAS, second = Weapon.INSAS) }) { if (it.tick == 30L) HOLD.copy(swap = Slot.LONG1) else if (it.tick < 31) HOLD else Input() }
++        val drawn = swapped.worlds.indexOfFirst { it.soldier.hand == Slot.LONG1 }
++        assertTrue(drawn > 30)
++        assertEquals(drawn + full, swapped.shots.first(), "Drawn on $drawn")
++        // A trade with the one on the ground, with both places full. The take is served before this tick's settling.
++        var twin = 0L
++        val traded = settling({
++            arm(Weapon.INSAS, second = Weapon.AK)
++            twin = addItem("insas", HERE, gun = newGun(Weapon.INSAS, 17))
++        }) { if (it.tick < 30) HOLD else if (it.tick == 30L) Input(take = twin) else Input() }
++        assertEquals(30 + full - 1, traded.shots.first())
++        assertEquals(17, traded.worlds[30].soldier.gun?.rounds)
++        // He lets go of one and has its twin in his hand on the same tick.
++        val dropped = settling({ arm(Weapon.INSAS, second = Weapon.INSAS) }) { if (it.tick < 30) HOLD else if (it.tick == 30L) Input(drop = true) else Input() }
++        assertEquals(30 + full - 1, dropped.shots.first())
++        // One tick with both: drop it and take the very same one back.
++        val back = settling({ arm(Weapon.INSAS, second = null) }) { world ->
++            if (world.tick < 30) HOLD else if (world.tick == 30L) Input(drop = true) else if (world.tick == 31L) Input(take = world.items.first { it.gun != null && it.pos == HERE }.id) else Input()
++        }
++        assertEquals(Slot.SIDE, back.worlds[31].soldier.hand, "The pistol came to his hand")
++    }
++
++    @Test
++    fun `Break13 · a gun that goes to his back leaves the aim alone at every tick of the settling`() {
++        for (at in 2..14) for (id in listOf("insas", "ak")) {
++            var thing = 0L
++            fun play(takes: Boolean) = settling({
++                arm(Weapon.INSAS)
++                thing = addItem(id, HERE, gun = newGun(if (id == "ak") Weapon.AK else Weapon.INSAS))
++            }) { if (takes && it.tick == at.toLong()) Input(take = thing) else Input() }
++            val taken = play(true)
++            val plain = play(false)
++            assertTrue(taken.last.soldier[Slot.LONG1] != null && plain.last.soldier[Slot.LONG1] == null)
++            assertEquals(plain.shots, taken.shots, "$id on tick $at")
++            for (tick in taken.worlds.indices) {
++                fun aim(scene: Scene) = scene.worlds[tick].soldier.aim.run { listOf(target, settle, settledOn, settledGun) }
++                assertEquals(aim(plain), aim(taken), "$id taken on $at, tick $tick")
++            }
++        }
++    }
++
++    // N046.14
++
++    private class Way(val name: String, val touch: (World) -> Input)
++
++    private val ways = listOf(
++        Way("swap") { HOLD.copy(swap = Slot.SIDE) },
++        Way("roll") { HOLD.copy(roll = true, my = 1.0) },
++        Way("drop") { HOLD.copy(drop = true) },
++        Way("trade") { world -> HOLD.copy(take = world.items.first { it.itemId == "carbine" }.id) },
++        Way("heal") { HOLD.copy(heal = true) },
++        Way("climb") { HOLD.copy(climb = true, my = -1.0) },
++        Way("duck and swap") { HOLD.copy(aad = true, swap = Slot.SIDE) },
++    )
++
++    private fun World.rounds(weapon: Weapon) = soldier.ammo[weapon.calibre!!] +
++        (Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }).filter { it.weapon.calibre == weapon.calibre }.sumOf { it.rounds }
++
++    @Test
++    fun `Break14 · every way to break off a reload keeps the rounds in every stage, and none stops a late belt`() {
++        val crate = ScenarioCover(CoverKind.CRATE, Shape.Box(79.5, 136.55, 1.0, 1.0))
++        val seen = mutableMapOf<String, MutableSet<Pair<String, Boolean>>>()
++        for (weapon in listOf(Weapon.INSAS, Weapon.SHOTGUN, Weapon.LMG)) {
++            val total = reloadTicks(weapon)
++            val at = listOf(1, total * 3 / 10, total * 3 / 10 + 1, total / 2 - 1, total / 2, total / 2 + 1, total * 8 / 10, total * 8 / 10 + 1, total - 1).filter { it > 0 }.distinct()
++            for (elapsed in at) for (way in ways) {
++                val name = "${weapon.id}, ${way.name} after $elapsed of $total"
++                val start = 3L
++                val scene = yard(listOf(HERE + Vec2(60.0, 0.0)), listOf(crate)).both(total + 60, change = {
++                    if (tick == 0L) {
++                        arm(weapon, rounds = 2, second = Weapon.AK, reserve = 150)
++                        soldier.hp = 50.0
++                        addItem("carbine", HERE, gun = newGun(Weapon.CARBINE, 5))
++                    }
++                }) { if (it.tick == start) HOLD.copy(reload = true) else if (it.tick == start + elapsed) way.touch(it) else HOLD }
++                val before = assertIs<Action.Reload>(scene.worlds[start.toInt() + elapsed - 1].soldier.action, name)
++                val late = weapon == Weapon.LMG && before.ticksLeft * 2 < total
++                val given = Event.ReloadCancelled(weapon) in scene.events[start.toInt() + elapsed]
++                assertEquals(!late, given, name)
++                if (late) assertEquals(100, scene.last.soldier[Slot.LONG0]?.rounds, name)
++                // Every tick balances. Nobody shoots here.
++                val all = scene.worlds.map { it.rounds(weapon) }.toSet()
++                assertEquals(1, all.size, "$name: $all")
++                if (given && weapon != Weapon.SHOTGUN) assertEquals(2, (scene.last.soldier[Slot.LONG0]?.takeIf { it.weapon == weapon } ?: scene.last.items.first { it.gun?.weapon == weapon }.gun!!).rounds, name)
++                seen.getOrPut(way.name) { mutableSetOf() } += before.stage.name to given
++            }
++        }
++        for (way in ways) assertEquals(5, seen.getValue(way.name).size, "${way.name}: ${seen[way.name]}")
++    }
++
++    // N046.15
++
++    private val rescue = Options(autoSidearm = true)
++
++    private fun lastRound(options: Options, reserve: Int, metres: Double = 15.0, stage: Stage = Stage.INPUT, change: World.(shot: Boolean) -> Unit = {}, touch: (World) -> Input = { Input() }) =
++        yard(listOf(HERE + Vec2(metres, 0.0))).both(150, options = options, stage = stage, change = {
++            if (tick == 0L) arm(Weapon.INSAS, rounds = 1, reserve = reserve)
++            change(events.any { it is Event.Shot })
++        }, touch = touch)
++
++    @Test
++    fun `Break15 · the last rifle round draws the pistol with rounds left and without`() {
++        for (reserve in listOf(0, 1, 40)) for (reload in listOf(true, false)) {
++            val scene = lastRound(rescue.copy(autoReload = reload), reserve)
++            val shot = scene.shots.first()
++            assertEquals(Slot.SIDE, assertIs<Action.Swap>(scene.worlds[shot].soldier.action, "Reserve $reserve").to)
++            assertTrue(scene.events.flatten().none { it is Event.ReloadStarted })
++            assertEquals(Slot.SIDE, scene.last.soldier.hand)
++            assertTrue(scene.events.flatten().any { it is Event.Shot && it.weapon == Weapon.PISTOL })
++            assertEquals(reserve, scene.last.soldier.ammo[Weapon.INSAS.calibre!!])
++        }
++    }
++
++    /** RED if this night is meant to have the rescue: nothing in the game switches the option on. */
++    @Test
++    fun `Break15 · the first night as it is played draws the pistol after the last round`() {
++        val options = FirstNight.attempt(7).world.options
++        val scene = lastRound(options, reserve = 40)
++        assertEquals(Slot.SIDE, scene.last.soldier.hand, "$options")
++    }
++
++    /** RED against the words of the card. SlotsTest has this as a rule: past 23.87 m he loads the rifle. */
++    @Test
++    fun `Break15 · a live man at rifle range draws the pistol too`() {
++        val scene = lastRound(rescue, reserve = 40, metres = 25.0)
++        assertIs<Action.Swap>(scene.worlds[scene.shots.first()].soldier.action)
++    }
++
++    @Test
++    fun `Break15 · no pistol comes when the man falls or gives up just before the last round, and other buttons do not stop it`() {
++        val ends = mapOf<String, World.() -> Unit>(
++            "gives up" to { foes[0].surrendered = true },
++            "falls" to { foes[0].hp = 0.0 },
++        )
++        for ((name, end) in ends) {
++            // This comes before the shot, so there is no last round.
++            val scene = lastRound(rescue, reserve = 40, change = { if (tick == 20L) end() }) { if (it.tick < 20) HOLD else Input() }
++            assertEquals(emptyList(), scene.shots, name)
++            assertNull(scene.last.soldier.action, name)
++            assertEquals(Slot.LONG0, scene.last.soldier.hand, name)
++        }
++        // A press of the other buttons on the tick of the last round.
++        for (touch in listOf(Input(swap = Slot.LONG0), Input(drop = false, aad = false, tap = 401), Input(mx = 0.3))) {
++            val scene = lastRound(rescue, reserve = 40) { if (it.tick < 20) HOLD else if (it.tick == 20L) touch else Input() }
++            assertEquals(20, scene.shots.first(), "$touch")
++            assertIs<Action.Swap>(scene.worlds[20].soldier.action, "$touch")
++        }
++    }
++}
