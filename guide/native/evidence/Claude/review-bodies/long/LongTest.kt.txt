@@ -80,6 +80,8 @@ class Seen(val limit: Double) { var count = 0L; var frames = 0L; var worst = 0.0
     fun add(value: Double, where: () -> String, seed: Long) { count++; seeds += seed; if (value > worst) { worst = value; this.where = where() } } }
 
 class Judge(val seed: Long) {
+    var all = 0
+    var ups = 0
     val finds = TreeMap<String, Seen>()
     fun note(what: String, value: Double, limit: Double, where: () -> String) {
         if (value.isNaN() || value > limit) finds.getOrPut((if (seed % 3 == 0L) "FLAT " else "HILL ") + what) { Seen(limit) }.add(if (value.isNaN()) 1e9 else value, where, seed)
@@ -209,7 +211,12 @@ class Bodies(private val judge: Judge?) {
             else hold(weapon, man.pose, if (soldier.stance == Stance.STAND) 0.0 else 1.0, aim.pitch, bearing, up, recent.dip(fraction), recent.kick(fraction))
             val hands = recent.hands(held.pouch, fraction)
             val whole = if (hands == null) held else held.with(weapon, hands)
-            if (!flat && bearing !in AIM_RANGES.getValue(weapon)) judge?.note("HIM bearing beyond range $stance", abs(bearing), 0.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon $bearing" }
+            val state = if (world.events.any { it is Event.Shot && it.who == soldier.id }) "SHOOTS" else if (up > 0.5) "GUN UP" else "GUN LOW"
+            judge?.let { it.all++; if (state != "GUN LOW") it.ups++ }
+            if (!flat && bearing !in AIM_RANGES.getValue(weapon)) {
+                judge?.note("HIM bearing beyond range $state", abs(bearing), 0.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon $bearing" }
+                judge?.note("HIM palm off gun beyond range $state", whole.palmGap * 1000, 10.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon $bearing" }
+            }
             else judge?.note("HIM hands ${if (hands != null && hands.grasp > 0) "loading" else "holding"} $stance", whole.palmGap * 1000, 10.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon bearing $bearing pitch ${aim.pitch}" }
             val clamped = whole.pose.copy().apply { clamp() }
             for (bone in Bone.entries) whole.pose[bone].degreesTo(clamped[bone]).let { if (!(it <= 1.0)) judge?.note("HIM armed limit ${bone.name} $stance", it, 1.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon" } }
@@ -265,7 +272,7 @@ class LongTest {
             } catch (problem: Throwable) {
                 judge.note("THROWS ${problem::class.simpleName} ${problem.message?.take(90)} ${problem.stackTrace.first { "sherdil" in it.className && "watch" !in it.className }}", 1.0, 0.0) { "seed $seed tick ${world.tick}" }
             }
-            said.appendLine("seed $seed ticks ${world.tick} ${world.status} kills $dead gaveupticks $up tied $tied foes ${world.foes.size}")
+            said.appendLine("seed $seed ticks ${world.tick} ${world.status} kills $dead gaveupticks $up tied $tied foes ${world.foes.size} soldier frames ${judge.all} gun up ${judge.ups}")
             for ((what, it) in judge.finds) all.getOrPut(what) { Seen(it.limit) }.let { sum -> sum.count += it.count; sum.seeds += it.seeds; if (it.worst > sum.worst) { sum.worst = it.worst; sum.where = it.where } }
         }
         for ((what, it) in all.entries.sortedByDescending { it.value.count }) said.appendLine("%8d  worst %9.1f  seeds %-3d %s  | %s".format(it.count, it.worst, it.seeds.size, what, it.where))
