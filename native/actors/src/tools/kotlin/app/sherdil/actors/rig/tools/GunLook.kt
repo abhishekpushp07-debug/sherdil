@@ -32,7 +32,7 @@ fun gunOutlines() = sheet("gun-outlines", 6, listOf(220, 60, 30).flatMap { pixel
         val metres = 1.30 * 240 / pixels
         val gun = GUNS.getValue(weapon)
         val (middle, _) = span(gun.whole)
-        val small = draw(listOf((if (pixels > 100) gun.whole else gun.far).at(PLACE)), Camera.around(middle, 90.0, metres * 0.5, 0.0, flat = true), 240, 120, OUTLINE)
+        val small = draw(listOf((if (pixels > 100) gun else FAR_GUNS.getValue(weapon)).whole.at(PLACE)), Camera.around(middle, 90.0, metres * 0.5, 0.0, flat = true), 240, 120, OUTLINE)
         Cell("${weapon.id} $pixels", small)
     }
 })
@@ -47,6 +47,12 @@ fun armed() = sheet("armed", 6, Weapon.entries.flatMap { weapon ->
         Cell("his left", draw(items, Camera.around(hand + Vec3(-0.05, 0.0, -0.1), 300.0, 0.9), 330, 420)),
         Cell("his right", draw(items, Camera.around(hand, 80.0, 0.5), 330, 420)),
     )
+})
+
+/** What he puts into the guns that have no box. The reload pictures show them in his hand. */
+fun looseRounds() = sheet("loose-rounds", 4, GUNS.filterValues { it.loose != null }.map { (weapon, model) ->
+    val (middle, height) = span(model.loose!!)
+    Cell(weapon.id, draw(listOf(model.loose.at(PLACE)), Camera.around(middle, 60.0, height * 2.2, 20.0, flat = true), 420, 330))
 })
 
 private val OUTLINE = Light(sunColour = Vec3.ZERO, sky = Vec3.ZERO, bounce = Vec3.ZERO, backdrop = Vec3(0.7, 0.7, 0.7), ground = Vec3(0.7, 0.7, 0.7))

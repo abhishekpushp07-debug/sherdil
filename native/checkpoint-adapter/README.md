@@ -15,8 +15,8 @@ game around it, so these rules are the host's.
 - The safest way is to work totals out from `profile.claimed` whenever they are needed, and to pay nothing one by one. Then a
   game that ends at a bad moment loses nothing. A host that pays one by one follows the rest of this list.
 - Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
-- `save`, `begin`, `claim`, `countIzzat` and `recordWin` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
-  same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
+- `chooseLanguage`, `chooseLevel`, `begin`, `claim`, `countIzzat` and `recordWin` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
+  same place, and store the payment at once. Even the choice of a language may return a result, when an earlier try had failed half way.
 - When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
   It may have reached no file at all, and then no other call can return it.
 - A result is never paid twice. In two rare cases it is never paid:
@@ -28,8 +28,8 @@ game around it, so these rules are the host's.
 - When a mission is completed, call `countIzzat(attempt)` with the rule that turns the old izzat into the new one. The first
   completed ending of an attempt counts. Do not call it after a death or when the player leaves, because the same attempt
   goes on from its checkpoint and must still count later. If it throws, call it again until it answers, and pay its `pay` too.
-- After a win also call `recordWin(scenario, win)`. It keeps the better win and may be told the same one again. `save` takes only
-  the language and the chosen level from the profile that you give it, so a settings screen may hold an old one.
+- After a win also call `recordWin(scenario, win)`. It keeps the better win. If it throws, call it again until it answers. The same
+  win twice changes nothing.
 
 ## Attempts
 
@@ -44,13 +44,24 @@ game around it, so these rules are the host's.
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
 - Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
-- Make one capture while the mission loads and throw it away. The first one of a process is far slower than the others,
-  because Java still has to load the code.
+- While the mission loads, play one tick on a `world.copy()`, make one capture of that copy and throw both away. The first capture
+  of a process is far slower than the others, because Java still has to load the code. At tick 0 a capture is refused before
+  any of that work, so it needs the tick.
+- Open a save behind the loading screen and not on the play thread. The grid in which the enemies look for their ways is built then.
 - Give `afterTick` and `afterRetry` what the player did in this attempt that is not in the world, such as how often he tried again
   and what the result screen counts. Its owner writes a `PartCodec` for it, which `Records` gets as `sittings`. `Found.Game.sitting`
   gives it back.
-- When he tries again, open the checkpoint, call `afterRetry` before `forgetFingers()` and offer the capture. Then ending the game
-  does not undo a loss. What he did after the last save is still lost when the game ends before he tries again.
+- Make one `StepSaves` for each run that starts: `StepSaves(records, mode, attempt, step)` for a new attempt, with the step it begins
+  with, and `StepSaves(records, mode, found.header)` for a save that the player goes on with. The opened save then counts as this
+  run's checkpoint.
+- Keep a `world.copy()` of the checkpoint in memory, with its step: of `found.world` before the first tick, and of the world at every
+  tick for which `afterTick` answered with a capture. When he tries again, go on from a copy of it, and before `forgetFingers()` call
+  `afterRetry(checkpoint, step, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null, this
+  run has no checkpoint of its own, so begin the mission again. The save on the disk may be of another run. On levels and in modes
+  without checkpoints it is always null.
+- A retry turns the tick back, so it begins a new run log: `goOn(records.write(capture), world)` with the capture and the world he goes
+  on from, then `forgetFingers` of the recorder. When the mission begins again, call `begin`.
+  What he did after the last save is still lost when the game ends before he tries again.
 - After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
   `close()`.
@@ -69,7 +80,8 @@ game around it, so these rules are the host's.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. Older
+- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. A slope is
+  code too: the map's number knows the zones but not their terrain, so change `content` when you change one. Older
   saves of it then do not open. `Found.Unusable.changed` names the run, so offer to begin the same mission again.
   When an earlier run opens in its place, `Found.Game.changed` names it, so show `MISSION_CHANGED` as well.
 - When `Found` is `Unusable`, show its `notice`, and for `TooNew` show `SAVE_TOO_NEW`. Ask the player what to do. `CouldNotRead` may pass,
@@ -85,6 +97,6 @@ game around it, so these rules are the host's.
 
 ## Messages
 
-- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
+- When a save fails, also with `BlockedByNewer`, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
   save from before is still whole. The reason beside the notice is for developers and is never shown.
 - When `ProfileStore` throws, show `noticeOf(problem)` in the same way.

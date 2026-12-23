@@ -18,7 +18,7 @@ class ReplayTest {
     private val oneControlEach = listOf(
         Input(mx = 0.5), Input(my = 0.5), Input(sprint = true), Input(stance = Stance.PRONE), Input(holdFire = true), Input(tap = 5),
         Input(mode = FireMode.BURST), Input(swap = Slot.SIDE), Input(reload = true), Input(drop = true), Input(take = 5),
-        Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true),
+        Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true), Input(heal = true),
     )
 
     private val range = SCENARIOS.getValue("range")()
@@ -366,10 +366,11 @@ class ReplayTest {
             Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
             Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Roll(1.0, 5, Stance.CROUCH), Action.Climb(5), Action.Climb(6), Action.Climb(5, Way(piece = 1, Vec2(1.0, 1.0), Vec2(1.0, 3.0), Stance.STAND)),
             Action.Recover(5), Action.Recover(6),
+            Action.Heal("bandage", 75.0, 9.0, 5), Action.Heal("medkit", 75.0, 9.0, 5), Action.Heal("bandage", 100.0, 9.0, 5), Action.Heal("bandage", 75.0, 8.0, 5), Action.Heal("bandage", 75.0, 9.0, 6),
         )
         // One plain example of each kind, and one more for each of its fields.
         val kinds = listOf(
-            Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java, Action.Recover::class.java,
+            Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java, Action.Recover::class.java, Action.Heal::class.java,
         )
         differ("Action", kinds.sumOf { 1 + fields(it) }, actions.map { action -> range.world(seed = 7).also { it.soldier.action = action } })
 

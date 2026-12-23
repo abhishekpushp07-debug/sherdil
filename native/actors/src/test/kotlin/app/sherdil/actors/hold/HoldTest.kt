@@ -16,12 +16,14 @@ import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Digit
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Pose
+import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Solved
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.clamp
 import app.sherdil.actors.rig.knuckle
+import app.sherdil.actors.rig.slerp
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
@@ -142,6 +144,12 @@ class HoldTest {
         }
     }
 
+    /** With the gun down he looks where the legs' pose looks, and here that is at the target. */
+    private fun watching(crouch: Double, pitch: Double): Pose = stand(crouch).also {
+        val half = slerp(Quat.IDENTITY, it.frame(Bone.CHEST).turn.inverse() * it.facing(AHEAD) * turnX(pitch), 0.5)
+        for (bone in listOf(Bone.NECK, Bone.HEAD)) it[bone] = half
+    }
+
     @Test
     fun `raising the gun brings the eye down to the sights without a jerk, and the hands never let go`() {
         for (weapon in SHOULDERED) for (crouch in listOf(0.0, 0.5, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
@@ -150,7 +158,7 @@ class HoldTest {
             var before: Hold? = null
             var last = Double.MAX_VALUE
             for (tick in 0..ticks) {
-                val hold = shoulder(weapon, stand(crouch), crouch, pitch, AHEAD, tick.toDouble() / ticks)
+                val hold = shoulder(weapon, watching(crouch, pitch), crouch, pitch, AHEAD, tick.toDouble() / ticks)
                 val missed = Misses(weapon, hold)
                 val said = "$weapon crouch $crouch, $pitch up, tick $tick: $missed"
                 assertTrue(missed.rightMm < 1.0 && missed.leftMm < 1.0 && missed.buttMm < 1.0, said)
@@ -218,7 +226,7 @@ class HoldTest {
     @Test
     fun `he looks at the target while the gun is low, and his head goes down only as the stock comes up`() {
         for (weapon in SHOULDERED) for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-20.0, 0.0, 20.0)) {
-            fun nose(raised: Double) = noseBelowAim(shoulder(weapon, stand(crouch), crouch, pitch, AHEAD, raised), pitch)
+            fun nose(raised: Double) = noseBelowAim(shoulder(weapon, watching(crouch, pitch), crouch, pitch, AHEAD, raised), pitch)
             assertEquals(0.0, nose(0.0), 1.0, "$weapon, crouch $crouch, $pitch up")
             for ((raised, share) in listOf(0.25 to 0.25, 0.5 to 0.6, 0.75 to 0.95)) {
                 assertTrue(nose(raised) < share * nose(1.0), "$weapon, crouch $crouch, $pitch up, $raised of the way: ${nose(raised)} of ${nose(1.0)} degrees down")
