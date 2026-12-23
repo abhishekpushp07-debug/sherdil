@@ -1,6 +1,7 @@
 package app.sherdil.firstnight
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Deck
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
@@ -10,6 +11,7 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Up
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 
@@ -26,7 +28,7 @@ object Yard {
         walls = Shape.Box(47.0, 47.0, 6.0, 6.0),
         floor = Shape.Box(47.3, 47.3, 5.4, 5.4),
         stair = Shape.Box(52.7, 49.0, 0.3, 1.4),
-        foot = Vec2(54.2, 49.7),
+        foot = Vec2(53.65, 43.5),
     )
 
     /** The door is in the south wall and the stair in the east wall. */
@@ -38,6 +40,13 @@ object Yard {
         Shape.Box(52.7, 47.3, 0.3, 1.7),
         Shape.Box(52.7, 50.4, 0.3, 2.3),
     ).mapIndexed { index, box -> ScenarioCover(CoverKind.HUT_WALL, box, id = 20L + index) }
+
+    /** The stair goes up along the east wall, and the landing at its head lies before the gap. */
+    private val DECKS = listOf(
+        Deck.Stair(Shape.Box(53.0, 43.9, 1.3, 5.1), Up.SOUTH, foot = 0.0, head = ROOF_METRES, treads = 17),
+        Deck.Floor(Shape.Box(53.0, 49.0, 1.3, 1.4), ROOF_METRES, solid = true),
+        Deck.Floor(HUT.walls, ROOF_METRES),
+    )
 
     val FLARE = Shape.Circle(20.0, 50.0, 25.0)
     const val FENCE = 26L
@@ -56,7 +65,7 @@ object Yard {
         Step.Mark("mark", FIRE, FIRE_AT),
     )
 
-    val SCENARIO = Scenario(id = "yard", size = Size(100.0, 100.0), soldier = Vec2(20.0, 50.0), cover = WALLS + ScenarioCover(CoverKind.FENCE, Shape.Box(10.0, 60.0, 3.0, 0.4), FENCE))
+    val SCENARIO = Scenario(id = "yard", size = Size(100.0, 100.0), soldier = Vec2(20.0, 50.0), cover = WALLS + ScenarioCover(CoverKind.FENCE, Shape.Box(10.0, 60.0, 3.0, 0.4), FENCE), decks = DECKS)
 
     val mission = Mission(SCENARIO, STEPS)
 

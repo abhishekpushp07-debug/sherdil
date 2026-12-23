@@ -1,6 +1,7 @@
 dependencies {
     api(project(":n045"))
     testImplementation("app.sherdil.actors:cues:0.1.0")
+    testImplementation(testFixtures("app.sherdil:save:0.1.0"))
 }
 
 // The players that n039 and n044 test their nights with. The files stay where they are.

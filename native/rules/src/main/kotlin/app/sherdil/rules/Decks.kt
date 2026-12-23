@@ -8,6 +8,12 @@ import kotlin.math.min
 /** No tread is higher than this in metres, or it would be a wall. */
 private const val HIGHEST_TREAD = 0.25
 
+/**
+ * Nobody goes faster than this on a stair, up or down, in metres per second. Like every speed it is measured on the map, so
+ * a slope 5.1 m long takes 3.4 s.
+ */
+const val STAIR_SPEED = 1.5
+
 /** The way up a stair. */
 enum class Up { NORTH, EAST, SOUTH, WEST }
 
@@ -126,7 +132,10 @@ fun World.deckAt(at: Vec2, raised: Double): Deck? {
 
 fun World.onStair(at: Vec2, raised: Double) = deckAt(at, raised) is Deck.Stair
 
-/** How high the feet of somebody at about this height are there, or null when there is nothing within one tread of them. */
+/**
+ * How high the feet of somebody at about this height are there, or null when there is nothing within one tread of them.
+ * Below the top of something solid there is no floor either, so nobody can arrive there and nothing can land there.
+ */
 fun World.floorAt(at: Vec2, raised: Double): Double? {
     if (decks.isEmpty()) return raised
     deckAt(at, raised)?.let { return it.height(at) }
@@ -156,8 +165,8 @@ private fun World.roomBeside(at: Vec2, raised: Double): Double {
     return room
 }
 
-/** Nobody runs on a stair. */
-fun World.pace(body: Body, speed: Double) = if (onStair(body.pos, body.raised)) min(speed, Player.WALK) else speed
+/** How fast somebody goes who would go at this speed on the ground. */
+fun World.pace(body: Body, speed: Double) = if (onStair(body.pos, body.raised)) min(speed, STAIR_SPEED) else speed
 
 /** Whether a step on a stair would take him into somebody else, or deeper into him. He himself still stands at `self`. */
 internal fun World.meets(self: Vec2, from: Vec2, to: Vec2, height: Double): Boolean {
@@ -194,15 +203,16 @@ internal fun World.deckStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: 
     for (index in decks.indices) {
         val deck = decks[index]
         if (!deck.solid) {
-            val top = deck.height(from)
-            if (!(fromHeight < top && deck.covers(from) || toHeight < top && deck.covers(to)) || (fromHeight < top) == (toHeight < top)) continue
-            val through = (top - fromHeight) / (toHeight - fromHeight)
+            val middle = Vec2(deck.box.x + deck.box.w / 2, deck.box.y + deck.box.h / 2)
+            val top = terrain.height(middle) + deck.height(middle)
+            if (!(eye < top && deck.covers(from) || target < top && deck.covers(to)) || (eye < top) == (target < top)) continue
+            val through = (top - eye) / (target - eye)
             if (deck.covers(between(from, to, through))) first = min(through, first ?: through)
             continue
         }
         // Within his reach a man leans over the edge of what he stands on.
-        val near = max(if (deck.under(from, fromHeight)) reach else 0.0, deck.box.enter(from, to.x - from.x, to.y - from.y))
-        val far = min(if (deck.under(to, toHeight)) 1 - reach else 1.0, deck.box.leave(from, to.x - from.x, to.y - from.y))
+        val near = max(if (deck.covers(from)) reach else 0.0, deck.box.enter(from, to.x - from.x, to.y - from.y))
+        val far = min(if (deck.covers(to)) 1 - reach else 1.0, deck.box.leave(from, to.x - from.x, to.y - from.y))
         if (far - near <= SLIVER) continue
         // The line and the top are both straight, so the ends tell everything.
         fun room(share: Double) = between(from, to, share).let { eye + (target - eye) * share - terrain.height(it) - deck.height(it) }
@@ -214,5 +224,3 @@ internal fun World.deckStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: 
     }
     return first
 }
-
-private fun Deck.under(at: Vec2, height: Double) = covers(at) && height(at) <= height

@@ -10,6 +10,8 @@ private const val FARTHER = 0.05
 /**
  * Something came down on him or closed on him: puts him in the nearest free place that a straight line reaches.
  * He never squeezes past anything else on the way, so he stays on his side of a wall. Shut in on all sides he stays put.
+ * On a stair that is only as far as one tread of height takes him, about a foot's length up or down. With no room there he
+ * stays, and can still walk out.
  * True when he had to move. It looks no farther away than within. Alone, he also keeps a body's width from everybody else.
  */
 internal fun comeClear(world: World, within: Double = Double.MAX_VALUE, alone: Boolean = false): Boolean {

@@ -42,13 +42,13 @@ internal fun RunLog.again(seed: Long = identity.seed, change: (List<Input>) -> L
 
 internal class Won(val log: RunLog, val world: World, val ends: List<StepEnd>)
 
-/** The careful player on the first seed on which he wins the real night. */
+/** The careful player on the first seed on which he is hit and still wins the real night, so its tape holds a fight with two sides. */
 internal val won: Won by lazy {
     (1L..10L).firstNotNullOf { seed ->
         val night = Shelf(FirstNight.attempt(seed))
         val ends = mutableListOf<StepEnd>()
         val inputs = iterator { while (night.playing) yield(night.input()) }
         val log = night.attempt.record(touches = inputs, seen = { world -> world.stepEnd()?.let { ends += it } })
-        Won(log, night.attempt.world, ends).takeIf { it.world.status == Status.WON }
+        Won(log, night.attempt.world, ends).takeIf { it.world.status == Status.WON && checkNotNull(night.attempt.result()).damageTaken > 0.0 }
     }
 }

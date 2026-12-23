@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.loss.loss
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Stage
@@ -34,6 +35,37 @@ class EnemyPreparationTest {
             played.waitUntil(played.expiry + 5)
             assertEquals(played.expiry, played.night.pressure)
             assertEquals(listOf(SpotState.ARMED, SpotState.EMPTY), played.night.spots)
+        }
+    }
+
+    /** The last of the two devices goes down a tick before the minute is over, on that tick and one after it, and he plays on for the whole defence. */
+    @Test
+    fun `Enemy · around the end of the minute the attack begins once, and each of its men comes once`() {
+        val men = (chowki7().steps[2] as Step.Defend).probes.flatMap { probe -> probe.men.map { it.id } }.sorted()
+        for (last in 1799L..1801L) {
+            // He is healed, and nobody lives long enough to burn the hut, so the whole attack comes.
+            val came = mutableMapOf<Long, Long>()
+            val played = Played(3, NIGHT_RULES.with(Stage.DAMAGE) { world ->
+                world.soldier.hp = 10_000.0
+                for (man in world.foes.filter { it.id in men && world.tick - came.getOrPut(it.id) { world.tick } == 300L }) man.hp = 0.0
+            })
+            played.world.foes.filter { it.id in 101L..102L }.forEach { it.hp = 0.0 }
+            played.prepared()
+            val arrived = checkNotNull(played.night.arrived)
+            played.hold(ChowkiId.WEST_SPOT, 60)
+            played.toEastSpot()
+            played.waitUntil(arrived + last - 59)
+            played.hold(ChowkiId.EAST_SPOT, 60)
+            val began = arrived + minOf(last, 1800)
+            assertEquals(began, played.night.pressure)
+            while (played.world.tick < began + 6301) {
+                played.step()
+                assertEquals(Status.PLAYING, played.world.status, "Tick ${played.world.tick}, ${played.world.loss?.primary}")
+            }
+            assertEquals(listOf(began), played.ticksOf(NightEvent.FlareUp), "Placed at $last")
+            assertEquals(listOf(began), played.ticksOf(NightEvent.StepDone("chowki7_plant")), "Placed at $last")
+            assertEquals(listOf(began + 6300), played.ticksOf(NightEvent.StepDone("chowki7_defend")), "Placed at $last")
+            assertEquals(men, played.log.mapNotNull { (_, event) -> (event as? NightEvent.Entered)?.foe }.sorted(), "Placed at $last")
         }
     }
 

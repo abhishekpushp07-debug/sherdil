@@ -177,6 +177,7 @@ class ObjectivesTest {
         it.radioHeld = true
         it.floor = Floor.ROOF
         soldier.pos = Yard.FIRE_AT
+        soldier.raised = ROOF_METRES
         change(it)
     }
 
@@ -235,35 +236,41 @@ class ObjectivesTest {
 
     @Test
     fun `Objectives · below the fire he cannot light it`() {
-        val world = roof { it.floor = Floor.ROOM }
+        val world = roof { soldier.raised = 0.0 }
         world.play(200, light)
         assertEquals(Status.PLAYING, world.status)
     }
 
     @Test
     fun `Objectives · the stair is the only way on and off the roof`() {
-        fun walk(from: Vec2, start: Floor, vararg legs: Input): Pair<Floor, Vec2> {
+        fun walk(from: Vec2, raised: Double, vararg legs: Input): Pair<Floor, Vec2> {
             val world = roof {
                 soldier.pos = from
-                it.floor = start
+                soldier.raised = raised
             }
-            for (leg in legs) world.play(60, leg)
+            for (leg in legs) world.play(150, leg)
             return Night.of(world).floor to world.soldier.pos
         }
         val east = Input(mx = 1.0)
         val west = Input(mx = -1.0)
         val south = Input(my = 1.0)
-        val stair = Vec2(56.0, 49.7)
+        val north = Input(my = -1.0)
+        val stair = Yard.HUT.foot
         val door = Vec2(50.0, 56.0)
-        assertEquals(Floor.ROOF, walk(stair, Floor.OUTSIDE, west).first)
-        assertEquals(Floor.OUTSIDE, walk(stair, Floor.OUTSIDE, west, east).first)
-        assertEquals(Floor.ROOM, walk(door, Floor.OUTSIDE, Input(my = -1.0)).first)
-        assertEquals(Floor.OUTSIDE, walk(door, Floor.OUTSIDE, Input(my = -1.0), south).first)
+        val (up, onRoof) = walk(stair, 0.0, south, west)
+        assertEquals(Floor.ROOF, up)
+        assertTrue(onRoof in Yard.HUT.floor)
+        assertEquals(Floor.OUTSIDE, walk(stair, 0.0, south, west, east, north, north).first)
+        assertEquals(Floor.ROOM, walk(door, 0.0, north).first)
+        assertEquals(Floor.OUTSIDE, walk(door, 0.0, north, south).first)
 
-        val (roof, edge) = walk(Vec2(50.0, 50.0), Floor.ROOF, south, south)
+        val (roof, edge) = walk(Vec2(50.0, 50.0), ROOF_METRES, south, south)
         assertEquals(Floor.ROOF, roof)
-        assertTrue(edge in Yard.HUT.floor, "He stopped at the edge above the door, at $edge")
-        val (room, wall) = walk(Vec2(50.0, 49.7), Floor.ROOM, east, east)
+        assertTrue(edge in Yard.HUT.walls, "He stopped at the edge above the door, at $edge")
+        val (outside, beside) = walk(Vec2(56.0, 49.7), 0.0, west, west)
+        assertEquals(Floor.OUTSIDE, outside)
+        assertTrue(beside.x > 54.3, "Nobody walks under the landing, and he is at $beside")
+        val (room, wall) = walk(Vec2(50.0, 49.7), 0.0, east, east)
         assertEquals(Floor.ROOM, room)
         assertTrue(wall in Yard.HUT.floor, "The stair does not open into the room, at $wall")
     }

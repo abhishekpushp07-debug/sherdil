@@ -28,6 +28,7 @@ import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hitChance
 import app.sherdil.rules.minus
+import app.sherdil.rules.pace
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import app.sherdil.rules.trigger
@@ -381,7 +382,7 @@ internal fun steadiness(world: World, foe: Foe) = if (Minds.of(world)[foe].slowe
 private fun step(world: World, foe: Foe, to: Vec2): Boolean {
     val rest = distance(foe.pos, to)
     if (rest <= THERE_METRES) return true
-    sidestep(world, foe, to, min(1.0, foe.kind.speed * DT / rest))
+    sidestep(world, foe, to, min(1.0, world.pace(foe, foe.kind.speed) * DT / rest))
     // Something that blocks him can still let him slide to and fro.
     return distance(foe.pos, to).let { it <= THERE_METRES || it > rest - LEAST_STEP }
 }

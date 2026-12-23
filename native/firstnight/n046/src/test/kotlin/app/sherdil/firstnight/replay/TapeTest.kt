@@ -83,6 +83,11 @@ class TapeTest {
         val moved = map.scenario.items.first().let { it.copy(pos = it.pos + Vec2(0.5, 0.0)) }
         val changed = map.copy(scenario = map.scenario.copy(items = listOf(moved) + map.scenario.items.drop(1)))
         assertContains(refusal(changed).reason, "another start")
+        val scene = map.scenario
+        for (edited in listOf(
+            scene.copy(cover = scene.cover.dropLast(1)), scene.copy(foes = scene.foes.map { it.copy(pos = it.pos + Vec2(0.0, 0.5)) }), scene.copy(soldier = scene.soldier + Vec2(0.5, 0.0)),
+        )) assertContains(refusal(map.copy(scenario = edited)).reason, "another start")
+        assertEquals("map", part(refusal(map.copy(scenario = scene.copy(size = scene.size.copy(w = scene.size.w + 1))))).part)
         // Everything else that the mission adds to its map is known before.
         val goal = map.copy(steps = map.steps.map { if (it is Step.Reach) it.copy(at = map.scenario.soldier) else it })
         for (mission in listOf(goal, map.unplayable())) {
@@ -209,6 +214,7 @@ class TapeTest {
         val bytes = logs.write(record(60) { if (it.tick % 7 == 0L) Input(take = it.tick) else quiet }.second)
         assertIs<LogReading.Opened>(logs.read(bytes))
         for (size in bytes.indices) assertIs<LogReading.Refused>(logs.read(bytes.copyOf(size)), "$size of ${bytes.size} bytes")
+        for (at in bytes.indices) assertIs<LogReading.Refused>(logs.read(bytes.copyOf().also { it[at]++ }), "Byte $at")
         assertIs<LogReading.Refused>(logs.read(bytes.copyOf(Records.MAX_BYTES + 1)))
     }
 

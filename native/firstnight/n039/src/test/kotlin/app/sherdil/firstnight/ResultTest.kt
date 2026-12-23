@@ -55,6 +55,7 @@ class ResultTest {
             floor = Floor.ROOF
         }
         soldier.pos = Yard.FIRE_AT
+        soldier.raised = ROOF_METRES
         repeat(90) { attempt.step(Input(take = Yard.FIRE, holdFire = true)) }
         assertEquals(Status.WON, attempt.world.status)
     }

@@ -2,18 +2,25 @@ package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
+import app.sherdil.rules.Deck
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Player
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.STAIR_SPEED
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Up
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.floorAt
+import app.sherdil.rules.onStair
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
@@ -277,6 +284,28 @@ class WalkTest {
             world.foes[0].pos
         }
         assertEquals(plain, pinned)
+    }
+
+    @Test
+    fun `Walk · he goes up a stair and down again at a walk, and his height is that of the slope`() {
+        val stair = Deck.Stair(Shape.Box(19.35, 12.0, 1.3, 5.1), Up.NORTH, foot = 0.0, head = 3.0, treads = 17)
+        val floor = Deck.Floor(Shape.Box(19.35, 9.0, 1.3, 3.0), height = 3.0)
+        val world = Scenario("stair", Size(60.0, 60.0), Vec2(50.0, 50.0), foes = listOf(ScenarioFoe(1, FoeKind.BANDOOKCHI, start)), decks = listOf(stair, floor)).world(seed = 1)
+        val foe = world.foes[0]
+        for ((goal, height) in listOf(Vec2(20.0, 10.0) to 3.0, start to 0.0)) {
+            repeat(400) {
+                val before = foe.raised
+                val from = foe.pos
+                walkTo(world, foe, goal, foe.kind.speed)
+                assertTrue(abs(foe.raised - before) <= stair.step)
+                assertEquals(world.floorAt(foe.pos, foe.raised), foe.raised)
+                val metres = distance(from, foe.pos)
+                if (world.onStair(from, before)) assertTrue(metres <= STAIR_SPEED * DT + 1e-9)
+                else if (metres > 0.0 && distance(from, goal) > 1.0) assertEquals(foe.kind.speed * DT, metres, 1e-9, "Off the stair he has his usual speed at $from")
+            }
+            assertTrue(distance(foe.pos, goal) <= 0.3, "He stands at ${foe.pos}")
+            assertEquals(height, foe.raised)
+        }
     }
 
     @Test

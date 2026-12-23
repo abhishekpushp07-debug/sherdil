@@ -18,15 +18,19 @@ class MachineTest {
     }
 
     /** These may round differently on each machine. The square root and rounding to whole numbers are exact everywhere. */
-    private val inexact = "sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|exp|expm1|pow|ln|ln1p|log|log2|log10|hypot|cbrt"
-    private val wrong = Regex("""import kotlin\.math\.($inexact|\*)\s|kotlin\.math\.($inexact)\(|(?<!Strict)Math\.($inexact)\(""")
+    private val inexact = "sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|exp|expm1|pow|ln|ln1p|log|log2|log10|hypot|cbrt|asinh|acosh|atanh|IEEErem|fma|toRadians|toDegrees"
+    private val wrong = Regex("""import kotlin\.math\.($inexact|\*)\s|kotlin\.math\.($inexact)\(|(?<!Strict)\bMath(\.|::)($inexact)\b|import java\.lang\.Math\b""")
+
+    /** These give another answer on each machine or in each run. */
+    private val chance = Regex("""kotlin\.random|java\.util\.\*|java\.util\.Random|ThreadLocalRandom|Math\.random|nanoTime|currentTimeMillis|identityHashCode|\bhashCode\(\)""")
 
     @Test
     fun `Machine · the rules use only functions that give the same bits everywhere`() {
         assertTrue(sources.size > 100, "Only ${sources.size} files were found")
         val found = sources.flatMap { file -> wrong.findAll(file.readText() + "\n").map { "${file.toRelativeString(native)}: ${it.value.trim()}" } }
         assertEquals(emptyList(), found)
-        for (bad in listOf("import kotlin.math.sin\n", "import kotlin.math.*\n", "Math.pow(", "kotlin.math.atan2(")) assertTrue(wrong.containsMatchIn(bad), bad)
+        assertEquals(emptyList(), sources.filter { chance.containsMatchIn(it.readText()) }.map { it.toRelativeString(native) })
+        for (bad in listOf("import kotlin.math.sin\n", "import kotlin.math.*\n", "Math.pow(", "kotlin.math.atan2(", "import java.lang.Math.sin\n", "import java.lang.Math.*\n", "map(Math::sin)", "import kotlin.math.asinh\n")) assertTrue(wrong.containsMatchIn(bad), bad)
         for (good in listOf("import kotlin.math.sqrt\n", "import kotlin.math.min\n", "StrictMath.sin(")) assertTrue(!wrong.containsMatchIn(good), good)
     }
 

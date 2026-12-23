@@ -92,12 +92,19 @@ class Player(private val attempt: Attempt) {
             .find { distance(it, place) <= NEAR && grid.clear(it, it) && cover(it) == cover(place) && findPath(grid, at, it) != null } ?: place
     }
 
-    /** The corners on the way there. When something shuts the way, it is the armoury door, and he opens it by walking into it. */
+    /**
+     * The corners on the way there. On the stair and its landing he walks straight, because the path finder knows only the
+     * ground. When something shuts the way, it is the armoury door, and he opens it by walking into it.
+     */
     fun way(to: Vec2): List<Vec2> {
+        if (at in MASONRY || to in MASONRY) return listOf(to)
         findPath(grid, at, to)?.let { return it.points.drop(1) + to }
         return findPath(grid, at, DOORSTEP)?.points.orEmpty().drop(1) + INSIDE + to
     }
 }
+
+/** The stair with its landing, and half a man around it. */
+private val MASONRY = Shape.Box(86.7, 92.0, 1.94, 7.0)
 
 private fun Shape.nearestTo(at: Vec2) = when (this) {
     is Shape.Box -> Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h))
@@ -163,6 +170,7 @@ suspend fun SequenceScope<Input>.finish(me: Player) {
         yield(Input())
     }
     go(me, STAIR_FOOT)
+    go(me, LANDING)
     go(me, Vec2(85.5, 98.0))
     go(me, Vec2(84.0, 95.8))
     work(me, ChowkiId.FIRE) { !me.playing }
