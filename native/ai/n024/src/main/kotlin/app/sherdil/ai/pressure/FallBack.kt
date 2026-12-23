@@ -37,14 +37,14 @@ internal data class Hurt(val goal: Vec2?, val quiet: Int)
 /** A hurt man begins to dress his wounds. */
 data class PatchesUp(val who: Long) : Event
 
-/** A badly hurt man in the fight goes to cover farther from the soldier and stays down there, until the soldier comes round it. One who never takes cover fights on. */
+/** A badly hurt man in the fight goes to cover farther from the soldier and stays down there, until the soldier comes round it. He does so until he has healed once. One who never takes cover fights on. */
 internal fun fallBack(world: World) {
     val hurt = Pressure.of(world).hurt
     hurt -= hurt.keys - world.foes.filter { canFight(world, it) }.map { it.id }.toSet()
     for (foe in world.foes) {
         val known = quarry(world, foe)
         // First the shot he has warned of. The fight has moved him already in the tick in which he decides.
-        if (known != null && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH && !mindOf(world, foe).telling) {
+        if (known != null && foe.id !in Pressure.of(world).healed && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH && !mindOf(world, foe).telling) {
             hurt[foe.id] = Hurt(coverBehind(world, foe, known), quiet = 0)
             keep(world, foe)
             continue
@@ -64,13 +64,16 @@ internal fun fallBack(world: World) {
 
 /** After a while without trouble he gets some of his health back, and then returns to the fight. */
 private fun patchUp(world: World, foe: Foe) {
-    val hurt = Pressure.of(world).hurt
+    val pressure = Pressure.of(world)
+    val hurt = pressure.hurt
     val quiet = hurt.getValue(foe.id).quiet + 1
     hurt[foe.id] = Hurt(goal = null, quiet)
     if (quiet < QUIET_TICKS || quiet % POINT_TICKS != 0) return
     if (quiet == QUIET_TICKS) world.events += PatchesUp(foe.id)
     foe.hp = min(foe.hp + 1, HEALED * foe.kind.hp)
-    if (foe.hp >= HEALED * foe.kind.hp) hurt -= foe.id
+    if (foe.hp < HEALED * foe.kind.hp) return
+    hurt -= foe.id
+    pressure.healed += foe.id
 }
 
 /** A hit or a round close by, and a hurt man begins his wait again. */
