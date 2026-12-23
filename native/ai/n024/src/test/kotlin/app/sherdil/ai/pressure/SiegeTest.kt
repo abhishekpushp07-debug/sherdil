@@ -265,6 +265,22 @@ class SiegeTest {
     }
 
     @Test
+    fun `Flank · a man who drops his last grenade does not wait beside it`() {
+        for (x in listOf(42.0, 46.0, 50.0, 54.0)) for (delay in listOf(5, 20, 40)) {
+            val world = fight(Vec2(x, 30.0))
+            val man = world.foes[0]
+            Pressure.of(world).used[man.id] = 2
+            world.up(60)
+            world.stayUntil({ it is Tell && it.act == Act.THROW }) {}
+            world.stay(delay)
+            hitting(man.id).step(world, ducked)
+            assertEquals(1, Pressure.of(world).grenades.size)
+            assertEquals(1, world.stay(150).count { it is Exploded })
+            assertTrue(man.hp > 0, "From $x, hit after $delay ticks: his own grenade kills him")
+        }
+    }
+
+    @Test
     fun `Flank · a dropped grenade is his, lies still at his feet and burns from the hit`() {
         val world = fight(Vec2(50.0, 25.0))
         world.windUp()
