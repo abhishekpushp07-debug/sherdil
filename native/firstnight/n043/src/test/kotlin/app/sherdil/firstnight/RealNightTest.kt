@@ -2,6 +2,7 @@ package app.sherdil.firstnight
 
 import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
+import app.sherdil.ai.n026.izzatAfter
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
@@ -380,7 +381,7 @@ class RealNightTest {
         night.toTheFire()
         night.hold(ChowkiId.FIRE, 90)
         assertEquals(Status.WON, night.world.status)
-        return checkNotNull(night.attempt.result()) to night.attempt.settleDeeds(izzat = 75)
+        return checkNotNull(night.attempt.result()) to izzatAfter(75, night.attempt.deeds)
     }
 
     @Test
