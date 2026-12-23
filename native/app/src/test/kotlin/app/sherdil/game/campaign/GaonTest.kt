@@ -6,8 +6,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GaonTest {
-    private fun Gaon.walk(toX: Double, toY: Double, low: Boolean = true) {
+    private fun Gaon.walk(toX: Double, toY: Double, low: Boolean = true, untilDefense: Boolean = false) {
         repeat(650) {
+            if (untilDefense && step == 3) return
             val dx = toX - x
             val dy = toY - y
             val gap = hypot(dx, dy)
@@ -36,12 +37,12 @@ class GaonTest {
         assertEquals(2, step)
     }
 
-    private fun Gaon.escort() {
+    private fun Gaon.escort(stopAtArrival: Boolean = false) {
         walk(-10.4, 33.5)
         walk(-10.4, 40.0)
         walk(-8.0, 43.0)
-        walk(0.0, 52.0)
-        repeat(220) { tick(Orders(low = true)) }
+        walk(0.0, 52.0, untilDefense = stopAtArrival)
+        repeat(220) { if (!stopAtArrival || step == 2) tick(Orders(low = true)) }
         assertEquals(3, step)
     }
 
@@ -135,5 +136,63 @@ class GaonTest {
         assertTrue(warning)
         assertEquals(Result.LOST, chapter.result)
         assertTrue(chapter.cue.contains("gate", ignoreCase = true))
+    }
+
+    @Test fun theFullHoldTelegraphsDifferentApproachesAndEscalatesBeforeTheTruckArrives() {
+        val chapter = Gaon().apply {
+            walk(-10.0, 5.0)
+            walk(-9.0, 17.0)
+            rescue()
+            escort(stopAtArrival = true)
+        }
+        val posts = mutableListOf<Double>()
+        val groups = mutableListOf<Int>()
+        repeat(90 * 30) { tick ->
+            assertEquals(Result.LIVE, chapter.result)
+            assertEquals("The truck arrived before 90 seconds", 3, chapter.step)
+            if (tick % 450 == 0) {
+                posts += chapter.goalX
+                val side = if (chapter.goalX < .0) "west" else "east"
+                assertTrue("No early $side tell: ${chapter.cue}", chapter.cue.contains(side, ignoreCase = true))
+                var approach = 0
+                chapter.scene { kind, _, _, _ -> if (kind == Feature.GUARD) approach++ }
+                groups += approach
+            }
+            if (tick % 450 < 90) assertEquals("Pressure before the side tell could be acted on", 0f, chapter.risk, .0f)
+            val dx = chapter.goalX - chapter.x
+            val dy = chapter.goalY - chapter.y
+            val scale = hypot(dx, dy).coerceAtLeast(1.0)
+            chapter.tick(Orders(east = dx / scale, north = dy / scale, act = true, low = true))
+            if (chapter.step == 3) assertTrue(chapter.status.startsWith("Gate 100%"))
+        }
+        assertEquals(4, chapter.step)
+        assertEquals(6, posts.distinct().size)
+        assertTrue(posts.zipWithNext().any { (a, b) -> a * b > .0 })
+        assertTrue(groups.last() > groups.first())
+    }
+
+    @Test fun holdingAfterContactDrivesAnApproachBackWithoutGateDamage() {
+        val chapter = Gaon().apply {
+            walk(-10.0, 5.0)
+            walk(-9.0, 17.0)
+            rescue()
+            escort(stopAtArrival = true)
+        }
+        chapter.walk(chapter.goalX, chapter.goalY)
+        var ticks = 210
+        while (chapter.risk < .35f && ticks-- > 0) chapter.tick(Orders())
+        assertTrue("The approaching group never applied pressure", chapter.risk >= .35f)
+        assertTrue(chapter.status.startsWith("Gate 100%"))
+
+        repeat(160) {
+            if (!chapter.cue.contains("fell back")) chapter.tick(Orders(act = true, low = true))
+        }
+        assertTrue(chapter.cue, chapter.cue.contains("fell back"))
+        repeat(54) { chapter.tick(Orders()) }
+        var attackers = 0
+        chapter.scene { kind, _, _, _ -> if (kind == Feature.GUARD) attackers++ }
+        assertEquals(0, attackers)
+        assertEquals(0f, chapter.risk, .0f)
+        assertTrue(chapter.status.startsWith("Gate 100%"))
     }
 }

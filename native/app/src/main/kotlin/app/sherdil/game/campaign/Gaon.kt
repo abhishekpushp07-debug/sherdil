@@ -6,6 +6,7 @@ import app.sherdil.rules.between
 import app.sherdil.rules.contains
 import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -16,6 +17,19 @@ internal class Gaon : Chapter {
         var health = 100.0
         var free = false
         var aboard = false
+    }
+
+    private data class GatePush(
+        val post: Double,
+        val approachX: Double,
+        val approachNorth: Double,
+        val warning: Int,
+        val attackers: Int,
+        val hold: Int,
+    ) {
+        val side get() = if (post < 0.0) -1 else 1
+        val lane get() = (if (side < 0) "west" else "east") + if (abs(post) > 5.0) " yard" else " lane"
+        val tell get() = "${lane.replaceFirstChar(Char::uppercaseChar)}. Brace at the marked post."
     }
 
     private val houses = listOf(Vec2(-9.0, 18.0), Vec2(8.0, 26.0), Vec2(-7.0, 34.0))
@@ -68,6 +82,8 @@ internal class Gaon : Chapter {
     private var gate = 100.0
     private var defenseTick = 0
     private var pressure = .0
+    private var braceTicks = 0
+    private var withdrawal = -1
 
     override var step = 0
         private set
@@ -85,11 +101,13 @@ internal class Gaon : Chapter {
     override val hp get() = ceil(health).toInt()
     override val stars get() = (if (alarm) 0 else 1) + (if (foundSpool) 1 else 0) +
         (if (villagers.all { it.health == 100.0 }) 1 else 0)
-    private val gateSide get() = if (defenseTick / WAVE_TICKS % 2 == 0) -4.0 else 4.0
+    private val pushIndex get() = defenseTick / WAVE_TICKS
+    private val push get() = GATE_PUSHES[pushIndex]
+    private val waveTick get() = defenseTick % WAVE_TICKS
     override val goalX get() = when (step) {
         0, 1 -> houses[houseIndex].x
         2 -> escortGoal.x
-        3 -> gateSide
+        3 -> push.post
         else -> truck.x
     }
     override val goalY get() = when (step) {
@@ -102,7 +120,11 @@ internal class Gaon : Chapter {
         0 -> "Cross the fair to the first house"
         1 -> if (guardCleared) "Hold to free the family" else "Get close and stop the guard"
         2 -> if (escortGoal == school) "Lead all six to the school" else "Take the back lane around the house"
-        3 -> "Hold the marked side of the gate"
+        3 -> when {
+            withdrawal >= 0 -> "Hold until the next approach"
+            waveTick < push.warning -> "Move to the ${push.lane} post"
+            else -> "Hold the ${push.lane} post"
+        }
         else -> "Gather all six at the truck"
     }
     override val status get() = when (step) {
@@ -201,30 +223,52 @@ internal class Gaon : Chapter {
         }
         if (near(school, 2.8) && villagers.all(::atSchool)) {
             step = 3
-            cue = "The school bell rings. The fog lifts."
+            cue = "The bell rings. ${push.tell}"
         }
     }
 
     private fun defend(input: Orders) {
-        val active = defenseTick % WAVE_TICKS >= WARNING_TICKS
-        val braced = input.act && hypot(x - gateSide, y - school.y) <= 2.7
-        if (active) {
-            pressure = (pressure + if (braced) -.039 else .014).coerceIn(.0, 1.0)
-            risk = pressure.toFloat()
-            cue = if (braced) "The marked side is holding." else "Pressure on the marked side of the gate."
-            if (pressure >= 1.0) gate = (gate - .62).coerceAtLeast(.0)
-            if (gate == .0) {
-                lose("The gate fell. Hold the marked side through each wave.")
-                return
+        val braced = input.act && hypot(x - push.post, y - school.y) <= 2.7
+        val contact = waveTick >= push.warning
+        when {
+            withdrawal >= 0 -> cue = "They fell back. Watch for the next approach."
+            !contact -> {
+                // A ready defender can settle in before contact, but must still hold through the push.
+                braceTicks = (braceTicks + if (braced) 1 else -2).coerceIn(0, EARLY_BRACE)
+                cue = if (braced) "Set at the ${push.lane} post. Stay ready." else push.tell
             }
-        } else {
-            pressure = .0
-            if (defenseTick % WAVE_TICKS >= WARNING_TICKS - 60) cue = "Movement near the marked gatepost."
+            else -> {
+                braceTicks = (braceTicks + if (braced) 1 else -2).coerceAtLeast(0)
+                pressure = (pressure + if (braced) -.041 else .014 + .001 * pushIndex).coerceIn(.0, 1.0)
+                risk = pressure.toFloat()
+                if (pressure >= 1.0) gate = (gate - .59 - .043 * pushIndex).coerceAtLeast(.0)
+                when {
+                    gate == .0 -> {
+                        lose("The gate fell. Hold the marked side through each wave.")
+                        return
+                    }
+                    braceTicks >= push.hold -> {
+                        withdrawal = waveTick
+                        pressure = .0
+                        risk = 0f
+                        cue = "They fell back. Watch for the next approach."
+                    }
+                    braced -> cue = "Keep bracing. The ${push.lane} is holding."
+                    pressure >= 1.0 -> cue = "They reached the gate. Brace the ${push.lane}."
+                    else -> cue = "Pressure from the ${push.lane}. Brace at the marker."
+                }
+            }
         }
         defenseTick++
         if (defenseTick >= DEFENSE_TICKS) {
             step = 4
             cue = "The truck is here. Bring everyone aboard."
+        } else if (waveTick == 0) {
+            braceTicks = 0
+            withdrawal = -1
+            pressure = .0
+            risk = 0f
+            cue = push.tell
         }
     }
 
@@ -351,13 +395,29 @@ internal class Gaon : Chapter {
             if (!villager.free || villager.aboard) continue
             out.put(Feature.entries[Feature.FAMILY.ordinal + index], villager.x, villager.y)
         }
-        if (step == 3) {
-            val approach = 9.5 - 5.8 * (defenseTick % WAVE_TICKS).toDouble() / WAVE_TICKS
-            out.put(Feature.SAFE, gateSide, school.y, 2.7)
-            out.put(Feature.GUARD, gateSide, school.y + approach)
-            out.put(Feature.GUARD, gateSide + if (gateSide < .0) -1.6 else 1.6, school.y + approach + 1.25)
-        }
+        if (step == 3) gateScene(out)
         if (step == 4) out.put(Feature.TRUCK, truck.x, truck.y + 2.1)
+    }
+
+    private fun gateScene(out: SceneSink) {
+        out.put(Feature.SAFE, push.post, school.y, 2.7)
+        if (withdrawal >= 0 && waveTick - withdrawal >= FALL_BACK_TICKS) return
+        for (i in 0 until push.attackers) {
+            val advance = if (withdrawal < 0) {
+                ((waveTick - 8.0 * i) / (push.warning - 8.0 * i)).coerceIn(.0, 1.0)
+            } else 1.0 - (waveTick - withdrawal).toDouble() / FALL_BACK_TICKS
+            // The attackers approach from outside the school walls and bunch beside the post on contact.
+            val startX = push.approachX + push.side * i * .7
+            val endX = push.post + push.side * (2.1 + .72 * i)
+            val startY = school.y + push.approachNorth + 1.35 * i
+            val endY = school.y + .95 + .83 * i
+            val attackerX = startX + (endX - startX) * advance
+            val attackerY = startY + (endY - startY) * advance
+            out.put(Feature.GUARD, attackerX, attackerY)
+            if (i == 0 && pressure > .0 && withdrawal < 0) {
+                out.put(Feature.DANGER, attackerX, attackerY, 1.3 + pressure * .6)
+            }
+        }
     }
 
     private companion object {
@@ -367,7 +427,16 @@ internal class Gaon : Chapter {
         const val HOUSE_OFFSET = 2.8
         const val WALK_CLEARANCE = .22
         const val WAVE_TICKS = 450
-        const val WARNING_TICKS = 180
         const val DEFENSE_TICKS = 90 * 30
+        const val EARLY_BRACE = 36
+        const val FALL_BACK_TICKS = 48
+        val GATE_PUSHES = listOf(
+            GatePush(-4.0, -10.5, 7.7, 178, 2, 86),
+            GatePush(3.6, 11.2, 9.4, 163, 2, 100),
+            GatePush(6.2, 14.0, 5.6, 148, 3, 115),
+            GatePush(-5.8, -12.8, 8.5, 155, 3, 131),
+            GatePush(4.4, 12.9, 6.7, 141, 4, 150),
+            GatePush(-3.5, -14.6, 9.6, 133, 4, 163),
+        )
     }
 }
