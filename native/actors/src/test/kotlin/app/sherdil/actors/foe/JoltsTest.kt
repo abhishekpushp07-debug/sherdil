@@ -2,9 +2,11 @@ package app.sherdil.actors.foe
 
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Solved
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.foot
 import app.sherdil.actors.rig.solve
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
@@ -43,9 +45,9 @@ class JoltsTest {
 
     /** Every half tick of a man, with what happens to him on some ticks. The first moment is the end of tick 1. */
     private fun play(
-        world: World, ticks: Int, deed: Deed = Deed.AIM, weapon: Weapon = world.foe(1)!!.kind.weapon, each: (Int) -> Unit = {}, events: (Int) -> List<Event>,
+        world: World, ticks: Int, deed: Deed = Deed.AIM, weapon: Weapon = world.foe(1)!!.kind.weapon, seed: Long = 0, each: (Int) -> Unit = {}, events: (Int) -> List<Event>,
     ): List<FoeMoment> {
-        val body = FoeBody(1)
+        val body = FoeBody(1, seed)
         return (1..ticks).flatMap { tick ->
             each(tick)
             Rules.EMPTY.with(Stage.FIRE) { it.events += events(tick) }.step(world, Input())
@@ -58,6 +60,7 @@ class JoltsTest {
     private fun FoeMoment.barrel() = gun!!.frame.turn * Vec3.FORWARD
     private fun degrees(a: Vec3, b: Vec3) = Math.toDegrees(acos((a.unit() dot b.unit()).coerceIn(-1.0, 1.0)))
     private fun FoeMoment.at(bone: Bone) = solve(pose, placement)[bone].at
+    private fun FoeMoment.turn(bone: Bone) = solve(pose, placement)[bone].turn
     private fun FoeMoment.palms(): Double {
         val man = solve(pose, placement)
         val sockets = SOCKETS.getValue(gun!!.weapon)
@@ -192,6 +195,27 @@ class JoltsTest {
             val measure = Measure(take)
             for ((worst, most) in listOf(measure.pastLimits() to 0.1, measure.sunk() to 1.0, measure.slide() to 1.0, measure.kick() to 6.0, measure.twitch() to 10.0)) {
                 assertTrue(worst.value <= most, "$kind: $worst, at most $most")
+            }
+        }
+    }
+
+    @Test
+    fun `Jolts · every man keeps his boots and ankles right when he is hit, however he stands`() {
+        (1L..40L).toList().parallelStream().forEach { seed ->
+            for (stance in listOf(Stance.STAND, Stance.CROUCH)) for (deed in listOf(Deed.WATCH, Deed.AIM)) {
+                val world = yard().also { it.foe(1)!!.stance = stance }
+                val take = play(world, 60, deed, seed = seed, each = { world.foe(1)!!.heading = PI + 0.3 * sin(it / 9.0) }) { tick ->
+                    if (tick % 9 == 3) listOf(hit(sides.values.elementAt(tick / 9 % 4))) else emptyList()
+                }
+                val bare = play(yard().also { it.foe(1)!!.stance = stance }, 60, deed, seed = seed) { emptyList() }.last()
+                for ((frame, man) in take.withIndex()) for (side in Side.entries.filter { man.at(foot(it)).y < bare.at(foot(it)).y + 0.01 }) {
+                    val up = man.turn(foot(side)) * Vec3.UP
+                    val tilt = Math.toDegrees(acos((up dot bare.turn(foot(side)) * Vec3.UP).coerceIn(-1.0, 1.0)))
+                    assertTrue(tilt < 3.0, "man $seed, $stance, $deed: his $side boot tilts $tilt degrees at frame $frame")
+                }
+                val hips = take.map { it.at(Bone.PELVIS) }
+                val shakes = (2 until hips.size).maxOf { ((hips[it] - hips[it - 1]) - (hips[it - 1] - hips[it - 2])).length * 60 }
+                assertTrue(shakes < 1.5, "man $seed, $stance, $deed: his hips change their speed by $shakes m/s in half a tick")
             }
         }
     }
