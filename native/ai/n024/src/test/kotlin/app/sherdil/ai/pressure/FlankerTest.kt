@@ -184,6 +184,24 @@ class FlankerTest {
     }
 
     @Test
+    fun `Flank · a new plan may lead to the same good place`() {
+        val world = hunt(Vec2(50.0, 25.0)).also { it.piece(CoverKind.ROCK, 57.6, 51.0, 58.9, 53.2) }
+        val man = world.foes[0]
+        world.run(100)
+        val old = checkNotNull(world.goalOf(man))
+        world.soldier.heading = -16 * PI / 180
+        world.runUntil { Pressure.of(this).flanks[man.id]?.front?.heading == soldier.heading }
+        assertTrue(distance(old, checkNotNull(world.goalOf(man))) < 1.5, "The rock still covers him: $old, ${world.goalOf(man)}")
+    }
+
+    @Test
+    fun `Flank · a new plan does not make him yell again`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val yells = world.run(600) { if (tick % 30 == 0L) soldier.heading += 20 * PI / 180 }.flatten().count { it is Yell }
+        assertEquals(1, yells)
+    }
+
+    @Test
     fun `Flank · a soldier who keeps turning to him gets a fight, not a runner`() {
         for (x in 20..80 step 10) {
             val world = hunt(Vec2(x.toDouble(), 25.0))
