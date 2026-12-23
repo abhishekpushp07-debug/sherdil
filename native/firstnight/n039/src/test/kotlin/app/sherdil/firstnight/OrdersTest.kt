@@ -1,7 +1,11 @@
 package app.sherdil.firstnight
 
 import app.sherdil.ai.fight.withFighting
+import app.sherdil.ai.minds.Duty
+import app.sherdil.ai.minds.Place
+import app.sherdil.ai.minds.Roster
 import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.assign
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.n026.withMorale
 import app.sherdil.ai.n027.withDirector
@@ -246,6 +250,16 @@ class OrdersTest {
             attempt.wait(ticks(seconds) - attempt.world.tick.toInt())
             for (foe in attempt.world.foes) assertEquals(listOf(attempt.night.orders.getValue(foe.id)), mindOf(attempt.world, foe).route)
         }
+    }
+
+    @Test
+    fun `Orders · a man whose bed is where he is sent gets up and keeps the post`() {
+        val attempt = attack()
+        attempt.wait(1)
+        val order = attempt.night.orders.getValue(104)
+        attempt.world.assign(Roster(listOf(Place("bed", order)), mapOf(104L to Duty.Sleep("bed"))))
+        attempt.wait(2)
+        assertTrue(mindOf(attempt.world, attempt.man(104)).duty is Duty.Post)
     }
 
     @Test
