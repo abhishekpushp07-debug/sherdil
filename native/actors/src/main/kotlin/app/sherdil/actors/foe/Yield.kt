@@ -15,6 +15,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.minus
 import app.sherdil.rules.times
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
@@ -50,6 +51,7 @@ private const val LONG_AGO = 1000.0
 
 /** The gun lies this far to his side, clear of his boots. */
 private const val BESIDE = 0.34
+private const val LEFT_BESIDE = 0.42
 
 /** How far the middle of the grip is above the ground when the gun lies on its side. */
 private val Weapon.lies get() = when (this) {
@@ -77,8 +79,11 @@ private const val APART = 0.115
 
 /** Places under his seat for the ground, and round it and under the lying leg for whatever is in the way. All seen from where he stood. */
 private val SEAT_SPOTS = listOf(Vec3.ZERO, Vec3(0.09, 0.0, 0.0), Vec3(-0.09, 0.0, 0.0))
-private val SEAT = listOf(0.0, 0.2, -0.2).flatMap { x -> listOf(0.2, 0.4, 0.55).map { x to it } }
-private val LEG = listOf(0.2 to 0.2, 0.3 to 0.05, 0.4 to -0.15, 0.48 to -0.3)
+/** His elbows go so far to either side, but above a gun on the ground. */
+private const val ELBOW = 0.3
+private val SEAT = listOf(0.0, 0.2, -0.2, ELBOW, -ELBOW).flatMap { x -> listOf(0.3, 0.5, 0.65, 0.8).map { x to it } }.filter { (x, z) -> abs(x) < 0.25 || z > 0.45 }
+private val BOOTS = listOf(0.12 to -0.2, -0.12 to -0.2, 0.12 to -0.3, -0.12 to -0.3)
+private val LEG = listOf(0.2 to 0.2, 0.3 to 0.05, 0.4 to -0.15, 0.48 to -0.3, 0.55 to -0.4)
 private val GUN_SPOTS = listOf(-0.4, 0.0, 0.5, 1.0)
 
 private val TRUNK = listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST, Bone.NECK, Bone.HEAD)
@@ -100,6 +105,8 @@ internal class Yield(private val seed: Long) {
     private var gaveUp: Long? = null
     private var bound: Long? = null
     private var rose = 0L
+    private var dropped: Dropped? = null
+    private var fell = 0L
 
     /** Where the rules had him after the last tick, and how far he came in it. */
     private var place = Vec2(0.0, 0.0)
@@ -121,6 +128,7 @@ internal class Yield(private val seed: Long) {
         }
         tick = world.tick
         if (tied != null) clear()
+        dropped = null
         val gives = surrender
         if (foe.surrendered) {
             again = null
@@ -161,7 +169,17 @@ internal class Yield(private val seed: Long) {
     }
 
     /** His gun that has left his hand. A dead man's body still has it beside him. Null while he holds it and when somebody took it. */
-    fun lying(fraction: Double) = if (surrender?.holds == false) surrender?.lying(since(gaveUp, fraction)) else null
+    fun lying(fraction: Double) = dropped?.at(since(fell, fraction)) ?: if (surrender?.holds == false) surrender?.lying(since(gaveUp, fraction)) else null
+
+    /** Where that gun comes to rest. */
+    fun rests() = dropped?.at(LONG_AGO) ?: if (surrender?.holds == false) surrender?.lying(LONG_AGO) else null
+
+    /** He dies after [last]. A gun on its way up to his hands falls back to the ground. */
+    fun dies(world: World, last: FoeMoment) {
+        val lay = again?.takeIf { since(rose, 1.0) < ARMS_AGAIN }?.lay ?: return
+        dropped = Dropped(last.gun ?: return, lay.frame.turn, last.placement.frame.turn * Vec3(0.2, 0.0, -0.3), world.terrain::height)
+        fell = world.tick
+    }
 
     fun look(world: World) {
         tick = world.tick
@@ -172,6 +190,9 @@ internal class Yield(private val seed: Long) {
     private inner class Surrender(private val start: FoeMoment?, speed: Vec2, base: FoeMoment, world: World, foe: Foe) {
         private val rng = Rng((seed xor foe.id) * -0x61c8864680b583ebL)
         private val from = (start ?: base).pose
+
+        /** On a side where cover stands close he keeps his elbow before him instead of outward. */
+        private val near = Side.entries.map { near(it, base.placement.frame, world.cover.toList()) }
         private val settle = Settle(from, base.pose)
         private val home = base.placement.frame
         private val up = raised()
@@ -206,7 +227,7 @@ internal class Yield(private val seed: Long) {
 
         private fun lower(pose: Pose, local: Frame) {
             val inGun = local.inverse() * palm(Side.RIGHT).local
-            pose.reachHand(Side.RIGHT, Frame(Vec3(0.33, 0.84, -0.02), turnY(-6.0) * turnX(-38.0)) * inGun, Vec3(0.5, -0.1, 1.0))
+            pose.reachHand(Side.RIGHT, Frame(if (near[Side.RIGHT.ordinal]) Vec3(0.21, 0.86, -0.20) else Vec3(0.33, 0.84, -0.02), turnY(-6.0) * turnX(-38.0)) * inGun, Vec3(0.5, -0.1, 1.0))
         }
 
         private fun raised() = AT_EASE.copy().also { pose ->
@@ -214,12 +235,12 @@ internal class Yield(private val seed: Long) {
                 val lift = 24.0 + 8 * rng.next()
                 val chest = pose.frame(Bone.CHEST)
                 val shoulder = chest * Vec3(side.sign * 0.177, 0.12, -0.01)
-                val out = Math.toRadians(lift).let { Vec3(side.sign * StrictMath.cos(it), StrictMath.sin(it), -0.22).unit() }
+                val out = if (near[side.ordinal]) Vec3(side.sign * 0.12, 0.35, -1.0).unit() else Math.toRadians(lift).let { Vec3(side.sign * StrictMath.cos(it), StrictMath.sin(it), -0.22).unit() }
                 val elbow = shoulder + out * Bone.FOREARM_R.offset.length
-                val wrist = elbow + Vec3(side.sign * (-0.04 + 0.10 * rng.next()), 1.0, -0.10).unit() * Bone.HAND_R.offset.length
+                val wrist = elbow + Vec3(side.sign * (if (near[side.ordinal]) -0.1 else -0.04 + 0.10 * rng.next()), 1.0, -0.10).unit() * Bone.HAND_R.offset.length
                 val turn = Quat.aligning(-Vec3.UP, Vec3.RIGHT * -side.sign, Vec3(side.sign * 0.10, 1.0, -0.02), Vec3.FORWARD)
                 val palm = palm(side).local
-                pose.reachHand(side, Frame(wrist + turn * palm.at, turn * palm.turn), Vec3(side.sign, -0.5, 0.0))
+                pose.reachHand(side, Frame(wrist + turn * palm.at, turn * palm.turn), if (near[side.ordinal]) Vec3(side.sign * 0.1, -1.0, -0.6) else Vec3(side.sign, -0.5, 0.0))
                 pose.open(side)
             }
         }
@@ -308,7 +329,7 @@ internal class Yield(private val seed: Long) {
                     val grip = spot - attitude * middle
                     return Frame(Vec3(grip.x, height(Vec2(grip.x, grip.z)) + weapon.lies, grip.z), attitude)
                 }
-                val spots = listOf(lying(BESIDE, 0.05, -8.0), lying(BESIDE, -0.15, -8.0), lying(0.0, 0.42, 80.0), lying(0.0, -0.45, 80.0), lying(-BESIDE, 0.0, 8.0))
+                val spots = listOf(lying(BESIDE, 0.05, -8.0), lying(BESIDE, -0.15, -8.0), lying(BESIDE, 0.38, -8.0), lying(-LEFT_BESIDE, 0.0, 8.0), lying(-LEFT_BESIDE, 0.38, 8.0), lying(0.0, 0.42, 80.0), lying(0.0, -0.45, 80.0))
                 return spots.firstOrNull { spot -> (0..4).none { i -> cover.any { it.shape.has((spot * mix(ends[0], ends[1], i / 4.0)).let { p -> Vec2(p.x, p.z) }) } } } ?: spots[0]
             }
 
@@ -352,16 +373,18 @@ internal class Yield(private val seed: Long) {
         private val barrel = gun?.let { lies -> GUN_SPOTS.map { home.inverse() * (lies.frame * (SOCKETS.getValue(lies.weapon).muzzle * it)) } }.orEmpty()
         private fun taken(x: Double, z: Double) = Vec3(x, 0.0, z).let { spot ->
             val at = (home * spot).let { Vec2(it.x, it.z) }
-            cover.any { it.shape.has(at) } || barrel.any { (it - spot).copy(y = 0.0).length < 0.10 }
+            cover.any { it.shape.has(at) } || abs(x) != ELBOW && barrel.any { (it - spot).copy(y = 0.0).length < 0.10 }
         }
 
         /** With no room behind him he first steps forward. */
-        private val ahead = listOf(0.0, 0.12, 0.24, 0.36).let { steps ->
-            steps.firstOrNull { step -> SEAT.none { (x, z) -> taken(x, z - step) } } ?: 0.0
+        private val ahead = (0..5).map { it * 0.1 }.let { steps ->
+            steps.firstOrNull { step -> (SEAT + BOOTS).none { (x, z) -> taken(x, z - step) } } ?: 0.0
         }
         private val rests = ((balls[0] + balls[1]) * 0.5).let { middle -> Side.entries.map { Vec3(it.sign * APART, 0.0, middle.z - ahead) } }
-        private val laid = (if (rng.next() < 0.5) Side.entries else Side.entries.reversed()).minBy { side -> LEG.count { (x, z) -> taken(side.sign * x, z - ahead) } }
-        private val away = -laid.sign
+        /** The leg he lays down. With no room on either side both knees stay up. */
+        private val laid = (if (rng.next() < 0.5) Side.entries else Side.entries.reversed()).let { sides -> sides.firstOrNull { side -> LEG.none { (x, z) -> taken(side.sign * x, z - ahead) } } }
+        private val leg = laid ?: Side.LEFT
+        private val away = -leg.sign
 
         /** His hips on the ground, behind his boots. */
         private val sits = Vec3(away * 0.02, 0.0, rests[0].z + SITS_BEHIND).let { it.copy(y = seat(it)) }
@@ -382,8 +405,9 @@ internal class Yield(private val seed: Long) {
         }
         private val aside = AT_EASE.copy().apply {
             for (side in Side.entries) {
-                bend(upperArm(side), flex = -8.0, aside = 34.0)
-                bend(forearm(side), flex = 30.0, twist = 10.0)
+                val near = near(side, home, cover)
+                bend(upperArm(side), flex = if (near) 10.0 else -8.0, aside = if (near) 8.0 else 34.0)
+                bend(forearm(side), flex = if (near) 60.0 else 30.0, twist = 10.0)
             }
         }
         private val behind = AT_EASE.copy().also { pose ->
@@ -397,9 +421,9 @@ internal class Yield(private val seed: Long) {
         }
 
         /** The leg that lies goes a little outward, on the heel of its boot. */
-        private val boot = turnY(-laid.sign * (OUTWARD + 12)) * turnX(62.0)
-        private val ankle = sitting.copy().frame(thigh(laid)).at.let { hip ->
-            val way = Vec3(laid.sign * StrictMath.sin(Math.toRadians(OUTWARD)), 0.0, -StrictMath.cos(Math.toRadians(OUTWARD)))
+        private val boot = turnY(-leg.sign * (OUTWARD + 12)) * turnX(62.0)
+        private val ankle = sitting.copy().frame(thigh(leg)).at.let { hip ->
+            val way = Vec3(leg.sign * StrictMath.sin(Math.toRadians(OUTWARD)), 0.0, -StrictMath.cos(Math.toRadians(OUTWARD)))
             (hip + way * LIES_AHEAD).let { at -> at.copy(y = HEEL.maxOf { ground(at + boot * it) - (boot * it).y }) }
         }
         private val still = moved(1.0, 1.0, 1.0)
@@ -441,12 +465,12 @@ internal class Yield(private val seed: Long) {
         }
 
         private fun lay(pose: Pose, share: Double) {
-            val was = pose.frame(foot(laid))
+            val was = pose.frame(foot(leg))
             val at = mix(was.at, ankle, share)
-            pose.reachAnkle(laid, at.copy(y = at.y + 0.03 * 4 * share * (1 - share)), mix(Vec3(laid.sign * 0.12, KNEE_RISES, -1.0).unit(), Vec3(laid.sign * 0.45, 1.0, -0.2).unit(), share))
-            pose[foot(laid)] = pose.frame(shin(laid)).turn.inverse() * slerp(was.turn, boot, share)
-            pose.clamp(foot(laid))
-            pose[toe(laid)] = slerp(pose[toe(laid)], Quat.IDENTITY, share)
+            pose.reachAnkle(leg, at.copy(y = at.y + 0.03 * 4 * share * (1 - share)), mix(Vec3(leg.sign * 0.12, KNEE_RISES, -1.0).unit(), Vec3(leg.sign * 0.45, 1.0, -0.2).unit(), share))
+            pose[foot(leg)] = pose.frame(shin(leg)).turn.inverse() * slerp(was.turn, boot, share)
+            pose.clamp(foot(leg))
+            pose[toe(leg)] = slerp(pose[toe(leg)], Quat.IDENTITY, share)
         }
 
         fun at(t: Double): Pose {
@@ -474,6 +498,7 @@ internal class Yield(private val seed: Long) {
     /** From standing with his hands up to what the living body shows. The gun comes up from the ground into his hands. */
     private class Again(private val last: FoeMoment, base: FoeMoment) {
         private val settle = Settle(last.pose, base.pose)
+        val lay = last.gun
 
         fun at(t: Double, base: FoeMoment): FoeMoment {
             val share = smooth(0.0, ARMS_AGAIN, t)
@@ -481,11 +506,48 @@ internal class Yield(private val seed: Long) {
             val pose = settle.at(share, base.pose)
             for (side in Side.entries) pose.arm(side, last.pose, base.pose, share)
             val gun = base.gun?.let { now ->
-                val lay = last.gun?.frame ?: now.frame
+                val lay = lay?.frame ?: now.frame
                 Carried(now.weapon, Frame(mix(lay.at, now.frame.at, share), slerp(lay.turn, now.frame.turn, share)))
             }
             return FoeMoment(pose, base.placement, gun)
         }
+    }
+}
+
+private fun near(side: Side, home: Frame, cover: List<Cover>) = listOf(0.35, 0.48, 0.6).any { x ->
+    val at = (home * Vec3(side.sign * x, 0.0, -0.05)).let { Vec2(it.x, it.z) }
+    cover.any { it.shape.has(at) }
+}
+
+/** A gun that falls out of his hands, goes on by up to [away] and comes to lie on its side. */
+private class Dropped(private val gun: Carried, private val turn: Quat, away: Vec3, height: (Vec2) -> Double) {
+    private val from = gun.frame
+    private val drift = away * ((from.at.y - height(Vec2(from.at.x, from.at.z))) / 0.7).coerceIn(0.0, 1.0)
+    private val low = height(Vec2(from.at.x + drift.x, from.at.z + drift.z)) + gun.weapon.lies
+    private val lands = sqrt(2 * max(0.0, from.at.y - low) / GRAVITY)
+
+    fun at(t: Double): Carried {
+        val u = if (lands > 0) min(1.0, t / lands) else 1.0
+        return Carried(gun.weapon, Frame((from.at + drift * u).copy(y = mix(from.at.y, low, u * u)), slerp(from.turn, turn, u)))
+    }
+}
+
+private val LIMBS = Side.entries.flatMap { listOf(Triple(thigh(it), shin(it), 0.10), Triple(shin(it), foot(it), 0.08), Triple(foot(it), toe(it), 0.08), Triple(upperArm(it), forearm(it), 0.07), Triple(forearm(it), hand(it), 0.09)) } +
+    listOf(Triple(Bone.PELVIS, Bone.CHEST, 0.19), Triple(Bone.CHEST, Bone.HEAD, 0.17))
+
+/** Metres of room between a gun on the ground and the man, seen from above. Below 0 he lies on it. */
+internal fun roomBeside(gun: Carried, man: FoeMoment): Double {
+    val sockets = SOCKETS.getValue(gun.weapon)
+    val back = sockets.butt ?: Vec3.ZERO
+    val spots = (0..8).map { gun.frame * mix(back, sockets.muzzle, it / 8.0) } + listOfNotNull(sockets.feed?.let { gun.frame * (it - Vec3.UP * 0.12) })
+    val body = solve(man.pose, man.placement)
+    return LIMBS.minOf { (one, two, thick) ->
+        val a = body[one].at
+        val way = (body[two].at - a).copy(y = 0.0)
+        spots.minOf { spot ->
+            val to = (spot - a).copy(y = 0.0)
+            (to - way * ((to dot way) / max(1e-9, way dot way)).coerceIn(0.0, 1.0)).length
+        } - thick
     }
 }
 

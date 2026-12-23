@@ -21,6 +21,8 @@ class Carried(val weapon: Weapon, val frame: Frame)
 /** One drawable moment of a foe. */
 class FoeMoment(val pose: Pose, val placement: Placement, val gun: Carried?)
 
+private const val WAYS = 8L
+
 /** Draws one foe from what the finished ticks of the world show. It only reads the world. */
 class FoeBody(val id: Long, private val seed: Long = 0) {
     private val walker = Walker(id, seed)
@@ -32,6 +34,9 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
     private var stance = Stance.STAND
     private var fall: Fall? = null
     private val yields = Yield(seed xor id)
+
+    /** He has left the world, and what he did last must not go on. */
+    private var gone = false
 
     /** The tick in which he died. Null when nobody saw it, and then he already lies still. */
     private var died: Long? = null
@@ -45,11 +50,14 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
         val again = known && world.tick == tick
         val foe = world.foe(id)
         if (foe == null) {
+            gone = true
             if (doing?.deed != Deed.TIED) return
+            gone = false
             yields.tie(world, if (known && (follows || again)) sample(1.0) else null, doing.place)
             tick = world.tick
             return
         }
+        gone = false
         tick = world.tick
         if (foe.hp <= 0) {
             if (fall == null) fall = fall(world, foe, doing, follows)
@@ -80,18 +88,24 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
             yields.observe(world, foe, null, ::base)
         }
         val kill = world.events.lastOrNull { it is Event.Kill && it.target == id } as Event.Kill?
-        val terrain = world.terrain
-        return Fall(
-            drawn(1.0).let { if (yields.lying(1.0) == null) it else FoeMoment(it.pose, it.placement, null) }, velocity, stance, kill?.let { Blow(it.from - it.at, it.head, it.cause) },
-            Yard(terrain::height, world.cover.toList(), world.size), seed xor id,
-        )
+        val yard = Yard(world.terrain::height, world.cover.toList(), world.size)
+        val blow = kill?.let { Blow(it.from - it.at, it.head, it.cause) }
+        val last = drawn(1.0)
+        yields.dies(world, last)
+        val gun = yields.rests() ?: return Fall(last, velocity, stance, blow, yard, seed xor id)
+        // The gun is out of his hands, so of a few ways to fall he takes the first that keeps clear of it.
+        val start = FoeMoment(last.pose, last.placement, null)
+        val ways = (0L until WAYS).asSequence().map { Fall(start, velocity, stance, blow, yard, (seed xor id) + it * 1009) }.map { it to roomBeside(gun, it.at(it.seconds)) }
+        return ways.firstOrNull { it.second > 0 }?.first ?: ways.maxBy { it.second }.first
     }
 
     private fun base(fraction: Double) = living.sample(fraction, walker.sample(fraction))
     private fun drawn(fraction: Double) = if (yields.shows) yields.sample(fraction) { base(fraction) } else base(fraction)
 
     /** A share of the way from the tick before to the last one. Null for a foe who was never in the world. */
-    fun sample(fraction: Double): FoeMoment? {
+    fun sample(fraction: Double): FoeMoment? = moment(if (gone) 1.0 else fraction)
+
+    private fun moment(fraction: Double): FoeMoment? {
         val fall = fall ?: return if (known || yields.shows) drawn(fraction) else null
         val lies = fall.at(died?.let { (tick - it + fraction) * DT } ?: fall.seconds)
         return yields.lying(fraction)?.let { FoeMoment(lies.pose, lies.placement, it) } ?: lies
