@@ -102,11 +102,12 @@ data class Scenario(
             zones.forEachIndexed { index, zone ->
                 if (!zone.shape.isSolid() || !zone.shape.fitsIn(map)) add("Zone #${index + 1} does not fit the map")
             }
+            val terrain = ZoneTerrain(zones)
             decks.forEachIndexed { index, deck ->
                 val label = "Deck #${index + 1}"
                 val problem = deck.problem(map)
                 if (problem != null) add("$label $problem")
-                else if (deck.corners.map(ZoneTerrain(zones)::height).distinct().size > 1) add("$label needs level ground below it")
+                else if (deck.corners.map(terrain::height).distinct().size > 1) add("$label needs level ground below it")
                 if (deck.solid) {
                     if (deck.covers(soldier)) add("Soldier starts inside deck #${index + 1}")
                     for (foe in foes) if (deck.covers(foe.pos)) add("Foe ${foe.id} starts inside deck #${index + 1}")

@@ -1,0 +1,8 @@
+falls at once 1, base
+  observe in the 94 ticks with a kill: ms p50 0.692 max 1.048; all other ticks max 2.232
+falls at once 1, after
+  observe in the 94 ticks with a kill: ms p50 0.486 max 0.799; all other ticks max 2.086
+falls at once 5, base
+  observe in the 21 ticks with a kill: ms p50 2.031 max 2.468; all other ticks max 0.754
+falls at once 5, after
+  observe in the 21 ticks with a kill: ms p50 2.008 max 2.259; all other ticks max 0.704

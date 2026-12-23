@@ -1,0 +1,117 @@
+package app.sherdil.watch
+
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.foe.FoeBody
+import app.sherdil.actors.hold.*
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.walk.Walker
+import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.FirstNight
+import app.sherdil.rules.*
+import com.sun.management.ThreadMXBean
+import java.lang.management.ManagementFactory
+import kotlin.math.ceil
+
+private val CLOCK = ManagementFactory.getThreadMXBean() as ThreadMXBean
+private val LEVEL = System.getenv("LEVEL")?.let(Difficulty::valueOf) ?: Difficulty.JAWAN
+
+/** He never shoots, and neither he nor the hut can fall, so that everybody is there at once. */
+private val CROWD = System.getenv("CROWD") != null
+private val HUT_LOSS = app.sherdil.firstnight.Night::class.java.getDeclaredField("hutLoss").also { it.isAccessible = true }
+private val PARTS = listOf("rules", "observe", "draw")
+
+/** What one tick of the real night costs: the rules, the bodies after the tick, and one drawn frame of every man in the world. */
+private class Night(seed: Long) {
+    val attempt = FirstNight.attempt(seed, Options(LEVEL))
+    val controls = nightPlayer(attempt, seed, waits = seed % 2 == 0L).iterator()
+    val cues = Cues()
+    val foes = LinkedHashMap<Long, FoeBody>()
+    val walker = Walker(attempt.world.soldier.id)
+    val recent = Recent(attempt.world.soldier.id)
+    val solved = Solved()
+    val palette = FloatArray(PALETTE_FLOATS)
+    var hash = 17L
+
+    private fun skin(pose: Pose, placement: Placement) {
+        solve(pose, placement, solved)
+        palette(solved, palette)
+        for (value in palette) hash = hash * 31 + value.toRawBits()
+    }
+
+    fun rules() {
+        val input = controls.next()
+        if (!CROWD) return attempt.step(input)
+        attempt.world.soldier.hp = 100.0
+        HUT_LOSS.set(app.sherdil.firstnight.Night.of(attempt.world), 0)
+        attempt.step(input.copy(holdFire = true))
+    }
+
+    fun observe() {
+        val world = attempt.world
+        cues.observe(world)
+        recent.observe(world)
+        walker.observe(world, recent)
+        for (foe in world.foes) foes.getOrPut(foe.id) { FoeBody(foe.id) }
+        for ((id: Long, body: FoeBody) in foes.entries) body.observe(world, cues[id])
+    }
+
+    fun draw() {
+        val world = attempt.world
+        val body = world.soldier
+        val man = walker.sample(0.5)
+        val weapon = body.gun?.weapon
+        if (weapon == null) skin(man.pose, man.placement) else {
+            val aim = recent.aim(0.5)!!
+            val held = hold(
+                weapon, man.pose, if (body.stance == Stance.STAND) 0.0 else 1.0, aim.pitch,
+                bearing = Math.IEEEremainder(aim.heading - Math.toDegrees(man.placement.heading) - man.pose.hips, 360.0),
+                raised = recent.raised(0.5), dip = recent.dip(0.5), kick = recent.kick(0.5), front = recent.front(world, man.placement),
+            )
+            val hands = recent.hands(held.pouch, 0.5)
+            skin((if (hands == null) held else held.with(weapon, hands)).pose, man.placement)
+        }
+        for (foe in foes.values) foe.sample(0.5)?.let { skin(it.pose, it.placement) }
+    }
+}
+
+private class Tick(val living: Int, val fallen: Int, val times: LongArray)
+
+fun main() {
+    val seeds = System.getenv("SEEDS")?.split(",")?.map { it.toLong() } ?: listOf(1L, 2L)
+    val passes = System.getenv("PASSES")?.toInt() ?: 3
+    val ticks = ArrayList<Tick>()
+    for (seed in seeds) {
+        val mine = ArrayList<Tick>()
+        var hash = 0L
+        for (pass in 0 until passes) {
+            val night = Night(seed)
+            val world = night.attempt.world
+            var tick = 0
+            while (world.status == Status.PLAYING && night.controls.hasNext() && tick < 30 * 900) {
+                val times = LongArray(3)
+                listOf(night::rules, night::observe, night::draw).forEachIndexed { part, run ->
+                    val from = CLOCK.currentThreadCpuTime
+                    run()
+                    times[part] = CLOCK.currentThreadCpuTime - from
+                }
+                val living = world.foes.count { it.hp > 0 }
+                if (pass == 0) mine += Tick(living, night.foes.size - living, times)
+                else for (part in 0..2) mine[tick].times[part] = minOf(mine[tick].times[part], times[part])
+                tick++
+                if (System.getenv("STUCK") != null && tick % 1800 == 0) println("tick $tick step ${FirstNight.stepOf(world)} at ${world.soldier.pos} " + world.foes.filter { it.hp > 0 }.joinToString { "${it.id} ${it.kind} ${it.pos} hp ${it.hp.toInt()} ${it.stance} tied ${it.surrendered}" })
+            }
+            hash = night.hash * 31 + world.fingerprint().hashCode()
+            if (pass == 0) println("seed $seed ${world.status} step ${FirstNight.stepOf(world)} soldier ${world.soldier.hp.toInt()} after $tick ticks, most living foes ${mine.maxOf { it.living }}, zones ${world.zones.size}, bits ${"%016x".format(hash)}")
+        }
+        ticks += mine
+    }
+    fun line(name: String, of: List<Tick>) {
+        if (of.isEmpty()) return
+        fun at(share: Double, value: (Tick) -> Long) = of.map(value).sorted()[ceil(of.size * share).toInt().coerceAtLeast(1) - 1] / 1e6
+        val text = PARTS.indices.joinToString(" | ") { part -> "${PARTS[part]} %.3f %.3f".format(at(.5) { it.times[part] }, at(.99) { it.times[part] }) }
+        println("%-18s %6d ticks | $text | tick and one frame %.3f %.3f max %.3f".format(name, of.size, at(.5) { it.times.sum() }, at(.99) { it.times.sum() }, at(1.0) { it.times.sum() }))
+    }
+    println("milliseconds, the middle and the 99th of 100")
+    for ((from, to) in listOf(0 to 4, 5 to 9, 10 to 13, 14 to 16, 17 to 18, 19 to 19, 20 to 40)) line("$from to $to living", ticks.filter { it.living in from..to })
+    line("all", ticks)
+}

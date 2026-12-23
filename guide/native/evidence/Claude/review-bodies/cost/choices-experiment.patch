@@ -1,0 +1,120 @@
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Low.kt	2026-12-23 04:39:00.668341993 +0000
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Low.kt	2026-12-23 04:39:00.727206881 +0000
+@@ -6,6 +6,7 @@
+ import app.sherdil.actors.hold.hold
+ import app.sherdil.actors.hold.smooth
+ import app.sherdil.actors.rig.Bone
++import app.sherdil.actors.rig.Far
+ import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Pose
+ import app.sherdil.actors.rig.Side
+@@ -23,6 +24,7 @@
+ 
+ /** The common hold, but a pistol comes up slowly here too. Raised goes from 0 to 1. */
+ internal fun low(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double): Hold {
++    Far.low = !Far.thumbs && Far.laid.size == 3 && weapon == Weapon.PISTOL && raised < 1.0
+     val held = hold(weapon, legs, crouch, pitch, bearing, raised)
+     if (weapon != Weapon.PISTOL || raised >= 1.0) return held
+     val sockets = SOCKETS.getValue(weapon)
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt	2026-12-23 04:39:00.629415444 +0000
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt	2026-12-23 04:39:00.734785996 +0000
+@@ -2,6 +2,7 @@
+ 
+ import app.sherdil.actors.rig.Bone
+ import app.sherdil.actors.rig.Digit
++import app.sherdil.actors.rig.Far
+ import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Miss
+ import app.sherdil.actors.rig.Pose
+@@ -175,10 +176,15 @@
+     // Ducked, his arms are too short to hold it before his eye, so it comes to his chest there too.
+     val near = 1 - (1 - dip) * (1 - legs.ducked)
+     val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear) + aim * (PISTOL_IN * near + Vec3(0.0, 0.0, kick.back / 2)), aim * turnX(PISTOL_UP * near + kick.up))
+-    val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(0.6, -1.0, 0.0))
+-    val left = pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.6, -1.0, 0.0))
+     CLOSED.on(pose)
+     COVER.on(pose)
++    if (Far.low) {
++        pose.layThumb(Side.RIGHT, Vec3.UP, Vec3.FORWARD)
++        pose.layThumb(Side.LEFT, Vec3.UP, Vec3.FORWARD)
++        return Hold(pose, gun, Miss(0.0, 0.0), Miss(0.0, 0.0))
++    }
++    val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(0.6, -1.0, 0.0))
++    val left = pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.6, -1.0, 0.0))
+     // The right thumb goes round the back of the grip and then ahead. The left one lies along the frame below it.
+     pose.layThumb(Side.RIGHT, aim * Vec3(-1.0, 0.0, -0.3), aim * Vec3(-0.1, -0.4, -1.0))
+     pose.layThumb(Side.LEFT, aim * Vec3(-0.15, -0.4, -1.0), aim * Vec3(0.0, 0.0, -1.0))
+@@ -290,6 +296,8 @@
+ 
+ /** Points the root of a thumb one way and the rest of it another, as far as the joints turn. */
+ private fun Pose.layThumb(side: Side, root: Vec3, rest: Vec3 = root) {
++    val key = Pair(side, rest !== root)
++    if (!Far.thumbs) Far.laid[key]?.let { for (n in 1..3) this[knuckle(side, Digit.THUMB, n)] = it[n - 1]; return }
+     var above = turn(hand(side))
+     for (number in 1..3) {
+         val bone = knuckle(side, Digit.THUMB, number)
+@@ -299,4 +307,5 @@
+         clamp(bone)
+         above *= this[bone]
+     }
++    if (key !in Far.laid) Far.laid[key] = Array(3) { this[knuckle(side, Digit.THUMB, it + 1)] }
+ }
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Look.kt	2026-12-23 04:39:00.633367528 +0000
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Look.kt	2026-12-23 04:39:00.730926878 +0000
+@@ -21,7 +21,6 @@
+  */
+ private val CROOKED = Vec3(0.15, 0.06, 0.03)
+ private const val BEND = 0.02
+-private const val STEPS = 4
+ private const val SWEEPS = 12
+ 
+ /**
+@@ -60,7 +59,7 @@
+     val slopes = DoubleArray(30)
+     val stiffness = DoubleArray(6)
+     val change = DoubleArray(6)
+-    repeat(STEPS) {
++    repeat(app.sherdil.actors.rig.Far.steps) {
+         val neck = chest * Frame(Bone.NECK.offset, neck())
+         val head = head()
+         miss(neck, head, now, 0)
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Reach.kt	2026-12-23 04:39:00.672073865 +0000
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Reach.kt	2026-12-23 04:39:00.705134213 +0000
+@@ -49,6 +49,17 @@
+     return turnZ(((lift - 30) / 3).coerceIn(0.0, 40.0) * side.sign) * turnY(15 * max(0.0, -arm.z) * side.sign)
+ }
+ 
++/** An experiment: what a man far away may leave out. */
++object Far {
++    @JvmField var rounds = 8
++    @JvmField var steps = 4
++    /** Thumbs of the first man for every gun and hand, for this experiment only. */
++    @JvmField val laid = HashMap<Any, Array<Quat>>()
++    @JvmField var thumbs = true
++    @JvmField var low = false
++    @JvmField var fit = true
++}
++
+ /**
+  * Brings the palm to a handle: its grip frame lands on [grip]. The forearm takes the roll and the wrist takes the rest.
+  * Where the wrist cannot bend that far the arm shifts to keep the palm on the handle and lets the angle go. It does not always succeed,
+@@ -62,7 +73,7 @@
+     var sought = wanted
+     var way = pole
+     var gap = 0.0
+-    for (round in 1..8) {
++    for (round in 1..Far.rounds) {
+         // The shoulder settles once. After that only the last centimetres are left to the arm.
+         val lower = arm(chest, side, grip.at - sought * palm.at, way, settle = round == 1)
+         // The elbow keeps to the side it chose first, or it would lead the wrist a dance.
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Legs.kt	2026-12-23 04:39:00.653654345 +0000
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Legs.kt	2026-12-23 04:39:00.693903950 +0000
+@@ -423,7 +423,7 @@
+         return true
+     }
+ 
+-    private fun Plan.misses(side: Side, most: Double = 0.002) = missOf(this, side) > most
++    private fun Plan.misses(side: Side, most: Double = 0.002) = app.sherdil.actors.rig.Far.fit && missOf(this, side) > most
+ 
+     /** A boot meets the ground no sooner, and leaves it no later, than its leg can reach. */
+     private fun meet(leg: Leg, now: Plan, next: Plan, last: Plan): Plan {
