@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Action
 import app.sherdil.rules.Event
 import app.sherdil.rules.EventKey
@@ -47,10 +48,10 @@ class Recent(private val who: Long) {
     fun hands(fraction: Double = 1.0): Handling? = work.at(fraction)
 
     /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
-    fun contact(at: (ContactName) -> Point): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
+    fun contact(at: (ContactName) -> Vec3): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
 
     /** The pouch is where he takes the next magazine, round or belt from, measured from the gun in his hand. */
-    fun observe(world: World, pouch: Point) {
+    fun observe(world: World, pouch: Vec3) {
         check(world.tick >= tick) { "Tick ${world.tick} comes before tick $tick. A new run needs a new Recent" }
         if (world.tick == tick) return
         tick = world.tick
@@ -71,7 +72,7 @@ class Recent(private val who: Long) {
     }
 
     /** ReloadDone comes only with the last shell, so every rise in the rounds of the gun he is reloading counts. */
-    private fun feel(soldier: Soldier, pouch: Point) {
+    private fun feel(soldier: Soldier, pouch: Vec3) {
         val gun = soldier.gun
         contact = if (gun != null && gun.serial == loadingGun && gun.rounds > roundsBefore) contactOf(gun.weapon) else null
         work.advance(soldier, wasLoading = gun != null && gun.serial == loadingGun, seated = contact != null, pouch)

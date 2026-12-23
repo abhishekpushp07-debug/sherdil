@@ -13,11 +13,11 @@ range figure8 2 8a1d4f76d4f4e0ec
 range figure8 3 c52fbe3978726850
 range figure8 4 3e90267073c73c33
 range figure8 5 b8dc1c0ca91608b6
-range hide 1 31a2ae5bd7d14f2e
-range hide 2 0737c074c91399b2
-range hide 3 2ab8d400691887f2
-range hide 4 31f31ccc21c76bce
-range hide 5 8abcf02fdcee2896
+range hide 1 595bb52c1f846882
+range hide 2 1154123465144566
+range hide 3 d155ce79548a3126
+range hide 4 4ca0d3ac73bc66e2
+range hide 5 0c70b5e5380e1b8a
 sight idle 1 9cfb3e1238e9e4f8
 sight idle 2 bab6651ed360b2d3
 sight idle 3 cc81f9afedcc5d77

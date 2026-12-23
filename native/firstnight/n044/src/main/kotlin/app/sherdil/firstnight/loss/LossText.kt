@@ -47,7 +47,7 @@ private val Cause.words get() = when (this) {
 
 private val Reason.advice get() = when (this) {
     Reason.BLAST -> Words("Dhamaka paas tha: door raho.", "धमाका पास था: दूर रहो।", "Blast too close: keep away.")
-    Reason.EXPOSED_SIDE -> Words("Bagal khuli thi: aad badlo.", "बगल खुली थी: आड़ बदलो।", "Side exposed: shift cover.")
+    Reason.EXPOSED_SIDE -> Words("Aad ke bahar se goli: hato.", "आड़ के बाहर से गोली: हटो।", "Shot past your cover: move.")
     Reason.RELOADING_IN_THE_OPEN -> Words("Khule mein reload: aad lo.", "खुले में रीलोड: आड़ लो।", "Reload in the open: use cover.")
     Reason.OPEN_GROUND -> Words("Khule mein the: aad pakdo.", "खुले में थे: आड़ पकड़ो।", "In the open: get to cover.")
 }

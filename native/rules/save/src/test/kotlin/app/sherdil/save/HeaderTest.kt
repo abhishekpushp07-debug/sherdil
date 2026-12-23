@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class HeaderTest {
     private val saved = records().save(played(ticks = 12, Options(Difficulty.COMMANDO)), attempt = 41, step = 3)
@@ -88,6 +89,7 @@ class HeaderTest {
             it.soldier.vest = Armour(ArmourLevel.ONE, left = 500.0)
             it.foes[0].helmet = Armour(ArmourLevel.TWO, left = 500.0)
             it.addItem("vest2", Vec2(1.0, 1.0), left = 500.0)
+            it.items.last().held = true
             it.soldier.bag += listOf(Stack("bandage", 9), Stack("no longer in the game", 1), Stack("frag", 2))
         }
         fun saved(rules: Int) = records(rules).write(bypass(world))
@@ -97,6 +99,7 @@ class HeaderTest {
         assertEquals(120.0, opened.soldier.vest?.left)
         assertEquals(150.0, opened.foes[0].helmet?.left)
         assertEquals(170.0, opened.items.last().left)
+        assertTrue(opened.items.last().held)
         assertEquals(listOf("bandage" to 5, "frag" to 2), opened.soldier.bag.map { it.itemId to it.count })
         assertSameWorld(opened, records().opened(records().save(opened)).world)
     }

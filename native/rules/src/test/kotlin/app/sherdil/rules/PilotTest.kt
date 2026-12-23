@@ -88,6 +88,7 @@ class PilotTest {
             "Soldier has no heading" to { it.soldier.heading = Double.NaN },
             "Item 3 is outside the map" to { it.items[0].pos = Vec2(1.0, 121.0) },
             "Item 3 has a negative count" to { it.items[0].count = -1 },
+            "Item 11 is a bandage and holds a gun of another kind" to { it.addItem("bandage", Vec2(1.0, 1.0), gun = it.newGun(Weapon.AK)) },
             "Cover 2 has impossible health" to { it.cover[1].hp = -1.0 },
             "Civilian 90 is outside the map" to { it.civilians += Civilian(90, Vec2(-1.0, 1.0)) },
             "Id 5 is used twice" to { it.civilians += Civilian(5, Vec2(1.0, 1.0)) },
