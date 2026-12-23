@@ -32,6 +32,11 @@ internal class Rasad : Chapter {
     val ledgeShot get() = step == 1 && (phaseTicks == 29 || phaseTicks > 0 && phaseTicks % 150 == 0)
     var ledgeDamage = 0
         private set
+    private val grenade = LedgeGrenade()
+    val grenadeX get() = grenade.x
+    val grenadeY get() = grenade.north
+    val grenadeIn get() = if (step == 1) grenade.remaining else 0
+    val grenadeImpact get() = step == 1 && grenade.impact
     private var living = COLUMN_SIZE
     private var lead = -2.0
     private var caches = 0
@@ -91,6 +96,8 @@ internal class Rasad : Chapter {
             surrendered && phaseTicks < 105 -> "Commander surrendered. Route card recovered."
             step == 3 && work in 14..45 -> "Counterfire on the ledge. Hold Low."
             fuse > 0 -> "Fuse lit. Leave the blast ring."
+            step == 1 && phaseTicks % 150 in 138..149 -> "Incoming from the ledge. Get low."
+            grenadeIn > 0 -> "Throw from the east ledge. Clear the marked ring."
             step == 2 && repelled && fordTicks - retreatAt < 44 -> "They broke. Hold your fire."
             step == 2 && belt == 0 -> "Belt empty. Stay behind the bank."
             step == 2 && rushing && !repelled -> "Rush across the water. Fire now."
@@ -115,9 +122,11 @@ internal class Rasad : Chapter {
         get() = when {
             result != Result.LIVE -> 0f
             step == 3 && work in 14..45 -> (work - 13) / 32f
-            fuse > 0 -> 1f - fuse.toFloat() / FUSE_TIME
+            fuse > 0 -> maxOf(1f - fuse.toFloat() / FUSE_TIME, grenade.risk)
             step == 2 && rushing && !repelled -> (waveTick - WAVE_WARN).toFloat() / (WAVE_HIT - WAVE_WARN)
-            (step == 1 || step == 3) && volleyWarning -> (phaseTicks % 150 - 105) / 45f
+            (step == 1 || step == 3) && volleyWarning -> maxOf((phaseTicks % 150 - 105) / 45f,
+                if (step == 1) grenade.risk else 0f)
+            grenadeIn > 0 -> grenade.risk
             else -> 0f
         }
 
@@ -172,7 +181,13 @@ internal class Rasad : Chapter {
                 advanceColumn(29.0, spacing = -1.4)
                 if (muleY(living - 1) >= 16.0) next()
             }
-            1 -> clearSlide(act)
+            1 -> {
+                // Give the rifle and the throw separate impact beats even if the player hesitates on the apron.
+                val impactPhase = (phaseTicks + LedgeGrenade.WARNING_TICKS) % 150
+                val canThrow = phaseTicks >= 108 && fuse == 0 && impactPhase in 10..140
+                hp -= grenade.tick(canThrow, x, y, input.low)
+                clearSlide(act)
+            }
             2 -> defendFord(input, act)
             3 -> {
                 work = if (act && near(9.0, 85.0, 3.0)) work + 1 else 0
@@ -361,9 +376,11 @@ internal class Rasad : Chapter {
         if (caches and 2 == 0) out.put(Feature.CACHE, 10.0, 77.0)
         if (!charge) out.put(Feature.LOOT, -8.0, 32.0)
         if (step <= 1) Rockslide.scene(slideTick, out) else Rockslide.cliff(out)
+        LedgeGrenade.cover(out)
         if (step == 1) {
             out.elevated(Feature.GUARD, 9.0, 44.0, 1.0, Rockslide.LEDGE, .0)
             if (fuse > 0) out.put(Feature.DANGER, 0.0, 39.0, BLAST_RADIUS)
+            grenade.scene(out)
         }
         if (blast > 0) out.put(Feature.BLAST, 0.0, 39.0, 2.6)
         out.put(Feature.WALL, -7.0, 58.0)

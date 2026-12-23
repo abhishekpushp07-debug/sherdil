@@ -1,5 +1,12 @@
 package app.sherdil.game.expedition
 
+import app.sherdil.game.campaign.Baaz
+import app.sherdil.game.campaign.BridgePiece
+import app.sherdil.game.campaign.LedgeGrenade
+import app.sherdil.game.campaign.ROPE_NORTH
+import app.sherdil.game.campaign.bridgePiece
+import app.sherdil.game.campaign.forEachBridgePart
+import app.sherdil.game.campaign.thrownTransform
 import app.sherdil.game.campaign.ChapterRun
 import app.sherdil.game.campaign.EscortClip
 import app.sherdil.game.campaign.EscortGait
@@ -98,8 +105,17 @@ internal class RouteLayer(
     private val matrix = FloatArray(16).apply { this[15] = 1f }
     private val airborne = FloatArray(16)
     private var movingRocks: Pool? = null
+    private var ridge = false
+    private val crossing = arrayOfNulls<Pool>(BridgePiece.entries.size)
 
     override fun elevated(kind: Feature, x: Double, y: Double, scale: Double, lift: Double, roll: Double) {
+        if (kind == Feature.THROWN) {
+            if (y < rearCull || y - north > 75.0) return
+            val pool = pools[kind.ordinal] ?: Pool(checkNotNull(routeProp(kind))).also { pools[kind.ordinal] = it }
+            thrownTransform(airborne, x, y, scale, lift, roll)
+            engine.transformManager.setTransform(pool.next(), airborne)
+            return
+        }
         if (kind != Feature.ROCK || lift == .0 && roll == .0) return put(kind, x, y, scale)
         if (y < rearCull || y - north > 75.0) return
         val pool = movingRocks ?: Pool(airborneRock()).also { movingRocks = it }
@@ -117,7 +133,8 @@ internal class RouteLayer(
         val index = if (kind == Feature.MULE) columnIndex++ else 0
         val ahead = y - north
         if (y < rearCull || ahead > 75.0 || abs(x - east) > 34.0 + maxOf(0.0, ahead)) return
-        if (kind == Feature.ROCK && abs(x - east) < 1.7 * scale && ahead in -3.0..(.35 * scale)) return
+        if (ridge && kind == Feature.BRIDGE) return
+        if (kind == Feature.ROCK && !LedgeGrenade.isCoverRock(x, y) && abs(x - east) < 1.7 * scale && ahead in -3.0..(.35 * scale)) return
         // Cut away an occluding roof or canopy when the soldier goes behind it.
         if (ahead in -7.0..0.0 && abs(x - east) < 2.7 * scale &&
             (kind == Feature.HOUSE || kind == Feature.TREE || kind == Feature.SCHOOL)) return
@@ -149,7 +166,15 @@ internal class RouteLayer(
         east = chapter.x
         north = chapter.y
         rearCull = run.lens.rearCull
+        ridge = chapter is Baaz
         chapter.scene(this)
+        if (chapter is Baaz && ROPE_NORTH >= rearCull && ROPE_NORTH - north <= 75.0) {
+            forEachBridgePart(chapter.bridgeTick, airborne) { part ->
+                val pool = crossing[part.ordinal] ?: Pool(bridgePiece(part)).also { crossing[part.ordinal] = it }
+                engine.transformManager.setTransform(pool.next(), airborne)
+            }
+        }
+        if (ridge) for (pool in crossing) pool?.end()
         routeDressing(run.operation, run.lens.dressingNorth, this, north)
         for (pool in pools) pool?.end()
         movingRocks?.end()

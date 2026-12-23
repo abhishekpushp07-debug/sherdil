@@ -18,6 +18,7 @@ private val props by lazy {
             Feature.SCHOOL -> PropMesh().apply { building(true) }.batch()
             Feature.TRUCK -> PropMesh().apply { truck() }.batch()
             Feature.TREE -> PropMesh().apply { tree() }.batch()
+            Feature.THROWN -> PropMesh().apply { thrown() }.batch()
             Feature.ROCK -> PropMesh().apply { rock() }.batch()
             Feature.WALL -> PropMesh().apply {
                 shadow(2.25, .58)
@@ -528,4 +529,26 @@ private fun PropMesh.muzzle() {
         shaft(tip, Point(.19 * cos(a), 1.06 + .19 * sin(a), -1.31), .054, .0, Ink(0xffac43), 4)
     }
     shaft(Point(.0, 1.09, -2.3), Point(.0, 1.13, -4.9), .021, .008, light, 4)
+}
+
+/** A small tumbling silhouette. The position supplied by the ledge is its centre
+ * in world space, so no part of a contact shadow should rotate through the air. */
+internal fun thrownTransform(matrix: FloatArray, x: Double, y: Double, scale: Double, lift: Double, roll: Double) {
+    matrix.fill(0f)
+    matrix[0] = (scale * cos(roll)).toFloat()
+    matrix[1] = (scale * sin(roll)).toFloat()
+    matrix[4] = -matrix[1]
+    matrix[5] = matrix[0]
+    matrix[10] = scale.toFloat()
+    matrix[12] = (80 + x).toFloat()
+    matrix[13] = lift.toFloat()
+    matrix[14] = (430 - y).toFloat()
+    matrix[15] = 1f
+}
+
+private fun PropMesh.thrown() {
+    oval(Point(.0, -.04, .0), Point(.36, .43, .36), Ink(0x414633), 8, 5)
+    shaft(Point(.0, .29, .0), Point(.0, .46, .0), .21, .18, iron)
+    shaft(Point(.0, .15, .0), Point(.0, .215, .0), .342, .311, Ink(0xe3a058), 8)
+    box(.16, .46, .0, .56, .072, .12, Ink(0x92918a))
 }

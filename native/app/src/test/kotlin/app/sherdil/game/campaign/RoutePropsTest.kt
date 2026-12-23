@@ -7,7 +7,7 @@ import org.junit.Test
 class RoutePropsTest {
     private val overlays = setOf(
         Feature.GUARD, Feature.SNIPER, Feature.GLINT, Feature.BLAST,
-        Feature.DANGER, Feature.SAFE, Feature.SIGNAL, Feature.TRACK,
+        Feature.DANGER, Feature.SAFE, Feature.SIGNAL, Feature.TRACK, Feature.LANDING,
     )
 
     @Test fun everyPhysicalPropHasAReusableValidFilamentBatch() {
@@ -45,7 +45,16 @@ class RoutePropsTest {
                 val v = vertices.short.toInt() and 0xffff
                 assertTrue(if (material == 100) u != 0 || v != 0 else u == 0 && v == 0)
             }
-            assertTrue("$kind has a contact shadow", shadow)
+            if (kind == Feature.THROWN) {
+                assertFalse("The projectile cannot drag a contact disc into the air", shadow)
+                val matrix = FloatArray(16) { 42f }
+                thrownTransform(matrix, 7.5, 42.0, .26, 4.2, 2.4)
+                assertEquals(87.5f, matrix[12], 1e-5f)
+                assertEquals(4.2f, matrix[13], 1e-5f)
+                assertEquals(388f, matrix[14], 1e-5f)
+                assertEquals(.26f * .26f, matrix[0]*matrix[5] - matrix[1]*matrix[4], 1e-6f)
+                assertEquals(1f, matrix[15], .0f)
+            } else assertTrue("$kind has a contact shadow", shadow)
         }
     }
 
