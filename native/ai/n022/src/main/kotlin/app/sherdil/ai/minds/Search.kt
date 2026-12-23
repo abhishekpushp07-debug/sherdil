@@ -100,6 +100,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
             return
         }
         val walk = if (inUse(world, foe, point)) Walk.STUCK else walker(world, foe, point, SEARCH_SPEED)
+        if (foe.velocity.length > 0.0) mind.way = foe.velocity
         if (walk == Walk.WALKING) return
         // Only now does he need the other places. On the way each new sound would change them all.
         if (points.isEmpty()) mind.state = state.copy(points = searchPoints(world, state.lastKnown, setOff))

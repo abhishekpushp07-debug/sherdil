@@ -40,6 +40,7 @@ private fun SaveWriter.mind(mind: Mind) {
     flag(mind.covers)
     int(mind.still)
     flag(mind.runs)
+    optional(mind.way) { point(it) }
     optional(mind.guard) { double(it) }
     double(mind.look)
     int(mind.looked)
@@ -80,6 +81,7 @@ private fun SaveReader.mind() = Mind().also {
     it.covers = flag()
     it.still = int()
     it.runs = flag()
+    it.way = optional { point() }
     it.guard = optional { double() }
     it.look = double()
     it.looked = int()

@@ -35,6 +35,7 @@ class MindsCodecTest {
         it.covers = true
         it.still = 8
         it.runs = true
+        it.way = Vec2(1.5, -0.5)
         it.guard = 2.25
         it.look = -1.25
         it.looked = 13

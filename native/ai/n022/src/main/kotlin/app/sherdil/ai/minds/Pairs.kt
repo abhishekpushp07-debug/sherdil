@@ -171,14 +171,14 @@ private val Mind.goal get() = (state as? State.Alert)?.takeIf { !covers }?.let {
 
 /** Another searcher walks the same way right in front of him, so he lets that man go ahead. */
 internal fun queues(world: World, foe: Foe, to: Vec2): Boolean {
-    val way = to - foe.pos
     val minds = Minds.of(world)
+    val way = minds[foe].way ?: (to - foe.pos)
     return world.foes.any {
         val gap = it.pos - foe.pos
         val his = minds[it]
         if (it === foe || gap.length >= WAIT_METRES || gap.x * way.x + gap.y * way.y <= 0.0) false
         else {
-            val goes = his.goal?.let { goal -> goal - it.pos } ?: it.velocity
+            val goes = his.way ?: his.goal?.let { goal -> goal - it.pos } ?: it.velocity
             val along = goes.x * way.x + goes.y * way.y
             // Of two who stand and would wait for each other the one with the lower number goes.
             along > 0.0 && (it.velocity != AT_REST || it.id < foe.id) && world.near(it)

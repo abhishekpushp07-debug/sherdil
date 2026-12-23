@@ -82,6 +82,12 @@ class Mind {
     internal var still = 0
     internal var runs = false
 
+    /**
+     * How he last walked towards the place he searches now. A way round a wall can lead away from the place first, so
+     * only this tells who walks in front of whom.
+     */
+    internal var way: Vec2? = null
+
     /** Where he looks while he walks backwards, and null when he looks where he walks. */
     internal var guard: Double? = null
 
@@ -121,6 +127,7 @@ class Mind {
         covers = false
         still = 0
         runs = false
+        way = null
         looked = 0
     }
 
@@ -152,6 +159,7 @@ class Mind {
     /** He sets off for another place of his search. */
     internal fun next(place: Int) {
         point = place
+        way = null
         looked = 0
         there = false
     }
@@ -189,6 +197,7 @@ class Mind {
         it.covers = covers
         it.still = still
         it.runs = runs
+        it.way = way
         it.guard = guard
         it.look = look
         it.looked = looked
@@ -219,6 +228,7 @@ class Mind {
         add(covers)
         add(still)
         add(runs)
+        addOptional(way) { add(it) }
         addOptional(guard) { add(it) }
         add(look)
         add(looked)

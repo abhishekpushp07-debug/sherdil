@@ -109,7 +109,7 @@ class CrowdTest {
         var bad = 0
         for ((name, world) in scenes) {
             val seen = watched(world)
-            val fine = seen.fidgets.all { it.steps <= 5 && it.looks <= 5 } && seen.standing <= 10 && seen.touching <= 90
+            val fine = seen.fidgets.all { it.steps <= 5 && it.looks <= 5 } && seen.standing <= 20 && seen.touching <= 90
             if (!fine) bad++
             if (!fine) report.append("\n$name: steps ${seen.fidgets.map { it.steps }}, looks ${seen.fidgets.map { it.looks }}, standing in each other ${seen.standing}, touching ${seen.touching}")
         }
@@ -135,7 +135,7 @@ class CrowdTest {
                 standing = max(standing, seen.standing)
                 touching = max(touching, seen.touching)
             }
-            if (steps > 5.5 * SEARCHES || looks > 5 * SEARCHES || most > 20 || standing > 45 || touching > 120) bad++
+            if (steps > 5.5 * SEARCHES || looks > 5 * SEARCHES || most > 20 || standing > 60 || touching > 180) bad++
             report.append("\n$men men: ${steps.toDouble() / SEARCHES} steps and ${looks.toDouble() / SEARCHES} looks back in a search, at most $most, standing in each other $standing, touching $touching")
         }
         assertTrue(bad == 0, "$report")

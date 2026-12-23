@@ -4,6 +4,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Player
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
@@ -315,5 +316,36 @@ class PairTest {
             world.foes[1].pos.y < world.foes[3].pos.y - 0.7
         }
         assertTrue(passed, "They stand at ${world.foes.map { it.pos }}")
+    }
+
+    @Test
+    fun `Pair · on a way round a wall, away from the place at first, the man behind waits`() {
+        // Like a path finder: along the wall, round its end and only then to the place.
+        val rules = Rules.BASE.withMinds { world, foe, to, speed ->
+            walkTo(world, foe, if (foe.pos.x < 69.0 && foe.pos.y < 39.0) Vec2(70.0, 38.0) else if (foe.pos.y < 42.0) Vec2(70.0, 43.0) else to, speed)
+        }
+        // Two leaders side by side, and their second men behind them.
+        val world = alarmed(Vec2(50.0, 38.0), Vec2(50.6, 38.0), Vec2(47.0, 38.0), Vec2(47.0, 36.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(20.0, 40.0, 48.0, 0.4))
+        for ((leader, second) in listOf(0 to 2, 1 to 3)) {
+            world.minds[leader].partner = world.foes[second].id
+            world.minds[second].partner = world.foes[leader].id
+            world.minds[second].covers = true
+        }
+        val touching = (1..600).count {
+            world.play(rules = rules)
+            distance(world.foes[0].pos, world.foes[1].pos) < 0.7
+        }
+        assertTrue(touching <= 45, "They walk in each other for $touching ticks")
+        assertTrue(world.foes.take(2).all { it.pos.y > 41.0 }, "They do not get round the wall")
+    }
+
+    @Test
+    fun `Pair · the second man runs only when he is more than 6 m behind`() {
+        for ((metres, runs) in listOf(5.9 to false, 6.3 to true)) {
+            val world = alarmed(Vec2(50.0, 30.0), Vec2(50.0, 30.0 - metres))
+            world.play(40)
+            assertEquals(runs, world.mind(world.second).runs, "$metres m")
+        }
     }
 }
