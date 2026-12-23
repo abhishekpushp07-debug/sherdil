@@ -10,6 +10,9 @@ import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import kotlin.math.abs
+import app.sherdil.rules.Stance
+import kotlin.math.PI
+import kotlin.test.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -69,6 +72,14 @@ class SlopeTest {
         hold(20.0, every(listOf(Gait.RUN, Gait.SPRINT), listOf(up(0.3), down(0.3), down(0.5), ridge(0.3))) { it.speed(true, BOOTS) })
         // The steepest sprint is not good yet, and this keeps it from getting worse.
         hold(40.0, every(listOf(Gait.SPRINT), listOf(up(0.5))) { it.speed(true, BOOTS) })
+    }
+
+    @Test fun `he crouches on a hill with both boots down whichever way he faces`() {
+        for (rise in listOf(0.1, 0.25, 0.4, 0.5)) for (bearing in 0 until 360 step 45) {
+            val turn = bearing * PI / 180
+            val support = walkOn(plane(StrictMath.sin(turn) * rise, StrictMath.cos(turn) * rise), 60, Input(stance = Stance.CROUCH))
+            assertEquals(0.0, support.flight().value, "rise $rise toward $bearing")
+        }
     }
 
     @Test fun `his boot comes down nearer to him downhill and farther ahead uphill`() {

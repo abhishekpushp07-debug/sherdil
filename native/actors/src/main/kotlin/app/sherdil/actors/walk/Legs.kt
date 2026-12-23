@@ -349,7 +349,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         val gap = at - (course.root + course.moved * ticks)
         val along = gap dot course.travel
         // A runner who lands behind himself must let go too soon, and floats after it.
-        val behind = if (course.goal.stand > 1 || abs(course.toTurn) > 0.5) -0.10 else -0.04
+        val behind = if (course.goal.stand > 1 || abs(course.toTurn) > 0.5) -0.10 else -0.03
         return along > behind && along < ahead + 0.12 && abs(gap dot Vec2(-course.travel.y, course.travel.x)) < 0.30
     }
 
@@ -385,10 +385,10 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
             var rocks = 0
             // A man at rest steps home instead, but never takes away the only boot that carries him.
             val most = if (course.gait != Gait.STILL) 6 else if (other(leg).planted) 0 else 14
-            while (rocks++ < most && misses() && rock(leg)) Unit
+            while (rocks++ < most && misses() && rock(leg, course.gait == Gait.STILL)) Unit
             // On a slope it has to bend further, and all through the tick, so the heel may rise twice as far.
             val bends = leg.foot.slope > 0 || leg.foot.slope < 0 && course.goal.stand <= 1
-            while (bends && rocks++ < 13 && (misses() || strains()) && rock(leg)) Unit
+            while (bends && rocks++ < 13 && (misses() || strains()) && rock(leg, course.gait == Gait.STILL)) Unit
             while (alone && pulls++ < 12 && cling.length < 0.14 && misses()) cling += back * (0.01 / back.length)
             // On the way through the tick he can be out of reach too, when the heel comes up fast.
             if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) snatch(leg)
@@ -397,13 +397,13 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         return meet(right, now, next, last).let { meet(left, now, it, last) }
     }
 
-    /** A boot behind him rises on its toes. Backing off, a boot before him rocks back on its heel. Answers false when it rocks no further. */
-    private fun rock(leg: Leg): Boolean {
+    /** A boot behind him rises on its toes. Backing off, a boot before him rocks back on its heel. The heel also rises where the ankle [bends] no further. Answers false when it rocks no further. */
+    private fun rock(leg: Leg, bends: Boolean = false): Boolean {
         val foot = leg.foot
         val ahead = forward(foot.yaw)
         val along = ahead dot course.travel
         val by = when {
-            course.gait == Gait.STILL -> -0.04
+            bends -> -0.04
             foot.slope > 0 && along > -0.5 -> -0.04
             (course.root - foot.at) dot ahead > (if (along > -0.5) -0.1 else 0.1) -> -0.04
             along < 0 -> 0.04
