@@ -24,7 +24,7 @@ private const val SEARCH_METRES = 20.0
 private const val MOST_POINTS = 6
 
 /** Two points closer than this are one place to look. */
-private const val APART_METRES = 1.5
+internal const val APART_METRES = 1.5
 
 /** He stands this far behind the cover, so that he does not scrape along it. */
 private const val BEHIND_METRES = BODY_RADIUS + 0.15
@@ -87,12 +87,25 @@ internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicio
 
 /** One tick of a search with the weapon up. The time in his state ends it, not the last place. */
 internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walker: Walker) {
+    val leader = if (mind.covers) mind.partner?.let { world.foe(it) } else null
+    if (leader != null) {
+        // The leader's places are his too, so later phases see that he has arrived and searches.
+        val places = (Minds.of(world)[leader].state as? State.Alert)?.points.orEmpty()
+        if (state.points != places) mind.state = state.copy(points = places)
+        return cover(world, foe, mind, leader, walker)
+    }
     hold(foe, mind, Pose.AIM)
     val points = state.points
     val point = if (points.isEmpty()) state.lastKnown else points[mind.point]
     val setOff = mind.setOff ?: foe.pos.also { mind.setOff = it }
     if (!mind.there) {
-        val walk = walker(world, foe, point, SEARCH_SPEED)
+        if (mind.still == 0 && queues(world, foe, point)) mind.still = STILL_TICKS
+        if (mind.still > 0) {
+            mind.still--
+            return
+        }
+        val walk = if (inUse(world, foe, point)) Walk.STUCK else walker.go(world, foe, point, SEARCH_SPEED)
+        if (foe.velocity.length > 0.0) mind.way = foe.velocity
         if (walk == Walk.WALKING) return
         // Only now does he need the other places. On the way each new sound would change them all.
         if (points.isEmpty()) mind.state = state.copy(points = searchPoints(world, state.lastKnown, setOff))
@@ -108,13 +121,12 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
     look(world, foe, mind, ticks)
     if (mind.looked < ticks) return
     if (loud) {
-        mind.lookRound(turn(0.0, mind.look + PI / 2))
+        // With a wall in between he watches the place itself, however near it is.
+        val hidden = world.cover.any { crossing(foe.pos, point, it.shape) != null }
+        mind.lookRound(if (hidden) towards(foe, point) else turn(0.0, mind.look + PI / 2))
         return
     }
-    if (mind.point < points.lastIndex) {
-        mind.next(mind.point + 1)
-        return
-    }
+    nextPlace(world, foe, mind, points)?.let { return mind.next(it) }
     // From here he sees the cover from another side, so his next round does not repeat the last one.
     val next = searchPoints(world, state.lastKnown, foe.pos)
     if (points.size == 1 && next.size == 1) {
@@ -141,11 +153,17 @@ private fun backOfCover(world: World, foe: Foe): Double {
 
 /** On a straight way to the last known place he comes close to this point, and no cover hides it from him there. */
 private fun passes(from: Vec2, to: Vec2, point: Vec2, shapes: List<Shape>): Boolean {
-    val way = to - from
-    if (way.length == 0.0) return false
-    val share = ((point.x - from.x) * way.x + (point.y - from.y) * way.y) / (way.length * way.length)
-    val nearest = between(from, to, share.coerceIn(0.0, 1.0))
+    if (from == to) return false
+    val nearest = nearest(from, to, point)
     return distance(nearest, point) < APART_METRES && shapes.none { crossing(nearest, point, it) != null }
+}
+
+/** The point of the line between two places that lies nearest to a third one. */
+internal fun nearest(from: Vec2, to: Vec2, at: Vec2): Vec2 {
+    val way = to - from
+    if (way.length == 0.0) return from
+    val share = ((at.x - from.x) * way.x + (at.y - from.y) * way.y) / (way.length * way.length)
+    return between(from, to, share.coerceIn(0.0, 1.0))
 }
 
 /** The spot on the far side of a piece, or null when the piece is too long to look behind it from here. */

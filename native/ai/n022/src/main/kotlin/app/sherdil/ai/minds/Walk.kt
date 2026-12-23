@@ -26,6 +26,9 @@ enum class Walk { WALKING, ARRIVED, STUCK }
 /** Brings a foe one tick closer to a place, at so many metres per second. A path finder can stand in for [walkTo]. */
 typealias Walker = (World, Foe, Vec2, Double) -> Walk
 
+/** Every walk of a mind goes through here, so nobody is faster than his kind can be. */
+internal fun Walker.go(world: World, foe: Foe, to: Vec2, speed: Double) = this(world, foe, to, min(speed, foe.kind.speed))
+
 /**
  * How a walk is going: metres gained on the goal, and ticks spent, since the last sign of progress. At is where the
  * last step left him, so a man who stands elsewhere begins anew. Around is a spot beside something in his way.
@@ -116,8 +119,8 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
         val end = slide(world, from, way * (step / length)).end
         blocked = distance(from, end) < step * BLOCKED_SHARE
         val heading = headingOf(if (blocked) way else end - from)
-        face(world, foe, heading)
-        ready = abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
+        face(world, foe, mind.guard ?: heading)
+        ready = mind.guard != null || abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
         if (ready && !blocked) {
             foe.pos = end
             foe.velocity = (end - from) * TICKS_PER_SECOND.toDouble()
