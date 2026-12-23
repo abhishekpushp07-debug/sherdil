@@ -6,6 +6,9 @@ import kotlin.math.min
 
 private const val CELL = 10.0
 
+/** Cells on each side of the grid. Beyond 640 metres it starts again from the first, which only adds pieces to check. */
+private const val WRAP = 64
+
 private fun cell(metres: Double) = floor(metres / CELL).toInt()
 
 /** Finds the few pieces near a line or a point. It is thrown away whenever a piece comes or goes. */
@@ -14,11 +17,12 @@ internal class CoverGrid(pieces: List<Cover>) {
         var seen = 0
     }
 
-    private val cells = HashMap<Long, MutableList<Entry>>()
+    private val cells = arrayOfNulls<ArrayList<Entry>>(WRAP * WRAP)
+    private val empty = pieces.isEmpty()
     private val matches = ArrayList<Cover>()
     private var query = 0
 
-    private fun key(column: Int, row: Int) = column.toLong() shl 32 or (row.toLong() and 0xffffffff)
+    private fun index(column: Int, row: Int) = column.mod(WRAP) * WRAP + row.mod(WRAP)
 
     init {
         for (piece in pieces) {
@@ -26,7 +30,8 @@ internal class CoverGrid(pieces: List<Cover>) {
             val (left, top, right, bottom) = piece.shape.bounds
             // The margin keeps a piece on a border or a corner from being lost to rounding.
             for (column in cell(left - HAIR)..cell(right + HAIR)) for (row in cell(top - HAIR)..cell(bottom + HAIR)) {
-                cells.getOrPut(key(column, row)) { ArrayList(2) } += entry
+                val index = index(column, row)
+                (cells[index] ?: ArrayList<Entry>(2).also { cells[index] = it }) += entry
             }
         }
     }
@@ -34,7 +39,7 @@ internal class CoverGrid(pieces: List<Cover>) {
     /** Every piece that could touch the line. The list is reused, so finish with it before asking again. */
     fun along(from: Vec2, to: Vec2): List<Cover> {
         matches.clear()
-        if (cells.isEmpty()) return matches
+        if (empty) return matches
         query++
         val a = if (from.x <= to.x) from else to
         val b = if (from.x <= to.x) to else from
@@ -58,7 +63,7 @@ internal class CoverGrid(pieces: List<Cover>) {
     }
 
     private fun collect(column: Int, row: Int) {
-        cells[key(column, row)]?.forEach { entry ->
+        cells[index(column, row)]?.forEach { entry ->
             if (entry.seen != query) {
                 entry.seen = query
                 matches += entry.piece
