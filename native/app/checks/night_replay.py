@@ -3,7 +3,6 @@ from argparse import ArgumentParser
 from contextlib import nullcontext
 from io import BytesIO
 from pathlib import Path
-import struct
 import subprocess
 from zipfile import ZipFile
 
@@ -47,7 +46,7 @@ def cloth(ctx):
     """ + fragment)
 
 
-def replay(apk, trace, output, limit, vista=None):
+def replay(apk, trace, output, limit, vista=None, bunker=False):
     width, height = (vista, 720) if vista else (960, 540)
     if vista:
         # NightVistaTest records four independent views of one instant.
@@ -80,7 +79,7 @@ def replay(apk, trace, output, limit, vista=None):
             indices = ctx.buffer(stream.read(k * 2))
             vao = ctx.vertex_array(ground, [(vertices, "3f 4f1 2u2", "point", "color", "texCoord")],
                                    indices, index_element_size=2)
-            batches.append((np.array(bounds), vao))
+            batches.append((np.array(bounds), vao, key))
         for name in package.namelist():
             if not name.startswith("assets/patrol/") or not name.endswith(".bin"):
                 continue
@@ -102,10 +101,20 @@ def replay(apk, trace, output, limit, vista=None):
         "-threads", "2", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags",
         "+faststart", "-n", str(output)
     ], stdin=subprocess.PIPE)
+    last_y = None
+    peak_step, peak_frame = 0.0, 0
     with BytesIO(trace.read_bytes()) as tape, writer as encoder:
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
+            if bunker:
+                # BunkerEntryTest captures the live cutaways and items after each game tick.
+                count, = read(tape, ">I")
+                if not 1 <= count <= 128:
+                    raise ValueError("Invalid visible batch count")
+                shown = set(read(tape, f">{count}q"))
+                if len(shown) != count or -1 not in shown:
+                    raise ValueError("Missing floor or duplicate batch")
             textures["patrolShade"].write(tape.read(128 * 112))
             eye = (ex, ey, ez)
             matrix = camera(eye, yaw, pitch, width / height)
@@ -115,7 +124,9 @@ def replay(apk, trace, output, limit, vista=None):
             ground["boots"].value = (x, z)
             planes = np.concatenate([matrix[3] + matrix[:3], matrix[3] - matrix[:3]])
             target.clear(1, 0, 1, 1, depth=1)
-            for box, vao in batches:
+            for box, vao, key in batches:
+                if bunker and key and key not in shown:
+                    continue
                 if not np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
                     vao.render()
             for i in range(people):
@@ -125,11 +136,21 @@ def replay(apk, trace, output, limit, vista=None):
                 equipment["sentry" if i else "soldier"].render()
                 equipment[weapon].render()
             pixels = target.read(components=3, alignment=1)
+            if bunker:
+                # Check every rendered frame, including the cutaway transitions. A
+                # sparse luma grid is sufficient to detect a full-screen exposure flash.
+                rgb = np.frombuffer(pixels, dtype=np.uint8).reshape(height, width, 3)[::6, ::6]
+                if np.any(np.all(rgb == [255, 0, 255], axis=2)):
+                    raise ValueError(f"Uncovered sky or ground on frame {frame}")
+                mean_y = float(rgb.mean(axis=(0, 1)) @ [.2126, .7152, .0722])
+                if last_y is not None and abs(mean_y - last_y) > peak_step:
+                    peak_step, peak_frame = abs(mean_y - last_y), frame
+                last_y = mean_y
             if vista:
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output / f"view-{width}-{round(yaw)}.png")
                 continue
-            if frame in {1, 90, 150, limit}:
+            if frame in {1, 90, 150, limit} or (bunker and frame % 30 == 0):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
             encoder.stdin.write(pixels)
@@ -137,9 +158,15 @@ def replay(apk, trace, output, limit, vista=None):
             if tape.read(1):
                 raise RuntimeError("Unexpected view count")
             return
+        if bunker and tape.read(1):
+            raise RuntimeError("Unexpected bunker frame count")
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
+        if bunker:
+            print(f"Largest frame mean luma change {peak_step:.2f}/255 at frame {peak_frame}")
+            if peak_step > 38:
+                raise ValueError("Check the cutaway or exposure at that frame")
 
 
 if __name__ == "__main__":
@@ -148,7 +175,10 @@ if __name__ == "__main__":
     parser.add_argument("trace", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
-    parser.add_argument("--vista", type=int, choices=[1280, 864],
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--bunker", action="store_true",
+                      help="Replay all 420 frames from BunkerEntryTest, respecting the recorded visible set")
+    mode.add_argument("--vista", type=int, choices=[1280, 864],
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
-    replay(opts.apk, opts.trace, opts.output, opts.frames, opts.vista)
+    replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker)

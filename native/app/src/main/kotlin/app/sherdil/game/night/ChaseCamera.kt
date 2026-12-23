@@ -24,6 +24,9 @@ internal class ChaseCamera {
         private set
     var eyeZ = 0.0
         private set
+    // The four signal walls never move. Only the lens gets a clearance margin,
+    // built once from each authored footprint, outside the rules and visibility model.
+    private val paddedWalls = arrayOfNulls<Shape.Box>(4)
     private var foot = Vec2(0.0, 0.0)
     private var altitude = 0.0
     private var eye = foot
@@ -84,8 +87,18 @@ internal class ChaseCamera {
         val look = (pitchDegrees + 12.0 * close + 4.0 * entry * entry * (3 - 2 * entry)).coerceAtMost(8.0)
         val down = Math.toRadians(10.0 - look)
         val delta = Math.toRadians(-180.0 / 19.0 - look)
-        val reach = (1 - close) * (10.1 * cos(delta) - 3.75 * sin(delta)) + close * 6.7 * cos(down)
-        val lift = (1 - close) * (3.75 * cos(delta) + 10.1 * sin(delta)) + close * 6.7 * sin(down)
+        val yardReach = (1 - close) * (10.1 * cos(delta) - 3.75 * sin(delta)) + close * 6.7 * cos(down)
+        val yardLift = (1 - close) * (3.75 * cos(delta) + 10.1 * sin(delta)) + close * 6.7 * sin(down)
+        // Ease into the six-metre signal room from any side, including the east stair.
+        // The boom follows the soldier's position independently of look gestures and
+        // the room/roof switch. A shorter boom needs less tilt to keep both boots in view.
+        val dx = max(0.0, abs(foot.x - 84.0) - 3.0)
+        val dz = max(0.0, abs(foot.y - 96.0) - 3.0)
+        val u = max(0.0, 1.0 - sqrt(dx * dx + dz * dz) / 7.6)
+        val room = u * u * (3.0 - 2.0 * u)
+        val inside = Math.toRadians(7.0 - look)
+        val reach = yardReach + room * (4.25 * cos(inside) - yardReach)
+        val lift = yardLift + room * (4.25 * sin(inside) - yardLift)
         eyeX = foot.x - sinYaw * reach
         eyeZ = foot.y + cosYaw * reach
         eye = Vec2(eyeX, eyeZ)
@@ -114,11 +127,22 @@ internal class ChaseCamera {
 
     // Cut away only the pieces between the player and lens. AI visibility stays authoritative.
     fun showPiece(id: Long, world: World): Boolean {
-        if (id == -2L) return world.soldier.raised > 0 || crossing(foot, eye, SIGNAL) == null
+        if (id == -2L) {
+            // Preserve the ceiling, lamp and cornice when looking under the lintel.
+            // Looking down from above it still cuts away the complete overhead batch.
+            return world.soldier.raised > 0 || eyeY < 6.25 || crossing(foot, eye, SIGNAL) == null
+        }
         if (id == -3L) return crossing(foot, eye, ARMOURY) == null
         if (id <= 0) return true
         val piece = world.cover.firstOrNull { it.id == id } ?: return false
-        val t = crossing(foot, eye, piece.shape) ?: return true
+        val footprint = piece.shape
+        val occluder = if (id in 230L..233L && footprint is Shape.Box) {
+            val slot = (id - 230L).toInt()
+            val margin = .27 // Shoulders and projecting jambs, less than the 35 cm body radius.
+            paddedWalls[slot] ?: Shape.Box(footprint.x - margin, footprint.y - margin,
+                footprint.w + 2 * margin, footprint.h + 2 * margin).also { paddedWalls[slot] = it }
+        } else footprint
+        val t = crossing(foot, eye, occluder) ?: return true
         val base = when (val shape = piece.shape) {
             is Shape.Circle -> shape.y
             is Shape.Box -> (foot.y + (eye.y - foot.y) * t).coerceIn(shape.y, shape.y + shape.h)
