@@ -1,0 +1,97 @@
+package app.sherdil.watch
+
+import app.sherdil.actors.foe.FoeBody
+import app.sherdil.actors.rig.*
+import app.sherdil.rules.*
+import java.io.File
+import java.util.Random
+import kotlin.math.abs
+import kotlin.test.*
+
+class Digest { var sum = 1125899906842597L; fun add(x: Double) { sum = sum * 31 + x.toRawBits() } }
+
+class TwiceTest {
+    private val out = File("build/twice.txt")
+    private val ticks = (System.getenv("TICKS") ?: "2700").toLong()
+
+    private fun play(seed: Long, frames: (World, Bodies, Digest) -> Unit): Long {
+        val world = field(seed); arm(world, seed)
+        val fingers = Fingers(seed); val bodies = Bodies(null); val sum = Digest()
+        while (world.tick < ticks) {
+            care(world); RULES.step(world, fingers.next(world)); reap(world, seed)
+            bodies.observe(world); frames(world, bodies, sum)
+        }
+        return sum.sum
+    }
+
+    @Test
+    fun `the same input shows the same bodies at any frame rate`() {
+        for (seed in 1L..4L) {
+            val plain = play(seed) { w, b, d -> b.look(w, 1.0, 0.0, d) }
+            assertEquals(plain, play(seed) { w, b, d -> b.look(w, 1.0, 0.0, d) }, "two runs, seed $seed")
+            assertEquals(plain, play(seed) { w, b, d -> b.look(w, 0.0, 0.0, null); b.look(w, 0.5, 0.0, null); b.look(w, 1.0, 0.0, d) }, "60 a second, seed $seed")
+            val dice = Random(seed)
+            assertEquals(plain, play(seed) { w, b, d -> repeat(dice.nextInt(4)) { b.look(w, dice.nextDouble(), 0.0, null) }; b.look(w, 1.0, 0.0, d) }, "uneven, seed $seed")
+            assertEquals(plain, play(seed) { w, b, d -> if (dice.nextInt(20) == 0) repeat(3) { b.observe(w) }; b.look(w, 1.0, 0.0, d) }, "paused, seed $seed")
+        }
+        out.appendText("same: 4 seeds x 5 runs x $ticks ticks\n")
+    }
+
+    /** Fresh bodies in the middle of play, as after a load. How far they are from the ones that saw it all, and for how long. */
+    @Test
+    fun `a load`() {
+        for (seed in 1L..4L) {
+            val world = field(seed); arm(world, seed)
+            val fingers = Fingers(seed); val old = Bodies(null)
+            var new: Bodies? = null
+            val gaps = sortedMapOf<Long, Double>(); var who = ""; var worst = 0.0
+            while (world.tick < ticks) {
+                care(world); RULES.step(world, fingers.next(world)); reap(world, seed); old.observe(world)
+                val since = world.tick % 300
+                if (since == 150L) new = Bodies(null)
+                new?.observe(world)
+                if (new != null && since in 150..299) for (foe in world.foes) if (foe.hp > 0) {
+                    val a = old.foes.getValue(foe.id).sample(1.0)!!; val b = new.foes.getValue(foe.id).sample(1.0)!!
+                    val (x, y) = solve(a.pose, a.placement) to solve(b.pose, b.placement)
+                    val gap = listOf(Bone.PELVIS, Bone.HEAD, Bone.HAND_R).maxOf { (x[it].at - y[it].at).length }
+                    gaps.merge((since - 150) / 30, gap, ::maxOf)
+                    if (gap > worst) { worst = gap; who = "tick ${world.tick} man ${foe.id} ${foe.stance} hp ${foe.hp > 0}" }
+                }
+            }
+            out.appendText("load seed $seed worst gap by second after it: ${gaps.values.map { "%.2f".format(it) }} $who\n")
+        }
+    }
+
+    @Test
+    fun `memory`() {
+        val seed = 3L
+        val world = field(seed); arm(world, seed)
+        val fingers = Fingers(seed); val bodies = Bodies(null)
+        val hour = (System.getenv("LONG") ?: "54000").toLong()
+        fun size(any: Any): Long {
+            val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>()); val todo = ArrayDeque(listOf(any)); var n = 0L
+            while (todo.isNotEmpty()) {
+                val it = todo.removeLast()
+                if (it is World || it is Class<*> || it is Enum<*> || it is Thread || !seen.add(it)) continue
+                n++
+                if (it is Map<*, *>) { n += 2 * it.size; it.forEach { (a, b) -> a?.let(todo::add); b?.let(todo::add) }; continue }
+                if (it is Collection<*>) { n += it.size; it.forEach { x -> if (x != null) todo.add(x) }; continue }
+                if (it.javaClass.name.startsWith("java.")) continue
+                if (it is Array<*>) { it.forEach { x -> if (x != null) todo.add(x) }; continue }
+                if (it.javaClass.isArray) { n += java.lang.reflect.Array.getLength(it) / 2; continue }
+                var c: Class<*>? = it.javaClass
+                while (c != null) { for (f in c.declaredFields) if (!f.type.isPrimitive && f.modifiers and java.lang.reflect.Modifier.STATIC == 0) { try { f.isAccessible = true; f.get(it)?.let(todo::add) } catch (_: Exception) {} }; c = c.superclass }
+            }
+            return n
+        }
+        while (world.tick < hour) {
+            care(world); RULES.step(world, fingers.next(world)); reap(world, seed)
+            bodies.observe(world)
+            if (world.tick % 30 == 0L) bodies.look(world, 1.0, 0.0, null)
+            if (world.tick % (hour / 9) == 0L) {
+                val men = bodies.cues.javaClass.declaredFields.firstOrNull { Map::class.java.isAssignableFrom(it.type) }?.let { it.isAccessible = true; (it.get(bodies.cues) as Map<*, *>).size }
+                out.appendText("tick ${world.tick} foes ${world.foes.size} alive ${world.foes.count { it.hp > 0 }} cues ${size(bodies.cues)} men in cues $men foe bodies ${size(bodies.foes)} all ${size(bodies)} status ${world.status}\n")
+            }
+        }
+    }
+}

@@ -1,22 +1,31 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.hold.tools.AHEAD
 import app.sherdil.actors.hold.tools.corners
 import app.sherdil.actors.hold.tools.lidBlocks
+import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Action
+import app.sherdil.rules.DropPack
 import app.sherdil.rules.Event
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.LMG
 import app.sherdil.rules.Weapon.SHOTGUN
 import app.sherdil.rules.Weapon.SNIPER
 import app.sherdil.rules.Weapon.UBGL
+import app.sherdil.rules.Zone
+import app.sherdil.rules.guard
 import app.sherdil.rules.reloadTicks
+import app.sherdil.rules.scenarios.range
 import kotlin.math.hypot
 import app.sherdil.rules.DT
 import kotlin.math.abs
@@ -203,6 +212,29 @@ class RoundsTest {
         fail("He never fired")
     }
 
+    /** Blind fire waits for no steady gun. He puts his spare rounds down in the middle of a reload, and fires a tick later. */
+    @Test
+    fun `Belt · an open cover is also shut when he fires blind at once`() {
+        for (cut in 60..88 step 4) {
+            val world = range().copy(soldier = Vec2(28.0, 108.2), foes = range().foes.take(1)).world(seed = 7, Options(autoReload = false))
+            world.arm(LMG, 40)
+            world.foes[0].hp = 1e9
+            world.soldier.hp = 1e9
+            val spare = world.soldier.ammo[LMG.calibre!!]
+            val behind = Input(aad = true, blind = true, holdFire = true)
+            world.stepUntil(behind) { soldier.guard == Guard.DUCKED }
+            var shot: Int? = null
+            val film = Film(world, cut + 10, pouch = pouchFrom(LMG)) {
+                // These are the events of the tick before.
+                if (shot == null && it > cut && world.events.any { event -> event is Event.Shot && event.who == world.soldier.id }) shot = it - 1
+                behind.copy(reload = it == 1, holdFire = it < cut, dropPack = if (it == cut) DropPack("ammo_7.62_ball", spare) else null)
+            }
+            assertEquals(cut + 1, shot, "Rounds put down on $cut")
+            assertTrue(film[cut].lid > 0.9, "Rounds put down on $cut: the cover was only ${film[cut].lid} open")
+            for (tick in cut + 1..cut + 10) assertEquals(0.0, film[tick].lid, "Rounds put down on $cut, tick $tick")
+        }
+    }
+
     @Test
     fun `Interrupted · a round in his hand goes back to the pouch and never along the gun`() {
         for (weapon in listOf(SHOTGUN, SNIPER)) for (cut in 2..reloadTicks(weapon) * 2) {
@@ -260,6 +292,50 @@ class RoundsTest {
             assertTrue((shot + 1 until film.size).all { film[it].second.box == null }, "$weapon shows another round")
             val fastest = film.zipWithNext().maxOf { (a, b) -> step(a.second, b.second) }
             assertTrue(fastest < PALM_LIMIT, "$weapon: a palm goes $fastest m in a tick")
+        }
+    }
+
+    /** What one tick of a fight shows, and where his left palm is in the room, which the kick of the gun does not move. */
+    private class Seen(val shot: Boolean, val hands: Handling, val palm: Vec3)
+
+    /** A fight on level ground or a slope, with the pouch where his chest carries it while he aims up or down and the gun kicks. */
+    private fun fight(weapon: Weapon, rounds: Int, ground: Double, away: Double, crouch: Double, ticks: Int, input: (Int) -> Input): List<Seen> {
+        // The step is close to whoever stands high, so that it hides nobody.
+        val at = range().soldier
+        val edge = if (ground > 0) at.y - away + 1 else at.y - 1
+        val hill = Zone(Shape.Box(0.0, 0.0, 60.0, edge), Surface.entries.first(), maxOf(ground, 0.0))
+        val here = Zone(Shape.Box(0.0, edge, 60.0, 120.0 - edge), Surface.entries.first(), maxOf(-ground, 0.0))
+        val foe = range().foes[0].copy(pos = Vec2(at.x, at.y - away))
+        val world = range().copy(foes = listOf(foe), zones = listOf(hill, here), cover = emptyList()).world(seed = 7, Options(autoReload = false))
+        world.arm(weapon, rounds)
+        world.soldier.hp = 1e9
+        world.foes[0].hp = 1e9
+        val recent = Recent(world.soldier.id)
+        return (1..ticks).map { tick ->
+            Rules.BASE.step(world, input(tick))
+            recent.observe(world)
+            val held = hold(weapon, stand(crouch), crouch, recent.aim()!!.pitch, AHEAD, dip = recent.dip(), kick = recent.kick())
+            val hands = assertNotNull(recent.hands(held.pouch))
+            Seen(world.events.any { it is Event.Shot && it.who == world.soldier.id }, hands, held.gun * hands.left.at)
+        }
+    }
+
+    @Test
+    fun `Interrupted · no palm jumps in a real fight, whenever a round goes off between two shells`() {
+        for (weapon in listOf(SHOTGUN, SNIPER)) for ((away, ground) in listOf(3.0 to 0.0, 8.0 to -6.0, 8.0 to 6.0)) for (crouch in listOf(0.0, 1.0)) {
+            var shots = 0
+            for (rounds in 0..1) for (free in 1..reloadTicks(weapon) * 2) {
+                val film = fight(weapon, rounds, ground, away, crouch, ticks = free + 45) { Input(reload = it % 3 == 1, holdFire = it < free) }
+                shots += film.count { it.shot }
+                // The bolt that a shot has closed stays closed, with his hand on the grip.
+                for ((shot, next) in film.zipWithNext()) if (shot.shot) {
+                    assertTrue(next.hands.bolt == 0.0 && next.hands.right.length < 0.02, "$weapon, free to fire from $free: after the shot the bolt is ${next.hands.bolt} open and his hand at ${next.hands.right}")
+                }
+                val (fastest, on) = film.zipWithNext().mapIndexed { i, (a, b) -> maxOf(step(a.hands, b.hands), gap(a.palm, b.palm)) to i + 2 }.maxBy { it.first }
+                val fired = film.indices.filter { film[it].shot }.map { it + 1 }
+                assertTrue(fastest < PALM_LIMIT, "$weapon with $rounds rounds, a man $away m away and $ground m up, crouch $crouch, shots on $fired: a palm goes $fastest m on tick $on")
+            }
+            assertTrue(shots > 0, "$weapon, a man $away m away and $ground m up: he never fired")
         }
     }
 }

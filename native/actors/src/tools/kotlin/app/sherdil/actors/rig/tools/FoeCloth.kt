@@ -35,12 +35,6 @@ private fun woolCap(hex: Int) = piece("wool cap", 500, CAP_LOW, CAP_HIGH, Follow
     overlap(d, line - p.y, 0.008)
 }
 
-/** A close knitted cap without a cuff, drawn down over the tops of his ears. */
-private fun closeCap(hex: Int) = piece("close cap", 420, CAP_LOW, CAP_HIGH, Follows.HEAD, hex, 0.0055) { p ->
-    val line = 1.640 - 0.22 * (p.z + 0.09)
-    overlap(join(skull(p, 0.010), ellipsoid(p, Vec3(0.0, 1.700, 0.020), Vec3(0.070, 0.050, 0.080)), 0.04) - 0.0010 * hills(p * 40.0), line - p.y, 0.010)
-}
-
 /** A long knitted cap whose empty end has sunk down behind. */
 private fun slackCap(hex: Int) = piece("slack cap", 520, CAP_LOW, Vec3(0.17, 1.84, 0.24), Follows.HEAD, hex, 0.0055) { p ->
     val line = 1.650 - 0.14 * (p.z + 0.09)
@@ -125,11 +119,11 @@ private fun cloak() = piece("cloak", 2600, Vec3(-0.64, 0.50, -0.30), Vec3(0.64, 
     carve(d, max(abs(p.x) - 0.030 - 0.14 * smooth(1.40, 1.05, p.y), max(p.z, p.y - 1.40)), 0.016)
 }
 
-/** The cloak's hood, round and close about the head, bunched at the neck. */
+/** The cloak's hood, round and close about the head, tucked into the scarf below. */
 private fun hood() = piece("hood", 900, Vec3(-0.20, 1.38, -0.19), Vec3(0.20, 1.82, 0.21), Follows.NECK, 0, 0.0065, dye = BROKEN) { p ->
     val q = p.onRight()
     var d = ellipsoid(p, Vec3(0.0, 1.640, 0.012), Vec3(0.104, 0.122, 0.128))
-    d = join(d, cone(q, Vec3(0.0, 1.545, 0.020), Vec3(0.040, 1.450, 0.022), 0.090, 0.098), 0.05)
+    d = join(d, cone(q, Vec3(0.0, 1.545, 0.020), Vec3(0.020, 1.450, 0.022), 0.080, 0.066), 0.04)
     d -= 0.005 * hills(p * 19.0) + 0.004 * smooth(1.56, 1.50, p.y) * sin(p.y * 210 + 2 * hills(p * 9.0))
     d = carve(d, ellipsoid(q, Vec3(0.0, 1.605, -0.145), Vec3(0.070, 0.092, 0.140)), 0.012)
     overlap(d, 1.41 - p.y, 0.01)
@@ -214,7 +208,7 @@ private fun heavyHelmet(hex: Int) = piece("heavy helmet", 700, Vec3(-0.19, 1.50,
 
 /** Named pieces, sculpted once and shared by every kind that wears them. */
 enum class Garment(make: () -> Piece) {
-    WOOL_CAP({ woolCap(0x3a3530) }), CLOSE_CAP({ closeCap(0x382f26) }), SLACK_CAP({ slackCap(0x4f4535) }),
+    WOOL_CAP({ woolCap(0x3a3530) }), SLACK_CAP({ slackCap(0x4f4535) }),
     PLAIN_HELMET({ plainHelmet(0x38352f) }), BALACLAVA({ balaclava(0x28251f) }), HOOD({ hood() }), HOOD_DOWN({ hoodDown(0x3c352c) }),
     HEAVY_HELMET({ heavyHelmet(0x33302b) }), FACE_SHIELD({ faceShield(0x3d3a34) }), WINDOW({ window() }), SCARF({ scarf(0x6b5a40) }), SHORT_SCARF({ scarf(0x4e4637, end = false) }), WIDE_SCARF({ scarf(0x4f4333) }),
     COAT({ coat(0x4a443c) }), TUNIC({ coat(0x3a2f25, hem = 0.680) }), CLOAK({ cloak() }), CHEST_RIG({ chestRig(0x4b4330) }), WAISTCOAT({ waistcoat(0x574a38) }), SATCHEL({ satchel(0x5a4d36) }),

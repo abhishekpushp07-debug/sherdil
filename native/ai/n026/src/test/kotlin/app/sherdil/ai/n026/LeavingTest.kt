@@ -224,4 +224,44 @@ class LeavingTest {
             assertEquals(setOf(man.id), left.keys, "Called in $stage after $wait ticks")
         }
     }
+
+    @Test
+    fun `Morale · a man who gives up after he was called off costs what giving up costs, and so does his next flight`() {
+        val (world, men) = calm(listOf(leftHand), Vec2(50.0, 20.0), Vec2(90.0, 20.0))
+        val man = world.foe(men[0])!!
+        val nerve = Morale.of(world)[1]!!
+        breakOff(world, man, way)
+        nerve.morale = 25.0
+        world.tick()
+        nerve.morale = 10.0
+        world.soldier.pos = Vec2(man.pos.x, man.pos.y + 10.0)
+        world.alarm(man.id)
+        world.tick(3)
+        assertEquals(true, man.surrendered)
+        assertEquals(0.0, nerve.morale)
+
+        world.soldier.pos = Vec2(99.0, 99.0)
+        world.tick(1200)
+        assertEquals(false to false, man.leaving to man.surrendered)
+        nerve.morale = 60.0
+        Morale.of(world).flee(world, man)
+        assertEquals(setOf(man.id), world.leavers(900).keys)
+        assertEquals(60.0 - Nerve.DEATH / 2 / 2, nerve.morale)
+    }
+
+    @Test
+    fun `Morale · a mission that kept the man from before a load calls off the one who is there now`() {
+        val (before, men) = calm(listOf(leftHand), Vec2(40.0, 72.0), Vec2(44.0, 72.0))
+        val (kept, gone) = men.map { before.foe(it)!! }
+        for (world in listOf(before.copy(), before.saved())) {
+            world.foes.removeAll { it.id == gone.id }
+            breakOff(world, kept, way)
+            assertEquals(true to true, world.foe(kept.id)!!.let { it.leaving to mindOf(world, it).out })
+            assertEquals(false, kept.leaving, "The old one is nobody's business")
+
+            val here = world.fingerprint()
+            breakOff(world, gone, way)
+            assertEquals(here, world.fingerprint(), "He is not there any more")
+        }
+    }
 }

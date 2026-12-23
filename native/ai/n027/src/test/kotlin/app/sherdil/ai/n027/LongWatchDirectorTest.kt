@@ -30,7 +30,6 @@ import app.sherdil.rules.eyes
 import app.sherdil.rules.hostile
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.randomPilot
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -112,7 +111,6 @@ class LongWatchDirectorTest {
     }
 
     /** Red at 88682649: N024 walks a flanker or a pusher in the tick in which his own search or fight has already walked him. */
-    @Ignore("Passes with N023's repair at dc34790f. Take this line away when that is joined")
     @Test
     fun `Director · nobody in view takes two steps in one tick`() {
         val jumps = all.flatMap { it.jumps }

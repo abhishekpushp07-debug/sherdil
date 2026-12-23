@@ -21,7 +21,10 @@ import app.sherdil.rules.headingOf
 
 /** The ids that art, sound and saved runs hold on to. */
 object ChowkiId {
-    const val SOUTH_SPOT = 1L
+    const val WEST_SPOT = 1L
+
+    /** The old name. N041, N043 and N044 still use it. */
+    const val SOUTH_SPOT = WEST_SPOT
     const val EAST_SPOT = 2L
     const val RADIO = 3L
     const val FIRE = 4L
@@ -209,12 +212,13 @@ fun chowki7() = Mission(
         Step.Plant(
             "chowki7_plant",
             listOf(
-                Spot(ChowkiId.SOUTH_SPOT, Vec2(79.0, 118.5), headingOf(Vec2(0.0, 1.0))),
-                Spot(ChowkiId.EAST_SPOT, Vec2(98.0, 107.0), headingOf(Vec2(1.0, 1.0))),
+                // Each looks at the way its group comes: the west group before the yard, the south-east group behind the wall.
+                Spot(ChowkiId.WEST_SPOT, Vec2(37.0, 108.0), headingOf(Vec2(-1.0, -1.73))),
+                Spot(ChowkiId.EAST_SPOT, Vec2(119.0, 127.0), headingOf(Vec2(1.0, 1.73))),
             ),
             seconds = 60,
         ),
-        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), 210, FLARE, ChowkiId.WEST_FENCE),
+        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), 210, FLARE, ChowkiId.WEST_FENCE, trench = Vec2(84.0, 114.3)),
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),

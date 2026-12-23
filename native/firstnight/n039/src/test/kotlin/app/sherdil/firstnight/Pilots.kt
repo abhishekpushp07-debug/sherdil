@@ -22,6 +22,14 @@ import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
+import kotlin.random.Random
+
+/** Before the armoury door, and behind it. */
+private val DOORSTEP = Vec2(54.3, 91.2)
+private val INSIDE = Vec2(54.3, 93.5)
+
+private const val NEAR = 2.0
+private val HESITATES = ticks(4)
 
 /** The eyes of a man who stands, and the back of one who crouches, above the ground. */
 private const val STANDING = 1.6
@@ -32,6 +40,11 @@ typealias Plan = suspend SequenceScope<Input>.(Player) -> Unit
 
 /** What a player knows: the map, the screen, his own body, and the men he sees or the light shows him. */
 class Player(private val attempt: Attempt) {
+    /** Nobody stands on the same spot or starts in the same second every night. The seed of the night decides, so a night can be played again. */
+    private val chance = Random(attempt.world.seed)
+
+    /** How many ticks he looks round before he sets out. */
+    val hesitates = chance.nextInt(HESITATES)
     private val world get() = attempt.world
     private val grid get() = gridOf(world)
     val screen get() = attempt.view()
@@ -72,8 +85,19 @@ class Player(private val attempt: Attempt) {
         is Shape.Box -> listOf(shape.nearestTo(at), Vec2(shape.x + shape.w / 2, shape.y + shape.h / 2))
     }.mapNotNull { inside -> (0..100).map { inside + towards(from, inside) * (it * 0.1) }.find { shape.gap(it) >= 0.5 } }
 
-    /** The corners on the way there. The path finder does not know the stair yet, so he goes round its corners himself. */
+    /** Somewhere within 2 m of this place where he can stand, and on the same side of the same cover if it has any. */
+    fun near(place: Vec2): Vec2 {
+        fun cover(at: Vec2) = coverInReach(world, at)?.let { it.piece.id to it.front }
+        return List(200) { place + Vec2(chance.nextDouble(-NEAR, NEAR), chance.nextDouble(-NEAR, NEAR)) }
+            .find { distance(it, place) <= NEAR && grid.clear(it, it) && cover(it) == cover(place) && findPath(grid, at, it) != null } ?: place
+    }
+
+    /**
+     * The corners on the way there. The path finder does not know the stair yet, so he goes round its corners himself.
+     * When something shuts the way, it is the armoury door, and he opens it by walking into it.
+     */
     fun way(to: Vec2): List<Vec2> {
+        if (findPath(grid, at, to) == null) return findPath(grid, at, DOORSTEP)?.points.orEmpty().drop(1) + INSIDE + to
         fun path(places: List<Vec2>) = places.zipWithNext { from, next -> findPath(grid, from, next)?.points.orEmpty().drop(1) + next }.flatten()
         fun legs(way: List<Vec2>) = (listOf(at) + way).zipWithNext()
         fun free(way: List<Vec2>) = legs(way).none { (from, next) -> crossing(from, next, MASONRY) != null }
@@ -141,6 +165,7 @@ private val PISTOL = thing(305)
 private val PISTOL_ROUNDS = thing(309)
 private val HIDDEN = listOf(thing(310), thing(311))
 private val TRENCH = Vec2(84.0, 114.3)
+private val YARD = Vec2(84.0, 108.0)
 private val SPOTS = (chowki7().steps[1] as Step.Plant).spots
 
 /** The last two steps, for whoever is still standing when the post is safe. */
@@ -165,7 +190,7 @@ suspend fun SequenceScope<Input>.equip(me: Player, rounds: Boolean = true) {
     for ((_, at) in ROUNDS) go(me, at)
 }
 
-/** The rifle that was lost beside the east spot, and the rounds for it there and in the trench. */
+/** The rifle that was lost beside the rock in the yard, and the rounds for it there and in the trench. */
 suspend fun SequenceScope<Input>.secondRifle(me: Player) {
     fetch(me, RIFLE.first, RIFLE.second)
     for ((_, at) in RIFLE_ROUNDS) go(me, at)
@@ -205,13 +230,13 @@ suspend fun SequenceScope<Input>.hold(me: Player, places: List<Vec2>) {
     var place = 0
     var health = 100.0
     var quiet = 0
-    go(me, places[0])
+    go(me, me.near(places[0]))
     while (me.playing && me.screen.step is Step.Defend) {
         val now = me.screen.hutHealth ?: 100.0
         quiet = if (me.enemies.isEmpty()) quiet + 1 else 0
         if (now < health && quiet > 15) {
             place = (place + 1) % places.size
-            go(me, places[place]) { me.enemies.any { distance(it.pos, me.at) < 40.0 } && quiet > 0 }
+            go(me, me.near(places[place])) { me.enemies.any { distance(it.pos, me.at) < 40.0 } && quiet > 0 }
             quiet = 0
         }
         health = now
@@ -255,7 +280,7 @@ val inTheOpen: Plan = { me ->
     go(me, ARMOURY)
     equip(me)
     place(me)
-    go(me, Vec2(84.0, 108.0))
+    go(me, me.near(YARD))
     while (me.screen.step is Step.Defend) yield(Input())
     finish(me)
 }
@@ -275,17 +300,18 @@ val noDevices: Plan = { me ->
     clearYard(me)
     equip(me)
     secondRifle(me)
-    go(me, TRENCH)
+    go(me, me.near(TRENCH))
     while (me.screen.step is Step.Plant) yield(Input())
     hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
     finish(me)
 }
 
-/** Runs straight at every man he sees. */
+/** Waits in the middle of the yard and runs straight at every man he sees. */
 val charges: Plan = { me ->
     go(me, ARMOURY)
     equip(me)
     place(me)
+    go(me, me.near(YARD))
     while (me.screen.step is Step.Defend) {
         val foe = me.nearest
         if (foe == null || distance(foe.pos, me.at) < 2.0) yield(Input())
@@ -360,7 +386,7 @@ val knowsTheMap: Plan = { me ->
     for ((_, at) in ROUNDS) go(me, at)
     go(me, SPOTS[0].at)
     work(me, SPOTS[0].id) { me.screen.spots[0] != SpotState.EMPTY }
-    go(me, TRENCH)
+    go(me, me.near(TRENCH))
     firstFight(me) { me.screen.step !is Step.Plant }
     val shots = me.seconds + 40
     firstFight(me) { me.seconds > shots }
@@ -369,7 +395,7 @@ val knowsTheMap: Plan = { me ->
     var place = 0
     val places = listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0))
     while (me.playing && me.screen.step is Step.Defend) {
-        go(me, places[place++ % places.size])
+        go(me, me.near(places[place++ % places.size]))
         // When the bar of the hut falls and he sees nobody from here, he looks from somewhere else.
         val hut = me.screen.hutHealth ?: 0.0
         firstFight(me) { me.screen.hutHealth.let { it == null || it < hut && me.enemies.isEmpty() } }
@@ -388,6 +414,7 @@ private val SIDES = with(HUT) { listOf(Vec2(x + w + 1.5, y + h / 2), Vec2(x + w 
 /**
  * Someone on the first night. He knows only the text, the marker, the bars and what he sees. He looks at them after every tick of his.
  * A hit makes him take the nearest cover he can see, after the time he needs to react.
+ * He goes to the trench when the screen sends him there. The two of them differ in what they do when the text changes again.
  */
 class Beginner(private val me: Player) {
     private var health = me.health
@@ -457,8 +484,8 @@ class Beginner(private val me: Player) {
         }
     }
 
-    /** Defends the nearest of the places, and goes on to the next one when the hut suffers and he sees nobody. */
-    suspend fun SequenceScope<Input>.play(places: List<Vec2>) {
+    /** Defends the place he was sent to, or else the nearest of these, and goes on to the next one when the hut suffers and he sees nobody. */
+    suspend fun SequenceScope<Input>.play(places: List<Vec2>, staysInTrench: Boolean) {
         reach(checkNotNull(me.screen.target)) { me.screen.step !is Step.Reach }
         // The text names a jacket, bandages, rounds and two claymores, and all of them lie here.
         for ((id, at) in listOf(thing(301), thing(306), thing(303), thing(304))) take(id, at)
@@ -469,7 +496,9 @@ class Beginner(private val me: Player) {
             if (inTrouble) fight() else act(Input(take = me.screen.button?.takeIf { it in SPOT_IDS }))
         }
         val nearest = places.indices.minBy { distance(places[it], me.at) }
-        val posts = places.drop(nearest) + places.take(nearest)
+        val sent = me.screen.target.takeIf { me.screen.word == Word.TRENCH }
+        sent?.let { reach(it) }
+        val posts = (listOfNotNull(sent.takeIf { staysInTrench }) + places.drop(nearest) + places.take(nearest)).map(me::near)
         cover = null
         var post = 0
         var hut = 100.0
@@ -495,8 +524,8 @@ class Beginner(private val me: Player) {
     }
 }
 
-/** He stays at the two marks, the last places that the game sent him to. */
-val beginnerByTheMarks: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }) } }
+/** He stays in the trench, and goes back to the two marks when it does not do. */
+val beginnerByTheMarks: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, staysInTrench = true) } }
 
-/** The text says to hold the hut, so he stands beside it. */
-val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES) } }
+/** The text says to hold the hut again, so he leaves the trench at once and stands beside the hut. */
+val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES, staysInTrench = false) } }

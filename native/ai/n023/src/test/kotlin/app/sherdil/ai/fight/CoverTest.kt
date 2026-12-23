@@ -166,6 +166,22 @@ class CoverTest {
     }
 
     @Test
+    fun `Combat · of two men without a place the one in the open looks round first`() {
+        val world = map(60.0, 60.0, CoverKind.STONE_WALL_LOW to Shape.Box(18.0, 30.0, 4.0, 0.5))
+        val (hidden, open) = world.bandookchi(20.0, 32.0) to world.bandookchi(40.0, 32.0)
+        for (foe in listOf(hidden, open)) world.believes(foe, Vec2(20.0, 5.0))
+        val fighting = Fighting.attach(world)
+        for ((foe, tick) in listOf(hidden to 10L, open to 40L)) fighting[foe].run {
+            plan = Plan(Step.DOWN, ready = 0)
+            tried = Tried(tick, Vec2(20.0, 5.0))
+        }
+        assertTrue(fighting.turn(world, open) < fighting.turn(world, hidden))
+        // But not for ever.
+        fighting[open].tried = Tried(80, Vec2(20.0, 5.0))
+        assertTrue(fighting.turn(world, open) > fighting.turn(world, hidden))
+    }
+
+    @Test
     fun `Combat · a high ridge gives no spot and a low one does`() {
         fun spots(height: Double): List<Spot> {
             val world = Scenario(

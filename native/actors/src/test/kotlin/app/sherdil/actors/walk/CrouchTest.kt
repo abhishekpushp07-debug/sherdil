@@ -23,7 +23,7 @@ private fun atWall(kind: CoverKind = CoverKind.SANDBAG_WALL, gap: Double = 0.5, 
 private class Shot(val tick: Int, val soldier: Soldier, val way: List<Solved>, val miss: Double) {
     val end get() = way.last()
     val head get() = end[Bone.HEAD].at.y
-    val helmet get() = (end[Bone.HEAD] * Vec3(0.0, 0.195, 0.0)).y
+    val helmet get() = helmetTop(end)
     val hips get() = end[Bone.PELVIS].at.y
 }
 
@@ -144,7 +144,7 @@ class CrouchTest {
             println("$gap ${shots.heads()}")
             for (shot in shots) if (shot.soldier.guard == Guard.DUCKED && shot.tick > DUCK_TICKS) {
                 assertTrue(shot.head < 1.0, "Tick ${shot.tick}: ${shots.heads()}")
-                if (shot.soldier.shelter!!.ticks == 0) assertTrue(shot.tick < 6 || shot.helmet < 1.005, "The helmet shows at ${shot.helmet} on tick ${shot.tick}")
+                if (shot.soldier.shelter!!.ticks == 0) assertTrue(shot.tick < 6 || shot.helmet < 1.0, "The helmet shows at ${shot.helmet} on tick ${shot.tick}")
             }
             assertTrue(shots.count { it.soldier.guard == Guard.DUCKED } > 40)
             val inWall = shots.flatMap { it.way }.maxOf { f -> listOf(Bone.HEAD, Bone.SHIN_R, Bone.SHIN_L, Bone.HAND_R, Bone.HAND_L).maxOf { 50.0 - f[it].at.z } }
@@ -173,7 +173,7 @@ class CrouchTest {
             val before = shots[seen.tick - 1]
             println("$name ${seen.tick} ${seen.soldier.shelter} ${shots.heads()}")
             assertEquals(20 + PEEK_TICKS, seen.tick, name)
-            if (side == 0) assertTrue(before.helmet < 1.005 && seen.helmet > 1.06, "$name: ${before.helmet} ${seen.helmet}") else assertTrue(before.head < 1.0 && seen.head > 1.05, "$name: ${shots.heads()}")
+            if (side == 0) assertTrue(before.helmet < 1.0 && seen.helmet > 1.06, "$name: ${before.helmet} ${seen.helmet}") else assertTrue(before.head < 1.0 && seen.head > 1.05, "$name: ${shots.heads()}")
             assertTrue(shots.last().head - shots[20].head > 0.3, name)
             val aside = shots.last().end[Bone.HEAD].at.x - shots[20].end[Bone.HEAD].at.x
             if (side == 0) assertTrue(abs(aside) < 0.05, "$name: $aside") else assertTrue(aside * side > 0.45, "$name: $aside")
