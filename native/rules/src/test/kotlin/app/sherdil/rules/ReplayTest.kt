@@ -14,6 +14,13 @@ private class Counter(var value: Int) : Part {
 }
 
 class ReplayTest {
+    /** Every control the player has, used alone. */
+    private val oneControlEach = listOf(
+        Input(mx = 0.5), Input(my = 0.5), Input(sprint = true), Input(stance = Stance.PRONE), Input(holdFire = true), Input(tap = 5),
+        Input(mode = FireMode.BURST), Input(swap = Slot.SIDE), Input(reload = true), Input(drop = true), Input(take = 5),
+        Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true),
+    )
+
     private val range = SCENARIOS.getValue("range")()
     private val rules = Rules.BASE
 
@@ -96,7 +103,8 @@ class ReplayTest {
             range.copy(cover = range.cover.map { it.copy(shape = Shape.Circle(5.0, 5.0, 1.0)) }),
             range.copy(cover = range.cover.map { it.copy(kindId = CoverKind.SANDBAG_WALL.id) }),
             range.copy(lamps = listOf(Vec2(1.0, 1.0))),
-            range.copy(foes = range.foes.map { it.copy(kind = FoeKind.SARDAR) }),
+            // He has the health of the men on the range, so only his kind tells them apart.
+            range.copy(foes = range.foes.map { it.copy(kind = FoeKind.GOLABAAZ) }),
             range.copy(items = range.items.map { it.copy(itemId = "medkit") }),
             patrol(),
             patrol(Vec2(1.0, 1.0)),
@@ -106,8 +114,17 @@ class ReplayTest {
 
     @Test
     fun `World · a copy lives its own life`() {
-        val world = run(turn = north)
-        world.addFoe(FoeKind.SARDAR, Vec2(9.0, 9.0), Routine.Patrol(listOf(Vec2(1.0, 1.0))))
+        val rich = range.copy(
+            zones = listOf(Zone(Shape.Box(1.0, 1.0, 3.0, 3.0), Surface.SNOW, ground = 12.0)), weather = Weather.FOG, lamps = listOf(Vec2(1.0, 1.0)),
+            items = range.items + ScenarioItem(9, "ak", Vec2(31.0, 60.0)),
+        )
+        val world = rich.world(seed = 7, Options(Difficulty.SHERDIL, autoSidearm = true))
+        repeat(90) { rules.step(world, north(world.tick)) }
+        val route = mutableListOf(Vec2(1.0, 1.0))
+        world.addFoe(FoeKind.SARDAR, Vec2(9.0, 9.0), Routine.Patrol(route))
+        val routed = world.fingerprint()
+        route.clear()
+        assertEquals(routed, world.fingerprint(), "The world keeps its own route")
         world.civilians += Civilian(90, Vec2(1.0, 1.0))
         world.rng.next()
         world.visible += 5
@@ -127,6 +144,10 @@ class ReplayTest {
         world.cover[1].hp = 2.0
         world.civilians[0].pos = Vec2(2.0, 2.0)
         world.rng.next()
+        world.soldier.gun!!.rounds--
+        world.soldier.ammo.take(Calibre.MM556, 1)
+        world.soldier.aim.settle++
+        world.items.first { it.gun != null }.gun!!.rounds--
         assertEquals(before, copy.fingerprint())
         repeat(30) { rules.step(copy, Input(mx = 1.0)) }
         assertEquals(world.soldier.pos, copy.soldier.pos)
@@ -154,6 +175,23 @@ class ReplayTest {
 
         val altered = InputLog(range.id, 7, log.entries.dropLast(1) + (log.entries.last().first to Input(mx = -1.0)), log.end)
         assertNotEquals(world.fingerprint(), altered.play(range, rules).fingerprint())
+    }
+
+    @Test
+    fun `Replay · every control is recorded and heard by itself`() {
+        val options = Options(Difficulty.SHERDIL, autoSidearm = true)
+        val turn = { tick: Long -> oneControlEach[(tick / 10).toInt()] }
+        val ticks = oneControlEach.size * 10
+        val world = range.world(seed = 7, options)
+        val log = InputLog(range.id, seed = 7, options = options)
+        repeat(ticks) {
+            log.record(world, turn(world.tick))
+            rules.step(world, turn(world.tick))
+        }
+        assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
+        val heard = mutableListOf<Input>()
+        log.play(range, Rules.EMPTY.with(Stage.INPUT) { heard += it.controls })
+        assertEquals(List(ticks) { turn(it.toLong()) }, heard)
     }
 
     @Test
@@ -283,6 +321,7 @@ class ReplayTest {
         assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
 
         assertNotEquals(world.fingerprint(), play(plan) { it.soldier.gun!!.rounds-- }.first.fingerprint(), "One round less in the gun")
+        assertNotEquals(world.fingerprint(), play(plan) { it.soldier[Slot.SIDE]!!.rounds-- }.first.fingerprint(), "One round less in the pistol")
         assertNotEquals(world.fingerprint(), play(plan) { it.soldier.ammo.take(Calibre.MM9, 1) }.first.fingerprint(), "One round less in reserve")
         for (gone in plan.filter { it.second != Input() }) {
             assertNotEquals(world.fingerprint(), play(plan - gone).first.fingerprint(), "Without ${gone.second}")
@@ -299,12 +338,7 @@ class ReplayTest {
         }
         fun fields(type: Class<*>) = type.declaredFields.count { !Modifier.isStatic(it.modifiers) }
 
-        val inputs = listOf(
-            Input(mx = 0.5), Input(my = 0.5), Input(sprint = true), Input(stance = Stance.PRONE), Input(holdFire = true), Input(tap = 5),
-            Input(mode = FireMode.BURST), Input(swap = Slot.SIDE), Input(reload = true), Input(drop = true), Input(take = 5),
-            Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true),
-        )
-        differ("Input", fields(Input::class.java), inputs.map { input -> range.world(seed = 7).also { it.lastControls = input } })
+        differ("Input", fields(Input::class.java), oneControlEach.map { input -> range.world(seed = 7).also { it.lastControls = input } })
 
         val options = listOf(Options(Difficulty.RANGROOT), Options(autoReload = false), Options(autoSidearm = true))
         differ("Options", fields(Options::class.java), options.map { range.world(seed = 7, it) })
@@ -313,9 +347,12 @@ class ReplayTest {
             Action.Swap(Slot.SIDE, 5), Action.Swap(Slot.KHUKRI, 5), Action.Swap(Slot.SIDE, 6),
             Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
             Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Climb(5), Action.Climb(6),
+            Action.Recover(5), Action.Recover(6),
         )
         // One plain example of each kind, and one more for each of its fields.
-        val kinds = listOf(Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java)
+        val kinds = listOf(
+            Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java, Action.Recover::class.java,
+        )
         differ("Action", kinds.sumOf { 1 + fields(it) }, actions.map { action -> range.world(seed = 7).also { it.soldier.action = action } })
 
         differ("Reserve", 7, Calibre.entries.map { calibre -> range.world(seed = 7).also { it.soldier.ammo.add(calibre, 1) } })

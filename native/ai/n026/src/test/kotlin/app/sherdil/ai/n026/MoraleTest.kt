@@ -4,11 +4,13 @@ import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gun
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Pilot
@@ -22,6 +24,7 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.bestTarget
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
@@ -102,10 +105,10 @@ class MoraleTest {
         tick()
         assertEquals(80.0, morale(1), "One death counts once")
 
-        // The squad below may forget a man as soon as he falls, and another man's bullet hurts just as much.
+        // The squad below may forget a man as soon as he falls, and another man's grenade hurts just as much.
         tick {
             kill(four[1])
-            kill(eight[0], by = world.foe(eight[1])!!)
+            applyHit(world, Hit(eight[0], damage = 500.0, Cause.BLAST, from = Vec2(0.0, 0.0), by = eight[1]))
             below.squads = listOf(Roster(1, four.drop(2)), Roster(2, eight.drop(1)))
         }
         assertEquals(listOf<Double?>(60.0, 90.0), listOf(morale(1), morale(2)))

@@ -20,4 +20,12 @@ class MomentTest {
         assertEquals(Input(mx = 1.0, drop = true), resumed.lastControls)
         assertEquals(List(4) { played.rng.next() }, List(4) { resumed.rng.next() })
     }
+
+    @Test
+    fun `Moment · it holds the buttons of the last finished tick and not the ones just asked for`() {
+        val world = range().world(seed = 7)
+        Rules.BASE.step(world, Input(drop = true))
+        world.controls = Input(reload = true)
+        assertEquals(Input(drop = true), world.moment.lastControls)
+    }
 }
