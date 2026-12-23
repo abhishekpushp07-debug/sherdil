@@ -8,6 +8,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
+import app.sherdil.save.gun
 
 /**
  * Saves every man's fight, his gun and his way, and how far the search has come that is under way. The grid is worked out
@@ -216,29 +217,3 @@ private fun SaveWriter.wish(wish: Wish) {
 }
 
 private fun SaveReader.wish() = Wish(point(), optional { point() }, optional { avoid() })
-
-/** The save module writes the soldier's guns in the same way, but keeps that to itself. */
-private fun SaveWriter.gun(gun: Gun) {
-    long(gun.serial)
-    choice(gun.weapon)
-    int(gun.rounds)
-    choice(gun.mode)
-    flag(gun.warned)
-    double(gun.bloom)
-    int(gun.bloomIdleTicks)
-    double(gun.cooldown)
-    int(gun.burstShots)
-    optional(gun.ammoType) { text(it) }
-    list(gun.attachments) { text(it) }
-}
-
-private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
-    it.mode = choice(FireMode.entries)
-    it.warned = flag()
-    it.bloom = double()
-    it.bloomIdleTicks = int()
-    it.cooldown = double()
-    it.burstShots = int()
-    it.ammoType = optional { text() }
-    it.attachments = list { text() }
-}

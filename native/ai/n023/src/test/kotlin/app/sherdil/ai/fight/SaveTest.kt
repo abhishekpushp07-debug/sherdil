@@ -79,7 +79,7 @@ class SaveTest {
         assertPartIsSaved(FightingCodec, part, rebuilt = setOf("Fighting.grid", "Fighting.seeker", "Fighting.seeking"))
     }
 
-    /** The senses and the minds have no codec yet, so another world carries this part through the bytes of a save. */
+    /** Another world carries this part alone through the bytes of a save. */
     private fun throughBytes(part: Fighting): Fighting = Records(1, { Place(SAMPLE) }, listOf(FightingCodec))
         .saveAndOpen(sampleWorld().also { it.parts[PART] = part }).parts.getValue(PART) as Fighting
 
