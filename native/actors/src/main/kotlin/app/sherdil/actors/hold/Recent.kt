@@ -32,7 +32,7 @@ class Recent(private val who: Long) {
     private var gunInHand: Long? = null
     private val lit = mutableListOf<Flash>()
 
-    /** The flashes in view, oldest first. This is a live view, so copy it to keep it. */
+    /** The flashes in view, oldest first. A suppressed shot has none. This is a live view, so copy it to keep it. */
     val flashes: List<Flash> get() = lit
 
     /** The gun he was reloading a tick ago and its rounds then. */
@@ -74,14 +74,15 @@ class Recent(private val who: Long) {
         for ((id, event) in world.keyedEvents()) {
             if (event is Event.Shot && event.who == who) {
                 shotTick = id.tick
-                lit += Flash(id, event)
+                if (event.flash) lit += Flash(id, event)
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
-        recoil.advance(world.events.mapNotNull { (it as? Event.Shot)?.takeIf { shot -> shot.who == who }?.weapon })
+        val shots = world.events.filterIsInstance<Event.Shot>().filter { it.who == who }
+        recoil.advance(shots.map { it.weapon })
         if (world.soldier.id == who) {
             feel(world.soldier)
-            aim.advance(world, lit.lastOrNull()?.takeIf { it.id.tick == tick - 1 }?.shot)
+            aim.advance(world, shots.lastOrNull())
         }
     }
 
