@@ -238,6 +238,8 @@ class HealTest {
             Triple("drop", {}, quiet.copy(drop = true)),
             Triple("take a gun", { it.addItem("ak", it.soldier.pos, 1, it.newGun(Weapon.AK, 30)) }, quiet.copy(take = -1)),
             Triple("take a thing", { it.addItem("chai", it.soldier.pos, 1) }, quiet.copy(take = -1)),
+            Triple("put on a vest", { it.addItem("vest2", it.soldier.pos, 1) }, quiet.copy(take = -1)),
+            Triple("fit a part to a gun", { it.soldier[Slot.SIDE] = it.newGun(Weapon.PISTOL, 5); it.addItem(SUPPRESSOR, it.soldier.pos, 1) }, quiet.copy(take = -1)),
         )
         for ((name, setUp, input) in begins) {
             val world = bandaging(wall = true).also(setUp)
@@ -285,6 +287,32 @@ class HealTest {
         world.play(held)
         assertEquals(Gait.SPRINT, world.soldier.gait)
         assertIs<Action.Reload>(world.soldier.action)
+    }
+
+    @Test
+    fun `Heal · with the sprint button held he runs away as soon as the stick is pushed out`() {
+        val world = bandaging()
+        for (push in listOf(0.0, 0.2, 0.4)) {
+            world.play(quiet.copy(my = push, sprint = true))
+            assertNotNull(world.healing, "Push $push")
+        }
+        world.play(quiet.copy(my = 1.0, sprint = true))
+        assertNull(world.healing)
+        assertEquals(Gait.SPRINT, world.soldier.gait)
+    }
+
+    @Test
+    fun `Heal · begun in a sprint from two quick pushes, it goes on while the stick stays out`() {
+        val world = hurt(40.0, "bandage" to 1)
+        val push = quiet.copy(my = 1.0)
+        for (input in listOf(push, quiet, push)) world.play(input)
+        assertEquals(Gait.SPRINT, world.soldier.gait)
+        world.play(push.copy(heal = true))
+        repeat(20) {
+            world.play(push)
+            assertNotNull(world.healing)
+            assertEquals(Gait.WALK, world.soldier.gait)
+        }
     }
 
     @Test
