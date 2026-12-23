@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 internal class NightRouteRecorder(
     private val patrol: PatrolStart,
     private val weaponUniforms: DataOutputStream? = null,
+    private val dressing: DataOutputStream? = null,
 ) {
     private val shade = PatrolShadow()
     private val matrix = FloatArray(16)
@@ -56,6 +57,13 @@ internal class NightRouteRecorder(
             val rig = patrol.pose(id)
             val bones = rig.matrices(world)
             while (bones.hasRemaining()) out.writeFloat(bones.get())
+            if (id == man.id && dressing != null) {
+                val opacity = rig.dressingOpacity
+                val length = rig.dressingLength
+                require(opacity in 0f..1f && length in 0f..1f)
+                dressing.writeFloat(opacity)
+                dressing.writeFloat(length)
+            }
             // This sidecar has one record per main trace frame, for the player only.
             if (id == man.id && weaponUniforms != null) {
                 val box = rig.magazineDelta

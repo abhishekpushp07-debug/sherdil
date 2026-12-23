@@ -9,6 +9,7 @@ material {
         { type : float4, name : flare, precision : high },
         { type : mat4, name : magazineDelta, precision : high },
         { type : float4, name : mechanism, precision : high },
+        { type : float4, name : dressing, precision : high },
         { type : sampler2d, name : joints, precision : high }
     ]
 }
@@ -266,6 +267,23 @@ fragment {
         return glove + vec3(.077,.081,.077)*(.76*lip+.91*welt+.46*rim);
     }
 
+    // Right wrist, 45 degrees in the bind cut. Overlapping turns rise toward the elbow.
+    vec3 wrapSleeve(vec3 base, vec3 cut, float pixel, vec2 dressing) {
+        vec3 d = cut - vec3(.555302,.011698,.015);
+        float u = (d.y-d.x)*.707107;
+        float v = (d.y+d.x)*.707107;
+        float aa = clamp(pixel*.72,.0008,.006);
+        float end = .080 + .060*clamp(dressing.y,0.,1.);
+        float edge = min(u-.080,end-u);
+        float cover = smoothstep(-aa,aa,edge)*smoothstep(.080,.080+aa,end);
+        float seam = abs(abs(u-.110+.10*d.z-.06*v)-.010);
+        float thread = dye(vec2(u+.31*d.z,v+.73*d.z)*158.)-.5;
+        float fine = 1.-smoothstep(.003,.013,pixel);
+        float weave = 1.+fine*(.29*thread-.30*(1.-smoothstep(.0,.002+aa,seam)));
+        vec3 cotton = vec3(.79,.707,.497)*weave*(.76+.24*smoothstep(.0,.004+aa,edge));
+        return mix(base,cotton,cover*dressing.x);
+    }
+
     // Cold edge reflection on the steel, interrupted grain on the stock.
     // Both are tied to the grip frame even while the weapon recoils.
     vec3 gunFinish(vec3 base, vec3 p, vec3 normal, vec3 view, float pixel) {
@@ -415,6 +433,10 @@ fragment {
             float nearHand = smoothstep(.50,.54,abs(cut.x))*(1.-smoothstep(2.4,4.5,length(ray)));
             albedo = mix(albedo, patrolGlove(albedo,cut.xyz,pitchM,face,normalize(ray)), nearHand);
             rim *= 1.-.78*nearHand;
+        }
+        if (materialParams.dressing.x > .0 && getColor().a > .92 && getColor().a < .96 &&
+                cut.x > .40 && cut.x < .56 && pitchM < .045) {
+            albedo = wrapSleeve(albedo,cut.xyz,pitchM,materialParams.dressing.xy);
         }
         if (getColor().a > .80 && getColor().a < .84 && dot(ray,ray) < 20.25) {
             float side = abs(cut.x);

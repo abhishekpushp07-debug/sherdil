@@ -32,6 +32,9 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
     private val walker = Walker(id)
     private val lowStance = if (player) LowStancePose() else null
     private val recent = if (player) Recent(id) else null
+    private val dressing = if (player) DressingMotion() else null
+    val dressingOpacity get() = dressing?.opacity ?: 0f
+    val dressingLength get() = dressing?.length ?: 0f
     private val solved = Solved()
     private val skin = FloatArray(PALETTE_FLOATS)
     private val bones = ByteBuffer.allocateDirect(64 * (JOINTS + 1))
@@ -88,6 +91,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
                 liftGun = serial
             }
             val history = checkNotNull(recent)
+            dressing?.observe(world, history.sinceShot == 0L)
             // Advance on rules ticks even when rendering skips a frame. The
             // shoulder solver eases this share and applies its own loading dip.
             val pose = upperPose(body, history.sinceShot, history.sinceHurt)
@@ -191,7 +195,8 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             else bracedHold(pose, weapon, low, direction, pitch, raised, dip, upright, posture.crawl, posture.slope)
         val hands = history.hands(hold.pouch)
         if (hands != null) weaponParts(weapon, hands)
-        val man = if (hands == null) hold else hold.with(weapon, hands)
+        val held = if (hands == null) hold else hold.with(weapon, hands)
+        val man = checkNotNull(dressing).apply(held, weapon, direction, low)
         val gun = if (upper == UpperPose.SHOOTING && (sinceShot ?: Long.MAX_VALUE) >= FLASH_TICKS &&
             body.action == null && body.raised == 0.0 && body.stance == Stance.STAND &&
             SOCKETS.getValue(weapon).butt != null

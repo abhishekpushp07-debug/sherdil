@@ -15,6 +15,8 @@ private enum class Drug(val item: String, seconds: Int, val cap: Double) {
 
 private const val TREATMENT = "pehli_raat.treatment"
 private val World.treatment get() = parts[TREATMENT] as? Treatment
+internal val World.treatmentFraction: Double
+    get() = treatment?.let { it.elapsed.toDouble() / it.drug.ticks } ?: 0.0
 
 private class Treatment(val drug: Drug, var elapsed: Int = 0) : Part {
     override fun copy() = Treatment(drug, elapsed)
@@ -33,7 +35,7 @@ internal class FieldMedicine : Rule {
     fun clearTap() { request = null }
     fun available(world: World) = world.treatment != null || choice(world) != null
     fun treating(world: World) = world.treatment != null
-    fun progress(world: World) = world.treatment?.let { it.elapsed.toFloat() / it.drug.ticks } ?: 0f
+    fun progress(world: World) = world.treatmentFraction.toFloat()
 
     fun press(world: World) {
         if (world.treatment == null) request = choice(world)

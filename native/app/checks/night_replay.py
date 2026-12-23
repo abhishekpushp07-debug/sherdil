@@ -43,6 +43,7 @@ def cloth(ctx):
         "void material(inout MaterialInputs material)", "void main()")
     fragment = fragment.replace("prepareMaterial(material);", "").replace("getWorldPosition()", "atWorld")
     fragment = fragment.replace("getUserWorldPosition()", "atWorld").replace("materialParams.flare", "flare")
+    fragment = fragment.replace("materialParams.dressing", "dressing")
     fragment = fragment.replace("getWorldCameraPosition()", "eye").replace("getColor()", "tint")
     fragment = fragment.replace("material.baseColor", "pixel")
     return ctx.program(vertex_shader="""#version 330
@@ -62,6 +63,7 @@ def cloth(ctx):
         in vec4 tint;
         uniform vec3 eye;
         uniform vec4 flare;
+        uniform vec4 dressing;
         out vec4 pixel;
     """ + fragment)
 
@@ -187,6 +189,17 @@ def weapon_uniform_frames(path, limit):
     return frames[:limit].astype("f4")
 
 
+def dressing_frames(path, limit):
+    # Player-only, one independent record per trace frame. Permit prefix replays.
+    raw = path.read_bytes()
+    if len(raw) % 8 or len(raw) < limit * 8:
+        raise ValueError("Dressing sidecar must contain 8 bytes per frame")
+    frames = np.frombuffer(raw, dtype=">f4").reshape(-1, 2)
+    if not np.isfinite(frames).all() or (frames < 0).any() or (frames > 1).any():
+        raise ValueError("Dressing opacity and length must be finite and in [0, 1]")
+    return frames[:limit].astype("f4")
+
+
 def set_weapon_uniforms(actors, frame):
     actors["magazineDelta"].write(frame[:16].tobytes())
     actors["mechanism"].value = tuple(frame[16:])
@@ -195,7 +208,7 @@ def set_weapon_uniforms(actors, frame):
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
            bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
            distant=False, engagement=False, roll=False, flare=False, western=False, inspect_landing=False,
-           weapon_uniforms=None):
+           weapon_uniforms=None, dressing=None):
     if inspect_landing and (not engagement or trace.name != "landing.bin"):
         raise ValueError("Use --engagement and GuardLandingTest's landing.bin for the inspection lens")
     if western:
@@ -314,6 +327,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
     ctx.enable(gl.DEPTH_TEST)
     ground = material(ctx)
     actors = cloth(ctx)
+    wraps = None if dressing is None else dressing_frames(dressing, limit)
     weapon_frames = None if weapon_uniforms is None else weapon_uniform_frames(weapon_uniforms, limit)
     rest_weapon = np.zeros(20, dtype="f4") if weapon_frames is not None else None
     if engagement or flare:
@@ -509,7 +523,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 joints.write(pose)
                 if i == 0 and weapon_frames is not None:
                     set_weapon_uniforms(actors, weapon_frames[frame - 1])
+                if i == 0 and wraps is not None:
+                    opacity, length = wraps[frame - 1]
+                    actors["dressing"].value = (float(opacity), float(length), 0., 0.)
                 level = draw_kit(equipment, weapon, i != 0)
+                if i == 0 and wraps is not None:
+                    actors["dressing"].value = (0., 0., 0., 0.)
                 if i == 0 and weapon_frames is not None:
                     set_weapon_uniforms(actors, rest_weapon)
                 if tank_return and not i and level != 1:
@@ -690,6 +709,8 @@ if __name__ == "__main__":
     parser.add_argument("trace", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
+    parser.add_argument("--dressing", type=Path,
+                        help="Optional sidecar of player opacity and length, two big-endian float32 values per frame")
     parser.add_argument("--weapon-uniforms", type=Path,
                         help="Optional matching sidecar of 20 big-endian float32 values per frame")
     parser.add_argument("--inspect-landing", action="store_true", help="Inspect the landing from across the snowbank")
@@ -728,4 +749,4 @@ if __name__ == "__main__":
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
            opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach, opts.flare,
-           opts.western_line, opts.inspect_landing, weapon_uniforms=opts.weapon_uniforms)
+           opts.western_line, opts.inspect_landing, weapon_uniforms=opts.weapon_uniforms, dressing=opts.dressing)
