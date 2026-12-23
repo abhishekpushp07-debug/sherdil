@@ -1,5 +1,6 @@
 package app.sherdil.watch
 
+import app.sherdil.actors.cues.Cues
 import app.sherdil.actors.foe.FoeBody
 import app.sherdil.actors.hold.Handling
 import app.sherdil.actors.hold.Recent
@@ -64,9 +65,9 @@ class Man(val id: Long) {
     private val walker = Walker(id)
     private val recent = Recent(id)
 
-    fun observe(world: World) {
+    fun observe(world: World, cues: Cues) {
         recent.observe(world)
-        if (id == world.soldier.id) walker.observe(world) else foe.observe(world)
+        if (id == world.soldier.id) walker.observe(world) else foe.observe(world, cues[id])
     }
 
     /** Where his gun points, clockwise from north in degrees. */
@@ -75,7 +76,7 @@ class Man(val id: Long) {
     fun items(body: Body): List<Item> = when (body) {
         is Foe -> foe.sample(1.0)!!.let { moment ->
             val clothes = if (body.hp > 0) INTRUDER else DEAD
-            clothes.posed(moment.pose, moment.placement) + moment.gun?.let { armed(it.weapon, it.frame, null, up = body.aims) }.orEmpty()
+            clothes.posed(moment.pose, moment.placement) + moment.gun?.let { armed(it.weapon, it.frame, null, up = true) }.orEmpty()
         }
         is Soldier -> soldier(body)
     }
@@ -102,7 +103,7 @@ class Man(val id: Long) {
         else -> 1.0
     }
 
-    /** A flash outlasts the shot, and by then he may have lowered his gun. It shows only while the gun is [up]. */
+    /** A flash outlasts the shot, and by then the soldier may have lowered his gun. It shows only while the gun is [up]. */
     private fun armed(weapon: Weapon, gun: Frame, hands: Handling?, up: Boolean): List<Item> {
         val muzzle = gun * SOCKETS.getValue(weapon).muzzle
         return blockGun(weapon, gun, hands) + if (up && recent.flashes.isNotEmpty()) listOf(FLAME.at(gun.copy(at = muzzle))) else emptyList()

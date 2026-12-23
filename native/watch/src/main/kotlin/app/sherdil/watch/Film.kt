@@ -1,6 +1,7 @@
 package app.sherdil.watch
 
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.cues.Cues
 import app.sherdil.rules.DT
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -40,13 +41,15 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (World, List
     val world = take.world
     val men = mutableMapOf<Long, Man>()
     val watcher = Watcher()
+    val cues = Cues()
     val ground = ground(world)
     var down = 0
     // The soldier is never shown lying dead, so a film ends just after his fall.
     while (world.tick < until * TICKS_PER_SECOND && down < TICKS_PER_SECOND / 2) {
         take.step()
         val bodies = listOf(world.soldier) + world.foes
-        for (body in bodies) men.getOrPut(body.id) { Man(body.id) }.observe(world)
+        cues.observe(world)
+        for (body in bodies) men.getOrPut(body.id) { Man(body.id) }.observe(world, cues)
         if (world.status != Status.PLAYING) down++
         val notes = watcher.observe(world)
         val camera = view.follow(world, men)
@@ -116,6 +119,7 @@ private fun viewsOf(word: String, start: () -> Take, from: Double, until: Double
         word == "close" -> listOf(Shoulder())
         word == "player" -> listOf(Player())
         word.startsWith("high") -> ids("high")?.let { listOf(high(start(), it.toSet(), from, until)) }
+        word.startsWith("eyes") -> ids("eyes")?.map(::Eyes)
         word.startsWith("follow") -> ids("follow")?.map(::Follow)
         else -> null
     }
@@ -133,7 +137,7 @@ fun main(args: Array<String>) {
 
 private fun usage(): Nothing {
     System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <cameras> <from> <until> <folder>, in seconds")
-    System.err.println("Cameras: close, player, high, high104,105 (fitted to these men), follow104,105 (a film for each). Join several with +")
+    System.err.println("Cameras: close, player, high, high104,105 (fitted to these men), follow104,105 (a film for each), eyes104,105 (zoomed). Join several with +")
     exitProcess(2)
 }
 
