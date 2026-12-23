@@ -22,26 +22,38 @@ class Fighter {
     /** While true he stays where he is and covers the others, down for as short a time as he can. */
     var holds = false
 
+    /**
+     * Another phase sets this in every tick in which it needs his hands, to throw something for example. In the next tick
+     * the fight then leaves him standing where he is and clears the mark. Afterwards he goes on, with a new warning before he fires.
+     */
+    var busy = false
+
     /** Whose front he keeps out of while he walks, as he last saw him. */
     var avoid: Avoid? = null
 
+    /** His squad wants one blind burst from him. */
+    internal var blind = false
     internal var route = Route()
     internal var plan: Plan? = null
 
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
+        it.busy = busy
         it.avoid = avoid
         it.route = route.copy()
         it.plan = plan
+        it.blind = blind
     }
 
     internal fun digest(into: Digest) = with(into) {
         addOptional(spot) { it.digest(this) }
         add(holds)
+        add(busy)
         addOptional(avoid) { it.digest(this) }
         route.digest(this)
         addOptional(plan) { it.digest(this) }
+        add(blind)
     }
 }
 
@@ -155,6 +167,8 @@ class Fighting private constructor() : Part {
         if (fighter.plan == null) return
         fighter.plan = null
         fighter.spot = null
+        fighter.blind = false
+        fighter.busy = false
         forget(foe)
         foe.posture = Posture.OPEN
         foe.aiming = false
