@@ -230,6 +230,34 @@ fragment {
         return dyeing;
     }
 
+    // Rig rest space, relative to the wrist. Both gloved hands use the
+    // same 45 degree cut so the knuckle pads stay put as the palm turns.
+    vec3 patrolGlove(vec3 raw, vec3 cut, float pixel, vec3 face, vec3 view) {
+        vec2 d = vec2(abs(cut.x), cut.y) - vec2(.555302, .011698);
+        vec3 p = vec3((d.x + d.y)*.707107, (d.y - d.x)*.707107, cut.z - .015);
+        float aa = min(.005, pixel);
+        float weave = (dye((p.yz + p.x*vec2(.54,.38))*147.)-.5)*(1.-smoothstep(.003,.01,pixel));
+        float nap = dye((p.zy + .42*p.x)*47.)-.5;
+        float back = smoothstep(.002,.012,p.x);
+        float sky = smoothstep(-.4,.87,face.y);
+        float rim = pow(1.-abs(dot(view,face)),3.);
+        float grain = 1. + .33*nap + .46*weave;
+        float level = dot(raw,vec3(.29,.55,.16));
+        vec3 leather = mix(vec3(.18,.18,.17),vec3(.38,.39,.35),back);
+        vec3 fabric = leather * (.09+.82*level)*grain*(.65+.58*sky);
+        // Four rubber knuckles and narrow sewn piping around the cuff.
+        float pad = abs(fract((p.z+.006)*48.)-.5)*.02083;
+        float edge = max(abs(p.y+.078)-.012, max(abs(p.z+.001)-.039,pad-.008));
+        float guard = (1.-smoothstep(-aa,.001+aa,edge))*back;
+        float lip = (1.-smoothstep(.0,.0016+aa,abs(edge+.003)))*guard;
+        float band = abs(p.y+.004);
+        float tape = 1.-smoothstep(.009,.012+aa,band);
+        float welt = 1.-smoothstep(.0,.0016+aa,abs(band-.009));
+        vec3 rubber = vec3(.042,.049,.056)*grain*(.7+1.17*sky);
+        vec3 glove = mix(fabric,rubber,max(tape,guard));
+        return glove + vec3(.077,.081,.077)*(.76*lip+.91*welt+.46*rim);
+    }
+
     // Cold edge reflection on the steel, interrupted grain on the stock.
     // Both are tied to the grip frame even while the weapon recoils.
     vec3 gunFinish(vec3 base, vec3 p, vec3 normal, vec3 view, float pixel) {
@@ -344,7 +372,7 @@ fragment {
         vec3 footprint = fwidth(cut.xyz);
         float pitchM = max(max(footprint.x, footprint.y), max(footprint.z, 0.001));
         vec3 albedo = getColor().rgb;
-        // SDA1 roles are sentry 255, player 240, tape 208, pack 192 and rifle 128.
+        // SDA1 roles: sentry 255, player 240, tape 208, pack 192, carrier 176, rifle 128, magazine 120.
         // Keep the fabric print off gloves, boots, face and raised tapes.
         if (getColor().a > .89 && pitchM < 0.05 && cut.y > -0.75 && abs(cut.x) < 0.5
                 && (cut.y < 0.45 || cut.w > 0.0)) {
@@ -372,8 +400,13 @@ fragment {
             float sleeve = scale*fade*smoothstep(.137,.201,abs(cut.x));
             float sky = smoothstep(-.32,.94,face.y);
             float fold = (.15+.85*sky)*(.7*rim+.3*key);
-            light += sleeve*(vec3(.50,.39,.27)*sky - vec3(.17,.15,.12));
-            albedo += sleeve*(vec3(.186,.091,.036)*fold + vec3(.051,.032,.018)*sky);
+            light += sleeve*(vec3(.24,.20,.18)*sky - vec3(.26,.19,.12));
+            albedo += sleeve*(vec3(.082,.059,.041)*fold + vec3(.018,.015,.011)*sky);
+        }
+        if (getColor().a > .92 && getColor().a < .96 && abs(cut.x) > .50 && dot(ray,ray) < 20.25) {
+            float nearHand = smoothstep(.50,.54,abs(cut.x))*(1.-smoothstep(2.4,4.5,length(ray)));
+            albedo = mix(albedo, patrolGlove(albedo,cut.xyz,pitchM,face,normalize(ray)), nearHand);
+            rim *= 1.-.78*nearHand;
         }
         if (getColor().a > .80 && getColor().a < .84 && dot(ray,ray) < 20.25) {
             float side = abs(cut.x);
