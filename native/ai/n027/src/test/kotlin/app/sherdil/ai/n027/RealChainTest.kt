@@ -63,15 +63,14 @@ class RealChainTest {
     )
 
     /** What happens at fixed ticks in every run. The noises come from fixed places, wherever the soldier is. */
-    private fun Rules.withPlot() = this
+    private fun Rules.withPlot(second: Double = BLAST) = this
         .with(Stage.INPUT) { world ->
             if (world.tick == 240L) expectSquad(world, listOf(FoeKind.BANDOOKCHI, FoeKind.DHAAVA, FoeKind.BANDOOKCHI), Vec2(150.0, 40.0), listOf(Vec2(150.0, 1.0), Vec2(150.0, 299.0)), optional = false)
         }
         .with(Stage.FIRE) { world ->
             val noise = when (world.tick) {
                 90L -> Vec2(200.0, 105.0) to 30.0
-                // A blast. After a shot he places exactly, a near rusher goes round at once and a far one only when he comes near.
-                900L -> Vec2(110.0, 180.0) to 150.0
+                900L -> Vec2(110.0, 180.0) to second
                 else -> return@with
             }
             world.events += Event.Noise(world.soldier.id, noise.first, noise.second)
@@ -80,9 +79,10 @@ class RealChainTest {
     private val game = Rules.BASE.withDirector().withPlot()
 
     /** The same game in which nobody is ever far. It undoes the choice before anyone looks. */
-    private val allNear = Rules.BASE.withDirector()
+    private fun allNear(second: Double = BLAST) = Rules.BASE.withDirector()
         .with(Stage.NOISE) { world -> for (foe in world.foes) Senses.of(world)[foe].far = false }
-        .withPlot()
+        .withPlot(second)
+    private val allNear = allNear()
 
     private data class Knowledge(
         val aware: Double, val base: Double, val sees: Boolean, val lastSeen: Vec2?, val lastSeenTick: Long?, val heard: Heard?,
@@ -181,13 +181,18 @@ class RealChainTest {
         Squads.of(this)[foe]?.let { Morale.of(this)[it.id]?.morale }, listOf(foe.vest, foe.helmet),
     )
 
+    /** A man remembers the way to a shot he places exactly and goes round by it, so he must hear it where he should be. */
     @Test
-    fun `Real chain · a man who was far for a while has lost nothing`() {
+    fun `Real chain · a man who was far for a while has lost nothing, after a shot and after a blast`() {
+        for (second in listOf(SHOT, BLAST)) losesNothing(second)
+    }
+
+    private fun losesNothing(second: Double) {
         val world = camp(west).world(9)
         val hurt = { it: World -> if (it.tick == 30L) for (foe in it.foes) if (foe.id % 3 == 0L) foe.hp -= 35.0 }
         val full = camp(west).world(9)
-        val played = game.with(Stage.DAMAGE) { hurt(it) }
-        val always = allNear.with(Stage.DAMAGE) { hurt(it) }
+        val played = Rules.BASE.withDirector().withPlot(second).with(Stage.DAMAGE) { hurt(it) }
+        val always = allNear(second).with(Stage.DAMAGE) { hurt(it) }
         val rng = Rng(8)
         val wasFar = hashSetOf<Long>()
         var returns = 0
@@ -204,7 +209,7 @@ class RealChainTest {
                 if (wasFar.remove(man.id)) returns++
                 // The director sorts again at the end of the tick, so he may only just have come near. He gets his job in the next AI stage.
                 val job = Squads.of(world)[man]?.members?.find { it.id == man.id }?.job
-                assertEquals(full.belongings(twin).copy(job = null), world.belongings(man).copy(job = null), "Tick $tick, foe ${man.id}")
+                assertEquals(full.belongings(twin).copy(job = null), world.belongings(man).copy(job = null), "Noise of $second m, tick $tick, foe ${man.id}")
                 if (job != null) assertEquals(full.belongings(twin).job, job, "Tick $tick, foe ${man.id}")
             }
         }
@@ -302,5 +307,11 @@ class RealChainTest {
                 assertEquals(expected, copy.fingerprint(), "Seed $seed: the copy of tick $start plays on differently")
             }
         }
+    }
+
+    private companion object {
+        /** How far the second noise carries, in metres. */
+        const val SHOT = 60.0
+        const val BLAST = 150.0
     }
 }

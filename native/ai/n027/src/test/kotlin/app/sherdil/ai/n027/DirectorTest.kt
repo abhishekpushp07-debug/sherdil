@@ -334,6 +334,13 @@ class DirectorTest {
         feel(world)
         assertEquals(100.0, world.heat)
 
+        for (cause in Cause.entries) {
+            val hurt = field()
+            hurt.events += hit(hurt.soldier.id, 20.0).copy(cause = cause)
+            feel(hurt)
+            assertEquals(20.0, hurt.heat, 1e-9, "A $cause heats the fight like any other harm")
+        }
+
         val empty = field()
         val gone = empty.threaten(Threat.FIGHTING, 2)
         gone[0].hp = 0.0

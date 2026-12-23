@@ -31,6 +31,7 @@ internal fun Rules.direct(stroll: Stroll): Rules = this
     .with(Stage.AI) { walkFar(it, stroll) }
     // After damage the whole tick is known, and nothing moves the soldier or breaks cover before the player sees it.
     .with(Stage.DAMAGE) { world ->
+        catchUpHearers(world, stroll)
         feel(world)
         ease(world)
         bringIn(world)

@@ -2,7 +2,6 @@ package app.sherdil.ai.n027
 
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
-import app.sherdil.ai.pressure.careful
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.ai.squads.CallStage
 import app.sherdil.ai.squads.HelpCall
@@ -33,13 +32,13 @@ import kotlin.test.assertTrue
  * - A fight is good when it has a peak, then a pause, then a peak that begins while a man who came by radio fights him. It does
  *   not ask that he lives.
  *
- * The line-ups are the two that .18 had before. The first choice of player was the one from CoverRun who sits behind sandbags
- * and ducks only to reload. In the first run he gave no fight: from the bags he shot all six at 45 to 63 m, farther than they see.
- * So the strong player v14, who was meant only to be shown beside him, took his place after that run. He goes looking and heeds
- * only the warnings of men he sees. The hunter who played .18 before is shown beside him. The definition was not changed.
+ * The line-ups are the two that .18 had before. The main player was named before he was measured: the strong player v14, who has two
+ * bandages and uses them behind cover. The lead asked for a player who heals there. v14 fights from cover, so he can, and he was the main
+ * player before. The hunter never takes cover, so he could never heal, and he is no longer shown. v14 without bandages stands beside
+ * him, so that the difference is the healing alone. Both obey a warning after 0.35 to 0.7 s, like a person.
  */
 class RadioRun {
-    private class Fight(val lived: Boolean, val called: Boolean, val arrivals: Int, val seconds: Double, val peaks: Int, val first: Boolean, val paused: Boolean, val met: Boolean, val second: Double, val good: Boolean, val card: Boolean, val print: String) {
+    private class Fight(val lived: Boolean, val called: Boolean, val arrivals: Int, val seconds: Double, val peaks: Int, val first: Boolean, val paused: Boolean, val met: Boolean, val second: Double, val good: Boolean, val card: Boolean, val low: Boolean, val begunHealing: Int, val healed: Int, val broken: Int, val print: String) {
         val long get() = seconds >= LONG_ENOUGH
     }
 
@@ -53,13 +52,16 @@ class RadioRun {
 
     /** Behind the sandbags two metres in front of him. */
     private val bags = Vec2(100.0, 119.9)
-    private val players = linkedMapOf<String, () -> Pilot>(
-        "strong v14" to { StrongPlayer(Style(bags, bold = 12, fears = false)) },
-        "hunter" to { careful(hunter) },
-    )
+    private fun strong(seed: Long) = StrongPlayer(Style(bags, bold = 12, fears = false), seed)
 
-    private fun play(scenario: Scenario, seed: Long, pilot: Pilot): Fight {
+    private enum class Who(val text: String) { HEALS("v14 with two bandages"), PLAIN("v14 without") }
+
+    private fun play(scenario: Scenario, seed: Long, who: Who): Fight {
         val world = scenario.world(seed)
+        if (who == Who.HEALS) world.withBandages()
+        val pilot: Pilot = strong(seed).let { if (who == Who.HEALS) Healer(it) else it }
+        var (begunHealing, healed, broken) = List(3) { 0 }
+        var low = false
         val authored = world.foes.map { it.id }.toSet()
         // The watch fails when a call goes unanswered or help comes that nobody called.
         val rules = HeatByHand("Seed $seed").beside(Rules.BASE.withDirector())
@@ -77,6 +79,9 @@ class RadioRun {
             if (begun >= 0 && (fighters.isNotEmpty() || hurt)) ended = world.tick
             if (world.events.any { it is HelpCall && it.stage == CallStage.SENT }) called = true
             arrivals += world.events.count { it is Arrived }
+            if (world.status == Status.PLAYING && world.soldier.hp < 60.0) low = true
+            begunHealing += world.events.count { it is Event.HealStarted }
+            for (event in world.events) if (event is Event.HealEnded) if (event.done) healed++ else broken++
             val heat = Director.of(world).intensity
             val help = fighters.any { it.id !in authored }
             if (help) met = true
@@ -91,7 +96,7 @@ class RadioRun {
             if (help) second = maxOf(second, heat)
             before = heat
         }
-        return Fight(world.status == Status.PLAYING, called, arrivals, if (begun < 0) 0.0 else (ended - begun) / TICKS_PER_SECOND.toDouble(), peaks, first, paused, met, second, good, card, world.fingerprint())
+        return Fight(world.status == Status.PLAYING, called, arrivals, if (begun < 0) 0.0 else (ended - begun) / TICKS_PER_SECOND.toDouble(), peaks, first, paused, met, second, good, card, low, begunHealing, healed, broken, world.fingerprint())
     }
 
     private fun show(name: String, fights: List<Fight>) {
@@ -105,32 +110,32 @@ class RadioRun {
         if (met.isNotEmpty()) println("highest heat while help fought him: a quarter under %.0f, half under %.0f, a quarter over %.0f".format(met[met.size / 4], met[met.size / 2], met[met.size * 3 / 4]))
         val helped = fights.filter { it.arrivals > 0 }
         println("by the bare words of the card, over 60 and later under 25: ${helped.count { it.card }} of the ${helped.size} where help came. He lived in ${long.count { it.good && it.lived }} of the good ones")
+        println("he fell below 60 health and lived on in ${fights.count { it.low }} fights, healing begun ${fights.sumOf { it.begunHealing }} times in ${fights.count { it.begunHealing > 0 }} fights, done ${fights.sumOf { it.healed }}, broken off ${fights.sumOf { it.broken }}. He lived in ${fights.count { it.lived }} of ${fights.size} fights")
         println("SHARE $name: good ${long.count { it.good }} of ${long.size} long fights, ${if (2 * long.count { it.good } > long.size) "most" else "NOT most"}")
     }
 
     private val measured by lazy {
-        val (strong, old) = players.keys.toList()
         val (big, small) = lineUps.keys.toList()
-        // The old player is shown on one line-up only, to stay within a minute.
-        listOf(big to strong, small to strong, big to old).associateWith { (men, who) -> eachSeed(1L..SEEDS) { play(lineUps.getValue(men), it, players.getValue(who)()) } }
+        // Without bandages on one line-up only, to stay within a minute.
+        listOf(big to Who.HEALS, small to Who.HEALS, big to Who.PLAIN).associateWith { (men, who) -> eachSeed(1L..SEEDS) { play(lineUps.getValue(men), it, who) } }
     }
 
     /** This says only that the count is sound. Whether most fights are good is the next test. */
     @Test
     fun `Run · help by radio is counted over a hundred seeds`() {
-        for ((key, fights) in measured) show("${key.first}, player ${key.second}", fights)
+        for ((key, fights) in measured) show("${key.first}, ${key.second.text}", fights)
         for ((key, fights) in measured) assertTrue(fights.sumOf { it.arrivals } > 0, "Nobody ever came: $key")
         val (men, scenario) = lineUps.entries.first()
-        val (who, pilot) = players.entries.first()
-        assertEquals(measured.getValue(men to who)[0].print, play(scenario, 1, pilot()).print, "A seed repeats exactly")
+        assertEquals(measured.getValue(men to Who.HEALS)[0].print, play(scenario, 1, Who.HEALS).print, "A seed repeats exactly")
+        assertTrue(measured.filterKeys { it.second == Who.HEALS }.values.all { fights -> fights.any { it.healed > 0 } }, "Nobody ever healed")
         println("arena radio: OK checked ${measured.values.sumOf { it.size }}")
     }
 
-    @Ignore("Most long fights have no second peak made by help: 1 of 10 and 1 of 13 at 7828f1d8. Measure again after the dash of M13 and the bandages of M18")
+    @Ignore("Most long fights have no second peak made by help: 2 of 24 and 1 of 30 before decisions 80 and 82. Measure again when both are in")
     @Test
     fun `Run · most long fights breathe with help by radio`() {
         for (men in lineUps.keys) {
-            val long = measured.getValue(men to players.keys.first()).filter { it.long }
+            val long = measured.getValue(men to Who.HEALS).filter { it.long }
             assertTrue(2 * long.count { it.good } > long.size, "$men: ${long.count { it.good }} of ${long.size} long fights")
         }
     }
