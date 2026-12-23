@@ -252,7 +252,9 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
 
     private fun attach(session: NightSession) {
         val actors = checkNotNull(patrol)
+        // Prime the body and its joint texture outside the first render pass.
         actors.observe(session.world)
+        actors.update(session.world)
         session.afterTick = actors::observe
     }
 

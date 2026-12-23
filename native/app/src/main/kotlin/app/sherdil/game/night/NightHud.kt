@@ -109,9 +109,9 @@ internal class NightHud(
         reload.set(w - 133f, h - 290f, w - 21f, h - 178f)
         use.set(w - 325f, h - 282f, w - 150f, h - 188f)
         val mid = w * .5f
-        val bar = min(mid, w - 406f)
-        fire.set(bar - 128f, h - 98f, bar + 128f, h - 16f)
-        swap.set(fire.left, fire.top - 77f, fire.right - 103f, fire.top - 7f)
+        val ammo = ammoPanel(w, h)
+        fire.set(ammo.left, ammo.top, ammo.left + 256f, ammo.top + 82f)
+        swap.set(ammo.swapX, ammo.swapY, ammo.swapX + 155f, ammo.swapY + 70f)
         retry.set(mid - 143f, h * .5f + 54f, mid + 143f, h * .5f + 138f)
         wash.shader = LinearGradient(0f, 0f, 0f, 159f, 0xcd07121b.toInt(), Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
