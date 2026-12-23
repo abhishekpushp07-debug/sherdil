@@ -1,0 +1,58 @@
+package app.sherdil.actors.foe
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.foe.tools.film
+import app.sherdil.actors.rig.*
+import app.sherdil.ai.n026.*
+import app.sherdil.ai.n026.tools.*
+import app.sherdil.ai.squads.*
+import app.sherdil.rules.*
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Shape
+import kotlin.test.Test
+class ProbeTest {
+    private val home = Vec2(50.0, 60.0)
+    private fun scene(seed: Long): Scenario {
+        val rng = Rng(seed * 7919)
+        val kinds = listOf(FoeKind.SARDAR, FoeKind.GOLABAAZ, FoeKind.PEHREDAR, FoeKind.BANDOOKCHI, FoeKind.DHAAVA, FoeKind.NISHANCHI, FoeKind.MACHINEGUN, FoeKind.BANDOOKCHI)
+        val men = List(8) { ScenarioFoe(it + 1L, kinds[it], home + forward(rng.between(-1.1, 1.1)) * rng.between(9.0, 19.0)) }
+        val crates = List(6) { Shape.Box(rng.between(35.0, 64.0), rng.between(42.0, 54.0), 1.5, 1.0) }.filter { c -> men.none { distance(it.pos, Vec2(c.x + 0.75, c.y + 0.5)) < 1.8 } }
+        return Scenario("surrender", Size(100.0, 100.0), soldier = home, cover = crates.map { ScenarioCover(CoverKind.CRATE, it) }, foes = men,
+            setups = listOf(SquadPlan(listOf(PlannedSquad(1, men.map { it.id })), listOf(EntryPoint(1, Vec2(50.0, 14.0), EntryKind.DOOR)))))
+    }
+    @Test fun real() {
+        val count = java.util.TreeMap<String, Int>(); var films = 0
+        for (run in 0 until 30) {
+            val world = scene(run + 1L).world(run + 1L, Options(autoReload = true)); var broken = false
+            val rules = Rules.BASE.with(Stage.FIRE) { w -> w.soldier.hp = 1e6; w.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
+                val target = w.foes.filter { it.hostile && it.id in w.visible }.minByOrNull { distance(it.pos, w.soldier.pos) }
+                if (!broken && target != null && w.tick >= 150 && w.tick % 30 == 0L) shootAt(w, w.soldier, Weapon.DMR, target, chance = 1.0) }.withMorale()
+            val tying = tyingPilot { Input(holdFire = true) }
+            val pilot: Pilot = { w -> broken = broken || w.events.any { it is NerveLost && it.level == NerveLevel.BROKEN }
+                if (!broken) Input(mx = when (w.tick / 30 % 8) { 3L -> 1.0; 7L -> -1.0; else -> 0.0 }) else if (run % 3 == 2) Input(my = if (w.soldier.pos.y < 95) 1.0 else 0.0, holdFire = true) else tying(w) }; val cues = Cues(); val ids = world.foes.map { it.id }
+            val men = ids.associateWith { FoeBody(it) to ArrayList<FoeMoment>() }; val since = HashMap<Long, Int>(); val what = HashMap<Long, String>(); val alive = ids.toHashSet(); val gone = HashMap<Long, Pair<Int, FoeMoment>>()
+            val kinds = world.foes.associate { it.id to it.kind }
+            for (t in 0 until 3000) {
+                rules.step(world, pilot(world)); cues.observe(world)
+                for (id in ids) {
+                    val (b, take) = men[id]!!; b.observe(world, cues[id])
+                    val e = world.events.firstOrNull { it is Surrendered && it.who == id || it is Tied && it.who == id || it is TookUpArms && it.who == id }
+                    if (e != null) { since[id] = 0; what[id] = e::class.simpleName!!; count.merge(what[id]!!, 1, Int::plus) }
+                    if (world.foe(id) == null && alive.remove(id)) { if (cues[id]?.deed != Deed.TIED) { count.merge("Gone", 1, Int::plus); gone[id] = 0 to take.last() } }
+                    gone[id]?.let { (n, was) -> if (n < 30) { gone[id] = n + 1 to was
+                        for (f in listOf(0.0, 0.5, 1.0)) { val m = b.sample(f)!!; val far = Bone.entries.maxOf { (solve(m.pose, m.placement)[it].at - solve(was.pose, was.placement)[it].at).length }; if (far > 1e-9) println("M GONE MOVES run $run foe $id tick ${world.tick} $f by $far") } } }
+                    if (take.size > 200) take.subList(0, 60).clear()
+                    for (f in listOf(0.5, 1.0)) b.sample(f)?.let { take += it }
+                    val n = since[id] ?: continue
+                    since[id] = n + 1
+                    if (n == 80) { val part = take.takeLast(168); val s = Measure(part, cover = world.cover); val end = Measure(part.takeLast(3), cover = world.cover)
+                        fun f(name: String, w: Worst, most: Double) = if (w.value > most) "BAD $name $w" else ""
+                        println("M run $run foe $id ${kinds[id]} ${what[id]} tick ${world.tick - 80} hips ${"%.2f".format(solve(take.last().pose, take.last().placement)[Bone.PELVIS].at.y)} gun ${take.last().gun?.weapon} kick ${s.kick(gun = false).value.toFloat()} " +
+                            f("limits", s.pastLimits(), 1.0) + f("sunk", s.sunk(), 15.0) + f("kick", s.kick(gun = false), 2.5) + f("legs", s.kick(legs = true), 9.0) + f("turn", s.turn(), 25.0) + f("twitch", s.twitch(), 12.0) + f("speed", s.speed(), 13.0) + f("endInside", end.inside(), 15.0) + f("gunInMan", end.gunInMan(), 10.0))
+                        if (films < 2 && what[id] == "Tied" && run >= films) { films++; film("real-tied-$films", 2.6, 12) { x -> part[(6 + x * 60).toInt().coerceAtMost(part.lastIndex)] } }
+                    }
+                }
+            }
+        }
+        println("M COUNT $count")
+    }
+}

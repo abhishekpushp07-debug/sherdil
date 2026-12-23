@@ -36,7 +36,7 @@ What testing taught us:
 
 ## Not done yet
 
-- **Falls:** one crumple onto the side and its mirror image. A runner's fall, the direction of the round and the man at a wall are to come. A man killed while lying down or getting up can put a boot 45 cm into the ground, and some bodies turn over in one step (up to 150 degrees, 71 frames in twelve minutes of random play).
+- **Falls:** one crumple onto the side and its mirror image, and one forward onto the belly for men killed while going down or getting up. A runner's fall, the direction of the round and the man at a wall are to come.
 - **Shield:** it vanishes when its bearer dies.
 - **Living:** the right hand still leaves the gun for a few frames when he turns while walking, and the waist can bend up to 26 degrees too far.
 - **Lying down and getting up:** the muzzle jumps. M10 builds the final hold; `Lying.kt` goes when it is there.
@@ -44,3 +44,5 @@ What testing taught us:
 - **Still to be built:** shout with a hand signal, radio call, reload, the camp. The throw is built by M06.
 
 The long random play is `review-bodies/long/LongTest.kt.txt` of M06.
+
+Half-done work, known faults and the next steps are in `foe-body/README.md`.
