@@ -56,7 +56,7 @@ private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Dou
     if (shooter is Soldier && shelterFactor(world, shooter, target.pos) == 0.0) return 0.0
     if (target is Soldier) {
         if (target.action is Action.Roll) return 1 - Player.ROLL_DODGE
-        shelterFactor(world, target, shooter.pos)?.let { return it }
+        shelterFactor(world, target, shooter.pos)?.let { if (it == 0.0 || peeking != null) return it }
     }
     val toShooter = shooter.pos - target.pos
     if (target is Foe) {
@@ -144,10 +144,7 @@ fun bestTarget(world: World): Long? {
 internal fun chooseTarget(world: World) {
     val aim = world.soldier.aim
     val tap = world.controls.tap
-    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
-        aim.tapped = tap
-        aim.tappedHiddenTicks = 0
-    }
+    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) aim.tapped = tap
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
         if (chosen.id in world.visible) {
@@ -173,8 +170,8 @@ internal fun chooseTarget(world: World) {
  */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
-    val target = soldier.aim.target?.let(world::foe) ?: return
     if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    val target = soldier.aim.target?.let(world::foe) ?: return faceStick(world)
     val at = soldier.aim.tappedAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }

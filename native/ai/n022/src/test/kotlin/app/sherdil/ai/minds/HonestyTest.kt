@@ -5,6 +5,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.canSee
+import app.sherdil.rules.distance
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +46,7 @@ class HonestyTest {
             for (at in listOf(Vec2(20.0, 30.0), Vec2(50.0, 50.0))) {
                 world.addCover(CoverKind.BRICK_WALL, Shape.Box(at.x - 8.0, at.y - 1.5, 16.0, 0.5))
             }
+            world.addCover(CoverKind.CRATE, Shape.Box(8.0, 8.0, 1.0, 1.0))
             world.foes.forEachIndexed { index, foe -> world.mind(foe).state = states[index] }
             List(1800) {
                 val events = world.play(1, Rules.BASE.withMinds())
@@ -54,5 +56,8 @@ class HonestyTest {
             }
         }
         assertEquals(near, away)
+        // Two men who stand still would prove nothing.
+        val searcher = near.map { (_, men) -> men[2][0] as Vec2 }
+        assertTrue(searcher.any { distance(it, here) < 0.01 } && searcher.count { distance(it, Vec2(8.5, 8.5)) < 1.5 } >= 45, "Nobody searched")
     }
 }

@@ -2,7 +2,6 @@ package app.sherdil.ai.n027
 
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.ai.squads.Squads
-import app.sherdil.ai.squads.withSquads
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
@@ -45,7 +44,7 @@ class EntryRun {
 
     private fun play(seed: Long): Count {
         val world = map(seed).world(seed)
-        val rules = Rules.BASE.withSquads().withDirector(FakeBelow)
+        val rules = Rules.BASE.withDirector()
         val pilot = randomPilot(seed)
         val rng = Rng(seed + 10_000)
         val entries = listOf(
@@ -65,9 +64,9 @@ class EntryRun {
             val before = world.foes.associate { it.id to it.pos }
             rules.step(world, pilot(world))
             val soldier = world.soldier.pos
-            // Nobody here walks, so a man in another place was put there. The men who are new are the men who were asked for.
+            // Nobody walks this far in a tick, so a man so far from where he was has been put there. The men who are new are the men who were asked for.
             val fresh = world.foes.filter { it.id !in before }
-            strays += world.foes.count { it.id in before && before[it.id] != it.pos }
+            strays += world.foes.count { man -> before[man.id]?.let { distance(it, man.pos) > MOST_WALKED } ?: false }
             if (fresh.size != world.events.filterIsInstance<Arrived>().sumOf { asked.getValue(it.squad) }) strays++
             for (arrival in world.events.filterIsInstance<Arrived>()) {
                 squads++
@@ -98,5 +97,10 @@ class EntryRun {
             ScenarioCover(kind, Shape.Box(x, rng.between(4.0, 204.0), if (wide) 12.0 else 1.0, if (wide) 1.0 else 12.0))
         }
         return Scenario("entry", Size(160.0, 220.0), soldier = Vec2(80.0, 165.0), cover = fences + screen + walls)
+    }
+
+    private companion object {
+        /** The fastest foe runs 5.2 m in a second. */
+        const val MOST_WALKED = 0.2
     }
 }
