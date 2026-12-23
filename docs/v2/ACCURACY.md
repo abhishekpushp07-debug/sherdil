@@ -8,7 +8,7 @@ Automatic fire considers visible, living foes who have not surrendered. Each can
 
 A foe the player taps while he is in view stays the target until he is dead, surrendered or hidden for 2 seconds, also through a reload or a sprint. While he is hidden the soldier faces the place where he last saw him. Beyond the sight limit he is watched and not shot.
 
-Keep the current target while eligible. A magazine reload or a sprint drops it, and the choice then starts again. Switch if another foe aims at the soldier while the current target is not aiming. When choosing a new target, prefer aiming foes, then the nearest 5 m distance band. Within a band, prefer the larger target factor, then the lower foe ID. A foe at exactly 20 m starts the 20–25 m band. While a magazine or belt goes in he keeps facing the man who was his target when the reload began, or the place where he last saw him, until the reload ends or that man dies, surrenders or is gone. A gun loaded round by round stays ready, so this does not apply to it.
+Keep the current target while eligible. A magazine reload, healing or a sprint drops it, and the choice then starts again. Switch if another foe aims at the soldier while the current target is not aiming. When choosing a new target, prefer aiming foes, then the nearest 5 m distance band. Within a band, prefer the larger target factor, then the lower foe ID. A foe at exactly 20 m starts the 20–25 m band. While a magazine or belt goes in, or while he heals, he keeps facing the man who was his target when it began, or the place where he last saw him, until it ends or that man dies, surrenders or is gone. A gun loaded round by round stays ready, so this does not apply to it. A tap on a foe he can shoot at breaks healing off.
 
 ## Bloom
 
