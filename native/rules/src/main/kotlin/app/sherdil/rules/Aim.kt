@@ -117,9 +117,14 @@ private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?
     return bandB.compareTo(bandA)
 }
 
+/** Whether he would fire at this man if he stood still: the chance is good enough and nobody he must spare is in the line. */
+private fun wouldShoot(world: World, foe: Foe, gun: Gun) =
+    aimChance(world, world.soldier, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt &&
+        protectedInLine(world, world.soldier.pos, foe.pos) == null
+
 /**
- * First whoever aims at him, then the foe he already has, then the nearest, then the most exposed, then the lowest id.
- * It can also tell whom he would choose with another weapon in his hand.
+ * First the men he would shoot. Among those, and among the rest, first whoever aims at him, then the foe he already has, then the
+ * nearest, then the most exposed, then the lowest id. It can also tell whom he would choose with another weapon in his hand.
  */
 fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = world.soldier.aim.target): Long? {
     val soldier = world.soldier
@@ -128,18 +133,24 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
     var best: Foe? = null
     var bestBand = 0.0
     var bestOpen = 0.0
+    var bestShot = false
     for (id in world.visible) {
         val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
         val metres = distance(soldier.pos, foe.pos)
         if (metres > sightLimit(world, weapon, foe.pos)) continue
         val band = floor(metres / BAND)
-        // Sight costs far more than the rest, so he looks only at a man who would come first or level.
+        // Sight costs far more than the rest, so with somebody to shoot he looks only at a man who would come first or level.
         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, current)
-        if (order < 0 || reach(soldier, foe, weapon, soldier.gait, heightFactor(world, soldier, foe), gun.range) <= 0.0) continue
+        if (bestShot && order < 0) continue
+        if (reach(soldier, foe, weapon, soldier.gait, heightFactor(world, soldier, foe), gun.range) <= 0.0) continue
         val open = targetFactor(world, soldier, foe)
         if (open <= 0.0) continue
-        if (order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)) continue
+        val shot = wouldShoot(world, foe, gun)
+        if (bestShot && !shot) continue
+        val level = order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)
+        if (shot == bestShot && (order < 0 || level)) continue
         best = foe
+        bestShot = shot
         bestBand = band
         bestOpen = open
     }
