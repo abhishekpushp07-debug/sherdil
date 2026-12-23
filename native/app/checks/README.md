@@ -869,3 +869,35 @@ unchanged. The static doorway pair held the Reach marker fixed to assess
 contrast separately from target selection. It checks the actual frame
 191 projection and modelled colours. Android glyphs still need inspection.
 The patrol pair repositions one pose on purpose to compare illumination.
+
+### Stair weight transfer, the gate and audible radius
+
+The 39 APK at `0911353d6` has SHA-256
+`c6676b7998aac97171f86470a07a40d10c8090b159af70ee33f933dd65476476`.
+After regenerating the landscape and APK, keep the sound sidecar beside
+the original return trace. Use a separate folder for the earlier
+ascent and tank-return tapes from `0da56da4d` (38) and the loaded
+pre-recovery tape from `0384cfe40` (35).
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*WesternFenceTest' --tests '*TankReturnTest' --tests '*BunkerEntryTest.retreatThroughTheDoorTakeBothSuppliesThenReachTheRoofOnlyFromOutdoors'
+R=app/build/reports
+python3 -B app/checks/night_stair_feet.py "$APK" "$R/ascent.bin" "$R/tank-return.bin" --reference "$OLD38/ascent.bin" "$OLD38/tank-return.bin"
+python3 -B app/checks/night_aftershot.py "$APK" "$R/tank-return.bin" --reference "$OLD35/tank-return.bin" --stair-legs
+python3 -B app/checks/night_noise.py "$APK" noise
+python3 -B app/checks/night_fence.py "$APK" "$R/fence.bin" fence --render fence.mp4
+python3 -B app/checks/night_replay.py "$APK" "$R/tank-return.bin" return.mp4 --tank-return
+```
+
+The stair exception is restricted to the leg matrices during the handover.
+The independent boot test checks that nothing else moved and sweeps
+the transition against real board triangles. Neither approach struck
+a tread in these samples. The largest grounded slide measured 25.5 mm
+on the regular ascent and 5.0 mm on the loaded return. The landing
+gap was 0.2 mm in both. Frames 255 and 256 matched the live muzzle in
+TankReturnTest. The tracer kept the original shot position.
+
+The host outputs decoded over 345 and 360 frames. The return draws
+the sound cue from the simulation sidecar. The longer gate pass checks
+the visibility of the posts, crossbars and gaps using the scene depth.
+The host does not draw Android Canvas effects or certify phone speed.
