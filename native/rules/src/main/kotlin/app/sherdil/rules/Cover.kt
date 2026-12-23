@@ -8,7 +8,7 @@ private const val CELL = 10.0
 
 private fun cell(metres: Double) = floor(metres / CELL).toInt()
 
-/** Finds the few pieces near a line. It is thrown away whenever a piece comes or goes. */
+/** Finds the few pieces near a line or a point. It is thrown away whenever a piece comes or goes. */
 internal class CoverGrid(pieces: List<Cover>) {
     private class Entry(val piece: Cover) {
         var seen = 0
@@ -43,15 +43,27 @@ internal class CoverGrid(pieces: List<Cover>) {
         for (column in cell(a.x)..last) {
             // Both columns look at the row they share, even when the line passes exactly through a corner.
             val end = if (column == last) cell(b.y) else cell(a.y + ((column + 1) * CELL - a.x) * (b.y - a.y) / (b.x - a.x))
-            for (each in min(row, end)..max(row, end)) cells[key(column, each)]?.forEach { entry ->
-                if (entry.seen != query) {
-                    entry.seen = query
-                    matches += entry.piece
-                }
-            }
+            for (each in min(row, end)..max(row, end)) collect(column, each)
             row = end
         }
         return matches
+    }
+
+    /** Every piece within this many metres, and some a little farther off. The list is reused here too. */
+    fun around(at: Vec2, metres: Double): List<Cover> {
+        matches.clear()
+        query++
+        for (column in cell(at.x - metres)..cell(at.x + metres)) for (row in cell(at.y - metres)..cell(at.y + metres)) collect(column, row)
+        return matches
+    }
+
+    private fun collect(column: Int, row: Int) {
+        cells[key(column, row)]?.forEach { entry ->
+            if (entry.seen != query) {
+                entry.seen = query
+                matches += entry.piece
+            }
+        }
     }
 }
 
