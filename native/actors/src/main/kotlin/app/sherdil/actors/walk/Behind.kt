@@ -433,7 +433,7 @@ internal class Behind : Floor() {
         var best = 0.0
         var least = miss(0.0)
         for (n in 1..ROLLS) {
-            if (least < HELD) break
+            if (least < if (boot.landed) LANDS else HELD) break
             for (by in listOf(-n * ROLL, n * ROLL)) if (boot.foot.pitch + by in -1.1..1e-9) {
                 val miss = miss(by)
                 if (miss < least) {
@@ -452,6 +452,9 @@ internal class Behind : Floor() {
 
         /** A boot within so many metres of its place is held. */
         const val HELD = 0.003
+
+        /** A boot that has just come down is seen to touch the ground, so it comes closer still. */
+        const val LANDS = 0.001
         const val LOST = 0.004
 
         /** So far to the side of his hips a boot can stand while he is tucked in, and so much further for each step up. */

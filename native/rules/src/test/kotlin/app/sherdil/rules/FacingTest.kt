@@ -126,7 +126,7 @@ class FacingTest {
         repeat(59) { assertEquals(toward(again), world.step(hold), 1e-12) }
         assertEquals(5, soldier.aim.target)
         assertEquals(toward(world.foe(6)!!.pos), world.step(hold), 1e-12, "The wait is over and he takes the man in view")
-        assertEquals(null, soldier.aim.tappedAt)
+        assertEquals(world.foe(6)!!.pos, soldier.aim.seenAt)
     }
 
     /** His magazine is empty, and he aims at the man in the east without a tap. A nearer man comes from the south. */
@@ -162,22 +162,23 @@ class FacingTest {
 
         val turned = world.step(Input(mx = -0.5))
         assertEquals(headingOf(world.foe(6)!!.pos - soldier.pos), turned, 1e-12, "Then the nearer man comes first")
-        assertEquals(6L to null, soldier.aim.target to soldier.aim.tappedAt)
+        assertEquals(6L to world.foe(6)!!.pos, soldier.aim.target to soldier.aim.seenAt)
         assertEquals(listOf(11), (2..11).filter { world.step(); world.events.any { it is Event.Shot } }, "and he settles in full")
     }
 
     @Test
     fun `Aim · a man who hides from a reload is watched where he was last seen`() {
-        for (tapped in listOf(false, true)) {
+        // The first one is gone on the very tick after the reload began.
+        for (inView in listOf(null, Input(), Input(tap = 5))) {
             val world = reloading()
             val soldier = world.soldier
             val man = world.foe(5)!!
-            if (tapped) world.step(Input(tap = 5)) else world.step()
+            if (inView != null) world.step(inView)
             val last = man.pos
             val wall = world.addCover(CoverKind.BRICK_WALL, Shape.Box(40.0, 20.0, 1.0, 20.0))
             repeat(65) { tick ->
-                man.pos = Vec2(50.0, 30.0 - tick * 0.1)
-                assertEquals(headingOf(last - soldier.pos), world.step(Input(mx = -0.3)), 1e-12, "Tapped $tapped, hidden for ${tick + 1} ticks")
+                man.pos = Vec2(50.0, 29.8 - tick * 0.1)
+                assertEquals(headingOf(last - soldier.pos), world.step(Input(mx = -0.3)), 1e-12, "In view for $inView, hidden for ${tick + 1} ticks")
             }
             world.removeCover(wall)
             assertEquals(headingOf(man.pos - soldier.pos), world.step(), 1e-12, "Seen again")
@@ -192,6 +193,7 @@ class FacingTest {
             lose(world)
             assertEquals(west, world.step(Input(mx = -0.5)), 1e-12)
             assertEquals(null, world.soldier.aim.watched)
+            assertEquals(null, world.soldier.aim.seenAt)
             assertTrue(world.soldier.action is Action.Reload)
         }
         val gaveUp = reloading()
@@ -205,6 +207,25 @@ class FacingTest {
     }
 
     @Test
+    fun `Aim · he watches nobody while he swaps guns or loads round by round`() {
+        val away = Input(mx = -0.5, holdFire = true)
+        val swap = world().apply { step(Input(holdFire = true)) }
+        swap.step(Input(holdFire = true, swap = Slot.SIDE))
+        assertEquals(west, swap.step(away), 1e-12)
+        assertTrue(swap.soldier.action is Action.Swap)
+
+        val shotgun = world(foe = Vec2(40.0, 30.0)).apply { soldier[soldier.hand] = newGun(Weapon.SHOTGUN, rounds = 1) }
+        shotgun.soldier.ammo.add(Weapon.SHOTGUN.calibre!!, 10)
+        shotgun.step(Input(holdFire = true))
+        shotgun.step(Input(holdFire = true, reload = true))
+        assertEquals(east, shotgun.step(away), 1e-12, "This gun stays ready, so he aims on")
+        assertEquals(5, shotgun.soldier.aim.target)
+        shotgun.addCover(CoverKind.BRICK_WALL, Shape.Box(35.0, 20.0, 1.0, 20.0))
+        assertEquals(west, shotgun.step(away), 1e-12)
+        assertTrue(shotgun.soldier.action is Action.Reload)
+    }
+
+    @Test
     fun `Aim · nobody sees him watch a man who has just died`() {
         for (tap in listOf(null, 6L)) {
             val world = reloading()
@@ -214,6 +235,7 @@ class FacingTest {
             val man = world.foe(tap ?: 5)!!.also { it.hp = 1.0 }
             shootAt(world, world.soldier, Weapon.INSAS, man, chance = 1.0)
             assertEquals(0.0, man.hp)
+            assertEquals(null, world.soldier.aim.seenAt)
             var seen = 0.0
             Rules.BASE.with(Stage.SENSES) { seen = it.soldier.heading }.step(world, Input(mx = -0.5))
             assertEquals(west, seen, 1e-12, "Tapped $tap")
@@ -227,7 +249,7 @@ class FacingTest {
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(40.0, 20.0, 1.0, 20.0))
         assertEquals(east, world.step(Input(holdFire = true)), 1e-12)
         assertEquals(PI, world.step(Input(tap = 6, holdFire = true)), 1e-12)
-        assertEquals(Vec2(30.0, 50.0), world.soldier.aim.tappedAt)
+        assertEquals(Vec2(30.0, 50.0), world.soldier.aim.seenAt)
     }
 
     @Test

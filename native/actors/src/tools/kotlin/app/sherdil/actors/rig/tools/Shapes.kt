@@ -6,8 +6,8 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-/** Straps, laces, rims and lugs are too thin for the sculptor's grid, so they are drawn along a line instead. What follows nothing is rigid. */
-class Trim(val surface: Surface, val follows: Follows?, val colour: Vec3)
+/** Straps, laces, rims and lugs are too thin for the sculptor's grid, so they are drawn along a line instead. What follows nothing hangs on the joint in [rigid]. */
+class Trim(val surface: Surface, val follows: Follows?, val colour: Vec3, val rigid: List<Pair<Int, Double>> = RIGID)
 
 /** A flat band along [path]. Its broad side faces [out], one direction for each point. */
 fun MeshBuilder.strap(trim: Trim, path: List<Vec3>, out: List<Vec3>, width: Double, thick: Double) {
@@ -27,7 +27,7 @@ private fun MeshBuilder.sweep(trim: Trim, path: List<Vec3>, out: List<Vec3>, out
     val run = path.indices.runningFold(0.0) { sum, i -> if (i == 0) sum else sum + (path[i] - path[i - 1]).length }.drop(1)
     val n = outline.size
     fun point(i: Int, k: Int) = path[i] + side[i] * outline[k % n].first + up[i] * outline[k % n].second
-    fun corner(at: Vec3, normal: Vec3, u: Double, v: Double) = vertex(at, normal, u, v, trim.colour, trim.follows?.let { skinAt(at, it) } ?: RIGID)
+    fun corner(at: Vec3, normal: Vec3, u: Double, v: Double) = vertex(at, normal, u, v, trim.colour, trim.follows?.let { skinAt(at, it) } ?: trim.rigid)
 
     var around = 0.0
     for (k in 0 until n) {

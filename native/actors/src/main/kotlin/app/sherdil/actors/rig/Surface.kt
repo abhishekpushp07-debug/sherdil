@@ -17,7 +17,7 @@ enum class Surface(val roughness: Double, val metal: Double = 0.0) {
         fun rough(length: Double, seed: Int = 0) = if (length < 2 * pixel) 0.0 else noise(u, v, length, seed) * shown(length, pixel)
         return when (this) {
             CANVAS, CAMOUFLAGE -> 0.00006 * wave(u, 0.002) * wave(v, 0.002) + 0.0007 * rough(0.032) + 0.00025 * rough(0.008, 1)
-            WEBBING -> 0.00028 * wave(v, 0.004) + 0.00006 * wave(u, 0.002)
+            WEBBING -> 0.0001 * wave(v, TILE / 96) + 0.00003 * wave(u, TILE / 128)
             RUBBER -> 0.00012 * rough(0.004)
             METAL -> 0.00001 * rough(0.002)
             SKIN -> 0.00009 * rough(0.002) + 0.00015 * rough(0.008, 1)
