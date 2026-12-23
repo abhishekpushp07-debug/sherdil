@@ -65,7 +65,7 @@ class PlayableTest {
         "ticks" to { it.soldier.shelter = Shelter(1, heading = 0.0, Guard.DUCKED, ticks = -1) },
         "still in use" to { it.soldier.shelter = Shelter(it.nextId, heading = 0.0, Guard.DUCKED) },
         "vest" to { it.soldier.vest = Armour(ArmourLevel.ONE, left = Double.NaN) },
-        "left" to { it.addItem("vest1", Vec2(1.0, 1.0), left = 0.0) },
+        "durability" to { it.addItem("vest1", Vec2(1.0, 1.0), left = 0.0) },
         "bloom" to { it.soldier.gun!!.bloom = 1.5 },
         "cooldown" to { it.soldier.gun!!.cooldown = -1e9 },
         "burst" to { it.soldier.gun!!.burstShots = -1 },

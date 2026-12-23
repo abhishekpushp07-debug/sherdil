@@ -43,7 +43,6 @@ internal fun World.requirePlayable() {
     require(healthiest <= MOST_POINTS) { "Somebody has a health of $healthiest" }
     soldier.requirePlayable(tick)
     for (gun in guns) gun.requirePlayable()
-    for (item in items) require(item.left.let { it == null || it > 0.0 && it <= MOST_POINTS }) { "Item ${item.id} has ${item.left} left" }
     for (foe in foes) {
         require(foe.velocity.isFinite()) { "Foe ${foe.id} has an impossible speed" }
         val routine = foe.routine
