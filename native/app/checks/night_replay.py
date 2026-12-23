@@ -178,6 +178,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         if trace.name != "tank-return.bin":
             raise ValueError("Expected the loaded return from TankReturnTest")
         limit = 345
+        # Separate from the stable skeletal trace so the original route,
+        # muzzle position and every foot contact remain comparable.
+        sounds = np.fromfile(trace.with_name("tank-return-sound.bin"), dtype=">f4").reshape(limit, 4)
+        if (not np.isfinite(sounds).all() or (sounds[:, 2:] < 0).any() or
+                (sounds[:, 3] > 1).any() or (sounds[:, 3] == 1).sum() < 5):
+            raise ValueError("Missing or invalid movement sounds")
         obscured = []
         visible_pack = []
     elif ascent:
@@ -287,6 +293,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             # The yard and the signal deck have separate receiving planes.
             ground["boots"].value = (x, z) if rise == 0.0 else (-500., -500.)
             ground["deckBoots"].value = (x, z) if rise == 3.0 else (-500., -500.)
+            if tank_return:
+                sx, sz, radius, opacity = sounds[frame - 1]
+                if opacity == 1 and np.hypot(sx - x, sz - z) > .16:
+                    raise ValueError(f"Sound detached from player at {frame}")
+                ground["soundRing"].value = (sx, sz, radius, opacity)
             planes = np.concatenate([matrix[3] + matrix[:3], matrix[3] - matrix[:3]])
             target.clear(1, 0, 1, 1, depth=1)
             deferred = []

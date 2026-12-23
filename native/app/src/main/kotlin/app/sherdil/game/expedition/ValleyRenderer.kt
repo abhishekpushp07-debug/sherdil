@@ -38,6 +38,9 @@ internal class ValleyRenderer(data: ValleyData) {
     private val floor = data.floor
     private val landscape: MaterialInstance
     private val flare: FlarePool
+    private var lastSoundTick = -1L
+    private var lastSounds: World? = null
+    private var ringShown = false
     private class Piece(val id: Long, val instance: Int, var shown: Boolean = true)
     private val pieces = mutableListOf<Piece>()
     private var doorTransform = 0
@@ -65,6 +68,7 @@ internal class ValleyRenderer(data: ValleyData) {
                 instance.setParameter("flare", x, z, inverseRadius, strength)
             }
             instance.setParameter("evening", if (data.mission != null) 1f else 0f)
+            instance.setParameter("soundRing", 0f, 0f, 0f, 0f)
             instance.setParameter("boots", -500f, -500f)
             instance.setParameter("deckBoots", -500f, -500f)
             bindTextures(data.maps, textures, instance)
@@ -300,6 +304,21 @@ internal class ValleyRenderer(data: ValleyData) {
         if (!renderer.beginFrame(chain, frameTime)) return false
         val world = session.world
         flare.update(session)
+        // Events are already reduced at simulation frequency. Do not move a
+        // footstep with the player or restart its fade on a second draw.
+        if (lastSounds !== world || lastSoundTick != world.tick) {
+            val sound = session.noise
+            val centre = sound.centre
+            if (centre != null) {
+                landscape.setParameter("soundRing", centre.x.toFloat(), centre.y.toFloat(),
+                    sound.radius.toFloat(), sound.opacity)
+            } else if (ringShown) {
+                landscape.setParameter("soundRing", 0f, 0f, 0f, 0f)
+            }
+            ringShown = centre != null
+            lastSoundTick = world.tick
+            lastSounds = world
+        }
         chase.follow(world)
         camera.lookAt(chase.eyeX, chase.eyeY, chase.eyeZ, chase.eyeX + chase.forwardX,
             chase.eyeY + chase.forwardY, chase.eyeZ + chase.forwardZ, 0.0, 1.0, 0.0)

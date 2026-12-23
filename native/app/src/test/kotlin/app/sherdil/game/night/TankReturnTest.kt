@@ -13,6 +13,7 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.itemRow
 import java.io.DataOutputStream
 import java.io.File
+import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
@@ -36,6 +37,7 @@ class TankReturnTest {
         val camera = ChaseCamera().apply { resize(960, 540) }
         val recorder = NightRouteRecorder(patrol)
         var tape: DataOutputStream? = null
+        val sounds = ByteBuffer.allocate(345 * 16)
         var frame = 0
         var closestTank = Double.POSITIVE_INFINITY
         var closestRail = Double.POSITIVE_INFINITY
@@ -47,6 +49,9 @@ class TankReturnTest {
             assertEquals(Status.PLAYING, world.status)
             val out = tape ?: return
             frame++
+            val ring = game.noise
+            sounds.putFloat(ring.centre?.x?.toFloat() ?: 0f).putFloat(ring.centre?.y?.toFloat() ?: 0f)
+            sounds.putFloat(ring.radius.toFloat()).putFloat(ring.opacity)
             assertEquals(1, man.pack)
             assertTrue("Keep the supplies on the return", man.carriedWeight >= cargo)
             assertTrue("Discontinuity at $frame", distance(from, man.pos) <= .141 && man.raised - rise in .0.. .051)
@@ -125,6 +130,8 @@ class TankReturnTest {
         }
         println("firstTick=$firstTick frames=$frame cargo=$cargo tankGap=$closestTank railGap=$closestRail climbing=$climbing")
         assertEquals(345, frame)
+        assertFalse(sounds.hasRemaining())
+        report.resolveSibling("tank-return-sound.bin").writeBytes(sounds.array())
         assertTrue("Skirt the tank without contact", closestTank in .12.. .55)
         assertTrue("Turn and climb between the rails", closestRail in .05.. .19)
         assertTrue("Full stair ascent", climbing in 59..60)

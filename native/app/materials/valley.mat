@@ -9,6 +9,7 @@ material {
     parameters : [
         { type : float, name : evening },
         { type : float4, name : flare, precision : high },
+        { type : float4, name : soundRing, precision : high },
         { type : float2, name : boots },
         { type : float2, name : deckBoots },
         { type : sampler2d, name : grain },
@@ -666,6 +667,24 @@ fragment {
                         }
                     }
                 }
+            }
+        }
+        // Mark only walkable ground and horizontal boards. Leave walls,
+        // foliage, packs and guards untouched. Depth hides the far arc.
+        if (night && materialParams.soundRing.w > .0 && layer > .45 && layer < .83) {
+            highp vec2 delta = pos.xz - materialParams.soundRing.xy;
+            highp float gap = abs(length(delta) - materialParams.soundRing.z);
+            float pixel = clamp(fwidth(gap), .007, .095);
+            bool deck = abs(pos.y - 7.009) < .012 &&
+                    max(abs(pos.x - 84.0), abs(pos.z - 96.0)) <= 3.;
+            bool boards = layer > .76 && (deck || abs(pos.y - 4.023) < .025 ||
+                    (getUV0().x > .85 && pos.y > 4. && pos.y < 7.02));
+            float slope = abs(dFdx(pos.y)) + abs(dFdy(pos.y));
+            if (layer < .65 || (boards && slope < .002)) {
+                float stroke = 1.0 - smoothstep(.004, .018 + pixel, gap);
+                float edge = 1.0 - smoothstep(.012, .035 + 1.45 * pixel, gap);
+                vec3 line = mix(vec3(.075,.095,.09), vec3(1.,.82,.44), stroke);
+                col = mix(col, line, .68 * edge * materialParams.soundRing.w);
             }
         }
         material.baseColor = vec4(clamp(col, 0.0, 1.0), opacity);
