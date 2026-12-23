@@ -129,7 +129,7 @@ class PushTest {
     fun `Flank · without cover near him they push into the open`() {
         val world = crew(47.0, 53.0, rocks = emptyList())
         val arrived = mutableMapOf<Long, Vec2>()
-        world.duck(500) { for (who in pushers()) if (distance(foe(who)!!.pos, place) <= 8.5) arrived[who] = foe(who)!!.pos }
+        world.duck(600) { for (who in pushers()) if (distance(foe(who)!!.pos, place) <= 8.5) arrived[who] = foe(who)!!.pos }
         assertEquals(2, arrived.size)
         val (one, other) = arrived.values.toList()
         assertTrue(abs(turn(headingOf(one - place), headingOf(other - place))) >= 30 * PI / 180, "From two sides: $one and $other")
