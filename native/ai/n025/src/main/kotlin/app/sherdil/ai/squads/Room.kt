@@ -2,6 +2,7 @@ package app.sherdil.ai.squads
 
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
@@ -23,11 +24,10 @@ const val DIRECTIONS = 8
 fun beside(at: Vec2, metres: Double, direction: Int) = at + forward(direction % DIRECTIONS * 2 * PI / DIRECTIONS) * metres
 
 /** The nearest place to this one on the map where a whole man is clear of the border. */
-internal fun insideBorder(world: World, at: Vec2) =
-    Vec2(at.x.coerceIn(BODY_RADIUS, world.size.w - BODY_RADIUS), at.y.coerceIn(BODY_RADIUS, world.size.h - BODY_RADIUS))
+fun insideBorder(size: Size, at: Vec2) = Vec2(at.x.coerceIn(BODY_RADIUS, size.w - BODY_RADIUS), at.y.coerceIn(BODY_RADIUS, size.h - BODY_RADIUS))
 
 /** A man fits here, wholly on the map, clear of cover and of other people. The soldier is never this near a new man. */
-fun fits(world: World, at: Vec2) = distance(at, insideBorder(world, at)) < ROUNDING &&
+fun fits(world: World, at: Vec2) = distance(at, insideBorder(world.size, at)) < ROUNDING &&
     world.cover.none { it.shape.gap(at) < BODY_RADIUS } &&
     world.civilians.none { distance(it.pos, at) < 2 * BODY_RADIUS } &&
     world.foes.none { it.hp > 0.0 && distance(it.pos, at) < 2 * BODY_RADIUS }
