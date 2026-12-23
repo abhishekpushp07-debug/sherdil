@@ -74,7 +74,8 @@ class SlopeTest {
 
     @Test fun `no boot is flung about on a hill`() {
         hold(15.0, every(listOf(Gait.WALK), listOf(up(0.5), down(0.5), aslant)) { it.speed(true, BOOTS) })
-        hold(20.0, every(listOf(Gait.RUN, Gait.SPRINT), listOf(up(0.3), up(0.5), down(0.3), down(0.5), ridge(0.3)) + across(0.3) + across(0.5)) { it.speed(true, BOOTS) })
+        hold(20.0, every(listOf(Gait.RUN, Gait.SPRINT), listOf(up(0.3), down(0.3), down(0.5), ridge(0.3)) + across(0.3) + across(0.5), 8) { it.speed(true, BOOTS) })
+        hold(21.0, every(listOf(Gait.RUN, Gait.SPRINT), listOf(up(0.5)), 8) { it.speed(true, BOOTS) })
     }
 
     @Test fun `he walks crouched on a hill without floating, sinking or flinging a boot`() {

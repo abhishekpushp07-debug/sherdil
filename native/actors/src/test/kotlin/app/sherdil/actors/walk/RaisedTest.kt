@@ -70,6 +70,9 @@ class RaisedTest {
             way.copy(climb = tick == press, holdFire = true)
         }.also { assertTrue(climbed > 5, "He did climb $name") }
         val measure = Measure(take.figures, take.dt) { x, z -> if (Vec2(x, z) in bags) 1.0 else 0.0 }
+
+        /** The bags are no ground for his hips. */
+        val hips = Measure(take.figures, take.dt)
         override fun toString() = name
     }
 
@@ -101,7 +104,7 @@ class RaisedTest {
     }
 
     @Test fun `he goes up and comes down in one go, without a jump`() {
-        hold(105.0) { it.measure.pelvisStep().value }
+        hold(105.0) { it.hips.pelvisStep().value }
         hold(55.0) { it.measure.speed(true, BOOTS).value }
         for (climb in climbs) assertTrue(climb.take.figures.maxOf { it[PELVIS].y } > 1.4, "$climb: his hips never get over it")
     }
@@ -110,6 +113,6 @@ class RaisedTest {
         val climb = Climb("and back", 0.5, 5, still) { if (it.ticksLeft in 12..16) foe(5)!!.pos = it.way!!.to }
         assertTrue(climb.world.soldier.pos.y > 29.0, "He is back")
         assertTrue(climb.measure.slide().value < 1, "${climb.measure.slide()}")
-        assertTrue(climb.measure.pelvisStep().value < 105, "${climb.measure.pelvisStep()}")
+        assertTrue(climb.hips.pelvisStep().value < 105, "${climb.hips.pelvisStep()}")
     }
 }
