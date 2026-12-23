@@ -1,0 +1,83 @@
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Side
+import app.sherdil.actors.rig.Solved
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.heel
+import app.sherdil.actors.rig.solve
+import app.sherdil.actors.rig.toeTip
+import app.sherdil.rules.*
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** What a man on his way to the ground has to keep, and no other test noticed when it was taken away. */
+class ProneGuardTest {
+    private class Seen(val tick: Int, val change: StanceChange?, val stance: Stance, val heading: Double, val start: Moment, val end: Moment) {
+        val man by lazy { solve(end.pose, end.placement) }
+    }
+
+    private fun play(stance: Stance, ticks: Int, input: (Int) -> Input): List<Seen> {
+        val world = field().also { it.soldier.stance = stance; it.soldier.heading = PI / 2 }
+        val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
+        return (1..ticks).map { tick ->
+            Rules.BASE.step(world, input(tick))
+            walker.observe(world)
+            Seen(tick, world.soldier.change, world.soldier.stance, world.soldier.heading, walker.sample(0.0), walker.sample(1.0))
+        }
+    }
+
+    /** The way his hips face, from the line between them, so it holds for a lying man too. */
+    private fun Solved.faces() = (this[Bone.PELVIS].turn * Vec3.RIGHT).let { StrictMath.atan2(it.x, -it.z) } - PI / 2
+
+    private fun Solved.boot(side: Side) = (this[toeTip(side)].at - this[heel(side)].at).let { StrictMath.atan2(it.x, -it.z) }
+
+    @Test
+    fun `Prone · every tick begins exactly where the last one ended`() {
+        for (gait in listOf(Gait.STILL, Gait.WALK)) for (at in 30..33) {
+            val seen = play(Stance.STAND, 75) { (if (it < at) stick(gait) else Input()).copy(stance = if (it in at..at + 20) Stance.PRONE else if (it > at + 20) Stance.STAND else null) }
+            for ((before, now) in seen.zipWithNext()) {
+                val start = solve(now.start.pose, now.start.placement)
+                for (bone in Bone.entries) (start[bone].at - before.man[bone].at).length.let { assertTrue(it < 1e-3, "$gait, down at $at, tick ${now.tick}: $bone begins $it m from where it was") }
+            }
+        }
+    }
+
+    @Test
+    fun `Prone · he turns only a little on the way down and slowly to his heading once he lies`() {
+        for (degrees in listOf(90, 135, 180)) {
+            val seen = play(Stance.STAND, 130) { if (it < 30) stick(Gait.RUN) else stick(Gait.WALK, forward((90 + degrees) * PI / 180)).copy(stance = Stance.PRONE) }
+            val from = seen[28].man.faces()
+            val lies = seen.first { it.stance == Stance.PRONE }.tick
+            val turned = abs(turn(from, seen[lies - 1].man.faces()))
+            assertTrue(turned in 0.10..0.45, "To $degrees: on the way down he turns by $turned")
+            for ((before, now) in seen.drop(lies).zipWithNext()) abs(turn(before.man.faces(), now.man.faces())).let { assertTrue(it < 0.065, "To $degrees, tick ${now.tick}: lying, he turns by $it in a tick") }
+            abs(turn(seen.last().man.faces(), seen.last().heading)).let { assertTrue(it < 0.05, "To $degrees: at the end he is $it off his heading") }
+        }
+    }
+
+    @Test
+    fun `Prone · he is up on the very tick when the rules say so, whenever he changed his mind`() {
+        for ((stance, other) in listOf(Stance.STAND to Stance.CROUCH, Stance.CROUCH to Stance.STAND)) for (after in 1..17) {
+            val full = play(other, 40) { Input() }.last().man[Bone.PELVIS].at.y
+            val seen = play(stance, 60) { Input(stance = if (it < 20) null else if (it < 20 + after) Stance.PRONE else other) }
+            val up = seen.first { it.tick >= 20 + after && it.stance == other }
+            val hips = up.man[Bone.PELVIS].at.y
+            assertTrue(abs(hips - full) < 0.06, "$stance to $other after $after: on tick ${up.tick} his hips are at $hips m and not at $full m")
+            assertTrue(Side.entries.all { up.end.loaded(it).isNotEmpty() }, "$stance to $other after $after: he is not on both boots")
+        }
+    }
+
+    @Test
+    fun `Rise · he sets his feet as he had them before he lay down`() {
+        val seen = play(Stance.STAND, 90) { Input(stance = if (it in 20..45) Stance.PRONE else if (it > 45) Stance.STAND else null) }
+        val before = seen[18].man
+        val after = seen.last { it.tick == seen.first { up -> up.tick > 46 && up.stance == Stance.STAND }.tick }.man
+        fun Solved.wide() = (this[heel(Side.RIGHT)].at - this[heel(Side.LEFT)].at).z
+        assertEquals(before.wide(), after.wide(), 0.01, "How far apart his heels are")
+        for (side in Side.entries) assertEquals(0.0, turn(before.boot(side), after.boot(side)), 0.03, "$side boot")
+    }
+}

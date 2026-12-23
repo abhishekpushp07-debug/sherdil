@@ -1,0 +1,686 @@
+N019.19 N019.21, half done, made on 61886e1e2: he lies along a slope (25, 30 and 40 percent), a slow start from and to the crouch, his knee and head behind cover.
+Missing: ProneTest has 1 red of 21 (Rise behind cover: his helmet sinks a little over 2 cm again, tick 16.1; the bow and height at KNEELS and 3.15 in Descent.kt trade this against his knee and the 0.8 m wall), and no full actors run was made.
+
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Descent.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Descent.kt
+index 9896f3a2c..1a33e4824 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Descent.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Descent.kt
+@@ -30,7 +30,7 @@ private fun LowArm.on(side: Side) = copy(wrist = wrist.on(side), hand = hand.on(
+ /** A hand that lies with the palm down. */
+ private val FLAT = Quat.ofAxes(Vec3.UP, -Vec3.FORWARD, Vec3.RIGHT)
+ 
+-private val KNEEL_AT = Vec3(0.20, KNEE, 0.35)
++internal val KNEEL_AT = Vec3(0.20, KNEE, 0.35)
+ 
+ /** A leg whose shin goes back from the planted knee along [way]. */
+ private fun kneeling(way: Vec3, turn: Quat, heelUp: Double, toeHeld: Double) =
+@@ -112,20 +112,23 @@ internal const val DOWN = 18.0
+ 
+ /**
+  * What he does between [top], on his boots, and his belly, and when. The [first] boot goes back and its knee takes his weight, then the other one.
+- * He leans onto his hands and then his elbows, and lies down.
++ * He leans onto his hands and then his elbows, and lies down. Where the ground [climbs] before him, by so many degrees, his ankle does not bend far enough,
++ * and the heel of the boot that stands comes up by as much. That boot is also higher, so his hips tip back to make room for its thigh.
+  */
+-internal fun descent(top: Low, first: Side, room: Room): List<Pair<Double, Low>> {
++internal fun descent(top: Low, first: Side, room: Room, climbs: Double): List<Pair<Double, Low>> {
+     val second = first.other
+     val standing = top.legs.getValue(second).on(second).let {
+         // One who comes running first puts down the boot he will lean on.
+         if (held(it.toeHeld)) it.flat() else LowLeg(Vec3(0.12, 0.0, -0.03), turnY(-7.0), 0.0, Vec3(0.14, 0.45, -0.28), 1.0, 0.0)
+     }
+ 
++    val bent = standing.copy(heelUp = climbs)
++
+     /** On one knee he brings his hips [over] it. */
+-    fun low(z: Double, y: Double, bow: Double, flex: Double, leading: LowLeg, following: LowLeg, near: LowArm, far: LowArm = near, over: Double = 0.0): Low {
++    fun low(z: Double, y: Double, bow: Double, flex: Double, leading: LowLeg, following: LowLeg, near: LowArm, far: LowArm = near, over: Double = 0.0, tips: Double = 0.0): Low {
+         val up = ((GAZE - bow - flex) / 2).coerceIn(-29.0, 29.0)
+         return Low(
+-            Vec3.ZERO, 0.0, Frame(Vec3(over * first.sign, y, z), turnX(-bow)), turnX(-flex / 3), turnX(-up),
++            Vec3.ZERO, 0.0, Frame(Vec3(over * first.sign, y, z + 0.004 * tips), turnX(tips - bow)), turnX(-(flex + tips) / 3), turnX(-up),
+             mapOf(first to leading.on(first), second to following.on(second)), mapOf(first to near.on(first), second to far.on(second)),
+         )
+     }
+@@ -136,22 +139,27 @@ internal fun descent(top: Low, first: Side, room: Room): List<Pair<Double, Low>>
+     // Behind his cover he stays lower on it and bows further.
+     val tuck = ((0.56 - top.hips.at.y) / 0.195).coerceIn(0.0, 1.0)
+     // Close to a wall his hips stay back, so that his helmet does.
+-    val sits = mix(0.025 * (1 - tall), 0.13, tuck) * room.tight
++    val sits = mix(0.045 * (1 - tall), 0.16, tuck) * room.tight
++    val stays = 0.05 * room.tight
+     // With his elbows further back his chest stays higher.
+     val props = 5 * room.armsIn
+     val between = HANGING.copy(wrist = Vec3(0.22, 0.44, -0.06), elbow = Vec3(0.33, 0.57, 0.10))
+     // His hands go down with his hips.
+     fun hanging(hips: Double) = Vec3(0.0, hips - 0.5, 0.0).let { HANGING.copy(wrist = HANGING.wrist + it, elbow = HANGING.elbow + it) }
+-    val sinking = low(0.14 + sits, 0.555 + 0.275 * tall - 0.11 * tuck, 30.0 - 10 * tall + 2 * tuck, 34.0 - 12 * tall + 26 * tuck, FIRST_SWING, standing, hanging(0.555 + 0.275 * tall - 0.11 * tuck))
+-        // The arms of a sprinting man need longer.
+-        .let { Low(it.root, it.axis, it.hips, it.back, it.neck, it.legs, low(top) { of -> mix(of(top), of(it), 0.6) }.arms) }
++    val sinking = low(0.14 + 1.45 * sits, 0.555 + 0.275 * tall - 0.06 * tuck, 30.0 - 10 * tall + 8 * tuck, 34.0 - 12 * tall + 26 * tuck, FIRST_SWING, bent, hanging(0.555 + 0.275 * tall - 0.11 * tuck))
++        // The arms of a sprinting man need longer, and a crouching man has so little to go that he takes his time.
++        .let {
++            val halfway = low(top) { of -> mix(of(top), of(it), 0.6) }
++            val trunk = low(top) { of -> mix(of(top), of(it), 0.6 + 0.4 * tall) }
++            Low(it.root, it.axis, trunk.hips, trunk.back, trunk.neck, it.legs, halfway.arms)
++        }
+     return listOf(
+         0.0 to top,
+         1.2 to sinking,
+-        KNEELS to low(0.19 + sits, 0.52 + 0.06 * tall - 0.08 * tuck, 26.0 - 6 * tall + 7 * tuck - 90 * sits, 44.0 - 20 * tall + 14 * tuck + 90 * sits, STEPPED.copy(heelUp = 58.0 + 9 * tuck), standing, hanging(0.52 + 0.06 * tall - 0.08 * tuck)),
+-        3.15 to low(0.26 + sits, 0.466 - 0.025 * tuck, 24.0 - 6 * tall + 13 * tuck - 90 * sits, 50.0 - 22 * tall + 19 * tuck + 90 * sits, KNEELING, standing, HANGING, over = 0.03),
+-        STANDS to low(0.30, 0.476 - 0.03 * tuck, 24.0 + 16 * tuck - 90 * sits, 54.0 - 16 * tall + 10 * tuck + 90 * sits, KNEELING, standing, HANGING, over = 0.05),
+-        4.4 to low(0.35, 0.480 - 0.01 * tuck, 26.0 + 20 * tuck, 52.0 + 7 * tuck, KNEELING, LIFTED, between, over = 0.09),
++        KNEELS to low(0.19 + sits, 0.52 + 0.06 * tall - 0.015 * tuck, 26.0 - 6 * tall + 12 * tuck - 90 * sits, 44.0 - 20 * tall + 14 * tuck + 90 * sits, STEPPED.copy(heelUp = 58.0 + 9 * tuck), bent, hanging(0.52 + 0.06 * tall - 0.08 * tuck), tips = (1 - 0.3 * tall) * climbs),
++        3.15 to low(0.26 + sits, 0.466 - 0.010 * tuck, 24.0 - 6 * tall + 13 * tuck - 90 * sits, 50.0 - 22 * tall + 19 * tuck + 90 * sits, KNEELING, bent, HANGING, over = 0.03, tips = (1 - 0.3 * tall) * climbs),
++        STANDS to low(0.30 + stays, 0.476 - 0.03 * tuck, 24.0 + 16 * tuck - 90 * sits, 54.0 - 16 * tall + 10 * tuck + 90 * sits, KNEELING, bent, HANGING, over = 0.05, tips = (1 - 0.3 * tall) * climbs),
++        4.4 to low(0.35 + stays, 0.480 - 0.01 * tuck, 26.0 + 20 * tuck, 52.0 + 7 * tuck, KNEELING, LIFTED, between, over = 0.09, tips = (1 - 0.3 * tall) * climbs),
+         5.5 to low(0.38, 0.479, 40.0 + 10 * tuck, 38.0 + 11 * tuck, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
+         6.6 to low(0.38, 0.479, 54.0, 22.0 + 12 * tuck, KNEELING, KNEELING, REACHING, over = if (room.again) 0.09 else 0.03),
+         7.8 to low(0.33, 0.480, 87.0, -7.0, KNEELING, KNEELING, NEAR_PALM, REACHING.copy(wrist = Vec3(0.20, 0.14, -0.34))),
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Low.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Low.kt
+index 5d5d2a51d..a3209f1a7 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Low.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Low.kt
+@@ -16,6 +16,7 @@ import app.sherdil.actors.rig.forearm
+ import app.sherdil.actors.rig.hand
+ import app.sherdil.actors.rig.heel
+ import app.sherdil.actors.rig.knuckle
++import app.sherdil.actors.rig.mix
+ import app.sherdil.actors.rig.palm
+ import app.sherdil.actors.rig.plantFoot
+ import app.sherdil.actors.rig.reachWrist
+@@ -27,6 +28,7 @@ import app.sherdil.actors.rig.thigh
+ import app.sherdil.actors.rig.toe
+ import app.sherdil.actors.rig.turnX
+ import app.sherdil.actors.rig.upperArm
++import app.sherdil.rules.Terrain
+ import kotlin.math.abs
+ import kotlin.math.atan2
+ import kotlin.math.max
+@@ -44,6 +46,9 @@ internal const val LAID = 138.0
+ /** Toes bend this far under a raised heel, and are straight again on a boot that has fallen over. */
+ private const val TOES_BEND = 65.0
+ 
++/** The upright turn that points the same way. */
++internal fun Quat.level() = (this * Vec3.FORWARD).let { Quat.about(Vec3.UP, -atan2(it.x, -it.z)) }
++
+ /**
+  * A leg. The places are in the world. [print] is the ground under the ankle if the boot stood flat, lying as [turn] says.
+  * The held shares say how firmly toe and knee keep their places: 1 carries, 0 is free, and in between he puts it down or takes it up.
+@@ -60,8 +65,7 @@ internal data class LowLeg(val print: Vec3, val turn: Quat, val heelUp: Double,
+ 
+     /** The same boot of the right leg, put down flat about the part of it that is down. */
+     fun flat(): LowLeg {
+-        val ahead = turn * Vec3.FORWARD
+-        val level = Quat.about(Vec3.UP, -atan2(ahead.x, -ahead.z))
++        val level = turn.level()
+         val heel = heel(Side.RIGHT).local.at
+         val down = ankle + turn * (turnX(-heelUp) * heel) - level * (heel + Vec3(0.0, Bone.FOOT_R.rest.y, 0.0))
+         return copy(print = if (toesUp) down else print, turn = level, heelUp = 0.0)
+@@ -70,8 +74,11 @@ internal data class LowLeg(val print: Vec3, val turn: Quat, val heelUp: Double,
+     /** The same leg with its ankle exactly a shin away from the knee it kneels on. */
+     fun kneeling() = if (held(kneeHeld)) ankleAt(knee + (ankle - knee).unit() * SHIN) else this
+ 
+-    /** The leg of a man who stands in [frame], seen from outside. */
+-    fun from(frame: Frame) = copy(print = frame * print, turn = frame.turn * turn, knee = frame * knee)
++    /** The leg of a man who stands in [frame], seen from outside. The higher his knee is, the less it tips with the ground. */
++    fun from(frame: Frame): LowLeg {
++        val upright = Frame(frame.at, frame.turn.level())
++        return copy(print = frame * print, turn = frame.turn * turn, knee = mix(frame * knee, upright * knee, smooth(0.10, 0.45, knee.y)))
++    }
+ }
+ 
+ /** An arm. [wrist] and [elbow] are joints in the world, and [hand] is how the hand lies there. */
+@@ -91,6 +98,8 @@ internal class Low(
+     val neck: Quat,
+     val legs: Map<Side, LowLeg>,
+     val arms: Map<Side, LowArm>,
++    /** Away from the ground that he lies on. */
++    val up: Vec3 = Vec3.UP,
+ )
+ 
+ /** A man whose every number comes from [of], which gets the way to read that number. */
+@@ -120,8 +129,8 @@ internal fun low(like: Low, of: ((Low) -> Double) -> Double): Low {
+ 
+ internal fun held(share: Double) = share > 1 - 1e-9
+ 
+-/** Puts the man on the rig. What he holds on to stays where it is, and the trunk gives way to it. If he is not [loaded], he names nothing that carries him. */
+-internal fun Low.solve(loaded: Boolean = true): Moment {
++/** Puts the man on the rig, over that [ground]. What he holds on to stays where it is, and the trunk gives way to it. If he is not [loaded], he names nothing that carries him. */
++internal fun Low.solve(ground: Terrain, loaded: Boolean = true): Moment {
+     val placement = Placement(root, axis)
+     val model = placement.frame.inverse()
+     val pose = AT_EASE.copy()
+@@ -133,7 +142,7 @@ internal fun Low.solve(loaded: Boolean = true): Moment {
+     pose.bendBack(back)
+     for ((side, leg) in legs) pose.place(side, leg, model)
+     pose.restOnArms(this, model)
+-    return Moment(pose, placement, legs.getValue(Side.LEFT).soles(), legs.getValue(Side.RIGHT).soles(), props = if (loaded) props() else emptyMap())
++    return Moment(pose, placement, legs.getValue(Side.LEFT).soles(ground), legs.getValue(Side.RIGHT).soles(ground), props = if (loaded) props(ground) else emptyMap())
+ }
+ 
+ /** Moves the pelvis until each held knee is a thigh away from its hip and each held boot is within reach. */
+@@ -158,12 +167,13 @@ private fun Pose.place(side: Side, leg: LowLeg, model: Frame) {
+ /** Lays each hand down and bends the back until each held elbow is an upper arm away from its shoulder. */
+ private fun Pose.restOnArms(low: Low, model: Frame) {
+     var more = 0.0
++    val up = model.turn * low.up
+     for (round in 1..8) {
+         var rise = 0.0
+         for ((side, arm) in low.arms) {
+             place(side, arm, model)
+             val off = frame(upperArm(side)).at - model * arm.elbow
+-            rise += smooth(0.5, 1.0, arm.elbowHeld) * (UPPER_ARM - off.length) * off.length / off.y / 2
++            rise += smooth(0.5, 1.0, arm.elbowHeld) * (UPPER_ARM - off.length) * off.length / (off dot up) / 2
+         }
+         // The shoulder gives a little when the arm reaches, so the first round is never the last.
+         if (round > 2 && abs(rise) < 1e-5) return
+@@ -183,15 +193,16 @@ private fun Pose.place(side: Side, arm: LowArm, model: Frame) {
+     for (digit in Digit.entries) for (joint in 1..3) knuckle(side, digit, joint).let { this[it] = slerp(AT_EASE[it], Quat.IDENTITY, arm.palmHeld) }
+ }
+ 
+-private fun LowLeg.soles() = when {
++private fun LowLeg.soles(ground: Terrain) = when {
++    // Seen from the ground it stands on, only its heel is down.
+     !held(toeHeld) -> emptySet()
+-    toesUp -> setOf(Sole.HEEL)
++    ground.above(print + turn * Vec3.FORWARD * 0.1) > ground.above(print) + 1e-4 -> setOf(Sole.HEEL)
+     heelUp < 0.01 -> setOf(Sole.HEEL, Sole.BALL, Sole.TOE)
+     else -> setOf(Sole.BALL, Sole.TOE)
+ }
+ 
+-private fun Low.props() = buildMap {
+-    fun rest(prop: Prop, side: Side, share: Double, at: Vec3) { if (held(share)) put(Load(prop, side), at.copy(y = root.y)) }
++private fun Low.props(ground: Terrain) = buildMap {
++    fun rest(prop: Prop, side: Side, share: Double, at: Vec3) { if (held(share)) put(Load(prop, side), at - Vec3.UP * ground.above(at)) }
+     for ((side, leg) in legs) rest(Prop.KNEE, side, leg.kneeHeld, leg.knee)
+     for ((side, arm) in arms) {
+         rest(Prop.PALM, side, arm.palmHeld, arm.wrist + arm.hand * palm(side).local.at)
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt
+index 6a0aaae1b..4c788bca3 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt
+@@ -26,6 +26,7 @@ import app.sherdil.rules.plus
+ import app.sherdil.rules.times
+ import app.sherdil.rules.turn
+ import kotlin.math.abs
++import kotlin.math.asin
+ import kotlin.math.max
+ import kotlin.math.min
+ 
+@@ -66,7 +67,7 @@ private fun Low.holds(limb: ArmOrLeg) = held(
+ /** Moves him between his boots and his belly. */
+ internal class Prone : Floor() {
+     /**
+-     * One finished tick. [down] counts from 0, on his boots, to 18, on his belly. Up there he belongs to the place [high] and down here to [low].
++     * One finished tick. [down] counts from 0, on his boots, to 18, on his belly. Up there he belongs to the place [high] and down here to [low], and both are upright.
+      * The [body] goes over from one to the other, and so does each limb while it is free. While a limb holds on to the ground its anchor stays.
+      * The knee that goes back first comes down at [mid]. That is [low] unless a wall makes him lie further back than one step takes him.
+      */
+@@ -87,6 +88,9 @@ internal class Prone : Floor() {
+     private lateinit var terrain: Terrain
+     private lateinit var world: World
+ 
++    /** How steeply the ground goes up before him, in degrees. */
++    private var climbs = 0.0
++
+     /** How he sets his feet when he is up again. */
+     private var feet = Feet()
+ 
+@@ -95,8 +99,9 @@ internal class Prone : Floor() {
+ 
+     override fun observe(world: World, body: Body, from: Handover) {
+         this.world = world
+-        terrain = world.terrain
++        terrain = world.ground(body)
+         val root = Vec3(body.pos.x, terrain.height(body.pos), body.pos.y)
++        climbs = Math.toDegrees(asin((Placement(root, body.heading).frame.sloped(terrain).turn * Vec3.FORWARD).y)).coerceAtLeast(0.0)
+         val wanted = (body as? Soldier)?.change?.to ?: body.stance
+         val goal = if (wanted == Stance.PRONE) DOWN else 0.0
+         val known = now?.takeIf { it.down > 0 }
+@@ -125,20 +130,28 @@ internal class Prone : Floor() {
+         val steps = goesDown && !way.kneels(down)
+         // Once a boot or a knee stands in the new place, he goes there and nowhere else.
+         val mid = when {
+-            steps -> way.near(before.high, wish, landed = before.anchors.getValue(way.standing).takeIf { way.at(before.down).holds(way.standing) })
++            steps -> way.near(before.high, wish, landed = before.anchors.getValue(way.standing).takeIf { way.at(before.down).holds(way.standing) }).on(terrain)
+             // On his way up the first knee goes ahead again.
+             !goesDown && way.crawls(down) -> before.low * back(((before.low.inverse() * end.at).z + RISES_BEHIND).coerceIn(-second, 0.0))
+             else -> before.mid
+         }
+-        val low = if (steps) mid * back((mid.inverse() * wish.at).z.coerceIn(0.0, second)) else before.low
+-        val high = if (!goesDown && !way.stands(down)) way.near(mid, end, rises = true) else before.high
+-        val trunk = if (way.goesBack(down)) mid.toward(low, way.backShare(down)) else before.body.toward(if (goesDown) mid else high, way.trunkShare(before.down, down))
++        val low = if (steps) (mid * back((mid.inverse() * wish.at).z.coerceIn(0.0, second))).on(terrain) else before.low
++        val high = if (!goesDown && !way.stands(down)) way.near(mid, end, rises = true).on(terrain) else before.high
++        // On his boots he is upright on any slope, and on his belly he lies along it.
++        // He is as high as the knee that he goes down on.
++        val knee = KNEEL_AT.copy(x = KNEEL_AT.x * way.leading.side.sign, y = 0.0)
++        fun kneeling(place: Frame) = place.copy(at = place.sloped(terrain) * knee - place.turn * knee)
++        fun leaning(place: Frame) = kneeling(place).toward(place.sloped(terrain), way.leanShare(down))
++        val trunk = if (way.goesBack(down)) leaning(mid.toward(low, way.backShare(down))) else before.body.toward(if (goesDown) leaning(mid) else high.toward(kneeling(high), way.kneelShare(down)), way.trunkShare(before.down, down))
+         val anchors = before.anchors.mapValues { (limb, anchor) ->
+             val step = way.stepShare(limb, before.down, down)
+-            if (step != null) anchor.toward(if (limb == way.standing && !goesDown) high else if (goesDown) low else mid, step)
++            val goal = way.hold(limb, before.down, down)?.second
++            // Where the limb comes down again. In the air a hand goes with his trunk.
++            fun lands(place: Frame) = goal?.let { ground(place, limb, it) } ?: trunk
++            if (step != null) anchor.toward(lands(if (limb == way.standing && !goesDown) high else if (goesDown) low else mid), step)
+             else if (before.way.at(before.down).holds(limb) || way.at(down).holds(limb)) anchor
+             else {
+-                val place = if (limb == way.leading && goesDown) mid else if (goesDown) low else if (limb.arm) trunk else high
++                val place = lands(if (limb == way.leading && goesDown) mid else if (goesDown || limb.arm) low else high)
+                 val share = way.freeShare(limb, before.down, down)
+                 anchor.toward(place, if (limb.arm && !goesDown) max(share, HANDS_FOLLOW) else share)
+             }
+@@ -152,12 +165,26 @@ internal class Prone : Floor() {
+         val turned = before.low.turn.heading().let { turn(it, body.heading) }.coerceIn(-LYING_TURN, LYING_TURN)
+         val facing = before.low.turn.heading() + turned
+         val pace = moved.length + abs(turned)
+-        if (pace < 1e-6) return Tick(root, moved, axis, DOWN, before.way, before.low, before.low)
++        if (pace < 1e-6) return lying(root, moved, axis, before.way, before.low)
+         // Before a wall he comes no nearer, and his forearms turn no faster than he moves.
+         val room = before.way.room.clear.let { it + (roomOf(world, body.pos, facing).clear - it).coerceIn(-pace, pace) }.let(::Room)
+         val missed = (Placement(root, facing).frame * back(room.back)).at - before.low.at
+         val place = Placement(before.low.at + missed * (1 / max(1.0, missed.length / (pace * (1 + CATCHES_UP)))), facing).frame
+-        return Tick(root, moved, axis, DOWN, before.way.within(room), place, place, glides = true)
++        return lying(root, moved, axis, before.way.within(room), place, glides = true)
++    }
++
++    private fun lying(root: Vec3, moved: Vec3, axis: Double, way: Way, place: Frame, glides: Boolean = false): Tick {
++        val low = place.on(terrain)
++        return Tick(root, moved, axis, DOWN, way, low, low, low, low.sloped(terrain), LIMBS.associateWith { ground(low, it, way.at(DOWN)) }, glides)
++    }
++
++    /** The place that this limb of [man] belongs to when he comes to [place], so that it is on its own ground. */
++    private fun ground(place: Frame, limb: ArmOrLeg, man: Low): Frame {
++        val leg = man.legs.getValue(limb.side)
++        if (limb.arm || leg.knee.y < 0.2) return place.sloped(terrain).reaching(terrain, if (limb.arm) man.arms.getValue(limb.side).wrist else leg.knee)
++        // A boot that he stands on tips along its own length.
++        val boot = Frame(leg.print.copy(y = 0.0), leg.turn.level())
++        return (place * boot).on(terrain).sloped(terrain, sideways = false) * boot.inverse()
+     }
+ 
+     private fun back(by: Double) = Frame(Vec3(0.0, 0.0, by))
+@@ -170,17 +197,19 @@ internal class Prone : Floor() {
+         start = from.moment
+         val at = root - step(body)
+         val frame = Placement(at, from.heading).frame
+-        val top = from.moment.low(frame)
++        // His boots are seen from the slope that they stand on.
++        val slope = frame.sloped(terrain, sideways = false)
++        val top = from.moment.low(frame).let { Low(it.root, it.axis, it.hips, it.back, it.neck, from.moment.low(slope).legs.mapValues { (side, leg) -> leg.copy(knee = it.legs.getValue(side).knee) }, it.arms) }
+         // The boot that is behind goes back.
+         val first = Side.entries.maxBy { top.legs.getValue(it).print.z }
+-        return Tick(at, step(body), from.heading, 0.0, Way(top, first, roomOf(world, body.pos, body.heading)), frame, frame)
++        return Tick(at, step(body), from.heading, 0.0, Way(top, first, roomOf(world, body.pos, body.heading), climbs), frame, frame, anchors = LIMBS.associateWith { if (it.arm) frame else slope })
+     }
+ 
+     /** After a jump he may be lying already. */
+     private fun found(body: Body, root: Vec3): Tick {
+         val room = roomOf(world, body.pos, body.heading)
+         val frame = Placement(root, body.heading).frame * back(room.back)
+-        return Tick(root, Vec3.ZERO, body.heading, DOWN, Way(up(1.0), Side.RIGHT, room), frame, frame)
++        return lying(root, Vec3.ZERO, body.heading, Way(up(1.0), Side.RIGHT, room, climbs), frame)
+     }
+ 
+     /** How many ticks he still needs. The rules count for the soldier. A foe and a man who changes his mind take as long as the way is. */
+@@ -193,9 +222,12 @@ internal class Prone : Floor() {
+ 
+     /** How he stands when he is up again, seen from his root. */
+     private fun up(low: Double) = standing(Placement(), low) { side ->
+-        if (low > 1) tucked(side) else Foot(right(0.0) * (side.sign * (strideAt(low, Gait.STILL).width + feet.wider)) + forward(0.0) * feet.on(side), side.sign * feet.out(side), 0.0, 0.0)
++        if (low > 1) tucked(side) else Foot(right(0.0) * (side.sign * (strideAt(low, Gait.STILL).width + feet.wider)) + forward(0.0) * feet.on(side), side.sign * feet.out(side), 0.0, 0.0, heel(side, low))
+     }.moment.low(Frame(Vec3.ZERO))
+ 
++    /** How far a boot is tipped onto its ball. Uphill the ankle of a crouching man does not bend far enough for a flat boot. */
++    private fun heel(side: Side, low: Double) = if (low > 1) tucked(side).pitch else -low * Math.toRadians(climbs)
++
+     private fun standing(place: Placement, low: Double, boot: (Side) -> Foot): Handover {
+         val still = strideAt(low, Gait.STILL)
+         val ahead = forward(place.heading)
+@@ -211,8 +243,9 @@ internal class Prone : Floor() {
+     override val handover: Handover get() = now!!.let { end ->
+         standing(Placement(end.body.at, end.body.turn.heading()), top) { side ->
+             val leg = end.way.top.legs.getValue(side).from(end.anchors.getValue(ArmOrLeg(side, arm = false)))
+-            val ahead = leg.turn * Vec3.FORWARD
+-            print(terrain, Vec2(leg.print.x, leg.print.z), headingOf(Vec2(ahead.x, ahead.z))).copy(pitch = if (top > 1) tucked(side).pitch else 0.0)
++            // The walker measures from the heel along the map, and not along the slope.
++            val at = leg.print + (leg.turn.level() * Vec3.FORWARD - leg.turn * Vec3.FORWARD) * HEEL_BACK
++            print(terrain, Vec2(at.x, at.z), leg.turn.heading()).copy(pitch = heel(side, top))
+         }
+     }
+ 
+@@ -236,15 +269,16 @@ internal class Prone : Floor() {
+             root, axis, Placement(root, axis).frame.inverse() * from.body.toward(to.body, fraction) * shape.hips, shape.back, shape.neck,
+             shape.legs.mapValues { (side, leg) -> leg.kneeling().from(anchor(side, arm = false)) },
+             shape.arms.mapValues { (side, arm) -> arm.from(anchor(side, arm = true)) },
+-        ).solve(loaded = !to.glides)
++            from.body.toward(to.body, fraction).turn * Vec3.UP,
++        ).solve(terrain, loaded = !to.glides)
+     }
+ }
+ 
+-/** The way between his boots and his belly, from [top] and with the [first] boot going back, into the [room] he has. */
+-private class Way(val top: Low, private val first: Side, val room: Room) {
+-    private val keys = descent(top, first, room)
++/** The way between his boots and his belly, from [top] and with the [first] boot going back, into the [room] he has, on ground that [climbs]. */
++private class Way(val top: Low, private val first: Side, val room: Room, private val climbs: Double) {
++    private val keys = descent(top, first, room, climbs)
+ 
+-    fun within(room: Room) = Way(top, first, room)
++    fun within(room: Room) = Way(top, first, room, climbs)
+ 
+     /** The hips of a standing man fall further, so everything else waits for them. */
+     private val tall = tallness(top)
+@@ -277,6 +311,12 @@ private class Way(val top: Low, private val first: Side, val room: Room) {
+     /** Both knees are where he lies. */
+     fun crawls(down: Double) = time(down) >= CRAWLS
+ 
++    /** How far he is down on his knee, on the way up. */
++    fun kneelShare(down: Double) = smooth(0.0, STANDS, time(down))
++
++    /** How far his trunk leans with the slope. */
++    fun leanShare(down: Double) = smooth(STANDS, 6.6, time(down))
++
+     /** His trunk goes back over his knees if they have to step twice. */
+     fun goesBack(down: Double) = time(down) > 2 * STANDS
+     fun backShare(down: Double) = smooth(2 * STANDS, CRAWLS, time(down))
+@@ -287,7 +327,7 @@ private class Way(val top: Low, private val first: Side, val room: Room) {
+      */
+     fun near(start: Frame, wish: Frame, landed: Frame? = null, rises: Boolean = false): Frame {
+         val boot = top.legs.getValue(standing.side)
+-        val here = if (held(boot.toeHeld)) start else landed ?: start
++        val here = if (held(boot.toeHeld)) start else landed?.let { Frame(it.at, Quat.about(Vec3.UP, -it.turn.heading())) } ?: start
+         val way = here.inverse() * wish.at
+         val foot = keys.first { it.first == STANDS }.second.legs.getValue(standing.side).print.z
+         val more = if (room.again) FIRST_STEP else 0.0
+@@ -305,14 +345,14 @@ private class Way(val top: Low, private val first: Side, val room: Room) {
+         return if (before <= 0) 1.0 else if (before > 1) 0.0 else 1 - (max(0.0, left(to)) / before).let { it * it }
+     }
+ 
+-    private fun time(down: Double) = (down / DOWN).let { DOWN * (it - 0.4 * tall * it * (1 - it)) }
++    private fun time(down: Double) = (down / DOWN).let { DOWN * (it - (0.45 - 0.05 * tall) * it * (1 - it)) }
+ 
+     /** The way that begins nearer to another [goal] by that share. A boot that stands at [down] stays where it is. */
+     fun toward(goal: Low, share: Double, down: Double? = null): Way {
+         val stands = down != null && stands(down)
+         val legs = goal.legs.mapValues { (side, leg) -> if (stands && side != first) top.legs.getValue(side).let { leg.copy(print = it.print, turn = it.turn) } else leg }
+         val wanted = Low(goal.root, goal.axis, goal.hips, goal.back, goal.neck, legs, goal.arms)
+-        return Way(low(top) { of -> mix(of(top), of(wanted), share) }, first, room)
++        return Way(low(top) { of -> mix(of(top), of(wanted), share) }, first, room, climbs)
+     }
+ 
+     fun at(down: Double): Low {
+@@ -333,6 +373,13 @@ private class Way(val top: Low, private val first: Side, val room: Room) {
+         }
+     }
+ 
++    /** When and how the limb takes hold next. */
++    fun hold(limb: ArmOrLeg, from: Double, to: Double): Pair<Double, Low>? {
++        val down = to > from
++        val here = time(from)
++        return (if (down) keys else keys.asReversed()).firstOrNull { (at, low) -> (if (down) at > here else at < here) && low.holds(limb) }
++    }
++
+     /**
+      * Which share of its way a free limb goes in the tick between two moments. It arrives at the end of the last tick before the one
+      * in which it takes hold, so it comes straight down on its place.
+@@ -340,8 +387,7 @@ private class Way(val top: Low, private val first: Side, val room: Room) {
+     fun freeShare(limb: ArmOrLeg, from: Double, to: Double): Double {
+         val down = to > from
+         val here = time(from)
+-        val hold = (if (down) keys else keys.asReversed()).firstOrNull { (at, low) -> (if (down) at > here else at < here) && low.holds(limb) }
+-        val end = hold?.first ?: if (down) DOWN else 0.0
++        val end = hold(limb, from, to)?.first ?: if (down) DOWN else 0.0
+         val next = time((to + to - from).coerceIn(0.0, DOWN))
+         val left = abs(end - here) - abs(next - time(to))
+         return if (left <= 0) 1.0 else (abs(time(to) - here) / left).coerceAtMost(1.0)
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Slope.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Slope.kt
+new file mode 100644
+index 000000000..7879e42ee
+--- /dev/null
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Slope.kt
+@@ -0,0 +1,44 @@
++package app.sherdil.actors.walk
++
++import app.sherdil.actors.rig.Frame
++import app.sherdil.actors.rig.Vec3
++import app.sherdil.actors.rig.turnX
++import app.sherdil.actors.rig.turnZ
++import app.sherdil.rules.Terrain
++import app.sherdil.rules.Vec2
++import kotlin.math.atan
++
++/** He lies on what is under his chest and under his boots, so many metres before and behind his place, and this far to each side. */
++private const val CHEST_AT = 0.45
++private const val BOOTS_AT = 0.65
++private const val SIDE_AT = 0.25
++
++/** Beside a drop he still lies no steeper than this, in degrees, and no limb reaches further than this for its ground, in metres. */
++private const val STEEPEST = 27.0
++private const val FURTHEST = 0.15
++
++private fun Terrain.under(place: Vec3) = height(Vec2(place.x, place.z))
++
++/** How high [place] is over the ground. */
++internal fun Terrain.above(place: Vec3) = place.y - under(place)
++
++/** The same place on the ground. */
++internal fun Frame.on(ground: Terrain) = Frame(at.copy(y = ground.under(at)), turn)
++
++/** An upright place that tips with the ground. A man on his boots tips them only ahead and not [sideways]. */
++internal fun Frame.sloped(ground: Terrain, sideways: Boolean = true): Frame {
++    if (ground.level) return this
++    fun height(x: Double, z: Double) = ground.under(this * Vec3(x, 0.0, z))
++    fun angle(rise: Double, length: Double) = Math.toDegrees(atan(rise / length)).coerceIn(-STEEPEST, STEEPEST)
++    val chest = height(0.0, -CHEST_AT)
++    val boots = height(0.0, BOOTS_AT)
++    val ahead = turnX(angle(chest - boots, CHEST_AT + BOOTS_AT))
++    val across = if (sideways) turnZ(angle(height(SIDE_AT, 0.0) - height(-SIDE_AT, 0.0), 2 * SIDE_AT)) else turnZ(0.0)
++    return Frame(at.copy(y = (chest * BOOTS_AT + boots * CHEST_AT) / (CHEST_AT + BOOTS_AT)), turn * ahead * across)
++}
++
++/** Lifted or lowered until [part], seen from this place, is over its own ground. */
++internal fun Frame.reaching(ground: Terrain, part: Vec3): Frame {
++    val at = this * part.copy(y = 0.0)
++    return copy(at = this.at + Vec3.UP * (ground.under(at) - at.y).coerceIn(-FURTHEST, FURTHEST))
++}
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/walk/ProneTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/walk/ProneTest.kt
+index c289b8e27..d029d381d 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/walk/ProneTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/walk/ProneTest.kt
+@@ -19,7 +19,10 @@ import app.sherdil.rules.ScenarioCover
+ import app.sherdil.rules.ScenarioFoe
+ import app.sherdil.rules.Shape
+ import app.sherdil.rules.Size
++import app.sherdil.rules.Soldier
+ import app.sherdil.rules.Stance
++import app.sherdil.rules.Surface
++import app.sherdil.rules.Terrain
+ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.forward
+@@ -50,7 +53,8 @@ class ProneTest {
+     private fun lying(way: Vec2 = Vec2(0.0, 0.0)): (Int) -> Input = { Input(mx = way.x, my = way.y, stance = Stance.PRONE) }
+ 
+     /** Eight frames to a tick: no joint jumps or enters the ground, and one that carries stays where it came down. A sole that carries is on the ground. */
+-    private fun check(name: String, take: Take, hop: Double = 0.07, slide: Double = 0.002) {
++    private fun check(name: String, take: Take, hop: Double = 0.07, slide: Double = 0.002, ground: (Double, Double) -> Double = { _, _ -> 0.0 }) {
++        fun Vec3.up() = y - ground(x, z)
+         val down = mutableMapOf<Joint, Vec3>()
+         for (f in 1..take.figures.lastIndex) {
+             val before = take.figures[f - 1]
+@@ -59,8 +63,8 @@ class ProneTest {
+             for (joint in now.loaded intersect before.loaded) (now[joint] - before[joint]).length.let { assertTrue(it < slide, "$name: the loaded $joint slides $it m in frame $f, tick ${1 + f / 8.0}") }
+             down.keys.retainAll(now.loaded)
+             for (joint in now.loaded) (now[joint] - down.getOrPut(joint) { now[joint] }).length.let { assertTrue(it < 2 * slide, "$name: the loaded $joint is $it m from where it came down, tick ${1 + f / 8.0}") }
+-            for (joint in now.loaded) if (joint.name.takeLast(4) in listOf("HEEL", "BALL", "_TOE")) assertTrue(now[joint].y < 0.005, "$name: the loaded $joint is ${now[joint].y} m up, tick ${1 + f / 8.0}")
+-            for (joint in Joint.entries) now[joint].y.let { assertTrue(it > -0.012, "$name: $joint is at $it m in frame $f, tick ${1 + f / 8.0}") }
++            for (joint in now.loaded) if (joint.name.takeLast(4) in listOf("HEEL", "BALL", "_TOE")) assertTrue(now[joint].up() < 0.005, "$name: the loaded $joint is ${now[joint].up()} m up, tick ${1 + f / 8.0}")
++            for (joint in Joint.entries) now[joint].up().let { assertTrue(it > -0.012, "$name: $joint is at $it m in frame $f, tick ${1 + f / 8.0}") }
+         }
+         take.measure.boneError().let { assertTrue(it.value < 0.5, "$name: $it") }
+     }
+@@ -159,6 +163,7 @@ class ProneTest {
+                 assertTrue(helmet.take(f + 1).max() - helmet[f] < 0.02, "Down from $from: his helmet sinks again to ${helmet[f]} m in tick ${f / 8.0}")
+             }
+             check("down from $from, behind the wall", take)
++            for (figure in take.figures) assertTrue(figure[Joint.RIGHT_KNEE].y > 0.065, "Down from $from: his knee goes into the ground, at ${figure[Joint.RIGHT_KNEE].y} m")
+             val end = take.atTick(19)
+             for (boot in listOf(LEFT_TOE, RIGHT_TOE)) for (tick in 20..40) assertTrue((take.atTick(tick)[boot] - end[boot]).length < 0.004, "Down from $from: he steps again: $boot at tick $tick")
+         }
+@@ -176,14 +181,78 @@ class ProneTest {
+                 walker.observe(world)
+                 for (i in 1..8) moments += walker.sample(i / 8.0)
+             }
+-            fun into(man: List<Moment>) = StillMeasure(man, DT / 8, List(man.size) { (it + 7L) / 8 }).into { at -> if (at.y > 1.0) -1.0 else edge - at.z }
+-            // How he sits behind his cover in the end is not the matter here.
+-            val sits = into(moments.takeLast(8)).value
+-            into(moments).let { assertTrue(it.value < sits + 5, "$name, $away m away, into the wall: $it, and $sits when he is up") }
++            fun into(man: List<Moment>, bones: Collection<Bone>) = StillMeasure(man, DT / 8, List(man.size) { (it + 7L) / 8 }).into(bones) { at -> if (at.y > 1.0) -1.0 else edge - at.z }
++            // How he sits behind his cover in the end is not the matter here. His head is measured apart, so that nothing hides behind his hands.
++            for (bones in listOf(Bone.entries, listOf(Bone.HEAD))) {
++                val sits = into(moments.drop(8 * 43), bones).value
++                into(moments, bones).let { assertTrue(it.value < sits + 5, "$name, $away m away, into the wall: $it, and $sits when he is up") }
++            }
+             check("$name, $away m away", Take(moments.map(::figure), emptyList(), emptyList(), perTick = 8), hop = 0.09)
+         }
+     }
+ 
++    @Test fun `Prone · on a hill he lies along it, and every hand, knee and boot is on its ground`() {
++        for (rise in listOf(0.25, 0.30, 0.40)) for ((name, way) in listOf("uphill" to Vec2(0.0, -1.0), "downhill" to Vec2(0.0, 1.0), "across" to Vec2(1.0, 0.0))) for (stance in listOf(Stance.STAND, Stance.CROUCH)) {
++            fun height(x: Double, z: Double) = 30 + rise * (x * way.x + z * way.y)
++            val hill = object : Terrain {
++                override fun height(at: Vec2) = height(at.x, at.y)
++                override fun surface(at: Vec2) = Surface.GROUND
++            }
++            val world = World(seed = 7, Size(100.0, 100.0), Soldier(0, Vec2(50.0, 50.0), 100.0), nextId = 1, terrain = hill)
++            world.soldier.stance = stance
++            val walker = Walker(0, seed = 7)
++            repeat(40) { Rules.BASE.step(world, Input(stance = stance)); walker.observe(world) }
++            val moments = mutableListOf(walker.sample(1.0))
++            for (tick in 1..41) {
++                Rules.BASE.step(world, Input(stance = if (tick <= 22) Stance.PRONE else stance))
++                walker.observe(world)
++                for (i in 1..8) moments += walker.sample(i / 8.0)
++            }
++            val what = "$rise $name from $stance"
++            val measure = StillMeasure(moments, DT / 8, List(moments.size) { (it + 7L) / 8 }, ::height)
++            fun atMost(limit: Double, part: String, fault: Fault) = assertTrue(fault.value <= limit, "$what, $part: $fault")
++            // Across a slope a boot tips along its length and not sideways, so its lower edge goes in a little.
++            atMost(mapOf(0.25 to 25.0, 0.30 to 30.0, 0.40 to 50.0).getValue(rise), "sunk", measure.sunk())
++            atMost(15.0, "off the ground", measure.offGround())
++            atMost(15.0, "hover", measure.hover())
++            atMost(1.0, "limits", measure.beyondLimits())
++            assertTrue(Side.entries.all { StillMeasure(moments.subList(150, 170), DT / 8, List(20) { 1L }, ::height).lowestBoot(it) < 0.015 }, "$what: his boots lie on the ground")
++            check(what, Take(moments.map(::figure), emptyList(), emptyList(), perTick = 8), hop = 0.09, slide = if (rise > 0.3) 0.02 else 0.002, ground = ::height)
++        }
++    }
++
++    @Test fun `Prone · from the crouch he starts slowly, and he comes to rest in it slowly`() {
++        val world = from(Stance.CROUCH)
++        val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
++        val heads = mutableListOf(figure(walker.sample(1.0))[Joint.HEAD])
++        for (tick in 1..45) {
++            Rules.BASE.step(world, Input(stance = if (tick <= 25) Stance.PRONE else Stance.CROUCH))
++            walker.observe(world)
++            heads += figure(walker.sample(1.0))[Joint.HEAD]
++        }
++        fun moves(tick: Int) = (heads[tick] - heads[tick - 1]).length
++        for ((way, ticks) in listOf("down" to 1..4, "up" to (43 downTo 40))) {
++            val moved = ticks.map(::moves)
++            assertTrue(moved.first() < 0.10 && moved.all { it < 0.15 }, "$way: his head moves $moved m")
++        }
++    }
++
++    @Test fun `Prone · on a roof he lies on the roof`() {
++        val (below, above) = field() to field()
++        val (plain, high) = Walker(0, 7) to Walker(0, 7)
++        for (tick in 1..60) {
++            for (world in listOf(below, above)) Rules.BASE.step(world, Input(stance = if (tick in 5..30) Stance.PRONE else Stance.STAND))
++            above.soldier.raised = 3.0
++            plain.observe(below)
++            high.observe(above)
++            for (share in listOf(0.5, 1.0)) {
++                val (low, man) = figure(plain.sample(share)) to figure(high.sample(share))
++                assertEquals(low.loaded, man.loaded, "Tick $tick")
++                for (joint in Joint.entries) assertTrue((low[joint] + Vec3.UP * 3.0 - man[joint]).length < 1e-9, "$joint at tick $tick")
++            }
++        }
++    }
++
+     @Test fun `Prone · his helmet only sinks, his arms give, and he lies low with his head up`() {
+         // From a crouch, standing, and at every part of a running stride.
+         for ((name, stance, run) in listOf(Triple("crouched", Stance.CROUCH, 0), Triple("standing", Stance.STAND, 0)) + (30..41).map { Triple("running at $it", Stance.STAND, it) }) {
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/walk/StillMeasure.kt b/native/actors/src/test/kotlin/app/sherdil/actors/walk/StillMeasure.kt
+index 295c9656e..b95b2d2a7 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/walk/StillMeasure.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/walk/StillMeasure.kt
+@@ -108,12 +108,12 @@ class StillMeasure(
+             .minOf { v -> skin.at(v).let { it.y - ground(it.x, it.z) } }
+     }
+ 
+-    /** The deepest skin inside something solid. [depth] says how many metres a place in the world lies inside it, and less than 0 outside. */
+-    fun into(depth: (Vec3) -> Double) = take.indices.map { f ->
++    /** The deepest skin inside something solid. [depth] says how many metres a place in the world lies inside it, and less than 0 outside. Only skin of the [bones] counts. */
++    fun into(bones: Collection<Bone> = Bone.entries, depth: (Vec3) -> Double) = take.indices.map { f ->
+         val skin = SKIN.posed(palettes[f])
+         var worst = 0.0
+         var at = 0
+-        for (v in 0 until SKIN.vertices) depth(skin.at(v)).let { if (it > worst) { worst = it; at = v } }
++        for (v in 0 until SKIN.vertices) if (boneOf(SKIN.owner[v]) in bones) depth(skin.at(v)).let { if (it > worst) { worst = it; at = v } }
+         Fault(worst * 1000, f, if (worst > 0) jointName(SKIN.owner[at]) else "nothing")
+     }.worst()
+ 
+diff --git a/native/actors/src/tools/kotlin/app/sherdil/actors/walk/tools/FloorLook.kt b/native/actors/src/tools/kotlin/app/sherdil/actors/walk/tools/FloorLook.kt
+index 99af9b673..a563eef6e 100644
+--- a/native/actors/src/tools/kotlin/app/sherdil/actors/walk/tools/FloorLook.kt
++++ b/native/actors/src/tools/kotlin/app/sherdil/actors/walk/tools/FloorLook.kt
+@@ -21,13 +21,22 @@ import app.sherdil.rules.ScenarioCover
+ import app.sherdil.rules.Shape
+ import app.sherdil.rules.Size
+ import app.sherdil.rules.Stance
++import app.sherdil.rules.Surface
++import app.sherdil.rules.Terrain
+ import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
+ 
+ private val SPOT = Vec2(20.0, 20.0)
+ 
+ /** One drawing at the end of every tick, from his right side and from ahead. */
+-private fun film(name: String, ticks: Int, from: Stance, turns: List<Double> = listOf(90.0, 40.0), before: Int = 0, cover: List<ScenarioCover> = emptyList(), input: (Int) -> Input) {
+-    val world = Scenario("floor", Size(40.0, 40.0), SPOT, cover = cover).world(seed = 7)
++private fun film(name: String, ticks: Int, from: Stance, turns: List<Double> = listOf(90.0, 40.0), before: Int = 0, cover: List<ScenarioCover> = emptyList(), climb: Double = 0.0, input: (Int) -> Input) {
++    val plain = Scenario("floor", Size(40.0, 40.0), SPOT, cover = cover).world(seed = 7)
++    // The hill goes up to the north, which is ahead of him.
++    val hill = object : Terrain {
++        override fun height(at: Vec2) = climb * (SPOT.y - at.y)
++        override fun surface(at: Vec2) = Surface.GROUND
++    }
++    val world = if (climb == 0.0) plain else World(7, plain.size, plain.soldier, plain.nextId, terrain = hill)
+     world.soldier.stance = from
+     val floor = Walker(world.soldier.id, 7)
+     floor.observe(world)
+@@ -44,7 +53,10 @@ private fun film(name: String, ticks: Int, from: Stance, turns: List<Double> = l
+     }
+     for (turn in turns) sheet("$name-${turn.toInt()}", 5, stills.mapIndexed { tick, still ->
+         val camera = Camera.around(Vec3(spot.x, 0.75, spot.y + 0.1), turn, 2.0, 8.0)
+-        Cell("tick $tick", draw(SOLDIER.posed(still.pose, still.placement), camera, 380, 380))
++        val picture = draw(SOLDIER.posed(still.pose, still.placement), camera, 380, 380)
++        val (near, far) = listOf(1.1, -1.1).map { camera.pixel(Vec3(spot.x, -climb * it, spot.y + it), 380, 380) }
++        picture.createGraphics().drawLine(near.first.toInt(), near.second.toInt(), far.first.toInt(), far.second.toInt())
++        Cell("tick $tick", picture)
+     })
+     stills.forEachIndexed { tick, still -> println("$tick ${measured(still)}") }
+ }
+@@ -78,6 +90,8 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
+     "dive" to { film("floor-dive", 19, Stance.STAND, listOf(90.0), before = 35) { Input(my = -0.8, stance = Stance.PRONE) } },
+     "rise" to { film("floor-rise", 19, Stance.PRONE) { Input(stance = Stance.STAND) } },
+     "squat" to { film("floor-squat", 19, Stance.PRONE, listOf(90.0)) { Input(stance = Stance.CROUCH) } },
++    "uphill" to { film("floor-uphill", 39, Stance.STAND, climb = 0.3) { Input(stance = if (it <= 20) Stance.PRONE else Stance.STAND) } },
++    "downhill" to { film("floor-downhill", 39, Stance.CROUCH, climb = -0.3) { Input(stance = if (it <= 20) Stance.PRONE else Stance.CROUCH) } },
+     // The wall itself is not drawn. Here it is 0.35 m before him.
+     "wall" to {
+         val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(10.0, 19.05, 20.0, 0.6))

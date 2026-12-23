@@ -1,0 +1,91 @@
+SURVIVES | Prone.kt fastest turn .4 |  | 
+SURVIVES | Prone.kt fastest turn .03 |  | 
+SURVIVES | Prone.kt most turn .8 |  | 
+SURVIVES | Prone.kt most turn 0 |  | 
+SURVIVES | Prone.kt lying turn .3 |  | 
+SURVIVES | Prone.kt lying turn 0 |  | 
+killed | Prone.kt catches up 0 | Prone | Prone · a man who moves on his belly stays down and goes with his body
+SURVIVES | Prone.kt catches up 3 |  | 
+killed | Prone.kt twist 2 | Prone | Prone · from his belly he goes behind cover and back without a jump
+SURVIVES | Prone.kt holds palm only |  | 
+killed | Prone.kt holds knee only | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt wanted is stance | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Prone.kt crouch goal is prone | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt never lets go | Prone | Prone · from his belly he goes behind cover and back without a jump
+SURVIVES | Prone.kt start never forgotten |  | 
+killed | Prone.kt top never 1 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt top always 1 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt feet forgotten |  | 
+killed | Prone.kt found like entry | Prone | Prone · a man who is first seen on his belly lies there
+killed | Prone.kt always found | Prone | Prone · a foe who changes his mind at any moment never jumps
+killed | Prone.kt isNew stays | Prone | Prone · a foe who changes his mind at any moment never jumps
+killed | Prone.kt step late | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt way jumps to top | Prone | Rise · behind his cover he comes up no higher than he sits there
+killed | Prone.kt way keeps old top | Prone | Prone · a foe who changes his mind at any moment never jumps
+killed | Prone.kt way lets boot slide | Prone | Prone · a foe who changes his mind at any moment never jumps
+SURVIVES | Prone.kt end without speed |  | 
+killed | Prone.kt low free after kneel | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Prone.kt low never aims | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Prone.kt landed ignored | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+SURVIVES | Prone.kt high free while stands |  | 
+SURVIVES | Prone.kt high never aims |  | 
+killed | Prone.kt rises ignored | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt trunk at once | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt trunk stays | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt held slides | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt held: only now | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt held: only before | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt free at once | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Prone.kt glide always loaded | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Prone.kt glide never loaded | Prone | Prone · a man who is first seen on his belly lies there
+killed | Prone.kt glide no move | Prone | Prone · a man who moves on his belly stays down and goes with his body
+SURVIVES | Prone.kt entry without step |  | 
+killed | Prone.kt entry other boot | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt entry heading of body | Prone | Prone · nothing jumps when he turns on the way down
+killed | Prone.kt found crouched left | Prone | Rise · behind his cover he comes up no higher than he sits there
+killed | Prone.kt foe one late | Prone | Prone · from his belly he goes behind cover and back without a jump
+killed | Prone.kt foe at once | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt last tick ignored |  | 
+SURVIVES | Prone.kt rules ignored |  | 
+SURVIVES | Prone.kt feet not wider |  | 
+killed | Prone.kt feet not on | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt feet not out |  | 
+killed | Prone.kt sits not | Prone | Rise · both palms leave the ground before his helmet is at full height on the last tick
+killed | Prone.kt no bow | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt arms forgotten |  | 
+killed | Prone.kt elbow forgotten | Prone | Rise · both palms leave the ground before his helmet is at full height on the last tick
+killed | Prone.kt drift forgotten | Prone | Prone · from his belly he goes behind cover and back without a jump
+SURVIVES | Prone.kt handover from body |  | 
+killed | Prone.kt handover boots level | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt start not shown |  | 
+SURVIVES | Prone.kt end not shown |  | 
+killed | Prone.kt way not blended | Prone | Prone · a foe who changes his mind at any moment never jumps
+killed | Prone.kt knees not mended | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt arms by body |  | 
+killed | Prone.kt legs by body | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt root straight |  | 
+killed | Prone.kt no tall time | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Prone.kt tall time .8 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+SURVIVES | Prone.kt trunk share linear |  | 
+killed | Prone.kt key slope 0 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt key slope mean | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+SURVIVES | Prone.kt equal keys bend |  | 
+killed | Prone.kt free share linear | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt free arrives late | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Prone.kt near may go anywhere | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Prone.kt near no turn limit by twist | Prone | Prone · from his belly he goes behind cover and back without a jump
+killed | Descent.kt knee .12 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Descent.kt elbow .09 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Descent.kt wrist .06 | Prone | Prone · his helmet only sinks, his arms give, and he lies low with his head up
+SURVIVES | Descent.kt gaze 30 |  | 
+SURVIVES | Descent.kt gaze -15 |  | 
+killed | Descent.kt kneels 3 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Descent.kt stands 4 | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Descent.kt palms together | Prone | Prone · knees and forearms take his weight in turn and his head ends below half a metre
+killed | Descent.kt elbows together | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Descent.kt lies higher | Prone | Prone · knees and forearms take his weight in turn and his head ends below half a metre
+killed | Descent.kt lies head up | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Descent.kt boots upright at the end | Prone | Prone · from his feet nothing jumps and nothing enters the ground
+killed | Descent.kt knee over 0 | Prone | Rise · behind his cover he comes up no higher than he sits there
+killed | Descent.kt swing low | Prone | Prone · a man who thinks better of it gets back on both boots without a jump
+killed | Descent.kt second swing low | Prone | Prone · a man who thinks better of it gets back on both boots without a jump

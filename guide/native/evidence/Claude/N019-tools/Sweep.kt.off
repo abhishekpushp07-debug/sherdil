@@ -1,0 +1,187 @@
+// Run: copy to native/actors/src/test/kotlin/app/sherdil/actors/walk/SweepTest.kt, then native/rules/gradlew -p native/actors :cleanTest :test --tests '*walk.SweepTest.sweep' -i | grep ' P '   (cost: SweepTest.cost, about 20 s; whoever never comes to rest: SweepTest.ends)
+// The sweep takes 12 to 18 minutes. SWEEP_ONLY='^duck facing' runs only the cases whose names match, SWEEP_OUT=/a/file.tsv takes the rows. Needs into(parts) in StillMeasure (commit 8780996b3). A cell is value@tick.quarter part. Remove the file before you commit.
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.rig.*
+import app.sherdil.rules.*
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Surface
+import java.io.File
+import kotlin.math.*
+import kotlin.test.Test
+
+class SweepTest {
+    private val out = File(System.getenv("SWEEP_OUT") ?: "/tmp/claude-0/s/074530137548/scratchpad/sweep.tsv")
+    private val only = System.getenv("SWEEP_ONLY")?.let(::Regex)
+    /** What is too much: millimetres, or metres for miss, feet and helmet. The bare count is quarter ticks without a loaded boot. */
+    private val limits = linkedMapOf("miss" to 0.010, "sunk" to 20.0, "slide" to 15.0, "crossed" to 100.0, "pop" to 150.0, "feet" to 0.42, "bare" to 0.0, "helmet" to 1.005, "head" to 1.0, "wallhand" to 30.0, "wallleg" to 5.0, "wallbody" to 5.0)
+    private val per = 4
+    private class Case(val name: String, val world: () -> World, val ticks: Int, val hook: (World, Int) -> Unit = { _, _ -> }, val twist: Double = 0.0, val input: (Int) -> Input)
+    /** Behind, but the first man he takes over has his hips and boots turned away from his chest. */
+    private class Twisted(val by: Double) : Floor() {
+        val own = Behind()
+        override val owns get() = own.owns
+        override val contacts get() = own.contacts
+        override val handover get() = own.handover
+        override fun sample(fraction: Double) = own.sample(fraction)
+        override fun observe(world: World, body: Body, from: Handover) {
+            if (own.owns) return own.observe(world, body, from)
+            val p = from.plan()
+            fun turned(f: Foot): Foot { val d = f.at - p.root; val c = cos(by); val s = sin(by); return f.copy(at = p.root + Vec2(d.x * c - d.y * s, d.x * s + d.y * c), yaw = f.yaw + by) }
+            val q = p.copy(hips = p.hips + by, left = turned(p.left), right = turned(p.right))
+            own.observe(world, body, Handover(q.left, q.right, from.hips, q.hips, q.lean, q.bow, q))
+        }
+    }
+    private fun walker(c: Case, world: World) = if (c.twist == 0.0) Walker(world.soldier.id, 7) else Walker(world.soldier.id, 7) { Twisted(c.twist) }
+
+    private fun wall(kind: CoverKind = CoverKind.SANDBAG_WALL, gap: Double = 0.5, from: Double = 40.0, to: Double = 60.0, foes: List<ScenarioFoe> = emptyList(), x: Double = 50.0, extra: List<ScenarioCover> = emptyList()) =
+        Scenario("wall", Size(100.0, 100.0), Vec2(x, 50.0 + gap), cover = listOf(ScenarioCover(kind, Shape.Box(from, 49.4, to - from, 0.6))) + extra, foes = foes).world(seed = 7)
+    private fun foe(x: Double) = listOf(ScenarioFoe(9, FoeKind.PEHREDAR, Vec2(x, 30.0)))
+    private fun slope(sx: Double, sy: Double, at: Vec2 = Vec2(50.0, 50.5), cover: Boolean = false): World {
+        val t = object : Terrain { override fun height(at: Vec2) = sx * (at.x - 50) + sy * (at.y - 50); override fun surface(at: Vec2) = Surface.GROUND }
+        return World(7, Size(100.0, 100.0), Soldier(0, at, 100.0), 20, terrain = t).also { if (cover) it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(40.0, 49.4, 20.0, 0.6)) }
+    }
+    private fun cr(on: Boolean) = if (on) Stance.CROUCH else Stance.STAND
+
+    private fun shaped(boxes: List<Shape>, at: Vec2, kind: CoverKind = CoverKind.SANDBAG_WALL) = Scenario("wall", Size(100.0, 100.0), at, cover = boxes.map { ScenarioCover(kind, it) }).world(seed = 7)
+    private fun ground(kind: CoverKind = CoverKind.SANDBAG_WALL, h: (Vec2) -> Double): World {
+        val t = object : Terrain { override fun height(at: Vec2) = h(at); override fun surface(at: Vec2) = Surface.GROUND }
+        return World(7, Size(100.0, 100.0), Soldier(0, Vec2(50.0, 50.5), 100.0), 20, terrain = t).also { it.addCover(kind, Shape.Box(40.0, 49.4, 20.0, 0.6)) }
+    }
+    private fun cases() = buildList {
+        val W = listOf(Gait.WALK, Gait.RUN, Gait.SPRINT)
+        for (by in listOf(-80, -60, -40, 40, 60, 80)) {
+            add(Case("twisted $by still", { wall() }, 50, twist = by * PI / 180) { Input(aad = it in 6..30) })
+            for (s in 12..18 step 2) for (d in listOf(1.0, -1.0)) add(Case("twisted $by walking $d duck at $s", { wall().also { it.soldier.pos = Vec2(50 - d, 50.5) } }, 50, twist = by * PI / 180) { Input(mx = if (it < s) 0.5 * d else 0.0, aad = it >= s) })
+        }
+        for (deg in listOf(80, 100, 135, 180, -80, -100, -135)) for (g in listOf(Gait.WALK, Gait.RUN)) for (k in 0..8 step 2) add(Case("out aiming $g $deg after $k", { wall(foes = foe(50.6)) }, 60) { (if (it >= 20 + k) stick(g, forward(deg * PI / 180)) else Input()).copy(aad = it < 20, holdFire = true) })
+        for ((g, st) in W.map { it to Stance.STAND } + (Gait.WALK to Stance.CROUCH)) for (deg in listOf(0, 45, 90, -90, 135, 180)) for (s in 12..23) for (on in if (s % 3 == 0) listOf(true, false) else listOf(true)) {
+            val v = (if (st == Stance.CROUCH) 1.3 else when (g) { Gait.WALK -> 2.2; Gait.RUN -> 4.2; else -> 6.0 }) * (s - 1) / 30.0
+            val way = forward(deg * PI / 180); val start = Vec2(50.0, 50.5) - way * v
+            if (start.y < 50.36 && deg != 90 && deg != -90) continue
+            add(Case("in $g $st $deg at $s ${if (on) "on" else "off"}", { wall().also { it.soldier.pos = start; it.soldier.stance = st; it.soldier.heading = headingOf(way) } }, 55) { (if (it < s || on) stick(g, way) else Input()).copy(aad = it >= s, stance = if (it < s) st else null) })
+        }
+        for (g in W) for (deg in listOf(90, -90, 180, 135, -135)) for (k in 0..12) add(Case("out $g $deg after $k", { wall() }, 60) { (if (it >= 20 + k) stick(g, forward(deg * PI / 180)) else Input()).copy(aad = it < 20) })
+        for (deg in listOf(90, 180)) for (k in 0..8) add(Case("out crouched $deg after $k", { wall().also { it.soldier.stance = Stance.CROUCH } }, 60) { (if (it >= 20 + k) stick(Gait.WALK, forward(deg * PI / 180)) else Input()).copy(aad = it in 5..19) })
+        for (g in W.take(1)) for (k in 1..12) add(Case("walks off held $g from $k", { wall() }, 50) { (if (it >= k) stick(g, forward(PI)) else Input()).copy(aad = true) })
+        for (f in listOf(0, 60, 90, 135, 180, 225, 270)) for (at in listOf(3, 12, 20, 30)) add(Case("prone facing $f duck at $at", { wall().also { it.soldier.heading = f * PI / 180 } }, 70) { Input(aad = it >= at, stance = if (it < at) Stance.PRONE else null) })
+        for (f in listOf(0, 45, 90, 135, 180, 225, 270, 315)) for (st in listOf(Stance.STAND, Stance.CROUCH)) add(Case("duck facing $f $st", { wall().also { it.soldier.heading = f * PI / 180; it.soldier.stance = st } }, 50) { Input(aad = it >= 10, stance = if (it < 10) st else null) })
+        val H = CoverKind.STONE_WALL_HIGH
+        fun edge(right: Boolean, g: Double = 0.5, e: List<ScenarioCover> = emptyList()) = if (right) wall(H, g, 46.0, 50.3, foe(50.6), extra = e) else wall(H, g, 49.7, 54.0, foe(49.4), extra = e)
+        fun World.clear() = cover.toList().forEach { removeAny(it) }
+        for (b in 2..40 step 4) add(Case("break low at $b", { wall(CoverKind.CRATE) }, 65, { w, t -> if (t == b) w.clear() }) { Input(aad = it <= 18 || it > 30) })
+        for (b in 10..30 step 2) add(Case("break along at $b", { wall(CoverKind.CRATE) }, 60, { w, t -> if (t == b) w.clear() }) { Input(aad = true, mx = if (it > 8) 0.5 else 0.0) })
+        for (r in listOf(true, false)) {
+            val n = if (r) "right" else "left"; val s = if (r) 1.0 else -1.0
+            for (b in 18..36) add(Case("break $n at $b", { edge(r) }, 65, { w, t -> if (t == b) w.clear() }) { Input(aad = it <= 18 || it > 28, holdFire = true) })
+            for (h in 1..7 step 2) for (q in 1..7) add(Case("tap $n $h/$q", { edge(r) }, 70) { Input(aad = it % (h + q) < h, holdFire = true) })
+            for (at in listOf(0.40, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95)) add(Case("blocked $n $at", { edge(r, 0.5, listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(if (r) 50 + at else 50 - at - 0.3, 50.0, 0.3, 1.5)))) }, 70) { Input(aad = it <= 20 || it > 45, holdFire = true) })
+            for (g in listOf(0.35, 0.5, 0.65, 0.8)) add(Case("peek $n gap $g", { edge(r, g) }, 70) { Input(aad = it <= 20 || it > 45, holdFire = true) })
+            for (g in W) for (d in listOf(1.0, -1.0)) for (k in 0..8 step 2) add(Case("peek $n then $g ${if (d * s > 0) "on" else "back"} after $k", { edge(r) }, 60) { (if (it > 20 + k) stick(g, Vec2(d, 0.0)) else Input()).copy(aad = it <= 20, holdFire = true) })
+            for (n2 in listOf(3, 6, 9, 12, 15, 18)) for (k in 0..4) add(Case("walks $n2 to the $n edge, up after $k", { edge(r).also { it.soldier.pos = Vec2(50.0 - s * 1.3 / 30 * n2, 50.5) } }, 70) { Input(aad = it <= 7 + n2 + k || it > 45, mx = if (it in 8 until 8 + n2) s * 0.5 else 0.0, holdFire = true) })
+        }
+        for (h in 3..5) for (q in 1..7 step 2) add(Case("tap low $h/$q", { wall() }, 70) { Input(aad = it % (h + q) < h) })
+        for (p in 2..15) for (m in listOf(0.5, -0.5)) for (s in listOf(3, 8, 12)) add(Case("to and fro every $p at $m start $s", { wall() }, 75) { Input(aad = true, mx = if (it < s) 0.0 else if ((it - s) / p % 2 == 0) m else -m) })
+        for (n in 1..12) for (m in listOf(0.5, -0.5)) for (s in listOf(3, 8, 14)) add(Case("steps $n ticks $m start $s", { wall() }, 45) { Input(aad = true, mx = if (it in s until s + n) m else 0.0) })
+        for (m in listOf(0.5, -0.5)) for (e in 1..4) for (hold in listOf(true, false)) add(Case("wall ends $m in ${e * 0.4} ${if (hold) "held" else "let go"}", { if (m > 0) wall(from = 40.0, to = 50.0 + e * 0.4) else wall(from = 50.0 - e * 0.4, to = 60.0) }, 90) { Input(aad = hold || it < 30, mx = if (it >= 8) m else 0.0) })
+        for (m in listOf(0.5, -0.5)) for (e in 10..22) add(Case("along $m from 8 to $e", { wall() }, 50) { Input(aad = true, mx = if (it in 8..e) m else 0.0) })
+        for (deg in listOf(60, 80, 100, 120, -60, -80, -100, -120)) for (gap in listOf(0.35, 0.5, 0.75)) add(Case("along $deg gap $gap", { wall(gap = gap) }, 60) { (if (it in 8..45) stick(Gait.WALK, forward(deg * PI / 180)) else Input()).copy(aad = true) })
+        for (deg in listOf(90, -90)) for (k in 0..8) add(Case("along $deg and up after $k", { wall() }, 60) { (if (it in 8..40) stick(Gait.WALK, forward(deg * PI / 180)) else Input()).copy(aad = it < 20 + k) })
+        for (gap in listOf(0.35, 0.4, 0.5, 0.65, 0.8)) add(Case("low peek gap $gap", { wall(gap = gap) }, 60) { Input(aad = it <= 20 || it > 35) })
+        val L = listOf(Shape.Box(46.0, 49.4, 6.0, 0.6), Shape.Box(51.4, 49.4, 0.6, 5.0)); val out = listOf(Shape.Box(45.0, 49.4, 5.6, 0.6), Shape.Box(50.0, 44.0, 0.6, 6.0))
+        add(Case("inner corner", { shaped(L, Vec2(50.0, 50.5)) }, 90) { (if (it < 8) Input() else if (it < 40) stick(Gait.WALK, Vec2(1.0, 0.0)) else stick(Gait.WALK, Vec2(0.0, 1.0))).copy(aad = true) })
+        add(Case("inner corner back", { shaped(L, Vec2(50.9, 52.0)) }, 90) { (if (it < 8) Input() else if (it < 50) stick(Gait.WALK, Vec2(0.0, -1.0)) else stick(Gait.WALK, Vec2(-1.0, 0.0))).copy(aad = true) })
+        for (w in 14..26 step 2) add(Case("outer corner $w", { shaped(out, Vec2(50.0, 50.5)) }, 90) { (if (it < 8) Input() else if (it < 8 + w) stick(Gait.WALK, Vec2(1.0, 0.0)) else stick(Gait.WALK, Vec2(0.0, -1.0))).copy(aad = true) })
+        for (rad in listOf(0.3, 0.6, 1.2)) for (d in listOf(1.0, -1.0)) add(Case("round $rad way $d", { shaped(listOf(Shape.Circle(50.0, 50.0 - rad, rad)), Vec2(50.0, 50.5)) }, 80) { Input(aad = true, mx = if (it > 8) 0.5 * d else 0.0) })
+        for (g in listOf(0.1, 0.18, 0.25, 0.35)) for ((n, a) in listOf("up to wall" to Vec2(0.0, -g), "down to wall" to Vec2(0.0, g), "east up" to Vec2(g, 0.0), "west up" to Vec2(-g, 0.0))) {
+            fun w() = ground { a.x * (it.x - 50) + a.y * (it.y - 50) }
+            add(Case("slope $g $n still", { w() }, 60) { Input(aad = it in 6..25 || it > 40) })
+            for (m in listOf(0.5, -0.5)) add(Case("slope $g $n along $m", { w() }, 60) { Input(aad = true, mx = if (it in 10..45) m else 0.0) })
+            add(Case("slope $g $n walk in", { w().also { it.soldier.pos = Vec2(48.9, 50.5) } }, 60) { (if (it < 16) stick(Gait.WALK, Vec2(1.0, 0.0)) else Input()).copy(aad = it >= 16) })
+        }
+        for (h in listOf(0.1, 0.2, 0.3)) {
+            for (m in listOf(0.5, -0.5)) add(Case("step $h along $m", { ground { if (it.x > 50.6) h else if (it.x < 49.4) -h else 0.0 } }, 60) { Input(aad = true, mx = if (it in 10..45) m else 0.0) })
+            for (y in listOf(50.2, 50.4, 50.6)) for (z in listOf(h, -h)) { add(Case("step $z before $y still", { ground { if (it.y < y) z else 0.0 } }, 60) { Input(aad = it in 6..25 || it > 40) }); add(Case("step $z before $y along", { ground { if (it.y < y) z else 0.0 } }, 60) { Input(aad = true, mx = if (it in 10..45) 0.5 else 0.0) }) }
+        }
+    }
+
+    private fun World.removeAny(c: Cover) { removeCover(c.id) }
+
+    @Test fun sweep() {
+        val cases = cases().filter { only?.containsMatchIn(it.name) ?: true }
+        val lines = cases.parallelStream().map { runCatching { row(it) }.getOrElse { e -> it.name + "\tERROR=9e9@$e ${e.stackTrace.take(3)}" } }.toList()
+        out.writeText(lines.joinToString("\n"))
+        println("    P cases ${lines.size}, errors ${lines.count { "ERROR=" in it }}, all rows in $out")
+        val rows = lines.map { line -> line.split("\t").let { cells -> cells[0] to cells.drop(1).associate { it.substringBefore("=") to it.substringAfter("=") } } }
+        for ((measure, limit) in limits) {
+            val over = rows.mapNotNull { (name, cells) -> cells[measure]?.let { Triple(it.substringBefore("@").toDouble(), it, name) } }.filter { it.first > limit }.sortedByDescending { it.first }
+            println("    P $measure over $limit: ${over.size}" + over.take(4).joinToString("") { "\n    P       ${it.second} | ${it.third}" })
+        }
+    }
+
+    private fun <T> get(o: Any, n: String): T { var k: Class<*>? = o.javaClass; while (k != null) { runCatching { val f = k!!.getDeclaredField(n); f.isAccessible = true; @Suppress("UNCHECKED_CAST") return f.get(o) as T }; k = k.superclass }; error(n) }
+    @Test fun cost() {
+        val names = cases().filter { only?.containsMatchIn(it.name) ?: true }.filter { Regex("^(to and fro|along|steps|peek|inner|outer|wall ends|slope|duck facing|in )").containsMatchIn(it.name) }
+        fun run(c: Case, sink: MutableList<Pair<Long, String>>?) { val world = c.world(); val w = walker(c, world); w.observe(world)
+            for (t in 1..c.ticks) { c.hook(world, t); Rules.BASE.step(world, c.input(t)); val a = System.nanoTime(); w.observe(world); val b = System.nanoTime() - a; if (get<Floor>(w, "floor").owns) sink?.add(b / 1000 to "${c.name} tick $t") } }
+        repeat(3) { names.forEach { c -> run(c, null) } }
+        val runs = List(5) { mutableListOf<Pair<Long, String>>().also { s -> names.forEach { c -> run(c, s) } } }
+        val best = runs[0].indices.map { i -> runs.minOf { it[i].first } to runs[0][i].second }.sortedByDescending { it.first }
+        println("    P ticks ${best.size} median ${best[best.size / 2].first} us, p99 ${best[best.size / 100].first}, p99.9 ${best[best.size / 1000].first}, max ${best[0]}")
+        for (l in listOf(500, 1000, 2000, 4000, 8000)) println("    P over $l us: ${best.count { it.first > l }}")
+        best.take(12).forEach { println("    P $it") }
+        for ((k, v) in best.groupBy { it.second.substringBefore(" tick").replace(Regex("[-0-9. ]+"), " ") }.entries.sortedByDescending { it.value.first().first }.take(12)) println("    P $k: worst ${v.first()} , over 1 ms ${v.count { it.first > 1000 }} of ${v.size}")
+    }
+    @Test fun ends() {
+        val bad = cases().filter { only?.containsMatchIn(it.name) ?: true }.parallelStream().map { c -> val world = c.world(); val w = walker(c, world); w.observe(world); var still = 0; var last = world.soldier.pos
+            for (t in 1..c.ticks) { c.hook(world, t); Rules.BASE.step(world, c.input(t)); w.observe(world); still = if (distance(last, world.soldier.pos) < 1e-6) still + 1 else 0; last = world.soldier.pos }
+            val base = still
+            repeat(60) { Rules.BASE.step(world, c.input(c.ticks)); w.observe(world); still = if (distance(last, world.soldier.pos) < 1e-6) still + 1 else 0; last = world.soldier.pos }
+            val mo = w.sample(1.0); if (still >= 60 && (mo.miss > 0.005 || app.sherdil.actors.rig.Side.entries.any { mo.loaded(it).isEmpty() })) "%6.1f %s %s".format(mo.miss * 1000, c.name, app.sherdil.actors.rig.Side.entries.filter { mo.loaded(it).isEmpty() }) else if (still >= 60) "ok" else "" }.toList()
+        println("    P rests ${bad.count { it != "" }}, bad ${bad.count { it != "" && it != "ok" }}")
+        bad.filter { it != "" && it != "ok" }.sortedDescending().forEach { println("    P $it") }
+    }
+
+    private val trunk = setOf(Bone.PELVIS, Bone.WAIST, Bone.SPINE, Bone.CHEST, Bone.NECK, Bone.HEAD)
+    private fun row(c: Case): String {
+        val world = c.world(); val w = walker(c, world); w.observe(world)
+        val ms = mutableListOf<Moment>(); val tk = mutableListOf<Long>(); val own = mutableListOf<Boolean>()
+        val covers = mutableListOf<List<Pair<Shape, Double>>>(); val walls = world.cover.map { it.shape to it.kind.height.metres }
+        var ducked = 0; var helmet = 0.0 to 0.0; var head = 0.0 to 0.0; var apart = -9.0 to 0.0; var feet = 0.0 to "0"; var body = 0.0 to "0"; var bare = 0; var bareAt = 0.0; var miss = 0.0 to 0.0; var stay = 0.0 to 0.0
+        var old: Solved? = null; val spans = mutableListOf<Int>(); val gone = mutableListOf<Boolean>()
+        val floor0 = w
+        for (t in 1..c.ticks) {
+            c.hook(world, t); Rules.BASE.step(world, c.input(t)); w.observe(world)
+            val s = world.soldier; val o = get<Floor>(floor0, "floor").owns; if (o) spans += t
+            ducked = if (s.guard == Guard.DUCKED && s.shelter?.ticks == 0) ducked + 1 else 0
+            for (i in 1..per) {
+                val mo = w.sample(i / per.toDouble()); ms += mo; tk += t.toLong(); own += o; gone += world.cover.isEmpty()
+                val at = t + i / 10.0; val man = solve(mo.pose, mo.placement)
+                if (!o) continue
+                val g = world.terrain.height(s.pos); val hy = man[Bone.HEAD].at.y - g; val cy = (man[Bone.HEAD] * Vec3(0.0, 0.195, 0.0)).y - g
+                if (ducked > 5 && cy > helmet.first) helmet = cy to at
+                if (s.guard == Guard.DUCKED && hy > head.first && (ducked > 5 || s.shelter!!.ticks > 0)) head = hy to at
+                val a = man[Bone.FOOT_R].at - man[Bone.FOOT_L].at; val r = right(mo.placement.heading); val x = 1 - (a.x * r.x + a.z * r.y); if (x > apart.first) apart = x to at
+                if (app.sherdil.actors.rig.Side.entries.all { mo.loaded(it).isEmpty() }) { bare++; if (bareAt == 0.0) bareAt = at }
+                if (mo.miss > miss.first) miss = mo.miss to at
+            }
+            val man = w.sample(1.0).let { solve(it.pose, it.placement) }
+            if (o || spans.isNotEmpty() && t - spans.last() < 3) old?.let { b -> for (k in Bone.entries) { val d = (man[k].at - b[k].at).length; if (k in trunk) { if (d > body.first) body = d to "$t $k" } else if (k == Bone.FOOT_L || k == Bone.FOOT_R) { if (d > feet.first) feet = d to "$t $k" } } }
+            old = man
+        }
+        if (spans.isEmpty()) return c.name + "\tnone=0@0"
+        val from = max(0, (spans.first() - 3) * per); val to = min(ms.size, (spans.last() + 3) * per); val a = ms.subList(from, to)
+        val m = StillMeasure(a, 1 / 120.0, tk.subList(from, to), { x, z -> world.terrain.height(Vec2(x, z)) })
+        fun at(f: Fault) = "%.2f@%d.%d %s".format(f.value, (f.frame + from) / per + 1, (f.frame + from) % per + 1, f.part)
+        fun inside(q: Shape, p: Vec3) = when (q) { is Shape.Box -> minOf(p.x - q.x, q.x + q.w - p.x, p.z - q.y, q.y + q.h - p.z); is Shape.Circle -> q.r - hypot(p.x - q.x, p.z - q.y) }
+        val kept = gone.indexOf(true).let { if (it < 0) to else min(it, to) }
+        val solid = if (kept - from > 3) StillMeasure(a.subList(0, kept - from), 1 / 120.0, tk.subList(from, kept), { x, z -> world.terrain.height(Vec2(x, z)) }) else m
+        val deep = { p: Vec3 -> walls.maxOf { (b, h) -> minOf(inside(b, p), h - (p.y - world.terrain.height(Vec2(p.x, p.z)))) } }
+        val hands = Regex("INDEX|MIDDLE|RING|LITTLE|THUMB|HAND|FOREARM|WRIST|UPPER_ARM|PALM"); val legs = Regex("TOE|FOOT|SHIN|THIGH")
+        fun f3(p: Pair<Double, Double>) = "%.3f@%.1f".format(p.first, p.second)
+        val cells = listOf("sunk" to at(m.sunk()), "slide" to at(m.slide()), "skin" to at(m.contactSpeed(*Sole.entries.toTypedArray())), "hover" to at(m.hover()), "miss" to f3(miss), "bare" to "$bare@$bareAt", "aloft" to at(m.aloft()), "tip" to at(m.tipping()),
+            "pop" to at(m.pop()), "seam" to at(m.seam()), "limits" to at(m.beyondLimits()), "crossed" to at(m.crossed()), "wallhand" to at(solid.into({ hands.containsMatchIn(it) }, deep)), "wallleg" to at(solid.into({ legs.containsMatchIn(it) }, deep)), "wallbody" to at(solid.into({ !hands.containsMatchIn(it) && !legs.containsMatchIn(it) }, deep)),
+            "head" to f3(head), "helmet" to f3(helmet), "near" to f3(apart), "feet" to "%.3f@%s".format(feet.first, feet.second), "body" to "%.3f@%s".format(body.first, body.second))
+        return c.name + "\t" + cells.joinToString("\t") { it.first + "=" + it.second }
+    }
+}

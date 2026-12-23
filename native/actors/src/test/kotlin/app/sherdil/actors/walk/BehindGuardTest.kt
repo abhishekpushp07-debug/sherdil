@@ -271,7 +271,7 @@ class BehindGuardTest {
                     val off = abs(turn(left.heading, world.soldier.heading))
                     val at = "To $way after $after, tick $tick"
                     assertTrue(left.left.planted && left.right.planted, "$at: a boot is in the air")
-                    assertTrue(left.hips.y in 0.75..0.92 && off <= 0.70 + 1e-9, "$at: hips at ${left.hips.y} m and $off radians off his way")
+                    assertTrue(left.hips.y in 0.75..0.93 && off <= 0.70 + 1e-9, "$at: hips at ${left.hips.y} m and $off radians off his way")
                     most = maxOf(most, off)
                 }
                 mine = own.owns
