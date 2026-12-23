@@ -376,4 +376,20 @@ class ChainTest {
         assertEquals(1, play(world, 30, rules).only<Told>().count { it.second.receiver == 3L })
         assertEquals(heard, Senses.of(world)[3L].heard)
     }
+
+    @Test
+    fun `Squad · an old report does not replace a sound that a far man has not thought about`() {
+        val own = Vec2(150.0, 90.0)
+        val world = walled("far", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(2, 150.0, 60.0, FoeKind.RADIOWALA))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(2))))).world(1)
+        val rules = real.with(Stage.NOISE) { Senses.of(it)[2L].far = it.tick < 100 }
+            .with(Stage.FIRE) { if (it.tick == 60L) it.events += Event.Noise(it.soldier.id, own, radius = 60.0) }
+        play(world, 62, rules)
+        val heard = assertNotNull(Senses.of(world)[2L].heard)
+        val told = play(world, 38, rules).only<Told>().single { it.second.receiver == 2L }.second
+        assertTrue(told.contact.seen < heard.tick)
+        assertEquals(heard, Senses.of(world)[2L].heard)
+        play(world, 2, rules)
+        assertEquals(heard.at, assertIs<State.Alert>(world.state(2)).lastKnown)
+    }
 }
