@@ -28,6 +28,7 @@
 | B16 | chowki7-waits (seed 1), 67.6 to 75.9 s, 78.1 s | Men 105 and 106 stand in the same place, to 10 cm, for 205 ticks; later 105 runs through 104. In `varies` 104, 105 and 106 die in one heap for that reason | Nothing keeps two men apart | M13 | Open (`WATCH-chowki7-varies-fall105.jpg`) |
 | B17 | Chowki 7 at `12bc9c5d8`, Jawan, 40 varied starts | A beginner who follows the text wins 10 (at the hut) or 15 (at the marks) of 40; the same beginner in the dark yard wins 30, the open player beside the hut 0 | After the devices are placed no marker leads him on. The text sends him into the light of the hut's lamp, seen from 45 m instead of 22.5 | M19 | Cure being built: marker and text lead to the trench. With decision 59 alone the beginner by the marks wins 5 of 40: more living men wait on the way to the radio, so 59 needs decision 62 |
 | B18 | first mission, no film | The soldier can bandage himself since `193fe065`, but no text and no moment tells the player. An honest beginner never does it, and the tables must say so | The hint is not planned in any pocket; the bar (N032) and the button (N033) are | M18 asks the lead | Open |
+| B19 | Chowki 7, 397 held nights of M19 | The signal hut, which the text tells him to save, was damaged in 3 of them | Every shot a man hears makes him drop his order and search for 30 to 45 s, so the West group hardly ever reaches it | M19 | A trial with two men who go on to the hut comes after marker, 62, 59 and healing |
 
 The nights can be played again: probe, patch and starts are in [WATCH-nights](WATCH-nights).
 
@@ -64,6 +65,7 @@ Judged twice: at `c24de689`, and at `0972334e` with M02's raise (`ab622492`) and
 | M25 | lie, ticks 115 to 125 | Rising, he is drawn at full height up to 10 ticks before the rules count him as standing. A foe counts as lying at once and is drawn so 13 ticks later | The rules change the height in one tick | M07 | Decision 76: the height in the rules follows the change over its ticks |
 | M26 | reload, ticks 88 to 101 | The hand does not freeze, but it creeps the new magazine home, 10 cm in 14 ticks, without a knock at the end | Timing of the hand | M10 | Open, small (`WATCH-reload-hands0.jpg`) |
 | M27 | reload | The gun was empty, and nobody pulls the bolt afterwards | `changeBox()` in `Handling.kt` has no such step; it needs time from the rules | M10 | Decision 75: fitted into the present time of the reload |
+| M28 | not filmed, found by M10's own reviewer at `e0647a33` | Reloading while ducked, his hands miss gun and pouch by up to 12 cm; with the sniper rifle the right hand hangs in the air. The rocket's tube goes into his neck | The new carry close to the chest | M10 | Being repaired. At `dc4fe613` it was right for most weapons |
 
 Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WATCH-faults-soldier.jpg). Pictures of M13, M5, M10 with M12, and M9 at `0972334e`: [WATCH-faults-soldier2.jpg](WATCH-faults-soldier2.jpg).
 
