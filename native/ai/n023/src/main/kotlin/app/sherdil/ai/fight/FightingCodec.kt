@@ -30,6 +30,7 @@ object FightingCodec : PartCodec<Fighting> {
         list(part.unarmed) { long(it) }
         list(part.requests) { request(it) }
         int(part.owed)
+        int(part.spentLastTick)
     }
 
     override fun read(from: SaveReader, version: Int) = with(from) {
@@ -40,6 +41,7 @@ object FightingCodec : PartCodec<Fighting> {
             part.unarmed += list { long() }
             part.requests += list { request() }
             part.owed = int()
+            part.spentLastTick = int()
         }
     }
 }
