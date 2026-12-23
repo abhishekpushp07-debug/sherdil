@@ -13,36 +13,48 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Something that can be heard. It carries the place of the noise, never the place of the man who made it. */
-private class Cue(val at: Vec2, val radius: Double)
+/**
+ * Something that can be heard. It carries the place of the noise, never the place of the man who made it. Nobody follows
+ * the sounds of his own side.
+ */
+private class Cue(val at: Vec2, val radius: Double, val friendly: Boolean) {
+    /** A shot or a blast. */
+    val loud get() = radius >= Hearing.ALARM_METRES
+}
 
 /** Every foe listens to what happened during this tick. */
 internal fun hear(world: World) {
     if (world.status != Status.PLAYING) return
     val cues = world.events.mapNotNull { cue(world, it) }
-    if (cues.isEmpty()) return
+    if (cues.all { it.friendly }) return
     val senses = Senses.of(world)
     for (foe in world.foes) if (foe.hostile) listen(world, foe, senses[foe], cues)
 }
 
-/** Foes know their own side by its sound, so they never follow it. */
 private fun cue(world: World, event: Event) = when (event) {
-    is Event.Step -> Cue(event.at, event.radius).takeIf { world.foe(event.who) == null }
-    is Event.Noise -> Cue(event.at, event.radius).takeIf { world.foe(event.who) == null }
+    is Event.Step -> cue(world, event.who, event.at, event.radius)
+    is Event.Noise -> cue(world, event.who, event.at, event.radius)
     else -> null
 }
 
+/** Foes know their own side by its sound. A friend counts only when he is loud enough to hide something else. */
+private fun cue(world: World, who: Long, at: Vec2, radius: Double) =
+    Cue(at, radius, friendly = world.foe(who) != null).takeIf { !it.friendly || it.loud }
+
 private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
+    var hidden = 0.0
+    for (index in cues.indices) if (cues[index].loud) hidden = max(hidden, loudness(foe, sense, cues[index]) / Hearing.HIDES)
     var best: Cue? = null
-    var loudest = 0.0
+    var loudest = hidden
     var alarmed = false
     for (index in cues.indices) {
         val cue = cues[index]
-        val loud = loudness(foe, sense, cue)
-        if (loud > 0.0 && cue.radius >= Hearing.ALARM_METRES) alarmed = true
-        if (loud > loudest) {
+        if (cue.friendly) continue
+        val loudness = loudness(foe, sense, cue)
+        if (loudness > hidden && cue.loud) alarmed = true
+        if (loudness > loudest) {
             best = cue
-            loudest = loud
+            loudest = loudness
         }
     }
     if (best == null) return

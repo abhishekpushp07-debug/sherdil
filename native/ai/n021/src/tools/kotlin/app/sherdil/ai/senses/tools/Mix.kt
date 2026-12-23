@@ -22,66 +22,79 @@ import kotlin.math.exp
 import kotlin.math.max
 
 /** One sound of a scene, as it is at the listener's ear. */
-private class Take(val name: String, val tick: Long, val at: Vec2, val radius: Double, val metres: Double, val left: Boolean) {
+private class Take(val name: String, val tick: Long, val at: Vec2, val radius: Double, val metres: Double) {
     val loud = if (metres <= radius) radius / max(1.0, metres) else 0.0
+    var hidden = false
 }
 
 private const val STRANGER = 9_000L
+private const val FRIEND = 11L
 private const val SECONDS = 5
 private val EAR = Vec2(100.0, 100.0)
+private val BESIDE = Vec2(104.0, 90.0)
 
-/** He runs past behind a foe who looks away. On every second step a stranger fires far off. */
+/** He runs past behind two foes who look away, and one of them listens. Each clip has another gun firing on every second step. */
 fun Report.mix() {
-    val takes = mutableListOf<Take>()
-    val gunAt = Vec2(100.0, 60.0)
+    // A gun far away is louder than far feet, but feet close by are louder still.
+    clip("clue", STRANGER, Vec2(100.0, 60.0), outcomes = setOf("follows the step", "follows the shot"))
+    // The gun of his friend is no clue. It only hides feet that are far quieter.
+    clip("mask", FRIEND, BESIDE, outcomes = setOf("follows the step", "follows nothing"))
+}
+
+private fun Report.clip(name: String, who: Long, gunAt: Vec2, outcomes: Set<String>) {
     var steps = 0
     val rules = GAME.with(Stage.NOISE) { world ->
-        if (world.events.any { it is Event.Step } && steps++ % 2 == 0) world.events += Event.Noise(STRANGER, gunAt, 80.0)
+        if (world.events.any { it is Event.Step } && steps++ % 2 == 0) world.events += Event.Noise(who, gunAt, 80.0)
     }
-    val world = field(Vec2(90.0, 103.0), listOf(Foe(10, FoeKind.BANDOOKCHI, EAR, FoeKind.BANDOOKCHI.hp, Routine.Stand)))
+    val foes = listOf(10L to EAR, FRIEND to BESIDE).map { (id, at) -> Foe(id, FoeKind.BANDOOKCHI, at, FoeKind.BANDOOKCHI.hp, Routine.Stand) }
+    val world = field(Vec2(90.0, 103.0), foes)
     val sense = Senses.of(world)[10]
-    val winners = mutableSetOf<String>()
+    val takes = mutableListOf<Take>()
+    val seen = mutableSetOf<String>()
 
-    println("clue: left is the soldier, right is the stranger")
+    println("$name: feet are on the left, the gun is on the right")
     repeat(SECONDS * TICKS_PER_SECOND) {
         val tick = world.tick
         rules.step(world, Input(mx = 0.8, holdFire = true))
         val now = world.events.mapNotNull { event ->
             when (event) {
-                is Event.Step -> Take("step", tick, event.at, event.radius, distance(EAR, event.at), left = true)
-                is Event.Noise -> Take("shot", tick, event.at, event.radius, distance(EAR, event.at), left = false)
+                is Event.Step -> Take("step", tick, event.at, event.radius, distance(EAR, event.at))
+                is Event.Noise -> Take("shot", tick, event.at, event.radius, distance(EAR, event.at))
                 else -> null
             }
         }
+        val shot = now.find { it.name == "shot" }
+        if (shot != null) for (take in now) take.hidden = take !== shot && take.loud * 3 <= shot.loud
         takes += now
-        val best = now.filter { it.loud > 0.0 }.maxByOrNull { it.loud }
+
+        val best = now.filter { it.loud > 0.0 && !it.hidden && (it !== shot || who != FRIEND) }.maxByOrNull { it.loud }
         val followed = sense.heard?.takeIf { it.tick == tick }?.at
-        require(followed == best?.at) { "Tick $tick: he follows $followed and not ${best?.at}" }
-        if (best != null && now.size > 1) winners += best.name
+        require(followed == best?.at) { "$name, tick $tick: he follows $followed and not ${best?.at}" }
+        if (shot != null) seen += if (best == null) "follows nothing" else "follows the ${best.name}"
         for (take in now) println(
-            "%5.2f s  %s at (%5.1f, %5.1f)  %4.0f m carried, %4.1f m away  loudness %4.2f%s".format(
+            "%5.2f s  %s at (%5.1f, %5.1f)  %4.0f m carried, %4.1f m away  loudness %4.2f%s%s".format(
                 take.tick.toDouble() / TICKS_PER_SECOND, take.name, take.at.x, take.at.y, take.radius, take.metres, take.loud,
-                if (take.at == followed) "  <- he follows this" else "",
+                if (take.hidden) "  hidden by the shot" else "", if (take.at == followed) "  <- he follows this" else "",
             ),
         )
         checked += now.size
     }
-    require(!sense.seesNow && sense.lastSeen == null) { "He saw the soldier, so the clip is not about sound" }
-    require(winners == setOf("step", "shot")) { "Only $winners won while both sounded" }
-    record("clue", takes)
+    require(!sense.seesNow && sense.lastSeen == null) { "$name: he saw the soldier, so the clip is not about sound" }
+    require(seen == outcomes) { "$name: with a shot in the air he only $seen" }
+    record(name, takes)
 }
 
 private const val RATE = 22_050
 private const val TICK_FRAMES = RATE / TICKS_PER_SECOND
 private const val PEAK = 0.9
 
-/** Writes the clip for a person to hear, then reads it back and compares every peak with the loudness it stands for. */
+/** Writes what reaches his ear, for a person to hear. Then it reads it back and compares every peak with the loudness it stands for. */
 private fun Report.record(name: String, takes: List<Take>) {
-    val heard = takes.filter { it.loud > 0.0 }
+    val heard = takes.filter { it.loud > 0.0 && !it.hidden }
     val loudest = heard.maxOf { it.loud }
     val mix = Array(2) { DoubleArray((SECONDS + 1) * RATE) }
     for (take in heard) {
-        val channel = mix[if (take.left) 0 else 1]
+        val channel = mix[take.side]
         val sound = if (take.name == "step") STEP else SHOT
         for (index in sound.indices) channel[take.start + index] += sound[index] * PEAK * take.loud / loudest
     }
@@ -91,7 +104,7 @@ private fun Report.record(name: String, takes: List<Take>) {
     val back = read(file)
     var worst = 0.0
     for (take in heard) {
-        val channel = back[if (take.left) 0 else 1]
+        val channel = back[take.side]
         val peak = (take.start until take.start + LONGEST).maxOf { abs(channel[it]) }
         worst = max(worst, abs(peak / (PEAK * take.loud / loudest) - 1))
     }
@@ -99,6 +112,7 @@ private fun Report.record(name: String, takes: List<Take>) {
     require(worst < 0.02) { "$name: a peak in the clip does not match its loudness" }
 }
 
+private val Take.side get() = if (name == "step") 0 else 1
 private val Take.start get() = tick.toInt() * TICK_FRAMES
 private val STEP = burst(seconds = 0.09, fade = 0.02, smooth = 0.85)
 private val SHOT = burst(seconds = 0.25, fade = 0.05, smooth = 0.3)

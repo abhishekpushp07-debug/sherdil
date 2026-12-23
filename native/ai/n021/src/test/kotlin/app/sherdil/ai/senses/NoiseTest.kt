@@ -349,6 +349,51 @@ class NoiseTest {
         edge.hears(noise(Vec2(97.5, 295.5), 150.0))
         assertEquals(Heard(Vec2(98.0, 296.0), 0, 150.0, blur), edge.sense.heard)
     }
+
+    @Test
+    fun `Noise · a shot hides what is far quieter at that ear`() {
+        // The foe stands at (50, 220) and his friend, number 100, beside him.
+        fun step(metres: Double, radius: Double, who: Long = 0) = Event.Step(who, Vec2(50.0, 220.0 + metres), Surface.GROUND, radius)
+        fun shot(metres: Double, radius: Double, who: Long = 100) = noise(Vec2(50.0, 220.0 - metres), radius, who)
+        fun listen(kind: FoeKind, light: Weather, vararg sounds: Event) = duel(30.0, kind, weather = light).also {
+            assertEquals(100L, it.addFoe(FoeKind.DHAAVA, Vec2(48.0, 220.0)))
+            it.hears(*sounds)
+        }
+        fun World.knows(what: Vec2?, aware: Double) {
+            assertEquals(what, sense.heard?.at)
+            assertEquals(aware, sense.aware)
+            assertEquals(if (what == null) emptyList() else listOf(what), events.filterIsInstance<Noticed>().filter { it.foe == 3L }.map { it.at }.distinct())
+        }
+
+        for ((kind, light) in listOf(FoeKind.PEHREDAR to Weather.CLEAR, FoeKind.NISHANCHI to Weather.NIGHT, FoeKind.BHAARI to Weather.BLIZZARD)) {
+            // His friend fires beside him, so running feet are lost. Which came first does not matter.
+            listen(kind, light, step(2.0, 14.0), shot(2.0, 80.0)).knows(null, 0.0)
+            listen(kind, light, shot(2.0, 80.0), step(2.0, 14.0)).knows(null, 0.0)
+            // Exactly 3 times quieter is lost, 6 against 2, and a little louder is not.
+            listen(kind, light, shot(10.0, 60.0), step(5.0, 10.0)).knows(null, 0.0)
+            listen(kind, light, shot(10.0, 60.0), step(5.0, 10.1)).knows(Vec2(50.0, 225.0), 35.0)
+            // A far blast hides nothing near him.
+            listen(kind, light, shot(140.0, 150.0), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
+            // The soldier's own shot hides feet too, and then the shot is the clue.
+            listen(kind, light, step(2.0, 2.5), shot(20.0, 80.0, who = 0)).knows(Vec2(50.0, 200.0), 70.0)
+            // A shot that nobody could make out alarms nobody.
+            listen(kind, light, shot(1.0, 80.0), shot(40.0, 80.0, who = 0)).knows(null, 0.0)
+            // Only a shot or a blast is loud enough for this. The feet of a friend and a door are not.
+            listen(kind, light, step(1.0, 39.0, who = 100), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
+            listen(kind, light, shot(1.0, 39.0), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
+            listen(kind, light, shot(1.0, 40.0), step(2.0, 2.5)).knows(null, 0.0)
+        }
+
+        // It works for one tick and for one ear.
+        val world = duel(30.0)
+        world.addFoe(FoeKind.SARDAR, Vec2(50.0, 240.0))
+        val feet = Event.Step(0, Vec2(50.0, 238.0), Surface.GROUND, 20.0)
+        world.hears(noise(Vec2(50.0, 218.0), 80.0, who = 3), feet)
+        world.knows(null, 0.0)
+        assertEquals(feet.at, Senses.of(world)[100].heard?.at)
+        world.hears(feet)
+        world.knows(feet.at, 35.0)
+    }
 }
 
 private operator fun <T> List<T>.component6() = this[5]
