@@ -1,6 +1,5 @@
 package app.sherdil.ai.n027
 
-import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.APART
 import app.sherdil.ai.squads.DIRECTIONS
 import app.sherdil.ai.squads.beside
@@ -24,30 +23,23 @@ internal fun scaledCount(men: Int, difficulty: Difficulty) =
 
 /**
  * The scenario with as many men as the level asks for. Radio men, leaders and whoever the author marked are always
- * there and never copied. Runs, logs and worlds use the answer like any other scenario, on that level only.
+ * there and never copied. Its setups follow: a copy joins the squad of his original. Runs, logs and worlds use the
+ * answer like any other scenario, on that level only.
  */
-fun Scenario.atLevel(seed: Long, difficulty: Difficulty): Scenario = scale(seed, difficulty).first
-
-/** The same men with their squads. A copy joins the squad of his original, and a squad with nobody left is gone. */
-fun Scenario.atLevel(seed: Long, difficulty: Difficulty, plan: SquadPlan): Pair<Scenario, SquadPlan> {
-    val (scaled, originals) = scale(seed, difficulty)
-    val there = scaled.foes.mapTo(hashSetOf()) { it.id }
-    val squads = plan.squads.map { squad ->
-        squad.copy(members = squad.members.filter { it in there } + originals.filterValues { it in squad.members }.keys)
-    }
-    return scaled to plan.copy(squads = squads.filter { it.members.isNotEmpty() })
-}
-
-/** Answers with the scaled scenario, and with the original of each copy. */
-private fun Scenario.scale(seed: Long, difficulty: Difficulty): Pair<Scenario, Map<Long, Long>> {
+fun Scenario.atLevel(seed: Long, difficulty: Difficulty): Scenario {
     require(level == null) { "Scenario $id is already scaled for $level" }
     val rng = Rng(seed xor MEN_SEED)
     val extras = foes.filter { it.kind !in NAMED_KINDS && !it.always }.toMutableList()
     for (last in extras.indices.reversed()) extras += extras.removeAt(rng.below(last + 1))
     val wanted = scaledCount(extras.size, difficulty)
     val copies = copyMen(extras, wanted - extras.size, rng)
-    val scaled = copy(foes = foes - extras.drop(wanted).toSet() + copies.map { it.first }, level = difficulty)
-    return scaled to copies.associate { (man, original) -> man.id to original }
+    val gone = extras.drop(wanted)
+    val originals = copies.associate { (man, original) -> man.id to original }
+    return copy(
+        foes = foes - gone.toSet() + copies.map { it.first },
+        setups = setups.map { it.withMen(gone.mapTo(linkedSetOf()) { man -> man.id }, originals) },
+        level = difficulty,
+    )
 }
 
 /** Copies men in turn, each two metres from his original, and names that original. A world shows where there is room. */

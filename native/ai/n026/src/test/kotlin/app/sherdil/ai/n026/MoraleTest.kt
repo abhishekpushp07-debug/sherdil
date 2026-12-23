@@ -16,7 +16,6 @@ import app.sherdil.ai.squads.Shout
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.Told
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
@@ -698,7 +697,7 @@ class MoraleTest {
 
     /** A fight with this gun until the first round leaves. In that very tick the target's nerve breaks. */
     private fun surrenderUnderFire(weapon: Weapon, seed: Long) {
-        val world = Scenario("range", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0)).world(seed, SquadPlan(), Options(autoReload = true))
+        val world = Scenario("range", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0)).world(seed, Options(autoReload = true))
         world.soldier.hand = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
         world.soldier[world.soldier.hand] = world.newGun(weapon)
         world.soldier.ammo.add(weapon.calibre!!, weapon.calibre!!.carry)
@@ -1270,8 +1269,8 @@ class MoraleTest {
         fun fate(listed: (List<Long>) -> List<Long>, standing: (World) -> Unit = {}): Fate {
             // Every second man is near the soldier, the first one in arm's length.
             val men = List(6) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(50.0 + it, if (it % 2 == 0) 49.0 else 20.0)) }
-            val world = Scenario("rows", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = men)
-                .world(7, SquadPlan(listOf(PlannedSquad(1, listed(men.map { it.id })))))
+            val plan = SquadPlan(listOf(PlannedSquad(1, listed(men.map { it.id }))))
+            val world = Scenario("rows", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = men, setups = listOf(plan)).world(7)
             val rules = Rules.BASE.withMorale()
             standing(world)
             // Nobody shoots, so only their nerve decides.

@@ -6,7 +6,6 @@ import app.sherdil.ai.squads.Mood
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Squads
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
@@ -34,7 +33,7 @@ class RealTest {
         )
         val gate = Vec2(50.0, 98.0)
         val plan = SquadPlan(listOf(PlannedSquad(1, men.map { it.id })), listOf(EntryPoint(1, gate, EntryKind.EDGE)))
-        val world = Scenario("breaking", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = men).world(1, plan)
+        val world = Scenario("breaking", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = men, setups = listOf(plan)).world(1)
         val rules = Rules.BASE.withMorale()
 
         // The player shoots them in this order, and lowers his rifle when they break.
