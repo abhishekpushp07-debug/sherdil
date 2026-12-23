@@ -139,6 +139,28 @@ class AdverseDirectorTest {
         assertEquals(4, world.foes.size)
     }
 
+    /** Three squads wait, each for its own entrance, and all three entrances are in his sight. Then a wall goes up in front of one. */
+    @Test
+    fun `Director · clearing an entrance releases its own squad and no other`() {
+        val entrances = listOf(Vec2(200.0, 120.0), Vec2(280.0, 200.0), Vec2(200.0, 280.0))
+        val walls = listOf(Shape.Box(180.0, 140.0, 40.0, 1.0), Shape.Box(260.0, 180.0, 1.0, 40.0), Shape.Box(180.0, 260.0, 40.0, 1.0))
+        for (cleared in entrances.indices) {
+            val world = field()
+            // One caller stands where all of them are equally good for him, so only the entrance decides.
+            val squads = entrances.map { world.expect(caller = Vec2(200.0, 200.0), entries = listOf(it), men = 2) }
+            repeat(60) { rules.step(world, Input()) }
+            assertEquals(squads, Squads.of(world).due, "All of them wait")
+            assertEquals(0, world.foes.size)
+
+            world.addCover(CoverKind.BRICK_WALL, walls[cleared])
+            rules.step(world, Input())
+            assertEquals(listOf(Arrived(squads[cleared].id, entrances[cleared])), world.events.filterIsInstance<Arrived>())
+            repeat(60) { rules.step(world, Input()) }
+            assertEquals(squads - squads[cleared], Squads.of(world).due, "The others still wait")
+            assertEquals(2, world.foes.size)
+        }
+    }
+
     @Test
     fun `Director · a squad comes in whole or not at all`() {
         // A yard with room for the entry and few others.

@@ -50,6 +50,7 @@ private val Reason.advice get() = when (this) {
     Reason.EXPOSED_SIDE -> Words("Aad ke bahar se goli: hato.", "आड़ के बाहर से गोली: हटो।", "Shot past your cover: move.")
     Reason.RELOADING_IN_THE_OPEN -> Words("Khule mein reload: aad lo.", "खुले में रीलोड: आड़ लो।", "Reload in the open: use cover.")
     Reason.OPEN_GROUND -> Words("Khule mein the: aad pakdo.", "खुले में थे: आड़ पकड़ो।", "In the open: get to cover.")
+    Reason.WENT_TOO_CLOSE -> Words("Bahut paas gaye: door raho.", "दुश्मन के बहुत पास गए: दूर रहो।", "Went too close: keep away.")
 }
 
 private val FoeKind.words get() = when (this) {
@@ -63,6 +64,6 @@ private val FoeKind.words get() = when (this) {
     FoeKind.RADIOWALA -> Words("Radio wala", "रेडियो वाला", "Radio man")
     FoeKind.TOPWALA -> Words("Top wala", "तोप वाला", "Mortar man")
     FoeKind.DRONEWALA -> Words("Drone wala", "ड्रोन वाला", "Drone operator")
-    FoeKind.SARDAR -> Words("Sardar", "सरदार", "Leader")
+    FoeKind.SARDAR -> Words("Mukhiya", "मुखिया", "Leader")
     FoeKind.BHAARI -> Words("Bhaari", "भारी", "Heavy")
 }

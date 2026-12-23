@@ -57,6 +57,7 @@ class LossTextTest {
             Reason.EXPOSED_SIDE to "Shot past your cover: move.",
             Reason.RELOADING_IN_THE_OPEN to "Reload in the open: use cover.",
             Reason.OPEN_GROUND to "In the open: get to cover.",
+            Reason.WENT_TOO_CLOSE to "Went too close: keep away.",
         )
         for (reason in Reason.entries) {
             val text = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.4, reason).text(Language.ENGLISH)
@@ -94,6 +95,16 @@ class LossTextTest {
             assertEquals(men.size, men.toSet().size)
             assertEquals(harms.size, harms.toSet().size)
         }
+    }
+
+    @Test
+    fun `Loss text · the man who leads the others is never called Sardar`() {
+        for (language in Language.entries) for (kind in FoeKind.entries) for (cause in Cause.entries) for (reason in Reason.entries + null) {
+            val said = fallen(kind, cause, 20.0, reason).with(lostPost("Signal hut", 250.0)).text(language).toString()
+            assertFalse("sardar" in said.lowercase() || "सरदार" in said, said)
+        }
+        val leader = fallen(FoeKind.SARDAR, Cause.BULLET, 20.0, reason = null)
+        assertEquals(listOf("Mukhiya · goli · 20 m", "मुखिया · गोली · 20 मी", "Leader · bullet · 20 m"), Language.entries.map { leader.text(it).facts.single() })
     }
 
     @Test

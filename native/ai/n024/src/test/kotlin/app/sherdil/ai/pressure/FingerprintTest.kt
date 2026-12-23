@@ -1,5 +1,7 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Avoid
+import app.sherdil.ai.fight.Spot
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -11,6 +13,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.shootAt
+import app.sherdil.save.assertPartIsSaved
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,9 +29,13 @@ class FingerprintTest {
             strains[0] = Strain(0.4, since = 5)
             live += Grenade(by = 2, here, here, thrownTick = 3)
             spell = Spell(here, since = 5, lastDown = 9)
-            lastThrow = 5
+            lastTry = 5
             windUp = WindUp(by = 2, here)
             used[2] = 1
+            flanks[4] = Flank(Avoid(here, 0.0), here)
+            lastPush = 6
+            pushes[6] = Spot(1, here, here)
+            hurt[8] = Hurt(here, since = 5)
         }
     }
 
@@ -46,10 +53,27 @@ class FingerprintTest {
         "ducked place" to { spell = spell?.copy(at = there) },
         "ducked since" to { spell = spell?.copy(since = 6) },
         "last ducked" to { spell = spell?.copy(lastDown = 8) },
-        "last throw" to { lastThrow = 6 },
+        "last push" to { lastPush = 7 },
+        "behind what he closes in" to { pushes[6] = Spot(2, here, here) },
+        "where he closes in" to { pushes[6] = Spot(1, there, here) },
+        "where he will peek" to { pushes[6] = Spot(1, here, there) },
+        "who closes in" to { pushes[7] = checkNotNull(pushes.remove(6)) },
+        "last throw" to { lastTry = 6 },
+        "where he falls back to" to { hurt[8] = Hurt(there, since = 5) },
+        "he is down" to { hurt[8] = Hurt(null, since = 5) },
+        "since when it is quiet" to { hurt[8] = Hurt(here, since = 6) },
+        "who is hurt" to { hurt[9] = checkNotNull(hurt.remove(8)) },
         "who winds up" to { windUp = windUp?.copy(by = 3) },
         "what he throws at" to { windUp = windUp?.copy(target = there) },
         "grenades used" to { used[2] = 2 },
+        "flank round a place" to { flanks[4] = Flank(Avoid(there, 0.0), here) },
+        "flank round a front" to { flanks[4] = Flank(Avoid(here, 0.1), here) },
+        "where he flanks to" to { flanks[4] = Flank(Avoid(here, 0.0), there) },
+        "he got there" to { flanks[4] = Flank(Avoid(here, 0.0), here, runs = false) },
+        "how far he ran" to { flanks[4] = Flank(Avoid(here, 0.0), here, ticks = 1) },
+        "he yelled" to { flanks[4] = Flank(Avoid(here, 0.0), here, yelled = true) },
+        "he found no way" to { flanks[4] = Flank(Avoid(here, 0.0), null) },
+        "who flanks" to { flanks[5] = checkNotNull(flanks.remove(4)) },
         "who used them" to { used[3] = checkNotNull(used.remove(2)) },
     )
 
@@ -102,4 +126,20 @@ class FingerprintTest {
             assertTrue(events.any { it is Exploded } && events.any { it is Suppressed }, "Something happened")
         }
     }
+
+    @Test
+    fun `Fingerprint · a save keeps every field`() = assertPartIsSaved(PressureCodec, Pressure().also {
+        it.hold = true
+        it.strains += mapOf(0L to Strain(0.4, since = 5), 7L to Strain(0.6, since = 8))
+        it.live += Grenade(by = 2, here, there, thrownTick = 3)
+        it.live += Grenade(by = 3, there, here, thrownTick = 4)
+        it.spell = Spell(here, since = 5, lastDown = 9)
+        it.lastPush = 6
+        it.pushes += mapOf(6L to Spot(1, here, there), 7L to Spot(2, there, here))
+        it.lastTry = 5
+        it.hurt += mapOf(8L to Hurt(here, since = 5), 9L to Hurt(null, since = 5))
+        it.windUp = WindUp(by = 2, here)
+        it.used += mapOf(2L to 1, 3L to 2)
+        it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there, ticks = 8, yelled = true), 5L to Flank(Avoid(there, 1.5), null))
+    })
 }

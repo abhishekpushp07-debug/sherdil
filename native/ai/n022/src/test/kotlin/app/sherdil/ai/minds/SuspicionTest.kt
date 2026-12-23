@@ -1,6 +1,8 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
@@ -127,5 +129,115 @@ class SuspicionTest {
         assertEquals(emptyList(), world.play(200))
         world.watch(400)
         assertTrue(distance(world.foes[0].pos, spot) <= 1.6)
+    }
+
+    /** A man who hears someone run up and down behind a wall. */
+    private fun steps(begin: World.() -> Unit = {}, look: World.() -> Unit = {}): World {
+        val world = field(Vec2(30.0, 34.0), soldier = Vec2(26.0, 24.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 25.5, 40.0, 0.4))
+        val rules = Rules.BASE.withMinds()
+        world.begin()
+        repeat(600) { tick ->
+            rules.step(world, Input(mx = if (tick / 60 % 2 == 0) 1.0 else -1.0, holdFire = true))
+            world.look()
+        }
+        return world
+    }
+
+    @Test
+    fun `Suspicion · footsteps that do not stop cannot hold him in place`() {
+        val world = steps()
+        assertTrue(distance(world.foes[0].pos, Vec2(30.0, 34.0)) > 2.0, "He stands at ${world.foes[0].pos} in ${world.mind().state}")
+    }
+
+    @Test
+    fun `Search · footsteps that do not stop keep a searching man walking`() {
+        val start = Vec2(30.0, 34.0)
+        var lists = 0
+        var before: List<Vec2>? = null
+        var farthest = 0.0
+        steps(begin = { mind().enter(State.Alert(Vec2(30.0, 25.0))) }) {
+            val now = (mind().state as? State.Alert)?.points.orEmpty()
+            if (now.isNotEmpty() && now !== before) lists++
+            before = now
+            farthest = maxOf(farthest, distance(start, foes[0].pos))
+        }
+        assertTrue(farthest > 2.0)
+        assertTrue(lists <= 10, "He worked out $lists lists in 20 s")
+    }
+
+    /** How often he turns back the other way in so many ticks. */
+    private fun World.turnsBack(ticks: Int, each: (Int) -> Unit): Int {
+        var way = 0.0
+        var count = 0
+        repeat(ticks) { tick ->
+            val before = foes[0].heading
+            each(tick)
+            val turned = turn(before, foes[0].heading)
+            if (abs(turned) > 1e-9) {
+                if (turned * way < 0) count++
+                way = turned
+            }
+        }
+        return count
+    }
+
+    @Test
+    fun `Suspicion · a sound that goes on does not make his head twitch, and he still looks round`() {
+        val spot = Vec2(30.0, 31.0)
+        for (state in listOf(State.Suspicious(spot), State.Alert(spot))) for (crates in 0..2) {
+            val world = field(home)
+            repeat(crates) { world.addCover(CoverKind.CRATE, Shape.Box(33.0 - 7 * it, 32.0, 1.0, 1.0)) }
+            world.play()
+            world.mind().enter(state)
+            world.play(60)
+            val sides = mutableListOf<Double>()
+            val back = world.turnsBack(300) { tick ->
+                if (tick % 10 == 0) world.sense().hear(world, spot)
+                world.play()
+                sides += world.foes[0].heading
+            }
+            assertEquals(state::class, world.mind().state::class)
+            // A calm look turns back twice in 4 s.
+            assertTrue(back <= 6, "$state: he turns back $back times in 10 s")
+            assertTrue(sides.max() - sides.min() > PI / 3, "$state: the sound freezes him")
+        }
+    }
+
+    @Test
+    fun `Suspicion · running steps behind a wall do not make his head twitch`() {
+        val world = field(Vec2(30.0, 34.0), soldier = Vec2(26.0, 24.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 25.5, 40.0, 0.4))
+        val rules = Rules.BASE.withMinds()
+        val back = world.turnsBack(600) { tick -> rules.step(world, Input(mx = if (tick / 60 % 2 == 0) 1.0 else -1.0, holdFire = true)) }
+        assertTrue(back <= 16, "He turns back $back times in 20 s, and the steps turn round 10 times")
+    }
+
+    @Test
+    fun `Suspicion · a sound that goes on where he cannot get to does not send him at the wall again`() {
+        val spot = Vec2(30.0, 34.0)
+        val world = field(home)
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(5.0, 31.0, 50.0, 0.4))
+        world.play()
+        world.mind().enter(State.Suspicious(spot))
+        repeat(600) { if (!world.mind().there) world.play() }
+        assertTrue(world.mind().there && distance(world.foes[0].pos, spot) > 2.0)
+        val back = world.turnsBack(300) { tick ->
+            if (tick % 10 == 0) world.sense().hear(world, spot)
+            world.play()
+            assertTrue(world.mind().there, "He walks at the wall again at $tick")
+        }
+        assertTrue(back <= 6, "He turns back $back times in 10 s")
+    }
+
+    @Test
+    fun `Suspicion · a sound farther off startles a man who looks round already`() {
+        val world = field(home)
+        world.noise(Vec2(30.0, 31.0))
+        world.watch(60)
+        world.noise(Vec2(40.0, 30.0))
+        var stood = 0
+        world.watch(60) { if (world.foes[0].pos == home) stood++ }
+        assertTrue(stood in 16..24, "He stood for $stood ticks")
     }
 }

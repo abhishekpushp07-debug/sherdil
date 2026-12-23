@@ -23,7 +23,7 @@ sealed interface State {
     /** Something was not right at this spot, or within blur metres of it, so he goes to look. */
     data class Suspicious(val spot: Vec2, val blur: Double = 0.0) : State
 
-    /** Someone is here. He searches these points, weapon up. */
+    /** Someone is here. He searches with the weapon up. The points are empty until he has reached the last known place. */
     data class Alert(val lastKnown: Vec2, val points: List<Vec2> = emptyList()) : State
 
     /** He knows exactly whom he fights. */
@@ -122,14 +122,25 @@ private val Sense.byEar get() = heard.let { it != null && !seesNow && it.tick > 
 
 private fun suspicion(sense: Sense, spot: Vec2) = State.Suspicious(spot, if (sense.byEar) sense.heard?.blur ?: 0.0 else 0.0)
 
+private fun near(foe: Foe, state: State.Suspicious) = distance(foe.pos, state.spot) <= max(LOOK_METRES, state.blur)
+
 /** The look begins when he is there, and whatever is new begins it again. */
 private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious, sense: Sense, news: Boolean): Changed? {
     val spot = sense.clue
     if (news && spot != null) {
-        mind.enter(suspicion(sense, spot))
+        val next = suspicion(sense, spot)
+        if (mind.there && near(foe, next)) {
+            // It goes on right here. He turns to it and looks on, or a row of steps would make his head twitch.
+            mind.state = next
+            mind.look = towards(foe, spot)
+            mind.ticksLeft = null
+        } else if (mind.there && distance(spot, state.spot) < LOOK_METRES) {
+            // He could not get to this place before, so he does not try again for each new sound.
+            mind.ticksLeft = null
+        } else mind.follow(next)
         return null
     }
-    if (!mind.there && distance(foe.pos, state.spot) <= max(LOOK_METRES, state.blur)) mind.lookRound(towards(foe, state.spot))
+    if (!mind.there && near(foe, state)) mind.lookRound(towards(foe, state.spot))
     if (!mind.there || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
     return Changed(foe.id, state, State.Routine, Why.NOTHING_THERE)
 }
@@ -149,7 +160,9 @@ private fun fight(foe: Foe, mind: Mind, state: State.Combat, sense: Sense): Chan
 private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense: Sense, news: Boolean): Changed? {
     val spot = sense.clue
     if (news && spot != null) {
-        mind.enter(State.Alert(spot))
+        // He is at this place already. More sound gives him more time, but does not make him start again.
+        if (mind.there && mind.point == 0 && distance(spot, state.lastKnown) < LOOK_METRES) mind.ticksLeft = null
+        else mind.follow(State.Alert(spot))
         return null
     }
     if (mind.waits { world.ticks(SEARCH_LEAST, SEARCH_MOST) }) return null

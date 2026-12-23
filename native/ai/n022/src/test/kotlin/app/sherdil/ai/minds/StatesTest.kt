@@ -86,7 +86,7 @@ class StatesTest {
         assertEquals(State.Alert(spot), after(70.0, from = State.Suspicious(seen)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Suspicious(spot)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Alert(spot)))
-        assertEquals(State.Alert(spot, points = listOf(spot)), after(50.0, from = State.Alert(spot)), "He does not calm down by himself")
+        assertEquals(State.Alert(spot), after(50.0, from = State.Alert(spot)), "He does not calm down by himself")
         assertEquals(State.Combat(seen), after(100.0, from = State.Combat(seen)), "He is in the fight already")
         assertEquals(State.Combat(seen), after(70.0, from = State.Combat(seen)))
     }
@@ -416,7 +416,8 @@ class StatesTest {
         foe.velocity = Vec2(1.4, 0.0)
         world.sense().aware = 100.0
         world.sense().see(world, Vec2(5.0, 5.0), now = true)
-        val before = world.copy()
+        // Only the warning ends, because by the time he is near again it would come from nowhere.
+        val before = world.copy().also { cancelTell(it, it.foes[0]) }
         assertEquals(emptyList(), world.play(300))
         assertEquals(before.mindsPrint(), world.mindsPrint())
         assertEquals(before.rng.next(), world.rng.copy().next(), "He used up a draw")
@@ -425,11 +426,9 @@ class StatesTest {
         world.sense().far = false
         world.sense().aware = 0.0
         foe.velocity = Vec2(1.4, 0.0)
-        assertEquals(emptyList(), world.play(), "The time that was left is still left")
+        assertEquals(emptyList(), world.play())
         assertEquals(Vec2(0.0, 0.0), foe.velocity, "An old mark does not outlive the time far away")
-        assertEquals(emptyList(), world.play(3))
-        assertEquals(listOf<Event>(Acted(1, Act.THROW)), world.play())
-        assertEquals(Vec2(35.0, 20.0), foe.pos)
+        assertEquals(emptyList(), world.play(60), "He does what he announced long ago")
     }
 
     @Test
@@ -471,14 +470,27 @@ class StatesTest {
     }
 
     @Test
-    fun `States · going far and coming back again and again only makes him slower`() {
-        val world = field(Vec2(20.0, 20.0))
-        world.play(1, warnedBy(world))
-        val acted = List(60) { tick ->
-            world.sense().far = tick / 3 % 2 == 0
-            tick to world.play()
-        }.filter { it.second.isNotEmpty() }
-        assertEquals(listOf(29 to listOf<Event>(Acted(1, Act.THROW))), acted, "Fifteen near ticks and one act")
+    fun `States · what becomes of a warning when something happens to the man`() {
+        // Seven ticks of the fifteen are left. Each change lasts for four ticks, and then he is as before.
+        val fates = listOf<Triple<String, (World, Boolean) -> Unit, Boolean>>(
+            Triple("far away", { world, on -> world.sense().far = on }, false),
+            Triple("on the run", { world, on -> world.mind().out = on }, false),
+            Triple("surrendered", { world, on -> world.foes[0].surrendered = on }, false),
+            Triple("dead", { world, on -> world.foes[0].hp = if (on) 0.0 else 100.0 }, false),
+            Triple("moved by another phase", { world, on -> world.mind().taken = on }, true),
+            Triple("pinned", { world, on -> world.mind().pinned = on }, true),
+        )
+        for ((name, change, acts) in fates) {
+            val world = field(Vec2(20.0, 20.0))
+            world.play(1, warnedBy(world))
+            world.play(8)
+            val acted = List(60) { tick ->
+                if (tick < 4) change(world, true) else if (tick == 4) change(world, false)
+                world.play().filterIsInstance<Acted>().map { tick }
+            }.flatten()
+            assertEquals(if (acts) listOf(6) else emptyList(), acted, name)
+            assertEquals(true, startTell(world, world.foes[0], Act.SHOT, 0.5), "$name: he cannot announce anything again")
+        }
     }
 
     @Test

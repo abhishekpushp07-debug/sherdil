@@ -21,42 +21,59 @@ fun startRoll(world: World, heading: Double): Boolean {
     }
     if (action !is Action.Swap && !freeHands(world)) return false
     payForRoll(world)
-    val stood = soldier.shelter?.before ?: soldier.change?.to ?: soldier.stance
+    val then = soldier.stanceAfter
     soldier.shelter?.let { leaveCover(world, it) }
-    soldier.action = Action.Roll(heading, ROLL_TICKS, then = if (stood == Stance.CROUCH) Stance.CROUCH else Stance.STAND)
+    soldier.action = Action.Roll(heading, ROLL_TICKS, then)
     breakLocks(world)
     return true
 }
 
+/** How he gets up after a roll or a climb: crouched if he had chosen that, and standing otherwise. */
+internal val Soldier.stanceAfter: Stance get() {
+    val stood = shelter?.before ?: change?.to ?: stance
+    return if (stood == Stance.CROUCH) Stance.CROUCH else Stance.STAND
+}
+
+/** A roll or a climb carries him, so neither the stick nor cover moves him. */
+internal val Soldier.carried get() = action is Action.Roll || action is Action.Climb
+
+/** The way he pushes the stick, or null when it rests. */
+internal val World.stickHeading: Double? get() {
+    val stick = Vec2(controls.mx, controls.my)
+    return if (stick.length < Stick.WALK) null else headingOf(stick)
+}
+
 private fun breakLocks(world: World) {
-    if (world.foes.none { it.aiming }) return
+    if (world.foes.none { it.hostile && it.aiming }) return
     for (foe in world.foes) foe.aiming = false
     world.events += Event.LockBroken
 }
 
-/** One press gives one roll, along the stick or the way he faces. Until it ends he stays low. */
+/** One press gives one roll, along the stick or the way he faces. */
 internal fun rollWhenAsked(world: World) {
+    if (world.controls.roll && !world.lastControls.roll) startRoll(world, world.stickHeading ?: world.soldier.heading)
+}
+
+/** He cannot stand up or lie down before a roll or a climb is over. */
+internal fun stayLow(world: World) {
     val soldier = world.soldier
-    val controls = world.controls
-    if (controls.roll && !world.lastControls.roll) {
-        val stick = Vec2(controls.mx, controls.my)
-        startRoll(world, if (stick.length < Stick.WALK) soldier.heading else headingOf(stick))
-    }
-    if (soldier.action !is Action.Roll) return
+    if (!soldier.carried) return
     soldier.change = null
     soldier.stance = Stance.CROUCH
 }
 
-/** The stick does not move him while he rolls, but it still says where he wants to go when the roll ends. */
+/** The stick does not move him while he rolls or climbs, but it still says where he wants to go when that ends. */
 internal fun walk(world: World) {
     val controls = world.controls
-    if (world.soldier.action is Action.Roll) world.controls = controls.copy(mx = 0.0, my = 0.0)
+    if (world.soldier.carried) world.controls = controls.copy(mx = 0.0, my = 0.0)
     moveSoldier(world)
     world.controls = controls
 }
 
 internal fun moveRoll(world: World) {
     val soldier = world.soldier
+    // While he gets up his feet move him, but something can still come down on him.
+    if (soldier.action is Action.Recover) comeClear(world)
     val roll = soldier.action as? Action.Roll ?: return
     val end = slide(world, soldier.pos, forward(roll.heading) * (Player.ROLL_METRES / ROLL_TICKS)).end
     soldier.velocity = (end - soldier.pos) * TICKS_PER_SECOND.toDouble()

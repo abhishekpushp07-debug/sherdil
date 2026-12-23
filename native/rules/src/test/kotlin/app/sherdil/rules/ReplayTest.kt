@@ -57,6 +57,12 @@ class ReplayTest {
             "another thing in the bag" to { it.soldier.bag += Stack("smoke", 1) },
             "a thing to put down" to { it.lastControls = Input(dropPack = DropPack("frag", 1)) },
             "more of it" to { it.lastControls = Input(dropPack = DropPack("frag", 2)) },
+            "soldier on a roof" to { it.soldier.raised = 3.0 },
+            "foe on a roof" to { it.foes[1].raised = 3.0 },
+            "light" to { it.addLight(Vec2(1.0, 1.0), radius = 9.0, ticks = 5) },
+            "light elsewhere" to { it.addLight(Vec2(2.0, 1.0), radius = 9.0, ticks = 5) },
+            "wider light" to { it.addLight(Vec2(1.0, 1.0), radius = 10.0, ticks = 5) },
+            "longer light" to { it.addLight(Vec2(1.0, 1.0), radius = 9.0, ticks = 6) },
             "foe place" to { it.foes[1].pos = Vec2(1.0, 1.0) },
             "foe health" to { it.foes[1].hp = 1.0 },
             "foe heading" to { it.foes[1].heading = 1.0 },
@@ -66,6 +72,7 @@ class ReplayTest {
             "foe surrender" to { it.foes[1].surrendered = true },
             "foe order" to { it.foes.reverse() },
             "item count" to { it.items[0].count = 9 },
+            "item on a roof" to { it.items[0].raised = 3.0 },
             "item place" to { it.items[0].pos = Vec2(1.0, 1.0) },
             "cover health" to { it.cover[1].hp = 1.0 },
             "cover gone" to { it.removeCover(2) },
@@ -127,10 +134,11 @@ class ReplayTest {
         assertEquals(routed, world.fingerprint(), "The world keeps its own route")
         world.civilians += Civilian(90, Vec2(1.0, 1.0))
         world.rng.next()
+        world.addLight(Vec2(1.0, 1.0), radius = 9.0, ticks = 5)
         world.visible += 5
         world.events += Event.Lost()
         world.status = Status.WON
-        fun World.passing() = listOf(status, controls, lastControls, visible.toList(), events.toList(), scenarioId, options, weather, lamps, zones)
+        fun World.passing() = listOf(status, controls, lastControls, visible.toList(), lights.toList(), events.toList(), scenarioId, options, weather, lamps, zones)
         val finished = world.copy()
         assertEquals(world.passing(), finished.passing())
         assertEquals(world.fingerprint(), finished.fingerprint())
@@ -139,6 +147,7 @@ class ReplayTest {
         assertEquals(world.fingerprint(), copy.fingerprint())
         val before = copy.fingerprint()
         repeat(30) { rules.step(world, Input(mx = 1.0)) }
+        world.lights.clear()
         world.foes[0].hp = 1.0
         world.items[0].count = 5
         world.cover[1].hp = 2.0
@@ -354,7 +363,7 @@ class ReplayTest {
         val actions = listOf(
             Action.Swap(Slot.SIDE, 5), Action.Swap(Slot.KHUKRI, 5), Action.Swap(Slot.SIDE, 6),
             Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
-            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Roll(1.0, 5, Stance.CROUCH), Action.Climb(5), Action.Climb(6),
+            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Roll(1.0, 5, Stance.CROUCH), Action.Climb(5), Action.Climb(6), Action.Climb(5, Way(piece = 1, Vec2(1.0, 1.0), Vec2(1.0, 3.0), Stance.STAND)),
             Action.Recover(5), Action.Recover(6),
         )
         // One plain example of each kind, and one more for each of its fields.

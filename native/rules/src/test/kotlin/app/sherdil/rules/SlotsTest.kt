@@ -189,7 +189,6 @@ class SlotsTest {
         repeat(200) { drawn.play() }
         assertEquals(Slot.SIDE, drawn.soldier.hand, "It never goes back by itself")
 
-        ranDry { it.foes[0].pos = Vec2(30.0, 1.0) }.assertDraws("A foe in sight counts even beyond the pistol's 30 metres")
         lastRoundKills { it.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)) }.assertDraws("The last round killed one foe and another is in sight")
         ranDry(Input(swap = Slot.LONG0)).assertDraws("He asks for the gun he already holds")
         ranDry(Input(swap = Slot.LONG1)).assertDraws("A held button that swaps nothing is no choice")
@@ -197,8 +196,148 @@ class SlotsTest {
 
         ranDry(options = Options(autoSidearm = false)).assertStays("The setting is off")
         lastRoundKills().assertStays("The last round killed the only foe")
+        lastRoundKills { world ->
+            world.foe(world.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)))!!.surrendered = true
+        }.assertStays("The only man left has given up")
         ranDry { it.soldier[Slot.SIDE]!!.rounds = 0 }.assertStays("The pistol is empty")
         ranDry { it.soldier[Slot.SIDE] = null }.assertStays("There is no pistol")
+    }
+
+    /** The foe stands this far ahead. The pistol is good enough up to 23.87 metres, by its own numbers. */
+    private fun World.ahead(metres: Double) {
+        foes[0].pos = Vec2(30.0, 40.0 - metres)
+    }
+
+    @Test
+    fun `Slots · he draws the pistol only at a man it can reach`() {
+        fun World.assertDrawsAndFires(why: String, at: Long = 1) {
+            assertDraws(why)
+            val shots = (1..60).flatMap { play() }.filterIsInstance<Event.Shot>()
+            assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL && it.target == at }, "$why, and he fires: $shots")
+        }
+        ranDry { it.ahead(23.8) }.assertDrawsAndFires("Just near enough")
+        ranDry {
+            it.ahead(20.0)
+            it.foes[0].posture = Posture.PEEK
+        }.assertDrawsAndFires("A man who peeks is worth a shot")
+
+        for (metres in listOf(23.9, 33.0, 39.0)) {
+            val far = ranDry { it.ahead(metres) }
+            assertNull(far.soldier.action)
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), far.play(), "At $metres metres he loads the rifle instead")
+            far.assertReloads()
+        }
+
+        // He has the far man in his sights when another steps out twenty metres away.
+        // At 39 metres no pistol round can hit, so he passes the far man over, unless the player chose him.
+        for (metres in listOf(33.0, 39.0)) for (why in listOf("seen first", "aiming at him", "tapped")) {
+            val two = duel(Options(autoSidearm = true)).also { it.ahead(metres) }
+            two.foes[0].aiming = why == "aiming at him"
+            repeat(30) { two.play(Input(holdFire = true, tap = if (why == "tapped" && it == 0) 1 else null)) }
+            val near = two.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 20.2)).also { two.foe(it)!!.hp = 1e6 }
+            two.soldier.gun!!.rounds = 1
+            assertTrue(two.play().any { it is Event.Shot && it.target == 1L }, "The last rifle round goes to the far man")
+            val name = "A near man beside one $metres metres away, $why"
+            if (why == "seen first" || why == "aiming at him" && metres == 39.0) two.assertDrawsAndFires(name, at = near)
+            else {
+                assertNull(two.soldier.action, name)
+                two.assertReloads()
+            }
+        }
+    }
+
+    @Test
+    fun `Slots · a walking man draws only what he can fire as he walks`() {
+        val walk = Input(mx = 0.4)
+        val near = ranDry(walk) { it.ahead(20.0) }
+        assertEquals<Action?>(Action.Swap(Slot.SIDE, 12), near.soldier.action)
+        val shots = (1..60).flatMap {
+            near.play(walk).also { assertEquals(Gait.WALK, near.soldier.gait) }
+        }.filterIsInstance<Event.Shot>()
+        assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL }, "He fires without stopping: $shots")
+
+        // Standing still he would reach this man. As he walks the pistol would stay silent.
+        val far = ranDry(walk) { it.ahead(22.0) }
+        assertNull(far.soldier.action)
+        assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), far.play(walk))
+        repeat(reloadTicks(Weapon.INSAS)) { far.play(walk.copy(holdFire = true)) }
+        assertEquals(Slot.LONG0 to 20, far.soldier.hand to far.soldier.gun!!.rounds)
+    }
+
+    private val blind = Input(aad = true, blind = true)
+
+    /** He ducks behind a low wall with one rifle round and fires it blind. The foe is 15 metres away. */
+    private fun firedBlind(options: Options = Options(autoReload = false, autoSidearm = true), setUp: (World) -> Unit = {}): World {
+        val world = Scenario(
+            "wall", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0),
+            cover = listOf(ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(45.0, 49.0, 10.0, 0.4), id = 1)),
+            foes = listOf(ScenarioFoe(2, FoeKind.BANDOOKCHI, Vec2(50.0, 35.0))),
+        ).world(seed = 7, options).also { it.foes[0].hp = 1e6 }.also(setUp)
+        world.soldier.gun!!.rounds = 1
+        repeat(5) { world.play(Input(aad = true)) }
+        do world.play(blind) while (world.events.none { it is Event.Dry } && world.tick < 125)
+        assertTrue(world.events.any { it is Event.Dry }, "He never fired his last round")
+        assertEquals(Guard.DUCKED, world.soldier.guard)
+        return world
+    }
+
+    /** The same, when that round kills the first man. */
+    private fun blindKill(setUp: (World) -> Unit = {}): World = (0..60).firstNotNullOf { skipped ->
+        firedBlind { world ->
+            world.foes[0].hp = 1.0
+            repeat(skipped) { world.rng.next() }
+            setUp(world)
+        }.takeIf { world -> world.events.any { it is Event.Kill } }
+    }
+
+    private fun World.second(pos: Vec2) = foe(addFoe(FoeKind.BANDOOKCHI, pos))!!.also { it.hp = 1e6 }
+
+    @Test
+    fun `Slots · his last blind round draws the pistol`() {
+        fun World.shots(input: Input) = (1..90).flatMap { play(input) }.filterIsInstance<Event.Shot>().map { it.weapon to it.target }.toSet()
+        fun World.assertDrawsBlind(why: String, at: Long = 2) {
+            assertEquals<Action?>(Action.Swap(Slot.SIDE, 12), soldier.action, why)
+            assertEquals(setOf(Weapon.PISTOL to at), shots(blind), "$why, and he fires it blind")
+            assertEquals(Slot.SIDE to Guard.DUCKED, soldier.hand to soldier.guard, why)
+        }
+        fun World.assertStaysBlind(why: String) {
+            assertNull(soldier.action, why)
+            assertEquals(emptySet(), shots(blind), why)
+            assertEquals(Slot.LONG0, soldier.hand, why)
+        }
+        firedBlind().assertDrawsBlind("A man in reach")
+        firedBlind { it.foes[0].pos = Vec2(50.0, 26.2) }.assertDrawsBlind("Just near enough")
+        firedBlind { it.foes[0].pos = Vec2(50.0, 26.1) }.assertStaysBlind("The pistol cannot reach him")
+        firedBlind(Options(autoReload = false, autoSidearm = false)).assertStaysBlind("The setting is off")
+
+        blindKill().assertStaysBlind("The round killed the only man")
+        blindKill { it.second(Vec2(53.0, 33.0)) }.let { it.assertDrawsBlind("Another man is in reach", at = it.foes.last().id) }
+        blindKill { it.second(Vec2(53.0, 33.0)).surrendered = true }.assertStaysBlind("The only man left has given up")
+
+        // Crouched he could aim that far, but blind fire has no such help. This man stands in the open on his own side of the wall.
+        firedBlind { it.foes[0].pos = Vec2(62.0, 72.0) }.let {
+            assertTrue(2L in it.visible)
+            it.assertStaysBlind("A man in sight, too far for a blind pistol")
+        }
+
+        // He draws although a civilian is in the way, and waits with the pistol ready until the line is clear.
+        val crowded = blindKill {
+            it.second(Vec2(56.0, 33.0))
+            it.civilians += Civilian(90, Vec2(53.0, 41.5))
+        }
+        assertEquals(emptySet(), crowded.shots(blind))
+        assertEquals(Slot.SIDE to Holding.CIVILIAN, crowded.soldier.hand to crowded.soldier.holding)
+        crowded.civilians.clear()
+        assertEquals(setOf(Weapon.PISTOL to crowded.foes.last().id), crowded.shots(blind))
+
+        // He lets go of blind fire in the very next tick.
+        assertEquals(setOf(Weapon.PISTOL to 2L), firedBlind().shots(Input()), "He rises and fires as usual")
+        assertEquals(emptySet(), firedBlind().shots(Input(aad = true)), "He stays down and fires nothing")
+    }
+
+    private fun World.assertReloads() {
+        repeat(reloadTicks(Weapon.INSAS) + 1) { play(Input(holdFire = true)) }
+        assertEquals(Slot.LONG0 to 20, soldier.hand to soldier.gun!!.rounds)
     }
 
     @Test

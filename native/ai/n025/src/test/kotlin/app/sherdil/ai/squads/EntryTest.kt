@@ -168,6 +168,14 @@ class EntryTest {
     }
 
     @Test
+    fun `Squad · a roof shows him places that a wall hides from the ground`() {
+        val world = field(CoverKind.HUT_WALL to Shape.Box(170.0, 197.0, 60.0, 0.3))
+        assertTrue(fairPoint(world, north(40.0)))
+        world.soldier.raised = 3.0
+        assertFalse(fairPoint(world, north(40.0)))
+    }
+
+    @Test
     fun `Squad · everything about a squad on its way is part of the state`() {
         val here = Vec2(10.0, 10.0)
         val there = Vec2(20.0, 20.0)
@@ -175,10 +183,22 @@ class EntryTest {
             val world = field()
             val due = expectSquad(world, listOf(kind), caller, listOf(entry), optional)
             assertEquals(optional, due.optional)
-            if (late) Squads.of(world).waiting.replaceAll { Waiting(it.due.copy(since = 5), it.kinds) }
+            if (late) Squads.of(world).waiting.replaceAll { it.copy(since = 5) }
             return world.fingerprint()
         }
         val prints = listOf(print(), print(FoeKind.SARDAR), print(caller = there), print(entry = there), print(optional = false), print(late = true))
         assertEquals(prints.size, prints.toSet().size)
+    }
+
+    @Test
+    fun `Squad · a squad on its way does not change with the lists it was made from`() {
+        val world = field()
+        val kinds = mutableListOf(FoeKind.SARDAR, FoeKind.DHAAVA)
+        val entries = mutableListOf(Vec2(10.0, 20.0))
+        val due = expectSquad(world, kinds, caller = Vec2(5.0, 6.0), entries)
+        kinds += FoeKind.BANDOOKCHI
+        entries += Vec2(30.0, 40.0)
+        assertEquals(listOf(Vec2(10.0, 20.0)) to 2, due.entries to Squads.of(world).due.single().men)
+        assertEquals(listOf(due), Squads.of(world).due)
     }
 }

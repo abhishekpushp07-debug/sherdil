@@ -10,13 +10,11 @@ import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
-import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.contains
-import app.sherdil.rules.script
 
 enum class StepKind(val id: String) {
     REACH("reach"),
@@ -124,6 +122,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
                 if (scenario.cover.none { it.id == step.fence }) add("Step ${step.id} has no fence ${step.fence}")
             }
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
+            else if (scenario.foes.any { it.id == step.scout }) add("No group brings the scout ${step.scout}")
             else -> {}
         }
     }
@@ -164,10 +163,6 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
     /** Plays a recorded run again from the right start. The rules come without the mission's own, as in an attempt. */
     fun replay(log: InputLog, rules: Rules): World {
         require(log.scenario == scenario.id) { "This log is for ${log.scenario}, not ${scenario.id}" }
-        val world = start(log.seed, log.options)
-        val night = rules.withNight()
-        val pilot = script(*log.entries.toTypedArray())
-        while (world.tick < log.end && world.status == Status.PLAYING) night.step(world, pilot(world))
-        return world
+        return log.play(start(log.seed, log.options), rules.withNight())
     }
 }

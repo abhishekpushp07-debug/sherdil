@@ -15,6 +15,7 @@ import app.sherdil.rules.resumeAt
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -160,5 +161,48 @@ class RetryTest {
         for ((name, change) in collections) check(name) { change(Night.of(it)) }
         val authored = setOf("mission", "cache", "reach", "plant", "defend", "collect", "mark")
         assertEquals(authored + collections.keys, fixed.map { it.name }.toSet(), "Check the new collection here too")
+    }
+
+    @Test
+    fun `Retry · what happened before the checkpoint is not told twice`() {
+        val attempt = Attempt(Yard.mission, Rules.BASE, seed = 7)
+        attempt.world.soldier.pos = Yard.MARKER
+        attempt.step(Input())
+        assertTrue(NightEvent.StepDone("reach") in attempt.world.events)
+        val told = attempt.world.fingerprint()
+        attempt.world.status = Status.LOST
+        attempt.retry()
+        assertEquals(emptyList(), attempt.world.events.toList())
+        assertEquals(told, attempt.world.fingerprint(), "Only the telling is gone")
+    }
+
+    @Test
+    fun `Retry · it goes on with the hold that ran when the minute ended`() {
+        val attempt = Attempt(Yard.mission, Rules.BASE, seed = 7)
+        val spot = Yard.SPOTS[0]
+        attempt.world.soldier.pos = spot.at
+        addToBag(attempt.world.soldier, DEVICE, 2)
+        Night.of(attempt.world).arrived = -1760
+        val press = Input(take = spot.id, holdFire = true)
+        while (attempt.view().step?.id != "defend") attempt.step(press)
+        val held = Night.of(attempt.world).heldTicks
+        assertTrue(held in 1..59)
+        attempt.world.status = Status.LOST
+        attempt.retry()
+        attempt.step(press)
+        assertEquals(held + 1, Night.of(attempt.world).heldTicks)
+    }
+
+    @Test
+    fun `Retry · a hidden thing found after the checkpoint is hidden again`() {
+        val attempt = Attempt(chowki7(), Rules.BASE, seed = 7)
+        attempt.world.soldier.pos = Vec2(112.5, 119.4)
+        attempt.step(Input(holdFire = true))
+        assertFalse(attempt.view().goals.cacheFound, "Standing beside it is not enough")
+        attempt.step(Input(take = attempt.view().button, holdFire = true))
+        assertTrue(attempt.view().goals.cacheFound)
+        attempt.world.status = Status.LOST
+        attempt.retry()
+        assertFalse(attempt.view().goals.cacheFound)
     }
 }

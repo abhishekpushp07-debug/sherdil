@@ -1,9 +1,13 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.fight.followPath
+import app.sherdil.ai.fight.giveGun
+import app.sherdil.ai.fight.gridOf
+import app.sherdil.ai.fight.takeGun
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
-import app.sherdil.ai.minds.walkTo
+import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.Squads
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -15,12 +19,16 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
+import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import app.sherdil.rules.turn
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
 import kotlin.math.PI
 import kotlin.math.abs
 
@@ -31,19 +39,21 @@ private const val EDGE = 0.35
 internal const val ARRIVED = 1.0
 
 /** A man gives up only to a soldier who is this near. */
-private const val CORNERED = 20.0
+internal const val CORNERED = 20.0
 
 /** The soldier watches a prisoner from this near. Left alone this long, a man finds his courage again. */
-private const val WATCHED = 15.0
+internal const val WATCHED = 15.0
 private const val ALONE_TICKS = 40 * TICKS_PER_SECOND
 
 private val STILL = Vec2(0.0, 0.0)
 
 /** When he raised his hands, the gun he dropped, and for how many ticks nobody has watched him. */
-internal data class Prisoner(val since: Long, val dropped: Long, val alone: Int = 0)
+internal data class Prisoner(val since: Long, val dropped: Long?, val alone: Int = 0)
 
 /** A man on the run, with his ways out in the order he prefers them. */
 internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
+    constructor(from: SaveReader) : this(from.list { point() }, from.int(), from.long())
+
     val to get() = ways[way]
 
     fun waits(tick: Long) = tick < nextTry
@@ -56,6 +66,12 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, pr
 
     fun copy() = Flight(ways, way, nextTry)
 
+    fun write(to: SaveWriter) = with(to) {
+        list(ways) { point(it) }
+        int(way)
+        long(nextTry)
+    }
+
     fun digest(into: Digest) = with(into) {
         addAll(ways) { add(it) }
         add(way)
@@ -63,13 +79,16 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, pr
     }
 }
 
-/** One he already stands in comes first, then the nearest away from the soldier. The rest follow, the widest of him first. */
+/**
+ * One he already stands in comes first, then the nearest away from where he believes the soldier is. The rest follow, the widest
+ * of that place first. If he knows of nobody, the nearest is best.
+ */
 private fun waysOut(world: World, foe: Foe): List<Vec2> {
     val (w, h) = world.size
-    val x = foe.pos.x.coerceIn(EDGE, w - EDGE)
-    val y = foe.pos.y.coerceIn(EDGE, h - EDGE)
+    val (x, y) = inside(world, foe.pos)
     val exits = Squads.of(world).entries.map { it.pos }.ifEmpty { listOf(Vec2(x, EDGE), Vec2(w - EDGE, y), Vec2(x, h - EDGE), Vec2(EDGE, y)) }
-    val soldier = headingOf(world.soldier.pos - foe.pos)
+    val danger = Senses.of(world)[foe].clue ?: return exits.sortedBy { distance(foe.pos, it) }
+    val soldier = headingOf(danger - foe.pos)
     fun angle(exit: Vec2) = abs(turn(soldier, headingOf(exit - foe.pos)))
     val (away, towards) = exits.partition { distance(foe.pos, it) <= ARRIVED || angle(it) >= PI / 2 - ROUNDING }
     return away.sortedBy { distance(foe.pos, it) } + towards.sortedByDescending(::angle)
@@ -92,11 +111,11 @@ internal fun Morale.scatter(world: World, men: List<Foe>) {
     }
 }
 
-/** Near and in the open, he and the soldier look at each other. A Bhaari never gives up. */
+/** Near and in the open, he sees the soldier now and the soldier can see him. A Bhaari never gives up. */
 private fun cornered(world: World, foe: Foe): Boolean {
     val soldier = world.soldier
     return foe.kind != FoeKind.BHAARI && foe.posture == Posture.OPEN && distance(foe.pos, soldier.pos) <= CORNERED &&
-        lineOfSight(world, foe.pos, foe.eyes, soldier.pos, soldier.eyes) && lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)
+        Senses.of(world)[foe].seesNow && lineOfSight(world, soldier, foe)
 }
 
 /** From now on his mind leaves him alone, until he takes up arms again. */
@@ -108,17 +127,25 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
     foe.aiming = false
 }
 
-/**
- * N023 keeps every man's own gun to itself. Until it hands it over, he drops a full one of his kind, and taking it back
- * makes him dangerous again whatever is left in it.
- */
-private fun dropGun(world: World, foe: Foe) = world.addItem(foe.kind.weapon.id, foe.pos, gun = world.newGun(foe.kind.weapon))
+/** He lays down his own gun as he left it. Null when he had none. */
+private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it, raised = foe.raised) }
 
-/** One tick towards a way out. False when he cannot get there. N023's followPath belongs here once N023 keeps the way of a man who is out of the fight. */
-private fun run(world: World, foe: Foe, to: Vec2) = walkTo(world, foe, to, foe.kind.speed) != Walk.STUCK
+/** One tick towards a way out. False when he cannot get there. */
+private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to), foe.kind.speed) != Walk.STUCK
 
-private fun isOut(world: World, foe: Foe, way: Vec2) =
-    distance(foe.pos, way) <= ARRIVED && world.cover.none { crossing(foe.pos, way, it.shape) != null }
+/** Where to stand to be there. A door lies in its wall or on the edge, too near for a body, so it takes the first free place around it. */
+internal fun footing(world: World, goal: Vec2): Vec2 {
+    val grid = gridOf(world)
+    val near = inside(world, goal)
+    val around = (1..4).asSequence().flatMap { ring -> (0 until 8).map { near + forward(it * PI / 4) * (ring / 4.0) } }
+    return (sequenceOf(near) + around).find { grid.clear(it, it) && isThere(world, it, goal) } ?: near
+}
+
+private fun inside(world: World, at: Vec2) = Vec2(at.x.coerceIn(EDGE, world.size.w - EDGE), at.y.coerceIn(EDGE, world.size.h - EDGE))
+
+/** Near enough, and not on the other side of a wall. */
+internal fun isThere(world: World, at: Vec2, goal: Vec2) =
+    distance(at, goal) <= ARRIVED && world.cover.none { crossing(at, goal, it.shape) != null }
 
 private fun Morale.giveUp(world: World, foe: Foe) {
     fleeing -= foe.id
@@ -137,11 +164,12 @@ internal fun Morale.watch(world: World) {
     for ((man, prisoner) in prisoners.toList()) {
         val foe = world.foe(man)?.takeIf { it.surrendered && it.hp > 0.0 } ?: continue
         if (prisoner.since == world.tick) continue
-        val watched = distance(soldier.pos, foe.pos) <= WATCHED && lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)
+        val watched = distance(soldier.pos, foe.pos) <= WATCHED && lineOfSight(world, soldier, foe)
         val alone = if (watched) 0 else prisoner.alone + 1
         prisoners[man] = prisoner.copy(alone = alone)
         if (alone < ALONE_TICKS) continue
         val item = world.items.find { it.id == prisoner.dropped } ?: continue
+        giveGun(world, foe, checkNotNull(item.gun))
         prisoners -= man
         world.items -= item
         foe.surrendered = false
@@ -165,7 +193,7 @@ internal fun Morale.runAway(world: World) {
         if (run(world, foe, flight.to)) {
             foe.posture = Posture.OPEN
             // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
-            if (isOut(world, foe, flight.to)) escape(world, foe)
+            if (isThere(world, foe.pos, flight.to)) escape(world, foe)
         } else if (cornered(world, foe)) giveUp(world, foe)
         else {
             foe.velocity = STILL

@@ -15,9 +15,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class WalkerTest {
-    private val still = Build().let { build ->
-        Walker(0, build).also { it.observe(field()) }.sample(1.0)
-    }
+    private val still = figure(Walker(0).also { it.observe(field()) }.sample(1.0))
 
     @Test fun `redrawing a paused game twice gives the same bones and leaves the world alone`() {
         val world = field()
@@ -28,12 +26,12 @@ class WalkerTest {
             walker.observe(world)
         }
         val print = world.fingerprint()
-        val first = walker.sample(0.4)
+        val first = figure(walker.sample(0.4))
         walker.observe(world)
-        assertEquals(first, walker.sample(0.4))
+        assertEquals(first, figure(walker.sample(0.4)))
         assertEquals(print, world.fingerprint())
-        assertNotEquals(first, walker.sample(0.9), "The figure must move between ticks")
-        assertEquals(world.soldier.pos.x, walker.sample(1.0)[Joint.PELVIS].x, 0.12)
+        assertNotEquals(first, figure(walker.sample(0.9)), "The figure must move between ticks")
+        assertEquals(world.soldier.pos.x, figure(walker.sample(1.0))[Joint.PELVIS].x, 0.12)
         assertTrue(first[Joint.CROWN].y in 1.6..1.8, "He stands upright at ${first[Joint.CROWN]}")
         assertTrue(first.loaded.isNotEmpty())
     }
@@ -47,7 +45,7 @@ class WalkerTest {
         world.soldier.pos = Vec2(70.0, 30.0)
         walker.observe(world)
         for (fraction in listOf(0.0, 0.5, 1.0)) {
-            val figure = walker.sample(fraction)
+            val figure = figure(walker.sample(fraction))
             assertEquals(70.0, figure[Joint.PELVIS].x, 0.01)
             assertEquals(2 * 3, figure.loaded.size, "Both boots stand flat")
         }

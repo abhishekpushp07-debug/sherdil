@@ -59,6 +59,11 @@ private fun World.print(parts: Collection<Map.Entry<String, Part>>): String {
         add(weather)
         addAll(zones) { it.digest(this) }
         addAll(lamps) { add(it) }
+        addAll(lights) {
+            add(it.at)
+            add(it.radius)
+            add(it.until)
+        }
         add(seed)
         add(tick)
         add(status)

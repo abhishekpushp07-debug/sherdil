@@ -16,6 +16,8 @@ data class DueSquad(
     val since: Long,
     /** Help that may wait while the fight is hot. The story's own squads never wait for that. */
     val optional: Boolean = true,
+    /** The contact of the call that brought it, with the id of that call. Null when no call did. */
+    val call: Contact? = null,
 ) {
     init {
         require(men in 1..MOST_MEN) { "Squad $id has $men men, not 1 to $MOST_MEN" }
@@ -31,23 +33,27 @@ data class DueSquad(
 data class Arrived(val squad: Long, val at: Vec2) : Event
 
 /** A squad on the due list, with the men who will come. */
-internal class Waiting(val due: DueSquad, val kinds: List<FoeKind>) {
+internal data class Waiting(
+    val id: Long, val caller: Vec2, val entries: List<Vec2>, val kinds: List<FoeKind>, val since: Long, val optional: Boolean, val call: Contact?,
+) {
+    val due get() = DueSquad(id, caller, entries, kinds.size, since, optional, call)
+
     fun digest(into: Digest) = with(into) {
-        add(due.id)
-        add(due.caller)
-        addAll(due.entries) { add(it) }
+        add(id)
+        add(caller)
+        addAll(entries) { add(it) }
         addAll(kinds) { add(it) }
-        add(due.since)
-        add(due.optional)
+        add(since)
+        add(optional)
+        addOptional(call) { it.digest(this) }
     }
 }
 
 /** Puts a squad of these men on the due list from this tick on. They stay outside until somebody calls [arrive]. */
 fun expectSquad(world: World, kinds: List<FoeKind>, caller: Vec2, entries: List<Vec2>, optional: Boolean = true): DueSquad {
     val squads = Squads.own(world)
-    val due = DueSquad(squads.freeId(), caller, entries.toList(), kinds.size, since = world.tick, optional)
-    squads.waiting += Waiting(due, kinds.toList())
-    return due
+    val waiting = Waiting(squads.freeId(), caller, entries.toList(), kinds.toList(), since = world.tick, optional, call = null)
+    return waiting.due.also { squads.waiting += waiting }
 }
 
 /**
@@ -56,8 +62,8 @@ fun expectSquad(world: World, kinds: List<FoeKind>, caller: Vec2, entries: List<
  */
 fun arrive(world: World, squad: DueSquad, spots: List<Vec2>) {
     val squads = Squads.own(world)
-    val waiting = squads.waiting.find { it.due.id == squad.id } ?: return
-    require(spots.size == waiting.due.men) { "Squad ${squad.id} has ${waiting.due.men} men, but ${spots.size} spots" }
+    val waiting = squads.waiting.find { it.id == squad.id } ?: return
+    require(spots.size == waiting.kinds.size) { "Squad ${squad.id} has ${waiting.kinds.size} men, but ${spots.size} spots" }
     squads.waiting -= waiting
     squads.add(Squad(squad.id, waiting.kinds.zip(spots) { kind, spot -> Member(world.addFoe(kind, spot), kind.squad) }))
     world.events += Arrived(squad.id, spots.first())

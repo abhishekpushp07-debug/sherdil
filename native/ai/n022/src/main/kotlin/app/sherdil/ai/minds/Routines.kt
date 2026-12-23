@@ -1,5 +1,7 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Sense
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
@@ -9,6 +11,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 import kotlin.math.PI
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -22,6 +25,9 @@ private const val DHAAVA_PAUSE = 2.0
 /** How far he looks to each side. */
 private const val LOOK_ANGLE = PI / 4
 
+/** A sleeper needs 1.5 s to wake before he stands. */
+private const val RISE_TICKS = 3 * TICKS_PER_SECOND / 2
+
 /** A man at a post looks to both sides once in 6 s. */
 private const val SWEEP_TICKS = 6 * TICKS_PER_SECOND
 
@@ -34,14 +40,17 @@ internal fun settle(foe: Foe, mind: Mind) {
 }
 
 /** One tick of his job. */
-internal fun work(world: World, foe: Foe, mind: Mind, walker: Walker) {
+internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
     val usual = if (foe.kind == FoeKind.DHAAVA) DHAAVA_PAUSE else PAUSE
     when (val duty = mind.duty) {
         null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, walker, usual) else stay(world, foe, mind, walker, Pose.STAND)
         is Duty.Patrol -> patrol(world, foe, mind, walker, duty.pause ?: usual)
         is Duty.Post -> watch(world, foe, mind, walker)
+        is Duty.Sleep -> sleep(world, foe, mind, sense, walker)
         is Duty.Fire -> stay(world, foe, mind, walker, Pose.WARM)
-        else -> stay(world, foe, mind, walker, Pose.STAND)
+        is Duty.Work -> stay(world, foe, mind, walker, Pose.WORK)
+        is Duty.Chat -> chat(world, foe, mind, sense, duty, walker)
+        Duty.Stand -> stay(world, foe, mind, walker, Pose.STAND)
     }
 }
 
@@ -65,7 +74,7 @@ private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean
 }
 
 /** He stays at his place and looks one way. The pose is for a man who could get there. */
-private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
+internal fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
     if (!settled(world, foe, mind, walker)) return
     face(world, foe, mind.facing)
     // He turns on his feet and only then sits down.
@@ -73,11 +82,39 @@ private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose)
     hold(foe, mind, if (ready) pose else Pose.STAND)
 }
 
-private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
+/** He is blind only while he lies on his bed. On the way there he sees like anyone else. */
+private fun sleep(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+    // Someone may have moved him while he was far away.
+    if (distance(foe.pos, mind.route.single()) > ARRIVAL_METRES) getUp(mind, sense)
+    stay(world, foe, mind, walker, Pose.LIE)
+    if (mind.pose != Pose.LIE) return
+    sense.asleep = true
+    mind.rise = RISE_TICKS + 1
+}
+
+/** Ends the sleep of a man whom his own duty laid down, and of nobody else. */
+internal fun getUp(mind: Mind, sense: Sense) {
+    if (mind.rise == 0) return
+    mind.rise = 0
+    sense.asleep = false
+}
+
+/**
+ * A sleeper who has a reason to get up lies there for a moment, still blind, and then stands. This answers true while
+ * that goes on, so that he does nothing else.
+ */
+internal fun wakes(foe: Foe, mind: Mind, sense: Sense): Boolean {
+    if (mind.rise == 0 || mind.state == State.Routine && mind.duty is Duty.Sleep) return false
+    if (mind.rise > 1) mind.rise-- else getUp(mind, sense)
+    hold(foe, mind, if (mind.rise > 0) Pose.LIE else Pose.STAND)
+    return true
+}
+
+internal fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
     if (!settled(world, foe, mind, walker)) return
     hold(foe, mind, Pose.STAND)
     val more = mind.waits { SWEEP_TICKS }
-    face(world, foe, mind.facing + sweep(SWEEP_TICKS - mind.ticksLeft!!, SWEEP_TICKS))
+    face(world, foe, mind.facing + sweep(foe, SWEEP_TICKS - mind.ticksLeft!!, SWEEP_TICKS))
     if (!more) mind.ticksLeft = null
 }
 
@@ -87,7 +124,7 @@ private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Do
         if (walk == Walk.WALKING) return
         if (walk == Walk.STUCK && !mind.balked) {
             // One blocked point costs him that point. After two in a row he rests, so he does not push at walls all day.
-            nextLeg(mind)
+            nextLeg(foe, mind)
             mind.balked = true
             return
         }
@@ -99,19 +136,23 @@ private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Do
     hold(foe, mind, Pose.STAND)
     val ticks = (pause * TICKS_PER_SECOND).roundToInt()
     val waits = mind.waits { ticks }
-    if (ticks > 0) face(world, foe, mind.facing + sweep(ticks - mind.ticksLeft!!, ticks))
-    if (!waits) nextLeg(mind)
+    if (ticks > 0) face(world, foe, mind.facing + sweep(foe, ticks - mind.ticksLeft!!, ticks))
+    if (!waits) nextLeg(foe, mind)
 }
 
-private fun nextLeg(mind: Mind) {
+private fun nextLeg(foe: Foe, mind: Mind) {
     mind.leg = (mind.leg + 1) % mind.route.size
-    mind.there = false
+    // With one point he is there already. A new start would make each look begin where the last one ended.
+    mind.there = distance(foe.pos, mind.route[mind.leg]) <= ON_IT_METRES
     mind.balked = false
     mind.ticksLeft = null
 }
 
-/** One look to the right, one to the left and back to the middle. */
-internal fun sweep(tick: Int, ticks: Int) = LOOK_ANGLE * sin(2 * PI * tick / ticks)
+/**
+ * One look to the right, one to the left and back to the middle. In a short time, or when he turns slowly, he looks less
+ * far aside, so that he can follow it and ends in the middle.
+ */
+internal fun sweep(foe: Foe, tick: Int, ticks: Int) = min(LOOK_ANGLE, foe.turnPerTick * ticks / (2 * PI)) * sin(2 * PI * tick / ticks)
 
 /**
  * Lets a calm man who is far away go on with his job for so many ticks at once, on the same path and with the same
@@ -121,9 +162,12 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
     val mind = Minds.of(world)[foe]
     if (!foe.hostile || mind.out || mind.state != State.Routine) return
     val own = mindOf(world, foe)
+    val sense = Senses.of(world)[foe]
     settle(foe, own)
+    // He has lived these ticks, so he misses none when he is near again.
+    own.thoughtTick += ticks
     repeat(ticks) {
         foe.velocity = AT_REST
-        work(world, foe, own, walker)
+        if (!wakes(foe, own, sense)) work(world, foe, own, sense, walker)
     }
 }

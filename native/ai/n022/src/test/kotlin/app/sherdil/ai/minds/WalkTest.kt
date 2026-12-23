@@ -9,6 +9,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
@@ -207,5 +208,69 @@ class WalkTest {
         world.answers(90, Rules.BASE)
         world.foes[0].pos = Vec2(21.0, 18.75)
         assertTrue(Walk.STUCK !in world.answers(80, Rules.BASE))
+    }
+
+    @Test
+    fun `Walk · a later phase that walks a man gets him round a crate`() {
+        for (offset in listOf(-0.5, -0.3, -0.7)) {
+            val world = field(start)
+            world.addCover(CoverKind.CRATE, Shape.Box(20.0 + offset, 16.0, 1.0, 1.0))
+            world.answers(300, RULES)
+            assertEquals(Vec2(20.0, 10.0), world.foes[0].pos, "Crate at $offset")
+        }
+    }
+
+    @Test
+    fun `Walk · he goes round on the side that is really open`() {
+        val world = field(start)
+        world.addCover(CoverKind.CRATE, Shape.Box(19.4, 16.0, 1.0, 1.0))
+        world.addCover(CoverKind.FENCE, Shape.Box(20.5, 17.0, 0.03, 2.0))
+        world.answers(400, Rules.BASE)
+        assertEquals(Vec2(20.0, 10.0), world.foes[0].pos)
+    }
+
+    @Test
+    fun `Walk · in random yards every walk ends and looks like a man`() {
+        val chance = Random(5)
+        fun between(least: Double, most: Double) = least + (most - least) * chance.nextDouble()
+        repeat(200) { layout ->
+            val world = field(start)
+            world.foes[0].heading = between(-3.0, 3.0)
+            repeat(1 + chance.nextInt(6)) {
+                val at = Vec2(between(16.0, 24.0), between(11.0, 19.0))
+                if (chance.nextBoolean()) world.addCover(CoverKind.BOULDER, Shape.Circle(at.x, at.y, between(0.3, 1.3)))
+                else world.addCover(CoverKind.BRICK_WALL, Shape.Box(at.x, at.y, between(0.2, 3.2), between(0.2, 2.2)))
+            }
+            if (!fits(start, world.size, world.cover.asSequence().map { it.shape })) return@repeat
+            val to = Vec2(between(18.0, 22.0), 10.0)
+            val (walk, _) = world.walk(1.4, limit = 1200) { to }
+            assertTrue(walk != Walk.WALKING, "Layout $layout: he walks for ever, now at ${world.foes[0].pos}")
+            if (walk == Walk.ARRIVED) assertTrue(distance(world.foes[0].pos, to) <= 0.3)
+        }
+    }
+
+    @Test
+    fun `Walk · he goes round a crate also when he slides along it slowly`() {
+        for (x in listOf(25.3, 25.5, 25.7, 25.9)) for (to in listOf(24.0, 24.5, 25.0, 26.0, 26.5, 27.0)) {
+            val world = field(Vec2(x, 31.85))
+            world.addCover(CoverKind.CRATE, Shape.Box(25.0, 30.5, 1.0, 1.0))
+            assertEquals(Walk.ARRIVED, world.walk(1.8) { Vec2(to, 24.0) }.first, "From $x to $to he stopped at ${world.foes[0].pos}")
+        }
+    }
+
+    @Test
+    fun `Walk · a man who was pinned when he went far away does his job at full speed`() {
+        val (plain, pinned) = List(2) { index ->
+            val world = field(start)
+            world.play()
+            world.mind().pinned = index == 1
+            world.play()
+            world.sense().far = true
+            world.play()
+            world.assign(Roster(listOf(Place("post", Vec2(20.0, 30.0))), mapOf(1L to Duty.Post("post", 0.0))))
+            walkRoutine(world, world.foes[0], 60)
+            world.foes[0].pos
+        }
+        assertEquals(plain, pinned)
     }
 }

@@ -5,7 +5,7 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 ## What the host calls
 
 ```kotlin
-val night = Attempt(chowki7(), Rules.BASE.withDirector(), seed, options)  // start kit and mission state included
+val night = Attempt(chowki7(), NIGHT_RULES, seed, options)  // start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
 night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
@@ -30,7 +30,7 @@ izzat = night.settleDeeds(izzat)
 | Which floor is he on? | The mission keeps `Night.floor`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
 | Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, stand in the saddle while the flare burns, hide behind the ridge in the dark, and advance at 140 s. A man who falls early never comes back. |
 | How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait, and after 10 s they try another group's entry. N027 can take this over through `arrive`. |
-| How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. |
+| How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. `withOrders()`, which is part of `NIGHT_RULES`, runs calm men there. The order is also their post, so they go back to it when they have given up. A man with an order is never far for the director. Give an order only to a man as he enters: one who was far before still owes the director ticks, and would walk them all at once later. |
 
 ## What a caller must know
 
@@ -39,11 +39,11 @@ izzat = night.settleDeeds(izzat)
 - **After 60 seconds the step is `defend`**, and the open spots stay usable. A late placement is not a step, so the retry point stays the start of `defend`. A filled spot stays filled after its device has fired.
 - **Ticks.** If he arrives on tick T, the minute ends on tick T + 1800. A last placement on that tick gives one attack with both spots filled. The hold ends on tick P + 6300, where P is the tick the attack began.
 - **A hold breaks** on a stick push of `Stick.WALK` or more (even into a wall), on movement, on release, on any hit, and on a fall in health. Crouching does not break it. A running hold keeps its id whatever drops nearby.
-- **The radio** is taken by pressing the button within 2 m and letting go there. A press from before the step does not count. During the defence the same button only records `ClueSeen`, once. It lies where the scout fell, or where he stands when the post is safe.
-- **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe. Orders then stay on the hut.
+- **The radio** is taken by pressing the button within 2 m and letting go there. The comment above `playMission` in `Night.kt` says what counts as a press, a hold and letting go, for every button here. During the defence a press only records `ClueSeen`, once. It lies where the scout fell, or where he stands when the post is safe.
+- **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe, and then there are no orders any more. The men of a group stand in a row, 0.8 m apart. Whoever gave up or runs away does the hut no harm.
 - **The hut** can lose health only from the start of the attack until the post is safe. A burnt hut ends the run with `HutBurnt` and without `Event.Lost`, because the soldier still stands. If both fall on one tick, the cause is the soldier's.
-- **The flare** burns for 600 ticks from the start of the attack. `Night.flareBurning` turns off on the tick the fence falls, and the fence sends `Event.CoverBroken` like any other piece. `litByFlare(world, at)` says what is in the light and `shownByFlare(world)` whom the map shows. Foes do not see better by it until the rules have a light that lasts for a time.
-- **The roof** can be left only by the stair.
+- **The flare** is a light of the world, `world.lit(at)`, for the 600 ticks after the attack begins. The soldier and the men see by it with the common rule. The fence falls at the end of its last tick and sends `Event.CoverBroken` like any other piece. `shownByFlare(world)` names the armed men of the west group in it, for the map. It never names anyone else.
+- **The roof** can be left only by the stair. On it `soldier.raised` is 3 m and he can be seen and hit. In the room and outside it is 0. The rules know no floors, so a man in the room would see and hit him through the roof. No order leads there and nobody has followed him in, but a path through the door exists.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
 ## Home
@@ -73,7 +73,6 @@ A device kills through `applyHit`, so the rules send `Event.Kill` with the soldi
 
 | Stand-in | Lives in | Replaced by |
 |---|---|---|
-| Foes who walk to their orders, look and shoot | test fixtures of `n039`, never in the game | `Rules.withDirector()`, N027 |
 | The cause of a death | `loss/Loss.kt` of N044. `Night` only adds what it alone knows, such as the burnt hut. | nothing |
 
 ## What Codex needs to provide
@@ -83,3 +82,7 @@ A device kills through `applyHit`, so the rules send `Event.Kill` with the soldi
 | Terrain that answers `height` and `surface` for the ids and places in `Chowki7.kt`, within 1 cm | feet, eyes and bullets share one ground | a mesh stair that ends beside `STAIR_FOOT` leaves the soldier on the ground floor, so the fire never offers itself |
 | The west fence section drawn from cover `WEST_FENCE` | it must vanish on the tick that opens the path | drawing it from a timer keeps a fence on screen that men walk through |
 | Playing `Uthao` as a held button | one held finger places a device | sending `take` for a single tick never finishes a 60 tick hold |
+
+## Golden
+
+`:n039:goldenRecord` writes `native/firstnight/golden.txt` and `:n039:golden` compares it. Without the file the check is skipped. The night and its walk are in `n039/src/tools`.

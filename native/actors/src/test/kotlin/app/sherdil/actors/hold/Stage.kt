@@ -1,5 +1,7 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.hold.tools.AHEAD
+import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
@@ -41,8 +43,9 @@ fun hitOnTick(tick: Long) = Rules.BASE.with(Stage.AI) {
     if (it.tick == tick) shootAt(it, it.foes[0], Weapon.PISTOL, it.soldier, chance = 1.0)
 }
 
-/** About where a pouch on the left of his chest is, seen from the grip of a gun at his shoulder. */
-val POUCH = Vec3(-0.24, -0.21, 0.23)
+/** The pouch on his chest, seen from a gun that he has brought down to load. */
+fun pouchFrom(weapon: Weapon) = hold(weapon, stand(), 0.0, 0.0, AHEAD, dip = 1.0).pouch
+val POUCH = pouchFrom(Weapon.INSAS)
 
 /**
  * The farthest a palm may go in one tick: 12 cm, or 3.6 metres a second. A quick reach for something near peaks at two
@@ -58,15 +61,15 @@ class Film(
     private val start = run {
         // The tick before the film shows him at rest.
         Rules.BASE.step(world, Input(holdFire = true))
-        recent.observe(world, pouch)
+        recent.observe(world)
         before(world)
-        requireNotNull(recent.hands())
+        requireNotNull(recent.hands(pouch))
     }
     /** Five moments of each tick. The last one is the tick itself. */
     private val moments = List(ticks) {
         rules.step(world, input(it + 1))
-        recent.observe(world, pouch)
-        listOf(0.25, 0.5, 0.75, 0.999, 1.0).map { fraction -> requireNotNull(recent.hands(fraction)) }
+        recent.observe(world)
+        listOf(0.25, 0.5, 0.75, 0.999, 1.0).map { fraction -> requireNotNull(recent.hands(pouch, fraction)) }
     }
 
     operator fun get(tick: Int) = if (tick == 0) start else moments[tick - 1].last()
@@ -76,19 +79,22 @@ class Film(
 
     /** The farthest either palm goes in one tick, and that tick. A new gun in his hands starts a new measure. */
     fun fastest(during: IntRange = ticks) = during
-        .map { maxOf(gap(this[it].left, this[it - 1].left), gap(this[it].right, this[it - 1].right)) to it }.maxBy { it.first }
+        .map { maxOf(gap(this[it].left.at, this[it - 1].left.at), gap(this[it].right, this[it - 1].right)) to it }.maxBy { it.first }
 }
 
 fun gap(a: Vec3, b: Vec3) = (a - b).length
 
-/** Within its own depth a box has to lie on the line it slides along. A magazine well leaves it about 3 mm of play. */
+/**
+ * Within its own depth a box has to lie on the line it slides along. A magazine well leaves it about 3 mm of play. Past
+ * its own width it is beside the gun and free to go anywhere.
+ */
 fun Film.checkBoxPath(weapon: Weapon, depth: Double, during: IntRange, said: String) {
     val well = SOCKETS.getValue(weapon).feed!!
     val out = if (weapon == Weapon.SMG) -Vec3.RIGHT else -Vec3.UP
     for (tick in during) for (frame in during(tick)) {
         val from = frame.box!!.at - well
         val aside = (from - out * (from dot out)).length
-        assertTrue((from dot out) > depth - 0.003 || aside < 0.003, "$said: $aside m aside and ${from dot out} m out on tick $tick")
+        assertTrue((from dot out) > depth - 0.003 || aside < 0.003 || aside > 0.04, "$said: $aside m aside and ${from dot out} m out on tick $tick")
     }
 }
 
@@ -99,7 +105,8 @@ fun Film.checkBoxInHand(weapon: Weapon, during: IntRange, said: String) {
     for (tick in during) for (frame in during(tick)) {
         val box = frame.box!!.at
         if (gap(box, well) < 1e-9) continue
-        val held = frame.left - box
+        // Seen from the box, so that a turning box takes the hand with it.
+        val held = frame.box!!.place.inverse() * frame.left.at
         val first = grab ?: held.also { grab = it }
         assertTrue(gap(held, first) < 1e-9, "$said: the box is ${gap(held, first)} m out of his hand on tick $tick")
     }

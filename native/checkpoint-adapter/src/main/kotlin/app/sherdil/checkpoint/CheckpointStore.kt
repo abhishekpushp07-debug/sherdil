@@ -1,18 +1,25 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.World
 import app.sherdil.save.Capture
 import app.sherdil.save.Claim
 import app.sherdil.save.Header
 import app.sherdil.save.Language
+import app.sherdil.save.MOST_IZZAT
 import app.sherdil.save.Profile
 import app.sherdil.save.Reading
 import app.sherdil.save.Records
 import java.io.IOException
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
 
 /** What a fresh start finds on the disk. Finding never changes a file. */
 sealed interface Found {
     data object Nothing : Found
+
+    /** The world still has the fingers that were on the screen. The README of this module says what to do before the first tick. */
     data class Game(val header: Header, val world: World, val from: Generation) : Found
 
     /** A save belongs to a newer game. */
@@ -21,14 +28,14 @@ sealed interface Found {
     /** There are saves and none can be played. The player chooses what to do. */
     data object Unusable : Found
 
-    /** The disk did not answer, which says nothing about the save. Trying again may help. */
+    /** The disk did not answer, which says nothing about the save. Trying again may help. If it does not, the player chooses as with Unusable. */
     data class CouldNotRead(val reason: String) : Found
 }
 
-/** PREVIOUS stands in for a latest save that is damaged or missing. ANOTHER_RUN does too, but from an earlier attempt or scenario. */
+/** PREVIOUS stands in for a latest save that is damaged or missing. ANOTHER_RUN does too, but it comes from an earlier attempt or another map, so ask the player. */
 enum class Generation { LATEST, PREVIOUS, ANOTHER_RUN }
 
-/** After anything but Done, the saves that were there before are still whole. */
+/** After anything but Done, the newest save from before is still whole. */
 sealed interface Saved {
     data object Done : Saved
 
@@ -44,52 +51,174 @@ enum class Notice {
     fun text(language: Language): String = TODO("N034.26")
 }
 
-/** The latest and the previous checkpoint in one folder. Only one thread may use it at a time. */
+/**
+ * The latest checkpoint, the one before it in the same run, and the last one of an earlier run, in one folder.
+ * A run is one attempt on one map. Only one thread may use the store at a time.
+ */
 class CheckpointStore(private val files: Files, private val records: Records) {
-    fun open(): Found = try {
-        if (files.size(LATEST) == null) Found.Nothing
-        else when (val reading = records.read(files.read(LATEST))) {
-            is Reading.Opened -> Found.Game(reading.header, reading.world, Generation.LATEST)
-            is Reading.TooNew -> Found.TooNew
-            else -> Found.Unusable
+    /** What a player who starts on this level can go on with. Sherdil has no checkpoints, so it is not offered one of another level. */
+    fun offer(difficulty: Difficulty): Found = if (difficulty == Difficulty.SHERDIL) Found.Nothing else open()
+
+    /** The newest save that is whole. */
+    fun open(): Found {
+        var unusable = false
+        for ((name, generation) in GENERATIONS) {
+            val reading = try {
+                look(name)
+            } catch (problem: IOException) {
+                return Found.CouldNotRead(problem.toString())
+            }
+            when (reading) {
+                is Reading.Opened -> return Found.Game(reading.header, reading.world, generation)
+                is Reading.TooNew -> return Found.TooNew
+                null -> {}
+                else -> unusable = true
+            }
         }
+        return if (unusable) Found.Unusable else Found.Nothing
+    }
+
+    /** At every moment the old save or the new one is whole on the disk, under a name that open() looks at. */
+    fun save(capture: Capture): Saved = try {
+        val there = HashMap<String, Reading>()
+        for (name in GENERATIONS.keys) look(name)?.let { there[name] = it }
+        if (there.values.any { it is Reading.TooNew }) Saved.BlockedByNewer
+        else {
+            files.writeWaiting(LATEST, records.write(capture))
+            val written = look(waiting(LATEST))
+            if (written !is Reading.Opened) throw IOException("The new save cannot be read again: $written")
+            makeRoom(there, written.header)
+            files.move(waiting(LATEST), LATEST)
+            Saved.Done
+        }
+    } catch (problem: Throwable) {
+        // Also what a codec throws. A save that fails must not end the game.
+        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+    }
+
+    /** Moves the older saves one place back. After each move a whole save, or a file that says one was there, is still in some place. */
+    private fun makeRoom(there: MutableMap<String, Reading>, new: Header) {
+        fun Reading.isOther() = this is Reading.Opened && (header.attempt != new.attempt || header.scenario != new.scenario)
+        fun move(from: String, to: String) {
+            // Only a whole save may be written over. A newer game or the player may still want the others.
+            if (there[to].let { it != null && it !is Reading.Opened }) files.setAside(to)
+            files.move(from, to)
+            there[to] = there.remove(from)!!
+        }
+        if (there[PREVIOUS]?.isOther() == true) move(PREVIOUS, EARLIER)
+        val latest = there[LATEST] ?: return
+        when {
+            latest.isOther() -> move(LATEST, EARLIER)
+            latest !is Reading.Opened && PREVIOUS in there -> files.setAside(LATEST)
+            else -> move(LATEST, PREVIOUS)
+        }
+    }
+
+    /** Null when there is no such file. It throws when the disk or the host does not answer, because that says nothing about the save. */
+    private fun look(name: String): Reading? = read(name)?.also(::requireAnswer)
+
+    private fun read(name: String): Reading? {
+        val size = files.size(name) ?: return null
+        return if (size > Records.MAX_BYTES) Reading.Damaged("$name is too large to be ours") else records.read(files.read(name))
+    }
+
+    private fun requireAnswer(reading: Reading) {
+        if (reading is Reading.CouldNotLook) throw IOException(reading.reason)
+    }
+
+    /**
+     * The player has chosen what to do about saves that cannot be opened: go on from an older one, or begin again. Both need the
+     * way clear. Every save that this game cannot open, or that the disk does not give, is kept under another name. Whole saves
+     * stay where they are, so open() finds the older one, and the game can save again.
+     */
+    fun clearTheWay(): Saved = try {
+        for (name in GENERATIONS.keys.filter(::isInTheWay)) files.setAside(name)
+        Saved.Done
     } catch (problem: IOException) {
-        Found.CouldNotRead(problem.toString())
+        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
     }
 
-    fun save(capture: Capture): Saved {
-        // The previous generation, the read-back and every failure come with N034.22 to N034.26.
-        files.replace(LATEST, records.write(capture))
-        return Saved.Done
+    private fun isInTheWay(name: String): Boolean {
+        val reading = try {
+            read(name)
+        } catch (once: IOException) {
+            try {
+                read(name)
+            } catch (twice: IOException) {
+                return true
+            }
+        }
+        reading?.let(::requireAnswer)
+        return reading != null && reading !is Reading.Opened
     }
-
-    /** The player chose to begin again. The saves that were in the way are moved aside and kept. */
-    fun startFresh(): Unit = TODO("N034.25")
 
     private companion object {
         const val LATEST = "checkpoint.save"
+        const val PREVIOUS = "checkpoint.previous"
+        const val EARLIER = "checkpoint.earlier"
+
+        /** The newest first. */
+        val GENERATIONS = mapOf(LATEST to Generation.LATEST, PREVIOUS to Generation.PREVIOUS, EARLIER to Generation.ANOTHER_RUN)
     }
 }
 
+/** His izzat now, and the results to pay now. */
+data class Counted(val izzat: Int, val pay: Set<Claim>)
+
 /**
- * The player's profile, in two files with the same content, so that losing one loses nothing.
+ * The player's profile, in two files with the same content. One sound file is enough to go on.
  * Every function throws IOException when the disk does not answer or did not keep what was written.
+ * Use one store for a folder. The README of this module says what the host must do, above all to pay whatever a call returns.
  */
 class ProfileStore(private val files: Files) {
     /** A new profile when there is none that this game can read. */
-    fun open(): Profile = together(NAMES.map(::read))
+    fun open(): Profile {
+        var problem: IOException? = null
+        val found = NAMES.map { name ->
+            try {
+                read(name)
+            } catch (broken: IOException) {
+                problem = broken
+                null
+            }
+        }
+        // Without a sound file, a file that does not answer may still hold everything.
+        return if (found.all { it == null }) problem?.let { throw it } ?: Profile() else together(found)
+    }
 
-    /** Saves the player's preferences. Attempts and results are counted only by the two functions below. */
+    /** Saves the player's preferences. The functions below keep the rest. Answers with the results to pay now. */
+    @Synchronized
     fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language) }
 
-    /** The host calls this before the first tick of a new attempt. Without it the attempt is never paid. */
+    /** Call it once, before the first tick of a new attempt, and never on a resume. Answers with the results to pay now. */
+    @Synchronized
     fun begin(attempt: Long): Set<Claim> = update { it.copy(attempts = it.attempts + attempt) }
 
-    /** Records a result. Nobody can tell what an attempt that this profile does not know was paid, so it gets nothing. */
+    /**
+     * Records a result and answers with the results to pay now. An attempt that this profile does not know gets nothing,
+     * because nobody can tell what it was paid. When this throws, keep the result and claim it again until it answers, because it
+     * may have reached no file. The README names the two rare cases in which a result is never paid.
+     */
+    @Synchronized
     fun claim(claim: Claim): Set<Claim> {
         // With two sound files, a failure between them shows later that the result was not paid.
         if (NAMES.any { read(it) == null }) update { it }
         return update { if (claim.attempt in it.attempts) it.copy(claimed = it.claimed + claim) else it }
+    }
+
+    /**
+     * Counts a completed mission once for each attempt. change turns the izzat from before into the new one and is not called
+     * for an attempt that was counted. When this throws, call it again until it answers, as with claim.
+     */
+    @Synchronized
+    fun countIzzat(attempt: Long, change: (Int) -> Int): Counted {
+        var izzat = 0
+        val pay = update { old ->
+            val new = if (attempt in old.counted) old else old.copy(izzat = change(old.izzat).coerceIn(0, MOST_IZZAT), counted = old.counted + attempt)
+            // Reading it from the disk afterwards could fail, and then the results to pay would be lost.
+            new.also { izzat = it.izzat }
+        }
+        return Counted(izzat, pay)
     }
 
     /**
@@ -108,10 +237,7 @@ class ProfileStore(private val files: Files) {
 
     /** The first file is written first, so it is the newer one whenever they differ. */
     private fun together(found: List<Profile?>): Profile = found.filterNotNull().let { sound ->
-        Profile(
-            sound.firstOrNull()?.language ?: Profile().language,
-            sound.flatMapTo(LinkedHashSet()) { it.claimed }, sound.flatMapTo(LinkedHashSet()) { it.attempts },
-        )
+        (sound.firstOrNull() ?: Profile()).copy(claimed = sound.flatMapTo(LinkedHashSet()) { it.claimed }, attempts = sound.flatMapTo(LinkedHashSet()) { it.attempts })
     }
 
     /** A profile that this game cannot read is kept aside, because a newer game may still want it. */
@@ -131,11 +257,62 @@ class ProfileStore(private val files: Files) {
     }
 }
 
-/** Writes on one thread of its own. A newer capture replaces one that still waits, and an older one never lands after it. */
+/**
+ * Writes on one thread of its own. A newer capture replaces one that still waits, and an older one never lands after it.
+ * While it runs, nobody else may use the store, so close it before a save is opened.
+ */
 class SaveWorker(private val store: CheckpointStore, private val onSaved: (Capture, Saved) -> Unit) {
-    /** Returns at once. */
-    fun offer(capture: Capture): Unit = TODO("N034.23")
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
+    private var waiting: Capture? = null
+    private var newest = 0L
+    private var closed = false
 
-    /** Finishes the capture that waits, then stops. */
-    fun close(): Unit = TODO("N034.23")
+    /** What onSaved threw, the first with the others inside it. */
+    private var problem: Throwable? = null
+
+    private val writer = thread(name = "checkpoint writer", isDaemon = true) {
+        while (true) {
+            val capture = next() ?: break
+            val saved = store.save(capture)
+            try {
+                onSaved(capture, saved)
+            } catch (thrown: Throwable) {
+                // The host's fault must not cost the player his later saves.
+                problem?.addSuppressed(thrown) ?: run { problem = thrown }
+            }
+        }
+    }
+
+    /**
+     * Returns at once. The answer comes to onSaved on the worker's thread, and not at all for a capture that was replaced.
+     * One that is older than the newest offer is ignored, so a failed one may always be offered again, also from onSaved.
+     * From there it is ignored once the worker is closing.
+     */
+    fun offer(capture: Capture) = lock.withLock {
+        // A step that is offered again from onSaved while the game closes was already reported as failed.
+        if (closed && Thread.currentThread() === writer) return@withLock
+        check(!closed) { "The worker is closed" }
+        if (capture.order < newest) return@withLock
+        newest = capture.order
+        waiting = capture
+        changed.signal()
+    }
+
+    /** Finishes the capture that waits, then stops. This may take as long as a slow disk does. Then it throws what onSaved threw. */
+    fun close() {
+        check(Thread.currentThread() !== writer) { "onSaved cannot close the worker, because the worker waits for onSaved" }
+        lock.withLock {
+            closed = true
+            changed.signal()
+        }
+        writer.join()
+        problem?.let { throw it }
+    }
+
+    /** The next capture to write, or null once it is closed and nothing waits. */
+    private fun next(): Capture? = lock.withLock {
+        while (waiting == null && !closed) changed.await()
+        waiting.also { waiting = null }
+    }
 }

@@ -1,0 +1,67 @@
+# What the host must do
+
+This module keeps two things in one private folder: the checkpoint of a run, and the player's profile. It cannot see the
+game around it, so these rules are the host's.
+
+## The folder
+
+- `DiskFiles` needs a function that syncs a folder, because Java alone has none. On Android open the folder, call `fsync` on it
+  and close it. Throw an `IOException` when that fails. Without it a power cut may undo a save that was reported as done.
+- When you make the folder yourself, make it before the first save and sync the folder above it too.
+
+## Paying results
+
+- The safest way is to work totals out from `profile.claimed` whenever they are needed, and to pay nothing one by one. Then a
+  game that ends at a bad moment loses nothing. A host that pays one by one follows the rest of this list.
+- Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
+- `save`, `begin`, `claim` and `countIzzat` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
+  same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
+- When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
+  It may have reached no file at all, and then no other call can return it.
+- A result is never paid twice. In two rare cases it is never paid:
+  - One file is lost while only the other one had the new result, or the disk fails right after both have it.
+  - The game ends after the answer and before the host has stored the payment.
+- A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
+  stopped half way, and that pays again. Payments that you store
+  somewhere else belong in the same backup.
+- When a mission is completed, call `countIzzat(attempt)` with the rule that turns the old izzat into the new one. The first
+  completed ending of an attempt counts. Do not call it after a death or when the player leaves, because the same attempt
+  goes on from its checkpoint and must still count later. If it throws, call it again until it answers, and pay its `pay` too.
+
+## Attempts
+
+- Every new attempt gets a random 64-bit number. Never count on from the profile, because the profile can be lost and would
+  then give an old number again.
+- Call `begin(attempt)` once, before the first tick. If it throws, try again before the run starts. Without it the attempt
+  is never paid.
+- Do not call `begin` when a run is resumed. After a lost profile that would pay its results again.
+
+## Saving and going on
+
+- Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
+- Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
+  any other way, close the worker. Otherwise a save that still waits may land afterwards.
+- After a failed save you may offer the same capture again. It never pushes out a newer one. What `onSaved` throws comes out of
+  `close()`.
+- Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
+  it an older save, and never open it without asking him.
+- When the player goes on, after opening a game or after coming back from another app, call `world.forgetFingers()` once before
+  the first tick. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
+  stays hidden if he hid, and holds his fire if he was told to.
+- Put into `touch` only fingers that came down on a game control after that. A finger that lifts from the button that goes on, or
+  that moves the camera, leaves `touch` as `Input()`.
+- The hold-fire button shows and sets `fingers.holdFire`. What `touch` says about hold fire is ignored.
+- Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
+- Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
+  stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
+  knows leave the bag. A changed map does not open.
+- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. `CouldNotRead` may pass, so try
+  again first. When it lasts, ask the player in the same way.
+- Call `clearTheWay()` only when he has chosen. It moves the files that cannot be opened aside and deletes none. Then ask
+  `offer(difficulty)` again. It finds the save before them, if there is one, and he may go on from it or begin again.
+
+## Messages
+
+- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
+  save from before is still whole. The reason beside the notice is for developers and is never shown.
+- When `ProfileStore` throws, show `noticeOf(problem)` in the same way.

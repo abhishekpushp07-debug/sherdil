@@ -129,7 +129,8 @@ fun itemRow(id: String): ItemRow? = ROW_BY_ID[id]
 private fun Soldier.squaredTo(item: Item): Double {
     val dx = item.pos.x - pos.x
     val dy = item.pos.y - pos.y
-    return dx * dx + dy * dy
+    val dz = item.raised - raised
+    return dx * dx + dy * dy + dz * dz
 }
 
 /** Also false for a place that is not a number. */
@@ -167,7 +168,7 @@ internal fun dropFromPack(world: World) {
 
 /** Puts something at the soldier's feet as a new thing on the ground. */
 internal fun putDown(world: World, itemId: String, count: Int = 1, gun: Gun? = null, left: Double? = null) {
-    world.addItem(itemId, world.soldier.pos, count, gun, left)
+    world.addItem(itemId, world.soldier.pos, count, gun, left, world.soldier.raised)
     world.items.last().held = true
     world.events += Event.Dropped(itemId, count)
 }
@@ -205,7 +206,8 @@ private const val WALK_OVER = 1.0
 private const val LET_GO = 1.5
 
 /** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
-private fun Soldier.takesByWalking(item: Item, row: ItemRow): Boolean {
+internal fun Soldier.takesByWalking(item: Item): Boolean {
+    val row = itemRow(item.itemId) ?: return false
     val calibre = row.calibre ?: return false
     return !item.held && Slot.entries.any { this[it]?.weapon?.accepts(calibre) == true } && room(row) > 0
 }
@@ -218,8 +220,7 @@ internal fun walkOver(world: World) {
     while (index < world.items.size) {
         val item = world.items[index]
         if (item.held && !soldier.near(item, LET_GO)) item.held = false
-        val row = if (soldier.near(item, WALK_OVER)) itemRow(item.itemId) else null
-        if (row != null && soldier.takesByWalking(item, row)) takeIntoPack(world, item)
+        if (soldier.near(item, WALK_OVER) && soldier.takesByWalking(item)) takeIntoPack(world, item)
         // An empty pile has left the list, and the next one stands in its place.
         if (world.items.getOrNull(index) === item) index++
     }
@@ -239,7 +240,7 @@ fun offeredItem(world: World): Item? {
         if (!(squared <= bestSquared)) continue
         val row = itemRow(item.itemId) ?: continue
         // A blade on the ground is no gun he can take, and he always has his own.
-        if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(item, row)) continue
+        if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(item)) continue
         // All he puts down lies on one spot, so there a thing that would be refused must not hide one that fits.
         if (best != null && squared == bestSquared) {
             val fits = soldier.fits(row)

@@ -27,6 +27,9 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     var heading = 0.0
     var stance = Stance.STAND
 
+    /** Metres of roof or floor under his feet, above the ground of the map. 0 on the ground. */
+    var raised = 0.0
+
     /** Metres per second over the last tick, set by whatever moved this body. */
     var velocity = Vec2(0.0, 0.0)
 
@@ -47,6 +50,7 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     protected fun copyBody(from: Body) {
         heading = from.heading
         stance = from.stance
+        raised = from.raised
         velocity = from.velocity
         vest = from.vest
         helmet = from.helmet
@@ -58,6 +62,7 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
         add(hp)
         add(heading)
         add(stance)
+        add(raised)
         add(velocity)
         addOptional(vest) { it.digest(this) }
         addOptional(helmet) { it.digest(this) }
@@ -83,7 +88,26 @@ sealed interface Action {
 
     /** Getting up after a roll. He can walk, and nothing else. */
     data class Recover(override val ticksLeft: Int) : Action
-    data class Climb(override val ticksLeft: Int) : Action
+
+    /** Without a way, as in a save that did not know it, he waits where he is until the time is up. */
+    data class Climb(override val ticksLeft: Int, val way: Way? = null) : Action
+}
+
+/** A climb over one piece, from the place it started to the place it ends. */
+data class Way(
+    val piece: Long, val from: Vec2, val to: Vec2,
+    /** He gets up into this stance. */
+    val then: Stance,
+    /** The far side was taken, so he is on his way back. */
+    val back: Boolean = false,
+) {
+    internal fun digest(into: Digest) = with(into) {
+        add(piece)
+        add(from)
+        add(to)
+        add(then)
+        add(back)
+    }
 }
 
 /** Whom the soldier aims at, and how steady he is. */
@@ -99,7 +123,10 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
-    /** Where the soldier last saw him. */
+    /** The foe he keeps facing while a new magazine goes in, when he has no target. */
+    var watched: Long? = null
+
+    /** Where the soldier last saw the one he chose or watches. */
     var tappedAt: Vec2? = null
 
     /** The next target or gun must settle from the beginning. */
@@ -116,6 +143,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.watched = watched
         it.tappedAt = tappedAt
     }
 
@@ -126,12 +154,13 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        addOptional(watched) { add(it) }
         addOptional(tappedAt) { add(it) }
     }
 }
 
 /** Why the soldier holds his fire although his target is good enough to shoot. */
-enum class Holding { CIVILIAN }
+enum class Holding { CIVILIAN, PRISONER }
 
 /** The soldier the player controls. */
 class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
@@ -226,7 +255,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
                 is Action.Swap -> { add(0); add(it.to) }
                 is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
                 is Action.Roll -> { add(2); add(it.heading); add(it.then) }
-                is Action.Climb -> add(3)
+                is Action.Climb -> { add(3); addOptional(it.way) { way -> way.digest(this) } }
                 is Action.Recover -> add(4)
             }
             add(it.ticksLeft)
@@ -299,10 +328,16 @@ class Civilian(val id: Long, var pos: Vec2) {
  * A vest or a helmet that was worn keeps the durability it has left. Null means it is new.
  */
 class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null, val left: Double? = null) {
+    /** The height of the floor it lies on, above the ground there. */
+    var raised = 0.0
+
     /** He has just put it down, so walking over it does not take it back before he has been away. */
     var held = false
 
-    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left).also { it.held = held }
+    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left).also {
+        it.held = held
+        it.raised = raised
+    }
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
@@ -312,6 +347,7 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
         addOptional(gun) { it.digest(this) }
         addOptional(left) { add(it) }
         add(held)
+        add(raised)
     }
 }
 
@@ -328,12 +364,13 @@ class Cover(val id: Long, val kind: CoverKind, val shape: Shape, var hp: Double)
 
 enum class Surface { GROUND, SNOW, WOOD, GRASS }
 
-/** A patch of map with its surface and its height above sea level in metres. */
-data class Zone(val shape: Shape, val surface: Surface, val ground: Double) {
+/** A patch of map with its surface, its height above sea level in metres, and how high its ceiling is above that. */
+data class Zone(val shape: Shape, val surface: Surface, val ground: Double, val ceiling: Double? = null) {
     internal fun digest(into: Digest) = with(into) {
         shape.digest(this)
         add(surface)
         add(ground)
+        addOptional(ceiling) { add(it) }
     }
 }
 
@@ -350,6 +387,7 @@ data class Input(
     val tap: Long? = null,
     val mode: FireMode? = null,
     val swap: Slot? = null,
+    /** True for the one tick of the press. While it stays true he starts another reload whenever he can. */
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
@@ -399,9 +437,10 @@ interface Event {
 
     /** Someone was aiming at the soldier and lost him when he rolled. */
     data object LockBroken : Event
-    data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
-    data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
+    /** Raised is the height of the floor it comes from, above the ground there, as for a body. */
+    data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double, val raised: Double = 0.0) : Event
+    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0) : Event
     data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long) : Event
 
     /** Someone was hurt. The damage is the health he really lost, and nobody is named for a fall. */

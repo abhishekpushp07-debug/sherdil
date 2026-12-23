@@ -10,13 +10,14 @@ import app.sherdil.rules.Soldier
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.Zone
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
 
 /** An empty field of 100 metres with the soldier, who holds the rifle and faces north. */
-internal fun field(soldier: Vec2 = Vec2(50.0, 50.0), seed: Long = 7) =
-    World(seed, Size(100.0, 100.0), Soldier(0, soldier, 100.0), nextId = 1).also { it.soldier[Slot.LONG0] = it.newGun(Weapon.INSAS) }
+internal fun field(soldier: Vec2 = Vec2(50.0, 50.0), seed: Long = 7, zones: List<Zone> = emptyList()) =
+    World(seed, Size(100.0, 100.0), Soldier(0, soldier, 100.0), nextId = 1, zones = zones).also { it.soldier[Slot.LONG0] = it.newGun(Weapon.INSAS) }
 
 internal fun World.man(x: Double, y: Double, kind: FoeKind = FoeKind.BANDOOKCHI): Foe = foe(addFoe(kind, Vec2(x, y)))!!
 

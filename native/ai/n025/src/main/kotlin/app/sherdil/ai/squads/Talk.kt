@@ -124,7 +124,7 @@ private class Talk(private val world: World, private val squads: Squads) {
     private fun shout(foe: Foe, squad: Squad, contact: Contact, relays: Long? = null) {
         squad.learn(contact)
         world.events += Shout(foe.id, squad.id, foe.pos, contact, relays)
-        world.events += Event.Noise(foe.id, foe.pos, SquadTable.SHOUT_METRES)
+        world.events += Event.Noise(foe.id, foe.pos, SquadTable.SHOUT_METRES, foe.raised)
         for (mate in squad.members) {
             val hearer = present[mate.id] ?: continue
             if (hearer === foe || distance(foe.pos, hearer.pos) > SquadTable.SHOUT_METRES || ridgeBetween(world, foe, hearer)) continue
@@ -180,13 +180,24 @@ private class Talk(private val world: World, private val squads: Squads) {
         member.contact = contact
         squad.learn(contact)
         if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
-        // His mind goes to the newest place in his senses, so the news goes where a sound would, unless he heard a better one.
-        // At his routine he is done with whatever he heard.
-        val sound = sense.heard.takeIf { Minds.of(world)[foe].state != State.Routine }
-        if (sound == null || contact.beats(sound.tick, sound.blur)) sense.heard = Heard(contact.place, contact.seen, SquadTable.SHOUT_METRES, contact.blur)
+        if (leads(foe, member, contact)) {
+            // He hears it now, though it is about an earlier moment. The contact keeps that one.
+            sense.heard = Heard(contact.place, world.tick, SquadTable.SHOUT_METRES, contact.blur).also { member.words = it }
+        }
         raise(world, foe, Notice.ALERT, contact.place)
         world.events += Told(contact, sender, foe.id, squad.id, world.tick)
         return true
+    }
+
+    /** Whether the words send him to their place. Otherwise he saw or heard something better himself. */
+    private fun leads(foe: Foe, member: Member, contact: Contact): Boolean {
+        // At his routine he is done with whatever he saw and heard.
+        if (Minds.of(world)[foe].state == State.Routine) return true
+        val sense = Senses.of(world)[foe]
+        if ((sense.lastSeenTick ?: -1) >= contact.seen) return false
+        // What he was told before counts by its contact, and this one beats that already.
+        val sound = sense.heard.takeIf { it != member.words } ?: return true
+        return contact.beats(sound.tick, sound.blur)
     }
 }
 

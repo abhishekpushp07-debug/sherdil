@@ -73,8 +73,8 @@ internal fun moveSoldier(world: World) {
     val push = stick.length
     val speed = chooseGait(world, push)
     val moved = slide(world, soldier.pos, if (speed == 0.0) Vec2(0.0, 0.0) else stick * (speed * DT / push))
-    // Foes look before he aims again, so with a target he keeps facing it.
-    if (soldier.aim.target == null || soldier.gait == Gait.SPRINT) faceStick(world)
+    // Foes look before he aims again, so he keeps facing a man he aims at or watches.
+    if (soldier.aim.target == null && soldier.aim.watched == null || soldier.gait == Gait.SPRINT) faceStick(world)
     val change = moved.end - soldier.pos
     soldier.pos = moved.end
     soldier.velocity = change * TICKS_PER_SECOND.toDouble()
@@ -88,7 +88,7 @@ internal fun moveSoldier(world: World) {
     // Changing from long steps to short ones may leave more than one stride, but a foot falls only once.
     soldier.stride %= stride
     val surface = world.terrain.surface(soldier.pos)
-    world.events += Event.Step(soldier.id, soldier.pos, surface, Steps.noise(soldier.stance, soldier.gait) * surface.loudness)
+    world.events += Event.Step(soldier.id, soldier.pos, surface, stepRadius(soldier.stance, soldier.gait, surface), soldier.raised)
 }
 
 internal fun faceStick(world: World) {

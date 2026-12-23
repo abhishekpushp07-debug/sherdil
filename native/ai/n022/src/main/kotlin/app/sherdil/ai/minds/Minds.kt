@@ -61,8 +61,17 @@ class Mind {
     /** He could not reach the last point of his route either. */
     internal var balked = false
 
+    /**
+     * More than 0 for a man whom his own duty laid down: ticks until he stands, once he wakes. Only such a man is woken
+     * here, because another phase may blind a man with the same mark.
+     */
+    internal var rise = 0
+
     /** Which of the places he searches comes next. */
     internal var point = 0
+
+    /** Where he stood when he set off for the last known place. It decides which side of the cover he has not seen. */
+    internal var setOff: Vec2? = null
 
     /** The direction he looks in, and for how many ticks he has looked. */
     internal var look = 0.0
@@ -74,6 +83,9 @@ class Mind {
     /** He is where his state sends him, or as close as he can get. */
     internal var there = false
     internal var pending: Pending? = null
+
+    /** He has warned of an act that has not come yet. */
+    val telling get() = pending != null
     internal var progress: Progress? = null
 
     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */
@@ -89,7 +101,21 @@ class Mind {
         leave()
         balked = false
         point = 0
+        setOff = null
         looked = 0
+    }
+
+    /**
+     * The same state with a newer place. Someone who runs is heard every third of a second, so this does not stop
+     * him again on his way. A man who looks round already is startled anew.
+     */
+    internal fun follow(next: State) {
+        state = next
+        ticksLeft = null
+        point = 0
+        setOff = null
+        if (there || next is State.Alert) looked = 0
+        there = false
     }
 
     /** He is not at his place any more, so he has to walk there and begins that walk anew. */
@@ -98,10 +124,17 @@ class Mind {
         progress = null
     }
 
-    /** He begins to look round from where he stands. */
-    internal fun lookRound(heading: Double) {
+    /** He sets off for another place of his search. */
+    internal fun next(place: Int) {
+        point = place
+        looked = 0
+        there = false
+    }
+
+    /** He begins to look round from where he stands, to both sides of a heading. */
+    internal fun lookRound(middle: Double) {
         there = true
-        look = heading
+        look = middle
         looked = 0
     }
 
@@ -124,7 +157,9 @@ class Mind {
         it.leg = leg
         it.facing = facing
         it.balked = balked
+        it.rise = rise
         it.point = point
+        it.setOff = setOff
         it.look = look
         it.looked = looked
         it.ticksLeft = ticksLeft
@@ -147,7 +182,9 @@ class Mind {
         add(leg)
         add(facing)
         add(balked)
+        add(rise)
         add(point)
+        addOptional(setOff) { add(it) }
         add(look)
         add(looked)
         addOptional(ticksLeft) { add(it) }
@@ -159,8 +196,8 @@ class Mind {
     }
 }
 
-class Minds private constructor() : Part {
-    private val byFoe = sortedMapOf<Long, Mind>()
+class Minds internal constructor() : Part {
+    internal val byFoe = sortedMapOf<Long, Mind>()
 
     /**
      * Looking never stores anything, so a picture or a log cannot change the run. Before a man's first tick this
@@ -178,7 +215,7 @@ class Minds private constructor() : Part {
     }
 
     companion object {
-        private const val KEY = "n022"
+        internal const val KEY = "n022"
 
         fun of(world: World) = world.parts[KEY] as Minds? ?: Minds()
 
@@ -198,9 +235,12 @@ internal fun minds(walker: Walker) = Rule { world ->
     for (foe in world.foes) {
         val sense = senses[foe]
         val mind = minds[foe]
+        // Nobody shoots at a man who is far away.
+        mind.slowed = mind.pinned && !sense.far
         if (!sense.far) {
-            mind.slowed = mind.pinned
             mind.pinned = false
+            // Whoever is moved by someone else, or runs, is not asleep.
+            if (mind.taken || mind.out) getUp(mind, sense)
         }
         if (!sense.far && foe.hostile && !mind.out) {
             live(world, foe, minds.own(foe), sense, walker)
@@ -208,8 +248,8 @@ internal fun minds(walker: Walker) = Rule { world ->
         }
         // Whoever moves him instead does so in a later rule.
         foe.velocity = AT_REST
-        // A far man still means to do what he announced. The others never will.
-        if (!sense.far) mind.pending = null
+        // He never does what he announced. For a far man it would come much later, when nobody remembers the warning.
+        mind.pending = null
     }
 }
 
@@ -237,7 +277,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
         world.events += change
     } else if (free && !back) {
         // After a change, or a time far away, his body follows one tick later, so a later phase can take him first.
-        act(world, foe, mind, walker)
+        act(world, foe, mind, sense, walker)
     }
 }
 
@@ -255,9 +295,10 @@ internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
 }
 
 /** What he does about what he believes. */
-private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
+private fun act(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+    if (wakes(foe, mind, sense)) return
     when (val state = mind.state) {
-        State.Routine -> work(world, foe, mind, walker)
+        State.Routine -> work(world, foe, mind, sense, walker)
         is State.Suspicious -> goAndLook(world, foe, mind, state, walker)
         is State.Alert -> search(world, foe, mind, state, walker)
         is State.Combat -> {

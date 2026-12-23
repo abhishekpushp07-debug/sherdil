@@ -1,5 +1,10 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.ai.fight.FightingCodec
+import app.sherdil.ai.n026.MoraleCodec
+import app.sherdil.ai.pressure.PressureCodec
+import app.sherdil.ai.senses.SensesCodec
+import app.sherdil.ai.squads.SquadsCodec
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
@@ -8,12 +13,17 @@ import app.sherdil.rules.Scenario
 import app.sherdil.rules.World
 import app.sherdil.rules.scenarios.range
 import app.sherdil.save.Capture
+import app.sherdil.save.PartCodec
 import app.sherdil.save.Place
 import app.sherdil.save.Reading
 import app.sherdil.save.Records
+import app.sherdil.save.assertSameWorld
+import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import kotlin.test.assertIs
 
-val RECORDS = Records(rules = 1, { Place(range()) })
+val RECORDS = Records(rules = 1, { id -> Place(range()).takeIf { id == "range" } })
 
 /** A run on the range. The rounds in his hand tell one save from another. */
 fun world(rounds: Int, difficulty: Difficulty = Difficulty.JAWAN): World = range().world(seed = 7, Options(difficulty)).also {
@@ -25,9 +35,26 @@ fun capture(rounds: Int, attempt: Long = 1, step: Int = 1): Capture = assertIs<C
 
 val Found.rounds get() = assertIs<Found.Game>(this).world.soldier.gun!!.rounds
 
-/** Through the bytes and back, with a codec that stands in for each part the world has. */
-fun savedAndOpened(scenario: Scenario, world: World): World {
-    val records = Records(rules = 1, { Place(scenario) }, world.parts.keys.map(::StandInCodec))
-    val bytes = records.write(assertIs<Capture>(records.capture(world, attempt = 1, step = 1)))
-    return assertIs<Reading.Opened>(records.read(bytes)).world
+/** The real disk, with the way a desktop has to sync a folder. */
+fun disk(folder: File): Files = DiskFiles(folder) { FileChannel.open(it.toPath(), StandardOpenOption.READ).use { open -> open.force(true) } }
+
+private val OWNERS = listOf(SensesCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec)
+
+/**
+ * Through the bytes and back. The opened world is compared at once, so a lost field shows even when no later tick needs it.
+ * Parts are saved with the codec of their owner. One stands in for those that have none yet.
+ * The owner's own assertPartIsSaved is needed as well, because a run does not notice every lost field.
+ */
+fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> = OWNERS): World {
+    val standIns = (world.parts.keys - codecs.map { it.name }.toSet()).map(::StandInCodec)
+    val records = Records(rules = 1, { Place(scenario) }, codecs + standIns)
+    val captured = records.capture(world, attempt = 1, step = 1)
+    val bytes = records.write(assertIs<Capture>(captured, "The world was not saved: $captured"))
+    val reading = records.read(bytes)
+    return assertIs<Reading.Opened>(reading, "The save did not open: $reading").world.also { assertSamePlay(world, it) }
 }
+
+/** What N023 works out again after loading: the grid of ways, and a search for a way that was half done. Its own guard names the same. */
+private val REBUILT = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick")
+
+fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected, actual, REBUILT)

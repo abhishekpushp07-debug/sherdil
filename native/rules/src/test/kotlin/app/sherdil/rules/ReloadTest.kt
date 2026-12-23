@@ -159,9 +159,8 @@ class ReloadTest {
             assertEquals(4 to 90, rifle.rounds to swapping.soldier.ammo[Calibre.MM556], "Swap at $stage")
 
             val rolling = halfway()
-            assertTrue(freeHands(rolling))
-            assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), rolling.events.takeLast(1))
-            rolling.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
+            assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), rolling.play(Input(holdFire = true, roll = true)))
+            assertTrue(rolling.soldier.action is Action.Roll)
             repeat(90) { rolling.play(Input(holdFire = true)) }
             assertEquals(4 to 90, rolling.soldier.gun!!.rounds to rolling.soldier.ammo[Calibre.MM556], "Roll at $stage")
         }
@@ -257,13 +256,26 @@ class ReloadTest {
                 val belt = world.soldier.gun!!
                 putGun(world.soldier, world.newGun(Weapon.PISTOL))
                 repeat(elapsed) { world.play(if (it == 0) reloading else Input(holdFire = true)) }
-                if (way == "swap") world.play(Input(holdFire = true, swap = Slot.SIDE)) else assertEquals(given, freeHands(world))
+                val events = world.play(if (way == "swap") Input(holdFire = true, swap = Slot.SIDE) else Input(holdFire = true, roll = true))
+                assertEquals(given, Event.ReloadCancelled(Weapon.LMG) in events, "A $way after $elapsed ticks")
+                if (way == "roll") assertEquals(given, world.soldier.action is Action.Roll, "A roll after $elapsed ticks")
                 assertEquals(given, world.soldier.action !is Action.Reload, "A $way after $elapsed ticks")
                 repeat(180 - elapsed) { world.play(Input(holdFire = true)) }
                 assertEquals(if (given) 10 else 100, belt.rounds, "A $way after $elapsed ticks")
                 assertEquals(160, world.allRounds(Calibre.MM762))
             }
         }
+    }
+
+    @Test
+    fun `Reload · a roll between shells keeps the shells already loaded`() {
+        val world = armed(Weapon.SHOTGUN, rounds = 0, reserve = 20)
+        // Two shells take 17 ticks each, and the third is on its way.
+        repeat(40) { world.play(if (it == 0) reloading else Input(holdFire = true)) }
+        assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.SHOTGUN)), world.play(Input(holdFire = true, roll = true)))
+        repeat(60) { world.play(Input(holdFire = true)) }
+        assertNull(world.soldier.action)
+        assertEquals(2 to 18, world.soldier.gun!!.rounds to world.soldier.ammo[Calibre.BORE12])
     }
 
     @Test
@@ -382,6 +394,46 @@ class ReloadTest {
             val one = loading(left = 1)
             repeat(180) { one.play(Input(holdFire = true)) }
             assertEquals(5, one.soldier.gun!!.rounds, "$name: a single round is still worth loading")
+        }
+    }
+
+    @Test
+    fun `Reload · rounds gone before the last tick leave nothing to finish`() {
+        for (weapon in listOf(Weapon.INSAS, Weapon.LMG, Weapon.SHOTGUN)) {
+            val world = armed(weapon, rounds = 1, reserve = 30)
+            repeat(reloadTicks(weapon) - 1) { world.play(if (it == 0) reloading else Input(holdFire = true)) }
+            world.soldier.ammo.take(weapon.calibre!!, 30)
+            assertEquals(listOf<Event>(Event.ReloadCancelled(weapon)), world.play(Input(holdFire = true)), weapon.id)
+            assertNull(world.soldier.action, weapon.id)
+            assertEquals(1, world.soldier.gun!!.rounds, weapon.id)
+        }
+    }
+
+    @Test
+    fun `Reload · rounds he walks over in the tick his last ones fall keep the reload going`() {
+        val world = armed(Weapon.INSAS, rounds = 4, reserve = 50)
+        val pile = "ammo_5.56_ball"
+        val spill = Rules.BASE.with(Stage.FIRE) {
+            it.soldier.ammo.take(Calibre.MM556, 50)
+            putDown(it, pile, 50)
+            it.addItem(pile, it.soldier.pos, 30)
+        }
+        repeat(10) { world.play(if (it == 0) reloading else Input(holdFire = true)) }
+        spill.step(world, Input(holdFire = true))
+        assertEquals(listOf<Event>(Event.Dropped(pile, 50), Event.Picked(pile, 30)), world.events)
+        repeat(reloadTicks(Weapon.INSAS) - 11) { world.play(Input(holdFire = true)) }
+        assertEquals(listOf<Event>(Event.ReloadDone(Weapon.INSAS)), world.events)
+        assertEquals(21 to 13, world.soldier.gun!!.rounds to world.soldier.ammo[Calibre.MM556])
+    }
+
+    @Test
+    fun `Reload · an overfull gun finishes with the rounds it has`() {
+        for (weapon in listOf(Weapon.SHOTGUN, Weapon.SNIPER, Weapon.INSAS, Weapon.LMG)) {
+            val world = armed(weapon, rounds = weapon.magazine + 2, reserve = 10)
+            world.soldier.action = Action.Reload(world.soldier.gun!!.serial, ReloadStage.END, ticksLeft = 1)
+            assertEquals(listOf<Event>(Event.ReloadDone(weapon)), world.play(Input(holdFire = true)), weapon.id)
+            assertNull(world.soldier.action, weapon.id)
+            assertEquals(weapon.magazine + 2 to 10, world.soldier.gun!!.rounds to world.soldier.ammo[weapon.calibre!!], weapon.id)
         }
     }
 }

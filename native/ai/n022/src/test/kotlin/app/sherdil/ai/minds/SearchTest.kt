@@ -18,6 +18,7 @@ import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
+import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
@@ -37,7 +38,7 @@ class SearchTest {
 
     @Test
     fun `States · search points spread from the last place`() {
-        val crates = listOf(Vec2(42.0, 30.0), Vec2(34.0, 30.0), Vec2(30.0, 38.0), Vec2(20.0, 30.0), Vec2(30.0, 24.0))
+        val crates = listOf(Vec2(42.0, 30.0), Vec2(34.0, 30.0), Vec2(30.0, 38.0), Vec2(20.0, 30.0), Vec2(24.0, 22.0))
         val world = ground(*crates.map { crate(it.x, it.y) }.toTypedArray())
         val points = searchPoints(world, last, searcher)
         assertEquals(last, points.first())
@@ -78,6 +79,34 @@ class SearchTest {
         val world = ground(crate(33.0, 30.0))
         damageCover(world, world.cover.single().id, 1000.0)
         assertEquals(listOf(last), searchPoints(world, last, searcher))
+    }
+
+    @Test
+    fun `Search · he does not go back to a place he walks past`() {
+        // He walks round this boulder on his way, so he has seen what is behind it.
+        val boulder = Shape.Circle(30.0, 20.0, 0.8)
+        assertEquals(listOf(last), searchPoints(ground(boulder), last, searcher))
+        assertEquals(listOf(last), searchPoints(ground(crate(31.2, 20.0)), last, searcher), "A crate beside his way")
+        assertEquals(2, searchPoints(ground(crate(33.0, 20.0)), last, searcher).size, "A crate farther off")
+        // He comes as close to this one, but a wall along his way hides it from him.
+        assertEquals(2, searchPoints(ground(crate(31.2, 20.0), Shape.Box(30.5, 14.0, 0.2, 12.0)), last, searcher).size)
+        assertEquals(2, searchPoints(ground(crate(33.0, 30.0)), last, last).size, "He stands there already")
+    }
+
+    @Test
+    fun `Search · stopping early leaves out no better place`() {
+        for (seed in 1L..50L) {
+            val chance = Random(seed)
+            fun somewhere() = Vec2(5 + 50 * chance.nextDouble(), 5 + 50 * chance.nextDouble())
+            val world = ground(*Array(60) { somewhere().let { crate(it.x, it.y) } })
+            val from = somewhere()
+            // Every place behind a single crate that a body fits, looked for one crate at a time.
+            val all = world.cover.flatMap { piece -> searchPoints(ground(piece.shape), last, from).drop(1) }
+                .filter { fits(it, world.size, world.cover.asSequence().map { piece -> piece.shape }) }.sortedBy { distance(last, it) }
+            val best = mutableListOf(last)
+            for (point in all) if (best.size < 6 && best.all { distance(it, point) >= 1.5 }) best += point
+            assertEquals(best, searchPoints(world, last, from), "Seed $seed")
+        }
     }
 
     @Test
@@ -123,20 +152,79 @@ class SearchTest {
         world.alarm()
         val points = searchPoints(world, last, foe.pos)
         assertEquals(4, points.size)
-        val looks = mutableMapOf<Vec2, Double>()
+        val looks = mutableMapOf<Vec2, MutableList<Double>>()
         val checks = world.checks(890) {
             assertEquals(Pose.AIM, world.mind().pose)
             assertTrue(world.mind().state is State.Alert)
             assertTrue(foe.velocity.length < 1.8 + 0.6, "He runs: ${foe.velocity.length}")
-            if (world.mind().there) looks[foe.pos] = foe.heading
+            if (world.mind().there) looks.getOrPut(foe.pos) { mutableListOf() } += foe.heading
         }
-        assertEquals((points + points).take(checks.size), checks.map { it.first }, "After the last he begins again with the first")
-        assertTrue(checks.size >= 5, "$checks")
-        for ((at, stood) in checks) assertTrue(stood in 44..46, "He stood $stood ticks at $at")
+        assertEquals(points, checks.map { it.first }.take(4))
+        for ((at, stood) in checks) assertTrue(stood in 45..68, "He stood $stood ticks at $at")
         for (point in points.drop(1)) {
             val crate = crates.minBy { metres(point, it) }
-            assertTrue(abs(turn(looks.getValue(point), headingOf(middle(crate, point) - point))) < 0.1, "He does not look at the back of $crate")
+            val back = headingOf(middle(crate, point) - point)
+            val sides = looks.getValue(point).map { turn(back, it) * 180 / PI }
+            assertTrue(sides.max() > 35.0 && sides.min() < -35.0, "Behind $crate he looks from ${sides.min()} to ${sides.max()}")
+            assertTrue(sides.any { abs(it) < 5.0 })
         }
+    }
+
+    @Test
+    fun `Search · every kind of man faces the cover before his time to look begins`() {
+        for (kind in listOf(FoeKind.PEHREDAR, FoeKind.MACHINEGUN)) {
+            val world = World(7, Size(60.0, 60.0), Soldier(0, Vec2(59.0, 59.0), Player.HP), nextId = 1)
+            world.addFoe(kind, Vec2(30.0, 27.0))
+            val foe = world.foes[0]
+            val crate = crate(33.0, 30.0)
+            world.addCover(CoverKind.CRATE, crate)
+            world.alarm()
+            var faced = 0
+            val sides = mutableListOf<Double>()
+            var left = false
+            world.watch(700) {
+                left = left || sides.isNotEmpty() && !world.mind().there
+                if (!left && world.mind().point == 1 && world.mind().there) {
+                    val side = turn(headingOf(middle(crate, foe.pos) - foe.pos), foe.heading) * 180 / PI
+                    if (abs(side) < 1.0) faced++
+                    if (faced > 0) sides += side
+                }
+            }
+            val aside = if (kind == FoeKind.MACHINEGUN) 13.0 else 40.0
+            assertTrue(faced >= 1 && sides.max() > aside && sides.min() < -aside, "$kind looks from ${sides.minOrNull()} to ${sides.maxOrNull()}")
+            assertTrue(sides.size in 44..47, "$kind looks for ${sides.size} ticks")
+        }
+    }
+
+    @Test
+    fun `Search · on his second round he looks behind the other sides`() {
+        val world = ground(crate(33.0, 30.0), crate(30.0, 34.0))
+        world.foes[0].pos = Vec2(30.0, 24.0)
+        world.alarm()
+        val checks = world.checks(895).map { it.first }
+        assertTrue(distance(last, checks[0]) < 0.01)
+        val again = checks.drop(1).indexOfFirst { distance(it, last) < 0.01 } + 1
+        assertTrue(again >= 2 && checks.size > again + 1, "There is no second round: $checks")
+        val first = checks.subList(1, again)
+        for (point in checks.drop(again + 1)) assertTrue(first.none { distance(it, point) < 1.0 }, "$point comes twice: $checks")
+    }
+
+    @Test
+    fun `Search · with one place left he stays there and looks all round`() {
+        val world = ground(crate(33.0, 30.0))
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        world.alarm()
+        repeat(890) { if (world.mind().point < 1 || !world.mind().there) world.watch(1) }
+        assertTrue(world.mind().there)
+        // The crate is shot to pieces while he looks behind it.
+        damageCover(world, world.cover.single().id, 1000.0)
+        world.watch(200)
+        assertTrue(distance(last, world.foes[0].pos) < 0.01)
+        assertTrue(world.mind().there)
+        val sides = mutableSetOf<Int>()
+        world.watch(300) { sides += floor(turn(0.0, world.foes[0].heading) / (PI / 4)).toInt() }
+        assertTrue(world.mind().state is State.Alert)
+        assertTrue(sides.size >= 5, "He looks one way only: $sides")
     }
 
     @Test
@@ -156,7 +244,7 @@ class SearchTest {
         val points = searchPoints(world, last, world.foes[0].pos)
         assertTrue(points.size == 3 && points[1].y > 32.5, "$points")
         val checks = world.checks(890)
-        assertTrue(checks[1].first.y < 32.0 && checks[1].second in 44..46, "He looks from where he stands: $checks")
+        assertTrue(checks[1].first.y < 32.0 && checks[1].second in 45..68, "He looks from where he stands: $checks")
         assertTrue(distance(checks[2].first, points[2]) < 0.01, "$checks")
     }
 
@@ -183,8 +271,76 @@ class SearchTest {
         world.sense().hear(world, new)
         val checks = world.checks(500)
         assertEquals(new, checks[0].first, "$checks")
-        assertTrue(checks[0].second in 44..46, "$checks")
+        assertTrue(checks[0].second in 45..68, "$checks")
         assertEquals(new, (world.mind().state as State.Alert).points.first())
+    }
+
+    @Test
+    fun `Search · after a new contact the other side of the cover counts from where he stands now`() {
+        val world = ground(crate(40.0, 30.0))
+        val foe = world.foes[0]
+        foe.pos = Vec2(40.0, 20.0)
+        world.alarm(Vec2(40.0, 27.0))
+        world.watch(20)
+        foe.pos = Vec2(40.0, 44.0)
+        val new = Vec2(40.0, 33.0)
+        world.sense().hear(world, new)
+        world.watch(300)
+        val points = (world.mind().state as State.Alert).points
+        assertEquals(searchPoints(world, new, Vec2(40.0, 44.0)), points)
+        assertEquals(2, points.size)
+    }
+
+    @Test
+    fun `Search · a noise on open ground ends the list of places he was at`() {
+        val world = ground(crate(33.0, 30.0), crate(30.0, 34.0))
+        world.foes[0].pos = Vec2(30.0, 24.0)
+        world.alarm()
+        repeat(600) { if (world.mind().point < 1) world.watch(1) }
+        assertEquals(1, world.mind().point)
+        val far = Vec2(10.0, 50.0)
+        world.sense().hear(world, far)
+        world.watch(700)
+        assertTrue(distance(far, world.foes[0].pos) < 0.01)
+    }
+
+    @Test
+    fun `Search · one sound from the last place calls him back in the middle of a look elsewhere`() {
+        val world = ground(*crates)
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        world.alarm()
+        repeat(600) { if (world.mind().point < 1 || !world.mind().there) world.watch(1) }
+        world.watch(10)
+        world.sense().hear(world, last)
+        assertTrue(distance(world.checks(300).first().first, last) < 0.01)
+    }
+
+    @Test
+    fun `Search · he goes back to a place where he hears someone again, and stays while the sound goes on`() {
+        val world = ground(*crates)
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        world.alarm()
+        repeat(600) { if (world.mind().point < 1 || !world.mind().there) world.watch(1) }
+        repeat(30) {
+            world.sense().hear(world, last)
+            world.watch(10)
+            if (it > 12) assertTrue(distance(world.foes[0].pos, last) < 0.01, "He walks off while it goes on")
+        }
+        repeat(200) { if (world.mind().point < 1) world.watch(1) }
+        assertEquals(1, world.mind().point, "It is quiet, and he looks behind the cover")
+    }
+
+    @Test
+    fun `Search · sounds from behind a wall do not keep him pushing against it`() {
+        val world = ground(Shape.Box(10.0, 26.0, 40.0, 0.4))
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        world.alarm()
+        var looks = false
+        repeat(40) {
+            world.sense().hear(world, last)
+            world.watch(10) { looks = looks || world.mind().there }
+        }
+        assertTrue(looks)
     }
 
     @Test
@@ -208,7 +364,7 @@ class SearchTest {
     @Test
     fun `Search · a man who is told of a place behind a long wall sets off for it`() {
         val world = World(7, Size(200.0, 100.0), Soldier(0, Vec2(190.0, 5.0), Player.HP), nextId = 1)
-        val foe = world.addFoe(FoeKind.BANDOOKCHI, Vec2(74.0, 60.0))
+        world.addFoe(FoeKind.BANDOOKCHI, Vec2(74.0, 60.0))
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 140.0, 1.0))
         val place = Vec2(50.0, 40.0)
         val rules = Rules.BASE.withMinds()
@@ -217,6 +373,76 @@ class SearchTest {
         raise(world, world.foes[0], Notice.ALERT, place)
         val before = distance(world.foes[0].pos, place)
         world.watch(300, rules = rules)
-        assertTrue(before - distance(world.foes[0].pos, place) >= 5.0, "He is still at ${world.foes[0].pos}, foe $foe")
+        assertTrue(before - distance(world.foes[0].pos, place) >= 5.0, "He is still at ${world.foes[0].pos}")
+    }
+
+    @Test
+    fun `Search · a new noise at any tick leads to the new place`() {
+        val new = Vec2(24.0, 24.0)
+        for (tick in 1..880 step 13) {
+            val world = ground(*crates).alarm()
+            world.play(tick)
+            world.sense().hear(world, new)
+            world.checks(500).first().let { assertTrue(distance(new, it.first) < 0.01, "At $tick: $it, ${world.mind().state}") }
+        }
+    }
+
+    @Test
+    fun `Search · told of a place in a wall or off the map he looks and gives up on time`() {
+        for (at in listOf(Vec2(33.0, 30.0), Vec2(33.4, 30.4), Vec2(-5.0, -5.0), Vec2(30.0, 70.0), Vec2(0.0, 0.0), searcher)) {
+            val world = ground(*crates).alarm(at)
+            world.foes[0].pos = Vec2(30.0, 22.0)
+            var looks = 0
+            world.watch(899) {
+                if (world.mind().there) looks++
+                assertEquals(null, world.problem())
+            }
+            assertTrue(world.mind().state is State.Alert)
+            assertTrue(looks > 60, "$at: he looked for only $looks ticks")
+            world.play(452)
+            assertEquals(State.Routine, world.mind().state)
+        }
+    }
+
+    @Test
+    fun `Search · where he is stopped he looks towards the place he cannot reach`() {
+        val far = Vec2(36.0, 30.0)
+        val world = ground(Shape.Box(5.0, 24.75, 50.0, 0.5), Shape.Box(19.5, 20.5, 1.0, 1.0)).alarm(far)
+        world.foes[0].pos = Vec2(24.0, 24.35)
+        repeat(600) { if (!world.mind().there) world.watch(1) }
+        assertEquals(0.0, turn(world.mind().look, headingOf(far - world.foes[0].pos)), 0.01)
+    }
+
+    @Test
+    fun `Search · at the last known place he looks to both sides before he goes on`() {
+        val world = ground(*crates).alarm(Vec2(29.0, 27.0))
+        val sides = mutableListOf<Double>()
+        repeat(600) {
+            if (world.mind().point == 0) world.watch(1)
+            if (world.mind().there) sides += turn(world.mind().look, world.foes[0].heading)
+        }
+        assertTrue(sides.max() > 0.6 && sides.min() < -0.6, "${sides.min()} to ${sides.max()}")
+    }
+
+    @Test
+    fun `Search · interrupted in the middle of a look he goes on with the same look`() {
+        val world = ground(*crates).alarm(Vec2(29.0, 27.0))
+        repeat(600) { if (world.mind().looked < 11) world.watch(1) }
+        val look = world.mind().look
+        world.mind().taken = true
+        world.watch(5)
+        assertEquals(look, world.mind().look)
+        assertTrue(world.mind().there && world.mind().looked > 11)
+
+        // A new sound while someone else moves him is another matter: there he begins a whole look.
+        world.mind().taken = true
+        world.sense().hear(world, Vec2(24.0, 24.0))
+        world.watch(1)
+        assertEquals(0, world.mind().looked)
+    }
+
+    @Test
+    fun `Search · two crates two metres apart are two places`() {
+        assertEquals(3, searchPoints(ground(crate(29.0, 34.0), crate(31.4, 34.0)), last, searcher).size)
     }
 }

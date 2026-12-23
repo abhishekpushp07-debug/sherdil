@@ -15,7 +15,6 @@ import app.sherdil.rules.between
 import app.sherdil.rules.bulletPath
 import app.sherdil.rules.canSee
 import app.sherdil.rules.contains
-import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.lineOfSight
@@ -124,7 +123,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
                 line(viewer.pos, target.pos, Ink.CLEAR)
                 arrow(viewer.pos, target.pos, Ink.CLEAR)
             }
-            lineOfSight(world, viewer.pos, viewer.eyes, target.pos, target.eyes) -> {
+            lineOfSight(world, viewer, target) -> {
                 line(viewer.pos, target.pos, Ink.FAR, 3f, 5f)
                 arrow(viewer.pos, target.pos, Ink.FAR)
             }
@@ -132,7 +131,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
                 line(viewer.pos, target.pos, Ink.BLOCKED, 10f, 7f)
                 arrow(viewer.pos, target.pos, Ink.BLOCKED)
                 // Class 0 passes nothing, so a bullet of that class stops where sight does.
-                bulletPath(world, viewer.pos, viewer.eyes, target.pos, target.eyes, penetration = 0).stoppedAt
+                bulletPath(world, viewer, target, penetration = 0).stoppedAt
                     ?.let { cross(between(viewer.pos, target.pos, it), Ink.BLOCKED) }
             }
         }
@@ -140,7 +139,7 @@ class Picture(private val world: World, private val view: Shape.Box = Shape.Box(
 
     /** Solid up to where the round stops, with how many pieces it went through. It runs beside the sight line, so both show. */
     fun bullet(from: Body, to: Body, penetration: Int) = apply {
-        val path = bulletPath(world, from.pos, from.eyes, to.pos, to.eyes, penetration)
+        val path = bulletPath(world, from, to, penetration)
         val beside = forward(headingOf(to.pos - from.pos) + Math.PI / 2) * (5 / scale)
         val start = from.pos + beside
         val target = to.pos + beside

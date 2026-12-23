@@ -102,8 +102,8 @@ class HandsAdverseTest {
             }
             is Action.Roll -> if (action.ticksLeft !in 1..ROLL_TICKS) return "A roll has ${action.ticksLeft} ticks left"
             is Action.Recover -> if (action.ticksLeft !in 1..RECOVER_TICKS) return "He gets up for ${action.ticksLeft} more ticks"
+            is Action.Climb -> if (action.way == null || action.ticksLeft !in 1..CLIMB_TICKS) return "Nothing here starts $action"
             null -> Unit
-            else -> return "Nothing here starts $action"
         }
         return problem()
     }
@@ -175,6 +175,11 @@ class HandsAdverseTest {
             fun at() = "$name, tick ${world.tick}, $input, hand $hand to ${world.soldier.hand}, ${world.events}"
 
             val spent = world.events.filterIsInstance<Event.Shot>().filter { it.who == world.soldier.id }
+            // Every round he fires misses or hits, so a lost round cannot hide behind a shot that never was.
+            val landed = world.events.count {
+                it is Event.Miss && it.who == world.soldier.id || it is Event.Hit && it.who == world.soldier.id && it.cause == Cause.BULLET
+            }
+            assertEquals(spent.size, landed, "Shots that landed in ${at()}")
             val expected = Calibre.entries.map { calibre -> before[calibre.ordinal] - spent.count { it.weapon.calibre == calibre } }
             assertEquals(expected, world.rounds(), "Rounds by calibre in ${at()}")
             assertEquals(serials, world.allGuns().map { it.serial }.sorted(), "Gun serials in ${at()}")

@@ -1,9 +1,15 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MoodTest {
     @Test
@@ -105,5 +111,30 @@ class MoodTest {
         for (id in 1L..2L) trial.think(id, Alarm.ROUTINE)
         trial.step()
         for (id in 1L..2L) assertNull(trial.member(id).contact)
+    }
+
+    @Test
+    fun `Squad · squads bring pressure with them`() {
+        val world = field(man(1, 100.0, 100.0)).world(1)
+        Rules.EMPTY.withSquads().step(world, Input())
+        assertTrue("n024" in world.parts)
+    }
+
+    @Test
+    fun `Squad · a man who runs or has fallen does not keep the squad remembering`() {
+        val ways = listOf<(World) -> Unit>({ mindOf(it, it.foe(1)!!).out = true }, { it.foe(1)!!.hp = 0.0 }, { it.foe(1)!!.surrendered = true })
+        for (leave in ways) {
+            val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0)), listOf(1, 2))
+            val squad = trial.squads.all.single()
+            trial.notices(1, 150.0, 90.0)
+            trial.step(10)
+            leave(trial.world)
+            trial.step()
+            assertNotNull(squad.lastKnown)
+            trial.think(2, Alarm.ROUTINE)
+            trial.step()
+            assertNull(squad.lastKnown)
+            assertEquals(0, squad.combatTicks)
+        }
     }
 }
