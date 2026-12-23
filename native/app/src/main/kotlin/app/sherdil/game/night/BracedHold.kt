@@ -33,7 +33,15 @@ internal fun bracedHold(legs: Pose, weapon: Weapon, amount: Double, heading: Dou
     val eye = p.frame(HEAD) * AIMING_EYE
     val turn = level * turnX(-5.0 * (1 - up)) * turnZ(7.0)
     val optic = sockets.sight?.rear ?: Vec3.ZERO
+    // A turn to the right can outrun the support hand while the hips catch up.
+    // Tuck the rifle along its own axis and open the elbow. The stock returns
+    // to the same point before a shot, without changing the barrel direction.
+    val reaching = if (weapon == Weapon.INSAS) {
+        val yaw = Math.IEEEremainder(heading, 360.0)
+        smooth(24.0, 56.0, yaw) * smooth(96.0, 72.0, yaw) * amount * smooth(.0, .4, raised)
+    } else .0
     val distance = when (weapon) {
+        Weapon.INSAS -> .125 - .058 * reaching * smooth(1.0, .86, raised)
         Weapon.PISTOL -> .236
         Weapon.ROCKET -> .115
         Weapon.KHUKRI -> .165
@@ -47,7 +55,7 @@ internal fun bracedHold(legs: Pose, weapon: Weapon, amount: Double, heading: Dou
     val right = p.reachHand(Side.RIGHT, gun * sockets.grip, ground * Vec3(1.04 + .14*weight, -1.0, .25))
     val fore = sockets.support?.let { gun * it }
         ?: Frame(chest.at + ground * Vec3(-.22, -.165, -.29), ground * turnX(82.0))
-    val left = p.reachHand(Side.LEFT, fore, ground * Vec3(-.44 + .14*weight, -1.0, .1))
+    val left = p.reachHand(Side.LEFT, fore, ground * Vec3(-.44 - 2.0 * reaching + .14*weight, -1.0, .1))
     for (digit in Digit.entries) {
         p.curl(Side.RIGHT, digit, if (digit == Digit.INDEX || digit == Digit.THUMB) 38.0 else 61.0)
         p.curl(Side.LEFT, digit, if (weapon == Weapon.KHUKRI) 10.0 else 43.0)
