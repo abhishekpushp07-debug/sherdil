@@ -39,6 +39,7 @@ internal class NightSession(private val attempt: Attempt) {
     )
 
     val world: World get() = attempt.world
+    val eye = AwarenessEye().apply { read(world) }
     val armouryLeaf = ArmouryLeaf()
     val run: Int get() = attempt.run
     var view: NightView = attempt.view()
@@ -227,6 +228,7 @@ internal class NightSession(private val attempt: Attempt) {
         // patrol just because its pose exists in the simulation.
         firedUntil.entries.removeAll { (id, until) -> until <= world.tick || world.foe(id)?.hostile != true }
         val senses = world.parts.values.firstOrNull { it is Senses } as? Senses
+        eye.read(world, senses)
         val minds = Minds.of(world)
         val previous = warnings
         warnings = buildSet {
@@ -259,6 +261,7 @@ internal class NightSession(private val attempt: Attempt) {
         if (world.status != Status.LOST) return
         pause()
         attempt.retry()
+        eye.read(world)
         armouryLeaf.restore(world)
         view = attempt.view()
         result = null

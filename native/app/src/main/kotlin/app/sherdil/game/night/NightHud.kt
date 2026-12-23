@@ -23,6 +23,7 @@ import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.ArmourPiece
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Item
+import app.sherdil.rules.Player
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
@@ -316,7 +317,10 @@ internal class NightHud(
         drawRoundRect(x, 62f, x + 210f, 76f, 5f, 5f, ink(panel))
         drawRoundRect(x, 62f, x + 2.1f * hp, 76f, 5f, 5f, ink(hpInk))
         drawLine(x + 157.5f, 62f, x + 157.5f, 76f, ink(panel, 3f))
-        drawRect(x, 83f, x + 2.1f * man.stamina.toFloat(), 87f, ink(gold))
+        val stamina = (man.stamina / Player.STAMINA).toFloat().coerceIn(0f, 1f)
+        drawRect(x, 83f, x + AwarenessEye.staminaWidth, 87f, ink(panel))
+        drawRect(x, 83f, x + AwarenessEye.staminaWidth * stamina, 87f, ink(gold))
+        awareness()
         armour(helmet)
         armour(vest)
 
@@ -341,6 +345,38 @@ internal class NightHud(
         restore()
         fieldLabel("${distance(man.pos, target).roundToInt()} m", markerX,
             FieldLabel.distanceBaseline(markerX, markerY, w), FieldLabel.distanceSize)
+    }
+
+    /** The lid opens in three distinct shapes. The track below it shows the exact share. */
+    private fun Canvas.awareness() {
+        val eye = session.eye
+        save()
+        translate(AwarenessEye.left(w), AwarenessEye.top)
+        drawRoundRect(0f, 0f, AwarenessEye.width, AwarenessEye.height, 9f, 9f, ink(panel))
+        path.rewind()
+        val state = eye.state
+        if (state == AwarenessEye.State.HIDDEN) {
+            val lash = ink(cream, 3.5f)
+            path.moveTo(4f, 13f)
+            path.quadTo(24.5f, 35f, 45f, 13f)
+            drawPath(path, lash)
+            drawLine(10f, 19f, 6f, 24f, lash)
+            drawLine(24.5f, 24f, 24.5f, 30f, lash)
+            drawLine(39f, 19f, 43f, 24f, lash)
+        } else {
+            val seen = state == AwarenessEye.State.SEEN
+            val color = if (seen) EdgeWarnings.rangeInk else gold
+            val opening = if (seen) 23f else 13f
+            path.moveTo(4f, 17f)
+            path.quadTo(24.5f, 17f - opening, 45f, 17f)
+            path.quadTo(24.5f, 17f + opening, 4f, 17f)
+            path.close()
+            drawPath(path, ink(color, 3.5f))
+            drawCircle(24.5f, 17f, if (seen) 7f else 4f, ink(color))
+            drawRect(4f, 33f, 45f, 38f, ink(dark))
+            drawRect(4f, 33f, 4f + 41f * eye.fill.toFloat(), 38f, ink(color))
+        }
+        restore()
     }
 
     /** The status silhouette shows the resolved pose, independent of the action available below. */
