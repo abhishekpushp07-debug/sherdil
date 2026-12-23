@@ -3,21 +3,22 @@ package app.sherdil.ai.fight
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Weapon
 import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
 
 /**
- * Saves every man's fight, his gun and his way. The grid is worked out again, and a search that had begun starts again on
- * the same nodes. If cover went away while it ran, its way can then differ from the one it would have found without the save.
+ * Saves every man's fight, his gun and his way, and how far the search has come that is under way. The grid is worked out
+ * again from its pieces, which can be older than the cover of the world.
  */
 object FightingCodec : PartCodec<Fighting> {
     override val name = PART
     override val version = 1
 
     override fun write(part: Fighting, to: SaveWriter) = with(to) {
-        optional(part.pieces) { pieces -> list(pieces) { piece(it) } }
+        optional(part.grid) { grid(it) }
         list(part.fighters.entries) { (id, fighter) ->
             long(id)
             fighter(fighter)
@@ -34,10 +35,16 @@ object FightingCodec : PartCodec<Fighting> {
         list(part.requests) { request(it) }
         int(part.owed)
         long(part.changed)
+        optional(part.running) { search ->
+            // It keeps the grid it began on when a piece goes.
+            optional(search.grid.takeIf { it !== part.grid }) { grid(it) }
+            progress(search.progress())
+        }
     }
 
     override fun read(from: SaveReader, version: Int) = with(from) {
-        Fighting.loaded(optional { list { piece() } }).also { part ->
+        Fighting().also { part ->
+            part.grid = optional { grid() }
             list { part.fighters[long()] = fighter() }
             list { part.guns[long()] = gun() }
             list { part.reloads[long()] = int() }
@@ -45,9 +52,49 @@ object FightingCodec : PartCodec<Fighting> {
             part.requests += list { request() }
             part.owed = int()
             part.changed = long()
+            optional {
+                val on = optional { grid() } ?: checkNotNull(part.grid)
+                part.resume(progress(), on)
+            }
         }
     }
 }
+
+private fun SaveWriter.grid(grid: Grid) {
+    double(grid.size.w)
+    double(grid.size.h)
+    list(grid.pieces) { piece(it) }
+}
+
+private fun SaveReader.grid(): Grid {
+    val size = Size(double(), double())
+    return Grid(list { piece() }, size)
+}
+
+private fun SaveWriter.progress(progress: PathSearch.Progress) {
+    choice(progress.stage)
+    int(progress.longest)
+    int(progress.looked)
+    int(progress.inView)
+    int(progress.spent)
+    optional(progress.path) { path(it) }
+    list(progress.reached) {
+        int(it.cell)
+        int(it.cost)
+        int(it.length)
+        int(it.way)
+        flag(it.waits)
+    }
+}
+
+private fun SaveReader.progress() = PathSearch.Progress(
+    stage = choice(PathSearch.Stage.entries), longest = int(), looked = int(), inView = int(), spent = int(), path = optional { path() },
+    reached = list { PathSearch.Reached(cell = int(), cost = int(), length = int(), way = int(), waits = flag()) },
+)
+
+private fun SaveWriter.path(path: Path) = list(path.points) { point(it) }
+
+private fun SaveReader.path() = Path(list { point() })
 
 private fun SaveWriter.piece(piece: Piece) {
     long(piece.id)
@@ -109,7 +156,7 @@ private fun SaveReader.avoid() = Avoid(point(), double())
 private fun SaveWriter.route(route: Route) {
     optional(route.goal) { point(it) }
     optional(route.avoid) { avoid(it) }
-    optional(route.path) { path -> list(path.points) { point(it) } }
+    optional(route.path) { path(it) }
     int(route.next)
     flag(route.stuck)
     optional(route.left) { point(it) }
@@ -118,7 +165,7 @@ private fun SaveWriter.route(route: Route) {
 private fun SaveReader.route() = Route().also {
     it.goal = optional { point() }
     it.avoid = optional { avoid() }
-    it.path = optional { Path(list { point() }) }
+    it.path = optional { path() }
     it.next = int()
     it.stuck = flag()
     it.left = optional { point() }

@@ -163,14 +163,11 @@ internal const val PART = "n023"
 
 /** The fighting state of every foe. */
 class Fighting internal constructor() : Part {
-    private var grid: Grid? = null
+    internal var grid: Grid? = null
 
     /** When the cover last changed. */
     internal var changed = 0L
 
-    /** The pieces of the grid in a save that nobody has played on yet. They may be older than the cover of the world. */
-    private var loaded: List<Piece>? = null
-    internal val pieces get() = grid?.pieces ?: loaded
     internal val fighters = sortedMapOf<Long, Fighter>()
 
     /** Everyone who has fought has a gun of his own, and it stays as he left it. */
@@ -183,8 +180,19 @@ class Fighting internal constructor() : Part {
     internal val requests = ArrayDeque<Request>()
     private var seeker = PathSearch()
 
-    /** Whether the seeker holds the first request. A loaded world starts without that memory and searches the same nodes again. */
+    /** Whether the seeker holds the first request. */
     private var seeking = false
+
+    /** The search that has begun, for a save. */
+    internal val running get() = seeker.takeIf { seeking }
+
+    /** Goes on with the first request where a save left it, on the grid it began on. */
+    internal fun resume(progress: PathSearch.Progress, on: Grid) {
+        val request = requests.first()
+        val (to, threat, avoid) = request.wish
+        seeker.resume(progress, on, checkNotNull(request.from), to, threat, avoid)
+        seeking = true
+    }
 
     /** Work on the grid and on choices of cover that the searches of this tick must pay for. */
     internal var owed = 0
@@ -253,9 +261,8 @@ class Fighting internal constructor() : Part {
 
     /** Follows the cover. Men whose path new cover may block, and men who had no path at all, ask again. */
     internal fun refresh(world: World) {
-        val old = grid ?: loaded?.let { Grid(it, world.size) } ?: Grid(world.size, world.cover)
+        val old = grid ?: Grid(world.size, world.cover)
         grid = old
-        loaded = null
         if (old.matches(world)) return
         val now = old.changed(world.cover)
         grid = now
@@ -387,7 +394,6 @@ class Fighting internal constructor() : Part {
     /** The grid follows from the cover, so copies share it and the digest leaves it out. */
     override fun copy() = Fighting().also {
         it.grid = grid
-        it.loaded = loaded
         it.owed = owed
         it.changed = changed
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
@@ -435,8 +441,6 @@ class Fighting internal constructor() : Part {
 
         /** For looking. Before the first tick there is nothing to see, and looking must not change the world. */
         fun of(world: World) = world.parts[PART] as Fighting? ?: Fighting()
-
-        internal fun loaded(pieces: List<Piece>?) = Fighting().also { it.loaded = pieces }
 
         /** For the rules, which keep what they write. */
         internal fun attach(world: World) = world.parts.getOrPut(PART) { Fighting() } as Fighting
