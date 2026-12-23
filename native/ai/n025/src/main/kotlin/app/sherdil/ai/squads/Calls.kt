@@ -21,7 +21,11 @@ enum class CallStage { START, SENT, CUT }
  * A radio man or a Sardar asks for help. The contact names the call, and it is the same in every stage. Pictures and sounds follow
  * this event and not `Acted`, which also comes after a call that was cut.
  */
-data class HelpCall(val stage: CallStage, val squad: Long, val caller: Long, val at: Vec2, val contact: Contact) : Event
+data class HelpCall(
+    val stage: CallStage, val squad: Long, val caller: Long, val at: Vec2, val contact: Contact,
+    /** Whole seconds until help may come in, when the call is out. Null in every other stage, and when no help is left. */
+    val eta: Int? = null,
+) : Event
 
 /** A call that is not out yet. */
 internal data class Call(val caller: Long, val at: Vec2, val contact: Contact, val due: Long) {
@@ -50,11 +54,9 @@ internal fun Squads.callForHelp(world: World) {
         }
         squad.call = null
         val event = HelpCall(stage, squad.id, call.caller, call.at, call.contact)
-        world.events += event
-        if (stage == CallStage.SENT) {
-            squad.called = true
-            answer(world, event)
-        }
+        val help = if (stage == CallStage.SENT) answer(world, event) else null
+        if (stage == CallStage.SENT) squad.called = true
+        world.events += event.copy(eta = help?.let { ((it.since - world.tick) / TICKS_PER_SECOND).toInt() })
     }
 }
 

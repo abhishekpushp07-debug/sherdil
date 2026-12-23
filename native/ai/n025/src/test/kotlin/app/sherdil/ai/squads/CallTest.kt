@@ -356,4 +356,32 @@ class CallTest {
         assertEquals(listOf(3L to CallStage.START, 3L to CallStage.SENT), calls(apart(FoeKind.SARDAR, FoeKind.RADIOWALA)))
         assertEquals(emptyList(), calls(apart(FoeKind.BANDOOKCHI, FoeKind.SARDAR)))
     }
+
+    @Test
+    fun `Squad · call events carry place and time`() {
+        val rules = real.withArrivals()
+        val two = walled("two", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(2, 46.0, 60.0, FoeKind.RADIOWALA))
+        for (seed in 1L..3L) {
+            val world = two.with(plan(listOf(1), listOf(2), cap = 1)).world(seed)
+            val begun = play(world, 330, rules).only<HelpCall>()
+            assertEquals(listOf(CallStage.START to null, CallStage.START to null), begun.map { it.second.stage to it.second.eta })
+            // Each names his own squad and the place where he kneels.
+            assertEquals(listOf(1L, 2L).map { it to world.foe(it)!!.pos }, begun.map { it.second.squad to it.second.at })
+
+            val log = play(world, 2_100, rules)
+            val sent = log.only<HelpCall>()
+            assertEquals(begun.map { it.second.run { listOf(squad, caller, at, contact) } }, sent.map { it.second.run { listOf(squad, caller, at, contact) } })
+            // There is help for one of them. Nobody waits for the other.
+            val (tick, arrived) = log.only<Arrived>().single()
+            assertEquals(listOf((tick - sent[0].first) / TICKS_PER_SECOND, null), sent.map { it.second.eta?.toLong() })
+            assertEquals(hidden.pos to world.foes[2].pos, arrived.at to arrived.at)
+            assertEquals(Squads.of(world)[world.foes[2]]?.id, arrived.squad)
+        }
+
+        // A call that was cut promises nothing, but says where it was.
+        val world = fight()
+        val call = until<HelpCall>(world)
+        world.foe(1)!!.hp = 0.0
+        assertEquals(call.copy(stage = CallStage.CUT), until<HelpCall>(world))
+    }
 }
