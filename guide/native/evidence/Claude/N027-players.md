@@ -222,3 +222,24 @@ Sherdil-next at 35ebf4bd, behind sandbags, armour of level 2, wins of 100 on Ran
 | In the open | 76, 27, 5, 1 | 76, 27, 5, 1 | 65, 11, 1, 0 |
 
 Whoever obeys every warning is down for 72 to 76 percent of the time, and most of his fights on Rangroot and Jawan have no end.
+
+**That player was no person.** He pressed exactly a quarter of a second after each warning. Since decision 82 he takes 0.35 to 0.7 s, anew each time. The same rules, sherdil-next 4993ec45 with N024's rule and N012's, wins of 100:
+
+| Ducks at each warning | Rangroot | Jawan | Commando | Sherdil |
+|---|---|---|---|---|
+| Reaction 0.25 s, won | 8 | 4 | 1 | 0 |
+| Reaction 0.35 to 0.7 s, won | 78 | 34 | 7 | 1 |
+| Without an end, before and now | 59, 9 | 41, 7 | 17, 1 | 9, 0 |
+| Percent of the time down, before and now | 71, 26 | 71, 34 | 73, 47 | 72, 57 |
+
+So most of the fights without an end came from the test player and not from the men. Obeying each warning is still worse than ducking only to reload (91, 58, 15, 3). `CoverRun` is the standing measure of all four players, and its first lines name the command.
+
+Two trials with this player at 0ce166c6, wins of 100. Neither is in the game.
+
+| Ducks at each warning | Rangroot | Jawan | Commando | Sherdil |
+|---|---|---|---|---|
+| As it is | 78 | 34 | 7 | 1 |
+| Without N012's shot rule (05ce87e6) | 86 | 48 | 13 | 4 |
+| A duck shorter than 2 s keeps half of the settled aim on the same man | 71 | 39 | 7 | 1 |
+
+The shot rule costs him wins on every level. Half of the aim gives nothing that chance could not. Whoever ducks only to reload changes by 3 wins at most in both trials.
