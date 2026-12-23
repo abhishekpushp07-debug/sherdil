@@ -12,7 +12,7 @@ enum class Word(val key: String, val hinglish: String, val hindi: String, val en
     COLLECT("chowki7_collect", "Scout ka radio uthao.", "स्काउट का रेडियो उठाओ।", "Take the scout's radio."),
     MARK("chowki7_mark", "Chhat par signal ki aag jalao.", "छत पर सिग्नल की आग जलाओ।", "Light the signal fire on the roof."),
     USE("night.use", "Uthao", "उठाओ", "Use"),
-    HUT("night.hut", "Signal kamra", "सिग्नल कमरा", "Signal hut"),
+    HUT("night.hut", "Signal jhopdi", "सिग्नल झोपड़ी", "Signal hut"),
 
     OUT_SHOT("death.out_shot", "Is baar unka nishana behtar tha.", "इस बार उनका निशाना बेहतर था।", "This time they shot better."),
     HUT_BURNT("death.hut_burnt", "Signal jhopdi jal gayi.", "सिग्नल झोपड़ी जल गई।", "The signal hut burned down."),
