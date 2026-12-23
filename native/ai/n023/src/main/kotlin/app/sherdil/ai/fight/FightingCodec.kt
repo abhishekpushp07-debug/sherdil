@@ -4,6 +4,7 @@ import app.sherdil.rules.FireMode
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Weapon
 import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
@@ -15,7 +16,7 @@ import app.sherdil.save.SaveWriter
  */
 object FightingCodec : PartCodec<Fighting> {
     override val name = PART
-    override val version = 1
+    override val version = 2
 
     override fun write(part: Fighting, to: SaveWriter) = with(to) {
         optional(part.grid) { grid(it) }
@@ -46,7 +47,7 @@ object FightingCodec : PartCodec<Fighting> {
     override fun read(from: SaveReader, version: Int) = with(from) {
         Fighting().also { part ->
             part.grid = optional { grid() }
-            list { part.fighters[long()] = fighter() }
+            list { part.fighters[long()] = fighter(version) }
             list { part.guns[long()] = gun() }
             list { part.reloads[long()] = int() }
             part.unarmed += list { long() }
@@ -127,9 +128,10 @@ private fun SaveWriter.fighter(fighter: Fighter) {
         long(it.tick)
         point(it.threat)
     }
+    optional(fighter.role) { choice(it) }
 }
 
-private fun SaveReader.fighter() = Fighter().also {
+private fun SaveReader.fighter(version: Int) = Fighter().also {
     it.spot = optional { spot() }
     it.holds = flag()
     it.busy = flag()
@@ -138,6 +140,7 @@ private fun SaveReader.fighter() = Fighter().also {
     it.route = route()
     it.plan = optional { plan() }
     it.tried = optional { Tried(long(), point()) }
+    if (version >= 2) it.role = optional { choice(SquadRole.entries) }
 }
 
 private fun SaveWriter.spot(spot: Spot) {

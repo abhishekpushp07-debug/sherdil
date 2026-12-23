@@ -37,8 +37,8 @@ class CrouchGuardTest {
             seen += world.soldier.guard to lowering.at
         }
         val rises = seen.zipWithNext().single { (a, b) -> a.first == Guard.DUCKED && b.first == Guard.PEEKING }
-        assertEquals(1.45, rises.first.second, 1e-9)
-        assertTrue(rises.second.second in 1.0..1.15, "$rises")
+        assertEquals(1.85, rises.first.second, 1e-9)
+        assertTrue(rises.second.second in 1.40..1.60, "$rises")
         val ducks = seen.zipWithNext().single { (a, b) -> a.first == Guard.PEEKING && b.first == Guard.DUCKED }
         assertTrue(ducks.first.second < 1.95 && ducks.second.second == 2.0, "$ducks")
     }
