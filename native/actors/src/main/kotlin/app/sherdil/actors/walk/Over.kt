@@ -99,7 +99,7 @@ internal class Over(private val inner: Floor) : Floor() {
                 before = 0.0
                 share = 0.0
                 place = start
-                Climb(from.plan(), world.terrain, start, end, world.cover.filter { it.kind.height == CoverHeight.LOW }).settle()
+                Climb(from.plan(), world.ground(body), start, end, world.cover.filter { it.kind.height == CoverHeight.LOW }).settle()
             }
         }
         ends = way == null
@@ -112,7 +112,7 @@ internal class Over(private val inner: Floor) : Floor() {
         breath = Habits(body.id, 0).breath(world.tick) * 3.0
         val (old, new) = now.plan(before, root) to now.plan(share, place)
         contacts = Side.entries.filter { new.foot(it).planted && !old.foot(it).planted }
-            .map { side -> Contact(side, new.foot(side).let { it.at.at(it.heelY) }, world.terrain.surface(new.foot(side).at), world.tick) }
+            .map { side -> Contact(side, new.foot(side).let { it.at.at(it.heelY) }, world.ground(body).surface(new.foot(side).at), world.tick) }
     }
 
     override fun sample(fraction: Double) =

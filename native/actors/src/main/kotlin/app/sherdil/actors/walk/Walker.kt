@@ -2,13 +2,12 @@ package app.sherdil.actors.walk
 
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
-import app.sherdil.rules.Action
 import app.sherdil.rules.Body
-import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.DT
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Surface
+import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
@@ -77,8 +76,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         val body = (if (world.soldier.id == id) world.soldier else world.foe(id)) ?: return
         val known = man
         if (known != null && world.tick == tick && body.pos == place) return
-        // The rules lift him onto low cover while he climbs over it. How he gets up there is shown by [Over].
-        raised = if ((body as? Soldier)?.action is Action.Climb && body.raised == CoverHeight.LOW.metres) 0.0 else body.raised
+        raised = floorUnder(body)
         val follows = known != null && world.tick == tick + 1 && distance(place, body.pos) <= LONGEST_MOVE
         tick = world.tick
         contacts = emptyList()
@@ -101,7 +99,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         // He gets back on his feet where the floor left him.
         val walks = if (from == null) known else Man(world, body, place, floor.handover).also { man = it }
         phase += walks.move(world, body)
-        contacts = walks.landed.map { (foot, at) -> Contact(foot, at, world.terrain.surface(Vec2(at.x, at.z)), tick).raised() }
+        contacts = walks.landed.map { (foot, at) -> Contact(foot, at, world.ground(body).surface(Vec2(at.x, at.z)), tick).raised() }
     }
 
     private fun Contact.raised() = copy(at = at + Vec3.UP * raised)
@@ -117,17 +115,17 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         private val facing = from?.heading ?: body.heading
         private val course = Course(body, place, facing)
         private val feet = if (body is Soldier) Feet() else habits.feet
-        private val legs = Legs(course, feet, world.terrain, from)
+        private val legs = Legs(course, feet, world.ground(body), from)
         private val driftX = Spring(0.0, 12.0)
         private val driftY = Spring(0.0, 12.0)
         private val leanX = Spring(forward(facing).x * course.stride.lean, 9.0)
         private val leanY = Spring(forward(facing).y * course.stride.lean, 9.0)
         private val chest = Spring(facing, 15.0)
         private val head = Spring(facing, 18.0)
-        private val ground = Spring(world.terrain.height(place), 14.0)
+        private val ground = Spring(world.ground(body).height(place), 14.0)
 
         /** On a slope his hips are this much lower than on level ground, for the boot that stands lowest. */
-        private val dip = Spring(0.5 * tilt(world, place, facing, forward(facing)), 11.0)
+        private val dip = Spring(0.5 * tilt(world.ground(body), place, facing, forward(facing)), 11.0)
 
         /** The hips are this much higher than his stride asks for, because the floor left them there. */
         private val rise = Spring(0.0, 12.0)
@@ -164,7 +162,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             driftX.speed = push.x * most
             driftY.speed = push.y * most
             course.turnHips(legs.left.foot, legs.right.foot)
-            legs.move(world.terrain, setsOff)
+            legs.move(world.ground(body), setsOff)
             balance(world, body)
             val next = legs.fit(last, now, ::pose)
             before = last
@@ -185,10 +183,10 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             // His hips follow the ground that he is about to reach, or they would trail behind every slope.
             val soon = course.root + course.moved * LEAD_TICKS
             val step = course.travel * STEP_AHEAD
-            fun under(at: Vec2) = world.terrain.ramp(at, if (still) forward(course.hips.at) else course.travel)
+            fun under(at: Vec2) = world.ground(body).ramp(at, if (still) forward(course.hips.at) else course.travel)
             // His hips go down for the lower foot: the next one downhill, the one behind him uphill, and the one on the low side.
             val fall = if (still) 0.0 else under(soon - step) - under(soon + step)
-            val tilt = tilt(world, soon, course.hips.at, if (still) forward(course.hips.at) else course.travel)
+            val tilt = tilt(world.ground(body), soon, course.hips.at, if (still) forward(course.hips.at) else course.travel)
             val folded = min(1.0, course.low.at)
             ground.follow(under(soon))
             dip.follow((if (fall > 0) DIP else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
@@ -208,9 +206,9 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         }
 
         /** How much higher the ground is under one of his boots than under the other. */
-        private fun tilt(world: World, at: Vec2, heading: Double, travel: Vec2): Double {
+        private fun tilt(ground: Terrain, at: Vec2, heading: Double, travel: Vec2): Double {
             val out = right(heading) * (APART / 2)
-            return abs(world.terrain.ramp(at - out, travel) - world.terrain.ramp(at + out, travel))
+            return abs(ground.ramp(at - out, travel) - ground.ramp(at + out, travel))
         }
 
         /** Brings the hips and the trunk to the place where the floor left them, so that the next tick goes on from there. */
