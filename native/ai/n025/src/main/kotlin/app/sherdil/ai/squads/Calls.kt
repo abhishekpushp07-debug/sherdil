@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.mindOf
@@ -56,20 +57,25 @@ private fun Squads.begin(world: World, squad: Squad, active: Map<Long, Foe>) {
         // He may be busy with something else he has announced. Then he calls a little later.
         if (!startTell(world, foe, Act.CALL, SquadTable.KNEEL_TICKS * DT)) continue
         val contact = news.copy(message = nextMessage++)
+        // From now on neither his search nor his fight moves him.
+        mindOf(world, foe).taken = true
+        fighterOf(world, foe).busy = true
         squad.call = Call(foe.id, foe.pos, contact, due = world.tick + SquadTable.KNEEL_TICKS)
         world.events += HelpCall(CallStage.START, squad.id, foe.id, foe.pos, contact)
         return
     }
 }
 
-/** A caller kneels where he is, so the player can see him and stop him. */
+/** A caller kneels where he is, so the player can see him and stop him. He is up again in the tick in which his call ends. */
 internal fun Squads.kneel(world: World) {
     val active = activeFoes(world)
     for (squad in all) {
-        val foe = active[squad.call?.caller] ?: continue
+        val call = squad.call?.takeIf { world.tick < it.due } ?: continue
+        val foe = active[call.caller] ?: continue
         val mind = mindOf(world, foe)
         mind.pose = Pose.KNEEL
         mind.taken = true
+        fighterOf(world, foe).busy = true
         foe.stance = Stance.CROUCH
         foe.velocity = Vec2(0.0, 0.0)
     }
