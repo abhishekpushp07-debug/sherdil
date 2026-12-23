@@ -27,6 +27,8 @@ Figures of the attack are from 6d85c4f52, before the newest repairs, and from a 
 8. **Arriving at cover:** the gun up to 44 cm inside it for a few frames.
 9. **Four men in 30 fights** jerk at 2.6 to 2.9 m/s two ticks before they give up (limit 2.5); cause unknown.
 
+For M09, visible in the bare walk without the foe layer: a fast turn bends the trunk too far (waist 13.7 degrees, neck 16.9, head 11.9; we correct it for living foes only), and at the end of getting up the hips jump about 105 degrees in half a tick (M06's long play, seed 9, tick 1288, man 13).
+
 M06's "flips" of dead men are no fault: the test takes the compass direction of a side that points up. The hips turn at most 5 degrees in half a tick.
 
 ## Then
