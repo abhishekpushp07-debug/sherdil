@@ -12,6 +12,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -170,5 +171,25 @@ class CompanyTest {
             }
             assertEquals(chance, world.rng.copy().next())
         }
+    }
+
+    @Test
+    fun `Talk · nobody talks to a man who is suspicious on his own place`() {
+        val world = pair()
+        world.play(600)
+        val partner = world.foes[1]
+        world.sense(partner).aware = 35.0
+        world.sense(partner).hear(world, partner.pos + Vec2(0.3, 0.0))
+        world.play(2)
+        world.sense(partner).aware = 0.0
+        var beside = 0
+        while (world.mind(partner).state != State.Routine) {
+            assertEquals(emptyList(), world.play().filterIsInstance<Chatter>())
+            // The other one sees it one tick later.
+            if (world.mind(partner).state == State.Routine || !world.mind(partner).there) continue
+            beside++
+            assertEquals(Pose.STAND, world.mind().pose)
+        }
+        assertTrue(beside > 60, "He was there for $beside ticks")
     }
 }

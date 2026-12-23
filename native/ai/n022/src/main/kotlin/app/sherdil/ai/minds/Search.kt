@@ -116,8 +116,9 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
     look(world, foe, mind, ticks)
     if (mind.looked < ticks) return
     if (loud) {
-        // Where something stopped him on the way he watches the place itself.
-        mind.lookRound(if (distance(foe.pos, point) > APART_METRES) towards(foe, point) else turn(0.0, mind.look + PI / 2))
+        // With a wall in between he watches the place itself, however near it is.
+        val hidden = world.cover.any { crossing(foe.pos, point, it.shape) != null }
+        mind.lookRound(if (hidden) towards(foe, point) else turn(0.0, mind.look + PI / 2))
         return
     }
     nextPlace(world, foe, mind, points)?.let { return mind.next(it) }

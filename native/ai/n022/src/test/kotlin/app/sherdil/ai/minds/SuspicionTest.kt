@@ -330,20 +330,22 @@ class SuspicionTest {
 
     @Test
     fun `Search · stopped by a wall he keeps facing the sound behind it`() {
-        val spot = Vec2(30.0, 32.0)
-        val world = field(Vec2(30.0, 26.0))
-        world.addCover(CoverKind.BRICK_WALL, Shape.Box(5.0, 29.5, 50.0, 0.4))
-        world.play()
-        world.mind().enter(State.Alert(spot))
-        var away = 0
-        repeat(1500) {
-            if (it % 15 == 0) world.sense().hear(world, spot)
+        for (behind in listOf(0.6, 1.5, 3.0)) {
+            val spot = Vec2(30.0, 29.9 + behind)
+            val world = field(Vec2(30.0, 26.0))
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(5.0, 29.5, 50.0, 0.4))
             world.play()
-            if (it >= 300 && abs(turn(headingOf(spot - world.foes[0].pos), world.foes[0].heading)) > PI / 2 + 0.01) away++
+            world.mind().enter(State.Alert(spot))
+            var away = 0
+            repeat(1500) {
+                if (it % 15 == 0) world.sense().hear(world, spot)
+                world.play()
+                if (it >= 300 && abs(turn(headingOf(spot - world.foes[0].pos), world.foes[0].heading)) > PI / 2 + 0.01) away++
+            }
+            assertEquals(0, away, "So many ticks he faces away from a sound $behind m behind the wall")
+            // More sound gives him more time.
+            assertTrue(world.mind().state is State.Alert)
         }
-        assertEquals(0, away, "So many ticks he faces away from it")
-        // More sound gives him more time.
-        assertTrue(world.mind().state is State.Alert)
     }
 
     @Test
