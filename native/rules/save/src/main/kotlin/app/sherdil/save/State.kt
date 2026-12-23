@@ -306,7 +306,8 @@ private fun SaveReader.shelter() = Shelter(
     waits = flag(),
 )
 
-private fun SaveWriter.gun(gun: Gun) {
+/** Also for the codecs of other modules. When a field of the gun changes, their bytes change too, so each of them needs a new version. */
+fun SaveWriter.gun(gun: Gun) {
     long(gun.serial)
     choice(gun.weapon)
     int(gun.rounds)
@@ -320,7 +321,7 @@ private fun SaveWriter.gun(gun: Gun) {
     list(gun.attachments) { text(it) }
 }
 
-private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
+fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
     it.mode = choice(FireMode.entries)
     it.warned = flag()
     it.bloom = double()
