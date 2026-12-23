@@ -6,6 +6,7 @@ material {
     variables : [bindPoint],
     variantFilter : [skinning],
     parameters : [
+        { type : float4, name : flare, precision : high },
         { type : sampler2d, name : joints, precision : high }
     ]
 }
@@ -161,6 +162,21 @@ fragment {
             albedo = mix(canvasKit(albedo, cut.xyz, pitchM), albedo, smoothstep(.008, .025, pitchM));
         }
         vec3 cloth = albedo * light + vec3(0.12,0.15,0.18) * rim;
+        if (materialParams.flare.w > .0) {
+            // Use the absolute field position, never the camera-relative ray.
+            // Both covered rooms block the flare. The signal roof does not.
+            highp vec3 p = getUserWorldPosition();
+            highp vec2 d = (p.xz - materialParams.flare.xy) * materialParams.flare.z;
+            highp vec2 room = abs(p.xz - vec2(54.0, 96.0));
+            bool sheltered = p.y < 7.0 && (max(room.x - .5, room.y) < 3.71 ||
+                    max(abs(p.x - 84.0), room.y) < 2.71);
+            if (!sheltered) {
+                float falloff = (1.0 - smoothstep(.035, 1., dot(d, d))) * materialParams.flare.w;
+                // Lift upper faces more strongly, preserving the silhouette under the arms.
+                float sky = .63 + .37 * face.y;
+                cloth += falloff * sky * vec3(.70,.68,.59) * cloth * max(vec3(.0), 1.0 - cloth);
+            }
+        }
         material.baseColor = vec4(mix(cloth, vec3(0.39,0.52,0.63), smoothstep(12.0,95.0,length(ray)) * 0.63), 1.0);
     }
 }

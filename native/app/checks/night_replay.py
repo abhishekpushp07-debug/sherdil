@@ -40,6 +40,7 @@ def cloth(ctx):
     fragment = fragment.strip()[:-1].replace("highp ", "").replace(
         "void material(inout MaterialInputs material)", "void main()")
     fragment = fragment.replace("prepareMaterial(material);", "").replace("getWorldPosition()", "atWorld")
+    fragment = fragment.replace("getUserWorldPosition()", "atWorld").replace("materialParams.flare", "flare")
     fragment = fragment.replace("getWorldCameraPosition()", "eye").replace("getColor()", "tint")
     fragment = fragment.replace("material.baseColor", "pixel")
     return ctx.program(vertex_shader="""#version 330
@@ -56,6 +57,7 @@ def cloth(ctx):
         in vec4 variable_bindPoint;
         in vec4 tint;
         uniform vec3 eye;
+        uniform vec4 flare;
         out vec4 pixel;
     """ + fragment)
 

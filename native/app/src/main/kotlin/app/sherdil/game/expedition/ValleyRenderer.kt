@@ -229,6 +229,9 @@ internal class ValleyRenderer(data: ValleyData) {
             palettes.add(joints)
             val cloth = own(material.createInstance(), engine::destroyMaterialInstance)
             cloth.setParameter("joints", joints, nearest)
+            flare.attach { x, z, inverseRadius, strength ->
+                cloth.setParameter("flare", x, z, inverseRadius, strength)
+            }
             val id = entity()
             RenderableManager.Builder(2)
                 .boundingBox(Box(80f, 4f, 110f, 84f, 12f, 114f)).culling(false)
@@ -296,7 +299,7 @@ internal class ValleyRenderer(data: ValleyData) {
         val chain = output ?: return false
         if (!renderer.beginFrame(chain, frameTime)) return false
         val world = session.world
-        flare.update(session.view)
+        flare.update(session)
         chase.follow(world)
         camera.lookAt(chase.eyeX, chase.eyeY, chase.eyeZ, chase.eyeX + chase.forwardX,
             chase.eyeY + chase.forwardY, chase.eyeZ + chase.forwardZ, 0.0, 1.0, 0.0)
