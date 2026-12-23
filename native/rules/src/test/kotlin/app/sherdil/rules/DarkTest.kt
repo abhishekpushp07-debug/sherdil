@@ -1,0 +1,129 @@
+package app.sherdil.rules
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The light at a man's own place decides how far the sight on a gun reaches him. */
+class DarkTest {
+    private val soldier = Vec2(30.0, 300.0)
+
+    private fun north(metres: Double) = soldier - Vec2(0.0, metres)
+
+    private fun world(
+        metres: Double, weather: Weather = Weather.NIGHT, lamp: Vec2? = null, weapon: Weapon = Weapon.INSAS,
+        cover: List<ScenarioCover> = emptyList(),
+    ) = Scenario(
+        "dark", Size(160.0, 310.0), soldier, foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, north(metres))),
+        weather = weather, lamps = listOfNotNull(lamp), cover = cover,
+    ).world(seed = 7, Options(autoReload = false)).also {
+        it.foes[0].hp = 1e9
+        it.soldier[Slot.LONG0] = it.newGun(weapon, rounds = 1000)
+    }
+
+    /** How many rounds he fires in this time, and why he holds his fire at the end of it. */
+    private fun World.play(ticks: Int = 80, input: Input = Input()): Pair<Int, Holding?> {
+        val shots = (1..ticks).sumOf {
+            Rules.BASE.step(this, input)
+            events.count { it is Event.Shot }
+        }
+        return shots to soldier.holding
+    }
+
+    private fun assertFires(world: World, about: String, input: Input = Input()) {
+        val (shots, why) = world.play(input = input)
+        assertTrue(shots > 0, "He stays silent $about: $why")
+        assertEquals(null, why, about)
+    }
+
+    private fun assertDark(world: World, about: String, input: Input = Input()) =
+        assertEquals(0 to Holding.TOO_DARK, world.play(input = input), about)
+
+    @Test
+    fun `Dark · his gun reaches as far as the light where the man stands`() {
+        val limits = listOf(
+            Triple(Weather.NIGHT, Weapon.INSAS, 40.0), Triple(Weather.DUSK, Weapon.INSAS, 64.0), Triple(Weather.FOG, Weapon.INSAS, 48.0),
+            Triple(Weather.BLIZZARD, Weapon.INSAS, 32.0), Triple(Weather.STORM, Weapon.INSAS, 32.0),
+            Triple(Weather.NIGHT, Weapon.DMR, 70.0), Triple(Weather.NIGHT, Weapon.SNIPER, 110.0),
+        )
+        for ((weather, weapon, limit) in limits) {
+            assertFires(world(limit - 1, weather, weapon = weapon), "$weather, ${weapon.id} at ${limit - 1} m")
+            assertFires(world(limit, weather, weapon = weapon), "$weather, ${weapon.id} at $limit m")
+            val far = world(limit + 1, weather, weapon = weapon)
+            assertDark(far, "$weather, ${weapon.id} at ${limit + 1} m")
+            assertEquals(listOf(5L) to null, far.visible.toList() to far.soldier.aim.target, "He sees him and does not pick him")
+        }
+        assertFires(world(79.0, Weather.CLEAR), "by day")
+        assertEquals(0 to null, world(81.0, Weather.CLEAR).play(), "Past his sight by day it is not the dark")
+        assertEquals(0 to null, world(81.0).play(), "nor at night")
+    }
+
+    @Test
+    fun `Dark · a lamp counts beside the man and not beside the soldier`() {
+        assertFires(world(79.0, lamp = north(75.0)), "at a man beside a lamp")
+        assertDark(world(41.0, lamp = soldier), "from beside a lamp")
+        assertDark(world(49.0, Weather.FOG, lamp = north(49.0)), "in fog, where a lamp does not help")
+    }
+
+    @Test
+    fun `Dark · a flare lets him shoot until it burns out`() {
+        val world = world(60.0)
+        assertDark(world, "at first")
+        world.addLight(north(60.0), radius = 20.0, ticks = 60)
+        assertTrue(world.play(ticks = 60).first > 0, "Under the flare")
+        world.play(ticks = 1)
+        assertDark(world, "when the flare is out")
+        world.addLight(north(60.0), radius = 20.0, ticks = 200)
+        assertFires(world, "under a new flare")
+        world.lights.clear()
+        assertDark(world, "in the dark again")
+        world.foes[0].pos = north(39.0)
+        assertFires(world, "at a man who came near")
+    }
+
+    @Test
+    fun `Dark · a tapped man in the dark is watched and not shot`() {
+        val world = world(41.0).apply { foes += Foe(6, FoeKind.BANDOOKCHI, Vec2(10.0, 300.0), 1e9, Routine.Stand) }
+        assertDark(world, "tapped", Input(tap = 5))
+        assertEquals(5, world.soldier.aim.target)
+        assertEquals(0.0, world.soldier.heading, 1e-12)
+        world.foes[0].pos = north(39.0)
+        assertFires(world, "at the tapped man who came near")
+    }
+
+    @Test
+    fun `Dark · he gives the reason only when the dark alone keeps him silent`() {
+        val near = world(60.0).apply { foes += Foe(6, FoeKind.BANDOOKCHI, north(20.0) + Vec2(8.0, 0.0), 1e9, Routine.Stand) }
+        repeat(80) {
+            near.play(ticks = 1)
+            assertEquals(null, near.soldier.holding, "He has another man to shoot, tick $it")
+        }
+
+        fun silent(input: Input = Input(), change: (World) -> Unit = {}) = world(41.0).also(change).play(input = input)
+        assertEquals(0 to Holding.CIVILIAN, silent { it.civilians += Civilian(90, north(20.0)) })
+        assertEquals(0 to Holding.PRISONER, silent { it.tied += north(20.0) })
+        assertEquals(0 to null, silent { it.foes[0].surrendered = true }, "A prisoner")
+        assertEquals(0 to null, silent { it.foes[0].hp = 0.0 }, "A dead man")
+        assertEquals(0 to null, silent(Input(holdFire = true)), "His own order")
+        assertEquals(0 to null, silent(Input(mx = 1.0, sprint = true)), "A sprint")
+        assertEquals(0 to null, silent { it.soldier.gun!!.rounds = 0 }, "An empty gun")
+        assertEquals(0 to null, silent { it.addCover(CoverKind.BRICK_WALL, Shape.Box(20.0, 280.0, 20.0, 1.0)) }, "A man out of sight")
+        val unseen = world(180.0, weapon = Weapon.SNIPER)
+        assertEquals(0 to null, unseen.play(), "A man too far for his eyes, so nothing gives him away")
+        assertEquals(emptyList(), unseen.visible.toList())
+        assertEquals(0 to null, world(50.0, weapon = Weapon.SHOTGUN).play(), "A man he would not hit by day either")
+    }
+
+    @Test
+    fun `Dark · blind fire waits for the light too`() {
+        val wall = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 299.0, 4.0, 0.4)))
+        val blind = Input(aad = true, blind = true)
+        fun ducked(metres: Double, lamp: Vec2? = null) = world(metres, lamp = lamp, weapon = Weapon.SNIPER, cover = wall)
+        assertFires(ducked(100.0), "blind at 100 m", blind)
+        assertDark(ducked(120.0), "blind at 120 m", blind)
+        assertFires(ducked(120.0, lamp = north(120.0)), "blind at a man beside a lamp", blind)
+        assertEquals(0 to null, ducked(120.0).play(input = Input(aad = true)), "Down without blind fire he does not try")
+        val flank = ducked(20.0).also { it.foes[0].pos = Vec2(145.0, 300.0) }
+        assertEquals(0 to null, flank.play(input = Input(aad = true)), "nor at a man on his flank")
+    }
+}
