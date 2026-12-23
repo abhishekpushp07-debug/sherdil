@@ -171,6 +171,18 @@ class OrdersTest {
     }
 
     @Test
+    fun `Orders · nobody fires at a soldier he never saw, and those who meet him near the hut do`() {
+        fun shooters(at: Vec2): Set<Long> {
+            val attempt = attack(at = at)
+            val who = mutableSetOf<Long>()
+            attempt.wait(ticks(60)) { attempt.world.events.filterIsInstance<Event.Shot>().mapTo(who) { it.who } }
+            return who
+        }
+        assertEquals(emptySet(), shooters(Vec2(20.0, 20.0)))
+        assertTrue(shooters(Vec2(84.0, 106.0)).size >= 2)
+    }
+
+    @Test
     fun `Orders · nobody who gave up or runs away harms the hut`() {
         fun loss(change: Attempt.(Foe) -> Unit): Int {
             val attempt = attack(Rules.BASE)
