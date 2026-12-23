@@ -198,7 +198,7 @@ internal class Behind : Floor() {
             val next = boots.maxByOrNull { error(it) + leads(it) }
             if (next != null && error(next) > if (moves) 0.03 else 0.05) {
                 next.left = pace
-                next.foot = next.foot.copy(planted = false, since = 0.0, speed = Vec2(0.0, 0.0), spin = 0.0, climb = 0.0)
+                next.foot = next.foot.copy(planted = false, roll = 0.0, since = 0.0, speed = Vec2(0.0, 0.0), spin = 0.0, climb = 0.0)
                 swing(world, next, goal(next, pace - 1))
             }
         }
