@@ -73,6 +73,39 @@ class BunkerEntryTest {
         assertTrue(camera.showPiece(-2L, world))
     }
 
+    @Test fun westTrenchAlsoReachesTheSignalDoor() = flank(200L, 74.0, 78.65, 1.0)
+    @Test fun eastTrenchSkirtsTheStairAndReachesTheSameDoor() = flank(202L, 95.0, 89.3, -1.0)
+
+    private fun flank(cover: Long, x: Double, gap: Double, pan: Double) {
+        session.frame(0)
+        runTo(84.0, 116.5)
+        runTo(x, 116.5)
+        session.move(0.0, 0.0, 0.0)
+        session.cover(true)
+        repeat(6) { tick() }
+        assertEquals(cover, man.shelter?.cover)
+        assertEquals(Guard.DUCKED, man.guard)
+        session.cover(false)
+        repeat(PEEK_TICKS) { tick() }
+        assertEquals(Guard.PEEKING, man.guard)
+        runTo(gap, 116.5)
+        runTo(gap, 90.8)
+        assertEquals(Floor.OUTSIDE, floor)
+        // Match a continuous right-thumb pan while the movement stick stays held north-up.
+        val steps = kotlin.math.ceil(distance(man.pos, Vec2(81.95, 90.8)) / .14).toInt()
+        val startYaw = camera.yawDegrees
+        repeat(steps) {
+            session.move(pan * .85, 0.0, .0)
+            camera.turn(pan * 100.0 / steps, 0.0)
+            tick()
+        }
+        assertEquals((startYaw + pan * 100.0).mod(360.0), camera.yawDegrees, .001)
+        runTo(81.95, 90.8)
+        runTo(81.95, 94.5)
+        assertEquals(Floor.ROOM, floor)
+        assertEquals(.0, man.raised, .0)
+    }
+
     private fun take(id: Long, item: String) {
         assertEquals(Floor.ROOM, floor)
         assertEquals(id, session.view.button)
@@ -119,7 +152,18 @@ class BunkerEntryTest {
             }
         }
         assertEquals(if (floor == Floor.ROOF) 3.0 else 0.0, man.raised, 0.0)
-        val out = tape ?: return
+        val out = tape
+        if (out == null) {
+            val x = camera.eyeX
+            val y = camera.eyeY
+            val z = camera.eyeZ
+            camera.follow(world)
+            if (world.tick > 1 && floor != Floor.ROOF) {
+                val step = hypot(hypot(camera.eyeX - x, camera.eyeZ - z), camera.eyeY - y)
+                assertTrue("Lens jumped $step m on tick ${world.tick}", step < 1.25)
+            }
+            return
+        }
         frame++
         fun sweep(start: Int, end: Int): Double {
             val t = ((frame - start).toDouble() / (end - start)).coerceIn(0.0, 1.0)
