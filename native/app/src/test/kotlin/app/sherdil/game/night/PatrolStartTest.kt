@@ -1,12 +1,52 @@
 package app.sherdil.game.night
 
 import app.sherdil.rules.Status
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
 import app.sherdil.rules.fingerprint
 import java.util.concurrent.FutureTask
 import org.junit.Assert.*
 import org.junit.Test
 
 class PatrolStartTest {
+    @Test fun removingAGuardDropsThePreparedGunEvenWhenItsVisibilityIdLingers() {
+        val session = NightSession()
+        val world = session.world
+        val foe = world.foes.first()
+        world.visible.add(foe.id)
+        val start = PatrolStart(session)
+        val before = start.pose(foe.id)
+        assertNotNull(before.muzzle(world))
+        val soldier = start.pose(world.soldier.id)
+        // The visible list and actor lifetime can change in different stages.
+        Rules.EMPTY.step(world, Input())
+        world.foes.remove(foe)
+        assertTrue(foe.id in world.visible)
+        val removed = world.fingerprint()
+        session.afterTick!!.invoke(world)
+        assertNull(session.muzzle!!.invoke(foe.id))
+        assertThrows(NoSuchElementException::class.java) { start.pose(foe.id) }
+        assertSame(soldier, start.pose(world.soldier.id))
+        assertEquals(removed, world.fingerprint())
+        Rules.EMPTY.step(world, Input())
+        val restored = foe.copy()
+        world.foes.add(restored)
+        session.afterTick!!.invoke(world)
+        val replacement = start.pose(foe.id)
+        assertNotSame(before, replacement)
+        Rules.EMPTY.step(world, Input())
+        world.visible.remove(foe.id)
+        session.afterTick!!.invoke(world)
+        assertSame(replacement, start.pose(foe.id))
+        assertNull(session.muzzle!!.invoke(foe.id))
+        Rules.EMPTY.step(world, Input())
+        restored.hp = 0.0
+        world.visible.add(foe.id)
+        session.afterTick!!.invoke(world)
+        assertThrows(NoSuchElementException::class.java) { start.pose(foe.id) }
+        assertNull(session.muzzle!!.invoke(foe.id))
+    }
+
     @Test fun theWorkerHandsOffAReadyPoseAndAnUnstartedClock() {
         val task = FutureTask { PatrolStart() }
         Thread(task, "ChowkiAssets").start()

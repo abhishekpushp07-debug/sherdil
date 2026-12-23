@@ -1,5 +1,6 @@
 package app.sherdil.game.night
 
+import app.sherdil.rules.Foe
 import app.sherdil.rules.World
 
 /**
@@ -8,6 +9,7 @@ import app.sherdil.rules.World
  */
 internal class PatrolStart(val session: NightSession = NightSession()) {
     private val bodies = mutableMapOf<Long, PatrolPose>()
+    private val roster = ArrayList<Foe>()
     private var current: World? = null
     private var observed = -1L
 
@@ -26,8 +28,18 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
     private fun observe(world: World) {
         if (world !== current || world.tick < observed) {
             bodies.clear()
+            roster.clear()
             current = world
         }
+        // Keep a temporarily concealed guard's gait, but retire a removed
+        // body's rig and weapon even if a replacement reuses its numeric id.
+        // The identity scan only runs when the roster actually changes.
+        if (roster != world.foes) {
+            for (old in roster) if (old !in world.foes) bodies.remove(old.id)
+            roster.clear()
+            roster.addAll(world.foes)
+        }
+        for (i in roster.indices) if (roster[i].hp <= 0.0) bodies.remove(roster[i].id)
         val hero = world.soldier.id
         bodies.getOrPut(hero) { PatrolPose(hero, true) }.observe(world)
         for (id in world.visible) {
