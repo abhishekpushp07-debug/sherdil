@@ -151,7 +151,7 @@ internal class Behind : Floor() {
         val aside = moved dot right(body.heading)
         val walks = shelter != null && dart == null && !walksOff && abs(aside) > 0.005 && low.at > 1
         along.follow(if (walks) sign(aside) else 0.0)
-        pace = if (walks) if (starts) FIRST_TICKS else if (abs(turn(hips.at, body.heading + HIPS_ALONG * sign(aside))) > 0.3) TURNING_TICKS else WALK_TICKS else if (dart != null || starts || walksOff) DART_TICKS else STEP_TICKS
+        pace = if (walks) if (starts) FIRST_TICKS else abs(turn(hips.at, body.heading + HIPS_ALONG * sign(aside))).let { if (it > 0.3) TURNING_TICKS else if (it > 0.1) WALK_TICKS - 1 else WALK_TICKS } else if (dart != null || starts || walksOff) DART_TICKS else STEP_TICKS
         // Out of the crouch he turns no faster than his feet can follow.
         val faced = hips.at
         val wish = body.heading + HIPS_ALONG * along.at
@@ -362,6 +362,12 @@ internal class Behind : Floor() {
             val worst = misses.max()
             val boot = boots[misses.indexOf(worst)]
             if (worst > LOST && !boot.landed && (boots.none { it.landed } || misses.min() <= LOST)) {
+                // It still stands until this tick is over, so his hips give way to it once more.
+                if (abs(along.at) < 0.02) {
+                    missed = worst
+                    plan = yields(plan, boot)
+                    boots.first { it !== boot }.let { plan = settle(plan, it) }
+                }
                 boot.left = pace
                 boot.whole = pace
                 boot.foot = boot.foot.copy(planted = false, since = 1.0, speed = Vec2(0.0, 0.0), spin = 0.0, roll = 0.0, climb = 0.0)
