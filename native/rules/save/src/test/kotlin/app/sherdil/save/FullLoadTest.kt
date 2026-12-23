@@ -23,7 +23,7 @@ class FullLoadTest {
     /** What he can trade, and every single thing there is, by where it lies. */
     private fun World.trades() = listOf(
         offeredItem(this)?.id, soldier.carriedWeight, nextId, soldier.bag.map { it.itemId to it.count }, Calibre.entries.map { soldier.ammo[it] },
-        items.map { listOf(it.id, it.itemId, it.count, it.left, it.gun?.serial, it.gun?.rounds) },
+        items.map { listOf(it.id, it.itemId, it.count, it.held, it.left, it.gun?.serial, it.gun?.rounds) },
         Slot.entries.map { slot -> soldier[slot]?.let { listOf(it.serial, it.rounds, it.ammoType, it.attachments) } },
         (ITEM_ROWS.map { it.id } + "intel" + "key").map { id -> listOf(1, 2, 5).map { roomFor(soldier, id, it) } },
     )
@@ -43,6 +43,8 @@ class FullLoadTest {
         world.addItem("ammo_5.56_ball", soldier.pos, count = 140)
         world.addItem("vest1", soldier.pos, left = 44.5)
         world.addItem("smg", soldier.pos, gun = world.newGun(Weapon.SMG, rounds = 3))
+        world.addItem("painkiller", soldier.pos, count = 2)
+        world.items.last().held = true
         Rules.BASE.step(world, Input(take = 999))
         assertEquals(packCapacity(3).toDouble(), soldier.carriedWeight, "Full to the last tenth")
 
