@@ -13,6 +13,8 @@ subprojects {
     dependencies {
         "api"("app.sherdil:rules:0.1.0")
         "testImplementation"(kotlin("test"))
+        // Every phase proves with assertNoCheating that its enemies do not know where a hidden soldier is.
+        if (name != "n021") "testImplementation"(testFixtures(project(":n021")))
         "testImplementation"("com.google.code.gson:gson:2.11.0")
     }
 
