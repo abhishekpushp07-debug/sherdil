@@ -50,6 +50,8 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.ITEMS, ::dropFromPack)
             .with(Stage.ITEMS, ::takeItem)
             .with(Stage.ITEMS, ::walkOver)
+            // Only now is it certain what this tick left in his reserve.
+            .with(Stage.ITEMS, ::endEmptyReload)
             .with(Stage.END, ::endRun)
     }
 }
