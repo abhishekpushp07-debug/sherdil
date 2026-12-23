@@ -75,6 +75,49 @@ private const val LID_LENGTH = 0.16
 /** Both ends of the feed cover in the gun's own metres: where it turns, and the end he lifts. */
 fun lidEnds(feed: Vec3, open: Double) = (feed + Vec3(0.0, 0.03, -0.08)).let { it to it + turnX(-LID_OPENS * open) * Vec3(0.0, 0.0, LID_LENGTH) }
 
+/** When each piece of the work on a belt ends, as a share of its stage. */
+private const val AT_LID = 0.45
+private const val TRAY_CHECKED = 0.4
+private const val AT_POUCH = 0.6
+private const val BELT_DRAWN = 0.68
+private const val BELT_OVER = 0.88
+private const val BACK_AT_LID = 0.4
+
+/**
+ * The left hand opens the cover and feels along the tray, takes out what is left of the old belt, lays the new one in
+ * and closes the cover. Until the middle, while the rules can still give it up, the old belt stays where it is.
+ */
+internal fun layBelt(gun: Gun, loading: Loading, from: Work): Work {
+    val rest = atWork(gun)
+    val feed = SOCKETS.getValue(gun.weapon).feed!!
+    val tray = Reach(feed + partGrip(gun.weapon))
+    val back = Reach(tray.at + Vec3(0.0, 0.01, 0.07))
+    val over = Reach(tray.at + Vec3(-0.03, 0.06, 0.0))
+    val share = loading.share
+    fun onLid(open: Double) = Reach(lidEnds(feed, open).second + Vec3(-0.03, 0.01, 0.0))
+    fun part(from: Double, to: Double) = (share - from) / (to - from)
+    val open = rest.copy(grasp = 1.0, lid = 1.0)
+    val old = if (rest.part == Part.UNSEEN) open else open.copy(part = Part.IN_HAND)
+    val new = open.copy(part = Part.IN_HAND, fresh = true, empty = false)
+    return when (loading.stage) {
+        ReloadStage.START ->
+            if (share < AT_LID) smooth(share / AT_LID).let { rest.copy(left = mix(from.left, onLid(from.lid), it), grasp = mix(from.grasp, 1.0, it), lid = from.lid) }
+            else mix(from.lid, 1.0, part(AT_LID, 1.0)).let { open.copy(left = onLid(it), lid = it) }
+        ReloadStage.MID -> when {
+            share < TRAY_CHECKED / 2 -> open.copy(left = mix(onLid(1.0), back, part(0.0, TRAY_CHECKED / 2)))
+            share < TRAY_CHECKED -> open.copy(left = mix(back, tray, part(TRAY_CHECKED / 2, TRAY_CHECKED)))
+            share < AT_POUCH -> old.copy(left = mix(tray, POUCH_REACH, smooth(part(TRAY_CHECKED, AT_POUCH))))
+            share < BELT_DRAWN -> new.copy(left = mix(POUCH_REACH, DRAWN, smooth(part(AT_POUCH, BELT_DRAWN))))
+            share < BELT_OVER -> new.copy(left = mix(DRAWN, over, part(BELT_DRAWN, BELT_OVER).let { (it + smooth(it)) / 2 }))
+            else -> new.copy(left = mix(over, tray, part(BELT_OVER, 1.0)))
+        }
+        ReloadStage.END -> new.copy(part = Part.IN_GUN).let { laid ->
+            if (share < BACK_AT_LID) laid.copy(left = mix(tray, onLid(1.0), smooth(share / BACK_AT_LID)))
+            else (1 - part(BACK_AT_LID, 1.0).pow(1.5)).let { laid.copy(left = onLid(it), lid = it) }
+        }
+    }
+}
+
 /**
  * The way home from loose rounds, whether he has finished or was stopped. From the gun it takes three ticks, a tenth of
  * a second, and from the pouch five. What he has in his hand stays there until the hand closes on the gun again.

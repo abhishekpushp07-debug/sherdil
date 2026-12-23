@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 
 /** The reload of a box on the whole solved man, through the real rules. */
 class LoadTest {
-    private val worked = Weapon.entries.filter { it.calibre != null && it != Weapon.ROCKET && it != Weapon.LMG }
+    private val worked = Weapon.entries.filter { it.calibre != null && it != Weapon.ROCKET }
     private val boxed = Weapon.entries.filter { it.feed == Feed.CLOSED_BOLT }
 
     private class Moment(val tick: Int, val man: Hold, val hands: Handling, val crouch: Double) {

@@ -5,6 +5,7 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.Weapon.LMG
 import app.sherdil.rules.Weapon.SHOTGUN
 import app.sherdil.rules.Weapon.SNIPER
 import app.sherdil.rules.Weapon.UBGL
@@ -64,8 +65,40 @@ class RoundsTest {
     }
 
     @Test
+    fun `Belt · the new one goes in once, under an open cover that closes on the tick of the rounds`() {
+        for (left in listOf(0, 40)) {
+            val film = film(LMG, rounds = left, reserve = 100, ticks = 200)
+            fun fresh(tick: Int) = film[tick].box?.fresh == true
+            val laid = film.ticks.filter { fresh(it) && gap(film[it].box!!.at, feed(LMG)) < 1e-9 && !(fresh(it - 1) && gap(film[it - 1].box!!.at, feed(LMG)) < 1e-9) }
+            assertEquals(1, laid.size, "$laid with $left rounds")
+            assertTrue(film[laid[0]].lid == 1.0)
+            assertEquals(180, reloadTicks(LMG))
+            assertTrue(film[179].lid > 0.02, "The cover is still open a tick before")
+            assertEquals(0.0, film[180].lid)
+            for (tick in film.ticks) film[tick].box?.let { belt ->
+                if (tick < 180 && belt.at != feed(LMG)) assertTrue(film[tick].lid == 1.0, "A belt goes through the closed cover on tick $tick")
+            }
+            assertEquals(left > 0, film[1..90].all { it.box != null }, "What is left of the old belt stays in until the middle")
+            assertEquals(support(LMG), film[200].left.at)
+        }
+    }
+
+    private operator fun Film.get(range: IntRange) = range.map { this[it] }
+
+    @Test
+    fun `Belt · a cover that was open when he gave up does not close by itself`() {
+        for (cut in listOf(40, 60, 90)) {
+            val film = film(LMG, rounds = 40, reserve = 100, ticks = cut + 12) { if (it == cut) Input(swap = Slot.SIDE) else Input(reload = it == 1) }
+            val lid = film[cut - 1].lid
+            assertTrue(lid > 0.0)
+            assertTrue((cut..cut + 10).all { film[it].lid == lid }, "Given up on $cut")
+            assertEquals(support(LMG), film[cut + 8].left.at)
+        }
+    }
+
+    @Test
     fun `Rounds · no hand jumps, whenever he stops`() {
-        for (weapon in listOf(SHOTGUN, SNIPER, UBGL)) {
+        for (weapon in listOf(SHOTGUN, SNIPER, UBGL, LMG)) {
             val rounds = if (weapon.magazine == 1) 0 else 1
             for (cut in listOf(null) + (2..minOf(100, reloadTicks(weapon) * 2)).toList()) {
                 val film = film(weapon, rounds, reserve = minOf(3, weapon.magazine), ticks = (cut ?: (reloadTicks(weapon) * 3)) + 10) {

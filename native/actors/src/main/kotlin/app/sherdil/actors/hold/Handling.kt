@@ -226,7 +226,7 @@ private fun reloading(gun: Gun, loading: Loading, from: Work) = when (gun.weapon
     Feed.PER_ROUND -> if (gun.weapon == Weapon.SNIPER) feedBolt(gun, loading, from) else feedShell(gun, loading, from)
     // The rocket comes in from behind him, which no pose does yet.
     Feed.WHOLE -> if (gun.weapon == Weapon.UBGL) feedShell(gun, loading, from) else atWork(gun)
-    Feed.BELT -> atWork(gun)
+    Feed.BELT -> layBelt(gun, loading, from)
 }
 
 /** From a part to the palm that holds it. The SMG's box lies on its side, and only the foot of the pistol's sticks out. */

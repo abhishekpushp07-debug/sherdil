@@ -212,6 +212,7 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "shotgun load" to { load("hold-load-shotgun", Weapon.SHOTGUN, from = 320.0, rounds = 3) },
     "sniper load" to { load("hold-load-sniper", Weapon.SNIPER, from = 40.0, rounds = 3) },
     "sniper left" to { load("hold-load-sniper-left", Weapon.SNIPER, from = 320.0, rounds = 3) },
+    "belt load" to { load("hold-load-belt", Weapon.LMG, from = 320.0) },
     // The bearings that keep both hands on, from the hips, whatever the pitch and however the hips stand.
     "range" to {
         for (weapon in Weapon.entries) {
