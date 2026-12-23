@@ -86,6 +86,7 @@ internal class ExpeditionView(
     }
 
     fun resume() {
+        chase?.assistance?.reducedMotion = !android.animation.ValueAnimator.areAnimatorsEnabled()
         resumed = true
         priming = 3
         requestFrame()

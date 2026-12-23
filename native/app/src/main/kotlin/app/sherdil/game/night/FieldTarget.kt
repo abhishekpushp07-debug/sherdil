@@ -25,7 +25,7 @@ internal fun NightSession.selectFigure(camera: ChaseCamera, scale: Float, x: Flo
         }
     }
     selected?.let {
-        camera.face(it.pos.x, it.pos.y)
+        camera.select(world, it)
         target(it.id)
     }
 }

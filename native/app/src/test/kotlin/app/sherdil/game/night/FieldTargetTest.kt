@@ -41,9 +41,52 @@ class FieldTargetTest {
             assertTrue(hypot(right.x - left.x, right.y - left.y) / scale < 49f)
             game.selectFigure(camera, scale.toFloat(), right.x / scale - 4f, right.y / scale)
             game.frame(2 * tick)
+            camera.follow(game.world)
+            assertEquals("A central tap must not steer", 0.0, camera.yawDegrees, 0.0)
             assertEquals(Input(tap = 102L), game.world.controls)
             game.frame(3 * tick)
             assertEquals(Input(), game.world.controls)
+        }
+    }
+
+    @Test fun justOutsideTheMiddleThirdStartsATurnWithoutChangingStickBearing() {
+        for (direction in listOf(-1, 1)) {
+            val game = twoGuards()
+            val width = 1280
+            val camera = camera(game, width, 1)
+            val guard = if (direction > 0) game.world.foes.last() else game.world.foes.first()
+            val boundary = width / 2f + direction * width / 6f
+            // Find the first fraction of a degree that moves the actual
+            // projected soldier across the line on this lens.
+            for (step in 1..500) {
+                if ((camera.projectFigure(guard).x - boundary) * direction > 0) break
+                camera.turn(-direction * .05, .0)
+                camera.follow(game.world)
+            }
+            val point = camera.projectFigure(guard)
+            assertTrue("Fixture at $point", (point.x - boundary) * direction in .0001f..1f)
+            val start = camera.yawDegrees
+            game.move(.0, .8, start)
+            game.selectFigure(camera, 1f, point.x, point.y)
+            assertEquals(start, camera.yawDegrees, .0)
+            val origin = game.world.soldier.pos
+            for (i in 2..4) {
+                game.frame(i * tick)
+                camera.follow(game.world)
+                assertEquals(direction * 4.0 * (i - 1), Math.IEEEremainder(camera.yawDegrees - start, 360.0), .00001)
+                assertEquals(if (i == 2) guard.id else null, game.world.controls.tap)
+                game.move(.0, .8, camera.yawDegrees)
+            }
+            val change = game.world.soldier.pos - origin
+            assertTrue(change.length > .05)
+            assertEquals(start, Math.toDegrees(kotlin.math.atan2(change.x, -change.y)).mod(360.0), .00001)
+            val before = camera.yawDegrees
+            camera.turn(-direction * 2.5, .0)
+            for (i in 5..10) {
+                game.frame(i * tick)
+                camera.follow(game.world)
+                assertEquals(before - direction * 2.5, camera.yawDegrees, .00001)
+            }
         }
     }
 

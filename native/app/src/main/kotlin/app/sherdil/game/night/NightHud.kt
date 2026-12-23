@@ -152,6 +152,7 @@ internal class NightHud(
     }
 
     fun cancelTouch() {
+        camera.assistance.cancel()
         touches.clear()
         edges.clear()
         session.pause()

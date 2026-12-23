@@ -39,6 +39,7 @@ internal class ChaseCamera {
     private var focal = 1.0
     private var landscape = false
     private val posture = LowStancePose()
+    val assistance = AssistedYaw()
     var fov = 46.0
         private set
     val forwardX get() = sinYaw * cosPitch
@@ -60,6 +61,7 @@ internal class ChaseCamera {
     fun turn(rightDegrees: Double, upDegrees: Double) {
         if (!rightDegrees.isFinite() || !upDegrees.isFinite()) return
         if (rightDegrees == 0.0 && upDegrees == 0.0) return
+        assistance.cancel()
         revision++
         yawDegrees = (yawDegrees + rightDegrees).mod(360.0)
         pitchDegrees = (pitchDegrees + upDegrees).coerceIn(-44.0, 8.0)
@@ -67,13 +69,29 @@ internal class ChaseCamera {
 
     fun face(x: Double, z: Double) {
         if (!x.isFinite() || !z.isFinite() || (x == foot.x && z == foot.y)) return
+        assistance.cancel()
         revision++
         yawDegrees = Math.toDegrees(atan2(x - foot.x, foot.y - z)).mod(360.0)
         pitchDegrees = -180.0 / 19.0
     }
 
+    fun select(world: World, foe: Foe) {
+        assistance.cancel()
+        val point = projectFigure(foe)
+        // Compare projected pixels at their own precision so that both
+        // boundary pixels still belong to the middle third.
+        if (point.depth > 0 && (point.x < (2 * cx / 3).toFloat() || point.x > (4 * cx / 3).toFloat())) {
+            assistance.begin(world, foe)
+        }
+    }
+
     fun follow(world: World) {
         val soldier = world.soldier
+        val yawStep = assistance.advance(world, yawDegrees)
+        if (yawStep != yawDegrees) {
+            yawDegrees = yawStep
+            revision++
+        }
         posture.observe(world)
         foot = soldier.pos
         altitude = snowHeight(foot.y) + soldier.raised
