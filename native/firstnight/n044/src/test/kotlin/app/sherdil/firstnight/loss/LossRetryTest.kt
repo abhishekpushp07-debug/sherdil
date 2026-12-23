@@ -1,0 +1,255 @@
+package app.sherdil.firstnight.loss
+
+import app.sherdil.firstnight.ARMOURY
+import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.ChowkiId
+import app.sherdil.firstnight.DEVICE
+import app.sherdil.firstnight.Night
+import app.sherdil.firstnight.SpotState
+import app.sherdil.firstnight.chowki7
+import app.sherdil.firstnight.devices
+import app.sherdil.firstnight.hutHealth
+import app.sherdil.rules.Calibre
+import app.sherdil.rules.Cause
+import app.sherdil.rules.Hit
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Status
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
+import app.sherdil.rules.fingerprint
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val PACK = 300L
+private const val VEST = 301L
+private const val HELMET = 302L
+private val DEVICES = listOf(303L, 304L)
+private val SPOTS = listOf(ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT)
+
+private val quiet = Input(holdFire = true)
+
+/** The real night. Nobody thinks in it, so the men stand where they come in and the test decides what happens. */
+private fun night(seed: Long = 7) = Attempt(chowki7(), Rules.BASE.withLossRecord { null }, seed)
+
+private val Attempt.night get() = Night.of(world)
+private val Attempt.stepId get() = night.step?.id?.removePrefix("chowki7_")
+private val World.lying get() = items.map { it.id }
+
+private fun Attempt.pass(ticks: Int) = repeat(ticks) { step(quiet) }
+
+/** He is put beside the thing with his finger up, presses the button and lets go. */
+private fun Attempt.pickUp(id: Long) {
+    step(quiet)
+    world.soldier.pos = world.items.first { it.id == id }.pos
+    step(quiet.copy(take = id))
+    step(quiet)
+    assertTrue(id !in world.lying, "$id was not taken")
+}
+
+/** He holds the button until the device stands. That can begin the next step, so not one tick more is played. */
+private fun Attempt.place(spot: Long) {
+    val index = night.plant.spots.indexOfFirst { it.id == spot }
+    world.soldier.pos = night.plant.spots[index].at
+    while (night.spots[index] == SpotState.EMPTY) step(quiet.copy(take = spot))
+}
+
+/** Plays on, as the player would, until this step begins. */
+private fun Attempt.playTo(goal: String) {
+    while (stepId != goal) when (stepId) {
+        "reach" -> { world.soldier.pos = ARMOURY; step(quiet) }
+        "plant" -> { DEVICES.forEach { pickUp(it) }; SPOTS.forEach { place(it) } }
+        "defend" -> { world.soldier.pos = Vec2(54.0, 96.0); step(quiet) }
+        "collect" -> {
+            step(quiet) // The radio is put down on the first tick of this step.
+            world.soldier.pos = assertNotNull(night.radioAt)
+            step(quiet.copy(take = ChowkiId.RADIO))
+            step(quiet)
+        }
+        else -> error("The step $goal never came")
+    }
+}
+
+/** Everything a retry must undo: his place, health, rounds and bag, the ground, the map, the men and the luck. */
+private fun Attempt.spoil() = with(world) {
+    pass(5)
+    soldier.pos = Vec2(100.0, 60.0)
+    soldier.hp = 31.0
+    soldier.gun!!.rounds = 3
+    soldier.ammo.take(Calibre.MM556, 15)
+    soldier.bag.clear()
+    items.removeLast()
+    removeCover(ChowkiId.CACHE)
+    foes.forEach { it.hp = 1.0 }
+    rng.next()
+    pass(5)
+}
+
+/** A blast ends his night, so the loss has something to record. */
+private fun Attempt.fall() {
+    applyHit(world, Hit(world.soldier.id, 1000.0, Cause.BLAST, world.soldier.pos, by = null))
+    step(quiet)
+    assertEquals(Status.LOST, world.status)
+}
+
+/** Loses twice in the step he is in, each time after spoiling everything, and must find the boundary both times. */
+private fun Attempt.mustReturnHere(check: () -> Unit = {}) {
+    val boundary = world.fingerprint()
+    val before = run
+    val losses = List(2) {
+        spoil()
+        fall()
+        assertNotEquals(boundary, world.fingerprint())
+        val loss = assertNotNull(world.loss)
+        retry()
+        assertEquals(boundary, world.fingerprint(), "Retry ${it + 1} in $stepId")
+        assertNull(world.loss, "The loss belongs to the night he gave up")
+        assertEquals(Status.PLAYING, world.status)
+        check()
+        loss
+    }
+    assertEquals(before + 2, run)
+    assertEquals(losses[0], losses[1], "The same mistake is explained the same way")
+}
+
+class LossRetryTest {
+    @Test
+    fun `Loss retry · in each of the five steps he begins again where that step began`() {
+        val attempt = night()
+        for (step in listOf("reach", "plant", "defend", "collect", "mark")) {
+            attempt.playTo(step)
+            attempt.mustReturnHere { assertEquals(step, attempt.stepId) }
+        }
+        // The night can still be won after ten losses.
+        attempt.world.soldier.pos = Vec2(86.85, 98.05) // On the stair, which leads to the roof.
+        attempt.step(quiet)
+        attempt.world.soldier.pos = attempt.night.mark.at
+        repeat(92) { attempt.step(quiet.copy(take = ChowkiId.FIRE)) }
+        assertEquals(Status.WON, attempt.world.status)
+        attempt.retry()
+        assertEquals(10, attempt.run)
+    }
+
+    @Test
+    fun `Loss retry · a retry keeps what he had spent, and a full restart gives everything back`() {
+        fun World.carried() = Triple(soldier.gun!!.rounds, soldier.ammo[Calibre.MM556], soldier.bag.map { it.itemId to it.count })
+        val full = Triple(20, 40, listOf("bandage" to 2))
+        val attempt = night()
+        assertEquals(full, attempt.world.carried())
+        with(attempt.world.soldier) {
+            gun!!.rounds = 13
+            ammo.take(Calibre.MM556, 10)
+            bag[0].count = 1
+        }
+        attempt.playTo("plant")
+        val spent = Triple(13, 30, listOf("bandage" to 1))
+        attempt.mustReturnHere { assertEquals(spent, attempt.world.carried()) }
+
+        // A full restart is a new attempt with the same mission, rules and seed.
+        val restarted = night()
+        assertEquals(full, restarted.world.carried())
+        assertEquals("reach", restarted.stepId)
+        assertEquals(chowki7().start(7).fingerprint(), restarted.world.fingerprint())
+        assertEquals(spent, attempt.world.carried())
+    }
+
+    @Test
+    fun `Loss retry · a jacket he took stays on, and what he left still lies there`() {
+        val attempt = night()
+        attempt.playTo("plant")
+        attempt.pickUp(VEST)
+        attempt.playTo("defend")
+        val vest = assertNotNull(attempt.world.soldier.vest)
+        val boundary = attempt.world.fingerprint()
+        repeat(2) {
+            attempt.pickUp(HELMET)
+            attempt.pickUp(PACK)
+            attempt.fall()
+            attempt.retry()
+            assertEquals(boundary, attempt.world.fingerprint())
+            assertEquals(vest, attempt.world.soldier.vest)
+            assertNull(attempt.world.soldier.helmet)
+            assertEquals(0, attempt.world.soldier.pack)
+            assertEquals(listOf(HELMET, PACK), attempt.world.lying.filter { it in PACK..HELMET }.sortedDescending())
+        }
+    }
+
+    /** Two devices exist all night: on the ground, in his bag or on a spot. */
+    private fun Attempt.allDevices() = world.items.filter { it.itemId == DEVICE }.sumOf { it.count } + world.soldier.devices +
+        night.spots.count { it != SpotState.EMPTY }
+
+    @Test
+    fun `Loss retry · the minute of preparation begins again with no extra device`() {
+        val attempt = night()
+        attempt.playTo("plant")
+        val arrived = attempt.night.arrived
+        attempt.mustReturnHere()
+        repeat(2) {
+            DEVICES.forEach { attempt.pickUp(it) }
+            attempt.place(ChowkiId.SOUTH_SPOT)
+            assertEquals(1, attempt.world.soldier.devices)
+            attempt.fall()
+            attempt.retry()
+            assertEquals(arrived, attempt.night.arrived)
+            assertEquals(listOf(SpotState.EMPTY, SpotState.EMPTY), attempt.night.spots)
+            assertEquals(0, attempt.world.soldier.devices)
+            assertEquals(2, attempt.allDevices())
+        }
+        // The whole minute is there again, and not a tick more.
+        attempt.pass(60 * TICKS_PER_SECOND - 1)
+        assertEquals("plant", attempt.stepId)
+        attempt.pass(1)
+        assertEquals("defend", attempt.stepId)
+    }
+
+    @Test
+    fun `Loss retry · an attack that found him half ready begins again with one spot filled and one device in the bag`() {
+        val attempt = lateToDefend()
+        attempt.mustReturnHere {
+            assertEquals(listOf(SpotState.ARMED, SpotState.EMPTY), attempt.night.spots)
+            assertEquals(1, attempt.world.soldier.devices)
+            assertEquals(2, attempt.allDevices())
+        }
+        // The device he carries still works.
+        attempt.place(ChowkiId.EAST_SPOT)
+        assertTrue(attempt.night.ready)
+        assertEquals(0, attempt.world.soldier.devices)
+    }
+
+    @Test
+    fun `Loss retry · an attack that began with the hut already burning goes on from there`() {
+        val attempt = lateToDefend()
+        val hut = attempt.night.hutHealth
+        assertTrue(hut < 100.0, "The guard beside the hut has done his harm on the first tick")
+        val began = attempt.night.pressure
+        val men = attempt.world.foes.map { it.id }
+        assertTrue(101L !in men && 102L in men && men.size > 1)
+
+        attempt.mustReturnHere {
+            assertEquals(hut, attempt.night.hutHealth)
+            assertEquals(began, attempt.night.pressure)
+            assertEquals(men, attempt.world.foes.map { it.id })
+            assertTrue(attempt.world.foes.all { it.hp == it.kind.hp })
+        }
+        attempt.pass(1)
+        assertTrue(attempt.night.hutHealth < hut, "The harm goes on from what was saved")
+    }
+
+    /** One guard is gone, the other stands beside the hut, and the minute runs out with one spot still open. */
+    private fun lateToDefend() = night().apply {
+        playTo("plant")
+        DEVICES.forEach { pickUp(it) }
+        place(ChowkiId.SOUTH_SPOT)
+        world.foes.removeAll { it.id == 101L }
+        world.soldier.pos = ARMOURY
+        world.foe(102)!!.pos = Vec2(84.0, 91.0)
+        while (stepId == "plant") step(quiet)
+        assertEquals("defend", stepId)
+    }
+}

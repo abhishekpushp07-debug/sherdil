@@ -19,7 +19,6 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
-import app.sherdil.rules.coverInReach
 import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.guard
@@ -106,7 +105,7 @@ private val World.watch get() = parts.getOrPut(PART) { LossWatch() } as LossWatc
 private class LossWatch : Part {
     var loss: Loss? = null
 
-    /** Ticks in a row without cover in reach. */
+    /** Ticks in a row that he was in the open. */
     var openTicks = 0
 
     /** A deadly hit that did not end him, because he was alive after it. The world keeps it, so it must not be blamed later. */
@@ -126,7 +125,7 @@ private class LossWatch : Part {
         cover = world.cover.toList()
         foes = world.foes.toList()
         visible = world.visible.toList()
-        openTicks = if (coverInReach(world, world.soldier.pos) == null) openTicks + 1 else 0
+        openTicks = if (isOpen(world.soldier.pos, cover)) openTicks + 1 else 0
     }
 
     override fun copy() = LossWatch().also {
@@ -173,6 +172,11 @@ private fun Shape.metresFrom(at: Vec2) = when (this) {
     is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
 }
 
+/** With any cover this near, on whatever side and however low, nothing is said about open ground. */
+private const val OPEN_METRES = 3.0
+
+private fun isOpen(at: Vec2, cover: List<Cover>) = cover.none { it.shape.metresFrom(at) <= OPEN_METRES + ROUNDING }
+
 private fun bulletReason(world: World, kill: Event.Kill): Reason? {
     // His body can be moved later in the tick, so he is judged where the round met him.
     val man = world.soldier.copy().also { it.pos = kill.at }
@@ -182,8 +186,8 @@ private fun bulletReason(world: World, kill: Event.Kill): Reason? {
     val cover = world.watch.cover.filter { piece -> broken.none { it.id == piece.id } }
     fun Cover.metresAlongShot() = crossing(kill.at, kill.from, shape)?.times(kill.distance)
     val besideHim = cover.any { piece -> piece.metresAlongShot()?.let { it <= SHELTER_METRES } ?: false }
-    val inTheOpen = world.watch.openTicks > 0 && !besideHim &&
-        cover.none { it.kind.height != CoverHeight.LOW && it.metresAlongShot() != null }
+    // A wide hut has room for more than those metres, so a high wall that the round came through counts at any distance.
+    val inTheOpen = isOpen(kill.at, cover) && cover.none { it.kind.height != CoverHeight.LOW && it.metresAlongShot() != null }
     // The rules keep him ducked when he walks away with the button held, so his cover must still be in reach.
     val behindCover = man.guard == Guard.DUCKED &&
         cover.any { it.id == man.shelter?.cover && it.shape.metresFrom(kill.at) <= COVER_REACH + ROUNDING }

@@ -59,6 +59,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.velocity = Vec2(0.5, -0.25)
         it.gait = Gait.WALK
         it.change = StanceChange(Stance.PRONE, 5)
+        it.lowestHp = 17.5
         it.stamina = 44.0
         it.lockTicks = 7
         it.fullPushTick = 118
@@ -82,6 +83,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.aim.settledOn = 5
         it.aim.settledGun = 21
         it.aim.tapped = 7
+        it.aim.tappedAt = Vec2(31.5, 64.25)
         it.aim.tappedHiddenTicks = 8
     }
     val watcher = Foe(6, FoeKind.NISHANCHI, Vec2(12.0, 31.0), hp = 70.5, Routine.Patrol(listOf(Vec2(12.0, 31.0), Vec2(14.0, 32.0)))).also {
@@ -105,7 +107,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         items = listOf(
             Item(12, "ak", Vec2(33.0, 99.0), 1, gun(23, Weapon.AK, rounds = 4, FireMode.BURST)),
             Item(11, "bandage", Vec2(29.0, 98.0), 3),
-            Item(10, "vest1", Vec2(28.0, 97.0), 1, left = 44.5),
+            Item(10, "vest1", Vec2(28.0, 97.0), 1, left = 44.5).also { it.held = true },
         ),
         cover = listOf(
             Cover(14, CoverKind.CRATE, Shape.Circle(20.0, 50.0, 0.5), hp = 40.5),
