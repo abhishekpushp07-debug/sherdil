@@ -8,7 +8,10 @@ import kotlin.math.min
  * physical contact after a guard moves and before sights and shots use it. */
 internal fun Rules.withPatrolClearance(): Rules {
     val contact = PatrolClearance()
-    return with(Stage.SENSES, contact::remember).with(Stage.AI, contact::resolve)
+    return with(Stage.INPUT, contact::begin)
+        .with(Stage.MOVE, contact::limitPlayer)
+        .with(Stage.SENSES, contact::remember)
+        .with(Stage.AI, contact::resolve)
 }
 
 // Two body discs plus the forearms and equipment of the crouched patrol.
@@ -18,6 +21,52 @@ private class PatrolClearance {
     private var sentries = arrayOfNulls<Foe>(0)
     private var starts = arrayOfNulls<Vec2>(0)
     private var count = 0
+    private var foot = Vec2(.0, .0)
+    private var stride = .0
+
+    fun begin(world: World) {
+        foot = world.soldier.pos
+        stride = world.soldier.stride
+    }
+
+    fun limitPlayer(world: World) {
+        val man = world.soldier
+        // Climbs and rolls have their own landing and occupancy checks.
+        if (man.pos == foot || man.action is Action.Climb || man.action is Action.Roll) return
+        var end = man.pos
+        for (i in world.foes.indices) {
+            val guard = world.foes[i]
+            if (guard.hp <= .0 || abs(guard.raised - man.raised) >= 1.8 ||
+                !approaching(foot, end, guard.pos)) continue
+            // Remove only the inward part of the stick motion. Unlike a sentry,
+            // the player should never take a sidestep he did not ask for.
+            val gap = distance(foot, guard.pos)
+            val out = (foot - guard.pos) * (1.0 / gap)
+            val delta = end - foot
+            val into = -(out.x * delta.x + out.y * delta.y)
+            val trim = into - maxOf(.0, gap - SPACE)
+            val candidate = slide(world, foot, delta + out * trim).end
+            end = if (distance(foot, candidate) <= delta.length + 1e-8 &&
+                obstacle(world, -1, foot, candidate) == null) candidate else foot
+            break
+        }
+        if (end == man.pos) return
+        val metres = distance(end, foot)
+        world.events.removeAll { it is Event.Step && it.who == man.id }
+        man.bumped = true
+        man.pos = end
+        man.velocity = (end - foot) * TICKS_PER_SECOND.toDouble()
+        man.stride = stride
+        if (metres < .001) man.gait = Gait.STILL
+        if (man.gait == Gait.STILL) return
+        man.stride += metres
+        val length = Steps.length(man.stance, man.gait)
+        if (man.stride >= length) {
+            man.stride %= length
+            val surface = world.terrain.surface(end)
+            world.events += Event.Step(man.id, end, surface, stepRadius(man.stance, man.gait, surface), man.raised)
+        }
+    }
 
     // Reuse the per-attempt buffers. Never carry a position across ticks.
     fun remember(world: World) {
@@ -62,14 +111,14 @@ private class PatrolClearance {
     // Use the mission's stable roster order. Reserve each guard's start until
     // his turn, then his resolved position, including when trying a sidestep.
     private fun obstacle(world: World, index: Int, from: Vec2, to: Vec2): Vec2? {
-        val floor = world.foes[index].raised
         val man = world.soldier
-        if (abs(floor - man.raised) < 1.8 && approaching(from, to, man.pos)) return man.pos
+        val floor = if (index < 0) man.raised else world.foes[index].raised
+        if (index >= 0 && abs(floor - man.raised) < 1.8 && approaching(from, to, man.pos)) return man.pos
         for (j in world.foes.indices) {
             if (j == index) continue
             val other = world.foes[j]
             if (other.hp <= .0 || abs(floor - other.raised) >= 1.8) continue
-            val at = if (j > index && j < count && other === sentries[j]) starts[j] ?: continue else other.pos
+            val at = if (index >= 0 && j > index && j < count && other === sentries[j]) starts[j] ?: continue else other.pos
             if (approaching(from, to, at)) return at
         }
         return null
