@@ -36,6 +36,7 @@ import app.sherdil.rules.plus
 import app.sherdil.rules.revive
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
+import app.sherdil.save.Language
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
