@@ -1,5 +1,6 @@
 package app.sherdil.firstnight.loss
 
+import app.sherdil.firstnight.Word
 import app.sherdil.rules.Cause
 import app.sherdil.rules.FoeKind
 import kotlin.math.roundToInt
@@ -14,13 +15,20 @@ private class Words(private vararg val each: String) {
     operator fun get(language: Language) = each[language.ordinal]
 }
 
+private operator fun Word.get(language: Language) = when (language) {
+    Language.HINGLISH -> hinglish
+    Language.HINDI -> hindi
+    Language.ENGLISH -> english
+}
+
 fun LossReport.text(language: Language): LossText {
     val title = when (loss.primary) {
         is LossCause.SoldierFell -> SOLDIER_FELL
         is LossCause.PostFell -> POST_FELL
     }
+    // The hut is the only post there is. Its name comes from here and not from the record, which knows no language.
     val posts = loss.causes.filterIsInstance<LossCause.PostFell>().map { (post) ->
-        "${post.name}: ${HEALTH[language]} ${post.hp.roundToInt()} / ${post.maxHp.roundToInt()}"
+        "${Word.HUT[language]}: ${HEALTH[language]} ${post.hp.roundToInt()} / ${post.maxHp.roundToInt()}"
     }
     return LossText(title[language], listOfNotNull(hitFact(language)) + posts, reason?.advice?.get(language))
 }
