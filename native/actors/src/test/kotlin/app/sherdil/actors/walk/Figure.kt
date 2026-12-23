@@ -47,6 +47,7 @@ fun figure(moment: Moment): Figure {
         put(joint("ELBOW"), bone(Bone.FOREARM_R))
         put(joint("WRIST"), bone(Bone.HAND_R))
         for (part in moment.loaded(side)) loaded += joint(part.name)
+        for ((prop, part) in listOf(Prop.KNEE to "KNEE", Prop.ELBOW to "ELBOW", Prop.PALM to "WRIST")) if (Load(prop, side) in moment.props) loaded += joint(part)
     }
     return Figure(joints, loaded)
 }

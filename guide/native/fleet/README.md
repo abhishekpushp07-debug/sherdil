@@ -120,6 +120,21 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 34. **N019 has two builders.** M01 builds .17 to .25 (stances, crawl, peeks, roll), M09 the walk and the end.
 35. **Ducking saves him, it does not switch the enemy off.** A man who has finished more than half of his warning when the soldier disappears still fires the announced burst at the place where he saw him last. (N023, with its own blind round)
 36. **A held action needs an unbroken finger.** Tying, planting, taking and bandaging count a tick only if the same button was down on the tick before. After loading it was not. (N026, N039)
+37. **A tied man stays protected.** The world keeps the places of tied men, in its copy, fingerprint and save. The soldier's fire holds for them as for a prisoner. Only somebody in front of the gun counts, never one behind his back. (M03 builds it in N008 and N026)
+38. **Foes act on what they know.** Every phase of `native/ai` runs `assertNoCheating(rules)`. The grenade goes to the place where a man saw him last, whether he is still there or not. The one exception: a prisoner stays while the soldier watches him, even if he does not know it, because that only helps the player. (N021 to N027)
+39. **The hips follow the gun.** While he aims, Walker keeps the hips inside `AIM_RANGES` of N020 and crosses his feet or steps back instead. (N019)
+40. **The pistol's reach counts his gait.** The automatic sidearm draws only when he could hit as he moves now. (N009)
+41. **A muzzle flash is only a picture.** It gives nobody away in the first night. The groups come out of cover about 35 m away instead, because a rifleman sees 22.5 m in the dark. (N039)
+42. **He shoots at a man he may shoot.** That means nobody protected is in the line and a steady aim reaches `fire_at`. Such a man comes before all others; a tapped man always stays the target. (N008)
+43. **New owners.** M11 takes N041, M04 takes N043, M05 builds `native/watch`, a film tool that shows a real fight, M06 reviews `native/ai` as a whole and M02 `native/rules`.
+44. **A dropped gun holds the rounds that were left in it**, at most one magazine, for the dead and for a man who gives up alike. `drops` on `FoeKind` says which gun a kind leaves behind. (M16 builds it in the rules, N073 reads it)
+45. **Men behind cover stay down about 15 s after the last shot**, then they come out, not all in the same second. (N023)
+46. **The bodies of the foes** are a gap in the plan: no pocket says how a man falls, aims, reloads or gives up. M02 builds `app.sherdil.actors.foe`, falls first.
+47. **The phone may have Android 8.** `native/rules/gradlew -p native/android-api check` looks through everything that goes into the game for calls it does not know. Run it before you publish code that uses a new Java function.
+48. **A burst that has begun is finished.** If he ducks after the first round, the others go to the place where he was seen last. This adds to 35 and replaces S013.17 in this one point. (N023)
+49. **Men who are outranged leave the light.** Shot at from beyond their sight they take cover, prefer the darker of two equal places and never pause under a lamp while they are Alert. Only a gunner may spray towards a sound. (N023)
+50. **Nobody walks through anybody.** `followPath` goes round another living person within about 0.7 m or waits for him. (N023 for everybody, N025 keeps squad mates 4 to 8 m apart)
+51. **One small table says where a phase stands.** Every machine keeps `evidence/Claude/status/N0xx.csv` with 30 rows, `pocket,state,commit,waits_for`, and changes it in the same commit as the evidence. The states are proved, built, waits and open; `fleet/status.py` says what they mean, checks the table and compiles all of them. A pocket is only proved when somebody who did not write it broke its check and accepted it.
 
 ## From stand-ins to one real enemy
 

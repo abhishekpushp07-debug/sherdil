@@ -38,7 +38,8 @@ class Mind {
     var pinned = false
 
     /** He was pinned when this tick began. A later phase may still turn him after N022 has cleared the mark. */
-    internal var slowed = false
+    var slowed = false
+        internal set
 
     /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
     var out = false
@@ -83,6 +84,9 @@ class Mind {
     /** He is where his state sends him, or as close as he can get. */
     internal var there = false
     internal var pending: Pending? = null
+
+    /** He has warned of an act that has not come yet. */
+    val telling get() = pending != null
     internal var progress: Progress? = null
 
     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */

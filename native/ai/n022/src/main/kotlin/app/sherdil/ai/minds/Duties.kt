@@ -216,14 +216,16 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
         }
     }
 
-    internal fun give(world: World, minds: Minds) {
+    /** With exact, a man who stands or sleeps gets the very spot the roster names, whoever is near it. */
+    internal fun give(world: World, minds: Minds, exact: Boolean = false) {
         val cover = world.cover.map { it.shape }
         for ((id, duty) in duties) {
             val foe = requireNotNull(world.foe(id)) { "Foe $id has a duty but is not in the world" }
             val mind = minds.own(foe)
             val stops = duty.stops.map { stop -> requireNotNull(places.find { it.id == stop }) { "There is no place $stop" }.pos }
             // A man on his beat only passes by.
-            val taken = world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
+            val taken = if (exact && (duty is Duty.Post || duty is Duty.Sleep)) emptyList()
+            else world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
             mind.duty = duty
             mind.route = requireNotNull(duty.route(id, foe.pos, stops, world.size, cover, taken)) { "Foe $id finds no free ground for his duty" }
             mind.facing = when (duty) {
@@ -238,5 +240,5 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
     }
 }
 
-/** Relieves men in a world that runs already. */
-internal fun World.assign(roster: Roster) = roster.give(this, Minds.own(this))
+/** Relieves men in a world that runs already, as a mission does when it gives them new orders. A post or a bed is exactly where it says. */
+fun World.assign(roster: Roster) = roster.give(this, Minds.own(this), exact = true)

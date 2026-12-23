@@ -2,14 +2,15 @@ package app.sherdil.save
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class ProfileTest {
-    private val profile = Profile(Language.HINDI, setOf(Claim(attempt = 2, "step 3"), Claim(attempt = 1, "step 3")))
+    private val profile = Profile(Language.HINDI, setOf(Claim(attempt = 2, "step 3"), Claim(attempt = 1, "step 3")), izzat = 64, counted = setOf(1, 5_000_000_007))
 
     @Test
-    fun `Profile · language and claimed results come back from the file`() = assertEquals(profile, Profile.read(profile.write()))
+    fun `Profile · language, claimed results and izzat come back from the file`() = assertEquals(profile, Profile.read(profile.write()))
 
     @Test
     fun `Profile · a damaged or newer profile is not read, and neither is a checkpoint`() {
@@ -24,6 +25,15 @@ class ProfileTest {
     fun `Profile · an attempt number above 32 bits comes back whole`() {
         val profile = Profile(Language.ENGLISH, setOf(Claim(attempt = 5_000_000_007, "step 3")))
         assertEquals(profile, Profile.read(profile.write()))
+    }
+
+    @Test
+    fun `Profile · izzat outside its range is refused`() {
+        for (izzat in listOf(-1, 101)) assertFailsWith<IllegalArgumentException> { Profile(izzat = izzat) }
+        val bytes = Profile(izzat = 64).write()
+        val at = bytes.size - Int.SIZE_BYTES * 3
+        assertEquals(64, bytes.intAt(at))
+        assertNull(Profile.read(bytes.withInt(at, 101).resealed()))
     }
 
     @Test

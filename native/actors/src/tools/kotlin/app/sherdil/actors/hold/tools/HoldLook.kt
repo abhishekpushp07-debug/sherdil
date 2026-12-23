@@ -24,6 +24,7 @@ import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.tools.BODY
 import app.sherdil.actors.rig.tools.Camera
 import app.sherdil.actors.rig.tools.Cell
+import app.sherdil.actors.rig.tools.SOLDIER
 import app.sherdil.actors.rig.tools.draw
 import app.sherdil.actors.rig.tools.posed
 import app.sherdil.actors.rig.tools.sheet
@@ -90,6 +91,43 @@ class Misses(weapon: Weapon, hold: Hold) {
 
     override fun toString() = "butt %.1f mm, right %.1f mm %.0f°, left %.1f mm %.0f°, eye %.1f mm, %.2f m behind, nose %.0f° down and %.0f° aside"
         .format(buttMm, rightMm, rightDegrees, leftMm, leftDegrees, eyeMm, relief, faceDown, faceAside)
+}
+
+/** In degrees. */
+fun noseBelowAim(hold: Hold, pitch: Double) = pitch - Math.toDegrees(asin((solve(hold.pose)[Bone.HEAD].turn * Vec3.FORWARD).y))
+
+/** Where the player's camera stands (N029.01), when the man has turned this far from the way it looks. */
+fun playerEye(turned: Double) = turnY(turned) * Vec3(0.0, 4.65, 10.1)
+
+/** The share of the face turned to [eye], from brow to chin, that the stock or the receiver covers. */
+fun faceHidden(hold: Hold, weapon: Weapon, eye: Vec3): Double {
+    val head = hold.pose.frame(Bone.HEAD)
+    val eyes = Socket.EYES.local.at
+    val face = facesOf(hold.pose, setOf(Bone.HEAD)).filter {
+        val at = head.inverse() * it.middle.at - eyes
+        at.y in -0.12..0.04 && at.z < 0.06 && (it.middle.out dot (eye - it.middle.at)) > 0
+    }
+    val sockets = SOCKETS.getValue(weapon)
+    val gun = hold.gun
+    val butt = sockets.butt ?: return 0.0
+    val bore = sockets.muzzle.y
+    // The same boxes as blockGun draws: the stock from the butt to the receiver, and the receiver.
+    val stock = Frame(gun * ((butt + Vec3(0.0, bore - 0.015, 0.05)) * 0.5), gun.turn * Quat.aligning(Vec3.FORWARD, Vec3.UP, Vec3(0.0, bore - 0.015, 0.05) - butt, Vec3.UP))
+    val boxes = listOf(stock to Vec3(0.0175, 0.025, (Vec3(0.0, bore - 0.015, 0.05) - butt).length / 2),
+        gun * Frame(Vec3(0.0, bore - 0.01, -0.065)) to Vec3(0.02, 0.03, 0.115))
+    fun covered(p: Vec3) = boxes.any { (box, half) -> crosses(box.inverse() * p, box.inverse() * eye, half) }
+    return face.filter { covered(it.middle.at) }.sumOf { it.area } / face.sumOf { it.area }
+}
+
+/** Whether the line from a to b meets a box around zero. */
+private fun crosses(a: Vec3, b: Vec3, half: Vec3): Boolean {
+    var (enter, leave) = 0.0 to 1.0
+    for ((from, to, size) in listOf(Triple(a.x, b.x, half.x), Triple(a.y, b.y, half.y), Triple(a.z, b.z, half.z))) {
+        val (p, q) = listOf((-size - from) / (to - from), (size - from) / (to - from)).sorted()
+        enter = maxOf(enter, p)
+        leave = minOf(leave, q)
+    }
+    return enter < leave
 }
 
 /** The gun's aim without its lean to the side. */
@@ -177,6 +215,34 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
             val at = solve(hold.pose)[Socket.SHOULDER_POCKET].at + Vec3(0.0, 0.06, -0.05)
             listOf(0.0, 40.0, 90.0, 140.0, 200.0, 290.0).map { Cell("$it", draw(items, Camera.around(at, it, 0.6), 260, 300)) }
         })
+    },
+    "gloves" to {
+        for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
+            println("M crouch %.0f %3.0f° up: %s".format(crouch, pitch, Gloves(pistol(stand(crouch), crouch, pitch, AHEAD))))
+        }
+    },
+    // How far his nose points below the aim while the stock comes up.
+    "nose" to {
+        for (weapon in listOf(Weapon.INSAS, Weapon.SHOTGUN)) for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-20.0, 0.0, 20.0)) {
+            val down = listOf(0.0, 0.25, 0.5, 0.75, 1.0).map { raised -> "%.0f".format(noseBelowAim(shoulder(weapon, stand(crouch), crouch, pitch, AHEAD, raised), pitch)) }
+            println("M $weapon crouch $crouch aim $pitch: nose below the aim $down")
+        }
+    },
+    // The player's own camera (N029.01), ten metres behind him, enlarged. Each column turns him farther away from the way it looks.
+    "player" to {
+        sheet("hold-player", 6, listOf(Weapon.INSAS to 1.0, Weapon.SHOTGUN to 1.0, Weapon.INSAS to 0.0).flatMap { (weapon, raised) ->
+            val hold = shoulder(weapon, stand(), 0.0, 0.0, AHEAD, raised)
+            val items = SOLDIER.posed(hold.pose) + blockGun(weapon, hold.gun)
+            val eyes = solve(hold.pose)[Socket.EYES].at
+            listOf(0.0, 45.0, 90.0, 135.0, 180.0, 270.0).map { turned ->
+                Cell("$weapon turned %.0f°".format(turned), draw(items, Camera(playerEye(turned), eyes - Vec3(0.0, 0.1, 0.0), 0.75), 300, 300))
+            }
+        })
+        for (weapon in SHOULDERED) {
+            val hold = shoulder(weapon, stand(), 0.0, 0.0, AHEAD)
+fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToString { "%.0f%%".format(100 * faceHidden(hold, weapon, eye(it))) }
+            println("M $weapon hides of his face, turned 45, 90, 135 and 180: ${hidden(::playerEye)}, and seen level ${hidden { turnY(it) * Vec3(0.0, 1.5, 10.1) }}")
+        }
     },
     "cost" to {
         val legs = stand()

@@ -130,7 +130,7 @@ data class EdgeShade(val top: Double, val right: Double, val bottom: Double, val
 /** The edge towards the shooter darkens most. Strength and bearing are those of Suppressed, and age is the seconds since then. */
 fun edgeShade(strength: Double, bearing: Double, age: Double): EdgeShade {
     val dark = strength.coerceIn(0.0, 1.0) * fade(age)
-    val side = Math.floorMod(StrictMath.round(bearing / (PI / 2)), 4)
+    val side = StrictMath.round(bearing / (PI / 2)).mod(4)
     fun shade(edge: Int) = dark * if (edge == side) 0.6 else 0.2
     return EdgeShade(top = shade(0), right = shade(1), bottom = shade(2), left = shade(3))
 }
