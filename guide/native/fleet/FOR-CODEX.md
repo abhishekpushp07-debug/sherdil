@@ -13,7 +13,7 @@ Collected by the Claude lead from all machines. Every line comes from a test, a 
 ## What the player must be able to read (N029, N032)
 
 - A man 20 to 30 m away is about 45 pixels high in the player's view of N029.01 on a 720 pixel screen. A warning that only his body shows is lost there. The warning needs its own sign at the man.
-- **The edge marker of N032.13 decides whether a fight is fair.** In 179 of 238 runs with a hit from the side, no other warning came first. It must appear the moment a man off screen starts to aim, with a sound from that side.
+- **The edge marker of N032.13 decides whether a fight is fair.** In 179 of 238 runs with a hit from the side, no other warning came first. It must appear the moment a man off screen starts to aim and the soldier has him in sight (`foe.id in world.visible`), with a sound from that side. **A man out of his sight, behind a wall or firing blind, gets the sound and no mark** (decision 86): a player who ducked at every warning on the map won 34 of 100 fights on Jawan, one who heeded only men he sees won 58. A mark once shown stays until the act happens or is taken back, also while the soldier is ducked.
 - The data for that marker is there. `Tell(who, act, at, seconds)` comes for every warning, on screen or not: start the sound from it. `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?` and survives a save: draw the mark while it is there and the man is hostile, at his present place and not at `Tell.at`. `Acted` says that the act happens; a mark that ends without it was taken back.
 - **A man the soldier cannot see must never be drawn (N029.21).** Fair entries depend on it: from the camera's height 52 % of the places where men enter random maps would be visible.
 - `soldier.holding` says why his gun is silent: a civilian or a prisoner in the line, and soon darkness. Without a sign for it the silence looks like a fault.
@@ -37,7 +37,7 @@ Without this the player only reads that there is no room, and never that a missi
 
 ## Small things the host calls or draws
 
-- **Warning mark.** `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?`, null when no warning runs, and it is saved. Draw the mark while `foe.hostile && pending != null`.
+- **Warning mark.** `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?`, null when no warning runs, and it is saved. Draw the mark while `foe.hostile && pending != null`, from the first tick on which `foe.id in world.visible` too.
 - **Camera push (decision 74).** 0.15 to 0.2 degrees up for each of the soldier's rounds, back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off. The numbers of `native/watch` (never more than 0.18 degrees, back 4 ticks after the last shot) pass our judge, who hardly feels them in pictures. If it is too weak on a phone, make it larger and keep the 4 ticks.
 - **After a won night (N034).** Call `ProfileStore.win` once, when the result screen appears, and again if it throws. Call `ProfileStore.begin` only for a new attempt and `ProfileStore.resume` when he goes on with a save. Show totals from `profile.claimed`.
 - **Save, resume, retry.** The order of the calls stands in the last section of `guide/native/evidence/Claude/N044.md`.
