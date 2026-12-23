@@ -144,14 +144,22 @@ class Grid private constructor(
 
     /** The cells a man at this place can step to, his own and the eight round it. None if no man can stand there. */
     internal fun cellsAround(at: Vec2): List<Int> {
-        if (!clear(at, at)) return emptyList()
-        val middle = cellAt(at)
+        if (!onMap(at)) return emptyList()
         val near = pieces.filter { it.isNear(at) }
-        return buildList {
-            for (row in middle / columns - 1..middle / columns + 1) for (column in middle % columns - 1..middle % columns + 1) {
-                val cell = row * columns + column
-                if (isOpen(column, row) && near.none { it.touches(at, centre(cell)) }) add(cell)
-            }
+        return if (near.any { it.touches(at, at) }) emptyList() else cellsAround(at) { to -> near.none { it.touches(at, to) } }
+    }
+
+    /** The cells into which a man can step who stands a little inside cover. The engine can leave one there in a tight corner. */
+    internal fun cellsOut(at: Vec2): List<Int> {
+        val (inside, beside) = pieces.filter { it.isNear(at) }.partition { it.touches(at, at) }
+        return cellsAround(at) { to -> beside.none { it.touches(at, to) } && inside.none { it.isCrossed(at, to) } }
+    }
+
+    private inline fun cellsAround(at: Vec2, isFree: (Vec2) -> Boolean): List<Int> = buildList {
+        val middle = cellAt(at)
+        for (row in middle / columns - 1..middle / columns + 1) for (column in middle % columns - 1..middle % columns + 1) {
+            val cell = row * columns + column
+            if (isOpen(column, row) && isFree(centre(cell))) add(cell)
         }
     }
 
@@ -193,6 +201,9 @@ internal class Piece(cover: Cover) {
                 gap(Vec2(left, bottom), from, to) < ROOM || gap(Vec2(right, bottom), from, to) < ROOM
         }
     }
+
+    /** Whether the line itself, without a body, runs into the piece. */
+    fun isCrossed(from: Vec2, to: Vec2) = crossing(from, to, shape) != null
 
     private fun gapToBox(at: Vec2) = distance(at, Vec2(at.x.coerceIn(left, right), at.y.coerceIn(top, bottom)))
 }
