@@ -8,6 +8,13 @@ import app.sherdil.actors.hold.Recent
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.hold.hold
 import app.sherdil.actors.hold.pistol
+import app.sherdil.actors.rig.tools.at
+import app.sherdil.actors.rig.tools.block
+import app.sherdil.actors.rig.foot
+import app.sherdil.actors.rig.shin
+import app.sherdil.actors.rig.thigh
+import app.sherdil.actors.rig.bend
+import app.sherdil.actors.hold.prone
 import app.sherdil.actors.hold.pouch
 import app.sherdil.actors.hold.shoulder
 import app.sherdil.actors.hold.with
@@ -55,6 +62,23 @@ fun stand(crouch: Double = 0.0, hips: Double = 20.0): Pose = AT_EASE.copy().appl
     plantFoot(Side.LEFT, Frame(Vec3(-0.12, 0.0, -0.16 - 0.10 * crouch)))
     plantFoot(Side.RIGHT, Frame(Vec3(0.13, 0.10 * crouch, 0.14 + 0.12 * crouch), turnY(-40.0) * turnX(-45.0 * crouch)))
 }
+
+/**
+ * A man on his belly on ground that rises by so many degrees ahead of him, until N019 has a pose for it. His hips are 12 cm
+ * over the ground and his legs lie straight behind him, a little apart, with the toes out.
+ */
+fun lying(slope: Double = 0.0): Pose = AT_EASE.copy().apply {
+    this[Bone.PELVIS] = turnX(slope - 90.0)
+    pelvis = turnX(slope) * Vec3(0.0, 0.125, 0.45) - Bone.PELVIS.rest
+    for (side in Side.entries) {
+        bend(thigh(side), aside = 14.0, twist = -35.0)
+        bend(shin(side), flex = 3.0)
+        bend(foot(side), flex = -45.0, twist = -15.0)
+    }
+}
+
+/** How high a point is over that ground, in metres. */
+fun over(slope: Double, at: Vec3) = (turnX(-slope) * at).y
 
 /** Hips square to the model, turned either way, and tilted a little to each side as in a step. */
 val HIPS = listOf(-60.0, 0.0, 20.0, 60.0).map { stand(hips = it) } +
@@ -330,6 +354,23 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
             println("M %-8s crouch %.0f right %.1f mm %.0f°, left %.1f mm %.0f°, eye %.1f mm, nose %.0f° down and %.0f° aside, elbows %.0f° and %.0f°".format(weapon, crouch,
                 all.maxOf { it.rightMm }, all.maxOf { it.rightDegrees }, all.maxOf { it.leftMm }, all.maxOf { it.leftDegrees },
                 all.maxOf { it.eyeMm }, all.maxOf { it.faceDown }, all.maxOf { it.faceAside }, all.maxOf { it.rightElbow }, all.maxOf { it.leftElbow }))
+        }
+    },
+    "prone" to {
+        val cells = listOf(-10.0, 0.0, 10.0).flatMap { slope ->
+            val hold = prone(Weapon.INSAS, lying(slope), 0.0)
+            val items = listOf(BODY.posed(hold.pose), block(Vec3(0.0, -0.05, 0.0), Vec3(1.6, 0.1, 3.4), Vec3(0.16, 0.15, 0.12)).at(Frame(Vec3.ZERO, turnX(slope)))) + blockGun(Weapon.INSAS, hold.gun)
+            val at = Vec3(0.0, 0.25, 0.1)
+            listOf(Camera.around(at, 90.0, 2.4), Camera.around(at, 270.0, 1.2), Camera.around(at + Vec3(0.0, 0.0, -0.3), 25.0, 1.1), Camera.around(at, 180.0, 1.4, above = 25.0)).map { Cell("slope %.0f°".format(slope), draw(items, it, 440, 330)) }
+        }
+        sheet("hold-prone", 4, cells)
+    },
+    "prone table" to {
+        for (weapon in SHOULDERED) for (slope in listOf(-10.0, 0.0, 10.0)) {
+            val hold = prone(weapon, lying(slope), 0.0)
+            val man = solve(hold.pose)
+            println("M %-8s slope %3.0f: palms %s %s, eye %.1f mm, nose %.0f° down %.0f° aside, muzzle %.2f, eye %.2f, elbows %.2f and %.2f m up".format(weapon, slope, hold.right, hold.left,
+                Misses(weapon, hold).eyeMm, Misses(weapon, hold).faceDown, Misses(weapon, hold).faceAside, over(slope, hold.gun * SOCKETS.getValue(weapon).muzzle), over(slope, man[Bone.HEAD] * AIMING_EYE), over(slope, man[Bone.FOREARM_R].at), over(slope, man[Bone.FOREARM_L].at)))
         }
     },
     "stand" to { turntable("hold-stand", Weapon.INSAS, shoulder(Weapon.INSAS, stand(), 0.0, 0.0, AHEAD)) },
