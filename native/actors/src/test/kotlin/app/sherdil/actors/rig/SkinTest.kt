@@ -22,7 +22,8 @@ class SkinTest {
     private val slices = Side.entries.flatMap { side ->
         fun limb(bone: Bone, end: Bone, radius: Double, slack: Double) = Slice(bone.name, bone, bind[bone].at, bind[end].at, radius, slack)
         listOf(
-            limb(upperArm(side), forearm(side), 0.10, 0.015), limb(forearm(side), hand(side), 0.09, 0.015),
+            // Just wide enough for the sleeve: the ribs begin 10 cm from this bone.
+            limb(upperArm(side), forearm(side), 0.088, 0.015), limb(forearm(side), hand(side), 0.09, 0.015),
             limb(thigh(side), shin(side), 0.13, 0.02), limb(shin(side), foot(side), 0.12, 0.02),
         ) + Digit.entries.map {
             // The root of the thumb is buried in the palm.

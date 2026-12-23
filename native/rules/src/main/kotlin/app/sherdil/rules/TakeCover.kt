@@ -301,14 +301,14 @@ internal fun blindShooter(world: World): Soldier? {
     return standing(world, shelter, bestSide(world, shelter))
 }
 
-/** The stand-in and the man he would fire this weapon at. Null when nobody can be shot at this way. */
-internal fun blindAim(world: World, weapon: Weapon, bloom: Double = 0.0): Pair<Soldier, Foe>? {
+/** The stand-in and the man he would fire this gun at. Null when nobody can be shot at this way. */
+internal fun blindAim(world: World, gun: Gun, bloom: Double = 0.0): Pair<Soldier, Foe>? {
     val soldier = world.soldier
     if (world.controls.holdFire || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
     val risen = blindShooter(world) ?: return null
     fun chance(foe: Foe) =
-        if (!foe.hostile || distance(risen.pos, foe.pos) > sightLimit(world, weapon, foe.pos) || !canSee(world, risen, foe)) 0.0
-        else hitChance(world, risen, foe, weapon, bloom, soldier.gait)
+        if (!foe.hostile || distance(risen.pos, foe.pos) > sightLimit(world, gun.weapon, foe.pos) || !canSee(world, risen, foe)) 0.0
+        else hitChance(world, risen, foe, gun.weapon, bloom, soldier.gait, gun.range)
 
     var target = soldier.shelter?.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
     if (target == null) {
@@ -321,7 +321,7 @@ internal fun blindAim(world: World, weapon: Weapon, bloom: Double = 0.0): Pair<S
         }
     }
     // The gun asks for the same standing chance as ever. Only the rounds go wide.
-    if (target == null || aimChance(world, risen, target, weapon, bloom, soldier.gait) < weapon.fireAt) return null
+    if (target == null || aimChance(world, risen, target, gun.weapon, bloom, soldier.gait, gun.range) < gun.weapon.fireAt) return null
     return risen to target
 }
 
@@ -329,8 +329,8 @@ internal fun blindAim(world: World, weapon: Weapon, bloom: Double = 0.0): Pair<S
 internal fun blindFire(world: World, gun: Gun): Boolean {
     val soldier = world.soldier
     if (gun.rounds <= 0) return false
-    val (risen, target) = blindAim(world, gun.weapon, gun.bloom) ?: return false
-    fireOn(world, gun, risen, target, hitChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait) * BLIND)
+    val (risen, target) = blindAim(world, gun, gun.bloom) ?: return false
+    fireOn(world, gun, risen, target, hitChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait, gun.range) * BLIND)
     return true
 }
 
