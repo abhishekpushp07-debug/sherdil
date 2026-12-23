@@ -37,7 +37,8 @@ class NightFaultsTest {
         leadsToDevice()
         repeat(ticks(60) + 6400) {
             attempt.wait(1)
-            attempt.world.foes.forEach { it.hp = 0.0 }
+            // One of them still attacks, or the post would be safe.
+            for (foe in attempt.world.foes) if (foe.id != ChowkiId.SCOUT) foe.hp = 0.0
         }
         assertEquals("chowki7_defend", attempt.view().step?.id)
         assertEquals(0, attempt.view().secondsLeft)

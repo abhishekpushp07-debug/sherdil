@@ -190,8 +190,8 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * min(MISS_NEAR, distance(from, to) / 2)
     }
     val path = bulletPath(world, shooter, target, weapon.penetration, end)
-    // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
-    if (!wide) for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
+    // Cover takes the whole round, wide or not and however far it flew. The path is already known, so even the round that breaks it is slowed.
+    for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     if (wide || path.blocked) {
         val at = path.stoppedAt?.let { between(from, end, it) } ?: end
         world.events += Event.Miss(shooter.id, weapon, target.id, at)

@@ -108,8 +108,8 @@ class WildTest {
     fun `Play · with all he can wear, carry and hide behind, every tick can be saved and a reopened run stays the same`() {
         val records = Records(RULES, { Place(yard) })
         val seen = sortedSetOf<String>()
-        // He leans out from behind high cover only in the last of these runs.
-        for (seed in (1L..16) + 29L) {
+        // In the last two he heals himself and leans out from behind high cover, which few runs show.
+        for (seed in (1L..16) + 28L + 29L) {
             val pilot = wild(seed)
             val live = yard.world(seed, Options(Difficulty.entries[(seed % 3).toInt()], autoReload = seed % 2 == 0L, autoSidearm = seed % 3 == 0L))
             var resumed = live.copy()

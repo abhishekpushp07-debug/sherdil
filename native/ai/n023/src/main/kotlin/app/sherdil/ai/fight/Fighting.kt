@@ -303,9 +303,7 @@ class Fighting internal constructor() : Part {
         val old = grid ?: Grid(world)
         grid = old
         if (old.matches(world)) return
-        val now = old.changed(world.cover)
-        grid = now
-        if (now.renamed) owed += now.cells / CELLS_PER_NODE
+        grid = old.changed(world.cover, onRenamed = { owed += old.cells / CELLS_PER_NODE })
         changed = world.tick
         val blocked = old.lacks(world)
         for (fighter in fighters.values) if (blocked || fighter.route.stuck) {

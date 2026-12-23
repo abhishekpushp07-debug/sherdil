@@ -28,18 +28,31 @@ enum class Phrase(val key: String, val speaker: Speaker, val line: Line, val tic
 /** What Sargana says. */
 val MESSAGE = Phrase.entries.filter { it.speaker == Speaker.SARGANA }
 
+private const val HEARD = "n043.heard"
+
 /**
  * Plays the message on the radio he carries. It only reads the night, so the enemy never hears it.
- * Call [step] after every tick of the attempt. After a win the [Ending] takes over. Save [heard] with the game and give it back as saved.
+ * Call [step] after every tick of the attempt. After a win the [Ending] takes over.
  */
-class RadioMessage(internal val attempt: Attempt, saved: Int? = null) {
-    /** How many phrases he has heard to the end. Without a saved number, a radio he carries already has said all it can by now. */
-    var heard = saved?.coerceIn(0, Phrase.entries.size) ?: when {
-        attempt.world.status == Status.WON -> Phrase.entries.size
-        Night.of(attempt.world).radioHeld -> MESSAGE.size
-        else -> 0
+class RadioMessage(internal val attempt: Attempt) {
+    private val notes = attempt.sitting.notes
+
+    /** How many phrases he has heard to the end. It is saved with the attempt and kept through a retry. */
+    var heard: Int
+        get() = notes.getValue(HEARD)
+        private set(value) {
+            notes[HEARD] = value
+        }
+
+    init {
+        // It is written at once, because the night is saved on the very tick he takes the radio.
+        // Without a number, a radio he carries already has said all it can by now.
+        heard = notes[HEARD]?.coerceIn(0, Phrase.entries.size) ?: when {
+            attempt.world.status == Status.WON -> Phrase.entries.size
+            Night.of(attempt.world).radioHeld -> MESSAGE.size
+            else -> 0
+        }
     }
-        private set
 
     /** What the voice says and the screen shows now. */
     var phrase: Phrase? = null

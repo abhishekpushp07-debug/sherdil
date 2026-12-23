@@ -238,7 +238,7 @@ class BreakOrdersTest {
     }
 
     @Test
-    fun `Break · when the post is safe the men at the hut and the men still on their way stay where they are`() {
+    fun `Break · when the post is safe the men at the hut and the men still on their way all turn back, and none comes near it again`() {
         val raid = Raid()
         raid.play(ticks(75))
         raid.night.pressure = raid.world.tick - ticks(210)
@@ -247,8 +247,8 @@ class BreakOrdersTest {
         val places = raid.world.foes.associate { it.id to it.pos }
         assertTrue(raid.world.foes.any { raid.night.isAtHut(it.pos) } && raid.world.foes.any { !raid.night.isAtHut(it.pos) })
         raid.play(ticks(30)) { assertFalse(raid.night.orders.isNotEmpty()) }
-        for (foe in raid.world.foes) assertTrue(distance(places.getValue(foe.id), foe.pos) < 1.0, "Man ${foe.id} went from ${places[foe.id]} to ${foe.pos}")
-        assertEquals(0, raid.night.hutLoss)
+        for (foe in raid.world.foes) assertTrue(distance(places.getValue(foe.id), foe.pos) > 20.0, "Man ${foe.id} went from ${places[foe.id]} to ${foe.pos}")
+        assertTrue(raid.world.foes.none { raid.night.isAround(it.pos) })
     }
 
     @Test

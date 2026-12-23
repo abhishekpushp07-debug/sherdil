@@ -10,8 +10,10 @@ import app.sherdil.rules.length
 import app.sherdil.rules.minus
 
 /** Plays the real map through the same door as the game: one Input a tick. By itself nobody attacks him, because most cases are about the mission. */
-internal class Played(seed: Long = 7, rules: Rules = Rules.BASE, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN) {
-    val attempt = Attempt(chowki7(), rules, seed, options, slot = slot)
+internal class Played(val attempt: Attempt) {
+    constructor(seed: Long = 7, rules: Rules = Rules.BASE, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN) :
+        this(Attempt(chowki7(), rules, seed, options, slot = slot))
+
     val world get() = attempt.world
     val night get() = Night.of(world)
     val man get() = world.soldier

@@ -5,6 +5,7 @@ import app.sherdil.actors.hold.hips
 import app.sherdil.actors.hold.hold
 import app.sherdil.actors.hold.smooth
 import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Side
@@ -15,6 +16,8 @@ import app.sherdil.actors.rig.mix
 import app.sherdil.actors.rig.reachAnkle
 import app.sherdil.actors.rig.shin
 import app.sherdil.actors.rig.thigh
+import app.sherdil.actors.rig.toe
+import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.walk.Habits
 import app.sherdil.actors.walk.Moment
@@ -94,6 +97,16 @@ private const val PIVOT = 20.0
 
 /** The same for a man on his belly, whose boots lie on the ground. He turns the rest of the way as a whole. */
 private const val LYING_PIVOT = 12.0
+
+/** The most that stiff ankles keep the hips above where they would sink, in metres for every degree they lack. A heel does the rest. */
+private const val HIGHER = 0.006
+private const val HEEL_ROUNDS = 4
+
+/** An ankle this little past its limit is whole, in degrees. */
+private const val FITS = 0.02
+
+/** A boot this far up carries nothing, in metres. */
+private const val IN_THE_AIR = 0.035
 
 /** A standing man's eyes, for a target of which only the place is known. */
 private val STANDING = Stance.STAND.row.eyes
@@ -242,7 +255,7 @@ internal class Living(private val id: Long, seed: Long) {
             val toModel = placement.frame.turn.inverse()
             Give(it, 1 - (1 - low) * (1 - 0.4 * lead), toModel * aim, toModel, flat)
         }
-        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also {
+        val weapon = weapon ?: return FoeMoment(moment.moved(0.0, give, 0.0, footing.at(fraction).coerceIn(0.0, 1.0)).also {
             if (jolt != null) it.twist(jolt.twist * mix(1.0, LYING_TURNS, flat))
             give?.nod(it)
         }, placement, null)
@@ -255,7 +268,7 @@ internal class Living(private val id: Long, seed: Long) {
         val sink = SINK_IN * lead * (1 - low) * (1 - flat) * firm
         // On his belly he cannot turn in the back, so what is left goes to his hips.
         val pivot = mix(over.coerceIn(-PIVOT, PIVOT) * lift * firm, bearing.coerceIn(-LYING_PIVOT, LYING_PIVOT), flat)
-        val legs = moment.pose.moved(pivot, give, sink)
+        val legs = moment.moved(pivot, give, sink, firm)
         // A tilt turns his hips a little too, and the gun must not follow that.
         val round = short(Math.toDegrees(placement.heading) + legs.hips, point).turnedBack()
         val reach = round.coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
@@ -287,23 +300,61 @@ private fun short(from: Double, to: Double) = Math.IEEEremainder(to - from, 360.
  */
 private fun Double.turnedBack() = if (abs(this) <= BEHIND) this else this * (1 - smooth((abs(this) - BEHIND) / (180 - BEHIND)))
 
-/** The same feet under hips that are turned clockwise by so many degrees and give way to a jolt. */
-private fun Pose.moved(degrees: Double, give: Give?, sink: Double = 0.0): Pose {
-    if (abs(degrees) < 1e-6 && give == null && sink < 1e-6) return this
-    val legs = copy()
-    val turn = turnY(-degrees)
-    val feet = Side.entries.map { frame(foot(it)) }
+/**
+ * The same feet under hips that are turned clockwise by so many degrees, sink and give way to a jolt. Every man stands in his own way, so
+ * his ankles decide how low he comes: the hips stay as high as the shin needs that leans furthest over its boot, and what is still
+ * missing the heel gives. [firm] is 0 for a man who walks, because his ankles change with every step and would shake him. There, and in
+ * the air, a boot that cannot follow bends with the shin.
+ */
+private fun Moment.moved(degrees: Double, give: Give?, sink: Double, firm: Double): Pose {
+    if (abs(degrees) < 1e-6 && give == null && sink < 1e-6) return pose
+    val legs = pose.copy()
+    val feet = Side.entries.map { pose.frame(foot(it)) }
     val poles = Side.entries.map { side ->
-        val hip = frame(thigh(side)).at
-        turnY(-degrees / 2) * (frame(shin(side)).at - (hip + feet[side.ordinal].at) * 0.5)
+        val hip = pose.frame(thigh(side)).at
+        turnY(-degrees / 2) * (pose.frame(shin(side)).at - (hip + feet[side.ordinal].at) * 0.5)
     }
-    legs[Bone.PELVIS] = (give?.tilt ?: Quat.IDENTITY) * turn * this[Bone.PELVIS]
-    legs.pelvis = pelvis + (give?.push ?: Vec3.ZERO) - Vec3.UP * sink
-    for (side in Side.entries) {
+    legs[Bone.PELVIS] = (give?.tilt ?: Quat.IDENTITY) * turnY(-degrees) * pose[Bone.PELVIS]
+    val low = pose.pelvis + (give?.push ?: Vec3.ZERO) - Vec3.UP * sink
+    /** Puts a leg under hips this much higher. Returns by how many degrees its ankle would have to bend past its limit. */
+    fun past(side: Side, higher: Double): Double {
+        legs.pelvis = low + Vec3.UP * higher
         val was = feet[side.ordinal]
         legs.reachAnkle(side, was.at, poles[side.ordinal])
-        legs[foot(side)] = legs.frame(shin(side)).turn.inverse() * was.turn
+        val asked = legs.frame(shin(side)).turn.inverse() * was.turn
+        legs[foot(side)] = asked
         legs.clamp(foot(side))
+        return asked.degreesTo(legs[foot(side)])
     }
+    val over = Side.entries.map { past(it, 0.0) }
+    if (firm <= 0 || over.all { it < FITS }) return legs
+    val balls = Side.entries.map { (feet[it.ordinal] * toe(it).offset).y }
+    val stands = Side.entries.map { if (loaded(it).isNotEmpty()) firm else firm * (1 - smooth(((balls[it.ordinal] - balls.min()) / IN_THE_AIR).coerceAtMost(1.0))) }
+    val higher = Side.entries.maxOf { side ->
+        var least = 0.0
+        var most = over[side.ordinal] * HIGHER
+        if (over[side.ordinal] >= FITS && past(side, most) < FITS) repeat(8) {
+            val middle = (least + most) / 2
+            if (past(side, middle) < FITS) most = middle else least = middle
+        }
+        most * stands[side.ordinal]
+    }
+    for (side in Side.entries) if (past(side, higher) >= FITS) legs.raiseHeel(side, feet[side.ordinal], pose[toe(side)], poles[side.ordinal], stands[side.ordinal])
     return legs
+}
+
+/** Lifts the heel as far as an ankle needs that is at its end. The toes stay where they stand. */
+private fun Pose.raiseHeel(side: Side, was: Frame, toes: Quat, pole: Vec3, firm: Double) {
+    val ball = was * toe(side).offset
+    var heel = 0.0
+    repeat(HEEL_ROUNDS) {
+        val boot = was.turn * turnX(-heel)
+        reachAnkle(side, ball - boot * toe(side).offset, pole)
+        val asked = frame(shin(side)).turn.inverse() * boot
+        this[foot(side)] = asked
+        clamp(foot(side))
+        this[toe(side)] = boot.inverse() * was.turn * toes
+        heel += asked.degreesTo(this[foot(side)]) * firm
+    }
+    clamp(toe(side))
 }

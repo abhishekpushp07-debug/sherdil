@@ -3,6 +3,7 @@ package app.sherdil.firstnight
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.n026.breakOff
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
@@ -61,10 +62,32 @@ internal fun Night.attack(world: World) {
     if (hutHealth <= 0.0) {
         world.status = Status.LOST
         world.events += NightEvent.HutBurnt
-    } else if (since >= ticks(defend.seconds) && ready) {
-        postHeld = true
-        givenOrders.clear()
+    } else if (since >= ticks(defend.seconds)) {
+        // An open mark keeps the post in danger only as long as somebody still attacks.
+        if (ready || defend.probes.none { probe -> probe.men.any { stillAttacks(world, it.id) } }) {
+            postHeld = true
+            givenOrders.clear()
+        } else if (since == ticks(defend.seconds)) world.events += NightEvent.MarkOpen
     }
+}
+
+/** He has come, and has not fallen, given up or run away. */
+private fun stillAttacks(world: World, id: Long): Boolean {
+    val foe = world.foe(id) ?: return false
+    return foe.hp > 0.0 && foe.hostile && !Minds.of(world)[foe].out
+}
+
+/**
+ * The post is safe, so the groups turn back the way they came. Whoever is in a fight with the soldier, or has just lost
+ * sight of him, first ends that.
+ */
+internal fun Night.callOff(world: World) {
+    val leaving = defend.probes.flatMap { it.men }.filter { man ->
+        stillAttacks(world, man.id) && Minds.of(world)[world.foe(man.id)!!].state.let { it !is State.Combat && it !is State.Lost }
+    }
+    if (leaving.isEmpty()) return
+    for (man in leaving) breakOff(world, world.foe(man.id)!!, man.pos)
+    world.events += NightEvent.BrokeOff(leaving.map { it.id })
 }
 
 /** The light goes and the fence falls on the same tick. Someone may have broken the fence before. */
@@ -77,11 +100,11 @@ private fun Night.burnOut(world: World) {
 /** What is left of the light, which everyone sees by. */
 internal fun Night.flareTicks(world: World) = if (pressure == null) 0 else world.ticksLeft(pressure, FLARE_TICKS)
 
-/** The armed men of the west group in the flare. The map shows them even where he cannot see them himself. */
+/** The armed men of the west group in the flare who do not run away. The map shows them even where he cannot see them himself. */
 fun shownByFlare(world: World): List<Long> = with(Night.of(world)) {
     if (flareTicks(world) == 0) return emptyList()
     val west = defend.probes.first { probe -> probe.men.any { it.id == collect.scout } }.men.map { it.id }
-    world.foes.filter { it.id in west && it.hostile && it.pos in defend.flare }.map { it.id }
+    world.foes.filter { it.id in west && it.hostile && !it.leaving && it.pos in defend.flare }.map { it.id }
 }
 
 /**
@@ -137,8 +160,7 @@ internal fun Night.postOf(probe: Probe, index: Int, isBurner: Boolean, goal: Vec
  * away the next one moves up. A man who takes up arms again later finds his place taken and stands guard.
  */
 private fun Night.burners(world: World, probe: Probe): List<Long> {
-    val minds = Minds.of(world)
-    val able = probe.men.map { it.id }.filter { id -> world.foe(id).let { it != null && it.hp > 0.0 && it.hostile && !minds[it].out } }
+    val able = probe.men.map { it.id }.filter { stillAttacks(world, it) }
     return able.sortedByDescending { id -> orders[id]?.let(::isAtHut) ?: false }.take(BURNERS)
 }
 

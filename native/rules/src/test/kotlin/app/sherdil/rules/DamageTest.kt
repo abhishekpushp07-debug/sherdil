@@ -1080,4 +1080,71 @@ class DamageTest {
         applyHit(other, shot)
         assertEquals(100.0, other.soldier.lowestHp, "Somebody else's wound is not his")
     }
+
+    @Test
+    fun `Damage · a blade and a blast wear down whatever they meet`() {
+        // The khukri does 60, and 132 to the head. Level 3 takes 0.55 of that.
+        val stab = shot.copy(damage = 60.0, cause = Cause.BLADE, weapon = Weapon.KHUKRI, gun = null)
+        val blast = stab.copy(cause = Cause.BLAST, weapon = null)
+        fun World.broken() = events.filterIsInstance<Event.ArmourBroken>()
+        for (hit in listOf(stab, blast)) for (byFoe in listOf(false, true)) {
+            /** One hit on the foe, or on the soldier, who takes half on the standard level. Both pieces are level 3. */
+            fun after(head: Boolean, vest: Double = 240.0, helmet: Double = 230.0): Pair<World, Body> {
+                val world = duel()
+                val target = if (byFoe) world.soldier else world.foes[0]
+                target.hp = 1000.0
+                target.vest = Armour(ArmourLevel.THREE, vest)
+                target.helmet = Armour(ArmourLevel.THREE, helmet)
+                applyHit(world, if (byFoe) hit.copy(target = 0, by = 5, damage = 120.0, head = head) else hit.copy(head = head))
+                return world to target
+            }
+            fun check(why: String, seen: Pair<World, Body>, lost: Double, vest: Double?, helmet: Double?, broken: ArmourPiece? = null) {
+                val (world, target) = seen
+                val name = "${hit.cause}, by a foe: $byFoe, $why"
+                assertEquals(lost, 1000.0 - target.hp, 1e-9, name)
+                assertEquals(vest ?: 0.0, target.vest?.left ?: 0.0, 1e-9, name)
+                assertEquals(helmet ?: 0.0, target.helmet?.left ?: 0.0, 1e-9, name)
+                assertEquals(listOfNotNull(broken).map { Event.ArmourBroken(target.id, it) }, world.broken(), name)
+            }
+            check("on the vest", after(head = false), lost = 27.0, vest = 207.0, helmet = 230.0)
+            check("on the helmet", after(head = true), lost = 59.4, vest = 240.0, helmet = 157.4)
+            check("on the last of the vest", after(head = false, vest = 10.0), lost = 50.0, vest = null, helmet = 230.0, ArmourPiece.VEST)
+            check("on the last of the helmet", after(head = true, helmet = 10.0), lost = 122.0, vest = 240.0, helmet = null, ArmourPiece.HELMET)
+        }
+
+        // Only a round is stopped. A new helmet saves nobody from a blade or a blast, whatever weapon is named.
+        for (hit in listOf(stab, blast)) for (weapon in listOf(hit.weapon, Weapon.SNIPER)) {
+            val world = duel(hp = 100.0)
+            world.foes[0].helmet = ArmourLevel.THREE.newHelmet()
+            applyHit(world, hit.copy(damage = 220.0, head = true, weapon = weapon))
+            assertEquals(0.0, world.foes[0].hp, "${hit.cause} with $weapon")
+            // It takes all of its share, 266.2, but has only 230.
+            assertEquals(null, world.foes[0].helmet)
+            assertEquals(listOf("Hit", "ArmourBroken", "Kill"), world.events.map { it::class.simpleName })
+        }
+    }
+
+    @Test
+    fun `Damage · a scratched helmet stops no sniper round`() {
+        /** The first sniper hit to the head that the soldier's own fire makes, on a man who wears this. */
+        fun sniped(left: Double): Pair<Foe, World> = (1L..60L).firstNotNullOf { seed ->
+            val world = Scenario(
+                id = "field", size = Size(20.0, 200.0), soldier = Vec2(10.0, 190.0),
+                foes = listOf(ScenarioFoe(5, FoeKind.BHAARI, Vec2(10.0, 150.0))),
+            ).world(seed)
+            val foe = world.foes[0].also { it.helmet = Armour(ArmourLevel.THREE, left) }
+            foe.hp = 100.0
+            world.soldier[Slot.LONG0] = world.newGun(Weapon.SNIPER)
+            while (world.events.none { it is Event.Hit } && world.tick < 300) Rules.BASE.step(world, Input())
+            (foe to world).takeIf { world.events.any { it is Event.Hit && it.head } }
+        }
+        val (whole, saved) = sniped(230.0)
+        assertEquals(1.0 to null, whole.hp to whole.helmet)
+        assertTrue(saved.events.none { it is Event.Kill })
+        for (left in listOf(229.5, 229.999, 1.0)) {
+            val (scratched, killed) = sniped(left)
+            assertEquals(0.0 to null, scratched.hp to scratched.helmet, "With $left left")
+            assertEquals(1, killed.events.count { it is Event.Kill }, "With $left left")
+        }
+    }
 }

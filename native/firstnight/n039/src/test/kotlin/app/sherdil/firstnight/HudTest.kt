@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.Yard.addAttacker
 import app.sherdil.firstnight.Yard.play
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
@@ -9,8 +10,8 @@ import app.sherdil.rules.Guard
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
-import app.sherdil.rules.Rules
 import app.sherdil.rules.Routine
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
@@ -95,6 +96,7 @@ class HudTest {
     fun `Hud · an empty spot stays on screen after the clock has run out`() {
         val world = Yard.world { night ->
             night.arrived = 0
+            addAttacker()
             night.pressure = -7000
             night.spotStates[0] = SpotState.SPENT
         }

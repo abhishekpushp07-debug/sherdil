@@ -161,6 +161,7 @@ class BreakTest {
         assertEquals(emptyList(), shown(x = 80.0))
         assertEquals(emptyList(), shown { surrendered = true })
         assertEquals(emptyList(), shown { hp = 0.0 })
+        assertEquals(emptyList(), shown { leaving = true })
     }
 
     @Test
