@@ -49,6 +49,19 @@ class CarefulTest {
     }
 
     @Test
+    fun `Flank · the bot finds a way out between four walls`() {
+        val here = Vec2(50.0, 50.0)
+        val world = field(here)
+        for (side in listOf(-1.6, 1.0)) {
+            world.piece(CoverKind.BRICK_WALL, here.x + side, 49.6, here.x + side + 0.6, 50.4)
+            world.piece(CoverKind.BRICK_WALL, 49.6, here.y + side, 50.4, here.y + side + 0.6)
+        }
+        dropGrenade(world, by = 9, here)
+        world.play(careful(idle), 120)
+        assertEquals(100.0, world.soldier.hp)
+    }
+
+    @Test
     fun `Flank · the bot finds the door of a hut`() {
         val rng = Rng(3)
         repeat(60) {
