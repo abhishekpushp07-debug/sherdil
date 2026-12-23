@@ -45,10 +45,10 @@ Morale belongs to a squad and starts at 100. These rules are in `native/ai/n026`
 
 |Move | From | When | To | How the player can read it|
 |---|---|---|---|---|
-|morale-30 | Fighting | morale falls to 30, and he is in the weaker half | Fleeing | He lowers his weapon, turns away and runs for the nearest way out. |
+|morale-30 | Fighting | morale falls to 30, and he is in the weaker half | Fleeing | He lowers his weapon, turns away and runs for the nearest way out away from the soldier. |
 |morale-15 | Fighting or Fleeing | morale falls to 15; whoever is in the open, in plain sight and within 20 m of the soldier gives up, and the rest run | Fleeing or Surrendered | Near men drop their weapons and stand with their hands up. Far men turn and run. |
 |reach-exit | Fleeing | he comes within 1 m of a way out | Gone | He runs off the field at an exit and does not come back. |
-|tie | Surrendered | the soldier holds the button for 2 s within reach of him | Tied | His hands are bound and he stays where he is. The soldier no longer aims at him or watches him. |
-|rearm | Surrendered | for 40 s the soldier is farther than 15 m away or does not see him, and his weapon still lies there | Fighting | He picks his weapon up from the ground beside him and fights again. |
+|tie | Surrendered | the soldier holds the button for 2 s within reach of him | Tied | His hands are bound and he stays where he is. The soldier no longer aims at him. |
+|rearm | Surrendered | for 40 s the soldier is farther than 15 m away or does not see him, and his weapon still lies there | Fighting | His weapon is gone from the ground, and he stands armed and fights again. |
 
-A Bhaari never gives up. He only runs.
+A running man also gives up later, if his squad is broken or he finds no way out, once he is near the soldier, in the open and in plain sight. A Bhaari never gives up. He only runs.

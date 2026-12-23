@@ -16,12 +16,15 @@ import kotlin.test.assertEquals
 /** The second table of docs/v2/AI.md is the promise, and the rules are what really happens. */
 class StatesTest {
     private data class Row(val move: String, val from: String, val whenever: String, val to: String, val sign: String) {
-        /** The first number in the text of the condition. */
-        val number get() = Regex("\\d+").find(whenever)!!.value.toInt()
+        val numbers get() = Regex("\\d+").findAll(whenever).map { it.value.toInt() }.toList()
     }
 
-    /** What the rules did: who was what before and after, and the number that decided it. */
-    private data class Move(val from: Set<String>, val to: Set<String>, val number: Int)
+    /** What the rules did: who was what before and after, and the number that decided it. The other numbers of the condition follow. */
+    private data class Move(val from: Set<String>, val to: Set<String>, val numbers: List<Int>) {
+        constructor(from: Set<String>, to: Set<String>, number: Int) : this(from, to, listOf(number))
+
+        fun with(metres: Double) = copy(numbers = numbers + metres.toInt())
+    }
 
     /** N022 reads every line that starts with a bar and a space as a row of its own table, so these have no space. */
     private val rows = File(System.getProperty("repo"), "docs/v2/AI.md").readText().substringAfter("## When a squad loses its nerve", "").substringBefore("\n## ")
@@ -94,7 +97,7 @@ class StatesTest {
     private val played = mapOf(
         "morale-30" to { fallFrom(60) },
         // The half that is shaken already runs, and the break decides over everyone.
-        "morale-15" to { fallFrom(29) },
+        "morale-15" to { fallFrom(29).with(CORNERED) },
         "reach-exit" to {
             val (world, men) = squad()
             Morale.of(world)[1]!!.morale = 30.0
@@ -103,6 +106,7 @@ class StatesTest {
             val exit = Vec2(50.0, 20.0)
             var left = 0.0
             while (world.stateOf(man) == "Fleeing") {
+                check(world.tick < 900) { "He never gets there" }
                 left = distance(world.foe(man)!!.pos, exit)
                 world.play()
             }
@@ -116,8 +120,8 @@ class StatesTest {
         },
         "rearm" to {
             val (world, man) = prisoner()
-            world.soldier.pos = world.foe(man)!!.pos + Vec2(0.0, 16.0)
-            world.wait(man)
+            world.soldier.pos = world.foe(man)!!.pos + Vec2(0.0, WATCHED + 1.0)
+            world.wait(man).with(WATCHED)
         },
     )
 
@@ -127,7 +131,7 @@ class StatesTest {
         for (row in rows) {
             val move = played.getValue(row.move)()
             fun named(states: String) = states.split(" or ").toSortedSet()
-            assertEquals(Move(named(row.from), named(row.to), row.number), move, row.move)
+            assertEquals(Move(named(row.from), named(row.to), row.numbers), move, row.move)
             assertEquals(true, row.sign.length > 20, "${row.move} says how the player can read it")
         }
     }
