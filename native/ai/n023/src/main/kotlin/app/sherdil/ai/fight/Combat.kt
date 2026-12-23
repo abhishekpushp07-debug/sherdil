@@ -2,6 +2,7 @@ package app.sherdil.ai.fight
 
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
+import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
@@ -26,8 +27,8 @@ import app.sherdil.rules.minus
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import app.sherdil.rules.trigger
-import app.sherdil.rules.turn
 import app.sherdil.rules.tuned
+import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
@@ -145,7 +146,8 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val runs = dashes && dash(world, fighting, foe, threat)
     if (!runs && plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = if (runs) plan else when (plan.step) {
-        Step.RUN -> run(world, foe, fighter, plan, threat)
+        // His mind has already moved him in the tick in which the fight takes him over. A dash never begins with a step.
+        Step.RUN -> if (ducks && old == null) plan else run(world, foe, fighter, plan, threat)
         Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
         Step.TELL -> if (fires) fire(world, foe, fighter, plan.copy(step = Step.FIRE, kept = plan.seen >= EARNED_TICKS || shotChance(world, foe, gun) > 0.0), gun, threat) else plan
@@ -253,7 +255,8 @@ private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gu
     val sees = Senses.of(world)[foe].seesNow
     val left = if (plan.spot == null && sees) min(plan.ticks, seconds(OPEN_SECONDS)) else plan.ticks
     // The first shot waits for his reaction, and the warning before it is part of that.
-    if (!loaded || left > 1 || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = left - 1)
+    // While rounds keep him down he does not rise.
+    if (!loaded || left > 1 || mindOf(world, foe).slowed || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = left - 1)
     return look(world, foe, fighting[foe], plan.copy(step = Step.LOOK, ticks = LOOK_TICKS), gun, threat)
 }
 
@@ -311,8 +314,11 @@ private fun faces(foe: Foe, at: Vec2) = at == foe.pos || abs(turn(foe.heading, h
 internal fun shotChance(world: World, foe: Foe, gun: Gun): Double {
     if (!Senses.of(world)[foe].seesNow || world.soldier.hp <= 0.0) return 0.0
     val chance = hitChance(world, foe, world.soldier, gun.weapon, gun.bloom) * tuned(foe.kind, world.options.difficulty).skill
-    return if (chance > 0.0) chance.coerceIn(LEAST_CHANCE, MOST_CHANCE) else 0.0
+    return if (chance > 0.0) chance.coerceIn(LEAST_CHANCE, MOST_CHANCE) * steadiness(world, foe) else 0.0
 }
+
+/** A man whom rounds keep down hits half as often. */
+internal fun steadiness(world: World, foe: Foe) = if (Minds.of(world)[foe].slowed) 0.5 else 1.0
 
 /** Steps sideways without turning. True once he is there. */
 private fun step(world: World, foe: Foe, to: Vec2): Boolean {

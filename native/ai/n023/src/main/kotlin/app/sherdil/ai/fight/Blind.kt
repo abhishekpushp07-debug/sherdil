@@ -54,7 +54,7 @@ fun fireBlind(world: World, foe: Foe): Boolean {
 /** His chance to hit someone who still stands openly at the old place. Zero when he cannot even see that place. */
 internal fun blindChance(world: World, foe: Foe, gun: Gun, at: Vec2): Double =
     hitChance(world, foe, Soldier(world.soldier.id, at, world.soldier.hp), gun.weapon, gun.bloom) *
-        tuned(foe.kind, world.options.difficulty).skill * BLIND
+        tuned(foe.kind, world.options.difficulty).skill * BLIND * steadiness(world, foe)
 
 /** One round at the old place. It always draws four numbers, so nothing gives away where the soldier really is. */
 internal fun blindRound(world: World, foe: Foe, gun: Gun, at: Vec2) {
