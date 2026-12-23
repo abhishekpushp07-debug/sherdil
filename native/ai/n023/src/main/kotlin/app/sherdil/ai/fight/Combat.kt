@@ -175,7 +175,15 @@ private fun duck(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
 private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gun, threat: Vec2): Plan {
     // His time down begins on the tick after he is behind his cover.
     val from = foe.pos
-    if (plan.spot != null && (!step(world, foe, plan.spot.at) || foe.pos != from)) return plan
+    if (plan.spot != null) {
+        val there = step(world, foe, plan.spot.at)
+        if (!there || foe.pos != from) return plan
+        // Something stands in his way, so he looks for another place and stays low here until then.
+        if (distance(foe.pos, plan.spot.at) > THERE_METRES) {
+            fighting[foe].spot = null
+            return plan.copy(spot = null, waits = true)
+        }
+    }
     val loaded = gun.rounds > 0 || fighting.reload(world, foe, gun)
     // The first shot waits for his reaction, and the warning before it is part of that.
     if (!loaded || plan.ticks > 1 || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = plan.ticks - 1)
