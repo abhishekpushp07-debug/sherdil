@@ -103,9 +103,44 @@ def render_leaf(program, vao, model):
     program["model"].write(IDENTITY)
 
 
-def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False):
-    route = bunker or ascent or armoury
-    width, height = (vista or trench, 720) if (vista or trench) else (960, 540)
+def bank_depth(target, bank, poses, joints, meshes, frame):
+    """Compare isolated posed geometry with the depth actually sent to the movie."""
+    def depth():
+        return np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+
+    scene = depth()
+    target.clear(depth=1)
+    bank.render()
+    snow = depth()
+    if (snow < 1).sum() < 100:
+        raise ValueError(f"Missing snowbank at {frame}")
+    target.clear(depth=1)
+    joints.write(poses[0])
+    meshes["soldier"].render()
+    body = depth()
+    if (body < 1).sum() < 150:
+        raise ValueError(f"Lost the shoulder view at {frame}")
+    # Discount sub-centimetre differences where the boots meet the terrain.
+    hidden = float(np.mean((body - scene)[body < 1] > .00015))
+    target.clear(depth=1)
+    for pose in poses[1:]:
+        joints.write(pose)
+        meshes["sentry"].render()
+    guards = depth()
+    behind = (guards < 1) & (guards > snow + .00001)
+    if np.any(scene[behind] > snow[behind] + .000001):
+        raise ValueError(f"A guard appeared through the snow at {frame}")
+    return hidden, int(behind.sum()), int(((guards < 1) & (scene == guards)).sum())
+
+
+def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
+           bank=False):
+    route = bunker or ascent or armoury or bank
+    width, height = (vista or trench, 720) if (vista or trench) else (640, 360) if bank else (960, 540)
+    if bank:
+        if trace.name != "bank.bin":
+            raise ValueError("Expected the full crouched walk from ArmouryPassageTest")
+        limit = 506
     if armoury:
         if trace.name != "armoury.bin":
             raise ValueError("Expected the snowbank take from ArmouryPassageTest")
@@ -173,6 +208,9 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
     last_rise = 0.0
     risers = 0
     peak_step, peak_frame = 0.0, 0
+    if bank:
+        snow, = (vao for _, vao, key in batches if key == 203)
+        probes = []
     with BytesIO(trace.read_bytes()) as tape, writer as encoder:
         if armoury:
             tape.read(4)
@@ -223,16 +261,25 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                         render_leaf(ground, vao, door)
                     else:
                         vao.render()
+            if bank:
+                if 203 not in shown or abs(z - 104.8) > .09 or abs(x - (75. - frame * 22 / limit)) > .16:
+                    raise ValueError(f"Left the bank at {frame}")
+                poses = []
             for i in range(people):
                 weapon = tape.read(read(tape, ">H")[0]).decode()
                 palette = np.frombuffer(tape.read(69 * 64), dtype=">f4")
-                joints.write(palette.astype("f4").tobytes())
+                pose = palette.astype("f4").tobytes()
+                if bank:
+                    poses.append(pose)
+                joints.write(pose)
                 equipment["sentry" if i else "soldier"].render()
                 equipment[weapon].render()
             if trench:
                 subject = ("armoury", "signal")[frame - 1] if limit == 2 else None
                 inspect_trench(target, deferred, width, height, subject)
             pixels = target.read(components=3, alignment=1)
+            if bank:
+                probes.append(bank_depth(target, snow, poses, joints, equipment, frame))
             if route:
                 # Check every rendered frame, including the cutaway transitions. A
                 # sparse luma grid is sufficient to detect a full-screen exposure flash.
@@ -252,7 +299,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 else:
                     still.save(output.with_name(f"{output.stem}-{subject}.png"))
                 continue
-            if frame in {1, 90, 150, limit} or (route and frame % (30 if bunker else 15) == 0):
+            if frame in {1, 90, 150, limit} or (route and frame % (30 if bunker or bank else 15) == 0):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
             encoder.stdin.write(pixels)
@@ -267,6 +314,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
+        if bank:
+            covered, blocked, exposed = map(np.array, zip(*probes))
+            print(f"Peak player overlap {covered.max():.2%} at {1+covered.argmax()}, "
+                  f"{(blocked > 0).sum()} poses behind snow, {(exposed > 0).sum()} with visible guards")
+            if covered.max() > .05 or (blocked > 0).sum() < 10 or (exposed > 0).sum() < 10:
+                raise ValueError("Insufficient guard occlusion or player visibility")
         if route:
             print(f"Largest frame mean luma change {peak_step:.2f}/255 at frame {peak_frame}")
             if peak_step > 38:
@@ -284,6 +337,7 @@ if __name__ == "__main__":
                       help="Replay all 420 frames from BunkerEntryTest, respecting the recorded visible set")
     mode.add_argument("--armoury", action="store_true",
                       help="Replay the snowbank approach and the north door from ArmouryPassageTest")
+    mode.add_argument("--bank", action="store_true", help="Test guard depth along the full sheltered edge")
     mode.add_argument("--ascent", action="store_true",
                       help="Replay the 135-tick continuous stair take recorded after leaving the signal room")
     mode.add_argument("--trench", type=int, choices=[1280, 864],
@@ -291,4 +345,5 @@ if __name__ == "__main__":
     mode.add_argument("--vista", type=int, choices=[1280, 864],
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
-    replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker, opts.trench, opts.ascent, opts.armoury)
+    replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
+           opts.trench, opts.ascent, opts.armoury, opts.bank)

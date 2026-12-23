@@ -9,6 +9,8 @@ import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.canSee
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
@@ -23,15 +25,18 @@ class ArmouryPassageTest {
     private data class Visit(val metres: Double, val ticks: Int, val exposed: Int, val rounds: Int)
 
     private fun travel(bank: Boolean, delay: Int = 0, tape: DataOutputStream? = null,
-                       supplies: DataOutputStream? = null): Visit {
+                       supplies: DataOutputStream? = null, bankRecording: DataOutputStream? = null,
+                       besideBank: ((World) -> Unit)? = null): Visit {
         var exposed = 0
+        var tracing = false
         val rules = NIGHT_RULES.withArmouryDoor().withSignalStair().with(Stage.SENSES) { world ->
             if (world.foes.any { it.hostile && it.id in 101L..102L && canSee(world, it, world.soldier) }) {
                 exposed++
             }
+            if (tracing) besideBank?.invoke(world)
         }
         val game = NightSession(Attempt(chowki7().withArmouryDoor(), rules, 7L))
-        val recorder = (tape ?: supplies)?.let { NightRouteRecorder(PatrolStart(game)) }
+        val recorder = (tape ?: supplies ?: bankRecording)?.let { NightRouteRecorder(PatrolStart(game)) }
         val camera = ChaseCamera().apply { resize(960, 540) }
         var frame = 0
         val world = game.world
@@ -70,7 +75,7 @@ class ArmouryPassageTest {
                 checkNotNull(recorder).write(tape, camera, frame, armoury = true)
             }
         }
-        fun go(x: Double, z: Double) {
+        fun go(x: Double, z: Double, observe: ((World) -> Unit)? = null) {
             val end = Vec2(x, z)
             val start = world.tick
             while (distance(man.pos, end) > .08) {
@@ -78,6 +83,7 @@ class ArmouryPassageTest {
                 val push = .85 / distance(man.pos, end)
                 game.move((x - man.pos.x) * push, (man.pos.y - z) * push, 0.0)
                 step()
+                observe?.invoke(world)
             }
         }
         assertEquals(Vec2(80.0, 138.0), man.pos)
@@ -91,7 +97,24 @@ class ArmouryPassageTest {
         if (bank) {
             go(75.0, 104.8)
             game.toggleCrouch()
-            go(53.0, 104.8)
+            tracing = true
+            var index = 0
+            var pitch = -180.0 / 19
+            go(53.0, 104.8) {
+                if (bankRecording != null) {
+                    index++
+                    val progress = ((75.0 - man.pos.x) / 22.0).coerceIn(0.0, 1.0)
+                    val tilt = minOf(progress * 6, (1 - progress) * 6, 1.0)
+                    val next = -180.0 / 19 + 17.25 * tilt * tilt * (3 - 2 * tilt)
+                    val look = 333 + 50 * progress
+                    camera.turn(Math.IEEEremainder(look - camera.yawDegrees, 360.0), next - pitch)
+                    pitch = next
+                    camera.follow(world)
+                    assertTrue(camera.showPiece(203, world))
+                    checkNotNull(recorder).write(bankRecording, camera, index)
+                }
+            }
+            tracing = false
             game.toggleCrouch()
             go(48.7, 101.0)
             go(48.7, 91.0)
@@ -206,6 +229,36 @@ class ArmouryPassageTest {
             println("delay=$delay yard=$yard bank=$bank")
             assertTrue(yard.metres < bank.metres && yard.ticks < bank.ticks)
             assertTrue("At $delay ticks the detour lost its concealment", yard.exposed > bank.exposed)
+        }
+    }
+
+    @Test fun aCrouchedWalkChecksBothDirectionsOfSightAtTheBank() {
+        val report = File("build/reports/bank.bin")
+        checkNotNull(report.parentFile).mkdirs()
+        DataOutputStream(report.outputStream().buffered()).use { bank ->
+            for (delay in 0..720 step 120) {
+                var steps = 0
+                var sheltered = 0
+                var drawn = 0
+                var culled = 0
+                travel(true, delay, bankRecording = if (delay == 0) bank else null, besideBank = { world ->
+                    steps++
+                    val player = world.soldier
+                    assertTrue(player.pos.y in 104.71..104.89)
+                    // Low cover shelters a crouching player while allowing a peek
+                    // at standing guards. Check both directions at SENSES, before AI moves.
+                    val open = world.copy().also { it.removeCover(203) }
+                    for (guard in world.foes.filter { it.hostile && it.id in 101L..102L }) {
+                        val visible = guard.id in world.visible
+                        assertEquals(canSee(world, player, guard), visible)
+                        if (visible) drawn++ else culled++
+                        if (!lineOfSight(world, guard, player) && lineOfSight(open, guard, player)) sheltered++
+                    }
+                })
+                println("delay=$delay steps=$steps sheltered=$sheltered drawn=$drawn culled=$culled")
+                assertEquals(506, steps)
+                assertTrue(sheltered > 0 && drawn > 0 && culled > 0)
+            }
         }
     }
 }
