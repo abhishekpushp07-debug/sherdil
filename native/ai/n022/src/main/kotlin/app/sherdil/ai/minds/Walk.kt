@@ -54,11 +54,14 @@ private const val NEW_GOAL_METRES = 0.5
 internal const val ON_IT_METRES = 0.001
 
 /** A step that is cut to less than this share of its length is blocked. */
-private const val BLOCKED_SHARE = 0.1
+private const val BLOCKED_SHARE = 0.5
 
 /** He looks for a way round only so far to each side. Anything wider is a wall. */
 private const val ASIDE_STEPS = 10
 private const val ASIDE_STEP_METRES = 0.1
+
+/** He steps so far back first, or the corner he touches hides the way past it. */
+private const val BACK_METRES = 0.2
 
 /** The way ahead must be free for this far before he goes round. */
 private const val AHEAD_METRES = 0.3
@@ -147,14 +150,15 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
 /** The nearest spot to his right or left from which the way ahead is free, or null in front of a wall. */
 private fun wayRound(world: World, from: Vec2, ahead: Vec2): Vec2? {
     fun free(at: Vec2) = fits(at, world.size, world.cover.asSequence().map { it.shape })
+    val back = from - ahead * BACK_METRES
     var right = true
     var left = true
     for (step in 1..ASIDE_STEPS) {
         val aside = Vec2(-ahead.y, ahead.x) * (step * ASIDE_STEP_METRES)
-        right = right && free(from + aside)
-        if (right && free(from + aside + ahead * AHEAD_METRES)) return from + aside
-        left = left && free(from - aside)
-        if (left && free(from - aside + ahead * AHEAD_METRES)) return from - aside
+        right = right && free(back + aside)
+        if (right && free(from + aside + ahead * AHEAD_METRES)) return back + aside
+        left = left && free(back - aside)
+        if (left && free(from - aside + ahead * AHEAD_METRES)) return back - aside
     }
     return null
 }

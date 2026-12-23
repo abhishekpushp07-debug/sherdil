@@ -118,6 +118,8 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 32. **The dead stop the clock.** Once the soldier is dead the world stands still, so a long test of the men proves nothing after that tick. Keep him alive in such a test, or check that the last tick was reached. (Every phase)
 33. **Men follow the orders of the night.** A calm man with an order goes to its goal. When he notices the soldier his own mind takes over, and when he has lost him for good he returns to the order. (N039, with `walkTo` of N022)
 34. **N019 has two builders.** M01 builds .17 to .25 (stances, crawl, peeks, roll), M09 the walk and the end.
+35. **Ducking saves him, it does not switch the enemy off.** A man who has finished more than half of his warning when the soldier disappears still fires the announced burst at the place where he saw him last. (N023, with its own blind round)
+36. **A held action needs an unbroken finger.** Tying, planting, taking and bandaging count a tick only if the same button was down on the tick before. After loading it was not. (N026, N039)
 
 ## From stand-ins to one real enemy
 
