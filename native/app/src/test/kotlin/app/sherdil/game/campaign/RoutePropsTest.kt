@@ -57,20 +57,37 @@ class RoutePropsTest {
         assertEquals(1f, rock.bounds[3], .16f)
     }
 
-    @Test fun aFamilyMarkerContainsOneCenteredAdult() {
-        val mesh = requireNotNull(routeProp(Feature.FAMILY))
-        val vertices = mesh.vertices.duplicate().order(ByteOrder.nativeOrder())
-        val body = (0 until mesh.count).mapNotNull { index ->
-            val offset = index * 20
-            val x = vertices.getFloat(offset)
-            val y = vertices.getFloat(offset + 4)
-            if (y >= .075f) x to y else null
+    @Test fun familyVariantsEachContainOneCenteredAdultWithDistinctHeightAndClothing() {
+        val families = listOf(Feature.FAMILY, Feature.FAMILY_B, Feature.FAMILY_C,
+            Feature.FAMILY_D, Feature.FAMILY_E, Feature.FAMILY_F)
+        val heights = mutableSetOf<Float>()
+        val bodyColors = mutableSetOf<Int>()
+        for (kind in families) {
+            val mesh = requireNotNull(routeProp(kind))
+            val vertices = mesh.vertices.duplicate().order(ByteOrder.nativeOrder())
+            val height = mesh.bounds[1] + mesh.bounds[4]
+            assertTrue(kind.name, height in 1.50f..1.88f)
+            heights += height
+            var head = false
+            var shadowX = 0f
+            val colors = mutableListOf<Int>()
+            repeat(mesh.count) { index ->
+                val offset = index * 20
+                val x = vertices.getFloat(offset)
+                val y = vertices.getFloat(offset + 4)
+                if (y >= .075f) assertTrue(kind.name, kotlin.math.abs(x) <= .41f)
+                if (y > .86f * height) {
+                    assertTrue(kind.name, kotlin.math.abs(x) <= .17f)
+                    head = true
+                }
+                if (y == .018f) shadowX = maxOf(shadowX, kotlin.math.abs(x))
+                if (y in .62f.. .79f) colors += vertices.getInt(offset + 12) and 0xffffff
+            }
+            assertTrue(kind.name, head)
+            assertTrue("A contact shadow stays close to the feet in ${kind.name}", shadowX in .12f.. .27f)
+            bodyColors += colors.groupingBy { it }.eachCount().maxBy { it.value }.key
         }
-        val head = body.filter { (_, y) -> y > 1.49f }
-        assertTrue("An adult head is present", head.isNotEmpty())
-        assertTrue(head.all { (x, _) -> x in -.16f.. .16f })
-        assertTrue("A second figure must not extend past the adult's sleeves",
-            body.all { (x, _) -> x in -.40f.. .40f })
-        assertTrue(body.maxOf { (_, y) -> y } in 1.70f..1.85f)
+        assertEquals(families.size, heights.size)
+        assertEquals(families.size, bodyColors.size)
     }
 }

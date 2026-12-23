@@ -335,7 +335,7 @@ internal class ChapterHud(context: Context, val run: ChapterRun) : View(context)
                 ink(GOLD, 1.5f * u)
                 canvas.drawRoundRect(rect, u, u, pen)
             }
-            Feature.FAMILY -> {
+            Feature.FAMILY, Feature.FAMILY_B, Feature.FAMILY_C, Feature.FAMILY_D, Feature.FAMILY_E, Feature.FAMILY_F -> {
                 circle(canvas, x, y - 9f * u, 2.3f * u, GREEN)
             }
             // The mesh is depth tested. A cross-wall marker here would expose concealed guards.
