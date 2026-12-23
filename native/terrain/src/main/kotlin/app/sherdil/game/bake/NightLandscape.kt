@@ -90,20 +90,43 @@ private fun smooth(t: Double): Double {
     return u * u * (3.0 - 2.0 * u)
 }
 
+private fun drainage(north: Double) = 84 - .14 * north + 3 * sin(.092 * north)
+
+/** Overlapping moraine tongues on the two banks. Oblique axes keep the nearer toes
+ * staggered against the higher, broken back of the ridge. Each blends into the apron. */
+private fun moraine(x: Double, north: Double): Double {
+    if (north <= 0.0) return 0.0
+    fun spur(cx: Double, along: Double, width: Double, depth: Double, skew: Double): Double {
+        val dz = north - along
+        val dx = x - cx - skew * dz
+        val d = hypot(dx / width, dz / depth)
+        return smooth(1.0 - d)
+    }
+    val toes = 6.4 * spur(56.0, 14.0, 20.0, 13.0, -.68) +
+        4.2 * spur(31.0, 11.0, 17.0, 12.0, .35) +
+        8.6 * spur(108.0, 18.0, 23.0, 17.0, .52) +
+        4.5 * spur(132.0, 10.0, 19.0, 11.0, -.64)
+    val ridge = 11.8 * spur(60.0, 32.0, 24.0, 19.0, -.53) +
+        9.4 * spur(114.0, 32.0, 26.0, 22.0, .74)
+    val ribs = .13 * sin(.42 * x + .32 * north) + .07 * cos(.72 * x - .19 * north)
+    return (toes + ridge) * (1 + ribs) * smooth(north / 6) *
+        smooth((abs(x - drainage(north)) - 5) / 10)
+}
+
 private fun relief(x: Double, z: Double): Double {
     val d = hypot(x - x.coerceIn(-8.0, 168.0), z - z.coerceIn(-8.0, 228.0))
     if (d == 0.0) return 0.0
     // A long oblique drainage cut divides the northern slopes. Ribs run down into it
     // from either side, widening where they meet the valley floor.
     val north = maxOf(0.0, -z - 8)
-    val channel = 84 - .14 * north + 3 * sin(.092 * north)
-    val shoulder = (.012 * abs(x - channel)).coerceAtMost(1.0)
+    val shoulder = (.012 * abs(x - drainage(north))).coerceAtMost(1.0)
     val pass = .054 + .76 * shoulder
     val flank = .46 + .14 * sin(.056 * (x + z)) + .085 * cos(.101 * z - .04 * x)
     val rib = x + .53 * z + 4 * sin(.09 * z + .05 * x)
     val fold = .085 * sin(rib * .17) + .042 * sin(rib * .51 + .06 * z) +
         .026 * cos(x * .85 + z * .24)
-    val rise = (flank + (pass - flank) * smooth(north / 14) + fold) * d * d / (d + 5)
+    val rise = (flank + (pass - flank) * smooth(north / 14) + fold) * d * d / (d + 5) +
+        moraine(x, north)
     // The outer skirt drops beneath the independent mountain mesh.
     return rise - (rise + 16) * smooth((d - 43) / 13)
 }
@@ -111,6 +134,19 @@ private fun relief(x: Double, z: Double): Double {
 private fun diffuse(x: Double, z: Double, n: TerrainPoint): Int {
     val light = .60 + .78 * maxOf(0.0, -.88 * n.east + .43 * n.up - .20 * n.south)
     val fleck = 9 * sin(x * .21 + cos(z * .35)) + 6 * cos(z * .52 + .16 * x)
+    if (z < -8) {
+        // The ground material reads brightness from green and frost from blue minus red.
+        // Snow lodges in the shaded gullies while the rough, exposed faces stay dark.
+        val north = -z - 8
+        val cut = 1 - smooth((abs(x - drainage(north)) - 4) / 9)
+        val flutes = .27 * sin(.37 * x + .21 * z) + .18 * sin(.19 * x - .49 * z)
+        val snow = smooth(north / 10) * smooth(.12 + cut + .43 * n.east + .39 * n.up + flutes)
+        val gravel = (90 + fleck) * light
+        val red = (gravel - 14 * snow).roundToInt().coerceIn(0, 255)
+        val green = (gravel - 11 + 66 * snow).roundToInt().coerceIn(0, 255)
+        val blue = (gravel - 34 + 118 * snow).roundToInt().coerceIn(0, 255)
+        return (red shl 16) or (green shl 8) or blue
+    }
     val snowline = 114 + 3.5 * sin(x * .12) + 2 * cos(x * .23 + z * .21)
     val frost = (.06 + .87 * smooth((z - snowline) / 19)) * n.up * n.up
     fun channel(earth: Int, ice: Int) =
@@ -134,14 +170,27 @@ private fun treeBelts(root: (Float, Float) -> Float): List<Geometry> = List(8) {
         val d = hypot(x - x.coerceIn(0f, 160f), z - z.coerceIn(0f, 220f))
         if (d > 49f) continue
         val stand = .61f + .26f * sin(.16f * x + .08f * z) + .23f * cos(.26f * z - .07f * x)
-        val density = if (z < 0 && abs(x - 84) < 11) .14f else stand
+        // Leave a continuous opening down the drainage cut. Juvenile stands fill the toes
+        // of the spurs in small islands instead of a straight wall of full-height trunks.
+        var density = stand
+        var scale = 1f
+        if (edge == 0) {
+            val bank = abs(x - drainage(depth - 8.0))
+            if (bank < 8 || abs(x - 83f) < 10f) continue
+            val tuft = .53f + .34f * sin(.39f * x + .17f * z) + .21f * cos(.66f * x - .25f * z)
+            val age = smooth((depth - 15.5 + 2 * sin(.22 * x)) / 10).toFloat()
+            val standDensity = stand * (.52f + .44f * tuft)
+            density = (tuft + (standDensity - tuft) * age) * smooth((bank - 8) / 8).toFloat()
+            scale = .30f + .14f * tuft + age * (.76f - .11f * tuft)
+        }
         if (random.nextFloat() > density) continue
 
         val r = hypot(80f - x, 110f - z)
         val tx = (110f - z) / r
         val tz = (x - 80f) / r
-        val height = 5.6f + 6.9f * random.nextFloat() + 1.3f * stand
-        val base = root(x, z) - height * .135f
+        val height = (5.6f + 6.9f * random.nextFloat() + 1.3f * stand) * scale
+        val buried = if (edge == 0) .25f + .065f * stand else .135f
+        val base = root(x, z) - height * buried
         val width = height * (.17f + .105f * random.nextFloat())
         val lean = height * .085f * (random.nextFloat() - .5f)
         val sun = (.42f + .51f * random.nextFloat() + .22f * tz).coerceIn(0f, 1f)
@@ -152,9 +201,11 @@ private fun treeBelts(root: (Float, Float) -> Float): List<Geometry> = List(8) {
             val right = i % 2 == 1
             val side = if (right) 1f else -1f
             val offset = side * width + if (crown) lean else 0f
-            val light = if (crown) .26f + .63f * sun - .17f * side * tx else .15f * sun
+            val air = if (edge == 0) smooth((depth - 14.0) / 33).toFloat() else 0f
+            val light = if (crown) .26f + .63f * sun - .17f * side * tx + .16f * air
+                else .15f * sun + .26f * air
             val color = ((20 + 68 * light).toInt() shl 16) or
-                ((39 + 77 * light).toInt() shl 8) or (38 + 33 * light).toInt()
+                ((39 + 77 * light).toInt() shl 8) or (38 + 33 * light + 17 * air).toInt()
             trees.vertex(x + offset * tx, if (crown) base + height else base, z + offset * tz,
                 color, if (flip == right) 0f else 1f, if (crown) 0f else 1f)
         }

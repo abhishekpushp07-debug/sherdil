@@ -1,6 +1,7 @@
 package app.sherdil.game.bake
 
 import app.sherdil.firstnight.chowki7
+import app.sherdil.game.terrain.HeightField
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
@@ -73,7 +74,7 @@ class NightLandscapeTest {
 
     @Test fun distantTimberIsBatchedAndAllOfItStaysOutsideGameplay() {
         val cards = night.forest.drop(5)
-        assertTrue(cards.size in 1..14)
+        assertEquals(8, cards.size)
         var trees = 0
         for (grove in cards) {
             assertTrue(grove.size > 0 && grove.size % 4 == 0)
@@ -86,6 +87,49 @@ class NightLandscapeTest {
             }
         }
         assertTrue(trees in 2000..6500)
+    }
+
+    @Test fun northernSpursRiseInStagesEitherSideOfAnOpenDrainageCut() {
+        val land = ByteBuffer.wrap(night.land.encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val samples = Array(29) { DoubleArray(145) }
+        var snow = 0
+        var earth = 0
+        for (row in samples.indices) for (col in samples[row].indices) {
+            val offset = 8 + (row * 145 + col) * 20
+            samples[row][col] = land.getFloat(offset + 4).toDouble()
+            val x = land.getFloat(offset)
+            val z = land.getFloat(offset + 8)
+            if (z in -42f..-14f && x in 26f..136f) {
+                val red = land.get(offset + 12).toInt() and 255
+                val blue = land.get(offset + 14).toInt() and 255
+                if (blue - red > 48) snow++
+                if (red - blue > 18) earth++
+            }
+        }
+        assertTrue("Frost in cuts and exposed gravel on brows", snow > 24 && earth > 30)
+        val floor = HeightField(145, 29, 2.0) { x, z -> samples[z.toInt() / 2][x.toInt() / 2] }
+        fun floorAt(x: Double, z: Double) = floor.floor(x + 64, z + 64)!!.up
+        assertTrue(floorAt(56.0, -22.0) > 9.0 && floorAt(108.0, -26.0) > 10.0)
+        assertTrue(floorAt(60.0, -40.0) > 17.0 && floorAt(114.0, -40.0) > 17.0)
+        assertTrue(floorAt(82.0, -30.0) < 7.0)
+        var young = 0
+        var upland = 0
+        for (grove in night.forest.drop(5).take(2)) {
+            val data = ByteBuffer.wrap(grove.encode()).order(ByteOrder.LITTLE_ENDIAN)
+            repeat(grove.size / 4) { i ->
+                val start = 8 + i * 80
+                val x = (data.getFloat(start).toDouble() + data.getFloat(start + 20)) / 2
+                val z = (data.getFloat(start + 8).toDouble() + data.getFloat(start + 28)) / 2
+                val base = data.getFloat(start + 4).toDouble()
+                val height = data.getFloat(start + 44) - base
+                val ground = floorAt(x, z)
+                assertTrue("Crown gap behind signal hut", abs(x - 83) > 9.0)
+                assertTrue("Buried below first low boughs", (ground - base) / height in 0.22..0.34)
+                if (x in 28.0..136.0 && z > -18 && height < 5.5) young++
+                if (ground > 17 && height > 7) upland++
+            }
+        }
+        assertTrue("Low broken edge and taller upslope stands", young > 10 && upland > 30)
     }
 
     @Test fun thePassHasTwoRaisedShouldersAndEveryPlayableTrunkMatchesLiveCover() {
