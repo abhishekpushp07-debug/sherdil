@@ -3,6 +3,7 @@ package app.sherdil.game.night
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DEVICE
 import app.sherdil.firstnight.Night
+import app.sherdil.firstnight.Step
 import app.sherdil.rules.SUPPRESSOR
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -14,7 +15,12 @@ internal fun NightSession.fieldPrompt(): String? {
     return when (id) {
         ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT -> "Hold to plant"
         ChowkiId.FIRE -> "Hold to light"
-        ChowkiId.RADIO -> "Take radio"
+        // Defence allows one inspection. Collection starts with a new press and ends on release.
+        ChowkiId.RADIO -> when (view.step) {
+            is Step.Defend -> "Inspect"
+            is Step.Collect -> if (Night.of(world).holding == id) "Release" else "Take radio"
+            else -> null
+        }
         else -> when (world.items.find { it.id == id }?.itemId) {
             DEVICE -> "Claymore"
             SUPPRESSOR -> "Suppressor"
