@@ -48,6 +48,8 @@ internal class GuardImpact(
     }
     val zone: StrikeZone
     val point: Vec3
+    private val attachment: Bone
+    private val offsetInBone: Vec3
     init {
         val base = snapshot.pose.frame(aim.bone)
         val offset = when {
@@ -64,8 +66,15 @@ internal class GuardImpact(
         val contact = if (hit.cause == Cause.BULLET)
             animatedGuardContact(snapshot.pose, hit.head, column, anchor, direction) else null
         zone = contact?.zone ?: aim
-        point = snapshot.place.frame * (contact?.point ?: (anchor - direction * zone.radius))
+        val surface = contact?.point ?: (anchor - direction * zone.radius)
+        point = snapshot.place.frame * surface
+        attachment = contact?.bone ?: aim.bone
+        offsetInBone = snapshot.pose.frame(attachment).inverse() * surface
     }
+
+    // A wrist turning after release must not leave its wound at the shoulder.
+    fun onBody(sample: GuardSample): Vec3 =
+        sample.place.frame * (sample.pose.frame(attachment) * offsetInBone)
 
     private val leg = zone == StrikeZone.LEFT_LEG || zone == StrikeZone.RIGHT_LEG
     private val shoulder = zone == StrikeZone.LEFT_ARM || zone == StrikeZone.RIGHT_ARM

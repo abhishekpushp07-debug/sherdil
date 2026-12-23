@@ -55,7 +55,7 @@ internal fun capsuleEntry(origin: Vec3, unit: Vec3, a: Vec3, b: Vec3, radius: Do
     return nearest.takeIf { it.isFinite() }
 }
 
-internal data class ContactSpot(val zone: StrikeZone, val point: Vec3)
+internal data class ContactSpot(val zone: StrikeZone, val point: Vec3, val bone: Bone)
 
 /** Screen effects only. The caller supplies the authoritative damage class. */
 internal fun animatedGuardContact(
@@ -65,11 +65,13 @@ internal fun animatedGuardContact(
         val start = center - unit * 2.0
         var entry = Double.POSITIVE_INFINITY
         var front: StrikeZone? = null
-        fun test(zone: StrikeZone, a: Vec3, b: Vec3, radius: Double) {
+        var attachment = Bone.CHEST
+        fun test(zone: StrikeZone, a: Vec3, b: Vec3, radius: Double, bone: Bone = zone.bone) {
             val hit = capsuleEntry(start, unit, a, b, radius) ?: return
             if (hit < entry) {
                 entry = hit
                 front = zone
+                attachment = bone
             }
         }
         fun center(bone: Bone) = pose.frame(bone).at
@@ -85,14 +87,14 @@ internal fun animatedGuardContact(
             fun limb(zone: StrikeZone, middle: Bone, end: Bone, radius: Double, taper: Double) {
                 val hinge = center(middle)
                 test(zone, center(zone.bone), hinge, radius)
-                test(zone, hinge, center(end), taper)
+                test(zone, hinge, center(end), taper, middle)
             }
             limb(StrikeZone.LEFT_ARM, Bone.FOREARM_L, Bone.HAND_L, .066, .051)
             limb(StrikeZone.RIGHT_ARM, Bone.FOREARM_R, Bone.HAND_R, .066, .051)
             limb(StrikeZone.LEFT_LEG, Bone.SHIN_L, Bone.FOOT_L, .078, .056)
             limb(StrikeZone.RIGHT_LEG, Bone.SHIN_R, Bone.FOOT_R, .078, .056)
         }
-        return front?.let { ContactSpot(it, start + unit * entry) }
+        return front?.let { ContactSpot(it, start + unit * entry, attachment) }
     }
 
     // The simulation has no shot height. Cast through the existing animation

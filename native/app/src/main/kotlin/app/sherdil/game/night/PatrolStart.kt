@@ -25,7 +25,8 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
     private var shown = 0
     val presentationTick: Long get() = session.world.tick + shown
     val settling: Boolean get() = session.world.status != Status.PLAYING &&
-        fallen.bodies.any { it.age < maxOf(28, it.impact.duration(it.style)) }
+        fallen.bodies.any { it.age < maxOf(28, it.impact.duration(it.style)) ||
+            (session.bursts.bloodEnabled && it.drying) }
 
     fun pauseLanding() { endFrame = null }
 

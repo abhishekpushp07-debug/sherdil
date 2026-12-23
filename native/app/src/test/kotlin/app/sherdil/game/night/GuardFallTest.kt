@@ -62,7 +62,8 @@ class GuardFallTest {
         start.present(time + 7_000_000_000L)
         assertEquals(1, down.age)
         start.present(time + 9_000_000_000L)
-        assertTrue(down.age in 25..40)
+        assertTrue(down.age in down.impact.duration(down.style)..down.impact.duration(down.style) + 11)
+        assertTrue(down.markClock >= 28)
         assertFalse(start.settling)
         assertTrue(start.session.bursts.effects.isEmpty())
         assertEquals(before, world.fingerprint())
@@ -78,6 +79,38 @@ class GuardFallTest {
         assertTrue(start.falls.bodies.isEmpty())
         assertFalse(start.session.bursts.effects.any { it.blood })
         assertThrows(NoSuchElementException::class.java) { start.pose(guard.id) }
+    }
+
+    @Test fun aHeadMarkWaitsForTheMovingHeadAndKeepsItsLandingPoint() {
+        ready()
+        guard.velocity = Vec2(.0, 2.7)
+        strike(head = true)
+        val body = start.falls.bodies.single()
+        val mark = FloatArray(4)
+        val last = body.impact.duration(body.style)
+        var first = -1
+        var previous = .0f
+        for (age in 0..last + 14) {
+            body.advance(body.impact.tick + age)
+            start.falls.mark(0, true, mark)
+            if (mark[3] <= 16f) {
+                assertEquals("mark disappeared", -1, first)
+                continue
+            }
+            val pose = body.sample(minOf(age, last))
+            val head = pose.place.frame * pose.pose.frame(Bone.HEAD).at
+            val height = head.y - snowHeight(head.z) - guard.raised
+            assertTrue("ground effect at age $age, head still $height m up", height < .31)
+            assertTrue("mark too far from the head at $age", kotlin.math.hypot(
+                mark[0] - head.x, mark[2] - head.z) < .25)
+            if (first < 0) first = age
+            if (previous > .0f) assertEquals(previous + 1f, mark[3], .0f)
+            previous = mark[3]
+        }
+        assertTrue("ground mark never grew", first in 1..last && previous >= 28f)
+        body.advance(body.impact.tick + 900)
+        start.falls.mark(0, true, mark)
+        assertArrayEquals(FloatArray(4), mark, .0f)
     }
 
     @Test fun bloodSwitchHidesBothSurfacesWithoutRemovingTheFallAndRetryResetsIt() {
@@ -99,7 +132,7 @@ class GuardFallTest {
         assertArrayEquals(FloatArray(4), mark, 0f)
         start.falls.mark(0, true, mark)
         assertEquals(body.contact.x.toFloat(), mark[0], .0001f)
-        assertEquals(38f, mark[3], 0f)
+        assertTrue("the head mark should be fully visible", mark[3] >= 28f)
         val rest = body.rig.matrices(world)
         val sample = FloatArray(rest.remaining()).also { rest.get(it) }
         body.advance(world.tick + 80)

@@ -27,7 +27,11 @@ class OpaqueWallKillTest {
         assertTrue(start.session.bursts.effects.single { it.kind == BurstKind.HIT }.blood)
         val uniform = FloatArray(4)
         start.falls.mark(0, true, uniform)
-        assertEquals(1f, uniform[3], 0f)
+        assertArrayEquals(FloatArray(4), uniform, .0f)
+        val body = start.falls.bodies.single()
+        body.advance(body.impact.tick + 49)
+        start.falls.mark(0, true, uniform)
+        assertTrue(uniform[3] >= 28f)
     }
 
     private fun kill(blocked: Boolean): PatrolStart {

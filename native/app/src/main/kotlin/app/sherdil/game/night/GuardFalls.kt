@@ -62,9 +62,31 @@ internal class FallenGuard(
         else -> BodyFall.KNEEL
     }
     private val landing = sample(duration)
-    private val wound = if (path == BodyFall.KNEEL) source.place.feet
-        else landing.place.frame * landing.pose.frame(impact.zone.bone).at
+    private val wound = if (path == BodyFall.KNEEL) source.place.feet else impact.onBody(landing)
     val contact = Vec3(wound.x, snowHeight(wound.z) + foe.raised, wound.z)
+    private var touched = -1
+    // The terrain material reserves 0 for an empty slot and 1..16 for dry ground.
+    // Once fully grown its fade uses wall time, even after an especially slow fall.
+    val markClock: Int get() = when {
+        touched < 0 || age < touched || age >= 900 -> 0
+        age >= 60 -> age + 1
+        else -> 17 + age - touched
+    }
+    val drying: Boolean get() = touched >= 0 && age - touched < 11
+
+    private fun nearLanding(placed: GuardSample): Boolean {
+        if (path == BodyFall.KNEEL) {
+            for (limb in Side.entries) {
+                val knee = placed.place.frame * placed.pose.frame(shin(limb)).at
+                if (knee.y - snowHeight(knee.z) - foe.raised <= .115) return true
+            }
+            return false
+        }
+        val p = impact.onBody(placed)
+        val dx = p.x - wound.x
+        val dz = p.z - wound.z
+        return dx * dx + dz * dz <= .11 * .11 && p.y <= wound.y + .045
+    }
 
     private fun body(frame: Int, path: BodyFall): GuardSample {
         if (frame == 0) return source
@@ -146,7 +168,9 @@ internal class FallenGuard(
         age = (tick - impact.tick).coerceIn(0L, 901L).toInt()
         val next = minOf(duration, age)
         if (packedTick == next) return
-        rig.settle(if (next == duration) landing else sample(next))
+        val placed = if (next == duration) landing else sample(next)
+        if (touched < 0 && next >= duration / 3 && (next == duration || nearLanding(placed))) touched = next
+        rig.settle(placed)
         packedTick = next
     }
 }
@@ -249,7 +273,7 @@ internal class GuardFalls {
 
     fun mark(slot: Int, enabled: Boolean, out: FloatArray) {
         val body = recent.getOrNull(recent.lastIndex - slot)
-        if (!enabled || body == null || body.age >= 900) {
+        if (!enabled || body == null || body.markClock == 0) {
             out.fill(0f)
             return
         }
@@ -257,6 +281,6 @@ internal class GuardFalls {
         out[0] = p.x.toFloat()
         out[1] = p.y.toFloat()
         out[2] = p.z.toFloat()
-        out[3] = body.age + 1f
+        out[3] = body.markClock.toFloat()
     }
 }

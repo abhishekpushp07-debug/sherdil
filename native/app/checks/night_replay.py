@@ -204,8 +204,17 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         marks = np.frombuffer(stamp[:-4], dtype=">f4").reshape(limit, 2, 4)
         if not np.isfinite(marks).all() or np.any(marks[:, :, 3] < 0):
             raise ValueError("Invalid guard landing coordinates")
-        if trace.stem == "landing" and not np.array_equal(marks[:, 0, 3], np.maximum(0, np.arange(limit) - 122)):
-            raise ValueError("Expected guard contact clock to start at frame 124")
+        if trace.stem == "landing":
+            # The gun hits on frame 124. The wound itself reaches the yard later.
+            age = np.arange(limit) - 123
+            first = np.flatnonzero(marks[:, 0, 3])
+            if len(first) == 0 or not 20 <= age[first[0]] <= 32:
+                raise ValueError("Guard mark must wait for the falling arm")
+            start = age[first[0]]
+            clock = np.where(age < start, 0, np.where(age < 60, age - start + 17, age + 1))
+            if (not np.array_equal(marks[:, 0, 3], clock) or np.any(marks[:, 1])
+                    or np.any(marks[:first[0]]) or np.any(marks[first[0]:, 0, :3] != marks[first[0], 0, :3])):
+                raise ValueError("Guard contact must stay fixed on the snow through the hold")
     if yard_pass:
         if trace.name != "yard-pass.bin":
             raise ValueError("Expected YardPassTest's live patrol trace")

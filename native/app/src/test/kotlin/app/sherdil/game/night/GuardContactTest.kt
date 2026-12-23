@@ -63,4 +63,12 @@ class GuardContactTest {
         assertNull(animatedGuardContact(avatar, false, head, head, forward))
         assertNull(animatedGuardContact(avatar, true, chest, chest, forward))
     }
+
+    @Test fun theStrikeFollowsTheLowerPartOfABentLimb() {
+        val pose = BIND
+        val shin = pose.frame(Bone.SHIN_L).at * .35 + pose.frame(Bone.FOOT_L).at * .65
+        val strike = animatedGuardContact(pose, false, shin, shin, -Vec3.FORWARD)!!
+        assertEquals(StrikeZone.LEFT_LEG, strike.zone)
+        assertEquals(Bone.SHIN_L, strike.bone)
+    }
 }
