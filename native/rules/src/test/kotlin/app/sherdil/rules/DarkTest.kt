@@ -170,4 +170,13 @@ class DarkTest {
             assertEquals(0.0, world.foes[0].hp, "$weather, ${weapon.id}")
         }
     }
+
+    @Test
+    fun `Dark · a quiet gun that would not reach him by day either does not blame the dark`() {
+        fun why(quiet: Boolean) = world(33.0, Weather.STORM, weapon = Weapon.SMG).also {
+            if (quiet) it.soldier.gun!!.attachments += SUPPRESSOR
+        }.play()
+        assertEquals(0 to Holding.TOO_DARK, why(quiet = false))
+        assertEquals(0 to null, why(quiet = true))
+    }
 }
