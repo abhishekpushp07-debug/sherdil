@@ -8,6 +8,7 @@ import app.sherdil.actors.rig.Helper
 import app.sherdil.actors.rig.JOINT_FLOATS
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Side
+import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Solved
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.clamp
@@ -51,6 +52,12 @@ class Finding(val name: String, val worst: Worst, val limit: Double) {
     override fun toString() = "%s%s %s, limit %.0f".format(if (bad) "BAD " else "", name, worst, limit)
 }
 
+/** When knees, hips and trunk give way and when trunk and hands lie where they stay, in seconds. */
+data class Order(val knees: Double, val hips: Double, val trunk: Double, val trunkRests: Double, val handsRest: Double) {
+    /** What is out of order the most, and by how much. Knees and hips give way first, the trunk follows, and the hands arrive last. */
+    val late get() = listOf("KNEES" to knees - trunk, "HIPS" to hips - trunk, "HANDS" to trunkRests - handsRest).maxBy { it.second }
+}
+
 private const val GUN = "GUN"
 private val LEGS = Side.entries.flatMap { listOf(shin(it), foot(it), toe(it)) }.map { it.name }.toSet()
 private const val DISPLAY = 1 / 60.0
@@ -83,6 +90,9 @@ private val PIECES: Array<Bone> by lazy {
         (0..3).groupBy({ pieceOf(boneOf(BODY.joints[v * 4 + it])) }, { BODY.weights[v * 4 + it] }).maxBy { it.value.sum() }.key
     }
 }
+
+private val OF: Map<Bone, List<Int>> by lazy { PIECES.indices.groupBy { PIECES[it] } }
+private val TRUNK = listOf(Bone.PELVIS, Bone.CHEST, Bone.HEAD)
 
 private val TRIANGLES: IntArray by lazy { BODY.parts.values.reduce(IntArray::plus) }
 
@@ -143,12 +153,12 @@ class Measure(
 
     /**
      * The farthest any point of skin or gun moves along the ground while it touches it. A rolling body passes,
-     * because the point of it that touches stands still. A gun counts from the frame [gunFrom], when it has left his hands.
+     * because the point of it that touches stands still. A gun counts from the frame [gunFrom], when it has left his hands. Without [man] it asks only for the gun.
      */
-    fun slide(gunFrom: Int = take.size): Worst {
-        val skin = PIECES.indices.asSequence().map { v -> PIECES[v].name to creep(0) { f -> skins[f].at(v) } }
+    fun slide(gunFrom: Int = take.size, man: Boolean = true): Worst {
+        val skin = (if (man) PIECES.indices.asSequence() else emptySequence()).map { v -> PIECES[v].name to creep(0) { f -> skins[f].at(v) } }
         val gun = if (gunFrom > take.lastIndex) emptySequence() else gunPoints[gunFrom].indices.asSequence().map { i -> GUN to creep(gunFrom) { f -> gunPoints[f][i] } }
-        return (skin + gun).map { (part, far) -> Worst(far.first * 1000, far.second, part) }.maxBy { it.value }
+        return (skin + gun).map { (part, far) -> Worst(far.first * 1000, far.second, part) }.maxByOrNull { it.value } ?: Worst(0.0, take.lastIndex, GUN)
     }
 
     /** The fastest joint or end of the gun. */
@@ -181,9 +191,44 @@ class Measure(
     /** The seconds until nothing moves by more than a millimetre any more. The end of the take when it never settles. */
     fun settles(): Double = ((take.lastIndex - 1 downTo 0).firstOrNull { f -> stir(f).any { it.second > 1.0 } }?.plus(1) ?: 0) * dt
 
+    /** How far hips, chest or head leave the ground again once they have come down on it. A roll passes, because some skin stays down. */
+    fun bounces(): Worst = TRUNK.map { piece ->
+        var least = Double.MAX_VALUE
+        take.indices.map { f ->
+            val gap = OF.getValue(piece).minOf { above(skins[f].at(it)) }
+            if (least < Double.MAX_VALUE || gap < RESTS) least = min(least, gap)
+            Worst(if (least < Double.MAX_VALUE) (gap - max(least, 0.0)) * 1000 else 0.0, f, piece.name)
+        }.maxBy { it.value }
+    }.maxBy { it.value }.let { it.copy(value = max(0.0, it.value)) }
+
+    /** When each part gives way or comes to rest, in seconds. Null when his hips had less than 20 cm to fall. */
+    fun order(): Order? {
+        fun height(f: Int, bone: Bone) = above(men[f][bone].at)
+        fun first(ok: (Int) -> Boolean) = (take.indices.firstOrNull(ok) ?: take.size) * dt
+        fun rests(bones: List<Bone>) = ((take.indices.lastOrNull { f -> bones.any { (men[f][it].at - men.last()[it].at).length > 0.05 } } ?: -1) + 1) * dt
+        fun bend(f: Int, side: Side) = take[f].pose[shin(side)].degreesTo(Quat.IDENTITY)
+        val hips = height(0, Bone.PELVIS)
+        if (hips - height(take.lastIndex, Bone.PELVIS) < 0.2) return null
+        val trunk = height(0, Bone.CHEST) - hips
+        return Order(
+            knees = first { f -> Side.entries.any { bend(f, it) - bend(0, it) > 15 } },
+            hips = first { f -> hips - height(f, Bone.PELVIS) > 0.05 },
+            // The chest comes down with the hips. It gives way itself when it sinks toward them.
+            trunk = first { f -> trunk - (height(f, Bone.CHEST) - height(f, Bone.PELVIS)) > 0.05 },
+            trunkRests = rests(TRUNK), handsRest = rests(Side.entries.map(::hand)),
+        )
+    }
+
+    /** The frame in which the gun has left his right hand. The end of the take when he never lets go. */
+    fun letsGo(): Int {
+        fun gap(f: Int) = take[f].gun?.let { (men[f][Socket.PALM_R].at - it.frame.at).length } ?: 0.0
+        val held = gap(0)
+        return if (held > 0.3) 0 else take.indices.firstOrNull { gap(it) > held + 0.05 } ?: take.size
+    }
+
     /** The highest of the joints of hips, chest and head above the ground. On his back it is about 150, on his side about 250. */
     fun height(frame: Int = take.lastIndex): Worst = worst(frame..frame) { f ->
-        listOf(Bone.PELVIS, Bone.CHEST, Bone.HEAD).map { it.name to above(men[f][it].at) * 1000 }
+        TRUNK.map { it.name to above(men[f][it].at) * 1000 }
     }
 
     /**
@@ -233,6 +278,9 @@ class Measure(
         add(Finding("sunk", sunk(), 15.0))
         add(Finding("inside", inside(), 15.0))
         add(Finding("slide", slide(), 20.0))
+        if (take.last().gun != null) add(Finding("gun slide", slide(letsGo(), man = false), 20.0))
+        add(Finding("bounces", bounces(), 20.0))
+        add(Finding("order", order()?.late?.let { (part, late) -> Worst(late * 1000, take.lastIndex, part) } ?: Worst(0.0, 0, "HIPS"), 50.0))
         add(Finding("speed", speed(), 13.0))
         add(Finding("kick", kick(), 2.5))
         add(Finding("leg kick", kick(legs = true), 9.0))
