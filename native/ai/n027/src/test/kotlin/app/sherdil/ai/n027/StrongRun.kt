@@ -47,7 +47,7 @@ class StrongRun {
         val won = mutableMapOf<Difficulty, Int>()
         println("| ${if (kit == Kit()) "no armour" else "armour of level 2"}, ${seeds.count()} seeds | level | won | died | time out | health lost | he fires | he hits | left | bullet hits | blasts | kills | nearest man | seconds")
         for ((name, style) in STRONG) if (only(name)) for (level in levels) {
-            val fights = eachSeed(seeds) { play(StrongPlayer(style), it, level, kit) }
+            val fights = eachSeed(seeds) { play(StrongPlayer(style, it), it, level, kit) }
             won.merge(level, fights.count { it.won }, Int::plus)
             fun mean(of: (Fight) -> Number) = "%.1f".format(fights.sumOf { of(it).toDouble() } / fights.size)
             println(
