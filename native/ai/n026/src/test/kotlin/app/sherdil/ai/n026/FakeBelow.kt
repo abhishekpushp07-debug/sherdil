@@ -19,7 +19,6 @@ import kotlin.math.min
 class FakeBelow : Below {
     var squads = listOf<Roster>()
     var exits = listOf<Vec2>()
-    var blasts = listOf<Blast>()
     val calm = mutableSetOf<Long>()
 
     /** Everyone morale asked about. */
@@ -38,7 +37,6 @@ class FakeBelow : Below {
         return foe.id !in calm
     }
 
-    override fun blasts(world: World) = blasts
 
     override fun run(world: World, foe: Foe, to: Vec2): Boolean {
         runs += foe.id to to

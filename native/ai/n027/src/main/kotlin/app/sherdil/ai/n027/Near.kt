@@ -1,5 +1,6 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.World
 import app.sherdil.rules.canSee
@@ -19,27 +20,37 @@ object Near {
     const val KEEP = 5.0
 }
 
-/** One threat outweighs any distance on any map. */
+/** One threat outweighs any distance on any map, and the soldier's own target outweighs every threat. */
 private const val THREAT_METRES = 1e6
+private const val TARGET_METRES = 1e7
 
 /**
  * Decides who thinks fully in this tick. It runs before senses, once the soldier has moved. Being far only spares
  * thought: the soldier sees and aims at a far foe like any other.
  */
 internal fun sortFoes(world: World, below: Below) {
+    val wounded = Director.of(world).wounded
     // The chosen so far, most pressing first. A lower rank presses more.
     val chosen = arrayOfNulls<Foe>(Near.MOST_FULL)
     val ranks = DoubleArray(Near.MOST_FULL)
     var count = 0
     for (foe in world.foes) {
-        val threat = below.threatOf(world, foe)
+        var threat = below.threatOf(world, foe)
+        if (threat == Threat.OUT) {
+            // He takes no place, and he is not far either, so that he can still run away or be watched.
+            below.setFar(world, foe, false)
+            continue
+        }
+        // A wound alarms him before his own mind has worked out what it means.
+        if (threat < Threat.ALERT && foe.id in wounded) threat = Threat.ALERT
         val metres = distance(world.soldier.pos, foe.pos)
         val wasFar = below.isFar(world, foe)
-        val rank = metres - (if (wasFar) 0.0 else Near.KEEP) - threat.ordinal * THREAT_METRES
+        val target = isTarget(world, foe.id)
+        val rank = metres - (if (wasFar) 0.0 else Near.KEEP) - threat.ordinal * THREAT_METRES - (if (target) TARGET_METRES else 0.0)
         var place = count
         while (place > 0 && (rank < ranks[place - 1] || rank == ranks[place - 1] && foe.id < chosen[place - 1]!!.id)) place--
         // The free tests come first, because the last one may need a line of sight.
-        if (threat == Threat.OUT || place == Near.MOST_FULL || threat == Threat.CALM && tooFar(world, foe, metres, wasFar)) {
+        if (place == Near.MOST_FULL || threat == Threat.CALM && !target && tooFar(world, foe, metres, wasFar)) {
             below.setFar(world, foe, true)
             continue
         }
@@ -54,6 +65,22 @@ internal fun sortFoes(world: World, below: Below) {
     }
     for (index in 0 until count) below.setFar(world, chosen[index]!!, false)
 }
+
+/**
+ * Runs last in a tick, after everyone has heard its noises. A far foe who was hurt, or who no longer is calm, wakes in
+ * this tick and thinks from the next one on.
+ */
+internal fun wake(world: World, below: Below) {
+    val wounded = Director.of(world).wounded
+    wounded.clear()
+    for (event in world.events) if (event is Event.Hit) wounded += event.target
+    val woken = world.foes.any { below.isFar(world, it) && (it.id in wounded || below.threatOf(world, it) > Threat.CALM) }
+    if (woken) sortFoes(world, below)
+}
+
+/** A new tap counts as well, because the aim takes it over only after the foes have thought. */
+private fun isTarget(world: World, id: Long) =
+    id == world.controls.tap || id == world.soldier.aim.tapped || id == world.soldier.aim.target
 
 /** Out where neither the soldier nor the foe himself could have the other in sight. */
 private fun tooFar(world: World, foe: Foe, metres: Double, wasFar: Boolean): Boolean {

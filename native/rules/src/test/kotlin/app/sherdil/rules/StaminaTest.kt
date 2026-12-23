@@ -189,4 +189,23 @@ class StaminaTest {
         both.soldier.stamina = 50.0
         assertEquals(64.0, both.play(Input(), 30), 1e-9, "Weight does not slow the rest")
     }
+
+    @Test
+    fun `Stamina · round a square he sprints again on tick 359 and tick 457`() {
+        // The button stays down and he turns a corner every 40 ticks, so he never stops moving.
+        // 100 ticks of sprint cost 40 points and 29 ticks of walking give back 13.5, which leaves 73.5.
+        // Those last 184 ticks, up to 313. He is refused for 45, up to 358, and by then has 21 points.
+        // Those last 53 ticks, up to 411, and he is refused again up to 456.
+        val corners = listOf(Vec2(1.0, 0.0), Vec2(0.0, 1.0), Vec2(-1.0, 0.0), Vec2(0.0, -1.0))
+        val world = open.world(seed = 7).also { it.soldier.pos = Vec2(25.0, 60.0) }
+        val gaits = (1..457).map { tick ->
+            val stick = corners[(tick - 1) / 40 % 4] * (if (tick in 101..129) 0.4 else 1.0)
+            rules.step(world, Input(mx = stick.x, my = stick.y, sprint = true))
+            if (tick == 313 || tick == 411) assertTrue(Event.Tired in world.events, "He runs out on tick $tick")
+            world.soldier.gait
+        }
+        val wanted = List(100) { Gait.SPRINT } + List(29) { Gait.WALK } + List(184) { Gait.SPRINT } + List(45) { Gait.RUN } +
+            List(53) { Gait.SPRINT } + List(45) { Gait.RUN } + Gait.SPRINT
+        assertEquals(wanted, gaits)
+    }
 }

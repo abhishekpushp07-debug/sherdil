@@ -21,13 +21,17 @@ import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.StanceChange
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.Weather
 import app.sherdil.rules.World
+import app.sherdil.rules.Zone
 import app.sherdil.rules.resumeAt
 import app.sherdil.rules.scenarios.range
 import java.nio.ByteBuffer
@@ -37,7 +41,14 @@ import kotlin.test.fail
 
 const val RULES = 9
 
-fun records(rules: Int = RULES, scenario: Scenario = range()) = Records(rules, { id -> Place(scenario).takeIf { id == scenario.id } }, listOf(MemoryCodec()))
+/** The place of the full world. The tests own it, so no edit to a scenario of the game can touch the frozen records. */
+val SAMPLE = Scenario(
+    id = "sample", size = Size(60.0, 120.0), soldier = Vec2(30.0, 110.0), weather = Weather.FOG, lamps = listOf(Vec2(6.0, 7.0)),
+    zones = listOf(Zone(Shape.Box(0.0, 60.0, 60.0, 60.0), Surface.SNOW, ground = 4.5), Zone(Shape.Circle(10.0, 10.0, 5.0), Surface.WOOD, ground = 1.5)),
+)
+
+fun records(rules: Int = RULES, scenario: Scenario = range()) =
+    Records(rules, { id -> listOf(scenario, SAMPLE).find { it.id == id }?.let { Place(it) } }, listOf(MemoryCodec()))
 
 fun played(ticks: Int, options: Options = Options(), seed: Long = 7_000_000_001): World =
     range().world(seed, options).also { world -> repeat(ticks) { Rules.BASE.step(world, Input(mx = 1.0)) } }
@@ -100,14 +111,14 @@ fun fullWorld(options: Options = Options(Difficulty.COMMANDO, autoReload = true,
     }
     val tired = Foe(5, FoeKind.DHAAVA, Vec2(33.0, 80.0), hp = 9.5, Routine.Stand).also { it.surrendered = true }
     val world = World(
-        seed = 7_000_000_001, size = range().size, soldier, nextId = 31, foes = listOf(watcher, tired),
+        seed = 7_000_000_001, size = SAMPLE.size, soldier, nextId = 31, foes = listOf(watcher, tired),
         civilians = listOf(Civilian(9, Vec2(5.0, 6.0)), Civilian(8, Vec2(7.0, 8.0))),
         items = listOf(Item(12, "ak", Vec2(33.0, 99.0), 1, gun(23, Weapon.AK, rounds = 4, FireMode.BURST)), Item(11, "bandage", Vec2(29.0, 98.0), 3)),
         cover = listOf(
             Cover(14, CoverKind.CRATE, Shape.Circle(20.0, 50.0, 0.5), hp = 40.5),
             Cover(13, CoverKind.HUT_WALL, Shape.Box(40.0, 60.0, 4.0, 0.25), hp = 100.5),
         ),
-        scenarioId = "range", options = options,
+        zones = SAMPLE.zones, scenarioId = SAMPLE.id, options = options, weather = SAMPLE.weather, lamps = SAMPLE.lamps,
     )
     val input = Input(
         mx = 0.625, my = -0.5, sprint = true, stance = Stance.CROUCH, holdFire = false,

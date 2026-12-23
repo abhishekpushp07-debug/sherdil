@@ -21,6 +21,7 @@ class UnitsTest {
             all += (if (it.itemId.startsWith("ammo_")) it.itemId.split("_")[1] else it.itemId) to it.count
             it.gun?.let { gun -> all += gun.weapon.calibre!!.id to gun.rounds }
         }
+        if (soldier.pack > 0) all += "pack${soldier.pack}" to 1
         soldier.vest?.let { all += "vest${it.level.ordinal + 1}" to 1 }
         soldier.helmet?.let { all += "helmet${it.level.ordinal + 1}" to 1 }
         for (it in soldier.bag) all += it.itemId to it.count
@@ -33,7 +34,7 @@ class UnitsTest {
 
     @Test
     fun `Loot · no unit appears or vanishes in 40 random runs`() {
-        val ids = listOf("ak", "smg", "pistol", "ammo_5.56_ap", "ammo_9mm_ball", "ammo_7.62_ball", "medkit", "bandage", "stone", "intel", "dhaal", "frag", "vest1", "vest3", "helmet2")
+        val ids = listOf("ak", "smg", "pistol", "ammo_5.56_ap", "ammo_9mm_ball", "ammo_7.62_ball", "medkit", "bandage", "stone", "intel", "dhaal", "frag", "vest1", "vest3", "helmet2", "pack1", "pack2")
         var moved = 0
         for (seed in 1L..40) {
             val world = world(*ids.mapIndexed { i, id -> lying(3L + i, id, i * 0.15, if (id.startsWith("ammo")) 90 else if (id == "stone") 120 else 1) }.toTypedArray())
@@ -44,11 +45,12 @@ class UnitsTest {
                 val target = world.items.getOrNull((rng.next() * world.items.size).toInt())?.id
                 Rules.BASE.step(world, Input(
                     take = if (rng.next() < 0.3) null else if (rng.next() < 0.1) world.nextId else target,
-                    drop = rng.next() < 0.2, reload = rng.next() < 0.3, swap = if (rng.next() < 0.1) Slot.entries[(rng.next() * 4).toInt()] else null,
+                    dropPack = if (rng.next() < 0.7) null else DropPack(rng.pick(ids + "ammo_5.56_ball"), rng.below(40) - 3),
+                    mx = rng.between(-1.0, 1.0), drop = rng.next() < 0.2, reload = rng.next() < 0.3, swap = if (rng.next() < 0.1) Slot.entries[(rng.next() * 4).toInt()] else null,
                 ))
                 assertEquals(start, world.units(), "seed $seed tick ${world.tick}")
                 assertEquals(serials, world.serials().sorted())
-                assertTrue(world.soldier.carriedWeight <= 75.0)
+                assertTrue(world.soldier.carriedWeight <= packCapacity(world.soldier.pack))
                 assertNull(world.problem())
                 moved += world.events.count { it is Event.Picked }
             }
