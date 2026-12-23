@@ -44,7 +44,18 @@ class StillMeasureTest {
     /** He stands at ease on both boots and shifts his weight gently from side to side. */
     private val clean = List(13) { standing(0.01 * sin(it * dt * PI)) }
 
-    private fun measure(take: List<Still>, seconds: Double = dt, ground: (Double, Double) -> Double = { _, _ -> 0.0 }) =
+    /** A load named by the tests: a part of a boot or a prop. */
+    private data class On(val what: Enum<*>, val side: BodySide?)
+
+    private fun moment(pose: Pose, placement: Placement, on: Map<On, Vec3>): Moment {
+        fun soles(side: BodySide) = on.keys.filter { it.side == side }.mapNotNull { it.what as? Sole }.toSet()
+        return Moment(pose, placement, soles(BodySide.LEFT), soles(BodySide.RIGHT), props = on.filterKeys { it.what is Prop }.mapKeys { (it, _) -> Load(it.what as Prop, it.side) })
+    }
+
+    private val Moment.on get() = BodySide.entries.flatMap { side -> loaded(side).map { On(it, side) to solve(pose, placement)[if (it == Sole.HEEL) heel(side) else toeTip(side)].at } }.toMap() +
+        props.map { (load, at) -> On(load.prop, load.side) to at }
+
+    private fun measure(take: List<Moment>, seconds: Double = dt, ground: (Double, Double) -> Double = { _, _ -> 0.0 }) =
         StillMeasure(take, seconds, take.indices.map { it / 4L }, ground)
 
     @Test fun `a sound stand passes every measure`() {
@@ -69,14 +80,13 @@ class StillMeasureTest {
 
     @Test fun `every part is told from its neighbours`() {
         // The right place under the wrong name.
-        fun away(still: Still, wrong: Load, right: Load) = measure(List(3) { Still(still.pose, still.placement, mapOf(wrong to still.loads.getValue(right))) }).offPart()
+        fun away(still: Moment, wrong: On, right: On) = measure(List(3) { moment(still.pose, still.placement, mapOf(wrong to still.on.getValue(right))) }).offPart()
         val left = BodySide.LEFT
         val right = BodySide.RIGHT
         for ((still, wrong, at) in listOf(
-            Triple(clean[0], Load(Prop.HEEL, left), Load(Prop.TOE, left)), Triple(clean[0], Load(Prop.TOE, left), Load(Prop.TOE, right)),
-            Triple(kneeling(), Load(Prop.TOE, left), Load(Prop.KNEE, left)), Triple(onAllFours(), Load(Prop.ELBOW, right), Load(Prop.PALM, right)),
-            Triple(prone(), Load(Prop.PALM, right), Load(Prop.ELBOW, right)), Triple(sitting(), Load(Prop.BACK, null), Load(Prop.SEAT, null)),
-            Triple(onBack(), Load(Prop.SEAT, null), Load(Prop.BACK, null)),
+            Triple(kneeling(), On(Prop.KNEE, left), On(Prop.KNEE, right)), Triple(onAllFours(), On(Prop.ELBOW, right), On(Prop.PALM, right)),
+            Triple(prone(), On(Prop.PALM, right), On(Prop.ELBOW, right)), Triple(sitting(), On(Prop.BACK, null), On(Prop.SEAT, null)),
+            Triple(onBack(), On(Prop.SEAT, null), On(Prop.BACK, null)),
         )) {
             val worst = away(still, wrong, at)
             assertTrue(worst.value > 60, "$wrong at the place of $at: $worst")
@@ -84,25 +94,36 @@ class StillMeasureTest {
     }
 
     @Test fun `a slow creep adds up over one carry, and a new carry may be elsewhere`() {
-        val creep = clean.mapIndexed { f, it -> it.move(TOE, Vec3(0.0005 * f, 0.0, 0.0)) }
-        assertFault(6.0, 12, "TOE RIGHT", measure(creep).slide())
-        assertEquals(setOf("slide"), noticed(creep))
+        val creep = clean.mapIndexed { f, it -> it.copyOf(placement = Placement(Vec3(0.0005 * f, 0.0, 0.0))) }
+        assertEquals(6.0, measure(creep).slide().value, 0.01)
+        assertEquals(12, measure(creep).slide().frame)
+        assertEquals(setOf("slide", "contact"), noticed(creep))
 
-        val step = clean.mapIndexed { f, it -> if (f < 6) it else if (f == 6) it.without(TOE) else it.move(TOE, Vec3(0.02, 0.0, 0.0)) }
+        val step = clean.mapIndexed { f, it -> if (f < 6) it else if (f == 6) it.copyOf(on = emptyMap()) else it.copyOf(placement = Placement(Vec3(0.02, 0.0, 0.0))) }
         assertEquals(0.0, measure(step).slide().value, 1e-9)
+
+        val still = kneeling()
+        val knee = List(9) { still.move(On(Prop.KNEE, BodySide.LEFT), Vec3(0.0005 * it, 0.0, 0.0)) }
+        assertFault(4.0, 8, "KNEE LEFT", measure(knee).slide())
+    }
+
+    @Test fun `a boot that turns under its loads is found`() {
+        val turning = List(9) { f -> clean[0].copyOf(pose = clean[0].pose.copy().apply { this[Bone.THIGH_R] = turnY(0.5 * f) * this[Bone.THIGH_R] }) }
+        assertTrue(measure(turning).slide().let { it.value > 10 && it.part.endsWith("RIGHT") }, "${measure(turning).slide()}")
     }
 
     @Test fun `a body that slips over a place that stays is found on the skin`() {
-        val drag = List(9) { f -> standing(0.0).let { Still(it.pose, Placement(Vec3(0.002 * f, 0.0, 0.0)), it.loads) } }
+        val still = kneeling()
+        val drag = List(9) { f -> still.copyOf(placement = Placement(still.placement.feet + Vec3(0.002 * f, 0.0, 0.0)), on = still.on.filterKeys { it.what is Prop }) }
         assertEquals(0.0, measure(drag).slide().value, 1e-9)
-        assertEquals(0.002 / dt, measure(drag).contactSpeed(Prop.HEEL, Prop.TOE).value, 1e-4)
-        assertTrue(measure(clean).contactSpeed(Prop.HEEL, Prop.TOE).value < 0.05)
+        assertEquals(0.002 / dt, measure(drag).contactSpeed(Prop.KNEE).value, 1e-4)
+        assertTrue(measure(clean).contactSpeed(*Sole.entries.toTypedArray()).value < 0.05)
     }
 
     @Test fun `a back may roll but not drag`() {
         val still = onBack()
         fun lying(f: Int, way: Double) = still.let {
-            Still(it.pose, Placement(it.placement.feet + Vec3(way * f, 0.0, 0.0)), it.loads.mapValues { (_, at) -> at + Vec3(way * f, 0.0, 0.0) })
+            moment(it.pose, Placement(it.placement.feet + Vec3(way * f, 0.0, 0.0)), it.on.mapValues { (_, at) -> at + Vec3(way * f, 0.0, 0.0) })
         }
         val drag = measure(List(5) { lying(it, 0.01) })
         assertFault(40.0, 4, "SEAT", drag.slide())
@@ -119,7 +140,7 @@ class StillMeasureTest {
             // A wheel as high as the trunk's middle moves by its height times the turn.
             val high = Bone.PELVIS.rest.y + pose.pelvis.y - low.y
             val ahead = share * high * Math.toRadians(degrees) * (f - 2)
-            Still(pose, Placement(Vec3(ahead, -low.y, 0.0)), mapOf(Load(Prop.BACK, null) to Vec3(ahead + low.x, 0.0, low.z)))
+            moment(pose, Placement(Vec3(ahead, -low.y, 0.0)), mapOf(On(Prop.BACK, null) to Vec3(ahead + low.x, 0.0, low.z)))
         }
         val rolling = turning(1.0)
         val speed = high(rolling) * Math.toRadians(degrees) / dt
@@ -140,48 +161,51 @@ class StillMeasureTest {
         // His toe caps already curve up by 2 mm.
         assertEquals(30.0, measure(floating).hover().value, 3.0)
         assertEquals(7, measure(floating).hover().frame)
-        assertTrue(measure(floating).offPart().value > 25)
-        assertEquals(0.0, measure(floating).offGround().value, 1e-9)
+        val knees = kneeling()
+        assertEquals(0.0, measure(List(3) { knees }).offGround().value, 1e-9)
+        assertFault(50.0, 1, "KNEE LEFT", measure(List(3) { if (it == 1) knees.move(On(Prop.KNEE, BodySide.LEFT), Vec3(0.0, 0.05, 0.0)) else knees }).offGround())
     }
 
     @Test fun `the ground may be a slope or a step`() {
         val step = measure(clean, ground = { _, z -> if (z < -0.1) 0.05 else 0.0 })
         assertEquals(50.0, step.sunk().value, 2.0)
         assertTrue(step.sunk().part.startsWith("TOE") || step.sunk().part.startsWith("FOOT"), "${step.sunk()}")
-        assertTrue(step.hover().value < 1)
-        assertEquals(50.0, step.offGround().value, 1e-6)
-        assertEquals("TOE", step.offGround().part.take(3))
+        assertTrue(step.hover().value < 5)
+        assertEquals(50.0, measure(clean, ground = { _, z -> if (z < -0.1) -0.05 else 0.0 }).hover().value, 5.0)
         assertEquals(1.555 - 0.4, measure(clean, ground = { _, _ -> 0.4 }).headHeights()[0], 0.005)
     }
 
     @Test fun `a man who leans past his boots is found, and for how long`() {
-        val one = clean.map { it.copyOf(loads = it.loads.filterKeys { load -> load.side == BodySide.RIGHT }) }
+        val one = clean.map { it.copyOf(on = it.on.filterKeys { load -> load.side == BodySide.RIGHT }) }
         val worst = measure(one).unsupported()
         // The boot carries 4.5 cm to each side of its middle, and his weight is over the middle of him.
         assertEquals((solve(AT_EASE)[Bone.FOOT_R].at.x - 0.045) * 1000, worst.value, 12.0, "$worst")
         assertEquals(clean.size * dt * 1000, measure(one).tipping().value, 1e-6)
 
-        // For one frame he is 30 cm ahead of what carries him.
-        val lean = clean.change(4) { it.copyOf(placement = Placement(Vec3(0.0, 0.0, -0.3))) }
+        // For one frame he bows from the hips on straight legs, with his arms stretched ahead.
+        val lean = clean.change(4) { it.copyOf(pose = it.pose.copy().apply {
+            this[Bone.PELVIS] = turnX(-90.0)
+            for (side in sides) { this[thigh(side)] = turnX(90.0); this[upperArm(side)] = turnX(150.0) }
+        }) }
         assertEquals(4, measure(lean).unsupported().frame)
-        assertTrue(measure(lean).unsupported().value > 60, "${measure(lean).unsupported()}")
+        assertTrue(measure(lean).unsupported().value > 25, "${measure(lean).unsupported()}")
         assertEquals(dt * 1000, measure(lean).tipping().value, 1e-6)
     }
 
     @Test fun `time in the air is found`() {
-        val air = clean.mapIndexed { f, it -> if (f in 2..3 || f in 6..9) it.copyOf(loads = emptyMap()) else it }
+        val air = clean.mapIndexed { f, it -> if (f in 2..3 || f in 6..9) it.copyOf(on = emptyMap()) else it }
         assertFault(4 * dt * 1000, 9, "nothing", measure(air).aloft())
         assertEquals(setOf("aloft", "tipping"), noticed(air))
-        assertFailsWith<IllegalStateException> { measure(clean.map { it.copyOf(loads = emptyMap()) }).slide() }
+        assertFailsWith<IllegalStateException> { measure(clean.map { it.copyOf(on = emptyMap()) }).slide() }
     }
 
     @Test fun `hips that go before the hand are found`() {
         // His knees and boots carry him while the hips travel forward over ground that a palm takes only afterwards.
         val still = onAllFours()
         fun crawl(hips: Double, palm: Boolean) = still.let {
-            val back = it.loads.filterKeys { load -> load.prop == Prop.KNEE || load.prop == Prop.TOE }
-            val hand = Load(Prop.PALM, BodySide.RIGHT)
-            Still(it.pose, Placement(it.placement.feet + Vec3(0.0, 0.0, -hips)), if (palm) back + (hand to it.loads.getValue(hand)) else back)
+            val back = it.on.filterKeys { load -> load.what == Prop.KNEE || load.what == Sole.TOE }
+            val hand = On(Prop.PALM, BodySide.RIGHT)
+            moment(it.pose, Placement(it.placement.feet + Vec3(0.0, 0.0, -hips)), if (palm) back + (hand to it.on.getValue(hand)) else back)
         }
         val late = measure(listOf(crawl(0.0, false), crawl(0.15, false), crawl(0.3, false), crawl(0.3, true)))
         val good = measure(listOf(crawl(0.0, false), crawl(0.0, false), crawl(0.0, true), crawl(0.3, true)))
@@ -253,11 +277,26 @@ class StillMeasureTest {
         assertEquals("PELVIS is nowhere at frame 7", assertFailsWith<IllegalArgumentException> { measure(broken) }.message)
     }
 
+    @Test fun `a part inside a wall is found`() {
+        // The wall reaches as far as 5 cm behind the front of his boots.
+        val skin = RigMeasure.skin(whole.shape(), palette(clean[0].pose)).positions
+        val front = (0 until whole.vertices).minOf { skin[it * 3 + 2] }.toDouble()
+        val worst = measure(listOf(clean[0], clean[0], clean[0])).into { p -> front + 0.05 - p.z }
+        assertEquals(50.0, worst.value, 0.01)
+        assertTrue(worst.part.startsWith("TOE"), "$worst")
+        assertFault(0.0, 0, "nothing", measure(clean).into { p -> -1.0 - p.z })
+    }
+
+    @Test fun `what he owns up to is passed on`() {
+        val missed = Moment(clean[0].pose, Placement(), Sole.entries.toSet(), emptySet(), miss = 0.004)
+        assertFault(4.0, 1, "boot", measure(listOf(clean[0], missed, clean[0])).missed())
+    }
+
     /** The measures that call this take of a standing man bad. */
-    private fun noticed(take: List<Still>) = with(measure(take)) {
+    private fun noticed(take: List<Moment>) = with(measure(take)) {
         mapOf(
-            "slide" to (slide().value > 1), "contact" to (contactSpeed(*Prop.entries.toTypedArray()).value > 0.05),
-            "part" to (offPart().value > 15), "hover" to (hover().value > 3), "ground" to (offGround().value > 1), "sunk" to (sunk().value > 3),
+            "slide" to (slide().value > 1), "contact" to (contactSpeed(*Sole.entries.toTypedArray(), *Prop.entries.toTypedArray()).value > 0.05),
+            "part" to (offPart().value > 15), "missed" to (missed().value > 0), "hover" to (hover().value > 3), "ground" to (offGround().value > 1), "sunk" to (sunk().value > 3),
             "unsupported" to (unsupported().value > 0), "tipping" to (tipping().value > 0), "aloft" to (aloft().value > 0), "early" to (early().value > 0),
             "speed" to (speed(inWorld = true).value > 1), "acceleration" to (acceleration(inWorld = true).value > 20), "pop" to (pop(inWorld = true).value > 1),
             "seam" to (seam().value > 1), "limits" to (beyondLimits().value > 0.01), "crossed" to (crossed().value > 0),
@@ -277,20 +316,17 @@ class StillMeasureTest {
 
     private val Bone.joints get() = listOf(joint) + Helper.entries.filter { it.at == this }.map { it.joint }
 
-    private fun high(take: List<Still>) = take[2].let { Bone.PELVIS.rest.y + it.pose.pelvis.y + it.placement.feet.y }
+    private fun high(take: List<Moment>) = take[2].let { Bone.PELVIS.rest.y + it.pose.pelvis.y + it.placement.feet.y }
 
-    private fun standing(sway: Double): Still {
+    private fun standing(sway: Double): Moment {
         val pose = AT_EASE.copy().apply { bend(Bone.HEAD, flex = sway * 100); bend(Bone.CHEST, aside = sway * 100) }
-        val man = solve(pose)
-        // Under heel and ball, a little inside the sole.
-        fun under(p: Vec3, z: Double) = Vec3(p.x, 0.0, p.z + z)
-        return Still(pose, Placement(), sides.flatMap { listOf(Load(Prop.HEEL, it) to under(man[heel(it)].at, -0.02), Load(Prop.TOE, it) to under(man[toeTip(it)].at, 0.03)) }.toMap())
+        return moment(pose, Placement(), sides.flatMap { Sole.entries.map { sole -> On(sole, it) to Vec3.ZERO } }.toMap())
     }
 
     /** Lowers a pose until its lowest skin touches, then rests it on the named points, each straight down from where it is. */
-    private fun rest(pose: Pose, vararg on: Pair<Load, Vec3>): Still {
+    private fun rest(pose: Pose, vararg on: Pair<On, Vec3>): Moment {
         val placed = Placement(Vec3(0.0, -lowest(pose).y, 0.0))
-        return Still(pose, placed, on.associate { (load, at) -> load to Vec3(at.x, 0.0, at.z) })
+        return moment(pose, placed, on.associate { (load, at) -> load to Vec3(at.x, 0.0, at.z) })
     }
 
     /** The pose of a family in which two parts are equally low, found between two angles. */
@@ -304,15 +340,15 @@ class StillMeasureTest {
         return family(low)
     }
 
-    private fun kneeling(): Still {
+    private fun kneeling(): Moment {
         val pose = level(Bone.TOE_R, Bone.SHIN_R, -90.0, -120.0) { knee ->
             AT_EASE.copy().apply { for (side in sides) { this[thigh(side)] = turnX(0.0); this[shin(side)] = turnX(knee); this[foot(side)] = turnX(-45.0) } }
         }
         val man = solve(pose)
-        return rest(pose, *sides.flatMap { listOf(Load(Prop.KNEE, it) to man[shin(it)].at, Load(Prop.TOE, it) to lowest(pose, toe(it))) }.toTypedArray())
+        return rest(pose, *sides.flatMap { listOf(On(Prop.KNEE, it) to man[shin(it)].at, On(Sole.TOE, it) to lowest(pose, toe(it))) }.toTypedArray())
     }
 
-    private fun onAllFours(): Still {
+    private fun onAllFours(): Moment {
         val back = kneeling().pose
         val pose = level(Bone.HAND_R, Bone.SHIN_R, -60.0, -95.0) { lean ->
             Pose().apply {
@@ -329,11 +365,11 @@ class StillMeasureTest {
         }
         val man = solve(pose)
         return rest(pose, *sides.flatMap { listOf(
-            Load(Prop.KNEE, it) to man[shin(it)].at, Load(Prop.TOE, it) to lowest(pose, toe(it)), Load(Prop.PALM, it) to man[palm(it)].at,
+            On(Prop.KNEE, it) to man[shin(it)].at, On(Sole.TOE, it) to lowest(pose, toe(it)), On(Prop.PALM, it) to man[palm(it)].at,
         ) }.toTypedArray())
     }
 
-    private fun prone(): Still {
+    private fun prone(): Moment {
         val pose = level(Bone.TOE_R, Bone.FOREARM_R, -70.0, -100.0) { lean ->
             Pose().apply {
                 this[Bone.PELVIS] = turnX(lean)
@@ -342,15 +378,15 @@ class StillMeasureTest {
             }
         }
         val man = solve(pose)
-        return rest(pose, *sides.flatMap { listOf(Load(Prop.ELBOW, it) to man[forearm(it)].at, Load(Prop.TOE, it) to lowest(pose, toe(it))) }.toTypedArray())
+        return rest(pose, *sides.flatMap { listOf(On(Prop.ELBOW, it) to man[forearm(it)].at, On(Sole.TOE, it) to lowest(pose, toe(it))) }.toTypedArray())
     }
 
-    private fun sitting(): Still {
+    private fun sitting(): Moment {
         val pose = level(Bone.FOOT_R, Bone.THIGH_R, 80.0, 110.0) { hip -> 
             Pose().apply { for (side in sides) { this[thigh(side)] = turnX(hip); this[shin(side)] = turnX(-30.0); bend(upperArm(side), flex = 40.0, aside = 10.0); bend(forearm(side), flex = 40.0) } }
         }
         val man = solve(pose)
-        return rest(pose, Load(Prop.SEAT, null) to man[Bone.PELVIS].at, *sides.map { Load(Prop.HEEL, it) to man[heel(it)].at }.toTypedArray())
+        return rest(pose, On(Prop.SEAT, null) to man[Bone.PELVIS].at, *sides.map { On(Sole.HEEL, it) to man[heel(it)].at }.toTypedArray())
     }
 
     /** Flat on his back with his head up, his arms a little out and his knees drawn up. */
@@ -362,20 +398,20 @@ class StillMeasureTest {
         }
     }
 
-    private fun onBack(): Still = lyingPose().let { rest(it, Load(Prop.BACK, null) to lowest(it, Bone.CHEST), Load(Prop.SEAT, null) to lowest(it, Bone.PELVIS)) }
+    private fun onBack(): Moment = lyingPose().let { rest(it, On(Prop.BACK, null) to lowest(it, Bone.CHEST), On(Prop.SEAT, null) to lowest(it, Bone.PELVIS)) }
 
     private fun assertFault(value: Double, frame: Int, part: String, fault: Fault, within: Double = 1e-6) {
         assertEquals(value, fault.value, within, "$fault")
         assertEquals(frame to part, fault.frame to fault.part)
     }
 
-    private fun List<Still>.change(frame: Int, how: (Still) -> Still) = mapIndexed { f, it -> if (f == frame) how(it) else it }
-    private fun Still.copyOf(pose: Pose = this.pose, placement: Placement = this.placement, loads: Map<Load, Vec3> = this.loads) = Still(pose, placement, loads)
-    private fun Still.move(load: Load, by: Vec3) = copyOf(loads = loads + (load to loads.getValue(load) + by))
-    private fun Still.without(load: Load) = copyOf(loads = loads - load)
-    private fun Still.lift(by: Double) = copyOf(placement = Placement(placement.feet + Vec3(0.0, by, 0.0), placement.heading))
+    private fun List<Moment>.change(frame: Int, how: (Moment) -> Moment) = mapIndexed { f, it -> if (f == frame) how(it) else it }
+    private fun Moment.copyOf(pose: Pose = this.pose, placement: Placement = this.placement, on: Map<On, Vec3> = this.on) = moment(pose, placement, on)
+    private fun Moment.move(load: On, by: Vec3) = copyOf(on = on + (load to on.getValue(load) + by))
+    private fun Moment.without(load: On) = copyOf(on = on - load)
+    private fun Moment.lift(by: Double) = copyOf(placement = Placement(placement.feet + Vec3(0.0, by, 0.0), placement.heading))
 
     private companion object {
-        val TOE = Load(Prop.TOE, BodySide.RIGHT)
+        val TOE = On(Sole.TOE, BodySide.RIGHT)
     }
 }

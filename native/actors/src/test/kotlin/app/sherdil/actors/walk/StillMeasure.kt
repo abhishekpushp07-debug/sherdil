@@ -12,6 +12,7 @@ import app.sherdil.actors.rig.clamp
 import app.sherdil.actors.rig.foot
 import app.sherdil.actors.rig.forearm
 import app.sherdil.actors.rig.hand
+import app.sherdil.actors.rig.heel
 import app.sherdil.actors.rig.mix
 import app.sherdil.actors.rig.palm
 import app.sherdil.actors.rig.palette
@@ -39,17 +40,22 @@ data class Fault(val value: Double, val frame: Int, val part: String) {
 }
 
 /**
- * Measures a take of a man on the rig, [dt] seconds a frame, over a ground given as height at x and z.
+ * Measures a take of a man on the rig, as [Walker.sample] draws him, [dt] seconds a frame, over a ground given as height at x and z.
  * [ticks] holds for each frame the rules' tick it was drawn from, so that a jump where two ticks meet can be told from any other.
  * Lengths are in millimetres, angles in degrees, speeds in metres per second, times in milliseconds.
  * A change between two frames is reported at the later one. Skin is always the whole dressed soldier.
  */
 class StillMeasure(
-    private val take: List<Still>, private val dt: Double, private val ticks: List<Long>,
+    private val take: List<Moment>, private val dt: Double, private val ticks: List<Long>,
     private val ground: (Double, Double) -> Double = { _, _ -> 0.0 },
 ) {
     private val solved = take.map { solve(it.pose, it.placement) }
     private val points = solved.map { man -> POINTS.map { (_, at) -> at(man) } }
+    /** The places that carry him in each frame. A prop says where it rests, and a boot where the skeleton has that part of its sole. */
+    private val carrying = take.mapIndexed { f, it ->
+        val soles = BodySide.entries.flatMap { side -> it.loaded(side).map { sole -> Part(sole, side) to sole.on(solved[f], side) } }
+        (soles + it.props.map { (load, at) -> Part(load.prop, load.side) to at }).toMap()
+    }
     private val palettes = take.map { palette(it.pose, it.placement) }
     private val skins by lazy { take.indices.map(::look) }
 
@@ -60,14 +66,14 @@ class StillMeasure(
         // A broken number would win no comparison and so would pass every check.
         for (f in take.indices) {
             for ((i, at) in points[f].withIndex()) require(at.length.isFinite()) { "${POINTS[i].first} is nowhere at frame $f" }
-            for ((load, at) in take[f].loads) require(at.length.isFinite()) { "The load on ${load.label} is nowhere at frame $f" }
+            for ((load, at) in carrying[f]) require(at.length.isFinite()) { "The load on ${load.label} is nowhere at frame $f" }
         }
     }
 
     // Contact
 
     /** The furthest apart one load's place has been from itself while it carried. A back may roll, see [contactSpeed]. */
-    fun slide() = overLoads({ it.prop != Prop.BACK }) { f, load ->
+    fun slide() = overLoads({ it.what != Prop.BACK }) { f, load ->
         val at = place(f, load)
         carried(f, load).maxOf { (at - place(it, load)).length * 1000 }
     }
@@ -76,24 +82,36 @@ class StillMeasure(
      * How fast the cloth that touches the ground moves along it. Rolling gives next to nothing, dragging gives the speed of the drag.
      * Unlike [slide] this looks at the skin, so a place that stays while the body slips over it is found too.
      */
-    fun contactSpeed(vararg props: Prop = arrayOf(Prop.BACK)) = overLoads({ it.prop in props }) { f, load ->
-        if (f == 0 || load !in take[f - 1].loads) return@overLoads 0.0
+    fun contactSpeed(vararg parts: Enum<*> = arrayOf(Prop.BACK)) = overLoads({ it.what in parts }) { f, load ->
+        if (f == 0 || load !in carrying[f - 1]) return@overLoads 0.0
         val skin = skins[f].loads.getValue(load).nearest
         val moved = skin(palettes[f], skin) - skin(palettes[f - 1], skin)
         hypot(moved.x, moved.z) / dt
     }
 
-    /** From the place of a load to the nearest skin of the part it names. */
+    /** From the place of a load to the nearest skin of the part it names. For a boot the skeleton gives the place, so there it only says that boot and bones agree. */
     fun offPart() = overLoads { f, load -> skins[f].loads.getValue(load).away * 1000 }
 
     /** The room under the lowest skin of a part that is said to carry. */
     fun hover() = overLoads { f, load -> max(0.0, skins[f].loads.getValue(load).clear) * 1000 }
 
-    /** A load's place that is not on the ground itself, above or below. */
-    fun offGround() = overLoads { f, load -> place(f, load).let { abs(it.y - ground(it.x, it.z)) * 1000 } }
+    /** The place of a prop that is not on the ground itself, above or below. A boot may lie on its upper, so [hover] and [sunk] judge its skin. */
+    fun offGround() = overLoads({ it.what is Prop }) { f, load -> place(f, load).let { abs(it.y - ground(it.x, it.z)) * 1000 } }
 
     /** The deepest skin below ground, and the joint it hangs on most. */
     fun sunk() = skins.withIndex().map { (f, it) -> Fault(max(0.0, -it.lowest) * 1000, f, jointName(SKIN.owner[it.lowestAt])) }.worst()
+
+    /** The deepest skin inside something solid. [depth] says how many metres a place in the world lies inside it, and less than 0 outside. */
+    fun into(depth: (Vec3) -> Double) = take.indices.map { f ->
+        val skin = SKIN.posed(palettes[f])
+        var worst = 0.0
+        var at = 0
+        for (v in 0 until SKIN.vertices) depth(skin.at(v)).let { if (it > worst) { worst = it; at = v } }
+        Fault(worst * 1000, f, if (worst > 0) jointName(SKIN.owner[at]) else "nothing")
+    }.worst()
+
+    /** How far a standing boot is from its place because a joint can go no further, by his own account. */
+    fun missed() = take.withIndex().map { (f, it) -> Fault(it.miss * 1000, f, "boot") }.worst()
 
     // Balance
 
@@ -101,24 +119,24 @@ class StillMeasure(
      * How far his centre of mass lies outside the loads' outline, seen from above. Each load is a patch of its real size, not a point.
      * A step or a roll goes outside for a while, a man who stays there falls. Frames without a load are left to [aloft].
      */
-    fun unsupported() = take.indices.filter { take[it].loads.isNotEmpty() }.map { Fault(outside(it) * 1000, it, "centre of mass") }.worst()
+    fun unsupported() = take.indices.filter { carrying[it].isNotEmpty() }.map { Fault(outside(it) * 1000, it, "centre of mass") }.worst()
 
     /** The longest time his centre of mass was outside by more than [slack] millimetres, or nothing carried him. */
-    fun tipping(slack: Double = 20.0) = longest("centre of mass") { take[it].loads.isEmpty() || outside(it) * 1000 > slack }
+    fun tipping(slack: Double = 20.0) = longest("centre of mass") { carrying[it].isEmpty() || outside(it) * 1000 > slack }
 
     /** The longest time with nothing loaded. */
-    fun aloft() = longest("nothing") { take[it].loads.isEmpty() }
+    fun aloft() = longest("nothing") { carrying[it].isEmpty() }
 
     /**
      * How far the hips had already left the old outline toward a hand, elbow, knee, seat or boot on the frame before that part took weight.
      * A man reaches first and leans after.
      */
     fun early() = (1..take.lastIndex).flatMap { f ->
-        val old = take[f - 1].loads
+        val old = carrying[f - 1]
         if (old.isEmpty()) return@flatMap emptyList()
         val hips = flat(solved[f - 1][Bone.PELVIS].at)
         val edge = nearestIn(outline(old), hips)
-        (take[f].loads.keys - old.keys).filter { it.prop != Prop.BACK }.map {
+        (carrying[f].keys - old.keys).filter { it.what != Prop.BACK }.map {
             val way = flat(place(f, it)) - edge
             Fault(max(0.0, (hips - edge) dot way) / max(way.length, 1e-9) * 1000, f, it.label)
         }
@@ -183,7 +201,7 @@ class StillMeasure(
     // Inside
 
     private class Touch(val away: Double, val nearest: Int, val clear: Double)
-    private class Skin(val lowest: Double, val lowestAt: Int, val helmet: Double, val loads: Map<Load, Touch>)
+    private class Skin(val lowest: Double, val lowestAt: Int, val helmet: Double, val loads: Map<Part, Touch>)
 
     /** Skins one frame and keeps only what the measures ask for. */
     private fun look(f: Int): Skin {
@@ -197,21 +215,21 @@ class StillMeasure(
             if (height < lowest) { lowest = height; at = v }
             if (v >= SKIN.helmetFrom) helmet = max(helmet, height)
         }
-        return Skin(lowest, at, helmet, take[f].loads.mapValues { (load, place) ->
+        return Skin(lowest, at, helmet, carrying[f].mapValues { (load, place) ->
             val part = PATCHES.getValue(load)
             fun from(v: Int) = (skin.at(v) - place).length
             Touch(RigMeasure.distance(skin, part.triangles, doubleArrayOf(place.x, place.y, place.z)), part.vertices.minBy(::from), part.vertices.minOf(::clear))
         })
     }
 
-    private fun place(f: Int, load: Load) = take[f].loads.getValue(load)
+    private fun place(f: Int, load: Part) = carrying[f].getValue(load)
 
     /** This frame and the ones before it in which the load carried without a break. */
-    private fun carried(f: Int, load: Load) = (f downTo 0).asSequence().takeWhile { load in take[it].loads }
+    private fun carried(f: Int, load: Part) = (f downTo 0).asSequence().takeWhile { load in carrying[it] }
 
     private fun outside(f: Int): Double {
         val mass = flat(centreOfMass(solved[f]))
-        return (mass - nearestIn(outline(take[f].loads), mass)).length
+        return (mass - nearestIn(outline(carrying[f]), mass)).length
     }
 
     private fun longest(part: String, holds: (Int) -> Boolean): Fault {
@@ -228,15 +246,25 @@ class StillMeasure(
     private fun overPoints(frames: Iterable<Int>, value: (Int, Int) -> Double) =
         frames.flatMap { f -> POINTS.indices.map { Fault(value(f, it), f, POINTS[it].first) } }.worst()
 
-    private fun overLoads(which: (Load) -> Boolean = { true }, value: (Int, Load) -> Double): Fault {
-        check(take.any { it.loads.isNotEmpty() }) { "Nothing was ever loaded, so there is no contact to measure" }
-        return take.flatMapIndexed { f, it -> it.loads.keys.filter(which).map { Fault(value(f, it), f, it.label) } }.worstOr("no such load")
+    private fun overLoads(which: (Part) -> Boolean = { true }, value: (Int, Part) -> Double): Fault {
+        check(carrying.any { it.isNotEmpty() }) { "Nothing was ever loaded, so there is no contact to measure" }
+        return carrying.flatMapIndexed { f, it -> it.keys.filter(which).map { Fault(value(f, it), f, it.label) } }.worstOr("no such load")
     }
 }
 
 private fun List<Fault>.worst() = maxBy { it.value }
 private fun List<Fault>.worstOr(none: String) = maxByOrNull { it.value } ?: Fault(0.0, 0, none)
-private val Load.label get() = if (side == null) prop.name else "${prop.name} ${side.name}"
+/** A [Sole] or a [Prop], and whose side it is on. */
+private data class Part(val what: Enum<*>, val side: BodySide?) {
+    val label get() = if (side == null) what.name else "${what.name} ${side.name}"
+}
+
+private fun Sole.on(man: Solved, side: BodySide) = when (this) {
+    Sole.HEEL -> man[heel(side)].at
+    // Under the joint that bends the toes.
+    Sole.BALL -> man[toe(side)] * Vec3(0.0, -toe(side).rest.y, 0.0)
+    Sole.TOE -> man[toeTip(side)].at
+}
 
 private val POINTS: List<Pair<String, (Solved) -> Vec3>> =
     Bone.entries.map { bone -> bone.name to { man: Solved -> man[bone].at } } + Socket.entries.map { it.name + " socket" to { man: Solved -> man[it].at } }
@@ -287,14 +315,14 @@ private fun boneOf(joint: Int) = if (joint < Bone.entries.size) Bone.entries[joi
 
 private class Patch(val vertices: IntArray, val triangles: IntArray)
 
-private val LOADS = Prop.entries.flatMap { prop ->
-    if (prop == Prop.SEAT || prop == Prop.BACK) listOf(Load(prop, null)) else BodySide.entries.map { Load(prop, it) }
+private val PARTS = (Sole.entries + Prop.entries).flatMap { what ->
+    if (what == Prop.SEAT || what == Prop.BACK) listOf(Part(what, null)) else BodySide.entries.map { Part(what, it) }
 }
 
 /** The skin that each part may rest on, chosen on the man at rest. He faces -Z, and his palms face his thighs. */
-private val PATCHES: Map<Load, Patch> by lazy {
+private val PATCHES: Map<Part, Patch> by lazy {
     require(SKIN.owner.all { it < JOINTS })
-    LOADS.associateWith { load ->
+    PARTS.associateWith { load ->
         val inside = BooleanArray(SKIN.vertices) { v -> v < SKIN.helmetFrom && load.holds(boneOf(SKIN.owner[v]), SKIN.rest.at(v)) }
         val triangles = SKIN.indices.asList().chunked(3).filter { corners -> corners.all { inside[it] } }.flatten()
         check(triangles.isNotEmpty()) { "${load.label} has no skin" }
@@ -302,27 +330,29 @@ private val PATCHES: Map<Load, Patch> by lazy {
     }
 }
 
-private fun Load.holds(bone: Bone, p: Vec3): Boolean {
+private fun Part.holds(bone: Bone, p: Vec3): Boolean {
     if (side != null && bone.side != side) return false
     val out = p.x * (side?.sign ?: 1.0)
-    return when (prop) {
+    return when (what) {
         // The boot behind the ankle, and the boot ahead of the ball, whose upper carries a man lying on his front.
-        Prop.HEEL -> bone == foot(side!!) && p.y < 0.07 && p.z > 0.045
-        Prop.TOE -> bone == toe(side!!) && p.z < -0.09
+        Sole.HEEL -> bone == foot(side!!) && p.y < 0.07 && p.z > 0.045
+        Sole.TOE -> bone == toe(side!!) && p.z < -0.09
+        Sole.BALL -> (bone == foot(side!!) || bone == toe(side)) && p.y < 0.05 && abs(p.z - toe(side).rest.z) < 0.04
         Prop.KNEE -> (bone == shin(side!!) || bone == thigh(side)) && p.y in 0.43..0.58 && p.z < shin(side).rest.z - 0.02
         Prop.SEAT -> (bone == Bone.PELVIS || bone == Bone.THIGH_R || bone == Bone.THIGH_L) && p.y in 0.76..1.02 && p.z > 0.04
         Prop.BACK -> (bone == Bone.WAIST || bone == Bone.SPINE || bone == Bone.CHEST || bone == Bone.CLAVICLE_R || bone == Bone.CLAVICLE_L) && p.y in 1.0..1.47 && p.z > 0.06
         // All round the joint but the crook, for the forearm rolls.
         Prop.ELBOW -> (bone == forearm(side!!) || bone == upperArm(side)) && abs(p.y - forearm(side).rest.y) < 0.075 && p.z > forearm(side).rest.z - 0.01
         Prop.PALM -> generateSequence(bone) { it.parent }.any { it == hand(side!!) } && bone.name.none { it == '3' } && p.y in 0.71..0.86 && out < 0.172
+        else -> false
     }
 }
 
 /** Half the size of what each part presses on the ground. */
-private val Prop.pad get() = when (this) {
-    Prop.HEEL, Prop.TOE, Prop.PALM -> 0.045
+private val Part.pad get() = when (what) {
     Prop.KNEE, Prop.ELBOW -> 0.05
     Prop.SEAT, Prop.BACK -> 0.14
+    else -> 0.045
 }
 
 /** Shares of the whole weight after Dempster and Winter, with the place of each along its segment. */
@@ -358,8 +388,8 @@ private data class Flat(val x: Double, val z: Double) {
 private fun flat(p: Vec3) = Flat(p.x, p.z)
 
 /** The convex outline round every loaded patch, counter-clockwise. */
-private fun outline(loads: Map<Load, Vec3>): List<Flat> {
-    val all = loads.flatMap { (load, at) -> (0 until 16).map { flat(at) + Flat(cos(it * PI / 8), sin(it * PI / 8)) * load.prop.pad } }.sortedWith(compareBy({ it.x }, { it.z }))
+private fun outline(loads: Map<Part, Vec3>): List<Flat> {
+    val all = loads.flatMap { (load, at) -> (0 until 16).map { flat(at) + Flat(cos(it * PI / 8), sin(it * PI / 8)) * load.pad } }.sortedWith(compareBy({ it.x }, { it.z }))
     fun half(points: List<Flat>) = ArrayList<Flat>().also { hull ->
         for (p in points) {
             while (hull.size > 1 && (hull.last() - hull[hull.size - 2] cross p - hull.last()) <= 0) hull.removeAt(hull.lastIndex)
