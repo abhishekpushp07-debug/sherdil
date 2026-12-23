@@ -54,7 +54,7 @@ private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Dou
     // Whatever hides the shooter from his target also stops his own shot. On a slope that can happen to a standing man too.
     if (!lineOfSight(world, target.pos, target.eyes, shooter.pos, shooter.eyes)) return 0.0
     if (shooter is Soldier && shelterFactor(world, shooter, target.pos) == 0.0) return 0.0
-    if (target is Soldier) shelterFactor(world, target, shooter.pos)?.let { return it }
+    if (target is Soldier) shelterFactor(world, target, shooter.pos)?.let { if (it == 0.0 || peeking != null) return it }
     val toShooter = shooter.pos - target.pos
     if (target is Foe) {
         if (target.posture == Posture.SHIELD && toShooter.length > 0.0 &&

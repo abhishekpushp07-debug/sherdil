@@ -335,6 +335,28 @@ class AimTest {
     }
 
     @Test
+    fun `Aim · a foe judges a soldier who peeks as if he stood in the open`() {
+        val world = field.copy(
+            soldier = Vec2(20.0, 50.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 20.0))),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(18.0, 49.0, 4.0, 0.5))),
+        ).world(seed = 7)
+        val soldier = world.soldier
+        fun chances() = with(world.foes[0]) { aimChance(world, this, soldier, Weapon.INSAS) to hitChance(world, this, soldier, Weapon.INSAS) }
+        repeat(15) { Rules.BASE.step(world, Input(aad = true, holdFire = true)) }
+        assertEquals(Guard.DUCKED, soldier.guard)
+        assertEquals(0.0 to 0.0, chances(), "Ducked, nobody can hit him")
+        repeat(15) { Rules.BASE.step(world, Input(holdFire = true)) }
+        assertEquals(Guard.PEEKING, soldier.guard)
+        assertEquals(0.74 to 0.37, chances())
+        soldier.velocity = Vec2(2.0, 0.0)
+        assertEquals(0.74 * 0.8 to 0.37, chances(), "Peeking and crossing count once each, as for a foe")
+        soldier.velocity = Vec2(0.0, 0.0)
+        // Ducked but tall enough to be seen, so only the rule of the hard cover hides him.
+        soldier.shelter = soldier.shelter?.copy(guard = Guard.DUCKED)
+        assertEquals(0.0 to 0.0, chances())
+    }
+
+    @Test
     fun `Aim · peeking halves the round but not the aim`() {
         val world = shot(45.0)
         val foe = world.foes[0]
