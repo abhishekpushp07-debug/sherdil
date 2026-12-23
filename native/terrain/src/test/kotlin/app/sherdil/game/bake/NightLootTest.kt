@@ -16,20 +16,20 @@ class NightLootTest {
     private val scene by lazy { chowki7().withArmouryDoor().start(7L) }
     private val supplies by lazy { nightLoot(scene).mapValues { it.value.encode() } }
 
-    private fun armoury(id: Long): List<List<Point>> {
+    private fun pickupFaces(id: Long, deck: Double = 4.015): List<List<Point>> {
         val item = scene.items.single { it.id == id }
         val data = ByteBuffer.wrap(supplies.getValue(id)).order(ByteOrder.LITTLE_ENDIAN)
         val count = data.int
         val indices = data.int
         val points = List(count) {
             val x = data.float - item.pos.x
-            val y = data.float - 4.015
+            val y = data.float - deck
             val z = data.float - item.pos.y
             val rgb = data.int
             data.int
             Point(x, y, z, rgb and 255, rgb shr 8 and 255, rgb shr 16 and 255)
         }
-        assertEquals("Item $id touches the timber deck", 0.0, points.minOf { it.y }, .001)
+        assertEquals("Item $id touches its support", 0.0, points.minOf { it.y }, .001)
         return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
     }
 
@@ -40,20 +40,20 @@ class NightLootTest {
     }
 
     @Test fun vestHasSeparateShouldersOverChestPouchesAndHelmetHasAWideRim() {
-        val vest = armoury(301)
+        val vest = pickupFaces(301)
         for (side in listOf(-1, 1)) {
             assertTrue("Raised shoulder", vest.flatten().any { it.x * side > .09 && it.y > .41 })
             assertTrue("Pouch faces the door", vest.flatten().any { it.x * side > .08 && it.z < -.15 && it.y > .07 })
         }
         assertTrue("Open collar", vest.openAt(.395))
-        val helmet = armoury(302).flatten()
+        val helmet = pickupFaces(302).flatten()
         assertTrue("Overhanging brim", helmet.any { abs(it.x) > .17 && it.y < .11 })
         assertTrue("Rounded crown", helmet.any { abs(it.x) < .09 && it.y > .215 })
     }
 
     @Test fun bothMissionCasesHaveAHandleOpeningAndFrontFacingAmberPanel() {
         for (id in listOf(303L, 304L)) {
-            val case = armoury(id)
+            val case = pickupFaces(id)
             val points = case.flatten()
             assertTrue("Raised carrying bar", points.any { it.y > .35 && abs(it.x) < .15 })
             assertTrue("Space under carrying bar", case.openAt(.312))
@@ -65,7 +65,7 @@ class NightLootTest {
 
     @Test fun ammunitionTinsHavePairedClaspsAndABrassStripOnTop() {
         for (id in 307L..309L) {
-            val points = armoury(id).flatten()
+            val points = pickupFaces(id).flatten()
             for (side in listOf(-1, 1)) assertTrue("Front clasps on tin $id", points.any {
                 it.x * side > .10 && it.z < -.12 && it.y in .12.. .22
             })
@@ -74,9 +74,18 @@ class NightLootTest {
         }
     }
 
+    @Test fun theSmallFieldPacketKeepsTheCrouchedPlayerInView() {
+        val points = pickupFaces(319L, 4.0).flatten()
+        assertTrue("Low profile by the bank", points.maxOf { it.y } in .052.. .088)
+        assertTrue("Wide enough to spot", points.maxOf { abs(it.x) } in .115.. .165)
+        val brass = points.filter { it.y > .05 && it.red > 180 && it.red - it.blue > 75 }
+        assertTrue("A short row of visible brass", brass.map { it.x }.distinct().size >= 6)
+        assertTrue("Full armoury tins keep their height", pickupFaces(309L).flatten().maxOf { it.y } > .24)
+    }
+
     @Test fun onlyArmourySuppliesCarryTheirOwnFeatheredFloorContact() {
         for (id in (301L..309L) + listOf(314L, 315L)) {
-            val (contact, objectFaces) = armoury(id).partition { face ->
+            val (contact, objectFaces) = pickupFaces(id).partition { face ->
                 face.all { it.y in 0.00099..0.00181 }
             }
             if (id !in 301L..309L) {

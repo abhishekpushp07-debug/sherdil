@@ -122,6 +122,22 @@ private class Pickup(private val item: Item, private val floor: Double) {
     }
 
     private fun ammunition(type: String) {
+        // A small pistol reload is a flat waxed-canvas packet. A full tin
+        // here used to hide a crouching soldier's shin at the snowbank.
+        if (type == "ammo_9mm_ball" && item.count <= 20) {
+            piece(.0, .27, .041, .154, leather, taper = .94)
+            piece(.039, .259, .012, .148, canvas, taper = .94)
+            piece(.048, .158, .008, .115, 0x3B392D)
+            for (side in listOf(-1, 1)) {
+                piece(.008, .031, .05, .16, olive, side * .10)
+                piece(.055, .035, .01, .03, 0xCCC2A5, side * .10, -.031)
+                for (x in listOf(.019, .055)) {
+                    piece(.054, .021, .022, .065, 0xDFB253, side * x)
+                    piece(.055, .017, .018, .018, 0xBA7843, side * x, -.039, taper = .75)
+                }
+            }
+            return
+        }
         val label = when {
             type.endsWith("subsonic") -> 0x80ABB2
             type.startsWith("ammo_9mm") -> 0xD4C5A1
