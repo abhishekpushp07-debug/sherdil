@@ -77,6 +77,7 @@ private val ROUNDS = listOf(thing(307), thing(308))
 private val RIFLE = thing(316)
 private val RIFLE_ROUNDS = listOf(thing(317), thing(313))
 private val HIDDEN = listOf(thing(310), thing(311))
+private val TRENCH = Vec2(84.0, 114.3)
 private val SPOTS = (chowki7().steps[1] as Step.Plant).spots
 
 /** The last two steps, for whoever is still standing when the post is safe. */
@@ -160,16 +161,17 @@ val shelf: Plan = { me ->
     equip(me)
     place(me)
     secondRifle(me)
-    hold(me, listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
+    hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
     finish(me)
 }
 
-/** The same from the trench, but he takes neither the rounds in the armoury nor the second rifle. */
+/** The same from the trench, but he leaves the rounds in the armoury. */
 val shelfWithoutRounds: Plan = { me ->
     clearYard(me)
     equip(me, rounds = false)
     place(me)
-    hold(me, listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
+    secondRifle(me)
+    hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
     finish(me)
 }
 
@@ -208,9 +210,10 @@ val ignoresTheHut: Plan = { me ->
 val noDevices: Plan = { me ->
     clearYard(me)
     equip(me)
-    go(me, Vec2(84.0, 114.3))
+    secondRifle(me)
+    go(me, TRENCH)
     while (me.screen.step is Step.Plant) yield(Input())
-    hold(me, listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
+    hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
     finish(me)
 }
 
@@ -251,5 +254,26 @@ private fun insideTheRoom(vararg places: Vec2): Plan = { me ->
 /** Hides in the signal room through the whole defence. */
 val signalRoom = insideTheRoom(Vec2(84.0, 96.5))
 
-/** Fights from just inside the door of the signal room. */
+/** Stands just inside the door of the signal room, from where he sees nobody. */
 val doorway = insideTheRoom()
+
+/**
+ * Someone on the first night. He comes the quiet way behind the snowbank and lets the guards live. He takes what the
+ * mission asks for and the vest, and only the rounds he happens to walk over. He places one device, waits until the attack
+ * begins, and thinks of the second one after the first shots.
+ */
+val newPlayer: Plan = { me ->
+    go(me, Vec2(45.0, 125.0), holdFire = true)
+    go(me, Vec2(47.0, 105.5), Stance.CROUCH, holdFire = true)
+    go(me, Vec2(47.0, 90.8), Stance.CROUCH, holdFire = true)
+    for ((id, at) in listOf(thing(301), thing(303), thing(304))) fetch(me, id, at)
+    go(me, SPOTS[0].at)
+    work(me, SPOTS[0].id) { me.screen.spots[0] != SpotState.EMPTY }
+    go(me, TRENCH)
+    while (me.playing && me.screen.step is Step.Plant) yield(behindCover(me))
+    for (tick in 1..ticks(40)) yield(behindCover(me))
+    go(me, SPOTS[1].at)
+    work(me, SPOTS[1].id) { me.screen.spots[1] != SpotState.EMPTY }
+    hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
+    finish(me)
+}
