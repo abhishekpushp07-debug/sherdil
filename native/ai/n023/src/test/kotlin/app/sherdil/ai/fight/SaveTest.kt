@@ -41,7 +41,7 @@ class SaveTest {
         it.route.next = 1
         it.route.stuck = true
         it.route.left = Vec2(seed, 7.0)
-        it.plan = Plan(Step.TELL, spot, ticks = 4, fired = 2, blind = true, sprayed = 1, unseen = 9, ready = 77)
+        it.plan = Plan(Step.TELL, spot, ticks = 4, fired = 2, blind = true, sprayed = 1, unseen = 9, seen = 5, kept = true, ready = 77)
         it.tried = Tried(33, Vec2(seed, 5.0))
         it.shotAt = 21
     }

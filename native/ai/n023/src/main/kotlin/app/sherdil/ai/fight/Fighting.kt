@@ -17,6 +17,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
+import app.sherdil.rules.reloadTicks
 
 /** What one foe does in the fight. */
 class Fighter {
@@ -235,7 +236,7 @@ class Fighting internal constructor() : Part {
 
     /** One tick of changing his magazine. True once the gun is full. */
     internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
-        val left = reloads[foe.id] ?: seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload }).also {
+        val left = reloads[foe.id] ?: (reloadTicks(gun.weapon) * if (gun.weapon.feed == Feed.PER_ROUND) gun.weapon.magazine else 1).also {
             world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE, foe.raised)
         }
         if (left > 1) {
