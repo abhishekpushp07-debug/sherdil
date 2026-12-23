@@ -709,7 +709,7 @@ class MoraleTest {
         world.soldier[world.soldier.hand] = world.newGun(weapon)
         world.soldier.ammo.add(weapon.calibre!!, weapon.calibre!!.carry)
         val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 42.0))
-        val behind = world.addFoe(FoeKind.BHAARI, Vec2(50.0, 40.0))
+        val behind = world.addFoe(FoeKind.BHAARI, Vec2(53.0, 40.0))
         for (body in world.foes + world.soldier) body.hp = 100_000.0
         val rules = Rules.BASE.with(Stage.DAMAGE) {
             if (it.events.any { event -> event is Event.Shot && event.who == it.soldier.id }) it.events += Exploded(0, it.foe(man)!!.pos, radius = 1.0, thrownTick = 0)
@@ -946,7 +946,7 @@ class MoraleTest {
         val asking = world.copy().also { rules.step(it, Input(holdFire = true, tie = true)) }
         assertNotEquals(idle.fingerprint(), asking.fingerprint(), "The held button is part of the state")
 
-        prisoner(metres = 1.0)
+        prisoner(metres = 1.2)
         assertEquals(0, shots(59, Input(tie = true)))
         assertEquals(true, shots(30, Input()) > 0)
     }
