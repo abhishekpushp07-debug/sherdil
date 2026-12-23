@@ -40,8 +40,21 @@ class CombatCuesTest {
             assertTrue("$id abrupt end", energy(cue, cue.size / 48 - 5) < .0005 * energy(cue, 0))
             bytes += cue.size * 4
         }
-        assertEquals(20, content.size)
+        assertEquals(27, content.size)
         assertTrue("bank occupies $bytes bytes", bytes <= 1600 * 1024)
+    }
+
+    @Test fun mechanicalContactsHaveDistinctSecondaryMovements() {
+        fun tail(id: CombatCue, at: Int): Double = energy(bank[id], at) / energy(bank[id], 0)
+        assertTrue("box removal should scrape longer than its seat",
+            tail(CombatCue.MAG_OUT, 55) > tail(CombatCue.MAG_IN, 55) + .04)
+        assertTrue("open bolt should carry more slide than close",
+            tail(CombatCue.BOLT_OPEN, 40) > tail(CombatCue.BOLT_CLOSE, 40) + .04)
+        assertTrue("lid should ring longer than shell",
+            tail(CombatCue.BELT_CLOSE, 45) > tail(CombatCue.SHELL_IN, 45) + .025)
+        assertTrue("opening cover needs a trailing belt",
+            tail(CombatCue.BELT_OPEN, 90) > .02)
+        assertTrue(energy(bank[CombatCue.SHELL_IN], 20, 42) > .02)
     }
 
     @Test fun pistolRifleAndBeltHaveDistinctAttacksAndTailsEvenAfterMatchingGain() {

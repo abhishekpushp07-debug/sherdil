@@ -10,6 +10,7 @@ import kotlin.math.sqrt
 internal enum class CombatCue {
     PISTOL, SMG, PUMP, INSAS, AK, CARBINE, LMG, DMR, SNIPER, LAUNCHER,
     STEP_SNOW, STEP_WOOD, STEP_GRASS, STEP_EARTH, STEP_ICE, WARN, DRY, STRIKE, DOWN, KIT,
+    MAG_OUT, MAG_IN, BOLT_OPEN, BOLT_CLOSE, SHELL_IN, BELT_OPEN, BELT_CLOSE,
 }
 
 /** A single bank of original, dry, 48 kHz mono clips. Warm it with the level.
@@ -48,6 +49,67 @@ internal class CombatCues {
                         latch(21, .43, 1710)
                         latch(36, .29, 2370)
                         latch(63, .14, 1830)
+                    }
+                    CombatCue.MAG_OUT -> {
+                        open(220)
+                        // Catch, spring pressure, then the box sliding past the lip.
+                        latch(0, .81, 3120)
+                        mode(3, 460, 13, .27)
+                        noise(7, 54, 410, 2900, .55, 21)
+                        noise(53, 32, 725, 5020, .29, 15)
+                        latch(101, .32, 1850)
+                    }
+                    CombatCue.MAG_IN -> {
+                        open(155)
+                        noise(0, 9, 90, 1310, .94)
+                        mode(0, 220, 18, .44)
+                        mode(1, 530, 11, .24)
+                        latch(7, .84, 3200)
+                        latch(22, .31, 2170)
+                    }
+                    CombatCue.BOLT_OPEN -> {
+                        open(178)
+                        latch(0, .71, 2390)
+                        noise(1, 30, 1100, 7510, .49, 4)
+                        mode(3, 811, 23, .18)
+                        latch(44, .56, 3500)
+                        noise(45, 19, 180, 1980, .40)
+                    }
+                    CombatCue.BOLT_CLOSE -> {
+                        open(138)
+                        latch(0, 1.0, 3610)
+                        mode(1, 322, 15, .51)
+                        noise(2, 8, 240, 2530, .82)
+                        latch(12, .52, 2840)
+                    }
+                    CombatCue.SHELL_IN -> {
+                        open(119)
+                        noise(0, 9, 670, 4530, .84)
+                        mode(2, 612, 10, .33)
+                        latch(19, .59, 2430)
+                        mode(22, 1180, 9, .17)
+                    }
+                    CombatCue.BELT_OPEN -> {
+                        open(262)
+                        latch(0, .89, 1310)
+                        mode(1, 345, 25, .43)
+                        noise(4, 35, 340, 4500, .42)
+                        // Individual links settle at irregular intervals as tension comes off.
+                        latch(42, .63, 4250)
+                        latch(69, .56, 3120)
+                        latch(94, .49, 3570)
+                        latch(117, .31, 4300)
+                        latch(138, .20, 3400)
+                    }
+                    CombatCue.BELT_CLOSE -> {
+                        open(236)
+                        noise(0, 10, 95, 1610, .99)
+                        mode(1, 207, 32, .46)
+                        mode(2, 411, 26, .37)
+                        latch(5, .87, 1870)
+                        latch(33, .31, 3180)
+                        mode(40, 720, 24, .18)
+                        latch(52, .31, 2900)
                     }
                     CombatCue.DRY -> {
                         open(103)
