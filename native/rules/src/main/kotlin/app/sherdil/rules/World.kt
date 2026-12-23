@@ -21,7 +21,7 @@ class World(
     val options: Options = Options(),
     val weather: Weather = Weather.CLEAR,
     lamps: List<Vec2> = emptyList(),
-    val terrain: Terrain = ZoneTerrain(zones.toList()),
+    val terrain: Terrain = ZoneTerrain(zones),
 ) {
     /** Completed ticks. */
     var tick = 0L
@@ -43,8 +43,12 @@ class World(
 
     /** The foes the soldier sees this tick, by id, lowest first. */
     val visible = mutableListOf<Long>()
+
+    /** How the soldier died. Events are gone after a tick, and the last screen still has to tell him. */
+    var death: Event.Kill? = null
+        internal set
     var rng = Rng(seed)
-        private set
+        internal set
 
     /** Other modules' state by module name, in name order. */
     val parts = sortedMapOf<String, Part>()
@@ -61,13 +65,13 @@ class World(
 
     fun addFoe(kind: FoeKind, pos: Vec2, routine: Routine = Routine.Stand): Long {
         val id = nextId++
-        foes += Foe(id, kind, pos, kind.hp, routine)
+        foes += Foe(id, kind, pos, kind.hp, routine.copy())
         return id
     }
 
-    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null): Long {
+    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null, left: Double? = null): Long {
         val id = nextId++
-        items += Item(id, itemId, pos, count, gun)
+        items += Item(id, itemId, pos, count, gun, left)
         return id
     }
 
@@ -95,6 +99,7 @@ class World(
     ).also {
         it.tick = tick
         it.status = status
+        it.death = death
         it.rng = rng.copy()
         it.controls = controls
         it.lastControls = lastControls
@@ -119,11 +124,14 @@ class World(
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"
             if (item.count < 0) return "Item ${item.id} has a negative count"
+            val new = itemRow(item.itemId)?.durability ?: 0.0
+            if (item.left != null && !(item.left > 0.0 && item.left <= new)) return "Item ${item.id} has impossible durability"
         }
         for (piece in cover) if (!piece.hp.isFinite() || piece.hp < 0.0) return "Cover ${piece.id} has impossible health"
 
         val seen = hashSetOf(soldier.id)
-        for (id in foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id }) {
+        val guns = Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }
+        for (id in foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + guns.map { it.serial }) {
             if (!seen.add(id)) return "Id $id is used twice"
         }
         return null

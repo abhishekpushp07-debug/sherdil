@@ -18,10 +18,17 @@ data class ItemRow(
 ) {
     /** The same weight in whole tenths. Sums and comparisons use this, so a full pack is exactly full. */
     val tenths = StrictMath.round(weight * 10).toInt()
+
+    /** What a new vest or helmet can take before it breaks. Nothing else wears out. */
+    val durability: Double? get() = when (wear) {
+        Wear.VEST -> ArmourLevel.entries[level - 1].vestDurability
+        Wear.HELMET -> ArmourLevel.entries[level - 1].helmetDurability
+        else -> null
+    }
 }
 
 // Guns and rounds take their weight and their limit from the tables that already hold them.
-private fun gun(weapon: Weapon, tier: Tier) = ItemRow(weapon.id, ItemKind.WEAPON, weapon.weight, tier)
+private fun gun(weapon: Weapon) = ItemRow(weapon.id, ItemKind.WEAPON, weapon.weight, weapon.tier)
 
 private fun rounds(calibre: Calibre, type: String, tier: Tier) =
     ItemRow("ammo_${calibre.id}_$type", ItemKind.AMMO, calibre.weight, tier, calibre.carry, calibre)
@@ -31,18 +38,18 @@ private fun worn(wear: Wear, level: Int, weight: Double, tier: Tier) =
 
 /** The authored items, in the order of design2/items.json. */
 val ITEM_ROWS: List<ItemRow> = listOf(
-    gun(Weapon.KHUKRI, Tier.AAM),
-    gun(Weapon.PISTOL, Tier.AAM),
-    gun(Weapon.SMG, Tier.AAM),
-    gun(Weapon.SHOTGUN, Tier.ACHHA),
-    gun(Weapon.INSAS, Tier.AAM),
-    gun(Weapon.AK, Tier.AAM),
-    gun(Weapon.CARBINE, Tier.DURLABH),
-    gun(Weapon.LMG, Tier.DURLABH),
-    gun(Weapon.DMR, Tier.DURLABH),
-    gun(Weapon.SNIPER, Tier.KHAAS),
-    gun(Weapon.UBGL, Tier.DURLABH),
-    gun(Weapon.ROCKET, Tier.KHAAS),
+    gun(Weapon.KHUKRI),
+    gun(Weapon.PISTOL),
+    gun(Weapon.SMG),
+    gun(Weapon.SHOTGUN),
+    gun(Weapon.INSAS),
+    gun(Weapon.AK),
+    gun(Weapon.CARBINE),
+    gun(Weapon.LMG),
+    gun(Weapon.DMR),
+    gun(Weapon.SNIPER),
+    gun(Weapon.UBGL),
+    gun(Weapon.ROCKET),
     rounds(Calibre.MM9, "ball", Tier.AAM),
     rounds(Calibre.MM9, "subsonic", Tier.ACHHA),
     rounds(Calibre.MM556, "ball", Tier.AAM),
@@ -140,14 +147,86 @@ internal fun takeItem(world: World) {
     val item = world.items.find { it.id == wanted } ?: return
     val row = itemRow(item.itemId) ?: return
     if (world.soldier.hp <= 0.0 || !world.soldier.near(item, REACH)) return
-    if (row.kind == ItemKind.WEAPON || row.wear != null) return
-    takeIntoPack(world, item)
+    when {
+        row.kind == ItemKind.WEAPON -> {}
+        row.wear != null -> wear(world, item, row)
+        else -> takeIntoPack(world, item)
+    }
 }
 
+/** One press puts down units from the bag or the reserve. Rounds have no type in the reserve, so only the plain ones have a name here. */
+internal fun dropFromPack(world: World) {
+    val (itemId, count) = world.controls.dropPack ?: return
+    if (world.lastControls.dropPack != null || world.soldier.hp <= 0.0 || count <= 0) return
+    val row = itemRow(itemId) ?: return
+    if (row.calibre != null) {
+        if (row != plainRounds(row.calibre)) return
+        // The last rounds cannot leave a reload with nothing to load. A belt past its middle keeps them.
+        val loading = world.soldier.action is Action.Reload && world.soldier.gun?.weapon?.calibre == row.calibre
+        if (loading && count >= world.soldier.ammo[row.calibre] && !cancelReload(world)) return
+    }
+    val out = takeOut(world.soldier, row, count)
+    if (out > 0) putDown(world, itemId, out)
+}
+
+/** Puts something at the soldier's feet as a new thing on the ground. */
+internal fun putDown(world: World, itemId: String, count: Int = 1, gun: Gun? = null, left: Double? = null) {
+    world.addItem(itemId, world.soldier.pos, count, gun, left)
+    world.items.last().held = true
+    world.events += Event.Dropped(itemId, count)
+}
+
+/** Puts a piece on. Whatever was in its place falls at his feet as worn as it was. */
+private fun wear(world: World, item: Item, row: ItemRow) {
+    val soldier = world.soldier
+    world.items -= item
+    when (row.wear) {
+        Wear.VEST -> {
+            soldier.vest?.let { putDown(world, "vest${it.level.number}", left = it.left) }
+            val level = ArmourLevel.entries[row.level - 1]
+            soldier.vest = Armour(level, item.left ?: level.vestDurability)
+        }
+        Wear.HELMET -> {
+            soldier.helmet?.let { putDown(world, "helmet${it.level.number}", left = it.left) }
+            val level = ArmourLevel.entries[row.level - 1]
+            soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+        }
+        else -> {
+            if (soldier.pack > 0) putDown(world, "pack${soldier.pack}")
+            soldier.pack = row.level
+        }
+    }
+    world.events += Event.Picked(item.itemId, 1)
+    if (row.wear == Wear.PACK) dropOverflow(world)
+}
+
+private val ArmourLevel.number get() = ordinal + 1
+
+/** How close he must pass to pick rounds up by walking, in metres. */
+private const val WALK_OVER = 1.0
+
+/** How far he must go before walking takes back what he put down, in metres. */
+private const val LET_GO = 1.5
+
 /** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
-private fun Soldier.takesByWalking(row: ItemRow): Boolean {
+private fun Soldier.takesByWalking(item: Item, row: ItemRow): Boolean {
     val calibre = row.calibre ?: return false
-    return Slot.entries.any { this[it]?.weapon?.accepts(calibre) == true } && room(row) > 0
+    return !item.held && Slot.entries.any { this[it]?.weapon?.accepts(calibre) == true } && room(row) > 0
+}
+
+/** Rounds that fit a gun he carries go into the reserve without a press. What does not fit stays where it is. */
+internal fun walkOver(world: World) {
+    val soldier = world.soldier
+    if (soldier.hp <= 0.0) return
+    var index = 0
+    while (index < world.items.size) {
+        val item = world.items[index]
+        if (item.held && !soldier.near(item, LET_GO)) item.held = false
+        val row = if (soldier.near(item, WALK_OVER)) itemRow(item.itemId) else null
+        if (row != null && soldier.takesByWalking(item, row)) takeIntoPack(world, item)
+        // An empty pile has left the list, and the next one stands in its place.
+        if (world.items.getOrNull(index) === item) index++
+    }
 }
 
 /** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */
@@ -161,7 +240,7 @@ fun offeredItem(world: World): Item? {
         if (!(squared <= bestSquared) || best != null && squared == bestSquared && item.id > best.id) continue
         val row = itemRow(item.itemId) ?: continue
         // A blade on the ground is no gun he can take, and he always has his own.
-        if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(row)) continue
+        if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(item, row)) continue
         best = item
         bestSquared = squared
     }

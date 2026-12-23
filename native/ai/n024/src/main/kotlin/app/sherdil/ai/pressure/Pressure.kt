@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.minds.withMinds
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
@@ -18,10 +19,23 @@ class Pressure : Part {
     val grenades: List<Grenade> get() = live
     internal val live = mutableListOf<Grenade>()
 
+    internal var spell: Spell? = null
+
+    /** The tick at which the last throw began. */
+    internal var lastThrow: Long? = null
+    internal var windUp: WindUp? = null
+
+    /** Grenades each foe has used. */
+    internal val used = sortedMapOf<Long, Int>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
         it.live += live
+        it.spell = spell
+        it.lastThrow = lastThrow
+        it.windUp = windUp
+        it.used += used
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -32,6 +46,16 @@ class Pressure : Part {
             add(strain.since)
         }
         addAll(live) { it.digest(this) }
+        addOptional(spell) { it.digest(this) }
+        addOptional(lastThrow) { add(it) }
+        addOptional(windUp) {
+            add(it.by)
+            add(it.target)
+        }
+        addAll(used.entries) { (who, count) ->
+            add(who)
+            add(count)
+        }
     }
 
     companion object {
@@ -39,9 +63,14 @@ class Pressure : Part {
     }
 }
 
-/** Suppression, flanking and grenades. */
-fun Rules.withPressure(): Rules = this
+/** Suppression, flanking and grenades, with the senses and the minds they stand on. */
+fun Rules.withPressure(): Rules = withMinds()
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
+    .with(Stage.AI, ::countDucked)
+    .with(Stage.AI, ::letGo)
+    .with(Stage.AI, ::flushOut)
+    .with(Stage.AI, ::standBack)
     .with(Stage.FIRE, ::burnFuses)
+    .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)

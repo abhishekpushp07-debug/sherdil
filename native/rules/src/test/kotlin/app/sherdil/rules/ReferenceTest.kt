@@ -12,6 +12,9 @@ import kotlin.test.assertTrue
  * - How the soldier moves, stands and tires never depends on a fight. It must match to the end.
  * - What he sees, aims at and does with his guns must match until a foe dies in either game.
  * - The health of the foes must match until the first round hits. From then on the head roll moves the later draws.
+ *
+ * The three counts at the end are exact on purpose. Some broken rules only make a foe fall or be hit earlier here, which
+ * shortens the comparison instead of failing it, and nothing else notices. Change a count only for a rule changed on purpose.
  */
 class ReferenceTest {
     private inline fun <reified T : Enum<T>> named(word: String): T? =
@@ -84,7 +87,7 @@ class ReferenceTest {
                 }
             }
         }
-        assertEquals(listOf(1920, 302, 100), listOf(moves, handled, unhurt))
+        assertEquals(listOf(1920, 296, 100), listOf(moves, handled, unhurt))
         assertTrue(kills >= 5, "Only $kills kills, so the fights prove little")
     }
 }

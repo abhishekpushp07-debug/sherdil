@@ -146,7 +146,7 @@ internal fun solve(plan: Plan): Moment {
         val sole = Frame(ankle - boot.turn * Vec3(0.0, ANKLE.y, 0.0), boot.turn)
         // Hip and ankle share the turn between pelvis and boot, the hip most of it.
         val knee = forward(plan.hips + 0.72 * turn(plan.hips, foot.yaw)).at(0.0)
-        val gap = pose.plantFoot(side, model * sole, model.turn * knee)
+        val gap = pose.plantFoot(side, model * sole, pole = model.turn * knee).metres
         if (foot.planted) miss = max(miss, gap)
         else {
             // An ankle that bends no further lets the heel or the toes hang, so the whole boot goes up by as much.
@@ -155,7 +155,7 @@ internal fun solve(plan: Plan): Moment {
             var tries = 0
             while (gap > 1e-3 && sunk() > 5e-4 && tries++ < 6) {
                 up += sunk()
-                pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * up), model.turn * knee)
+                pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * up), pole = model.turn * knee)
             }
         }
         pose.bend(toe(side), flex = Math.toDegrees(boot.bend))

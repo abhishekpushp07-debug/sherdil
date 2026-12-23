@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -13,6 +14,13 @@ private class Counter(var value: Int) : Part {
 }
 
 class ReplayTest {
+    /** Every control the player has, used alone. */
+    private val oneControlEach = listOf(
+        Input(mx = 0.5), Input(my = 0.5), Input(sprint = true), Input(stance = Stance.PRONE), Input(holdFire = true), Input(tap = 5),
+        Input(mode = FireMode.BURST), Input(swap = Slot.SIDE), Input(reload = true), Input(drop = true), Input(take = 5),
+        Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true),
+    )
+
     private val range = SCENARIOS.getValue("range")()
     private val rules = Rules.BASE
 
@@ -95,7 +103,8 @@ class ReplayTest {
             range.copy(cover = range.cover.map { it.copy(shape = Shape.Circle(5.0, 5.0, 1.0)) }),
             range.copy(cover = range.cover.map { it.copy(kindId = CoverKind.SANDBAG_WALL.id) }),
             range.copy(lamps = listOf(Vec2(1.0, 1.0))),
-            range.copy(foes = range.foes.map { it.copy(kind = FoeKind.SARDAR) }),
+            // He has the health of the men on the range, so only his kind tells them apart.
+            range.copy(foes = range.foes.map { it.copy(kind = FoeKind.GOLABAAZ) }),
             range.copy(items = range.items.map { it.copy(itemId = "medkit") }),
             patrol(),
             patrol(Vec2(1.0, 1.0)),
@@ -105,12 +114,21 @@ class ReplayTest {
 
     @Test
     fun `World · a copy lives its own life`() {
-        val world = run(turn = north)
-        world.addFoe(FoeKind.SARDAR, Vec2(9.0, 9.0), Routine.Patrol(listOf(Vec2(1.0, 1.0))))
+        val rich = range.copy(
+            zones = listOf(Zone(Shape.Box(1.0, 1.0, 3.0, 3.0), Surface.SNOW, ground = 12.0)), weather = Weather.FOG, lamps = listOf(Vec2(1.0, 1.0)),
+            items = range.items + ScenarioItem(9, "ak", Vec2(31.0, 60.0)),
+        )
+        val world = rich.world(seed = 7, Options(Difficulty.SHERDIL, autoSidearm = true))
+        repeat(90) { rules.step(world, north(world.tick)) }
+        val route = mutableListOf(Vec2(1.0, 1.0))
+        world.addFoe(FoeKind.SARDAR, Vec2(9.0, 9.0), Routine.Patrol(route))
+        val routed = world.fingerprint()
+        route.clear()
+        assertEquals(routed, world.fingerprint(), "The world keeps its own route")
         world.civilians += Civilian(90, Vec2(1.0, 1.0))
         world.rng.next()
         world.visible += 5
-        world.events += Event.Lost
+        world.events += Event.Lost()
         world.status = Status.WON
         fun World.passing() = listOf(status, controls, lastControls, visible.toList(), events.toList(), scenarioId, options, weather, lamps, zones)
         val finished = world.copy()
@@ -126,6 +144,10 @@ class ReplayTest {
         world.cover[1].hp = 2.0
         world.civilians[0].pos = Vec2(2.0, 2.0)
         world.rng.next()
+        world.soldier.gun!!.rounds--
+        world.soldier.ammo.take(Calibre.MM556, 1)
+        world.soldier.aim.settle++
+        world.items.first { it.gun != null }.gun!!.rounds--
         assertEquals(before, copy.fingerprint())
         repeat(30) { rules.step(copy, Input(mx = 1.0)) }
         assertEquals(world.soldier.pos, copy.soldier.pos)
@@ -156,6 +178,23 @@ class ReplayTest {
     }
 
     @Test
+    fun `Replay · every control is recorded and heard by itself`() {
+        val options = Options(Difficulty.SHERDIL, autoSidearm = true)
+        val turn = { tick: Long -> oneControlEach[(tick / 10).toInt()] }
+        val ticks = oneControlEach.size * 10
+        val world = range.world(seed = 7, options)
+        val log = InputLog(range.id, seed = 7, options = options)
+        repeat(ticks) {
+            log.record(world, turn(world.tick))
+            rules.step(world, turn(world.tick))
+        }
+        assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
+        val heard = mutableListOf<Input>()
+        log.play(range, Rules.EMPTY.with(Stage.INPUT) { heard += it.controls })
+        assertEquals(List(ticks) { turn(it.toLong()) }, heard)
+    }
+
+    @Test
     fun `Replay · a log refuses the wrong world and a gap`() {
         val world = range.world(seed = 7)
         assertFailsWith<IllegalArgumentException> { InputLog("other", seed = 7).record(world, Input()) }
@@ -175,5 +214,120 @@ class ReplayTest {
         rules.step(world, Input())
         log.record(world, Input(mx = 1.0))
         assertEquals(1, log.end)
+    }
+
+    @Test
+    fun `Replay · a log refuses foes scaled for another level`() {
+        val log = InputLog(range.id, seed = 7, end = 30, options = Options(Difficulty.SHERDIL))
+        assertEquals(30, log.play(range.copy(level = Difficulty.SHERDIL), rules).tick)
+        assertFailsWith<IllegalArgumentException> { log.play(range.copy(level = Difficulty.RANGROOT), rules) }
+    }
+
+    @Test
+    fun `Replay · sprint and stance replay the same`() {
+        val full = Input(my = -1.0)
+        // He bumps into the sandbags. Then come a double push, every stance, a change he takes back and a sprint until he is spent.
+        val parts = listOf(
+            Input(mx = -1.0, my = -1.0, sprint = true) to 25, full to 6, Input() to 3, full to 20,
+            Input(stance = Stance.CROUCH) to 3, Input(mx = 0.4) to 12, Input(stance = Stance.PRONE) to 9, Input(stance = Stance.CROUCH) to 4,
+            Input(mx = 0.3, stance = Stance.PRONE) to 40, Input(stance = Stance.STAND) to 18, Input(my = -1.0, sprint = true) to 300,
+        )
+        val world = range.world(seed = 7)
+        val log = InputLog(range.id, seed = 7)
+        val seen = mutableSetOf<Any>()
+        for ((input, ticks) in parts) repeat(ticks) {
+            log.record(world, input)
+            rules.step(world, input)
+            seen.addAll(listOf(world.soldier.gait, world.soldier.stance, world.soldier.bumped))
+            seen.addAll(world.events.filter { it == Event.Tired })
+        }
+        assertTrue(seen.containsAll(listOf<Any>(true, Event.Tired) + Gait.entries + Stance.entries), "The log shows too little: $seen")
+        assertEquals(parts.size, log.entries.size)
+        assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
+
+        // Every movement control counts as a change, so none is lost from the log.
+        val moves = listOf(Input(), Input(mx = 0.5), Input(mx = 0.5, my = 0.5), Input(mx = 0.5, my = 0.5, sprint = true), Input(mx = 0.5, my = 0.5, sprint = true, stance = Stance.CROUCH))
+        val fresh = range.world(seed = 7)
+        val changes = InputLog(range.id, seed = 7)
+        for (input in moves + Input()) {
+            changes.record(fresh, input)
+            rules.step(fresh, input)
+        }
+        assertEquals(moves.drop(1) + Input(), changes.entries.map { it.second })
+
+        val prints = listOf<(Soldier) -> Unit>(
+            {}, { it.stamina -= 1e-9 }, { it.lockTicks++ }, { it.gait = Gait.WALK }, { it.stance = Stance.CROUCH },
+            { it.change = StanceChange(Stance.CROUCH, 3) }, { it.change = StanceChange(Stance.CROUCH, 4) }, { it.change = StanceChange(Stance.PRONE, 3) },
+            { it.fullPushTick = 3 }, { it.sprintArmed = !it.sprintArmed }, { it.stride += 1e-9 },
+        ).map { change -> world.copy().also { change(it.soldier) }.fingerprint() }
+        assertEquals(prints.size, prints.toSet().size, "Two different soldiers look the same: $prints")
+    }
+
+    @Test
+    fun `Replay · swaps and reloads replay the same`() {
+        // The dropped rifle is the first new thing in the world, so it gets the next free id both times.
+        val rifle = range.world(seed = 7).nextId
+        val plan = listOf(
+            0L to Input(mode = FireMode.SINGLE), 40L to Input(reload = true), 41L to Input(), 120L to Input(swap = Slot.SIDE), 121L to Input(),
+            150L to Input(swap = Slot.LONG0), 151L to Input(), 180L to Input(drop = true), 181L to Input(), 200L to Input(take = rifle), 201L to Input(),
+        )
+        fun play(plan: List<Pair<Long, Input>>, log: InputLog? = null, change: (World) -> Unit = {}): Pair<World, List<Event>> {
+            val world = range.world(seed = 7).also(change)
+            val pilot = script(*plan.toTypedArray())
+            val events = mutableListOf<Event>()
+            repeat(240) {
+                val input = pilot(world)
+                log?.record(world, input)
+                rules.step(world, input)
+                events += world.events
+            }
+            return world to events
+        }
+        val log = InputLog(range.id, seed = 7)
+        val (world, events) = play(plan, log)
+        assertEquals(plan, log.entries, "Every one of the five controls is kept")
+        assertEquals(FireMode.SINGLE, world.soldier[Slot.LONG0]?.mode)
+        assertTrue(events.containsAll(listOf(Event.ReloadStarted(Weapon.INSAS), Event.ReloadDone(Weapon.INSAS))))
+        assertTrue(events.any { it is Event.Shot && it.weapon == Weapon.PISTOL })
+        assertEquals(rifle + 1, world.nextId, "He dropped the rifle and took it back")
+        assertTrue(world.items.none { it.gun != null })
+        assertEquals(world.fingerprint(), log.play(range, rules).fingerprint())
+
+        assertNotEquals(world.fingerprint(), play(plan) { it.soldier.gun!!.rounds-- }.first.fingerprint(), "One round less in the gun")
+        assertNotEquals(world.fingerprint(), play(plan) { it.soldier[Slot.SIDE]!!.rounds-- }.first.fingerprint(), "One round less in the pistol")
+        assertNotEquals(world.fingerprint(), play(plan) { it.soldier.ammo.take(Calibre.MM9, 1) }.first.fingerprint(), "One round less in reserve")
+        for (gone in plan.filter { it.second != Input() }) {
+            assertNotEquals(world.fingerprint(), play(plan - gone).first.fingerprint(), "Without ${gone.second}")
+        }
+    }
+
+    @Test
+    fun `Fingerprint · every control, option, action and calibre counts`() {
+        fun differ(what: String, count: Int, worlds: List<World>) {
+            val all = worlds + range.world(seed = 7)
+            assertEquals(count, worlds.size, "A new field of $what needs an example here")
+            assertEquals(all.size, all.map { it.fingerprint() }.toSet().size, what)
+            for (world in worlds) assertEquals(world.fingerprint(), world.copy().fingerprint(), "$what in a copy")
+        }
+        fun fields(type: Class<*>) = type.declaredFields.count { !Modifier.isStatic(it.modifiers) }
+
+        differ("Input", fields(Input::class.java), oneControlEach.map { input -> range.world(seed = 7).also { it.lastControls = input } })
+
+        val options = listOf(Options(Difficulty.RANGROOT), Options(autoReload = false), Options(autoSidearm = true))
+        differ("Options", fields(Options::class.java), options.map { range.world(seed = 7, it) })
+
+        val actions = listOf(
+            Action.Swap(Slot.SIDE, 5), Action.Swap(Slot.KHUKRI, 5), Action.Swap(Slot.SIDE, 6),
+            Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
+            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Climb(5), Action.Climb(6),
+            Action.Recover(5), Action.Recover(6),
+        )
+        // One plain example of each kind, and one more for each of its fields.
+        val kinds = listOf(
+            Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java, Action.Recover::class.java,
+        )
+        differ("Action", kinds.sumOf { 1 + fields(it) }, actions.map { action -> range.world(seed = 7).also { it.soldier.action = action } })
+
+        differ("Reserve", 7, Calibre.entries.map { calibre -> range.world(seed = 7).also { it.soldier.ammo.add(calibre, 1) } })
     }
 }

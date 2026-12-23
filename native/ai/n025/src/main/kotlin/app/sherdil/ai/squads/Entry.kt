@@ -1,4 +1,4 @@
-package app.sherdil.ai.n027
+package app.sherdil.ai.squads
 
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World

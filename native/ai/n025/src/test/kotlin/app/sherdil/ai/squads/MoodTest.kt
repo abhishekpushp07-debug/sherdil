@@ -59,4 +59,51 @@ class MoodTest {
         trial.step()
         assertEquals(listOf(Mood.CALM, Mood.ENGAGED), trial.squads.all.map { it.state })
     }
+
+    @Test
+    fun `Squad · a moment far from the fight does not end it`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+        val squad = trial.squads.all.single()
+        fun far(away: Boolean) = listOf(1L, 2L).forEach { trial.sense(it).far = away }
+        trial.notices(1, 150.0, 90.0)
+        trial.step(10)
+        val contact = Contact(Vec2(150.0, 90.0), seen = 0, message = 1)
+        assertEquals(9, squad.combatTicks)
+
+        far(true)
+        trial.step()
+        assertEquals(contact, squad.lastKnown)
+        assertEquals(9, squad.combatTicks)
+        far(false)
+        trial.step(30)
+        assertEquals(Mood.ENGAGED, squad.state)
+        assertEquals(listOf<Contact?>(contact, contact), squad.members.map { it.contact })
+        // The tick in which the fight resumes does not count, as at its start.
+        assertEquals(9 + 29, squad.combatTicks)
+
+        // Men who are far and back at their routine have forgotten it.
+        far(true)
+        for (id in listOf(1L, 2L)) trial.think(id, Alarm.ROUTINE)
+        trial.step()
+        assertNull(squad.lastKnown)
+        assertEquals(0, squad.combatTicks)
+    }
+
+    @Test
+    fun `Squad · one squad's fight does not alarm another`() {
+        val trial = Trial(field(man(1, 50.0, 50.0), man(2, 250.0, 50.0)), listOf(1), listOf(2))
+        trial.think(1, Alarm.COMBAT)
+        trial.step()
+        assertEquals(listOf(Mood.ENGAGED, Mood.CALM), trial.squads.all.map { it.state })
+    }
+
+    @Test
+    fun `Squad · every man forgets the old place when the squad calms down`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0)), listOf(1, 2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(2)
+        for (id in 1L..2L) trial.think(id, Alarm.ROUTINE)
+        trial.step()
+        for (id in 1L..2L) assertNull(trial.member(id).contact)
+    }
 }

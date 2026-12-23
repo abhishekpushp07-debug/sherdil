@@ -3,6 +3,7 @@ package app.sherdil.ai.squads
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
@@ -17,6 +18,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SquadTest {
@@ -79,10 +81,10 @@ class SquadTest {
                 ScenarioCover(CoverKind.TREE, Shape.Circle(59.0, 20.0, 0.5)),
             ),
         )
-        fun edge(id: Long, x: Double, y: Double) = Entry(id, Vec2(x, y), EntryKind.EDGE)
-        fun problems(vararg entries: Entry) = SquadPlan(entries = entries.toList()).problems(scenario)
+        fun edge(id: Long, x: Double, y: Double) = EntryPoint(id, Vec2(x, y), EntryKind.EDGE)
+        fun problems(vararg entries: EntryPoint) = SquadPlan(entries = entries.toList()).problems(scenario)
 
-        val good = arrayOf(edge(1, 58.0, 30.0), Entry(2, Vec2(30.0, 20.0), EntryKind.DOOR), Entry(3, Vec2(20.0, 15.0), EntryKind.VEHICLE))
+        val good = arrayOf(edge(1, 58.0, 30.0), EntryPoint(2, Vec2(30.0, 20.0), EntryKind.DOOR), EntryPoint(3, Vec2(20.0, 15.0), EntryKind.VEHICLE))
         assertEquals(emptyList(), problems(*good))
         assertEquals(emptyList(), problems())
         // Two metres from any side is still the edge, and the least bit more is not.
@@ -98,11 +100,39 @@ class SquadTest {
                 "Entry 8 is outside the map", "Entry 9 is an edge entry more than 2 m from the border", "Entry 9 is inside cover",
             ),
             problems(
-                Entry(5, Vec2(12.0, 11.0), EntryKind.DOOR), edge(6, 59.0, 20.0), Entry(5, Vec2(60.5, 20.0), EntryKind.VEHICLE),
+                EntryPoint(5, Vec2(12.0, 11.0), EntryKind.DOOR), edge(6, 59.0, 20.0), EntryPoint(5, Vec2(60.5, 20.0), EntryKind.VEHICLE),
                 edge(8, Double.NaN, 1.0), edge(9, 11.0, 11.0),
             ),
         )
         assertFailsWith<IllegalArgumentException> { scenario.world(1, SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))) }
+        assertEquals(good.toList(), Squads.of(scenario.world(1, SquadPlan(entries = good.toList())).copy()).entries)
         assertNotEquals(scenario.world(1, SquadPlan()).fingerprint(), scenario.world(1, SquadPlan(entries = good.toList())).fingerprint())
+    }
+
+    @Test
+    fun `Squad · a copy and the rules keep the planned squads`() {
+        // A copy knows each man's squad, and the rules keep the planned squads for good.
+        val planned = men(3, 2, 1).world(7, SquadPlan(listOf(PlannedSquad(10, listOf(1, 2, 3)))), Options(autoSidearm = true))
+        assertEquals(7, planned.seed)
+        assertEquals(Options(autoSidearm = true), planned.options)
+        val copied = planned.copy()
+        assertEquals(10, Squads.of(copied)[copied.foe(2)!!]?.id)
+        val kept = Squads.of(planned)
+        Rules.EMPTY.withSquads().step(planned, Input())
+        assertSame(kept, Squads.of(planned))
+        assertEquals(mapOf(10L to listOf(1L, 2L, 3L)), ids(Squads.of(planned)))
+    }
+
+    @Test
+    fun `Squad · every kind of entry is checked and counts in the state`() {
+        // Every kind of entry is checked against cover, and every fact of an entry counts in the fingerprint.
+        val yard = men().copy(cover = listOf(ScenarioCover(CoverKind.CRATE, Shape.Box(10.0, 10.0, 2.0, 2.0))))
+        for (kind in EntryKind.entries) {
+            assertTrue("Entry 1 is inside cover" in SquadPlan(entries = listOf(EntryPoint(1, Vec2(11.0, 11.0), kind))).problems(yard), "$kind")
+        }
+        val door = EntryPoint(1, Vec2(30.0, 30.0), EntryKind.DOOR)
+        val prints = listOf(door, door.copy(id = 2), door.copy(pos = Vec2(31.0, 30.0)), door.copy(kind = EntryKind.VEHICLE))
+            .map { yard.world(1, SquadPlan(entries = listOf(it))).fingerprint() }
+        assertEquals(4, prints.toSet().size)
     }
 }

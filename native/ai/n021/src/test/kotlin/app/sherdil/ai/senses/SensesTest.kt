@@ -137,6 +137,11 @@ class SensesTest {
         GAME.play(world, 30)
         assertEquals(100.0, world.sense.aware)
         assertEquals(listOf(SOLDIER_AT, world.soldier.heading, 65L), with(world.sense) { listOf(lastSeen, lastSeenHeading, lastSeenTick) })
+
+        // What he saw last follows a man who walks on in plain view.
+        GAME.play(world, 30, Input(mx = 0.4))
+        assertNotEquals(SOLDIER_AT, world.soldier.pos)
+        assertEquals(listOf(world.soldier.pos, PI / 2, 95L), with(world.sense) { listOf(lastSeen, lastSeenHeading, lastSeenTick) })
     }
 
     @Test
@@ -151,14 +156,25 @@ class SensesTest {
         assertEquals(80.0, world.sense.aware)
         GAME.play(world, 1)
         assertEquals(79.5, world.sense.aware)
-        GAME.play(world, 59)
+        fun fadeQuietly(ticks: Int) = repeat(ticks) {
+            GAME.step(world, Input())
+            assertEquals(emptyList(), world.events, "He told a level on the way down")
+        }
+        fadeQuietly(59)
         assertEquals(50.0, world.sense.aware, 1e-9)
-        GAME.play(world, 300)
+        fadeQuietly(300)
         assertEquals(0.0, world.sense.aware)
+        assertEquals(45, world.sense.unseenTicks)
 
-        val wary = turnedAway(80.0, base = 20.0)
+        // The last step down is shorter than the others.
+        val wary = turnedAway(80.0, base = 20.2)
         GAME.play(wary, 300)
-        assertEquals(20.0, wary.sense.aware)
+        assertEquals(20.2, wary.sense.aware)
+
+        // A foe who never noticed anything stays as good as new, so he is left out of the fingerprint.
+        val idle = turnedAway(0.0)
+        GAME.play(idle, 60)
+        assertEquals(Sense().mark, idle.sense.mark)
 
         // A base that is set above his awareness does not lift it.
         val calm = turnedAway(10.0, base = 20.0)
@@ -319,6 +335,17 @@ class SensesTest {
             for (event in world.events) if (event is Noticed && event.level == Notice.SEEN) seen[event.foe] = world.tick
         }
         assertEquals(mapOf(3L to 36L, 100L to 38L, 101L to 37L, 102L to 36L, 103L to 38L, 104L to 37L), seen.toSortedMap())
+    }
+
+    @Test
+    fun `Senses · a warning never reaches the dead or those who gave up`() {
+        for (change in listOf<Foe.() -> Unit>({ hp = 0.0 }, { surrendered = true })) {
+            val world = duel(30.0)
+            world.foes[0].change()
+            raise(world, world.foes[0], Notice.ALERT, SOLDIER_AT)
+            assertEquals(0.0, world.sense.aware)
+            assertEquals(emptyList(), world.events)
+        }
     }
 
     @Test

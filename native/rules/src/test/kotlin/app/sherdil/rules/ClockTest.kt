@@ -48,7 +48,7 @@ class ClockTest {
     fun `Clock · a negative advance changes nothing and says so`() {
         val clock = play(60)
         clock.advance(second / 45, east)
-        clock.world.events += Event.Lost
+        clock.world.events += Event.Lost()
         fun now() = with(clock) { listOf(world.fingerprint(), fraction, world.controls, world.events.toList()) }
         val before = now()
         val refused = clock.advance(-1, Input(my = 1.0))
@@ -57,6 +57,13 @@ class ClockTest {
         assertEquals(before, now())
         assertEquals(0, clock.advance(Long.MIN_VALUE, east).steps)
         assertNull(clock.advance(1, east).problem)
+
+        for (paused in listOf(false, true)) {
+            clock.paused = paused
+            var asked = 0
+            assertEquals("Time ran backwards by 1 ns", clock.advance(-1, { asked++; east }).problem)
+            assertEquals(0 to paused, asked to clock.paused)
+        }
     }
 
     @Test
@@ -85,11 +92,26 @@ class ClockTest {
     }
 
     @Test
+    fun `Clock · a slow frame that stops partway asks once for each tick it plays`() {
+        fun asked(onTick: (GameClock) -> Unit): List<Long> {
+            val clock = clock()
+            val asked = mutableListOf<Long>()
+            clock.advance(second, { asked += it; east }) { onTick(clock) }
+            return asked
+        }
+        for (at in 1L..5L) {
+            assertEquals((0L until at).toList(), asked { if (it.world.tick == at) it.paused = true }, "Paused at tick $at")
+            assertEquals((0L until at).toList(), asked { if (it.world.tick == at) it.world.status = Status.LOST }, "Lost at tick $at")
+        }
+        assertEquals((0L..4L).toList(), asked { })
+    }
+
+    @Test
     fun `Clock · a finished run is delivered once`() {
         val doomed = GameClock(draws.with(Stage.DAMAGE) { if (it.tick == 2L) it.soldier.hp = 0.0 }, range.world(seed = 7))
         val events = mutableListOf<Event>()
         repeat(10) { doomed.advance(second / 8, east) { events += it.events } }
-        assertEquals(3L to listOf<Event>(Event.Lost), doomed.world.tick to events)
+        assertEquals(3L to listOf<Event>(Event.Lost()), doomed.world.tick to events)
         assertEquals(Advance(0), doomed.advance(second / 8, east))
     }
 

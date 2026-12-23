@@ -1,0 +1,169 @@
+package app.sherdil.firstnight
+
+import app.sherdil.rules.Calibre
+import app.sherdil.rules.InputLog
+import app.sherdil.rules.Options
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.ScenarioItem
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Status
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
+import app.sherdil.rules.contains
+import app.sherdil.rules.script
+
+enum class StepKind(val id: String) {
+    REACH("reach"),
+    PLANT("plant"),
+    DEFEND("defend"),
+    COLLECT("collect"),
+    MARK("mark"),
+    RESCUE("rescue"),
+    ESCORT("escort"),
+    DESTROY("destroy"),
+    KILL("kill"),
+    EXTRACT("extract"),
+    DEFUSE("defuse"),
+    SURVIVE("survive"),
+}
+
+/** The chain of this night. These five kinds have rules, and each has its own class of step. */
+internal val PLAYED = listOf(StepKind.REACH, StepKind.PLANT, StepKind.DEFEND, StepKind.COLLECT, StepKind.MARK)
+
+/** A marked place for one device. The heading points the device at whoever comes. */
+data class Spot(val id: Long, val at: Vec2, val heading: Double)
+
+/**
+ * Men who come together. Ticks count from the start of the attack.
+ * They wait at the first place until they advance, then go for the goal.
+ */
+data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2)
+
+/** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof. */
+data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box)
+
+/** One thing to do. The id is the key of its words. */
+sealed interface Step {
+    val id: String
+    val kind: StepKind
+
+    data class Reach(override val id: String, val at: Vec2) : Step {
+        override val kind get() = StepKind.REACH
+    }
+
+    data class Plant(override val id: String, val spots: List<Spot>, val seconds: Int) : Step {
+        override val kind get() = StepKind.PLANT
+    }
+
+    /** The flare lights a part of the map when the attack begins. The fence falls when it burns out. */
+    data class Defend(
+        override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int, val flare: Shape.Circle, val fence: Long,
+    ) : Step {
+        override val kind get() = StepKind.DEFEND
+    }
+
+    /** The radio lies where the scout falls. */
+    data class Collect(override val id: String, val radio: Long, val scout: Long) : Step {
+        override val kind get() = StepKind.COLLECT
+    }
+
+    data class Mark(override val id: String, val fire: Long, val at: Vec2) : Step {
+        override val kind get() = StepKind.MARK
+    }
+
+    /** A step of a later operation. It can be authored, but nothing plays it yet. */
+    data class Planned(override val id: String, override val kind: StepKind) : Step {
+        init {
+            require(kind !in PLAYED) { "Step $id of kind ${kind.id} needs its own places and times" }
+        }
+    }
+}
+
+internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
+
+private val LENGTHS = 3..6
+
+/** What the guard of a half abandoned post has left: one rifle and 60 rounds. The bare scenario gives more. */
+private fun dress(man: Soldier) {
+    man[Slot.SIDE] = null
+    for (calibre in Calibre.entries) man.ammo.take(calibre, man.ammo[calibre])
+    man.ammo.add(Calibre.MM556, 40)
+    addToBag(man, "bandage", 2)
+}
+
+/** A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later. */
+data class Mission(val scenario: Scenario, val steps: List<Step>) {
+    /** Everyone he can meet, from the first tick to the last. */
+    val roster = scenario.foes + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { it.men }
+
+    /** The scenario with everyone and everything that comes later, so their ids are reserved from the start. */
+    private val whole = scenario.copy(
+        foes = roster,
+        items = scenario.items + steps.filterIsInstance<Step.Collect>().map { ScenarioItem(it.radio, "radio", scenario.soldier) },
+    )
+
+    /** Everything that stops this mission from being played, in words an author can act on. */
+    fun problems(): List<String> = whole.problems() + markerProblems() + buildList {
+        if (steps.size !in LENGTHS) add("A mission has ${LENGTHS.first} to ${LENGTHS.last} steps, not ${steps.size}")
+        steps.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Step $it is there twice") }
+        for (step in steps) when (step) {
+            is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
+            is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
+            is Step.Defend -> {
+                if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+                if (scenario.cover.none { it.id == step.fence }) add("Step ${step.id} has no fence ${step.fence}")
+            }
+            is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
+            else -> {}
+        }
+    }
+
+    /** Markers are places and not things, but the take button names them by id like everything else. */
+    private fun markerProblems(): List<String> {
+        val markers = steps.flatMap { step ->
+            when (step) {
+                is Step.Plant -> step.spots.map { it.id to it.at }
+                is Step.Mark -> listOf(step.fire to step.at)
+                else -> emptyList()
+            }
+        }
+        val placed = whole.cover.mapNotNull { it.id } + whole.items.map { it.id } + whole.foes.map { it.id }
+        val ids = placed + markers.map { it.first }
+        return markers.flatMap { (id, at) ->
+            buildList {
+                if (ids.count { it == id } > 1) add("Duplicate id $id")
+                // The world numbers new things from above the highest placed id.
+                if (id !in 1..<(placed.maxOrNull() ?: 0)) add("Marker $id is not below the highest placed id")
+                if (at !in scenario.size) add("Marker $id is outside the map")
+            }
+        }.distinct()
+    }
+
+    /** The world on the first tick. Everything that comes later keeps its id. */
+    fun start(seed: Long, options: Options = Options()): World {
+        val problems = problems()
+        require(problems.isEmpty()) { "Invalid mission ${scenario.id}: ${problems.joinToString()}" }
+        val world = whole.world(seed, options)
+        world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
+        world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
+        world.parts[Night.NAME] = Night(this)
+        dress(world.soldier)
+        return world
+    }
+
+    /** Plays a recorded run again from the right start. The rules come without the mission's own, as in an attempt. */
+    fun replay(log: InputLog, rules: Rules): World {
+        require(log.scenario == scenario.id) { "This log is for ${log.scenario}, not ${scenario.id}" }
+        val world = start(log.seed, log.options)
+        val night = rules.withMission()
+        val pilot = script(*log.entries.toTypedArray())
+        while (world.tick < log.end && world.status == Status.PLAYING) night.step(world, pilot(world))
+        return world
+    }
+}

@@ -19,6 +19,7 @@ import app.sherdil.rules.hitChance
 import app.sherdil.rules.shootAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** A round that is certain to go straight, and one that is certain to stray. */
@@ -74,12 +75,6 @@ class SuppressTest {
         val near = nearRounds(world).map { Triple(it.shot.who, it.shot.weapon, it.who) }
         assertEquals(listOf(Triple(west.id, Weapon.AK, 0L), Triple(north.id, Weapon.LMG, friend.id), Triple(0L, Weapon.INSAS, west.id)), near)
         assertEquals(false, near.any { it.third == behind.id })
-
-        // A round whose target is already dead brings no hit, and a blast in the same tick must not pass for its end.
-        world.events.clear()
-        world.events += Event.Shot(west.id, Weapon.AK, west.pos, world.soldier.pos, world.soldier.id)
-        applyHit(world, Hit(friend.id, 10.0, Cause.BLAST, friend.pos, by = null))
-        assertEquals(emptyList(), nearRounds(world), "A blast is not a round")
     }
 
     /** Two foes can fire past the soldier at each other's side of the field, and he can fire past the third at the fourth. */
@@ -111,6 +106,80 @@ class SuppressTest {
 
         fun levels() = listOf(suppression(world, soldier), suppression(world, beside.id))
         fun pins() = listOf(pinned(world, soldier), pinned(world, beside.id))
+    }
+
+    @Test
+    fun `Suppress · a second round at a man who just died is still heard`() {
+        val world = field()
+        val shooter = world.man(10.0, 50.0)
+        val beside = world.man(30.0, 50.5)
+        val beyond = world.man(60.0, 50.5)
+        world.piece(CoverKind.STONE_WALL_HIGH, 53.0, 40.0, 54.0, 60.0)
+        for (at in listOf(50.0, 70.0)) {
+            // The round brings no hit, and a blast in the same tick must not pass for its end.
+            world.events.clear()
+            world.events += Event.Shot(shooter.id, Weapon.AK, shooter.pos, Vec2(at, 50.0), world.soldier.id)
+            applyHit(world, Hit(beyond.id, 1.0, Cause.BLAST, beyond.pos, by = shooter.id))
+            assertEquals(listOf(world.soldier.id, beside.id), nearRounds(world).map { it.who }, "Aimed at $at")
+        }
+    }
+
+    @Test
+    fun `Suppress · the dead hear nothing and those who gave up do`() {
+        val world = field()
+        val shooter = world.man(10.0, 50.0)
+        val dead = world.man(30.0, 50.5).also { it.hp = 0.0 }
+        val gaveUp = world.man(31.0, 50.5).also { it.surrendered = true }
+        shootAt(world, shooter, Weapon.AK, world.soldier, SURE)
+        assertEquals(listOf(false, true), listOf(dead, gaveUp).map { man -> nearRounds(world).any { it.who == man.id } })
+
+        val touching = field()
+        shootAt(touching, touching.man(50.0, 50.0), Weapon.AK, touching.soldier, SURE)
+        assertEquals(0L, nearRounds(touching).single().who, "A shot of no length is near as well")
+    }
+
+    /** Whether a man 5 metres past a piece notices stray rounds down a lane, whatever the seed. */
+    private fun strays(kind: CoverKind, stance: Stance = Stance.STAND, shooter: World.() -> Body = { man(10.0, 50.0) }, target: World.() -> Body = { soldier }): Boolean {
+        val heard = (1L..20L).map { seed ->
+            val world = field(seed = seed)
+            val man = world.man(35.0, 50.0)
+            val from = world.shooter()
+            val to = world.target()
+            from.stance = stance
+            to.stance = stance
+            world.piece(kind, 30.0, 40.0, 30.3, 60.0)
+            shootAt(world, from, Weapon.AK, to, STRAY)
+            nearRounds(world).any { it.who == man.id }
+        }
+        return heard.distinct().single()
+    }
+
+    @Test
+    fun `Suppress · cover stops a stray round as it stops any other`() {
+        assertEquals(true, strays(CoverKind.TIN_SHEET))
+        assertEquals(false, strays(CoverKind.WRECK))
+        assertEquals(true, strays(CoverKind.STONE_WALL_LOW), "It flies over a low wall between standing men")
+        assertEquals(false, strays(CoverKind.STONE_WALL_LOW, Stance.CROUCH), "But not between men who crouch")
+        val far: World.() -> Body = { man(50.0, 50.0).also { soldier.pos = Vec2(90.0, 90.0) } }
+        assertEquals(false, strays(CoverKind.STONE_WALL_HIGH, target = far), "Meant for a foe")
+        val west: World.() -> Body = { soldier.also { it.pos = Vec2(10.0, 50.0) } }
+        assertEquals(false, strays(CoverKind.STONE_WALL_HIGH, shooter = west, target = { man(50.0, 50.0) }), "Fired by the soldier")
+    }
+
+    @Test
+    fun `Suppress · the mark, the calm and the memory are exact`() {
+        fun after(ticks: Int, strain: Strain) = field().also {
+            Pressure.of(it).strains[0] = strain
+            repeat(ticks) { _ -> Rules.BASE.withPressure().step(it, Input()) }
+        }
+        assertEquals(listOf(true, false), listOf(0, 1).map { pinned(after(it, Strain(0.6, since = 0)), 0) }, "Pinned at 0.6 and free just below")
+        assertEquals(0.0, suppression(after(90, Strain(0.8, since = 0)), 0), "Long after the last round")
+
+        val strains = listOf(1L to Strain(0.4, 5), 1L to Strain(0.404, 5), 1L to Strain(0.4, 6), 2L to Strain(0.4, 5))
+        assertEquals(4, strains.map { (who, strain) -> field().also { Pressure.of(it).strains[who] = strain }.fingerprint() }.distinct().size)
+        val held = field().also { Pressure.of(it).hold = true }
+        assertTrue(Pressure.of(held.copy()).hold)
+        assertNotEquals(field().also { Pressure.of(it) }.fingerprint(), held.fingerprint())
     }
 
     /** The soldier and the foe beside his line of fire feel the same. */
@@ -170,6 +239,8 @@ class SuppressTest {
     /** The bearing the soldier feels when a foe fires over him from this place. */
     private fun bearing(facing: Double, from: Vec2): Double {
         val world = field()
+        // Without a gun he has no target, so he keeps facing this way.
+        world.soldier.hand = Slot.KHUKRI
         world.soldier.heading = facing
         val shooter = world.man(from.x, from.y)
         val target = world.man(100 - from.x, 100 - from.y)
@@ -250,5 +321,34 @@ class SuppressTest {
         assertTrue(good >= 150, "Good enough to fire on only $good of 300 ticks")
         assertTrue(blooms.max() > 0.05, "And yet it does shake")
         assertTrue(blooms.zipWithNext().any { (before, after) -> after < before }, "It recovers between bursts")
+    }
+
+    @Test
+    fun `Suppress · only the gun in his hand shakes, and only if it can steady again`() {
+        with(Crossfire()) {
+            val slung = world.newGun(Weapon.PISTOL).also { world.soldier[Slot.SIDE] = it }
+            step { past(west) }
+            assertEquals(0.05, world.soldier.gun!!.bloom, 1e-12)
+            assertEquals(0.0, slung.bloom)
+        }
+        with(Crossfire()) {
+            val launcher = world.newGun(Weapon.UBGL).also { world.soldier[Slot.LONG0] = it }
+            step { past(west) }
+            assertTrue(world.events.any { it is Suppressed })
+            assertEquals(0.0, launcher.bloom)
+        }
+    }
+
+    @Test
+    fun `Suppress · the dark edge is measured from the man he aims at`() {
+        val world = field()
+        val east = world.man(80.0, 50.0).also { it.aiming = true; it.hp = 10_000.0 }
+        val south = world.man(50.0, 80.0)
+        val rules = Rules.BASE.with(Stage.FIRE) { for (foe in listOf(east, south)) shootAt(it, foe, Weapon.AK, it.soldier, SURE) }.withPressure()
+        rules.step(world, Input(holdFire = true))
+        val bearings = world.events.filterIsInstance<Suppressed>().map { it.bearing }
+        assertEquals(2, bearings.size)
+        assertEquals(0.0, bearings[0], 1e-9, "He faces the man in the east")
+        assertEquals(degrees(90.0), bearings[1], 1e-9, "So the other one fires from his right")
     }
 }
