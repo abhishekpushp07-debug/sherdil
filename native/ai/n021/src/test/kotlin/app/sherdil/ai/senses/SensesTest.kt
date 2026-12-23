@@ -542,4 +542,17 @@ class SensesTest {
         assertEquals(listOf<Event>(Forgot(3)), copy.events.filterIsInstance<Forgot>())
         assertEquals(listOf(3L), Senses.of(waiting).threats)
     }
+
+    @Test
+    fun `Senses · a shot makes a threat on the same tick`() {
+        for ((kind, light) in listOf(FoeKind.BANDOOKCHI to Weather.CLEAR, FoeKind.NISHANCHI to Weather.NIGHT, FoeKind.BHAARI to Weather.FOG)) {
+            val world = duel(30.0, kind, weather = light)
+            world.foes[0].heading = 0.0
+            GAME.step(world, Input())
+            assertEquals(emptyList(), Senses.of(world).threats)
+            GAME.with(Stage.NOISE) { it.events += Event.Noise(0, SOLDIER_AT, 80.0) }.step(world, Input())
+            assertFalse(world.sense.seesNow)
+            assertEquals(listOf(3L), Senses.of(world).threats, "$kind")
+        }
+    }
 }
