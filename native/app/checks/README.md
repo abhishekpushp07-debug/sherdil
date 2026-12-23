@@ -700,3 +700,62 @@ game HUD. Its SHA-256 was
 The emulator skipped frames. This run establishes a recovered launch
 only. Airplane mode, frame pacing and thermal endurance on a physical
 phone remain unverified.
+
+## Loaded return and field controls
+
+The trimmed APK with the changes through `3dfbf91e7` has SHA-256
+`fc824b21963ec952487d1bb961138064cc4d9df086128cf1f2d076067a5a9940`.
+The package audit found one DEX, no Internet permission or WebView
+references, 102 landscape batches, 278,077 triangles and 13 patrol meshes.
+Relative to the previous cache prop only the tank batch changed. It
+went from 704 to 473 vertices and from 470 to 496 triangles. The
+post uses 29,997 triangles. The body of the tank is visible from
+the eastern trench and signal roof but remains below the tree line.
+
+This APK installed and launched on the API 26 x86_64 emulator. Process
+4766 reached Pehli Raat at 960 × 540 and submitted three frames. The
+captured opening with the HUD has SHA-256
+`b947fb75189bf83e902a25b933598f41faeedf5b4f601b6e52f6c6ea6ff1f1cb`.
+The software emulator logged skipped frames. This launch predates the
+later guard pose, text and stair changes.
+
+Run these from `native/` with the matching APK and the Mesa dependencies
+used above. Generate the stair tape from BunkerEntryTest first. For
+the return tape the movement test collects actual items from spawn.
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*TankReturnTest' --tests '*TankGapTest'
+python3 -B app/checks/night_cache.py "$APK" "$OUT/cache.png"
+python3 -B app/checks/night_uniform.py "$APK" app/build/reports/ascent.bin
+```
+
+The loose board exposed 9,111 pixels, including 8,784 beyond the crate
+face. The new patrol material kept the woodland print attached to the
+rig over 7,396 adjacent visible samples from frames 60–90. The largest
+median change between frames was 2.9 levels out of 255. The printed
+and control silhouettes at 27–28 px differed by at most one level.
+This checks the host approximation of the material.
+
+**Inputs.** The previous marker lane crossed Reload between logical
+rows 427 and 485. EdgeWarningsTest checks the six nearest of eight
+sources, both orders of equal ranges, and six on either side at four
+widths. WarningTouchTest covers a second press during an active drag.
+ThreatMarkTest drops the ring at 14 logical pixels. WarningFireTest
+uses the live mission rules after the opening warning. The clear 60 m
+case fired. A newly placed wall and an unobstructed 100 m case both
+left the INSAS magazine untouched during the following 36 ticks.
+FieldTargetTest also rejected a stale visible target after a wall
+appeared between sensing and a direct tap.
+
+**Guard poses.** At `232ba4ecf` GuardReadyTest distinguishes a resting,
+searching and aiming guard with either weapon. A surrendered guard
+loses the weapon. Before the fix both holds had identical rest and
+search elevations. Death and the full pose comparison remain open.
+
+**Field captions.** FieldLabelTest at `f6021b37e` uses colours sampled
+behind the original MOVE and distance text and checks both extremes
+of the background. The composited model gives at least 7.44 to 1.
+At 864 × 720 the opening distance label ended at 404.12, below the
+helmet top at 388.13. The new bottom edge is 328.12. This is a
+calculation for two captions. Check rendered glyphs on the phone and
+measure the other HUD labels separately.
