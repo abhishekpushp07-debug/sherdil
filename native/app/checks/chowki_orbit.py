@@ -115,7 +115,7 @@ def mip_bytes(texture):
         w, h = max(1, w//2), max(1, h//2)
 
 
-def orbit(path, directory, width, height, mission=False):
+def landscape(path, width, height, mission):
     context = gl.create_standalone_context(backend="egl")
     target = context.simple_framebuffer((width, height))
     target.use()
@@ -132,16 +132,21 @@ def orbit(path, directory, width, height, mission=False):
         heights = np.frombuffer(stream.read(81*111*4), dtype=">f4").reshape((111, 81))
         textures = upload(context, program, apk, stream, mission)
         for _ in range(int.from_bytes(stream.read(4), "big")):
-            if mission:
-                stream.read(8)  # Live entity id, zero for the static terrain
+            key = int.from_bytes(stream.read(8), "big", signed=True) if mission else 0
             bounds = np.array(struct.unpack(">6f", stream.read(24)))
             n, k = struct.unpack("<II", stream.read(8))
-            vertices = context.buffer(stream.read(n*20))
+            raw = stream.read(n*20)
+            vertices = context.buffer(raw)
             indices = context.buffer(stream.read(k*2))
             vao = context.vertex_array(program, [(vertices, "3f 4f1 2u2", "point", "color", "texCoord")],
                                        indices, index_element_size=2)
-            batches.append((bounds, vao, k // 3))
+            batches.append((bounds, vao, k // 3, raw[15], key))
 
+    return context, target, program, textures, heights, batches
+
+
+def orbit(path, directory, width, height, mission=False):
+    context, target, program, textures, heights, batches = landscape(path, width, height, mission)
     # Walk starts on the southeast triangle of cell (39,26) with u=.55 and v=.50.
     ne, sw, se = heights[26, 40], heights[27, 39], heights[27, 40]
     eye = np.array([79.1, se + .45*(sw-se) + .50*(ne-se) + 1.72, 53.0])
@@ -168,7 +173,7 @@ def orbit(path, directory, width, height, mission=False):
         for cull in (False, True):
             target.clear(1, 0, 1, 1, depth=1)
             draws = triangles = 0
-            for box, vao, count in batches:
+            for box, vao, count, _, _ in batches:
                 if cull and np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
                     continue
                 vao.render()
