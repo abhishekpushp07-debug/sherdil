@@ -193,8 +193,8 @@ class Mind {
     }
 }
 
-class Minds private constructor() : Part {
-    private val byFoe = sortedMapOf<Long, Mind>()
+class Minds internal constructor() : Part {
+    internal val byFoe = sortedMapOf<Long, Mind>()
 
     /**
      * Looking never stores anything, so a picture or a log cannot change the run. Before a man's first tick this
@@ -212,7 +212,7 @@ class Minds private constructor() : Part {
     }
 
     companion object {
-        private const val KEY = "n022"
+        internal const val KEY = "n022"
 
         fun of(world: World) = world.parts[KEY] as Minds? ?: Minds()
 

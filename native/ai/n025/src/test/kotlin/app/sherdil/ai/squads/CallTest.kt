@@ -31,6 +31,9 @@ class CallTest {
     private fun squad(world: World) = Squads.of(world).all.single()
     private fun stages(log: List<Pair<Long, Event>>) = log.only<HelpCall>().map { (tick, call) -> Triple(tick, call.caller, call.stage) }
 
+    /** Man 1 has his hands full, so no warning of his own shots delays his call. */
+    private val quiet = real.with(Stage.INPUT) { fighterOf(it, it.foe(1)!!).busy = true }
+
     /** The tick in which the squad began to fight. */
     private fun begin(world: World): Long {
         repeat(300) { if (squad(world).state != Mood.ENGAGED) play(world, 1) }
@@ -42,7 +45,7 @@ class CallTest {
     fun `Squad · the call starts at eight seconds`() {
         val world = fight()
         val start = begin(world) + 240
-        val log = play(world, 240).toMutableList()
+        val log = play(world, 240, quiet).toMutableList()
         val at = world.foe(1)!!.pos
         assertEquals(listOf(Triple(start, 1L, CallStage.START)), stages(log))
         assertEquals(at, log.only<HelpCall>().single().second.at)
@@ -133,11 +136,19 @@ class CallTest {
     }
 
     @Test
+    fun `Squad · the call starts at eight seconds wherever he stands`() {
+        for (seed in 1L..5L) for (x in listOf(44.0, 50.0, 54.0)) {
+            val world = walled("call", man(1, x, 60.0, FoeKind.RADIOWALA)).world(seed)
+            val start = begin(world) + 240
+            assertEquals(listOf(Triple(start, 1L, CallStage.START)), stages(play(world, 240, quiet)), "Seed $seed, x $x")
+        }
+    }
+
+    @Test
     fun `Squad · a man who is about to fire calls a little later`() {
         val world = fight()
         val start = begin(world) + 240
-        // He fires no shots of his own, so this warning is the only one.
-        play(world, 235, real.with(Stage.INPUT) { fighterOf(it, it.foe(1)!!).busy = true })
+        play(world, 235, quiet)
         assertTrue(startTell(world, world.foe(1)!!, Act.SHOT, 0.5))
         val (tick, call) = play(world, 60).only<HelpCall>().first()
         assertEquals(CallStage.START, call.stage)

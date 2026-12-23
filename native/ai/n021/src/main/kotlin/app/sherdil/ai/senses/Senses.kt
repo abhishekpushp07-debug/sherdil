@@ -181,4 +181,4 @@ private fun warn(world: World) = Senses.of(world).updateThreats(world)
 
 /** Adds eyes and ears to every foe. They listen at the end of a tick, after every step and shot of that tick. */
 fun Rules.withSenses(): Rules =
-    with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear).with(Stage.END, ::warn)
+    with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear).with(Stage.END, ::feel).with(Stage.END, ::warn)
