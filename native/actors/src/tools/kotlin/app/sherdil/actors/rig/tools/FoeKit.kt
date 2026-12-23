@@ -203,6 +203,14 @@ private fun dressed(kit: Kit): Mesh {
     return merged(parts.filter { it.triangles > 0 })
 }
 
+private val FIRM = setOf(CHEST_RIG, WAISTCOAT, PLATES, GUARDS)
+
+/** The parts of it that a man who lies on them cannot press flat, for the table in Bulk.kt. */
+fun foeFirm(kind: FoeKind): List<Mesh> = KITS.getValue(kind).let { kit ->
+    val loads = if (kind == FoeKind.RADIOWALA || kind == FoeKind.TOPWALA) kit.rigid.map { (bone, work) -> Smith(true, bone.joint).apply(work).build() } else emptyList()
+    listOf(WORK_JACKET_MESH.cloth(kit.jacket, kit.bulk), WORK_TROUSERS_MESH.cloth(kit.trousers, kit.bulk * 0.6), MeshBuilder().apply(kit.gear).build()) + kit.worn.filter { it in FIRM }.map { it.mesh } + loads
+}
+
 private val WARDROBE = FoeKind.entries.associateWith { lazy { dressed(KITS.getValue(it)) } }
 
 /** A man in a jacket and trousers with nothing on his head and nothing on his back, to compare them with. */
