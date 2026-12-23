@@ -9,12 +9,14 @@ import app.sherdil.rules.Soldier
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.WeaponClass
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/** 60 pixels for the longest weapon. */
+private const val PIXEL = 1.25 / 60
 
 /** Every weapon of the rules has one mesh that fits its sockets and is known by its outline. */
 class WeaponTest {
@@ -80,32 +82,10 @@ class WeaponTest {
 
     @Test
     fun `no two weapons share an outline at 60 pixels`() {
-        val masks = GUNS.mapValues { mask(it.value.far) }
-        val pairs = Weapon.entries.flatMap { a -> Weapon.entries.filter { it > a }.map { b -> Triple(a, b, overlap(masks.getValue(a), masks.getValue(b))) } }
+        val masks = GUNS.mapValues { it.value.far.let { mesh -> Outline.mask(mesh.places, mesh.corners, PIXEL) } }
+        val pairs = Weapon.entries.flatMap { a -> Weapon.entries.filter { it > a }.map { b -> Triple(a, b, Outline.overlap(masks.getValue(a), masks.getValue(b))) } }
         println("Weapon outlines, most alike: " + pairs.sortedByDescending { it.third }.take(6).joinToString { "%s %s %.2f".format(it.first, it.second, it.third) })
         for ((a, b, share) in pairs) assertTrue(share < 0.85, "$a and $b overlap by $share")
-        assertTrue(overlap(masks.getValue(Weapon.INSAS), mask(GUNS.getValue(Weapon.INSAS).far)) > 0.99, "a copy must be caught")
-    }
-
-    /** The pixels that a weapon covers from the side, with 60 pixels for the longest. */
-    private fun mask(mesh: Mesh): Set<Pair<Int, Int>> {
-        val pixel = 1.25 / 60
-        val p = mesh.points()
-        return mesh.corners.toList().chunked(3).flatMap { (a, b, c) ->
-            val t = listOf(p[a], p[b], p[c]).map { -it.z / pixel to it.y / pixel }
-            fun side(u: Pair<Double, Double>, v: Pair<Double, Double>, x: Double, y: Double) = (v.first - u.first) * (y - u.second) - (v.second - u.second) * (x - u.first)
-            val whole = side(t[0], t[1], t[2].first, t[2].second)
-            if (abs(whole) < 1e-9) return@flatMap emptyList()
-            (Math.floor(t.minOf { it.first }).toInt()..t.maxOf { it.first }.toInt()).flatMap { x ->
-                (Math.floor(t.minOf { it.second }).toInt()..t.maxOf { it.second }.toInt()).filter { y ->
-                    (0..2).all { side(t[it], t[(it + 1) % 3], x + 0.5, y + 0.5) * whole >= 0 }
-                }.map { x to it }
-            }
-        }.toSet()
-    }
-
-    /** What two outlines share at best when one may slide over the other. */
-    private fun overlap(a: Set<Pair<Int, Int>>, b: Set<Pair<Int, Int>>) = (-6..6).maxOf { dx ->
-        (-3..3).maxOf { dy -> b.count { (x, y) -> (x + dx to y + dy) in a }.let { it.toDouble() / (a.size + b.size - it) } }
+        assertTrue(masks.getValue(Weapon.INSAS).let { Outline.overlap(it, it) } > 0.99, "a copy must be caught")
     }
 }

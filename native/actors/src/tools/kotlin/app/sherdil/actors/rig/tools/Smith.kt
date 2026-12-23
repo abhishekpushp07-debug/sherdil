@@ -7,15 +7,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What a part is made of and its colour. */
-class Finish(val surface: Surface, colour: Int) {
-    val colour = colour(colour)
+class Finish(val surface: Surface, val colour: Vec3) {
+    constructor(surface: Surface, hex: Int) : this(surface, colour(hex))
 }
 
 /** Points on the middle plane of a gun in millimetres: how far ahead of the shooting hand, how high above it, and so on. */
 fun mm(vararg n: Int) = List(n.size / 2) { Vec3(0.0, n[it * 2 + 1] / 1000.0, -n[it * 2] / 1000.0) }
 
-/** Makes hard, machined shapes. From afar only the shapes that make the outline are left, and those lose their bevels. */
-class Smith(val near: Boolean) {
+/** Makes hard, machined shapes that hang wholly on one joint. From afar only the shapes that make the outline are left, and those lose their bevels. */
+class Smith(val near: Boolean, joint: Int = 0) {
+    private val skin = listOf(joint to 1.0)
     private val mesh = MeshBuilder()
 
     /** Where and how the next parts are put on the gun. */
@@ -36,7 +37,7 @@ class Smith(val near: Boolean) {
     }
 
     private fun corner(at: Vec3, normal: Vec3, u: Double, v: Double, finish: Finish, shade: Double = 1.0) =
-        mesh.vertex(place * at, place.turn * normal, u, v, finish.colour * shade)
+        mesh.vertex(place * at, place.turn * normal, u, v, finish.colour * shade, skin)
 
     /**
      * A slab with the given [outline] seen from the side, [half] as thick to either side of [x], its edges broken by [edge].
@@ -129,7 +130,7 @@ class Smith(val near: Boolean) {
     /** A bent strip in the middle plane, as a trigger guard is. [wide] goes from side to side. */
     fun strip(finish: Finish, path: List<Vec3>, wide: Double, thick: Double) {
         val out = path.indices.map { i -> (path[minOf(i + 1, path.size - 1)] - path[maxOf(i - 1, 0)]).unit().let { Vec3(0.0, -it.z, it.y) } }
-        mesh.strap(Trim(finish.surface, null, finish.colour), path.map { place * it }, out.map { place.turn * it }, wide / 1000, thick / 1000)
+        mesh.strap(Trim(finish.surface, null, finish.colour, skin), path.map { place * it }, out.map { place.turn * it }, wide / 1000, thick / 1000)
     }
 
     private fun quad(finish: Finish, a: Int, b: Int, c: Int, d: Int) {
