@@ -23,6 +23,7 @@ import app.sherdil.rules.World
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** The real rules, senses, minds and squads. The tests place men on a map. One also puts a vague sound in a man's ears. */
@@ -94,6 +95,7 @@ class ChainTest {
     @Test
     fun `Squad · a man who only heard the shot shouts once`() {
         // The shot carries 60 m, so only man 1 hears it. The wall hides the soldier from both.
+        // It also muffles the shot, so he knows only the 6 m square it came from (N021.25).
         val world = Scenario(
             "shot", Size(200.0, 200.0), soldier = Vec2(50.0, 40.0),
             cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 140.0, 1.0))),
@@ -105,7 +107,9 @@ class ChainTest {
             shot.step(world, Input(holdFire = true))
             shouts += world.events.filterIsInstance<Shout>()
         }
-        val contact = Contact(world.soldier.pos, seen = 9, message = 1)
+        val heard = assertNotNull(Senses.of(world)[1].heard)
+        assertEquals(Vec2(51.0, 39.0), heard.at)
+        val contact = Contact(heard.at, seen = 9, message = 1, blur = heard.blur)
         assertEquals(listOf(1L to contact), shouts.map { it.who to it.contact })
         assertEquals(contact, Squads.of(world).all.single().members.last().contact)
         for (id in 1L..2L) assertEquals(contact.place, assertIs<State.Alert>(world.state(id)).lastKnown)
