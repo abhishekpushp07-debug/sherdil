@@ -397,7 +397,7 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
             // Every paused moment with a tracer in view, until there are three: the shot, the kick after it, and the next one.
             exchange(weapon, crouch = 0.0) { moment ->
                 if (moment.tracers.isNotEmpty() && shown.size < 6) for ((view, camera) in listOf("side", "rear").zip(moment.crops(moment.tip))) {
-                    shown += Cell("$weapon $view, tick ${moment.tick}" + if (moment.shot != null) ", shot" else "", draw(moment.items(), camera, 440, 330))
+                    shown += Cell("$weapon $view, tick ${moment.tick}" + if (moment.shot != null) ", shot" else "", draw(moment.items(), camera, 480, 360))
                 }
             }
             shown

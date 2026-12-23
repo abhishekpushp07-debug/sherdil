@@ -1,127 +1,155 @@
 package app.sherdil.watch
 
 import app.sherdil.actors.rig.Vec3
-import app.sherdil.actors.rig.tools.Camera
-import app.sherdil.actors.rig.tools.Light
-import app.sherdil.actors.rig.tools.draw
+import app.sherdil.actors.cues.Cues
 import app.sherdil.rules.DT
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import java.awt.Color
 import java.awt.Font
+import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
 import java.io.IOException
 import javax.imageio.ImageIO
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.tan
 import kotlin.system.exitProcess
 
-private const val WIDTH = 640
-private const val HEIGHT = 360
+const val WIDTH = 1280
+const val HEIGHT = 720
 
-/** The angle of view from top to bottom, in degrees. */
-private const val LENS = 36.0
-
-/** Only what stands this near the soldier is drawn. */
-private const val VIEW_METRES = 60.0
-
-/** Night, but light enough to judge how the men move. The game's own light belongs to its renderer. */
-private val NIGHT = Light(
-    sun = Vec3(-0.5, 0.7, 0.65).unit(),
-    sunColour = Vec3(1.5, 1.55, 1.7), sky = Vec3(0.30, 0.36, 0.48), bounce = Vec3(0.16, 0.15, 0.14),
-    ground = Vec3(0.13, 0.12, 0.10), backdrop = Vec3(0.05, 0.07, 0.11),
-)
-private val DAY = Light(ground = Vec3(0.20, 0.18, 0.14))
-
-/** Follows the soldier's gun from behind his right shoulder. It swings a little late, as a hand on the screen does. */
-private class Shoulder {
-    private var heading: Double? = null
-
-    fun follow(world: World, aim: Double): Camera {
-        val old = heading ?: aim
-        val now = old + Math.IEEEremainder(aim - old, 360.0) * 0.15
-        heading = now
-        val turn = Math.toRadians(now)
-        val ahead = Vec3(sin(turn), 0.0, -cos(turn))
-        val right = Vec3(cos(turn), 0.0, sin(turn))
-        val soldier = world.soldier
-        val feet = Vec3(soldier.pos.x, world.terrain.height(soldier.pos), soldier.pos.y)
-        val eye = feet + right * 0.6 - ahead * 2.8 + Vec3.UP * 2.0
-        val target = feet + right * 0.6 + ahead * 12.0 + Vec3.UP * 0.9
-        return Camera(eye, target, height = 2 * (target - eye).length * tan(Math.toRadians(LENS / 2)))
-    }
+/** The commit that was filmed, marked when the checkout held changes besides. */
+private val COMMIT by lazy {
+    ProcessBuilder("git", "describe", "--always", "--exclude=*", "--dirty=+").start().inputStream.bufferedReader().readText().trim()
 }
 
-/** Plays the take and hands over every tick, with a picture between the two seconds. The world is only read. */
-fun film(take: Take, from: Double, until: Double, show: (World, BufferedImage?) -> Unit) {
+/** Night, but light enough to judge how the men move. The game's own light belongs to its renderer. */
+private val NIGHT = Lighting(
+    sun = Vec3(-0.5, 0.7, 0.65).unit(), sunColour = Vec3(0.75, 0.75, 0.8),
+    sky = Vec3(0.28, 0.33, 0.42), bounce = Vec3(0.14, 0.13, 0.12), backdrop = Vec3(0.02, 0.03, 0.05),
+)
+private val DAY = Lighting(
+    sun = Vec3(0.55, 0.75, 0.6).unit(), sunColour = Vec3(0.9, 0.85, 0.75),
+    sky = Vec3(0.36, 0.42, 0.52), bounce = Vec3(0.3, 0.28, 0.25), backdrop = Vec3(0.30, 0.36, 0.44),
+)
+
+/** Plays the take and hands over every tick, with a picture for some of those between the two seconds. The world is only read. */
+fun film(take: Take, view: View, from: Double, until: Double, show: (World, List<Note>, BufferedImage?) -> Unit) {
     val world = take.world
     val men = mutableMapOf<Long, Man>()
-    val shoulder = Shoulder()
+    val watcher = Watcher()
+    val cues = Cues()
+    val ground = ground(world)
     var down = 0
+    // The soldier is never shown lying dead, so a film ends just after his fall.
     while (world.tick < until * TICKS_PER_SECOND && down < TICKS_PER_SECOND / 2) {
         take.step()
         val bodies = listOf(world.soldier) + world.foes
-        for (body in bodies) men.getOrPut(body.id) { Man(body.id) }.observe(world)
+        cues.observe(world)
+        for (body in bodies) men.getOrPut(body.id) { Man(body.id) }.observe(world, cues)
         if (world.status != Status.PLAYING) down++
-        val camera = shoulder.follow(world, men.getValue(world.soldier.id).heading(world.soldier))
-        if (world.tick <= from * TICKS_PER_SECOND) {
-            show(world, null)
+        val notes = watcher.observe(world)
+        val camera = view.follow(world, men)
+        // Somebody may come later in the night, but once his film runs it ends when he has gone.
+        if (camera == null && world.tick > from * TICKS_PER_SECOND) return
+        if (camera == null || world.tick <= from * TICKS_PER_SECOND || world.tick % view.every != 0L) {
+            show(world, notes, null)
             continue
         }
-        val items = stage(world, world.soldier.pos, VIEW_METRES) + bodies.flatMap { men.getValue(it.id).items(it) }
-        val image = draw(items, camera, WIDTH, HEIGHT, if (world.weather == Weather.NIGHT) NIGHT else DAY)
-        image.write("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${world.foes.count { it.hp <= 0 }} of ${world.foes.size}".format(world.tick * DT, world.soldier.hp))
-        show(world, image)
+        val blocks = blocks(world)
+        val dressed = bodies.filter { (world.place(it.pos) - camera.eye).length >= view.nearest }.flatMap { men.getValue(it.id).items(it) }
+        val image = Canvas(camera, WIDTH, HEIGHT, if (world.weather == Weather.NIGHT) NIGHT else DAY).run {
+            paint(ground)
+            shade(blocks + dressed) { x, z -> world.terrain.height(Vec2(x, z)) }
+            paint(blocks + dressed)
+            image()
+        }
+        image.createGraphics().run {
+            setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            font = Font(Font.SANS_SERIF, Font.BOLD, 13)
+            view.mark(world, notes, camera, this)
+            font = Font(Font.SANS_SERIF, Font.BOLD, 20)
+            text("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${notes.count { it.dead }} of ${notes.size}   $COMMIT".format(world.tick * DT, world.soldier.hp), 8, 22, Color.WHITE)
+            dispose()
+        }
+        show(world, notes, image)
     }
 }
 
-private fun BufferedImage.write(text: String) = createGraphics().run {
-    setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-    font = Font(Font.SANS_SERIF, Font.BOLD, 13)
-    color = Color(0, 0, 0, 150)
-    fillRect(0, 0, fontMetrics.stringWidth(text) + 12, 20)
-    color = Color.WHITE
-    drawString(text, 6, 14)
-    dispose()
+fun Graphics2D.text(text: String, x: Int, y: Int, ink: Color) {
+    color = Color(0, 0, 0, 140)
+    fillRect(x - 3, y - fontMetrics.ascent, fontMetrics.stringWidth(text) + 6, fontMetrics.height)
+    color = ink
+    drawString(text, x, y)
 }
 
 /** Twelve pictures spread evenly over the film, on one page. */
 private fun contactSheet(frames: List<File>, to: File) {
     val columns = 3
+    val w = WIDTH / 2
+    val h = HEIGHT / 2
     val shown = List(12) { frames[it * (frames.size - 1) / 11] }
-    val page = BufferedImage(columns * WIDTH, 12 / columns * HEIGHT, BufferedImage.TYPE_INT_RGB)
+    val page = BufferedImage(columns * w, 12 / columns * h, BufferedImage.TYPE_INT_RGB)
     page.createGraphics().run {
-        shown.forEachIndexed { i, file -> drawImage(ImageIO.read(file), i % columns * WIDTH, i / columns * HEIGHT, null) }
+        setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+        shown.forEachIndexed { i, file -> drawImage(ImageIO.read(file), i % columns * w, i / columns * h, w, h, null) }
         dispose()
     }
     ImageIO.write(page, "jpg", to)
 }
 
 /** False when this computer has no ffmpeg. The pictures and the sheet are there all the same. */
-private fun join(frames: File, to: File) = try {
-    val command = listOf("ffmpeg", "-y", "-loglevel", "error", "-framerate", "$TICKS_PER_SECOND", "-i", "$frames/%05d.png", "-pix_fmt", "yuv420p", "$to")
+private fun join(frames: File, rate: Int, to: File) = try {
+    val command = listOf("ffmpeg", "-y", "-loglevel", "error", "-framerate", "$rate", "-i", "$frames/%05d.png", "-pix_fmt", "yuv420p", "$to")
     ProcessBuilder(command).inheritIO().start().waitFor() == 0
 } catch (missing: IOException) {
     false
 }
 
-fun main(args: Array<String>) {
-    if (args.size != 5 || args[0] !in TAKES || args[1] != "close") {
-        System.err.println("Use: film <${TAKES.keys.joinToString("|")}> close <from> <until> <folder>, in seconds")
-        exitProcess(2)
+/** What a word on the command line asks for, or null when it means nothing. "follow4,7" films each man in turn. */
+private fun viewsOf(word: String, start: () -> Take, from: Double, until: Double): List<View>? {
+    fun ids(after: String): List<Long>? {
+        return word.removePrefix(after).split(",").filter { it.isNotEmpty() }.map { it.toLongOrNull() ?: return null }
     }
-    val name = "${args[0]}-${args[1]}"
-    val folder = File(args[4], name).apply { deleteRecursively(); mkdirs() }
+    return when {
+        word == "close" -> listOf(Shoulder())
+        word == "player" -> listOf(Player())
+        word.startsWith("high") -> ids("high")?.let { listOf(high(start(), it.toSet(), from, until)) }
+        word.startsWith("eyes") -> ids("eyes")?.map(::Eyes)
+        word.startsWith("follow") -> ids("follow")?.map(::Follow)
+        else -> null
+    }
+}
+
+fun main(args: Array<String>) {
+    val start = TAKES[args.getOrNull(0)]
+    if (start == null || args.size != 5) usage()
+    val from = args[2].toDouble()
+    val until = args[3].toDouble()
+    // Several cameras in one run share the time it takes to make the bodies.
+    val views = args[1].split("+").flatMap { viewsOf(it, start, from, until) ?: usage() }
+    for (view in views) save(start(), view, from, until, File(args[4]))
+}
+
+private fun usage(): Nothing {
+    System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <cameras> <from> <until> <folder>, in seconds")
+    System.err.println("Cameras: close, player, high, high104,105 (fitted to these men), follow104,105 (a film for each), eyes104,105 (zoomed). Join several with +")
+    exitProcess(2)
+}
+
+/** Writes the log, the pictures, the contact sheet and the film. */
+private fun save(take: Take, view: View, from: Double, until: Double, to: File) {
+    val name = "${take.name}-${view.name}"
+    val folder = File(to, name).apply { deleteRecursively(); mkdirs() }
     val frames = mutableListOf<File>()
     val begun = System.nanoTime()
-    File(args[4], "$name.txt").bufferedWriter().use { log ->
-        film(TAKES.getValue(args[0])(), args[2].toDouble(), args[3].toDouble()) { world, image ->
-            log.write(tickLog(world))
+    File(to, "$name.txt").bufferedWriter().use { log ->
+        film(take, view, from, until) { world, notes, image ->
+            log.write(tickLog(world, notes))
             if (image != null) {
                 val file = File(folder, "%05d.png".format(frames.size + 1))
                 ImageIO.write(image, "png", file)
@@ -129,8 +157,8 @@ fun main(args: Array<String>) {
             }
         }
     }
-    if (frames.isEmpty()) return println("Only the log: ${args[4]}/$name.txt")
+    if (frames.isEmpty()) return println("Only the log: $to/$name.txt")
     println("${frames.size} frames in $folder, %.0f ms each".format((System.nanoTime() - begun) / 1e6 / frames.size))
-    contactSheet(frames, File(args[4], "WATCH-$name.jpg"))
-    if (!join(folder, File(args[4], "$name.mp4"))) println("No film: ffmpeg did not run.")
+    contactSheet(frames, File(to, "WATCH-$name.jpg"))
+    if (!join(folder, TICKS_PER_SECOND / view.every, File(to, "$name.mp4"))) println("No film: ffmpeg did not run.")
 }

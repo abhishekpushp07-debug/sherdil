@@ -20,8 +20,9 @@ interface Mixer {
 }
 
 /**
- * Hands each finished tick to the mixer, and settles the field once when the run is lost. After a win it dies away by itself. The host calls it from the
- * clock's callback. The last tick may come again, and then it stays quiet, or its shots would sound a second time.
+ * Hands each finished tick to the mixer, and settles the field once when the run is lost. After a win it dies away by
+ * itself. The host calls it from the clock's callback. The last tick may come again, and then it stays quiet, or its
+ * shots would sound a second time.
  */
 class BattleSound(private val mixer: Mixer) {
     /** The world that was won or lost. A retry plays in a new one. */

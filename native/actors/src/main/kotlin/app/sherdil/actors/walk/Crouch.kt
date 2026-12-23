@@ -16,6 +16,9 @@ import kotlin.math.min
 private const val BRINK = 1.45
 private const val OVER_THE_EDGE = -0.35
 
+/** Once he is up he keeps his knees bent and leans to the edge, ready to drop again. */
+private const val PEEKS_AT = 0.3
+
 /**
  * How low a man holds himself while he is on his feet: 0 stands, 1 crouches and 2 tucks in behind cover.
  * It ends a change on the very tick the rules end it, and turns back without a jump when the change is taken back.
@@ -38,6 +41,7 @@ internal class Lowering {
         val change = soldier?.change
         val shelter = soldier?.shelter
         val rest = restOf(body)
+        val was = at
         when {
             // He ducks, and is down on the tick that protects him.
             shelter != null && shelter.guard == Guard.PEEKING && shelter.ticks > 0 -> move(2.0, DUCK_TICKS - shelter.ticks + 1)
@@ -48,6 +52,9 @@ internal class Lowering {
             shelter != null -> move(rest, DUCK_TICKS)
             else -> move(rest, if (spent == 0) CROUCH_TICKS else min(spent + 3, CROUCH_TICKS))
         }
+        // He cannot fold up further than that, and while he is protected he does not come over the edge any more.
+        if (at > 2) stop(2.0)
+        if (shelter != null && shelter.guard == Guard.DUCKED && was >= BRINK && at < BRINK) stop(BRINK)
     }
 
     /** He is somewhere new, so nothing leads up to how he stands. */
@@ -60,7 +67,16 @@ internal class Lowering {
         spent = 0
     }
 
-    private fun restOf(body: Body) = if ((body as? Soldier)?.guard == Guard.DUCKED) 2.0 else low(body.stance)
+    private fun stop(place: Double) {
+        at = place
+        speed = 0.0
+    }
+
+    private fun restOf(body: Body) = when ((body as? Soldier)?.guard) {
+        Guard.DUCKED -> 2.0
+        Guard.PEEKING -> PEEKS_AT
+        else -> low(body.stance)
+    }
 
     private fun low(stance: Stance) = if (stance == Stance.STAND) 0.0 else 1.0
 

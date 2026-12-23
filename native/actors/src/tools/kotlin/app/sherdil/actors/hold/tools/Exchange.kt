@@ -34,7 +34,7 @@ class Moment(val tick: Int, val weapon: Weapon, val shot: Event.Shot?, val kick:
     /** Close views from his left side and from behind him, a little above and to the right. */
     fun crops(at: Vec3): List<Camera> {
         val heading = Math.toDegrees(atan2((gun.turn * Vec3.FORWARD).x, -(gun.turn * Vec3.FORWARD).z))
-        return listOf(Camera.around(at, heading + 270, 0.6), Camera.around(at, heading + 165, 0.6, above = 12.0))
+        return listOf(Camera.around(at, heading + 270, 1.0), Camera.around(at, heading + 165, 1.0, above = 12.0))
     }
 
     fun items(): List<Item> = listOf(man) + blocks + tracers.map { line ->

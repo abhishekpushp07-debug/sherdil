@@ -148,8 +148,19 @@ internal fun takeItem(world: World) {
     when {
         row.kind == ItemKind.WEAPON -> {}
         row.wear != null -> wear(world, item, row)
+        world.soldier.gunFor(row) != null -> fit(world, item, row)
         else -> takeIntoPack(world, item)
     }
+}
+
+/** The gun a part on the ground goes to: the one in his hand if it takes the part, or else the first that does. */
+private fun Soldier.gunFor(row: ItemRow) = if (row.kind != ItemKind.ATTACHMENT) null else (listOf(gun) + Slot.entries.map { this[it] }).find { it?.takes(row.id) == true }
+
+/** A part goes straight onto a gun he carries. With no such gun it goes into the pack, and onto the next gun he takes that it fits. */
+private fun fit(world: World, item: Item, row: ItemRow) {
+    checkNotNull(world.soldier.gunFor(row)).attachments += row.id
+    if (--item.count == 0) world.items -= item
+    world.events += Event.Picked(row.id, 1)
 }
 
 /** One press puts down units from the bag or the reserve. Rounds have no type in the reserve, so only the plain ones have a name here. */
@@ -178,15 +189,10 @@ private fun wear(world: World, item: Item, row: ItemRow) {
     val soldier = world.soldier
     world.items -= item
     when (row.wear) {
-        Wear.VEST -> {
-            soldier.vest?.let { putDown(world, "vest${it.level.number}", left = it.left) }
-            val level = ArmourLevel.entries[row.level - 1]
-            soldier.vest = Armour(level, item.left ?: level.vestDurability)
-        }
-        Wear.HELMET -> {
-            soldier.helmet?.let { putDown(world, "helmet${it.level.number}", left = it.left) }
-            val level = ArmourLevel.entries[row.level - 1]
-            soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+        Wear.VEST, Wear.HELMET -> {
+            val piece = if (row.wear == Wear.VEST) ArmourPiece.VEST else ArmourPiece.HELMET
+            soldier[piece]?.let { putDown(world, "${row.wear.id}${it.level.number}", left = it.left) }
+            soldier[piece] = Armour(ArmourLevel.entries[row.level - 1], item.left ?: checkNotNull(row.durability))
         }
         else -> {
             if (soldier.pack > 0) putDown(world, "pack${soldier.pack}")
@@ -197,7 +203,7 @@ private fun wear(world: World, item: Item, row: ItemRow) {
     if (row.wear == Wear.PACK) dropOverflow(world)
 }
 
-private val ArmourLevel.number get() = ordinal + 1
+internal val ArmourLevel.number get() = ordinal + 1
 
 /** How close he must pass to pick rounds up by walking, in metres. */
 private const val WALK_OVER = 1.0
@@ -227,7 +233,7 @@ internal fun walkOver(world: World) {
 }
 
 /** What goes in the hands or on the body needs no room in the pack. */
-private fun Soldier.fits(row: ItemRow) = row.kind == ItemKind.WEAPON || row.wear != null || room(row) > 0
+private fun Soldier.fits(row: ItemRow) = row.kind == ItemKind.WEAPON || row.wear != null || gunFor(row) != null || room(row) > 0
 
 /** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */
 fun offeredItem(world: World): Item? {

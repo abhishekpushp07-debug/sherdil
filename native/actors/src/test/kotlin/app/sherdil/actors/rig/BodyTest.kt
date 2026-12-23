@@ -4,6 +4,7 @@ import app.sherdil.actors.rig.tools.GUIDES
 import app.sherdil.actors.rig.tools.Guide
 import app.sherdil.actors.rig.tools.Mesh
 import app.sherdil.actors.rig.tools.PARTS
+import app.sherdil.actors.rig.tools.SOLDIER
 import app.sherdil.actors.rig.tools.folded
 import app.sherdil.actors.rig.tools.overhead
 import app.sherdil.rules.StanceRow
@@ -191,7 +192,7 @@ class BodyTest {
         }.max()
     }
 
-    /** Cloth round a joint that faces the wrong way, leaving out the hollow of the bend, where it folds on itself unseen. The fold runs to 15 mm past the hinge. */
+    /** Cloth round a joint that faces the wrong way, leaving out the hollow of the bend, where it folds on itself unseen. The fold runs to 5 mm past the hinge. */
     private fun insideOut(shape: Shape, joint: Vec3, hollow: Vec3): Double {
         fun corner(of: FloatArray, i: Int) = Vec3(of[i * 3].toDouble(), of[i * 3 + 1].toDouble(), of[i * 3 + 2].toDouble())
         return (shape.indices.indices step 3).sumOf { t ->
@@ -199,7 +200,7 @@ class BodyTest {
             val lit = (0..2).map { corner(shape.normals, shape.indices[t + it]) }.reduce(Vec3::plus)
             val face = (b - a) cross (c - a)
             val off = (a + b + c) * (1.0 / 3) - joint
-            if ((face dot lit) < 0 && off.length < 0.16 && (hollow.length < 0.2 || (off dot hollow.unit()) < -0.015)) face.length / 2 else 0.0
+            if ((face dot lit) < 0 && off.length < 0.16 && (hollow.length < 0.2 || (off dot hollow.unit()) < -0.005)) face.length / 2 else 0.0
         }
     }
 
@@ -225,7 +226,7 @@ class BodyTest {
             val (inner, outer) = PARTS.getValue(tuck).shape() to PARTS.getValue(cover).shape()
             val frame = solve(BIND)[at]
             val skin = palette(pose)
-            return Measure.seam(inner, outer, Measure.skin(inner, skin), Measure.skin(outer, skin), frame.at.array(), (frame.turn * Vec3.UP).array())
+            return Measure.seam(inner, outer, Measure.skin(inner, skin), Measure.skin(outer, skin), frame.at.array(), (frame.turn * Vec3.UP).array(), sides = 12)
         }
         for (step in 0..6) for (lean in listOf(-1, 1)) {
             val pose = folded(step / 6.0)
@@ -236,6 +237,32 @@ class BodyTest {
                 assertEquals(0, seam.open + seam.unsewn, "$tuck shows a gap: $seam")
             }
         }
+    }
+
+    @Test
+    fun `trousers stay under the jacket however high he lifts his thigh`() {
+        val jacket = PARTS.getValue("jacket").shape()
+        val trousers = PARTS.getValue("trousers").shape()
+        val hem = jacket.points().minOf { it.y }
+        // Middles of the triangles too: vertices alone can hide while the cloth between them cuts through.
+        val tucked = (trousers.indices.indices step 3).map { t -> IntArray(3) { trousers.indices[t + it] } }.filter { t -> t.all { trousers.positions[it * 3 + 1] > hem + 0.008 } }
+        assertTrue(tucked.size > 40, "only ${tucked.size} triangles reach under the hem")
+        for (bent in listOf(0.0, 60.0, 75.0, 90.0, 100.0, 110.0)) for (both in listOf(false, true)) {
+            val pose = Pose().apply { for (side in if (both) Side.entries else listOf(Side.RIGHT)) { bend(thigh(side), flex = bent); bend(shin(side), flex = bent) } }
+            val over = Measure.skin(jacket, palette(pose))
+            val under = Measure.skin(trousers, palette(pose))
+            val out = tucked.flatMap { t -> under.points(t).let { it + it.reduce(Vec3::plus) * (1 / 3.0) } }.map(Vec3::array)
+                .filter { Measure.winding(over.positions, over.indices, it) < 0.5 }.maxOfOrNull { Measure.distance(over.positions, over.indices, it) } ?: 0.0
+            println("Thigh at %.0f, both %s: trousers stand %.1f mm out of the jacket".format(bent, both, out * 1000))
+            assertTrue(out < 0.0005, "trousers come $out through the jacket at $bent degrees")
+        }
+    }
+
+    @Test
+    fun `the dressed man leaves room for his kit`() {
+        val counts = SOLDIER.map { it.triangles }
+        println("Dressed without kit: ${counts.sum()} triangles in $counts")
+        assertTrue(counts.sum() <= 14_000, "$counts")
     }
 
     private companion object {

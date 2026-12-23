@@ -69,14 +69,18 @@ private fun chooseMode(world: World, gun: Gun) {
     cutBurst(gun)
 }
 
-/** The kind of man he must not shoot at who stands too near this line, or null when it is clear. */
+/**
+ * The kind of man he must not shoot at who stands too near this line, or null when it is clear. A man behind the gun does not
+ * count. Behind begins past a right angle to the line.
+ */
 private fun protectedInLine(world: World, from: Vec2, to: Vec2): Holding? {
     val metres = distance(from, to)
     val end = if (metres == 0.0) to else to + (to - from) * (LINE_BEYOND / metres)
-    fun near(at: Vec2) = distanceToLine(at, from, end) <= PROTECTED_ROOM + HAIR
+    val ahead = to - from
+    fun near(at: Vec2) = ahead.x * (at.x - from.x) + ahead.y * (at.y - from.y) >= 0.0 && distanceToLine(at, from, end) <= PROTECTED_ROOM + HAIR
     return when {
         world.civilians.any { near(it.pos) } -> Holding.CIVILIAN
-        world.foes.any { it.surrendered && it.hp > 0.0 && near(it.pos) } -> Holding.PRISONER
+        world.foes.any { it.surrendered && it.hp > 0.0 && near(it.pos) } || world.tied.any(::near) -> Holding.PRISONER
         else -> null
     }
 }
@@ -103,13 +107,13 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
     else soldier.aim.target?.let(world::foe)?.takeIf {
         it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit
     }
-    val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
+    val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom, range = gun.range)
     if (foe == null || aim <= 0.0 || aim < fireAt) {
         trigger(gun, held = false)
         return
     }
     // The two differ only for a man who peeks, so nobody else is looked at twice.
-    val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom) else aim
+    val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom, range = gun.range) else aim
     fireOn(world, gun, soldier, foe, chance)
 }
 
@@ -128,7 +132,7 @@ internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: 
         cancelReload(world)
         val wasLow = gun.low
         gun.rounds--
-        shootAt(world, shooter, gun.weapon, foe, chance, gun.serial)
+        shootAt(world, shooter, gun.weapon, foe, chance, gun)
         if (gun.low && !wasLow && !gun.warned) {
             gun.warned = true
             world.events += Event.LowMagazine(gun.weapon, gun.rounds)
@@ -142,20 +146,21 @@ internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: 
 }
 
 /** Sends one round. It draws once for accuracy, twice more for where a miss lands, and once for the head when it reaches him. */
-fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double, gun: Long? = null) {
+fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double, gun: Gun? = null) {
     val from = shooter.pos
     val to = target.pos
-    world.events += Event.Shot(shooter.id, weapon, from, to, target.id)
-    world.events += Event.Noise(shooter.id, from, weapon.noise, shooter.raised)
-    val damage = damageAt(weapon, distance(from, to), heightFactor(world, shooter, target))
+    world.events += Event.Shot(shooter.id, weapon, from, to, target.id, flash = gun?.suppressed != true)
+    world.events += Event.Noise(shooter.id, from, gun?.noise ?: weapon.noise, shooter.raised)
+    val damage = damageAt(weapon, distance(from, to) / (gun?.range ?: 1.0), heightFactor(world, shooter, target))
     // A round that has lost all its force falls short, however well it was aimed.
     val wide = world.rng.next() >= chance || damage <= 0.0
     var end = to
     if (wide) {
         val aside = forward(world.rng.next() * 2 * PI)
         end = to + aside * world.rng.between(MISS_NEAR, MISS_FAR)
-        // Civilians and prisoners stand farther from the line to his man than this, so a round that lands so near him misses them.
-        if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * MISS_NEAR
+        // Such a round lands so near his man that it keeps half a metre from all of them. Close up it lands nearer still, or it would
+        // turn too far aside and reach somebody beside or behind him.
+        if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * min(MISS_NEAR, distance(from, to) / 2)
     }
     val path = bulletPath(world, shooter, target, weapon.penetration, end)
     // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
@@ -168,5 +173,5 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     }
     val head = world.rng.next() < headChance(shooter, weapon)
     val cause = if (weapon.type == WeaponClass.LAUNCHER) Cause.BLAST else Cause.BULLET
-    applyHit(world, Hit(target.id, damage, cause, from, shooter.id, weapon, gun, head, path.scale))
+    applyHit(world, Hit(target.id, damage, cause, from, shooter.id, weapon, gun?.serial, head, path.scale))
 }

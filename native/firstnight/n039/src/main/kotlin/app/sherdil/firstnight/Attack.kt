@@ -24,7 +24,11 @@ private const val HUT_METRES = 4.0
 
 internal val FLARE_TICKS = ticks(20)
 private const val ROOM_TO_STAND = 1.0
-private const val ROW_METRES = 0.8
+private const val BURNERS = 2
+private const val GUARD_METRES = 3.0
+
+/** More than the elbow room of a post in N022, or the second man would be sent to the ground beside his place. */
+private const val ROW_METRES = 0.9
 
 /** A blocked group looks for another way in after this long. */
 private val PATIENCE = ticks(10)
@@ -85,14 +89,29 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
             world.foes += Foe(man.id, man.kind, at, man.kind.hp, man.routine).also { it.heading = headingOf(goal - at) }
             world.events += NightEvent.Entered(man.id)
         }
-        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0)
+    }
+    val first = if (goal == probe.goal) burners(world, probe) else emptyList()
+    probe.men.forEachIndexed { index, man ->
+        if (world.foes.none { it.id == man.id }) return@forEachIndexed
+        val back = if (goal == probe.goal && man.id !in first) GUARD_METRES else 0.0
+        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0, back)
     }
 }
 
-/** Men of one group stand in a row along the wall of the hut, so that all of them have room. */
-private fun Night.beside(goal: Vec2, places: Double): Vec2 {
-    val way = goal - defend.hut.walls.nearest(goal)
-    return goal + Vec2(-way.y, way.x) * (places * ROW_METRES / way.length)
+/**
+ * Two men of a group burn the hut and the others guard them. Whoever is at it stays, and when he falls, gives up or runs
+ * away the next one moves up. A man who takes up arms again later finds his place taken and stands guard.
+ */
+private fun Night.burners(world: World, probe: Probe): List<Long> {
+    val minds = Minds.of(world)
+    val able = probe.men.map { it.id }.filter { id -> world.foe(id).let { it != null && it.hp > 0.0 && it.hostile && !minds[it].out } }
+    return able.sortedByDescending { id -> orders[id]?.let(::isAtHut) ?: false }.take(BURNERS)
+}
+
+/** Each man of a group has his own place in a row along the wall of the hut, and the guards stand behind that row. */
+private fun Night.beside(goal: Vec2, places: Double, back: Double): Vec2 {
+    val way = (goal - defend.hut.walls.nearest(goal)).let { it * (1 / it.length) }
+    return goal + way * back + Vec2(-way.y, way.x) * (places * ROW_METRES)
 }
 
 /** The director's rule for a fair entry, and a place that nobody stands on. */
@@ -101,6 +120,9 @@ private fun mayEnter(world: World, at: Vec2) =
 
 /** Near enough to do the hut harm. */
 internal fun Night.isAtHut(at: Vec2) = metresFrom(defend.hut.walls, at) <= HUT_METRES
+
+/** A post at the hut or around it. Its man keeps his back to the hut. */
+internal fun Night.isAround(at: Vec2) = metresFrom(defend.hut.walls, at) <= HUT_METRES + GUARD_METRES
 
 private fun metresFrom(box: Shape.Box, at: Vec2) = distance(at, box.nearest(at))
 

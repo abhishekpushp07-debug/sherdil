@@ -14,8 +14,8 @@ class TracerTest {
     private val guns = Weapon.entries.filter { it.rpm > 0 }
 
     /**
-     * Seen in tight crops from his side and from behind him. A pixel there is 2 mm, so this is finer than any view of the
-     * game. The tip is the middle of the front face of the barrel that the look tool draws.
+     * Seen in tight crops from his side and from behind him. A pixel there is 2.8 mm, finer than any view of the
+     * game. The tip is the middle of the front end of the real barrel mesh.
      */
     @Test
     fun `Tracer · every one starts at the tip of the drawn barrel, also in a burst while the gun kicks`() {
@@ -50,7 +50,7 @@ class TracerTest {
     }
 
     private companion object {
-        const val WIDTH = 440
-        const val HEIGHT = 330
+        const val WIDTH = 480
+        const val HEIGHT = 360
     }
 }

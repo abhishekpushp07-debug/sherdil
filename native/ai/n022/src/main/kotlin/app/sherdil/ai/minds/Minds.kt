@@ -38,7 +38,8 @@ class Mind {
     var pinned = false
 
     /** He was pinned when this tick began. A later phase may still turn him after N022 has cleared the mark. */
-    internal var slowed = false
+    var slowed = false
+        internal set
 
     /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
     var out = false

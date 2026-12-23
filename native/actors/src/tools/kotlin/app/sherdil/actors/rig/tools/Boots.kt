@@ -65,8 +65,8 @@ private fun leatherColour(p: Vec3, normal: Vec3): Vec3 {
     return colour(0x3f3226) * (1 + 0.12 * hills(p * 40.0) + 0.5 * snowMark + scuffed)
 }
 
-val BOOT_PIECES = pair("boot", Surface.GLOVE, 0.0055, 750, Vec3(0.09, 0.0, -0.22), Vec3(0.27, 0.28, 0.12), Follows.LEGS, ::leatherColour, UPPERS) +
-    pair("sole", Surface.RUBBER, 0.005, 260, Vec3(0.09, -0.02, -0.22), Vec3(0.27, 0.06, 0.12), Follows.LEGS, plain(0x1f1e1c), SOLES)
+val BOOT_PIECES = pair("boot", Surface.GLOVE, 0.0055, 600, Vec3(0.09, 0.0, -0.22), Vec3(0.27, 0.28, 0.12), Follows.LEGS, ::leatherColour, UPPERS) +
+    pair("sole", Surface.RUBBER, 0.005, 160, Vec3(0.09, -0.02, -0.22), Vec3(0.27, 0.06, 0.12), Follows.LEGS, plain(0x1f1e1c), SOLES)
 
 /** Lugs under the sole and laces up the front. */
 fun MeshBuilder.bootTrim(side: Side) {
@@ -95,7 +95,7 @@ fun MeshBuilder.bootTrim(side: Side) {
                 if (room > 0.026) block(0.09 + way * (room - 0.026) / 2, z - 0.007, (room - 0.026).coerceAtMost(0.018), 0.0085, -0.3 * way)
             }
         }
-        z -= 0.0165
+        z -= 0.0195
     }
 
     val lace = Trim(Surface.WEBBING, Follows.LEGS, colour(0x2a2620))
@@ -103,7 +103,7 @@ fun MeshBuilder.bootTrim(side: Side) {
     val rows = 8
     fun eyelet(row: Int, way: Double) = (row / (rows - 1.0)).let { Vec3(0.09 + way * 0.0205, 0.088 + 0.112 * it, -0.075 + 0.050 * smooth(0.0, 0.55, it)) }
     for (row in 0 until rows - 1) for (way in listOf(-1.0, 1.0)) {
-        val (path, out) = field.drape(through(listOf(place(eyelet(row, way)), place(eyelet(row + 1, -way))), 3), 0.0012 + 0.0006 * way)
-        cord(lace, path, out, 0.0021, 4)
+        val (path, out) = field.drape(through(listOf(place(eyelet(row, way)), place(eyelet(row + 1, -way))), 2), -0.0004 + 0.0007 * way)
+        cord(lace, path, out, 0.0021, 3)
     }
 }

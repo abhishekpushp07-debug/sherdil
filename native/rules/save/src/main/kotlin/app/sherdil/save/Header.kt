@@ -11,7 +11,7 @@ data class Header(
     /** Grows whenever a rule changes how a saved run would play on. */
     val rules: Int,
     val scenario: String,
-    /** Changes whenever the part of the scenario that a record does not hold changes: the ground, the light and the air. */
+    /** Changes whenever the part of the scenario that a record does not hold changes: the ground, the light, the air and the host's own content. */
     val map: Long,
     /** One try at the campaign. The host gives every new try its own number. */
     val attempt: Long,
@@ -55,3 +55,6 @@ internal val Scenario.map: Long get() {
     }
     return Digest().also { digest -> for (byte in bytes) digest.add(byte.toInt()) }.value
 }
+
+/** With no content of the host's it is the number of the scenario alone. */
+internal val Place.map: Long get() = if (content == 0L) scenario.map else Digest().also { it.add(scenario.map); it.add(content) }.value
