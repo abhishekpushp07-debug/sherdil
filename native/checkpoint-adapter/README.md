@@ -71,6 +71,7 @@ game around it, so these rules are the host's.
   knows leave the bag. A changed map does not open.
 - Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. Older
   saves of it then do not open. `Found.Unusable.changed` names the run, so offer to begin the same mission again.
+  When an earlier run opens in its place, `Found.Game.changed` names it, so show `MISSION_CHANGED` as well.
 - When `Found` is `Unusable`, show its `notice`, and for `TooNew` show `SAVE_TOO_NEW`. Ask the player what to do. `CouldNotRead` may pass,
   so try again first. When it lasts and names files in `silent`, ask him too.
 - Ask him also during a run, when the game he plays opened well and no save succeeds. That is `BlockedByNewer`, or a `Failed`

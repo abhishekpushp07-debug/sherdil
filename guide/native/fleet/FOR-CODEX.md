@@ -25,6 +25,9 @@ Collected by the Claude lead from all machines. Every line comes from a test, a 
 - Calm men hold poses such as WARM, LIE, TALK and WORK for minutes. `FoeBody` gives them small idle movements; a renderer that freezes far men must not freeze the near ones.
 - The clothes of the intruders are a dull grey-brown. A first version came out orange and could be read as a religious colour.
 
+- Ground (N014, N036): a ledge of 0.5 m without a ramp never looks natural when a man walks over it. Slopes of at most 0.5, or steps of at most 0.2 m. Stairs: treads at least 0.30 m deep, about 0.17 m high.
+- Camera (N029.01): 10.1 m behind him a man at 18 m is 51 of 720 pixels high; at 7.5 m he would be 56 and a quarter of the overview is lost. The pictures are in `evidence/Claude/WATCH-camera.jpg`. Our advice is to keep the camera.
+
 ## Build
 
 - Rules, enemies, mission and bodies are plain JVM modules: Gradle 8.9, Kotlin 2.1.21, JVM 17, the same as `native/`. Use them with `includeBuild`.

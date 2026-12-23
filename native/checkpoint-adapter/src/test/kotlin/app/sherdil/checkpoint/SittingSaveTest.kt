@@ -80,6 +80,20 @@ class SittingSaveTest {
     }
 
     @Test
+    fun `Changed · an earlier run opens in place of the edited mission, and the player is told that the newer one has changed`() {
+        val disk = MemoryFiles()
+        val old = Records(rules = 1, { Place(range()) })
+        assertEquals(Saved.Done, CheckpointStore(disk, old).save(assertIs<Capture>(old.capture(world(rounds = 4), attempt = 9, step = 7))))
+        disk.content["checkpoint.earlier"] = disk.content.remove("checkpoint.save")!!
+        assertEquals(null, assertIs<Found.Game>(CheckpointStore(disk, old).open()).changed)
+        disk.content["checkpoint.save"] = records().let { it.write(assertIs<Capture>(it.capture(world(rounds = 5), attempt = 1, step = 3))) }
+
+        val found = assertIs<Found.Game>(CheckpointStore(disk, old).open())
+        assertEquals(Generation.ANOTHER_RUN to 7, found.from to found.header.step)
+        assertEquals(1L to 3, assertNotNull(found.changed).run { attempt to step })
+    }
+
+    @Test
     fun `Changed · when the newest save is damaged, the player is not told that its mission has changed`() {
         val disk = MemoryFiles()
         for (step in 2..3) store(disk).save(assertIs<Capture>(records().capture(world(rounds = step), attempt = 1, step)))

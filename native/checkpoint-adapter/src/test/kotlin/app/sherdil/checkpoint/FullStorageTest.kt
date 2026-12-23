@@ -61,7 +61,7 @@ class FullStorageTest {
     fun `Full · a profile that does not fit pays nothing, keeps the old one, and pays once there is room`() {
         val claim = Claim(attempt = 5, "plant")
         val start = MemoryFiles().also {
-            ProfileStore(it).save(Profile(Language.HINDI))
+            ProfileStore(it).chooseLanguage(Language.HINDI)
             ProfileStore(it).begin(attempt = 5)
         }.content
         for (full in listOf(Full.WRITE, Full.SYNC)) for (left in listOf(0, 30)) for (free in 0..60) {
