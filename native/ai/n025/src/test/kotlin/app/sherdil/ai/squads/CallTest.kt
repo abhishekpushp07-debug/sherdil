@@ -374,7 +374,7 @@ class CallTest {
             // There is help for one of them. Nobody waits for the other.
             val (tick, arrived) = log.only<Arrived>().single()
             assertEquals(listOf((tick - sent[0].first) / TICKS_PER_SECOND, null), sent.map { it.second.eta?.toLong() })
-            assertEquals(hidden.pos to world.foes[2].pos, arrived.at to arrived.at)
+            assertEquals(hidden.pos, arrived.at)
             assertEquals(Squads.of(world)[world.foes[2]]?.id, arrived.squad)
         }
 

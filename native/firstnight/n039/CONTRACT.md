@@ -19,6 +19,8 @@ izzat = night.settleDeeds(izzat)
 
 `mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
 
+**The armoury door** (N041) is not in `chowki7()`. A host that wants it adds both halves, never only one: `Attempt(chowki7().withArmouryDoor(), NIGHT_RULES.withArmouryDoor(), seed, options)`. With the first half alone nobody can open the door. With the second alone there is no door. A replay needs the same two. `DoorOpened(door, kicked)` tells the sound and the picture that it opened.
+
 ## Decisions
 
 | Question | Answer |
