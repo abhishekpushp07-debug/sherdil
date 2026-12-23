@@ -12,7 +12,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
-import app.sherdil.rules.Player
+import app.sherdil.rules.STAIR_SPEED
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
@@ -234,7 +234,7 @@ class WalkTest {
             val from = foe.pos
             Rules.BASE.withFighting().step(world, Input(holdFire = true))
             val metres = distance(from, foe.pos)
-            assertTrue(metres <= Player.WALK * DT + 1e-9, "He covers $metres m in tick $it")
+            assertTrue(metres <= STAIR_SPEED * DT + 1e-9, "He covers $metres m in tick $it")
             assertEquals(stair.height(foe.pos), foe.raised)
             walked += metres
             shots += world.events.count { event -> event is Event.Shot }

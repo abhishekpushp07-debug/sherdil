@@ -249,7 +249,8 @@ private fun stepAside(world: World, shelter: Shelter) {
     val goingBack = wanted.length < shelter.lean.length
     val pace = STEP_ASIDE / if (goingBack) DUCK_TICKS else PEEK_TICKS
     val step = if (left.length > pace) left * (pace / left.length) else left
-    val there = slide(world, soldier.pos, step, soldier.raised)
+    // A stair would take his cover away, so he never looks round a corner from one.
+    val there = slide(world, soldier.pos, step, soldier.raised, stairs = false)
     val moved = there.end - soldier.pos
     soldier.pos += moved
     soldier.raised = there.raised
@@ -305,7 +306,7 @@ private fun bestSide(world: World, shelter: Shelter): Int {
 /** A stand-in for him, upright where he would be after a step to that side. */
 private fun standing(world: World, shelter: Shelter, side: Int): Soldier {
     val soldier = world.soldier
-    val moved = slide(world, soldier.pos - shelter.lean, shelter.aside(side), soldier.raised)
+    val moved = slide(world, soldier.pos - shelter.lean, shelter.aside(side), soldier.raised, stairs = false)
     return Soldier(soldier.id, moved.end, soldier.hp).also { it.raised = moved.raised }
 }
 

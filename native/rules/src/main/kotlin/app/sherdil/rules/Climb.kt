@@ -106,7 +106,7 @@ internal fun moveClimb(world: World) {
     val soldier = world.soldier
     val climb = soldier.action as? Action.Climb ?: return
     // Takes away what standOnTop gave him, before the mission says which floor he is on.
-    if (soldier.raised == CoverHeight.LOW.metres && world.deckAt(soldier.pos, soldier.raised) == null) soldier.raised = 0.0
+    if (soldier.raised == CoverHeight.LOW.metres) soldier.raised = 0.0
     climb.way?.let { follow(world, it, climb) }
     // Turning back or stopping has changed how long he still needs.
     val left = soldier.action?.ticksLeft ?: return

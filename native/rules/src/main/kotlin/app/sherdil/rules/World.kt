@@ -88,7 +88,10 @@ class World(
         lights += Light(at, radius, tick + ticks)
     }
 
+    /** He stands on the ground there, so never inside masonry. */
     fun addFoe(kind: FoeKind, pos: Vec2, routine: Routine = Routine.Stand): Long {
+        val masonry = decks.indexOfFirst { it.solid && it.covers(pos) }
+        require(masonry < 0) { "Foe $nextId starts inside deck #${masonry + 1}" }
         val id = nextId++
         foes += Foe(id, kind, pos, kind.hp, routine.copy())
         return id

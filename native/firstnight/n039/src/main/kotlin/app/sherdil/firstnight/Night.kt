@@ -181,7 +181,7 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
 }
 
 /** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
-fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
+fun Rules.withMission(): Rules = with(Stage.MOVE, ::noteFloor)
     .with(Stage.DAMAGE, ::fireDevices)
     .with(Stage.END, ::playMission)
 
@@ -300,29 +300,18 @@ private fun Night.takeRadio(world: World) {
 }
 
 /** The roof of the signal hut above the ground. */
-private const val ROOF_METRES = 3.0
+const val ROOF_METRES = 3.0
 
-/**
- * Room and roof share one place on the map. From outside the stair leads to the roof and the door to the room.
- * Inside, he can leave each floor only the way he came.
- */
-private fun keepToFloor(world: World) {
+/** Room and roof share one place on the map, and his height tells them apart. The landing of the stair is as high as the roof. */
+private fun noteFloor(world: World) {
     val night = Night.of(world)
     val hut = night.defend.hut
     val soldier = world.soldier
-    val at = soldier.pos
-    val way = when {
-        at !in hut.walls -> Floor.OUTSIDE
-        at in hut.floor -> if (night.floor == Floor.ROOF) Floor.ROOF else Floor.ROOM
-        at in hut.stair -> Floor.ROOF
-        else -> Floor.ROOM
+    night.floor = when {
+        soldier.raised >= ROOF_METRES -> Floor.ROOF
+        soldier.pos in hut.walls -> Floor.ROOM
+        else -> Floor.OUTSIDE
     }
-    if (way == Floor.OUTSIDE || night.floor == Floor.OUTSIDE) night.floor = way
-    soldier.raised = if (night.floor == Floor.ROOF) ROOF_METRES else 0.0
     // Nothing reads the button before this. Nobody can take the soldier himself.
     if (world.controls.take?.let(night::inReach) == false) world.controls = world.controls.copy(take = soldier.id)
-    if (way == night.floor) return
-    val floor = hut.floor
-    soldier.pos = Vec2(at.x.coerceIn(floor.x, floor.x + floor.w), at.y.coerceIn(floor.y, floor.y + floor.h))
-    soldier.velocity += (soldier.pos - at) * TICKS_PER_SECOND.toDouble()
 }

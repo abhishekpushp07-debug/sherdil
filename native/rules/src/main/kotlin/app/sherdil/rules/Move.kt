@@ -71,7 +71,7 @@ internal fun moveSoldier(world: World) {
     val soldier = world.soldier
     val stick = Vec2(world.controls.mx, world.controls.my)
     val push = stick.length
-    val speed = chooseGait(world, push)
+    val speed = world.pace(world.soldier, chooseGait(world, push))
     val moved = slide(world, soldier.pos, if (speed == 0.0) Vec2(0.0, 0.0) else stick * (speed * DT / push), soldier.raised)
     // Foes look before he aims again, so he keeps facing a man he aims at or watches.
     if (soldier.aim.target == null && soldier.aim.watched == null || soldier.gait == Gait.SPRINT) faceStick(world)
@@ -139,7 +139,8 @@ class Moved(val end: Vec2, val metres: Double, val bumped: Boolean, val raised: 
 
 /**
  * Moves a body in short pieces, sliding along whatever it touches. It never enters cover or leaves the map.
- * Someone who starts inside cover can walk out, but never deeper. Raised is how high his feet are, and only decks change it.
+ * Someone who starts inside cover can walk out, but never deeper. Cover holds him on every floor, so on a roof he bumps
+ * into what stands in the room below. Raised is how high his feet are, and only decks change it.
  * A roll passes no stair.
  */
 fun slide(world: World, from: Vec2, by: Vec2, raised: Double = 0.0, stairs: Boolean = true): Moved {

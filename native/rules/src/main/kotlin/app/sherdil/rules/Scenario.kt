@@ -64,6 +64,18 @@ data class Scenario(
 ) {
     private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id } + civilians.map { it.id }
 
+    /** The heights of the ground below a deck. A host that brings its own terrain instead of zones has to check it itself. */
+    private fun groundsBelow(deck: Deck): Set<Double> {
+        val grounds = hashSetOf<Double>()
+        for (zone in zones) {
+            if (!touching(zone.shape, deck.box)) continue
+            grounds += zone.ground
+            // The first zone counts wherever two lie on top of each other.
+            if (deck.corners.all { it in zone.shape }) return grounds
+        }
+        return grounds + 0.0
+    }
+
     /** Everything that stops this scenario from being played, in words an author can act on. */
     fun problems(): List<String> {
         if (!positive(size.w) || !positive(size.h)) return listOf("Map has invalid dimensions")
@@ -106,7 +118,7 @@ data class Scenario(
                 val label = "Deck #${index + 1}"
                 val problem = deck.problem(map)
                 if (problem != null) add("$label $problem")
-                else if (deck.corners.map(ZoneTerrain(zones)::height).distinct().size > 1) add("$label needs level ground below it")
+                else if (groundsBelow(deck).size > 1) add("$label needs level ground below it")
                 if (deck.solid) {
                     if (deck.covers(soldier)) add("Soldier starts inside deck #${index + 1}")
                     for (foe in foes) if (deck.covers(foe.pos)) add("Foe ${foe.id} starts inside deck #${index + 1}")

@@ -84,7 +84,8 @@ internal class Player {
                 // A press and a release, in turn.
                 use(world, at, ChowkiId.RADIO).takeIf { it.take == null || world.tick % 2 == 0L }
             } ?: Input()
-            else -> use(world, night.mark.at, ChowkiId.FIRE)
+            // The path finder does not know the stair to the roof.
+            else -> error("Nobody here plays on until the fire")
         }
     }
 }
