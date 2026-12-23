@@ -21,16 +21,18 @@ lostRadio(attempt.world.fragment())          // a loop at a place and a loudness
 fire(ending.fire)                            // a loop with a loudness, null is silence
 draw(attempt.world.props(), attempt.view().target)
 caption(message.phrase)                      // the speaker and the words, null is no caption
-ending.result?.let { show(it.counts()) }     // the result screen
+if (message.phrase == null) stopVoice()
+ending.result?.let { show(it.counts()) }     // the result screen, asked for again and again like draw
 ```
 
 ## Rules
 
 - **`Ending.step()` 30 times a second**, also after the win, when the world stands still. It counts its calls, so 60 a second would cut Guru short.
-- **One `Ending` for one `Attempt`**, made before the win. Two of them light two fires.
+- **Stop the voice whenever `message.phrase` is null**, not only the caption. A win, a skip and a loss cut a phrase short, and otherwise two voices speak at once.
+- **One `Ending` for one `Attempt`**, made before the win or right after opening a saved game. Two of them light two fires.
 - **One `message.step()` for each tick.** A second call for the same tick does nothing. After a missed one the next phrase only comes a little late.
-- **A retry keeps both.** He hears what he has not heard yet. **After `startOver()` make a new message and a new ending**, because the old ones still hold the old attempt.
-- **`message.interrupt()`** when a call comes in, the headset is pulled out or the game goes to the background, and `message.resume()` after it. Stop the voice yourself. The message and the whole ending stand still, and the phrase that was cut is said again from its beginning.
+- **A retry keeps both.** He hears what he has not heard yet. **After `startOver()` make a new message without a number and a new ending**, because the old ones still hold the old attempt, and the old number would skip the fire and Guru.
+- **`message.interrupt()`** when a call comes in, the headset is pulled out or the game goes to the background, and `message.resume()` once every reason is over: it does not count them. The message and the whole ending stand still, and the phrase that was cut is said again from its beginning.
 - **When the game opens during a call**, call `interrupt()` again. It is not saved.
 - **Save `message.heard`** with the night and give it back as `saved`. A won night that is not heard to the end lights the fire again and goes on with the first unheard phrase. A finished or skipped one shows the result at once, and so does a won night without the number.
 - **`ending.skip()`** gives the result at once, during a call too. Before the win and after a loss it does nothing. The screen of a loss belongs to N044.
@@ -42,8 +44,8 @@ W is the winning tick. The phrases and their lengths are in `Phrase`.
 
 | Cue | Starts | Ends |
 |---|---|---|
-| The lost radio, where it lies | on the tick the post is safe | when he takes it, or on a loss |
-| Sargana's message | on the tick he takes the radio, then 70 and 154 ticks later | after 264 ticks, or on the win |
+| The lost radio, where it lies | on the tick the post is safe if the scout has fallen, otherwise one tick later | when he takes it, or on a loss |
+| Sargana's message | on the tick he takes the radio, then 70 and 154 ticks later | after 264 ticks, on the win or on a loss |
 | Ignition | W | once for each time the ending is opened |
 | The fire, lower under a voice | W | with the result |
 | What he has not heard of the message | W + 30 | one phrase after the other |
