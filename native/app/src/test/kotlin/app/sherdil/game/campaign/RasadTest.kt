@@ -42,6 +42,71 @@ class RasadTest {
         scene { kind, _, north, _ -> if (kind == Feature.MULE) positions.add(north) }
     }
 
+    private fun Rasad.runners() = buildList {
+        scene { kind, east, north, _ -> if (kind == Feature.GUARD && north < 80.0) add(east to north) }
+    }.sortedBy { it.first }
+
+    private fun Rasad.firstRush() {
+        escortAndClearSlide()
+        walkTo(-4.0, 59.0)
+        repeat(300) {
+            if (cue.startsWith("Rush")) return
+            tick(Orders())
+        }
+        error("The first rush never reached the ford")
+    }
+
+    @Test fun aimedBurstsStopTheAdvanceAndSendBothRunnersToCover() {
+        val game = Rasad()
+        game.firstRush()
+        fun fireAtRunner() {
+            val (east, north) = game.runners().first()
+            game.tick(Orders(act = true, aimX = east, aimY = north))
+        }
+
+        repeat(10) { fireAtRunner() }
+        assertEquals(4, game.roundsFired)
+        val stalled = game.runners()
+        repeat(4) { game.tick(Orders()) }
+        assertEquals(stalled, game.runners())
+        repeat(56) { if (game.cue.startsWith("Rush")) fireAtRunner() }
+        assertEquals(14, game.roundsFired)
+        assertTrue(game.cue.contains("Hold your fire", ignoreCase = true))
+        assertEquals(0f, game.risk, 0f)
+        val retreat = game.runners()
+        assertEquals(2, retreat.size)
+        repeat(20) { game.tick(Orders()) }
+        val covered = game.runners()
+        assertTrue(covered[0].first < retreat[0].first - 1.0)
+        assertTrue(covered[1].first > retreat[1].first + 1.0)
+        repeat(36) { game.tick(Orders()) }
+        val rocks = buildList {
+            game.scene { kind, east, north, _ -> if (kind == Feature.ROCK) add(east to north) }
+        }
+        val lastVisible = game.runners()
+        assertEquals(2, lastVisible.size)
+        assertTrue(lastVisible.all { (east, north) ->
+            rocks.any { (rockEast, rockNorth) -> hypot(east - rockEast, north - rockNorth) < 1.2 }
+        })
+        repeat(9) { game.tick(Orders()) }
+        assertTrue(game.runners().isEmpty())
+        assertEquals(12, game.column().size)
+        assertEquals(14, game.roundsFired)
+    }
+
+    @Test fun firingOutsideTheCrossingDoesNotSuppressTheRush() {
+        val game = Rasad()
+        game.firstRush()
+        val start = game.runners()
+        repeat(65) { game.tick(Orders(act = true, aimX = 16.0, aimY = 70.0)) }
+        assertTrue(game.roundsFired >= 14)
+        assertTrue(game.cue.startsWith("Rush"))
+        assertTrue(game.runners()[0].second < start[0].second - 3.0)
+        repeat(30) { game.tick(Orders()) }
+        assertEquals(10, game.column().size)
+        assertFalse(game.cue.contains("Hold your fire", ignoreCase = true))
+    }
+
     @Test fun theTailMustClearTheBendAndTheLeaderCannotPassTheEscort() {
         val run = Rasad()
         repeat(45) { run.tick(Orders()) }

@@ -29,6 +29,9 @@ internal class Rasad : Chapter {
     private var blast = 0
     private var fordTicks = 0
     private var suppression = 0
+    private var approachTicks = 0
+    private var stalledUntil = 0
+    private var retreatAt = -1
     private var surrendered = false
     override var roundsFired = 0
         private set
@@ -72,8 +75,9 @@ internal class Rasad : Chapter {
             surrendered && phaseTicks < 105 -> "Commander surrendered. Route card recovered."
             step == 3 && work in 14..45 -> "Counterfire on the ledge. Hold Low."
             fuse > 0 -> "Fuse lit. Leave the blast ring."
+            step == 2 && repelled && fordTicks - retreatAt < 44 -> "They broke. Hold your fire."
             step == 2 && belt == 0 -> "Belt empty. Stay behind the bank."
-            step == 2 && rushing -> "Rush across the water. Fire now."
+            step == 2 && rushing && !repelled -> "Rush across the water. Fire now."
             step == 2 && fordTicks in 1..WAVE_WARN -> "One belt. Save your fire for each rush."
             step == 1 && phaseTicks < 90 -> "Rockslide ahead. Ambush above the road."
             (step == 1 || step == 3) && volleyWarning -> "Incoming from the ledge. Get low."
@@ -96,7 +100,7 @@ internal class Rasad : Chapter {
             result != Result.LIVE -> 0f
             step == 3 && work in 14..45 -> (work - 13) / 32f
             fuse > 0 -> 1f - fuse.toFloat() / FUSE_TIME
-            step == 2 && rushing -> (fordTicks % WAVE_PERIOD - WAVE_WARN).toFloat() / (WAVE_HIT - WAVE_WARN)
+            step == 2 && rushing && !repelled -> (waveTick - WAVE_WARN).toFloat() / (WAVE_HIT - WAVE_WARN)
             (step == 1 || step == 3) && volleyWarning -> (phaseTicks % 150 - 105) / 45f
             else -> 0f
         }
@@ -124,7 +128,9 @@ internal class Rasad : Chapter {
             caches and 2 == 0 && near(10.0, 77.0, 2.0) -> 2
             else -> 0
         }
-    private val rushing get() = fordTicks > 0 && fordTicks % WAVE_PERIOD in WAVE_WARN until WAVE_HIT
+    private val waveTick get() = fordTicks % WAVE_PERIOD
+    private val rushing get() = waveTick in WAVE_WARN until WAVE_HIT
+    private val repelled get() = suppression >= ROUNDS_TO_REPEL
     private val volleyWarning get() = phaseTicks % 150 >= 105
     private val arrived get() = (0 until living).count { muleY(it) >= DEPOT }
 
@@ -150,7 +156,7 @@ internal class Rasad : Chapter {
                 if (muleY(living - 1) >= 16.0) next()
             }
             1 -> clearSlide(act)
-            2 -> defendFord(act)
+            2 -> defendFord(input, act)
             3 -> {
                 work = if (act && near(9.0, 85.0, 3.0)) work + 1 else 0
                 if (work == 45 && !input.low) {
@@ -194,24 +200,66 @@ internal class Rasad : Chapter {
         }
     }
 
-    private fun defendFord(act: Boolean) {
+    private fun defendFord(input: Orders, act: Boolean) {
         advanceColumn(54.0)
         val atGun = near(-4.0, 59.0, 2.5)
         if (atGun || fordTicks > 0) fordTicks++
+
+        if (waveTick == WAVE_WARN) {
+            suppression = 0
+            approachTicks = 0
+            stalledUntil = 0
+            retreatAt = -1
+        } else if (rushing && !repelled && fordTicks >= stalledUntil) {
+            approachTicks++
+        }
         // Fixed cadence across taps. Quiet fire consumes the same belt as a defended rush.
         if (act && atGun && belt > 0 && fordTicks >= nextRoundAt) {
             nextRoundAt = fordTicks + 3
             roundsFired++
-            if (rushing) suppression++
-        }
-        if (fordTicks % WAVE_PERIOD == WAVE_HIT) {
-            if (suppression < 14) {
-                living -= 2
-                if (atGun) hp -= 10
+            if (rushing && !repelled && aimedAtRush(input)) {
+                suppression++
+                if (repelled) retreatAt = fordTicks
+                else if (suppression % 4 == 0) stalledUntil = fordTicks + 7
             }
-            suppression = 0
+        }
+        if (waveTick == WAVE_HIT && !repelled) {
+            living -= 2
+            if (atGun) hp -= 10
+            retreatAt = fordTicks
         }
         if (fordTicks >= FORD_TIME && living >= MIN_MULES) next()
+    }
+
+    private fun aimedAtRush(input: Orders): Boolean {
+        // Without an explicit mark, the fixed mount covers the center of the crossing.
+        if (input.aimX == null && input.aimY == null) return true
+        val east = input.aimX ?: return false
+        val north = input.aimY ?: return false
+        return hypot(east + 1.0, north - runnerNorth(68.0)) <= 3.0 ||
+            hypot(east - 2.0, north - runnerNorth(70.0)) <= 3.0
+    }
+
+    private fun runnerNorth(start: Double) = start - 7.0 * approachTicks / (WAVE_HIT - WAVE_WARN)
+
+    private fun fordRush(out: SceneSink) {
+        if (retreatAt < 0) {
+            if (rushing) {
+                out.put(Feature.GUARD, -1.0, runnerNorth(68.0))
+                out.put(Feature.GUARD, 2.0, runnerNorth(70.0))
+                out.put(Feature.DANGER, 0.0, 62.0, 4.0)
+            }
+            return
+        }
+        val retreat = (fordTicks - retreatAt).toDouble() / RETREAT_TICKS
+        if (retreat >= 1.0) return
+        // Break out of the line first, then head back behind the stones on either bank.
+        val sideways = retreat * (2.0 - retreat)
+        val north = ((retreat - .16) / .84).coerceAtLeast(0.0)
+        val westStart = runnerNorth(68.0)
+        val eastStart = runnerNorth(70.0)
+        out.put(Feature.GUARD, -1.0 - 6.2 * sideways, westStart + (WEST_COVER_NORTH - westStart) * north)
+        out.put(Feature.GUARD, 2.0 + 5.8 * sideways, eastStart + (EAST_COVER_NORTH - eastStart) * north)
     }
 
     private fun move(input: Orders) {
@@ -277,12 +325,9 @@ internal class Rasad : Chapter {
         out.put(Feature.WALL, -7.0, 58.0)
         out.put(if (flash) Feature.FIRING_GUN else Feature.GUN, -4.0, 59.0)
         out.put(Feature.BRIDGE, 0.0, 65.0, 1.5)
-        if (step == 2 && rushing) {
-            val approach = (fordTicks % WAVE_PERIOD - WAVE_WARN).toDouble() / (WAVE_HIT - WAVE_WARN)
-            out.put(Feature.GUARD, -1.0, 68.0 - 7.0 * approach)
-            out.put(Feature.GUARD, 2.0, 70.0 - 7.0 * approach)
-            out.put(Feature.DANGER, 0.0, 62.0, 4.0)
-        }
+        out.put(Feature.ROCK, -7.2, WEST_COVER_NORTH - .7, 1.05)
+        out.put(Feature.ROCK, 7.8, EAST_COVER_NORTH - .7, 1.12)
+        if (step == 2) fordRush(out)
         if (!surrendered) {
             out.put(Feature.NEST, 8.0, 88.0)
             out.put(Feature.GUARD, 8.0, 87.0)
@@ -306,5 +351,9 @@ internal class Rasad : Chapter {
         const val WAVE_PERIOD = 10 * HZ
         const val WAVE_WARN = 5 * HZ
         const val WAVE_HIT = 8 * HZ
+        const val ROUNDS_TO_REPEL = 14
+        const val RETREAT_TICKS = 58
+        const val WEST_COVER_NORTH = 74.0
+        const val EAST_COVER_NORTH = 76.0
     }
 }
