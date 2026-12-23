@@ -40,6 +40,7 @@ internal class NightSession(private val attempt: Attempt) {
 
     val world: World get() = attempt.world
     val eye = AwarenessEye().apply { read(world) }
+    val noise = NoiseRing()
     val armouryLeaf = ArmouryLeaf()
     val run: Int get() = attempt.run
     var view: NightView = attempt.view()
@@ -211,6 +212,7 @@ internal class NightSession(private val attempt: Attempt) {
     }
 
     private fun observe() {
+        noise.observe(world)
         for (event in world.events) {
             if (event is DoorOpened) armouryLeaf.open(world, event)
             if (event !is Event.Shot) continue
@@ -269,6 +271,7 @@ internal class NightSession(private val attempt: Attempt) {
         lastShotTick = -1L
         warnings = emptySet()
         firedUntil.clear()
+        noise.clear()
         bursts.clear()
         // Shot totals, like NightResult, span the entire sitting.
     }
