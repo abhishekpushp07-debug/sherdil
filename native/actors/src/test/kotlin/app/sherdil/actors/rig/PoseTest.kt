@@ -13,12 +13,12 @@ class PoseTest {
     fun `standing at 12 east and 8 south he faces east with his right hand to the south`() {
         val man = solve(Pose(), Placement(Vec3(12.0, 3.0, 8.0), PI / 2))
         // At rest his toes are 165 mm ahead of the root and his right side is on local +X.
-        assertNear(Vec3(12.183, 3.0, 8.095), man[Socket.TOE_R].at)
-        assertNear(Vec3(12.183, 3.0, 7.905), man[Socket.TOE_L].at)
+        assertNear(Vec3(12.165, 3.0, 8.095), man[Socket.TOE_R].at)
+        assertNear(Vec3(12.165, 3.0, 7.905), man[Socket.TOE_L].at)
         assertNear(Vec3(12.082, 4.61, 8.0), man[Socket.EYES].at)
         assertNear(Vec3(1.0, 0.0, 0.0), man[Socket.EYES].turn * Vec3.FORWARD)
         assertNear(Vec3(0.0, 0.0, 1.0), man[Socket.EYES].turn * Vec3.RIGHT)
-        assertNear(Vec3(-0.095, 0.0, -0.183), Placement(Vec3(12.0, 3.0, 8.0), PI / 2).frame.inverse() * man[Socket.TOE_L].at)
+        assertNear(Vec3(-0.095, 0.0, -0.165), Placement(Vec3(12.0, 3.0, 8.0), PI / 2).frame.inverse() * man[Socket.TOE_L].at)
     }
 
     @Test
