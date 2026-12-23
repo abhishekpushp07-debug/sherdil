@@ -94,7 +94,10 @@ class Mind {
 
     /** He is where his state sends him, or as close as he can get. */
     internal var there = false
-    internal var pending: Pending? = null
+
+    /** The act he has warned of. After a save is loaded this is the only trace of the warning. */
+    var pending: Pending? = null
+        internal set
 
     /** He has warned of an act that has not come yet. */
     val telling get() = pending != null

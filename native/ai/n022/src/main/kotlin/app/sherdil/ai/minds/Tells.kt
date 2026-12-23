@@ -19,9 +19,9 @@ data class Tell(val who: Long, val act: Act, val at: Vec2, val seconds: Double) 
 /** The warning is over and he does it now. */
 data class Acted(val who: Long, val act: Act) : Event
 
-/** An act he has announced. */
-internal data class Pending(val act: Act, val ticksLeft: Int) {
-    fun digest(into: Digest) = with(into) {
+/** An act he has announced, and the ticks until he does it. */
+data class Pending(val act: Act, val ticksLeft: Int) {
+    internal fun digest(into: Digest) = with(into) {
         add(act)
         add(ticksLeft)
     }
